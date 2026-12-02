@@ -19,7 +19,6 @@ beforeEach(() => {
   terminals = new FakeTerminals();
 });
 
-/** A parent terminal the watch can be started under. */
 async function startParent(fake: FakeTerminals): Promise<{ id: string }> {
   const started = await fake.run({ argv: ["bash"], cwd: "/w" });
   if ("error" in started) {

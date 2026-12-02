@@ -5,21 +5,17 @@ import { HARNESS_COMMANDS } from "./command-table-support.js";
 
 export interface TestHarness {
   deps: CliDeps;
-  /** Everything written through the fake filesystem, by absolute path. */
   files: Map<string, string>;
   runner: FakeRunner;
   out(): string;
   err(): string;
 }
 
-/** Deps for command tests: a fake runner, captured output, and a settable environment. */
 export function testHarness(
   options: {
     env?: Record<string, string | undefined>;
     responses?: readonly FakeResponse[];
-    /** The harness command table the knowledge check reads; the fixture table when absent. */
     commands?: CommandTable;
-    /** Files the fake filesystem starts with, by absolute path. */
     files?: Record<string, string>;
   } = {},
 ): TestHarness {
@@ -30,7 +26,6 @@ export function testHarness(
   for (const [path, content] of Object.entries(options.files ?? {})) {
     memory.files.set(path, content);
   }
-  // The spawn roles are defined, as in the repository, without a file that would show up among the written ones; a definition a spec seeds supplies the tier.
   const AGENTS = "/repo/.claude/agents";
   const listed = memory.readdir.bind(memory);
   memory.readdir = async (path) =>

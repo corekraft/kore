@@ -9,14 +9,6 @@ import {
   footprintMeasurementDefaults,
 } from "./footprint-measurement.js";
 
-// Docs: infra/plans/2-implementation.md#step-7-bootstrap-registry-image-trust-controllers-and-crd-ownership
-// Live: needs a converged local k3d platform with nothing else driving load.
-// Read-only: `docker stats`, `docker info`, `kubectl get pods`, and swap from
-// `sysctl vm.swapusage` on macOS or `/proc/meminfo` on Linux; it changes no
-// resource. Prints one run as JSON, verdict included; the person
-// recording the Now baseline repeats it and takes the mean of the run medians
-// (footprintBaseline). Run with KORE_RUN_LIVE=1 (`npm run test:live:footprint`).
-
 const live = {
   concurrency: false,
   skip:

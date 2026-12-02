@@ -1,4 +1,3 @@
-// ADR: 0133
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "vitest";
@@ -8,10 +7,6 @@ import {
   withAbsoluteChart,
   withGatewayFlagsOff,
 } from "../../src/testing/index.js";
-
-// With platform-shared-gateway on, the shared Gateway admits routes only from
-// namespaces carrying the platform-owned label, and the platform's own
-// namespace carries it. With the flag off, allowed routes are unchanged.
 
 const label = "platform.kore.dev/shared-gateway";
 
@@ -38,7 +33,6 @@ function withSharedGateway(repository: Repository, on: boolean): Repository {
       features: {
         ...repository.environment.features,
         "platform-shared-gateway": on,
-        // ADR 0132: the deprecated alias listener is served only while platform-dns is on, and withGatewayFlagsOff pins it off, so these renders state it on.
         "platform-dns": true,
       },
     },
@@ -58,7 +52,6 @@ test("with platform-shared-gateway off the HTTPS listeners admit routes from eve
       false,
     ),
   );
-  // The domain listener admits every namespace; the deprecated alias listener is removed (ADR 0176).
   assert.equal(output.match(admitAll)?.length, 1);
   assert.doesNotMatch(output, admitLabelled);
 });
@@ -77,7 +70,6 @@ test("with platform-shared-gateway on every HTTPS listener admits routes only fr
   const output = render(
     withSharedGateway(withGatewayFlagsOff(await loadRepository("local")), true),
   );
-  // The domain, the organization wildcard and Keycloak's listeners each admit only labelled namespaces.
   assert.equal(output.match(admitLabelled)?.length, 3);
   assert.doesNotMatch(output, admitAll);
 });

@@ -5,7 +5,6 @@ import type { LedgerEvent } from "./schema.js";
 const T0 = Date.parse("2026-01-02T03:00:00.000Z");
 const at = (minutes: number) => T0 + minutes * 60_000;
 
-/** A ledger event on a pane, at a minute after T0. */
 function event(
   minutes: number,
   kind: LedgerEvent["kind"],

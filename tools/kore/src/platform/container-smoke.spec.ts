@@ -36,7 +36,6 @@ test("ordinary startup logs pass, including words that merely contain fatal", ()
   assert.deepEqual(classifySmokeLogs(logs), []);
 });
 
-/** A Deployment with one container; overrides replace any container field. */
 function deployment(
   container: Record<string, unknown> = {},
   volumes: unknown[] = [
@@ -71,7 +70,6 @@ test("a container becomes a read-only docker run by digest with its rendered env
   assert.equal(target!.skip, undefined);
   const args = dockerRunArgs(target!, "kore-smoke-1");
   assert.deepEqual(args.slice(0, 4), ["run", "-d", "--name", "kore-smoke-1"]);
-  // A crashed container must keep its logs for the caller to read.
   assert.ok(!args.includes("--rm"));
   assert.ok(args.includes("--read-only"));
   assert.ok(args.includes("REGISTRY_HTTP_ADDR=:5000"));

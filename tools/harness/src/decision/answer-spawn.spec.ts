@@ -11,12 +11,6 @@ import { labelOf, readingOf, spawnOf } from "./answer-reading.js";
 import { liftOf, resumeOf } from "./answer-hold.js";
 import type { DecisionBrief } from "./brief.js";
 
-// decideAnswer's spawn branch (#2259, slice 3): a free-text reply with the reading rules on and no reading after it
-// starts one researcher, through spawnOf, and a reply with a reading after it starts none. On a paused decision the
-// spawn carries the pause's lift. With decision-two-way-check off the reply is not handled yet, as on main. Every
-// sibling is mocked: spawnOf builds the spawn and is asserted on here, and its shape is answer-reading-spawn.spec.ts's.
-
-// The option readers reach this spec through answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
 vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
@@ -29,7 +23,6 @@ vi.mock("../sender/index.js", () => ({
   readSender: vi.fn(),
   signedBody: vi.fn(),
 }));
-// REPLY_LABELS stays real: the not-handled message names the reply class with it.
 vi.mock("./answer-reading.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./answer-reading.js")>()),
   labelOf: vi.fn(),

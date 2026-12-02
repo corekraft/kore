@@ -1,12 +1,6 @@
-// `harness hook record session-start`, ported from the record.mjs cases in
-// .claude/hooks/ledger.test.mjs.
-// Plan: infra/plans/8-harness-measurement.md#step-3-stage-event-ledger
-
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import { ledgerEvents, testHarness } from "../../src/testing/index.js";
-
-/** The ledger's events from a fake file map, one JSON object per line. */
 
 async function record(payload: unknown, env: Record<string, string> = {}) {
   const h = testHarness({ env: { KORE_ROOT: "/repo", ...env } });

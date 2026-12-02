@@ -1,38 +1,23 @@
 import type { Runner } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
 
-// ADR: 0167
-// ADR: 0168
-
-/** The OpenBao StatefulSet the openbao component declares; its single pod is openbao-0. */
 const RESOURCE = "statefulset/openbao";
 const POD = "openbao-0";
 const CONTAINER = "openbao";
-/** Where self-initialization enables the file audit device (the vps openbao values). */
 const AUDIT_FILE = "/openbao/audit/audit.log";
-/** The pod is not there, not started or not accepting exec yet: wait for it. */
 const NOT_RUNNING =
   /not found|container not found|is not running|ContainerCreating|PodInitializing|cannot exec in a stopped container|unable to upgrade connection/i;
 
-/** What the check reads from: the runner and the kubectl scope of the component. */
 export interface OpenbaoContext {
   runner: Runner;
   base: string[];
 }
 
-/** A readiness check: the condition it proves and a bounded evaluation. */
 export interface OpenbaoCheck {
   condition: string;
   run: (timeout: string) => Promise<void>;
 }
 
-/**
- * Proves the OpenBao pod is initialised, unsealed and has its audit device, and
- * fails closed otherwise. The chart's own pod probe only passes or
- * fails on the seal state: it names no cause and never reads the audit device. Each failure names its own cause (uninitialised,
- * sealed, no audit device) so a person never reads a bare timeout. Undefined for
- * any other resource.
- */
 export function openbaoCheck(
   context: OpenbaoContext,
   resource: string,
@@ -46,7 +31,6 @@ export function openbaoCheck(
   };
 }
 
-/** Runs a shell command in the openbao container of openbao-0 and returns its output. */
 async function inPod(
   { runner, base }: OpenbaoContext,
   command: string,
@@ -69,11 +53,6 @@ async function inPod(
   return result.stdout.trim();
 }
 
-/**
- * The seal and initialisation state from `bao status -format=json`, which prints
- * its JSON even when it exits 2 for a sealed server, so the exit code is ignored
- * and an unreadable answer is the failure. Undefined when the answer lacks either field.
- */
 function parseStatus(
   output: string,
 ): { initialized: boolean; sealed: boolean } | undefined {
@@ -113,7 +92,6 @@ async function notReadyReason(
   if (status === undefined) {
     return `OpenBao did not answer with its status (bao status printed ${output === "" ? "nothing" : "something that is not its JSON status"}); the server is not listening yet, or its configuration did not load: read \`kubectl logs ${POD}\``;
   }
-  // Uninitialised comes first: an uninitialised OpenBao reports sealed too.
   if (!status.initialized) {
     return `OpenBao is uninitialised: self-initialization has not run, so there is no audit device and no way in. The initialize block of the server configuration runs once on the first start; read \`kubectl logs ${POD}\` for its error. Nothing here initialises it by hand`;
   }

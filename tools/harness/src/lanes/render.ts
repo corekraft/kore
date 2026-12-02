@@ -1,7 +1,3 @@
-// The one-line text form of a planned bd write: what `lanes sync --dry-run`
-// prints and what a failed write names. Pure, so the dry run and the applied
-// run print the same lines.
-
 import type { BdWrite } from "./plan.js";
 
 export function describeWrite(write: BdWrite): string {

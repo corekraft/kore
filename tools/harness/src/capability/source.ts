@@ -1,6 +1,3 @@
-// The production evidence source: gh for each issue and pull request, the flag manifest for declared flags, the ledger for activations, and the idea records for a live run in vps. Each call reads and none writes (ADR 0193, ADR 0188, #2281).
-// ADR: 0193
-
 import {
   FLAG_MANIFEST,
   FlagError,
@@ -21,7 +18,6 @@ import type { EvidenceSource, IssueRecord } from "./gather.js";
 
 const ISSUE_FIELDS = "state,stateReason,labels,closedByPullRequestsReferences";
 
-/** What the source reads from, each one injected. */
 export interface SourceInput {
   runner: Runner;
   fs: FileSystem;
@@ -42,7 +38,6 @@ const textOf = (value: unknown): string | undefined =>
 const numberOf = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isSafeInteger(value) ? value : undefined;
 
-/** A `gh` call's JSON object, or a named error saying which call failed and what to check. */
 async function ghJson(
   runner: Runner,
   root: string,
@@ -65,7 +60,6 @@ async function ghJson(
   }
 }
 
-/** An issue's record from gh's view of it. */
 function issueOf(value: Record<string, unknown>): IssueRecord {
   const labels = Array.isArray(value["labels"]) ? value["labels"] : [];
   const pulls = Array.isArray(value["closedByPullRequestsReferences"])
@@ -85,7 +79,6 @@ function issueOf(value: Record<string, unknown>): IssueRecord {
   };
 }
 
-/** The evidence source over gh, the tree, the ledger and the idea records. */
 export function evidenceSource(input: SourceInput): EvidenceSource {
   const { runner, root, tree, ledger, fs, clock } = input;
   return {

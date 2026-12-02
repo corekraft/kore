@@ -15,14 +15,6 @@ import {
   suborgOn,
 } from "./suborg-render-support.js";
 
-// Issue 1555 (ADR 0167): with suborg-tenancy and suborg-secret-store on, the Organization
-// composition makes one External Secrets ClusterSecretStore per suborg, named suborg-<name>,
-// that admits only the suborg's own namespace and reads only its own source namespace,
-// kore-suborg-<name>, which is composed beside it. The shared platform-secrets store is not
-// touched. Crossplane needs cluster-wide access to ClusterSecretStores to compose them, which
-// the chart grants through a ClusterRole and a ClusterRoleBinding. Off, the render is
-// byte-identical to main.
-
 const storeOn: string[] = [
   ...suborgOn(false),
   "--set",
@@ -31,7 +23,6 @@ const storeOn: string[] = [
 
 const grantName = "crossplane-suborg-secret-stores";
 
-/** The Organization composition's secret-store step, rendered for a suborg. */
 async function suborgSecretStore(
   resource: Record<string, unknown> = suborg,
 ): Promise<string> {
@@ -42,21 +33,18 @@ async function suborgSecretStore(
   return renderStep(step, resource);
 }
 
-/** The documents of a kind in a rendered step or render. */
 function ofKindAll(rendered: string, kind: string): string[] {
   return documents(rendered).filter((document) =>
     new RegExp(`^kind: ${kind}$`, "m").test(document),
   );
 }
 
-/** The documents of a kind in a render that carry the secret-store grant's name. */
 function grantsOfKind(rendered: string, kind: string): string[] {
   return ofKindAll(rendered, kind).filter((document) =>
     new RegExp(`^  name: ${grantName}$`, "m").test(document),
   );
 }
 
-/** Asserts a render holds none of the four secret-store grant documents. */
 function assertNoGrant(rendered: string): void {
   for (const kind of [
     "Role",

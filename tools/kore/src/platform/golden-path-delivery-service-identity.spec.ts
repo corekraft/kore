@@ -1,4 +1,3 @@
-// Context: issue #1551. The golden-path-service-identity flag decides whether the sync sets serviceIdentity on each workload.
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {

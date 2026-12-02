@@ -26,17 +26,6 @@ import {
 import { countRound, loadArgs } from "./route-load.js";
 import { goldenPathRouteSet } from "./golden-path-routes.js";
 
-// ADR: 0153
-//
-// The cluster half of the in-place k3s restart drill, used by
-// golden-path-k3s-restart.live.spec.ts: the restart over SSH, the API server's
-// return, the ready-replica samples, the pod and node reads and the probe loop.
-// The rules it applies are in golden-path-k3s-restart-support.ts.
-
-/**
- * The kore-vps host, reached by Tailscale SSH as the README documents
- * (infra/hosts/vps/README.md). The restart names the host; no current context is used.
- */
 export const k3sHost = "debian@kore-vps";
 
 const tenth = (value: number): number => Math.round(value * 10) / 10;
@@ -71,10 +60,6 @@ const deploymentArgs = (target: Target): string[] => [
   "json",
 ];
 
-/**
- * The stdout of a kubectl read, or undefined when the API server did not answer it.
- * Only the failed or hung command is caught; any other error is a bug and is rethrown.
- */
 async function answeredStdout(
   c: RolloutContext,
   namespace: string | undefined,
@@ -99,7 +84,6 @@ async function readDeployment(
   return deploymentOf(JSON.parse(stdout) as DeploymentDocument);
 }
 
-/** One Deployment's read, or undefined when the API server did not answer it. */
 async function readDeploymentIfAnswered(
   c: RolloutContext,
   target: Target,
@@ -114,7 +98,6 @@ async function readDeploymentIfAnswered(
     : deploymentOf(JSON.parse(stdout) as DeploymentDocument);
 }
 
-/** The ready replicas of each target, keyed by `<namespace>/<name>`; one unanswered read fails the whole reading. */
 export async function readReady(
   c: RolloutContext,
   targets: Target[],
@@ -127,7 +110,6 @@ export async function readReady(
   return ready;
 }
 
-/** The ready replicas of each target, or undefined when the API server did not answer one of them. */
 async function readReadyIfAnswered(
   c: RolloutContext,
   targets: Target[],
@@ -143,7 +125,6 @@ async function readReadyIfAnswered(
   return ready;
 }
 
-/** Whether every target is settled now. An unanswered read counts as not settled yet. */
 async function allSettled(
   c: RolloutContext,
   targets: Target[],
@@ -157,7 +138,6 @@ async function allSettled(
   return true;
 }
 
-/** Whether the API server answers its readiness endpoint, so reads can resume. */
 async function apiAnswers(c: RolloutContext): Promise<boolean> {
   const stdout = await answeredStdout(c, undefined, [
     "get",
@@ -167,7 +147,6 @@ async function apiAnswers(c: RolloutContext): Promise<boolean> {
   return stdout !== undefined;
 }
 
-/** The pods of the service and the shared Gateway's namespaces, read as the pod checks need them. */
 export async function readPods(c: RolloutContext): Promise<PodState[]> {
   const pods: PodState[] = [];
   for (const namespace of [c.namespace, c.gateway.namespace]) {
@@ -182,7 +161,6 @@ export async function readPods(c: RolloutContext): Promise<PodState[]> {
   return pods;
 }
 
-/** The cluster's nodes, read as the node check needs them. */
 export async function readNodes(c: RolloutContext): Promise<NodeState[]> {
   const { stdout } = await kubectl(c, undefined, [
     "get",
@@ -193,10 +171,6 @@ export async function readNodes(c: RolloutContext): Promise<NodeState[]> {
   return nodesOf(JSON.parse(stdout) as NodeListDocument);
 }
 
-/**
- * Restarts k3s in place over SSH. Names the host and the unit, and says what to
- * check when the SSH link or the account's sudo fails, so the failure is actionable.
- */
 export async function restartK3s(runner: Runner): Promise<void> {
   try {
     await runner.run(
@@ -222,10 +196,6 @@ export async function restartK3s(runner: Runner): Promise<void> {
   }
 }
 
-/**
- * Samples the targets' ready replicas each interval until `running` turns false.
- * A reading the API server does not answer is recorded as unanswered, not as a dip.
- */
 export async function sampleUntil(
   c: RolloutContext,
   targets: Target[],
@@ -245,7 +215,6 @@ export async function sampleUntil(
   }
 }
 
-/** Repeats the golden-path rounds through the shared Gateway until `running` turns false or one request fails. */
 export async function probeUntil(
   c: RolloutContext,
   probe: Probe,
@@ -274,14 +243,12 @@ export async function probeUntil(
   }
 }
 
-/** Throws the probe's first failure, if it has one, before anything else is done. */
 export function refuseOnFailure(probe: Probe, before: string): void {
   if (probe.failure !== undefined) {
     throw new Error(`a request failed ${before}: ${reason(probe.failure)}`);
   }
 }
 
-/** The first full round must answer before the restart is sent; a failure or the warm-up budget ends the wait. */
 export async function warmUp(probe: Probe): Promise<void> {
   const round =
     goldenPathRouteSet.routes.length * rolloutDrill.requestsPerRoute;
@@ -299,11 +266,6 @@ export async function warmUp(probe: Probe): Promise<void> {
   }
 }
 
-/**
- * Restarts k3s, waits for the API server to answer, then for every target to
- * settle, and holds the probe for a while after that. Returns the seconds from the
- * restart until the API server answered. A probe failure ends the wait by name.
- */
 export async function restartAndSettle(
   c: RolloutContext,
   targets: Target[],

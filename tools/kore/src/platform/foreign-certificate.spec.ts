@@ -1,4 +1,3 @@
-// ADR: 0157
 import { expect, test, vi, beforeEach } from "vitest";
 import {
   foreignCertificateFailure,
@@ -8,14 +7,11 @@ import {
 import type { Component, Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// The name derivation belongs to config (foreign-certificates.spec.ts). Here it is stood in
-// for by the rule it states, so this spec needs no hash.
 vi.mock("../config/index.js", () => ({
   foreignCertificateName: (host: string): string =>
     `foreign-${host.replaceAll(".", "-")}`,
 }));
 
-// The domains below are the documentation values example.net and example.org, never real ones.
 const repository = (
   foreignNames: string[],
 ): Pick<Repository, "foreignNames"> => ({ foreignNames });

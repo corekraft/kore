@@ -12,7 +12,6 @@ import type { CommandContext } from "../runtime/index.js";
 
 const KIND = "harness-change-reverted";
 
-/** Prepares the revert of a refuted idea's change; every other outcome, and a flag that is off, prepares nothing. */
 export async function prepareRevertFor(
   { deps }: CommandContext,
   ledger: Ledger,

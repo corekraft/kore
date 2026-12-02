@@ -1,6 +1,3 @@
-// The context hook's reads of real state: session transcripts and journals.
-// Docs: infra/plans/4-knowledge.md#step-4-upward-context
-
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -46,7 +43,7 @@ describe("harness hook context, session and journal state", () => {
   });
 
   it("sessions from the day of the last retrospective count toward the next one, with no gap", async () => {
-    const today = new Date().toLocaleDateString("sv"); // local YYYY-MM-DD
+    const today = new Date().toLocaleDateString("sv");
     const root = repository({
       "AGENTS.md": agents,
       "infra/plans/3-agent-harness.md": `${plan}\nLast retrospective: ${today}\n`,

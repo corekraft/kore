@@ -1,6 +1,3 @@
-// Rewrites the status token of each named capability in a CAPABILITIES.md's front matter, and nothing else. The flow list is walked token by token, so a key named status inside another map, the rest of the front matter and the body are never touched (ADR 0193, #2281).
-// ADR: 0193
-
 import type { CapabilityStatus } from "../kb/index.js";
 
 type Kind = "open" | "close" | "colon" | "comma" | "value";
@@ -19,7 +16,6 @@ interface Replacement {
   text: string;
 }
 
-/** A map or list being walked: a map records its top-level values by key, and a capability map is one directly inside the capabilities list. */
 interface Frame {
   kind: "list" | "map";
   capability: boolean;
@@ -39,7 +35,6 @@ const PUNCTUATION: Record<string, Kind> = {
 
 const SPACE = /\s/;
 
-/** The tokens of a flow value from `from`: punctuation, quoted strings and bare scalars. */
 function tokenize(text: string, from: number): Token[] {
   const tokens: Token[] = [];
   let at = from;
@@ -93,7 +88,6 @@ function tokenize(text: string, from: number): Token[] {
   return tokens;
 }
 
-/** A scalar's value: its text without the quotes of a quoted string. */
 function valueOf(token: Token): string {
   if (!token.quoted) {
     return token.text;
@@ -106,7 +100,6 @@ function valueOf(token: Token): string {
   }
 }
 
-/** The offset just after `capabilities:` in the front matter, or -1 when there is none. */
 function listStart(text: string): number {
   const lines = text.split("\n");
   if (lines[0] !== "---") {
@@ -125,7 +118,6 @@ function listStart(text: string): number {
   return -1;
 }
 
-/** The status token of a capability map, replaced when its id is named; the same quoting, a new rung. */
 function replacementFor(
   frame: Frame,
   statuses: ReadonlyMap<string, CapabilityStatus>,
@@ -143,7 +135,6 @@ function replacementFor(
   };
 }
 
-/** Pushes a new frame; a map directly inside the capabilities list is a capability. */
 function open(stack: Frame[], token: Token, capability: boolean): void {
   stack.push({
     kind: token.text === "{" ? "map" : "list",
@@ -154,7 +145,6 @@ function open(stack: Frame[], token: Token, capability: boolean): void {
   });
 }
 
-/** One token inside a map: its keys, colons, values and commas, in that order; a nested container is walked as its own frame. */
 function feedMap(map: Frame, token: Token, stack: Frame[]): void {
   if (map.state === "key" && token.kind === "value") {
     map.key = valueOf(token);
@@ -172,7 +162,6 @@ function feedMap(map: Frame, token: Token, stack: Frame[]): void {
   }
 }
 
-/** Every replacement the walk finds in the capabilities list, in text order. */
 function replacementsOf(
   tokens: readonly Token[],
   statuses: ReadonlyMap<string, CapabilityStatus>,
@@ -209,7 +198,6 @@ function replacementsOf(
   return found;
 }
 
-/** The text with each named capability's status token replaced; every other byte is kept. */
 export function rewriteStatuses(
   text: string,
   statuses: ReadonlyMap<string, CapabilityStatus>,

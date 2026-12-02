@@ -1,7 +1,3 @@
-// The session-hook barrel as a unit: it exposes exactly the three hooks that run
-// around a session, each one the command its own module defines. The three
-// modules are mocked, so no hook is built or run here.
-
 import { describe, expect, it, vi } from "vitest";
 import * as session from "./session-hooks.js";
 import * as contextCommand from "./context-command.js";

@@ -1,7 +1,3 @@
-// The writer token budget (idea 0088): a writer past the handoff point is stopped with a
-// handoff. The transcript reader, the local flag and the block helper are mocked (ADR 0098);
-// the audit mode is in writer-budget-audit.spec.ts.
-
 import { tmpdir } from "node:os";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readTokens } from "./feedback-tokens.js";
@@ -26,7 +22,6 @@ vi.mock("./feedback-tokens.js", () => ({ readTokens: vi.fn() }));
 vi.mock("./guard-local-flag.js", () => ({ localFlagOn: vi.fn() }));
 vi.mock("./guard-verdict.js", () => ({ block: vi.fn() }));
 
-/** What the mocked block helper builds, so a stop is the budget's block and nothing else. */
 const BUDGET_BLOCK: Hit = {
   action: "block",
   rule: BUDGET_RULE,
@@ -35,7 +30,6 @@ const BUDGET_BLOCK: Hit = {
 
 const ROOT = "/repo";
 
-/** The transcript reads a writer at `tokens` cumulative tokens. */
 const atTokens = (tokens: number) =>
   vi.mocked(readTokens).mockResolvedValue({ total: tokens, grew: true });
 

@@ -4,7 +4,6 @@ import { T0, at } from "../src/testing/index.js";
 
 const ASOF = new Date(T0 + 1_000_000_000);
 
-// Tokens by stage (#831): each session's cumulative reading, by the role its agent names.
 const STAGE_EVENTS = [
   at(0, "token.usage", { session: "w", agent: "flow-writer", tokens: 100 }),
   at(1200, "token.usage", { session: "w", agent: "flow-writer", tokens: 400 }),
@@ -15,7 +14,6 @@ const STAGE_EVENTS = [
   at(1700, "pr.merged", { number: 12 }),
 ];
 
-// Window: 1000 s to 2000 s after T0. Lead time runs from each PR's opening.
 const WINDOW = {
   since: new Date(T0 + 1000 * 1000),
   until: new Date(T0 + 2000 * 1000),
@@ -205,7 +203,6 @@ describe("flow report tokens by stage (#831)", () => {
   });
 });
 
-// Writer cost (#868): each writer's tokens, weighted by its launch tier's price.
 const WRITER_EVENTS = [
   at(1100, "session.launch", {
     agent: "flow-writer",

@@ -1,9 +1,3 @@
-// The commit hook's test runs start without any GIT_* variable (#368). A commit
-// made in a linked worktree exports the real repository's git variables, and a
-// fixture's git inherits them and writes that repository's config. This runs the
-// real test-lock.mjs with those variables set, in a throwaway repository and a
-// temporary lock directory, and reads what its child sees.
-
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,7 +9,6 @@ import { cleanGitEnv } from "../src/testing/index.js";
 const TEST_LOCK = fileURLToPath(
   new URL("../../kore/.husky/test-lock.mjs", import.meta.url),
 );
-/** What the child prints: its GIT_* keys and its PATH. */
 const CHILD = `process.stdout.write(JSON.stringify({ keys: Object.keys(process.env).filter((k) => k.startsWith("GIT_")), path: process.env.PATH ?? null }));`;
 
 let repo = "";
@@ -31,7 +24,6 @@ afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });
 });
 
-/** The variables a commit hook exports for the real repository, pointed at the throwaway one. */
 function hookVariables(): Record<string, string> {
   const git = join(repo, ".git");
   return {

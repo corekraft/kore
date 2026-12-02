@@ -1,5 +1,3 @@
-// Fixtures shared by the flow report unit spec. A support file is not a unit,
-// so it needs no spec of its own (ADR 0098).
 import { vi } from "vitest";
 import {
   emptyLeadTimePerMergedChange,
@@ -22,7 +20,6 @@ import { openLedger } from "./ledger-commands.js";
 export const NOW = new Date("2026-01-02T03:04:05Z");
 const ROOT = "/repo";
 
-/** A command context with captured output, a fixed clock, and no config file in the checkout. */
 export function contextOf(
   options: Record<string, string | boolean> = {},
   json = false,
@@ -46,16 +43,13 @@ export function contextOf(
   return { context, stdout, stderr, root, exists, readFile };
 }
 
-/** Makes the mocked ledger open with these events and this many skipped lines. */
 export function ledgerOf(events: unknown[] = [], skipped = 0) {
-  // The cast stands in for the ledger's file handling; the report reads only `list`.
   const ledger = {
     list: vi.fn().mockResolvedValue({ events, skipped }),
   } as unknown as Ledger;
   vi.mocked(openLedger).mockResolvedValue({ ledger });
 }
 
-/** Send-backs by category with none sent back, for one scope of the report. */
 const emptyCategories: CategoryCounts = {
   byCategory: {
     declaration: 0,
@@ -78,19 +72,16 @@ const emptyCategories: CategoryCounts = {
   otherOverThreshold: false,
 };
 
-/** Send-backs by category for both scopes of the report, with none sent back. */
 const emptyCategoryReport = {
   perPrHead: emptyCategories,
   perMergedChange: emptyCategories,
 };
 
-/** The send-backs per writer tier with no tier and no merged change in the range. */
 const EMPTY_SEND_BACK_TIERS: SendBackTiers = {
   tiers: {},
   unlinked: { mergedChanges: 0, sendBacks: emptyCategories },
 };
 
-/** Review misses with no review in the range, so neither figure is read. */
 const NO_REVIEWS = {
   trailingDays: 7,
   reviews: 0,
@@ -105,7 +96,6 @@ const NO_REVIEWS = {
   resample: { count: 0, found: 0, share: null },
 };
 
-/** Tokens per merged change with no merged change in either span, so neither figure is read. */
 const emptyTokensPerMergedChange = {
   trailingDays: 7,
   minMergedChanges: 5,
@@ -117,14 +107,12 @@ const emptyTokensPerMergedChange = {
   },
 };
 
-/** A per-idea rework metric with too little history to compare. */
 const INSUFFICIENT_REWORK = {
   status: "insufficient history",
   closedIdeas: 1,
   needed: 6,
 };
 
-/** A report with nothing in it, so each human line is the one the report prints; the cast stands in for the fields these tests never read. */
 export function emptyReport(overrides: Partial<Record<string, unknown>> = {}) {
   return {
     asOf: "2026-01-02T03:04:05Z",
@@ -191,7 +179,6 @@ export function emptyReport(overrides: Partial<Record<string, unknown>> = {}) {
   } as unknown as FlowReport;
 }
 
-/** Host pressure at two session counts: one with figures above their baseline, one with too little history. */
 const POPULATED_HOST = {
   trailingDays: 7,
   samples: 5,
@@ -249,7 +236,6 @@ const POPULATED_HOST = {
   ],
 } as const;
 
-/** Review misses with reviews in the range and a trailing average, for the populated fixture. */
 const POPULATED_REVIEWS = {
   trailingDays: 7,
   reviews: 4,
@@ -264,7 +250,6 @@ const POPULATED_REVIEWS = {
   resample: { count: 3, found: 1, share: 0.3333 },
 };
 
-/** The fixture for a report with every optional section filled in. */
 export function populatedReport() {
   return emptyReport({
     scope: { since: "2026-01-01", until: "2026-02-01", ideas: ["#12"] },

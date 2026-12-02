@@ -8,7 +8,6 @@ vi.mock("node:path");
 
 const ROOT = "/repo";
 
-/** A repository with the named environments (plus a `common` directory with none). */
 function repositoryWith(...names: string[]): void {
   const files = new Set([
     `${ROOT}/infra/catalog/components.yaml`,

@@ -21,10 +21,8 @@ import {
 export type Lane = "product" | "harness";
 export type Horizon = "next" | "then" | "none";
 
-/** A plain ticket in the frontier: the tick does not start it yet, but the queue lists it with its labels. */
 export type TicketItem = Extract<QueueItem, { kind: "ticket" }>;
 
-/** One place in the frontier: a send-back, an idea, or a plain ticket. */
 export type FrontierItem =
   | SendBackItem
   | {
@@ -52,7 +50,6 @@ export interface FrontierInput {
   ideas: readonly IdeaRecord[];
   openPrs: readonly OpenPr[];
   sendBacks: readonly LedgerEvent[];
-  /** Each ticket issue whose newest referring PR has merged, mapped to that PR (#1431). */
   mergedPrs?: ReadonlyMap<number, number>;
 }
 
@@ -76,7 +73,6 @@ const HORIZONS: readonly Horizon[] = ["next", "then", "none"];
 
 type Issued = Exclude<FrontierItem, SendBackItem>;
 
-/** Product before harness, then horizon:next, horizon:then, neither; then oldest, then lowest number. */
 function compareIssues(a: Issued, b: Issued): number {
   return (
     LANES.indexOf(a.lane) - LANES.indexOf(b.lane) ||
@@ -86,13 +82,6 @@ function compareIssues(a: Issued, b: Issued): number {
   );
 }
 
-/**
- * The deterministic frontier: pending send-backs first, oldest first; then every
- * open ready-for-agent issue that no exclusion rule keeps out, ordered product
- * before harness, horizon:next before horizon:then before neither, oldest first,
- * lowest number on a tie. Each excluded issue is listed once with its reason.
- * Same issues in, same frontier out, whatever order they arrive in.
- */
 export function buildFrontier(input: FrontierInput): Frontier {
   const ideas = new Map<number, IdeaRecord>();
   for (const record of input.ideas) {

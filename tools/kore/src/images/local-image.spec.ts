@@ -56,7 +56,6 @@ beforeEach(() => {
   vi.mocked(k3dImageImportArgs).mockReturnValue(["import"]);
   vi.mocked(localSignArgs).mockReturnValue(["sign"]);
   vi.mocked(newRunTag).mockReturnValue("kore-local-abc");
-  // Reuse is a flag, off here: every run builds. The reuse path has its own spec.
   vi.mocked(featureEnabled).mockReturnValue(false);
   vi.mocked(applicationPath).mockReturnValue("/repo/apps/reference");
   vi.mocked(requireK3d).mockReturnValue({

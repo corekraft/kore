@@ -2,7 +2,6 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Repository } from "./types.js";
 
-// ADR: 0059
 export const constraintsDir = "infra/policies/gatekeeper/constraints";
 export const promotionsDir = "infra/policies/gatekeeper/promotions";
 const actions = ["dryrun", "warn", "deny"] as const;
@@ -13,7 +12,6 @@ export interface AuditEvidence {
   totalViolations: number;
 }
 
-/** What `infra/policies/gatekeeper/promotions/<constraint>.json` holds. */
 export interface PromotionRecord {
   constraint: string;
   from: "dryrun";
@@ -21,11 +19,6 @@ export interface PromotionRecord {
   environments: Record<string, AuditEvidence>;
 }
 
-/**
- * The evidence a constraint's own audit status gives, from
- * `kubectl get <kind> <name> -o json`. Only the timestamp and the count are
- * kept, so violation messages never reach a committed record.
- */
 export function auditEvidence(
   constraint: Record<string, unknown>,
 ): AuditEvidence | undefined {
@@ -43,18 +36,10 @@ export interface AuditReport {
   name: string;
   action: string;
   evidence: AuditEvidence | undefined;
-  /** First violating resources as kind/[namespace/]name; messages are dropped. */
   sample: string[];
-  /** Set when the constraint enforces (deny/warn) and must be clean. */
   failure?: string;
 }
 
-/**
- * Evaluates one constraint's audit status. Enforcing constraints (deny, warn)
- * must have zero violations. A dryrun constraint is recorded as evidence with
- * its first violating resources and never fails, since the plan promotes
- * constraints one at a time.
- */
 export function evaluateAudit(
   constraint: Record<string, unknown>,
 ): AuditReport {
@@ -171,11 +156,6 @@ export function recordErrors(
   ];
 }
 
-/**
- * Every constraint starts in dryrun. One may enforce only through its own
- * promotion record with recent zero-violation audit evidence for the validated
- * environment, so promotion is per constraint and never a bulk flip.
- */
 export async function policyPromotionErrors(
   repository: Repository,
   now = new Date(),
@@ -192,7 +172,6 @@ export async function policyPromotionErrors(
         `policy promotion: ${constraintsDir}/${file} needs metadata name`,
       );
     } else if (action === undefined) {
-      // Gatekeeper would enforce deny with no audit stage, so the action must be explicit.
       errors.push(
         `policy promotion: ${constraintsDir}/${file} has no spec.enforcementAction; set enforcementAction to deny, warn or dryrun explicitly`,
       );

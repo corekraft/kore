@@ -19,8 +19,6 @@ import { migrationCarrier } from "./migration-carrier.js";
 import { plaintextFailures } from "./plaintext-scan.js";
 import { patternFailures, safetyTrailer } from "./safety-pattern.js";
 
-// The orchestration is the unit: every rule it calls is mocked, so these tests observe what it
-// passes to each rule and how it assembles the verdict and the statements (ADR 0098).
 vi.mock("./attestation.js");
 vi.mock("./candidate.js");
 vi.mock("./flag-expiry.js");

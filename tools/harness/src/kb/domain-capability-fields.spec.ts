@@ -1,6 +1,3 @@
-// Each field reader of a capability map: its value when the rule holds, and the message and fix it reports when it does not. The report callback is faked, so each reader is tested alone (ADR 0098).
-// ADR: 0193
-
 import { describe, expect, it, vi } from "vitest";
 import {
   decidedByOf,
@@ -13,7 +10,6 @@ import {
 } from "./domain-capability-fields.js";
 import type { Flow } from "./flow-value.js";
 
-/** A fake report callback: each message and fix the reader reports is recorded on it. */
 function reporter() {
   return { report: vi.fn<(message: string, fix: string) => void>() };
 }

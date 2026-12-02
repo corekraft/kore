@@ -8,11 +8,6 @@ import type { PostedVerdict, VerdictPorts } from "./verdict-ports.js";
 import { postOrResume } from "./verdict-rerun.js";
 import { parseVerdictInput, type VerdictInput } from "./verdict-input.js";
 
-// postVerdict with decision-two-way-check off (#2254) is main's post: it hands the verdict to postOnce, with an
-// event that names no digest, and never to postOrResume, so nothing reads the issue's comments or resumes. Both
-// posts are mocked, with the sender reader, the approval check, the verdict parser, the writer marker and the
-// digest, so each test asserts what postVerdict hands them (ADR 0098). postOnce's own post is in verdict-once.spec.ts.
-
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   carriesApproval: vi.fn(),

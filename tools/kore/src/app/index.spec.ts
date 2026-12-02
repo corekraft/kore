@@ -1,4 +1,3 @@
-// Docs: infra/plans/2-implementation.md#step-13-complete-lifecycle-orchestration
 import { expect, test, vi } from "vitest";
 import * as app from "./index.js";
 import { appDown, appStatus } from "./app.js";

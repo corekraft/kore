@@ -6,22 +6,13 @@ import type {
   TerminalErrorKind,
 } from "./port.js";
 
-// The stateful Terminals contract (plan 16, Step 2). Every backend runs it: the
-// fake in unit tests, and the real hc backend in the integration tier. It
-// asserts on the port's observable outcomes only, never on message text or ids.
-
-/** A backend under test, plus the two ways a test drives its programs. */
 export interface ContractSubject {
   terminals: Terminals;
-  /** A directory that exists, for a terminal to start in. */
   dir: string;
-  /** Prints text to a terminal's output, as its program would. The call returns once the text is there. */
   emit: (id: string, text: string) => void | Promise<void>;
-  /** Ends a terminal's program with an exit code, as the program exiting would. The call returns once it has ended. */
   finish: (id: string, exitCode: number) => void | Promise<void>;
 }
 
-/** A shell is the one program every backend runs, so the contract starts one for every terminal. */
 const PROGRAM = ["sh"];
 
 type Make = () => ContractSubject | Promise<ContractSubject>;
@@ -30,7 +21,6 @@ function isError(value: unknown): value is TerminalError {
   return typeof value === "object" && value !== null && "error" in value;
 }
 
-/** The result, or a failing test that names the error it was given instead. */
 export function ok<T>(result: T | TerminalError): T {
   if (isError(result)) {
     throw new Error(
@@ -44,7 +34,6 @@ function expectKind(result: unknown, kind: TerminalErrorKind): void {
   expect(result).toMatchObject({ error: { kind } });
 }
 
-/** A terminal without hc's turn counter, which a backend may omit; when present it is a count, never anything else. */
 function withoutTurn(terminal: Terminal): Omit<Terminal, "turn"> {
   const { turn, ...rest } = terminal;
   if (turn !== undefined) {
@@ -247,7 +236,6 @@ function labelsAndFilters(make: Make): void {
   });
 }
 
-/** The whole stateful contract: every backend runs it, each case on a fresh subject. */
 export function terminalContract(make: Make): void {
   describe("the Terminals contract", () => {
     describe("run, get and names", () => runsAndGets(make));

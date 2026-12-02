@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { Kind, LedgerEvent } from "../ledger/index.js";
 import { ideaSource, sourcedIdeas, sourceSplit } from "./ledger-source.js";
 
-/** An event at `ms` with the given source, pane and session; its id is its time. */
 function event(
   ms: number,
   kind: Kind,

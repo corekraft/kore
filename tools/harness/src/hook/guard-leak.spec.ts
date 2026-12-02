@@ -1,6 +1,3 @@
-// The platform-domain leak rule: which value the run-time variable names, and the warning a
-// write that names it raises. `warn` is mocked, as the other rule units do.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { domainLeak, platformDomainOf } from "./guard-leak.js";
 
@@ -9,7 +6,6 @@ import { warn, type Hit } from "./guard-verdict.js";
 
 vi.mock("./guard-verdict.js");
 
-// A reserved test domain stands in for the owner's bought name, which no spec ever writes.
 const DOMAIN = "platform.example.com";
 
 beforeEach(() => {

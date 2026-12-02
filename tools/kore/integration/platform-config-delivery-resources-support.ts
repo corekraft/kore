@@ -10,10 +10,6 @@ const platform = await localPlatform();
 
 const run = promisify(execFile);
 
-// The namespaced resources the argocd-owned components render, each as
-// <group>/<kind> (the core group is empty). A resource in neither this list nor
-// the AppProject's cluster whitelist fails the spec, so a new one is decided,
-// and a same-named kind from another API group is not mistaken for one of these.
 export const namespacedKinds = new Set([
   "apps/Deployment",
   "/ConfigMap",
@@ -26,9 +22,7 @@ export const namespacedKinds = new Set([
   "security.istio.io/PeerAuthentication",
   "config.gatekeeper.sh/Config",
   "agentgateway.dev/AgentgatewayParameters",
-  // The external Gateway's one platform-owned limits policy, rendered only with external-gateway-limits on (ADR 0160, issue 1674).
   "agentgateway.dev/AgentgatewayPolicy",
-  // The shared proxy's budget, rendered by platform-config only with gateway-proxy-defaults on (ADR 0154).
   "policy/PodDisruptionBudget",
 ]);
 
@@ -49,7 +43,6 @@ async function yamlFiles(dir: string): Promise<string[]> {
 export type Resource = {
   group: string;
   kind: string;
-  /** The `metadata.namespace` the manifest sets, when it sets one. */
   namespace?: string;
 };
 
@@ -71,7 +64,6 @@ export const resourcesOf = (text: string): Resource[] =>
       };
     });
 
-/** Every resource the named component renders, as Argo CD applies it: a chart with its environment values, a manifest directory as it stands. */
 export async function renderedResources(
   repository: Repository,
   name: string,
@@ -98,7 +90,6 @@ export async function renderedResources(
     "--namespace",
     component.namespace,
     ...values,
-    // The PostgreSQL API's chart takes no gateway value (ADR 0137), so it gets none.
     ...(name === "kore-postgresql-api"
       ? []
       : [

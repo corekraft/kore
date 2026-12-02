@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The ranking commands table is a map only: it names the ask and the record under their command words. Both command
-// modules are mocked, so this spec loads neither of them (ADR 0098).
 const fakes = vi.hoisted(() => ({
   ask: { name: "ranking-ask" },
   record: { name: "ranking-record" },

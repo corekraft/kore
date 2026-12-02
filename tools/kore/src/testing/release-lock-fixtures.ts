@@ -10,10 +10,6 @@ export const releaseSigner =
 
 const lockDirectories: string[] = [];
 
-/**
- * Writes an image lock like the one the release workflow emits and returns its
- * path relative to the repository root, as `appUp` takes it.
- */
 export async function writeReleaseLock(
   root: string,
   signer = releaseSigner,

@@ -1,8 +1,3 @@
-// The vps-limited flag audit (`harness flag audit --vps`). Every true vps flag
-// needs a live-run outcome, never an owner waiver (ADR 0147). Its mode is the
-// vps-flag-proof guardrail's: audit warns and exits zero, enforce fails (ADR 0080).
-// ADR: 0147
-
 import {
   FlagError,
   VPS_ENVIRONMENT,
@@ -14,10 +9,8 @@ import type { CommandContext } from "../runtime/index.js";
 
 const FAILED = 1;
 
-/** The guardrail rule that decides whether the vps audit fails. */
 export const VPS_PROOF_RULE = "vps-flag-proof";
 
-/** Runs the vps audit against the repository root `base`. */
 export async function auditVps(
   context: CommandContext,
   base: string,

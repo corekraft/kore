@@ -1,35 +1,23 @@
 import type { Runner } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
 
-// ADR: 0113
-
-/** The Backstage client the platform-backstage chart declares (ADR 0113, issue 1730). */
 const CLIENT = "client.openidclient.keycloak.m.crossplane.io/backstage";
 const NOT_FOUND = /NotFound|not found/i;
 const NOT_DECLARED =
   "client backstage does not exist in namespace backstage; the platform-backstage chart declares it while platform-portal is on";
-/** Prints `ready` only when the Ready condition is True, so the probe reads one token. */
 const READY_TEMPLATE =
   '{{range .status.conditions}}{{if and (eq .type "Ready") (eq .status "True")}}ready{{end}}{{end}}';
 
-/** What the check reads from: the runner and the kubectl scope of the component. */
 export interface ClientContext {
   runner: Runner;
   base: string[];
 }
 
-/** A readiness check: the condition it proves and a bounded evaluation. */
 export interface ClientCheck {
   condition: string;
   run: (timeout: string) => Promise<void>;
 }
 
-/**
- * Proves the Backstage client is Ready, which the Crossplane Keycloak provider
- * reports once the client exists in the platform realm. Each poll names the
- * reason it is not ready, so a missing realm or a missing Secret ends the wait
- * with that reason, not a bare timeout. Undefined for any other resource.
- */
 export function clientCheck(
   context: ClientContext,
   resource: string,
@@ -83,11 +71,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/**
- * The message of the Ready condition in a JSON Client, or undefined when it has
- * none. The reply is read as unknown and each field narrowed, so a reply of
- * another shape reads as having no Ready condition.
- */
 function readyMessage(json: string): string | undefined {
   const item: unknown = JSON.parse(json);
   const status = isRecord(item) ? item["status"] : undefined;

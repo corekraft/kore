@@ -1,16 +1,7 @@
 environment: vps
 gateway: { port: 443, certificateSecret: kore-local-tls }
-# The internal CA that local uses (ADR 0132): a self-signed root kore keeps in
-# the cluster, not an ACME issuer, because the cluster has no public ingress.
 issuer: { name: kore-local-ca }
 secrets: { sourceNamespace: external, storeName: platform-secrets }
-# The node port the external Gateway's Service is published on (ADR 0160,
-# issue 1633); the host's port table maps it to public 80. Read only while
-# external-gateway is on.
-# The external Gateway's limits (ADR 0160, issue 1674), read only while
-# external-gateway-limits is on: each a positive number the render refuses when
-# missing. The 1 MiB body cap fails closed with 413 and is fixed by the policy.
-# The numbers are proposals until the owner confirms them before activation.
 externalGateway:
   service: { nodePort: 30080 }
   limits:

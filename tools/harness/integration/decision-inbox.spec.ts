@@ -23,10 +23,6 @@ import {
   VERDICTS,
 } from "./decision-inbox-support.js";
 
-// The decision inbox end to end (plan 18, ADR 0191): the brief parser reads each decision issue,
-// the two-way check routes it, the unblock counter counts what it unblocks over graph's edges, and
-// the renderer lays the inbox out. Fixtures only; no GitHub, no cluster, no clock.
-
 const TODAY = "2026-11-29";
 
 interface Fixture {
@@ -57,7 +53,6 @@ function decision(
   };
 }
 
-/** A plain open ticket that waits on the given blockers; it carries no brief. */
 function ticket(
   issue: number,
   blockedBy: readonly number[],
@@ -112,7 +107,6 @@ const FIXTURES: readonly Fixture[] = [
     "2026-11-12T09:00:00Z",
     B906,
   ),
-  // A question with no reserved category has no form: the advisor decides it, so it is no brief.
   {
     issue: 907,
     state: "open",
@@ -137,9 +131,7 @@ const FIXTURES: readonly Fixture[] = [
   ticket(924, [905]),
   ticket(925, [905]),
   ticket(926, [925]),
-  // A shared-file link is not a dependency, so it never counts toward the unblock count.
   ticket(927, [904], ["edge:hot-file"]),
-  // A closed dependent is not waiting on anything, so it never counts either.
   ticket(928, [905], [], "closed"),
   ticket(930, [906]),
 ];
@@ -157,12 +149,6 @@ function toIssue(fixture: Fixture): IssueInput {
   };
 }
 
-/**
- * Runs the four pieces over the fixtures. A decision issue with no category heading is a
- * question with no brief (brief undefined). A brief that fails to parse is incomplete. Every
- * other open decision takes the route the check gives: two-way rows carry the default's date,
- * one-way rows carry the count of open issues that transitively wait on them.
- */
 function inboxOf(fixtures: readonly Fixture[]): {
   readonly items: InboxItem[];
   readonly outcomes: Map<number, Outcome>;

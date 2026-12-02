@@ -1,4 +1,3 @@
-// harness idea new and show for a harness idea with a guard metric (#2406).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FIELDS,
@@ -13,7 +12,6 @@ import { recordFixture } from "./idea-support.js";
 import { IdeaError, harnessHypothesis } from "./record.js";
 import { attachTier, tierFromFlags } from "./tier.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("../flow/index.js", () => ({
   flowMetricNames: vi.fn(() => ["m", "g"]),
 }));

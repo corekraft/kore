@@ -1,4 +1,3 @@
-// ADR: 0161
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Component, Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -36,7 +35,6 @@ const readSecret = [
   "name",
 ];
 
-/** A runner that answers the one kubectl read it is given with the reply, or throws it. */
 function runnerReplying(reply: string | Error) {
   const run = vi.fn<Run>(async () => {
     if (reply instanceof Error) {

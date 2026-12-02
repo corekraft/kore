@@ -3,7 +3,6 @@ import type { FlowReport } from "../flow/index.js";
 import { costWaitingLines } from "./flow-lines-cost-waiting.js";
 import { shareLines } from "./flow-lines-shares.js";
 
-// The shares of the ceiling have their own lines and spec; here they are one fake line.
 vi.mock("./flow-lines-shares.js", () => ({ shareLines: vi.fn(() => []) }));
 
 type Cost = FlowReport["costWaiting"];

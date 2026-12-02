@@ -1,5 +1,4 @@
 ---
-# Source: golden-path-workload/templates/workload.yaml
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -14,7 +13,6 @@ spec:
       app.kubernetes.io/name: auth-bff
 
 ---
-# Source: golden-path-workload/templates/workload.yaml
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -29,7 +27,6 @@ spec:
       app.kubernetes.io/name: auth-frontend
 
 ---
-# Source: golden-path-workload/templates/workload.yaml
 apiVersion: v1
 kind: Service
 metadata:
@@ -45,7 +42,6 @@ spec:
       targetPort: http
 
 ---
-# Source: golden-path-workload/templates/workload.yaml
 apiVersion: v1
 kind: Service
 metadata:
@@ -61,7 +57,6 @@ spec:
       targetPort: http
 
 ---
-# Source: golden-path-workload/templates/workload.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -116,7 +111,6 @@ spec:
               drop: [ALL]
 
 ---
-# Source: golden-path-workload/templates/workload.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:

@@ -21,7 +21,6 @@ const FLAG_ONLY = (flag: string, glob: string, quoted: string) =>
   `[guard:unquoted-glob] ${REASON(flag, glob)}Instead, quote it if it must stay literal: --${flag}='${quoted}'. No corrected command is offered.`;
 
 beforeEach(() => {
-  // The first line of the command is the checked text; the mock returns the whole command.
   vi.mocked(shellText).mockImplementation((command: string) => command);
 });
 

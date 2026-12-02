@@ -95,7 +95,6 @@ describe("NotifyLedger.record", () => {
   });
 });
 
-/** A ledger whose list honours the kind and idea filters, as the real one does. */
 function filteringLedger(events: Array<Record<string, unknown>>) {
   return {
     list: vi.fn(async (filter: { kind: string; idea?: string }) => ({

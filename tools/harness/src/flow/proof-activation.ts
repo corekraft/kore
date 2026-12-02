@@ -1,11 +1,7 @@
-// The proof-to-activation wait (plan 18, step 1): the spans from a recorded live outcome or a clearance for an environment to flag.activated for that flag there. Local and kore-vps are reported apart. Pure: the proofs, the events, the window and the as-of time come in; nothing is read from the ledger, the idea records or the clock. An activation is read by its label `<flag>@<environment>`, since flag.activated carries no environment field (the ruling on #2164).
 import type { LedgerEvent } from "../ledger/index.js";
 import { time } from "./github-waits.js";
 import type { Span } from "./intervals.js";
 
-/**
- * A proof a flag can be activated on: a recorded live outcome, or a clearance that `flag activate` accepts (ADR 0188). The caller reads these from the idea records; `at` is when the outcome or clearance was recorded.
- */
 export interface ProofStart {
   idea: string;
   flag: string;
@@ -13,37 +9,29 @@ export interface ProofStart {
   at: Date;
 }
 
-/** The spans one environment's proofs wait on activation there. */
 export interface EnvironmentProofWait {
   environment: string;
-  /** Spans that ended before the as-of time: the flag was activated in the environment. */
   resolved: Span[];
-  /** Spans still open at the as-of time; each runs to it. */
   open: Span[];
 }
 
 export interface ProofActivationWaits {
-  /** One group per environment that has a proof, sorted by environment name. */
   environments: EnvironmentProofWait[];
 }
 
-/** A point on one flag's timeline: a proof starts a span, an activation ends one. */
 interface Mark {
   at: number;
   starts: boolean;
 }
 
-/** The label that names a flag in an environment, as flag activate writes it on flag.activated. */
 const labelOf = (flag: string, environment: string): string =>
   `${flag}@${environment}`;
 
-/** Clips a span to start no earlier than the window; undefined when nothing of it is left. */
 function clipped(window: Span, from: number, to: number): Span | undefined {
   const start = Math.max(from, window[0]);
   return to > start ? [start, to] : undefined;
 }
 
-/** The marks of each label: its proofs, then its activations read from the events. */
 function marksByLabel(
   proofs: ProofStart[],
   events: LedgerEvent[],
@@ -71,9 +59,6 @@ function marksByLabel(
   return marks;
 }
 
-/**
- * The spans one label's marks make, read up to clipEnd. A span starts at a proof and ends at the first activation after it; a proof given while a span is open does not start another. An activation with no open span does nothing.
- */
 function spansOf(
   marks: Mark[],
   window: Span,
@@ -103,7 +88,6 @@ function spansOf(
   return { resolved, open: open === undefined ? [] : [open] };
 }
 
-/** One environment's group: the spans of each flag with a proof there, sorted by start. */
 function environmentWaits(
   environment: string,
   proofs: ProofStart[],
@@ -135,7 +119,6 @@ function environmentWaits(
   };
 }
 
-/** The proof-to-activation spans per environment, each clipped to the window; the open ones run to `asOf` or the window's end. */
 export function proofActivationWaits(
   proofs: ProofStart[],
   events: LedgerEvent[],

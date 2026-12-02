@@ -7,10 +7,6 @@ import type { Repository } from "./types.js";
 export const imagePolicyComponent = "kore-image-policy";
 
 const githubIssuer = "https://token.actions.githubusercontent.com";
-// The only identity allowed to sign for Kore: the release workflow of this
-// repository running on an exact release tag. Other workflows (checks, builds)
-// never sign. Anything else (branches, pull requests,
-// other repositories) is rejected, and so is every wildcard.
 const exactReleaseSubject =
   /^https:\/\/github\.com\/corekraft\/kore\/\.github\/workflows\/release\.yaml@refs\/tags\/v\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?$/;
 const forbidden = ["subjectRegExp", "issuerRegExp", "subjectRegexp"];
@@ -23,7 +19,6 @@ const isTrust = (value: unknown): value is Trust =>
 const isText = (value: unknown): value is string =>
   typeof value === "string" && value.trim() !== "";
 
-/** The keyless checks; `setting` names the trust value an error belongs to. */
 function keylessErrors(trust: Trust, setting = "image trust"): string[] {
   const subjects = Array.isArray(trust.subjects) ? trust.subjects : [];
   return [
@@ -49,7 +44,6 @@ function keylessErrors(trust: Trust, setting = "image trust"): string[] {
 
 function keyErrors(trust: Trust, repository: Repository): string[] {
   const ref = trust.keyRef as Record<string, unknown> | undefined;
-  // Policy Controller only reads key Secrets from its own namespace.
   const controllerNamespace = repository.catalog.components?.find(
     (c) => c.name === "policy-controller",
   )?.namespace;
@@ -94,7 +88,6 @@ function canonical(image: string): string {
     : `docker.io/${image.includes("/") ? image : `library/${image}`}`;
 }
 
-/** The glob the image-policy chart renders: the registry address and nothing else. */
 export function registryGlob(repository: Repository): string {
   return `${registryPlan(repository.environment).address}/**`;
 }
@@ -128,14 +121,6 @@ function parseableAddress(repository: Repository): boolean {
   }
 }
 
-/**
- * The kore-template-images policy has its own keyless authority, templates.trust
- * (issue 1884, ADR 0181), separate from the platform's trust: the templates are
- * signed keylessly by the release, so a platform on key trust (local) still
- * runs the template policy. With the flag on, a missing or invalid templates.trust
- * fails validation up front, naming the setting, instead of letting the policy's
- * readiness wait time out. With the flag off nothing is checked.
- */
 const templateSetting = "templates.trust";
 
 function templateTrustErrors(repository: Repository): string[] {
@@ -179,14 +164,8 @@ export function imageTrustErrors(repository: Repository): string[] {
   ];
 }
 
-/** The signer name `kore local up` records for images it signs with the local key. */
 export const localSigner = "local-kore-key";
 
-/**
- * The signers this environment's image policy admits: the local key for a key
- * authority, the exact release subjects for a keyless one. A managed
- * environment can only be keyless, so the local signer is never in its list.
- */
 export function trustedSigners(repository: Repository): string[] {
   const trust = repository.imageTrustValues?.trust as Trust | undefined;
   if (trust?.type === "key") {
@@ -238,11 +217,6 @@ function trustValueErrors(repository: Repository): string[] {
   ];
 }
 
-/**
- * Policy Controller's no-match behavior is one cluster-wide setting, so it is
- * derived from the same trust.mode that sets every policy's spec.mode: warn
- * while auditing, deny when enforcing. Anything unrecognised fails closed.
- */
 export function noMatchPolicy(repository: Repository): "warn" | "deny" {
   const trust = repository.imageTrustValues?.trust as Trust | undefined;
   return trust?.mode === "warn" ? "warn" : "deny";

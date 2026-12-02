@@ -11,8 +11,6 @@ import {
   registryTrustProblem,
 } from "../../src/images/index.js";
 
-// ADR: 0058
-
 const home = mkdtempSync(join(tmpdir(), "kore-registry-tls-"));
 afterAll(() => rmSync(home, { recursive: true, force: true }));
 
@@ -113,7 +111,6 @@ test("trust is reapplied identically on a second run so nothing is reissued", as
   expect(second.calls.map((c) => c.args)).toEqual(
     first.calls.map((c) => c.args),
   );
-  // Nothing in trust distribution creates or deletes a certificate resource.
   expect(JSON.stringify(first.calls)).not.toMatch(
     /delete|certificate\.cert-manager/,
   );

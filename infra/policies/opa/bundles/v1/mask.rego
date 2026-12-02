@@ -2,8 +2,6 @@ package system.log
 
 import rego.v1
 
-# OPA applies this masking policy to every decision log entry before export, so
-# credentials in the ext-authz request never reach logs or the Collector.
 _secret_headers := {"authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "x-auth-token"}
 
 mask contains path if {

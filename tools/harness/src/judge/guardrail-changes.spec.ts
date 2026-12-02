@@ -1,6 +1,3 @@
-// Which inventory changes of a PR need an activation: the inventory parser is mocked and
-// the two file sides come from a fake gh api.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GuardrailError,

@@ -1,6 +1,3 @@
-// Stale documents: plans and ADRs verified before a file they depend on changed.
-// Plan: infra/plans/5-self-maintenance.md#step-5-stale-documents
-
 import { ADR } from "./adr-pattern.js";
 import { MARKER, PLAN, type TreeDeps } from "./findings.js";
 import {
@@ -19,12 +16,10 @@ export interface StaleDocument {
   date: string;
 }
 
-/** The tree plus git history: the date (YYYY-MM-DD) of the newest commit that touched a file, or null when it has none. */
 export interface HistoryDeps extends TreeDeps {
   commitDate?(path: string): Promise<string | null>;
 }
 
-/** The files each plan or ADR links to, or that carry a marker pointing at it. */
 function dependenciesOf(deps: TreeDeps): Map<string, Set<string>> {
   const files = [...deps.files()].sort();
   const tracked = new Set(files);
@@ -63,7 +58,6 @@ function dependenciesOf(deps: TreeDeps): Map<string, Set<string>> {
   return dependencies;
 }
 
-/** The repository paths a document's prose links to. */
 function linkTargets(file: string, text: string): string[] {
   const targets: string[] = [];
   for (const { text: prose } of proseLines(text)) {
@@ -81,11 +75,6 @@ function linkTargets(file: string, text: string): string[] {
   return targets;
 }
 
-/**
- * Plans and ADRs whose `last-verified` date is older than the latest commit to
- * a file they link to, or to a file whose Docs/Plan/ADR marker points at them.
- * Without deps.commitDate nothing is stale.
- */
 export async function staleDocuments(
   deps: HistoryDeps,
 ): Promise<StaleDocument[]> {

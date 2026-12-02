@@ -6,17 +6,11 @@ import { lastReadings, planTerminals } from "./terminal-watch.js";
 export type ReconcileResult =
   { ok: true; recorded: number } | { ok: false; message: string };
 
-/** hc's message for an error: its message, with its hint in brackets when hc gives one. */
 function messageOf(error: TerminalError): string {
   const { message, hint } = error.error;
   return hint === undefined ? message : `${message} (${hint})`;
 }
 
-/**
- * Records a terminal event for each terminal whose reading differs from the last one the ledger holds (plan 16,
- * Step 4 (e)). It reads hc ls --all once, so a terminal that finished while the watch was down is recorded once,
- * with its final status last. It stops at the first record the ledger refuses.
- */
 export async function reconcileTerminals(deps: {
   ledger: Ledger;
   terminals: Terminals;

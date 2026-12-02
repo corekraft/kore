@@ -129,7 +129,6 @@ test("autoscaling without a cpu request is refused naming the value", async () =
 });
 
 test("the default render is byte-identical to the golden render taken before autoscaling existed", async () => {
-  // The golden holds the platform domain as a placeholder so it follows the overlay.
   const golden = (
     await readFile(join(await findRoot(), goldenPath), "utf8").catch(() => "")
   ).replaceAll("@PLATFORM_DOMAIN@", platform.domain);

@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { buildWorkGraph } from "./graph.js";
 import { issue, nodeOf } from "./graph-support.js";
 
-// The live tracker's #2115 (owner purchases) and the five tickets parked behind
-// it, as they stood on 2026-11-29. None carries a shape or a ## Files section yet.
 const owner = issue({
   number: 2115,
   labels: ["ready-for-human"],

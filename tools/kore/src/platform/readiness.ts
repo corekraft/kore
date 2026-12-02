@@ -23,13 +23,6 @@ import { WEBHOOK_CONFIGURATION, waitForWebhook } from "./readiness-webhook.js";
 
 const TLS_READY_TEMPLATE =
   '{{if and (eq .type "kubernetes.io/tls") (index .data "tls.crt") (index .data "tls.key")}}ready{{end}}';
-/**
- * Cluster-scoped kinds proven by conditions, waited for in order: CRDs are
- * Established, Crossplane Functions and Providers Installed then Healthy, and Sigstore Policy
- * Controller reports a ClusterImagePolicy Ready once its keys are inlined, an
- * aggregated APIService is Available once its backing Service answers, and a
- * cert-manager ClusterIssuer is Ready once its ACME account is registered.
- */
 const CONDITION_KINDS: readonly (readonly [string, string[]])[] = [
   ["crd/", ["Established"]],
   ["function.pkg.crossplane.io/", ["Installed", "Healthy"]],
@@ -45,29 +38,19 @@ const EXISTENCE_KINDS = [
   "clusterrole/",
   "clusterrolebinding/",
 ];
-/**
- * `kubectl rollout status` reports a Deployment scaled to zero as rolled out,
- * so a registry or verifier that is down on purpose or by accident would read
- * as ready. A Deployment is also required to have an available replica.
- */
 const AVAILABLE_TEMPLATE = "{{if .status.availableReplicas}}available{{end}}";
-/** Gatekeeper templates and constraints are proven by existing. */
 const GATEKEEPER_OBJECT =
   /^(constrainttemplate\.templates|[a-z0-9]+\.constraints)\.gatekeeper\.sh\//;
-/** Bound for each read-only check `kore status` evaluates. */
 const STATUS_TIMEOUT = "3s";
-/** The one longer bound after a 3s wait timed out on a loaded host (#119). */
 const STATUS_RETRY_TIMEOUT = "15s";
 
 interface Context {
   repository: Repository;
   runner: Runner;
   base: string[];
-  /** Capture command output instead of streaming it to the terminal. */
   capture: boolean;
 }
 
-/** A readiness check: the condition it proves and a bounded evaluation. */
 interface Check {
   condition: string;
   run: (timeout: string) => Promise<void>;
@@ -147,7 +130,6 @@ function webhookCheck(context: Context, resource: string): Check {
   };
 }
 
-/** Waits for the conditions in order, each as a kubectl wait with the component's bound. */
 function conditionsCheck(
   context: Context,
   resource: string,
@@ -306,7 +288,6 @@ async function runChecks(
   }
 }
 
-/** Blocks until every readiness resource and owned CRD of the component is ready. */
 export async function waitFor(
   repository: Repository,
   runner: Runner,
@@ -315,10 +296,6 @@ export async function waitFor(
   await runChecks(repository, runner, component, component.timeout, false);
 }
 
-/**
- * Evaluates the same readiness checks read-only with a short bound; returns the
- * first failure (naming resource and condition), or undefined when all pass.
- */
 export async function readinessFailure(
   repository: Repository,
   runner: Runner,

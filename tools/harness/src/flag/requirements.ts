@@ -1,17 +1,8 @@
 import type { FileSystem } from "../runtime/index.js";
 import { FlagError, type Overlay } from "./overlay.js";
 
-// ADR: 0148
-
-/** The flag manifest, JSON-compatible YAML, that declares each flag's requires (ADR 0148). */
 export const FLAG_MANIFEST = "infra/catalog/flags.yaml";
 
-/**
- * Refuses to turn a flag on unless the overlay declares it and every flag it
- * requires is on there, naming what is missing. A flag the overlay leaves out
- * counts as off. It writes nothing, so a refusal leaves the overlay unchanged
- * (ADR 0148).
- */
 export function assertMayTurnOn(
   overlay: Overlay,
   flag: string,
@@ -32,7 +23,6 @@ export function assertMayTurnOn(
   }
 }
 
-/** One manifest entry as the file holds it, before its fields are checked. */
 interface ManifestEntry {
   name?: unknown;
   requires?: unknown;
@@ -59,12 +49,6 @@ function entriesOf(text: string): ManifestEntry[] {
   return flags as ManifestEntry[];
 }
 
-/**
- * The flags a flag requires to be on first, read from the flag manifest. A flag
- * whose entry names no requires, or that the manifest does not declare, requires
- * none. A manifest that cannot be read or checked fails closed, so a broken
- * manifest never reads as requiring nothing (ADR 0148).
- */
 export async function flagRequires(
   fs: FileSystem,
   root: string,

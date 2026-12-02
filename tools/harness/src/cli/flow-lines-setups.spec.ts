@@ -1,6 +1,3 @@
-// The main-session setup lines in the flow report's text (#1046): each stretch with its
-// derived label, the cap it was read against, or why nothing is read. The figures are fixtures.
-
 import { describe, expect, it } from "vitest";
 import type { FlowReport } from "../flow/index.js";
 import { setupLines } from "./flow-lines-setups.js";

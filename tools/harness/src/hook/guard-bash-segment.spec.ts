@@ -1,5 +1,3 @@
-// One Bash segment: the secret and keychain gates, then every segment rule in order. Each rule and the shell parser are mocked.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkAppendOnly } from "./guard-append-only.js";
 import { checkDenyAudit } from "./guard-deny.js";
@@ -46,7 +44,6 @@ vi.mock("./guard-commands.js", () => ({
   checkIdeaIssueClose: vi.fn(),
   checkNoVerify: vi.fn(),
 }));
-// The secret constants stay real; their functions are mocked.
 vi.mock("./guard-secrets.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-secrets.js")>()),
   keychainBlock: vi.fn(),
@@ -57,7 +54,6 @@ vi.mock("./guard-secrets.js", async (importOriginal) => ({
 }));
 vi.mock("./guard-shell.js", () => ({ commandOf: vi.fn(), isKore: vi.fn() }));
 
-// The command name the segment is given as data: each rule is a mock, and no process is started.
 const GIT = "git";
 const hit = (rule: string): Hit => ({ action: "block", rule, message: rule });
 const ctx: GuardContext = {

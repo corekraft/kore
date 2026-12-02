@@ -116,7 +116,6 @@ const tierCommand: Command = {
   run: tier,
 };
 
-/** The `session` domain: commands that run other Claude sessions as hc terminals. */
 export const session: Record<string, Command> = {
   spawn: spawnCommand,
   wait: waitCommand,

@@ -13,7 +13,6 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 
-// ADR: 0059
 const now = new Date("2026-11-08T12:00:00Z");
 const temporary: string[] = [];
 

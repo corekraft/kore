@@ -4,7 +4,6 @@ import { recordVerdict, type VerdictInput } from "./rehearsal-outcome.js";
 import { buildRehearsalRecord } from "./rehearsal-record.js";
 import { compareRenders } from "./render-compare.js";
 
-// Factory mocks: the comparison and the record are units of their own, so this spec runs only the verdict.
 vi.mock("./render-compare.js", () => ({ compareRenders: vi.fn() }));
 vi.mock("./rehearsal-record.js", () => ({
   buildRehearsalRecord: vi.fn((input: Record<string, unknown>) => ({

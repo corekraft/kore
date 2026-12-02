@@ -1,4 +1,3 @@
-// ADR: 0009
 import { expect, test, vi } from "vitest";
 import * as security from "./index.js";
 import { syncLocalSecrets } from "./secrets.js";

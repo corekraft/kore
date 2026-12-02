@@ -11,10 +11,6 @@ import { isInheritedFromCore } from "../terminal/index.js";
 import { readRoleAgent } from "./exec-agent.js";
 import { hasIdentity, roleToken } from "./role-token.js";
 
-/**
- * One session's launch: the role, the session's name, its model and effort, and the brief that is claude's first prompt.
- * A held launch has no brief: claude starts with no first prompt, and the spawn sends the brief once the pane's model is verified.
- */
 export interface LaunchInput {
   readonly role: string;
   readonly name: string;
@@ -23,7 +19,6 @@ export interface LaunchInput {
   readonly brief?: string;
 }
 
-/** The claude flags this wrapper passes. Each must appear in `claude --help`, or the wrapper refuses to start. */
 export const PASSED_FLAGS = [
   "--agent",
   "--agents",
@@ -34,20 +29,13 @@ export const PASSED_FLAGS = [
   "--settings",
 ] as const;
 
-/**
- * The environment switch that turns Code Mode off. A 0 in the launched process's environment is an
- * off that claude reports before it reads the user settings' env block, which sets the switch to 1.
- */
 export const CODE_MODE_SWITCH = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE";
-/** The value that turns Code Mode off, so the role's session runs the Bash tool the role guard reads. */
 const CODE_MODE_OFF = "0";
-/** The oldest claude session exec accepts: 2.1.330, the only version tested (kore-agents). The Mac's 2.1.329 must update first. */
 const MIN_CLAUDE = [2, 1, 330] as const;
 
 const BUNDLE_HINT =
   "Start it by absolute path from the main checkout's skills/bin/harness.mjs, then rerun.";
 
-/** The caller's environment without any GitHub token, and without any variable an hc terminal inherits from its core. */
 function scrubbed(
   env: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> {
@@ -62,13 +50,11 @@ function scrubbed(
   );
 }
 
-/** Whether `claude --help` names the flag: as a whole token, or with a value after `=`, so --settings is not --setting-sources. */
 export const namesFlag = (help: string, flag: string): boolean =>
   help
     .split(/[\s,|[\]()<>]+/)
     .some((token) => token === flag || token.startsWith(`${flag}=`));
 
-/** A runner whose calls get the scrubbed environment unless the call names its own, so the token helpers never inherit a GitHub token. */
 function withEnv(runner: Runner, env: Record<string, string>): Runner {
   return {
     run: (command, args, options = {}) =>
@@ -76,7 +62,6 @@ function withEnv(runner: Runner, env: Record<string, string>): Runner {
   };
 }
 
-/** Why this bundle may not start the session, or undefined when it is the main checkout's own. */
 function bundleRefusal(bundleUrl: string, main: string): string | undefined {
   const checkout = resolve(dirname(fileURLToPath(bundleUrl)), "../..");
   return checkout === main
@@ -84,13 +69,11 @@ function bundleRefusal(bundleUrl: string, main: string): string | undefined {
     : `session exec refuses to run from the bundle at ${checkout}, which is not the main checkout ${main}. ${BUNDLE_HINT}\n`;
 }
 
-/** claude's version parts from `claude --version`'s first line, or undefined when it prints none. */
 export function claudeVersion(output: string): readonly number[] | undefined {
   const match = /^(\d+)\.(\d+)\.(\d+)\b/.exec(output.trim());
   return match === null ? undefined : match.slice(1).map(Number);
 }
 
-/** Whether a version is at least the floor, comparing each part as a number, so 2.1.1000 is above 2.1.330. */
 function atLeast(
   version: readonly number[],
   floor: readonly number[],
@@ -101,7 +84,6 @@ function atLeast(
   return gap === undefined || gap > 0;
 }
 
-/** Why this claude cannot turn Code Mode off, or undefined when its version reaches the minimum that can. */
 async function versionRefusal(
   deps: CliDeps,
   env: Record<string, string>,
@@ -117,7 +99,6 @@ async function versionRefusal(
     : `The installed claude is ${version.join(".")}, but session exec turns Code Mode off with ${CODE_MODE_SWITCH}=0, which needs claude ${floor} or later. Upgrade claude, then rerun.\n`;
 }
 
-/** Why claude cannot be started, or undefined when `claude --help` names every flag the wrapper passes and its version can turn Code Mode off. */
 async function claudeRefusal(
   deps: CliDeps,
   env: Record<string, string>,
@@ -133,12 +114,10 @@ async function claudeRefusal(
   return versionRefusal(deps, env);
 }
 
-/** The role's token outcome: ok with its token (none for a role with no identity), or a refusal to print. */
 type TokenOutcome =
   | { readonly ok: true; readonly token?: string }
   | { readonly ok: false; readonly message: string };
 
-/** The role's token, minted or read from the main checkout's identity store with every call scrubbed. */
 async function tokenFor(
   deps: CliDeps,
   main: string,
@@ -166,14 +145,6 @@ async function tokenFor(
     : { ok: true, token: minted.token };
 }
 
-/**
- * Starts claude as one role's session, in place of the wrapper: refuses unless the
- * bundle is the main checkout's own and claude names every flag it passes and is at least 2.1.330, gets the
- * role's token from the main checkout's identity store, and runs claude with only that
- * token, the main bundle, and the identity it was given (KORE_ROLE, KORE_AGENT and KORE_MODEL) added to the
- * scrubbed environment. The identity is stamped after the scrub, so no inherited value can replace it.
- * Returns claude's exit code.
- */
 export async function launchClaude(
   deps: CliDeps,
   input: LaunchInput,

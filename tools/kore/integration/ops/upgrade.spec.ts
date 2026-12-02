@@ -12,10 +12,6 @@ import {
   type Snapshot,
 } from "./ops-support.js";
 
-// Real files and real units together: the upgrade check reads a temporary
-// repository and a fake CLI through the ops barrel. Unit tests of upgrade.ts
-// live beside it in src/ops.
-
 const trees = useWorkingTrees();
 
 async function upgradeCheck(

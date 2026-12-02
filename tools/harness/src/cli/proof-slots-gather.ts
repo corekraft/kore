@@ -1,4 +1,3 @@
-// Reads what `proof slots` plans from: each capability's flag and items, the open issues and their graph, each issue's lanes-ready position, the open pull requests and the rehearsal records. Each read is one call, and none writes.
 import { repositoryTree } from "../capability/index.js";
 import { readDomainDocuments, type Capability } from "../kb/index.js";
 import {
@@ -21,10 +20,8 @@ import { bdPriorities } from "./queue-bd.js";
 import { gh, repoName } from "./queue-gh.js";
 import { positionsOf } from "./proof-slots-lanes.js";
 
-/** A pull request body's references to issues, as the pull request template writes them. */
 const REFERENCE = /Refs #(\d+)/g;
 
-/** Each flag's items: the issues of every capability that names the flag. A capability with no flag adds nothing. */
 function flagItemsOf(
   capabilities: readonly Capability[],
 ): Map<string, number[]> {
@@ -40,7 +37,6 @@ function flagItemsOf(
   return flags;
 }
 
-/** The open pull requests' rows as gh returned them; output that is not a list is refused, naming the fix. */
 function rowsOf(text: string): Record<string, unknown>[] {
   let value: unknown;
   try {
@@ -59,7 +55,6 @@ function rowsOf(text: string): Record<string, unknown>[] {
   );
 }
 
-/** Each open pull request with a head, and the issues its body refs. */
 function pullsOf(rows: readonly Record<string, unknown>[]): OpenPull[] {
   return rows.flatMap((row) => {
     const number = row["number"];
@@ -75,7 +70,6 @@ function pullsOf(rows: readonly Record<string, unknown>[]): OpenPull[] {
   });
 }
 
-/** A read the planner refuses (a graph it cannot build, a ranking it cannot read) is this command's refusal, carrying the fix its message names. */
 async function refusing<T>(read: () => T | Promise<T>): Promise<T> {
   try {
     return await read();
@@ -91,7 +85,6 @@ async function refusing<T>(read: () => T | Promise<T>): Promise<T> {
   }
 }
 
-/** Every flag's slot candidate, read from the repository, GitHub, bd and the rehearsal records. */
 export async function gatherSlots(
   context: CommandContext,
   root: string,

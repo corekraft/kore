@@ -7,9 +7,6 @@ import {
 } from "../src/decision/index.js";
 import type { Sender } from "../src/sender/index.js";
 
-// The brief and verdict bodies the decision inbox spec reads: each is written as the harness
-// writes it (a sender line, a writer marker, the form or the payload), so the real parsers read it.
-
 export const RESERVED = ["product-scope", "architecture"];
 export const CATEGORY_HEADING = "### Declared category";
 
@@ -17,7 +14,6 @@ const ALL_TESTS = [true, true, true, true] as const;
 
 type Tests = readonly [boolean, boolean, boolean, boolean];
 
-/** The answers of one brief, written as the decision brief form lays them out (#2246). */
 export interface Form {
   readonly question: string;
   readonly category: string;
@@ -71,7 +67,6 @@ function formBody(form: Form): string {
   ].join("\n");
 }
 
-/** A brief body as the harness writes it: the sender line, the writer marker, then the form. */
 function briefOf(author: string, form: Form): string {
   const sender: Sender = {
     command: "decision brief",
@@ -85,7 +80,6 @@ function briefOf(author: string, form: Form): string {
   return renderBrief(sender, writer, formBody(form));
 }
 
-/** A challenger's verdict on a brief, as a verdict comment body. */
 function verdictOn(
   brief: string,
   issue: number,
@@ -125,7 +119,6 @@ function verdictOn(
   return renderVerdict(sender, writer, verdict);
 }
 
-// Product scope or ADR refinement, every test ticked, a dated default: a two-way door.
 export const B901 = briefOf("decide-901", {
   question: "Keep the export path behind a flag?",
   category: "Product scope",
@@ -150,7 +143,6 @@ export const B902 = briefOf("decide-902", {
   onSilence: "Accept the ADR as written, 2026-12-01",
 });
 
-// A reserved architecture question whose revert test is unticked: a one-way door, no default.
 export const B903 = briefOf("decide-903", {
   question: "Which store holds the backups?",
   category: "Architecture (a new dependency or external service)",
@@ -163,7 +155,6 @@ export const B903 = briefOf("decide-903", {
   onSilence: "none",
 });
 
-// A product-scope question that destroys the old path: one-way, so no default is taken.
 export const B904 = briefOf("decide-904", {
   question: "Retire the old export path?",
   category: "Product scope",
@@ -176,7 +167,6 @@ export const B904 = briefOf("decide-904", {
   onSilence: "none",
 });
 
-// Every test passes, but a challenger in the product calls it one-way, so it routes one-way.
 export const B905 = briefOf("decide-905", {
   question: "Move the queue to graph?",
   category: "Product scope",
@@ -189,7 +179,6 @@ export const B905 = briefOf("decide-905", {
   onSilence: "Move the queue to graph, 2026-12-03",
 });
 
-// The default names no date, so the brief is incomplete and lists the field.
 export const B906 = briefOf("decide-906", {
   question: "Who owns the mirror?",
   category: "Product scope",
@@ -202,7 +191,6 @@ export const B906 = briefOf("decide-906", {
   onSilence: "Keep the mirror as it is",
 });
 
-// A decision that closed before the inbox was read: it must not appear.
 export const B929 = briefOf("decide-929", {
   question: "Was this settled already?",
   category: "Product scope",
@@ -215,7 +203,6 @@ export const B929 = briefOf("decide-929", {
   onSilence: "Yes, 2026-12-01",
 });
 
-/** The verdicts on record: 901 and 902 are two-way from both challengers, 905 one-way from one. */
 export const VERDICTS: readonly string[] = [
   verdictOn(B901, 901, "challenge-901-in", "two-way", false),
   verdictOn(B901, 901, "challenge-901-out", "two-way", true),

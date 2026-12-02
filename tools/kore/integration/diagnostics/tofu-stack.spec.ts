@@ -4,10 +4,6 @@ import { join } from "node:path";
 import { describe, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Offline proof that every OpenTofu stack pins OpenTofu and each provider to an
-// exact version (AGENTS.md: pin everything), and declares no backend or
-// credentials, so `tofu validate` needs neither an account nor a network apply.
-
 const root = await findRoot();
 const stacksDirectory = join(root, "infra/tofu/stacks");
 const stacks = (await readdir(stacksDirectory, { withFileTypes: true }))

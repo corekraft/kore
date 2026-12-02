@@ -6,11 +6,6 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0047
-// The golden-path workload chart renders its CPU HorizontalPodAutoscaler only
-// while autoscaling-defaults is on, through the autoscaling.enabled parameter
-// the golden-path ApplicationSet passes.
-
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;

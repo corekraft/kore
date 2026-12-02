@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-3-convert-everything-else
 import { expect, test } from "vitest";
 import { CommandError } from "../runtime/index.js";
 import { findings } from "./fail-fast-detect.js";
@@ -8,7 +7,6 @@ const base = ["--context", "k3d-kore-local", "--namespace", "registry-ns"];
 const SANDBOX_HINT =
   "Check resources.limits, runtime class, CNI, or volume mounts (a too-low memory limit OOM-kills the sandbox).";
 
-/** A scheduled pod whose one container reports `containerStatuses`. */
 function podOf(name: string, containerStatuses: unknown[], extra = {}) {
   return {
     metadata: { name, labels: { "app.kubernetes.io/instance": "registry" } },
@@ -23,7 +21,6 @@ const waitingIn = (reason: string, message = "", restartCount = 0) => ({
   state: { waiting: { reason, message } },
 });
 
-/** A cluster that lists `pods` for `get pods` and `events` for `get events`. */
 function cluster(pods: unknown[], events: unknown[] = []) {
   return runnerFake((_command, args) => ({
     stdout: JSON.stringify({ items: args.includes("pods") ? pods : events }),

@@ -7,11 +7,6 @@ import {
   type FlowLimitReport,
 } from "./flow-limits.js";
 
-// The flow limits lanes-ready reports (#2228). Pure: the figures come in as flow's FlowLimits, so these specs
-// build them by hand and check what the report says under, at and over each limit. The line specs build the
-// report by hand too (ADR 0098: one unit alone), so they do not run flowLimitRows.
-
-/** A flow limits value with every figure under its limit, unless a test overrides it. */
 function limitsOf(overrides: Partial<FlowLimits> = {}): FlowLimits {
   return {
     lanes: [],
@@ -119,7 +114,6 @@ describe("queue flow limits: the approved and dark figures under, at and over", 
   });
 });
 
-/** A report with the approved and dark figures under, and no lane open. */
 const UNDER_REPORT: FlowLimitReport = {
   rows: [
     {

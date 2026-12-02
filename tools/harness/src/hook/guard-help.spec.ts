@@ -1,6 +1,3 @@
-// The help exemption's flag read (#973): the help word a command carries, and the flag read for a
-// Bash help request. The local flag read is mocked; the spec tests only the decision made from it.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { helpExemptOn, HELP_EXEMPT_FLAG, namesHelpFlag } from "./guard-help.js";
 import { localFlagOn } from "./guard-local-flag.js";

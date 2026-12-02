@@ -4,14 +4,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * The events one line of `hc events --json` stands for (plan 16, Step 4 (e)). The first line hc prints is a
- * snapshot of the terminals that match, each read as changed, so a change between the listing and the follow
- * is not lost. Each later line is a notification: a finish is finished, and any other change is changed.
- * hc also prints a heartbeat every ~20 s (a JSON-RPC "heartbeat" with no terminal); it is no event, so it is an
- * empty list. A line that is neither, or a terminal that names no address, is undefined: the adapter yields a
- * notice for it and the stream goes on, so the caller never guesses what the line means.
- */
 export function parseEventLine(line: string): TerminalEvent[] | undefined {
   let value: unknown;
   try {

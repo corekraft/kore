@@ -1,4 +1,3 @@
-// ADR: 0113
 import { beforeEach, expect, test, vi } from "vitest";
 import { enabledComponents, startsAfterDelivery } from "../config/index.js";
 import { reconcileConfiguration } from "./reconcile.js";
@@ -25,7 +24,6 @@ const backstage = fakeComponent({
   phase: "configuration",
 });
 
-/** Every collaborator records its step, so a test can assert the whole order. */
 let order: string[];
 
 beforeEach(() => {

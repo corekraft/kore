@@ -30,10 +30,8 @@ vi.mock("./reconcile.js");
 
 const repository = fakeRepository();
 
-/** Every collaborator records its step, so a test can assert the whole order. */
 let order: string[];
 
-/** Runs one component and returns the steps it took. */
 async function steps(name: string, afterGatekeeper = false) {
   await bootstrapComponent(
     repository,

@@ -8,7 +8,6 @@ const T0 = Date.parse("2026-01-02T00:00:00.000Z");
 
 let seq = 0;
 
-/** A ledger event `seconds` after T0; the source is claude unless the fields name one. */
 function at(
   seconds: number,
   kind: Kind,
@@ -41,7 +40,6 @@ beforeEach(() => {
   );
 });
 
-/** One closed idea: `launches` sessions, and a token.usage per entry of `usage`, all on its session `s<n>`. */
 function closed(
   n: number,
   closeAt: number,
@@ -68,7 +66,6 @@ function closed(
   ];
 }
 
-/** Ledger events grouped by the idea each names, as costMetrics takes them. */
 function byIdea(events: LedgerEvent[]): Map<string, LedgerEvent[]> {
   const groups = new Map<string, LedgerEvent[]>();
   for (const event of events) {

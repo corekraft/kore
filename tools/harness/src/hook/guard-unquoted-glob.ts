@@ -1,17 +1,10 @@
-// The `unquoted-glob` rule for --include/--exclude: zsh expands an unquoted glob
-// and, when nothing matches, fails the whole command before it runs. Detection
-// is the rule's original match. A corrected command is named only when it is
-// certainly right to copy; otherwise the block gives the flag-only advice.
 import { shellText } from "./guard-shell.js";
 import { block, type Finding } from "./guard-verdict.js";
 
 const GLOB_FLAG = /(^|\s)--(include|exclude)=([^\s'"]*\*[^\s'"]*)/g;
 
-// The plain glob at the head of a matched value, when a separator or the end
-// follows it. Only this head is quoted in a correction; the rest is kept as written.
 const PLAIN_HEAD = /^([\w.*?/@+-]*\*[\w.*?/@+-]*)(?=$|[|&;<>])/;
 
-// A corrected command longer than this is not printed in a block message.
 const MAX_CORRECTED = 300;
 
 interface Hit {
@@ -30,7 +23,6 @@ function hitsOf(text: string): Hit[] {
   }));
 }
 
-// True when index sits inside a single- or double-quoted span.
 function isQuoted(text: string, index: number): boolean {
   let quote = "";
   for (let i = 0; i < index; i += 1) {
@@ -53,7 +45,6 @@ function isQuoted(text: string, index: number): boolean {
 }
 
 export function unquotedGlob(command: string): Finding {
-  // The checked text stops at a heredoc marker's line.
   const checked = shellText(command);
   const hits = hitsOf(checked);
   const first = hits[0];
@@ -64,7 +55,6 @@ export function unquotedGlob(command: string): Finding {
   const unquoted = hits.filter(
     (hit) => !isQuoted(checked, hit.index + hit.lead.length),
   );
-  // A copy with a quoted match left in it would be blocked again, so every hit must be unquoted.
   const correctable =
     unquoted.length === hits.length &&
     unquoted.every((hit) => PLAIN_HEAD.exec(hit.value) !== null) &&

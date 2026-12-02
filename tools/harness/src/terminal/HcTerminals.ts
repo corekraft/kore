@@ -31,15 +31,12 @@ import {
   type WaitTarget,
 } from "./port.js";
 
-/** What to check when hc prints a reply the adapter does not read. */
 const SHAPE_HINT =
   "check hc --version against the pin in docs/operations/hc-pin.md";
 
 export interface HcTerminalsOptions {
   runner: Runner;
-  /** The caller's environment. HC_TERMINAL_ID is read from it, and nothing else. */
   env: Readonly<Record<string, string | undefined>>;
-  /** Follows hc events, which never ends, so a Runner (which returns only at its end) cannot. */
   lines: LineStream;
 }
 
@@ -51,7 +48,6 @@ function labelPairs(labels: Readonly<Record<string, string>>): string[] {
   return Object.entries(labels).map(([key, value]) => key + "=" + value);
 }
 
-/** A string status is read as is; get's object by its state. Anything else is no status. */
 function statusOf(raw: HcTerminal["status"]): Status | undefined {
   const state = typeof raw === "object" && raw !== null ? raw.state : raw;
   return typeof state === "string" ? (state as Status) : undefined;
@@ -72,10 +68,6 @@ function toTerminal(raw: HcTerminal): Terminal {
   };
 }
 
-/**
- * The Terminals port over the hc CLI, through the injected Runner. Every call
- * passes --json and separate argv elements, and gives the Runner no env.
- */
 export class HcTerminals implements Terminals {
   readonly #runner: Runner;
   readonly #env: Readonly<Record<string, string | undefined>>;
@@ -126,7 +118,6 @@ export class HcTerminals implements Terminals {
     return isError(raw) ? raw : toTerminal(raw);
   }
 
-  /** The listing carries no labels, so each terminal it names is read with get. */
   async list(filter: ListFilter = {}): Promise<Terminal[] | TerminalError> {
     const raw = await this.#json(
       [
@@ -200,8 +191,6 @@ export class HcTerminals implements Terminals {
       const finished = await this.#terminals([raw.terminal]);
       return isError(finished) ? finished : { finished };
     }
-    // hc names a child in its reply only when the news arrives while the wait runs,
-    // so the stopped children are read from the listing (finished ones, not news).
     const children = await this.list({ childrenOf: target.of });
     if (isError(children)) {
       return children;
@@ -235,11 +224,6 @@ export class HcTerminals implements Terminals {
     return isError(raw) ? raw : { id };
   }
 
-  /**
-   * Follows hc events --json until the stream ends, one event per parsed line. The version is checked
-   * before the stream starts. A line that is no hc event yields a notice with its note (redacted and cut), and
-   * the stream goes on: hc's process ending is what ends it, and a failure of hc surfaces as the stream's error.
-   */
   async *events(
     filter: EventFilter = {},
   ): AsyncGenerator<TerminalEvent | TerminalNotice> {
@@ -266,7 +250,6 @@ export class HcTerminals implements Terminals {
     }
   }
 
-  /** hc starts a child of a finished parent live, and never ends it, so the parent must be live first. */
   async #parentLive(
     parent: string | undefined,
   ): Promise<TerminalError | undefined> {
@@ -298,10 +281,6 @@ export class HcTerminals implements Terminals {
     return found;
   }
 
-  /**
-   * Runs one hc command with --json, after the version check. The reply must
-   * parse and have the shape the adapter reads, or the error names the shape.
-   */
   async #json<T>(
     args: string[],
     shape: (value: unknown) => value is T,

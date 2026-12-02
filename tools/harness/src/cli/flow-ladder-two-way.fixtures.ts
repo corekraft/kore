@@ -1,9 +1,3 @@
-// Recorded gh answers behind `flow ladder`'s two-way door share (#2187), read through the injected runner so the spec makes no network call.
-// The merged listing is a trimmed copy of `gh pr list --state merged --json number,mergedAt,mergeCommit,body` on corekraft/kore, captured on 2026-11-30:
-// four pull requests, one per shape the judge reads (a two-way pattern, a feature-flagged one, no declaration, and a declaration it refuses).
-// The commits page is a trimmed copy of `gh api repos/corekraft/kore/commits?sha=main&since=2026-11-08T00:00:00Z`, the newest three, captured the same day.
-
-/** The merged pull requests, as `gh pr list` prints them. */
 export const RECORDED_MERGED = [
   {
     number: 2653,
@@ -39,7 +33,6 @@ export const RECORDED_MERGED = [
   },
 ] as const;
 
-/** One page of main's commits since 2026-11-08, as `gh api` prints them. */
 export const RECORDED_COMMITS = [
   {
     sha: "adf4cd9e82ecb64ef8822edd0c43f16a402f0b88",

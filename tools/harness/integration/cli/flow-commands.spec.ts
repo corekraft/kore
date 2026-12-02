@@ -50,7 +50,6 @@ describe("flow report: the writer cost basis (#1041)", () => {
       ...finishedIdea(3, { approval: 2000 }, 20_000),
       ...finishedIdea(4, { approval: 1000 }, 30_000),
       ...finishedIdea(5, { approval: 2000 }, 40_000),
-      // A roleless main session's recorded Haiku reading, and its token totals with no reading.
       mainSplit(5_000, "main-h", "claude-haiku-5-5", 1_000_000),
       at(6_000, "token.usage", { session: "main-t", tokens: 1_000_000 }),
     ];
@@ -289,7 +288,6 @@ describe("flow report scope text and flags", () => {
       "--since",
     ],
   ])("rejects a bad flag %j before reading the ledger", async (flags, name) => {
-    // With no shared ledger to locate, reading it would fail with a different message.
     const h = harness("", { commonDir: undefined });
     expect(await run(["flow", "report", ...flags], h.deps)).toBe(2);
     expect(h.err()).toContain(`Invalid ${name}`);

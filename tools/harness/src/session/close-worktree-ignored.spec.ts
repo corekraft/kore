@@ -13,7 +13,6 @@ const NOT_DELETABLE = "Delete it or move it out of the worktree.";
 const LIST = ["status", "--porcelain", "--ignored", "-uall", "--"];
 const EXPAND = (dir: string) => [...LIST, dir];
 
-/** A fake runner that answers only the `-uall` listing of an ignored directory with `listed`; any other call is a failure. */
 function listingWith(listed: Partial<RunResult> = ok("")) {
   return fakeRunner((_command, args) =>
     args.includes("-uall")
@@ -22,7 +21,6 @@ function listingWith(listed: Partial<RunResult> = ok("")) {
   );
 }
 
-/** The arguments of each `run` call, in order: the list a test asserts on. */
 const argsOf = (run: { mock: { calls: unknown[][] } }) =>
   run.mock.calls.map((call) => call[1]);
 

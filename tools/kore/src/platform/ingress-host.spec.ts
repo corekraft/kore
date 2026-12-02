@@ -8,8 +8,6 @@ import {
   parseMemAvailableMiB,
 } from "./ingress-host-parse.js";
 
-// The parsers are same-domain units, so they are typed stubs here; their own
-// specs cover the text they read.
 vi.mock("./footprint-parse.js", () => ({ parseSwapUsedMiB: vi.fn() }));
 vi.mock("./ingress-host-parse.js", () => ({
   parseAgentPaneCount: vi.fn(),

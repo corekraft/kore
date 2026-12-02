@@ -6,10 +6,8 @@ import {
 } from "./runner.js";
 import type { Runner } from "./runner.js";
 
-/** kubectl verbs that are safe to repeat: re-applying the same desired state. */
 const retriedVerbs = new Set(["apply", "patch", "label", "annotate"]);
 
-/** A real answer from the API server: repeating it can only repeat the answer. */
 const permanentFailures: readonly RegExp[] = [
   /denied the request/i,
   /\(Forbidden\)|\bforbidden\b/i,
@@ -18,7 +16,6 @@ const permanentFailures: readonly RegExp[] = [
   /\(NotFound\)|\(AlreadyExists\)|\(Conflict\)|\(BadRequest\)/,
 ];
 
-/** The API server, etcd, or an admission webhook is still settling. */
 const transientFailures: readonly RegExp[] = [
   /context deadline exceeded/i,
   /Client\.Timeout/i,
@@ -56,7 +53,6 @@ export function kubectlVerb(args: readonly string[]): string | undefined {
 }
 
 export interface TransientRetryOptions {
-  /** Total tries, including the first. */
   attempts?: number;
   baseDelayMs?: number;
   maxDelayMs?: number;
@@ -64,7 +60,6 @@ export interface TransientRetryOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-/** Thrown when a kubectl command still failed transiently on its last try. */
 export class TransientFailureError extends Error {
   constructor(message: string, options: { cause: unknown }) {
     super(message, options);
@@ -81,12 +76,6 @@ function firstLine(stderr: string): string {
   );
 }
 
-/**
- * The one place transient kubectl failures are retried (ADR 0035's fail-fast
- * stance, bounded): mutating kubectl commands only, with exponential backoff.
- * `input` is replayed unchanged, so secrets still stream through stdin and
- * never touch disk. A real validation or authorization error is never retried.
- */
 export function withTransientRetry(
   inner: Runner,
   options: TransientRetryOptions = {},

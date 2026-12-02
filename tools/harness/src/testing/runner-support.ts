@@ -10,7 +10,6 @@ export interface RecordedCall {
   options: RunOptions | undefined;
 }
 
-/** Records every call; answers from the first matching response, else success. */
 export class FakeRunner implements Runner {
   readonly calls: RecordedCall[] = [];
 

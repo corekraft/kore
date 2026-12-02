@@ -2,7 +2,6 @@ import { join } from "node:path";
 import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
 import { mainRoot, type CliDeps } from "../runtime/index.js";
 
-/** A ledger event an hc session tool writes: the kind, the terminal it names, and the session it names. */
 export interface TerminalEvent {
   kind: "session.send" | "pane.closed";
   pane: string;
@@ -11,10 +10,6 @@ export interface TerminalEvent {
   senderName?: string;
 }
 
-/**
- * Appends one ledger event written from an hc terminal (source terminal). Returns why it was not recorded,
- * or undefined once it is. Only a ledger write failure is expected; any other error is rethrown.
- */
 export async function recordTerminalEvent(
   deps: CliDeps,
   event: TerminalEvent,

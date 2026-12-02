@@ -7,7 +7,6 @@ import { bindProbe } from "./k3d-port-probe.js";
 vi.mock("node:net", () => ({ createServer: vi.fn() }));
 vi.mock("node:dgram", () => ({ createSocket: vi.fn() }));
 
-/** A server whose listen either binds (calls back) or fails with the given error, and records close. */
 function fakeServer(failure?: NodeJS.ErrnoException) {
   const server = new EventEmitter() as EventEmitter & {
     listen: ReturnType<typeof vi.fn>;
@@ -29,7 +28,6 @@ function fakeServer(failure?: NodeJS.ErrnoException) {
   return server;
 }
 
-/** A UDP socket whose bind either binds (calls back) or fails with the given error, and records close. */
 function fakeSocket(failure?: NodeJS.ErrnoException) {
   const socket = new EventEmitter() as EventEmitter & {
     bind: ReturnType<typeof vi.fn>;

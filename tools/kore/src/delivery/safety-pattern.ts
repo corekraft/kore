@@ -1,7 +1,6 @@
 import { SAFETY_PATTERNS, isSafetyPattern } from "./flags-manifest.js";
 import { MIGRATIONS_PATH } from "./migration-paths.js";
 
-// Docs: AGENTS.md (Safety); the pattern is a git trailer on the head commit.
 const TRAILER = /^Safety-pattern:[ \t]*(\S+)[ \t]*$/im;
 const TEST_OR_DOC = [
   /(^|\/)(tests?|__tests__)\//,
@@ -16,15 +15,10 @@ export interface PatternInput {
   newFlags: string[];
 }
 
-/** The value of the Safety-pattern trailer in a commit message, or undefined when there is none. */
 export function safetyTrailer(message: string): string | undefined {
   return TRAILER.exec(message)?.[1];
 }
 
-/**
- * Checks the declared pattern against the diff by rule: a migration forces expand-contract,
- * a new flag forces feature-flagged, and only tests and docs may claim no-behaviour-change.
- */
 export function patternFailures(input: PatternInput): string[] {
   const { pattern, changedPaths, newFlags } = input;
   if (pattern === undefined) {

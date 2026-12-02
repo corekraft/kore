@@ -5,8 +5,6 @@ import { loadRepository, type Repository } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 
-// ADR: 0142
-
 function certificateRender(repository: Repository): string {
   const component = repository.catalog.components.find(
     (c) => c.name === "kore-local-tls",
@@ -23,7 +21,6 @@ function certificateRender(repository: Repository): string {
   );
 }
 
-/** The overlay with in-cluster-ca set as given, every other flag as the overlay holds it. */
 async function withCa(name: string, on: boolean): Promise<Repository> {
   const repository = await loadRepository(name);
   return {
@@ -35,7 +32,6 @@ async function withCa(name: string, on: boolean): Promise<Repository> {
   };
 }
 
-/** Each rendered document as its kind, name and text, in render order. */
 function documents(
   rendered: string,
 ): { kind: string; name: string; text: string }[] {
@@ -52,7 +48,6 @@ function documents(
 
 test("with in-cluster-ca on, the vps certificate release creates the cluster's own self-signed root CA: a SelfSigned issuer, a CA Certificate, and the CA ClusterIssuer the gateway certificate names", async () => {
   const docs = documents(certificateRender(await withCa("vps", true)));
-  // Helm orders the documents by kind; cert-manager reconciles in any order.
   assert.deepEqual(docs.map(({ kind, name }) => `${kind}/${name}`).sort(), [
     "Certificate/kore-local",
     "Certificate/kore-local-ca",

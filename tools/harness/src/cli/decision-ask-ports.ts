@@ -1,6 +1,3 @@
-// The ports `decision ask` hands to askOwner: the flags, the brief issue read through gh, the idea's target, the
-// label and comment written through gh, and decision.routed recorded through the ledger. The command builds them
-// once the ledger is open; the brief's read is decision-ask-read.ts.
 import {
   askOutsideProductOn,
   DecisionError,

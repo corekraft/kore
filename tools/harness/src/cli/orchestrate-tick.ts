@@ -54,10 +54,6 @@ const SESSIONS = ".kore/state/sessions";
 const OUTCOME_NEEDS_IDEA_LOOP =
   "The outcome flags (--kind, --source, --result, --evidence, --summary) apply only to `orchestrate tick --idea <number> --loop`; add both, or drop the outcome flags.\n";
 
-/**
- * The host bounds each pass reads (power, the load ceiling and a live run's lease),
- * and the main checkout's ledger each bound hit is written to as a tick.bound event.
- */
 function boundGate(deps: CliDeps, main: string): PassGate {
   const bounds = new TickBounds({
     power: () => readPower(deps.runner, process.platform, deps.fs),
@@ -103,7 +99,6 @@ async function tickCliFor(deps: CliDeps, root: string, main: string) {
   );
 }
 
-/** The tick, the lease it runs under and the tools it drives, wired to the machine's real files. */
 async function build(
   deps: CliDeps,
   root: string,
@@ -122,7 +117,6 @@ async function build(
     new Ledger(deps.fs, deps.clock, deps.ids, resolve(main, DEFAULT_LEDGER)),
     () => deps.clock.now().toISOString(),
   );
-  // The notice goes to the one attended agent terminal, and the pass reconciles first (plan 16, Step 4).
   const notifier = new TickNotifier(
     {
       ...hcAttended(deps),
@@ -133,11 +127,9 @@ async function build(
     TICK_ENV,
     TICK_COMMAND,
   );
-  // The branch update notice runs only behind its own flag, beside orchestrator-tick (#980).
   const told = (await branchNoticeFlagOn(deps.fs, root))
     ? new BranchStepNotifier(notifier, branchNotice(deps, cli, main))
     : notifier;
-  // Live proofs run only behind tick-live-proofs and tick-ticket-queue, one pane at a time.
   const liveProofs = (await liveProofsOn(deps.fs, root))
     ? new LiveProofs({
         panes: () => cli.livePanes(),
@@ -145,7 +137,6 @@ async function build(
         close: (name) => cli.close(name),
       })
     : undefined;
-  // A ticket whose PR has merged gets its waiting comment beside the other notices, with the ticket queue (#1431).
   const waiting = new WaitingStepNotifier(told, waitingNotice(deps, cli, main));
   const tick = new Tick(
     cli,
@@ -163,7 +154,6 @@ async function build(
   };
 }
 
-/** The branch update notice, wired to the PR reads, the dedupe record and `session send` (#980). */
 function branchNotice(deps: CliDeps, cli: TickCli, main: string): BranchNotice {
   const ledger = new BranchLedger(
     new Ledger(deps.fs, deps.clock, deps.ids, resolve(main, DEFAULT_LEDGER)),
@@ -188,7 +178,6 @@ function branchNotice(deps: CliDeps, cli: TickCli, main: string): BranchNotice {
   });
 }
 
-/** The waiting comment on a ticket whose PR has merged, wired to the issue comment, the dedupe record and the ledger (#1431). */
 function waitingNotice(
   deps: CliDeps,
   cli: TickCli,
@@ -208,7 +197,6 @@ function waitingNotice(
 const said = (step: IdeaStep) =>
   `Idea ${step.idea}: ${step.step}${step.pane === undefined ? "" : ` (${step.pane})`}${step.bound === undefined ? "" : ` by ${step.bound}`}.\n${step.notice === undefined ? "" : `${step.notice}\n`}`;
 
-/** One pass over the queue: the mode `orchestrate tick` runs when it is given neither --loop nor --install. */
 async function runPass(
   context: CommandContext,
   root: string,
@@ -281,10 +269,6 @@ async function runTick(context: CommandContext): Promise<number> {
   }
 }
 
-/**
- * `orchestrate tick --idea <n> --loop` with the tick flag on: passes scoped to one idea, each under
- * the lease, until the idea ends. A pass that finds the lease held counts as waiting.
- */
 export async function runOnTicks(
   deps: CliDeps,
   root: string,

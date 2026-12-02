@@ -1,4 +1,3 @@
-// The superseding decisions in `flow ladder` (#2777): the not-measured line and the default-share heading that change with decision-supersedes. The ladder's reads and report are mocked (ADR 0098); the command's own printing is what these specs test. With the flag off, the lines are main's, and the command spec pins them.
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   ladderReport,
@@ -55,7 +54,6 @@ const TWO_WAY: TwoWayDoorShare = {
   declaredTwoWayShare: null,
   weeks: [],
 };
-/** A ladder report with nothing listed, so only the not-measured lines and the heading are under test. */
 const REPORT: LadderReport = {
   falls: [],
   capabilities: [],
@@ -83,7 +81,6 @@ const READ = {
   skipped: 0,
 };
 
-/** The command's context, with its output captured; `json` sets --json. */
 function contextOf(json = false) {
   const stdout = vi.fn();
   const stderr = vi.fn();

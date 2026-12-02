@@ -12,14 +12,8 @@ import {
   withQos,
 } from "./data-path-qos-support.js";
 
-// ADR: 0152
-// Opt-in: it pulls the pinned policy-controller chart, and fast tests run offline (AGENTS.md).
-// Run with `npm run test:upstream-charts` when bumping policy-controller.
-// Issue 1593: with data-path-guaranteed-qos on, the webhook and the leases-cleanup Job each request their limit.
-
 const run = test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1");
 
-// Each render pulls the pinned chart over the network, so the tests get more than the default 5 s.
 const NETWORK_TIMEOUT_MS = 120_000;
 
 run(

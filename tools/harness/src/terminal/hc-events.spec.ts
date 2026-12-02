@@ -57,7 +57,6 @@ describe("parseEventLine: a line that is no hc event", () => {
   });
 });
 
-/* Scrubbed copies of the lines hc 0.1.21 printed on 2026-11-22: the shapes are hc's, the values are not. */
 const CAPTURED_SNAPSHOT =
   '{"channel":null,"seq":8841,"terminals":[{"address":"t1","argv":["/bin/bash"],"cwd":"/home/agent","finished_ms":1795303144095,"labels":{"where":"kore / 1"},"name":null,"parent":null,"reason":"killed","state":"finished","turn":0},{"address":"t4","argv":["/bin/bash"],"cwd":"/home/agent","finished_ms":null,"labels":{},"name":null,"parent":null,"reason":null,"state":"live","status":{"app":"claude-code","state":"working"},"turn":13}]}';
 const CAPTURED_STATUS =

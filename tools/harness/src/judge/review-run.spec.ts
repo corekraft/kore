@@ -110,7 +110,6 @@ describe("ReviewRun briefs the Reviewer", () => {
     expect(brief).toContain("VERDICT: findings");
     expect(brief).toContain("END VERDICT");
     expect(brief).toMatch(/do not post/i);
-    // A line that is only a marker would be read as a verdict from the brief itself.
     expect(brief.split("\n")).toHaveLength(1);
   });
 

@@ -1,6 +1,3 @@
-// The flow report's time, issue and effort flags, parsed before anything is read: each refusal says
-// what is wrong and the values that are allowed.
-
 import { EFFORTS, isTimestamp, type Effort } from "../ledger/index.js";
 
 export type { Effort };
@@ -22,7 +19,6 @@ function parseTime(
   return new Date(given);
 }
 
-/** `#12,13` to `["#12", "#13"]`; an error for anything that is not an issue number. */
 export function parseIdeas(
   given: string | boolean,
 ): string[] | { error: string } {
@@ -40,7 +36,6 @@ type Times =
   | { asOf?: Date; since?: Date; until?: Date; splitAt?: Date }
   | { error: string };
 
-/** Why a split date is outside the range, or undefined when it is inside it (a bound itself is inside). */
 function splitOutsideRange(
   splitAt: Date,
   since: Date | undefined,
@@ -101,7 +96,6 @@ type WindowFlags =
     })
   | { error: string };
 
-/** The report's time range, split date and window effort: --as-of, --since, --until, --split-at and --window-effort. */
 export function parseWindowFlags(
   options: CommandContext["options"],
 ): WindowFlags {

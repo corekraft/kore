@@ -1,66 +1,49 @@
-// The rungs a capability climbs and loses per week, overall and per product (plan 18, step 1b, the capability ladder). Pure: each capability's GitHub facts come in with the time they were read, capabilityRung gives its rung at each time the facts change, and nothing is read from GitHub or the clock. A climb is a rung crossed upward after the starting position, each rung once; a fall is a rung lost. The two are reported apart and never netted. Docs: infra/plans/18-product-lanes.md (Step 1b); GLOSSARY.md § Progress and evidence.
 import type { CapabilityStatus } from "../kb/index.js";
 import { capabilityRung, RUNGS, type CapabilityFacts } from "./ladder-rungs.js";
 
-/** The starting position: the rungs held at the end of 2026-11-28 (UTC). A rung held then is not a climb. */
 export const STARTING_POSITION = new Date("2026-11-28T23:59:59.999Z");
 
 const START = STARTING_POSITION.getTime();
 
-/** One capability's GitHub facts, as read at one time. */
 export interface FactsObservation {
   at: Date;
   facts: CapabilityFacts;
 }
 
-/** One capability's rung history. Its first listed product takes its climbs and falls, so the products sum to the overall total. */
 export interface RungHistory {
   capability: string;
   products: [string, ...string[]];
   observations: readonly FactsObservation[];
 }
 
-/** Rungs climbed and rungs lost. The two are never netted. */
 export interface RungCount {
   climbs: number;
   falls: number;
 }
 
-/** The climbs and falls in one week, from its Monday to the Sunday after, in UTC. */
 export interface LadderWeek {
-  /** The Monday that starts the week, as yyyy-mm-dd. */
   week: string;
   overall: RungCount;
-  /** The products that moved in the week. */
   byProduct: Record<string, RungCount>;
 }
 
-/** Climbs and falls overall, per product and per week. */
 export interface LadderClimbs {
   overall: RungCount;
-  /** Every product a history lists first, including one that did not move. */
   byProduct: Record<string, RungCount>;
-  /** The weeks that moved, oldest first. */
   weeks: LadderWeek[];
 }
 
-/** A rung a capability held after the starting position and lost: when, and in which product's falls it sums. */
 export interface LadderFall {
   capability: string;
-  /** The capability's first listed product, the one its falls sum under. */
   product: string;
-  /** The rung lost. */
   rung: CapabilityStatus;
-  /** When the rung was lost. */
   at: Date;
 }
 
-/** One change of rung after the starting position, booked to a week and a product, with the places it moved between (-1 for none). */
 interface Move {
   week: string;
   product: string;
   capability: string;
-  /** When the rung changed, in ms since the epoch. */
   at: number;
   from: number;
   to: number;
@@ -68,12 +51,10 @@ interface Move {
   falls: number;
 }
 
-/** A rung's place on the ladder; -1 when the capability holds no rung. */
 function placeOf(rung: CapabilityStatus | undefined): number {
   return rung === undefined ? -1 : RUNGS.indexOf(rung);
 }
 
-/** The Monday, in UTC, that starts the week of a time, as yyyy-mm-dd. */
 export function weekOf(time: number): string {
   const date = new Date(time);
   const sinceMonday = (date.getUTCDay() + 6) % 7;
@@ -87,7 +68,6 @@ export function weekOf(time: number): string {
   return monday.toISOString().slice(0, 10);
 }
 
-/** The facts in effect at a time: those of the latest observation read at or before it. */
 function factsAt(
   observations: readonly FactsObservation[],
   time: number,
@@ -102,7 +82,6 @@ function factsAt(
   return latest?.facts;
 }
 
-/** The rung a capability holds at a time, or none when no observation was read by then. */
 function rungAt(
   observations: readonly FactsObservation[],
   time: number,
@@ -113,7 +92,6 @@ function rungAt(
     : capabilityRung(facts, new Date(time));
 }
 
-/** Every time after the starting position at which a rung can change: an observation, or a date recorded in the facts. */
 function changeTimes(observations: readonly FactsObservation[]): number[] {
   const times = new Set<number>();
   for (const { at, facts } of observations) {
@@ -133,7 +111,6 @@ function changeTimes(observations: readonly FactsObservation[]): number[] {
   return [...times].filter((time) => time > START).sort((a, b) => a - b);
 }
 
-/** The rung changes of one history after the starting position. Each change is one move: its climbs are the rungs crossed upward, its falls the rungs lost, never both. */
 function movesOf(history: RungHistory): Move[] {
   const [product] = history.products;
   const moves: Move[] = [];
@@ -157,12 +134,10 @@ function movesOf(history: RungHistory): Move[] {
   return moves;
 }
 
-/** The sorted products, each named once. */
 function sortedUnique(products: readonly string[]): string[] {
   return [...new Set(products)].sort();
 }
 
-/** The climbs and falls of some moves, summed. */
 function totalOf(moves: readonly Move[]): RungCount {
   return moves.reduce<RungCount>(
     (total, move) => ({
@@ -173,7 +148,6 @@ function totalOf(moves: readonly Move[]): RungCount {
   );
 }
 
-/** The climbs and falls of some moves, summed for each of the given products. */
 function byProductOf(
   moves: readonly Move[],
   products: readonly string[],
@@ -186,7 +160,6 @@ function byProductOf(
   );
 }
 
-/** The falls of one move: one per rung lost, each at the time of the move; a climb has none. */
 function fallsOf(move: Move): LadderFall[] {
   return RUNGS.slice(move.to + 1, move.from + 1).map((rung) => ({
     capability: move.capability,
@@ -196,7 +169,6 @@ function fallsOf(move: Move): LadderFall[] {
   }));
 }
 
-/** Oldest first, then by capability, then by rung in ladder order, so a tie reads the same every time. */
 function fallOrder(a: LadderFall, b: LadderFall): number {
   return (
     a.at.getTime() - b.at.getTime() ||
@@ -205,7 +177,6 @@ function fallOrder(a: LadderFall, b: LadderFall): number {
   );
 }
 
-/** A plain text order that reads the same on every machine. */
 function textOrder(a: string, b: string): number {
   if (a === b) {
     return 0;
@@ -213,16 +184,10 @@ function textOrder(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
-/**
- * The falls across the capabilities' histories, one entry per rung lost: a drop of two rungs gives two entries, both at the time of the drop, so their count is the falls total ladderClimbs reports. Oldest first, then by capability.
- */
 export function ladderFalls(histories: readonly RungHistory[]): LadderFall[] {
   return histories.flatMap(movesOf).flatMap(fallsOf).sort(fallOrder);
 }
 
-/**
- * The rungs climbed and lost per week, overall and per product, across the capabilities' histories. Each history's starting position is the rung it held at the end of 2026-11-28; a rung held then is not a climb, and a skipped rung counts once for each rung it crosses.
- */
 export function ladderClimbs(histories: readonly RungHistory[]): LadderClimbs {
   const moves = histories.flatMap(movesOf);
   const weeks = sortedUnique(moves.map((move) => move.week)).map(

@@ -1,20 +1,3 @@
-# Manual live run: ONE chosen `test:live:<suite>` on a hosted runner, on demand
-# (#623; local Docker is unavailable). It reuses nightly.sh with a single suite,
-# so the clean `kore local up`, the scratch environment and the teardown are
-# exactly the nightly's, and the teardown always runs last.
-#
-# Runs only on dispatch: no schedule, push or pull_request trigger.
-# Concurrency: the nightly's own group, so two live runs, or a live run and the
-# nightly, never overlap and a run in progress is never cancelled.
-#
-# Host: numbers from this workflow are for the github-hosted runner it runs on,
-# a different host from the local VM. Say so wherever they are recorded.
-#
-# Footprint is excluded because it is macOS-only and the baseline is owed as debt
-# #659; add it back when the measurement has Linux support. The suite choice is
-# the real test:live scripts minus the measurement-only suites nightly.sh skips
-# (its `excluded_suites`); a spec keeps the two lists from drifting.
-
 name: live
 
 on:

@@ -12,14 +12,6 @@ import {
 } from "./admission-probe.js";
 import { withReferenceSigned } from "./reference-restore.live.js";
 
-// ADR: 0028
-// Live and opt-in: needs a running local profile with the `reference`
-// application up. It replaces the local signing key through
-// `swapLocalSigningKey` (kore's own code path; no key material is read or
-// written here). However the test ends, the reference image is signed again
-// with the new key, so the suites after it still find a trusted image; the
-// nightly also runs this suite after the others that need that image.
-
 const namespace = "reference";
 
 async function until<T>(

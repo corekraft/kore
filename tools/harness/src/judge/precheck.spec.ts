@@ -21,8 +21,6 @@ import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { assess } from "./verdict.js";
 
-// Every collaborator of the precheck is mocked: its behaviour is the wiring the
-// tests below check, not what each collaborator computes.
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
 vi.mock("./diff.js");
@@ -77,7 +75,6 @@ const context = (): CommandContext => ({
 });
 const run = () => precheck(context(), ROOT, REPO, 42, REVIEWERS);
 
-/** A PR that passes every check and whose diff matches its declared pattern. */
 function ready(): void {
   runner.run.mockResolvedValue({ stdout: "", stderr: "", code: 0 });
   vi.mocked(parsePrView).mockReturnValue(PR_VIEW);

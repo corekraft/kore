@@ -1,9 +1,3 @@
-// Picks the staged files the pre-commit SAST step scans.
-// Usage: printf '%s\n' "$staged" | node sast-staged.mjs
-// Prints one path per line. The scope mirrors the `scan-sast` mise task: the
-// same roots, with tests and node_modules left out. Deleted paths are skipped.
-// Docs: docs/guides/contributor.md (Commit hooks)
-
 import { existsSync, readFileSync } from "node:fs";
 
 export const ROOTS = [

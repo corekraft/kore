@@ -12,14 +12,11 @@ export interface Worktree {
 const removeCommands = (worktree: Worktree): string =>
   `\`git worktree remove ${worktree.path}\` and \`git branch -D ${worktree.branch}\``;
 
-/** What to run when a spawn fails after its worktree exists. */
 export const removeHint = (worktree: Worktree): string =>
   `The worktree ${worktree.path} was left behind; remove it with ${removeCommands(worktree)}.`;
 
-/** How the tick records a session whose terminal ended with its parent (plan 16, Grilled Decisions 10). */
 const LOST = "lost with its parent";
 
-/** Whether the session's record says it was lost with its parent in this very worktree, on this branch. */
 async function lostHere(
   deps: CliDeps,
   name: string,
@@ -34,11 +31,6 @@ async function lostHere(
   );
 }
 
-/**
- * Decides what to do with a worktree path that already exists: only the one a session was lost in, on the
- * branch it was recorded on, is reused as it is. Any other path is left alone, never recreated or reset.
- * Returns why it cannot be reused, or undefined when it can.
- */
 async function reuse(
   deps: CliDeps,
   name: string,
@@ -61,14 +53,6 @@ async function reuse(
     : `The existing worktree ${worktree.path} is on ${on}, not ${worktree.branch}, so it was not reused or reset. Check out ${worktree.branch} there, or pass --branch ${on}.`;
 }
 
-/**
- * Creates a worktree on a new branch under the main checkout's
- * .claude/worktrees/<name> (or reuses the one a session of that name was lost
- * with its parent in, on the same branch) and installs the CLI's dependencies in it, so a
- * parallel writer's builds and edits never collide with the caller's. The
- * path lives under the main checkout, but the branch starts from the HEAD of
- * the caller's own directory.
- */
 async function create(
   deps: CliDeps,
   name: string,
@@ -107,8 +91,6 @@ async function create(
       error: `npm ci failed in the new worktree: ${describeFailure(install)}. ${removeHint(worktree)}`,
     };
   }
-  // The pane's hooks need the harness bundle from its first tool call, and the
-  // fix hint is itself a tool call the guard would block (ADR 0092).
   const harness = join(worktree.path, "tools", "harness");
   const harnessInstall = await deps.runner.run("npm", ["ci"], { cwd: harness });
   if (harnessInstall.code !== 0) {
@@ -128,15 +110,11 @@ async function create(
 }
 
 export interface Placement {
-  /** Set with --worktree. */
   worktree?: Worktree;
-  /** The directory the pane starts in. */
   cwd: string;
-  /** Appended to errors raised after the worktree exists. */
   left: string;
 }
 
-/** Applies --worktree and --branch: a fresh worktree, or the caller's own directory. */
 export async function place(
   deps: CliDeps,
   options: Record<string, string | boolean | undefined>,

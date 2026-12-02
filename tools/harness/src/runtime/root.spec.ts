@@ -9,12 +9,10 @@ vi.mock("node:url");
 
 const exists = vi.fn<(path: string) => Promise<boolean>>();
 
-/** Only the given absolute paths exist; every other path is missing. */
 function present(...paths: string[]) {
   exists.mockImplementation((path) => Promise.resolve(paths.includes(path)));
 }
 
-/** A bundle at `bundle` sits two levels under `root`, as skills/bin/harness.mjs does. */
 function bundleAt(bundle: string, root: string) {
   vi.mocked(fileURLToPath).mockReturnValue(bundle);
   vi.mocked(dirname).mockReturnValue(`${root}/skills/bin`);

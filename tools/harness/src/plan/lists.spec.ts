@@ -3,8 +3,6 @@ import { trimCommon } from "./edits.js";
 import { listEdits } from "./lists.js";
 import { totalsEdits } from "./totals.js";
 
-// Each collaborator is a typed automock; trimCommon passes its edit through,
-// so the entry edit is the whole replaced entry.
 vi.mock("./edits.js");
 vi.mock("./totals.js");
 

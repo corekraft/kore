@@ -1,4 +1,3 @@
-// ADR: 0133
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -16,11 +15,6 @@ import {
 } from "../../src/testing/index.js";
 import { escapeRegExp } from "../local-platform-support.js";
 
-// With platform-shared-gateway on, the platform Gateway gains a listener for
-// the organization's wildcard, so a route host under the organization is
-// served and any other host still fails naming the host. These specs state the
-// flag instead of reading the local overlay's default.
-
 const sharedGatewayFlag = "platform-shared-gateway";
 
 async function local(sharedGateway: boolean): Promise<Repository> {
@@ -32,7 +26,6 @@ async function local(sharedGateway: boolean): Promise<Repository> {
       features: {
         ...base.environment.features,
         [sharedGatewayFlag]: sharedGateway,
-        // ADR 0132: the deprecated alias listener is served only while platform-dns is on, and withGatewayFlagsOff pins it off, so these renders state it on.
         "platform-dns": true,
       },
     },

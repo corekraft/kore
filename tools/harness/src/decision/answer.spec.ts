@@ -12,10 +12,8 @@ import { isRejectAnswer, rejectOf } from "./answer-reject.js";
 import { resumeOf } from "./answer-hold.js";
 import { optionNameOf, optionNamed } from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
-// The option readers reach this spec through answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
 vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({ classifyDecisionReply: vi.fn() }));
-// REPLY_LABELS stays real: the reply labels name the other replies. spawnOf and the researcher's name and brief are mocked.
 vi.mock("./answer-reading.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./answer-reading.js")>()),
   namedOptionOf: vi.fn(),
@@ -71,7 +69,6 @@ const BRIEF: DecisionBrief = {
   default: { kind: "none" },
 };
 
-/** The owner's replies the classifier reads, keyed by the trimmed body. */
 const REPLIES: Record<string, DecisionReply> = {
   approve: { kind: "approve" },
   reject: { kind: "reject" },
@@ -100,8 +97,6 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
   };
 }
 
-// The option letters of the brief above, which decideAnswer reads through labelOf. The reading rules are
-// answer-reading-decide.spec.ts's, so readingOf is left unset: it yields no reading here.
 const LABELS: Record<string, string> = {
   "A: the object store, costs more": "A",
   "B: the local disk, costs less": "B",

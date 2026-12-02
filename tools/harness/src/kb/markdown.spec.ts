@@ -1,6 +1,3 @@
-// The markdown helpers: heading slugs and anchors, link resolution, and flat frontmatter.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { posix } from "node:path";
 import { describe, expect, test, vi } from "vitest";
 import {

@@ -1,4 +1,3 @@
-// ADR: 0138
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeSection } from "../idea/index.js";
 import { fakeRepository, type FakeIdea } from "./flag-support.js";
@@ -21,7 +20,6 @@ const proven: Record<string, string> = {
   Environment: ENVIRONMENT,
 };
 
-/** An outcome section as the tool writes it: the heading, a blank line, then the field lines. */
 function section(fields: Record<string, string>, after = ""): string {
   return [
     "## Outcome",
@@ -38,7 +36,6 @@ const idea = (number: string, body: string): FakeIdea => ({
 });
 
 beforeEach(() => {
-  // The real section reader: the text from `## Outcome` on, or undefined when there is none.
   vi.mocked(outcomeSection).mockImplementation((text) =>
     text === "" ? undefined : text,
   );
@@ -51,7 +48,6 @@ const CHART = {
 };
 const RELEASE = { cilium: { version: "1.0.0", digest: CHART.digest } };
 
-/** The lock each fake outcome states, keyed by the `Lock` field the spec writes. */
 const locks: Record<string, ProofLock> = {
   none: { kind: "none" },
   release: { kind: "release" },
@@ -63,7 +59,6 @@ const locks: Record<string, ProofLock> = {
   },
 };
 
-/** A live-run outcome that states the lock named by `lock`. */
 const locked = (number: string, lock: string, source = "live-run") =>
   idea(number, section({ ...proven, Source: source, Lock: lock }));
 
@@ -71,7 +66,6 @@ beforeEach(() => {
   vi.mocked(readProofLock).mockImplementation(
     (fields) => locks[fields.get("Lock") ?? "none"] ?? { kind: "none" },
   );
-  // A chart recorded at 9.9.9 differs from the release lock; any other matches.
   vi.mocked(chartDifferences).mockImplementation((charts) =>
     charts.some((c) => c.version === "9.9.9")
       ? ["cilium (version 9.9.9, release lock 1.0.0)"]

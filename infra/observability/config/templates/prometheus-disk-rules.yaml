@@ -1,26 +1,3 @@
-{{- /*
-Node disk and volume fill for the vps Prometheus (issue #1516). Its own ConfigMap,
-mounted only by the environment that loads these rules, so local renders as before.
-
-Sources, all already scraped by the chart's default kubernetes-nodes and
-kubernetes-nodes-cadvisor jobs, so no node-exporter image is needed (ADR 0114):
-- the node filesystem is cAdvisor's root-cgroup filesystem series, one per block device;
-- a volume is kubelet's volume stats. The local-path provisioner ignores a volume's
-  requested size, so its volumes report the filesystem they sit on.
-
-Notify-only (ADR 0114, ADR 0177): each alert carries enforcement: notify-only, which
-means it tells an operator and never blocks, rolls back or scales anything.
-
-The free-space series is the activation floor's source (ADR 0174). It is the lowest
-free ratio across the node's block devices, so it includes the filesystem that holds
-/var/lib/rancher and is never looser than that filesystem alone.
-
-Thresholds are chart values in percent (values.yaml, disk); the rules compare ratios.
-
-Behind the prometheus-disk-alerts flag, which the environment's features reach this local chart
-as: with the flag off the template renders nothing, so no ConfigMap, no free-space series and
-no rule file.
-*/ -}}
 {{- if index (.Values.features | default dict) "prometheus-disk-alerts" }}
 {{- $fill := divf .Values.disk.volumeFillPercent 100 }}
 {{- $critical := divf .Values.disk.nodeFilesystemCriticalPercent 100 }}

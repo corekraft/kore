@@ -1,6 +1,3 @@
-// ADR: 0113
-// The golden-path sign-in waits for the portal's Keycloak (issue 1880). Split from
-// handover.spec.ts to keep both under the file-length limit.
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   enabledComponents,
@@ -24,7 +21,6 @@ vi.mock("./probe.js");
 vi.mock("./reconcile.js");
 vi.mock("./readiness.js");
 vi.mock("./readiness-argocd.js");
-// Only the poll is replaced: ReadinessTimeout stays the real error class.
 vi.mock("./readiness-poll.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./readiness-poll.js")>()),
   pollUntil: vi.fn(),
@@ -70,7 +66,6 @@ beforeEach(() => {
   vi.mocked(signinDeferred).mockReturnValue(false);
 });
 
-/** The sign-in waits for the portal, and the portal's Keycloak is in the enabled set. */
 function signinAwaitsPortalOn(): void {
   vi.mocked(signinDeferred).mockReturnValue(true);
   vi.mocked(enabledComponents).mockReturnValue([delivery, opa, portal]);

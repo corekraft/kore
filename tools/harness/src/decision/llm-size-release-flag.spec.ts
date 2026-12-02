@@ -12,8 +12,6 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   readOverlay: vi.fn(),
 }));
 
-// The overlay is read through the mocks above, so no file is read. Each method throws, so a call
-// that reached the file system would fail the test.
 const untouched = (): never => {
   throw new Error(
     "the LLM size release flag reads no file: its overlay is mocked",

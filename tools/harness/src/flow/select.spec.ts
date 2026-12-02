@@ -12,7 +12,6 @@ vi.mock("./attribution.js");
 vi.mock("./github-waits.js");
 vi.mock("./scope.js");
 
-// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
 const fold = vi.hoisted(() => ({
   least: (values: Iterable<number>) => {
     let m = Infinity;
@@ -34,7 +33,6 @@ vi.mock("./fold.js", () => ({
   maxOf: vi.fn(fold.greatest),
 }));
 
-/** An event whose id is its time in milliseconds, so the mocked clock reads it back. */
 function event(ms: number, kind: Kind = "tool.start"): LedgerEvent {
   return {
     schema: 1,
@@ -131,8 +129,6 @@ describe("groupByIdea", () => {
 });
 
 describe("groupByIdea over 30k events on one key", () => {
-  // Copying an idea's list on each append is quadratic: 30k appends take about 5 s, so this
-  // fails at its 2000 ms timeout there, and takes milliseconds appending in place.
   it("groups 30k events under one idea in their order, appending without copying the idea's list", () => {
     const first = event(0);
     const last = event(2);

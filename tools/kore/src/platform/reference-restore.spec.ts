@@ -1,4 +1,3 @@
-// ADR: 0028
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import {
@@ -18,7 +17,6 @@ const IMAGE = `10.96.0.50:5000/reference/app@sha256:${"a".repeat(64)}`;
 type Session = Parameters<Parameters<typeof withPublishSession>[2]>[0];
 type Signer = Parameters<Parameters<typeof withLocalSigner>[2]>[0];
 
-/** The one narrowing: a fake carries only the fields the unit reads. */
 function fake<T>(fields: Partial<T>): T {
   return fields as T;
 }

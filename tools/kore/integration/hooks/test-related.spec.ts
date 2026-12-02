@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
-// The test-related task runs the typecheck, lint and related unit tests of the
-// packages the given files belong to, with the commit hook's related-tests plan.
-
 interface Step {
   cwd: string;
   args: string[];

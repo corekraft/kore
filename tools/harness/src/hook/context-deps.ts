@@ -1,8 +1,3 @@
-// The files the context hook reads: AGENTS.md, the plans, the operation
-// journals, and the session transcripts that stand for sessions since the last
-// retrospective.
-// Docs: infra/plans/4-knowledge.md#step-4-upward-context
-
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { environments, readOverlay } from "../flag/index.js";
@@ -12,15 +7,11 @@ import type { ContextDeps, JournalEntry } from "./context.js";
 import { windowStart } from "./retro-scan.js";
 
 const JOURNAL_DIR = ".kore/state/journal";
-/** The flag that gives the main session the result-summary line (ADR 0123), read from the local overlay. */
 export const PANE_RESULT_SUMMARY_FLAG = "pane-result-summary";
-/** The flag that gives the main session the send line (ADR 0123), read from the local overlay. */
 export const SIGNED_MAIN_SENDS_FLAG = "signed-main-sends";
-/** The flag that gives the main session the harness wait line (ADR 0123), read from the local overlay. */
 export const MAIN_SESSION_WAIT_FLAG = "main-session-wait";
 const FLAG_ENVIRONMENT = "local";
 
-/** Whether the local overlay turns the flag on. No overlay means off; a malformed one throws a FlagError. */
 async function localFlagOn(
   fs: FileSystem,
   root: string,
@@ -44,14 +35,11 @@ function parseEntries(text: string): JournalEntry[] {
       if (entry && typeof entry === "object") {
         entries.push(entry as JournalEntry);
       }
-    } catch {
-      // A torn or foreign line is not worth failing the brief.
-    }
+    } catch {}
   }
   return entries;
 }
 
-/** Parsed entries per environment from the journal files under root; malformed lines are skipped. */
 export async function readJournals(
   fs: FileSystem,
   root: string,
@@ -72,14 +60,13 @@ export async function readJournals(
     try {
       text = await fs.readFile(join(dir, name));
     } catch {
-      continue; // An unreadable entry must not lose the rest of the brief.
+      continue;
     }
     journals[name.slice(0, -".jsonl".length)] = parseEntries(text);
   }
   return journals;
 }
 
-/** Transcripts of this project modified at or after the marker, leaving out the current session's. */
 async function sessionsSince(
   deps: CliDeps,
   root: string,
@@ -111,7 +98,6 @@ async function sessionsSince(
   return count;
 }
 
-/** The hook's inputs read from the repository at root. */
 export function realContextDeps(deps: CliDeps, root: string): ContextDeps {
   return {
     readJournals: () => readJournals(deps.fs, root),

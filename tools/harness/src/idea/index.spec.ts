@@ -6,8 +6,6 @@ import * as repository from "./repository.js";
 import * as sync from "./sync.js";
 import * as tier from "./tier.js";
 
-// The barrel only re-exports its four files, so each is mocked: the barrel is
-// tested as a pass-through, not as the units behind it.
 vi.mock("./commands.js");
 vi.mock("./record.js");
 vi.mock("./repository.js");

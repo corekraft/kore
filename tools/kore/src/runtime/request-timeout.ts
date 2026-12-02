@@ -16,7 +16,6 @@ const readVerbs = new Set([
 ]);
 const watchFlags = ["-w", "--watch"];
 
-/** Whether the call streams until cancelled, which a request timeout would cut off. */
 function streams(verb: string, args: readonly string[]): boolean {
   return args.some(
     (arg) =>
@@ -26,12 +25,6 @@ function streams(verb: string, args: readonly string[]): boolean {
   );
 }
 
-/**
- * Gives every kubectl read (`get`, `describe`, `logs`, ...) a client-side
- * `--request-timeout`, so an unreachable API server fails fast and names
- * itself instead of hanging. Watches, followed logs, writes, other verbs and
- * other tools are passed through unchanged.
- */
 export function withRequestTimeout(inner: Runner, timeout: string): Runner {
   return {
     run(

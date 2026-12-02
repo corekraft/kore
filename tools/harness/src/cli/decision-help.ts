@@ -1,5 +1,3 @@
-// The help records of the decision commands (plan 17, ADR 0120). They sit beside the command
-// files, which attach each to its command, so no command file outgrows its size budget.
 import type { CommandHelp } from "../runtime/index.js";
 
 export const askHelp: CommandHelp = {

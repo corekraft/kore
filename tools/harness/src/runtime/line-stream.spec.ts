@@ -7,7 +7,6 @@ import { ProcessLineStream } from "./line-stream.js";
 
 vi.mock("node:child_process");
 
-/** A child process whose stdout is a real stream, so its lines are read as they arrive. */
 class FakeChild extends EventEmitter {
   readonly stdout = new PassThrough();
   readonly stderr = new EventEmitter();
@@ -19,7 +18,6 @@ class FakeChild extends EventEmitter {
     return this as unknown as ChildProcess;
   }
 
-  /** The process prints text, then ends with a code, as a real one would. */
   end(code: number): void {
     this.stdout.end();
     this.exitCode = code;
@@ -38,7 +36,6 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-/** Pulls the next line the stream yields, or resolves undefined when it has ended. */
 async function next(
   stream: AsyncIterator<string>,
 ): Promise<string | undefined> {

@@ -32,7 +32,6 @@ const SEND_BACK_USAGE =
 const CATEGORY_LIST = SEND_BACK_CATEGORIES.join(", ");
 const LABEL_MAX = 100;
 
-/** The category the judge gave, or a refusal that names the whole list. */
 function categoryOf(value: string | boolean | undefined): SendBackCategory {
   if (value === undefined || value === "" || value === true) {
     throw new JudgeError(
@@ -48,7 +47,6 @@ function categoryOf(value: string | boolean | undefined): SendBackCategory {
   return found;
 }
 
-/** One line per audit gate that failed and so was logged, never a reason to hold the merge. */
 function auditLines(audited: readonly ItemVerdict[]): string {
   return audited
     .map(
@@ -58,7 +56,6 @@ function auditLines(audited: readonly ItemVerdict[]): string {
     .join("");
 }
 
-/** The merge state GitHub reports for the PR, or undefined when it cannot be read; read only after a refused merge. */
 async function mergeStateOf(
   context: CommandContext,
   root: string,
@@ -82,16 +79,10 @@ async function mergeStateOf(
   }
 }
 
-/** The refusal for a PR behind main: it names the PR, the state and the next step that exists today. */
 function behindMessage(pr: number): string {
   return `PR #${pr} was not merged: its branch is behind main. Next step: the orchestrator tells the writer to merge origin/main into its branch (never rebase or force-push), or run \`gh pr update-branch ${pr}\`; then rerun \`harness judge merge ${pr}\` once its checks pass.`;
 }
 
-/**
- * Re-runs the precheck and squash-merges the commit it verified, only when every
- * result passes. The only merge a role-bound pane may run; it never picks another
- * strategy, and `--match-head-commit` refuses a head that moved after the verdict.
- */
 async function runMerge(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {
@@ -151,7 +142,6 @@ async function runMerge(context: CommandContext): Promise<number> {
   }
 }
 
-/** The ledger label for a reason on a head: one line, no control characters, within 100 characters, ending in `@<head>`. */
 function labelFor(reason: string, head: string): string {
   const tail = ` @${head.slice(0, 7)}`;
   const line = reason
@@ -166,7 +156,6 @@ function labelFor(reason: string, head: string): string {
   return `${line.length <= room ? line : `${line.slice(0, room - 1)}…`}${tail}`;
 }
 
-/** Records the send-back unless the newest one already carries this label and category, so a rerun records nothing. */
 async function recordSendBack(
   context: CommandContext,
   ledger: Awaited<ReturnType<typeof openJudgeLedger>>,
@@ -194,7 +183,6 @@ async function recordSendBack(
   }
 }
 
-/** The reason from --reason or from --reason-file, trimmed; refused when it is empty or the two come together. */
 async function reasonOf(context: CommandContext, pr: number): Promise<string> {
   const { deps } = context;
   const read = await readTextOption(
@@ -220,7 +208,6 @@ async function reasonOf(context: CommandContext, pr: number): Promise<string> {
   return reason;
 }
 
-/** Posts the reason on the PR, where the orchestrator reads its queue, then records it. */
 async function runSendBack(context: CommandContext): Promise<number> {
   const { deps } = context;
   try {
@@ -265,7 +252,6 @@ async function runSendBack(context: CommandContext): Promise<number> {
   }
 }
 
-/** The one land: `judge merge`. `queue merge` lands each pull request through this same command. */
 export const mergeCommand: Command = {
   summary: "squash-merge a PR's verified head, if the precheck passes",
   operand: "pr",

@@ -15,8 +15,6 @@ vi.mock("node:os");
 vi.mock("node:path");
 
 beforeEach(() => {
-  // The unit builds path segments; a join that keeps its slashes lets the
-  // assertions read the path the unit asked for.
   vi.mocked(join).mockImplementation((...parts: string[]) => parts.join("/"));
 });
 

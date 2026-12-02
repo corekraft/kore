@@ -12,10 +12,6 @@ import {
   type HelpView,
 } from "../../src/help/index.js";
 
-// The prose and the JSON are built from one structure. Each level's facts must
-// appear in both, and the JSON must read back as the same object.
-
-// The command level uses a hand-built command that carries a full record.
 const sampleHelp = {
   purpose: "Sets the one Next: line under the current step.",
   when: "When the next step of a plan changes.",
@@ -41,7 +37,6 @@ const sample: Command = {
   run: () => Promise.resolve(0),
 };
 
-// Every string a view carries, except the enum-like tags the prose shows as words.
 function factsOf(value: unknown): string[] {
   if (typeof value === "string") {
     return [value];

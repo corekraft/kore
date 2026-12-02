@@ -14,8 +14,6 @@ import type { Command, CommandContext } from "../runtime/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { driftHelp, recordHelp } from "./platform-help.js";
 
-// ADR: 0150
-
 const FAILED = 1;
 const RECORD_USAGE =
   "harness platform rollout-record --environment <env> --tag <tag> --chart-lock <file> --image-lock <file>";
@@ -27,7 +25,6 @@ function text(options: CommandContext["options"], key: string) {
     : undefined;
 }
 
-/** A refusal: its message on stderr, with a JSON line first under --json, and exit 1. */
 function refuse({ json, deps }: CommandContext, message: string): number {
   deps.stderr(
     `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,
@@ -35,7 +32,6 @@ function refuse({ json, deps }: CommandContext, message: string): number {
   return FAILED;
 }
 
-/** Runs a command, turning a RolloutError into a refusal and rethrowing anything else. */
 async function guarded(
   context: CommandContext,
   action: () => Promise<number>,
@@ -128,7 +124,6 @@ const rolloutRecord: Command = {
 const DRIFT_USAGE =
   "kore platform status --environment <env> --json | harness platform rollout-drift --environment <env>";
 
-/** Prints the comparison against the recorded rollout and returns the exit code: 0 only when something was compared and nothing differs. */
 function reportDrift(
   context: CommandContext,
   last: LedgerEvent,

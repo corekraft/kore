@@ -16,7 +16,6 @@ vi.mock("./scope.js");
 vi.mock("./writer-join.js");
 vi.mock("./writer-tier-figures.js");
 
-/** A principles-review verdict for a PR head, with the short rule labels `review post` recorded. */
 const verdict = (
   number: number,
   head: string,

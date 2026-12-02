@@ -15,7 +15,6 @@ export const refusedWith = (fragment: string) =>
     message: expect.stringContaining(fragment) as unknown,
   });
 
-/** A command context whose gh runner, body file and output are all mocks. */
 export function fixture(
   options: Record<string, string | boolean>,
   json = false,

@@ -3,8 +3,6 @@ import { trimCommon, type Edit } from "./edits.js";
 import { activePlans } from "./parser.js";
 import { PLANS_DIR } from "./store.js";
 
-// Plan choice and line-edit helpers shared by the plan commands that write.
-
 export interface Change {
   line: number;
   before: string[];
@@ -70,7 +68,6 @@ export function toChanges(lines: string[], edits: Edit[]): Change[] {
     }));
 }
 
-/** A headline followed by every changed line as `-` and `+` rows. */
 export function renderChanges(head: string, changes: Change[]): string {
   const body = changes.flatMap((c) => [
     `  line ${c.line}:`,

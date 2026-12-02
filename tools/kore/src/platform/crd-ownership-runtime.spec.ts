@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { crdGroupErrors, crdOwners, loadRepository } from "../config/index.js";
 
-// ADR: 0057
-
 test("the catalog's group claims do not overlap and every Gatekeeper template CRD has one owner", async () => {
   const repository = await loadRepository("local");
   const components = repository.catalog.components;
@@ -41,8 +39,6 @@ test("Crossplane package CRDs and Function input CRDs each have one owner", asyn
 
 test("every Gateway API CRD the standard install applies is owned by kore-gateway-api", async () => {
   const { catalog } = await loadRepository("local");
-  // Found unowned on the live profile (2026-11-08): the standard install
-  // carries more CRDs than the three the readiness checks name.
   for (const plural of [
     "backendtlspolicies",
     "grpcroutes",

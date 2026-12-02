@@ -1,6 +1,3 @@
-// Fixtures shared by the two specs of `decision approve-all` (plan 18, #2260). Test support only: no command reads
-// it. Each spec mocks its own modules, since vi.mock applies to the file that calls it, and calls setUpApproveAll
-// after its mocks are in place.
 import { vi } from "vitest";
 import {
   applyAnswer,
@@ -58,7 +55,6 @@ export const BRIEF: DecisionBrief = {
   default: { kind: "none" },
 };
 
-/** One open decision as the graph reader returns it, carrying a brief. */
 export function decision(number: number): IssueInput {
   return {
     number,
@@ -69,7 +65,6 @@ export function decision(number: number): IssueInput {
   };
 }
 
-/** The close an approve decides: completed on its recommendation, unblocking one issue and readying another. */
 export const CLOSE: AnswerAction = {
   outcome: "close",
   issue: 2254,
@@ -79,7 +74,6 @@ export const CLOSE: AnswerAction = {
   ready: [2261],
 };
 
-/** A command context over fakes, its output captured, and the runner it was given. */
 export function harness(
   options: Record<string, string | boolean> = {},
   json = false,
@@ -106,10 +100,8 @@ export function harness(
   };
 }
 
-/** The `decision approve-all` command, read from the table it is registered in. */
 export const run = () => decisionApproveAllCommands["approve-all"];
 
-/** The defaults every spec starts from: one approve all at AT that lists #2254, an open #2254 and #2300, and a close that succeeds. */
 export function setUpApproveAll(): void {
   vi.resetAllMocks();
   vi.mocked(readRepo).mockResolvedValue({ value: REPO });

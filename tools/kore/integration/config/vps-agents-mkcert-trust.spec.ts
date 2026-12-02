@@ -4,15 +4,11 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0141
-
 async function readRoot(path: string): Promise<string> {
   const root = await findRoot();
   return readFile(join(root, path), "utf8");
 }
 
-// The platform DNS listens on 127.0.0.0/8 (ADR 0132, ADR 0141), so a loopback
-// address is not a public one. Every other dotted quad is.
 function publicAddresses(text: string): string[] {
   return (text.match(/\b\d{1,3}(\.\d{1,3}){3}\b/g) ?? []).filter(
     (address) => !address.startsWith("127."),

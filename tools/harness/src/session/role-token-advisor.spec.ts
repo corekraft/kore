@@ -31,7 +31,6 @@ const KEYCHAIN: Record<string, string | undefined> = {
 
 let deps: FakeDeps;
 
-/** A signer whose sign returns a fixed signature; each call is recorded on the spies. */
 function signer() {
   const update = vi.fn((_data: string): Signer => self);
   const sign = vi.fn((_key: string) => Buffer.from("signed"));
@@ -39,7 +38,6 @@ function signer() {
   return { signer: self, update, sign };
 }
 
-/** Answers `security` from the items (a missing one exits 44) and curl with a token. */
 function answer(items: Record<string, string | undefined>): void {
   deps.runner.run.mockImplementation((command, args) => {
     if (command === "curl") {
@@ -58,7 +56,6 @@ function answer(items: Record<string, string | undefined>): void {
   });
 }
 
-/** The flag overlay for the local environment, with role-tokens on or off. */
 function flag(on: boolean): void {
   vi.mocked(environments).mockResolvedValue(["local"]);
   vi.mocked(readOverlay).mockResolvedValue({
@@ -69,7 +66,6 @@ function flag(on: boolean): void {
   });
 }
 
-/** The grant the minting request sent, parsed from curl's --data argument. */
 function grantSent(): unknown {
   const args = deps.runner.run.mock.calls.at(-1)?.[1] ?? [];
   return JSON.parse(String(args[args.indexOf("--data") + 1]));

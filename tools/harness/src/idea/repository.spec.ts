@@ -11,8 +11,6 @@ import {
   setup,
 } from "./repository-support.js";
 
-// The record helpers are this domain's other units: mocked. The constants and
-// IdeaError stay real, so the safety-pattern check runs for real.
 vi.mock("./record.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./record.js")>()),
   parseIdea: vi.fn(),

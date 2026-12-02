@@ -18,7 +18,6 @@ const pathStyle = {
   pathStyle: true,
 };
 
-/** A ListObjectsV2 page: its keys, and a continuation token when more follow. */
 function page(keys: string[], next?: string): Response {
   const contents = keys.map((key) => `<Contents><Key>${key}</Key></Contents>`);
   const tail =

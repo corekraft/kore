@@ -20,16 +20,10 @@ import {
   type PodSpec,
 } from "./data-path-qos-support.js";
 
-// ADR: 0152
-// Issue 1531: with data-path-priority-class on, one kore-owned PriorityClass below the built-in system classes
-// is created once, by the registry release, and the gateway proxy, platform DNS, the policy controller and the
-// registry name it. Off, nothing is rendered and no pod names a class. Apps keep the default class.
-
 const flag = "data-path-priority-class";
 const className = "kore-platform-critical";
 const builtIns = [2000000000, 2000001000];
 
-/** The repository with the priority-class flag set as given; the rest as the overlay has them. */
 function withPriority(repository: Repository, on: boolean): Repository {
   return {
     ...repository,
@@ -40,22 +34,18 @@ function withPriority(repository: Repository, on: boolean): Repository {
   };
 }
 
-/** The priority class a pod spec names; absent when it names none. */
 function priorityOf(podSpec: PodSpec | undefined): string | undefined {
   return podSpec?.priorityClassName;
 }
 
-/** Every PriorityClass a render holds. */
 function priorityClassesOf(text: string): Doc[] {
   return documents(text).filter((doc) => doc.kind === "PriorityClass");
 }
 
-/** The pod spec of the registry Deployment, found by its name. */
 function registryPod(text: string): PodSpec {
   return podSpecOf(documents(text), "Deployment", "oci-registry");
 }
 
-/** The priority class the gateway overlay gives the proxy, for either class; undefined when it sets none. */
 function gatewayPriority(
   repository: Repository,
   output: string,
@@ -81,7 +71,6 @@ function gatewayPriority(
   return priorityOf(parameters?.spec?.deployment?.spec?.template?.spec);
 }
 
-/** The keys the policy controller's priority values file sets. */
 interface PriorityValues {
   webhook?: { priorityClass?: string };
   leasescleanup?: { priorityClass?: string };
@@ -104,8 +93,6 @@ function priorityValuesOf(repository: Repository): PriorityValues {
   );
   return values;
 }
-
-// Flag off: nothing kore-owned is rendered and no pod names a class.
 
 test("flag off: no PriorityClass is rendered and no pod or gateway overlay names one", async () => {
   for (const name of overlays) {
@@ -141,8 +128,6 @@ test("flag off: the policy controller takes no priority values file", async () =
     false,
   );
 });
-
-// Flag on: one class, owned once, below both built-ins and above apps.
 
 test("flag on: the registry renders exactly one kore PriorityClass, below both built-ins and above the default", async () => {
   for (const name of overlays) {

@@ -1,6 +1,3 @@
-// Frontmatter checks for plans and ADRs.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { ADR, ROOT_ADR } from "./adr-pattern.js";
 import { DATE, finding, frontmatter, type Finding } from "./markdown.js";
 
@@ -8,7 +5,6 @@ type Keys = Map<string, { value: string; line: number }>;
 
 const SCOPE = "platform";
 
-/** A root ADR must carry `scope: platform`; a domain's ADR is scoped by its folder, so it needs none (#2317). */
 function scopeProblems(file: string, keys: Keys): Finding[] {
   if (!ROOT_ADR.test(file)) {
     return [];
@@ -37,7 +33,6 @@ function scopeProblems(file: string, keys: Keys): Finding[] {
   return [];
 }
 
-/** Status and date values that are not allowed. */
 function valueProblems(file: string, keys: Keys, adr: boolean): Finding[] {
   const problems: Finding[] = [];
   const statuses = adr

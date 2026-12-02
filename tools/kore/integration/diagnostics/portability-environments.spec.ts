@@ -11,18 +11,7 @@ import {
 import type { Runner } from "../../src/runtime/index.js";
 import { validatePortability } from "../../src/diagnostics/index.js";
 
-// ADR: 0012
-// Offline, credential-free proof across every environment directory in the
-// repository (discovered, not listed, so a new environment is covered the day
-// it is added): each validates, the application charts render identically, and
-// selecting an environment swaps implementations only (Step 14).
-
 const root = await findRoot();
-// Skip git-ignored directories: the nightly job writes a scratch overlay of its
-// own beside the environments (excluded through .git/info/exclude, a copy of
-// `local`), which is neither a provider swap nor part of the contract. A new
-// environment not yet `git add`ed is still checked.
-/** No GIT_* variable: under a git hook GIT_DIR names the real repository, which a fixture's git would read or rewrite (#368). */
 const gitEnv = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
 );
@@ -112,12 +101,10 @@ describe("environment selection", () => {
       const local = await loadRepository("local");
       const other = await loadRepository(provider);
 
-      // The same components in the same order: the contract is shared...
       assert.deepEqual(
         other.catalog.components.map(({ name }) => name),
         local.catalog.components.map(({ name }) => name),
       );
-      // ...while every provider specific differs by environment alone.
       assert.notEqual(other.environment.provider, local.environment.provider);
       assert.notEqual(
         other.environment.registry.address,

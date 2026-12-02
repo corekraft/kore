@@ -20,10 +20,6 @@ import {
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
-// The merged pull requests and the reverts come from GitHub: the gh reads are mocked, so each test
-// asserts what the command asks GitHub for, and what it hands the digest. The window, the defaults and
-// the output are in decision-two-way-digest-commands.spec.ts.
-
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("../flow/index.js");

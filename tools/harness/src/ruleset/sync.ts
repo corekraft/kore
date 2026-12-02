@@ -43,7 +43,6 @@ async function declaredBody(context: CommandContext, target: string) {
   return { base, body };
 }
 
-/** The modes of the declared rules, one inventory entry each; a rule with no entry has no declared mode. */
 async function modesOf(context: CommandContext, base: string, body: Json) {
   const { deps } = context;
   const inventory = await readInventory((p) => deps.fs.readFile(p), base);
@@ -84,10 +83,6 @@ function describe(main: MainPlan, candidate: CandidatePlan): string {
   return `  ${[head, ...parts].join("; ")}\n  ${cand}\n`;
 }
 
-/**
- * How the declared file leaves main weaker than live: the enforce rules as
- * declared, plus live's version of an audit rule, which waits in the candidate.
- */
 function weakened(
   body: Json,
   modes: (type: string) => Mode,
@@ -108,7 +103,6 @@ function weakened(
   }).weaker;
 }
 
-/** GitHub says the plan has no evaluate mode: stop rather than guess. */
 function evaluateRefused(error: unknown, name: string, repo: string): never {
   if (
     error instanceof GitHubError &&
@@ -128,7 +122,6 @@ async function apply(
   candidate: CandidatePlan,
   repo: string,
 ): Promise<void> {
-  // The candidate goes first: if evaluate is refused, main has not been touched.
   if (candidate.action !== "none") {
     await github
       .save(candidate.id, candidate.body)
@@ -206,6 +199,5 @@ export async function syncRuleset(context: CommandContext): Promise<number> {
     );
     return 0;
   };
-  // A dry run mutates nothing, so it takes no lock; a change plans and saves under it.
   return dryRun ? await work() : await withLock(deps, repo, work);
 }

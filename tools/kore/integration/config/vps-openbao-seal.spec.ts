@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot, flagEntry, loadRepository } from "../../src/config/index.js";
 
-// ADR: 0168
-
 async function readRoot(path: string): Promise<string> {
   const root = await findRoot();
   return readFile(join(root, path), "utf8");
@@ -15,14 +13,12 @@ async function readRole(path: string): Promise<string> {
   return readRoot(join("infra/hosts/vps/roles/openbao", path));
 }
 
-/** The text of one task, from its name line to the next task. */
 function taskBlock(tasks: string, name: string): string {
   const block = tasks.split(`- name: ${name}\n`)[1]?.split("\n- name:")[0];
   assert.ok(block, `task "${name}" exists`);
   return block;
 }
 
-/** Every task of a task file, by name, in file order. */
 function tasksOf(tasks: string): { name: string; text: string }[] {
   return ("\n" + tasks)
     .split("\n- name: ")

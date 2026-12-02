@@ -193,7 +193,6 @@ test("portability validation scans only apps/ and reads nothing outside it", asy
     join(infra, "environments/local/storage.yaml"),
     "provisioner: rancher.io/local-path\ncluster: k3d-kore\nimage: rancher/k3s\n",
   );
-  // An unreadable infra/ proves no file outside apps/ is read.
   await chmod(infra, 0o000);
   try {
     const repository = await loadRepository("managed-example");

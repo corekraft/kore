@@ -11,7 +11,6 @@ import { prWaitOf, type PrWait } from "./pr-wait.js";
 import { proofActivationWaits } from "./proof-activation.js";
 import { slotWaits } from "./slot-wait.js";
 
-// Every unit constraintOf reads is stubbed here (ADR 0098): these specs test only how constraintOf hands the send-back share and the host load their inputs, and returns their figures beside the waits and the limits.
 vi.mock("./owner-decision-wait.js", () => ({ ownerDecisionWaits: vi.fn() }));
 vi.mock("./slot-wait.js", () => ({ slotWaits: vi.fn() }));
 vi.mock("./pr-wait.js", () => ({ prWaitOf: vi.fn() }));
@@ -50,7 +49,6 @@ const SHARES: ConstraintShares = {
   hostPressure: { trailingDays: 7, samples: 0, levels: [] },
 };
 
-/** Hours figures with no pull request in them. */
 const NOT_READ_HOURS = {
   count: 0,
   p50Hours: null,
@@ -58,7 +56,6 @@ const NOT_READ_HOURS = {
   p90Hours: null,
 };
 
-/** A PR wait with nothing merged or open in it. */
 const IDLE_PR: PrWait = {
   resolved: [],
   open: [],

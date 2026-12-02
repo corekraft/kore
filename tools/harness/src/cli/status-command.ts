@@ -22,7 +22,6 @@ interface RecentStage {
   idea?: string;
 }
 
-/** The stage a GitHub event maps to. An event's own `stage` is free text any agent can set, so it is never trusted. */
 function stageOf(event: LedgerEvent): string | undefined {
   return event.source === "github" ? GITHUB_STAGES[event.kind] : undefined;
 }
@@ -51,7 +50,6 @@ function recentStages(events: readonly LedgerEvent[]): RecentStage[] {
     .slice(0, RECENT);
 }
 
-/** The owner's open reserved questions, blocking first, under one counted line; none when none is open. */
 function ownerQuestionLines(questions: readonly OwnerQuestion[]): string[] {
   if (questions.length === 0) {
     return [];

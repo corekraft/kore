@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { constraintHelp } from "./flow-constraint-help.js";
 
-// The record is data, so these tests read it alone. The registry specs check it
-// against the command's declared flags; these pin what the record itself promises.
 describe("the flow constraint help record (#2166)", () => {
   it("describes exactly the flags the constraint declares, each on one line", () => {
     expect(Object.keys(constraintHelp.flags)).toEqual([

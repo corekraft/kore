@@ -8,15 +8,12 @@ import type { LineStream } from "../runtime/index.js";
 import { scripted } from "./hc-terminals-support.js";
 import type { TerminalEvent } from "./port.js";
 
-// The unit is the adapter's events method: its version check, its line parser and its note are doubles here (ADR 0098).
-// The parser has its own spec, which reads hc's recorded lines; the note has its own spec too.
 vi.mock("./hc-version.js", () => ({
   checkHcVersion: vi.fn(async () => undefined),
 }));
 vi.mock("./hc-events.js", () => ({ parseEventLine: vi.fn() }));
 vi.mock("./hc-line-note.js", () => ({ noteForLine: vi.fn() }));
 
-/** A LineStream that yields these lines, and records the command it was asked to run. */
 function streamOf(...printed: string[]): LineStream & { lines: Mock } {
   return {
     lines: vi.fn((_command: string, _args: readonly string[]) =>
@@ -27,7 +24,6 @@ function streamOf(...printed: string[]): LineStream & { lines: Mock } {
   };
 }
 
-/** The items a stream yields, in order, up to its end or its error. */
 async function collect(stream: AsyncIterable<unknown>): Promise<unknown[]> {
   const seen: unknown[] = [];
   for await (const item of stream) {

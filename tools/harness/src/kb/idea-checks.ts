@@ -1,6 +1,3 @@
-// Frontmatter checks for idea records (ADR 0079).
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { tierProblems } from "./tier-checks.js";
 import { DATE, finding, frontmatter, type Finding } from "./markdown.js";
 
@@ -29,9 +26,7 @@ const HYPOTHESIS_KEYS = [
   "hypothesis-window",
 ];
 const DIRECTIONS = ["up", "down"];
-// A measurement window is a number of days, such as 14d.
 const WINDOW = /^[1-9]\d*d$/;
-// The GitHub issue owns workflow state (open or closed included); an idea is closed when it has an outcome, and its file never stores state.
 const WORKFLOW_KEYS = [
   "status",
   "approval",
@@ -46,7 +41,6 @@ const WORKFLOW_KEYS = [
 
 type Keys = Map<string, { value: string; line: number }>;
 
-/** A problem on the line of `key`'s frontmatter entry. */
 const onKey = (
   file: string,
   keys: Keys,
@@ -55,7 +49,6 @@ const onKey = (
   fix: string,
 ): Finding => finding(file, keys.get(key)?.line ?? 1, message, fix);
 
-/** Values that are not allowed: the enumerations, the date, workflow state, and the issue link. */
 function valueProblems(file: string, keys: Keys): Finding[] {
   const problems: Finding[] = [];
   const bad = (key: string, message: string, fix: string) =>
@@ -94,7 +87,6 @@ function valueProblems(file: string, keys: Keys): Finding[] {
   return problems;
 }
 
-/** A harness idea's hypothesis: a flow report metric, a direction and a window, each present and well formed. */
 function harnessProblems(
   file: string,
   keys: Keys,
@@ -163,7 +155,6 @@ function harnessProblems(
   return problems;
 }
 
-/** A parent that is neither an issue nor an existing idea. */
 function parentProblems(
   file: string,
   keys: Keys,
@@ -198,7 +189,6 @@ function parentProblems(
       ];
 }
 
-/** The outcome line and the ## Outcome section must come together. */
 function outcomeProblems(
   file: string,
   markdown: string,
@@ -233,7 +223,6 @@ function outcomeProblems(
   return [];
 }
 
-/** Frontmatter problems of one idea record; `ideas` holds the numbers of every idea file and `metrics` the flow report's metric names. */
 export function checkIdea(
   file: string,
   markdown: string,
@@ -279,7 +268,6 @@ export function checkIdea(
   return problems;
 }
 
-/** Idea files by number, and a problem for each file that reuses a number. */
 export function ideaNumbers(files: string[]): {
   ideas: Map<string, string>;
   problems: Finding[];

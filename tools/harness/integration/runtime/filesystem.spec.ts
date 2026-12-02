@@ -8,9 +8,6 @@ import {
   RootedMemoryFileSystem,
 } from "../../src/testing/index.js";
 
-// Moved from the unit spec for nodeFileSystem: these read real files in a
-// temporary directory, so they run here and not in the unit tier (ADR 0098).
-
 const temps: string[] = [];
 afterEach(() => {
   for (const dir of temps.splice(0)) {

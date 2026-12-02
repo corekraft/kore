@@ -7,8 +7,6 @@ import {
   type OrchestrateDollars,
 } from "./writer-orchestrate.js";
 
-// Everything outside the unit is mocked: the plan prices and the main session's dollars read at
-// them, which are weighted tokens when the table is the plan table.
 vi.mock("./plan-prices.js", () => ({ planPricesOf: vi.fn() }));
 vi.mock("./writer-orchestrate.js", () => ({ orchestrateDollarsIn: vi.fn() }));
 

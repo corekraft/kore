@@ -1,12 +1,8 @@
-// The field readers of one capability's flow map: each returns its value, or null after reporting the rule the field breaks. readCapability assembles them into the record.
-// ADR: 0193
-
 import type { CapabilityFlag } from "./domain-capabilities.js";
 import type { Flow } from "./flow-value.js";
 
 export type Report = (message: string, fix: string) => void;
 
-/** The capability ladder, least to most proven (ADR 0193, plan 18 Step 4). */
 export const CAPABILITY_STATUSES = [
   "decided",
   "contract",
@@ -33,7 +29,6 @@ export const isList = (value: Flow | undefined): value is readonly Flow[] =>
 const isMap = (value: Flow | undefined): value is ReadonlyMap<string, Flow> =>
   value instanceof Map;
 
-/** The capability's text field, or null after reporting that it is missing or not text. */
 export function textOf(
   map: ReadonlyMap<string, Flow>,
   key: string,
@@ -51,7 +46,6 @@ export function textOf(
   return value;
 }
 
-/** The capability's list field as its items, or null after reporting that it is not a list. */
 export function listOf(
   map: ReadonlyMap<string, Flow>,
   key: string,
@@ -75,7 +69,6 @@ export function listOf(
   return value;
 }
 
-/** The status, one rung of the capability ladder, or null after reporting it is missing or off the ladder. */
 export function statusOf(
   map: ReadonlyMap<string, Flow>,
   report: Report,
@@ -94,7 +87,6 @@ export function statusOf(
   return status ?? null;
 }
 
-/** `flag` names a flag, or is `none` with a flag-reason; a flag-reason beside a named flag is a problem. */
 export function flagOf(
   map: ReadonlyMap<string, Flow>,
   report: Report,
@@ -138,7 +130,6 @@ export function flagOf(
   return { kind: "none", reason };
 }
 
-/** A non-empty list of product slugs. */
 export function productsOf(
   map: ReadonlyMap<string, Flow>,
   report: Report,
@@ -162,7 +153,6 @@ export function productsOf(
   return names;
 }
 
-/** A list of issue numbers, possibly empty. */
 export function itemsOf(
   map: ReadonlyMap<string, Flow>,
   report: Report,
@@ -185,7 +175,6 @@ export function itemsOf(
   return numbers;
 }
 
-/** The ADR numbers that decide the capability, possibly none. Whether each ADR exists is kb-check's decided-by check, not the parser's, so a reader with no ADRs in its tree keeps the capability (ADR 0193). */
 export function decidedByOf(
   map: ReadonlyMap<string, Flow>,
   report: Report,
@@ -209,7 +198,6 @@ export function decidedByOf(
   return numbers;
 }
 
-/** A map from environment name to non-empty evidence; an empty map is a capability with no activation yet. */
 export function environmentsOf(
   map: ReadonlyMap<string, Flow>,
   report: Report,

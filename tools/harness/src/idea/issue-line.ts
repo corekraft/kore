@@ -1,7 +1,5 @@
-// The `issue:` line of an idea's frontmatter, kept apart from the record so it stays a small unit.
 import { IdeaError } from "./error.js";
 
-/** Sets the `issue:` frontmatter line, replacing any existing one; the rest of the file is untouched. */
 export function withIssue(text: string, issue: string): string {
   const lines = text.split("\n");
   const end = lines.indexOf("---", 1);

@@ -16,12 +16,6 @@ import {
   withAbsoluteChart,
 } from "../../src/platform/index.js";
 
-// ADR: 0042
-// The Organization API owns the zone the hostname-ownership constraint reads
-// (issue 1331). The zone is rendered into the XRD only behind the
-// platform-hostname-ownership flag, which is off, so the flag off renders what
-// it rendered before.
-
 const flag = "platform-hostname-ownership";
 const component = "kore-platform-apis";
 
@@ -79,9 +73,6 @@ test("with the flag off the Organization XRD names no zone", async () => {
 test("with the flag on the XRD differs from the flag-off XRD only by the zone and the internal zone, so tenant and parent are unchanged", async () => {
   const on = await organizationXrd(await localWith(true));
   const off = await organizationXrd(await localWith(false));
-  // The flag adds the zone property and the suborg zone rule that refuses a suborg zone other
-  // than <suborg>.<platform domain> (ADR 0165), and the internal zone property and its rules
-  // (spec #1612); all are zone rules, so all come out here.
   const withoutZone = on
     .replace(/^ {16}# The zone[\s\S]*?^ {18}pattern: .*\n/m, "")
     .replace(/\n {12}# A suborg's default zone[\s\S]*?message: [^\n]*/, "")

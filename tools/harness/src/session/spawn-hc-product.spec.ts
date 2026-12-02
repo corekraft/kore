@@ -11,8 +11,6 @@ import type { Admitted } from "./spawn-hc-admit.js";
 import { briefOperand } from "./spawn-hc-brief.js";
 import { startSession } from "./spawn-hc-start.js";
 
-// What startSession hands the brief builder: the product an on-demand role's spawn looked up, or none (plan 18
-// Step 6, #2352). The rendered text is brief.spec and brief-product.spec's to check; this spec checks the hand-off.
 vi.mock("./brief.js");
 vi.mock("./spawn-hc-brief.js");
 vi.mock("./spawn-record.js");
@@ -59,7 +57,6 @@ beforeEach(async () => {
   };
 });
 
-/** The input startSession gave the brief builder on its one call. */
 function briefInput() {
   const call = vi.mocked(buildBrief).mock.calls[0];
   if (call === undefined) {

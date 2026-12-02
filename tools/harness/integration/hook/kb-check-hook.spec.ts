@@ -1,6 +1,3 @@
-// The kb-check hook: the same checks through the harness runner and filesystem.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import {
@@ -19,7 +16,6 @@ const CLEAN = {
 };
 const BROKEN = { ...CLEAN, "README.md": "# Kore\n\n[gone](missing.md)\n" };
 
-/** A `git config --get core.bare` answer: a value, unset (code 1), or a failure. */
 type BareAnswer = string | { code: number; stderr: string };
 
 function bareResult(bare: BareAnswer | undefined) {
@@ -170,7 +166,6 @@ describe("harness hook kb-check core.bare", () => {
   });
 });
 
-/** The classification list for the two ADRs these trees hold: 0155 stays at the root, 0150 is identity's. */
 const CLASSIFIED = {
   "docs/decisions/classification.yaml": JSON.stringify({
     "0150": { home: "identity", why: "Sessions belong to identity." },

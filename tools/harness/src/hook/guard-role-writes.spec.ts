@@ -21,7 +21,6 @@ vi.mock("node:path");
 vi.mock("./guard-shell.js");
 vi.mock("./guard-role-reads.js");
 
-/** Fake shell: the first word names the command, the rest are its arguments. */
 const words = (tokens: readonly string[]) => ({
   name: tokens[0] ?? "",
   args: tokens.slice(1),

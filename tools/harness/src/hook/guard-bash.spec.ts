@@ -1,5 +1,3 @@
-// Bash rules for a whole command: the glob and =word checks, every segment, then the verdict weighing. Its dependencies are mocked.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bareGlob } from "./guard-bare-glob.js";
 import { checkBashSegment } from "./guard-bash-segment.js";
@@ -85,7 +83,6 @@ describe("evaluateBash weighing", () => {
     await evaluateBash("ls", ctx);
     expect(checkBashSegment).toHaveBeenCalledWith(["ls"], ctx);
     expect(bareGlob).toHaveBeenCalledWith("ls", ctx);
-    // The qualifier, =word and platform-domain checks are null here; weigh takes every slot, nulls included.
     expect(vi.mocked(weigh).mock.calls[0]?.[0]).toEqual([
       unquoted,
       null,

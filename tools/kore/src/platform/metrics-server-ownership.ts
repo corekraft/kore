@@ -3,14 +3,6 @@ import type { Runner } from "../runtime/index.js";
 
 const ROLE = "system:metrics-server";
 
-/**
- * Fails fast when the metrics-server ClusterRole belongs to k3s's bundled
- * add-on, which a cluster created before Kore disabled it still runs. Helm
- * cannot adopt a resource another owner manages, and Kore never deletes the
- * add-on's resources by hand, so the fix is to recreate the cluster (data is
- * kept without `--purge-data`). Read-only. A missing ClusterRole or one the
- * release already owns passes.
- */
 export async function assertMetricsServerUnowned(
   repository: Repository,
   runner: Runner,

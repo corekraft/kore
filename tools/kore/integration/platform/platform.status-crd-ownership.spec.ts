@@ -11,10 +11,6 @@ import {
   healthyClusterOutput,
 } from "../../src/testing/index.js";
 
-// ADR: 0057
-// Cluster CRDs with no catalog owner, or more than one, are reported as
-// degraded. The check is read-only and never fails `platform up` (audit first).
-
 function crdList(...names: string[]): string {
   return JSON.stringify({
     items: names.map((name) => ({ metadata: { name } })),
@@ -134,8 +130,6 @@ test("the status report carries the CRD ownership row, a filtered query omits it
       if (command === "helm") {
         throw new Error("release not found");
       }
-      // Local turns Argo CD delivery on, so its Applications are read; a healthy
-      // answer keeps the report from polling for them on a real timer.
       return { stdout: healthyClusterOutput(args), stderr: "", code: 0 };
     },
   };

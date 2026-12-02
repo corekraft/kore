@@ -13,7 +13,6 @@ const RERUN = record();
 describe("rerunning harness outcome record on a half-published idea", () => {
   it("finishes the comment, label and close, once, without a second outcome", async () => {
     const { h, issue } = await linked();
-    // Simulate a record that wrote the markdown and then failed on gh.
     await run(record(), h.deps);
     const recorded = h.get(PATH);
     issue.state = "OPEN";

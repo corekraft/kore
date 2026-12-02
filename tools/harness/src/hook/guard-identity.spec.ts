@@ -19,11 +19,8 @@ vi.mock("../session/index.js", () => ({
   recordsOfTerminal: vi.fn(),
 }));
 
-/** The one assertion: the unit reads only the env, and the runner it hands its terminals. */
 const asCliDeps = (parts: object) => parts as CliDeps;
-/** The one assertion: a registry fake whose only member the unit reads is the lookup it passes the record to. */
 const asRegistry = (parts: object) => parts as SessionRegistry;
-/** The one assertion: a terminals fake with the one method the unit calls. */
 const asTerminals = (parts: object) => parts as Terminals;
 
 const RECORD: SessionRecord = {
@@ -69,7 +66,6 @@ const NOT_FOUND: TerminalError = {
 
 const get = vi.fn<Terminals["get"]>();
 const terminals = () => asTerminals({ get });
-/** A fresh run's deps: the environment names the terminal, and each run asks once. */
 const hcDeps = (env: Record<string, string> = { HC_TERMINAL_ID: "t7" }) =>
   asCliDeps({ env });
 

@@ -1,8 +1,3 @@
-// The stop hook's priced token split: what a transcript's usage lines add up to per model
-// and prompt step, and how a stop reads only what the last stop had not counted. The file
-// system is a typed mock; the temporary directory, path helpers, the prompt step and the
-// name check are mocks too, since they belong to other units (ADR 0098).
-
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,11 +27,9 @@ beforeEach(() => {
   vi.mocked(isName).mockImplementation((value) => value !== "<synthetic>");
 });
 
-/** One assistant transcript line with the given message id, model and raw usage object. */
 const request = (id: string, model: string, usage: object) =>
   JSON.stringify({ type: "assistant", message: { id, model, usage } });
 
-/** A usage object with a 5 minute and a 1 hour cache write, as the transcript records them. */
 const usage = (input: number, output: number, read = 0, w5 = 0, w1 = 0) => ({
   input_tokens: input,
   output_tokens: output,
@@ -193,7 +186,6 @@ describe("feedback split advance: partial lines and text", () => {
   });
 });
 
-/** A typed file system whose state file and transcript reads are mocks. */
 function fakeFs() {
   return {
     readFile: vi.fn<FileSystem["readFile"]>(),
@@ -202,7 +194,6 @@ function fakeFs() {
   };
 }
 
-/** The fake as the file system the hook reads through. Only the three methods the hook uses are mocked. */
 function port(fake: ReturnType<typeof fakeFs>): FileSystem {
   const used: Pick<FileSystem, "readFile" | "writeFile" | "readFrom"> = fake;
   return used as FileSystem;

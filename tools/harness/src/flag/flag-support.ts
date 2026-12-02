@@ -1,10 +1,7 @@
 import { vi } from "vitest";
-// Fakes shared by the flag domain's unit specs. A support file is not a unit,
-// so it needs no spec of its own (ADR 0098).
 import type { IdeaRepository } from "../idea/index.js";
 import type { FileSystem } from "../runtime/index.js";
 
-/** An error with a Node error code, as the file system rejects with. */
 export function errno(code: string, message = code): NodeJS.ErrnoException {
   return Object.assign(new Error(message), { code });
 }
@@ -12,12 +9,6 @@ export function errno(code: string, message = code): NodeJS.ErrnoException {
 const unused = (name: string) => (): Promise<never> =>
   Promise.reject(new Error(`${name} is not used by this unit`));
 
-/**
- * A typed file system over a map of absolute paths to text. A directory is
- * whatever lies under a path in the map; a missing path rejects with ENOENT.
- * `overrides` replaces single methods, to reject a path the way the real file
- * system does.
- */
 export function fakeFileSystem(
   files: Record<string, string> = {},
   overrides: Partial<FileSystem> = {},
@@ -53,17 +44,12 @@ export function fakeFileSystem(
   return { ...base, ...overrides };
 }
 
-/** One idea as the repository lists it, with the text its outcome section is read from. */
 export interface FakeIdea {
   number: string;
   path: string;
   text: string;
 }
 
-/**
- * A repository that lists the given ideas and returns each one's text. The
- * cast stands in for the class's private fields, which these units never read.
- */
 export function fakeRepository(ideas: FakeIdea[]): IdeaRepository {
   const repository = {
     list: () =>

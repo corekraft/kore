@@ -5,8 +5,6 @@ import {
   withFlags,
 } from "../platform-config-delivery-project-support.js";
 
-// ADR: 0043 (the handover values)
-
 test("the delivery chart schema accepts a release for every argocd-owned catalog component when every flag is on", async () => {
   const { handedOver, applications } = await renderDelivery(
     await withFlags(true),

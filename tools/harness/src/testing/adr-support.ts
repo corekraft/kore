@@ -39,7 +39,6 @@ export function adrFile(n: string, slug: string): string {
 
 export const ROOT = "/repo";
 
-/** In-memory files keyed by repo-relative path; every access must be under ROOT. */
 export class MemoryFs implements FileSystem {
   readonly writes: string[] = [];
   constructor(readonly files: Map<string, string>) {}
@@ -113,7 +112,6 @@ export class MemoryFs implements FileSystem {
   exists(path: string): Promise<boolean> {
     return Promise.resolve(this.files.has(this.rel(path)));
   }
-  /** The names directly under `path`: its files, and each folder once by its first level, as a real directory listing gives. */
   readdir(path: string): Promise<string[]> {
     const prefix = `${this.rel(path)}/`;
     return Promise.resolve([
@@ -126,11 +124,6 @@ export class MemoryFs implements FileSystem {
   }
 }
 
-/**
- * The classification list for the fixture's ADRs and the ones its tests create:
- * `adr new` writes 0004 and the supersede tests name 0009. All are platform-wide,
- * so each resolves at docs/decisions (ADR 0193).
- */
 const CLASSIFICATION = JSON.stringify(
   {
     "0001": { home: "platform", why: "Stays at the root." },

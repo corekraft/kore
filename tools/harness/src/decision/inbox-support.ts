@@ -1,6 +1,3 @@
-// Fixtures shared by the two specs of the decision inbox unit (plan 18, #2262). Test support only: no
-// command or unit reads it, and each spec mocks its own modules, since vi.mock applies to the file that
-// calls it.
 import { vi } from "vitest";
 import type { IssueInput } from "../plan/index.js";
 import type { BriefResult, MissingField } from "./brief.js";
@@ -13,9 +10,7 @@ export const REPO = "corekraft/kore";
 export const CWD = "/repo";
 export const OWNER = "corekraft-owner";
 export const NOW = "2026-11-30T12:00:00.000Z";
-/** Seven days before NOW: the window's floor when the owner has no untagged comment. */
 export const FLOOR = "2026-11-23";
-/** The day of the owner's untagged comment in the window fixtures. */
 export const SINCE = "2026-11-10";
 
 export const BRIEF_2300 = "BRIEF-2300";
@@ -41,7 +36,6 @@ export function issue(
   };
 }
 
-/** The open issues the graph reader returns: two decisions and one ordinary ticket. */
 export function graph(): IssueInput[] {
   return [
     issue({ number: 2300, labels: ["shape:decision"], body: BRIEF_2300 }),
@@ -59,7 +53,6 @@ export function graph(): IssueInput[] {
   ];
 }
 
-/** A complete brief, dated by 2026-12-14, with two-way-door tests all ticked. */
 export function briefFixture(): BriefResult {
   return {
     brief: {
@@ -81,7 +74,6 @@ export function briefFixture(): BriefResult {
   };
 }
 
-/** The open decision for #2300, as openDecisions returns it: two issues unblocked, no comments. */
 export const DECISION_2300: OpenDecision = {
   issue: 2300,
   title: "Title of #2300",
@@ -92,7 +84,6 @@ export const DECISION_2300: OpenDecision = {
   unblocks: 3,
 };
 
-/** The open decision for #2301, as openDecisions returns it: one issue unblocked, no comments. */
 export const DECISION_2301: OpenDecision = {
   issue: 2301,
   title: "Title of #2301",

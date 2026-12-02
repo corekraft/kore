@@ -1,22 +1,15 @@
 import { isDeepStrictEqual } from "node:util";
 import type { ChangedFile, TrailLine } from "./diff.js";
 
-/** Developer tooling: what builds, tests, guards and ships the code, never what a user or cluster runs. ADR 0099. */
 const TOOLING_PATH =
   /^(tools\/harness\/|\.claude\/|skills\/|\.codex\/skills\/|tools\/kore\/(tests\/|\.husky\/|scripts\/|[^/]+\.config\.[^/]+$)|tools\/kore\/integration\/|tools\/kore\/integration-setup\.ts$|tools\/kore\/\.oxlintrc\.json$|sgconfig\.yml$|ast-grep\/|infra\/policies\/semgrep\/|\.github\/workflows\/(check|full|nightly|integration)\.yml$|\.github\/workflows\/release\.yaml$|\.github\/workflows\/pr-declaration\.yml$|\.github\/workflows\/live\.yml$|\.mise\.toml$|\.github\/rulesets\/[^/]+\.json$|\.github\/ISSUE_TEMPLATE\/[^/]+\.ya?ml$)/;
 
-/** Test support kept inside `tools/kore/src`, recognised by name; a production file with such a name slips past and the judge reads the diff. */
 const TEST_SUPPORT =
   /^tools\/kore\/src\/(testing\/|.*(\.fixtures\.ts|-fixtures\.ts|-support\.ts|\.live\.ts)$)/;
 
-/**
- * The opt-in footprint, ingress and golden-path load measurement helpers, by exact name. Each is imported only by
- * a live spec, a unit spec, the test-support barrel or another file on this list; no generic suffix matches. ADRs 0129 and 0130.
- */
 const MEASUREMENT_HELPER =
   /^tools\/kore\/src\/platform\/(footprint-measurement|footprint-parse|footprint-verdict|ingress-host-parse|ingress-host|ingress-rated-measurement|ingress-measurement|route-load|golden-path-routes|golden-path-scale-check)\.ts$/;
 
-/** A list of unconverted sources, which every conversion edits (ADR 0098 and plan 14). */
 const UNCONVERTED = /(^|\/)unconverted\.txt$/;
 export const MANIFEST = "tools/kore/package.json";
 export const VERSIONS = "infra/catalog/versions.yaml";
@@ -26,12 +19,10 @@ const LOCKFILE = "tools/kore/package-lock.json";
 const ROOT_TOOLING_SECTION = /^ {6}"devDependencies"\s*:/;
 const ROOT_KEY = /^ {6}"[^"]+"\s*:/;
 const PACKAGE_ENTRY = /^ {4}"(node_modules\/[^"]*|)"\s*:\s*\{/;
-/** A key at top or entry depth that is not a package entry, or a package entry hand-indented to another depth. */
 const STRAY_KEY = /^( {2}"[^"]*"| {4}"[^"]*"|\s*"node_modules\/[^"]*")\s*:/;
 const ENTRY_CLOSE = /^ {4}\}/;
 const DEV_ONLY = /^\s*"dev"\s*:\s*true\b/;
 
-/** The manifest without its tooling sections, or undefined when the text is not a JSON object. */
 function withoutToolingSections(
   text: string,
 ): Record<string, unknown> | undefined {
@@ -50,11 +41,6 @@ function withoutToolingSections(
   return rest;
 }
 
-/**
- * Only scripts or devDependencies change: the whole manifest at the merge base and at the head, compared
- * without those two sections, is equal. The hunk is not read, since its context can hide the section header.
- * Without both sides, or with no hunks, the change is product.
- */
 function manifestIsTooling(file: ChangedFile): boolean {
   const { before, after } = file.sides ?? {};
   if (file.trail.length === 0 || before === undefined || after === undefined) {
@@ -115,7 +101,6 @@ function versionsIsTooling(file: ChangedFile): boolean {
   );
 }
 
-/** The `.gitignore` change is tooling only when its one changed line adds the test-results ignore. */
 function gitignoreIsTooling(trail: readonly TrailLine[]): boolean {
   const changed = trail.filter((line) => line.kind !== "context");
   return (
@@ -125,7 +110,6 @@ function gitignoreIsTooling(trail: readonly TrailLine[]): boolean {
   );
 }
 
-/** What is known of the lockfile entry the walk is inside. */
 class Entry {
   private name: string | undefined;
   private headerChanged = false;
@@ -141,7 +125,6 @@ class Entry {
     this.rootSection = undefined;
   }
 
-  /** Whether the entry the walk leaves is safe: untouched, dev only, or a root devDependencies change. */
   settled(): boolean {
     return this.name === undefined || !this.touched || this.dev;
   }
@@ -153,7 +136,6 @@ class Entry {
     this.touched = this.headerChanged;
   }
 
-  /** Takes one line of the entry; false when a changed line cannot be shown to be tooling. */
   take({ kind, text }: TrailLine): boolean {
     if (this.name === "") {
       return this.takeRoot(kind, text);
@@ -178,7 +160,6 @@ class Entry {
   }
 }
 
-/** Every package entry the diff touches is dev only, and the root entry changes only in devDependencies. */
 function lockfileIsTooling(trail: readonly TrailLine[]): boolean {
   if (trail.length === 0) {
     return false;
@@ -218,7 +199,6 @@ const pathIsTooling = (path: string) =>
   MEASUREMENT_HELPER.test(path) ||
   UNCONVERTED.test(path);
 
-/** Whether a changed file is developer tooling rather than product behaviour; anything unclear is product, and a rename counts only when both paths are tooling. */
 export function isTooling(file: ChangedFile): boolean {
   if (file.path !== file.previousPath) {
     return pathIsTooling(file.path) && pathIsTooling(file.previousPath);

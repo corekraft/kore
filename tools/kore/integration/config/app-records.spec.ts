@@ -1,7 +1,3 @@
-// The app record check of kore validate over fixture repositories: each spec file
-// and release file against the chart's Service schema and the ServiceRelease schema,
-// the cross-file rules, and name uniqueness across the cluster. The base-ref and yq
-// cases are in app-record-base.spec.ts.
 import { afterEach, expect, test } from "vitest";
 import {
   attestation,

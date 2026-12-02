@@ -12,10 +12,6 @@ import {
   type GraphMeasure,
 } from "./graph-measure.js";
 
-// The trial measurement (ADR 0192, plan 18 Step 3): chain depth, parallel items and live gates of a
-// work graph, the 2-of-3 gate, and the record --json writes and --baseline reads back. The graph is
-// plain data and the critical path is mocked, so each number is read from what this module does with
-// its inputs. The real graph builder and the real critical path are checked in integration.
 vi.mock("./graph-rules/index.js", () => ({ criticalPathOf: vi.fn() }));
 
 const at = (

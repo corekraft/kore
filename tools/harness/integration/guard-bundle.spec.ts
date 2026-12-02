@@ -8,12 +8,10 @@ import { fileURLToPath } from "node:url";
 import { afterAll, it } from "vitest";
 import { cleanGitEnv } from "../src/testing/index.js";
 
-// The guard as the host runs it: the built bundle as a real process.
 const here = dirname(fileURLToPath(import.meta.url));
 const checkout = resolve(here, "../../..");
 const bundle = resolve(checkout, "skills/bin/harness.mjs");
 
-// A project directory in the environment would move the guard's root off the payload's cwd.
 const { CLAUDE_PROJECT_DIR: _project, ...inherited } = cleanGitEnv();
 
 const run = (payload: unknown, input = JSON.stringify(payload)) =>
@@ -70,7 +68,6 @@ const elapsed = (fn: () => void): number => {
   return performance.now() - start;
 };
 
-/** Median time of each function, sampled in turn so they all see the same host load. */
 const timeInTurns = (fns: (() => void)[], rounds = 9): number[] => {
   const samples = fns.map((): number[] => []);
   for (let round = 0; round < rounds; round++) {
@@ -79,8 +76,6 @@ const timeInTurns = (fns: (() => void)[], rounds = 9): number[] => {
   return samples.map(median);
 };
 
-// The real path: a session id, no KORE_ROOT, so each recording asks git for the
-// main checkout's root, as the host's hook does. The ledger lands in a temporary repository.
 const project = mkdtempSync(join(tmpdir(), "guard-timing-"));
 afterAll(() => rmSync(project, { recursive: true, force: true }));
 
@@ -98,8 +93,6 @@ it("cli: the guard adds at most 150 ms to the bare node startup, recording its e
   execFileSync("git", ["-C", project, "init", "-q"], {
     env: cleanGitEnv(),
   });
-  // Measured against the same node binary, sampled in turn with it, so a slow
-  // or loaded machine raises the baseline instead of failing the guard's own budget.
   const call = (command: string) => ({
     session_id: "timing",
     tool_name: "Bash",

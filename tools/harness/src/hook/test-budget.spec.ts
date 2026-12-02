@@ -1,7 +1,3 @@
-// The test-budget hook, through its entry point: the command the host runs as
-// `harness hook test-budget`. The unit is the hook; the hook wrapper is mocked.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { describe, expect, it, vi } from "vitest";
 import { hookCommand } from "./io.js";
 import { specBudgetMs } from "./test-budget.js";
@@ -23,7 +19,6 @@ import {
 
 vi.mock("./io.js");
 
-/** The wrapper is automocked, so its first call keeps the name, flags and handler the hook registered. */
 const [name, summary, handler, shape] = vi.mocked(hookCommand).mock
   .calls[0] as Parameters<typeof hookCommand>;
 

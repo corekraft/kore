@@ -4,12 +4,6 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Context: issue #1526, decided on its comment 7126300541 (ADR 0154). The BFF is the one
-// single-replica app workload while golden-path-signin is on, so the chart writes the label
-// platform.kore.dev/single-replica: sign-in-bff on the BFF Deployment, and only then. The
-// workload-defaults admission constraint reads that label to exempt the BFF from its replica
-// rule alone. With sign-in off no Deployment carries the label.
-
 const run = promisify(execFile);
 const frontendImage = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;

@@ -1,12 +1,8 @@
-// ADR: 0166
 import { beforeEach, expect, test, vi } from "vitest";
 import { applicationImageArgs } from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";
 import { configAnswers } from "./helm-support.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
-
-// Issue 1556: while suborg-image-policy is on, the image-policy release takes the app
-// records' images (applicationImageArgs decides which release and when).
 
 vi.mock("../config/index.js", () => ({
   absolute: vi.fn(),

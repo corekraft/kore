@@ -1,5 +1,3 @@
-// How long the resident hook server lives (#2539): it stops after an idle period with no request, and when its
-// checkout's directory is gone. The timers are a fake clock the spec advances by hand; no real timer runs.
 import { describe, expect, it, vi } from "vitest";
 import {
   CHECKOUT_CHECK_MS,
@@ -7,7 +5,6 @@ import {
   watchLifetime,
 } from "./serve-lifetime.js";
 
-/** A fake clock: timers fire only when the spec advances it past their due time. */
 function fakeTimers() {
   let now = 0;
   let next = 0;

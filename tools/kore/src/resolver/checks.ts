@@ -1,4 +1,3 @@
-// ADR: 0132
 import { ClusterUnavailableError, k3dClusterInfo } from "../cluster/index.js";
 import { isLocalProvider, platformPlan } from "../config/index.js";
 import type { Environment } from "../config/index.js";
@@ -11,7 +10,6 @@ import {
   type ResolverTarget,
 } from "./resolver.js";
 
-/** A doctor finding; doctor never requires one of these to pass. */
 export interface ResolverFinding {
   name: string;
   status: "pass" | "warn";
@@ -38,7 +36,6 @@ async function fileFinding(
   try {
     current = await host.read(target.path);
   } catch (error) {
-    // An unreadable file is a finding, not a crash; a failure with no code is not expected, so it is rethrown.
     if (typeof (error as NodeJS.ErrnoException).code !== "string") {
       throw error;
     }
@@ -100,7 +97,6 @@ function domainFinding(zone: string): ResolverFinding {
       };
 }
 
-/** Only a running cluster serves the platform DNS; a listing that fails is not running. */
 async function clusterRunning(
   environment: Environment,
   runner: Runner,
@@ -109,7 +105,6 @@ async function clusterRunning(
     const { state } = await k3dClusterInfo(environment, runner);
     return state === "running";
   } catch (error) {
-    // A missing k3d or a failed listing is reported by doctor's own checks; here it only means no probe.
     if (
       error instanceof CommandError ||
       error instanceof ClusterUnavailableError
@@ -156,11 +151,6 @@ async function dnsFinding(
   }
 }
 
-/**
- * Read-only doctor checks for the host resolver file, the platform domain and,
- * while the cluster runs, the platform DNS. None mutates; none is required.
- * A missing or broken overlay is a warning, so doctor still reports the rest.
- */
 export async function resolverChecks(
   environment: Environment,
   runner: Runner,

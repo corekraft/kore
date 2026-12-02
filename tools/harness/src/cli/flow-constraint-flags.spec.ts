@@ -11,7 +11,6 @@ import { contextWith } from "./command-support.js";
 import { root } from "./flag-command-helpers.js";
 import { flagStatesOf } from "./flow-constraint-flags.js";
 
-// The flag domain reads the manifest and the overlays; it is stubbed, so these specs test only how this reader combines them into each flag's on state.
 vi.mock("../flag/index.js", async (importOriginal) => ({
   FlagError: (await importOriginal<typeof import("../flag/index.js")>())
     .FlagError,
@@ -24,10 +23,8 @@ vi.mock("./flag-command-helpers.js");
 const BASE = "/repo";
 const context = contextWith({ fs: {} });
 
-/** A manifest entry with only the name the reader reads. */
 const entry = (name: string) => ({ name }) as unknown as ManifestEntry;
 
-/** An environment overlay that turns on the given features and leaves the rest unnamed. */
 const overlay = (environment: string, features: Record<string, boolean>) =>
   ({
     environment,

@@ -1,4 +1,3 @@
-// Docs: infra/catalog/compatibility.md (the Keycloak operator's startup probe, issue 2011)
 import { expect, test, vi } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { apiserverReadyFlag, featureEnabled } from "./features.js";

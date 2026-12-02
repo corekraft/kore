@@ -4,11 +4,6 @@ import { lanesReadyCommand } from "./queue-lanes-ready.js";
 import { queueMergeHelp } from "./queue-merge-help.js";
 import { queueMergeCommand } from "./queue-merge.js";
 
-/**
- * The queue domain's table: each command with its help record. The records sit here, not in
- * queue-commands.ts, so that file stays under its line and import limits.
- */
-
 export const nextHelp: CommandHelp = {
   purpose:
     "Lists what the orchestrator should work on next, oldest first: approved ideas without an outcome and the judge's pending send-backs. With the local tick-ticket-queue flag on, it lists the whole frontier, numbered in queue order, instead.",
@@ -146,7 +141,6 @@ export const lanesReadyHelp: CommandHelp = {
   seeAlso: ["queue next", "lanes sync"],
 };
 
-/** The queue domain's commands, each with its help record; the command table reads them from here. */
 export const queueDomain: Record<string, Command> = {
   next: { ...nextCommand, help: nextHelp },
   escalate: { ...escalateCommand, help: escalateHelp },

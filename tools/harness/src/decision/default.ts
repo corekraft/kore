@@ -1,8 +1,3 @@
-// The decision default (plan 18, #2264): the default taken on silence for each due decision. The pure rule
-// (default-rule.ts) decides each one; this module performs the outcome through the injected runner and the
-// ledger port. In audit (decision-default-on-silence off) a default posts and records what it would do and
-// changes nothing else. Acting, a default posts, records, then closes; a failed re-check labels the decision
-// decision:one-way-wait and posts why. It never activates a flag, merges a pull request or dispatches a workflow.
 import type { IssueInput } from "../plan/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -18,44 +13,32 @@ import {
 } from "./default-comment.js";
 import { decideDefault, type DefaultInput } from "./default-rule.js";
 
-/** The command a default's sender line names. */
 const COMMAND = "decision default";
 
-/** One open decision the caller read: the rule's input without the two-way flag, its comments, and the graph the unblock counter walks. */
 export interface DueDecision {
   readonly rule: Omit<DefaultInput, "twoWayOn">;
-  /** The bodies of every comment on the decision's issue, read to find the comment a rerun already posted. */
   readonly posted: readonly string[];
-  /** The plan graph's issues, which the unblock counter walks to find the dependents and the ready issues. */
   readonly graph: readonly IssueInput[];
 }
 
-/** The flags and the spawn environment one run reads. Acting needs both flags on; an audit names the flag that holds it back. */
 export type DefaultRun =
   | {
       readonly defaultOn: true;
-      /** decision-two-way-check: the route stands only when on. */
       readonly twoWayOn: boolean;
-      /** The spawn environment the sender line is read from. */
       readonly env: Readonly<Record<string, string | undefined>>;
     }
   | {
       readonly defaultOn: false;
-      /** decision-two-way-check, as read. Audit reads the route as if it were on. */
       readonly twoWayOn: boolean;
-      /** The flag that holds the run to audit: the one that is off. */
       readonly off: AuditFlag;
       readonly env: Readonly<Record<string, string | undefined>>;
     };
 
-/** The ledger a default writes decision.defaulted to, and reads to find an event a rerun already recorded. */
 export interface DefaultLedger {
-  /** Whether the ledger holds decision.defaulted for this issue with this wouldDefault flag. */
   readonly recorded: (
     number: number,
     wouldDefault: boolean,
   ) => Promise<boolean>;
-  /** Appends decision.defaulted. */
   readonly record: (event: {
     number: number;
     wouldDefault: boolean;
@@ -63,36 +46,26 @@ export interface DefaultLedger {
   }) => Promise<{ ok: true } | { ok: false; message: string }>;
 }
 
-/** The repository and directory the gh calls run against: the shape of AnswerTarget, which editLabels takes. */
 export interface DefaultTarget {
   readonly repo: string;
   readonly cwd: string;
 }
 
-/** The ports a default reaches GitHub through the runner and the ledger through its port. */
 export interface DefaultPorts {
   readonly runner: Runner;
   readonly target: DefaultTarget;
   readonly ledger: DefaultLedger;
 }
 
-/** What the rule decided for a decision: `defaulted` closed it, `would-default` only audited it, `one-way` labelled it, `none` touched nothing. */
 export type DefaultAction = "would-default" | "defaulted" | "one-way" | "none";
 
-/** One decision's result. `error` is set when a step failed: it says what is wrong and the rerun that finishes the decision. */
 export interface DefaultResult {
   readonly issue: number;
   readonly action: DefaultAction;
-  /** The reasons the rule gave: why it waits, why it is one-way, or the route's reasons for a default. */
   readonly reasons: readonly string[];
   readonly error?: string;
 }
 
-/**
- * Decides and performs the default for each due decision, in turn, so one failure does not stop the next. A
- * decision that waits is left alone with no call at all. A rerun posts and records nothing twice, and finds what
- * a failed run left out.
- */
 export async function defaultDecisions(
   ports: DefaultPorts,
   run: DefaultRun,
@@ -105,14 +78,12 @@ export async function defaultDecisions(
   return results;
 }
 
-/** Decides one decision, then performs what the rule chose for it. */
 async function defaultOne(
   ports: DefaultPorts,
   run: DefaultRun,
   decision: DueDecision,
 ): Promise<DefaultResult> {
   const { issue } = decision.rule;
-  // Audit reads the route as if the two-way check were on, so it shows the check's own door even while it is off.
   const outcome = decideDefault({
     ...decision.rule,
     twoWayOn: run.defaultOn ? run.twoWayOn : true,
@@ -129,10 +100,6 @@ async function defaultOne(
   return takeDefault(ports, run, decision, outcome.option, outcome.reasons);
 }
 
-/**
- * Takes a due default: the comment, then decision.defaulted, then the close when acting. A failed step stops
- * the rest, so a rerun finishes the decision without posting or recording anything twice.
- */
 async function takeDefault(
   ports: DefaultPorts,
   run: DefaultRun,
@@ -155,10 +122,8 @@ async function takeDefault(
     : { issue, action, reasons, error: failure };
 }
 
-/** The rerun a failed label edit names: `harness decision default`, which the label edit's own message would not say. */
 const RERUN = "`harness decision default`";
 
-/** A failed re-check: the reasons are posted, then the decision is labelled decision:one-way-wait and stays open. */
 async function handOver(
   ports: DefaultPorts,
   run: DefaultRun,
@@ -180,7 +145,6 @@ async function handOver(
     : { issue, action: "one-way", reasons, error: failure };
 }
 
-/** The open issues the decision unblocks, sorted, from the unblock counter over the graph. */
 function unblockFor(
   issue: number,
   graph: readonly IssueInput[],
@@ -195,7 +159,6 @@ function unblockFor(
 const sorted = (numbers: ReadonlySet<number>): number[] =>
   [...numbers].sort((a, b) => a - b);
 
-/** Posts the sender-lined comment, unless one of its kind is already on the issue. Returns the failure, if any. */
 async function postComment(
   ports: DefaultPorts,
   run: DefaultRun,
@@ -229,7 +192,6 @@ async function postComment(
   return undefined;
 }
 
-/** Records decision.defaulted, unless the ledger already holds it for this flag. Returns the failure, if any. */
 async function recordDefault(
   ports: DefaultPorts,
   decision: DueDecision,
@@ -250,7 +212,6 @@ async function recordDefault(
   return `The default for #${issue} was posted, but decision.defaulted was not recorded: ${written.message}. Fix the cause, then rerun \`harness decision default\`: it posts nothing twice and records only the event.`;
 }
 
-/** Closes the decision. Returns the failure, if any; a rerun closes it without posting anything new. */
 async function closeIssue(
   ports: DefaultPorts,
   issue: number,

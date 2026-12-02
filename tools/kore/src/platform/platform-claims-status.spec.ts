@@ -1,4 +1,3 @@
-// ADR: 0042
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -12,7 +11,6 @@ const repository = {
   environment: { name: "local", kubeContext: "k3d-kore-local" },
 } as unknown as Repository;
 
-/** A runner that answers the one kubectl read with the given stdout, or throws. */
 function fakeRunner(reply: string | Error) {
   const run = vi.fn<Run>(async () => {
     if (reply instanceof Error) {
@@ -23,7 +21,6 @@ function fakeRunner(reply: string | Error) {
   return { run, runner: { run } as unknown as Runner };
 }
 
-/** A kubectl list of claims, each with the given Ready condition (or none). */
 function list(
   items: { kind: string; name: string; ready?: string; message?: string }[],
 ): string {

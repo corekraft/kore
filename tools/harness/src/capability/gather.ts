@@ -1,11 +1,7 @@
-// Gathers the facts the capability ladder reads, once each, through an injected source: the forge for items, the tree for declared flags, the ledger for activations, and the idea records for a live run (ADR 0193, ADR 0188, #2281). Only vps evidence can reach proven or live.
-// ADR: 0193
-
 import { VPS_ENVIRONMENT } from "../flag/index.js";
 import type { Capability } from "../kb/index.js";
 import type { FlagFacts, ItemFacts } from "./evidence.js";
 
-/** One issue as the forge reports it: whether it is closed and as completed, its labels, and the pull requests that closed it. */
 export interface IssueRecord {
   closed: boolean;
   completed: boolean;
@@ -13,25 +9,19 @@ export interface IssueRecord {
   pullRequests: readonly number[];
 }
 
-/** Where the facts come from. Each call reads; none writes. */
 export interface EvidenceSource {
   issue(number: number): Promise<IssueRecord>;
   pullRequestMerged(number: number): Promise<boolean>;
-  /** The flags declared in code, by name. */
   declaredFlags(): Promise<ReadonlySet<string>>;
-  /** Every `flag.activated` label, such as `kb.health@vps`. */
   activations(): Promise<ReadonlySet<string>>;
-  /** Whether a confirmed live run in vps proves the flag. */
   liveRun(flag: string): Promise<boolean>;
 }
 
-/** The facts gathered for a set of capabilities, keyed by issue number and by flag name. */
 export interface GatheredFacts {
   items: ReadonlyMap<number, ItemFacts>;
   flags: ReadonlyMap<string, FlagFacts>;
 }
 
-/** An item shipped by merge: closed as completed by a pull request that merged. */
 async function itemFactsOf(
   number: number,
   source: EvidenceSource,
@@ -54,7 +44,6 @@ async function itemFactsOf(
   };
 }
 
-/** The distinct flag names the capabilities guard. */
 function flagNamesOf(capabilities: readonly Capability[]): string[] {
   const names = new Set<string>();
   for (const capability of capabilities) {
@@ -65,7 +54,6 @@ function flagNamesOf(capabilities: readonly Capability[]): string[] {
   return [...names];
 }
 
-/** The facts the capabilities' evidence reads; each issue and each flag is read once, and a flag: none capability reads no flag. */
 export async function gatherFacts(
   capabilities: readonly Capability[],
   source: EvidenceSource,

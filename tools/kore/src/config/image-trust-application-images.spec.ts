@@ -1,4 +1,3 @@
-// ADR: 0028
 import { beforeEach, expect, test, vi } from "vitest";
 import { applicationImageErrors } from "./application-images.js";
 import { enrollmentExemptionErrors } from "./enrollment.js";
@@ -13,10 +12,6 @@ import {
   fakeSeeds,
 } from "./config-support.js";
 
-// Issue 1556: kore validate reports the suborg-image-policy refusals with the image
-// trust errors, before any cluster is touched.
-
-// Factories, not automocks: the collaborators' real modules never load here.
 vi.mock("./application-images.js", () => ({
   applicationImageErrors: vi.fn(),
 }));

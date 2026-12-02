@@ -14,13 +14,11 @@ export interface BackupJob {
   database: string;
   kind: BackupTargetKind;
   canary: boolean;
-  /** The vps sops recipient and the recovery recipient, in that order. */
   recipients: readonly string[];
   drillRecipient?: string | undefined;
   now: Date;
 }
 
-/** The side effects, each injected so a run is testable without a cluster or a bucket. */
 export interface BackupDeps {
   dump: (database: string) => Promise<DumpResult>;
   encrypt: (
@@ -35,12 +33,6 @@ export interface BackupOutcome {
   manifest: string;
 }
 
-/**
- * One backup: dump, encrypt, store the object, then store its manifest. The
- * config is checked before anything is dumped. A failed stage stops the run,
- * and the manifest is written only once the object is stored, so a manifest
- * never names bytes that are not there.
- */
 export async function runBackup(
   deps: BackupDeps,
   job: BackupJob,

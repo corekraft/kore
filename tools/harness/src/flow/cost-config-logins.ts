@@ -1,10 +1,6 @@
-// The owner login and the reviewer logins of the harness config, each checked; a bad one names its
-// key and the fix.
-
 import { bad, type Failure, type Raw } from "./cost-config-support.js";
 
 const LOGIN = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
-/** A GitHub App's login as gh reports it on the App's comments and PRs: `app/<slug>`. */
 const APP_LOGIN = /^app\/[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
 
 function reviewerLoginsOf(
@@ -30,7 +26,6 @@ function reviewerLoginsOf(
   return { reviewerLogins: value as string[] };
 }
 
-/** The owner login and the reviewer logins, each checked; a bad one names its key and the fix. */
 export function loginsOf(
   file: string,
   value: Raw,

@@ -1,8 +1,3 @@
-// A guardrail request presents the same verdict the retro scan reaches for the
-// same transcripts: the real scan over the synthetic fixtures, then the real
-// evidence unit over its report.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
-
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { requestEvidence } from "../../src/guardrail/index.js";

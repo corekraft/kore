@@ -15,10 +15,6 @@ import {
 import { contextWith } from "./command-support.js";
 import { readDueDecisions, repoOf } from "./decision-default-reads.js";
 
-// The reads are the unit: the decision domain's brief, verdict, writer and matcher readers, the gh reader
-// and the graph reader are mocked, and the constants and error classes stay real. Each test asserts what
-// the reads hand the default: the due decisions with their rule inputs, and the ones it skipped.
-
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   matchedBy: vi.fn(),
@@ -44,7 +40,6 @@ const RESERVED = RESERVED_CATEGORIES.map((entry) => entry.category);
 
 const context = () => contextWith({ runner: RUNNER }, {}, false);
 
-/** An open shape:decision issue as the graph reads it, with the body the brief parser reads. */
 const decision = (number: number, overrides: Record<string, unknown> = {}) =>
   ({
     number,

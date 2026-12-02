@@ -5,7 +5,6 @@ import type { OpenQuestion, PersonStep, NotifyPorts } from "./tick-notify.js";
 
 const time = (event: LedgerEvent): number => Date.parse(event.occurredAt);
 
-/** Whether the owner has replied on the question's issue since it was asked (ADR 0120, #854). */
 function answered(
   question: LedgerEvent,
   replies: readonly LedgerEvent[],
@@ -19,7 +18,6 @@ function answered(
   );
 }
 
-/** Whether a reserved notice was recorded after the question was asked, so it was already told. */
 function noticed(
   question: LedgerEvent,
   sends: readonly LedgerEvent[],
@@ -29,10 +27,6 @@ function noticed(
   );
 }
 
-/**
- * The notifier's dedup reads and its recorded sends, kept in the ledger as session.send events that
- * name the idea and the state, so a restart or the next pass finds them (ADR 0121).
- */
 export class NotifyLedger implements Pick<
   NotifyPorts,
   "sent" | "openQuestions" | "record"
@@ -50,11 +44,6 @@ export class NotifyLedger implements Pick<
     return events.some((event) => event.label === state);
   }
 
-  /**
-   * The owner-routed questions on the idea that are still open: no owner reply on their issue came
-   * after them, and no reserved notice was recorded after them. Reads the replies and notices only
-   * when a question is routed to the owner.
-   */
   async openQuestions(idea: string): Promise<OpenQuestion[]> {
     const { events: routed } = await this.ledger.list({
       kind: "decision.routed",

@@ -168,7 +168,6 @@ test("platform status exits non-zero while the gate or any prerequisite is not r
   ] as never);
   expect(await main(["platform", "status", "--json"])).toBe(1);
 
-  // The CRD ownership row is an audit and never fails status.
   vi.mocked(platformStatusReport).mockResolvedValue([
     row("gatekeeper", "ready"),
     row("application-admission-gate", "ready"),
@@ -176,7 +175,6 @@ test("platform status exits non-zero while the gate or any prerequisite is not r
   ] as never);
   expect(await main(["platform", "status"])).toBe(0);
 
-  // A stale backup is an audit too: it never makes the platform unready.
   vi.mocked(platformStatusReport).mockResolvedValue([
     row("gatekeeper", "ready"),
     row("application-admission-gate", "ready"),
@@ -184,7 +182,6 @@ test("platform status exits non-zero while the gate or any prerequisite is not r
   ] as never);
   expect(await main(["platform", "status"])).toBe(0);
 
-  // An unreadable chart row is an audit too: it feeds the rollout drift check, never the gate.
   vi.mocked(platformStatusReport).mockResolvedValue([
     row("gatekeeper", "ready"),
     row("application-admission-gate", "ready"),

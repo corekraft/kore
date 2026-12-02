@@ -13,9 +13,6 @@ import {
   supersessionPorts,
 } from "./decision-post-brief.js";
 
-// The units tested directly, each with its collaborators supplied (ADR 0098): the runner, the clock and the
-// ledger are plain objects, and the decision barrel's two flag readers are mocked, so no overlay is read.
-
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   BRIEF_LABEL: "shape:decision",
@@ -25,8 +22,6 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
 
 const ROOT = "/repo";
 
-// The flag readers are mocked, so no file is read. Each method throws, so a call that reached the file
-// system would fail the test.
 const untouched = (): never => {
   throw new Error("the brief's flag reads no file: its overlay is mocked");
 };
@@ -66,7 +61,6 @@ function portsWith(
   };
 }
 
-/** What a brief refused with --supersedes says when decision-supersedes is off: the flag, the fix, and nothing filed. */
 const SUPERSEDES_OFF =
   "--supersedes names the decision this brief replaces, but the decision-supersedes flag is off in the local overlay, so nothing is filed. Drop --supersedes, or have decision-supersedes activated with harness flag activate, then rerun the same command.";
 

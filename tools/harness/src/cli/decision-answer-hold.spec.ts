@@ -10,9 +10,6 @@ import {
   setUpDecisions,
 } from "./decision-answer-support.js";
 
-// `decision answer` on a hold or a question (#2258): each labels the decision and closes nothing. The decision,
-// the labelling and the line each report is printed by are mocked: the text of a line is decision-answer-lines.spec.ts's.
-
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("../plan/index.js", async (importOriginal) => ({

@@ -6,8 +6,6 @@ import { costWaitingIn } from "./cost-waiting.js";
 const HAIKU = "claude-haiku-5-5";
 const MILLION = 1_000_000;
 
-// A fixture price table, so the figures below do not move with the published table: input at one
-// dollar per million tokens, output at five, nothing else.
 const PRICES: Readonly<Record<string, ModelPrice>> = {
   [HAIKU]: {
     inputPerMTok: 1,
@@ -23,11 +21,9 @@ const WINDOW: [number, number] = [
   Date.parse("2026-11-19T00:00:00Z"),
 ];
 
-/** A time in the window, by minutes after 10:00 UTC on the window's first day. */
 const at = (minute: number) =>
   new Date(Date.parse("2026-11-18T10:00:00Z") + minute * 60_000).toISOString();
 
-/** A cumulative token reading of one session's model, as the stop hook writes it. */
 const split = (
   agent: string,
   minute: number,
@@ -48,9 +44,7 @@ const OPTIONS = { prices: PRICES, minimum: 1 };
 describe("cost and waiting per agent: dollars and tokens by role", () => {
   it("prices each role's session in the window at the table and totals its tokens", () => {
     const events: LedgerEvent[] = [
-      // Writer: 2M input and 1M output, so 2 x $1 + 1 x $5 = $7 over 3M tokens.
       split("idea-7-writer", 0, { lowInput: 2 * MILLION, lowOutput: MILLION }),
-      // Judge: 1M input, so $1 over 1M tokens.
       split("idea-7-judge", 5, { lowInput: MILLION }),
     ];
 
@@ -82,7 +76,6 @@ describe("cost and waiting per agent: time, ceiling and minimum", () => {
     const events: LedgerEvent[] = [
       state("session.start", 0),
       split("idea-7-writer", 5, { lowInput: MILLION }),
-      // Active 0 to 10 minutes, waiting on a person 10 to 20, active 20 to 30, then the session stops.
       state("pane.waiting", 10),
       state("pane.busy", 20),
       state("session.stop", 30),
@@ -112,7 +105,6 @@ describe("cost and waiting per agent: time, ceiling and minimum", () => {
   });
 
   it("takes the median and the nearest-rank 90th percentile of the sessions' dollars", () => {
-    // Three writer sessions at $1, $2 and $10: median 2, 90th percentile the largest of three.
     const figures = costWaitingIn(
       [
         split("idea-1-writer", 0, { lowInput: MILLION }),
@@ -159,7 +151,6 @@ describe("cost and waiting per idea: dollars, tokens and lead time", () => {
         "7",
       ),
       split("idea-7-judge", 5, { lowInput: MILLION }, "7"),
-      // A session stamped with another idea is left out of idea 7.
       split("idea-8-writer", 6, { lowInput: 5 * MILLION }, "8"),
       { kind: "issue.closed", occurredAt: at(60), idea: "7" } as LedgerEvent,
     ];
@@ -206,7 +197,6 @@ describe("cost and waiting: a model the price table does not price", () => {
 describe("cost and waiting per merged pull request", () => {
   it("prices each merged change all-in, with its time from the first writer launch and its wait from opening", () => {
     const events: LedgerEvent[] = [
-      // Pull request 100: writer started at 10:00, opened at 10:05, linked, merged at 10:30.
       {
         kind: "session.launch",
         occurredAt: at(0),
@@ -225,7 +215,6 @@ describe("cost and waiting per merged pull request", () => {
       split("idea-7-writer", 1, { lowInput: 2 * MILLION, lowOutput: MILLION }),
       split("pr100-reviewer", 20, { lowInput: MILLION }),
       { kind: "pr.merged", occurredAt: at(30), number: 100 } as LedgerEvent,
-      // Pull request 101: writer started at 10:40, opened at 10:42, merged at 10:50, no reviewer.
       {
         kind: "session.launch",
         occurredAt: at(40),

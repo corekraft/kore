@@ -1,4 +1,3 @@
-// ADR: 0066 (exemption by name)
 import { beforeEach, expect, test, vi } from "vitest";
 import { readdir, readFile } from "node:fs/promises";
 import { FileExemptionSource } from "./exemption-source.js";
@@ -6,7 +5,6 @@ import { FileExemptionSource } from "./exemption-source.js";
 vi.mock("node:fs/promises", () => ({ readdir: vi.fn(), readFile: vi.fn() }));
 
 const files = new Map<string, string>();
-/** Folders and the names each holds; a folder not set here does not exist. */
 const folders = new Map<string, string[]>();
 
 beforeEach(() => {
@@ -28,7 +26,6 @@ beforeEach(() => {
   }) as never);
 });
 
-/** The classification list: ADR 0017 is platform, 0025 mesh-security, 0066 policy; trailing commas as Prettier writes them. */
 const classification = [
   "{",
   '  "0017": { "home": "platform", "why": "Root." },',

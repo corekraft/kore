@@ -1,4 +1,3 @@
-// ADR: 0042
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   internalZoneDefault,
@@ -16,7 +15,6 @@ vi.mock("./suborg-names.js");
 
 const file = "infra/environments/vps/organizations/api.json";
 
-/** A suborg on a split-domain platform: public zone under example.com, internal zone under internal.example.com. */
 const split = {
   file,
   organization: "api",
@@ -25,7 +23,6 @@ const split = {
   internalDomain: "internal.example.com",
 };
 
-/** A one-domain platform, as local is: the internal domain is the platform domain. */
 const oneDomain = {
   file,
   organization: "api",
@@ -34,7 +31,6 @@ const oneDomain = {
   internalDomain: "kore.internal",
 };
 
-/** A suborg record that declares the given internal zone. */
 const declaring = (internalZone: unknown) => ({
   apiVersion: "platform.kore.dev/v1alpha1",
   kind: "Organization",

@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decisionAnswerHelp } from "./decision-answer-help.js";
 
-// The decision answer help record is data. These tests pin what it must say: that the command mutates
-// (it closes an issue, and labels a hold or a question), that --dry-run writes nothing, its exits, and
-// that its examples name the command.
-
 describe("the decision answer help record", () => {
   it("states its purpose, when and whenNot as text", () => {
     expect(decisionAnswerHelp.purpose.trim()).not.toBe("");

@@ -12,10 +12,6 @@ import { postCommands } from "./decision-post-commands.js";
 import { routePorts } from "./decision-post-route.js";
 import { openLedger } from "./ledger-commands.js";
 
-// `decision post verdict` is the unit with postVerdict and the route's ports mocked: each test asserts what the
-// command hands postVerdict (its ports, the stdin text and the flags), what its own verdict ports do with gh and the
-// ledger, and the exit codes. The brief operand is in decision-post-commands.spec.ts.
-
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   postVerdict: vi.fn(),
@@ -37,7 +33,6 @@ const ENV = {
 };
 const TEXT = "the verdict read from stdin";
 const DIGEST = "d".repeat(64);
-/** The route's ports, as the mocked routePorts builds them; the command hands them on beside the verdict's. */
 const ROUTE_PORTS = {
   comments: vi.fn(),
   recorded: vi.fn(),
@@ -47,7 +42,6 @@ const BRIEF_BODY = "the brief issue body as GitHub holds it";
 const VERDICT_URL =
   "https://github.com/corekraft/kore/issues/2241#issuecomment-9";
 
-/** A runner whose gh calls answer with the given reply. */
 function runnerReplying(
   reply: { code: number; stdout: string; stderr: string } = {
     code: 0,
@@ -58,7 +52,6 @@ function runnerReplying(
   return vi.fn(() => Promise.resolve(reply));
 }
 
-/** A command context for the verdict operand, with the flags and stdin the test gives. */
 function context({
   env = ENV,
   stdin = TEXT,
@@ -94,7 +87,6 @@ function context({
   };
 }
 
-/** The ports the command handed to postVerdict. */
 function portsOf(): VerdictPorts {
   const call = vi.mocked(postVerdict).mock.calls[0];
   if (call === undefined) {

@@ -1,8 +1,3 @@
-// The gh ports of `plan resume`: the issue's comments and main's head are read with read-only gh calls, and the one Resume
-// comment is posted or updated in place. The runner answers every call, so this spec starts no process (ADR 0098). Its
-// calls name the issue's repository, never the current one, and each is run in the checkout. gh's reply is checked by the
-// ranking ask's `succeeded`, which is faked here: the spec reads back the reply and the failure text each call hands it.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CommandError } from "../runtime/index.js";
 import { succeeded } from "./plan-ranking-ask.js";
@@ -33,11 +28,9 @@ interface Reply {
 const OK: Reply = { code: 0, stdout: "", stderr: "" };
 
 beforeEach(() => {
-  // The fake passes a successful reply's stdout through, as the real check does.
   vi.mocked(succeeded).mockImplementation((done) => done.stdout);
 });
 
-/** A deps whose runner answers each call with the given reply; the runner is returned so each call can be read back. */
 function depsWith(reply: Reply = OK) {
   const run = vi.fn((_command: string, _args: readonly string[]) =>
     Promise.resolve(reply),

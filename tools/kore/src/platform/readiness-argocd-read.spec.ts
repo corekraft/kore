@@ -8,9 +8,6 @@ import {
 import { argocdApplicationsCheck } from "./readiness-argocd.js";
 import { pollUntil } from "./readiness-poll.js";
 
-// Reads of the Application list that kubectl fails to write (#1380), split from
-// readiness-argocd.spec.ts to keep both under the file-length limit.
-
 vi.mock("./readiness-poll.js");
 
 const repository = {

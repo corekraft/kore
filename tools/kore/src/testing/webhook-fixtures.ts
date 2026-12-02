@@ -1,10 +1,8 @@
 import { registryTlsSecret } from "./registry-tls-fixtures.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 
-/** The kube context of the local cluster, the only one whose healthy fake runs the releases below. */
 const localKubeContext = "k3d-kore-local";
 
-/** Gated releases the local overlay turns on, so only the local cluster runs them. */
 const runsInLocal = [
   "metrics-server",
   "kore-platform-apis",
@@ -13,13 +11,6 @@ const runsInLocal = [
   "kore-golden-path-delivery",
 ];
 
-/**
- * Releases the local catalog gates off, so a healthy cluster never has them.
- * metrics-server, kore-platform-apis, argocd, kore-config-delivery and
- * kore-golden-path-delivery are among them for every other cluster; the local
- * cluster runs them, because local turns autoscaling-defaults,
- * platform-organization-service-apis and platform-argocd-delivery on.
- */
 const gatedOffReleases = [
   "agentgateway",
   "agentgateway-crds",
@@ -46,10 +37,6 @@ const gatedOffReleases = [
   "kore-otlp-route",
 ];
 
-/**
- * What Helm answers for the status of a gated-off release: not found. Throws
- * for those and returns for everything else, so a fake runner calls it first.
- */
 export function gatedOffReleaseAbsent(
   command: string,
   args: readonly string[],
@@ -71,11 +58,6 @@ export function gatedOffReleaseAbsent(
   }
 }
 
-/**
- * What a healthy cluster answers to the read-only checks a Deployment and a
- * webhook configuration are held to, if args are one of them: a Deployment has
- * an available replica, and no Service-backed webhook is left unready.
- */
 export function healthyWebhookOutput(
   args: readonly string[],
 ): string | undefined {
@@ -85,12 +67,10 @@ export function healthyWebhookOutput(
   return args.some((arg) =>
     /^(validating|mutating)webhookconfiguration\//.test(arg),
   )
-    ? '{"webhooks":[]}' // no Service-backed webhook is left unready
+    ? '{"webhooks":[]}'
     : undefined;
 }
 
-/** Wraps a runner so webhook configuration reads answer healthy; all else passes through. */
-/** What a healthy DaemonSet status read answers: every desired pod ready. */
 export function healthyDaemonSetOutput(
   args: readonly string[],
 ): string | undefined {
@@ -104,7 +84,6 @@ export function healthyDaemonSetOutput(
     : undefined;
 }
 
-/** No Application yet: Argo CD's list answer on a cluster where it is healthy. */
 export function healthyApplicationOutput(
   args: readonly string[],
 ): string | undefined {
@@ -117,7 +96,6 @@ export function withHealthyWebhooks(runner: Runner): Runner {
   return {
     async run(command, args, options) {
       gatedOffReleaseAbsent(command, args);
-      // The CA cert-manager issued answers the registry trust read (ADR 0058).
       const trust = args.includes("oci-registry-tls")
         ? registryTlsSecret
         : undefined;

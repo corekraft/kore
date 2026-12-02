@@ -4,7 +4,6 @@ import { repoOf } from "./judge-shared.js";
 
 const APPROVED = "ready-for-agent";
 
-/** The GitHub calls an approval makes on one issue, all through the injected runner. */
 export interface IssueIo {
   labels(issue: number): Promise<string[]>;
   comments(issue: number): Promise<string[]>;
@@ -12,7 +11,6 @@ export interface IssueIo {
   label(issue: number): Promise<void>;
 }
 
-/** The issue calls on `repo`, always with --repo so a stray GH_REPO or working directory never decides. */
 export function ghIssueIo(runner: Runner, repo: string, cwd: string): IssueIo {
   const gh = async (verb: string, issue: number, rest: string[]) => {
     const done = await runner.run(
@@ -35,9 +33,7 @@ export function ghIssueIo(runner: Runner, repo: string, cwd: string): IssueIo {
       if (Array.isArray(rows)) {
         return rows.map((row) => String((row as Record<string, unknown>)[key]));
       }
-    } catch {
-      // Reported below with the rest of the unreadable output.
-    }
+    } catch {}
     throw new ApproveError(
       `gh returned unreadable ${field} for issue #${issue}; rerun \`harness approve\`.`,
     );
@@ -54,7 +50,6 @@ export function ghIssueIo(runner: Runner, repo: string, cwd: string): IssueIo {
   };
 }
 
-/** The issue calls on the repository this bundle was built in, run from the repository root. */
 export async function openIssueIo(context: CommandContext): Promise<IssueIo> {
   return ghIssueIo(
     context.deps.runner,

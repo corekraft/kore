@@ -1,17 +1,10 @@
 import { request } from "node:https";
 
-// ADR: 0058
-
 export interface RegistryHead {
   status: number;
   digest: string;
 }
 
-/**
- * HEAD over HTTPS, verifying the server against the internal registry CA. Node's
- * global fetch cannot take a per-request CA without a dependency, so this
- * uses the standard library; certificate verification is never disabled.
- */
 export async function registryHead(
   url: string,
   headers: Record<string, string>,
@@ -40,12 +33,10 @@ export async function registryHead(
 
 export interface RegistryResponse {
   status: number;
-  /** Lowercase header names to their first value. */
   headers: Record<string, string>;
   body: string;
 }
 
-/** Any method over the same verified HTTPS transport, with the body read. */
 export async function registryRequest(
   method: string,
   url: string,

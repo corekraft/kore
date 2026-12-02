@@ -1,4 +1,3 @@
-// ADR: 0009
 export { syncLocalSecrets } from "./secrets.js";
 export {
   installLocalTrust,

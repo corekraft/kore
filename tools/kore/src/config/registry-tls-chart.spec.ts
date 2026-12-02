@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot, loadRepository } from "./config.js";
 
-// ADR: 0058
-
 async function read(path: string): Promise<string> {
   return await readFile(join(await findRoot(), path), "utf8");
 }

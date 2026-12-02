@@ -7,7 +7,6 @@ const SONNET = "claude-sonnet-5-5";
 
 type Side = WriterArms["overall"]["haiku"];
 
-/** An arm's side with nothing read, except the fields a test sets. */
 const side = (tier: string, over: Partial<Side>): Side => ({
   tier,
   mergedChanges: 0,

@@ -1,4 +1,3 @@
-// The flow ladder command: it reads the ladder and prints the report as text or as --json, the same figures both ways. The reads and the report are mocked (ADR 0098); the command's own printing and its flags are what these specs test.
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   ladderReport,
@@ -11,7 +10,6 @@ import { ladder } from "./flow-ladder-command.js";
 import { readLadder } from "./flow-ladder-facts.js";
 import { readTwoWayDoors } from "./flow-ladder-two-way.js";
 
-// STARTING_POSITION is a constant, so it stays real here; the report and the reads are mocked.
 vi.mock("../flow/index.js", () => ({
   ladderReport: vi.fn(),
   twoWayDoorShare: vi.fn(),
@@ -43,7 +41,6 @@ const NOT_MEASURED = [
 const PROBLEM =
   "#2343 has no role: its issue or pull request has no shape:decision, shape:contract or shape:impl label, so it counts toward no rung";
 
-/** The report the ladder computes: one capability that matches its rung, a week in which it climbed three and fell one, and an item with no role. */
 const REPORT: LadderReport = {
   falls: [],
   capabilities: [
@@ -79,10 +76,8 @@ const REPORT: LadderReport = {
   },
 };
 
-/** The two-way door share the figures give the command; its text is printed by flow-ladder-two-way-print. */
 const SHARE = { revertsFrom: "2026-11-08" } as TwoWayDoorShare;
 
-/** What the reads return: nothing listed, unless a spec names it. */
 const READ = {
   capabilities: [],
   problems: [],
@@ -96,7 +91,6 @@ const READ = {
   skipped: 0,
 };
 
-/** The command's context, with its output captured and its file system's writes spied on. */
 function contextOf(json = false) {
   const stdout = vi.fn();
   const stderr = vi.fn();

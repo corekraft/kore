@@ -7,9 +7,6 @@ import {
 import type { Runner } from "../runtime/index.js";
 import { errorMessage } from "./probe.js";
 
-// ADR: 0150
-
-/** Every chart row's name starts with this, so a caller can tell the audit rows from component rows. */
 export const chartVersionRowPrefix = "chart:";
 
 export interface ChartVersionStatus {
@@ -17,11 +14,9 @@ export interface ChartVersionStatus {
   namespace: string;
   status: "ready" | "missing";
   detail: string;
-  /** Present when helm named the release's installed chart. */
   chart?: { name: string; version: string };
 }
 
-/** The chart name and version in `helm get metadata --output json`, or undefined when it names neither. */
 function installedChart(
   stdout: string,
 ): { name: string; version: string } | undefined {
@@ -81,14 +76,6 @@ async function chartRow(
   }
 }
 
-/**
- * One row per Helm release kore installs: the chart name and version the
- * cluster holds, read with `helm get metadata`. Read-only and audit-only: the
- * drift check compares these with the last recorded rollout (ADR 0150), and no
- * row gates `platform up` or the status exit code. A gated-off component, a
- * manifest component and an Argo CD owned release have no Helm release here,
- * so they get no row.
- */
 export async function chartVersionStatus(
   repository: Repository,
   runner: Runner,

@@ -1,6 +1,3 @@
-// The front matter block of a domain document: its entries, the flow lists among them, and the usual fields.
-// ADR: 0193
-
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   documentProblems,

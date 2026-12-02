@@ -7,7 +7,6 @@ import {
   writePollCursor,
 } from "./poll-cursor.js";
 
-// A factory, not an automock: an automock loads the real module, which the budget charges to each test.
 vi.mock("./schema.js", () => ({ isTimestamp: vi.fn() }));
 
 const CURSOR = `${PATH}.cursor`;
@@ -18,7 +17,6 @@ beforeEach(() => {
   );
 });
 
-/** A file system holding the cursor file's `text`, or none. */
 function holding(text?: string) {
   const fs = fakeFileSystem();
   fs.exists.mockResolvedValue(text !== undefined);

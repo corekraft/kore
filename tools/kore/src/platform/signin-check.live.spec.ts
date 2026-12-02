@@ -3,11 +3,6 @@ import test from "node:test";
 import { live, setup } from "./identity-live.js";
 import { checkSignIn } from "../testing/index.js";
 
-// ADR: 0113
-// Live and opt-in; see identity-live.ts. Run: npm run test:live:signin
-// Creates a throwaway operators-group user for the run and removes it, on success and failure.
-// Prints the assertions as one JSON line, which holds no credential or alert address.
-
 test(
   "a sign-in through Keycloak reaches Backstage, and a request with no sign-in is refused",
   live,

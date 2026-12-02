@@ -1,12 +1,8 @@
-// ADR: 0159
 import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { gatewayArgs, internalGateway } from "./gateways.js";
 import { platformHelmArgs } from "./platform-domain.js";
 
-// Issue 1634: platformHelmArgs hands the platform-apis chart whatever gatewayArgs returns. This
-// unit only splices that result in, so gatewayArgs is mocked; its flag and issuer rules are
-// tested in gateways.spec.ts (ADR 0098).
 vi.mock("./gateways.js", () => ({
   externalGateway: vi.fn(),
   gatewayArgs: vi.fn(),

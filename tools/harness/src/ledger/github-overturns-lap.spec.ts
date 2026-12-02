@@ -5,7 +5,6 @@ import { BudgetSpent } from "./github-rate.js";
 import { readSender, type Sender } from "../sender/index.js";
 import { fromOverturns } from "./github-overturns.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-gh.js", () => ({
   asRecord: (value: unknown) =>
     typeof value === "object" && value !== null ? value : {},
@@ -24,7 +23,6 @@ vi.mock("./github-verdicts.js", () => ({
 const OWNER = "junners";
 const REPO = "corekraft/kore";
 
-/** Comment bodies, keyed so the mocked sender reader can answer for each. */
 const DECISION = "decision body";
 const PLAIN = "plain owner reply";
 const ADVISOR: Sender = {
@@ -32,7 +30,6 @@ const ADVISOR: Sender = {
   session: { role: "advisor", name: "advisor-862" },
 };
 
-/** One issue comment as GitHub lists it: an id, a body, a time and the owner's login. */
 const comment = (id: number, body: string, at: string) =>
   ({ id, body, created_at: at, user: { login: OWNER } }) as Record<
     string,
@@ -45,7 +42,6 @@ beforeEach(() => {
   );
 });
 
-/** The overturn each issue's comments record: a decision, then the owner's reply with id 1000 + the issue. */
 function answering(refuseAt = Infinity) {
   let calls = 0;
   vi.mocked(pages).mockReset();
@@ -62,7 +58,6 @@ function answering(refuseAt = Infinity) {
   });
 }
 
-/** The issues whose comments were listed, in order. */
 const listed = () =>
   vi
     .mocked(pages)
@@ -139,7 +134,6 @@ describe("fromOverturns: a lap under the overturns share of the budget (#2517)",
     expect([...first.events, ...second.events.slice(0, 1)]).toEqual(
       [7, 40, 862].map(overturnOf),
     );
-    // The second poll wraps round to the first issue after the last: only a full lap repeats one.
     expect(second.events).toEqual([862, 7].map(overturnOf));
   });
 

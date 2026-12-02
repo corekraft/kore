@@ -1,4 +1,3 @@
-// ADR: 0163
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   applyBackupCredential,

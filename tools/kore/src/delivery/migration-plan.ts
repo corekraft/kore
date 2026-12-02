@@ -1,6 +1,3 @@
-// ADR: 0171
-// The migration-plan predicate. Its key order is part of the signed payload, so it is built here in
-// one place and never assembled by callers.
 import { MIGRATIONS_PATH } from "./migration-paths.js";
 import type {
   ContractSummary,
@@ -17,11 +14,6 @@ export interface MigrationPlan {
   n1: "passed" | "not-applicable";
 }
 
-/**
- * The plan one image attests. A non-carrier, or a release with no migration, attests the empty
- * plan. A passing release's N-1 check is "passed" when it needed one: a failure never reaches a
- * pass, so a passing plan cannot carry a failed check.
- */
 export function buildPlan(review: MigrationReview | undefined): MigrationPlan {
   if (review === undefined || review.release === "none") {
     return {

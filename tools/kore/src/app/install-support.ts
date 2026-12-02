@@ -1,6 +1,3 @@
-// Default answers for the install unit's collaborators: a local cluster with a
-// registry the kore-managed credential serves, and a chart fingerprint that
-// differs from what Helm recorded. A test overrides only the answer it tests.
 import { vi } from "vitest";
 import { lockRegistryHost } from "../platform-domain.fixtures.js";
 import {

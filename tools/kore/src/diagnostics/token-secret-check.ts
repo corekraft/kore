@@ -6,18 +6,10 @@ import {
 } from "../security/index.js";
 import type { Check } from "./doctor.js";
 
-// ADR: 0163
-
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * Read-only doctor check: for each consumer whose flag is on in a managed
- * environment, whether its cloudflare-token Secret is present. The probe asks
- * for the object's name only, so the value never leaves the cluster. An absent
- * Secret or an unreachable cluster warns with the fix and never fails doctor.
- */
 export async function tokenSecretChecks(
   repository: Repository,
   runner: Runner,

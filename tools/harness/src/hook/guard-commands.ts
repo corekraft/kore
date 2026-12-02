@@ -1,10 +1,6 @@
-// Command rules: what a single command may do. Blocks: kubectl-context,
-// helm-context, destructive, no-verify. Audit mode (warn): idea-issue-body,
-// idea-issue-close, and evidence-status from its own module.
 import { firstPositional, hasFlag, isKore } from "./guard-shell.js";
 import { block, warn, type Finding } from "./guard-verdict.js";
 
-// The agent-start rule is a command rule too; guard-bash-segment reads every command rule from here.
 export { checkAgentStart } from "./guard-agent-start.js";
 export { checkHcWrite } from "./guard-role-hc.js";
 export { checkEvidenceStatus } from "./guard-evidence-status.js";
@@ -120,9 +116,6 @@ export function checkNoVerify(name: string, args: string[]): Finding {
   );
 }
 
-// Idea issue bodies: rendered from docs/ideas by `harness idea sync` (ADR 0079), the only
-// writer. A hand-written body is overwritten by the next sync. The guard cannot tell which
-// issues are ideas, so it warns on any issue-body edit. Audit mode (warn) first, per ADR 0080.
 const BODY_FLAGS = ["--body", "--body-file", "-b", "-F", "--title", "-t"];
 
 export function checkIdeaIssueBody(name: string, args: string[]): Finding {
@@ -140,9 +133,6 @@ export function checkIdeaIssueBody(name: string, args: string[]): Finding {
   );
 }
 
-// Closing an idea's issue and its outcome labels belong to `harness outcome` (ADR 0079): the
-// tool refuses to close without a recorded outcome and keeps exactly one outcome label. The
-// guard cannot tell which issues are ideas, so it warns on any such call. Audit mode (warn).
 const OUTCOME_LABEL = /(^|,)outcome:/;
 
 function labelValues(args: string[], flag: string): string[] {

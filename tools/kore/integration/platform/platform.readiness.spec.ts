@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-// The admission gate is covered in platform.admission-gate.spec.ts. Bootstrap
-// imports the gate module directly, so that module is what this spec replaces.
 vi.mock("../../src/platform/admission-gate.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   closeExistingAdmissionGate: async () => undefined,

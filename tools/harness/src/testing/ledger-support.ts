@@ -8,10 +8,8 @@ export const DEFAULT = "/repo/.kore/state/ledger.jsonl";
 interface Options {
   stdin?: string;
   cwd?: string;
-  /** This checkout's root, as the root resolver reports it. Defaults to /repo. */
   root?: string;
   env?: Record<string, string>;
-  /** What `git rev-parse --git-common-dir` prints; undefined means git fails. */
   commonDir?: string | undefined;
 }
 
@@ -49,7 +47,6 @@ export function harness(stdin = "", options: Options = {}) {
   return { deps, fs, runner, out: () => out.join(""), err: () => err.join("") };
 }
 
-// A fake reader for the ledger a spec's file map holds: one JSON event per line.
 export function ledgerEvents(files: Map<string, string>) {
   return (files.get(LEDGER) ?? "")
     .split("\n")

@@ -1,5 +1,3 @@
-// The help records of the ledger commands (plan 17). They sit beside ledger-commands.ts, which
-// attaches each to its command, so the command file stays within its size budget.
 import type { CommandHelp } from "../runtime/index.js";
 
 export const recordHelp: CommandHelp = {

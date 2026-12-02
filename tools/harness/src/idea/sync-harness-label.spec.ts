@@ -14,7 +14,6 @@ import {
   view,
 } from "./sync-support.js";
 
-// withoutOutcome is this domain's other unit: mocked, as in sync.spec.ts.
 vi.mock("./record.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./record.js")>()),
   withoutOutcome: vi.fn(),
@@ -34,7 +33,6 @@ const sync = (
   options?: Pick<SyncOptions, "harnessLabel">,
 ) => syncIssue(runner, ROOT, record, TEXT, { recordLink: vi.fn(), ...options });
 
-/** The argument list of every gh call the sync made, in order. */
 const calls = (runner: FakeRunner) =>
   runner.run.mock.calls.map(([, args]) => args);
 

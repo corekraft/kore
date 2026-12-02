@@ -16,9 +16,6 @@ import { goldenPathArgs } from "./golden-path-args.js";
 import { trailingArgs } from "./helm-trailing-args.js";
 import { platformChartArgs } from "./platform-chart-args.js";
 
-// The arguments a component takes last. Each collaborator is mocked, so the test pins
-// the order the arguments are appended in and what each collaborator is given.
-
 vi.mock("../config/index.js", () => ({
   alertEmailHelmArgs: vi.fn(),
   alertForwardingHelmArgs: vi.fn(),
@@ -40,7 +37,6 @@ const repository = {
   registeredServices: [{ name: "checkout" }],
 } as unknown as Repository;
 
-/** Every collaborator returns a marker of its own, so the order shows in the result. */
 function markers(): void {
   vi.mocked(goldenPathArgs).mockReturnValue(["golden"]);
   vi.mocked(platformChartArgs).mockReturnValue(["platform"]);

@@ -1,6 +1,5 @@
 import type { CommandHelp } from "../runtime/index.js";
 
-/** The orchestrate tick's help record; it sits here so orchestrate-tick.ts stays under its line limit. */
 export const tickHelp: CommandHelp = {
   purpose:
     "Advances each approved idea by at most one step in one pass: starts its writer, closes a finished pane, runs the precheck and the judge, and relaunches a writer after a send-back. It advances nothing unless the local orchestrator-tick flag is on. With --idea and --loop it runs that one idea to its end instead (the idea run): with the flag on as passes scoped to it, with the flag off through its writer and judge directly.",

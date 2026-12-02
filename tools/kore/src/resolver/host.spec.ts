@@ -1,4 +1,3 @@
-// ADR: 0132
 import { Resolver } from "node:dns/promises";
 import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
@@ -10,8 +9,6 @@ import {
   terminalConfirm,
 } from "./host.js";
 
-// The host adapter is the one place that touches the filesystem, DNS and the
-// terminal; the unit takes each as a fake.
 vi.mock("node:fs/promises");
 vi.mock("node:dns/promises", () => ({ Resolver: vi.fn() }));
 vi.mock("node:readline/promises", () => ({ createInterface: vi.fn() }));
@@ -50,7 +47,6 @@ test("readResolverFile rethrows a read failure other than a missing file", async
 test("probeDns asks only the platform DNS server and returns the addresses it answers", async () => {
   const setServers = vi.fn();
   const resolve4 = vi.fn(async () => ["127.0.0.1"]);
-  // A constructor, so `new Resolver()` in the unit gets this instance.
   vi.mocked(Resolver).mockImplementation(function () {
     return { setServers, resolve4 } as unknown as Resolver;
   } as unknown as typeof Resolver);

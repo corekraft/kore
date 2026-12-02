@@ -11,10 +11,6 @@ import { DecisionError } from "./decision.js";
 import { postReading, READING_COMMAND, type ReadingPorts } from "./post.js";
 import type { Writer } from "./markers.js";
 
-// postReading is the unit: the sender reader, the sender line, the typed-sender stripper and the approval check
-// are mocked, and the ports (the comment and the model marker) are fakes, so each test asserts what postReading
-// hands each of them, what it posts, and that every refusal calls neither the comment nor the marker.
-
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   carriesApproval: vi.fn(),
@@ -38,7 +34,6 @@ const SENDER: Sender = {
 };
 const SENDER_LINE = "sender: researcher reader-2259 (decision post reading)";
 
-/** The ports postReading is given: the comment port answers with the URL, the marker port renders the fake marker. */
 function portsWith(env: Record<string, string | undefined> = ENV): {
   ports: ReadingPorts;
   comment: ReadingPorts["comment"] & ReturnType<typeof vi.fn>;
@@ -53,7 +48,6 @@ function portsWith(env: Record<string, string | undefined> = ENV): {
   };
 }
 
-/** The reads a reading that is posted sees: its spawn-environment sender, its sender line, and no approval or typed sender. */
 function readingSenderIsSet(): void {
   vi.mocked(senderFrom).mockReturnValue(SENDER);
   vi.mocked(carriesApproval).mockReturnValue(false);

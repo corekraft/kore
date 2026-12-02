@@ -6,12 +6,10 @@ import {
   type PullRequestFacts,
 } from "./flow-limits.js";
 
-// The flow limits are read from plain values; nothing here is stubbed, since the unit imports only types and constants.
 const DAY = 86_400_000;
 const ASOF = Date.parse("2026-11-29T00:00:00Z");
 const at = (days: number) => new Date(ASOF + days * DAY);
 
-/** An open pull request in the lane, created before as-of; each test overrides what it needs. */
 function pull(overrides: Partial<PullRequestFacts> = {}): PullRequestFacts {
   return {
     number: 1,
@@ -22,10 +20,8 @@ function pull(overrides: Partial<PullRequestFacts> = {}): PullRequestFacts {
   };
 }
 
-/** A flag, on or off in at least one environment. */
 const flag = (name: string, on = false): FlagFacts => ({ flag: name, on });
 
-/** A counted proof recorded on a day relative to as-of. */
 const proof = (name: string, days: number) => ({
   idea: "1",
   flag: name,
@@ -33,7 +29,6 @@ const proof = (name: string, days: number) => ({
   at: at(days),
 });
 
-/** The input with nothing in it: the tests give only what they read. */
 function inputOf(overrides: Partial<LimitsInput> = {}): LimitsInput {
   return { asOf: at(0), pulls: [], flags: [], proofs: [], ...overrides };
 }

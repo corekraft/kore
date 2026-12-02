@@ -2,8 +2,6 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 import type { Runner } from "../../src/runtime/index.js";
 
-// ADR: 0067
-
 const rowsBox = vi.hoisted(() => ({
   rows: [] as unknown[],
   reads: 0,
@@ -14,8 +12,6 @@ vi.mock("../../src/cluster/index.js", () => ({
   ClusterUnavailableError: class extends Error {},
   clusterUp: async () => undefined,
 }));
-// The gate reads prerequisite rows from the status module the bootstrap calls
-// internally, so that module, not the barrel, is the one to replace here.
 vi.mock("../../src/platform/status.js", () => ({
   imageInventoryStatusName: "image-inventory",
   platformStatus: async () => {
@@ -40,7 +36,6 @@ interface Written {
   evidence?: { state: string; failures: { name: string }[] };
 }
 
-/** A cluster that keeps the gate and evidence kore writes, and logs every call. */
 function cluster(options: {
   gate?: { generation: string; state: string };
   ignoreGateWrites?: boolean;
@@ -196,8 +191,6 @@ test("an open gate whose prerequisite became unhealthy is closed, naming the fai
   expect(result.closed).toBe(true);
   expect(result.failures.map(({ name }) => name)).toEqual(["otel-collector"]);
   expect(box.gate?.state).toBe("closed");
-  // Only the gate and its evidence are written: no scaling, rollout, delete or
-  // eviction, so running workloads continue untouched.
   const mutating = box.commands.filter(([, , , verb]) => verb !== "get");
   for (const command of mutating) {
     expect(command).toContain("apply");

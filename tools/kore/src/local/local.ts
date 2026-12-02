@@ -54,11 +54,6 @@ function assertLocal(repository: Repository): void {
   }
 }
 
-/**
- * Removes the tags earlier runs left, before this run builds any. It is
- * housekeeping: a command failing here (no docker daemon) is reported and the
- * run goes on, but a bug or a refusal is not hidden.
- */
 async function pruneStaleTags(
   repository: Repository,
   runner: Runner,
@@ -111,8 +106,6 @@ export async function localUp(
     "local-images.lock.json",
   );
   await mkdir(dirname(localLockPath), { recursive: true });
-  // A lock from an earlier run names digests signed by a key that may have
-  // vanished with its cluster; every run re-signs, so start without it.
   await rm(localLockPath, { force: true });
   for (const application of Object.keys(lock.entries).sort()) {
     const built = await (dependencies.buildImage ?? buildAndSignLocalImage)(
@@ -162,7 +155,6 @@ export async function localDown(
     );
   }
   if (options.prune) {
-    // The signing key lives in the cluster Secret and is destroyed with it.
     const state = (file: string) =>
       environmentStatePath(repository.root, repository.environment.name, file);
     await rm(state("local-images.lock.json"), { force: true });

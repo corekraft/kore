@@ -1,7 +1,3 @@
-// A model-tier idea's frontmatter (#218): cost and judge send-backs are declared together. Any
-// other harness idea may declare a guard metric too (#2406).
-// Docs: infra/plans/12-self-improving-loop.md
-
 import {
   TIER_COST_METRIC,
   TIER_FIELDS,
@@ -13,7 +9,6 @@ type Keys = Map<string, { value: string; line: number }>;
 
 type Entry = { value: string; line: number };
 
-/** The guard metric of a tier idea: present, the judge send-backs metric, and still in the flow report. */
 function guardProblem(
   guard: Entry | undefined,
   metrics: readonly string[],
@@ -39,10 +34,6 @@ function guardProblem(
       };
 }
 
-/**
- * The guard metric of a harness idea with no tier change (#2406): any harness idea may watch
- * another flow report metric beside its hypothesis, printed in its outcome summary.
- */
 function looseGuard(
   keys: Keys,
   metrics: readonly string[],
@@ -68,7 +59,6 @@ function looseGuard(
     : undefined;
 }
 
-/** The finding for a guard metric on an idea with no tier change, if it has one. */
 function looseGuardProblems(
   file: string,
   keys: Keys,
@@ -81,7 +71,6 @@ function looseGuardProblems(
     : [finding(file, guard.line, problem.message, problem.fix)];
 }
 
-/** Problems of a tier idea: one that declares only cost, names a field beyond model or effort, or guards on the wrong metric; and of any other idea's guard metric. */
 export function tierProblems(
   file: string,
   keys: Keys,

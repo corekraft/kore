@@ -8,12 +8,10 @@ const COMPONENTS = "infra/catalog/components.yaml";
 const CONTRACT = "infra/apis/postgresql/definitions/postgresqlinstance.yaml";
 const CONTRACT_NAME = "postgresqlinstance";
 
-/** What an upgrade compares: pinned versions, owned CRDs, the application contract. */
 export interface Snapshot {
   kubernetes: string;
   components: Record<string, string>;
   owns?: Record<string, string[]>;
-  /** The CompositeResourceDefinition applications claim through, as JSON. */
   xrd?: unknown;
 }
 
@@ -95,7 +93,6 @@ async function toJson(runner: Runner, yaml: string): Promise<unknown> {
   return JSON.parse(stdout) as unknown;
 }
 
-/** The catalog snapshot recorded at release tag `ref`, read with `git show`. */
 export async function snapshotAt(
   runner: Runner,
   root: string,
@@ -209,7 +206,6 @@ function contractProblems(before: Snapshot, after: Snapshot): string[] {
   return problems;
 }
 
-/** Everything wrong with upgrading from `before` to `after`; empty means supported. */
 export function upgradeProblems(before: Snapshot, after: Snapshot): string[] {
   return [
     ...versionProblems(before, after),
@@ -233,10 +229,6 @@ function changesBetween(before: Snapshot, after: Snapshot): VersionChange[] {
     .map((name) => ({ name, from: old[name], to: next[name] }));
 }
 
-/**
- * Compares the catalog at release tag `from` with the working tree. Read-only:
- * it only runs `git show` and `yq`.
- */
 export async function upgradeCheck(
   runner: Runner,
   root: string,
@@ -251,7 +243,6 @@ export async function upgradeCheck(
   };
 }
 
-/** The newest `v*` release tag, which is the supported previous version. */
 export async function previousRelease(
   runner: Runner,
   root: string,

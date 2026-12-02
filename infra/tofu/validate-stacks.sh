@@ -1,7 +1,4 @@
 #!/bin/sh
-# Run `tofu validate` in every directory under infra/tofu/stacks that holds
-# .tf files. Passes when there are none. Initialises without a backend, so no
-# state or credentials are touched; provider plugins are downloaded.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stacks="$root/infra/tofu/stacks"

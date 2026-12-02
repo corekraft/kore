@@ -1,6 +1,3 @@
-// Delta's real dependencies: what they read, and what they tolerate.
-// Plan: infra/plans/6-agent-primitives.md#step-3-what-changed-between-turns
-
 import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readPlans } from "../plan/index.js";
@@ -12,20 +9,16 @@ import {
 } from "../runtime/index.js";
 import { realDeltaDeps } from "./delta-deps.js";
 
-// Collaborators with behaviour are automocked; the path helpers get fakes that
-// join and resolve by plain concatenation, which is all these paths need.
 vi.mock("../plan/index.js", () => ({ readPlans: vi.fn() }));
 vi.mock("../runtime/index.js", () => ({ hostLocksDirectory: vi.fn() }));
 vi.mock("node:path", () => ({ join: vi.fn(), resolve: vi.fn() }));
 
-/** The one assertion: a fake's parts as CliDeps, whose members the spec never reads. */
 const asCliDeps = (parts: object) => parts as CliDeps;
 const LOCKS = "/home/jun/.kore/locks";
 const JOURNAL = "/repo/.kore/state/journal";
 const SNAPSHOTS = "/repo/.git/kore-delta";
 const enoent = () => Object.assign(new Error("missing"), { code: "ENOENT" });
 
-/** A typed CliDeps whose file system and runner are mocks; git answers with the repository's git dir. */
 function fakeCli() {
   const fs = {
     readFile: vi.fn<FileSystem["readFile"]>(),

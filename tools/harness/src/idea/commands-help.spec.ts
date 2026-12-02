@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { CommandHelp } from "../runtime/index.js";
 import { createHelp, listHelp, showHelp, syncHelp } from "./commands-help.js";
 
-/** Every flag `idea new` declares, which its help must describe. */
 const NEW_FLAGS = [
   "title",
   "slug",

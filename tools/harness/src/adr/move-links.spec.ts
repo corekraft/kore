@@ -1,6 +1,3 @@
-// The link rewrite of a domain move: every Markdown link to a moved ADR, and every relative link inside a moved ADR, resolves after the move (#2315).
-// ADR: 0193
-
 import { describe, expect, it } from "vitest";
 import { rewriteLinks } from "./move-links.js";
 
@@ -10,7 +7,6 @@ const MOVED = new Map([[OLD, NEW]]);
 
 const rows = (...lines: string[]): string => lines.join("\n");
 
-/** Rewrites a file that stays where it is. */
 const inPlace = (path: string, text: string): string =>
   rewriteLinks(text, { from: path, to: path, moved: MOVED });
 

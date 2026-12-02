@@ -100,8 +100,6 @@ test("build and sign generates the key pair as a Kubernetes Secret through the c
 });
 
 test("cosign is pinned to the configured context through an in-memory kubeconfig, never a file", async () => {
-  // Scratch files go to a temporary directory this test owns, so parallel
-  // tests creating and removing their own entries cannot race the scan.
   const scratch = await import("node:fs/promises").then(({ mkdtemp }) =>
     mkdtemp(join(tmpdir(), "kore-scratch-")),
   );

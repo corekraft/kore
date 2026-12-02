@@ -1,20 +1,4 @@
 #!/usr/bin/env bash
-# Packages the configuration-phase releases that Argo CD takes over (ADR 0043)
-# as Helm charts, offline and reproducibly, so the release job can push them to
-# the platform OCI registry. The image policy is not in this list: it stays
-# with kore so the tool that deploys cannot change which signatures are trusted.
-#
-# A chart release is packaged as it is. A plain manifest directory is wrapped in
-# a generated chart that embeds the files raw (.Files.Get), because Helm must not
-# template them: a Crossplane composition carries Go template text of its own.
-#
-# The version is content-addressed, 0.0.0-<12 hex of the sha256 of the staged
-# tree>, so a content change is a new version and the same content is the same
-# version, never a republish of different bytes (ADR 0043, immutable charts).
-#
-# Usage: package-platform-charts.sh <outdir>
-# Prints one JSON line per chart, in order: {"name","version","file"}.
-# Paths come from infra/catalog/components.yaml, the owner of every source.
 set -euo pipefail
 
 [ "$#" -eq 1 ] || { echo "usage: $0 <outdir>" >&2; exit 2; }
@@ -49,8 +33,6 @@ for name in "${names[@]}"; do
   if [ -n "$chart" ]; then
     mkdir -p "$stage"
     cp -R "$root/$chart/." "$stage/"
-    # The catalog name owns the published chart name: helm names the file and the
-    # OCI path after Chart.yaml, which can differ (platform-certificate).
     sed -i.bak "s/^name:.*/name: $name/" "$stage/Chart.yaml"
     rm "$stage/Chart.yaml.bak"
   elif [ -n "$source" ]; then

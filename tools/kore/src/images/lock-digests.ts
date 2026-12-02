@@ -5,18 +5,9 @@ import { loadImageLock } from "./image-lock.js";
 import { RegistryPruneError } from "./registry-prune-error.js";
 import type { RevertRecord } from "./registry-prune.js";
 
-// ADR: 0094
-// ADR: 0153
-
-/** The release lock a revert reverts: a rollback is a reverted lock (ADR 0153). */
 const releaseLockPath = "infra/catalog/images.lock.json";
 const sha256 = /^sha256:[a-f0-9]{64}$/;
 
-/**
- * Every digest the catalog image lock or this environment's local lock names.
- * A lock that exists but cannot be read fails the call, so nothing is pruned
- * on a guess; a local lock not written yet is simply absent.
- */
 export async function lockedDigests(
   repository: Repository,
 ): Promise<Set<string>> {
@@ -45,7 +36,6 @@ export async function lockedDigests(
   );
 }
 
-/** Each service's digest in one committed release lock. Throws when the file is not a release lock or a service names no sha256 digest. */
 function digestsOf(text: string, commit: string): [string, string][] {
   const lock: unknown = JSON.parse(text);
   const entries =
@@ -71,13 +61,6 @@ function digestsOf(text: string, commit: string): [string, string][] {
   });
 }
 
-/**
- * Reads the release lock's git history for the prune: each service's digests
- * newest first, and every digest the history names, which stays soaking until
- * activation is recorded (#1485). Refuses a shallow checkout, whose history is
- * incomplete, and any commit whose lock cannot be read, so the prune deletes
- * nothing on a guess.
- */
 export async function readRevertRecord(
   repository: Repository,
   runner: Runner,

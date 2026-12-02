@@ -5,10 +5,6 @@ import type { SessionRecord } from "./registry.js";
 import { readReport, reportPath } from "./report-file.js";
 import { issueLabels } from "./spawn-labels.js";
 
-/**
- * The seq of the report `cwd` already holds under `name`, or undefined when it holds none. A session of that
- * name starts from this baseline, so a report a leftover of an earlier session wrote never settles its wait.
- */
 export async function reportBaselineOf(
   fs: CliDeps["fs"],
   cwd: string,
@@ -17,7 +13,6 @@ export async function reportBaselineOf(
   return (await readReport(fs, reportPath(cwd, name)))?.seq;
 }
 
-/** Appends a session.launch event for the session. Best effort: a ledger problem never fails the spawn. */
 export async function recordLaunch(
   deps: CliDeps,
   record: SessionRecord,
@@ -46,17 +41,9 @@ export async function recordLaunch(
       ...(stage === undefined ? {} : { stage }),
       ...tier,
     });
-  } catch {
-    // The ledger is a measurement; it never gates a spawn.
-  }
+  } catch {}
 }
 
-/**
- * Records one session.labelled event per label the idea's issue carries when the
- * session launches, keyed to the session by name, so a label changed later does not
- * move the launch between strata. A failed lookup records none. Best effort: a file
- * error never fails the spawn; any other error is a bug, and is rethrown.
- */
 export async function recordIdeaLabels(
   deps: CliDeps,
   launched: { name: string; createdAt: string },
@@ -93,7 +80,6 @@ export async function recordIdeaLabels(
   }
 }
 
-/** A spawn that named no idea: its name, pane, role and launch time. */
 export interface Spawned {
   name: string;
   paneId: string;
@@ -101,16 +87,10 @@ export interface Spawned {
   createdAt: string;
 }
 
-/** The warning a required role's spawn with no idea prints: it names the missing idea and the fix, and says the session started. */
 export function unstampedWarning(name: string, role: string): string {
   return `Warning: ${name} (${role}) names no idea, so its ledger events cannot be counted per idea. Add --idea <issue number> to the next spawn, or --no-idea "<reason>" if it serves no idea. The session has started.`;
 }
 
-/**
- * Warns when a required role gave no reason, then records the spawn with no idea
- * as a ledger event, carrying the --no-idea reason when there is one. Best
- * effort: a ledger problem never fails the spawn.
- */
 export async function noteUnstamped(
   deps: CliDeps,
   spawned: Spawned,
@@ -138,7 +118,5 @@ export async function noteUnstamped(
       role: spawned.role,
       ...(unstamped.reason === undefined ? {} : { label: unstamped.reason }),
     });
-  } catch {
-    // The ledger is a measurement; it never gates a spawn.
-  }
+  } catch {}
 }

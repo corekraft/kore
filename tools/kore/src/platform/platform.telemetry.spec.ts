@@ -33,8 +33,6 @@ test("Prometheus scrapes the Collector exporter and the Collector's own metrics"
   const values = await readJson(
     "infra/environments/local/values/prometheus.yaml",
   );
-  // The chart pastes this string verbatim under `scrape_configs:`, so it must be
-  // block-sequence YAML: one `- {...}` item per line, never a flow list.
   const lines: string[] = values.extraScrapeConfigs.trimEnd().split("\n");
   assert.ok(
     lines.every((line) => line.startsWith("- {")),
@@ -169,7 +167,6 @@ test("pod-level and unbounded attributes never reach Prometheus", async () => {
   const allowlist = statements.match(/\^\(([^)]*)\)/)?.[1] ?? "";
   assert.ok(!allowlist.includes("k8s.pod.name"));
   assert.ok(!allowlist.includes("k8s.pod.uid"));
-  // logs and traces keep pod identity for correlation
   assert.ok(
     !config.service.pipelines.logs.processors.includes(
       "transform/metric-cardinality",
@@ -226,7 +223,6 @@ test("the node agent is its own release ordered after the gateway Collector", as
     ({ name }) => name === "otel-agent",
   )!;
   assert.equal(component.chart, "opentelemetry-collector");
-  // In daemonset mode the chart suffixes the full name with `-agent`.
   const values = await readJson(agent);
   assert.equal(values.mode, "daemonset");
   assert.deepEqual(component.readiness, [
@@ -278,7 +274,6 @@ test("the OpenTelemetry operator manager has bounded requests and limits", async
     component?.values?.includes("infra/observability/operator/values.yaml"),
   );
   const values = await readJson("infra/observability/operator/values.yaml");
-  // chart 0.129.0 no longer ships kube-rbac-proxy, so only the manager remains
   assert.equal(values.kubeRBACProxy, undefined);
   for (const bound of [
     values.manager.resources.requests,

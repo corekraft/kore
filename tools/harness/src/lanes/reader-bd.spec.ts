@@ -11,8 +11,6 @@ import {
   runnerAnswering,
 } from "./reader-support.js";
 
-// The row helpers are stubs: each test sets what they return. Their own spec,
-// reader-rows.spec.ts, holds the parsing and its messages.
 vi.mock("./reader-rows.js", () => ({
   rowsOf: vi.fn(),
   rowsIn: vi.fn(),

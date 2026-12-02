@@ -1,5 +1,3 @@
-// A raw request filed through `idea new` becomes an idea that passes kb-check
-// with a hypothesis, a measurable expected outcome and a likely safety pattern.
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import { cleanTree, messages } from "../../src/testing/index.js";
@@ -8,7 +6,6 @@ import { SAFETY_PATTERNS } from "../../src/idea/index.js";
 
 const RAW_REQUEST = "kore local up feels slow, can we make it faster?";
 
-/** What a person settles for the raw request above. */
 const FILED = {
   title: "Cache probe results in kore local up",
   hypothesis:
@@ -49,7 +46,6 @@ describe("a raw request filed as an idea", () => {
   it("carries a hypothesis, a measurable expected outcome and a likely safety pattern", async () => {
     const { text } = await fileIdea(FILED);
     expect(text).toContain(`hypothesis: ${FILED.hypothesis}`);
-    // Measurable: a number with a unit the measurement can compare.
     expect(FILED["expected-outcome"]).toMatch(/\d+ (seconds|percent|ms)/);
     expect(text).toContain(`expected-outcome: ${FILED["expected-outcome"]}`);
     expect(SAFETY_PATTERNS).toContain(FILED["safety-pattern"]);

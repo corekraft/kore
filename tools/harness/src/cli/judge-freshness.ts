@@ -2,10 +2,6 @@ import { harnessFreshness, JudgeError } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { bundleCommit } from "./build-commit-support.js";
 
-/**
- * Fails fast when this harness bundle is behind origin/main for tools/harness; warns, without
- * failing, when GitHub cannot say. Read-only: it only calls `gh api` through the runner.
- */
 export async function requireFreshBundle(
   { deps }: CommandContext,
   root: string,

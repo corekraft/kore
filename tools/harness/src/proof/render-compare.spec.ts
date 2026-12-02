@@ -7,11 +7,9 @@ vi.mock("./objects.js", () => ({
   splitObjects: vi.fn(),
 }));
 
-/** The render labels are opaque here: the mocked parser decides what each one holds. */
 const OFF = "flag-off render";
 const MAIN = "main render";
 
-/** One fixed object, so each test states the objects a render holds and nothing is parsed. */
 function object(kind: string, name: string, text: string): RenderObject {
   return { kind, namespace: "kore", name, text };
 }
@@ -22,7 +20,6 @@ const CACHE_ONE = object("ConfigMap", "cache", "cache one");
 const CACHE_TWO = object("ConfigMap", "cache", "cache two");
 const WEB = object("Service", "web", "web service");
 
-/** Makes the mocked parser return the given objects for each render, and fail on any other input. */
 function rendersHold(off: RenderObject[], main: RenderObject[]): void {
   vi.mocked(splitObjects).mockImplementation((render) => {
     if (render === OFF) {
@@ -107,7 +104,6 @@ describe("compareRenders", () => {
   });
 });
 
-/** The error a function throws, or undefined when it returns normally. */
 function thrownBy(run: () => unknown): unknown {
   try {
     run();

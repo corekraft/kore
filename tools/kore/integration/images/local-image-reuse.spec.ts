@@ -18,8 +18,6 @@ import {
   reuseRegistry,
 } from "./local-image-reuse-support.js";
 
-// Docs: AGENTS.md "It just works." (a no-change rerun is a no-op, not a rollout)
-
 const registryReference = vi.hoisted(() => vi.fn());
 vi.mock("../../src/images/registry.js", () => ({
   ensureRegistryForward: vi.fn(),

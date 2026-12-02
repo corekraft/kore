@@ -1,9 +1,6 @@
 import { vi } from "vitest";
 import type { CliDeps, Clock, FileSystem } from "../runtime/index.js";
 
-// Fakes and fixtures for the adr unit specs. Integration fixtures live in the
-// testing domain (src/testing/adr-support.ts); this file is not a unit.
-
 export const PLAN = "infra/plans/10-tools-first-skills.md";
 export const PLAN_TEXT =
   "---\nstatus: active\nsummary: Plan.\nlast-verified: 2026-01-01\n---\n\n# Plan\n\n## Step 1: ADR Tool\n";
@@ -40,12 +37,10 @@ export function adrFile(n: string, slug: string): string {
   ].join("\n");
 }
 
-/** Stands in for a method a unit must never reach: a call fails the test that made it. */
 const unreached = (name: string) => (): never => {
   throw new Error(`adr must not call ${name} here`);
 };
 
-/** A fixed clock; `now` returns the same instant and `sleep` resolves at once. */
 export function fakeClock(now: Date): Clock {
   return {
     now: vi.fn<Clock["now"]>(() => now),
@@ -53,16 +48,10 @@ export function fakeClock(now: Date): Clock {
   };
 }
 
-/**
- * A FileSystem whose methods are typed mocks over `files` (repository-relative
- * paths under ROOT). Writes land in the same store, so a later read sees them.
- * Methods the decisions code never calls throw if reached.
- */
 export function fakeFileSystem(files: Record<string, string> = {}) {
   const store = new Map(
     Object.entries(files).map(([path, text]) => [`${ROOT}/${path}`, text]),
   );
-  /** The names directly under `dir`: its files and the first level of its folders. */
   const children = (dir: string) => [
     ...new Set(
       [...store.keys()]
@@ -104,11 +93,6 @@ export function fakeFileSystem(files: Record<string, string> = {}) {
   } satisfies FileSystem;
 }
 
-/**
- * Every dependency of the CLI as a typed mock; the spec chooses `fs` and `clock`.
- * The mocks that a spec asserts on are returned beside `deps`, so the spec reads
- * them as plain mocks rather than as methods of an interface.
- */
 export function fakeDeps(
   fs: FileSystem = fakeFileSystem(),
   clock: Clock = fakeClock(new Date(2026, 10, 11, 23, 59, 59)),

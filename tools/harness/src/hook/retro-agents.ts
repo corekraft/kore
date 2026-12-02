@@ -1,7 +1,3 @@
-// What the retro scan reads besides transcripts: the agent definitions and the
-// ledger's launches. Read-only.
-// Docs: infra/plans/12-self-improving-loop.md (Step 2)
-
 import { join } from "node:path";
 import {
   DEFAULT_RETRO_HISTORY,
@@ -20,11 +16,6 @@ const DAY_MS = 86_400_000;
 const isMissing = (error: unknown): boolean =>
   (error as NodeJS.ErrnoException).code === "ENOENT";
 
-/**
- * The retro minimums from the harness config under the root. A missing config,
- * or a minimum it leaves out, keeps the default; a bad config throws its message,
- * naming the key and the fix, before any proposal is made.
- */
 export async function retroMinimums(
   fs: FileSystem,
   root: string,
@@ -48,7 +39,6 @@ export async function retroMinimums(
   };
 }
 
-/** The folders under skills/ that hold a SKILL.md, or undefined when there is no skills directory. */
 export async function skillNames(
   fs: FileSystem,
   root: string,
@@ -76,15 +66,11 @@ export async function skillNames(
 }
 
 export interface AgentUsage {
-  /** The agents with a definition under .claude/agents. */
   known: string[];
-  /** The roles a session.launch event named at or after the window opened. */
   launched: string[];
-  /** Whole days from the ledger's first event to now; 0 without a ledger. */
   ledgerDays: number;
 }
 
-/** The agent definitions, the roles launched since `sinceMs`, and the ledger's age. */
 export async function readAgentUsage(
   deps: CliDeps,
   root: string,
@@ -125,16 +111,13 @@ export async function readAgentUsage(
   };
 }
 
-/** What the scan found, as the parts of the report this module owns. */
 export interface Found {
   sessions: { count: number };
   skills: { unused: string[] };
   rules: { promotable: string[] };
-  /** Agent calls per agent definition, from the transcripts. */
   subagents: Record<string, number>;
 }
 
-/** The report's agents and proposals sections for a scan's findings. */
 export async function agentSection(
   deps: CliDeps,
   root: string,

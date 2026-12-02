@@ -8,12 +8,8 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 
-// Helm renders of the platform-backstage chart, shared by its render specs.
 const run = promisify(execFile);
 
-// The flag decides whether the portal also attaches a route to the shared
-// Gateway, so every render here states it off; the shared-on cases are in
-// platform-backstage-shared-gateway.spec.ts.
 export async function withFlagOff(environment: string): Promise<Repository> {
   const base = await loadRepository(environment);
   return {

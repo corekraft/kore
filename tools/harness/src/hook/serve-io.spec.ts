@@ -1,5 +1,3 @@
-// The resident hook server's real adapters (#2539): the socket module, the socket file, the process exit, timers
-// that never hold the process open, and the check of the checkout's directory, with every Node module mocked.
 import { describe, expect, it, vi } from "vitest";
 import { existsSync, lstatSync } from "node:fs";
 import * as net from "node:net";
@@ -37,7 +35,6 @@ describe("the server's socket and process", () => {
 
 describe("the server's timers", () => {
   it("sets timers that do not keep the process alive, and clears them", () => {
-    // A real timer's unref returns the timer itself.
     const handle: { unref: () => unknown } = { unref: vi.fn(() => handle) };
     const set = vi
       .spyOn(globalThis, "setTimeout")

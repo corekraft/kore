@@ -1,14 +1,3 @@
-// The claim rules of a service's hostnames (ADR 0159, layer 1): kore validate reads
-// every record of an environment and refuses a hostname that breaks them, before a
-// merge. Pure: the caller reads the records and passes the domains in force, the
-// suborgs and the reserved names. A claim under the platform domain is written as a
-// label relative to it (`login` means `login.<domain>`, ADR 0164); a full hostname is
-// allowed only under a foreign domain. A name inside the claimant's own zone needs no
-// claim; a claim is a name directly under the platform domain, and the first record
-// that lists it holds it exclusively.
-// ADR: 0159
-// ADR: 0164
-
 import { platformDomainVariable } from "./run-time-domain.js";
 import {
   isClaim,
@@ -16,33 +5,21 @@ import {
   suborgZone,
 } from "./service-names.js";
 
-/** The domains and Gateway facts in force, read by the caller (ADR 0164 for the domain). */
 export interface ClaimEnvironment {
-  /** The platform domain in force, the run-time value over the overlay's when one is set. */
   domain: string;
-  /** The internal domain: the platform domain, or internal.<domain> with an external Gateway. */
   internalDomain: string;
-  /** Whether gateways.external is declared. */
   externalGateway: boolean;
-  /** Whether the domain in force is the placeholder (ADR 0164). */
   placeholder: boolean;
 }
 
-/** A service record, read as far as its claims need. The fields keep the record's own types. */
 export interface ServiceClaim {
-  /** The spec file's repository path, which the messages begin with. */
   file: string;
-  /** The service name: the file name without .json. */
   name: string;
-  /** The record's spec.organization, the suborg that owns the service (ADR 0166). */
   organization: unknown;
-  /** The record's spec.gateway; absent means internal, the XRD default. */
   gateway: unknown;
-  /** The record's spec.hostnames, when it lists any. */
   hostnames: unknown;
 }
 
-/** A suborg record: its name, and the file a message about it names. */
 export interface SuborgRecord {
   name: string;
   file: string;
@@ -50,20 +27,16 @@ export interface SuborgRecord {
 
 export interface HostnameClaimInput {
   environment: ClaimEnvironment;
-  /** The services in the order they are read: the first record that lists a claim holds it. */
   services: readonly ServiceClaim[];
   suborgs: readonly SuborgRecord[];
-  /** The reserved names, read from infra/catalog/reserved-hostnames.json. */
   reserved: ReadonlySet<string>;
 }
 
-/** The reserved-name file's repository path, named in the reserved message. */
 export const reservedHostnamesFile = "infra/catalog/reserved-hostnames.json";
 
 const dnsLabel = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
 const ipv4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 
-/** The claim a held name records: who listed it first. */
 interface Held {
   file: string;
   name: string;
@@ -73,13 +46,11 @@ interface Held {
 const organizationOf = (service: ServiceClaim): string =>
   typeof service.organization === "string" ? service.organization : "";
 
-/** The part of a name before `.base`, or undefined when the name is not under `base`. */
 function under(host: string, base: string): string | undefined {
   const suffix = `.${base}`;
   return host.endsWith(suffix) ? host.slice(0, -suffix.length) : undefined;
 }
 
-/** The form of a name a record may list, before any zone rule applies: a label or a full DNS name. */
 export function formError(host: unknown, at: string): string[] {
   if (typeof host !== "string") {
     return [
@@ -113,11 +84,6 @@ export function formError(host: unknown, at: string): string[] {
   return [];
 }
 
-/**
- * The label a full hostname directly under the platform domain is written as, or
- * undefined when the name is not one (ADR 0164). A multi-label name under the domain
- * is a name in a zone, not a claim, and keeps its full form.
- */
 function labelOf(host: string, domain: string): string | undefined {
   const rest = under(host.toLowerCase(), domain);
   if (
@@ -131,17 +97,11 @@ function labelOf(host: string, domain: string): string | undefined {
   return rest;
 }
 
-/** A claim's resolved name, and whether it sits under a foreign domain (ADR 0164, ADR 0157). */
 export interface ResolvedHostname {
   name: string;
   foreign: boolean;
 }
 
-/**
- * The name a listed hostname stands for. A relative label resolves to the label under
- * the platform domain; a full hostname is its own name. A name outside the platform
- * domain is foreign: its certificate is proven over HTTP-01 (ADR 0157).
- */
 export function resolveHostname(
   host: string,
   domain: string,
@@ -153,10 +113,6 @@ export function resolveHostname(
   return { name: host, foreign: !inPlatformDomain };
 }
 
-/**
- * The Gateway facts an external service needs: the environment declares an external
- * Gateway, and the platform domain in force is not the placeholder (ADR 0164).
- */
 function gatewayErrors(
   service: ServiceClaim,
   environment: ClaimEnvironment,
@@ -178,7 +134,6 @@ function gatewayErrors(
   return errors;
 }
 
-/** What the zone rules of one listed name read: the record's position and the names in force. */
 interface Scope {
   at: string;
   base: string;
@@ -188,7 +143,6 @@ interface Scope {
   domain: string;
 }
 
-/** The zone and claim rules of one listed name, relative to the Gateway's base domain. */
 function zoneError(host: string, scope: Scope): string | undefined {
   const { at, base, organization, organizations, reserved, domain } = scope;
   const rest = under(host, base);
@@ -221,11 +175,6 @@ function zoneError(host: string, scope: Scope): string | undefined {
   return undefined;
 }
 
-/**
- * The form problems of one listed hostname, before any zone rule: a full hostname
- * under the platform domain is refused for its label form, and the apex is refused.
- * Neither message prints the domain value.
- */
 function entryFormErrors(host: unknown, at: string, domain: string): string[] {
   const label = typeof host === "string" ? labelOf(host, domain) : undefined;
   if (label !== undefined) {
@@ -245,7 +194,6 @@ function entryFormErrors(host: unknown, at: string, domain: string): string[] {
   return [];
 }
 
-/** The problems of one service's hostnames list, and the claims it holds. */
 function hostnameErrors(
   service: ServiceClaim,
   input: HostnameClaimInput,
@@ -312,7 +260,6 @@ function hostnameErrors(
   return errors;
 }
 
-/** A suborg whose name a service claims: the suborg is the later name and is refused on its own record too. */
 function suborgErrors(
   suborgs: readonly SuborgRecord[],
   services: readonly ServiceClaim[],
@@ -335,14 +282,6 @@ function suborgErrors(
   });
 }
 
-/**
- * Every claim rule a service's hostnames break, as messages that name the file, the
- * field and the fix. The services are read in order: the first record that lists a
- * claim holds it, so a later record's claim of the same name is refused, naming the
- * holder. A record whose gateway is external is checked against the declared Gateway
- * and the placeholder. Names under another domain on the external Gateway are not
- * refused here: that is the decision on names under other domains (ADR 0157).
- */
 export function hostnameClaimErrors(input: HostnameClaimInput): string[] {
   const { environment, services, suborgs } = input;
   const organizations = new Set([

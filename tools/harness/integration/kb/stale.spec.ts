@@ -1,6 +1,3 @@
-// Staleness: a document last verified before a file it depends on changed.
-// Docs: infra/plans/5-self-maintenance.md#step-5-stale-documents
-
 import assert from "node:assert/strict";
 import { it } from "vitest";
 import { run } from "../../src/kb/index.js";
@@ -12,7 +9,6 @@ import {
   type Tree,
 } from "../../src/testing/index.js";
 
-/** run() over a tree whose git history is a fixture: {path: "YYYY-MM-DD"}. */
 async function runWithHistory(
   tree: Tree,
   history: Record<string, string>,

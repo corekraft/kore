@@ -63,13 +63,6 @@ async function sourceExists(
   return stdout.trim() !== "";
 }
 
-/**
- * The cluster's token source has one owner: the first checkout that creates it.
- * Any later checkout leaves an existing source alone, whatever its own local
- * state holds, so two checkouts sharing a profile cannot fight over the value.
- * Only an explicit, consented rotation replaces it. Every write also records a
- * fresh rotation id (never derived from the token) so consumers can be rolled.
- */
 async function ensureLocalReferenceSecret(
   repository: Repository,
   runner: Runner,
@@ -153,7 +146,6 @@ async function ensureSourceNamespace(
   });
 }
 
-// Plaintext is streamed from sops into kubectl stdin and never written to disk.
 async function applyEncryptedSecrets(
   repository: Repository,
   runner: Runner,
@@ -224,7 +216,6 @@ async function forceReferenceResync(
 }
 
 export interface SyncSecretsOptions {
-  /** Replace the existing token with a new one; needs `yes`. */
   rotate?: boolean;
   yes?: boolean;
 }

@@ -1,6 +1,3 @@
-// One capability in a domain's CAPABILITIES.md: its flow map read into a typed record, with a problem for each field that is missing or malformed.
-// ADR: 0193
-
 import {
   CAPABILITY_STATUSES,
   type CapabilityStatus,
@@ -18,14 +15,12 @@ import { finding, type Finding } from "./markdown.js";
 
 export { CAPABILITY_STATUSES, type CapabilityStatus };
 
-/** The flag that guards a capability, or the reason it has none. */
 export type CapabilityFlag =
   { kind: "flag"; name: string } | { kind: "none"; reason: string };
 
 export interface Capability {
   file: string;
   domain: string;
-  /** The line of the capabilities key the record was read from, for findings about it. */
   line: number;
   id: string;
   title: string;
@@ -33,12 +28,10 @@ export interface Capability {
   flag: CapabilityFlag;
   products: string[];
   items: number[];
-  /** The ADR numbers that decide the capability; a decided ADR is accepted (ADR 0193). */
   decidedBy: number[];
   environments: ReadonlyMap<string, string>;
 }
 
-/** Every key a capability may carry; any other key is a problem. */
 const FIELDS = [
   "id",
   "title",
@@ -51,13 +44,11 @@ const FIELDS = [
   "environments",
 ];
 
-/** The name a capability's findings carry: its id, or a stand-in when the id is missing or blank, since such a capability has no name. */
 function nameOf(map: ReadonlyMap<string, Flow>): string {
   const id = map.get("id");
   return typeof id === "string" && id.trim() !== "" ? id : "(no id)";
 }
 
-/** One capability's record, or null after reporting each problem it has; `line` is the line of the capabilities key. Each problem names the capability, so a finding says which one is wrong. */
 export function readCapability(
   file: string,
   domain: string,

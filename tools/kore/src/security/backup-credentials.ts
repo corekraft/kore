@@ -1,7 +1,3 @@
-// ADR: 0155
-// Applies the write-only backup credential the backup job holds. Only this one is
-// applied to the cluster: the read and delete credentials stay on the controller.
-// Dark-launched behind database-backups, so with the flag off nothing is read.
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -24,11 +20,6 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * Reads the encrypted document and decrypts it in memory. The checksum is over the
- * encrypted bytes, so an unchanged document changes nothing. Every refusal names the
- * document and the fix, and comes before the cluster is touched.
- */
 async function readCredential(
   path: string,
   name: string,
@@ -63,11 +54,6 @@ async function readCredential(
   };
 }
 
-/**
- * Applies the write-only credential's Secret, decrypted from its sops document and
- * streamed to kubectl on stdin, never printed or written. A flag that is off applies
- * nothing and returns undefined.
- */
 export async function applyBackupCredential(
   repository: Repository,
   runner: Runner,

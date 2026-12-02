@@ -8,11 +8,6 @@ import {
   renderStep,
 } from "./platform.postgresql-chart-support.js";
 
-// ADR: 0139
-// With database-routes on, the composition emits one TLS route per Postgres 17 or
-// 18 database, in the database's own namespace (ADR 0139). Rendered offline with
-// helm and the Go template engine that function-go-templating uses.
-
 for (const version of [17, 18]) {
   test(`with database-routes on a Postgres ${version} database a TLS route in its own namespace attaches to the Gateway's postgres listener and serves the derived name`, async () => {
     const out = await renderStep(

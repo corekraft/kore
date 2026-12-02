@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ownerCommands } from "./decision-owner-commands.js";
 
-// The unit is the merge of the two command groups, so each group is mocked: its commands keep their
-// summaries (primitives are kept) and their run functions are not the real ones (ADR 0098).
 vi.mock("./decision-answer-commands.js");
 vi.mock("./decision-ask-commands.js");
 vi.mock("./decision-inbox-commands.js");

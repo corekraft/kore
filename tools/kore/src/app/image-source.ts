@@ -9,7 +9,6 @@ import {
   type LockedImage,
 } from "../images/index.js";
 
-/** The local developer key signs source builds that only `kore local up` hands over. */
 export const localSigner = "local-kore-key";
 
 function assertLocalBuild(
@@ -28,11 +27,6 @@ function assertLocalBuild(
   }
 }
 
-/**
- * Resolves the image to deploy before the cluster is touched. Without an
- * override it is the lock entry release automation produced; the override is
- * the local source build from `kore local up` (ADR 0015, 0063).
- */
 export async function resolveImage(
   repository: Repository,
   name: string,
@@ -62,10 +56,6 @@ const localLockPath = (repository: Repository) =>
     ),
   );
 
-/**
- * The image `app status` compares against: on a local cluster the lock of the last
- * source build when one exists, otherwise the release lock.
- */
 export async function lockedImageForStatus(
   repository: Repository,
   name: string,
@@ -76,9 +66,7 @@ export async function lockedImageForStatus(
       const candidate = localLockPath(repository);
       await access(join(repository.root, candidate));
       path = candidate;
-    } catch {
-      /* No local source build has been recorded yet; use the release lock. */
-    }
+    } catch {}
   }
   return imageForApplication(await loadImageLock(repository.root, path), name);
 }

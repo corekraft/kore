@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { refuseRun } from "./hc-argv.js";
 import type { RunSpec } from "./port.js";
 
-// terminalError is a function with behaviour, so it is a double (ADR 0098).
 vi.mock("./port.js", () => ({
   terminalError: vi.fn((kind: string, message: string, hint?: string) => ({
     error: { kind, message, hint },

@@ -22,28 +22,6 @@ import { HostConditions } from "./ingress-host.js";
 import { ingressMeasurementDefaults } from "./ingress-measurement.js";
 import { RatedMeasurement } from "./ingress-rated-measurement.js";
 
-// Docs: infra/plans/13-agentgateway-ingress.md#golden-path-route-set
-// Live: needs a converged local k3d platform with `autoscaling-defaults` on and
-// the golden-path example delivered through Argo CD. ONE RUN AT A TIME on an
-// idle host: stop writer and challenger panes first. Run with KORE_RUN_LIVE=1
-// (`npm run test:live:golden-path-load` in tools/kore).
-//
-// Two tests, each printing one JSON record with the host record beside it:
-// - the golden-path p95, p50 and max at the service's own Gateway, read-only
-//   against the cluster, separate from the reference routes' numbers;
-// - the scale check, which writes nothing: the BFF's HorizontalPodAutoscaler
-//   scales it out under load and back to its minimum. It starts only once the
-//   host load has fallen under the check's guard, and its scale-in waits out the
-//   autoscaler's scale-down window.
-// The probes reach the service's own Gateway at its published address, or, when
-// the service has no Gateway of its own, the shared Gateway on loopback. Any other
-// case fails before any load is sent, naming the cause (golden-path-reach.live.ts).
-// Only baselines are recorded; there is no target. KORE_GOLDEN_PATH_SERVICE
-// names the delivered Service (default golden-path-example), and
-// KORE_SCALE_PEAK_REPLICAS is N (default 4), which must be above the autoscaler's
-// minimum and at most its maximum.
-
-// The probes take the address only when the Service publishes one.
 function addressOf(reach: GoldenPathReach): { address?: string } {
   return reach.address === undefined ? {} : { address: reach.address };
 }
@@ -75,7 +53,6 @@ async function context() {
   const { kubeContext, name } = repository.environment;
   const service = process.env.KORE_GOLDEN_PATH_SERVICE ?? "golden-path-example";
   const runner = new ProcessRunner();
-  // Fails before any load when the Service publishes no address to reach.
   const reach = await goldenPathReach(runner, {
     kubeContext,
     namespace: `${service}--${name}`,
@@ -144,7 +121,6 @@ test(
   live,
   async () => {
     const c = await context();
-    // The p95 test before this one leaves the host busy; wait for it to quiet.
     await waitForQuietHost(c.deps, scaleCheckDefaults);
     const result = await new GoldenPathScaleCheck(
       c.runner,

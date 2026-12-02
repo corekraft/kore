@@ -51,7 +51,6 @@ export {
 } from "./data-export.fixtures.js";
 export { registryCaPem, registryTlsSecret } from "./registry-tls-fixtures.js";
 export { readyRows } from "./platform-readiness.fixtures.js";
-// The sign-in check and its headless-browser driver (#1115): run by the opt-in live spec, and reusable by the browser token test (#1116).
 export { checkSignIn } from "./signin-check.js";
 export { checkSessionTokens } from "./signin-token-check.js";
 export { checkBackstageDelivery } from "./backstage-delivery-check.js";
@@ -66,9 +65,6 @@ export { chromiumProgram } from "./chromium-program.js";
 export { pinnedBrowserImage, runHeadlessBrowser } from "./headless-browser.js";
 export type { HeadlessBrowserRun } from "./headless-browser.js";
 export { healthyClusterOutput } from "./platform-resilience.fixtures.js";
-// Test-only surface (#491): the integration specs for readiness, status and
-// probes run the real platform units together through this barrel. Production
-// code never imports it, so the platform barrel stays as it is.
 export { reconcileComponent } from "../platform/reconcile.js";
 export { readinessFailure } from "../platform/readiness.js";
 export { retryBudget } from "../platform/readiness-poll.js";
@@ -142,9 +138,6 @@ export { enrollPlatformNamespaces } from "../platform/enrollment.js";
 export { applicationNamespaceManifest } from "../app/install.js";
 export { managedNamespaces } from "../platform/gated-release.js";
 export { currentGateParameters } from "../platform/admission-gate-support.js";
-// Platform units that the integration specs of Helm, reconcile and patches run
-// together (plan 14, #424). Production code never imports it, so the platform
-// barrel stays as it is.
 export { desiredFingerprint } from "../platform/fingerprint.js";
 export { platformStatus } from "../platform/status.js";
 export { platformRender } from "../platform/render.js";
@@ -169,9 +162,6 @@ export {
 export { recoverUndeployedRelease } from "../platform/reconcile.js";
 export type { ProbePatch } from "../platform/patches.js";
 export { envOption } from "../platform/helm.js";
-// Platform and image units that the integration specs of upstream charts, container
-// smoke and rollout feasibility run through this barrel (plan 14, #373). Production code
-// never imports it, so the platform and images barrels stay as they are.
 export { renderedImages, unapprovedImages } from "../images/rendered-images.js";
 export {
   classifySmokeLogs,
@@ -184,10 +174,6 @@ export {
   goldenPathFeasibility,
   renderGoldenPathWorkload,
 } from "../platform/golden-path-feasibility.live.js";
-// Internals of the cli, config, images and runtime domains that the integration
-// specs reach through this barrel (plan 14, #579). Names a domain's own index.ts
-// already exports are imported from that index. Production code never imports
-// this barrel, so the domain barrels stay as they are.
 export { COMMANDS, isMutating } from "../cli/commands.js";
 export { main } from "../cli/cli.js";
 export { policyCommand } from "../cli/commands-policy.js";

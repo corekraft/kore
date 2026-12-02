@@ -1,6 +1,3 @@
-// The ownership check over the charters' owns: globs. Two charters claiming one tracked file is an error; the unowned files are one summary warning per run, and a code domain whose files two charters own is a warning of its own (ADR 0193). The glob matcher is mocked, so each case states the matches it assumes (ADR 0098).
-// ADR: 0193
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { matchesGlob } from "node:path";
 import type { Charter, DomainDocuments } from "./domain-documents.js";
@@ -23,7 +20,6 @@ const OVERLAP_FIX =
 const STRADDLE_FIX =
   "split the code domain, or adjust the owns: globs so one charter owns all of it";
 
-/** A fake of node's matchesGlob: a `dir/**` glob matches files under dir, any other glob matches only itself. */
 function fakeGlob(path: string, pattern: string): boolean {
   return pattern.endsWith("/**")
     ? path.startsWith(`${pattern.slice(0, -3)}/`)
@@ -41,7 +37,6 @@ const charter = (file: string, domain: string, owns: string[]): Charter => ({
   owns,
 });
 
-/** Runs the check over the charters and tracked paths, as the domain checks do. */
 const check = (charters: Charter[], files: string[]) => {
   const documents: DomainDocuments = {
     charters,
@@ -51,7 +46,6 @@ const check = (charters: Charter[], files: string[]) => {
   return ownershipCheck({ documents, files, glossaries: [] });
 };
 
-/** The per-file line for an unowned path, which only --list-unowned prints. */
 const detailOf = (file: string) => ({
   file,
   line: 1,

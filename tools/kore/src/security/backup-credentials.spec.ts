@@ -35,7 +35,6 @@ const vps = (): Repository =>
     },
   }) as unknown as Repository;
 
-/** A runner whose sops answers with the decrypted JSON, and whose kubectl succeeds. */
 function runner(decrypted: string | Error) {
   const run = vi.fn<Runner["run"]>(async (command): Promise<RunResult> => {
     if (command === "sops") {

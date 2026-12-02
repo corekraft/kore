@@ -1,14 +1,9 @@
-/** Closed ideas since the last retro that make one due (plan 12, Step 2). */
 export const COUNT_THRESHOLD = 5;
 
 export interface DueInput {
-  /** Where the window opens, in epoch ms; 0 when no retro has run. */
   windowStart: number;
-  /** Outcomes recorded for ideas; one idea may appear more than once. */
   closed: readonly { idea: string; at: number }[];
-  /** Each trailing metric of the flow report, with the idea its latest value belongs to. */
   metrics: readonly { name: string; idea: string; worsened: boolean }[];
-  /** retro-triggered events already recorded. */
   triggers: readonly { at: number; reason: string }[];
 }
 
@@ -27,11 +22,6 @@ export type Due =
       threshold: number;
     };
 
-/**
- * Whether a retro is due, from recorded data alone. A trigger recorded inside
- * the window does not fire again; a metric counts only when the idea it
- * measures closed inside the window, so one worsened idea cannot fire twice.
- */
 export function decideRetro(input: DueInput): Due {
   const ideas = new Set(
     input.closed.filter((c) => c.at > input.windowStart).map((c) => c.idea),

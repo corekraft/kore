@@ -1,7 +1,3 @@
-// kore validate over a copy of this repository, driven through the command, with suborg
-// Organization records written into the environment's organizations directory. The
-// platform chart, the catalog and the overlays are copied, so the reserved names come
-// from the real catalog. Real yq and git; no cluster is touched.
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -88,7 +84,6 @@ const suborg = (name: string, spec: Record<string, unknown> = {}) =>
     },
   });
 
-/** What the command printed to stdout since the test began. */
 const written: string[] = [];
 
 function output(): string {
@@ -180,7 +175,6 @@ test("kore validate refuses a record whose metadata.name differs from its file n
   );
 });
 
-/** The copied local overlay with platform-hostname-ownership on; split puts it on a split domain with an external Gateway. */
 async function flagOn(split: boolean): Promise<void> {
   const path = join(root, "infra/environments/local/environment.yaml");
   const overlay = JSON.parse(await readFile(path, "utf8")) as Overlay;

@@ -43,7 +43,6 @@ describe("IdeaRun precheck", () => {
     await new IdeaRun(harness).run("0042", OUTCOME);
     expect(harness.reasons).toEqual(["The precheck failed: ci: fail"]);
     const judges = harness.launches.filter((l) => l.role === "judge");
-    // Round 1 sent back with no judge; round 2 passed and launched one.
     expect(judges).toHaveLength(1);
     const firstSendBack = harness.calls.indexOf("send-back 50");
     expect(harness.calls.slice(0, firstSendBack)).not.toContain("spawn judge");

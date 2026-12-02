@@ -1,9 +1,3 @@
-// The owner's replies to advisor decisions (ADR 0120). An untagged comment by the owner's login,
-// the first after an advisor decision on the same issue, records advisor.overturned. The same pass
-// reads each decision the decision default closed for the owner's reopens and body edits of it
-// (github-decision-overturns.ts). Only ids, issue numbers and times are kept: never a body or a
-// login. The same comments carry the advisor's verdicts on evidence would-refuses, read in
-// github-verdicts.ts.
 import type { Runner } from "../runtime/index.js";
 import { readSender } from "../sender/index.js";
 import { asRecord, json, pages, when, type Raw } from "./github-gh.js";
@@ -16,26 +10,16 @@ import { BudgetSpent } from "./github-rate.js";
 import { verdictEvents } from "./github-verdicts.js";
 import type { EventInput } from "./schema.js";
 
-/**
- * The role and command of the sender line a decision comment carries. The session is not
- * compared: any session of the role may decide.
- */
 export interface DecisionSender {
-  /** The role a decision's sender line names. Undefined matches any sender of the command, the main session included. */
   readonly role?: string;
   readonly command: string;
 }
 
-/** The sender line decision-commands.ts posts an advisor's decision under: the decision make command. */
 const ADVISOR_DECISION: DecisionSender = {
   role: "advisor",
   command: "decision make",
 };
 
-/**
- * The sender line `decision default` posts a default under. No role: a default may come from any session,
- * or the main session, which names no session at all (decision/default.ts signs it with the spawn environment).
- */
 export const DEFAULT_DECISION: DecisionSender = {
   command: "decision default",
 };
@@ -52,25 +36,18 @@ const isDecision = (body: string, decision: DecisionSender): boolean => {
   );
 };
 
-/** Untagged, by the owner's login, and not a marker the harness posts for an approval or a refusal. */
 const isOwnersReply = (c: Raw, body: string, owner: string): boolean =>
   readSender(body) === undefined &&
   (c["user"] as Raw | undefined)?.["login"] === owner &&
   !body.startsWith(APPROVED_MARKER) &&
   !body.startsWith(REFUSED_MARKER);
 
-/**
- * The overturns one issue's comments record, in time order: the owner's first untagged reply
- * after each comment whose sender line is `decision`. A tagged reply is never the owner's, and a
- * decision takes one overturn, so a second untagged reply before the next decision is not recorded.
- */
 export function overturnEvents(
   issue: number,
   comments: Raw[],
   owner: string,
   decision: DecisionSender,
 ): EventInput[] {
-  // GitHub's times share one format, so comparing them as text orders them in time.
   const timeOf = (c: Raw) => when(c["created_at"]) ?? "";
   const ordered = [...comments].sort((a, b) =>
     timeOf(a).localeCompare(timeOf(b)),
@@ -100,16 +77,12 @@ export function overturnEvents(
   return out;
 }
 
-/** One lap of the overturns pass, or as much of it as the overturns share of the poll's budget held (#2517). */
 export interface OverturnLap {
   events: EventInput[];
-  /** The last issue the lap finished, when it stopped short; unset once the lap finished, or when none finished and none had. */
   resume?: number;
-  /** Why the lap stopped short, and where the next poll resumes. */
   warning?: string;
 }
 
-/** The issues of one lap: those after `after`, lowest number first, then round to `after` itself. */
 function lapOf(issues: number[], after: number | undefined): number[] {
   const ordered = [...issues].sort((a, b) => a - b);
   return after === undefined
@@ -120,12 +93,10 @@ function lapOf(issues: number[], after: number | undefined): number[] {
       ];
 }
 
-/** The first body edits one read holds; an issue edited more often than this fails the read, naming it. */
 const EDITS = 100;
 
 const EDITS_QUERY = `query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { userContentEdits(first: ${EDITS}) { totalCount nodes { editedAt editor { login } } } } } }`;
 
-/** The body edits of one issue, as GraphQL lists them, or the message of what failed or did not fit in one read. */
 async function editsOf(
   runner: Runner,
   repo: string,
@@ -161,11 +132,6 @@ async function editsOf(
   return nodes.map(asRecord);
 }
 
-/**
- * The decision.overturned events of one decided issue whose default closed it. Its timeline events and body
- * edits are read only then: a decision no default closed can record none, so the read is spent on the few
- * that were.
- */
 async function defaultedOverturns(
   runner: Runner,
   repo: string,
@@ -188,7 +154,6 @@ async function defaultedOverturns(
   return decisionOverturnEvents(issue, { comments, events, edits }, owner);
 }
 
-/** The events one decided issue records: its advisor overturns and evidence verdicts, and its decision.overturned ones. */
 async function recordsOf(
   runner: Runner,
   repo: string,
@@ -217,16 +182,6 @@ async function recordsOf(
   ];
 }
 
-/**
- * The overturns recorded on each decided issue, read from its comments, the advisor's evidence
- * verdicts the same comments carry (#2406), and the decision.overturned events of an issue whose
- * decision the default closed (#2265, read from its timeline events and body edits). Each issue is listed
- * whole, not since a time, because the decision may be older than the poll's window; a listing
- * that fails returns its message, so the poll fails with its cause. The issues are read in one
- * lap, lowest number first, resuming after `after`: when the runner refuses a call because the
- * overturns share of the poll's budget is spent, the lap stops, keeps each issue it finished, and
- * names the last as where the next poll resumes (#2517).
- */
 export async function fromOverturns(
   runner: Runner,
   repo: string,
@@ -264,10 +219,6 @@ export async function fromOverturns(
   return { events: out };
 }
 
-/**
- * The issue numbers the decision.made events name, each once, in the order first seen. A decision
- * records the issue it was posted on; one recorded before that carries none and is skipped.
- */
 export function decisionIssues(events: { number?: number }[]): number[] {
   const numbers = new Set<number>();
   for (const event of events) {

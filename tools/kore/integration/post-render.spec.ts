@@ -1,6 +1,3 @@
-// ADR: 0089
-// Real process: starts the built post-renderer through a symlink. The unit spec
-// (src/cli/post-render.spec.ts) covers postRender() alone.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 

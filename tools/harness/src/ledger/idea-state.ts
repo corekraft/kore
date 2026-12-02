@@ -1,35 +1,20 @@
-// The idea states the ledger shows (#1033): each state is derived from events the ledger
-// already holds, so no event kind is added and the tick records nothing new. The mapping
-// below is the whole rule: a change is an event that sets a different state for an idea.
-// Docs: docs/guides/contributor.md (harness wait)
-
 import type { LedgerEvent } from "./schema.js";
 
-/** The label that moves an issue's idea to approved, and the one that marks it as needing info. */
 const APPROVED_LABEL = "ready-for-agent";
 const NEEDS_INFO_LABEL = "needs-info";
 
-/** An idea's state as the ledger shows it: the idea, the state, and when the event that set it occurred. */
 export interface IdeaState {
   idea: string;
   state: string;
   at: string;
 }
 
-/** The idea and state one event sets, before its time is attached. */
 type Set = Pick<IdeaState, "idea" | "state">;
 
-/**
- * Keys an idea state to the idea it belongs to. An event that names its idea keys to that name;
- * an issue event keys to its issue as `#<n>`, the form a pull request's idea takes; a pull request
- * event with no idea of its own keys to the idea its pull request was opened for. An event with no
- * such key sets no state.
- */
 function set(idea: string | undefined, state: string): Set | undefined {
   return idea === undefined ? undefined : { idea, state };
 }
 
-/** The state an event sets, or undefined when it sets none. */
 function stateOf(
   event: LedgerEvent,
   ideaOfPull: ReadonlyMap<number, string>,
@@ -70,7 +55,6 @@ function stateOf(
   }
 }
 
-/** Every idea state the events set, in the order they occurred. */
 export function ideaStates(events: readonly LedgerEvent[]): IdeaState[] {
   const ideaOfPull = new Map<number, string>();
   for (const event of events) {
@@ -95,11 +79,6 @@ export function ideaStates(events: readonly LedgerEvent[]): IdeaState[] {
   return states;
 }
 
-/**
- * The first change to an idea's state at or after `since`, in time order, or undefined when none
- * happens. A state the idea was already in when the wait began does not count, and a state first
- * seen after it does. With `only`, just that idea's changes count.
- */
 export function firstIdeaStateChange(
   events: readonly LedgerEvent[],
   since: string,

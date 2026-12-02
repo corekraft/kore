@@ -12,8 +12,6 @@ import {
 } from "../../src/platform/index.js";
 import { renderedImages, unapprovedImages } from "../../src/testing/index.js";
 
-// ADR: 0114
-
 const run = promisify(execFile);
 const sidecarImage =
   "quay.io/kiwigrid/k8s-sidecar:2.5.0@sha256:a6b3f707f883108376514489a94d6629109a327b2978e1d826cd104c4ca436df";
@@ -51,8 +49,6 @@ const kindsOf = (rendered: string): string[] =>
     .map((d) => /^kind: (\S+)/m.exec(d)?.[1] ?? "")
     .sort();
 
-// Opt-in: it pulls the pinned Grafana chart, and fast tests run offline
-// (AGENTS.md). Run with `npm run test:upstream-charts` when bumping Grafana.
 const upstream = process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1";
 
 test.runIf(upstream)(
@@ -95,14 +91,11 @@ test.runIf(upstream)(
       );
     }
 
-    // The sidecar's reads are namespaced: a Role in observability, no ClusterRole.
     const role = documents(on).find((d) => /^kind: Role$/m.test(d));
     assert.ok(role, "a namespaced Role");
     assert.match(role, /resources: \["configmaps", "secrets"\]/);
     assert.equal(/^kind: ClusterRole/m.test(on), false);
 
-    // The release gains the sidecar's provider ConfigMap and loses its empty
-    // ClusterRole and binding; every other object stays.
     const expected = [...kindsOf(off), "ConfigMap"]
       .filter((k) => k !== "ClusterRole" && k !== "ClusterRoleBinding")
       .sort();

@@ -5,9 +5,7 @@ import { CommandError, type Runner } from "../runtime/index.js";
 import { errorMessage, helmReleaseStatus } from "./probe.js";
 
 export interface UninstallOptions {
-  /** The destructive-consent gate: without it nothing is removed. */
   yes: boolean;
-  /** The second opt-in: retained data of the release's namespace is deleted with it. */
   purgeData: boolean;
 }
 
@@ -29,7 +27,6 @@ function findComponent(repository: Repository, name: string): Component {
   return component;
 }
 
-/** Whether the component's release is still installed. Any failure other than not-found is never read as absent. */
 async function releaseInstalled(
   repository: Repository,
   runner: Runner,
@@ -51,7 +48,6 @@ async function releaseInstalled(
   }
 }
 
-/** The named component, once it is a Helm release whose feature flag is off. */
 function gatedReleaseOf(repository: Repository, name: string): Component {
   const component = findComponent(repository, name);
   const { name: environment } = repository.environment;
@@ -71,7 +67,6 @@ function gatedReleaseOf(repository: Repository, name: string): Component {
   return component;
 }
 
-/** Runs `helm uninstall` for exactly this release, then proves it is gone. */
 async function removeRelease(
   repository: Repository,
   runner: Runner,
@@ -101,16 +96,6 @@ async function removeRelease(
   }
 }
 
-/**
- * Uninstalls the Helm release of a turned-off feature flag, the explicit step
- * ADR 0150 names: a rollback by flag-off ends here, never by pruning. It touches
- * only the named release, in the environment's configured context, and only
- * once the flag is off. Without `yes` it removes nothing and throws the plan.
- *
- * Retained data in the release's namespace needs `purgeData`, and it is refused
- * when another component shares that namespace, because the purge is scoped to
- * the namespace and could delete data that belongs to the other component.
- */
 export async function uninstallGatedRelease(
   repository: Repository,
   runner: Runner,

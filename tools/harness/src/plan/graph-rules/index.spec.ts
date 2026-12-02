@@ -12,7 +12,6 @@ import { sharedFileFindings } from "./shared-file.js";
 import { shapeFindings } from "./shape.js";
 import { issue } from "../graph-support.js";
 
-// Each rule is an automock: this spec runs none of them, only the rules index.
 vi.mock("./activation.js");
 vi.mock("./critical-path.js");
 vi.mock("./cross-product.js");

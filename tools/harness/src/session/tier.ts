@@ -2,7 +2,6 @@ import type { CommandContext, CommandHelp } from "../runtime/index.js";
 import { resolveTier } from "./agent-definition.js";
 import { USAGE_ERROR, fail } from "./output.js";
 
-/** `session tier <role>`: the model and effort a spawn launches the role at, read from its definition. Read-only. */
 export async function tier({
   json,
   deps,

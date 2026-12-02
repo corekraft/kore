@@ -20,16 +20,8 @@ import {
 import { ReadinessTimeout, pollUntil } from "./readiness-poll.js";
 import { readinessFailure } from "./readiness.js";
 
-// ADR: 0043 (the safe order, step 4)
-
 export { reconcileStagedConfigurations } from "./staged-configuration.js";
 
-/**
- * Reconciles each configuration and enforcement release Helm still owns. An
- * Argo CD owned release is skipped once Argo CD has taken it over (see
- * handedToArgocd), so Helm never reconciles it after the handover. A release
- * that starts after the delivery is left for the staged pass.
- */
 export async function reconcileConfigurations(
   repository: Repository,
   runner: Runner,
@@ -51,11 +43,6 @@ export async function reconcileConfigurations(
   }
 }
 
-/**
- * True when Argo CD owns the release and has taken it over: Helm skips it only
- * once `kore-config-delivery` is deployed, read from the cluster so a rerun
- * after a failed delivery leaves Helm managing it (ADR 0043).
- */
 async function handedToArgocd(
   repository: Repository,
   runner: Runner,
@@ -71,7 +58,6 @@ async function handedToArgocd(
   );
 }
 
-/** A release that does not exist yet is not deployed; any other failure is rethrown. */
 async function isDeployed(
   repository: Repository,
   runner: Runner,
@@ -92,24 +78,10 @@ async function isDeployed(
   }
 }
 
-/**
- * The Applications the delivery wait reads. While the sign-in waits for the
- * portal, the golden-path Service Applications are awaited after the staged
- * install instead, so only the platform Applications gate here.
- */
 function deliveryScope(repository: Repository): ApplicationScope {
   return signinDeferred(repository) ? "platform" : "all";
 }
 
-/**
- * Waits until Argo CD has delivered what it owns, before the admission gate is
- * judged. Helm waited for each release it installed (`--wait`); Argo CD syncs
- * asynchronously, so one read after the handover races it. Every Application
- * kore-config-delivery created must be Synced and Healthy first, then each Argo
- * CD owned release must pass its own readiness checks, each within its catalog
- * timeout. A timeout names what is not ready and its last state. With no
- * release owned by Argo CD, which is the flag off, nothing waits.
- */
 export async function awaitArgocdDelivery(
   repository: Repository,
   runner: Runner,
@@ -148,13 +120,6 @@ export async function awaitArgocdDelivery(
   }
 }
 
-/**
- * Waits for the golden-path Service Applications once the staged portal has
- * started, within the platform Keycloak's own timeout: their Keycloak clients
- * need the server that the portal installs (issue 1880). Only a labelled
- * Application is read, so a platform Application is never excused here. With
- * the sign-in not waiting for the portal, nothing is deferred and nothing runs.
- */
 export async function awaitSigninApplications(
   repository: Repository,
   runner: Runner,
@@ -193,12 +158,6 @@ export async function awaitSigninApplications(
   );
 }
 
-/**
- * Polls a release's readiness within its own timeout. Only a timeout is
- * reported as one, naming the release and the command that describes its first
- * readiness resource; any other error (Forbidden, unreachable context) is
- * rethrown as itself.
- */
 async function awaitRelease(
   repository: Repository,
   runner: Runner,

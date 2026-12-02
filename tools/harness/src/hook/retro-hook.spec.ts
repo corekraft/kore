@@ -1,10 +1,3 @@
-// The `harness hook retro-scan` command as a unit: which scan it runs with
-// which window, rules and skills, and the report or the message it prints. The
-// hook wrapper, the guardrail, the plans, the transcript readers and the scan
-// are mocked; the real command line over real files is in
-// integration/hook/retro-hook.spec.ts.
-// Docs: infra/plans/5-self-maintenance.md#step-2-deterministic-retrospective-scan
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CommandError,
@@ -29,8 +22,6 @@ import { agentSection, sessionRoles, skillNames } from "./retro-agents.js";
 import { defaultDirs, readTranscripts } from "./retro-transcripts.js";
 import "./retro-hook.js";
 
-// Factories, not importOriginal: that loads the real module into this file's budget (#2563).
-// GuardrailError, MarkerError and CommandError are stand-ins, as the other error classes are (#2545).
 vi.mock("../runtime/index.js", () => ({
   CommandError: class extends Error {},
 }));
@@ -60,7 +51,6 @@ vi.mock("./retro-scan.js", () => ({
 
 type Handler = Parameters<typeof hookCommand>[2];
 
-/** The handler the wrapper registered when the module loaded, read before any reset. */
 const registration = vi.mocked(hookCommand).mock.calls[0];
 
 function registeredHandler(): Handler {
@@ -75,7 +65,6 @@ const USAGE =
   "Usage: harness hook retro-scan [--dir <transcripts>] [--since YYYY-MM-DD|YYYY-MM-DDTHH:MM:SSZ] [--evidence]\n--since keeps sessions active at or after local midnight of that date, or at or after that UTC instant, like the session-start count.\n--evidence adds guardEvidence (the session, transcript line and excerpt of each guard block) and overriddenEvidence (the same, with the command excerpt and the unquoted glob the guard named, for each overridden audit warning), capped per rule. The default report leaves them out. The report also counts bareCommands: the bare gh comments and bare pane sends (send-text, send-keys) each role session made with Bash, per session and per role, the role read from the ledger's launch of its name. The main session, whose first message is no spawn brief, is left out. The report also has mainSession: the main session's foreground poll minutes, pane-result reads, and signed and raw sends. With the main-session-figures flag on in the local overlay, a scan of the repository's own transcripts (not --dir) records one retro.main-session ledger event. The report also lists the agents with no launch in the ledger or in-process Agent call (agents; pane launches under launched, in-process Agent calls counted per agent under inProcess) and a ready command for each finding (proposals): an idea for an unused skill or agent, needing 14 days of ledger or 100 sessions (retro in .claude/harness.json sets each), and a guardrail request for a promotable audit rule. The scan runs none of them.";
 const NO_SKILLS = "No skills/ directory found; skills.unused will be empty.\n";
 
-/** A scan report as the scan returns it, with nothing in it. */
 const SCANNED: ReturnType<typeof scan> = {
   sessions: { count: 0, first: null, last: null, list: [] },
   skippedLines: 0,
@@ -117,7 +106,6 @@ const EXTRA = {
 const notFound = () =>
   Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" }));
 
-/** A typed file system whose four reads the command makes are mocks; with no skills/ directory by default. */
 function fakeFs() {
   return {
     readdir: vi.fn<FileSystem["readdir"]>(() => notFound()),
@@ -129,7 +117,6 @@ function fakeFs() {
   };
 }
 
-/** The fake as the file system the command reads through; the four reads are mocks, so the one assertion stands for the rest. */
 function port(fake: ReturnType<typeof fakeFs>): FileSystem {
   const used: Pick<
     FileSystem,
@@ -138,7 +125,6 @@ function port(fake: ReturnType<typeof fakeFs>): FileSystem {
   return used as FileSystem;
 }
 
-/** The host's deps as the command reads them: the root, the file system and HOME. The one cast stands for the rest. */
 function depsOf(fs: FileSystem): CliDeps {
   const used: Pick<CliDeps, "root" | "fs" | "env"> = {
     root: () => Promise.resolve("/repo"),
@@ -148,7 +134,6 @@ function depsOf(fs: FileSystem): CliDeps {
   return used as CliDeps;
 }
 
-/** Runs the command as the host does: the flags it was given, and no stdin. */
 function run(options: Record<string, string | boolean> = {}, fs = fakeFs()) {
   return handler({
     deps: depsOf(port(fs)),

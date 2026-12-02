@@ -40,7 +40,6 @@ const GH_LOGIN_ERROR =
 
 let deps: FakeDeps;
 
-/** Answers `gh`, `security` (a missing item exits 44) and curl. */
 function answer(
   items: Record<string, string | undefined>,
   gh: Partial<RunResult> = { stdout: "gho_owner\n" },
@@ -65,7 +64,6 @@ function answer(
   });
 }
 
-/** The local overlay with role-tokens and owner-writer set. */
 function flag(roleTokens: boolean, ownerWriter: boolean): void {
   vi.mocked(environments).mockResolvedValue(["local"]);
   vi.mocked(readOverlay).mockResolvedValue({
@@ -76,7 +74,6 @@ function flag(roleTokens: boolean, ownerWriter: boolean): void {
   });
 }
 
-/** The URLs curl was asked to mint from, in order. */
 const mints = (): unknown[] =>
   deps.runner.run.mock.calls
     .filter((call) => call[0] === "curl")

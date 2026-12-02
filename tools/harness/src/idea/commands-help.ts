@@ -1,6 +1,5 @@
 import type { CommandHelp } from "../runtime/index.js";
 
-/** Help for `idea new`: what it records, every flag, the two shapes of idea it makes, and its exits. */
 export const createHelp: CommandHelp = {
   purpose:
     "Creates the next numbered idea record under docs/ideas from its title, hypothesis, expected outcome, measurement and safety pattern, and adds its entry to the Ideas section of docs/index.md. With --kind harness it also records the flow report metric the idea expects to move; with --guard-metric a second metric to watch beside it, and with --tier-change an edit to an agent definition's model or effort.",
@@ -73,7 +72,6 @@ export const createHelp: CommandHelp = {
   seeAlso: ["idea show", "idea sync", "flow report"],
 };
 
-/** Help for `idea list`: one line per idea, and what to run instead to read one. */
 export const listHelp: CommandHelp = {
   purpose:
     "Lists every idea record under docs/ideas in number order, one line each: its number, its outcome or open, and its title.",
@@ -116,7 +114,6 @@ export const listHelp: CommandHelp = {
   seeAlso: ["idea show", "idea new", "queue next"],
 };
 
-/** Help for `idea show`: the labelled record of one idea, and its JSON form. */
 export const showHelp: CommandHelp = {
   purpose:
     "Prints one idea record: its number, date, summary, hypothesis, expected outcome, measurement and safety pattern; then its outcome, issue and parent when set, its harness hypothesis when it has one, and its file path.",
@@ -159,7 +156,6 @@ export const showHelp: CommandHelp = {
   seeAlso: ["idea list", "idea sync"],
 };
 
-/** Help for `idea sync`: the issue it creates or edits, and the label and link it records. */
 export const syncHelp: CommandHelp = {
   purpose:
     "Mirrors one idea to its GitHub issue. With no issue recorded it creates one from the idea's title and a body rendered from its markdown, and records the new issue's link in the idea's issue: line. With one recorded, it reads the issue and edits its title and body only when they differ. When the recorded issue no longer exists on GitHub, a new issue is created and its link replaces the recorded one.",

@@ -33,7 +33,6 @@ beforeEach(() => {
   });
 });
 
-/** The options of a spawn for `role`, with a worktree so a writer passes its own check. */
 function spawnOf(
   role: string,
   extra: Record<string, string | boolean> = {},

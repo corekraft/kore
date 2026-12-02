@@ -8,10 +8,6 @@ import { checkOnHc } from "./check-hc.js";
 import { FAILED, fail } from "./output.js";
 import { SessionRegistry } from "./registry.js";
 
-/**
- * `session check`: each agent terminal that session spawn did not start, and each report file with no open
- * session record. Read-only; exits 1 when it finds one.
- */
 export async function check(context: CommandContext): Promise<number> {
   const { json, deps } = context;
   const main = await mainRoot(deps);

@@ -6,10 +6,6 @@ import { findRoot, loadRepository } from "../../src/config/index.js";
 import type { Runner } from "../../src/runtime/index.js";
 import { loadRecovery, opsReport } from "../../src/ops/index.js";
 
-// Real files and real units together: the recovery objectives of this
-// repository, read through the ops barrel. Unit tests of recovery.ts live beside
-// it in src/ops.
-
 type Objective = Awaited<ReturnType<typeof loadRecovery>>[number];
 
 const noProcesses: Runner = {

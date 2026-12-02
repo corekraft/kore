@@ -18,12 +18,10 @@ vi.mock("../runtime/index.js", async (original) => ({
 }));
 
 const NOW = "2026-01-02T03:04:05.000Z";
-/** The host booted an hour before NOW, so a lease written before 02:04:05 predates the boot. */
 const BOOT_SECONDS = 3600;
 const LEASE = "/locks/host-lease.lock";
 const HELD_SINCE = "2026-01-02T03:00:00.000Z";
 
-/** The lease file kore writes, with fields the caller may override. */
 const lease = (fields: Record<string, unknown> = {}) =>
   JSON.stringify({
     pid: 4242,
@@ -36,10 +34,6 @@ const lease = (fields: Record<string, unknown> = {}) =>
 const unjudged = (reason: string) =>
   `The host lease cannot be judged: ${reason}. Refusing the writer rather than risk loading a host with a live run. If no live run is going, remove ${LEASE} and spawn again. No session was started.`;
 
-/**
- * Deps for the lease check: the lease file (undefined when absent) and the
- * answer `ps` gives. The runner is a typed mock, so each call is recorded.
- */
 function deps(file: string | undefined, ps: Partial<RunResult> = {}) {
   const exists = vi.fn<FileSystem["exists"]>(() =>
     Promise.resolve(file !== undefined),
@@ -50,7 +44,6 @@ function deps(file: string | undefined, ps: Partial<RunResult> = {}) {
   const run = vi.fn<Runner["run"]>(() =>
     Promise.resolve({ stdout: "", stderr: "", code: 0, ...ps }),
   );
-  // Only what the lease check touches; the rest of CliDeps is never read.
   const env = { KORE_ROOT: "/repo" };
   const fs = { exists, readFile } as Pick<FileSystem, "exists" | "readFile">;
   return {

@@ -13,14 +13,8 @@ export interface NewAdr {
   title: string;
   summary: string;
   status: string;
-  /** Plan path with an optional `#anchor`, from the repository root. */
   source: string;
   refines?: string;
-  /**
-   * The domain the ADR belongs to. Its slug is already checked; `charterOnMain`
-   * says whether the domain's charter is on CHARTER_REF, the one condition for
-   * writing into the domain's folder rather than the root.
-   */
   domain?: { slug: string; charterOnMain: boolean };
 }
 
@@ -33,19 +27,13 @@ export interface AdrReport {
   dryRun: boolean;
   number: string;
   files: WrittenFile[];
-  /** Set when the ADR went to the root instead of its domain's folder: says why, and what to do next. */
   note?: string;
 }
 
-/** A link from the folder of `file` to `target`, both repository-relative. */
 function linkFrom(file: string, target: string): string {
   return posix.relative(posix.dirname(file), target);
 }
 
-/**
- * The folder a new ADR is written in. A domain's folder once its charter is on
- * CHARTER_REF; otherwise the root, with a note that says why and what to do.
- */
 function homeOf(domain: NewAdr["domain"]): { folder: string; note?: string } {
   if (domain === undefined) {
     return { folder: DECISIONS };
@@ -90,7 +78,6 @@ function headingSlug(heading: string): string {
     .replace(/\s/g, "-");
 }
 
-/** Heading text and GitHub anchor for every heading outside code fences. */
 function headings(markdown: string): { text: string; anchor: string }[] {
   const seen = new Map<string, number>();
   const found: { text: string; anchor: string }[] = [];
@@ -113,7 +100,6 @@ function headings(markdown: string): { text: string; anchor: string }[] {
   return found;
 }
 
-/** Creates ADRs and their index entries through the injected filesystem and clock. */
 export class Adrs {
   constructor(
     private readonly fs: FileSystem,
@@ -136,7 +122,6 @@ export class Adrs {
     const path = `${home.folder}/${file}`;
     const indexText = await this.readIndex();
     const date = localDate(this.clock.now());
-    // Only a root ADR carries scope: platform; a domain's ADR is scoped by its folder (ADR 0193).
     const scope = home.folder === DECISIONS ? ["scope: platform"] : [];
     const body = [
       "---",
@@ -187,7 +172,6 @@ export class Adrs {
     return this.fs.readFile(this.abs(INDEX));
   }
 
-  /** Puts the entry before the first later-numbered ADR line, else after the last one. */
   private insert(text: string, next: number, entry: string) {
     const lines = text.split("\n");
     const start = lines.indexOf("## Decisions");
@@ -205,7 +189,6 @@ export class Adrs {
     return { text: lines.join("\n"), line: at + 1 };
   }
 
-  /** Index of the line to insert at: before the first later ADR entry, else after the last. */
   private position(
     lines: string[],
     start: number,
@@ -250,7 +233,6 @@ export class Adrs {
     }
   }
 
-  /** The Source link from the ADR at `adrPath`: the plan must exist and, with an anchor, so must its heading. */
   private async source(value: string, adrPath: string): Promise<string> {
     const [path = "", anchor] = value.split("#", 2);
     if (!(await this.fs.exists(this.abs(path)))) {

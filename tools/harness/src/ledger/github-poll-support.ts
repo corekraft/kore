@@ -1,12 +1,7 @@
-// Fakes and data for the github-poll unit spec: what `gh` answers, the lock a
-// poll holds, a recorded event, the canned GitHub items, and what a poll
-// should record for them. Only that spec uses them, so they stay beside it
-// (ADR 0098). No unit is imported here.
 import { vi } from "vitest";
 import { failed, ok, type FakeRunner } from "./ledger-support.js";
 import type { LedgerEvent } from "./schema.js";
 
-/** What `gh` answers: a list per call, the events one page at a time, or a failure. */
 export interface Gh {
   issues?: unknown;
   prs?: unknown;
@@ -15,7 +10,6 @@ export interface Gh {
   rateLimit?: string;
 }
 
-/** A string is printed as it is, anything else as JSON; a missing value prints the fallback. */
 const printed = (value: unknown, fallback: string): string => {
   if (typeof value === "string") {
     return value;
@@ -25,7 +19,6 @@ const printed = (value: unknown, fallback: string): string => {
     : JSON.stringify(value);
 };
 
-/** The text `gh` prints for one call, by its arguments. */
 function answer(gh: Gh, args: readonly string[]): string {
   const text = args.join(" ");
   const page = Number(/&page=(\d+)/.exec(text)?.[1] ?? "1");
@@ -38,7 +31,6 @@ function answer(gh: Gh, args: readonly string[]): string {
   return JSON.stringify(gh.events?.[page - 1] ?? []);
 }
 
-/** Answers each `gh` call the way GitHub does, by the arguments; a string is printed as it is. */
 export function answerGh(runner: FakeRunner, gh: Gh) {
   runner.run.mockImplementation((_command, args) => {
     const isRateLimit = args.join(" ").includes("rate_limit");
@@ -49,7 +41,6 @@ export function answerGh(runner: FakeRunner, gh: Gh) {
   });
 }
 
-/** A lock this poll can hold; the tests read its refresh and release calls. */
 export function heldLock() {
   return {
     ok: true as const,
@@ -58,7 +49,6 @@ export function heldLock() {
   };
 }
 
-/** A ledger event already recorded, for the dedupe and the `since` default. */
 export const known = (id: string, occurredAt: string) =>
   ({
     id,
@@ -69,7 +59,6 @@ export const known = (id: string, occurredAt: string) =>
     recordedAt: occurredAt,
   }) as LedgerEvent;
 
-/** Canned GitHub items. Titles and bodies are included on purpose: they must never be recorded. */
 export const ISSUE = {
   number: 7,
   createdAt: "2026-01-05T00:00:00Z",
@@ -87,7 +76,6 @@ export const PR = {
   body: "secret body",
 };
 
-/** The `record` calls a poll makes for ISSUE: opened, then closed. */
 export const ISSUE_CALLS = [
   [
     {
@@ -109,7 +97,6 @@ export const ISSUE_CALLS = [
   ],
 ];
 
-/** The `record` calls a poll makes for PR: opened, then merged, under the issue it closes. */
 export const PR_CALLS = [
   [
     {
@@ -134,7 +121,6 @@ export const PR_CALLS = [
   ],
 ];
 
-/** The label event a poll records from `LABEL_EVENT`. */
 export const LABEL_EVENT = [
   [
     {
@@ -160,7 +146,6 @@ export const LABEL_CALLS = [
   ],
 ];
 
-/** A label removal from the timeline, the event the poll records as issue.unlabelled. */
 export const UNLABEL_EVENT = [
   [
     {
@@ -186,7 +171,6 @@ export const UNLABEL_CALLS = [
   ],
 ];
 
-/** A readiness the ready issues reader returns, between ISSUE's opening and close. */
 export const READY = {
   id: "github:issue.ready:7:11",
   source: "github" as const,
@@ -195,7 +179,6 @@ export const READY = {
   number: 7,
 };
 
-/** An issue reopened from the timeline, the event the poll records as issue.reopened; it carries no label. */
 export const REOPEN_EVENT = [
   [
     {
@@ -219,7 +202,6 @@ export const REOPEN_CALLS = [
   ],
 ];
 
-/** The `gh issue list` arguments a poll asks for when the latest signal is on 2026-01-12. */
 export const ISSUE_LIST_ARGS = [
   "issue",
   "list",

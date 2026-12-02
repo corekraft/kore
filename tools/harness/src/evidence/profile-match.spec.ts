@@ -1,5 +1,3 @@
-// Whether an Evidence section carries the parts its profile requires (ADR 0195, #2206). A pure unit:
-// only types and constants are real.
 import { describe, expect, it } from "vitest";
 import { PROFILE_ITEM, profileFindings } from "./profile-match.js";
 import type { Profile } from "./profile.js";

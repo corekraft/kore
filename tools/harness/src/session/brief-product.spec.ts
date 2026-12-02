@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildBrief, type ProductBrief } from "./brief.js";
 
-// The product section of an on-demand role's brief (plan 18 Step 6, #2352): the domain documents of the product its
-// item carries, or the reason none can be named. The role is a researcher, so the brief ends with the read-only finish.
 const input = {
   task: "Decide the question.",
   name: "backup-researcher",

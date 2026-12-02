@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { spawnHelp } from "./spawn-help.js";
 
-// The flags `session spawn` takes, as session/index.ts declares them: the help must describe each one, and no other.
 const SPAWN_FLAGS = [
   "role",
   "model",

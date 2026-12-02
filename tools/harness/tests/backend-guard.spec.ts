@@ -3,10 +3,6 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// Plan 16, Step 6: nothing outside terminal/ names a backend binary or reads its environment. A session runs through
-// the Terminals port, and only its adapter knows the binary that backs it. Code that still names herdr is closed to
-// the list below, each file with its reason: a reader of herdr-era ledger events or records, a retro recognizer of
-// herdr transcript lines, or the guard that refuses raw input typed into a herdr pane (ADR 0123). Nothing else may.
 const KEPT: Readonly<Record<string, string>> = {
   "ledger/schema.ts":
     "the ledger's source enumeration, which still accepts herdr events",
@@ -45,7 +41,6 @@ const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), "../src");
 const KORE_SOURCE = resolve(SOURCE, "../../kore/src");
 const AGENTS_ROLE = resolve(SOURCE, "../../../infra/hosts/vps/roles/agents");
 
-/** Every shipped .ts file under `dir`, excluding specs, as a path relative to `root`. */
 function sources(dir: string, root: string = SOURCE): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -58,14 +53,12 @@ function sources(dir: string, root: string = SOURCE): string[] {
   });
 }
 
-/** The code of a file's lines, with whole-line comments blanked: a comment may describe herdr, code may not call it. */
 function codeLines(text: string): string[] {
   return text
     .split("\n")
     .map((line) => (/^\s*(\/\/|\/\*|\*)/.test(line) ? "" : line));
 }
 
-/** The code lines that name a backend binary, or read its environment, as `file:line`. */
 function namingBackend(file: string, root: string = SOURCE): string[] {
   const text = readFileSync(join(root, file), "utf8");
   return codeLines(text).flatMap((line, index) =>
@@ -77,7 +70,6 @@ function namingBackend(file: string, root: string = SOURCE): string[] {
   );
 }
 
-/** Whether a file's code (not its comments) still mentions herdr at all, in any case. */
 function mentionsHerdr(file: string): boolean {
   const text = readFileSync(join(SOURCE, file), "utf8");
   return codeLines(text).some((line) => /herdr/i.test(line));
@@ -112,7 +104,6 @@ describe("the kore CLI names no backend binary either (plan 16, Step 6)", () => 
   });
 });
 
-/** The tasks of an Ansible tasks file, each as the text of its `- name:` block, comment lines left out. */
 function taskBlocks(text: string): string[] {
   return text
     .split("\n")
@@ -122,7 +113,6 @@ function taskBlocks(text: string): string[] {
     .filter((block) => block.startsWith("- name:"));
 }
 
-/** Whether a block names the herdr TUI binary: the word herdr, not herdr-core or the herdr-core release URL. */
 function namesHerdrBinary(block: string): boolean {
   return /\bherdr\b(?!-core)/.test(
     block.replace(/releases\.herdr\.dev\/core/g, ""),

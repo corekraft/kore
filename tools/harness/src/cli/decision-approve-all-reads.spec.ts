@@ -11,7 +11,6 @@ import {
   readRepo,
 } from "./decision-approve-all-reads.js";
 
-/** A command context over a fake runner, which is the only thing these reads use. */
 function harness() {
   const runner = { run: vi.fn() };
   const ctx = contextWith(
@@ -28,9 +27,6 @@ function harness() {
   return { ctx, runner };
 }
 
-// Each read is the unit: gh (through ghJson), the graph reader and the edit page's parser are mocked, so each test
-// asserts the gh call a read makes, what it returns, and the message it gives when the read fails.
-
 vi.mock("../decision/index.js", () => ({
   BRIEF_LABEL: "shape:decision",
   editPageOf: vi.fn(),
@@ -39,7 +35,6 @@ vi.mock("../ledger/index.js", () => ({
   ghJson: vi.fn(),
   OWNER_ITEMS_ISSUE: 1923,
 }));
-// The graph reader's error class is real and the reader is mocked: the reads catch the class the reader throws.
 vi.mock("../plan/index.js", () => {
   class ReadFailure extends Error {}
   return { GraphReadError: ReadFailure, readGraphIssues: vi.fn() };

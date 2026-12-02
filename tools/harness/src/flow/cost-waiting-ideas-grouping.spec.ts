@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { eventsByIdea } from "./cost-waiting-ideas.js";
 
-// eventsByIdea depends on no other unit: its events are plain data, so nothing is mocked (ADR 0098).
-
 const stamped = (idea: string, kind: string, occurredAt: string) =>
   ({ kind, idea, occurredAt }) as LedgerEvent;
 

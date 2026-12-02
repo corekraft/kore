@@ -1,4 +1,3 @@
-// ADR: 0149. The output of `flag retire` on an eligible flag. Split from flag-retire-command.spec.ts so each file stays under the lint line cap (#2896).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   parseManifest,
@@ -17,7 +16,6 @@ import { retireFactsOf } from "./flag-retire-facts.js";
 import { retiredEvent, writeEditsThen } from "./flag-retire-write.js";
 import { retire } from "./flag-retire-command.js";
 
-// Helpers are mocked by factory, not automock: an automock loads the real flag and ledger domains (ADR 0098, #2896).
 vi.mock("../flag/index.js", () => ({
   FlagError: class extends Error {},
   parseManifest: vi.fn(),
@@ -70,7 +68,6 @@ const EVENT = {
 };
 const LOCK = { charts: {} } as unknown as ReleaseLock;
 
-/** A ledger that accepts every event it is given. */
 function acceptingLedger(): Ledger {
   const record = vi.fn((input: unknown) =>
     Promise.resolve({ ok: true as const, event: input }),

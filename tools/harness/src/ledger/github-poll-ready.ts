@@ -4,44 +4,34 @@ import { BudgetSpent } from "./github-rate.js";
 import type { EventInput } from "./schema.js";
 
 const READY_LABEL = "ready-for-agent";
-/** The open issues the search reads in one page. */
 const READY_PAGE = 100;
-/** The most results GitHub search returns: it lists no page past this many, so a longer search reads short. */
 const SEARCH_CAP = 1000;
-/** The search is read this many pages deep, which reaches the whole of SEARCH_CAP; more than that refuses the poll. */
 const MAX_READY_PAGES = SEARCH_CAP / READY_PAGE;
 const TIMELINE_PAGE = 100;
-/** The blockers an issue is read with in one page; a full page is refused, since a later one may hold the latest close. */
 const BLOCKERS_PAGE = 100;
-/** A timeline is read this many pages deep, oldest first; a longer one is refused. */
 const MAX_TIMELINE_PAGES = 10;
-/** GitHub's timeline events for a blocker link. The removal is not yet seen on a live timeline. */
 const BLOCKER_EVENTS: readonly unknown[] = [
   "blocked_by_added",
   "blocked_by_removed",
 ];
 
-/** An open issue labelled ready-for-agent with no open blocker, and when it was opened. */
 interface Unblocked {
   number: number;
   createdAt: string | undefined;
 }
 
-/** The search for one page; `$after` is the cursor of the page before it, unset for the first. */
 const readyQuery = (repo: string) =>
   `query($after: String) { search(query: "repo:${repo} is:issue is:open label:${READY_LABEL}", type: ISSUE, first: ${READY_PAGE}, after: $after) { issueCount pageInfo { hasNextPage endCursor } nodes { ... on Issue { number createdAt issueDependenciesSummary { blockedBy } } } } }`;
 
 const UNREADABLE =
   "gh ready-for-agent search did not print the issue search the poll reads; the gh version may have changed its output.";
 
-/** One search page: its issues, the open issues the search reports, and the cursor of the page after it, if any. */
 interface ReadyPage {
   nodes: unknown[];
   issueCount: number;
   next: string | undefined;
 }
 
-/** One page of the ready-for-agent search, after the given cursor, or the message of what failed. */
 async function readyPage(
   runner: Runner,
   refresh: () => Promise<void>,
@@ -82,11 +72,6 @@ async function readyPage(
     : UNREADABLE;
 }
 
-/**
- * Every open ready-for-agent issue the search lists, page after page, or the
- * message of what failed. A search that reports more open issues than its
- * pages hold is refused, since GitHub lists no page past SEARCH_CAP.
- */
 async function readyNodes(
   runner: Runner,
   refresh: () => Promise<void>,
@@ -111,7 +96,6 @@ async function readyNodes(
   return `The ready-for-agent search lists a page past ${MAX_READY_PAGES * READY_PAGE} open issues, so some may be missing. GitHub search returns at most ${SEARCH_CAP} results; split the search in github-poll-ready.ts to read the rest.`;
 }
 
-/** The open ready-for-agent issues with no open blocker, or the message of what failed. */
 async function unblockedIssues(
   runner: Runner,
   refresh: () => Promise<void>,
@@ -136,7 +120,6 @@ async function unblockedIssues(
   return out;
 }
 
-/** Every page of an issue's timeline, oldest first, or the message of what failed. */
 async function timelineOf(
   runner: Runner,
   refresh: () => Promise<void>,
@@ -161,7 +144,6 @@ async function timelineOf(
   return `gh issue ${number} timeline has more than ${MAX_TIMELINE_PAGES * TIMELINE_PAGE} events, so its readiness may be missing; raise MAX_TIMELINE_PAGES in github-poll-ready.ts.`;
 }
 
-/** The closed blockers of an issue, as the blocked_by dependencies API lists them, or the message of what failed. */
 async function blockersOf(
   runner: Runner,
   refresh: () => Promise<void>,
@@ -182,13 +164,11 @@ async function blockersOf(
   return got;
 }
 
-/** A timeline event that sets the ready-for-agent label, or links a blocker. */
 const isReadinessEvent = (raw: Raw): boolean =>
   raw["event"] === "labeled"
     ? asRecord(raw["label"])["name"] === READY_LABEL
     : BLOCKER_EVENTS.includes(raw["event"]);
 
-/** The moment of each readiness event, and of each closed blocker's close. */
 const momentsOf = (timeline: Raw[], blockers: Raw[]): string[] =>
   [
     ...timeline.filter(isReadinessEvent).map((raw) => when(raw["created_at"])),
@@ -197,7 +177,6 @@ const momentsOf = (timeline: Raw[], blockers: Raw[]): string[] =>
     ),
   ].filter((moment): moment is string => moment !== undefined);
 
-/** The latest of the moments, as GitHub wrote it, or undefined when there are none. */
 const latest = (moments: string[]): string | undefined =>
   moments.reduce<string | undefined>(
     (best, moment) =>
@@ -207,15 +186,6 @@ const latest = (moments: string[]): string | undefined =>
     undefined,
   );
 
-/**
- * The issue.ready event for one ready issue. Its id names the readiness: the
- * latest ready-for-agent label or blocker link on the timeline. A re-block and
- * a later re-ready therefore get a new id, and a re-poll gets the same one. An
- * issue with no such event yet is named by "created". GitHub posts no event on
- * an issue when its last blocker closes, so the date is the latest of the
- * readiness events and the close of each closed blocker, and falls back to
- * when the issue opened.
- */
 function readyEvent(
   number: number,
   createdAt: string | undefined,
@@ -237,16 +207,12 @@ function readyEvent(
   };
 }
 
-/** One lap of the ready pass, or as much of it as the ready share of the poll's budget held (#2517). */
 export interface ReadyLap {
   events: EventInput[];
-  /** The last issue the lap finished, when it stopped short; unset once the lap finished, or when none finished and none had. */
   resume?: number;
-  /** Why the lap stopped short, and where the next poll resumes. */
   warning?: string;
 }
 
-/** The issues of one lap: those after `after`, lowest number first, then round to `after` itself. */
 function lapOf(issues: Unblocked[], after: number | undefined): Unblocked[] {
   const ordered = [...issues].sort((a, b) => a.number - b.number);
   if (after === undefined) {
@@ -258,7 +224,6 @@ function lapOf(issues: Unblocked[], after: number | undefined): Unblocked[] {
   ];
 }
 
-/** The lap cut short by a spent share: what it finished, where it resumes, and the warning that says so. */
 function stopped(
   spent: BudgetSpent,
   where: string,
@@ -276,7 +241,6 @@ function stopped(
   };
 }
 
-/** The readiness of one issue: its event, none, or the message of what failed. */
 async function readinessOf(
   runner: Runner,
   refresh: () => Promise<void>,
@@ -294,14 +258,6 @@ async function readinessOf(
   return readyEvent(issue.number, issue.createdAt, timeline, blockers);
 }
 
-/**
- * The issue.ready events for the open ready-for-agent issues that have no open
- * blocker, or the message of what failed. The poll filters out those the ledger
- * already holds. The issues are read in one lap, lowest number first, resuming
- * after `after`: when the runner refuses a call because the ready share of the
- * poll's budget is spent, the lap stops, keeps each issue it finished whole, and
- * names the last as where the next poll resumes (#2517).
- */
 export async function readyEvents(
   runner: Runner,
   refresh: () => Promise<void>,
@@ -324,7 +280,6 @@ export async function readyEvents(
   return readLap(runner, refresh, repo, lapOf(issues, after), after);
 }
 
-/** The readiness of each issue of the lap in turn, until the lap ends or the ready share is spent. */
 async function readLap(
   runner: Runner,
   refresh: () => Promise<void>,

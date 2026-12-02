@@ -6,11 +6,9 @@ import { SEND_BACK_CATEGORIES } from "../ledger/index.js";
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
-/** The local-check rule that writer.md alone owns, pointing at AGENTS.md (Changes). */
 const LOCAL_CHECKS_SENTENCE =
   "Locally run only the related tests and typecheck; the full suites run in `full.yml`, which `harness queue merge` dispatches once per landing (AGENTS.md, Changes).";
 
-/** The paragraph under a `## heading`, up to the next `## ` heading. */
 function section(text: string, heading: string): string {
   const start = text.indexOf(`## ${heading}`);
   expect(start, `missing "## ${heading}"`).toBeGreaterThan(-1);

@@ -4,7 +4,6 @@ import { pollEvery, type PollStep } from "./poll-loop.js";
 
 const PERIOD = 300_000;
 
-/** A clock the spec moves by hand: sleeping advances it, and the spec records each sleep. */
 function fakeClock(start = Date.parse("2026-11-29T10:00:00Z")) {
   let now = start;
   const sleeps: number[] = [];

@@ -40,13 +40,6 @@ const contextHelp: CommandHelp = {
   seeAlso: ["plan active", "hook record", "hook delta"],
 };
 
-/**
- * SessionStart: the brief on a fresh session, the rules and open plan items
- * after compaction, nothing on resume. Input that is not a JSON object, or a
- * missing AGENTS.md, ends quietly with exit 0. Any other fault exits 1, which
- * the host shows, so a hook that breaks is never mistaken for one with nothing
- * to say.
- */
 export const context = hookCommand(
   "context",
   "brief a session at SessionStart, or restate its rules after compaction",

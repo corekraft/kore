@@ -1,7 +1,5 @@
-/** One checkout that `git worktree list --porcelain` names: the main checkout or a linked worktree. */
 export interface WorktreeEntry {
   readonly path: string;
-  /** The short branch name, with `refs/heads/` stripped. Absent for a detached HEAD or a bare repository. */
   readonly branch?: string;
   readonly detached: boolean;
   readonly bare: boolean;
@@ -20,12 +18,6 @@ interface Draft {
 
 const BRANCH_PREFIX = "refs/heads/";
 
-/**
- * Parses the stdout of `git worktree list --porcelain`. Entries are blocks separated by a blank
- * line; a `worktree <path>` line starts each one. A `locked` or `prunable` line may carry a
- * reason after a space, which is dropped. Keys this parser does not know are ignored, and output
- * with no trailing newline still yields its last entry.
- */
 export function parseWorktreeList(stdout: string): WorktreeEntry[] {
   const entries: WorktreeEntry[] = [];
   let draft: Draft | undefined;

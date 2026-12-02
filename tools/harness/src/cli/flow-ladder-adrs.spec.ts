@@ -1,4 +1,3 @@
-// The ADR reads behind flow ladder: the accepted decided-by ADR dates come from the ADR module, which the read calls, and the ADR text the lookup reads is preloaded into the tree. Every unit it calls is mocked here (ADR 0098), except the ADR file pattern, a constant; the runner is faked.
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Capability, TreeDeps } from "../kb/index.js";
 import { readDomainDocuments } from "../kb/index.js";
@@ -26,7 +25,6 @@ const ACCEPTED_AT = new Date("2026-11-28T00:00:00Z");
 
 const ok = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
 
-/** A runner that answers the two calls the read makes: the tracked files and the repository name. Any other call fails the spec loudly. */
 function runnerWith(listed: string): Runner {
   const answers: Record<string, RunResult> = {
     "git ls-files -z": ok(listed),
@@ -63,7 +61,6 @@ const capability = (overrides: Partial<Capability> = {}): Capability => ({
   ...overrides,
 });
 
-/** A command context with the root, the file system and the runner the reads use. */
 function contextOf(runner: Runner, readFile = vi.fn()): CommandContext {
   return contextWith({
     root: vi.fn().mockResolvedValue(ROOT),

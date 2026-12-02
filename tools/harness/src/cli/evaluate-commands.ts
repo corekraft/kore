@@ -90,7 +90,6 @@ function recordedText(
   return `${lines.join("\n")}\n`;
 }
 
-/** The sender of the outcome comment this run posts; refused when the environment cannot name it. */
 function senderOf({ deps }: CommandContext): Sender {
   const sender = senderFrom(deps.env, "evaluate");
   if ("error" in sender) {

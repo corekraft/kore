@@ -1,7 +1,3 @@
-// ADR: 0171
-// A contract release names its kind, the release it was last used in and its soak window in git
-// trailers on the head commit, beside Safety-pattern. A trailer needs no new file and no new input,
-// and a data contract's flags manifest must stay unchanged, so the declaration cannot live there.
 import { VERSION } from "./candidate.js";
 
 export const CONTRACT_KINDS = ["data", "code"] as const;
@@ -28,14 +24,8 @@ const ANY_CONTRACT = /^Contract-/im;
 const RELEASE = /^Contract-release:[ \t]*(\S+)[ \t]*$/im;
 const LAST_USED = /^Contract-last-used:[ \t]*(\S+)[ \t]*$/im;
 const SOAK = /^Contract-soak-hours:[ \t]*(\S+)[ \t]*$/im;
-// A whole number or a decimal, with no sign or exponent, so the only soak windows are positive.
 const SOAK_HOURS = /^\d+(\.\d+)?$/;
 
-/**
- * Reads the contract trailers of the head commit and checks their shape. A commit with no Contract
- * trailer declares no contract and raises nothing. The eval checks the shape only; the platform
- * checks the soak at run time, and nothing here resolves the named release in git.
- */
 export function contractDeclaration(input: ContractInput): ContractResult {
   if (!ANY_CONTRACT.test(input.message)) {
     return { failures: [] };

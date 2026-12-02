@@ -1,10 +1,7 @@
-// A harness idea's guard metric in its record (#2406): rendered after the hypothesis block and
-// read back with it; an idea that declares none reads as before.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readGuard, renderGuard } from "./guard.js";
 import { parseIdea, renderIdea } from "./record.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./tier.js", () => ({
   readTier: vi.fn(() => undefined),
   renderTier: vi.fn(() => []),

@@ -1,60 +1,33 @@
-// The default taken on silence (ADR 0191, plan 18 Step 2): a pure decision about one open decision.
-// A decision is due once the later of its default date (the start of that day, UTC) and its posting
-// time plus DEFAULT_PERIOD_HOURS has passed. Silence is broken by any owner reply the classifier
-// reads as an answer, posted after the brief. A due, silent decision is re-checked against the
-// current matcher, reserved list and verdicts, and any failure makes it one-way with its reasons.
-// The rule reads its inputs and returns an outcome; it never edits an issue, a flag or the ledger.
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import type { BriefResult } from "./brief.js";
 import { briefDigest, parseVerdict } from "./markers.js";
 import { decisionRoute } from "./two-way-route.js";
 
-/** The hours past a brief's posting time before its decision is due: the owner's period, set 2026-11-29. */
 export const DEFAULT_PERIOD_HOURS = 24;
 
 const HOUR_MS = 60 * 60 * 1000;
 
-/** One owner comment the rule reads: its body, its own time, and the issue it was posted on. */
 export interface OwnerComment {
   readonly body: string;
   readonly at: string;
-  /**
-   * The decision's own issue, or the owner-items issue for a reply that names the decision. The
-   * caller keeps only the owner-items replies that name it, so the rule reads what it is given.
-   */
   readonly issue: number;
 }
 
 export interface DefaultInput {
   readonly issue: number;
-  /** The instant the rule runs, as an ISO 8601 time. */
   readonly now: string;
-  /** When the brief was posted, as an ISO 8601 time. */
   readonly postedAt: string;
-  /** The brief's body as it stands now; a verdict must carry its digest to count. */
   readonly body: string;
-  /** The brief parsed from the body, or undefined when the question is no brief. */
   readonly brief: BriefResult | undefined;
-  /** Whether the decision carries the paused label. */
   readonly paused: boolean;
-  /** The owner's comments since the brief was posted, on the decision's issue and on the owner-items issue. */
   readonly comments: readonly OwnerComment[];
-  /** The matcher's result for the question: a category name, or undefined when it matches nothing. */
   readonly matched: string | undefined;
-  /** The reserved category names in force. */
   readonly reserved: readonly string[];
-  /** The raw bodies of the verdicts on record; each is read by parseVerdict. */
   readonly verdicts: readonly string[];
-  /** The session that wrote the brief. */
   readonly author: string;
-  /** Whether decision-two-way-check is on; with it off a due two-way door is one-way (#2254). */
   readonly twoWayOn: boolean;
 }
 
-/**
- * What to do with one open decision: `default` closes it on its recommended option; `wait` leaves
- * it open for now; `one-way` hands it to the owner, with each reason it cannot default.
- */
 export type DefaultOutcome =
   | {
       readonly outcome: "default";
@@ -74,7 +47,6 @@ const oneWay = (reasons: readonly string[]): DefaultOutcome => ({
   reasons,
 });
 
-/** A reply's name, as a reason reads it. */
 function replyName(reply: DecisionReply): string {
   switch (reply.kind) {
     case "option":
@@ -88,7 +60,6 @@ function replyName(reply: DecisionReply): string {
   }
 }
 
-/** The owner's replies posted since the brief, each as a reason; a comment before the brief, or one the classifier reads as nothing, is none. */
 function repliesSince(input: DefaultInput): string[] {
   const posted = Date.parse(input.postedAt);
   return input.comments.flatMap((comment) => {
@@ -108,10 +79,6 @@ function repliesSince(input: DefaultInput): string[] {
   });
 }
 
-/**
- * The instant a decision becomes due: the later of its default date's start (UTC) and its posting
- * time plus the period. NaN when either time cannot be read.
- */
 function dueAt(date: string, postedAt: string): number {
   return Math.max(
     Date.parse(`${date}T00:00:00.000Z`),
@@ -119,10 +86,6 @@ function dueAt(date: string, postedAt: string): number {
   );
 }
 
-/**
- * The verdicts given against the brief's current digest, and whether a verdict on this brief was
- * given against older text, so none of the current ones counts.
- */
 function verdictsFor(
   input: DefaultInput,
   digest: string,
@@ -144,7 +107,6 @@ function verdictsFor(
   };
 }
 
-/** Re-checks a due, silent two-way decision against main: the route check, and the brief unchanged since its verdict. */
 function recheck(
   input: DefaultInput,
   brief: BriefResult,
@@ -172,12 +134,6 @@ function recheck(
   return oneWay([...route.reasons, ...changed]);
 }
 
-/**
- * What to do with one open decision (plan 18 Step 2). A paused decision waits; a decision the owner
- * has replied to since the brief waits; an unreadable brief, or one that names no default, is
- * one-way; a decision not yet due waits; and a due, silent decision defaults only when the
- * re-check against main passes, and is one-way with each reason when it fails.
- */
 export function decideDefault(input: DefaultInput): DefaultOutcome {
   if (input.paused) {
     return wait(["the decision is paused"]);

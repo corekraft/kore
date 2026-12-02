@@ -6,11 +6,9 @@ import {
 import { sha256 } from "./export-manifest.js";
 
 export interface S3Target {
-  /** The endpoint's origin, for example https://s3.example.com. */
   endpoint: string;
   bucket: string;
   region: string;
-  /** Path-style addresses the bucket in the path; otherwise in the host name. */
   pathStyle: boolean;
 }
 
@@ -18,7 +16,6 @@ export interface S3Credentials extends SigV4Credentials {
   sessionToken?: string;
 }
 
-/** The one write this program makes: an object is stored, never replaced. */
 export interface ObjectStore {
   put: (
     key: string,
@@ -27,7 +24,6 @@ export interface ObjectStore {
   ) => Promise<void>;
 }
 
-/** The target already holds this key, so the run is refused and nothing is replaced. */
 export class ObjectExistsError extends Error {
   constructor(key: string, bucket: string) {
     super(
@@ -40,7 +36,6 @@ export class ObjectExistsError extends Error {
 const TIMEOUT_MS = 15 * 60 * 1000;
 const DETAIL_CHARS = 300;
 
-/** RFC 3986 unreserved characters only, as SigV4 requires. */
 function encodeSegment(segment: string): string {
   return encodeURIComponent(segment).replace(
     /[!'()*]/g,
@@ -48,11 +43,6 @@ function encodeSegment(segment: string): string {
   );
 }
 
-/**
- * An S3-compatible object store over fetch, with no SDK. Every put is
- * conditional (If-None-Match: *), so a key that exists is refused by the
- * target itself, not only by a check made before the write.
- */
 export function s3ObjectStore(options: {
   target: S3Target;
   credentials: S3Credentials;

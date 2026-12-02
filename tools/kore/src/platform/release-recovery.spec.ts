@@ -5,7 +5,6 @@ import { fakeRepository } from "./platform-support.js";
 
 type Revision = { revision: number; status: string };
 
-/** A Helm release whose history changes as uninstall and rollback run. */
 function helm(history: Revision[] | undefined, stuckAfterUninstall = false) {
   const calls: string[][] = [];
   let state = history;
@@ -78,7 +77,6 @@ const canceledUpgrade: Revision[] = [
 ];
 const argocdOwned = { ...target, owner: "argocd" as const };
 const argocdDelivery = { "platform-argocd-delivery": true };
-// The refusal is gated on its own flag, so both must be on to refuse (ADR 0153).
 const argocdRefused = fakeRepository({
   features: {
     ...argocdDelivery,

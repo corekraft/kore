@@ -1,6 +1,5 @@
 import type { CommandHelp } from "../runtime/index.js";
 
-/** The help record of `plan ranking-ask`; the command reads it from here, so the usage text and the code stay in step. */
 export const rankingAskHelp: CommandHelp = {
   purpose:
     "Posts the product ranking to the owner as one decision item on the owner-items issue (#1923), in the shape of that issue's other items. The item lists each cross-domain product's value and time-criticality from the ranking file, pre-fills the capabilities from their product, asks for an untagged approve, and says it never defaults on silence and that bd priority applies until answered. A rerun updates the item it posted instead of posting another.",

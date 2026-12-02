@@ -17,8 +17,6 @@ import {
 import { judgeFootprint } from "./footprint-verdict.js";
 import { summarizeFootprint } from "./footprint-summary.js";
 
-// The parsers, the arithmetic and the verdict are same-domain units, so they are
-// stubs here. Their own specs prove what they read, compute and judge.
 vi.mock("./footprint-parse.js", () => ({
   parseContainerStats: vi.fn(),
   parseOomKilledPods: vi.fn(),
@@ -51,8 +49,6 @@ const options: FootprintOptions = {
   maxLoadAverage: 10,
 };
 
-// One reply per kind of read: the server container's stats are the only
-// `docker stats` call that names a container; the VM read names none.
 function reply(command: string, args: readonly string[]): string {
   if (command === "kubectl") {
     return "PODS";

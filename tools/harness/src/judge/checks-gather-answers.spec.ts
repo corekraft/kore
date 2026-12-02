@@ -10,8 +10,6 @@ import {
   view,
 } from "./checks-support.js";
 
-/** The gh answers behind coverage: a failed or unreadable run list, run view or run job. */
-
 const runner = { run: vi.fn<Runner["run"]>() };
 const TARGET = { repo: "corekraft/kore", pr: 7 };
 const gather = (pr: ReturnType<typeof view>) =>

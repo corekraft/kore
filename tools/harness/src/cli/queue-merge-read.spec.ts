@@ -14,8 +14,6 @@ import {
 import { readMergeQueue } from "./queue-merge-read.js";
 import { itemsOf } from "../queue/index.js";
 
-// Each read is another unit's (ADR 0098): this spec fixes what each returns and checks what the
-// reader asks each for and how it turns the rows into the planner's input.
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
 vi.mock("./queue-lanes-ready.js", () => ({
@@ -25,7 +23,6 @@ vi.mock("./queue-lanes-ready.js", () => ({
   rankingOf: vi.fn(),
 }));
 vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn() }));
-// The judge's precheck reads are another unit's (ADR 0098): the judge's own read and gather are faked here.
 vi.mock("../judge/index.js", () => ({
   FULL_WORKFLOW: "full.yml",
   readPr: vi.fn(),
@@ -51,7 +48,6 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-/** The status payload gh api returns for a commit: the latest status per context. */
 const statusAt = (state: string | undefined) =>
   JSON.stringify({
     state: "pending",
@@ -68,7 +64,6 @@ beforeEach(() => {
   vi.mocked(rankingOf).mockResolvedValue(null);
   vi.mocked(bdPriorities).mockResolvedValue(new Map());
   vi.mocked(itemsOf).mockReturnValue(ITEMS);
-  // The judge's reads for an unapproved pull request: every check passing but coverage, and no run.
   vi.mocked(readPr).mockResolvedValue(viewWith());
   vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
   vi.mocked(gatherChecks).mockResolvedValue(checksWith());
@@ -169,13 +164,10 @@ describe("readMergeQueue: evidence and priorities", () => {
   });
 });
 
-/** The judge's gathered checks, typed as the judge returns them. */
 type Checks = Awaited<ReturnType<typeof gatherChecks>>;
 type CheckResult = Checks["ci"]["result"];
-/** The judge's read of a pull request, typed as the judge returns it. */
 type PrView = Awaited<ReturnType<typeof readPr>>;
 
-/** The judge's read of an open pull request at its head: no comments, checks or rollup to read. */
 const viewWith = (): PrView => ({
   baseSha: OLD,
   body: "",
@@ -185,7 +177,6 @@ const viewWith = (): PrView => ({
   rollup: [],
 });
 
-/** The judge's checks for a head: all passing and coverage missing, unless a test overrides one. */
 const checksWith = (
   overrides: { ci?: CheckResult; coverage?: CheckResult } = {},
 ): Checks => ({
@@ -195,7 +186,6 @@ const checksWith = (
   principlesReview: { result: "pass" },
 });
 
-/** Routes listRows by its gh subcommand: the open pull requests, then the full runs of the repo. */
 const rowsBy = (runs: Record<string, unknown>[] = []) =>
   vi
     .mocked(listRows)

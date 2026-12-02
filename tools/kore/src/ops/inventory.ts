@@ -7,9 +7,7 @@ export type InventoryKind =
 export interface InventoryItem {
   kind: InventoryKind;
   name: string;
-  /** The pinned version, tag, or commit as declared. */
   version: string;
-  /** Where the pin is declared, relative to the repository root. */
   source: string;
   digest?: string;
   integrity?: string;
@@ -18,15 +16,12 @@ export interface InventoryItem {
 
 export interface Inventory {
   items: InventoryItem[];
-  /** Pins a later check compares against each other (mise vs catalog). */
   misePins: Record<string, string>;
-  /** package.json dependency ranges, by name. */
   npmRanges: Record<string, string>;
   authorizedSigners: string[];
 }
 
 const DIGEST = /@(sha256:[0-9a-f]{64})$/;
-// mise names OpenTofu `opentofu`; the version catalog calls it `tofu`.
 const MISE_ALIAS: Record<string, string> = { opentofu: "tofu" };
 
 async function json(root: string, path: string): Promise<unknown> {
@@ -224,7 +219,6 @@ function misePins(body: string): Record<string, string> {
   return pins;
 }
 
-/** Everything the repository pins, read from files only, in a stable order. */
 export async function buildInventory(root: string): Promise<Inventory> {
   const lock = await lockItems(root);
   const npm = await npmItems(root);

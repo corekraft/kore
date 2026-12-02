@@ -1,4 +1,3 @@
-// The time to first live capability (plan 18, step 1b): the whole 24-hour days from the merge of #2130 to the first capability of ship-an-app to reach live, or the days so far while none has. Pure, so nothing is mocked here: its imports are its own constants and types.
 import { describe, expect, it } from "vitest";
 import {
   FIRST_LIVE_PRODUCT,
@@ -9,7 +8,6 @@ import {
 
 const SHIP = FIRST_LIVE_PRODUCT;
 
-/** A capability that serves the product and went live at `liveAt`, or has not gone live when none is given. */
 const live = (
   id: string,
   liveAt: string | undefined,

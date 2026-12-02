@@ -6,13 +6,6 @@ import {
   readinessGatedOff,
 } from "../../src/config/index.js";
 
-// Issue: #1516 (node disk and volume fill, notify-only, and the free-space series for the activation floor)
-// ADR: 0114
-
-// The disk rules sit behind one feature flag, declared false in every overlay. The flag
-// gates four things: the vps Prometheus values layer that loads the rule file and mounts
-// its ConfigMap (valuesFlags), the ConfigMap itself and its readiness entry (readinessFlags).
-
 const flag = "prometheus-disk-alerts";
 const overlays = ["local", "vps", "managed-example"] as const;
 const layer = "infra/environments/vps/values/prometheus-disk-alerts.yaml";

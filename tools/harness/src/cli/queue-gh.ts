@@ -4,7 +4,6 @@ import { QueueError } from "./queue-error.js";
 
 const APPROVED_LABEL = "ready-for-agent";
 
-/** Runs `gh` in the checkout and returns its stdout, or a QueueError naming the failed call. */
 export async function gh(
   context: CommandContext,
   args: string[],
@@ -25,9 +24,7 @@ function parsed(text: string, what: string): unknown[] {
     if (Array.isArray(value)) {
       return value;
     }
-  } catch {
-    // Reported below with the rest of the unreadable output.
-  }
+  } catch {}
   throw new QueueError(`gh returned unreadable ${what}; rerun the command.`);
 }
 
@@ -37,7 +34,6 @@ const rowsOf = (text: string, what: string) =>
       typeof row === "object" && row !== null,
   );
 
-/** The repository gh names for this checkout; every list call names it. */
 export async function repoName(context: CommandContext, root: string) {
   const view = await gh(
     context,
@@ -50,9 +46,7 @@ export async function repoName(context: CommandContext, root: string) {
     if (typeof name === "string" && name !== "") {
       return name;
     }
-  } catch {
-    // Falls through to the error below.
-  }
+  } catch {}
   throw new QueueError(
     "gh could not tell which repository this is; run it inside the repository.",
   );
@@ -71,7 +65,6 @@ export async function listRows(
   );
 }
 
-/** Open issues carrying the approval label, keyed by number, with their creation time. */
 export async function approvedIssues(
   context: CommandContext,
   repo: string,
@@ -107,10 +100,6 @@ export async function approvedIssues(
 
 const REFERENCE = /Refs #(\d+)/g;
 
-/**
- * Each issue a PR refers to, mapped to that PR, for the issues whose newest referring PR has merged.
- * A rerun over the same rows gives the same map; an issue with no referring PR is left out (#1431).
- */
 export function mergedPrsByIssue(
   rows: readonly Record<string, unknown>[],
 ): Map<number, number> {
@@ -136,7 +125,6 @@ export function mergedPrsByIssue(
   return merged;
 }
 
-/** The merged PR each ticket refers to, read from the repository's pull requests of every state (#1431). */
 export async function mergedPullRequests(
   context: CommandContext,
   repo: string,
@@ -153,7 +141,6 @@ export async function mergedPullRequests(
   );
 }
 
-/** Open pull requests and the head each is at. */
 export async function openPullRequests(
   context: CommandContext,
   repo: string,

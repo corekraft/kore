@@ -3,7 +3,6 @@ import { run } from "../../src/cli/index.js";
 import { testHarness } from "../../src/testing/index.js";
 import type { FakeResponse } from "../../src/testing/index.js";
 
-/** Where the harness bundle sits in the fake checkout; the judge finds the ledger from here. */
 export const REPO = "corekraft/kore";
 export const BUNDLE = "file:///repo/skills/bin/harness.mjs";
 export const LEDGER = "/repo/.kore/state/ledger.jsonl";
@@ -13,7 +12,6 @@ export const RUN_URL =
 export const BASE_SHA = "1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 export const HEAD_SHA = "abc1234def5678abc1234def5678abc1234def56";
 
-/** A code-profile Evidence section with its Mermaid diagram and a named test, as pr evidence writes one. */
 export const EVIDENCE_SECTION = [
   "## Evidence",
   "Head: `abc1234def56`",
@@ -27,7 +25,6 @@ export const EVIDENCE_SECTION = [
 
 const DECLARATION = "Safety pattern: no-behaviour-change\nIdea: #193";
 
-/** The kore/evidence digest pr evidence posts for a section: the sha256 of its text as the body holds it. */
 const digest = (section: string): string =>
   `sha256:${createHash("sha256").update(section, "utf8").digest("hex")}`;
 
@@ -50,30 +47,21 @@ export interface Scenario {
   committedAt?: string;
   headSha?: string;
   baseSha?: string;
-  /** The manifest at the merge base and at the head, for a diff that touches tools/kore/package.json. */
   manifest?: ManifestSides;
   env?: Record<string, string>;
-  /** The jobs of the head's full run, read by gh run view; a green full job by default. */
   fullJobs?: { name: string; conclusion: string }[];
-  /** The dispatched check.yml runs gh run list returns; the head's own run by default. */
   runs?: { databaseId: number; headSha: string; url: string }[];
   diff?: string;
   git?: boolean;
-  /** The origin remote of the main checkout. */
   remote?: string;
-  /** Answers that win over the defaults, for example a refused merge. */
   first?: FakeResponse[];
-  /** Files the fake filesystem starts with, by absolute path, for example the harness config. */
   files?: Record<string, string>;
-  /** The Evidence section the default body carries; EVIDENCE_SECTION unless a body is given. */
   section?: string;
-  /** Whether the head carries a kore/evidence status matching the section; true by default. */
   evidence?: boolean;
 }
 
 export const INVENTORY = "/repo/.claude/guardrails.yaml";
 
-/** The inventory text with every judge checklist item in the given modes (enforce unless named; judge-evidence audit, as in the repository's own). */
 export function inventoryWith(modes: Record<string, string> = {}): string {
   const items = [
     "ci",
@@ -120,7 +108,6 @@ export const docsDiff = [
 export const REVIEWER = "reviewer-bot";
 export const REVIEW_OK: Comment = { body: "principles-review: No violations." };
 
-/** Answers the three `gh api` reads the precheck makes for a manifest diff. */
 function manifestResponses(
   manifest: ManifestSides | undefined,
   headSha: string,
@@ -154,7 +141,6 @@ function manifestResponses(
   ];
 }
 
-/** Answers the kore/evidence reads: the head's statuses, and the PR's commits when the head has none. */
 function evidenceResponses(
   s: Scenario,
   section: string | undefined,
@@ -185,14 +171,12 @@ function evidenceResponses(
   ];
 }
 
-/** The PR body and its Evidence section; a given body carries no status unless a section is named for it too. */
 function bodyOf(s: Scenario): { section: string | undefined; body: string } {
   const section =
     s.section ?? (s.body === undefined ? EVIDENCE_SECTION : undefined);
   return { section, body: s.body ?? `${section ?? ""}\n\n${DECLARATION}` };
 }
 
-/** The head's full run as gh answers it: the dispatched run list, and that run's view with a green full job by default. */
 function fullRunResponses(s: Scenario): FakeResponse[] {
   return [
     {
@@ -281,11 +265,9 @@ export const precheck = (h: Harness, ...extra: string[]) =>
     h.deps,
   );
 
-/** The gh API path of the head's statuses, which the judge-evidence item reads. */
 export const statusesPath = (repo: string = REPO, head: string = HEAD_SHA) =>
   `repos/${repo}/commits/${head}/statuses?per_page=100`;
 
-/** Whether a gh call names the repository: by --repo, or for a gh api read, in its path. */
 export const namesRepo = (args: readonly string[], repo: string): boolean =>
   args[0] === "api"
     ? args.some((a) => a.startsWith(`repos/${repo}/`))
@@ -307,7 +289,6 @@ export const kore = [
   "+x",
 ].join("\n");
 
-/** A scripts-only change to tools/kore/package.json, with the section header out of view as in PR 437. */
 export const manifestDiff = [
   "diff --git a/tools/kore/package.json b/tools/kore/package.json",
   "--- a/tools/kore/package.json",
@@ -341,7 +322,6 @@ export const manifestSides: ManifestSides = {
   after: manifestText("vitest run --coverage && npm run test:budget"),
 };
 
-/** The `gh api` calls the fake runner received, as argument lists. */
 export const apiCalls = (h: Harness) =>
   h.runner.calls
     .filter((c) => c.command === "gh" && c.args[0] === "api")

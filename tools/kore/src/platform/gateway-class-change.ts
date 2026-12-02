@@ -8,11 +8,9 @@ import {
 import type { Runner } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
 
-/** The release that owns the platform Gateway, and the Gateway's name. */
 const OWNER = "kore-platform-config";
 const GATEWAY = "gateway/kore-gateway";
 
-/** What Istio generates for a Gateway of the `istio` class, plus anything labelled for the Gateway. */
 const PROXY_QUERIES = [
   ["deployment/kore-gateway-istio"],
   ["service/kore-gateway-istio"],
@@ -36,17 +34,6 @@ async function names(
   return stdout.split("\n").filter((line) => line.trim() !== "");
 }
 
-/**
- * Hands the platform Gateway to a new class before Helm upgrades its release.
- * A Gateway's class decides which controller builds its proxy, and the old
- * controller's proxy keeps the Gateway from being Programmed, so a class change
- * deletes the Gateway (never a deployment or service: Kubernetes garbage
- * collection removes the old proxy through its ownerReference), waits until it
- * and the old proxy are gone, and lets the Helm upgrade that follows recreate
- * it in the new class. The Gateway is briefly absent, so ingress has a short
- * outage. Behind `gateway-class-change-release`: with the flag off the step
- * reads and deletes nothing. A matching class is a no-op; an absent Gateway (a fresh profile) is a no-op unless an old proxy remains from an interrupted change, which it waits out.
- */
 export async function releaseGatewayClassChange(
   repository: Repository,
   runner: Runner,
@@ -81,8 +68,6 @@ export async function releaseGatewayClassChange(
   if (current === desired) {
     return;
   }
-  // An absent Gateway may follow a delete whose wait timed out: the old proxy
-  // must still be gone before Helm recreates the Gateway.
   if (current !== "") {
     process.stderr.write(
       `${GATEWAY} is being deleted and recreated for the class change from ${current} to ${desired}; ingress has a brief outage\n`,

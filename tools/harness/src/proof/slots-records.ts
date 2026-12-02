@@ -1,4 +1,3 @@
-// Reads the rehearsal records under .kore/rehearsal into the summaries the slot order reads (plan 18, Step 7; ADR 0194). A record is read here only; one that cannot be read is refused, naming its file and the fix.
 import { join } from "node:path";
 import type { FileSystem } from "../runtime/index.js";
 import { ProofError } from "./error.js";
@@ -13,7 +12,6 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The exit codes of a record's tests, refused when the record holds none it can read. */
 function codesOf(value: Record<string, unknown>, fix: string): number[] {
   const { tests } = value;
   if (!Array.isArray(tests)) {
@@ -29,11 +27,6 @@ function codesOf(value: Record<string, unknown>, fix: string): number[] {
   });
 }
 
-/**
- * The summary of one parsed record: its flag, its head and whether it passed, which needs at
- * least one test, every test at exit 0, and both renders clean. A record that names no flag or no
- * full head, or whose parts it cannot read, is refused, naming the file.
- */
 export function summaryOf(value: unknown, path: string): RehearsalSummary {
   const fix = `Delete ${path}, then rehearse its flag again with proof rehearse.`;
   if (
@@ -65,7 +58,6 @@ export function summaryOf(value: unknown, path: string): RehearsalSummary {
   return { flag: value["flag"], head: value["head"], passed };
 }
 
-/** The names in the directory; one that does not exist holds no record yet, so it is an empty listing. */
 async function listingOf(
   fs: ReadsRecords,
   directory: string,
@@ -80,7 +72,6 @@ async function listingOf(
   }
 }
 
-/** Parses one record file's text, refusing text that is not JSON and naming the file. */
 function parsed(text: string, path: string): unknown {
   try {
     return JSON.parse(text);
@@ -91,7 +82,6 @@ function parsed(text: string, path: string): unknown {
   }
 }
 
-/** One summary per record under .kore/rehearsal, in file name order; a checkout or render directory is not a record and is skipped. */
 export async function readRehearsals(
   fs: ReadsRecords,
   root: string,

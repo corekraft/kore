@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 
-/** Advances the fake clock until the work settles; the poll bound passes at once, not in real seconds. */
 async function settleOnFakeClock<T>(work: Promise<T>): Promise<T> {
   let settled = false;
   const tracked = work.finally(() => {
@@ -16,9 +15,6 @@ import { loadRepository } from "../src/config/index.js";
 import type { Runner } from "../src/runtime/index.js";
 import { platformStatus } from "../src/platform/index.js";
 
-// ADR: 0035
-// Registry or verifier unavailability is reported as degraded, naming the cause.
-
 const deployed = JSON.stringify({ info: { status: "deployed" } });
 
 async function only(name: string) {
@@ -29,10 +25,8 @@ async function only(name: string) {
 }
 
 interface Cluster {
-  /** whether a Deployment has an available replica; false mimics scaled to zero */
   available?: boolean;
   rolloutFails?: boolean;
-  /** webhook configuration the apiserver answers with, undefined = not found */
   webhook?: unknown;
   endpointSlices?: unknown;
 }

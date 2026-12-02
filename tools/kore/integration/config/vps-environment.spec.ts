@@ -11,8 +11,6 @@ import {
   validateRepository,
 } from "../../src/config/index.js";
 
-// ADR: 0142
-
 test("the vps overlay validates as a managed environment on the persistent k3s node, with no validation error", async () => {
   const repository = await loadRepository("vps");
   assert.deepEqual(await validateRepository(repository), []);

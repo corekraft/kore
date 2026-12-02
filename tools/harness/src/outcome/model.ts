@@ -24,15 +24,12 @@ export interface Outcome {
   result: Result;
   evidence: string;
   summary: string;
-  /** Set when the outcome proves a flag live in an environment (ADR 0077). */
   flag?: { name: string; environment: string };
-  /** The chart lock a live flag proof ran on and each chart's version and digest (ADR 0138). */
   lock?: { kind: (typeof LOCK_KINDS)[number]; charts: RecordedChart[] };
 }
 
 export const labelFor = (result: Result) => `outcome:${result}`;
 
-/** The marker that tells a rerun an idea's outcome comment is already on its issue. */
 export const markerFor = (record: IdeaRecord) =>
   `<!-- harness outcome idea ${record.number} -->`;
 
@@ -63,7 +60,6 @@ function text(flag: string, value: string | undefined, hint: string): string {
   return trimmed;
 }
 
-/** Validates the outcome flags, so every failure precedes any write. */
 export function parseOutcome(options: {
   kind?: string | undefined;
   source?: string | undefined;
@@ -116,7 +112,6 @@ export function parseOutcome(options: {
   return { kind, source, result, evidence, summary, ...flag, ...lock };
 }
 
-/** The chart lock a flag proof ran on: both --lock and --charts, and only on a live-run flag outcome. */
 function parseLock(
   source: Outcome["source"],
   flag: Pick<Outcome, "flag">,
@@ -160,7 +155,6 @@ function parseLock(
 const COMMENT_URL =
   /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+#issuecomment-\d+$/;
 
-/** An owner waiver stands in for a live verification, and names the comment where the owner gave it. */
 function requireWaiver(kind: Outcome["kind"], evidence: string): void {
   if (kind !== "verification") {
     throw new IdeaError(
@@ -176,7 +170,6 @@ function requireWaiver(kind: Outcome["kind"], evidence: string): void {
 
 const FLAG_NAME = /^[a-z][a-z0-9-]*$/;
 
-/** The flag an outcome proves: both --flag and --environment, and only on a live-run or owner-waiver verification. */
 function parseFlag(
   kind: Outcome["kind"],
   source: Outcome["source"],
@@ -214,7 +207,6 @@ function parseFlag(
   return { flag: { name: given[0] ?? "", environment: given[1] ?? "" } };
 }
 
-/** The `## Outcome` section the idea file carries. */
 export function renderSection(outcome: Outcome, date: string): string {
   return [
     "## Outcome",
@@ -241,13 +233,11 @@ export function renderSection(outcome: Outcome, date: string): string {
   ].join("\n");
 }
 
-/** The idea that follows a refuted or inconclusive outcome: the same claim to revise, linked back, with no issue and so no approval. */
 export function followUpOf(
   record: IdeaRecord,
   result: Result,
 ): { slug: string; idea: NewIdea } {
   return {
-    // The number keeps the slug unique when long slugs share a prefix.
     slug: `follow-up-${record.number}-${record.slug}`
       .slice(0, 60)
       .replace(/-+$/, ""),

@@ -1,4 +1,3 @@
-{{- /* The PreSync migration hook (ADR 0171, ADR 0024; issue 1570). Argo CD runs the Job before the rollout on every sync, so the migrate command must be idempotent (the contract in values.yaml). The Job runs the BFF image the workload deploys, with its release digest when there is one, because the BFF is the component that carries the database. It reads only the DDL credential (#1584); no workload container mounts it. Off, nothing renders. */}}
 {{- $migration := .Values.migration }}
 {{- if $migration.enabled }}
 {{- if not .Values.bff }}

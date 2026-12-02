@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decisionApproveAllHelp } from "./decision-approve-all-help.js";
 
-// The help record is data. These tests pin what it must say: that the command mutates, that an approve all reads
-// the inbox as it stood, that a tagged approve all does nothing, that --dry-run writes nothing, and its exits.
-
 describe("the decision approve-all help record", () => {
   it("states its purpose, when and whenNot as text", () => {
     expect(decisionApproveAllHelp.purpose.trim()).not.toBe("");

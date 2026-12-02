@@ -6,8 +6,6 @@ import { CATALOG_PATH } from "./hostname-claims-tree.js";
 import { hostnameClaims } from "./hostname-claims.js";
 import { cliBuilt, validateRefusals } from "./hostname-claims-validate.js";
 
-// The merge's validation is its own unit (hostname-claims-validate.spec.ts): here it is a
-// collaborator whose answer the touch and stale rules read. The GitHub reads are faked.
 vi.mock("./hostname-claims-validate.js");
 
 const REPO = "corekraft/kore";
@@ -23,16 +21,12 @@ const service = (hostnames: string[], image = "v1") =>
   JSON.stringify({ spec: { organization: "platform", hostnames, image } });
 
 interface Snapshot {
-  /** The claim inputs at the PR's merge base, and at its head. */
   before?: Record<string, string>;
   after?: Record<string, string>;
-  /** How many commits main has that the PR does not. */
   behindBy: number;
-  /** When set, gh api does not name a merge base. */
   noMergeBase?: boolean;
 }
 
-/** A gh api fake answering from one snapshot: a missing file is a 404, as gh reports it. */
 function apiFor(snapshot: Snapshot) {
   const answers: Record<string, string> = {
     [`repos/${REPO}/compare/${MAIN}...${HEAD}`]: JSON.stringify({

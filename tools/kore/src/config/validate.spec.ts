@@ -1,4 +1,3 @@
-// ADR: 0028 (validation before any cluster is touched)
 import { beforeEach, expect, test, vi } from "vitest";
 import { catalogErrors } from "./catalog-errors.js";
 import { k3dErrors } from "./k3d-errors.js";
@@ -19,7 +18,6 @@ import {
   malformed,
 } from "./config-support.js";
 
-// Factories, not automocks: the collaborators' real modules never load here.
 vi.mock("./approved.js", () => ({ imageListErrors: vi.fn() }));
 vi.mock("./catalog-errors.js", () => ({ catalogErrors: vi.fn() }));
 vi.mock("./k3d-errors.js", () => ({ k3dErrors: vi.fn() }));
@@ -40,7 +38,6 @@ const sound = fakeComponent();
 const soundVersions = fakeVersions({ istio: "1.23.0" }, {});
 const soundEnvironment = fakeEnvironment();
 
-/** A repository that passes every rule, with the given fields replaced. */
 function repositoryWith(options: {
   components?: Component[];
   versions?: Partial<Versions>;
@@ -53,7 +50,6 @@ function repositoryWith(options: {
   });
 }
 
-/** The message a rejected validation carries, or undefined when it passes. */
 async function messageOf(repository: Repository): Promise<string | undefined> {
   try {
     await validateRepository(repository);

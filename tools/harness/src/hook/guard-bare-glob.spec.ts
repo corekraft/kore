@@ -21,8 +21,6 @@ const message = (word: string) =>
   `${word} is an unquoted glob; zsh fails the whole command with "no matches found" when it matches no file. ` +
   `Instead, quote it ('${word}') unless it must expand, and check that it matches.`;
 
-// Splits a command into segments at ; && || | and newlines, then words at spaces;
-// parentheses are word breaks. A * or ? marks a glob, as the scanner does.
 function segmentsOf(command: string): RawWord[][] {
   return command
     .split(/&&|\|\||[;|\n]/)
@@ -36,14 +34,12 @@ function segmentsOf(command: string): RawWord[][] {
     .filter((segment) => segment.length > 0);
 }
 
-// Scans a command with the scanner mocked to the segments above.
 function scan(
   command: string,
   globMatches: GuardContext["globMatches"] = () => Promise.resolve(false),
 ) {
   vi.mocked(shellText).mockReturnValue(command);
   vi.mocked(rawSegments).mockReturnValue(segmentsOf(command));
-  // The command name is the first word of a segment; the rest are its arguments.
   vi.mocked(commandOf).mockImplementation((tokens) => ({
     name: tokens[0] ?? "",
     args: tokens.slice(1),

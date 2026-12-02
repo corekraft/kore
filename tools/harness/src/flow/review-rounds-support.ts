@@ -1,6 +1,3 @@
-// Shared by the review-rounds and violations-by-rule specs (#1050, #1051): ledger events and the default readings of the modules
-// the unit mocks. The spec mocks the modules; this file only sets their readings.
-
 import { vi } from "vitest";
 import type { Kind, LedgerEvent } from "../ledger/index.js";
 import { time } from "./github-waits.js";
@@ -58,7 +55,6 @@ export const verdict = (
   at = 100,
 ): Verdict => ({ number, head, at, findings, rules: [] });
 
-/** Gives every mocked module the reading the unit starts from: no link, no verdict, no rework. */
 export function resetReadings() {
   vi.resetAllMocks();
   vi.mocked(time).mockImplementation((e) => Date.parse(e.occurredAt));
@@ -79,12 +75,10 @@ export function resetReadings() {
   vi.mocked(reworkSendsIn).mockReturnValue(new Map());
 }
 
-/** Pull requests linked to writer sessions; each session joins to the tier WRITER_TIER names for it. */
 export function linkWriters(links: [number, string][]) {
   vi.mocked(linkedAgents).mockReturnValue(new Map(links));
 }
 
-/** The pull requests the mocked head reading finds a verdict for at their head. */
 export function reviewed(numbers: number[]) {
   vi.mocked(isReviewedAtHead).mockImplementation((number) =>
     numbers.includes(number),

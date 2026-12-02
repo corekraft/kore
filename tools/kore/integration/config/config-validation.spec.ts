@@ -99,7 +99,6 @@ test("storage and PostgreSQL RBAC releases prove the resources they own", async 
     "storageclass/kore-standard",
     "storageclass/kore-retained",
   ]);
-  // Secret access is bound per namespace by kore app up (ADR 0061).
   assert.deepEqual(readiness("kore-postgresql-rbac"), [
     "clusterrole/crossplane-postgresql-composition",
   ]);
@@ -216,8 +215,6 @@ test("the gatekeeper exemptions schema requires every field and the seeded file 
 
 test("the repository's seeded constraints raise no exemption warnings except the kore-secret-source gap", async () => {
   const { warnings: all } = await loadRepository("local");
-  // With platform-portal on, local also warns that no alert contact point is set
-  // while the run-time address is unset; that warning depends on the shell.
   const warnings = (all ?? []).filter(
     (w) => !w.startsWith("alerts have no contact point"),
   );

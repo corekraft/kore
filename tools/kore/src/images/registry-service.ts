@@ -4,14 +4,6 @@ import type { Runner } from "../runtime/index.js";
 export { ensureRegistryForward } from "./registry.js";
 export { hostRegistryAddress } from "./registry-name.js";
 
-/**
- * Returns the environment's registry.address after proving the in-cluster
- * Service actually answers there. The address is configuration, never a live
- * lookup; the lookup only detects drift (a Service created before the address
- * changed) so push, sign, and deploy fail before using a dead reference.
- * Addresses that are hostnames name an external registry and are not checked
- * against a Service.
- */
 export async function verifiedRegistryAddress(
   repository: Repository,
   runner: Runner,

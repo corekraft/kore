@@ -5,23 +5,6 @@ import { checkSignIn, goldenPathSignInTarget } from "../testing/index.js";
 import { goldenPathReach } from "./golden-path-reach.live.js";
 import { live, setup } from "./identity-live.js";
 
-// ADR: 0113
-// Docs: infra/plans/13-agentgateway-ingress.md#golden-path-route-set
-// Live and opt-in; see identity-live.ts. Run: npm run test:live:golden-path-signin
-// (in tools/kore), with KORE_RUN_LIVE=1 and KORE_SIGNIN_SERVICE=<service>, the
-// delivered Service's name, one DNS label, such as golden-path-example.
-// What it needs, all of it on the local platform:
-// - the Service delivered with golden-path-signin on, so its workload renders its
-//   Keycloak client (golden-path-<service>) and the BFF gets its sign-in variables;
-// - platform-shared-gateway on, so the Service's route is on the shared Gateway
-//   (the check refuses a Service with its own Gateway, by name);
-// - an image and route that carry /api/whoami and the /oauth2 routing of the
-//   golden-path sign-in (issue #1760); without them the check fails by name.
-// It reads the Service and its route first, changes nothing, and refuses before it
-// creates a user. The throwaway user is created in the platform realm and removed,
-// on success and on failure. The output is one JSON line with the two assertions,
-// which holds no credential, cookie or page body.
-
 const service = process.env.KORE_SIGNIN_SERVICE;
 
 test(

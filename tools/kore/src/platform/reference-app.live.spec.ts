@@ -8,13 +8,6 @@ import { deployedImage } from "./admission-probe.js";
 import { runMeshProbe } from "./reference-probe.js";
 import { assertReferenceSmoke } from "./platform.reference-smoke.live.spec.js";
 
-// ADR: 0007
-// Live and opt-in (`npm run test:live:reference`): needs a running
-// local profile with the `reference` application up (`kore local up`, then
-// `kore app up reference --environment local`). It reads cluster state and
-// runs one throwaway probe pod from the application's own signed image, which
-// it deletes. It never reads a Secret value.
-
 const namespace = "reference";
 const expectedOtlpEndpoint = "http://otel-collector.observability.svc:4318";
 

@@ -3,15 +3,10 @@ import type { DecisionBrief } from "./brief.js";
 import { researcherBriefOf, researcherNameOf } from "./answer-researcher.js";
 import { spawnOf } from "./answer-reading.js";
 
-// spawnOf is the unit (#2259, slice 3): it builds the spawn a free-text reply makes, from the researcher's name and
-// brief. Those two are its siblings, so they are mocked; the reply it quotes is found by its time among the comments.
-// The ledger, the sender and the reading command are reached through answer-reading's imports, and are not used here.
-
 vi.mock("./answer-researcher.js", () => ({
   researcherBriefOf: vi.fn(),
   researcherNameOf: vi.fn(),
 }));
-// The option readers are answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
 vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),

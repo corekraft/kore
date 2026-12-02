@@ -1,8 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-// ADR: 0083
-
 export interface ProcessEntry {
   pid: number;
   command: string;
@@ -14,7 +12,6 @@ export interface ProcessControl {
   report?: (line: string) => void;
 }
 
-/** Host processes with their full command lines, from `ps`. */
 export async function listHostProcesses(): Promise<ProcessEntry[]> {
   const { stdout } = await promisify(execFile)(
     "ps",
@@ -31,11 +28,6 @@ export async function listHostProcesses(): Promise<ProcessEntry[]> {
   return entries;
 }
 
-/**
- * Sends SIGTERM to every listed process whose full command line `matches`,
- * never to the caller, and reports one line per process stopped. A process
- * that exits first is not an error. Returns the pids signalled.
- */
 export async function terminateMatching(
   matches: (entry: ProcessEntry) => boolean,
   describe: (entry: ProcessEntry) => string,

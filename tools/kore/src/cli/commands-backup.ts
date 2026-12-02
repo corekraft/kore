@@ -1,6 +1,3 @@
-// ADR: 0155
-// The controller's backup commands. prune deletes past-retention backups behind a
-// terminal consent; policy prints the job's write-only policy, read only.
 import {
   backupJobPolicy,
   pruneBackups,
@@ -34,7 +31,6 @@ export async function backupCommand(context: CommandContext): Promise<number> {
           admin: (credentials) =>
             s3ObjectAdmin({ target: declared.target, credentials }),
           confirm: terminalConfirm(Boolean(process.stdin.isTTY)),
-          // A Kubernetes job or pod sets this variable; the prune never runs there.
           inCluster: process.env["KUBERNETES_SERVICE_HOST"] !== undefined,
         }),
         json,

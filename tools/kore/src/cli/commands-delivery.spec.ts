@@ -9,8 +9,6 @@ import { evalCommand } from "./commands-delivery.js";
 import { fakeContext, parsedArgs } from "./cli-support.js";
 import { print } from "./output.js";
 
-// The eval reads the repository through its own barrel and prints through output;
-// both are mocked, so the command's own choices are what the tests observe (ADR 0098).
 vi.mock("node:fs/promises");
 vi.mock("../delivery/index.js");
 vi.mock("./output.js");

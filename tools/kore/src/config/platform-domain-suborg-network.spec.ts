@@ -1,4 +1,3 @@
-// ADR: 0165
 import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import {
@@ -7,9 +6,6 @@ import {
 } from "./platform-cluster-resolution.js";
 import { platformHelmArgs } from "./platform-domain.js";
 
-// Issue 1552: platformHelmArgs hands the platform-apis chart whatever suborgNetworkArgs
-// returns. This unit only splices that result in, so suborgNetworkArgs is mocked; its flags
-// and service-range rules are tested in platform-cluster-resolution.spec.ts (ADR 0098).
 vi.mock("./platform-cluster-resolution.js", () => ({
   clusterResolutionArgs: vi.fn(),
   suborgNetworkArgs: vi.fn(),

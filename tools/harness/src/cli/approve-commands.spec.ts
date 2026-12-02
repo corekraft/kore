@@ -1,4 +1,3 @@
-// `harness approve`: flags in, the Approver and its collaborators mocked, output out.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApproveError, Approver } from "../approve/index.js";
 import { buildReport } from "../flow/index.js";

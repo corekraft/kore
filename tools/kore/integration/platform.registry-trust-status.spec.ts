@@ -4,8 +4,6 @@ import type { Runner } from "../src/runtime/index.js";
 import { registryTlsSecret } from "../src/testing/index.js";
 import { platformStatus } from "../src/platform/index.js";
 
-// ADR: 0058
-
 function runner(caPresent: boolean): Runner {
   return {
     async run(_command, args) {

@@ -37,7 +37,6 @@ const INCOMPLETE: InboxItem = {
   missing: [{ field: "question", reason: "its heading is absent" }],
 };
 
-/** The one-way row's text with the given counter, with the counter line on. */
 function oneWayWith(counter: Counter): string {
   return renderInbox({
     today: TODAY,

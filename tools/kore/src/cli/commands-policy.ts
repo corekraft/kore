@@ -23,11 +23,6 @@ function parseAudit(text: string, source: string): Record<string, unknown> {
   }
 }
 
-/**
- * Edits Gatekeeper constraints in the repository (desired state), never the
- * cluster: `kore platform up` applies the change. `--environment` is required
- * because the promotion evidence belongs to one environment.
- */
 export async function policyCommand(context: CommandContext): Promise<number> {
   const action = context.action ?? "";
   if (!ACTIONS.includes(action)) {

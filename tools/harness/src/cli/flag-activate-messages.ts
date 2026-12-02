@@ -1,4 +1,3 @@
-/** Why no proof counts and what to record. An owner waiver is offered only where one is accepted: a production environment never takes one (ADR 0147). */
 export function noOutcomeMessage(
   flag: string,
   environment: string,

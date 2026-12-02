@@ -45,7 +45,6 @@ interface Setup {
   idea?: string;
 }
 
-/** Wires the judge run, its classification and the ledger; returns what the command printed and recorded. */
 function arrange({ view, json = false, ledgerOk = true, idea }: Setup) {
   const stdout = vi.fn<(text: string) => void>();
   const stderr = vi.fn<(text: string) => void>();

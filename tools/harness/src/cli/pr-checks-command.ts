@@ -11,7 +11,6 @@ import {
 const USAGE =
   "Run `harness pr checks <pr> [--wait] [--json]`: green exits 0, red exits 1, pending exits 2.";
 
-/** The exit code each settled state gives: green 0, red 1, still pending at the bound 2. */
 const EXIT = { green: 0, red: 1, pending: 2 } as const;
 
 const NEXT =
@@ -35,13 +34,6 @@ function render(pr: number, wait: boolean, result: ChecksReport): string {
     : `pending: CI still running on PR #${pr}${after}: ${result.pending.join(", ")}. ${NEXT}\n`;
 }
 
-/**
- * `harness pr checks <pr> [--wait]`: reads the PR's check runs through gh, read-only. Without
- * --wait it reads once; with it, it polls on the injected clock until the checks settle or
- * the placeholder bound passes, so the call stays under the foreground limit and never sleeps
- * through the runner. Prints the state, the failed checks with their URLs, or the pending
- * ones; --json prints the same as one object.
- */
 export async function prChecksRun(context: CommandContext): Promise<number> {
   const { deps, json, options } = context;
   try {

@@ -1,6 +1,3 @@
-// The inventory text edit: one line per rule, so a mode flips or an entry leaves without touching its neighbours.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
-
 import { describe, expect, it } from "vitest";
 import { GuardrailError } from "./inventory.js";
 import { withMode, withoutRule } from "./edit.js";

@@ -1,4 +1,3 @@
-// ADR: 0058
 import { beforeEach, expect, test, vi } from "vitest";
 import { k3dTrustDirectory, writeK3dRegistryCa } from "./k3d-registry-trust.js";
 import { fakeRepository, fakeRunner } from "./images-support.js";

@@ -1,7 +1,3 @@
-// The guardrail request unit: posts one approval request per change on the idea's
-// issue and records it. Every port is a mock; the evidence unit is a mock too.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestEvidence, type Evidence } from "./evidence.js";
 import { GuardrailError, type Inventory } from "./inventory.js";

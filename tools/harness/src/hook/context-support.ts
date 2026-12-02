@@ -1,4 +1,3 @@
-// Fakes for the context hook's unit specs: each read resolves to nothing unless a spec overrides it.
 import type { ContextDeps } from "./context.js";
 
 export function deps(over: Partial<ContextDeps> = {}): ContextDeps {

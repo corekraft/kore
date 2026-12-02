@@ -6,7 +6,6 @@ import {
   type SlotInputs,
 } from "./slots-candidates.js";
 
-// Factory mock: the chain walk is a unit of its own (slots-chain.spec.ts), so this spec stubs it and checks only the hand-off.
 vi.mock("./slots-chain.js", () => ({ chainOf: vi.fn() }));
 
 beforeEach(() => {
@@ -25,7 +24,6 @@ const GRAPH: ChainGraph = {
   edges: [{ blocker: 10, blocked: 11 }],
 };
 
-/** The inputs of one candidate's flag, with nothing else: each spec changes what it needs. */
 function inputs(overrides: Partial<SlotInputs> = {}): SlotInputs {
   return {
     flags: new Map([["ingress-agentgateway", [11]]]),

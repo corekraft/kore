@@ -1,4 +1,3 @@
-// ADR: 0132
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   installResolver,
@@ -26,7 +25,6 @@ vi.mock("./output.js");
 const repository = fakeRepository({ name: "local" });
 const runner = sharedRunner;
 
-/** The action table the last mutation was given. */
 function actionsOf(): Record<string, ActionHandler> {
   return vi.mocked(mutateAction).mock.calls.at(-1)![1];
 }

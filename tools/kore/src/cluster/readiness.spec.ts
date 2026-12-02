@@ -7,7 +7,6 @@ const readyz = "kubectl --context k3d-kore-local get --raw /readyz";
 const nodes =
   'kubectl --context k3d-kore-local get nodes -o jsonpath={range .items[*]}{.metadata.name}={.status.conditions[?(@.type=="Ready")].status}{"\\n"}{end}';
 
-/** A clock the test moves only through `sleep`, so a wait takes no real time. */
 function fakeClock() {
   let now = 0;
   const sleep = vi.fn(async (ms: number) => {

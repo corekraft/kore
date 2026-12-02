@@ -1,6 +1,3 @@
-// The replay core: which recorded calls the old rule refused and the new one allows. The two
-// judges (one per ref) are plain functions here, so the core is tested without a process.
-
 import { describe, expect, it, vi } from "vitest";
 import {
   callsInWindow,
@@ -18,7 +15,6 @@ const block = (rule: string): Judged => ({ action: "block", rule });
 const warn = (rule: string): Judged => ({ action: "warn", rule });
 const allow: Judged = { action: "allow" };
 
-/** A judge that answers from a table keyed by the command or path of the call. */
 function answering(table: Record<string, Judged>): Judge {
   return async (recorded) => {
     const key = recorded.input["command"] ?? recorded.input["file_path"];
@@ -46,10 +42,10 @@ describe("replayRule lists the calls that changed from refused to allowed", () =
     const report = await replayRule({
       rule: "unquoted-glob",
       calls: [
-        bash("ls *.ts", 1), // refused by unquoted-glob, then allowed
-        bash("ls -la", 2), // allowed by both
-        bash("echo $(x)", 3), // refused by unquoted-glob, still refused
-        bash("rm -rf dist", 4), // refused by another rule, allowed by both
+        bash("ls *.ts", 1),
+        bash("ls -la", 2),
+        bash("echo $(x)", 3),
+        bash("rm -rf dist", 4),
       ],
       before: answering({
         "ls *.ts": block("unquoted-glob"),
@@ -186,7 +182,6 @@ const WINDOW = {
   until: Date.parse(at("11:00:00")),
 };
 
-/** Session sess-a: four calls the replay reads, one Grep it does not, and two outside the window or untimed. */
 const SESS_A_EVENTS: TranscriptEvent[] = [
   use(1, at("10:00:00"), "Bash", { command: "ls" }, { cwd: "/repo/x" }),
   use(2, at("10:01:00"), "Grep", { pattern: "x" }),

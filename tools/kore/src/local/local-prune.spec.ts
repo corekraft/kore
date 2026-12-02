@@ -1,4 +1,3 @@
-// ADR: 0094
 import { beforeEach, expect, test, vi } from "vitest";
 import { isLocalProvider } from "../config/index.js";
 import {
@@ -24,7 +23,6 @@ vi.mock("../app/index.js");
 vi.mock("../config/index.js");
 vi.mock("../images/index.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../images/index.js")>();
-  // Functions are faked; the error class stays real so `instanceof` works.
   return {
     ...Object.fromEntries(Object.keys(actual).map((name) => [name, vi.fn()])),
     RegistryPruneError: actual.RegistryPruneError,

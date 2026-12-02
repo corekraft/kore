@@ -155,7 +155,6 @@ describe("harness idea from a subdirectory", () => {
         stdout: (t: string) => out.push(t),
         stderr: () => undefined,
       };
-      // The process working directory is the harness package, not the root.
       expect(process.cwd()).not.toBe(root);
       expect(await run(["idea", "list"], deps)).toBe(0);
       expect(out.join("")).toBe("0001 open A\n");

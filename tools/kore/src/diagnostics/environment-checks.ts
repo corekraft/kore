@@ -4,10 +4,6 @@ import type { Check } from "./doctor.js";
 import { registryNameCheck } from "./registry-name-check.js";
 import { tokenSecretChecks } from "./token-secret-check.js";
 
-/**
- * The read-only checks doctor runs against the environment's own cluster and
- * registry: the registry's name, then each token Secret whose consumer is on.
- */
 export async function environmentChecks(
   repository: Repository,
   runner: Runner,

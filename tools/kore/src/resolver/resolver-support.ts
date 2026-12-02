@@ -1,5 +1,3 @@
-// Fakes shared by the resolver domain's unit specs. A support file is not a
-// unit, so it needs no spec of its own (ADR 0098).
 import { vi } from "vitest";
 import type { Environment } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -28,7 +26,6 @@ export function fakeRunner() {
   return { runner: { run } as Runner, run };
 }
 
-/** Reads `file`, or fails with it when it is an error; probes answer `answer`, or fail with it. */
 export function fakeHost(
   file: string | undefined | Error,
   answer: string[] | Error = ["127.0.0.1"],

@@ -1,4 +1,3 @@
-// Fixtures for the activation specs: a fake set of ports and the comments an approval is read from.
 import { vi } from "vitest";
 import {
   GuardrailActivate,

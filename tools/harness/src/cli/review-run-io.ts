@@ -73,7 +73,6 @@ export async function branchReviewPorts(
   };
 }
 
-/** Appends a review.run event for the PR, or refuses with the ledger's reason. */
 async function recordReviewRun(
   { deps }: CommandContext,
   ledger: Ledger,
@@ -97,11 +96,6 @@ async function recordReviewRun(
   }
 }
 
-/**
- * The real ports of `review run`: the PR through gh, the Reviewer pane through the `session` tools
- * (so its launch records its tier source), its text from its report's summary, and the review.run events
- * through the judge's ledger.
- */
 export async function sessionReviewPorts(
   context: CommandContext,
 ): Promise<ReviewPorts> {

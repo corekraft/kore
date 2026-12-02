@@ -3,9 +3,6 @@ import type { Runner } from "../runtime/index.js";
 import { liftPause } from "./answer-hold-apply.js";
 import { applyReject, type AnswerReject } from "./answer-reject.js";
 
-// applyReject lifts a paused decision's pause through liftPause, which is the sibling module mocked here;
-// the runner is the only other collaborator, and it is a fake.
-
 vi.mock("./answer-hold-apply.js", () => ({
   liftPause: vi.fn(),
 }));
@@ -33,7 +30,6 @@ function ok(stdout = "") {
   return { stdout, stderr: "", code: 0 };
 }
 
-/** A reject of a paused decision with no dependent: it posts its comment, lifts the pause, then closes. */
 function pausedReject(): AnswerReject {
   return {
     outcome: "reject",

@@ -1,14 +1,7 @@
-// The rework each pull request had (#1051, spec #1024), by #1009's definition: a send to a writer
-// pane after a judge send-back for that pull request, to a session of the writer that started it
-// (the linked session or a relaunch sharing its idea). It is the per-change form of
-// the count reworkSendsIn makes per tier, over the whole ledger and not a span; interrupts never reach the ledger as
-// sends, so they never count. A send is credited once to each pull request sent back before it.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import { time } from "./github-waits.js";
 import { linkedAgents, pricedLaunches, writerGroup } from "./writer-join.js";
 
-/** The rework sends of each pull request that had one, over the whole ledger. */
 export function reworkByChange(events: LedgerEvent[]): Map<number, number> {
   const launches = pricedLaunches(events);
   const panes = new Set(

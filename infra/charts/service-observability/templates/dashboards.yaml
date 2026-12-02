@@ -1,8 +1,3 @@
-{{- /*
-One dashboard per registered Service, found by Grafana through the
-grafana_dashboard label. The dashboard is plain JSON with two placeholders,
-filled from the Service name and the environment.
-*/}}
 {{- range .Values.services }}
 {{- $namespace := printf "%s--%s" . $.Values.environment }}
 {{- if gt (len $namespace) 63 }}

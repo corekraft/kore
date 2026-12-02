@@ -1,21 +1,9 @@
-// The unit-spec check as a hook: `harness hook unit-specs --package tools/kore`.
-// A converted source file must have exactly one unit spec beside it, named
-// `<name>.spec.ts`: none fails, and so does a `<name>.test.ts` beside that one.
-// "Converted" is what the budget means: no `unconverted.txt` names the file,
-// read by the same helpers the budget reads (test-budget.ts). Live and docker
-// specs are live tests, not unit specs. Support, fixture and live-helper files
-// (`*.live.ts`) are not units, so they need no spec (ADR 0098).
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import type { CliDeps, CommandHelp } from "../runtime/index.js";
 import { hookCommand, type HookResult } from "./io.js";
 import { isListed, readLists } from "./test-budget.js";
 
-/** Any `.ts` file that is a spec, not a source: unit, live, docker or test. */
 const SPEC_OR_TYPES = /\.(spec|test)\.ts$|\.d\.ts$/;
-/** Support and fixture files, by name: `<name>-support.ts`, `<name>-fixtures.ts` or `<name>.fixtures.ts`. */
 const SUPPORT_OR_FIXTURE = /(-support|-fixtures|\.fixtures)\.ts$/;
-/** A live helper: `<name>.live.ts`, imported only by live and opt-in suites, never by the unit run. */
 const LIVE_HELPER = /\.live\.ts$/;
 
 const isSource = (name: string): boolean =>
@@ -24,7 +12,6 @@ const isSource = (name: string): boolean =>
   !SUPPORT_OR_FIXTURE.test(name) &&
   !LIVE_HELPER.test(name);
 
-/** Every directory under `dir`, mapped to the names of the files directly in it. */
 async function filesByDir(
   deps: CliDeps,
   dir: string,

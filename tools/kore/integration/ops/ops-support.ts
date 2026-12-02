@@ -1,5 +1,3 @@
-// Fakes and fixtures shared by the ops integration specs. A support file is not
-// a spec, so vitest.integration.config.ts matches only `*.spec.ts` (ADR 0098).
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -38,7 +36,6 @@ export const XRD = (
   },
 });
 
-/** The three repository files an upgrade check reads, as JSON text. */
 export function snapshotFiles(snapshot: Snapshot): Record<string, string> {
   const names = Object.keys(snapshot.components);
   return {
@@ -73,11 +70,6 @@ export const previous: Snapshot = {
   owns: { crossplane: ["a.crossplane.io"] },
 };
 
-/**
- * A fake CLI: `git show` serves the snapshot at each release tag, `git tag`
- * lists the tags, `helm template` echoes its version and `yq` renders the CRD
- * the test chooses for that version (JSON passes through unchanged).
- */
 export class FakeCli implements Runner {
   calls: { command: string; args: readonly string[] }[] = [];
   constructor(
@@ -118,7 +110,6 @@ export class FakeCli implements Runner {
   }
 }
 
-/** Temporary working trees, removed after each test of the calling spec. */
 export function useWorkingTrees(): {
   write: (files: Record<string, string>) => Promise<string>;
 } {

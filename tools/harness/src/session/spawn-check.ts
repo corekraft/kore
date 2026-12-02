@@ -7,39 +7,29 @@ import { parseTimeout } from "./wait.js";
 
 const REQUIRED = ["role", "name"] as const;
 
-/** Flags a role's agent definition can supply when the caller omits them. */
 const TIER = ["model", "effort"] as const;
 
-/** The roles whose ledger events must carry an idea; a reader's idea is optional. */
 const IDEA_ROLES: readonly string[] = ["writer", "judge", "principles-review"];
 
-/** A --no-idea reason the ledger keeps: 1 to 100 characters with no control characters. */
 const REASON = /^[^\p{Cc}]{1,100}$/u;
 
 export type Values = Record<
   (typeof REQUIRED)[number] | "brief" | (typeof TIER)[number],
   string
 >;
-/** A request checked for everything but its caller: the values it runs with and the ledger marks. */
 export type Requested =
   | {
       values: Values;
       timeoutMs: number;
-      /** The idea the session works, as the ledger keys it (`#338`). */
       idea?: string;
-      /** Where the tier came from, for the ledger's launch event. */
       tier: TierOrigin;
-      /** The stage derived from the role, for the ledger's launch event. */
       stage?: string;
-      /** Set when the spawn names no idea: no reason for a required role (which warns), or the --no-idea reason. */
       unstamped?: { reason?: string };
     }
   | { error: string; code: number };
 
-/** A refusal: the message and the exit code it gets. */
 type Refusal = { error: string; code: number };
 
-/** The worktree flags' refusal: --branch needs --worktree, and a writer has its own so concurrent writers cannot collide. */
 function worktreeError(
   role: string,
   options: Record<string, string | boolean | undefined>,
@@ -52,7 +42,6 @@ function worktreeError(
     : undefined;
 }
 
-/** `338` or `#338` as `#338`; an error message for anything else; undefined when not given. */
 function ideaOf(
   given: string | boolean | undefined,
 ): string | { error: string } | undefined {
@@ -67,7 +56,6 @@ function ideaOf(
     : `#${n[1]}`;
 }
 
-/** The refusal for a --no-idea that comes with --idea, or whose reason the ledger would drop. */
 function noIdeaError(options: CommandContext["options"]): string | undefined {
   const reason = options["no-idea"];
   if (reason === undefined) {
@@ -81,7 +69,6 @@ function noIdeaError(options: CommandContext["options"]): string | undefined {
     : "Invalid --no-idea. Use 1 to 100 characters with no control characters.";
 }
 
-/** The first refusal among the brief, the worktree flags and the idea, before anything is resolved. */
 function inputError(
   given: { role: string },
   options: CommandContext["options"],
@@ -95,7 +82,6 @@ function inputError(
   );
 }
 
-/** The unstamped mark for a spawn that names no idea: a required role with no reason warns; a --no-idea reason is recorded for any role. */
 function unstampedOf(
   role: string,
   options: CommandContext["options"],
@@ -152,7 +138,6 @@ async function briefOf(
     : usage("Missing --brief or --brief-file.");
 }
 
-/** Everything a request can be refused for, except its caller: usage, names, the brief, the timeout and the tier. */
 export async function checkRequest({
   deps,
   options,
@@ -183,7 +168,6 @@ export async function checkRequest({
   if ("error" in launch) {
     return usage(launch.error);
   }
-  // inputError has already refused a malformed idea.
   const idea = ideaOf(options.idea) as string | undefined;
   const stage = launchStage(
     given.role,

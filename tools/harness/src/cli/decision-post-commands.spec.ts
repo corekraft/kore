@@ -9,9 +9,6 @@ import { contextWith, fakeLedger } from "./command-support.js";
 import { postCommands } from "./decision-post-commands.js";
 import { openLedger } from "./ledger-commands.js";
 
-// The command is the unit: postBrief is mocked, so each test asserts what the command hands it
-// (its ports and the stdin body), what the ports do with gh and the ledger, and the exit codes.
-
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   postBrief: vi.fn(),
@@ -39,7 +36,6 @@ const FILED = {
   label: "shape:decision",
 };
 
-/** A runner whose gh calls succeed with the issue URL, unless a reply is given. */
 function runnerReplying(
   reply: { code: number; stdout: string; stderr: string } = {
     code: 0,
@@ -83,7 +79,6 @@ function context(
   };
 }
 
-/** The ports the command handed to postBrief. */
 function portsOf(): BriefPorts {
   const call = vi.mocked(postBrief).mock.calls[0];
   if (call === undefined) {

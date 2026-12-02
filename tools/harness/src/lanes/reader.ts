@@ -1,9 +1,3 @@
-// `lanes sync`'s reader: reads GitHub (issues, PRs and each open issue's
-// blocked-by edges) and the named bd database (items and their blocks edges)
-// through the injected runner, and returns the planner's input. Every read is checked. A failed or
-// unreadable read stops the sync, because an empty read would make it create
-// items bd already has, or close the wrong ones.
-
 import type { Runner, RunResult } from "../runtime/index.js";
 import { LanesError } from "./lanes-error.js";
 import type { BdItem, LanesSyncInput, PlanIssue, PlanPr } from "./plan.js";
@@ -18,12 +12,9 @@ import {
   type Row,
 } from "./reader-rows.js";
 
-/** Every row of every read: the lists are read whole, not in pages. */
 const LIMIT = "5000";
-/** How many blocked-by reads run at once. */
 const BLOCKER_READS = 8;
 
-/** Runs one gh read in the checkout's root; a non-zero exit is a LanesError naming the call and its fix. */
 async function read(
   runner: Runner,
   root: string,
@@ -38,7 +29,6 @@ async function read(
   return done.stdout;
 }
 
-/** Runs one bd read against the named database, never one bd finds itself; a non-zero exit names the database and the fix. */
 async function readBdOf(
   runner: Runner,
   root: string,
@@ -57,7 +47,6 @@ async function readBdOf(
   return done.stdout;
 }
 
-/** The `nameWithOwner` of gh's repo view, or undefined when the output is not that object. */
 function nameWithOwnerOf(output: string): unknown {
   try {
     const value: unknown = JSON.parse(output);
@@ -87,7 +76,6 @@ async function repoOf(runner: Runner, root: string): Promise<string> {
   return name;
 }
 
-/** The blockers of one open issue, with each one's state: GitHub's native blocked-by edges. */
 async function blockersOf(
   runner: Runner,
   root: string,
@@ -107,7 +95,6 @@ async function blockersOf(
   }));
 }
 
-/** The blockers of every open issue, a few reads in flight at a time: a few hundred issues would take minutes one by one. */
 async function blockersOfOpen(
   runner: Runner,
   root: string,
@@ -125,7 +112,6 @@ async function blockersOfOpen(
   return found;
 }
 
-/** Every issue, open and closed: the open ones build the graph, the closed ones close bd items. */
 async function readIssues(
   runner: Runner,
   root: string,
@@ -206,7 +192,6 @@ function idOf(row: Row, database: string): string {
   return id;
 }
 
-/** The blocks edges by the item that depends on them; other edge types do not count. */
 function blocksEdgesOf(edges: readonly Row[]): Map<string, string[]> {
   const byItem = new Map<string, string[]>();
   for (const edge of edges) {
@@ -242,7 +227,6 @@ async function readBd(
     ]),
     "bd list",
   );
-  // Each item carries its own edges as `dependencies`. `bd dep list` is not used: with one id it returns items, not edges.
   const dependsOn = blocksEdgesOf(
     rows.flatMap((row) => rowsIn(row["dependencies"])),
   );
@@ -262,13 +246,11 @@ async function readBd(
   });
 }
 
-/** Reads GitHub and the named bd database for `lanes sync`: the planner's input, or a LanesError naming the read that failed. */
 export async function readLanesInput(
   runner: Runner,
   root: string,
   database: string,
 ): Promise<LanesSyncInput> {
-  // bd first: it is local, so a missing database fails before any GitHub read.
   const bd = await readBd(runner, root, database);
   const repo = await repoOf(runner, root);
   const issues = await readIssues(runner, root, repo);

@@ -1,10 +1,7 @@
-// The guard's worktree root: the git top level of where the session launched, never the shell's directory. The runner is a fake.
-
 import { describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
 import { launchRoot } from "./guard-launch-root.js";
 
-/** The one assertion: a fake's parts as the deps the unit reads. */
 const asDeps = (parts: object) => parts as Pick<CliDeps, "env" | "runner">;
 
 function deps(
@@ -15,7 +12,6 @@ function deps(
   return { run, deps: asDeps({ env, runner: { run } }) };
 }
 
-/** The directories git was asked from, for the top-level lookup only. */
 const askedFrom = (run: ReturnType<typeof deps>["run"]) =>
   run.mock.calls.map(([command, args, options]: unknown[]) => {
     expect([command, args]).toEqual(["git", ["rev-parse", "--show-toplevel"]]);

@@ -22,7 +22,6 @@ function parseNumber(flag: string, value: string): string {
   return value.padStart(4, "0");
 }
 
-/** Frontmatter line index of `key`, searching only between the opening and closing `---`. */
 function frontmatterLine(lines: string[], key: string): number {
   if (lines[0] !== "---") {
     return -1;
@@ -35,11 +34,9 @@ function frontmatterLine(lines: string[], key: string): number {
 interface LoadedAdr {
   path: string;
   lines: string[];
-  /** Index into `lines` of the frontmatter `status:` line. */
   statusLine: number;
 }
 
-/** Marks one ADR superseded by another through the injected filesystem. */
 export class Supersession {
   constructor(
     private readonly fs: FileSystem,
@@ -127,7 +124,6 @@ export class Supersession {
     return { path, lines, statusLine };
   }
 
-  /** The repository path of the one ADR with the number, in the folder its classification gives, found through the lookup. */
   private async locate(number: string, replacement: boolean): Promise<string> {
     try {
       return await adrPathByNumber(this.fs, this.root, number);

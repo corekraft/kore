@@ -1,16 +1,5 @@
-// The capacity verdict on suborg quotas: the one pure function that judges a sum of quotas
-// against an environment's declared budget (ADR 0152, ADR 0165). kore validate calls it with
-// the suborg quotas. The worst-case render (#1525) and the platform's own pod requests (#1596)
-// import it too and never write a second copy: #1596 supplies `platform`, and the
-// subtraction happens here.
-// The allowance is a necessary condition: a sum over it cannot fit, whatever else runs. A sum
-// under it fits this bound only, so until the platform's requests are subtracted the verdict
-// says so (platformSubtracted false) and never reads as a full fit.
-// ADR: 0152
-
 import type { NodeBudget } from "./node-capacity.js";
 
-/** A CPU and memory amount: cpu in millicores, memory in mebibytes. */
 export interface Amount {
   cpuMillis: number;
   memoryMiB: number;
@@ -18,31 +7,21 @@ export interface Amount {
 
 export type Dimension = "cpu" | "memory";
 
-/** One dimension the sum is over its allowance: what is requested and what may be committed. */
 export interface OverDimension {
   dimension: Dimension;
   requested: number;
   allowed: number;
 }
 
-/**
- * The platform's own pod requests, summed from its rendered releases (#1596), and the inputs
- * the sum could not read: a pod with no request, or a request it cannot read. Any missing input
- * leaves the budget unjudged; the sum is never taken on a guess.
- */
 export interface PlatformRequests {
   requests: Amount;
   missing: readonly string[];
 }
 
 export interface CapacityFitInput {
-  /** The quotas to sum: the suborgs' quotas, or any other amounts a caller commits. */
   quotas: readonly Amount[];
-  /** The environment's node budget. Unjudged, it names the inputs that are missing and gives no verdict. */
   budget: NodeBudget;
-  /** The share of the budget that may be committed, from 0 to 1 (ADR 0152). */
   committedFraction: number;
-  /** The platform's pod requests, subtracted from allocatable before the share is taken (#1596); unset means not yet subtracted. */
   platform?: PlatformRequests | undefined;
 }
 
@@ -51,12 +30,6 @@ export type CapacityFit =
   | { status: "over"; over: OverDimension[]; platformSubtracted: boolean }
   | { status: "fits"; platformSubtracted: boolean; headroom: Amount };
 
-/**
- * The most a dimension may commit: what is left of its allocatable amount on every node once the
- * platform's requests are taken out, times the committed share, rounded down. The float product
- * is rounded to six places first, so a bound that is exact in decimal (0.29 of 1000 is 290) is
- * not lost to floating-point error. Platform requests larger than allocatable leave nothing.
- */
 function allowance(
   allocatable: number,
   nodes: number,
@@ -67,12 +40,6 @@ function allowance(
   return Math.floor(Number((remaining * fraction).toFixed(6)));
 }
 
-/**
- * Judges the sum of the quotas against the committed share of the environment's node budget,
- * after the platform's requests come out of allocatable. Unjudged when a reserve is missing or
- * the platform's sum could not be read; over naming each dimension past its share; otherwise
- * fits, with what is left.
- */
 export function capacityFit(input: CapacityFitInput): CapacityFit {
   const { quotas, budget, committedFraction, platform } = input;
   const missing = [

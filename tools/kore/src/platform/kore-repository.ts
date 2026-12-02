@@ -1,9 +1,6 @@
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0043 (the handover values)
-
-/** Runs git in the repository and returns its trimmed output. */
 export async function git(
   repository: Repository,
   runner: Runner,
@@ -16,11 +13,6 @@ export async function git(
   return stdout.trim();
 }
 
-/**
- * The Kore repository's https URL, read from its git origin. Every command that
- * composes a value from it reads it here, so a read-only render and an install see
- * the same URL. `needed` completes the refusal: "which <needed>; set origin to ..."
- */
 export async function koreRepositoryURL(
   repository: Repository,
   runner: Runner,

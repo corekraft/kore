@@ -1,12 +1,9 @@
-// ADR: 0097 (versions are never reused)
-/** A semantic version plus a commit SHA, such as 1.2.3+abc1234. Shared with the contract trailers. */
 export const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\+[0-9a-f]{7,40}$/;
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 
 export interface CandidateInput {
   version: string;
   digest: string;
-  /** Versions already published, with the digest each one was published for. */
   published?: Record<string, string> | undefined;
 }
 
@@ -15,11 +12,6 @@ export interface CandidateResult {
   warnings: string[];
 }
 
-/**
- * Checks the candidate's identity: its version is semver plus a commit SHA, its digest is a
- * sha256, and a published version is never reused for a different digest. A rerun for the
- * same digest is accepted. Without a published list the reuse check cannot run, so it warns.
- */
 export function checkCandidate(input: CandidateInput): CandidateResult {
   const failures: string[] = [];
   if (!VERSION.test(input.version)) {

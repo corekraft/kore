@@ -40,10 +40,6 @@ const EVIDENCE: Status = {
   created_at: "2026-11-29T10:00:00Z",
 };
 
-/**
- * A fake gh: the PR's commits, oldest first, and each commit's statuses, newest first. A commit
- * with no entry carries no statuses.
- */
 function github(
   statuses: Record<string, Status[]>,
   commits: string[] = [OLDER, HEAD],

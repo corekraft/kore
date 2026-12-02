@@ -25,8 +25,6 @@ import { escapeRegExp, localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0043
-
 const run = promisify(execFile);
 const applications = async () =>
   (await render()).filter((doc) => /^kind: Application$/m.test(doc));

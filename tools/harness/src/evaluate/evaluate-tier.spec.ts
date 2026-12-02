@@ -1,4 +1,3 @@
-// evaluateIdea for a model-tier idea (#218): cost and judge send-backs are judged together.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IdeaRecord } from "../idea/index.js";
 import type { Concluded } from "../outcome/index.js";

@@ -1,8 +1,5 @@
 import type { CommandHelp } from "../runtime/index.js";
 
-// ADR: 0150
-
-/** The help record for `platform rollout-record`. */
 export const recordHelp: CommandHelp = {
   purpose:
     "Records that a release was rolled out to an environment: one platform.rolled-out ledger event naming the environment, the release tag, the sha256 of the release chart lock and image lock, and each chart's name, version and entry digest from the chart lock. It refuses, and writes nothing, unless every authorizedSigner of both locks is release.yaml at refs/tags/<tag>, so a main lock is never recorded as a rollout.",
@@ -54,7 +51,6 @@ export const recordHelp: CommandHelp = {
   seeAlso: ["platform rollout-drift"],
 };
 
-/** The help record for `platform rollout-drift`. */
 export const driftHelp: CommandHelp = {
   purpose:
     "Compares the last platform.rolled-out event recorded for an environment with the cluster's installed charts, read from `kore platform status --environment <env> --json`, and names each chart whose installed name or version differs. It says plainly when no rollout is recorded, and when no recorded chart has a Helm release row to compare with, instead of reporting no drift.",

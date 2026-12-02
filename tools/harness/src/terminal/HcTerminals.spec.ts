@@ -20,13 +20,9 @@ import {
   scripted,
 } from "./hc-terminals-support.js";
 
-// Doubles for the units this one composes (ADR 0098). Each has its own spec:
-// the version check, the argv refusals and the error mapping. This spec checks
-// what the adapter does with them.
 vi.mock("./hc-version.js", () => ({
   checkHcVersion: vi.fn(async () => undefined),
 }));
-// Each shape check passes unless a test makes it refuse (its own spec covers the shapes).
 vi.mock("./hc-shapes.js", () => ({
   isHcList: vi.fn(() => true),
   isHcRead: vi.fn(() => true),
@@ -56,10 +52,8 @@ vi.mock("./port.js", () => ({
   })),
 }));
 
-/** A line stream no test in this file reads, for the calls that never follow events. */
 const unused = { lines: vi.fn() };
 
-/** The adapter over a runner, with the environment given and the line stream no test here reads. */
 function hc(
   runner: Runner,
   env: Record<string, string | undefined> = {},
@@ -67,7 +61,6 @@ function hc(
   return new HcTerminals({ runner, env, lines: unused });
 }
 
-/** The argv of each call the Runner made, without the program name. */
 const argvs = (runner: { run: Mock }) =>
   runner.run.mock.calls.map((call) => call[1] as string[]);
 

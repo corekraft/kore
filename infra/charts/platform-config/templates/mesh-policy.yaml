@@ -8,8 +8,6 @@ kind: AuthorizationPolicy
 metadata: {name: default-deny, namespace: kore-system}
 spec: {}
 ---
-# The Gateway is the intentional public entry point; keep the rest of
-# kore-system denied by default while allowing HTTPS traffic to this Gateway.
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: {name: gateway-allow-https, namespace: kore-system}
@@ -24,15 +22,8 @@ spec:
             ports: [{{ .Values.gateway.port | quote }}{{ if include "platform-config.databaseRoutes" . }}, {{ .Values.gateway.database.port | quote }}{{ end }}]
 {{- if include "platform-config.agentgatewayEnrolled" . }}
 ---
-# The gateway pod is enrolled in the ambient mesh (ADR 0081), so kore-system's
-# STRICT default would reject the load balancer's plaintext connection to it.
 {{- if include "platform-config.databaseRoutes" . }}
-# Only the gateway's listener port and, behind database-routes, the database
-# listener's port are permissive, the same exposure the Istio gateway has; every
-# other port and workload stays STRICT.
 {{- else }}
-# Only the gateway's listener port is permissive, the same exposure the Istio
-# gateway has; every other port and workload stays STRICT.
 {{- end }}
 apiVersion: security.istio.io/v1
 kind: PeerAuthentication

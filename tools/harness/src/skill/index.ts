@@ -26,7 +26,6 @@ async function skillReport(fs: FileSystem, root: string) {
 const isFailing = (report: AuditReport) =>
   report.summary["over-budget"] + report.summary.invalid > 0;
 
-/** The text `skill audit` prints and whether it fails, for a caller that reports it beside its own output. */
 export async function skillAudit(
   fs: FileSystem,
   root: string,

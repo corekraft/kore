@@ -1,6 +1,3 @@
-// The factory roles' corpus is data (idea 0090): the spec keeps it from losing a role or the advisor's
-// kept commands silently. The cases run through the hook in integration/hook/guard-corpus.spec.ts.
-
 import { describe, expect, it } from "vitest";
 import { FACTORY_ORDINARY } from "./guard-corpus-factory.js";
 

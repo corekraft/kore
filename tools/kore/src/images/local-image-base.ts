@@ -1,17 +1,12 @@
 import { CommandError, type Runner } from "../runtime/index.js";
 
-// Docs: AGENTS.md "Pin everything."
-
 export interface BuildInputs {
-  /** Each base image as `name@digest`. */
   bases: string[];
-  /** The platform the docker daemon builds for, as `os/arch`. */
   platform: string;
 }
 
 const digestPattern = /^sha256:[0-9a-f]{64}$/;
 
-/** Registry commands fail for the network or the tool; a bug is not one of them. */
 async function answer(
   runner: Runner,
   args: string[],
@@ -38,7 +33,7 @@ function basesOf(dockerfile: string): string[] | undefined {
     }
     const reference = from[1]!;
     if (reference.includes("$")) {
-      return undefined; // a build argument decides it, which is not known here
+      return undefined;
     }
     if (reference.toLowerCase() !== "scratch" && !stages.has(reference)) {
       bases.push(reference);
@@ -50,10 +45,6 @@ function basesOf(dockerfile: string): string[] | undefined {
   return bases;
 }
 
-/**
- * Resolves what the Dockerfile builds from. Returns undefined whenever any
- * of it is unknown, and the caller then builds rather than reuses an image.
- */
 export async function resolveBuildInputs(
   runner: Runner,
   dockerfile: string,

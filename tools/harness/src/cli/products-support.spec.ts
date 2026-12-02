@@ -7,7 +7,6 @@ vi.mock("../products/index.js", () => ({
   ProductsError: class extends Error {},
 }));
 
-/** A command context over a fake harness, with the given options and output mode. */
 function contextWith(options: Record<string, string | boolean>, json = false) {
   const h = testHarness({});
   return { h, context: { deps: h.deps, json, options } };

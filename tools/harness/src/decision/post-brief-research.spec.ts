@@ -10,10 +10,6 @@ import { DecisionError } from "./decision.js";
 import { renderBrief } from "./markers.js";
 import { BRIEF_LABEL, postBrief, type BriefPorts } from "./post-brief.js";
 
-// postBrief is the unit with decision-research-first on (#2471): only a researcher session posts a brief. Every module it
-// imports that has behaviour is mocked, so each test asserts what postBrief does with their results (ADR 0098). Only
-// constants and the DecisionError class are real.
-
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   carriesApproval: vi.fn(),

@@ -5,7 +5,6 @@ import { contextWith } from "./command-support.js";
 import { proofSlotsRun } from "./proof-slots-command.js";
 import { gatherSlots } from "./proof-slots-gather.js";
 
-// Factory mocks: the gather reads GitHub and the planner is a unit of its own, so this spec runs only the command.
 vi.mock("./proof-slots-gather.js", () => ({ gatherSlots: vi.fn() }));
 vi.mock("../proof/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../proof/index.js")>()),

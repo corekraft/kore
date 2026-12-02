@@ -15,7 +15,6 @@ import { prWaitLines } from "./flow-constraint-pr-wait-text.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
 import { openLedger } from "./ledger-commands.js";
 
-// The command reads the ledger, the idea records, the flags and GitHub, and prints what constraintOf returns: those are stubbed, so these specs test only the printing and the flags.
 vi.mock("./ledger-commands.js");
 vi.mock("./flow-constraint-proofs.js");
 vi.mock("./flow-constraint-limit-reads.js", () => ({

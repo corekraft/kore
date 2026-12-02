@@ -1,8 +1,5 @@
 import { request } from "node:https";
 
-// ADR: 0140
-
-/** One HTTPS request the OTLP poster makes, verified against the local CA. */
 export interface OtlpRequest {
   url: string;
   ca: string;
@@ -16,20 +13,16 @@ export interface OtlpResponse {
   body: string;
 }
 
-/** Sends one request; the default verifies the server against the CA and never skips verification. */
 export type OtlpTransport = (request: OtlpRequest) => Promise<OtlpResponse>;
 
 export interface OtlpNameOptions {
-  /** The OTLP name's base URL, https://otlp.<organizationId>.<domain>. */
   url: string;
-  /** The local CA's public certificate (PEM), the trust the Gateway's certificate chains to. */
   ca: string;
   signal: "traces" | "logs" | "metrics";
   payload: object;
   transport?: OtlpTransport;
 }
 
-/** The default transport: node:https with the CA, so certificate verification is never disabled. */
 function httpsTransport(req: OtlpRequest): Promise<OtlpResponse> {
   return new Promise((resolve, reject) => {
     const outgoing = request(
@@ -64,11 +57,6 @@ function httpsTransport(req: OtlpRequest): Promise<OtlpResponse> {
   });
 }
 
-/**
- * POSTs one OTLP/HTTP JSON payload to the OTLP name through the shared Gateway
- * (ADR 0140). A connection that fails names the route to check, and a non-2xx
- * answer names its status and body, so a failure never reads as a timeout.
- */
 export async function postOtlpToName(options: OtlpNameOptions): Promise<void> {
   const { url, ca, signal, payload, transport = httpsTransport } = options;
   let response: OtlpResponse;

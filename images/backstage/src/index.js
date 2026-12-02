@@ -1,8 +1,3 @@
-// The platform Backstage backend (plan 15 step 6). Sign-in is Keycloak OIDC
-// only, resolved from the token's groups (src/signin.js); no other sign-in
-// module is installed. Authorization is group-based (src/policy.js). The
-// catalog is built from the Organization and Service objects (src/provider.js).
-// Behaviour is chosen by the app-config the chart mounts.
 import { readFile } from "node:fs/promises";
 import { createBackend } from "@backstage/backend-defaults";
 import { createBackendModule } from "@backstage/backend-plugin-api";

@@ -257,7 +257,6 @@ test("the k3d load balancer and unrelated processes are not a tunnel", () => {
         { pid: 1, command: "docker-proxy -proto tcp -host-port 8443" },
         { pid: 2, command: "ssh -L 5432:db:5432 bastion" },
         { pid: 3, command: "/usr/bin/vim tunnel-notes.txt" },
-        // Only the local bind port counts; 8443 here is the remote port.
         { pid: 4, command: "ssh -L 9000:host:8443 bastion" },
         { pid: 5, command: "ssh -L 127.0.0.1:9001:host:8443 bastion" },
         { pid: 6, command: "ssh -L9002:host:8443 bastion" },

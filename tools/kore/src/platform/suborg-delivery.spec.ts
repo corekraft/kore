@@ -1,13 +1,8 @@
-// ADR: 0165
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
 import { koreRepositoryURL } from "./kore-repository.js";
 import { composeSuborgDelivery } from "./suborg-delivery.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
-
-// Issue 1553: with suborg-delivery-project on, every command that renders or installs the
-// platform takes the Kore repository URL from the git origin, so the chart is never handed a
-// repository whose URL was not composed. Off, nothing is read.
 
 vi.mock("../config/index.js", () => ({
   featureEnabled: vi.fn(),

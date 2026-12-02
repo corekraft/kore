@@ -19,9 +19,6 @@ import { graphCheckCommand } from "./plan-graph-check.js";
 import { QueueError } from "./queue-error.js";
 import { repoName } from "./queue-gh.js";
 
-// The graph reader, graph builder, rules, decision parser, draft reader and repository lookup are
-// each another unit's (ADR 0098): this spec fixes what each returns and checks what the command
-// passes to it. The real rules run in integration/cli/plan-graph-check.spec.ts.
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   buildWorkGraph: vi.fn(),

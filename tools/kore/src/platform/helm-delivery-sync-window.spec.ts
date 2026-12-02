@@ -1,4 +1,3 @@
-// ADR: 0153 (the sync window)
 import { beforeEach, expect, test, vi } from "vitest";
 import type { ChartDeliveryValues } from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";

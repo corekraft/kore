@@ -1,4 +1,3 @@
-// ADR: 0075
 import { beforeEach, expect, test, vi } from "vitest";
 import { isLocalProvider } from "../config/index.js";
 import { activeTokenConsumers } from "../security/index.js";
@@ -33,11 +32,9 @@ const externalConsumer = {
   document: "cloudflare-external-dns.enc.yaml",
 };
 
-// A documentation digest (64 hex characters), never a real checksum.
 const digest = "0123456789abcdef".repeat(4);
 const marker = "0123456789abcdef";
 
-// The annotation alone: the read never asks for the Secret's data.
 const readChecksum = [
   "--context",
   "kore-vps",
@@ -49,7 +46,6 @@ const readChecksum = [
   "jsonpath={.metadata.annotations.platform\\.kore\\.dev/document-sha256}",
 ];
 
-/** A runner that answers the one kubectl read it is given with the reply, or throws it. */
 function runnerReplying(reply: string | Error) {
   return fakeRunner(() => {
     if (reply instanceof Error) {

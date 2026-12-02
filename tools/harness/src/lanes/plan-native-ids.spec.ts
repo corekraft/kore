@@ -2,10 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { planSync, type BdItem, type PlanIssue, type PlanPr } from "./plan.js";
 import { stubPlacement } from "./plan-support.js";
 
-// The planner's bd-native ids: an id bd made itself, such as `kore-m7eh`, not
-// `kore-<N>` or `kore-pr<N>`. The planner never writes one and never stops on
-// one, so the numeric items' writes come out as if it were not there.
-
 vi.mock("./placement.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./placement.js")>()),
   laneOf: vi.fn(),

@@ -3,8 +3,6 @@ import type { LedgerEvent } from "../ledger/index.js";
 import { minOf } from "./fold.js";
 import { slotWaits } from "./slot-wait.js";
 
-// A plain counting stub for the event time, not a spy, so a case can count the stamps read.
-// An event's stamp is its time in milliseconds.
 const clock = vi.hoisted(() => ({ calls: 0 }));
 vi.mock("./github-waits.js", () => ({
   time: (e: { occurredAt: string }) => {
@@ -17,10 +15,8 @@ beforeEach(() => {
   clock.calls = 0;
 });
 
-/** The as-of time in milliseconds; every span that is still open runs to it. */
 const ASOF = new Date(900_000);
 
-/** An issue.ready event for issue 7 at a time, named by its readiness id. */
 function ready(
   ms: number,
   id = `github:issue.ready:7:${ms}`,
@@ -37,7 +33,6 @@ function ready(
   };
 }
 
-/** A session.launch event at a time that names an idea, as a spawn with --idea records it. */
 function launch(
   ms: number,
   idea: string | undefined,
@@ -56,7 +51,6 @@ function launch(
   };
 }
 
-// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
 const fold = vi.hoisted(() => ({
   least: (values: Iterable<number>) => {
     let m = Infinity;

@@ -1,20 +1,11 @@
-// Placement helpers for `lanes sync`: which lane an item joins, its priority,
-// and the text bd carries. Pure: no process, gh or
-// bd call. Plan 18 Step 3 (infra/plans/18-product-lanes.md), ported from the
-// reference script ~/lanes/bd-sync.py, with its spec-to-lane map removed: an
-// item is placed by its labels only.
-
 export const REPO = "corekraft/kore";
 
-/** A PR carrying this label is release work, the owner's, and never placed. */
 export const SKIP_PR_LABEL = "autorelease: pending";
 
-/** The factory lane: the tickets and PR the factory order names (owner, 2026-11-28). */
 export const FACTORY_ISSUES: ReadonlySet<number> = new Set([
   1988, 1989, 2019, 2020, 2021, 2022, 2023,
 ]);
 export const FACTORY_PRS: ReadonlySet<number> = new Set([1983]);
-/** The factory order, as bd ids: each item waits on these. */
 export const FACTORY_DEPS: Readonly<Record<number, readonly string[]>> = {
   1988: ["kore-pr1983"],
   1989: ["kore-pr1983"],
@@ -27,15 +18,9 @@ export const FACTORY_DEPS: Readonly<Record<number, readonly string[]>> = {
 
 const OWNER_LABELS = ["ready-for-human", "needs-info"];
 
-/** The first label, in sorted order, with the prefix; the sort keeps the choice stable. */
 const firstWithPrefix = (labels: readonly string[], prefix: string) =>
   [...labels].sort().find((label) => label.startsWith(prefix));
 
-/**
- * The lane an item joins, by its labels: a `product-<name>` label wins, then a
- * `plan18-<topic>` label, then the factory set. Undefined leaves it unplaced.
- * The lane is the label's full name (`product-backup`, `plan18-graph`).
- */
 export function laneOf(
   number: number,
   labels: readonly string[],
@@ -54,10 +39,6 @@ export function laneOf(
 export const isOwnerGated = (labels: readonly string[]): boolean =>
   labels.some((label) => OWNER_LABELS.includes(label));
 
-/**
- * P0 for a PR, P1 for an owner-gated ticket, P2 for any other ticket. Plan 18
- * computes expedite on read, so bd never carries a graph-derived class.
- */
 export function priorityOf(item: { pr: boolean; owner: boolean }): 0 | 1 | 2 {
   if (item.pr) {
     return 0;
@@ -65,14 +46,12 @@ export function priorityOf(item: { pr: boolean; owner: boolean }): 0 | 1 | 2 {
   return item.owner ? 1 : 2;
 }
 
-/** The issue number of every `Refs`, `Closes` or `Fixes` reference in a PR body, in order. */
 export function prRefs(body: string): number[] {
   return [...body.matchAll(/(?:Refs|Closes|Fixes) #(\d+)/g)].map((match) =>
     Number(match[1]),
   );
 }
 
-/** The description bd carries for an issue; an owner-gated one names the owner step. */
 export function issueDescription(number: number, owner: boolean): string {
   const base =
     `GitHub issue https://github.com/${REPO}/issues/${number}. Read it and every comment before work; ` +
@@ -95,7 +74,6 @@ const NEXT_STEP: Readonly<Record<string, string>> = {
 const DEFAULT_STEP =
   "review run, judge precheck, judge pane approves, coordinator runs judge merge";
 
-/** The description bd carries for a PR, naming the next step its merge state allows. */
 export function prDescription(number: number, mergeState: string): string {
   const step = NEXT_STEP[mergeState] ?? DEFAULT_STEP;
   return (

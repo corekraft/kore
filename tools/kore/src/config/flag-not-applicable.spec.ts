@@ -1,4 +1,3 @@
-// ADR: 0148
 import { expect, test } from "vitest";
 import {
   fakeEnvironment,
@@ -12,7 +11,6 @@ import {
 } from "./flag-manifest.js";
 import type { FlagManifest, Repository } from "./types.js";
 
-/** A repository of the given environment whose overlay turns on the given flags. */
 function repositoryOf(
   environment: Parameters<typeof fakeEnvironment>[0],
   flags: FlagManifest,

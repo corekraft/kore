@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kind, LedgerEvent } from "../ledger/index.js";
 import { ownerDecisionWaits } from "./owner-decision-wait.js";
 
-// A plain counting stub for the event time, not a spy: a spy records each call, and the 600k case
-// reads 600k stamps. An event's stamp is its time in milliseconds.
 const clock = vi.hoisted(() => ({ calls: 0 }));
 vi.mock("./github-waits.js", () => ({
   time: (e: { occurredAt: string }) => {
@@ -16,13 +14,11 @@ beforeEach(() => {
   clock.calls = 0;
 });
 
-/** The window is [0, 1000000) milliseconds; the as-of time is 900000. */
 const WINDOW: [number, number] = [0, 1_000_000];
 const ASOF = new Date(900_000);
 const OPEN_WINDOW: [number, number] = [-Infinity, Infinity];
 const OWNER = "needs-info";
 
-/** An issue event at a time in milliseconds, with an optional label and issue number. */
 function issue(
   ms: number,
   kind: Kind,
@@ -46,8 +42,6 @@ afterEach(() => {
 });
 
 describe("ownerDecisionWaits over 30k events on one issue", () => {
-  // Copying an issue's list on each append is quadratic: 30k appends take about 5 s, so
-  // this fails at its 2000 ms timeout there, and takes a few milliseconds appending in place.
   it("reads all 30k events of one issue into its one span, reading each stamp once and without copying the issue's list", () => {
     const added = issue(1, "issue.labelled");
     const events = Array<LedgerEvent>(30_000).fill(added);

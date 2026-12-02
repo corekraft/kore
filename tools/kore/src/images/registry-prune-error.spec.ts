@@ -1,8 +1,6 @@
 import { expect, test } from "vitest";
 import { RegistryPruneError } from "./registry-prune-error.js";
 
-// ADR: 0094
-
 test("a registry prune error is an Error that carries its message, so a caller can tell it from a bug and still report it", () => {
   const error = new RegistryPruneError("registry answered 405");
   expect(error).toBeInstanceOf(Error);

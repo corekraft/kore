@@ -5,7 +5,6 @@ import { flags, renderCases } from "./commands-infra-support.js";
 import { print } from "./output.js";
 import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
 
-// Moved from commands-infra.spec.ts, which is at its line limit (ADR 0098).
 vi.mock("../platform/index.js");
 vi.mock("./flags.js");
 vi.mock("./output.js");

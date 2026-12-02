@@ -1,12 +1,3 @@
-// SessionStart hook. After compaction it restates the AGENTS.md rules and the
-// active plans' open items, since compaction may drop them. On a fresh session
-// or /clear it prints a short brief: where each active plan stands, its Next:
-// line and upcoming steps, the last operation per environment, and whether a
-// retrospective is due. A writer, judge, reader or principles-review session
-// gets no plan lines (idea 0014). The plans are read by the shared plan parser,
-// so the brief, `plan active` and the handoff cannot disagree.
-// Docs: infra/plans/4-knowledge.md#step-4-upward-context
-
 import { FlagError } from "../flag/index.js";
 import {
   activePlans,
@@ -21,38 +12,19 @@ import { lastRetrospective, MarkerError, PLANS_DIR } from "./retro-scan.js";
 
 const RETRO_AFTER_SESSIONS = 5;
 
-/**
- * The line the main session gets while pane-result-summary is on: where a
- * finished session's summary is read instead of its terminal (ADR 0123).
- */
 export const RESULT_SUMMARY_LINE =
   "A finished session's result summary is read with `harness session wait <name>`, not a read of its terminal; see `harness session wait --help` for how to print it.";
 
-/**
- * The line the main session gets while main-session-wait is on: one background
- * `harness wait` over pull requests and sessions, in place of sleep, until and seq
- * loops (ADR 0123).
- */
 export const MAIN_SESSION_WAIT_LINE =
   "Wait for CI or a session's result with `harness harness wait` in the background, not with sleep, until or seq loops: it returns when the first settles; see `harness harness wait --help` for its flags.";
 
-/**
- * The line the main session gets while signed-main-sends is on: `session send`
- * in place of a raw hc send (ADR 0123).
- */
 export const SIGNED_SEND_LINE =
   "Message a session with `harness session send <name>`, not a raw hc send: it confirms delivery and records the event; see `harness session send --help` for its flags.";
 
-/**
- * The roles that get no plan session brief: their orchestrator-only steps are
- * not theirs (idea 0014). Every other agent type, and a missing one, gets it,
- * the factory orchestrator included, whose steps they are (idea 0090).
- */
 const NO_PLAN_BRIEF = new Set<string>(
   GUARD_ROLES.filter((role) => role !== "orchestrator"),
 );
 
-/** One line of an operation journal; only the fields the brief reads. */
 export interface JournalEntry {
   kind?: unknown;
   op?: unknown;
@@ -62,32 +34,25 @@ export interface JournalEntry {
   error?: unknown;
 }
 
-/** What the brief reads, so a spec can supply it without a repository. */
 export interface ContextDeps {
   readAgents(): Promise<string>;
   readPlans(): Promise<Record<string, string>>;
   readJournals(): Promise<Record<string, JournalEntry[]>>;
-  /** Transcripts newer than the marker date, leaving out the current session's own. */
   sessionsSince(
     date: string | null,
     current: string | undefined,
   ): Promise<number>;
-  /** Whether the local overlay turns pane-result-summary on; a malformed overlay throws a FlagError. */
   paneResultSummaryOn(): Promise<boolean>;
-  /** Whether the local overlay turns signed-main-sends on; a malformed overlay throws a FlagError. */
   signedMainSendsOn(): Promise<boolean>;
-  /** Whether the local overlay turns main-session-wait on; a malformed overlay throws a FlagError. */
   mainSessionWaitOn(): Promise<boolean>;
 }
 
 export interface SessionEvent {
   source?: unknown;
   session_id?: unknown;
-  /** The role a session was started with by `claude --agent <role>`, when it was. */
   agent_type?: unknown;
 }
 
-/** Every AGENTS.md rule, with its enforcement markers kept. */
 export function rules(agentsMarkdown: string): string[] {
   return listItems(agentsMarkdown).map((item) => item.text);
 }
@@ -95,12 +60,10 @@ export function rules(agentsMarkdown: string): string[] {
 interface Operation {
   command: unknown;
   ts: unknown;
-  /** Null when the operation was interrupted. */
   outcome: unknown;
   error: unknown;
 }
 
-/** The latest operation in a journal, or null when it holds no start. */
 function lastOperation(entries: readonly JournalEntry[]): Operation | null {
   const start = entries.findLast((entry) => entry.kind === "start");
   if (!start) {
@@ -117,13 +80,11 @@ function lastOperation(entries: readonly JournalEntry[]): Operation | null {
   };
 }
 
-/** A journal field as text; a value that is not a string or number is written as JSON. */
 const show = (value: unknown): string =>
   typeof value === "string" || typeof value === "number"
     ? String(value)
     : (JSON.stringify(value) ?? "");
 
-/** One line per environment journal: the last operation, its outcome, and its date. */
 function environmentLines(
   journals: Readonly<Record<string, readonly JournalEntry[]>>,
 ): string[] {
@@ -149,25 +110,16 @@ function environmentLines(
   return lines;
 }
 
-/** Whether the session gets the plan session brief: every session but a guard role's. */
 function givesPlanBrief(event: SessionEvent): boolean {
   return (
     typeof event.agent_type !== "string" || !NO_PLAN_BRIEF.has(event.agent_type)
   );
 }
 
-/**
- * Whether the session has no role. Every role terminal is started with `--agent`
- * (session exec), so the main session is the one that has none.
- */
 function isMainSession(event: SessionEvent): boolean {
   return typeof event.agent_type !== "string" || event.agent_type === "";
 }
 
-/**
- * The line for the main session while its flag is on. A flag that cannot be
- * read becomes a warning in its place, so the rest of the brief stays.
- */
 async function mainSessionLines(
   event: SessionEvent,
   flagOn: () => Promise<boolean>,
@@ -186,7 +138,6 @@ async function mainSessionLines(
   }
 }
 
-/** Each active plan's open items, Next: line and upcoming steps. */
 function planLines(plans: Readonly<Record<string, string>>): string[] {
   const lines: string[] = [];
   for (const plan of activePlans(plans)) {
@@ -210,7 +161,6 @@ function planLines(plans: Readonly<Record<string, string>>): string[] {
   return lines;
 }
 
-/** A few lines for a fresh session: active plans, Next: lines, upcoming steps, environments, retrospective due. */
 export async function brief(
   event: SessionEvent,
   deps: ContextDeps,
@@ -246,11 +196,6 @@ export async function brief(
   return lines.join("\n");
 }
 
-/**
- * The retrospective reminder, once enough sessions have passed, or null. A
- * marker the plan's author must fix becomes a warning in its place, so it
- * never costs the session the rest of the brief.
- */
 async function retroLine(
   event: SessionEvent,
   plans: Readonly<Record<string, string>>,
@@ -276,7 +221,6 @@ async function retroLine(
     : `${sessions} sessions without a recorded retrospective; run /retro.`;
 }
 
-/** The context for a SessionStart event: the brief on a fresh start, the rules after compaction. */
 export async function restore(
   event: SessionEvent,
   deps: ContextDeps,

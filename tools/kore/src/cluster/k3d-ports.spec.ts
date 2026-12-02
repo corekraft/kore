@@ -12,7 +12,6 @@ const local: K3dCluster = {
   ports: [{ hostAddress: "127.0.0.1", hostPort: 18443, loadBalancerPort: 443 }],
 };
 
-/** A runner whose every command fails with the given error, as lsof does when it finds nothing or is missing. */
 function failingRunner(error: unknown) {
   const run = vi.fn<Runner["run"]>(async () => {
     throw error;

@@ -2,13 +2,8 @@ import type { BriefResult } from "../../decision/index.js";
 import type { IssueInput, WorkGraph } from "../graph.js";
 import type { Finding } from "./finding.js";
 
-/** Reads one decision's body through decide's brief parser; the caller passes the parser in. */
 export type BriefParser = (body: string) => BriefResult;
 
-/**
- * Every open decision carries a brief the decision parser reads whole (ADR 0191). The parser says
- * which fields are missing and how to fix each, so the finding passes its reasons on as the fix.
- */
 export function decisionFindings(
   graph: WorkGraph,
   issues: readonly IssueInput[],

@@ -8,10 +8,6 @@ import { sendHcCommand } from "./send-hc.js";
 
 const USAGE = "session send <name> --message <text>";
 
-/**
- * `session send <name> --message <text>`: a follow-up to a spawned session. The line goes to the session's terminal,
- * when the caller may reach it, and hc carries the sender.
- */
 export async function send(context: CommandContext): Promise<number> {
   const { json, deps, operand: name, options } = context;
   const message = options["message"];
@@ -39,8 +35,6 @@ export async function send(context: CommandContext): Promise<number> {
   }
   const terminals = terminalsFor(deps);
   const stuckStartFrees = await sessionStuckStartFreesFor(deps);
-  // An hc record with no terminal id and no closedAt is not sent to: routeSession refuses it instead, so a starting record
-  // is never read as closed before its stuck age passes (#2848). A closedAt record is closed already.
   const noTerminal =
     record.backend === "hc" &&
     record.terminal === undefined &&

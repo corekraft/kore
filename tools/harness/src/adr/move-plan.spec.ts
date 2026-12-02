@@ -1,6 +1,3 @@
-// The plan of a domain move: from the tree and the classification list to the git moves and file writes that move one domain's ADRs (#2315).
-// ADR: 0193
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { unclassifiedNumbers, type Classified } from "./classification.js";
 import { AdrError } from "./layout.js";
@@ -44,7 +41,6 @@ const md = (path: string, text = `text of ${path}`): MarkdownFile => ({
   text,
 });
 
-/** The tree before the cli move: 0002 and 0004 at the root, 0003 already in telemetry. */
 function before(markdown: MarkdownFile[] = []) {
   return {
     slug: "cli",

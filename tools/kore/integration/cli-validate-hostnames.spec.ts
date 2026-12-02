@@ -1,9 +1,3 @@
-// kore validate over a copy of this repository, driven through the command, with service
-// records that claim hostnames. The platform chart, the catalog and the overlays are copied,
-// so the reserved names come from the real catalog and the real reserved-name list. Real yq
-// and git; no cluster is touched. The local environment's platform domain is its placeholder
-// kore.internal, so every name here sits under it.
-// ADR: 0159
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -74,7 +68,6 @@ async function records(files: Record<string, string>): Promise<void> {
   }
 }
 
-/** A service on the platform organization, listing the given hostnames. */
 const service = (name: string, hostnames?: unknown) =>
   JSON.stringify({
     apiVersion: "platform.kore.dev/v1alpha1",
@@ -92,7 +85,6 @@ const service = (name: string, hostnames?: unknown) =>
     },
   });
 
-/** What the command printed to stdout since the test began. */
 const written: string[] = [];
 
 function output(): string {

@@ -1,4 +1,3 @@
-// ADR: 0134
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -16,13 +15,6 @@ import {
   withAbsoluteChart,
 } from "../../src/testing/index.js";
 
-// The shared Gateway admits a route only from a namespace labelled
-// platform.kore.dev/shared-gateway="true" (ADR 0134). With every flag on, each
-// chart that holds a route on the shared Gateway must have its namespace
-// labelled by an owner: the platform chart, `kore app up`, the platform
-// enrollment, or the golden-path ApplicationSet. These specs render the real
-// charts and fail when a route's namespace is left out.
-
 const label = "platform.kore.dev/shared-gateway";
 const digest = `sha256:${"0".repeat(64)}`;
 
@@ -39,7 +31,6 @@ function allFlagsOn(repository: Repository): Repository {
       ...repository.environment,
       features: { ...features, "platform-shared-gateway": true },
     },
-    // database-backups is on here, so the chart needs the facts kore would hand it (ADR 0155).
     backupFacts: { targetKind: "interim", services: {} },
   };
 }
@@ -52,7 +43,6 @@ function documents(output: string): string[] {
   return output.split(/^---\s*$/m);
 }
 
-/** A route in a document: its namespace, falling back to the release's, and its parent Gateway. */
 interface Route {
   name: string;
   namespace: string;
@@ -174,7 +164,6 @@ function renderDelivery(repository: Repository): string {
       `ingress.platformDomain=${platformPlan(repository.environment).domain}`,
       "--set-string",
       "ingress.gatewayClassName=agentgateway",
-      // What kore passes the chart while the flag is on (platform/helm.ts).
       "--set",
       "sharedGateway=true",
       ...platformHelmArgs(repository.environment, name),
@@ -205,21 +194,17 @@ function renderBackstage(repository: Repository): string {
   );
 }
 
-/** Every namespace some owner labels while the flag is on. */
 function labelled(repository: Repository, delivery: string): Set<string> {
   const { components } = repository.catalog;
   const namespaces = new Set<string>([
     ...labelledNamespaces(renderConfig(repository)),
-    // `kore app up` applies the namespace for each application it installs.
     ...["reference"].filter((name) =>
       applicationNamespaceManifest(repository, name).includes(
         `${label}: "true"`,
       ),
     ),
-    // The platform enrollment labels the namespace of each component that says so.
     ...components.filter((c) => c.sharedGatewayRoutes).map((c) => c.namespace),
   ]);
-  // The ApplicationSet labels each namespace it creates for a delivered Service.
   if (
     new RegExp(
       `managedNamespaceMetadata:\\s+labels:\\s+${label.replaceAll(".", "\\.")}: "true"`,

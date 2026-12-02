@@ -22,7 +22,6 @@ export const PEM =
 
 const scratch: string[] = [];
 
-/** Deletes every sandbox made so far; a spec calls it from afterEach. */
 export function removeScratch(): void {
   for (const dir of scratch.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
@@ -32,22 +31,15 @@ export function removeScratch(): void {
 export interface Sandbox {
   bin: string;
   home: string;
-  /** Where the wizard runs and where any stray file would land. */
   cwd: string;
   pem: string;
-  /** One line per command the wizard ran: `name args`. */
   calls: string;
-  /** What each `security` received on stdin. */
   securityStdin: string;
-  /** The keychain services already stored: one per line; `security find-generic-password` answers from it. */
   present: string;
-  /** Keychain values for `find-generic-password -w`: one `service=value` per line. */
   values: string;
-  /** What each `ssh` received on stdin. */
   sshStdin: string;
 }
 
-/** Shims for every outside tool: they log what they were given and touch nothing. */
 export function sandbox(): Sandbox {
   const root = mkdtempSync(join(tmpdir(), "kore-wizard-"));
   scratch.push(root);
@@ -74,12 +66,10 @@ export function sandbox(): Sandbox {
     );
     chmodSync(path, 0o755);
   };
-  // A lookup (`find-generic-password`) answers from the present list, or from the values with -w, and reads no stdin; a store reads its stdin.
   shim(
     "security",
     `if [ "$1" = find-generic-password ]; then case "$*" in *" -w") line=$(grep "^$3=" "${values}") || exit 44; printf '%s\\n' "\${line#*=}";; *) grep -qx "$3" "${present}";; esac; else cat >> "${securityStdin}"; fi`,
   );
-  // ssh answers the age public key query and logs whatever else it is fed on stdin.
   shim(
     "ssh",
     `case "$*" in *age-keygen*) echo age1hostpublickeyfortests;; *) cat >> "${sshStdin}";; esac`,

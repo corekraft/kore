@@ -23,8 +23,6 @@ const esbuild = resolve(harnessRoot, "node_modules/.bin/esbuild");
 let temp = "";
 beforeAll(() => {
   temp = mkdtempSync(join(tmpdir(), "harness-bundle-"));
-  // Build the real bundle into a temp directory so the no-node_modules run
-  // never depends on the repository layout.
   execFileSync(
     esbuild,
     [
@@ -44,7 +42,6 @@ beforeAll(() => {
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 function node(file: string, ...args: string[]) {
-  // cwd is a temp directory with no node_modules anywhere above it.
   return execFileSync(process.execPath, [file, ...args], {
     cwd: temp,
     encoding: "utf8",

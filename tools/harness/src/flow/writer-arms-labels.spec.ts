@@ -3,9 +3,6 @@ import type { LedgerEvent } from "../ledger/index.js";
 import { writerArmsIn } from "./writer-arms.js";
 import { event } from "./writer-cost-support.js";
 
-// Every collaborator is mocked (ADR 0098), so the only pass over the events is the one that
-// gathers each session's labels: one merged change, PR 100 on the Haiku arm, joins to the writer
-// session h1.
 vi.mock("./bootstrap-interval.js", () => ({
   bootstrapDifferenceInterval: vi.fn(),
 }));
@@ -40,8 +37,6 @@ vi.mock("./writer-attribution.js", () => ({
 }));
 
 describe("writer arms: one writer session labelled 30k times", () => {
-  // Copying a session's labels on each append is quadratic: 30k appends take about 5 s, so this
-  // fails at its 2000 ms timeout there, and takes milliseconds appending in place.
   it("gives its merged change the session's one label, gathering 30k labels without copying the session's list", () => {
     const labelled = event(1, "session.labelled", {
       session: "h1",

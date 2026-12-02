@@ -1,5 +1,3 @@
-// ADR: 0174
-// Decides one activation window's verdict from canned series. Pure: no I/O, no cluster, no series read here.
 import {
   ACTIVATION_DEFAULTS,
   type ActivationVerdict,
@@ -36,7 +34,6 @@ interface Decision {
 
 type Step = Decision | undefined;
 
-/** What the baseline contributes: absent, unusable (ignored), or used with its error ratio and p95 when it reads requests. */
 interface Prior {
   state: "absent" | "used" | "unusable";
   errorRatio?: number | undefined;
@@ -60,7 +57,6 @@ const refuted = (cause: string): Decision => ({ verdict: "refuted", cause });
 const plural = (n: number, word: string): string =>
   `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** The platform's measured values, or undefined when the series is absent, app-pushed or never measured. */
 function measured(series: Series | undefined): number[] | undefined {
   if (series?.origin !== "platform") {
     return undefined;
@@ -69,7 +65,6 @@ function measured(series: Series | undefined): number[] | undefined {
   return values.length === 0 ? undefined : values;
 }
 
-/** The growth of a cumulative counter from its first measurement to its last. */
 function increase(values: number[]): number {
   return (values.at(-1) ?? 0) - (values[0] ?? 0);
 }
@@ -90,7 +85,6 @@ function requestSummary(
   };
 }
 
-/** Judges the baseline: equal length, and not breaking the absolute limits (no restart, error ratio under the cap). */
 function priorOf(w: ActivationWindow): Prior {
   const base = w.baseline;
   if (base === undefined) {
@@ -122,7 +116,6 @@ function priorOf(w: ActivationWindow): Prior {
   };
 }
 
-/** The series the window reads, labelled for a named cause; the request ones are last. */
 function labelled(w: ActivationWindow): Labelled {
   const r = w.requests;
   return [
@@ -140,7 +133,6 @@ function labelled(w: ActivationWindow): Labelled {
   ];
 }
 
-/** Rule: a window shorter than its kind's least span cannot be judged. */
 function lengthStep(w: ActivationWindow): Step {
   const least = w.kind === "dark" ? D.minDarkSpanMs : D.minFlagProofSpanMs;
   if (w.spanMs >= least) {
@@ -151,7 +143,6 @@ function lengthStep(w: ActivationWindow): Step {
   );
 }
 
-/** Rule: fail closed when a required series is absent, app-pushed or never measured. */
 function missingStep(w: ActivationWindow): Step {
   const required = w.requests === null ? labelled(w).slice(0, 8) : labelled(w);
   for (const [label, series] of required) {
@@ -162,7 +153,6 @@ function missingStep(w: ActivationWindow): Step {
   return undefined;
 }
 
-/** Rule: fail closed on a collector that dropped or refused data, a gap in scraping, or too many failed measurements. */
 function integrityStep(w: ActivationWindow): Step {
   for (const [name, series] of [
     ["dropped", w.collectorDropped],
@@ -197,7 +187,6 @@ function integrityStep(w: ActivationWindow): Step {
   return undefined;
 }
 
-/** Rule: the availability-only evidence set. Replicas never below the minimum, no restart, no failed rollout, readiness never failing. */
 function availabilityStep(w: ActivationWindow): Step {
   const replicas = measured(w.replicasAvailable) ?? [];
   const fewest = Math.min(...replicas);
@@ -222,7 +211,6 @@ function availabilityStep(w: ActivationWindow): Step {
   return undefined;
 }
 
-/** Rules: the request floor, the 5 percent cap, the baseline plus 2 points, and p95 against twice the baseline above the floor. */
 function requestStep(
   w: ActivationWindow,
   prior: Prior,
@@ -266,7 +254,6 @@ function requestStep(
   return undefined;
 }
 
-/** Rule: free disk is an activation gate only, so a low floor is inconclusive, never refuted. */
 function diskStep(w: ActivationWindow): Step {
   const lowest = Math.min(...(measured(w.freeDisk) ?? []));
   if (lowest < D.minFreeDiskRatio) {
@@ -277,7 +264,6 @@ function diskStep(w: ActivationWindow): Step {
   return undefined;
 }
 
-/** Decides one activation window. Each rule runs in order, and the first to decide names the cause. */
 export function activationVerdict(w: ActivationWindow): ActivationVerdict {
   const prior = priorOf(w);
   const summary = w.requests === null ? undefined : requestSummary(w.requests);

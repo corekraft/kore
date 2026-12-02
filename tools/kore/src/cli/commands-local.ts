@@ -33,10 +33,7 @@ export async function localCommand(context: CommandContext): Promise<number> {
   }
   return await mutateAction(context, {
     up: async (_context, runner) => {
-      // Both release locks are checked, and the chart lock compared with the
-      // checkout, before any cluster call (ADR 0043).
       const delivered = await composeLocalDelivery(context, runner);
-      // With platform-dns on, the host resolver file is brought up to date first (ADR 0132).
       return await withHostResolver(
         delivered,
         runner,
@@ -57,7 +54,6 @@ export async function secretsCommand(context: CommandContext): Promise<number> {
     `secrets ${context.action ?? ""}`,
     async (runner) => {
       if (context.action === "smtp") {
-        // The login is streamed on stdin, never read from a flag, file or config.
         await applySmtpCredentials(
           context.repository,
           runner,
@@ -67,7 +63,6 @@ export async function secretsCommand(context: CommandContext): Promise<number> {
         return 0;
       }
       if (context.action === "backup") {
-        // The write-only credential is decrypted from its sops document and streamed on stdin, never printed.
         const applied = await applyBackupCredential(context.repository, runner);
         print(
           applied === undefined
@@ -78,9 +73,7 @@ export async function secretsCommand(context: CommandContext): Promise<number> {
         return 0;
       }
       if (context.action === "tokens") {
-        // Each token is decrypted from its sops document and streamed on stdin, never printed.
         const secrets = await applyCloudflareTokens(context.repository, runner);
-        // external-dns reads its token through the pod-template marker that the platform apply reads (ADR 0075), so the apply is the next step.
         const environment = context.repository.environment.name;
         const next = secrets.some(({ consumer }) => consumer === "external-dns")
           ? {

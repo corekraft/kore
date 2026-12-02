@@ -10,15 +10,9 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// ADR: 0167
-// Issue 1555: each suborg gets its own External Secrets ClusterSecretStore, limited by namespace
-// condition to its own namespace. It has its own flag, which needs suborg-tenancy (the suborg
-// namespace the store serves), so the flag stays dark until a recorded live outcome (#1559).
-
 const flag = "suborg-secret-store";
 const overlays = ["local", "vps", "managed-example"];
 
-/** The repository of an overlay with the given flags set; every other flag is the overlay's own. */
 async function withFlags(
   name: string,
   set: Record<string, boolean>,

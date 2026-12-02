@@ -10,31 +10,19 @@ import {
 } from "./github-gh.js";
 import type { EventInput } from "./schema.js";
 
-/** Opens a comment `harness approve` posts when it labels an idea; the comment and that label are the agent's, not the owner's. */
 export const APPROVED_MARKER = "<!-- harness:auto-approved -->";
-/** Opens a comment `harness approve` posts when it leaves an idea for a person. */
 export const REFUSED_MARKER = "<!-- harness:left-for-person -->";
 
-/** The pull requests one search page holds, the most a GraphQL connection lists. */
 const PR_PAGE = 100;
-/** The most results GitHub search returns: it lists no page past this many. */
 const SEARCH_CAP = 1000;
-/** The pull request search is read this many pages deep, which reaches the whole of SEARCH_CAP. */
 const MAX_PR_PAGES = SEARCH_CAP / PR_PAGE;
-/** The reviews read with each pull request, its newest; a pull request with more is named in a warning. */
 const REVIEWS_PAGE = 100;
 
-/**
- * One page of the pull requests updated in the window, newest updated first, each with its newest
- * reviews. It costs about one GraphQL point a page: one search plus PR_PAGE review connections,
- * a hundred nodes each, over GitHub's divisor of a hundred.
- */
 const PR_QUERY = `query($q: String!, $after: String) { search(query: $q, type: ISSUE, first: ${PR_PAGE}, after: $after) { issueCount pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number updatedAt reviews(last: ${REVIEWS_PAGE}) { totalCount nodes { id author { login } submittedAt } } } } } }`;
 
 const UNREADABLE =
   "gh pull request search did not print the search the poll reads; the gh version may have changed its output.";
 
-/** One search page: its pull requests, the pull requests the search counts, and the cursor of the page after it, if any. */
 interface PrPage {
   nodes: Raw[];
   issueCount: number;
@@ -79,7 +67,6 @@ async function prPage(
     : UNREADABLE;
 }
 
-/** The warning for a search that counts more pull requests than its pages hold. */
 function searchCapped(read: Raw[], total: number, since?: string): string {
   const oldest =
     when(read.at(-1)?.["updatedAt"]) ?? "the oldest pull request it read";
@@ -92,7 +79,6 @@ function searchCapped(read: Raw[], total: number, since?: string): string {
   return `gh pull request search reached back only to ${oldest} after ${read.length} of the ${total} pull requests it counts, the most GitHub search returns (SEARCH_CAP in github-owner-actions.ts). What it read is recorded. Reviews on pull requests last updated ${unread} stay unrecorded under this bound, by design. To record them, split the search by updated date in github-owner-actions.ts and poll once more with ${again}.`;
 }
 
-/** The warning for a pull request with more reviews than its page read, if it has. */
 function reviewsCut(pr: Raw): string[] {
   const reviews = asRecord(pr["reviews"]);
   const total = reviews["totalCount"];
@@ -104,17 +90,12 @@ function reviewsCut(pr: Raw): string[] {
     : [];
 }
 
-/**
- * The pull requests updated since `since`, with their reviews, read page after page up to
- * SEARCH_CAP. Past it the pull requests read are kept and a warning names the stretch not reached.
- */
 async function pullRequests(
   runner: Runner,
   repo: string,
   since?: string,
 ): Promise<{ prs: Raw[]; warnings: string[] } | string> {
   const search = `repo:${repo} is:pr${since === undefined ? "" : ` updated:>=${since}`} sort:updated-desc`;
-  // A pull request updated while the pages are read moves to the front and pushes one on to the next page.
   const byNumber = new Map<unknown, Raw>();
   let total = 0;
   let after: string | undefined;
@@ -140,7 +121,6 @@ async function pullRequests(
   return { prs, warnings: [...capped, ...prs.flatMap(reviewsCut)] };
 }
 
-/** What GitHub says the owner did: comments, issue events and pull request reviews, as raw listings, and what the capped listings could not reach. */
 interface Sources {
   comments: Raw[];
   events: Raw[];
@@ -188,7 +168,6 @@ async function fetchSources(
 const issueNumber = (url: unknown) =>
   count(Number(/\/issues\/(\d+)$/.exec(String(url))?.[1]));
 
-/** The owner login's actions as events: a number and a time each, never a body or a login. */
 function ownerEvents(
   { comments, events, prs }: Sources,
   owner: string,
@@ -224,7 +203,6 @@ function ownerEvents(
     const login = asRecord(c["user"])["login"];
     const number = issueNumber(c["issue_url"]);
     add(`github:owner.action:comment:${id}`, login, c["created_at"], number);
-    // An untagged comment by the owner's login is a reply: it closes a reserved question on its issue (#854).
     if (readSender(bodyOf(c)) === undefined) {
       add(
         `github:owner.replied:comment:${id}`,
@@ -258,12 +236,6 @@ function ownerEvents(
   return out;
 }
 
-/**
- * The owner's comments, issue events and pull request reviews since `since`, or the message of the
- * listing that failed. Each listing is read up to its page bound, the pull request search up to
- * GitHub's search cap: past it the actions read are kept and a warning names the stretch not
- * reached, so a stale window still catches up.
- */
 export async function fromActions(
   runner: Runner,
   repo: string,

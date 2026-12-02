@@ -3,11 +3,7 @@ import type { Runner } from "../runtime/index.js";
 import { k3dTrustDirectory, writeK3dRegistryCa } from "./k3d-registry-trust.js";
 import { koreManagesRegistryAuth, registryNamespace } from "./registry-auth.js";
 
-// ADR: 0058
-
-/** cert-manager's output: tls.crt, tls.key, and the issuing CA as ca.crt. */
 export const registryTlsSecret = "oci-registry-tls";
-/** The public CA, for Policy Controller's `registryCaBundle` value. */
 export const registryCaConfigMap = "kore-registry-ca";
 export const registryCaNamespace = "cosign-system";
 const fieldManager = "kore-registry-tls";
@@ -21,11 +17,6 @@ function missingCa(repository: Repository, reason: string): Error {
   );
 }
 
-/**
- * Reads the public CA certificate cert-manager published next to the serving
- * certificate. Only ca.crt is read: the CA private key lives in
- * `oci-registry-ca` and kore never touches it. Fails closed when absent.
- */
 export async function loadRegistryCa(
   repository: Repository,
   runner: Runner,
@@ -60,7 +51,6 @@ export async function loadRegistryCa(
   return pem;
 }
 
-/** Why trust is not in place, for status; undefined when the CA is readable. */
 export async function registryTrustProblem(
   repository: Repository,
   runner: Runner,
@@ -76,13 +66,6 @@ export async function registryTrustProblem(
   }
 }
 
-/**
- * Hands the public CA to the clients that live in the cluster. Policy
- * Controller reads it from a ConfigMap; on k3d the CA is written to the
- * host directory the nodes mount (ADR 0084), so no node is entered. Reapplying identical content is a
- * no-op, so a second run reissues and restarts nothing. An external registry
- * is the provider's to trust, so kore distributes nothing for it.
- */
 export async function ensureRegistryTrust(
   repository: Repository,
   runner: Runner,

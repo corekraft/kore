@@ -12,13 +12,11 @@ vi.mock("./ladder-rungs.js", async (importOriginal) => ({
   capabilityRung: vi.fn(),
 }));
 
-/** A day of November or December 2026 in UTC, so the tests read as calendar dates. */
 const nov = (date: number, hour = 0): Date =>
   new Date(Date.UTC(2026, 10, date, hour));
 const dec = (date: number, hour = 0): Date =>
   new Date(Date.UTC(2026, 11, date, hour));
 
-/** A capability's facts with the given listed items and accepted ADR dates. */
 function facts(
   items: LadderItem[] = [],
   acceptedAdrs: Date[] = [],
@@ -26,17 +24,14 @@ function facts(
   return { items, acceptedAdrs, proofs: [], activations: [] };
 }
 
-/** A history of capability "a", in kore, that reads the given facts once, on 2026-11-20. */
 const single = (known: CapabilityFacts): RungHistory => ({
   capability: "a",
   products: ["kore"],
   observations: [{ at: nov(20), facts: known }],
 });
 
-/** The rung one facts object reports at each time: the last step at or before the as-of time. */
 type Timeline = readonly (readonly [Date, CapabilityStatus])[];
 
-/** Makes the mocked capabilityRung report each facts object's timeline, so the rung at a time is the last step reached by then. */
 function reportRungs(timelines: ReadonlyMap<CapabilityFacts, Timeline>): void {
   vi.mocked(capabilityRung).mockImplementation((known, asOf) => {
     const reached = (timelines.get(known) ?? []).filter(

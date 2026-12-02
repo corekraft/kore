@@ -49,7 +49,6 @@ const pane = (name: string, state: IdeaPane["state"]): IdeaPane => ({
   state,
 });
 
-/** The ports one idea's pass reads; the piece stage reads the plan and the panes, and starts pieces. */
 function ports(over: Partial<TickPorts> = {}): TickPorts {
   return {
     queue: vi

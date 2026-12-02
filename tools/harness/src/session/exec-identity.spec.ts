@@ -16,7 +16,6 @@ import {
   type Signer,
 } from "./exec-support.js";
 
-// The token path runs for real; only the JWT signing is stubbed.
 const crypto = vi.hoisted(() => ({
   createSign: vi.fn<(algorithm: string) => Signer>(),
 }));

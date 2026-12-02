@@ -12,7 +12,6 @@ import {
 } from "./spawn-record.js";
 import { issueLabels } from "./spawn-labels.js";
 
-// The ledger's constructor and record are spies the spec holds, so no prototype is referenced.
 const ledger = vi.hoisted(() => ({
   record: vi.fn<(event: object) => Promise<unknown>>(),
 }));

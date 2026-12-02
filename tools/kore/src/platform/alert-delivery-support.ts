@@ -1,4 +1,3 @@
-// Shared fakes for the alert proof's unit specs: a stateful cluster and an inbox reader, with no process or timer.
 import type {
   ClusterApi,
   DeploymentState,
@@ -50,7 +49,6 @@ export interface Plan {
   refuseRestore?: boolean;
 }
 
-// The last value repeats once the list runs out, so a poll that never changes is a poll that never ends.
 export function sequence<T>(values: readonly T[]): () => T {
   const entries = values.map((value) => ({ value }));
   let index = 0;
@@ -64,7 +62,6 @@ export function sequence<T>(values: readonly T[]): () => T {
   };
 }
 
-// A stateful cluster: scale, record and forget change what the next read returns, and every write is logged.
 export function fakeApi(plan: Plan, events: string[]): ClusterApi {
   const rule = sequence<RuleState>(plan.rules ?? ["firing"]);
   const receivers = sequence<string[] | undefined>(
@@ -158,7 +155,6 @@ function depsFor(
   };
 }
 
-/** Runs the proof on the fake cluster: its report, and every write it made in order. */
 export async function prove(
   plan: Plan,
   inbox: InboxCheck = inboxReading([true]),
@@ -171,7 +167,6 @@ export async function prove(
   return { report, events };
 }
 
-/** Runs the proof on the fake cluster: the message of the error it throws, and the writes made before it. */
 export async function proveFailing(
   plan: Plan,
   inbox: InboxCheck = inboxReading([true]),

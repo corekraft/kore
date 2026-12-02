@@ -3,8 +3,6 @@ import pkg from "../../package.json" with { type: "json" };
 import { contextWith } from "./command-support.js";
 import { domains } from "./domains.js";
 
-// Factory mocks: the table only assembles the other domains' exports, so none of
-// their modules load (importing them would cost the spec its time budget).
 const fakes = vi.hoisted(() => ({
   adrCommands: { adr: {} },
   guardrailCommands: { guardrail: {} },

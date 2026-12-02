@@ -13,9 +13,6 @@ const issue = (
   ...overrides,
 });
 
-// The graph reader's output for a small slice of the tracker. #1 is open and
-// blocks #2, #3 and #6. #3 carries edge:hot-file, so its link is only a shared
-// file. #4 is closed and blocks #5. #6 repeats its link to #1 once.
 const FIXTURE: IssueInput[] = [
   issue({ number: 1 }),
   issue({ number: 2, blockedBy: [1] }),

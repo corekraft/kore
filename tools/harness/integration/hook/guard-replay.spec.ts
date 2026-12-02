@@ -1,7 +1,3 @@
-// `guardrail replay` run as the built bundle runs it, on a fixture repository. The fixture holds a
-// copy of the harness sources, two commits of the inventory (the rule enforced, then in audit), and
-// the built bundle. Each ref's guard is built in a worktree the replay makes and removes.
-
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
@@ -57,14 +53,12 @@ function git(...args: string[]): string {
   ).trim();
 }
 
-/** Commits everything in the fixture and returns the commit's sha. */
 function commit(message: string): string {
   git("add", "-A");
   git("commit", "-q", "-m", message);
   return git("rev-parse", "HEAD");
 }
 
-/** One session's transcript in HOME: a known-bad command and an ordinary one, both in the window. */
 function writeTranscript(): void {
   const dir = join(home, ".claude", "projects", "fixture");
   mkdirSync(dir, { recursive: true });
@@ -91,7 +85,6 @@ function writeTranscript(): void {
   );
 }
 
-/** Runs the replay from the fixture's own bundle, and returns its JSON report. */
 function replay(old: string, next: string): Record<string, unknown> {
   const out = execFileSync(
     process.execPath,
@@ -121,7 +114,6 @@ beforeEach(() => {
   repo = realpathSync(mkdtempSync(join(tmpdir(), "replay-repo-")));
   home = mkdtempSync(join(tmpdir(), "replay-home-"));
   git("init", "-q");
-  // The harness sources, as the fixture's own checkout of the harness.
   cpSync(join(harnessRoot, "src"), join(repo, "tools", "harness", "src"), {
     recursive: true,
   });
@@ -140,8 +132,6 @@ beforeEach(() => {
   enforced = commit("the rule is enforced");
   writeFileSync(join(repo, ".claude", "guardrails.yaml"), AUDITED);
   audited = commit("the rule moves to audit");
-  // Untracked, as in a real checkout: the built bundle that runs the replay, and the installed
-  // dependencies the worktrees' builds link to.
   mkdirSync(join(repo, "skills", "bin"), { recursive: true });
   cpSync(builtBundle, join(repo, "skills", "bin", "harness.mjs"));
   symlinkSync(

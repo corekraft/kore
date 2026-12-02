@@ -1,11 +1,3 @@
-// The decision answer (plan 18 Step 2, #2256; reject, #2257; hold and question, #2258): acts on the owner's
-// latest classified reply on an open shape:decision issue. approve and option <X> close a decision on its
-// outcome; reject closes it as not planned and sends its direct dependents to triage (answer-reject.ts); hold
-// makes it a one-way wait and a question pauses its default (answer-hold.ts). Every other reply is reported as
-// not handled yet, unless it lifts a pause. decideAnswer is pure: it returns the action and its comment.
-// applyAnswer, in answer-apply.ts, performs that action through the injected runner. An answer already on the
-// issue is never posted twice: a rerun only closes the issue, when it is still open and no owner reply is
-// newer than the answer, and a reject's notices are added only where they are missing.
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import { readSender, signedBody } from "../sender/index.js";
@@ -38,51 +30,30 @@ import {
 
 export { ANSWER_COMMAND } from "./answer-command.js";
 
-/** One comment on the decision's issue: its body as GitHub holds it, and its time. */
 export interface AnswerComment {
   readonly body: string;
   readonly at: string;
 }
 
-/** The issues graph the unblock counter reads, as the queue declares its input. */
 type GraphIssues = Parameters<typeof unblockInputOf>[0];
 
 export interface AnswerInput {
   readonly issue: number;
   readonly state: "open" | "closed";
-  /** The brief parsed from the issue body; undefined when the body is no brief. */
   readonly brief: DecisionBrief | undefined;
-  /** The issue's comments: owner replies, the sessions' posts, and any answer already posted. */
   readonly comments: readonly AnswerComment[];
-  /**
-   * Whether the decision routes two-way (#2259), as decisionRoute gives it with the two-way check flag. A two-way
-   * decision closes on its reading at once; a one-way one waits for an untagged approve after the reading. Undefined
-   * reads as one-way.
-   */
   readonly twoWay?: boolean;
-  /**
-   * Whether the reading rules act (#2259): decision-free-text-readback is on. Off, main's answer, a reading is ignored
-   * and free text is not handled yet. Undefined reads as off.
-   */
   readonly readingRules?: boolean;
-  /** The issues graph read, which the unblock counter walks to find each dependent and ready issue. */
   readonly graph: GraphIssues;
-  /** The spawn environment the sender line is read from. */
   readonly env: Readonly<Record<string, string | undefined>>;
 }
 
-/**
- * The close action: the issue closes, and its comment (sender line first) names the outcome, the
- * transitive dependents and the directly ready issues. `comment` is undefined when an answer is
- * already on the issue, so only the close is left to do.
- */
 export interface AnswerClose {
   readonly outcome: "close";
   readonly issue: number;
   readonly comment: string | undefined;
   readonly dependents: readonly number[];
   readonly ready: readonly number[];
-  /** Set when the decision is paused: decision:paused is lifted before the close (#2258). */
   readonly resume?: true;
 }
 
@@ -100,7 +71,6 @@ export type AnswerAction =
   | RejectRefusal
   | { readonly outcome: "refused"; readonly reason: string };
 
-/** The repository and directory every gh call runs against, on the decision's issue. */
 export interface AnswerTarget {
   readonly repo: string;
   readonly cwd: string;
@@ -116,7 +86,6 @@ const refused = (reason: string): AnswerAction => ({
   reason,
 });
 
-/** The issue numbers in ascending order, written as #n. */
 function refs(numbers: readonly number[]): string {
   return numbers.map((number) => `#${number}`).join(", ");
 }
@@ -133,7 +102,6 @@ function readyLine(ready: readonly number[]): string {
   return `Directly ready: ${ready.length === 0 ? "none" : refs(ready)}.`;
 }
 
-/** The owner's latest reply that reads as one, with its time. A comment a session wrote is never the owner's, so it is skipped unread. */
 function latestReply(
   input: AnswerInput,
 ): { readonly reply: DecisionReply; readonly at: number } | undefined {
@@ -155,15 +123,8 @@ function latestReply(
   return latest;
 }
 
-/** The line that opens an approve or option answer's comment, after its sender line. */
 const ANSWERED_OPENER = "Answered: ";
 
-/**
- * Whether a comment records this issue's own outcome: an approve or option answer, or a reject answer.
- * The same command also posts a reject's notice on each direct dependent, which names the rejected
- * decision instead; that notice is no answer, so a dependent is never closed by it. A hold comment is no
- * answer either: it opens with its own line, so it matches neither test.
- */
 function isOutcomeOf(body: string): boolean {
   if (readSender(body)?.command !== ANSWER_COMMAND) {
     return false;
@@ -173,10 +134,6 @@ function isOutcomeOf(body: string): boolean {
   return text.startsWith(ANSWERED_OPENER) || isRejectAnswer(body);
 }
 
-/**
- * The latest answer this command posted on the issue: its time, and whether it closed the decision as
- * not planned. Undefined when no answer is posted.
- */
 function answeredOf(
   comments: readonly AnswerComment[],
 ): { readonly at: number; readonly rejected: boolean } | undefined {
@@ -193,11 +150,6 @@ function answeredOf(
   return latest;
 }
 
-/**
- * The action for an answer already on the issue, when no owner reply is newer than it: a reject
- * answer is re-read for its notices, and any other closes the issue with no new comment. Undefined
- * when the owner has replied since that answer, so the reply is read afresh.
- */
 function postedActionOf(
   input: AnswerInput,
   brief: DecisionBrief,
@@ -219,7 +171,6 @@ function postedActionOf(
   };
 }
 
-/** The open issues that transitively wait on this one, and the direct ones that closing it makes ready, each in ascending order. */
 function countedOf(input: AnswerInput): {
   readonly dependents: number[];
   readonly ready: number[];
@@ -231,11 +182,6 @@ function countedOf(input: AnswerInput): {
   };
 }
 
-/**
- * The close action for an approve or option reply: the outcome named in the comment, then the
- * unblock counter's dependents and directly ready issues. Refused when the environment cannot
- * sign the comment.
- */
 function closeWith(input: AnswerInput, outcome: string): AnswerAction {
   const { dependents, ready } = countedOf(input);
   const body = [outcome, unblockLine(dependents), readyLine(ready)].join("\n");
@@ -253,16 +199,13 @@ function closeWith(input: AnswerInput, outcome: string): AnswerAction {
   };
 }
 
-/** A reply that is no approve, option or reject: a hold, a question, or any other reply, which lifts a pause or is not handled yet. */
 type OtherReply = Exclude<
   DecisionReply,
   { readonly kind: "approve" | "option" | "reject" }
 >;
 
-/** The sentence a reply that closes nothing adds when it lifts a paused decision's pause. */
 const PAUSE_LIFTED = "Its pause is lifted: decision:paused is removed.";
 
-/** The action for a reply other than approve, option or reject (#2258): a hold, a question, or any other reply. */
 function otherReplyOf(
   input: AnswerInput,
   brief: DecisionBrief,
@@ -278,7 +221,6 @@ function otherReplyOf(
       if (action.outcome !== "none") {
         return action;
       }
-      // A one-way reading waits (#2259): nothing closes, but the reply lifts a pause.
       const lift = liftOf(input, `${action.reason}. ${PAUSE_LIFTED}`);
       return lift === undefined ? action : { ...lift, note: action.reason };
     }
@@ -293,10 +235,6 @@ function otherReplyOf(
     : { ...lift, note: message };
 }
 
-/**
- * The action for a reading (#2259): a one-way decision's free-text reading waits for an untagged approve, a two-way
- * one closes at once, and an approve after a reading closes on the option it names. A reading naming no option is refused.
- */
 function readingActionOf(
   input: AnswerInput,
   brief: DecisionBrief,
@@ -336,15 +274,6 @@ function readingActionOf(
   );
 }
 
-/**
- * What to do with one open decision's reply (#2256). A closed issue, a body that is no brief, and
- * a decision with no owner reply yield nothing. An answer already on an open issue closes it with
- * no new comment, but only while no owner reply is newer than that answer: a reopened decision the
- * owner has replied to since is read afresh. Otherwise the owner's latest reply decides: approve
- * closes on the recommendation, option X on that option (refused when the brief does not name it),
- * reject closes it as not planned, sending its direct dependents to triage, hold makes it a one-way
- * wait, and a question pauses its default. Any other reply is not handled yet, and lifts a pause.
- */
 export function decideAnswer(input: AnswerInput): AnswerAction {
   const { issue, brief } = input;
   if (input.state === "closed") {

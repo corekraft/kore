@@ -1,6 +1,3 @@
-// findings() appends the vision problems of the tracked tree.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { findings } from "./findings.js";
 import { visionProblems } from "./vision-problems.js";

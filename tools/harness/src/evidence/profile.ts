@@ -1,4 +1,3 @@
-// The evidence profile of a pull request: which parts its Evidence section must carry, chosen from its shape label, else its changed paths when every one is documentation (the docs-only profile), else its safety pattern (ADR 0195).
 import { JudgeError, parseDeclaration } from "../judge/index.js";
 import type { RecordedOutcome } from "../outcome/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -7,31 +6,22 @@ import { isDocPath, structuralIn } from "./doc-change.js";
 export type ProfileName =
   "code" | "contract" | "decision" | "live-proof" | "activation" | "docs";
 
-/**
- * What a profile's Proof part must carry: named tests, the decision's brief, a recorded outcome (an activation's, stated as a
- * skip), a live proof's recorded kore-vps outcome read from its idea, or nothing (a docs-only change).
- */
 export type ProofKind = "tests" | "brief" | "outcome" | "live-outcome" | "none";
 
 export interface Profile {
   name: ProfileName;
-  /** Where the profile came from: the shape label, or the safety pattern, or the changed paths. */
   from: string;
-  /** Whether the Diagram part is required; when it is not, a stated skip stands in for it. */
   diagram: boolean;
   proof: ProofKind;
 }
 
-/** What a pull request's changed paths are, read by changeOf below: docs-only, and structural when a docs-only change alters a plan's or ADR's structure or a flow. */
 export interface Change {
   docsOnly: boolean;
   structural: boolean;
 }
 
-/** The profiles a shape label chooses; the docs profile is chosen by the changed paths, never a label. */
 type ShapeProfileName = Exclude<ProfileName, "docs">;
 
-/** The shape label each profile is chosen by (ADR 0192). */
 const SHAPE_PROFILES: Readonly<Record<string, ShapeProfileName>> = {
   "shape:impl": "code",
   "shape:contract": "contract",
@@ -41,12 +31,6 @@ const SHAPE_PROFILES: Readonly<Record<string, ShapeProfileName>> = {
   "shape:activation": "activation",
 };
 
-/**
- * What each profile requires. A live proof's Proof part shows the outcome its idea records on kore-vps,
- * read by the writer (liveProofOf below); an activation's is still a stated skip here. A contract needs what
- * a code change needs, and its Run part also carries the byte-identical render of each overlay it touches
- * (overlays.ts).
- */
 const REQUIREMENTS: Record<
   Exclude<ProfileName, "docs">,
   Pick<Profile, "diagram" | "proof">
@@ -58,13 +42,6 @@ const REQUIREMENTS: Record<
   activation: { diagram: false, proof: "outcome" },
 };
 
-/**
- * The profile a pull request is written under: its one shape label when it has one; else the docs
- * profile when every changed path is documentation (ADR 0195, #2405), which needs a diagram only
- * for a change to a plan's or ADR's structure or a flow; else the code profile its safety pattern
- * gives. Refuses two shape labels, since either could be the profile, and a body whose safety
- * pattern cannot be read.
- */
 export function profileOf(
   labels: readonly string[],
   body: string,
@@ -102,15 +79,8 @@ export function profileOf(
   };
 }
 
-/** The most changed paths `gh pr view --json files` returns; a list this long may be cut short. */
 const GH_FILES_CAP = 100;
 
-/**
- * The change a pull request makes, from its changed paths: docs-only when there is at least one
- * path, fewer than gh's cap of paths, and every path is documentation. A list at the cap may hide
- * a code path past it, so it fails closed as no docs-only change. Only a docs-only change has its
- * diff read, to tell whether it is structural; gh is not asked for any other change's diff.
- */
 export async function changeOf(
   runner: Runner,
   input: { pr: number; repo: string; root: string },
@@ -136,25 +106,18 @@ export async function changeOf(
   return { docsOnly: true, structural: structuralIn(done.stdout) };
 }
 
-/** The issue a body names as its brief: the first `Refs #<n>` line, or undefined when it names none. */
 export function briefOf(body: string): number | undefined {
   const match = /^\s*Refs\s+#(\d+)\b/m.exec(body);
   return match?.[1] === undefined ? undefined : Number(match[1]);
 }
 
-/** What the writer supplied: a diagram file, the named tests, the named commands, and the body the brief is read from. */
 export interface Supplied {
   diagram: boolean;
   tests: readonly string[];
-  /** Each --run command; a docs-only profile needs no local kb-check, as full.yml runs kb-check --strict, dispatched once per landing by harness queue merge (ADR 0195). */
   commands?: readonly string[];
   body: string;
 }
 
-/**
- * Why each part the profile requires is missing, each naming the flag that supplies it. An empty
- * list means the writer supplied every required part, and the section can be written.
- */
 export function missingPartsOf(profile: Profile, supplied: Supplied): string[] {
   const reasons: string[] = [];
   if (profile.diagram && !supplied.diagram) {
@@ -175,19 +138,15 @@ export function missingPartsOf(profile: Profile, supplied: Supplied): string[] {
   return reasons;
 }
 
-/** The environment a live proof runs in (ADR 0194). */
 const LIVE_ENVIRONMENT = "kore-vps";
 
-/** Reads the outcome an idea records, by its number or slug; undefined when it records none. */
 export type OutcomeReader = (
   idea: string,
 ) => Promise<RecordedOutcome | undefined>;
 
-/** The recorded outcome a live proof's Proof part shows, or the reason it does not prove the live proof. */
 export type LiveProof =
   { ok: true; outcome: RecordedOutcome } | { ok: false; reason: string };
 
-/** The reason an outcome does not prove the live proof, or undefined when it does. */
 function refusalOf(outcome: RecordedOutcome): string | undefined {
   if (outcome.environment !== LIVE_ENVIRONMENT) {
     return `it is recorded in ${outcome.environment ?? "no environment"}, not ${LIVE_ENVIRONMENT}, and a local outcome does not prove a live proof`;
@@ -215,12 +174,6 @@ function refused(idea: string, why: string): string {
   return `The live-proof profile needs a kore-vps live run that confirmed its flag in the Proof part, and idea ${idea}'s outcome does not prove it: ${why}. An idea records one outcome, so name in the Idea line the idea whose outcome is the kore-vps live run, then rerun harness pr evidence.`;
 }
 
-/**
- * The outcome the PR's Idea line names, read through `recordedOutcome`, when it proves the live proof
- * (ADR 0195). Refuses, with the reason and how to record one, when the declaration cannot be read, the
- * PR names no idea, the idea has no recorded outcome, or the outcome is not a confirmed kore-vps live
- * run. Reads nothing when the declaration cannot be read or names no idea.
- */
 export async function liveProofOf(
   body: string,
   recordedOutcome: OutcomeReader | undefined,

@@ -8,7 +8,6 @@ import type { Runner } from "../runtime/index.js";
 import { routeProblem } from "./gateway-proof.js";
 import { pollUntil } from "./readiness-poll.js";
 
-/** What a gateway check reads from: the repository, runner and kubectl scope. */
 export interface GatewayContext {
   repository: Repository;
   runner: Runner;
@@ -59,11 +58,6 @@ function holds(conditions: Condition[], type: string): string | undefined {
   return found?.status === "True" ? undefined : describe(found, type);
 }
 
-/**
- * The node port the environment configures for the Gateway Service: the one
- * its load balancer maps the Gateway host port to, which the overlay's
- * `gateway.service.nodePort` must equal (gateway-service.spec.ts).
- */
 function configuredNodePort(repository: Repository): number | undefined {
   return repository.environment.k3d?.ports.find(
     ({ hostPort, protocol }) =>
@@ -71,7 +65,6 @@ function configuredNodePort(repository: Repository): number | undefined {
   )?.loadBalancerPort;
 }
 
-/** Undefined once the Service is published; otherwise why it is not. */
 async function unpublished(
   repository: Repository,
   runner: Runner,
@@ -98,12 +91,9 @@ async function unpublished(
     }[];
   };
   const items = parsed.items ?? [];
-  // A LoadBalancer Service is published once it has an address.
   if (items.some((i) => (i.status?.loadBalancer?.ingress ?? []).length > 0)) {
     return undefined;
   }
-  // A NodePort Service never gets one: the environment's own load balancer
-  // reaches it on the configured node port, so that port must be assigned.
   const expected = configuredNodePort(repository);
   const assigned = items
     .filter((i) => i.spec?.type === "NodePort")
@@ -120,16 +110,10 @@ async function unpublished(
     : "Service has no LoadBalancer address or node port";
 }
 
-/** The Service and Deployment Istio generates for a Gateway of the `istio` class. */
 function istioProxyResources(name: string): string[] {
   return [`deployment/${name}-istio`, `service/${name}-istio`];
 }
 
-/**
- * Waits until the Istio ingress proxy is gone, so a profile that served
- * ingress through Istio has handed the Gateway to agentgateway before anything
- * is called ready. Istio is the only owner of these two names.
- */
 async function waitForIstioProxyGone(
   runner: Runner,
   base: string[],
@@ -151,10 +135,6 @@ async function waitForIstioProxyGone(
   });
 }
 
-/**
- * Undefined once agentgateway's GatewayClass is accepted; otherwise the reason
- * agentgateway reported, so a missing or broken controller fails fast.
- */
 async function classProblem(
   runner: Runner,
   base: string[],
@@ -171,7 +151,6 @@ async function classProblem(
   return problem === undefined ? undefined : `GatewayClass ${problem}`;
 }
 
-/** Prefixes a failure with the controller that reported it, when it is agentgateway. */
 function named(
   controller: string | undefined,
   problem: string | undefined,
@@ -181,14 +160,6 @@ function named(
     : problem;
 }
 
-/**
- * Read-only Gateway readiness: with the ingress flag on, the Istio ingress
- * proxy gone and agentgateway's GatewayClass accepted; then Accepted, a
- * LoadBalancer address (or assigned node port) on its Service, Programmed, then
- * every listener's ResolvedRefs. Each step is bounded by `timeout` and fails
- * with the condition reason the controller reported, naming agentgateway when
- * it serves the Gateway.
- */
 export async function waitForGateway(
   repository: Repository,
   runner: Runner,
@@ -255,12 +226,6 @@ export async function waitForGateway(
   });
 }
 
-/**
- * Read-only HTTPRoute readiness: a controller has reported on the route, and
- * every parent reports Accepted and ResolvedRefs. Failure names the unmet
- * condition and its reason; `resource` is `httproute/<name>`, read in the
- * component's namespace.
- */
 export async function waitForHTTPRoute(
   runner: Runner,
   base: string[],
@@ -277,7 +242,6 @@ export async function waitForHTTPRoute(
   });
 }
 
-/** The readiness check for a `gateway/` or `httproute/` resource, if it is one. */
 export function gatewayCheck(
   { repository, runner, base }: GatewayContext,
   resource: string,

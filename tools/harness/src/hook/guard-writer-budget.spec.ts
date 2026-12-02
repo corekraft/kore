@@ -1,8 +1,3 @@
-// The guard entry and the writer token budget (idea 0088): the guard hands the rules' verdict to the
-// budget, and the budget's verdict decides the host's output. The budget, the evaluator, the
-// inventory, the ledger and the hash are mocked, as in guard.spec.ts (ADR 0098); the budget's own
-// rules are proved in writer-budget.spec.ts, and the two together in the integration tier.
-
 import { createHash, type Hash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
@@ -51,11 +46,8 @@ vi.mock("./guard-host-shell.js", () => ({
 vi.mock("./guard-launch-root.js", () => ({ launchRoot: vi.fn() }));
 vi.mock("./ledger-event.js", () => ({ recordEvent: vi.fn() }));
 
-/** The one assertion: a fake's parts as CliDeps, whose members the unit never reads. */
 const asCliDeps = (parts: object) => parts as CliDeps;
-/** The one assertion: a hash fake with the two members the guard reads, as a Hash. */
 const asHash = (parts: object) => parts as Hash;
-/** A hash whose digest is fixed; update returns the same hash, as the real one does. */
 const fakeHash = (digest: string) => {
   const hash = { update: () => hash, digest: () => digest };
   return asHash(hash);
@@ -75,7 +67,6 @@ const WARNING: Verdict = {
   message: "[guard:bare-glob] quote it",
 };
 
-/** Typed CliDeps for one run under /repo, with a file system whose reads are mocks. */
 function fakeDeps() {
   const fs = {
     readFile: vi.fn((_path: string) => Promise.resolve("")),

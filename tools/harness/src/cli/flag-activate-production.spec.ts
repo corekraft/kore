@@ -1,4 +1,3 @@
-// ADR: 0147
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activationProof,
@@ -46,7 +45,6 @@ const PROOF = {
 const FAILED = 1;
 const VPS_OVERLAY = "infra/environments/vps/environment.yaml";
 
-/** A flag command's context: the flag as its operand, in the vps environment. */
 const vpsContext = (overrides: Partial<CommandContext> = {}) =>
   fakeContext({
     options: { environment: "vps" },
@@ -62,7 +60,6 @@ function command(name: "activate"): Command {
   return found;
 }
 
-/** The production overlay of vps, declaring the flag off. */
 function vpsOverlay() {
   return {
     environment: "vps",

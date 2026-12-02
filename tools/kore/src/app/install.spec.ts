@@ -1,4 +1,3 @@
-// ADR: 0025
 import { access } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {

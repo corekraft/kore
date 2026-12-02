@@ -1,10 +1,7 @@
-// ADR: 0066 (exemption by name)
 import type { Component } from "./types.js";
 
-/** The marker for a namespace Kubernetes ships; no catalog component owns it. */
 export const clusterProvided = "cluster-provided";
 
-/** One entry of `infra/catalog/gatekeeper-exemptions.yaml`. */
 export interface ListedExemption {
   kind: string;
   name: string;
@@ -14,36 +11,25 @@ export interface ListedExemption {
   reason: string;
 }
 
-/** A constraint and the namespaces it exempts. */
 export interface ConstraintExemptions {
   kind: string;
   name: string;
   exemptNamespaces: string[];
 }
 
-/** Where the check reads the repository from; the only side effects it has. */
 export interface ExemptionSource {
   constraints(): Promise<ConstraintExemptions[]>;
   listed(): Promise<ListedExemption[]>;
-  /** The ADR's status, or undefined when no such ADR exists. */
   adrStatus(adr: number): Promise<string | undefined>;
   applicationNamespaces(): Promise<string[]>;
-  /** Namespaces the ADR 0032 static-pass image policy covers. */
   staticPassNamespaces(): Promise<string[]>;
-  /** Gate constraint names the admission-gate role lets bootstrap write (ADR 0054). */
   gateWriters(): Promise<string[]>;
 }
 
-/** The ClusterImagePolicy whose static pass skips signature checks (ADR 0032). */
 const staticPassPolicy = "kore-upstream-images";
 
 const listFile = "gatekeeper-exemptions.yaml";
 
-/**
- * Checks that every Gatekeeper exemption is listed with its owning component
- * and an accepted ADR, and that no application namespace is exempt. It returns
- * findings; the caller decides whether they warn or fail (`exemptionCheck`).
- */
 export class ExemptionCheck {
   constructor(private readonly source: ExemptionSource) {}
 

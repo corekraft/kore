@@ -72,8 +72,6 @@ test("with the flag on the Gateway class changes and its Service is published th
   assert.match(off, /kind: ConfigMap\s+metadata:\s+name: kore-gateway-service/);
   assert.match(on, /gatewayClassName: agentgateway/);
   assert.doesNotMatch(on, /gatewayClassName: istio/);
-  // The Istio overlay is a ConfigMap; agentgateway reads the same Service
-  // settings from its AgentgatewayParameters, so the node port is kept.
   assert.doesNotMatch(on, /kind: ConfigMap/);
   assert.match(
     on,

@@ -3,7 +3,6 @@ import { reportShell, unquotedReport } from "./guard-role-allow.js";
 import { shellOutsideBodies, unquotedOpener } from "./guard-heredoc.js";
 import { unquotedTag } from "./guard-heredoc-tag.js";
 
-// Every module the allowlist imports is a collaborator outside the unit, so each is mocked (ADR 0098).
 vi.mock("./guard-heredoc.js");
 vi.mock("./guard-heredoc-tag.js");
 vi.mock("./guard-role-reads.js");

@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CLOSING_ITEM, closingAudit } from "./closing-audit.js";
 
-// The closing-keyword item is pure over the PR body and the declared idea, so no collaborator is
-// mocked: each test states the body it reads, and the findings it must, and must not, produce.
 const IDEA = "0010";
 
 describe("closingAudit names a closing keyword beside an Idea line, with its keyword, number and fix", () => {

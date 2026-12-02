@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseVerdictInput } from "./verdict-input.js";
 
-// parseVerdictInput is pure: it reads a challenger's verdict from stdin and returns its fields, or the
-// reason it refuses. Each case is a whole stdin body, so the tests read as what a challenger writes.
-
 const TESTS_TICKED = `### Two-way-door tests
 
 - [x] Behind an off flag, or changes no behaviour

@@ -12,10 +12,6 @@ type Shares = {
   ideas: object;
 };
 
-/**
- * Asserts the report's `costWaiting` and `costWaiting.ceilingShares` objects have exactly the
- * pinned keys, in order, for a report whose levels are not read (#1048).
- */
 export function expectCeilingShareKeys(report: Record<string, unknown>): void {
   const cost = report["costWaiting"] as { ceilingShares: Shares };
   const shares = cost.ceilingShares;

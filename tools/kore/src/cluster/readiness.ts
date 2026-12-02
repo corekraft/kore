@@ -55,11 +55,6 @@ function statusCommand({ environment }: Repository): string {
   return `k3d cluster list ${environment.k3d?.clusterName ?? ""}`;
 }
 
-/**
- * After a start (notably of a stopped profile) the API server, etcd and the
- * node settle for a while, and applies made earlier time out. Waits, bounded,
- * for /readyz and a Ready node, and on timeout names what was not ready.
- */
 export async function waitForClusterReady(
   repository: Repository,
   runner: Runner,

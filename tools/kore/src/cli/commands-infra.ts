@@ -32,7 +32,6 @@ import { boolFlag, stringFlag } from "./flags.js";
 import { imageLockFlag } from "./image-lock-flag.js";
 import { print } from "./output.js";
 
-// Backup prune and policy sit with the data commands, since they manage retained data's copies.
 export { backupCommand } from "./commands-backup.js";
 
 function destroyOptions(context: CommandContext): {
@@ -75,20 +74,12 @@ async function platformRenderCommand(context: CommandContext): Promise<number> {
   return 0;
 }
 
-/**
- * Reports the Organization and Service claims' readiness. Read-only; exits 1
- * while a claim is not ready, and 0 while the flag is off.
- */
 export async function statusCommand(context: CommandContext): Promise<number> {
   const report = await platformClaimsStatus(context.repository, context.runner);
   print(report, context.json);
   return report.status === "degraded" ? 1 : 0;
 }
 
-/**
- * The repository `platform up` installs: the chart lock, the template lock and the Kore
- * URL the suborg projects admit, all composed before any cluster call (issue 1553).
- */
 async function platformUpRepository(context: CommandContext, runner: Runner) {
   const charts = await composeChartDelivery(
     context.repository,
@@ -102,12 +93,6 @@ async function platformUpRepository(context: CommandContext, runner: Runner) {
   return await composeSuborgDelivery(golden, runner);
 }
 
-/**
- * Installs the platform. A vps run is preflighted first, which names every
- * missing prerequisite before the first change (ADR 0147); then the repository
- * delivery is composed, with the chart lock schema-checked before any cluster
- * call, and the install runs.
- */
 async function platformUpAction(
   context: CommandContext,
   mutationRunner: Runner,
@@ -125,7 +110,6 @@ async function platformUpAction(
   );
 }
 
-/** Whether the render was given a release lock. With neither, the render is the one it always was. */
 function renderLocksGiven(context: CommandContext): boolean {
   return (
     stringFlag(context.parsed, "platform-chart-lock") !== undefined ||
@@ -133,11 +117,6 @@ function renderLocksGiven(context: CommandContext): boolean {
   );
 }
 
-/**
- * Renders with the locks it was given. Each lock is composed through the platform
- * composition before anything is rendered, so a refused lock stops the render with
- * nothing printed or written (issue 2483).
- */
 async function platformRenderWithLocks(
   context: CommandContext,
 ): Promise<number> {
@@ -165,12 +144,8 @@ export async function platformCommand(
 ): Promise<number> {
   const { repository, runner, json } = context;
   if (context.action === "status") {
-    // Plain rows print scalar fields; --json carries the nested findings.
     const rows = await platformStatusReport(repository, runner);
     print(rows, json);
-    // Success is never reported before the gate is open, nor while any
-    // prerequisite is unready (ADR 0067). CRD ownership, backup freshness and
-    // the chart rows are audit-only: none is a prerequisite of admitting applications.
     return rows.some(
       ({ name, status }) =>
         name !== "crd-ownership" &&
@@ -227,10 +202,6 @@ export async function platformCommand(
   });
 }
 
-/**
- * Uninstalls the release of a turned-off feature flag, named by the positional
- * argument. Without --yes it removes nothing and says what it would remove.
- */
 async function platformUninstall(
   context: CommandContext,
   runner: Runner,

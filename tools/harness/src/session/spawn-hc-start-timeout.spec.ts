@@ -1,6 +1,3 @@
-// The start timeout (#2874): a run that never settles is bounded by START_TIMEOUT_MS on an unref'd timer of the injected
-// clock. The start then settles with a live terminal its session labels, or closes its record as blocked. The spec
-// fires the timer by hand, since the fake sleep resolves at once.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeTerminals } from "../terminal/index.js";
 import {
@@ -63,7 +60,6 @@ beforeEach(async () => {
   };
 });
 
-/** A timer the spec fires by hand: its promise resolves only when fire is called. */
 function manualTimer(): { promise: Promise<void>; fire: () => void } {
   let fire: () => void = () => undefined;
   const promise = new Promise<void>((resolve) => {
@@ -72,7 +68,6 @@ function manualTimer(): { promise: Promise<void>; fire: () => void } {
   return { promise, fire };
 }
 
-/** Starts a session whose hc run never settles, then fires the start timeout. */
 function startAndTimeOut(): ReturnType<typeof startSession> {
   vi.spyOn(terminals, "run").mockReturnValue(
     new Promise<never>(() => undefined),

@@ -1,7 +1,3 @@
-// The pending-requests unit: which guardrails still wait for a person's approval.
-// Pure over plain events and an inventory.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
-
 import { describe, expect, it } from "vitest";
 import type { Inventory } from "./inventory.js";
 import { pendingRequests } from "./pending.js";

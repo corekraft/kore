@@ -1,12 +1,9 @@
 import { terminalError, type RunSpec, type TerminalError } from "./port.js";
 
-/** The kernel caps one argument at 128 KiB, so a longer one cannot be passed. */
 const MAX_ARG_BYTES = 128 * 1024;
 
-/** A character that makes hc run a lone argv element through sh -c. */
 const SHELL_SIGN = /[\s;&|<>$\x60'"\\()*?[\]{}~#!]/;
 
-/** Refuses a spec that hc would start wrongly, before hc runs at all. */
 export function refuseRun(spec: RunSpec): TerminalError | undefined {
   if (Object.keys(spec.env ?? {}).length > 0) {
     return terminalError(

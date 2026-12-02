@@ -1,9 +1,3 @@
-// The test-budget hook's package-run limit and its domains without a list, through
-// the entry point: the command the host runs as `harness hook test-budget`. The
-// unit is the hook; the hook wrapper is mocked. Split from test-budget.spec.ts
-// to keep each spec under 300 lines.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { describe, expect, it, vi } from "vitest";
 import { hookCommand } from "./io.js";
 import { isListed, readLists } from "./test-budget.js";
@@ -22,7 +16,6 @@ import {
 
 vi.mock("./io.js");
 
-/** The wrapper is automocked, so its first call keeps the name, flags and handler the hook registered. */
 const [, , handler] = vi.mocked(hookCommand).mock.calls[0] as Parameters<
   typeof hookCommand
 >;
@@ -73,7 +66,6 @@ describe("harness hook test-budget: package run", () => {
 describe("harness hook test-budget: the harness package's own limit", () => {
   const HARNESS_SRC = `${ROOT}/tools/harness/src`;
 
-  /** A tools/harness unit run of the given length: one spec file, and no list names a file. */
   async function runHarness(runMs: number) {
     const report = JSON.stringify({
       runMs,

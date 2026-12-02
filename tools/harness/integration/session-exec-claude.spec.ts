@@ -1,7 +1,3 @@
-// Runs the installed claude's own --help, so a claude without a flag session exec passes fails here,
-// then runs each role session exec starts with the real claude. CI has no claude on PATH, so the specs
-// are skipped there, with the reason in their names. Where claude is present, a missing flag, a failed
-// --help or a role claude does not load fails the spec.
 import { existsSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,7 +26,6 @@ it.skipIf(!claudeOnPath)(name, async () => {
   );
 });
 
-// The main checkout, the root the wrapper reads each role's definition from.
 const CHECKOUT = join(
   dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -38,9 +33,6 @@ const CHECKOUT = join(
   "..",
 );
 
-// Each role session exec starts, run by the real claude with the argv the wrapper builds:
-// the role's definition as --agents, and --setting-sources user so no project setting loads.
-// A claude that does not load the role fails with "not found"; one that loads it answers.
 for (const role of ["reader", "writer"]) {
   it.skipIf(!claudeOnPath)(
     `starts the ${role} role from its definition under --setting-sources user, without a not-found error`,
@@ -74,17 +66,12 @@ for (const role of ["reader", "writer"]) {
   );
 }
 
-// Code Mode is the REPL tool (#1872). claude has no flag for it, so session exec turns it off with the environment
-// switch: an off there overrides the user settings' env block, which sets the switch on. claude -p prints its tool
-// names as one comma-separated line, after a warning line when Code Mode is off.
 const CODE_MODE = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE";
 const SETTINGS_ON = JSON.stringify({ env: { [CODE_MODE]: "1" } });
 
-/** The tool names claude -p reports, with the switch set by env on top of the caller's environment and the settings' switch on. */
 async function reportedTools(
   env: Record<string, string>,
 ): Promise<{ code: number; names: string[] }> {
-  // The probe starts its own claude, so the CLAUDECODE marker of an enclosing session is not passed on.
   const inherited = Object.fromEntries(
     Object.entries(process.env).filter(
       (entry): entry is [string, string] =>

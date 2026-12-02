@@ -20,7 +20,6 @@ let built = "";
 let temp = "";
 beforeAll(() => {
   temp = mkdtempSync(join(tmpdir(), "harness-root-"));
-  // Test the source, not whatever bundle was last committed.
   built = join(temp, "src-bundle", "harness.mjs");
   execFileSync(
     esbuild,
@@ -48,7 +47,6 @@ function planActive(file: string, cwd: string, env: Record<string, string>) {
 }
 
 function repoBundle(): string {
-  // The bundle laid out as <root>/skills/bin/harness.mjs inside the real repo.
   const dir = join(temp, "layout");
   mkdirSync(join(dir, "skills/bin"), { recursive: true });
   mkdirSync(join(dir, "infra/plans"), { recursive: true });

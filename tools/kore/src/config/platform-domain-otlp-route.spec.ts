@@ -1,4 +1,3 @@
-// ADR: 0140
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "./features.js";
 import { fakeEnvironment } from "./config-support.js";
@@ -8,8 +7,6 @@ import {
   platformHelmArgs,
 } from "./platform-domain.js";
 
-// Only the feature lookup is replaced: platformPlan lives in the same module as
-// the functions under test, so it runs for real, and it is the one derivation.
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
   acmeDns01Flag: "acme-dns01",
@@ -25,7 +22,6 @@ const environment = fakeEnvironment({
   gateway: { namespace: "kore-system", name: "kore-gateway", port: 8443 },
 });
 
-/** Which flags are on; every other flag is off. */
 function flagsOn(...on: string[]): void {
   vi.mocked(featureEnabled).mockImplementation((_environment, flag) =>
     on.includes(flag),

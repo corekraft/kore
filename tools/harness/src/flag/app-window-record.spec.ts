@@ -1,4 +1,3 @@
-// ADR: 0174
 import { describe, expect, it } from "vitest";
 import { FlagError } from "./overlay.js";
 import {

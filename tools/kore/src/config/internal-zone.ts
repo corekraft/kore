@@ -1,40 +1,25 @@
-// The internal zone of a suborg (spec #1612, issue #1629): the name it owns under the
-// internal domain, beside its public zone. A suborg states its internal zone in its
-// record, as it states its public zone: the Organization XRD cannot default a suborg's
-// zone by its name, so the XRD's own rules refuse any other value. This check mirrors
-// them for kore validate, while the platform-hostname-ownership flag is on.
-// ADR: 0042
-
 import { featureEnabled, platformHostnameOwnershipFlag } from "./features.js";
 import { internalDomainOf, platformPlan } from "./platform-domain.js";
 import { suborgDefaultZone } from "./suborg-names.js";
 import type { Environment } from "./types.js";
 
-/** The internal zone a suborg takes by default: <organization>.<internal domain>. */
 export const internalZoneDefault = (
   organization: string,
   internalDomain: string,
 ): string => `${organization}.${internalDomain}`;
 
 export interface InternalZoneInput {
-  /** The record's repository path, which the messages begin with. */
   file: string;
-  /** The suborg's name: the file name without .json. */
   organization: string;
-  /** The record as read, whose spec.internalZone is checked. */
   manifest: unknown;
-  /** The public zone in force, <organization>.<platform domain>. */
   zone: string;
-  /** The platform domain in force. */
   domain: string;
-  /** The internal domain in force: the platform domain, or internal.<domain> with an external Gateway. */
   internalDomain: string;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** One suborg record as the directory check reads it, with the environment its zones are in. */
 export interface SuborgInternalZoneInput {
   environment: Environment;
   env?: NodeJS.ProcessEnv | undefined;
@@ -43,12 +28,6 @@ export interface SuborgInternalZoneInput {
   manifest: unknown;
 }
 
-/**
- * The internal-zone refusals of one suborg record in its environment. The field is
- * rendered only while platform-hostname-ownership is on (spec #1612), so off, none
- * is checked. The public zone in force is the suborg's default zone, which the XRD
- * enforces for every suborg.
- */
 export function suborgInternalZoneErrors(
   input: SuborgInternalZoneInput,
 ): string[] {
@@ -67,12 +46,6 @@ export function suborgInternalZoneErrors(
   });
 }
 
-/**
- * The refusals of one suborg's internal zone, each naming its field, the rule and the
- * value to set. A record that is not an object is left to the record's own rules.
- * On a platform with an external Gateway the two zones never coincide; on a one-domain
- * platform the default internal zone is the public zone, by design.
- */
 export function internalZoneErrors(input: InternalZoneInput): string[] {
   const { file, organization, manifest, zone, domain, internalDomain } = input;
   if (!isRecord(manifest)) {

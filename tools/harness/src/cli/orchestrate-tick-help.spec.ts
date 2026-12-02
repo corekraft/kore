@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tickHelp } from "./orchestrate-tick-help.js";
 
-/** The flags an example names, without the -- prefix. */
 const flagsNamed = (command: string): string[] =>
   command
     .split(/\s+/)

@@ -6,12 +6,6 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0171
-// With database-role-split on, the reference workload's migration Job connects as the DDL role and
-// its api as the DML role. The frontend never sees a database credential. Each consumer carries the
-// rotation marker of the role it uses, so rotating one role rolls only the consumers that use it.
-// Off, the chart renders byte-identical to the golden flag-off render.
-
 const roleSplit = [
   "--set",
   "database.roleSplit=true",
@@ -33,7 +27,6 @@ async function render(set: string[] = []): Promise<string> {
   return stdout;
 }
 
-/** The rendered documents of one kind and name, without helm's source header. */
 function document(stdout: string, kind: string, name: string): string {
   const found = stdout
     .split(/^---$/m)
@@ -46,7 +39,6 @@ function document(stdout: string, kind: string, name: string): string {
   return found;
 }
 
-/** The env entry of a container, by name, as its rendered text. */
 function envEntry(doc: string, name: string): string {
   const entry = doc.split("\n").find((line) => line.includes(`name: ${name},`));
   assert.ok(entry, `${name} is set`);

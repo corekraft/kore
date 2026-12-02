@@ -16,9 +16,6 @@ import {
 } from "./gateway-service-support.js";
 import { withGatewayFlagsOff } from "../../src/testing/index.js";
 
-// ADR: 0136
-
-// The flag that adds the passthrough listener on 5432, its Service port and the loopback mapping.
 const databaseRoutesFlag = "database-routes";
 
 function withDatabaseRoutes(repository: Repository, on: boolean): Repository {

@@ -6,7 +6,6 @@ const SESSIONS = "/main/.kore/state/sessions";
 const PLANS = "/main/.kore/state/tick-plans";
 const REPORT = "/main/.kore/report/idea-0001-read-r1-q1.json";
 
-/** A TickCli over the files named, whose runner is never asked anything. */
 function cli(files: Record<string, string> = {}, checkout?: string) {
   const runner: Runner = { run: () => Promise.reject(new Error("no call")) };
   const fs = {

@@ -7,8 +7,6 @@ import { migrationCarrier, type CarrierInput } from "./migration-carrier.js";
 import { migrationReview, type MigrationReview } from "./migration-rules.js";
 import { n1Check } from "./n1-check.js";
 
-// The carrier is the unit: each rule it calls is mocked, so these tests observe what it reads from
-// the repository, what it hands each rule, and how it joins the failures (ADR 0098).
 vi.mock("./contract-trailers.js");
 vi.mock("./migration-file.js");
 vi.mock("./migration-plan.js");
@@ -24,7 +22,6 @@ const N1 = {
   databaseUrl: "postgres://x",
 };
 
-// The carrier reads only the diff and the added files, so only those two reads are scripted.
 const source = { changes: vi.fn(), headText: vi.fn() };
 
 const input = (overrides: Partial<CarrierInput> = {}): CarrierInput => ({

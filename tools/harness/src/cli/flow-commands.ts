@@ -35,20 +35,15 @@ import {
 } from "./flow-commands-flags.js";
 import { openLedger } from "./ledger-commands.js";
 
-/** The documented `--json` shape (docs/guides/contributor.md, "Flow report"). */
 interface Printed extends FlowReport {
-  /** Ledger lines that were not valid events and were left out. */
   skippedLines: number;
 }
 
 interface Flags extends ScopeOptions {
   asOf: Date;
   minCompletedIdeas: number;
-  /** From --trailing; the harness config, then five, decide when absent. */
   trailingIdeas?: number;
-  /** From --host-days; seven when absent. */
   hostDays?: number;
-  /** From --window-effort; the most common randomized effort when absent. */
   windowEffort?: Effort;
 }
 
@@ -113,7 +108,6 @@ function scopeLine({ since, until, ideas }: Scope): string {
 
 const percent = (rate: number) => `${Math.round(rate * 100)}%`;
 
-/** The attribution, outcome and guard-block lines of the human report. */
 function outcomeLines({
   attribution,
   outcomes,
@@ -146,7 +140,6 @@ const gib = (bytes: number | null) =>
 const load = (value: number | null) =>
   value === null ? "n/a" : String(Math.round(value * 100) / 100);
 
-/** One line per session count: the figures, then which of them rose above their baseline. */
 function hostLines({ hostPressure }: Printed): string[] {
   if (hostPressure.samples === 0) {
     return ["Host pressure: no samples in this range"];
@@ -218,7 +211,6 @@ function text(report: Printed): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** The cost settings from the harness config; defaults when the checkout has none. */
 export async function loadCost({ deps }: CommandContext) {
   const root = await deps.root().catch(() => undefined);
   const file = root === undefined ? undefined : join(root, HARNESS_CONFIG);

@@ -1,6 +1,3 @@
-// Adrs.create across both decision folders: the next number, the root folder it writes to, and the index line's place.
-// ADR: 0193
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { localDate } from "../runtime/index.js";
 import { Adrs, type NewAdr } from "./adr.js";
@@ -39,7 +36,6 @@ const REPOSITORY = {
   "docs/decisions/0003-third.md": adrFile("0003", "third"),
   [DOMAIN]: adrFile("0150", "sessions"),
 };
-/** What the lookup lists for REPOSITORY: the root ADRs, then the identity domain's. */
 const LISTED = [
   { path: "docs/decisions/0001-first.md", number: "0001" },
   { path: "docs/decisions/0003-third.md", number: "0003" },
@@ -52,7 +48,6 @@ function create(files: Record<string, string> = REPOSITORY) {
   return { fs, adrs: new Adrs(fs, fakeClock(NOW), ROOT) };
 }
 
-/** The text a run wrote to one repository-relative path. */
 const written = (fs: ReturnType<typeof fakeFileSystem>, path: string) =>
   fs.writeFile.mock.calls.find(([p]) => p === `${ROOT}/${path}`)?.[1] ?? "";
 

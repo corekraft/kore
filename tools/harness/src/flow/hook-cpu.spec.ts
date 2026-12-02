@@ -1,4 +1,3 @@
-// The flow hooks figures: hook calls and CPU seconds per minute, from the hook-times file's runs. Pure: the runs are given.
 import { describe, expect, it } from "vitest";
 import { hookCpu, type HookRun } from "./hook-cpu.js";
 

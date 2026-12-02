@@ -1,8 +1,3 @@
-// A bare glob that matches no path fails the whole command in zsh ("no matches
-// found"), so the rule warns for each unquoted glob that matches nothing. A glob
-// that matches is expanded as the author meant, and stays silent. A glob
-// character in a pattern argument is data, not a path, and stays silent too.
-// Audit mode.
 import { posix } from "node:path";
 import {
   commandOf,
@@ -12,18 +7,14 @@ import {
 } from "./guard-shell.js";
 import { warn, type Finding, type GuardContext } from "./guard-verdict.js";
 
-// A pattern that starts with .. or walks with ** is not walked on this hook, which
-// runs before every Bash call: it counts as unmatched and warns.
 const WALKABLE = (pattern: string): boolean =>
   !pattern.startsWith("..") && !pattern.includes("**");
 
-// A leading ~ or ~/ is the home directory, as the shell expands it.
 const expandHome = (pattern: string, home: string): string =>
   pattern === "~" || pattern.startsWith("~/")
     ? home + pattern.slice(1)
     : pattern;
 
-// An audit rule never changes a verdict: a match that fails counts as unmatched.
 async function matches(
   ctx: GuardContext,
   pattern: string,
@@ -36,10 +27,8 @@ async function matches(
   return ctx.globMatches(expanded, directory).catch(() => false);
 }
 
-// A cd target the rule cannot resolve: a variable, a command substitution, ~, or an option such as -.
 const UNKNOWN_TARGET = /[$~`]|^-/;
 
-/** The directory after a cd: an absolute target replaces it, a relative one resolves from it. */
 function afterCd(
   directory: string | undefined,
   target: string | undefined,
@@ -58,10 +47,6 @@ interface LocatedGlob {
   readonly directory: string;
 }
 
-/**
- * The globs whose directory is known, each with the directory the shell runs it in: the call's,
- * moved by each literal cd in the segments before it. A cd in a subshell is not followed.
- */
 function globsIn(
   segments: readonly RawWord[][],
   cwd: string,
@@ -89,12 +74,9 @@ function globsIn(
   return globs;
 }
 
-// Commands whose first non-option argument is a pattern, not a path (`git grep` included).
 const PATTERN_TOOLS = new Set(["grep", "egrep", "fgrep", "rg", "sed", "awk"]);
-// Operators of a [[ ]] comparison: the word after one is a pattern.
 const COMPARISON = new Set(["==", "=", "!=", "=~"]);
 
-/** The pattern of a search tool: the word after -e, else the first word that is not an option. */
 function patternOf(args: readonly RawWord[]): RawWord | undefined {
   const explicit = args.findIndex(
     (word) => word.text === "-e" || word.text === "--regexp",
@@ -114,7 +96,6 @@ interface PatternScan {
   inDoubleBracket: boolean;
 }
 
-/** A word after `case ... in`, or the first word of each arm until `esac`, is a case pattern. */
 function scanCase(segment: readonly RawWord[], scan: PatternScan): void {
   const head = segment[0] as RawWord;
   if (scan.inCase) {
@@ -135,7 +116,6 @@ function scanCase(segment: readonly RawWord[], scan: PatternScan): void {
   }
 }
 
-/** Inside [[ ]], the word after a comparison operator is a pattern; a lone * is an operand. */
 function scanDoubleBracket(
   segment: readonly RawWord[],
   scan: PatternScan,
@@ -154,7 +134,6 @@ function scanDoubleBracket(
   }
 }
 
-/** The pattern words of a search tool, and a lone * operand of a test, in one command segment. */
 function scanTool(segment: readonly RawWord[], scan: PatternScan): void {
   const { name, args } = commandOf(segment.map((word) => word.text));
   const argWords = segment.slice(segment.length - args.length);
@@ -176,7 +155,6 @@ function scanTool(segment: readonly RawWord[], scan: PatternScan): void {
   }
 }
 
-/** The words that are patterns or operands, which the rule does not treat as globs. */
 function patternWords(segments: readonly RawWord[][]): Set<RawWord> {
   const scan: PatternScan = {
     patterns: new Set(),

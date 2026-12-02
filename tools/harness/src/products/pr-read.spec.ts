@@ -20,10 +20,6 @@ const MAP = "docs/domains/context-map.md";
 const FACTORY = "docs/domains/factory/CHARTER.md";
 const PORTAL = "docs/domains/portal/CHARTER.md";
 
-/**
- * A runner whose every gh call answers with the given result, a success with no output by default. The
- * run spy comes back beside the runner, so a spec asserts on the calls without naming the method unbound.
- */
 function runnerReturning(result: Partial<RunResult> = {}): {
   runner: Runner;
   run: Mock;
@@ -34,7 +30,6 @@ function runnerReturning(result: Partial<RunResult> = {}): {
   return { runner: { run: (...args) => run(...args) }, run };
 }
 
-/** A file system over the given texts, by absolute path; a path it does not hold reads as missing. */
 function filesystem(files: Record<string, string>) {
   return {
     readFile: vi.fn((path: string) => {

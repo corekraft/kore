@@ -3,19 +3,14 @@ import { DEFAULT_LEDGER, Ledger, type TierOrigin } from "../ledger/index.js";
 import { mainRoot, type CliDeps } from "../runtime/index.js";
 
 export interface TierRequest {
-  /** The --model flag, when the caller gave one. */
   model?: string | undefined;
-  /** The --effort flag, when the caller gave one. */
   effort?: string | undefined;
-  /** The PR the launch relaunches a writer for (--pr). */
   pr?: number | undefined;
-  /** Why the caller overrode the definition (--reason). */
   reason?: string | undefined;
 }
 
 export type { TierOrigin };
 
-/** Whether `queue escalate` recorded an escalation for the PR on this model. The event is keyed by PR, never by head. */
 async function escalated(
   deps: CliDeps,
   pr: number,
@@ -34,7 +29,6 @@ async function escalated(
     ).list({ kind: "escalation" });
     return logged.events.some((e) => e.number === pr && e.label === model);
   } catch (error) {
-    // A file-system fault (the ledger is unreadable) degrades to an override, as the ledger never gates a spawn; anything else is a bug and surfaces.
     if (typeof (error as NodeJS.ErrnoException).code === "string") {
       return false;
     }
@@ -42,11 +36,6 @@ async function escalated(
   }
 }
 
-/**
- * Where a launch's tier came from. A flag-free launch uses the definition; a
- * model flag matching the PR's recorded escalation is an escalation; any other
- * flag is an override, carrying its reason when given. Never refuses.
- */
 export async function tierSourceOf(
   deps: CliDeps,
   { model, effort, pr, reason }: TierRequest,
@@ -71,7 +60,6 @@ type Options = Record<string, string | boolean | undefined>;
 
 const REASON = /^[^\p{Cc}]{1,100}$/u;
 
-/** The refusal for a --pr that is not a pull request number, or a --reason the ledger would drop. */
 export function tierInputError(options: Options): string | undefined {
   const { pr, reason } = options;
   if (
@@ -86,7 +74,6 @@ export function tierInputError(options: Options): string | undefined {
     : "Invalid --reason. Use 1 to 100 characters with no control characters.";
 }
 
-/** Where the launch's tier came from, from spawn's flags; tierInputError has already refused a malformed --pr or --reason. */
 export function tierOf(deps: CliDeps, options: Options): Promise<TierOrigin> {
   const text = (name: string) =>
     typeof options[name] === "string" ? options[name] : undefined;
@@ -99,14 +86,12 @@ export function tierOf(deps: CliDeps, options: Options): Promise<TierOrigin> {
   });
 }
 
-/** The stage each role's session works; a reader works one only when it names a PR. */
 const ROLE_STAGE: Readonly<Record<string, string>> = {
   writer: "write",
   "principles-review": "review",
   judge: "judge",
 };
 
-/** The stage a session is launched into, or undefined when its role has none; nobody types a stage by hand. */
 export function launchStage(
   role: string,
   pr: string | undefined,

@@ -1,4 +1,3 @@
-// The randomized writer-tier window is filed as an idea record the retro tooling can read, with its metric, guards, reversal placeholders and the owner's open items in the body, and no window opened (#1013).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { flowMetricNames } from "../../src/flow/index.js";
@@ -10,7 +9,6 @@ const TEXT = readFileSync(
   "utf8",
 );
 const [, front = "", rawBody = ""] = TEXT.split(/^---\n/m);
-/** The body with each wrapped line joined, so a phrase is found wherever it wraps. */
 const body = rawBody.replace(/\s+/g, " ");
 const fields = new Map(
   front

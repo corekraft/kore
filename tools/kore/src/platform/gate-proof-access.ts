@@ -10,11 +10,6 @@ interface RbacItem {
   subjects?: unknown[];
 }
 
-/**
- * Production bootstrap RBAC is limited to the platform gate by name, so the
- * throwaway proof constraint needs its own grant: exactly that name, for the
- * impersonated bootstrap user, removed again when the proof ends.
- */
 export function proofGateAccess(constraint: string): {
   apiVersion: string;
   kind: string;

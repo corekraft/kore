@@ -1,15 +1,11 @@
 import type { FlagEntry, FlagKind, FlagManifest, Repository } from "./types.js";
 
-// ADR: 0148
-
-/** The manifest's path, read by `loadRepository` and named in every flag error. */
 export const flagManifestPath = "infra/catalog/flags.yaml";
 
 const flagName = /^[a-z][a-z0-9-]*$/;
 const environmentName = /^[a-z0-9-]+$/;
 const kinds = new Set<FlagKind>(["feature", "environment", "harness"]);
 
-/** The entry for a flag name, or undefined when the manifest does not declare it. */
 export function flagEntry(
   manifest: FlagManifest,
   name: string,
@@ -17,22 +13,15 @@ export function flagEntry(
   return manifest.flags.find((entry) => entry.name === name);
 }
 
-/** The flags a flag requires to be on first, in the order its entry lists them; none when the entry has no requires. */
 export function requiredFlags(manifest: FlagManifest, name: string): string[] {
   const requires = flagEntry(manifest, name)?.requires;
   return Array.isArray(requires) ? requires : [];
 }
 
-/** Whether a flag is marked never-retire: only an environment flag is, and it is never retired (ADR 0148). */
 export function neverRetires(manifest: FlagManifest, name: string): boolean {
   return flagEntry(manifest, name)?.neverRetire === true;
 }
 
-/**
- * The flags that apply to an environment, in manifest order. A pending flag is
- * left out until its decision lands, and a flag not applicable to the
- * environment is left out too (ADR 0148).
- */
 export function appliedFlags(
   manifest: FlagManifest,
   environment: string,
@@ -47,7 +36,6 @@ export function appliedFlags(
     .map((entry) => entry.name);
 }
 
-/** Errors of one entry's requires: a list of declared flag names, none of them the entry itself (ADR 0148). */
 function requiresErrors(entry: FlagEntry, declared: Set<string>): string[] {
   const requires: unknown = entry.requires;
   if (
@@ -73,10 +61,6 @@ function requiresErrors(entry: FlagEntry, declared: Set<string>): string[] {
   });
 }
 
-/**
- * The reason a flag is not applicable to an environment, or undefined when it
- * applies there or the manifest does not declare it (ADR 0148).
- */
 export function notApplicableReason(
   manifest: FlagManifest,
   name: string,
@@ -86,10 +70,6 @@ export function notApplicableReason(
   return entry?.notApplicable?.includes(environment) ? entry.reason : undefined;
 }
 
-/**
- * Errors of an entry's not-applicable mark: each environment it names must be
- * one its entry applies to, and each needs the one-line reason (ADR 0148).
- */
 function notApplicableErrors(entry: FlagEntry): string[] {
   if (entry.notApplicable === undefined) {
     return [];
@@ -123,10 +103,6 @@ function notApplicableErrors(entry: FlagEntry): string[] {
   return [...notListed, ...reasonless];
 }
 
-/**
- * Whether a flag applies in an environment: it lists the environment in its
- * applies and is not marked not applicable there (ADR 0148).
- */
 function appliesIn(entry: FlagEntry, environment: string): boolean {
   const applies = Array.isArray(entry.applies) ? entry.applies : [];
   const notApplicable = Array.isArray(entry.notApplicable)
@@ -135,13 +111,6 @@ function appliesIn(entry: FlagEntry, environment: string): boolean {
   return applies.includes(environment) && !notApplicable.includes(environment);
 }
 
-/**
- * Errors of each requires edge that can never bind: an edge is live where the
- * requiring flag applies, so it is dead in such an environment when the required
- * flag does not apply there (ADR 0148). An edge whose requiring flag is not
- * applicable in an environment never binds there and is not reported there. A
- * required flag with no entry is left to requiresErrors.
- */
 function deadEdgeErrors(manifest: FlagManifest): string[] {
   return manifest.flags.flatMap((entry) => {
     if (!Array.isArray(entry.requires) || !Array.isArray(entry.applies)) {
@@ -169,7 +138,6 @@ function deadEdgeErrors(manifest: FlagManifest): string[] {
   });
 }
 
-/** Errors of the manifest's own entries: names, kinds, environments and marks. */
 function entryErrors(manifest: FlagManifest): string[] {
   const seen = new Set<string>();
   const declared = new Set(manifest.flags.map((entry) => entry.name));
@@ -226,12 +194,6 @@ function entryErrors(manifest: FlagManifest): string[] {
   });
 }
 
-/**
- * Errors of each overlay flag against the manifest: a flag with no entry, and a
- * flag in an environment its entry does not list. A harness flag applies only to
- * the environments its entry lists, so one in a managed overlay is refused here
- * too (ADR 0148).
- */
 function overlayFlagErrors(repository: Repository): string[] {
   const { environment, flags } = repository;
   const env = environment.name;
@@ -259,11 +221,6 @@ function overlayFlagErrors(repository: Repository): string[] {
   });
 }
 
-/**
- * Errors of each overlay flag turned on while a flag it requires is off in the
- * same overlay. A required flag the overlay leaves out counts as off. Each
- * broken link is reported on its own flag, so a chain names every link (ADR 0148).
- */
 function requiresOverlayErrors(repository: Repository): string[] {
   const { environment, flags } = repository;
   const env = environment.name;
@@ -280,7 +237,6 @@ function requiresOverlayErrors(repository: Repository): string[] {
   );
 }
 
-/** Every error of the flag manifest and of the overlay's flags checked against it. */
 export function flagManifestErrors(repository: Repository): string[] {
   if (!Array.isArray(repository.flags?.flags)) {
     return [`${flagManifestPath} must declare a flags list`];

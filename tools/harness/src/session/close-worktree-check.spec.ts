@@ -27,7 +27,6 @@ const STATUS = ["status", "--porcelain", "--ignored"];
 const MERGED_AT = "abc123";
 const REFUSAL = { cause: "ignoredStop refused it.", fix: "Fix it." };
 
-/** What each read answers. A test overrides only the read it is about. */
 interface Reads {
   gh: Partial<RunResult>;
   head: Partial<RunResult>;
@@ -39,7 +38,6 @@ const SAFE: Reads = {
   status: ok(""),
 };
 
-/** A fake runner: gh lists one merged PR at MERGED_AT, rev-parse reads `head`, and status reads `status`. */
 function runnerWith(reads: Partial<Reads> = {}) {
   const all = { ...SAFE, ...reads };
   return fakeRunner((command, args) => {
@@ -56,7 +54,6 @@ function runnerWith(reads: Partial<Reads> = {}) {
 const checkIt = (fake: ReturnType<typeof runnerWith>) =>
   checkMergedWorktree(fake.runner, worktree, MAIN);
 
-/** The arguments of each `run` call, in order: the list a test asserts on. */
 const argsOf = (run: { mock: { calls: unknown[][] } }) =>
   run.mock.calls.map((call) => call[1]);
 

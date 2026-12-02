@@ -1,7 +1,3 @@
-// A scripted host for `orchestrate tick --idea <n> --loop`: the tools it drives (`harness` and `gh`)
-// are answered here and append the ledger events the real tools would, so a spec reads the
-// run as a ledger. No network, no cluster, no process (ADR 0098, ADR 0104).
-
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,16 +38,11 @@ export const PROPOSALS = [
 
 export interface Host {
   events: Event[];
-  /** `idea new` calls, in order, by slug. */
   ideaNew: string[];
-  /** Slugs the idea domain holds, so a repeated slug is `created: false`. */
   ideas: Map<string, string>;
-  /** Precheck reports in order; the last one repeats. */
   prechecks: unknown[];
-  /** Whether `retro record` reports a new trigger every time (a lost marker). */
   retroAlwaysNew: boolean;
   runner: Runner;
-  /** Counters the scripted tools keep between calls. */
   state: { precheckCalls: number; retroRecords: number; merged: boolean };
 }
 
@@ -118,7 +109,6 @@ function precheck(h: Host): Answer {
   return out(h.prechecks[at]);
 }
 
-/** The scripted `harness <domain> <verb>` tools, by their words. */
 const HARNESS: Record<string, Handler> = {
   "queue next": () =>
     out({ queue: [{ kind: "idea", idea: "0042", issue: 42, title: "t" }] }),
@@ -172,7 +162,6 @@ export function host(prechecks: unknown[]): Host {
   return h;
 }
 
-/** A repo root whose local overlay turns `automatic-retro` on or off. */
 export function repo(retro: boolean): string {
   const root = mkdtempSync(join(tmpdir(), "orchestrate-tick-idea-"));
   const dir = join(root, "infra/environments/local");
@@ -198,7 +187,6 @@ export function deps(
       fs: nodeFileSystem,
       clock: { now: () => new Date(RECORDED_AT) },
       root: () => Promise.resolve(root),
-      // The run keeps session state in the main checkout; the temp repo is not a git checkout, so KORE_ROOT names it.
       env: { KORE_ROOT: root },
       stdout: (t: string) => stdout.push(t),
       stderr: (t: string) => stderr.push(t),

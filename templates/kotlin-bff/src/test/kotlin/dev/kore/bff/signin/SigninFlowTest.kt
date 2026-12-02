@@ -15,8 +15,6 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpResponse
 
-// The Spring wiring proof: real HTTP against the started application, with a
-// fake OIDC issuer on loopback. It is an integration test, not a unit test.
 
 @RestController
 class PingController {

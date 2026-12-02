@@ -45,7 +45,6 @@ const delivery = {
   platformHostname: "*.platform.kore.internal",
 };
 
-// A delivery value still carrying the removed alias, as an older render would hand it over.
 const staleDelivery: ChartDeliveryValues & { platformDeprecatedAlias: string } =
   {
     ...delivery,

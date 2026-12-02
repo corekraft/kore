@@ -1,8 +1,3 @@
-// The context hook's brief for role panes: a writer, judge, reader or
-// principles-review gets no plan session brief, and every other session gets
-// it. The plan parser and the retrospective scan are mocked, as in context.spec.ts.
-// Docs: infra/plans/4-knowledge.md#step-4-upward-context
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activePlans,
@@ -36,7 +31,6 @@ vi.mock("./retro-scan.js", async (importOriginal) => {
 
 const plans = { "4-knowledge.md": "plan" };
 
-/** Deps whose plans are given and whose sessions-since count is fixed. */
 function briefDeps(
   sessions: number,
   journals: Record<string, JournalEntry[]> = {},

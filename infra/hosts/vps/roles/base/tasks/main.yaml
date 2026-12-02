@@ -12,9 +12,6 @@
     update_cache: true
     cache_valid_time: 3600
 
-# A kernel install runs this hook, which writes /var/run/reboot-required: the
-# sentinel the reboot window reads. The sentinel itself appears only after a
-# kernel update, so the role checks the hook that writes it.
 - name: Check that the kernel hook which writes the reboot sentinel is installed
   ansible.builtin.stat:
     path: /etc/kernel/postinst.d/reboot-notifier
@@ -80,8 +77,6 @@
   changed_when: false
   check_mode: false
 
-# Decided from what is generated, not from a handler: a run that fails after
-# editing locale.gen skips its handlers, and the next run sees nothing to do.
 - name: Generate missing locales
   ansible.builtin.command: locale-gen
   when: >-

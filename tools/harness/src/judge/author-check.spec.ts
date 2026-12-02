@@ -24,7 +24,6 @@ const PASSING: ItemVerdict[] = [
   item("pattern-match", "pass"),
 ];
 
-/** The passing checklist with one item replaced by `next`. */
 const withItem = (next: ItemVerdict): ItemVerdict[] => [
   ...PASSING.filter((i) => i.item !== next.item),
   next,

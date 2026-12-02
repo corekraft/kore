@@ -7,7 +7,6 @@ import {
   type SendBacksPerMergedChange,
 } from "./merged-send-backs.js";
 
-// The send-back figure and the host pressure are units of their own (ADR 0098): each is stubbed here, so these specs test only how the shares hand them their inputs and return their figures.
 vi.mock("./merged-send-backs.js", () => ({ mergedChangeSendBacks: vi.fn() }));
 vi.mock("./host-pressure.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./host-pressure.js")>()),

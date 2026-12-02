@@ -1,4 +1,3 @@
-// ADR: 0043
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   enabledComponents,
@@ -27,7 +26,6 @@ vi.mock("./probe.js");
 vi.mock("./reconcile.js");
 vi.mock("./readiness.js");
 vi.mock("./readiness-argocd.js");
-// Only the poll is replaced: ReadinessTimeout stays the real error class.
 vi.mock("./readiness-poll.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./readiness-poll.js")>()),
   pollUntil: vi.fn(),
@@ -69,7 +67,6 @@ const repository: Repository = fakeRepository({
   kubeContext: "k3d-kore-local",
 });
 
-/** The flag is on: Helm lists the argocd release until the delivery release is installed. */
 function handoverFlagOn(): void {
   vi.mocked(helmInstalledComponents).mockImplementation(
     (_repository, deliveryInstalled) =>
@@ -79,12 +76,10 @@ function handoverFlagOn(): void {
   );
 }
 
-/** The flag is off: nothing is Argo CD owned, so Helm keeps every release. */
 function handoverFlagOff(): void {
   vi.mocked(helmInstalledComponents).mockReturnValue([core, policy, enforce]);
 }
 
-/** The flag is on for the delivery wait: two releases are Argo CD owned, the delivery is kore owned. */
 function deliveryFlagOn(): void {
   vi.mocked(enabledComponents).mockReturnValue([delivery, opa, platformConfig]);
   vi.mocked(releaseOwner).mockImplementation((_environment, component) =>
@@ -92,7 +87,6 @@ function deliveryFlagOn(): void {
   );
 }
 
-/** The names of the components reconciled through Helm, in the order they were reconciled. */
 function reconciledNames(): string[] {
   return vi.mocked(reconcileConfiguration).mock.calls.map(([, , c]) => c.name);
 }

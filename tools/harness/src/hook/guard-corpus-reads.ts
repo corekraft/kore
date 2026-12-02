@@ -1,7 +1,3 @@
-// The seven reads (#847) as corpus data: each allowed by its exact argv shape, and the writing options
-// and git fetch refused. guard-corpus.ts runs both through the hook for every read-only role.
-
-/** Calls every read-only role must keep running. */
 export const READS_ALLOWED: readonly string[] = [
   "git merge-base HEAD origin/main",
   "git merge-base --is-ancestor HEAD origin/main",
@@ -14,7 +10,6 @@ export const READS_ALLOWED: readonly string[] = [
   "node skills/bin/harness.mjs --help",
 ];
 
-/** Calls no read-only role may run: an option that writes a file or runs code, and git fetch. */
 export const READS_REFUSED: readonly string[] = [
   "git ls-remote --upload-pack=sh origin",
   "git ls-remote --upload-pack sh origin",

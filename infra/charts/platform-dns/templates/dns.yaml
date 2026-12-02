@@ -4,7 +4,6 @@ metadata:
   name: platform-dns
   namespace: {{ .Release.Namespace }}
   labels: {app.kubernetes.io/name: platform-dns, app.kubernetes.io/managed-by: Helm}
-# The server never calls the Kubernetes API.
 automountServiceAccountToken: false
 ---
 apiVersion: apps/v1
@@ -21,8 +20,6 @@ spec:
     metadata:
       labels: {app.kubernetes.io/name: platform-dns}
       annotations:
-        # reload is slow and a subPath mount never refreshes, so a changed
-        # Corefile replaces the pod.
         checksum/corefile: {{ include (print $.Template.BasePath "/corefile.yaml") . | sha256sum }}
     spec:
       serviceAccountName: platform-dns
@@ -82,8 +79,6 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels: {app.kubernetes.io/name: platform-dns, app.kubernetes.io/managed-by: Helm}
 spec:
-  # Cluster-internal unless the environment sets a node port, which the local
-  # overlay does so its load balancer can forward the host port to it.
   type: {{ if .Values.service.nodePort }}NodePort{{ else }}ClusterIP{{ end }}
   selector: {app.kubernetes.io/name: platform-dns}
   ports:

@@ -14,7 +14,6 @@ const T0 = Date.parse("2026-01-02T00:00:00.000Z");
 
 let seq = 0;
 
-/** A ledger event `seconds` after T0; the source is claude unless the fields name one. */
 function at(
   seconds: number,
   kind: Kind,
@@ -36,10 +35,6 @@ function at(
 vi.mock("./intervals.js");
 vi.mock("./tally.js");
 
-/**
- * The tally is automocked, so its constructor and methods are mocks. The
- * constructor is mocked too, so the window it would have set is set here.
- */
 function fakeTally(window: Span) {
   const tally = Object.assign(new Tally(window), { window });
   const present = vi.fn<Tally["present"]>();

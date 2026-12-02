@@ -17,7 +17,6 @@ import { limitReadsOf } from "./flow-constraint-limit-reads.js";
 import { limitLines } from "./flow-constraint-limits-text.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
 
-// The command's JSON and its flow limits (#2167). The readers, the limit lines and constraintOf are stubbed, so these specs test only what the command hands on and prints.
 vi.mock("./ledger-commands.js");
 vi.mock("./flow-constraint-proofs.js");
 vi.mock("./flow-constraint-limit-reads.js", () => ({

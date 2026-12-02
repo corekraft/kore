@@ -42,7 +42,6 @@ function failed(stderr: string) {
   return { stdout: "", stderr, code: 1 };
 }
 
-/** The gh read of one dependent with no notice and no label on it. */
 function emptyView() {
   return ok(JSON.stringify({ comments: [], labels: [] }));
 }

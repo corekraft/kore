@@ -20,18 +20,15 @@ const WORKTREE = {
   path: "/main/.claude/worktrees/x",
   branch: "feat/x",
 };
-/** The worktree `place` creates for session x, on the branch named after it. */
 const CREATED = { path: "/main/.claude/worktrees/x", branch: "x" };
 const HARNESS = "/main/.claude/worktrees/x/tools/harness";
 const KORE = "/main/.claude/worktrees/x/tools/kore";
 
-/** The one step that fails: its command line, and the directory it runs in when that matters. */
 interface Failing {
   line: string;
   cwd?: string;
 }
 
-/** A runner whose steps all succeed, except the one `failing` names. */
 function runnerFailing(failing?: Failing) {
   return fakeRunner((command, args, options) => {
     const line = `${command} ${args.join(" ")}`;
@@ -43,7 +40,6 @@ function runnerFailing(failing?: Failing) {
   });
 }
 
-/** The command lines a spawn runs, in order. */
 const lines = (run: { mock: { calls: unknown[][] } }) =>
   run.mock.calls.map(
     (call) => `${String(call[0])} ${(call[1] as string[]).join(" ")}`,
@@ -162,7 +158,6 @@ describe("place with --worktree", () => {
   });
 });
 
-/** A session record for x, recorded lost with its parent in the worktree place makes for it. */
 function lostRecord(overrides: Partial<SessionRecord> = {}): SessionRecord {
   return {
     name: "x",
@@ -183,7 +178,6 @@ function lostRecord(overrides: Partial<SessionRecord> = {}): SessionRecord {
 
 const HEAD = "git rev-parse --abbrev-ref HEAD";
 
-/** A runner whose branch check answers with the branch the existing worktree is on. */
 function runnerOnBranch(branch: string) {
   return fakeRunner((command, args) =>
     command === "git" && args[0] === "rev-parse" ? ok(`${branch}\n`) : ok(),

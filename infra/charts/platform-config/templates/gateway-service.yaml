@@ -1,10 +1,6 @@
-{{- /* The deployment key carries the shared proxy's app defaults while gateway-proxy-defaults is on (ADR 0154), its resources while data-path-guaranteed-qos is on (ADR 0152), and its priority class while data-path-priority-class is on (issue 1531). */}}
 {{- $qos := include "platform-config.dataPathQos" . -}}
 {{- $prio := include "platform-config.dataPathPriority" . -}}
 {{- if and (or .Values.gateway.service.type (include "platform-config.proxyDefaults" .) $qos $prio) (eq .Values.gateway.className "istio") }}
-# Istio generates the Gateway's Service and merges this overlay into it. The
-# environment decides how the Service is published (an overlay that reaches the
-# Gateway through a node port, say); the chart names no provider.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -50,9 +46,6 @@ data:
 {{- end }}
 {{- if and (eq .Values.gateway.className "agentgateway") (or .Values.gateway.service.type (include "platform-config.proxyDefaults" .) $qos $prio) }}
 ---
-# agentgateway generates the Gateway's Service and merges this overlay into it,
-# the same settings the Istio ConfigMap above carries, so the environment still
-# decides how the Service is published.
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayParameters
 metadata:
@@ -95,7 +88,6 @@ spec:
 {{- if and (include "platform-config.externalGateway" .) .Values.externalGateway.service.nodePort }}
 {{- if eq .Values.gateway.className "istio" }}
 ---
-# The external Gateway's Service, published as the overlay's node port (ADR 0160).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -111,7 +103,6 @@ data:
           nodePort: {{ .Values.externalGateway.service.nodePort }}
 {{- else if eq .Values.gateway.className "agentgateway" }}
 ---
-# The external Gateway's Service, published as the overlay's node port (ADR 0160).
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayParameters
 metadata:

@@ -29,7 +29,6 @@ import { readyEvents } from "./github-poll-ready.js";
 import { readPollCursor, writePollCursor } from "./poll-cursor.js";
 import { pollGithub } from "./github-poll.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./poll-lock.js", () => ({ acquire: vi.fn() }));
 vi.mock("./schema.js", () => ({ isTimestamp: vi.fn() }));
 vi.mock("./github-poll-ready.js", () => ({ readyEvents: vi.fn() }));
@@ -40,7 +39,6 @@ vi.mock("./poll-cursor.js", () => ({
 
 const REPO = "corekraft/kore";
 
-/** One poll over fakes; `since` is passed only when the test gives one. */
 function setup(gh: Gh, since?: string) {
   const runner = fakeRunner();
   answerGh(runner, gh);
@@ -61,7 +59,6 @@ function setup(gh: Gh, since?: string) {
   return { runner, fake: { list, record }, fs, clock, poll };
 }
 
-/** The label-event listings that were read, by their gh call. */
 const eventReads = (runner: ReturnType<typeof fakeRunner>) =>
   runner.run.mock.calls.filter((c) => c[1].join(" ").includes("issues/events"));
 
@@ -101,7 +98,6 @@ describe("pollGithub: the lock", () => {
     const held = heldLock();
     vi.mocked(acquire).mockResolvedValue(held);
     await poll();
-    // Issues, pull requests and one event page; readyEvents refreshes its own.
     expect(held.refresh).toHaveBeenCalledTimes(3);
   });
 
@@ -305,7 +301,7 @@ describe("pollGithub: a gh call that fails", () => {
   it("answers a rate limit with the time it resets", async () => {
     const { poll } = setup({
       failure: { code: 1, stderr: "API rate limit exceeded" },
-      rateLimit: '{"resources":{"core":{"reset":1769904000}}}', // 2026-02-01T00:00:00Z
+      rateLimit: '{"resources":{"core":{"reset":1769904000}}}',
     });
     expect(await poll()).toEqual({
       ok: false,

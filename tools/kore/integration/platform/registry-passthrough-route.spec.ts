@@ -1,4 +1,3 @@
-// ADR: 0132
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "vitest";
@@ -13,13 +12,6 @@ import {
   withAbsoluteChart,
   withGatewayFlagsOff,
 } from "../../src/testing/index.js";
-
-// With registry-by-name on, the shared Gateway holds a TLS passthrough
-// listener for the registry's name on the same port as its HTTPS listeners, and
-// the registry chart routes that name to its own proxy, so the registry keeps
-// its certificate, its authentication and ADR 0058's end-to-end verification.
-// The flag off renders exactly what rendered before. These specs render the
-// real charts, as the Helm path does, without a cluster.
 
 const name = "registry.platform.kore.internal";
 

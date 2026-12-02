@@ -1,4 +1,3 @@
-// ADR: 0165
 import { readdir, readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
@@ -60,11 +59,9 @@ function check(
   });
 }
 
-/** A path argument as a string; the mocks only ever receive strings. */
 const pathKey = (path: unknown): string =>
   typeof path === "string" ? path : "";
 
-/** The suborg directory holds these files, each read by its name. */
 function directory(records: Record<string, string>): void {
   vi.mocked(readdir).mockResolvedValue(Object.keys(records) as never);
   vi.mocked(readFile).mockImplementation(

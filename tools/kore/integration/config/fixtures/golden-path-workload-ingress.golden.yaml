@@ -1,5 +1,4 @@
 ---
-# Source: golden-path-workload/templates/workload.yaml
 apiVersion: v1
 kind: Service
 metadata:
@@ -15,7 +14,6 @@ spec:
       targetPort: http
 
 ---
-# Source: golden-path-workload/templates/workload.yaml
 apiVersion: v1
 kind: Service
 metadata:
@@ -31,7 +29,6 @@ spec:
       targetPort: http
 
 ---
-# Source: golden-path-workload/templates/workload.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -74,7 +71,6 @@ spec:
               drop: [ALL]
 
 ---
-# Source: golden-path-workload/templates/workload.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -117,7 +113,6 @@ spec:
               drop: [ALL]
 
 ---
-# Source: golden-path-workload/templates/ingress.yaml
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -133,7 +128,6 @@ spec:
     name: kore-local-ca
 
 ---
-# Source: golden-path-workload/templates/ingress.yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -150,12 +144,11 @@ spec:
       tls:
         mode: Terminate
         certificateRefs:
-          - {kind: Secret, name: auth-tls}
+          - { kind: Secret, name: auth-tls }
       allowedRoutes:
-        namespaces: {from: Same}
+        namespaces: { from: Same }
 
 ---
-# Source: golden-path-workload/templates/ingress.yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -170,8 +163,8 @@ spec:
     - "auth.acme.kore.internal"
   rules:
     - matches:
-        - path: {type: PathPrefix, value: /api}
+        - path: { type: PathPrefix, value: /api }
       backendRefs:
-        - {name: auth-bff, port: 80}
+        - { name: auth-bff, port: 80 }
     - backendRefs:
-        - {name: auth-frontend, port: 80}
+        - { name: auth-frontend, port: 80 }

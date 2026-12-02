@@ -1,6 +1,3 @@
-// The pure half of the delivery-stage timer (#1113): the stage names, the merge
-// time check, and each stage's seconds. No reads happen here.
-
 export const deliveryStages = [
   "namespace",
   "sync",
@@ -16,13 +13,8 @@ export interface StageTime {
   seconds: number;
 }
 
-/** The end of each stage, in stage order, in epoch milliseconds. */
 export type StageEnds = [DeliveryStage, number][];
 
-/**
- * The merge time in milliseconds. Checked before any read, so a malformed time
- * fails by name and never yields NaN seconds.
- */
 const rfc3339 =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/i;
 
@@ -36,11 +28,6 @@ export function mergedMilliseconds(mergedAt: string): number {
   return parsed;
 }
 
-/**
- * Each stage's seconds from the end of the stage before it, starting at the
- * merge. A stage that ended before the one before it (a namespace created
- * before a redeploy's merge) takes zero seconds, never a negative one.
- */
 export function stageTimes(
   merged: number,
   ends: StageEnds,
@@ -54,7 +41,6 @@ export function stageTimes(
   return { stages, totalSeconds: seconds(previous - merged) };
 }
 
-/** Seconds from milliseconds, to one decimal place, as the footprint measurement rounds. */
 function seconds(milliseconds: number): number {
   return Math.round(milliseconds / 100) / 10;
 }

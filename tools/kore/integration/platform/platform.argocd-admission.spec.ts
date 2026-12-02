@@ -7,8 +7,6 @@ import {
 import { platformStatus } from "../../src/platform/index.js";
 import { CommandError, type Runner } from "../../src/runtime/index.js";
 
-// ADR: 0043
-
 const APPLICATIONS = JSON.stringify({
   items: [
     {
@@ -29,7 +27,6 @@ function kubectlOutput(line: string, applications: string): string {
   return line.includes("availableReplicas") ? "available" : "";
 }
 
-/** A cluster whose Argo CD is installed and Ready; Helm has no gated-off release. */
 function cluster(applications: string, installed = true) {
   const calls: string[][] = [];
   const runner: Runner = {
@@ -74,7 +71,6 @@ async function repositoryWith(flag: boolean) {
   };
 }
 
-// The elapsed time is read from the real clock, so only its shape is fixed.
 const DELIVERY_FAILURE = expect.stringMatching(
   /^applications\.argoproj\.io not ready \(every Application Synced and Healthy\) after \d+\.\ds \(timeout 3s\): Application kore-local-tls is OutOfSync and Missing: chart digest is not signed; run kubectl --context k3d-kore-local -n argocd describe application kore-local-tls$/,
 );

@@ -1,4 +1,3 @@
-// The proof domain: `proof rehearse` at a head commit, which compares a flag-off render with main's and builds the rehearsal's evidence record (plan 18, Step 7), and `proof slots`, which orders the rehearsed flags for a kore-vps bring-up (ADR 0194).
 export { ProofError } from "./error.js";
 export {
   slotCandidates,

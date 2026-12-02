@@ -1,14 +1,3 @@
-{{- /*
-  Transport TLS for the registry proxy (ADR 0058). A namespace-scoped
-  self-signed Issuer signs a kore-owned CA, and a CA Issuer backed by that
-  CA signs the serving certificate. The CA private key lives only in the
-  oci-registry-ca Secret and is never read by kore; kore reads the public
-  ca.crt from oci-registry-tls and distributes it to every client.
-  The address kore derives from registry.address (ADR 0031) is a SAN, so
-  clients that dial the pinned ClusterIP verify it; 127.0.0.1 covers the
-  host's port-forward, and with registry-by-name on the registry's name under
-  the platform organization covers the shared Gateway's passthrough route.
-*/ -}}
 {{- $address := .Values.platform.registry.address | default "" }}
 {{- $host := regexReplaceAll ":[0-9]+$" $address "" }}
 {{- $isIP := regexMatch "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$" $host }}

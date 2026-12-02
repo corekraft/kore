@@ -1,5 +1,3 @@
-// Fakes for the guardrail unit specs: typed collaborators whose members are vi.fn
-// mocks, with no behaviour of their own. A support file is not a unit (ADR 0098).
 import { vi } from "vitest";
 import type {
   CliDeps,
@@ -9,11 +7,6 @@ import type {
   Runner,
 } from "../runtime/index.js";
 
-/**
- * A file system whose every method is a mock. The two a spec replies to or
- * asserts on are also returned as standalone mocks, so a spec never references
- * an interface method.
- */
 export function fakeFileSystem() {
   const readFile = vi.fn<FileSystem["readFile"]>();
   const writeFile = vi.fn<FileSystem["writeFile"]>();
@@ -36,10 +29,6 @@ export function fakeFileSystem() {
   return { fs, readFile, writeFile };
 }
 
-/**
- * Command deps with every member a mock. The repository root resolves to
- * /repo, the working directory is /work/tree, and the environment is empty.
- */
 export function fakeDeps() {
   const { fs, readFile, writeFile } = fakeFileSystem();
   const runner: Runner = { run: vi.fn<Runner["run"]>() };

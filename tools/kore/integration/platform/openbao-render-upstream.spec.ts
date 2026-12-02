@@ -3,14 +3,9 @@ import { test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 import { renderChart } from "../../src/testing/index.js";
 
-// ADR: 0167
-// ADR: 0168
-// Issue: #1592
-
 const digest =
   "sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9";
 
-/** The kinds a rendered release holds, one entry per document, not counting a `helm test` hook pod. */
 function kinds(rendered: string): string[] {
   return rendered
     .split(/^---$/m)
@@ -21,7 +16,6 @@ function kinds(rendered: string): string[] {
     });
 }
 
-// Opt-in: renders the pinned OpenBao chart with the vps values (needs helm and network).
 test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
   "the pinned OpenBao chart renders one replica with Raft storage, the static seal file, one audit device and no injector, CSI or Secret",
   async () => {

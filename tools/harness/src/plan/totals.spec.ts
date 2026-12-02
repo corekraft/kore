@@ -3,7 +3,6 @@ import { totalsEdits } from "./totals.js";
 
 const DATE = "2026-01-02";
 
-// The totals line sits in the intro above the first class heading.
 const INTRO = [
   "Every item sits in one class (as of 2026-11-09: 2 local, 1 managed",
   "cluster, 1 release pipeline).",

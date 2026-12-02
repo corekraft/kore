@@ -1,6 +1,3 @@
-// Frontmatter checks for plans and ADRs: the required keys, the allowed values, and superseded-by.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { checkFrontmatter } from "./document-checks.js";
 import { finding, frontmatter, type Finding } from "./markdown.js";

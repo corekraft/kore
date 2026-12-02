@@ -8,7 +8,6 @@ import { desiredFingerprint } from "./fingerprint.js";
 
 export const agentgateway = /agentgateway/;
 
-/** The real catalog entries agentgateway depends on, plus itself. */
 export const involved = [
   "kore-gateway-api",
   "cert-manager",
@@ -16,12 +15,6 @@ export const involved = [
   "agentgateway",
 ];
 
-/**
- * The local overlay with the ingress flag set. The catalog is cut to
- * agentgateway and its prerequisites, which keep their real dependency edges;
- * only the prerequisites' readiness is simplified, since their own proofs are
- * not under test here.
- */
 export async function local(on: boolean): Promise<Repository> {
   const base = await loadRepository("local");
   const sibling = {
@@ -61,11 +54,6 @@ export function component(repository: Repository, name: string): Component {
   return repository.catalog.components.find((c) => c.name === name)!;
 }
 
-/**
- * A cluster whose releases are all absent (`converged` false) or all deployed
- * from the current desired state (`converged` true). Gated-off releases are
- * never installed, so Helm answers not found for them in both cases.
- */
 export function cluster(repository: Repository, converged: boolean) {
   const calls: string[] = [];
   const runner: Runner = {
@@ -111,7 +99,6 @@ export function cluster(repository: Repository, converged: boolean) {
   return { runner, calls };
 }
 
-/** What the readiness probes read back from a healthy cluster. */
 export function kubectlAnswer(joined: string): string {
   if (joined.includes("availableReplicas")) {
     return "available";

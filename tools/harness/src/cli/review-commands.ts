@@ -24,11 +24,6 @@ function summaryOf(done: ReviewPosted, dryRun: boolean): string {
     : `PR #${done.pr}: ${verdict} is already on this head; nothing posted\n`;
 }
 
-/**
- * Reads the findings, reads the PR's head, and posts the verdict on it unless the identical
- * one is already there. The GitHub port is loaded only after the input is accepted, so a
- * refused post never reaches gh.
- */
 export async function reviewPostRun(
   context: CommandContext,
   load: () => Promise<ReviewIo>,

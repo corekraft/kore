@@ -14,8 +14,6 @@ import {
   withAbsoluteChart,
 } from "../../src/platform/index.js";
 
-// ADR: 0177
-
 const run = promisify(execFile);
 const address = "ops@example.invalid";
 const operatorSettings = {
@@ -103,8 +101,6 @@ test("the alerting sidecar arguments exist only for Grafana, exactly when platfo
   }
 });
 
-// Opt-in: it pulls the pinned Prometheus and Grafana charts, and fast tests run
-// offline (AGENTS.md). Run with `npm run test:upstream-charts` when bumping them.
 const upstream = process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1";
 
 test.runIf(upstream)(

@@ -1,6 +1,3 @@
-// harness adr move: one domain's ADRs moved into its folder, through the command table (#2315).
-// ADR: 0193
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Command } from "../runtime/index.js";
 import { ROOT, fakeDeps, fakeFileSystem } from "./adr-support.js";

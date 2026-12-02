@@ -1,4 +1,3 @@
-// Docs: infra/plans/2-implementation.md#step-15-operational-hardening-and-release
 import { expect, test, vi } from "vitest";
 import * as ops from "./index.js";
 import { OPS_ACTIONS, opsReport } from "./report.js";

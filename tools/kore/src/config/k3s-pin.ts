@@ -1,21 +1,11 @@
 import type { Repository } from "./types.js";
 
-/**
- * The environment whose host the k3s Ansible role converges: the role reads
- * that overlay as k3s_vps_environment. Only it carries a k3s host pin.
- */
 export const k3sHostEnvironment = "vps";
 
-/** The role's defaults, which hold the k3s release the host installs. */
 export const k3sPinFile = "infra/hosts/vps/roles/k3s/defaults/main.yaml";
 
 const k3sRelease = /^v?(\d+\.\d+\.\d+)\+k3s\d+$/;
 
-/**
- * The host's k3s pin and the host overlay's cluster.kubernetesVersion are two
- * copies of one fact. They must name the same Kubernetes version, so a move of
- * one is made with the other in the same pull request.
- */
 export function k3sPinErrors(repository: Repository): string[] {
   const { environment, k3sHostPin } = repository;
   if (environment.name !== k3sHostEnvironment || k3sHostPin === undefined) {

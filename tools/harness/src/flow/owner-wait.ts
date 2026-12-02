@@ -1,27 +1,17 @@
-// The time owner questions wait on a person (ADR 0120). A question waits from its owner.asked
-// event until the same pane or session next acts, or until the range's end or the as-of time
-// when it never does. Waiting on a person is reported apart from every stage's waiting.
 import type { LedgerEvent } from "../ledger/index.js";
 import { time } from "./github-waits.js";
 import { inWindow, type Span } from "./scope.js";
 
 export interface WaitingOnPerson {
-  /** owner.asked events in the range. */
   questions: number;
-  /** Questions the same pane or session acted after, before the range's end. */
   answered: number;
-  /** Questions with no such action before the range's end or the as-of time. */
   unanswered: number;
-  /** Seconds the questions waited on a person, summed and whole. */
   waitingSeconds: number;
-  /** waitingSeconds over questions, whole seconds; null when no question was asked. */
   perQuestionSeconds: number | null;
 }
 
-/** A pane when one wrote the event, else the session; undefined when neither did. */
 const actorOf = (e: LedgerEvent): string | undefined => e.pane ?? e.session;
 
-/** The waits of the owner.asked questions in the range, from the events of their panes and sessions. */
 export function waitingOnPerson(
   events: LedgerEvent[],
   window: Span,

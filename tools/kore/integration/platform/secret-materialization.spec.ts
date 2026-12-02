@@ -13,11 +13,6 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0013
-// The platform-secrets store contract: the store the environment names is the
-// store application charts reference, and the rendered ExternalSecret maps the
-// source property to the target Secret key the workload reads.
-
 const run = promisify(execFile);
 
 async function render(chart: string, ...args: string[]): Promise<string[]> {

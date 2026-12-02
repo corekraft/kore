@@ -1,9 +1,7 @@
-// The advisor's real-or-false verdict on each would-refuse (#2406), read from its decision comment.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readSender, type Sender } from "../sender/index.js";
 import { verdictEvents } from "./github-verdicts.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-gh.js", () => ({
   when: (value: unknown) => (typeof value === "string" ? value : undefined),
 }));
@@ -16,7 +14,6 @@ const ADVISOR: Sender = {
   session: { role: "advisor", name: "issue-2212-verdicts" },
 };
 
-/** A decision comment as decision make posts it, under its sender line. */
 const verdict = (
   question: string,
   decision: string,

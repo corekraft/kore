@@ -1,6 +1,3 @@
-// Feedback hook, post-edit mode: the contract of the former
-// .claude/hooks/feedback.mjs, kept byte for byte. Plan: infra/plans/3-agent-harness.md (Step 3).
-
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import { testHarness } from "../../src/testing/index.js";

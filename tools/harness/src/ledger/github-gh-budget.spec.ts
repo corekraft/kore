@@ -8,7 +8,6 @@ import {
 import { pollBudget } from "./github-gh.js";
 
 vi.mock("./schema.js", () => ({ isTimestamp: vi.fn() }));
-// The constants and the BudgetSpent error class stay real; only rateLimited has behaviour.
 vi.mock("./github-rate.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./github-rate.js")>()),
   rateLimited: vi.fn(),
@@ -17,7 +16,6 @@ vi.mock("./github-rate.js", async (importOriginal) => ({
 describe("pollBudget: every gh call of one poll counted against its share (#2517)", () => {
   const SHARES = { windowed: 2, ready: 3, overturns: 1 };
 
-  /** A budget over a runner that answers every call. */
   function budgeted(shares = SHARES) {
     const runner = fakeRunner();
     runner.run.mockResolvedValue(ok("[]"));

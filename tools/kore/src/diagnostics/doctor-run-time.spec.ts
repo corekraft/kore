@@ -1,10 +1,8 @@
-// ADR: 0164
 import { expect, test, vi } from "vitest";
 import { doctor } from "./doctor.js";
 import { fakeRepository, fakeRunner } from "./diagnostics-support.js";
 import { runTimeChecks } from "./run-time-check.js";
 
-// Factories name only what doctor reads on a local k3d overlay, so no probe runs.
 vi.mock("../cluster/index.js", () => ({
   k3dClusterInfo: async () => ({ state: "running" }),
 }));

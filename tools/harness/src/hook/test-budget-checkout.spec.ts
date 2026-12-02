@@ -1,9 +1,3 @@
-// The test-budget hook's checkout: the report the commit's own checkout wrote is
-// judged, the main root's report only when that checkout has none, and the
-// checkout is the one git names for the working directory, not the bundle's.
-// Split from test-budget.spec.ts to keep each spec under 300 lines.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { describe, expect, it, vi } from "vitest";
 import { hookCommand } from "./io.js";
 import "./test-budget.js";
@@ -18,7 +12,6 @@ import {
 vi.mock("./io.js");
 vi.mock("../runtime/index.js", () => ({ mainRoot: vi.fn() }));
 
-/** The wrapper is automocked, so its first call keeps the handler the hook registered. */
 const [, , handler] = vi.mocked(hookCommand).mock.calls[0] as Parameters<
   typeof hookCommand
 >;
@@ -27,7 +20,6 @@ const MAIN = "/main";
 const SLOW =
   "test-budget: tools/kore/src/security/scan.spec.ts > scans took 154 ms, 54 ms over the 100 ms test budget; mock what it imports and drop real timers and processes, so it tests one unit alone (ADR 0098)\n";
 
-/** A checkout's one converted domain with one spec file. */
 function sourceUnder(root: string): Record<string, string> {
   return {
     [`${root}/tools/kore/src/security/`]: "",
@@ -36,7 +28,6 @@ function sourceUnder(root: string): Record<string, string> {
   };
 }
 
-/** The report a unit run in that checkout writes: one spec with one test that took ms. */
 function reportUnder(root: string, ms: number): string {
   return JSON.stringify({
     runMs: ms,
@@ -50,11 +41,9 @@ function reportUnder(root: string, ms: number): string {
   });
 }
 
-/** Where the unit run in that checkout writes its report, under the package. */
 const reportPath = (root: string) =>
   `${root}/tools/kore/test-results/unit.json`;
 
-/** The package script's call: the report named relative to the package directory. */
 const runFromPackage = (deps: ReturnType<typeof depsOf>["deps"]) =>
   callHandler(handler as Handler, deps, {
     package: "tools/kore",
@@ -111,7 +100,6 @@ describe("harness hook test-budget: the commit's own checkout", () => {
         [reportPath(ROOT)]: reportUnder(ROOT, 154),
       },
     });
-    // The bundle runs from the main checkout, while git says the commit is made in ROOT.
     vi.spyOn(deps, "root").mockResolvedValue(MAIN);
     const result = await runFromPackage(deps);
     expect(result.code).toBe(1);

@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { spawnLoadRefusal } from "./spawn-load.js";
 
-// The host load is read through an injected source, so this unit starts no
-// process and reads no real load average.
-
 const withLoad = (env: Record<string, string>, oneMinute: number) => ({
   env,
   hostLoad: { oneMinute: () => oneMinute },

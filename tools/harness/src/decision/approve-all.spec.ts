@@ -12,10 +12,6 @@ import {
   type BodyEdit,
 } from "./approve-all.js";
 
-// Each unit spec mocks every module the unit imports that has behaviour (ADR 0098): the ledger's reply
-// classifier and the decision inbox's block name. Only types, the owner-items issue number and the block
-// name are real. The gh reads are the command's own spec's.
-
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
   OWNER_ITEMS_ISSUE: 1923,
@@ -25,12 +21,10 @@ vi.mock("./inbox.js", () => ({ INBOX_BLOCK: "decision-inbox" }));
 const START = "<!-- decision-inbox:start -->";
 const END = "<!-- decision-inbox:end -->";
 
-/** A body whose decision-inbox block lists the given lines between its markers. */
 function bodyWith(lines: string[]): string {
   return `intro\n${START}\n${lines.join("\n")}\n${END}\ntrailer`;
 }
 
-// A diff is the whole body as it stood just after its edit (#1923's newest edit's diff equals the issue body).
 describe("bodyAt reads the owner-items body as it stood at a time, from the diff of the latest edit at or before it", () => {
   it("returns the diff of the latest edit made at or before the time, which is the body after that edit", () => {
     const edits: BodyEdit[] = [

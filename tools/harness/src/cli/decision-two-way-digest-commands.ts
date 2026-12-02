@@ -1,7 +1,3 @@
-// `decision two-way-digest --since <date> [--json]` (plan 18, #2261): the two-way digest of one window,
-// read-only. The ledger holds the defaults and their overturns; GitHub holds the merged pull requests,
-// their reviews and comments, and the commits on main that revert them. It writes nothing. The reads
-// and the window's digest live in decision-two-way-digest-reads.ts, which the decision inbox reads through too.
 import { ghJson } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { twoWayDigestHelp } from "./decision-two-way-digest-help.js";
@@ -17,10 +13,8 @@ import { ownerLogin } from "./poll-helpers.js";
 const FAILED = 1;
 const USAGE = 2;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-/** What a listing at the limit tells this command's user: this command takes a --since, so a later one reads less. */
 const LATER_SINCE = "Pass a later --since.";
 
-/** Prints an expected failure as the command's message, plus a JSON object first under --json. */
 function fail({ json, deps }: CommandContext, message: string, code: number) {
   deps.stderr(
     `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,
@@ -28,7 +22,6 @@ function fail({ json, deps }: CommandContext, message: string, code: number) {
   return code;
 }
 
-/** A YYYY-MM-DD that names a real day: 2026-02-30 does not. */
 function isRealDay(value: string): boolean {
   if (!DAY.test(value)) {
     return false;
@@ -98,7 +91,6 @@ const twoWayDigest: Command = {
   },
 };
 
-/** The two-way digest command, merged into the owner-facing decision group. */
 export const twoWayDigestCommands: Record<string, Command> = {
   "two-way-digest": twoWayDigest,
 };

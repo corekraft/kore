@@ -8,11 +8,6 @@ import {
   withAbsoluteChart,
 } from "../../src/platform/index.js";
 
-// ADR: 0042
-// Spec #1612, issue #1629: the Organization XRD carries an internal zone beside its
-// zone. The field and its rules are rendered only while platform-hostname-ownership
-// is on, so the flag-off XRD is the one the chart rendered before.
-
 const flag = "platform-hostname-ownership";
 const component = "kore-platform-apis";
 const external = {
@@ -22,7 +17,6 @@ const external = {
   issuer: "acme-production",
 };
 
-/** The vps fixture: a split domain with an external Gateway, so the internal domain is internal.<domain>. */
 async function vps(on: boolean): Promise<Repository> {
   const repository = await loadRepository("vps");
   const { environment } = repository;
@@ -68,7 +62,6 @@ async function organizationXrd(repository: Repository): Promise<string> {
   return xrd;
 }
 
-/** The internal zone property as rendered: from its name to the next property. */
 function internalZoneProperty(xrd: string): string {
   return xrd.split(/^ {16}internalZone:$/m)[1]?.split(/^ {16}\S/m)[0] ?? "";
 }

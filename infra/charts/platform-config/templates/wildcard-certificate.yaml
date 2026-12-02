@@ -1,6 +1,4 @@
 {{- if include "platform-config.sharedGateway" . }}
-# The platform organization's wildcard for the shared Gateway (ADR 0132): one
-# certificate from the local CA, in the Gateway's namespace, beside kore-local.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -15,7 +13,6 @@ spec:
     kind: ClusterIssuer
     name: {{ .Values.issuer.name }}
 ---
-# Keycloak's certificate for its name under the platform organization (ADR 0133).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

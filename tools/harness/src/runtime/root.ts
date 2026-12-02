@@ -4,12 +4,6 @@ import { CommandError } from "./errors.js";
 
 const PLANS = "infra/plans";
 
-/**
- * The repository root: CLAUDE_PROJECT_DIR when set, else two levels above the
- * bundle (skills/bin/harness.mjs). A root is valid when it holds infra/plans;
- * an invalid one is an error naming where it came from, never a silent
- * fallback, so a command never reports on the wrong directory.
- */
 export async function resolveRoot(
   env: { CLAUDE_PROJECT_DIR?: string | undefined },
   moduleUrl: string,

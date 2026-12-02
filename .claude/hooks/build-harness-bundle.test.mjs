@@ -1,5 +1,3 @@
-// After a pull stops tracking the bundle, a git hook rebuilds it so hooks keep
-// working with no manual step (ADR 0092).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -36,8 +34,6 @@ function script(path, body) {
   chmodSync(path, 0o755);
 }
 
-// A throwaway repo with the real hook scripts, a fake mise that runs its
-// arguments, and a fake npm that logs and writes the bundle on `run build`.
 function repo({
   bundle = false,
   modules = false,

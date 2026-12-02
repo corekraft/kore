@@ -62,7 +62,6 @@ function decision(overrides: Partial<OpenDecision> = {}): OpenDecision {
   };
 }
 
-/** The verdict a comment body parses to: its digest, counter-argument and challenger kind. */
 function verdictOf(
   digest: string,
   counterArgument: string,

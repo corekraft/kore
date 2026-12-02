@@ -1,6 +1,3 @@
-// The status run's refusals: a problem in a CAPABILITIES file, a decided-by ADR that names no single ADR, a capability with no decided evidence, and a status that cannot be rewritten refuse with exit 1 and write nothing; a charter problem does not refuse (ADR 0098, #2281). Every step it runs is mocked, so this spec tests only the run's own choices.
-// ADR: 0193
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { gatherFacts } from "./gather.js";
 import { capabilityStatus } from "./command.js";

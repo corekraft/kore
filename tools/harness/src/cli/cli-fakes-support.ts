@@ -1,9 +1,7 @@
-// Fakes shared by the dispatcher's specs. A support file is not a unit, so it needs no spec of its own (ADR 0098).
 import { vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
 import { depsWith } from "./command-support.js";
 
-// The help record of plan tick. The dispatcher's specs read it back through the command view.
 export const tickHelp = {
   purpose: "tick a step",
   when: "When a step is done.",
@@ -49,9 +47,6 @@ export const table = (() => {
   };
 })();
 
-// The help renderers and view builders, mocked in the dispatcher's specs. A renderer prints its
-// view's level, and a builder tags its view with the path or domain it was given, so a spec sees
-// which level was rendered and what each view was built from.
 export const help = {
   rootView: vi.fn((..._args: unknown[]) => ({ level: "root" })),
   domainView: vi.fn((domain: string, ..._rest: unknown[]) => ({
@@ -66,10 +61,8 @@ export const help = {
   renderJson: vi.fn((view: { level: string }) => `json ${view.level}\n`),
 };
 
-// The output of the most recent depsOf(): what its stdout and stderr received.
 let captured = { out: "", err: "" };
 
-/** A throwing stand-in: a dispatch touches none of these, since a help request reads no root, file, process or clock. */
 function untouched(what: string): () => never {
   return () => {
     throw new Error(`a dispatch touched ${what}`);

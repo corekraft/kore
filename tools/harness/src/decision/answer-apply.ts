@@ -1,7 +1,3 @@
-// The gh step of a decision answer (plan 18, #2256, #2257, #2258): performs the action decideAnswer chose,
-// through the injected runner. An approve or option posts its comment, lifts a paused decision's pause, then
-// closes; a reject is performed by applyReject; a hold or a question by applyLabels. A comment that fails
-// closes nothing, and a failed step names the rerun, which finishes the rest without posting anything twice.
 import type { Runner } from "../runtime/index.js";
 import { applyLabels, liftPause } from "./answer-hold-apply.js";
 import type { AnswerLabels } from "./answer-hold.js";
@@ -10,11 +6,6 @@ import type { AnswerClose, AnswerTarget, ApplyResult } from "./answer.js";
 import type { AnswerSpawn } from "./answer-reading.js";
 import type { ResearcherPort } from "./answer-researcher.js";
 
-/**
- * Performs an action through gh: a close posts the sender-lined comment, lifts the pause when there is one,
- * then closes. A comment that fails closes nothing. A close that fails after the comment names the rerun,
- * which closes the issue without posting anything new. A spawn starts one researcher through the port (#2259).
- */
 export async function applyAnswer(
   runner: Runner,
   target: AnswerTarget,
@@ -70,10 +61,6 @@ export async function applyAnswer(
   return { ok: true, commentUrl };
 }
 
-/**
- * Starts the one researcher a free-text reply names, through the port. Nothing is posted or closed: the researcher
- * posts its reading, and the next run acts on that. A failed start names the rerun, which spawns it again.
- */
 async function startResearcher(
   runner: Runner,
   target: AnswerTarget,

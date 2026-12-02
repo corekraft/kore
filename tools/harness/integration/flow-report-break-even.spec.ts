@@ -12,7 +12,6 @@ const HAIKU = "claude-haiku-5-5";
 const SONNET = "claude-sonnet-5-5";
 const MILLION = 1_000_000;
 
-// Window: 1000 s to 2000 s after START.
 const WINDOW = {
   since: new Date(START + 1000 * 1000),
   until: new Date(START + 2000 * 1000),
@@ -21,7 +20,6 @@ const WINDOW = {
 const launch = (agent: string, pane: string, tier: string) =>
   atStart(0, "session.launch", { agent, pane, role: "writer", tier });
 
-/** One model's cumulative input tokens for a session at the low prompt step: the dollars are tokens over a million times the price. */
 const spend = (seconds: number, agent: string, model: string, tokens: number) =>
   atStart(seconds, "token.split", {
     agent,
@@ -34,7 +32,6 @@ const spend = (seconds: number, agent: string, model: string, tokens: number) =>
     highOutput: 0,
   });
 
-/** A principles-review verdict as `review post` records it: the PR, the head in the label, the count and the short rule labels. */
 const verdict = (
   seconds: number,
   number: number,
@@ -49,10 +46,6 @@ const verdict = (
     ...(rules === undefined ? {} : { rules }),
   });
 
-// Haiku writes PRs 11 to 13 (writer spend $0.10 each) and PR 14 ($0.50), which is sent back and
-// then sent to. Sonnet writes PRs 21 to 23 ($2 each). Nothing else is spent, so each change's
-// all-in dollars are its writer's. Haiku medians: $0.10 with no rework, $0.50 with one round; one
-// round adds $0.40; Sonnet's median is $2: (2 - 0.1) / 0.4 = 4.75 rework rounds per merged change.
 const EVENTS: LedgerEvent[] = [
   launch("h1-writer", "w1:p1", HAIKU),
   launch("h2-writer", "w1:p2", HAIKU),

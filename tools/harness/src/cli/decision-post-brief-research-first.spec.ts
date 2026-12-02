@@ -9,10 +9,6 @@ import { contextWith, fakeLedger } from "./command-support.js";
 import { postCommands } from "./decision-post-commands.js";
 import { openLedger } from "./ledger-commands.js";
 
-// `decision post brief` with decision-research-first (#2471): the command reads the flag from the checkout's local
-// overlay and hands it to postBrief, which reads the reversibility section's five lines only when it is on. The flag
-// reader, postBrief and the ledger are mocked, so each test asserts what the command hands them and prints (ADR 0098).
-
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   postBrief: vi.fn(),
@@ -30,7 +26,6 @@ const POSTED: PostedBrief = {
   title: "Decision: Which store holds the backups?",
 };
 
-/** The brief command's context, with the checkout's filesystem and its output captured; `json` sets --json. */
 function contextFor(json = false) {
   const fs = { marker: "the checkout's filesystem" };
   const deps = {

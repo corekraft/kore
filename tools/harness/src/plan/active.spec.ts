@@ -4,7 +4,6 @@ import { planActive, readActivePlans } from "./active.js";
 import { readPlans } from "./store.js";
 import { fakeDeps } from "./plan-support.js";
 
-// The parser and the store are typed automocks; each test sets the answers it needs.
 vi.mock("./parser.js");
 vi.mock("./store.js");
 

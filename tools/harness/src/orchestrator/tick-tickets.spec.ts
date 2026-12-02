@@ -13,7 +13,6 @@ vi.mock("./idea-run.js", () => ({
   writerLaunch: vi.fn(),
 }));
 
-/** The ports a tick pass reads, with nothing running and nothing merged: the first step is a writer. */
 function ports(queue: unknown[]) {
   return {
     queue: vi.fn().mockResolvedValue(queue),

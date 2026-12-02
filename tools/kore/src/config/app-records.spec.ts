@@ -24,7 +24,6 @@ const root = "/repo";
 const dir = `${root}/infra/environments/local/services`;
 const xrdSpec = { type: "object", required: ["organization"] };
 
-/** The files of the repository, by absolute path. */
 let files: Record<string, string> = {};
 let yqStdout: string;
 
@@ -32,7 +31,6 @@ function enoent(): Error {
   return Object.assign(new Error("ENOENT"), { code: "ENOENT" });
 }
 
-/** A path argument as the key of the files map; the mocks only ever receive strings. */
 const pathKey = (path: unknown): string =>
   typeof path === "string" ? path : "";
 
@@ -287,7 +285,6 @@ test("the immutability report's errors and warnings are returned with the record
   });
 });
 
-/** The environment a hostname check reads; the check itself is mocked, so its fields are not read here. */
 const hostnameEnvironment = { name: "local" } as never;
 const hostnames = {
   root,

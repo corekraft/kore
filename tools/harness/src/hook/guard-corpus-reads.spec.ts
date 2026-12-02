@@ -1,5 +1,3 @@
-// The seven-reads corpus is data: the spec keeps it from shrinking or going blank silently.
-
 import { describe, expect, it } from "vitest";
 import { READS_ALLOWED, READS_REFUSED } from "./guard-corpus-reads.js";
 

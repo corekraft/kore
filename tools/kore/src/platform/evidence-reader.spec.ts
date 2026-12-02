@@ -1,5 +1,3 @@
-// ADR: 0143
-// (the registry forward pattern); issue #1520 under spec #1510.
 import { expect, test, vi } from "vitest";
 import {
   CommandError,
@@ -10,8 +8,6 @@ import {
 import { readEvidence, type EvidenceWindow } from "./evidence-reader.js";
 import { fakeRepository } from "./platform-support.js";
 
-// The runner is the only seam: every kubectl and curl call goes through it, so
-// these units start no process, open no socket and wait on no timer (ADR 0098).
 const repository = fakeRepository({
   name: "vps",
   provider: "managed",
@@ -27,15 +23,10 @@ const window: EvidenceWindow = {
 const BUILDINFO = '{"status":"success","data":{"version":"3.16.0"}}';
 
 interface Store {
-  /** What answers on the local port before a forward starts. Absent means nothing listens. */
   before?: string | Error;
-  /** kubectl's failure, when it exits before the read is done. */
   exit?: Error;
-  /** The forward's answer at buildinfo: a body or a failure. */
   buildinfo?: string | Error;
-  /** The forward takes the connection and never answers, until it is stopped. */
   silentBuildinfo?: boolean;
-  /** The answer to a range query for one series name. */
   query?: (name: string) => string | Error;
 }
 
@@ -45,7 +36,6 @@ interface Call {
   options: RunOptions | undefined;
 }
 
-/** A process that runs until it is stopped, as a port-forward does. */
 function untilStopped(signal: AbortSignal | undefined): Promise<never> {
   return new Promise((_resolve, reject) => {
     signal?.addEventListener("abort", () =>
@@ -54,7 +44,6 @@ function untilStopped(signal: AbortSignal | undefined): Promise<never> {
   });
 }
 
-/** curl's exit 7: nothing listens on the port. */
 function refused(args: readonly string[]): CommandError {
   return new CommandError("curl", args, {
     stdout: "",
@@ -80,7 +69,6 @@ function queryName(args: readonly string[]): string {
   return pair?.slice("query=".length) ?? "";
 }
 
-/** A runner standing in for kubectl and curl, recording every call it gets. */
 function metricsStore(store: Store = {}): {
   runner: Runner;
   calls: Call[];

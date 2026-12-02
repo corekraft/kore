@@ -35,7 +35,6 @@ const LABELLED = JSON.stringify([
   { number: 1566, labels: [{ name: "bug" }, { name: "product-none" }] },
 ]);
 
-/** The context map's product table, with the markers, as the fake file system holds it. */
 const TABLE = [
   "Prose above the table.",
   "<!-- products:begin -->",
@@ -48,7 +47,6 @@ const TABLE = [
   "<!-- products:end -->",
 ].join("\n");
 
-/** A command harness whose gh reads answer with the given label names and open issues. */
 function harnessWith(labels: string[], issues: string) {
   return testHarness({
     files: { [MAP]: TABLE },

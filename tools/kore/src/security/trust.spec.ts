@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { access, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -38,7 +37,6 @@ const certManagerNamespace =
 
 const repository = fakeRepository();
 
-/** mkcert reports the CA root; kubectl prints the CA secret it builds. */
 function trustReply(command: string, args: readonly string[]): string {
   if (command === "mkcert" && args[0] === "-CAROOT") {
     return `${caRoot}\n`;
@@ -46,7 +44,6 @@ function trustReply(command: string, args: readonly string[]): string {
   return args.includes("create") ? "SECRET-YAML" : "";
 }
 
-/** Only the listed CA files exist; every other path is missing. */
 function caFiles(...present: string[]): void {
   vi.mocked(access).mockImplementation(async (path) => {
     if (!present.includes(String(path))) {

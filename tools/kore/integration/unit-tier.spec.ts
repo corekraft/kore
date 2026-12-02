@@ -1,7 +1,3 @@
-// The unit tier starts no process and reads no built bundle (ADR 0098). The chart and
-// container checks run real helm and docker, so they live in this integration tier and
-// run only when opted in (test:upstream-charts, test:container-smoke). Docs: infra/plans/14-test-tiers.md.
-
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,8 +17,6 @@ const unitSpecs = (dir: string): string[] =>
       : [];
   });
 
-// A unit spec that imports a real child_process, the chart renderer (which runs helm), or
-// reads the built harness bundle starts a process or reads the bundle.
 const reasons = (text: string): string[] => {
   const found: string[] = [];
   if (

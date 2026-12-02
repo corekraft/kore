@@ -9,7 +9,6 @@ const RECOVERY = `age1${"r".repeat(58)}`;
 const DRILL = `age1${"d".repeat(58)}`;
 
 beforeEach(() => {
-  // The format check is the export domain's own unit; here only the answer matters.
   vi.mocked(isAgeRecipient).mockImplementation((value) =>
     [VPS, RECOVERY, DRILL].includes(value),
   );

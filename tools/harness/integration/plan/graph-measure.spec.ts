@@ -6,10 +6,6 @@ import {
   type IssueInput,
 } from "../../src/plan/index.js";
 
-// The graph builder, the critical path and the measure together, over real issue lists: no GitHub, no
-// mocks. The unit spec checks each number's rule on plain graphs; this spec checks that the real chain
-// feeds it.
-
 const issue = (
   number: number,
   labels: readonly string[] = ["shape:impl"],

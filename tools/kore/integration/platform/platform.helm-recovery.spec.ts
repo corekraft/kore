@@ -50,8 +50,6 @@ const ok = (revisions: { revision: number; status: string }[]): RunResult => ({
 
 async function policyController() {
   const repository = await loadRepository("local");
-  // Patches would add a diagnostic `helm template` to a failed upgrade; these
-  // specs are about the release history, so they use the component unpatched.
   const { patches: _patches, ...component } =
     repository.catalog.components.find(
       ({ name }) => name === "policy-controller",
@@ -157,7 +155,6 @@ class InterruptedInstallRunner implements Runner {
   }
 }
 
-// Kore streams helm output to the terminal, so the error carries no helm text.
 for (const failure of [
   'Error: UPGRADE FAILED: "policy-controller" has no deployed releases',
   "",

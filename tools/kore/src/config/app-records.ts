@@ -1,10 +1,3 @@
-// Reads one environment's app records and checks them (ADR 0166): the spec file
-// against the Service schema of the platform-apis chart, the release file against
-// infra/catalog/schemas, the cross-file rules, name uniqueness across the cluster
-// and the immutable organization against a base ref (app-record-base.ts).
-// Read-only: it reads the working tree, the chart and git, and contacts no cluster.
-// ADR: 0166
-
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Runner } from "../runtime/index.js";
@@ -24,48 +17,32 @@ import { hostnameFileErrors, type HostnameCheck } from "./hostname-check.js";
 import { registrationPaths } from "./service-registrations.js";
 import type { SchemaNode } from "./schema-subset.js";
 
-/** The chart file that holds the Service XRD; the schema is read from it, never copied. */
 export const serviceXrdPath =
   "infra/charts/platform-apis/templates/service-xrd.yaml";
-/** The ServiceRelease JSON Schema in the catalog schemas (ADR 0166). */
 export const serviceReleaseSchemaPath =
   "infra/catalog/schemas/service-release.schema.json";
 
 export interface AppRecordCheck {
-  /** The repository root. */
   root: string;
-  /** The environment whose services directory is checked: one environment is one cluster. */
   environment: string;
   runner: Runner;
-  /** The pinned yq version, named in the message when yq is missing. */
   yqVersion: string;
-  /** The base ref for the organization check; unset compares against origin/main. */
   recordBase?: string | undefined;
-  /**
-   * The hostname claim rules and the reserved-name list (ADR 0159). Unset, the
-   * check reads no list and applies no claim rule.
-   */
   hostnames?: HostnameCheck | undefined;
-  /** Whether the overlay declares a backup.target; unset, a database backup opt-in is refused (ADR 0155). */
   backupTarget?: boolean | undefined;
-  /** The overlay's backup target kind; unset, the external Gateway refusal for a service with data reads no kind (ADR 0155). */
   backupKind?: "interim" | "off-host" | undefined;
 }
 
 export interface AppRecordReport {
-  /** Problems that fail kore validate, each naming its file. */
   errors: string[];
-  /** Checks that could not run; they never fail validation. */
   warnings: string[];
 }
 
-/** A record file read and parsed; its path is a repository path. */
 interface ParsedRecord {
   file: string;
   manifest: unknown;
 }
 
-/** The records of one services directory, by service name, each a repository path. */
 interface RecordFiles {
   specs: Map<string, string>;
   releases: Map<string, string>;
@@ -77,11 +54,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const releaseSuffix = ".release.json";
 const specSuffix = ".json";
 
-/** The services directory of an environment, as a repository path. */
 export const servicesDirectory = (environment: string): string =>
   `infra/environments/${environment}/services`;
 
-/** The spec and release files of the services directory; other files are refused. */
 async function recordFiles(
   absolute: string,
   relative: string,
@@ -115,7 +90,6 @@ async function recordFiles(
   return files;
 }
 
-/** A record read and parsed, or undefined with the failure recorded. */
 async function readRecord(
   root: string,
   file: string,
@@ -132,11 +106,6 @@ async function readRecord(
   }
 }
 
-/**
- * The Service schema's spec node, read from the chart with yq through the
- * injected runner (the way the chart CRDs are read). A missing yq fails with the
- * pinned version and the mise command that installs it.
- */
 async function serviceSpecSchema(check: AppRecordCheck): Promise<SchemaNode> {
   const { root, runner, yqVersion } = check;
   let text: string;
@@ -167,7 +136,6 @@ async function serviceSpecSchema(check: AppRecordCheck): Promise<SchemaNode> {
   return spec as SchemaNode;
 }
 
-/** The spec files that parse, by name, each checked against the chart's Service schema. */
 async function checkSpecs(
   check: AppRecordCheck,
   specs: Map<string, string>,
@@ -198,7 +166,6 @@ async function checkSpecs(
   return parsed;
 }
 
-/** Each release file against its schema, and against the components of its spec. */
 async function checkReleases(
   check: AppRecordCheck,
   files: RecordFiles,
@@ -259,10 +226,6 @@ function organizationOf(manifest: unknown): string | undefined {
   return typeof organization === "string" ? organization : undefined;
 }
 
-/**
- * Uniqueness across the cluster: this environment's services and the legacy
- * registrations, whatever their environments lists say (ADR 0166).
- */
 async function nameErrors(
   root: string,
   specs: Map<string, string>,
@@ -277,11 +240,6 @@ async function nameErrors(
   return duplicateNameErrors(entries);
 }
 
-/**
- * Checks the app records of one environment. Errors fail kore validate; warnings
- * name a check that could not run. An environment with no services directory and
- * no --record-base has nothing to check and reads no schema.
- */
 export async function checkAppRecords(
   check: AppRecordCheck,
 ): Promise<AppRecordReport> {

@@ -5,9 +5,6 @@ import { briefDigest, briefTextOf, renderBrief } from "./markers.js";
 import { BRIEF_LABEL, postBrief, type BriefPorts } from "./post-brief.js";
 import { recordSupersession } from "./post-supersession.js";
 
-// A rerun of a brief with --supersedes (#2777): when the same brief is already filed, the rerun files nothing and
-// records only the event a failed run left out. postBrief is the unit; its collaborators are mocked (ADR 0098).
-
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   carriesApproval: vi.fn(),
@@ -59,7 +56,6 @@ const BRIEF: DecisionBrief = {
   unblocks: [101, 102],
   default: { kind: "dated", option: "B", date: "2026-12-10" },
 };
-/** The body the first session filed: its sender line, its writer marker, then the brief's text (#2777). */
 const FILED_BODY = `sender: researcher decide-2251 (decision post brief)\n<!-- decision-writer role=researcher session=decide-2251 model=claude-haiku-5-5 -->\n${BODY}`;
 const FILED_BRIEF = {
   number: 2600,
@@ -98,11 +94,9 @@ beforeEach(() => {
   vi.mocked(senderFrom).mockReturnValue(SENDER);
   vi.mocked(withoutSender).mockImplementation((body) => body);
   vi.mocked(renderBrief).mockReturnValue(RENDERED);
-  // The filed body's text is the brief's text, BODY; any other filed body keeps its own text, so it is a different brief.
   vi.mocked(briefTextOf).mockImplementation((body) =>
     body === FILED_BODY ? BODY : body,
   );
-  // The digest is the text itself, so two briefs match exactly when their texts do.
   vi.mocked(briefDigest).mockImplementation((text) => text);
   vi.mocked(recordSupersession).mockResolvedValue(undefined);
 });

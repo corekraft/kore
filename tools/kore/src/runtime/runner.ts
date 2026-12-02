@@ -8,19 +8,8 @@ export interface RunOptions {
   env?: NodeJS.ProcessEnv;
   stdin?: "inherit" | "ignore";
   input?: string;
-  /**
-   * A kubeconfig held in memory and handed to the child as `KUBECONFIG=/dev/fd/N`
-   * through a pipe, so credentials in it never reach disk. The child reads the
-   * descriptor once; it cannot be combined with `input`.
-   */
   kubeconfig?: string;
-  /** Aborting terminates the running process (SIGTERM) and rejects the run. */
   signal?: AbortSignal;
-  /**
-   * Kills the process after this many milliseconds (SIGTERM, then SIGKILL after
-   * the runner's grace period) and rejects with a `CommandTimeoutError`. Zero
-   * disables the runner's default for this call.
-   */
   timeoutMs?: number;
 }
 export interface RunResult {
@@ -48,7 +37,6 @@ export class CommandError extends Error {
   }
 }
 
-/** A command killed for running past its timeout; the message names the cause. */
 export class CommandTimeoutError extends CommandError {
   constructor(
     command: string,
@@ -71,23 +59,14 @@ export class CommandTimeoutError extends CommandError {
 }
 
 export interface ProcessRunnerOptions {
-  /** Applied to every command that sets no `timeoutMs`; unset means none. */
   defaultTimeoutMs?: number;
-  /** How long a timed-out process gets after SIGTERM before SIGKILL. */
   killGraceMs?: number;
-  /** Test seam: replaces `child_process.spawn`. */
   spawn?: typeof spawn;
-  /** Test seam: replaces signalling a process group (`process.kill(-pid)`). */
   signalGroup?: (pid: number, signal: Signal) => void;
 }
 
-// Bash exposes the piped kubeconfig as /dev/fd/N, which stays open across exec.
 const feedKubeconfig = 'KUBECONFIG=<(cat) exec "$0" "$@"';
 
-/**
- * Reports a failure of the bash wrapper as the caller's own command: the
- * original command and arguments, and ENOENT when bash could not find it.
- */
 function unwrapped(
   error: unknown,
   command: string,
@@ -107,12 +86,6 @@ function unwrapped(
   return new CommandError(command, args, error.result);
 }
 
-/**
- * Spawns the child with its output captured into `output`. Children that
- * share the terminal stay in Kore's process group, so the terminal's own
- * signals still reach them; every other child leads a group of its own, and
- * `send` signals that whole group.
- */
 function launch(
   runner: ProcessRunnerOptions,
   command: string,
@@ -140,8 +113,6 @@ function launch(
     liveGroups.add(pid);
     child.on("exit", () => liveGroups.delete(pid));
   }
-  // Chunks are kept as bytes and decoded once, on demand, so a multi-byte
-  // character split across two chunks decodes whole.
   const chunks: { stdout: Buffer[]; stderr: Buffer[] } = {
     stdout: [],
     stderr: [],
@@ -240,7 +211,7 @@ export class ProcessRunner implements Runner {
       child.on("exit", () => watchdog.noteExit());
       child.on("close", (code) => {
         if (watchdog.timedOut()) {
-          return; // the watchdog settles a timed-out run on exit plus grace
+          return;
         }
         watchdog.clear();
         options.signal?.removeEventListener("abort", terminate);
@@ -269,10 +240,6 @@ export class RecordingRunner implements Runner {
   }
 }
 
-/**
- * A runner whose every command is cancelled by `signal`: one abort stops
- * whichever commands are running and any started afterwards.
- */
 export function withSignal(inner: Runner, signal: AbortSignal): Runner {
   return {
     run: (command, args, options) =>

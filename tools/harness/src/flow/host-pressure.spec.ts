@@ -9,7 +9,6 @@ import {
   sample,
 } from "./host-pressure-support.js";
 
-// Plain stubs, not automocks: each mocked module's real code is loaded, and charged to the spec's time, when it is automocked.
 vi.mock("./github-waits.js", () => ({
   time: (e: LedgerEvent) => Number(e.id),
 }));
@@ -17,7 +16,6 @@ vi.mock("./scope.js", () => ({
   inWindow: ([from, to]: [number, number], at: number) => at >= from && at < to,
 }));
 vi.mock("./wip.js", () => ({ median: vi.fn() }));
-// The real fold is spread-free; this double folds the same way, so the site's result is what it passes in.
 const fold = vi.hoisted(() => ({
   greatest: (values: Iterable<number>) => {
     let m = -Infinity;

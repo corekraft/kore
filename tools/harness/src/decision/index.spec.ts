@@ -40,8 +40,6 @@ vi.mock("./reserved.js", () => ({
 vi.mock("./classify.js", () => ({
   classify: vi.fn(),
 }));
-// The barrel's other sources are mocked too: each identity check below compares the barrel's export
-// with the mocked source's own, so the test runs the barrel alone (ADR 0098).
 vi.mock("./ask.js");
 vi.mock("./brief.js");
 vi.mock("./default-rule.js");

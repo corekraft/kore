@@ -3,26 +3,21 @@ import { weekOf } from "./ladder-climbs.js";
 import { revertedChanges, type MainCommit } from "./reverted-changes.js";
 import { twoWayDoorShare, type MergedChange } from "./two-way-door-share.js";
 
-// The week of a merge and the reverts of merged changes are the two collaborators this unit calls;
-// both are stubbed (ADR 0098), so these specs assert only how twoWayDoorShare buckets and counts what they return.
 vi.mock("./ladder-climbs.js", () => ({ weekOf: vi.fn() }));
 vi.mock("./reverted-changes.js", () => ({ revertedChanges: vi.fn() }));
 
 const FROM = "2026-11-08";
-/** Three Mondays, the first two a week apart, the third three weeks on. */
 const WEEK_ONE = new Date("2026-11-09T10:00:00Z");
 const WEEK_TWO = new Date("2026-11-16T10:00:00Z");
 const WEEK_FIVE = new Date("2026-11-30T10:00:00Z");
 const LATER = "2026-12-20T10:00:00Z";
 
-/** The week each merge time falls in, as the stubbed weekOf reports it. */
 const WEEK_OF = new Map<number, string>([
   [WEEK_ONE.getTime(), "2026-11-09"],
   [WEEK_TWO.getTime(), "2026-11-16"],
   [WEEK_FIVE.getTime(), "2026-11-30"],
 ]);
 
-/** A merged change: its merge commit is the sha a revert names, and its pattern is the one its body declares. */
 function change(
   number: number,
   mergedAt: Date,
@@ -36,7 +31,6 @@ function change(
   };
 }
 
-/** A commit on main that reverts one merged change, in git's revert message format. */
 function revertOf(number: number, at: string): MainCommit {
   return {
     sha: `r${number}`.padEnd(40, "b"),
@@ -45,7 +39,6 @@ function revertOf(number: number, at: string): MainCommit {
   };
 }
 
-/** A stubbed revert list that reverts every pull request it is handed, each in its merge week. */
 function revertEveryPullHanded(): void {
   vi.mocked(revertedChanges).mockImplementation((pulls) =>
     pulls.map((pull) => ({
@@ -218,8 +211,6 @@ describe("twoWayDoorShare: reverts of two-way doors", () => {
   it("does not count a revert of a merge that declared no two-way door", () => {
     revertEveryPullHanded();
 
-    // The stub reverts every pull request it is handed, so only the declared change (#1) can count:
-    // the undeclared change (#2, reverted on main) must never reach revertedChanges.
     const share = twoWayDoorShare(
       [
         change(1, WEEK_ONE, "no-behaviour-change"),

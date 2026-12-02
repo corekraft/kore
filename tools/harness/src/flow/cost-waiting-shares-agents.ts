@@ -1,9 +1,3 @@
-// The per-agent shares of the weekly ceiling (#1048, spec #1030): each role's plan-weighted tokens
-// in the trailing week over the ceiling, a true weekly rate. The main-session row adds the token
-// totals of sessions with no recorded model, priced at the assumed model (a floor), and says so
-// until its model is recorded. A row below the minimum count of sessions is insufficient, and a
-// model with no plan weight is named, never read as zero.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Span } from "./scope.js";
 import { rowOf } from "./cost-waiting-agents.js";
@@ -31,7 +25,6 @@ interface RowSpend {
   basis?: string;
 }
 
-/** The week's sessions, bucketed by the row each belongs to. */
 function spendByRow(
   events: LedgerEvent[],
   week: Span,
@@ -53,10 +46,6 @@ function spendByRow(
   return rows;
 }
 
-/**
- * Adds the main session's token totals with no recorded model, priced at the assumed model, to its
- * row, and labels the row: assumed model, or recorded and assumed model where it has both.
- */
 function withAssumedPart(
   rows: Map<AgentRow, RowSpend>,
   events: LedgerEvent[],
@@ -79,7 +68,6 @@ function withAssumedPart(
   rows.set("orchestrate", main);
 }
 
-/** One row's reading: a model with no plan weight named, a count below the minimum insufficient, else its share. */
 function rowReading(
   spend: RowSpend | undefined,
   options: CostWaitingOptions,
@@ -105,11 +93,6 @@ function rowReading(
   return { reading: readingOf(RATE_LABEL, unit, { ceiling }), unit };
 }
 
-/**
- * Every row's share over the week, each named row present even with no session in it. The level is
- * the sum of the rows read, with the median and p90 over those rows; each row is already read at
- * the minimum count of sessions, so the level needs one row.
- */
 export function agentSharesIn(
   events: LedgerEvent[],
   week: Span,

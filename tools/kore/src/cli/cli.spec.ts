@@ -18,11 +18,8 @@ import {
 import { createMutate } from "./mutation.js";
 import { fakeRepository, parsedArgs } from "./cli-support.js";
 
-// The table is a constant to the cli; the spec fills its own copy of it.
 const table = COMMANDS as Map<string, CommandSpec>;
 
-// The command table is a constant; the spec replaces it with an empty one and
-// fills it per test. Each collaborator is a typed automock.
 vi.mock("./commands.js", () => ({
   COMMANDS: new Map<string, CommandSpec>(),
   isMutating: vi.fn(),

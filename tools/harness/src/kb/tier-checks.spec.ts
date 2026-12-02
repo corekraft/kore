@@ -1,4 +1,3 @@
-// A model-tier idea (#218) declares cost and judge send-backs together; kb-check refuses one that declares only cost.
 import { beforeEach, expect, test, vi } from "vitest";
 import { finding, type Finding } from "./markdown.js";
 import { tierProblems } from "./tier-checks.js";

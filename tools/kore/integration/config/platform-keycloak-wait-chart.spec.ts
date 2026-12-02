@@ -11,20 +11,13 @@ import {
   withFlagOff,
 } from "./platform-backstage-support.js";
 
-// ADR: 0111
-
 const platform = await localPlatform();
 
-// The proxy exits when Keycloak's realm is not serving discovery yet, and
-// Kubernetes then backs the restart off for minutes (issue 1788). With
-// keycloakWait the pod's init container polls the realm until it answers, so
-// neither container starts before Keycloak is ready.
 const initContainers = (deployment: string): string =>
   deployment
     .split(/^ {6}initContainers:$/m)[1]
     ?.split(/^ {6}containers:$/m)[0] ?? "";
 
-// The probe's script, read back from the rendered YAML's double-quoted scalar.
 const probeScript = (rendered: string): string => {
   const line =
     rendered
@@ -33,8 +26,6 @@ const probeScript = (rendered: string): string => {
   return JSON.parse(line.slice("            - ".length));
 };
 
-// Runs the probe as the init container does; resolves with its exit code and
-// stderr, so a failed attempt's log line is visible to the test.
 const runProbe = (script: string): Promise<{ code: number; stderr: string }> =>
   new Promise((resolve) => {
     execFile(process.execPath, ["-e", script], (error, _stdout, stderr) =>
@@ -94,8 +85,6 @@ test("the init container logs each failed attempt, with its cause, before it ret
     "keycloakWait=true",
   ]);
   const discovery = `https://keycloak.${platform.domain}/realms/platform/.well-known/openid-configuration`;
-  // Attempt 1 drops the connection (a thrown error), attempt 2 answers 503,
-  // attempt 3 answers 200: two failures, each logged, then the probe exits 0.
   let attempts = 0;
   const server = createServer((request, response) => {
     attempts += 1;

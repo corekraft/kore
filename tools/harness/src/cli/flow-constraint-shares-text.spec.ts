@@ -3,7 +3,6 @@ import type { ConstraintShares, HostPressure } from "../flow/index.js";
 import { sendBacksPerMergedChangeLine } from "./flow-lines.js";
 import { shareLines } from "./flow-constraint-shares-text.js";
 
-// The send-back line is the flow report's own formatter, a unit of its own (ADR 0098): it is stubbed here, so these specs test only how the shares' lines are laid out.
 vi.mock("./flow-lines.js", () => ({
   sendBacksPerMergedChangeLine: vi.fn(() => "SEND-BACK LINE"),
 }));

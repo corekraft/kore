@@ -31,7 +31,6 @@ import {
 
 const FAILED = 1;
 
-/** Runs an action, turning a reported error into an actionable message and a non-zero exit. */
 async function guarded(
   { json, deps }: CommandContext,
   action: () => Promise<void>,
@@ -50,7 +49,6 @@ async function guarded(
   }
 }
 
-/** Errors this command names and reports; anything else is a bug and propagates. */
 const isReported = (error: unknown): error is Error =>
   error instanceof QueueError || error instanceof FrontierError;
 
@@ -92,7 +90,6 @@ function render(queue: QueueItem[], json: boolean): string {
   return `${queue.map(describeItem).join("\n")}\n`;
 }
 
-/** The queue as it has always been: approved ideas and send-backs, oldest first. */
 async function nextToday(context: CommandContext, root: string) {
   const { deps, json } = context;
   const ledger = await openedLedger(context);
@@ -106,7 +103,6 @@ async function nextToday(context: CommandContext, root: string) {
   deps.stdout(render(queue, json));
 }
 
-/** The frontier behind the tick-ticket-queue flag: the steering view, or one issue's place in it. */
 async function nextFrontier(
   context: CommandContext,
   root: string,
@@ -154,7 +150,6 @@ async function countFor(context: CommandContext, pr: number) {
   return { ledger, count };
 }
 
-/** The model to launch: the writer's declared default below the threshold, Sonnet from it. */
 async function modelFor(context: CommandContext, count: number) {
   if (count >= ESCALATION_THRESHOLD) {
     return writerTier(count, ESCALATION_MODEL);
@@ -166,7 +161,6 @@ async function modelFor(context: CommandContext, count: number) {
   return writerTier(count, declared.model);
 }
 
-/** `queue escalate <pr> --check`: the count and the model to launch, read-only, with nothing recorded. */
 async function checkEscalation(context: CommandContext): Promise<void> {
   const pr = prOf(context, "escalate <pr> --check");
   const { count } = await countFor(context, pr);

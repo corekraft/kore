@@ -86,7 +86,6 @@ const view: FakeResponse = {
   },
 };
 
-// A diagram is the one part the stubbed contract profile needs beyond its Run.
 const MERMAID = "graph TD\n  A --> B\n";
 const input = (commands: string[], tests: string[] = []): EvidenceInput => ({
   pr: PR,

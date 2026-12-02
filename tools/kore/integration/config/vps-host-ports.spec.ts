@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot, loadRepository } from "../../src/config/index.js";
 
-// ADR: 0160
-
 type PublishRule = {
   name: string;
   address: "public" | "tailnet";
@@ -29,7 +27,6 @@ async function portTable(): Promise<{ publish: PublishRule[] }> {
   return table;
 }
 
-/** The text of one task, from its name line to the next task. */
 function task(tasks: string, name: string): string {
   const block = tasks.split(`- name: ${name}\n`)[1]?.split("\n- name:")[0];
   assert.ok(block, `task "${name}" exists`);

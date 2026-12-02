@@ -13,10 +13,6 @@ import {
   setUpDecisions,
 } from "./decision-answer-support.js";
 
-// The --json form of the labels `decision answer` changes (#2258): a close that lifts a paused decision's
-// pause names decision:paused as removed, a reject names its triage labels too, and a label action names
-// every label it adds and removes. Each path is read real and dry, so a machine reader sees every change.
-
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("../plan/index.js", async (importOriginal) => ({
@@ -46,7 +42,6 @@ beforeEach(() => {
   });
 });
 
-/** The one answer --json printed, decided by the action given, with the dry-run flag set when asked. */
 async function answerJson(action: AnswerAction, dryRun = false) {
   vi.mocked(decideOne).mockResolvedValue({ value: action });
   const { ctx, out } = harness(dryRun ? { "dry-run": true } : {}, true);

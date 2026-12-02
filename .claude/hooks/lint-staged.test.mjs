@@ -1,7 +1,3 @@
-// lint-staged lints and formats staged harness sources with the harness's own
-// pinned tools, and leaves unrelated files alone.
-// Docs: AGENTS.md
-
 import assert from "node:assert/strict";
 import { test } from "./node-test-shim.mjs";
 

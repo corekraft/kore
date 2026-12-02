@@ -17,9 +17,6 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// Real units together: the measurement and the metrics parser and summary it
-// runs (ADR 0098). Moved from src/platform/ingress-measurement.spec.ts.
-
 test("a measurement with no ingress pod metrics fails and names the selector", async () => {
   const { measurement } = fixture([measurementOk(metrics([]))]);
   await assert.rejects(
@@ -99,7 +96,6 @@ test("samples the ztunnel pods in their own column, separate from the Gateway po
 test("records the load average at each sample and its rise during the run", async () => {
   const { measurement } = fixture(sampleResponses(2));
   const result = await measurement.measure();
-  // The first reading is the start check; each sample reads it again.
   assert.deepEqual(
     result.samples.map((sample) => sample.loadAverage),
     [2, 3],

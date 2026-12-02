@@ -3,8 +3,6 @@ import { CommandError, type Runner } from "../runtime/index.js";
 import { admissionGateName, admissionGateResource } from "./admission-gate.js";
 import { readinessEvidenceName } from "./readiness-manifest.js";
 
-// The live proof's identities and kubectl access, shared by the proof helpers.
-
 export const developer = [
   "--as",
   "kore-gate-developer",

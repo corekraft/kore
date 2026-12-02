@@ -3,8 +3,6 @@ import { RegistryPruneError } from "./registry-prune-error.js";
 import { createRegistryAdmin } from "./registry-admin.js";
 import type { RegistryResponse } from "./registry-https.js";
 
-// ADR: 0094
-
 const base = "https://registry.platform.kore.internal/v2";
 const digest = `sha256:${"a".repeat(64)}`;
 const reply = (
@@ -13,7 +11,6 @@ const reply = (
   headers: Record<string, string> = {},
 ): RegistryResponse => ({ status, headers, body: JSON.stringify(body) });
 
-/** An admin whose registry answers each URL from `answers`; others are a 404. */
 function admin(answers: Record<string, RegistryResponse>) {
   const request = vi.fn(
     async (

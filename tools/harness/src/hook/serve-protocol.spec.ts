@@ -1,4 +1,3 @@
-// The hook server's wire format: one JSON request from the client, one JSON reply from the server. Pure.
 import { describe, expect, it } from "vitest";
 import {
   encodeReply,

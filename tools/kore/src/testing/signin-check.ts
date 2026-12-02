@@ -10,10 +10,6 @@ import type { Runner } from "../runtime/index.js";
 import { defaultRealm, KeycloakTestUsers } from "./keycloak-test-user.js";
 import { signInProgram, type SignInPaths } from "./signin-program.js";
 
-// ADR: 0111
-// ADR: 0113
-// ADR: 0034 (stream-only Secrets)
-
 export interface SignInAssertion {
   name: string;
   ok: boolean;
@@ -35,18 +31,12 @@ export function assertionsOf(reply: unknown): SignInAssertion[] {
   return assertions as SignInAssertion[];
 }
 
-/**
- * Where the check signs in: the HTTPS host the sign-in lands on, the Keycloak
- * realm the throwaway user is created in, and the paths the browser uses.
- */
 export interface SignInTarget {
   host: string;
   realm: string;
-  /** A target's own paths. Left out for Backstage, whose browser program keeps its text. */
   paths?: SignInPaths | undefined;
 }
 
-/** Backstage's target from the environment: its host and the platform realm. */
 export function backstageSignInTarget(repository: Repository): SignInTarget {
   return {
     host: backstageHostname(repository.environment),
@@ -54,13 +44,6 @@ export function backstageSignInTarget(repository: Repository): SignInTarget {
   };
 }
 
-/**
- * Signs in through the platform Keycloak as a throwaway operator and checks the
- * two assertions of the sign-in check, on the target (Backstage when none is
- * given). The user is created for this run, added to platform-operators, and
- * removed whether the check passes or fails. The password is generated in
- * memory, streamed to the browser on stdin, and never returned or printed.
- */
 export async function checkSignIn(
   repository: Repository,
   runner: Runner,
@@ -92,11 +75,6 @@ export async function checkSignIn(
   );
 }
 
-/**
- * Generates a throwaway password and user name, creates the user in the realm,
- * adds it to the operators group, and runs `run` with them. The user is removed
- * whether `run` returns or throws. The password is never returned or printed.
- */
 export async function withSignInTestUser<T>(
   repository: Repository,
   runner: Runner,
@@ -119,7 +97,6 @@ export async function withSignInTestUser<T>(
   return outcome;
 }
 
-/** Removes the user after a failed run. A removal that also fails is reported beside the original error. */
 async function removeOrReport(
   users: KeycloakTestUsers,
   id: string,

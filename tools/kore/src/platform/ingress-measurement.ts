@@ -6,21 +6,6 @@ import type { LatencySummary } from "./ingress-metrics.js";
 import { countRound, loadArgs, resolveArgs } from "./route-load.js";
 import type { LoadRoute } from "./route-load.js";
 
-// Docs: infra/plans/13-agentgateway-ingress.md#measurement-method
-//
-// The ingress resource measurement of plan 13: CPU and memory of the pods
-// serving the platform Gateway, and of ztunnel in its own column, sampled from
-// the cluster's metrics API while a fixed request load runs. Step 1 records it
-// against Istio and Step 4 repeats it against agentgateway, so everything that
-// could vary is a stated option. Cluster access is read-only
-// (`kubectl get --raw` on the metrics API); the only other process is curl,
-// sending GET requests to the Gateway.
-
-/**
- * The routes the load exercises: the reference app's, served by the platform
- * Gateway, each with the status it must answer with. `/api/protected` is
- * denied without a principal, so it exercises the authorizer path too.
- */
 export const ingressRoutes: readonly LoadRoute[] = [
   { path: "/livez", status: 200 },
   { path: "/readyz", status: 200 },
@@ -28,7 +13,6 @@ export const ingressRoutes: readonly LoadRoute[] = [
   { path: "/api/protected", status: 403 },
 ];
 
-/** ztunnel is measured beside the ingress: it stays through the switch. */
 const ztunnel = {
   namespace: "istio-system",
   selector: "app.kubernetes.io/name=ztunnel",
@@ -39,32 +23,18 @@ export interface MeasurementOptions {
   gateway: { namespace: string; name: string };
   hostname: string;
   port: number;
-  /** The mkcert CAROOT directory; the load verifies the local CA. */
   caRoot: string;
-  /** The published address the hostname resolves to; unset is loopback. */
   address?: string;
-  /** Idle wait before the first sample. */
   settleSeconds: number;
   sampleCount: number;
   sampleIntervalSeconds: number;
   requestsPerRoute: number;
   concurrency: number;
-  /** Measuring is refused at or above this host 1-minute load average. */
   maxLoadAverage: number;
-  /**
-   * Sequential timed GETs per route at each sample, taken while the load runs.
-   * Unset or 0 sends none and reports no latency.
-   */
   latencyProbesPerRoute?: number;
-  /**
-   * A named route set that replaces the reference routes, such as the
-   * golden-path one. Its name is recorded in the result's method, so results
-   * of different route sets are never compared. Unset keeps `ingressRoutes`.
-   */
   routeSet?: { name: string; routes: readonly LoadRoute[] };
 }
 
-/** The fixed method: Step 1 and Step 4 both run exactly these values. */
 export const ingressMeasurementDefaults = {
   settleSeconds: 60,
   sampleCount: 6,
@@ -76,7 +46,6 @@ export const ingressMeasurementDefaults = {
 } as const;
 
 export interface Sample {
-  /** The host 1-minute load average when the sample was taken. */
   loadAverage: number;
   ingress: PodUsage[];
   ztunnel: PodUsage[];
@@ -91,23 +60,19 @@ export interface Measurement {
     settleSeconds: number;
     sampleCount: number;
     sampleIntervalSeconds: number;
-    /** Present only for a named route set; absent means the reference routes. */
     routeSet?: string;
   };
-  /** The requests that completed with their expected status, and how fast. */
   load: { requests: number; elapsedSeconds: number; requestsPerSecond: number };
   loadAverage: { start: number; max: number };
   pods: { ingress: string[]; ztunnel: string[] };
   samples: Sample[];
   summary: { ingress: MeasurementSummary; ztunnel: MeasurementSummary };
-  /** Request times at the Gateway under the load; absent when not probed. */
   latency?: LatencySummary;
 }
 
 export interface MeasurementDeps {
   sleep: (seconds: number) => Promise<void>;
   loadAverage: () => number;
-  /** Milliseconds on a monotonic clock. */
   now: () => number;
 }
 
@@ -124,7 +89,6 @@ export class IngressMeasurement {
     private readonly deps: MeasurementDeps,
   ) {}
 
-  /** Settles, then samples the pods while the fixed load runs. */
   async measure(): Promise<Measurement> {
     const start = this.deps.loadAverage();
     if (start >= this.options.maxLoadAverage) {
@@ -183,7 +147,6 @@ export class IngressMeasurement {
     };
   }
 
-  /** Times sequential GETs per route while the load runs, in milliseconds. */
   private async probeLatency(): Promise<number[]> {
     const probes = this.options.latencyProbesPerRoute ?? 0;
     const times: number[] = [];
@@ -299,7 +262,6 @@ export class IngressMeasurement {
     return pods;
   }
 
-  /** Repeats the fixed load rounds until `running` turns false. */
   private async loadUntil(running: () => boolean): Promise<void> {
     do {
       for (const route of this.routes()) {
@@ -316,7 +278,6 @@ export class IngressMeasurement {
     } while (running());
   }
 
-  /** Counts a round's requests; any wrong or missing status fails the measurement. */
   private checkRound(route: LoadRoute, stdout: string): void {
     this.requests += countRound(route, stdout, this.options.requestsPerRoute);
   }

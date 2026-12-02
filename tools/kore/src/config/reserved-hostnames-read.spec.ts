@@ -1,4 +1,3 @@
-// ADR: 0159
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { readReservedHostnames } from "./reserved-hostnames.js";
@@ -17,7 +16,6 @@ const schema = JSON.stringify({
   },
 });
 
-/** A file that is not there, as the file system reports it. */
 function enoent(): Error {
   return Object.assign(new Error("ENOENT"), { code: "ENOENT" });
 }

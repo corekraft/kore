@@ -13,7 +13,6 @@ import { nextBlocks, nextStep, openCounts } from "./parser.js";
 import { readPlans } from "./store.js";
 import { fakeDeps, ROOT } from "./plan-support.js";
 
-// Every collaborator is a typed automock; node:path joins for real.
 vi.mock("node:path");
 vi.mock("./parser.js");
 vi.mock("./plan-edit.js");
@@ -22,7 +21,6 @@ vi.mock("./store.js");
 const FILE = "infra/plans/2-a.md";
 const CHANGE = { line: 3, before: ["x"], after: ["y"] };
 
-/** Two steps, each with an open item; `Next:` lines come from the parser mock. */
 const MD = [
   "## Step 1: A",
   "",

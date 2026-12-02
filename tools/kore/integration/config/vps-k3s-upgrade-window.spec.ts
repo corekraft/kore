@@ -4,10 +4,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0151
-// ADR: 0156
-// The flag's own proofs (off, on, the unparseable version) are in vps-k3s-upgrade-window-flag.spec.ts.
-
 async function readRoot(path: string): Promise<string> {
   const root = await findRoot();
   return readFile(join(root, path), "utf8");
@@ -17,14 +13,12 @@ async function readRole(path: string): Promise<string> {
   return readRoot(join("infra/hosts/vps/roles/k3s", path));
 }
 
-/** The text of one task, from its name line to the next task. */
 function taskBlock(tasks: string, name: string): string {
   const block = tasks.split(`- name: ${name}\n`)[1]?.split("\n- name:")[0];
   assert.ok(block, `task "${name}" exists`);
   return block;
 }
 
-/** The text without its comment lines, so a word in a comment is not an action. */
 function code(text: string): string {
   return text
     .split("\n")

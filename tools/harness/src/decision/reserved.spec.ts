@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RESERVED_CATEGORIES, reservedCategory } from "./reserved.js";
 
-// The named questions: each one, with the category it must name.
 const NAMED: ReadonlyArray<readonly [string, string]> = [
   ["destruction", "Should I delete the old cluster profile?"],
   ["destruction", "Is it fine to force-push over the branch?"],
@@ -32,7 +31,6 @@ const NAMED: ReadonlyArray<readonly [string, string]> = [
   ["architecture", "Name the category architecture for this brief?"],
 ];
 
-// The questions that name no category.
 const UNRESERVED = [
   "Should the flow report name the column Median or P50?",
   "Use a Map or a plain object for the lookup table?",
@@ -75,7 +73,6 @@ describe("reservedCategory", () => {
 
 const RELEASE_ON = { llmSizeRelease: true };
 
-// The eight questions the brief traced by hand (brief #2756). Four are released when the flag is on.
 const BRIEF_RELEASED = [
   "Should a Haiku session be split once it passes about 100K tokens?",
   "Does the context budget of 200K tokens fit the Sonnet pane?",
@@ -90,26 +87,19 @@ const BRIEF_RESERVED = [
   "Should the parser emit tokens or raw characters?",
 ];
 
-// Credential questions from each domain that holds credentials (ADR 0206). Each names an LLM count
-// and a term from its domain's glossary or charter, and each must stay reserved with the release on.
 const DOMAIN_RESERVED = [
-  // Secrets: docs/domains/secrets/GLOSSARY.md and CHARTER.md
   "Should the Sonnet pane get an OpenBao token?",
   "Should the Haiku session unseal with the static seal key past 100K tokens?",
   "Should the Opus pane's recovery shares cover its 100K tokens?",
   "Does the Sonnet pane's SOPS document hold a 200K token budget?",
   "Should the Haiku session's token source change at 8K tokens?",
   "Should the Haiku session fetch its service path for 100K tokens?",
-  // Identity and access: docs/domains/identity/GLOSSARY.md, context-map.md
   "Should the Sonnet pane carry a SPIFFE principal in its 100K tokens budget?",
   "Should the Opus prompt's Keycloak session hold 200K tokens?",
   "Does the Haiku pane's OIDC context need 8K tokens?",
   "Should the Sonnet pane's certificate authority issue 100K tokens?",
-  // Policy: docs/domains/policy/GLOSSARY.md (signing key, service account at line 55)
   "Should the Haiku session's service account token carry 100K tokens?",
-  // Images: docs/domains/images/decisions/0028-image-trust-authority.md (keyless Cosign)
   "Should the Haiku pane sign its 100K tokens with cosign?",
-  // Named by the owner on 2026-12-02, no glossary writes them yet
   "Should the Haiku prompt's root token count against 8K tokens?",
   "Does the Opus session need a generate-root step for 200K tokens?",
   "Should the Sonnet pane mount KV for its 100K tokens?",
@@ -117,7 +107,6 @@ const DOMAIN_RESERVED = [
   "Should the Sonnet pane use an App token for its 100K budget?",
 ];
 
-// Credential questions that name an LLM count and a credential word (the owner's list, ADR 0206).
 const GUARD_RESERVED = [
   "Should the Haiku session rotate its key once it passes 100K tokens?",
   "Should the Sonnet pane's gh token be capped at 200K tokens?",
@@ -126,13 +115,11 @@ const GUARD_RESERVED = [
   "Should the context window hold the login secret for 100K tokens?",
 ];
 
-// The matcher before ADR 0206: the first category whose pattern matches the text, with no release.
 function preChangeCategory(text: string): string | undefined {
   return RESERVED_CATEGORIES.find((entry) => entry.pattern.test(text))
     ?.category;
 }
 
-// Every question the spec samples, plus the pool the property check below builds from.
 const SPEC_QUESTIONS = [
   ...NAMED.map(([, question]) => question),
   ...UNRESERVED,
@@ -142,7 +129,6 @@ const SPEC_QUESTIONS = [
   ...GUARD_RESERVED,
 ];
 
-// Fragments that cover every LLM size word, credential word, count and category the matcher knows.
 const FRAGMENTS = [
   "Haiku",
   "Sonnet",
@@ -191,12 +177,10 @@ const FRAGMENTS = [
   "past",
 ];
 
-// Every ordered pair of fragments inside a question frame: exhaustive over the pool.
 const PAIRED = FRAGMENTS.flatMap((first) =>
   FRAGMENTS.map((second) => `Should the ${first} use ${second}?`),
 );
 
-// A seeded generator, so the generated questions are the same on every run.
 function seededRandom(seed: number): () => number {
   let state = seed;
   return () => {

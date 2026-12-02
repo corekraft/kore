@@ -1,10 +1,5 @@
-// The kore/evidence status cases (#2211, ADR 0195). Only harness pr evidence posts the kore/evidence commit
-// status; a hand post through gh api or curl to the statuses endpoint is audited under evidence-status.
-// Audit mode (AGENTS.md, Audit before enforce): the guard warns until the owner activates the rule, so
-// these cases are not in the refused corpus; integration/hook/guard-evidence-status.spec.ts runs them.
 import type { CorpusCase, OrdinaryCase } from "./guard-corpus.js";
 
-/** The person's own session and the writer: the sessions that may run gh api and curl at all. */
 const SESSIONS = [undefined, "writer"] as const;
 
 const forSessions = <T extends { input: string }>(
@@ -13,7 +8,6 @@ const forSessions = <T extends { input: string }>(
 ): T[] =>
   SESSIONS.flatMap((role) => commands.map((input) => make(input, role)));
 
-/** A kore/evidence status posted by hand: gh api with its field forms, and curl to the statuses endpoint. */
 export const EVIDENCE_STATUS_AUDIT: readonly CorpusCase[] = forSessions(
   [
     "gh api repos/corekraft/kore/statuses/abc123 -f state=success -f context=kore/evidence",
@@ -29,7 +23,6 @@ export const EVIDENCE_STATUS_AUDIT: readonly CorpusCase[] = forSessions(
       : { role, tool: "Bash", input, rule: "evidence-status" },
 );
 
-/** What the rule leaves alone: harness pr evidence, any other status context, and a read of a commit's statuses. */
 export const EVIDENCE_STATUS_ALLOWED: readonly OrdinaryCase[] = forSessions(
   [
     "node skills/bin/harness.mjs pr evidence 12 --run 'npm test'",

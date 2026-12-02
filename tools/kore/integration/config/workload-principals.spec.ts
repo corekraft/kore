@@ -11,7 +11,6 @@ import {
   spiffePrincipal,
 } from "../../src/testing/index.js";
 
-// ADR: 0007
 const run = promisify(execFile);
 const namespace = "reference";
 

@@ -15,7 +15,6 @@ vi.mock("./two-way-digest-render.js", () => ({
 }));
 
 const OWNER = "corekraft-owner";
-/** Seven days before this instant is 2026-11-23, the window's floor. */
 const NOW = "2026-11-30T12:00:00.000Z";
 const FLOOR = "2026-11-23";
 

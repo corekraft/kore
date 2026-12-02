@@ -1,7 +1,3 @@
-// The protected-path guard on a real worktree: the real shell parser, real write detection and
-// a real file system. It keeps the allows for hook test files a writer may change (ADR 0100).
-// The /repo path in a case is replaced with the temporary root. The writer's refusals on the
-// guard files were retired with the read-only guard (#2676 G8b, #2770 option e), so none are here.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   bash,

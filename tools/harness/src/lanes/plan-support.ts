@@ -8,7 +8,6 @@ import {
   priorityOf,
 } from "./placement.js";
 
-/** Stubs the placement helpers the planner calls, so its spec tests the planner alone. */
 export function stubPlacement(): void {
   vi.mocked(laneOf).mockImplementation((_n, labels) =>
     labels.includes("placed") ? "x" : undefined,

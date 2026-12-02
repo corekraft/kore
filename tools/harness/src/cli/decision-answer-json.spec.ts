@@ -12,9 +12,6 @@ import {
   setUpDecisions,
 } from "./decision-answer-support.js";
 
-// The --json form of `decision answer`: one object, with each answer's outcome, its comment and what
-// it unblocks, and the count of decisions that had nothing to act on.
-
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("../plan/index.js", async (importOriginal) => ({
@@ -38,7 +35,6 @@ beforeEach(() => {
   });
 });
 
-/** The report an approve close makes under --json: it closes as completed and triages nothing. */
 const APPROVED_REPORT = {
   issue: 12,
   outcome: "closed",

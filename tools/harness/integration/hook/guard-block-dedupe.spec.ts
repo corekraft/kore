@@ -7,9 +7,6 @@ import {
   ledgerEvents,
 } from "../../src/testing/index.js";
 
-/** The ledger's events from a fake file map, one JSON object per line. */
-
-/** One ledger and one repository across several hook runs, as in a real session. */
 function session() {
   const h = testHarness({
     env: { CLAUDE_PROJECT_DIR: "/repo", KORE_ROOT: "/repo" },

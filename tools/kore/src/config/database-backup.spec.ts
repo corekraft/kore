@@ -1,4 +1,3 @@
-// ADR: 0155
 import { expect, test } from "vitest";
 import {
   backedUpDatabases,
@@ -8,7 +7,6 @@ import {
 
 const file = "infra/environments/vps/services/leads.json";
 
-/** A database entry with the fields a record writes; a test sets the ones it checks. */
 function entry(
   fields: Partial<DatabaseEntry> & { name: string },
 ): DatabaseEntry {
@@ -20,7 +18,6 @@ function entry(
   };
 }
 
-/** A parsed spec file that declares the given databases. */
 function manifest(databases: unknown): unknown {
   return {
     apiVersion: "platform.kore.dev/v1alpha1",

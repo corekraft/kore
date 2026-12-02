@@ -1,14 +1,7 @@
-// ADR: 0167
-// The plaintext scan of an application repository: an app holds no secret value, encrypted or
-// not, so a literal token, a private key, a SOPS document or an encrypted SOPS value is a finding.
-// TruffleHog (pinned in .mise.toml) finds literal tokens through the runner; a pure detector finds
-// SOPS documents and private-key headers. A finding is reported as path, line and rule, never as
-// the value, and TruffleHog's Raw field is never read.
 import { join } from "node:path";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { detectDocument, type Finding } from "./plaintext-document.js";
 
-/** The tracked tree the scan reads: its paths, and each file's text at HEAD. */
 export interface PlaintextSource {
   trackedPaths(): Promise<string[]>;
   headText(path: string): Promise<string>;
@@ -16,7 +9,6 @@ export interface PlaintextSource {
 
 export interface PlaintextScanInput {
   runner: Runner;
-  /** The app directory the tracked paths are relative to; TruffleHog reads its files there. */
   dir: string;
 }
 
@@ -27,7 +19,6 @@ const TRUFFLEHOG_ARGS = [
   "--no-verification",
   "--no-color",
 ];
-/** The failures the plaintext scan reports, one per finding, as "<path>:<line>: <rule>". */
 export async function plaintextFailures(
   source: PlaintextSource,
   input: PlaintextScanInput,
@@ -41,7 +32,6 @@ export async function plaintextFailures(
   return [...tokens, ...documents].sort(byLocation).map(formatFinding);
 }
 
-/** TruffleHog's findings for the tracked files, run once over all of them, with no network. */
 async function tokenFindings(
   runner: Runner,
   dir: string,
@@ -66,10 +56,6 @@ async function tokenFindings(
     .map((line) => toFinding(line, files));
 }
 
-/**
- * One TruffleHog JSON line as a finding; its Raw value is never read. The line is parsed as
- * unknown and narrowed field by field, so a shape TruffleHog did not print is refused, not cast.
- */
 function toFinding(line: string, files: Map<string, string>): Finding {
   let parsed: unknown;
   try {
@@ -99,7 +85,6 @@ function toFinding(line: string, files: Map<string, string>): Finding {
   return { path, line: lineNumber, rule: `plaintext-secret:${detector}` };
 }
 
-/** One named field of an unknown JSON value, or undefined when the value is not an object. */
 function field(value: unknown, name: string): unknown {
   return isObject(value) ? value[name] : undefined;
 }

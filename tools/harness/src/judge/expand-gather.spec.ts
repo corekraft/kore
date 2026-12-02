@@ -3,7 +3,6 @@ import { gatherExpandStep } from "./expand-gather.js";
 import { readExpandStep } from "./expand-step.js";
 import type { Api } from "./manifest-source.js";
 
-// The gatherer only maps the contract's declaration onto the reader, so the reader is mocked.
 vi.mock("./expand-step.js");
 
 const OWNER = "junners";

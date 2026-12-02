@@ -8,7 +8,6 @@ import { gatewayCheck, waitForGateway } from "../../src/testing/index.js";
 const ready = { status: "True" };
 
 interface Cluster {
-  /** Names the Istio ingress proxy still has in the cluster. */
   istioProxy?: ("deployment" | "service")[];
   gatewayClass?: object;
   gateway?: object;

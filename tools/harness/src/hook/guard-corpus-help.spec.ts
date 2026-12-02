@@ -1,6 +1,3 @@
-// The help-request corpus is data: the spec keeps each list named, the allowed list free of any
-// form the exemption must still refuse, and every refusal under the gated rule.
-
 import { describe, expect, it } from "vitest";
 import {
   HELP_ALLOWED,

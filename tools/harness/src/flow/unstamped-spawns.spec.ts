@@ -9,7 +9,6 @@ vi.mock("./scope.js");
 
 const WINDOW: Span = [0, 1000];
 
-/** A spawn event whose id is its time in milliseconds, so the mocked clock reads it back. */
 function spawn(ms: number, label?: string): LedgerEvent {
   return {
     schema: 1,

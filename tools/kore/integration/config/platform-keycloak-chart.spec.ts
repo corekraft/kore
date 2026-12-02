@@ -18,8 +18,6 @@ import { escapeRegExp, localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0113
-
 const run = promisify(execFile);
 
 async function render(

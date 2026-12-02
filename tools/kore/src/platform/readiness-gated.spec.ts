@@ -29,7 +29,6 @@ vi.mock("./readiness-poll.js", async (importOriginal) => ({
 }));
 
 beforeEach(primeReadinessFakes);
-// The foreign names are read from the records, and none of these fixtures names one.
 beforeEach(() => {
   vi.mocked(foreignCertificateResources).mockReturnValue([]);
 });
@@ -41,7 +40,6 @@ const flagged = component({
   readinessFlags: { [gated]: "golden-path-template-admission" },
 });
 
-/** Stubs the gate: the flagged resource is off when `off`, every other resource is never gated. */
 function gateOff(off: boolean): void {
   vi.mocked(readinessGatedOff).mockImplementation(
     (_environment, _component, resource) => off && resource === gated,

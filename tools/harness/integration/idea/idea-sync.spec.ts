@@ -26,7 +26,6 @@ function writes(h: Awaited<ReturnType<typeof setup>>) {
 }
 
 function fakeGh(h: Awaited<ReturnType<typeof setup>>) {
-  // Swap in a stateful runner behaviour: create stores the issue, view returns it.
   let issue: { title: string; body: string } | undefined;
   h.runner.run = (command, args, options) => {
     h.runner.calls.push({ command, args, options });

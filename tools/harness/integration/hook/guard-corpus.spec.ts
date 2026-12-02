@@ -14,7 +14,6 @@ import { INVENTORY_PATH } from "../../src/guardrail/index.js";
 
 const ROOT = "/repo";
 
-/** The input a corpus case stands for: a command, or the path fields of a file tool. */
 function toolInput(
   c: Pick<CorpusCase, "tool" | "input"> & { pattern?: string },
 ) {
@@ -48,7 +47,6 @@ function payload(
   };
 }
 
-/** `hook guard` as the host runs it, in process, against the committed guardrail inventory and the given files. */
 async function hookGuard(call: unknown, files: Record<string, string> = {}) {
   const h = testHarness({
     env: { CLAUDE_PROJECT_DIR: ROOT, KORE_ROOT: ROOT },
@@ -85,7 +83,6 @@ describe("bypass corpus: ordinary calls still pass", () => {
   });
 });
 
-/** The local overlay with gated-help-exempt turned on, as the flag reads it (#973). */
 const HELP_ON = {
   [`${ROOT}/infra/environments/local/environment.yaml`]: JSON.stringify({
     features: { "gated-help-exempt": true },

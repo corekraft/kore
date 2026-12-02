@@ -1,7 +1,3 @@
-// The bare ADR: NNNN code marker: adrMarkerFindings resolves its number through the ADR lookup and checks its anchor in that ADR.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-// ADR: 0193
-
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   AdrDuplicateError,
@@ -28,7 +24,6 @@ const CODE = "tools/kore/src/a.ts";
 const SESSIONS = "docs/domains/identity/decisions/0155-sessions.md";
 const anchorProblem = vi.fn<Tree["anchorProblem"]>();
 
-/** The tree openTree opens here: the deps' files and reads, with anchorProblem as a mock (ADR 0098). */
 function fakeTree(deps: TreeDeps): Tree {
   const files = [...deps.files()].sort();
   return {
@@ -40,7 +35,6 @@ function fakeTree(deps: TreeDeps): Tree {
   };
 }
 
-/** bareAdr as a fake: the ADR label with a number value, and the anchor it carries. */
 function fakeBareAdr(match: RegExpExecArray): BareAdr | null {
   const [, label = "", value = "", anchor] = match;
   return label === "ADR" && /^\d+$/.test(value)
@@ -48,7 +42,6 @@ function fakeBareAdr(match: RegExpExecArray): BareAdr | null {
     : null;
 }
 
-/** adrMarkerFindings over a fake tree, with the ADR lookup as a mock (ADR 0098). */
 function scanAdrs(docs: Record<string, string>, lookup: AdrPathOf) {
   return adrMarkerFindings(
     { files: () => Object.keys(docs), read: (path) => docs[path] ?? null },

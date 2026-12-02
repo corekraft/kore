@@ -1,7 +1,3 @@
-// ADR: 0084
-// The k3d registry trust over a real host directory: the registries file, the
-// trust write, and the cluster up that writes first. Real units together with a
-// fake runner; no cluster or network is touched (ADR 0098).
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { readdir, readFile, rm } from "node:fs/promises";
@@ -16,12 +12,10 @@ import {
 import type { Runner } from "../src/runtime/index.js";
 import { fakeRunner, fast, k3dRepository } from "../src/testing/index.js";
 
-// Registry trust over a real host directory (ADR 0084): real writes, no cluster.
 const TRUST_PEM =
   "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----\n";
 const REGISTRY = "10.96.0.50:5000";
 
-/** A runner whose registry TLS secret carries `ca` as ca.crt, as the cluster would answer. */
 function caRunner(ca: string): Runner {
   return {
     async run(_command, args) {
@@ -76,7 +70,6 @@ test("cluster up writes the registries file before it creates the cluster, so th
         return runner.run(command, args, options);
       },
     };
-    // The host port probe is injected as free: this spec touches no real port.
     await clusterUp(
       await k3dRepository(),
       watching,

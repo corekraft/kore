@@ -28,8 +28,6 @@ function withSharedGateway(repository: Repository, on: boolean): Repository {
   };
 }
 
-// Flag off: the Service keeps the listener port. Flag on: the Service exposes
-// the standard port 443 and reaches the unchanged listener through targetPort.
 test.each([false, true])(
   "the local overlay publishes the Gateway Service as a NodePort the load balancer maps, with platform-shared-gateway %s",
   async (on) => {

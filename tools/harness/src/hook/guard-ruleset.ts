@@ -1,6 +1,3 @@
-// A declared ruleset (.github/rulesets/*.json) protects main, so an edit that
-// removes a rule, loosens a parameter or adds a bypass actor weakens the guard,
-// and a person approves that (ADR 0080, ADR 0090). Audit mode (warn).
 import { weakenings } from "../ruleset/index.js";
 import { warn, type Finding } from "./guard-verdict.js";
 
@@ -24,7 +21,6 @@ function problemsOf(was: Json, now: Json): string[] {
   return [...removed.map((type) => `rule ${type} is removed`), ...weaker];
 }
 
-/** Warns when a declared ruleset, as the change leaves it, is weaker than on disk. */
 export function checkRulesetWeakening(
   relative: string,
   previous: string,
@@ -51,10 +47,6 @@ export function checkRulesetWeakening(
       );
 }
 
-/**
- * `ruleset sync --confirm` changes the live ruleset, which the operator
- * confirms first (AGENTS.md); a dry run mutates nothing and stays silent.
- */
 export function checkRulesetSyncBash(name: string, args: string[]): Finding {
   const words = [name, ...args];
   const at = words.indexOf("ruleset");

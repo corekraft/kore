@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { asksOwner } from "./owner-question.js";
 
-/** One transcript line, as Claude Code writes it: an assistant message with content blocks, or any other entry. */
 const assistant = (id: string, content: unknown[]) =>
   JSON.stringify({ type: "assistant", message: { id, content } });
 const text = (value: string) => ({ type: "text", text: value });

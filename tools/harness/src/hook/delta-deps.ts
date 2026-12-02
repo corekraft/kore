@@ -1,6 +1,3 @@
-// The real dependencies of the delta hook: git through the injected runner and
-// plain files through the injected filesystem.
-
 import { join, resolve } from "node:path";
 import { readPlans } from "../plan/index.js";
 import { hostLocksDirectory, type CliDeps } from "../runtime/index.js";
@@ -39,9 +36,7 @@ function parseEntries(text: string): JournalEntry[] {
       if (entry !== null && typeof entry === "object") {
         entries.push(entry as JournalEntry);
       }
-    } catch {
-      // A torn or foreign line is not worth failing the delta.
-    }
+    } catch {}
   }
   return entries;
 }
@@ -60,14 +55,11 @@ async function readJournals(
       journals[name.slice(0, -".jsonl".length)] = parseEntries(
         await deps.fs.readFile(join(dir, name)),
       );
-    } catch {
-      // An unreadable journal must not lose the rest of the delta.
-    }
+    } catch {}
   }
   return journals;
 }
 
-/** Per-session snapshots under `<git-dir>/kore-delta`. */
 function snapshotStore(
   deps: CliDeps,
   git: Git,
@@ -109,7 +101,6 @@ function snapshotStore(
   };
 }
 
-/** The delta dependencies backed by git and the files under root. */
 export function realDeltaDeps(deps: CliDeps, root: string): DeltaDeps {
   const git = gitReader(deps, root);
   return {

@@ -1,12 +1,7 @@
-// docs/decisions/moved.md: each moved ADR number and its new home, for links in issues and comments that cannot be rewritten (#2315).
-// ADR: 0193
-
 import { posix } from "node:path";
 
-/** The generated list of moved ADRs, from the repository root. Not an ADR: its name has no number. */
 export const MOVED = "docs/decisions/moved.md";
 
-/** One moved ADR: its four-digit number, its domain and its repository path now. */
 export interface MovedAdr {
   number: string;
   home: string;
@@ -23,7 +18,6 @@ const HEAD = [
   "",
 ];
 
-/** The text of moved.md for the moved ADRs, listed in number order. Pure. */
 export function renderMoved(adrs: readonly MovedAdr[]): string {
   const lines = [...adrs]
     .sort((a, b) => a.number.localeCompare(b.number))

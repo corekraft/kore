@@ -7,13 +7,11 @@ import { reportDirOf } from "./report-file.js";
 import { isSessionClosed } from "./session-closed.js";
 import { sessionStuckStartFreesFor } from "./stuck-start-flag.js";
 
-/** An agent terminal session spawn did not start: its role from the role label, or null when it has none. */
 export interface UnmanagedTerminal {
   terminal: string;
   role: string | null;
 }
 
-/** A report file whose session has no open record: the file, and the session name it is named for. */
 export interface OrphanReport {
   file: string;
   name: string;
@@ -24,10 +22,6 @@ export interface HcCheck {
   orphanReports: OrphanReport[];
 }
 
-/**
- * An agent terminal that session spawn did not start: live, reporting a status, under a parent, and with no
- * kore-session label. A top-level agent is not a spawn, so it is left out.
- */
 function isUnmanaged(terminal: Terminal): boolean {
   return (
     terminal.state === "live" &&
@@ -37,7 +31,6 @@ function isUnmanaged(terminal: Terminal): boolean {
   );
 }
 
-/** The report files in each checkout a terminal runs in, whose name has no open session record. */
 async function orphansIn(
   deps: Pick<CliDeps, "fs">,
   dirs: readonly string[],
@@ -62,10 +55,6 @@ async function orphansIn(
   return orphans;
 }
 
-/**
- * `session check` on hc: lists the agent terminals session spawn did not start, and each report file with no
- * open session record, in the main checkout and in each terminal's checkout. Read-only.
- */
 export async function checkOnHc(
   deps: Pick<CliDeps, "fs" | "clock" | "root">,
   terminals: Terminals,

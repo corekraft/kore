@@ -16,7 +16,6 @@ const comment = (author: string, body: string): ExpandComment => ({
   createdAt: "2026-11-14T17:36:41Z",
 });
 
-/** The facts of contract PR #584 whose expand step is #547, merged before its head. */
 function facts(over: Partial<ExpandFacts> = {}): ExpandFacts {
   return {
     pr: 584,

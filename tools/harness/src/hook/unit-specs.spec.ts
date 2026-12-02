@@ -1,8 +1,3 @@
-// The unit-spec check, through its entry point: the command the host runs as
-// `harness hook unit-specs`. The unit is the check; the hook wrapper and the
-// unconverted-list helpers the budget also reads are mocked.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { describe, expect, it, vi } from "vitest";
 import { hookCommand } from "./io.js";
 import { isListed, readLists } from "./test-budget.js";
@@ -19,18 +14,12 @@ import {
 vi.mock("./io.js");
 vi.mock("./test-budget.js");
 
-/**
- * The wrapper is automocked, so its calls keep the name, flags and handler each
- * command registered. Loading the budget module, which is automocked too,
- * registers that command first, so this picks the check's call by name.
- */
 const [name, summary, handler, shape] = vi
   .mocked(hookCommand)
   .mock.calls.find(([called]) => called === "unit-specs") as Parameters<
   typeof hookCommand
 >;
 
-/** A fake repository: each path is a file under the package's src, and every directory above it exists. */
 function tree(...paths: string[]): World {
   const files: Record<string, string> = {};
   for (const path of paths) {
@@ -43,7 +32,6 @@ function tree(...paths: string[]): World {
   return { files };
 }
 
-/** Runs the check over a fake repository, with the given paths listed as unconverted. */
 async function run(
   world: World,
   listed: string[] = [],

@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { postHelp } from "./decision-post-help.js";
 
-// The post help record is data. These tests pin what it must say: that the sender and the model come
-// from the spawn environment and not the text, its operand, its exits, and that the ledger is append-only.
-
 describe("the decision post help record", () => {
   it("states its purpose, when and whenNot as text", () => {
     expect(postHelp.purpose.trim()).not.toBe("");

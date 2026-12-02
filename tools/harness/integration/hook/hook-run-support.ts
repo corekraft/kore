@@ -1,4 +1,3 @@
-// Runs `hook context` over a real temporary repository for the context specs.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,7 +20,6 @@ export const repoPlan = `# Plan
   at 40 lines.
 `;
 
-// Plan text the context specs read through the hook: a plan, a handed-off plan, and four steps.
 export const plan = `# Plan
 
 ## Step 1: Done
@@ -115,7 +113,6 @@ export interface Outcome {
   runner: FakeRunner;
 }
 
-/** Runs `hook context` over a real repository root with the given stdin and config dir. */
 export async function context(
   root: string,
   stdin: string,

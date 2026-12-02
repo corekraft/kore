@@ -1,4 +1,3 @@
-// Harness commands and flags a current document names are checked against the command table.
 import { beforeEach, expect, test, vi } from "vitest";
 import { harnessMentions } from "../help/index.js";
 import { checkedLines } from "./command-scope.js";

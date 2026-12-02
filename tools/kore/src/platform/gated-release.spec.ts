@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-3-convert-everything-else
 import { beforeEach, expect, test, vi } from "vitest";
 import { componentGatedOff, enabledComponents } from "../config/index.js";
 import { CommandError } from "../runtime/index.js";

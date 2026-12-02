@@ -3,7 +3,6 @@ import { isSensitiveName, redactionMarker } from "../runtime/index.js";
 const entry = /^(\s*(?:-\s+)?)([A-Za-z0-9_.-]+):(?:[ \t]+(\S.*))?$/;
 const secretKind = /^kind:\s*Secret\s*$/m;
 const secretBlock = /^(\s*)(?:data|stringData):\s*(\S.*)?$/;
-// References to secrets (not values) and the bare `key` of a remote reference.
 const reference = /^(?:key|.*(?:name|ref|store|namespace|enabled))$/i;
 
 function indentOf(line: string): number {
@@ -14,7 +13,6 @@ function isBlank(line: string): boolean {
   return line.trim() === "";
 }
 
-/** Index of the first line after `start` that is not nested deeper than `indent`. */
 function endOfNested(lines: string[], start: number, indent: number): number {
   let index = start;
   while (
@@ -86,11 +84,6 @@ function redactDocument(document: string): string {
   return out.join("\n");
 }
 
-/**
- * Hides Secret data/stringData values and values under known sensitive keys in
- * rendered YAML, so output written to disk never reveals a secret. Keys and
- * structure stay readable.
- */
 export function redactManifest(manifest: string): string {
   return manifest
     .split(/^(---\s*)$/m)

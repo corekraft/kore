@@ -5,9 +5,6 @@ import type { Call } from "../../src/testing/index.js";
 import type { Runner } from "../../src/runtime/index.js";
 import { admissionVerdict, scaleDeployment } from "../../src/testing/index.js";
 
-// ADR: 0028
-// The scale and ServiceAccount probes, which the admission catalog spec shares a source with.
-
 const source = `10.96.0.50:5000/reference@sha256:${"c".repeat(64)}`;
 
 test("scaling names the environment context and namespace, never the current context", async () => {

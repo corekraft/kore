@@ -1,4 +1,3 @@
-// ADR: 0147
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeSection } from "../idea/index.js";
 import { fakeRepository, type FakeIdea } from "./flag-support.js";
@@ -16,13 +15,11 @@ const RELEASE: ReleaseLock = {
 };
 const CHART = { name: "cilium", version: "9.9.9", digest: "sha256:bb" };
 
-/** The lock each fake outcome states, keyed by the `Lock` field the spec writes. */
 const locks: Record<string, ProofLock> = {
   main: { kind: "main", charts: [CHART] },
   none: { kind: "none" },
 };
 
-/** An outcome section as the tool writes it: the heading, a blank line, then the field lines. */
 function section(fields: Record<string, string>): string {
   return [
     "## Outcome",
@@ -31,7 +28,6 @@ function section(fields: Record<string, string>): string {
   ].join("\n");
 }
 
-/** A confirmed verification of a flag in the vps environment, from the given source and lock. */
 const outcome = (
   flag: string,
   source: "live-run" | "owner-waiver",
@@ -59,7 +55,6 @@ beforeEach(() => {
   vi.mocked(readProofLock).mockImplementation(
     (fields) => locks[fields.get("Lock") ?? "none"] ?? { kind: "none" },
   );
-  // A chart recorded at 9.9.9 differs from the release lock; any other matches.
   vi.mocked(chartDifferences).mockImplementation((charts) =>
     charts.some((c) => c.version === "9.9.9") ? ["cilium"] : [],
   );

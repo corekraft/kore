@@ -1,4 +1,3 @@
-// ADR: 0164
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import {
@@ -25,19 +24,16 @@ const fileWith = (mode: number, text: string): RunTimeFile => ({
   text,
 });
 
-/** Reads of a file with the given mode and text, as the disk would return them. */
 const readsOf = (mode: number, text: string): RunTimeReads => ({
   stat: async () => ({ mode }),
   readFile: async () => text,
 });
 
-/** Reads that fail with the given error, as a disk read does when it is refused. */
 const failingReads = (error: Error): RunTimeReads => ({
   stat: () => Promise.reject(error),
   readFile: () => Promise.reject(error),
 });
 
-/** The message a call throws, or an empty string when the call throws nothing. */
 function messageOf(call: () => unknown): string {
   try {
     call();

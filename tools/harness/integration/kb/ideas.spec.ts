@@ -1,6 +1,3 @@
-// Idea records get their own frontmatter checks (ADR 0079).
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import assert from "node:assert/strict";
 import { it } from "vitest";
 import {

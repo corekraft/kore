@@ -1,6 +1,3 @@
-// The help record of `capability status`: each flag it takes is described, its exits are the two it returns, and its effects say that only --write changes a file (ADR 0193, AGENTS.md read-only by default).
-// ADR: 0193
-
 import { describe, expect, it } from "vitest";
 import { statusHelp } from "./capability-help.js";
 

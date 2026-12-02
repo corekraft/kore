@@ -1,8 +1,3 @@
-// The harness entry point: it hands the command line to the CLI with the real runtime adapters
-// and turns the outcome into the process exit code. Every import is mocked: the CLI, hook and runtime barrels,
-// and the node:fs and node:url modules the served bundle's fingerprint uses (ADR 0098).
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { HookRequest, Serving } from "./hook/index.js";
 
@@ -18,7 +13,6 @@ const runtime = vi.hoisted(() => {
   };
 });
 
-// The bundle's own file: its path and its stat, read for the served bundle's fingerprint.
 const node = vi.hoisted(() => ({
   statSync: vi.fn(),
   fileURLToPath: vi.fn(),
@@ -63,7 +57,6 @@ afterEach(() => {
   process.exitCode = savedExitCode;
 });
 
-/** Imports the entry point fresh, with the command line and the CLI's outcome set beforehand. */
 async function startHarness(argv: string[], outcome: () => Promise<number>) {
   process.argv = ["node", "/bundle/harness.mjs", ...argv];
   vi.resetModules();
@@ -152,7 +145,6 @@ test("the serve flag serves hooks on the socket it names with the bundle's own a
   expect(cli.run).not.toHaveBeenCalled();
 });
 
-/** Starts the entry point with the serve flag and returns the callbacks its answers are given. */
 async function startServer(): Promise<Serving> {
   process.argv = [
     "node",
@@ -172,7 +164,6 @@ async function startServer(): Promise<Serving> {
   return serving;
 }
 
-/** One served request: the call's own directory, environment, stdin and CPU so far. */
 function request(overrides: Partial<HookRequest> = {}): HookRequest {
   return {
     argv: ["hook", "guard"],
@@ -320,7 +311,6 @@ describe("a served bundle knows when it has been rebuilt (#2354)", () => {
   });
 });
 
-/** Starts the entry point with the serve flag, its serving rejecting with `error`. */
 async function startServingFailing(error: unknown): Promise<void> {
   process.argv = [
     "node",

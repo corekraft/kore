@@ -11,9 +11,6 @@ import {
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-// ADR: 0148
-
-/** The repository of an environment with its overlay's features replaced, as `kore validate` would load it. */
 async function withFeatures(
   name: string,
   features: Record<string, boolean>,
@@ -36,7 +33,6 @@ async function rejectionOf(repository: Repository): Promise<string> {
 
 test("the real flag manifest validates every overlay it covers, local, vps and managed-example, without a validation error", async () => {
   for (const name of ["local", "vps", "managed-example"]) {
-    // validateRepository throws on any error; a warning never fails it.
     await validateRepository(await loadRepository(name));
   }
 });
@@ -227,9 +223,6 @@ test("each prerequisite edge is refused by validation when the flag is on and it
   }
 });
 
-// Issue 1637: external-gateway keeps the environments it applies to, and its requires holds service-listener-sets only.
-// Its prerequisite acme-issuers applies to vps alone, and a requires edge cannot yet bind only where the required flag
-// applies (ADR 0148), so vps refuses the pair in the environment check instead (acme-issuers.ts, ADR 0157).
 test("external-gateway applies to local, vps and managed-example, and every one of those overlays lists it false", async () => {
   const { flags } = await loadRepository("vps");
   assert.deepEqual(flagEntry(flags, "external-gateway")?.applies, [

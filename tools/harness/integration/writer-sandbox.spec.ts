@@ -11,12 +11,9 @@ import {
   type Fixture,
 } from "../tests/writer-sandbox-support.js";
 
-// Opt-in, macOS only: these run the real `sandbox-exec` (ADR 0095).
-// KORE_SANDBOX_TESTS=1 npx vitest run --config vitest.integration.config.ts integration/writer-sandbox.spec.ts
 const enabled =
   process.platform === "darwin" && process.env["KORE_SANDBOX_TESTS"] === "1";
 
-// Home-relative credential files a writer must not read.
 const READ_DENIED = [
   ".ssh/id_test",
   ".kube/config",
@@ -29,7 +26,6 @@ const READ_DENIED = [
   "Library/Keychains/login.keychain-db",
 ];
 
-/** One fixture per describe; afterAll tolerates a failed createFixture. */
 function useFixture(): () => Fixture {
   let f: Fixture | undefined;
   beforeAll(async () => {
@@ -66,7 +62,6 @@ describe.runIf(enabled)("writer sandbox: writes", () => {
     expect(log).toContain("feat: x");
   });
 
-  // Each target is writable unsandboxed (the control) and untouched under the sandbox.
   const writeTargets: [string, (x: Fixture) => string][] = [
     ["a file outside the worktree", (x) => join(x.root, "outside.txt")],
     [

@@ -1,4 +1,3 @@
-// ADR: 0157
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   acmeCertificateIssuer,
@@ -21,7 +20,6 @@ vi.mock("./run-time-domain.js", () => ({
   platformDomainVariable: "KORE_PLATFORM_DOMAIN",
 }));
 
-// The domain below is the documentation value example.com, never a real one.
 const exampleDomain = "example.com";
 
 const managed: Environment = {
@@ -38,7 +36,6 @@ const managed: Environment = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
-  // The run-time domain is read only on a managed environment, as the real reader does.
   vi.mocked(runTimeDomain).mockImplementation((environment, env) =>
     environment.provider === "managed"
       ? env.KORE_PLATFORM_DOMAIN || undefined
@@ -71,14 +68,12 @@ test("with the run-time domain set, the flag has no error", () => {
 
 const flags: FlagManifest = { flags: [] };
 
-/** The flags that are on, by name; every other flag is off in the overlay. */
 function flagsOn(...on: string[]): void {
   vi.mocked(featureEnabled).mockImplementation((_environment, flag) =>
     on.includes(flag),
   );
 }
 
-/** Where acme-issuers applies: vps alone, as the manifest says; every other environment lists only external-gateway. */
 function acmeIssuersAppliesOnlyToVps(): void {
   vi.mocked(appliedFlags).mockImplementation((_manifest, name) =>
     name === "vps"

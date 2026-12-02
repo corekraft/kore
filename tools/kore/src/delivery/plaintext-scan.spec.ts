@@ -3,10 +3,6 @@ import { CommandError, type Runner } from "../runtime/index.js";
 import { detectDocument, type Finding } from "./plaintext-document.js";
 import { plaintextFailures, type PlaintextSource } from "./plaintext-scan.js";
 
-// The scan is the unit under test: its one external process goes through the fake runner, its
-// source is a fake tree, and the document detector is a sibling unit, mocked (ADR 0098), so each
-// test observes the findings the scan reports and the commands it ran.
-// The literal token below is a placeholder; the report must never contain it.
 vi.mock("./plaintext-document.js");
 
 const dir = "/work/leads";
@@ -46,7 +42,6 @@ beforeEach(() => {
   vi.mocked(detectDocument).mockReturnValue([]);
 });
 
-/** A fake tree: its tracked paths and each file's text at HEAD. */
 function tree(files: Record<string, string>): PlaintextSource {
   return {
     trackedPaths: async () => Object.keys(files),
@@ -54,7 +49,6 @@ function tree(files: Record<string, string>): PlaintextSource {
   };
 }
 
-/** A runner that resolves with the given stdout, or rejects with the given error. */
 function trufflehog(outcome: { stdout: string } | Error) {
   const run = vi.fn<Runner["run"]>();
   if (outcome instanceof Error) {
@@ -65,7 +59,6 @@ function trufflehog(outcome: { stdout: string } | Error) {
   return { run } satisfies Runner;
 }
 
-/** One line of TruffleHog's JSON output for a finding in a file the scan passed it. */
 const finding = (file: string, line: number, detector: string) =>
   JSON.stringify({
     SourceMetadata: { Data: { Filesystem: { file, line } } },

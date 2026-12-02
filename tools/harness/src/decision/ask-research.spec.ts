@@ -8,10 +8,6 @@ import type { IssueRead } from "./ask-outside.js";
 import { parseWriterMarker } from "./markers.js";
 import { researchRefusal, triedQuoteOf } from "./ask-research.js";
 
-// researchRefusal and triedQuoteOf are the units the research check runs: each reads one brief issue and
-// decides from the writer marker and the brief parser. Every collaborator with behaviour is a mock (ADR 0098);
-// the brief's constants stay real.
-
 vi.mock("./brief.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./brief.js")>()),
   parseBrief: vi.fn(),

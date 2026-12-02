@@ -21,21 +21,12 @@ function roleOf(event: LedgerEvent) {
   return undefined;
 }
 
-/**
- * Whether an event's session has a role: it was stamped with a stage at launch,
- * or its name ends in a role. The main session has none.
- */
 export function roleResolver(events: LedgerEvent[]) {
   const stamps = stampedStages(events);
   return (event: LedgerEvent): boolean =>
     stageStamp(event, stamps) !== undefined || roleOf(event) !== undefined;
 }
 
-/**
- * The stage of an event, or undefined when none claims it. A GitHub event names
- * its own; a stamped session's events take the stage its launch carried, before
- * any guess from a pane name; the main session orchestrates.
- */
 export function stageResolver(events: LedgerEvent[]) {
   const stamps = stampedStages(events);
   return (event: LedgerEvent, mergedAt: number | undefined) => {
@@ -57,19 +48,12 @@ export function stageResolver(events: LedgerEvent[]) {
         role.after === undefined || (gate !== undefined && time(event) >= gate);
       return open ? role.stage : undefined;
     }
-    // A claude session no agent name reaches, stamped or from its pane, is the main session.
     return event.agent === undefined && event.source === "claude"
       ? MAIN_SESSION_STAGE
       : undefined;
   };
 }
 
-/**
- * The stage a token reading is spent in (#831): the stage its session was stamped
- * into at launch, else its role's stage, else orchestrate, so a session with no role
- * counts in orchestrate. Unlike stageResolver, a role's spend is not held until the
- * PR merged: tokens are what a session cost, not when its work counts.
- */
 export function tokenStageResolver(events: LedgerEvent[]) {
   const stamps = stampedStages(events);
   return (event: LedgerEvent): Stage =>

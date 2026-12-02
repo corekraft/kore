@@ -20,12 +20,6 @@ import {
 import type { DecisionBrief } from "./brief.js";
 import { READING_COMMAND } from "./post.js";
 
-// decideAnswer with decision-free-text-readback off (#2259) while decision-two-way-check is on: the reading rules
-// do not act, so the answer is main's. An approve closes on the recommendation, free text is reported not handled
-// yet (and lifts a pause), and no researcher is spawned. The collaborators are mocked, so this spec tests only what
-// decideAnswer hands over and returns.
-
-// The option readers reach this spec through answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
 vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
@@ -92,7 +86,6 @@ const BRIEF: DecisionBrief = {
   default: { kind: "none" },
 };
 
-/** The owner's replies the classifier reads, keyed by the trimmed body. */
 const REPLIES: Record<string, DecisionReply> = {
   approve: { kind: "approve" },
   [FREE_TEXT]: { kind: "free-text" },
@@ -106,7 +99,6 @@ function reading(text: string, at: string): AnswerComment {
   return owner(`${READING_SENDER}\n${text}`, at);
 }
 
-/** Makes readingOf return a reading naming option B, so the reading rules would close on it if they acted. */
 function readingNamesB(at: string): void {
   const found: ReadingAt = {
     body: reading(READ_AS_B, at).body,

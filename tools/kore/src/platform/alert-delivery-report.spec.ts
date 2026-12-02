@@ -1,4 +1,3 @@
-// ADR: 0128
 import { expect, test } from "vitest";
 import { redact, renderDelivery } from "./alert-delivery-report.live.js";
 import type { DeliveryReport } from "./alert-delivery-types.live.js";

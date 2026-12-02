@@ -1,7 +1,3 @@
-// The windowed share of a signals poll (#2517): the runs and commits of the window, read a day at
-// a time while a catch-up lasts, then the owner's actions. They start a day before the latest
-// recorded signal and spend the windowed share of the poll's request budget. Each keeps its own
-// resume point, since the runs a poll records move that start on past owner actions not yet read.
 import type { Clock, Runner } from "../runtime/index.js";
 import { DAY_MS } from "./github-gh.js";
 import { fromActions } from "./github-owner-actions.js";
@@ -12,20 +8,12 @@ import type { EventInput } from "./schema.js";
 
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
 
-/** The runs and reverts of a window, as far as the windowed share reached, and where the next poll resumes. */
 interface Stepped {
   events: EventInput[];
-  /** The start of the first day not read, when the share ran out; unset once the window reached now. */
   through?: string;
   warning?: string;
 }
 
-/**
- * The run and revert events from `start` to now, read a closed day at a time, oldest first, while
- * more than two days remain, then the rest with no upper bound, as one poll read the whole window
- * before (#2517). When the windowed share runs out, the days already read are kept and the first
- * day not read is where the next poll resumes, so a long catch-up advances poll by poll.
- */
 async function fromWindow(
   runner: Runner,
   repo: string,
@@ -68,7 +56,6 @@ async function fromWindow(
   }
 }
 
-/** The owner's actions, or, when the windowed share ran out before their listings finished, where the next poll reads them from. */
 async function ownerActions(
   runner: Runner,
   repo: string,
@@ -101,7 +88,6 @@ const SIGNAL_KINDS = [
   "advisor.overturned",
 ];
 
-/** Where a poll starts: a day before the latest recorded signal, or before now when none is. */
 function windowStart(
   known: { kind: string; occurredAt: string }[],
   clock: Clock,
@@ -111,10 +97,6 @@ function windowStart(
     .filter((e) => SIGNAL_KINDS.includes(e.kind))
     .map((e) => Date.parse(e.occurredAt))
     .reduce((a, b) => Math.max(a, b), Number.NEGATIVE_INFINITY);
-  // The earlier of --since and the default: a --since can reach back further,
-  // never step over a run recorded after the latest signal.
-  // With nothing recorded it is a day before now: an unbounded first poll lists
-  // every run and fails on the cap, so no signal was ever recorded.
   const from = Number.isFinite(latest) ? latest : clock.now().getTime();
   const recent = new Date(from - DAY_MS).toISOString().replace(/\.\d+Z$/, "Z");
   return Number.isFinite(latest)
@@ -122,7 +104,6 @@ function windowStart(
     : (since ?? recent);
 }
 
-/** What the windowed listings need: the runner of the windowed share, the clock, and whose actions count. */
 export interface WindowedDeps {
   runner: Runner;
   clock: Clock;
@@ -131,27 +112,16 @@ export interface WindowedDeps {
   since?: string;
 }
 
-/** What the windowed listings read, where an unfinished catch-up resumes, and their warnings. */
 export interface Windowed {
   events: EventInput[];
-  /** The start of the first day of runs and commits not read; unset once they reached now. */
   through?: string;
-  /** Where the owner's actions start when the share ran out before they were read; unset once read. */
   actionsFrom?: string;
   warnings: string[];
 }
 
-/** The earliest of the times given. */
 const earliest = (...times: (string | undefined)[]): string | undefined =>
   times.filter((t) => t !== undefined).sort()[0];
 
-/**
- * The runs, reverts and owner actions of the window, or the message of the first listing that
- * failed. The runs and commits resume at the cursor's `signals` point while a catch-up lasts; a
- * --since can still reach back further. The owner's actions read from the window start, or from
- * the cursor's earlier `actions` point that a spent share left, so the runs recorded in between
- * never move their start past an action not yet read.
- */
 export async function readWindowed(
   deps: WindowedDeps,
   known: { kind: string; occurredAt: string }[],

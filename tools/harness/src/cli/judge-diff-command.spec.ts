@@ -22,13 +22,11 @@ const STAT = [
   { path: "docs/b.md", added: 10, removed: 0 },
 ];
 
-/** An asymmetric matcher for an error whose message contains the text; the one cast, because expect's matchers are typed `any`. */
 const messageContaining = (text: string): Error =>
   expect.objectContaining({
     message: expect.stringContaining(text),
   }) as Error;
 
-/** A context whose gh answers `gh pr diff` with the raw diff. */
 function setup(options: Record<string, string | boolean> = {}, json = false) {
   const made = contextOf("42", options, json);
   made.run.mockResolvedValue({ ...OK, stdout: RAW });

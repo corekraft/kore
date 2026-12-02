@@ -14,7 +14,6 @@ vi.mock("../hook/index.js", () => ({
   splitSegments: vi.fn(),
 }));
 
-// The parser's answers for each command line: its segments as words, and the script a segment runs with -c.
 const segmentsOf = new Map<string, string[][]>();
 const scriptsOf = new Map<string, string>();
 

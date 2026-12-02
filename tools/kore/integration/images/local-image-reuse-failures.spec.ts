@@ -17,8 +17,6 @@ import {
   reuseRegistry,
 } from "./local-image-reuse-support.js";
 
-// Docs: AGENTS.md "It just works." (a no-change rerun is a no-op, not a rollout)
-
 const registryReference = vi.hoisted(() => vi.fn());
 vi.mock("../../src/images/registry.js", () => ({
   ensureRegistryForward: vi.fn(),
@@ -102,7 +100,7 @@ test("an edit during the build keeps the old source tag off the new image", asyn
     entry,
   );
 
-  expect(built.image.digest).toBe(digest); // this run still deploys what it built
+  expect(built.image.digest).toBe(digest);
   expect(pushedSourceTags(run.calls)).toEqual([]);
   expect(stderr).toHaveBeenCalledWith(
     expect.stringMatching(/changed during the build/),

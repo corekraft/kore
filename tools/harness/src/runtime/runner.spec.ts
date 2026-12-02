@@ -6,14 +6,12 @@ import { ProcessRunner } from "./runner.js";
 
 vi.mock("node:child_process");
 
-/** A child process with the streams and signals the runner listens to. */
 class FakeChild extends EventEmitter {
   readonly stdout = new EventEmitter();
   readonly stderr = new EventEmitter();
   readonly stdin = { end: vi.fn() };
   readonly kill = vi.fn();
 
-  /** The child as the spawn call returns it. */
   asChildProcess(): ChildProcess {
     return this as unknown as ChildProcess;
   }

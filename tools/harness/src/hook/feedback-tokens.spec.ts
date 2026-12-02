@@ -1,7 +1,3 @@
-// Token counting for the stop hook: what a transcript's usage lines add up to,
-// and how a stop reads only what the last stop had not counted. The file system
-// is a typed mock; the temporary directory and path helpers are mocks too.
-
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +13,6 @@ import {
 vi.mock("node:os", () => ({ tmpdir: vi.fn() }));
 vi.mock("node:path", () => ({ join: vi.fn() }));
 
-/** One assistant transcript line with the given message id and usage counts. */
 const usage = (
   id: string,
   input: number,
@@ -110,7 +105,6 @@ describe("feedback token advance", () => {
 const state = "/tmp/kore-tokens-s1.json";
 const saved: TokenState = { offset: 4, total: 10 };
 
-/** A typed file system whose state file and transcript reads are mocks. */
 function fakeFs() {
   return {
     readFile: vi.fn<FileSystem["readFile"]>(),
@@ -119,7 +113,6 @@ function fakeFs() {
   };
 }
 
-/** The fake as the file system the hook reads through. Only the three methods the hook uses are mocked, so the one assertion stands for the rest. */
 function port(fake: ReturnType<typeof fakeFs>): FileSystem {
   const used: Pick<FileSystem, "readFile" | "writeFile" | "readFrom"> = fake;
   return used as FileSystem;

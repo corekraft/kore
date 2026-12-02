@@ -1,4 +1,3 @@
-// ADR: 0059
 import { expect, test, vi } from "vitest";
 import { fakeRepository } from "./config-support.js";
 import { imageTrustErrors } from "./image-trust.js";

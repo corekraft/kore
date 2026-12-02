@@ -1,14 +1,6 @@
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 
-// Mirrors tools/kore/src/runtime/host-locks.ts: kore writes its locks under
-// <host root>/.kore/locks, shared by every worktree on the host.
-
-/**
- * The host directory holding `.kore/locks`: `KORE_HOST_ROOT`, else `HOME`, else
- * the home directory. An empty value counts as unset, and a relative one is
- * refused, because a relative root would put the locks back per worktree.
- */
 export function hostLocksDirectory(
   env: Readonly<Record<string, string | undefined>>,
 ): string {

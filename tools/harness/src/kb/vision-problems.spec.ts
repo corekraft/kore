@@ -1,6 +1,3 @@
-// The vision check on the tracked tree: vision.md's text and each ADR's frontmatter status.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { adrLookup } from "./adr-status.js";
 import { VisionCheck, type AdrLookup } from "./vision-check.js";

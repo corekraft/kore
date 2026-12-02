@@ -1,18 +1,11 @@
-// A disposable worktree at a git ref, with the harness built into it, so the guard replay can ask
-// that ref's own guard. The worktree lives under the repository's .claude/worktrees and is removed
-// when the replay ends. Its build output is its own; nothing outside the worktree is written, except
-// the dependency link, which points at the checkout's installed dependencies and is read only.
-
 import { join } from "node:path";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { GuardJudgeError } from "./guard-judge.js";
 
-/** The worktree directory a replay name lives in, under the repository's .claude/worktrees. */
 export function replayWorktreePath(root: string, name: string): string {
   return join(root, ".claude", "worktrees", name);
 }
 
-/** The environment a git or build call runs in: the given one, minus every GIT_* variable. */
 export function scrubbed(
   env: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> {
@@ -24,18 +17,12 @@ export function scrubbed(
   );
 }
 
-/** The call's result, or the error naming what failed and git's or the build's own message. */
 function succeeded(result: RunResult, message: string): void {
   if (result.code !== 0) {
     throw new GuardJudgeError(`${message}: ${result.stderr.trim()}`);
   }
 }
 
-/**
- * Checks out `sha` in a new detached worktree named `name`, links the checkout's installed
- * dependencies in, and builds the harness there. A worktree that fails to build is removed before
- * the error is thrown, so a failed ref leaves nothing behind.
- */
 export async function openReplayWorktree(
   runner: Runner,
   root: string,
@@ -87,7 +74,6 @@ export async function openReplayWorktree(
   return path;
 }
 
-/** Removes a replay worktree from the repository, and prunes git's record of it. */
 export async function closeReplayWorktree(
   runner: Runner,
   root: string,

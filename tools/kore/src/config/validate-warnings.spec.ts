@@ -1,4 +1,3 @@
-// ADR: 0056 (audit before enforce)
 import { beforeEach, expect, test, vi } from "vitest";
 import { catalogErrors } from "./catalog-errors.js";
 import { k3dErrors } from "./k3d-errors.js";
@@ -18,7 +17,6 @@ import {
 } from "./config-support.js";
 import type { Environment } from "./types.js";
 
-// Factories, not automocks: the collaborators' real modules never load here.
 vi.mock("./approved.js", () => ({ imageListErrors: vi.fn() }));
 vi.mock("./catalog-errors.js", () => ({ catalogErrors: vi.fn() }));
 vi.mock("./k3d-errors.js", () => ({ k3dErrors: vi.fn() }));

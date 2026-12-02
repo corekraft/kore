@@ -1,7 +1,3 @@
-// Skill links: report any skill (a `skills/` directory with a SKILL.md) that a
-// harness directory does not link by its relative path.
-// Plan: infra/plans/3-agent-harness.md (Step 9).
-
 import { isAbsolute, join } from "node:path";
 import { CommandError, type FileSystem } from "../runtime/index.js";
 
@@ -44,7 +40,6 @@ async function targetOf(
   }
 }
 
-/** Problems with the skill links under root, each with its fix; empty when all are correct. */
 export async function linkProblems(
   fs: FileSystem,
   root: string,

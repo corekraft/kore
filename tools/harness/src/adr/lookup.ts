@@ -8,16 +8,13 @@ import {
 } from "./classification.js";
 import { AdrError, DECISIONS, DOMAINS } from "./layout.js";
 
-/** An ADR file name: its four-digit number, a dash, a slug and `.md`. */
 const ADR_FILE = /^(\d{4})-.+\.md$/;
 
-/** One numbered ADR file: its repository-relative path and its four-digit number. */
 export interface AdrFile {
   path: string;
   number: string;
 }
 
-/** No ADR in either folder carries the number. */
 export class AdrNotFoundError extends AdrError {
   constructor(readonly number: string) {
     super(
@@ -26,7 +23,6 @@ export class AdrNotFoundError extends AdrError {
   }
 }
 
-/** More than one file carries the number, so the number names no single ADR. */
 export class AdrDuplicateError extends AdrError {
   constructor(
     readonly number: string,
@@ -38,11 +34,6 @@ export class AdrDuplicateError extends AdrError {
   }
 }
 
-/**
- * An ADR that carries its number but does not resolve: its file is not in the
- * folder the classification list gives it, or the list has no entry for it.
- * `problem` says what is wrong and `fix` how to resolve it; kb-check reports both.
- */
 export class AdrHomeError extends AdrError {
   constructor(
     readonly number: string,
@@ -53,7 +44,6 @@ export class AdrHomeError extends AdrError {
   }
 }
 
-/** The four-digit form of an ADR number, from an integer or its digits. */
 function fourDigits(number: number | string): string {
   const text = String(number);
   if (!/^\d{1,4}$/.test(text)) {
@@ -64,7 +54,6 @@ function fourDigits(number: number | string): string {
   return text.padStart(4, "0");
 }
 
-/** The folders that hold ADRs: the root one, then each domain's that exists, in slug order. */
 async function decisionFolders(
   fs: Pick<FileSystem, "isDirectory" | "readdir">,
   root: string,
@@ -86,11 +75,6 @@ async function decisionFolders(
   return folders;
 }
 
-/**
- * Every numbered ADR file in `docs/decisions` and in each
- * `docs/domains/<slug>/decisions`: the root folder first, then the domains in
- * slug order. Read-only; a new ADR's number is one past the highest listed.
- */
 export async function adrFiles(
   fs: Pick<FileSystem, "isDirectory" | "readdir">,
   root: string,
@@ -107,12 +91,10 @@ export async function adrFiles(
   return listed;
 }
 
-/** The folder an ADR with this home belongs in: docs/decisions for platform, else the domain's decisions folder. */
 function homeFolder(home: string): string {
   return home === PLATFORM ? DECISIONS : `${DOMAINS}/${home}/decisions`;
 }
 
-/** The classification list's entries, read from the repository; refuses a repository that has no list. */
 async function classified(
   fs: Pick<FileSystem, "exists" | "readFile">,
   root: string,
@@ -126,7 +108,6 @@ async function classified(
   return parseClassification(await fs.readFile(path));
 }
 
-/** The error for an ADR file outside the folder its home names; a file in docs/decisions is moved by the move command. */
 function misplaced(
   number: string,
   path: string,
@@ -141,14 +122,6 @@ function misplaced(
   return new AdrHomeError(number, problem, fix);
 }
 
-/**
- * The repository-relative path of the ADR with the given number. It resolves
- * only in the folder the classification list gives its home: docs/decisions
- * for platform, docs/domains/<slug>/decisions for a domain. Rejects with
- * AdrNotFoundError when no file carries the number, AdrDuplicateError when more
- * than one does, and AdrHomeError when the one file is not in its home or the
- * list has no entry for it. Read-only.
- */
 export async function adrPathByNumber(
   fs: Pick<FileSystem, "exists" | "isDirectory" | "readdir" | "readFile">,
   root: string,

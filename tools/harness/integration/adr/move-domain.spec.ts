@@ -1,6 +1,3 @@
-// harness adr move over a real temporary repository: one domain's ADRs moved end to end with git, every link rewritten, then kb-check clean; a second run changes nothing (#2315).
-// ADR: 0193
-
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -19,7 +16,6 @@ import { cleanGitEnv } from "../../src/testing/index.js";
 
 const ROWS = (...lines: string[]): string => lines.join("\n");
 
-/** An ADR with the front matter kb-check asks of one. */
 const adr = (number: string, title: string, body: string, extra = "") =>
   ROWS(
     "---",
@@ -138,7 +134,6 @@ function git(cwd: string, args: readonly string[]): string {
   );
 }
 
-/** A repository on branch main holding the tree, committed, with one file changed from it when `change` is given. */
 async function repository(change: Record<string, string> = {}) {
   const root = await mkdtemp(join(tmpdir(), "adr-move-"));
   directories.push(root);
@@ -152,7 +147,6 @@ async function repository(change: Record<string, string> = {}) {
   return root;
 }
 
-/** Real adapters at the repository root: git and mkdir run for real, without the parent's git variables. */
 function realDeps(root: string) {
   const out: string[] = [];
   const err: string[] = [];
@@ -175,7 +169,6 @@ function realDeps(root: string) {
   return { deps, out, err };
 }
 
-/** kb-check's findings over the repository's tracked files, as the hook reads them. */
 function kbFindings(root: string) {
   const tracked = git(root, ["ls-files"]).split("\n").filter(Boolean);
   return findings({

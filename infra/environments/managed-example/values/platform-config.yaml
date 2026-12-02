@@ -2,8 +2,6 @@ environment: managed-example
 gateway: { port: 443, certificateSecret: platform-gateway-tls }
 issuer: { name: managed-cluster-issuer }
 secrets: { sourceNamespace: external, storeName: platform-secrets }
-# The external Gateway's limits (ADR 0160, issue 1674), read only while
-# external-gateway-limits is on; the same numbers as vps, so a flag proof renders.
 externalGateway:
   limits:
     concurrentRequests: 256

@@ -10,13 +10,8 @@ import {
 } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 
-// ADR: 0113
-
 const run = promisify(execFile);
 
-// Every chart the platform-portal flag gates. Each renders with the flag on and
-// the values kore passes it (the --set features.* list and the values files),
-// so a closed values schema that refuses one of them fails here, not in a live run.
 const portalCharts = [
   "keycloak-operator",
   "keycloak-provider",

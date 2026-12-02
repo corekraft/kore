@@ -1,47 +1,34 @@
 import { signedBody } from "../sender/index.js";
 import { reservedCategory } from "./reserved.js";
 
-/** The flag the advisor and its tool sit behind (ADR 0120); off until a person activates it. */
 export const DECISION_FLAG = "decision-advisor";
 
-/** A refusal the caller can act on; every other error is rethrown. */
 export class DecisionError extends Error {}
 
 export interface DecisionInput {
-  /** The idea whose issue the decision is recorded on; exactly one of idea and issue is given. */
   readonly idea?: string;
-  /** A plain ticket's issue number, for a ticket that has no idea record. */
   readonly issue?: string;
-  /** The category the asking pane declared; never a reserved one. */
   readonly category: string;
   readonly question: string;
   readonly decision: string;
 }
 
-/** Where a decision is posted: the issue's number and repository. */
 export interface IssueTarget {
   readonly number: string;
   readonly repo: string;
 }
 
 export interface DecisionTarget extends IssueTarget {
-  /** The idea's number, as its record writes it. */
   readonly idea: string;
 }
 
-/** What the tool reaches outside itself through: the overlay, the idea records, gh and the ledger. */
 export interface DecisionPorts {
-  /** The spawn environment the sender line is read from. */
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly flagOn: () => Promise<boolean>;
-  /** Whether the ADR 0206 release applies; a caller that gives no reader keeps the reserved result. */
   readonly llmSizeReleaseOn?: () => Promise<boolean>;
   readonly target: (idea: string) => Promise<DecisionTarget>;
-  /** Resolves a plain ticket's issue number to the repository it is in. */
   readonly issue: (number: string) => Promise<IssueTarget>;
-  /** Posts the comment and returns its URL. */
   readonly post: (target: IssueTarget, body: string) => Promise<string>;
-  /** Records decision.made: the idea, the issue it was posted on and the category, never the question or the reasoning. */
   readonly record: (event: {
     idea?: string;
     label: string;
@@ -50,20 +37,14 @@ export interface DecisionPorts {
 }
 
 export interface Made {
-  /** Absent when the decision was made on a plain ticket. */
   readonly idea?: string;
   readonly category: string;
   readonly issue: string;
   readonly commentUrl: string;
 }
 
-/** A category name: lowercase letters, digits and "-", starting with a letter, at most 64 characters. */
 export const CATEGORY_NAME = /^[a-z][a-z0-9-]{0,63}$/;
 
-/**
- * Refuses a target that is not exactly one of an idea (its number or slug) and a plain ticket (its issue
- * number). `decision make` and `decision ask` take the same two flags, so both check them here.
- */
 export function checkTarget(input: {
   readonly idea?: string;
   readonly issue?: string;
@@ -98,10 +79,6 @@ function checked(input: DecisionInput): void {
   }
 }
 
-/**
- * How a caller puts a reserved question to the owner: `decision ask` takes --idea for an idea and
- * --issue for a plain ticket, so the refusal names the flag that fits the input it was given.
- */
 function ownerRoute(input: DecisionInput): string {
   const idea = (input.idea ?? "").trim();
   if (idea !== "") {
@@ -110,7 +87,6 @@ function ownerRoute(input: DecisionInput): string {
   return `put the question to the owner with \`harness decision ask --issue ${(input.issue ?? "").trim()}\``;
 }
 
-/** Refuses a question the reserved list covers, and a category that is itself a reserved one. */
 function refuseReserved(input: DecisionInput, llmSizeRelease: boolean): void {
   const matched = reservedCategory(input.question, { llmSizeRelease });
   if (matched !== undefined) {
@@ -125,11 +101,6 @@ function refuseReserved(input: DecisionInput, llmSizeRelease: boolean): void {
   }
 }
 
-/**
- * Records one advisor decision: posts it on the idea's issue under the sender line, then
- * records decision.made. Refused with nothing posted while the flag is off, when the
- * question or its category is reserved, and when the sender line cannot be written.
- */
 export async function makeDecision(
   ports: DecisionPorts,
   input: DecisionInput,

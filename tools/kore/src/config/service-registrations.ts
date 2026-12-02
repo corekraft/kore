@@ -9,29 +9,13 @@ import {
 import { platformPlan } from "./platform-domain.js";
 import type { Environment } from "./types.js";
 
-// ADR: 0115
-// ADR: 0114
-// ADR: 0166
-
-/**
- * The legacy directory, in git, that holds one Service registration per file. It
- * stays until the contract step of ADR 0166 drops it.
- */
 export const serviceRegistrationsDirectory = "infra/services";
 
-/**
- * The services directory of one environment overlay (ADR 0166). Its
- * <service>.json spec files are registrations beside the legacy directory; its
- * <service>.release.json files carry no name and are not registrations.
- */
 const environmentServicesDirectory = (environment: string): string =>
   `infra/environments/${environment}/services`;
 
-/** The chart that renders one dashboard and one alert group per registered Service. */
 const serviceObservabilityComponent = "kore-service-observability";
 
-// The same rule the service-observability chart's values schema applies, so every
-// derived name passes the chart.
 const dnsLabel = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
 const maxNameLength = 61;
 
@@ -46,11 +30,6 @@ function nameErrors(name: string): string | undefined {
   return undefined;
 }
 
-/**
- * The name one registration file declares, or a failure that names the file. The
- * same rules apply to a legacy registration and to a spec file in an overlay.
- * `relative` is the file's path in the repository.
- */
 async function registrationName(
   root: string,
   relative: string,
@@ -94,7 +73,6 @@ async function registrationName(
   return name;
 }
 
-/** The entries of a directory that pass keep, sorted; none when the directory is absent. */
 async function entriesOf(
   directory: string,
   keep: (entry: string) => boolean,
@@ -109,10 +87,6 @@ async function entriesOf(
   }
 }
 
-/**
- * The legacy registrations by name, each keyed to its repository path. A name
- * declared by two legacy files fails, naming both.
- */
 async function legacyRegistrations(root: string): Promise<Map<string, string>> {
   const owners = new Map<string, string>();
   for (const entry of await entriesOf(
@@ -132,17 +106,11 @@ async function legacyRegistrations(root: string): Promise<Map<string, string>> {
   return owners;
 }
 
-/** A spec file of an overlay: a JSON file that is neither hidden nor a release file. */
 const isSpecFile = (entry: string): boolean =>
   !entry.startsWith(".") &&
   entry.endsWith(".json") &&
   !entry.endsWith(".release.json");
 
-/**
- * This environment's spec files by name, each keyed to its repository path. A spec
- * file is named after its file, so its metadata.name must equal the file name. Its
- * spec need not carry an environments list to be listed here.
- */
 async function environmentRegistrations(
   root: string,
   environment: string,
@@ -163,14 +131,6 @@ async function environmentRegistrations(
   return names;
 }
 
-/**
- * The Service names this environment serves: the legacy registrations and the
- * environment's spec files (ADR 0166), sorted, each name once. A name in both
- * places is listed once here; kore validate still refuses it (app-records.ts).
- * The derivation reads no feature flag. An invalid registration fails here,
- * naming its file, before anything renders. A repository with neither directory
- * has no names.
- */
 export async function loadServiceRegistrations(
   root: string,
   environment: string,
@@ -182,13 +142,6 @@ export async function loadServiceRegistrations(
   return [...names].sort();
 }
 
-/**
- * The foreign names of one environment's service specs, sorted, while acme-dns01 and
- * external-gateway are both on (ADR 0157, issue 1678). Either off, no spec is read, so a
- * render is what it was before: the HTTP-01 solver attaches to the external Gateway, so
- * without it no foreign Certificate could ever be issued and readiness would wait on it.
- * The platform domain in force decides which names are foreign.
- */
 export async function loadForeignNames(
   root: string,
   environment: Environment,
@@ -206,20 +159,12 @@ export async function loadForeignNames(
   );
 }
 
-/**
- * The file that declares each legacy registration, keyed by name. The uniqueness
- * check reads it beside this environment's spec files (app-records.ts).
- */
 export async function registrationPaths(
   root: string,
 ): Promise<Map<string, string>> {
   return legacyRegistrations(root);
 }
 
-/**
- * Helm arguments that hand the registered Service names to the observability
- * chart. Passed only while its own flag, platform-portal, is on; otherwise none.
- */
 export function registeredServiceHelmArgs(
   environment: Pick<Environment, "features">,
   component: string,

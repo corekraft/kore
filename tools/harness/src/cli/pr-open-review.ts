@@ -3,14 +3,12 @@ import { environments, FlagError, readOverlay } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
 
 export const REVIEW_AT_OPEN_FLAG = "review-at-open";
-/** The flag that gives a re-review the last verdict and only the change since it (`review run`). */
 export const REVIEW_DELTA_FLAG = "review-delta";
 
 const ENVIRONMENT = "local";
 const HARNESS = "skills/bin/harness.mjs";
 const LOG_DIR = ".kore/state";
 
-/** Whether the named flag is on in the local overlay; false with no local environment or no such flag. */
 export async function localFlagOn(
   { deps }: CommandContext,
   flag: string,

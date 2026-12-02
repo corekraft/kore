@@ -1,7 +1,3 @@
-// Sign-in resolver: the identity comes from the Keycloak token alone, so no
-// User entities are needed. Group paths from the groups claim (for example
-// /platform/platform-operators) become group entity refs, which the
-// authorization policy (policy.js) reads.
 const NAME = /^[a-zA-Z0-9]([-_.a-zA-Z0-9]{0,61}[a-zA-Z0-9])?$/;
 
 function groupRef(path) {

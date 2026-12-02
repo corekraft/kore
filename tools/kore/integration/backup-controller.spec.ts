@@ -4,10 +4,6 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { COMMANDS } from "../src/testing/index.js";
 
-// The backup commands through the command table, with a scripted runner for sops and
-// kubectl and a stubbed HTTP target. The real domains run together: no cluster and no
-// bucket. Each mutation goes through the same table entry the CLI dispatches to.
-
 const WRITE = {
   AWS_ACCESS_KEY_ID: "AKIA-WRITE-EXAMPLE",
   AWS_SECRET_ACCESS_KEY: "write-secret-EXAMPLE",
@@ -42,7 +38,6 @@ function documentJson(name: string, namespace: string, values: object) {
   });
 }
 
-/** sops answers each document's path with its decrypted JSON; anything else is an error. */
 function documents(): Record<string, string> {
   return {
     [join(root, "infra/environments/vps/secrets/backup-write.enc.yaml")]:
@@ -100,7 +95,6 @@ function repository(features: Record<string, boolean>) {
   };
 }
 
-/** A CommandContext as the CLI builds it: each mutation runs its work on the scripted runner. */
 function context(command: string, action: string, repo: object) {
   return {
     command,

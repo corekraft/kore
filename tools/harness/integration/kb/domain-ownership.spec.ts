@@ -1,6 +1,3 @@
-// Ownership read end to end: the real charter and context-map parsers, the ownership check and kb-check's report run together over fake trees, and the repository's own platform charter. Overlaps are errors; unowned files are one summary warning per run (per-file lines only with --list-unowned), and a straddling code domain is a warning of its own. None of them changes the exit status (ADR 0193). The unit specs test each part alone; this one proves they run together (ADR 0098).
-// ADR: 0193
-
 import { spawnSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -22,7 +19,6 @@ const ALPHA = "docs/domains/alpha/CHARTER.md";
 const BETA = "docs/domains/beta/CHARTER.md";
 const CONTEXT_MAP = "docs/domains/context-map.md";
 
-/** A charter or the context map: its front matter with the usual fields and the given owns line. */
 function charterFile(owns: string): string {
   return `---
 status: accepted
@@ -35,21 +31,17 @@ ${owns}
 `;
 }
 
-/** Runs kb-check over the fake tree and returns its exit status and every line it printed. */
 async function kbCheck(tree: Tree, argv: string[]) {
   const lines: string[] = [];
   const status = await run(argv, fakeDeps(tree), (line) => lines.push(line));
   return { status, lines };
 }
 
-/** The lines kb-check prints as warnings, so a test asserts only the audit output it means. */
 const warningsOf = (lines: string[]) =>
   lines.filter((line) => line.startsWith("warning: "));
 
-/** The summary warning for unowned files: `warning: .:1: N tracked files ...`. */
 const SUMMARY =
   /^warning: \.:1: (\d+) tracked files? (?:is|are) owned by no charter/;
-/** One per-file unowned line, which only --list-unowned prints. */
 const DETAIL = /^warning: \S+:1: \S+ is owned by no charter; add a glob for it/;
 
 const SUMMARY_FIX =
@@ -116,7 +108,6 @@ it("--list-unowned adds one line per unowned file after the summary, and changes
   ]);
 });
 
-/** The repository's tracked files and their text, read as the hook reads them, and its harness commands. */
 function repositoryDeps(): TreeDeps & Pick<KbDeps, "adrPath"> {
   const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
   const listed = spawnSync(
@@ -127,7 +118,6 @@ function repositoryDeps(): TreeDeps & Pick<KbDeps, "adrPath"> {
   const files = listed.stdout.split("\0").filter(Boolean);
   return {
     files: () => files,
-    // A listed directory (a nested worktree) has no text, as the hook's own reader skips it.
     read: (path) => {
       const full = resolve(repo, path);
       return statSync(full, { throwIfNoEntry: false })?.isFile()

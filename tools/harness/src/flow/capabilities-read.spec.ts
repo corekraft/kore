@@ -1,6 +1,3 @@
-// The capability item reader: each listed item comes back with its capability and product, the hand-written status comes back for the mismatch check, and the kb reader's problems come back unchanged. The kb reader is mocked, so this spec tests only the reader's own steps (ADR 0098).
-// ADR: 0193
-
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   readDomainDocuments,
@@ -21,7 +18,6 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-/** A capability as the kb reader returns it; the fields a test does not name keep these values. */
 const capability = (overrides: Partial<Capability> = {}): Capability => ({
   file: FILE,
   domain: "knowledge",
@@ -37,7 +33,6 @@ const capability = (overrides: Partial<Capability> = {}): Capability => ({
   ...overrides,
 });
 
-/** The kb reader's result for the given capabilities and problems. */
 const documents = (
   capabilities: Capability[],
   problems: DomainDocuments["problems"] = [],

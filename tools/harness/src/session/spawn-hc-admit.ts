@@ -12,7 +12,6 @@ import { checkRequest, type Requested } from "./spawn-check.js";
 import { resolveParent, type Parent } from "./spawn-hc-parent.js";
 import { reserve, type Reserved } from "./spawn-hc-place.js";
 
-/** A request that may start on hc: its checked values, the parent it runs under, the terminals, and its place. */
 export interface Admitted {
   requested: Extract<Requested, { values: unknown }>;
   parent: Parent;
@@ -21,7 +20,6 @@ export interface Admitted {
   group?: string;
 }
 
-/** Every refusal that comes before a terminal exists: flags, the request, the writer gate, the group, the parent, then the name and place. */
 export async function admit(
   context: CommandContext,
 ): Promise<Admitted | Refusal> {

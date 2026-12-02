@@ -1,17 +1,10 @@
-// The marked-table layout of docs/domains/context-map.md: a block sits between two
-// whole-line HTML comment markers, `<!-- <name>:begin -->` and `<!-- <name>:end -->`,
-// and holds one pipe table. Both the product table and the exempt list read their
-// block this way, so a marker or a row is read the same in each (ADR 0193, #2284).
-
 import { ProductsError } from "./error.js";
 
-/** One line of a marked block, with its 1-based line number in the file. */
 export interface MarkedLine {
   line: number;
   text: string;
 }
 
-/** The one line of the text that is exactly `marker`, as a 0-based index; undefined when it is absent. */
 function markerLine(
   lines: readonly string[],
   marker: string,
@@ -27,10 +20,6 @@ function markerLine(
   return found[0];
 }
 
-/**
- * The non-blank lines between `<!-- name:begin -->` and `<!-- name:end -->`, each with its
- * line number. `what` names the block in the refusals, such as "product table".
- */
 export function markedBlock(
   text: string,
   name: string,
@@ -61,7 +50,6 @@ export function markedBlock(
     .filter((entry) => entry.text.trim() !== "");
 }
 
-/** A table row's cells between its outer pipes, or undefined when the line is not a table row. */
 export function cellsOf(line: string): string[] | undefined {
   const trimmed = line.trim();
   if (!trimmed.startsWith("|") || !trimmed.endsWith("|")) {

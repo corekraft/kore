@@ -8,7 +8,6 @@ const HEAD = "2222222";
 const MERGE_BASE = "3333333";
 const MANIFEST = "tools/kore/package.json";
 
-/** A fake `gh api`: the merge base for the compare call, and the file's text at each commit. */
 const fakeApi = (texts: Record<string, string>) =>
   vi.fn(async (args: readonly string[]) => {
     if (args.some((a) => a.includes("/compare/"))) {

@@ -1,6 +1,3 @@
-// The client's ask of the resident hook server (#2354). The answer is the server's output, or why there is
-// none: the socket is absent or stale (a server should start), or the server is unavailable (it declined,
-// crashed, closed early, or was too slow): the caller then runs the bundle. The socket and timers are passed in.
 import { createHash } from "node:crypto";
 import {
   parseReply,
@@ -8,7 +5,6 @@ import {
   type HookRequest,
 } from "./serve-protocol.js";
 
-/** The socket methods the client uses; the real net.Socket satisfies them through the entry's adapter. */
 export interface ClientSocket {
   setEncoding: (encoding: "utf8") => void;
   on: (event: string, handler: (...args: unknown[]) => void) => ClientSocket;
@@ -28,18 +24,15 @@ export interface Timers {
 export interface AskOptions {
   net: ClientNet;
   timers: Timers;
-  /** How long the server may take before the client runs the bundle itself (2 s by default in the entry). */
   timeoutMs: number;
 }
 
-/** What the ask learned: the server's output, or the reason there is none. */
 export type Outcome =
   | { kind: "output"; output: HookOutput }
   | { kind: "absent" }
   | { kind: "stale" }
   | { kind: "unavailable" };
 
-/** One socket per bundle in the socket directory, so a checkout and its bundle share one resident server. */
 export function socketFor(bundle: string, dir: string): string {
   const digest = createHash("sha256").update(bundle).digest("hex").slice(0, 16);
   return `${dir.replace(/\/+$/, "")}/${digest}.sock`;
@@ -47,7 +40,6 @@ export function socketFor(bundle: string, dir: string): string {
 
 const UNAVAILABLE: Outcome = { kind: "unavailable" };
 
-/** The outcome of a reply the server wrote: its output, or unavailable when the reply is not one it can use. */
 function outcomeOf(text: string): Outcome {
   const reply = parseReply(text);
   if (reply === undefined || reply.kind === "decline") {
@@ -59,7 +51,6 @@ function outcomeOf(text: string): Outcome {
   };
 }
 
-/** Absent when nothing listens on the socket, stale when a dead server left it behind, otherwise unavailable. */
 function failureOf(error: unknown): Outcome {
   const code = (error as { code?: unknown } | undefined)?.code;
   if (code === "ENOENT") {
@@ -71,10 +62,6 @@ function failureOf(error: unknown): Outcome {
   return UNAVAILABLE;
 }
 
-/**
- * Sends one request to the socket and resolves with what came back, exactly once. The timer makes a
- * slow server unavailable, and a closed connection before its reply makes a crashed one unavailable.
- */
 export function askServer(
   request: HookRequest,
   socket: string,

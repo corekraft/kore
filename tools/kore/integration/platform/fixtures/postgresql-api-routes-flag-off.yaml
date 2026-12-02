@@ -1,5 +1,4 @@
 ---
-# Source: kore-postgresql-api/templates/definition.yaml
 apiVersion: apiextensions.crossplane.io/v2
 kind: CompositeResourceDefinition
 metadata:
@@ -50,13 +49,6 @@ spec:
                 port: { type: integer }
 
 ---
-# Source: kore-postgresql-api/templates/composition-database-routes.yaml
-# With database-routes on, the composition gains the derived name, the local CA's
-# certificate and the verifying connection keys (ADR 0137). The Go template bodies
-# live beside it, unrendered by helm; the header line carries the platform values
-# that kore passes, so the composition reads them without a second source. The
-# serviceClassInstances header tells the compose step whether to derive its
-# instances from the claim's serviceClass (ADR 0154); it is set only while the flag is on.
 apiVersion: apiextensions.crossplane.io/v1
 kind: Composition
 metadata:
@@ -210,7 +202,7 @@ spec:
               externalHost: {{ $host }}
               externalPort: "5432"
               externalSslmode: verify-full
-            
+
     - step: project-status
       functionRef: { name: function-go-templating }
       input:
@@ -277,6 +269,6 @@ spec:
                 message: "Postgres 16 is not reachable by name: use the port forward"
                 target: CompositeAndClaim
             {{- end }}
-            
+
     - step: mark-ready
       functionRef: { name: function-auto-ready }

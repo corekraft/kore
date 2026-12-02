@@ -17,12 +17,10 @@ import {
   SPAN,
 } from "./writer-arms-support.js";
 
-// The interval is the generator's dependency: each arm's comparison is tested with it mocked.
 vi.mock("./bootstrap-interval.js", () => ({
   bootstrapDifferenceInterval: vi.fn(),
 }));
 
-/** The minimum that reads a change from each arm: one, so every stratum here has data. */
 const expectedBounds = { minMergedChanges: 1 };
 
 describe("writer arms: the overall comparison", () => {

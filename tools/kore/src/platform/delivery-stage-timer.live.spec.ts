@@ -4,14 +4,6 @@ import { loadRepository } from "../config/index.js";
 import { ProcessRunner, liveEnvironment } from "../runtime/index.js";
 import { DeliveryStageTimer } from "./delivery-stage-timer.js";
 
-// Docs: infra/plans/15-next-horizon.md (Step 7) and tracking issue #616
-// Live: needs a converged local k3d platform and one merged Service change whose
-// digest is signed. Read-only: `kubectl get` only; it changes no resource. Prints
-// the report as JSON, cold and redeploy kept apart. Record the host load beside
-// the result. Run with KORE_RUN_LIVE=1 KORE_DELIVERY_SERVICE=<name>
-// KORE_DELIVERY_MERGED_AT=<RFC 3339 merge time> KORE_DELIVERY_HOST=<https host>
-// (`npm run test:live:delivery-stage`).
-
 const live = {
   concurrency: false,
   skip:

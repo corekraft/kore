@@ -4,14 +4,11 @@ import { advisorQuality, REFUTING_SHARE } from "./advisor-quality.js";
 import { time } from "./github-waits.js";
 import { inWindow } from "./scope.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-waits.js", () => ({ time: vi.fn() }));
 vi.mock("./scope.js", () => ({ inWindow: vi.fn() }));
 
-/** The window is [10, 1000) in milliseconds: it starts at 10 and ends before 1000. */
 const WINDOW: [number, number] = [10, 1000];
 
-/** An event whose id is its time in milliseconds, so the mocked clock reads it back. */
 function event(ms: number, kind: Kind): LedgerEvent {
   return {
     schema: 1,
@@ -23,7 +20,6 @@ function event(ms: number, kind: Kind): LedgerEvent {
   };
 }
 
-/** `count` events of `kind` at times from `from`, one millisecond apart. */
 const many = (from: number, count: number, kind: Kind) =>
   Array.from({ length: count }, (_, i) => event(from + i, kind));
 

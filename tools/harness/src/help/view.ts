@@ -7,7 +7,6 @@ import type {
 } from "../runtime/index.js";
 import type { DomainGuide, RootFlow, RootGuide } from "./guide.js";
 
-/** The root level: what the harness is, each domain in one line, the common flows, and how to go deeper. */
 export interface RootView {
   level: "root";
   what: string;
@@ -16,7 +15,6 @@ export interface RootView {
   deeper: string;
 }
 
-/** The domain level: the guide, and each of its commands by full path (a domain's only command is the domain alone). */
 export interface DomainView {
   level: "domain";
   domain: string;
@@ -32,7 +30,6 @@ export interface FlagView {
   description: string;
 }
 
-/** The command level: usage, purpose, flags, operand, examples, exit codes, effects and related commands. */
 export interface CommandView {
   level: "command";
   path: string;
@@ -49,15 +46,12 @@ export interface CommandView {
   seeAlso: string[];
 }
 
-/** One help structure at any level; the prose and the JSON renderers both read it. */
 export type HelpView = RootView | DomainView | CommandView;
 
-/** A command's path: `plan tick`, or the domain alone for a domain's only command. */
 function pathOf(domain: string, name: string): string {
   return name === "" ? domain : `${domain} ${name}`;
 }
 
-/** The usage line, from the declared operand and flags; the global --json and --help are not listed. */
 function usageOf(path: string, command: Command): string {
   const operand = command.operand === undefined ? "" : ` <${command.operand}>`;
   const flags = Object.entries(command.options ?? {})
@@ -68,7 +62,6 @@ function usageOf(path: string, command: Command): string {
   return `harness ${path}${operand}${flags}`;
 }
 
-/** The root view: the guide's own text, and each domain of the guides in order with its one-line purpose. */
 export function rootView(
   guide: RootGuide,
   guides: Record<string, DomainGuide>,
@@ -85,7 +78,6 @@ export function rootView(
   };
 }
 
-/** The domain view: the guide with each of the domain's commands, in table order. */
 export function domainView(
   domain: string,
   commands: Record<string, Command>,
@@ -104,10 +96,6 @@ export function domainView(
   };
 }
 
-/**
- * The command view: the declared flags and operand, with the descriptions from the command's
- * help record.
- */
 export function commandView(
   path: string,
   command: Command,

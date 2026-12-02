@@ -1,5 +1,3 @@
-// The Certificate check of readiness: its issuer preflight, its Ready wait, and the named
-// cause of a foreign name's Certificate that does not become Ready (ADR 0157, issue 1678).
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError } from "../runtime/index.js";
 import {
@@ -31,7 +29,6 @@ vi.mock("./readiness-poll.js", async (importOriginal) => ({
 }));
 
 beforeEach(primeReadinessFakes);
-// The foreign Certificates are listed by the fixtures themselves, never added from records.
 beforeEach(() => {
   vi.mocked(foreignCertificateResources).mockReturnValue([]);
 });

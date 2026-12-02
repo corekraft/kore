@@ -1,18 +1,11 @@
 import { chromiumProgram } from "./chromium-program.js";
 
-// ADR: 0180
-// ADR: 0113
-
 export interface BackstageDeliveryProgramOptions {
-  /** Backstage's HTTPS host. */
   host: string;
-  /** Keycloak's host, from keycloakHostname in the config domain. */
   keycloakHost: string;
-  /** The gateway's HTTPS port. 443 is left out of the URLs. */
   port: number;
   username: string;
   password: string;
-  /** The delivered Service's name, one DNS label; it is also its catalog entity's name. */
   service: string;
 }
 
@@ -22,11 +15,6 @@ function origin(host: string, port: number): string {
   return port === 443 ? "https://" + host : "https://" + host + ":" + port;
 }
 
-/**
- * The in-page read. It mints the Backstage identity every API call needs, calls
- * the catalog and the Kubernetes view with it, and returns only facts: statuses,
- * names, sync and health, and replica counts. The token never leaves the page.
- */
 function readExpression(service: string): string {
   const name = JSON.stringify(service);
   return line(
@@ -52,15 +40,6 @@ function readExpression(service: string): string {
   );
 }
 
-/**
- * The browser program of the Backstage delivery check (plan 15 Step 6 item 3).
- * It signs in through the proxy as the test user, then through Backstage's own
- * OIDC flow, and reads the delivered Service's catalog entity and its Kubernetes
- * view, which carries the Service's Argo CD Application (sync and health) and its
- * Deployments (ready and wanted replicas), read with Backstage's service account
- * (ADR 0180). Its output is four assertions with statuses, names and counts, and
- * no token, cookie or page body.
- */
 export function backstageDeliveryProgram(
   options: BackstageDeliveryProgramOptions,
 ): string {

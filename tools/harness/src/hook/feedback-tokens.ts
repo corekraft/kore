@@ -2,23 +2,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FileSystem } from "../runtime/index.js";
 
-/** Where a session keeps its transcript position between stops. */
 export const tokenStateFile = (session: unknown): string =>
   join(
     tmpdir(),
     `kore-tokens-${(typeof session === "string" ? session : "default").replace(/[^\w.-]/g, "_")}.json`,
   );
 
-/**
- * Where a session's transcript has been read to, kept between stops so each
- * stop reads only what is new. `lastId` and `lastTokens` let a message whose
- * later copy arrives after a stop (it repeats as it streams) replace its
- * earlier count instead of adding to it.
- */
 export interface TokenState {
-  /** Bytes of the transcript already counted, always at a line boundary. */
   offset: number;
-  /** Tokens counted so far: input, output and cache-creation. */
   total: number;
   lastId?: string;
   lastTokens?: number;
@@ -49,17 +40,10 @@ function usageOf(raw: string): { id?: string; tokens: number } | undefined {
         count("cache_creation_input_tokens"),
     };
   } catch {
-    // A line that is not JSON carries no usage.
     return undefined;
   }
 }
 
-/**
- * Adds the complete lines of `text` (the transcript from `state.offset`) to the
- * running count. A half-written last line is left for the next stop. Cache
- * reads are left out, since they re-count the same context every turn. Only
- * numbers are kept; no text leaves this function.
- */
 export function advance(state: TokenState, text: string): TokenState {
   const end = text.lastIndexOf("\n") + 1;
   let { total, lastId, lastTokens } = state;
@@ -104,12 +88,6 @@ function parseState(text: string): TokenState {
   }
 }
 
-/**
- * The session's tokens so far and whether they grew, reading the transcript only
- * from where the last stop stopped. A missing state file starts from the top, so
- * losing it costs one full read, not a wrong count. Best effort: an unreadable
- * transcript reports no growth.
- */
 export async function readTokens(
   fs: FileSystem,
   path: unknown,

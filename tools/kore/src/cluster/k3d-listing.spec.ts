@@ -33,7 +33,6 @@ vi.mock("./k3d-inspect.js", async (importOriginal) => ({
 
 const environment = fakeRepository().environment;
 
-/** The cluster the local overlay declares: its 443 entry point, published by platform-dns. */
 const cluster: K3dCluster = {
   clusterName: "kore-local",
   serviceCidr: "10.96.0.0/12",
@@ -47,13 +46,10 @@ const cluster: K3dCluster = {
   ],
 };
 
-/** A cluster entry whose listing reports no load balancer mappings. */
 const silentEntry = { name: "kore-local", serversCount: 1, agentsCount: 0 };
 
-/** The cluster's docker inspect answer before the 443 cutover: the removed 8443 mapping and no 443. */
 const preCutover = { "30443/tcp": [{ HostIp: "127.0.0.1", HostPort: "8443" }] };
 
-/** Sets drift-listing-mappings as given; platform-dns is on, as in the local overlay. */
 function setFlag(on: boolean): void {
   vi.mocked(featureEnabled).mockImplementation(
     (_environment, flag) =>

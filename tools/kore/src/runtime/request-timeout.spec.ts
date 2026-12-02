@@ -5,7 +5,6 @@ import { fakeRunner } from "./runtime-support.js";
 
 vi.mock("./retry.js");
 
-/** Runs one command through the wrapper, with `verb` as the kubectl verb it reads. */
 async function sent(command: string, args: string[], verb?: string) {
   vi.mocked(kubectlVerb).mockReturnValue(verb);
   const { runner, run } = fakeRunner();

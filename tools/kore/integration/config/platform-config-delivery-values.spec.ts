@@ -12,8 +12,6 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0043 (environment values)
-
 type Gateway = {
   hostname?: string;
   port?: number;
@@ -25,7 +23,6 @@ type Values = {
   secrets?: { storeName?: string };
 };
 
-/** The values an Application hands its chart, read back from the rendered `valuesObject` line. */
 function valuesObject(doc: string): Values | undefined {
   const line = /^ {6}valuesObject: (.+)$/m.exec(doc)?.[1];
   return line === undefined ? undefined : JSON.parse(line);

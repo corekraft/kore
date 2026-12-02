@@ -1,11 +1,3 @@
-/**
- * Finds every image reference a rendered Helm chart can run and checks it
- * against the approved image list (ADR 0033). Rendered output is plain YAML and
- * the CLI has no YAML dependency, so references are found by the few shapes
- * charts use: `image:` fields, `--*-image=` arguments, `*IMAGE*` environment
- * values, and `"image"` keys in embedded JSON values.
- */
-
 export interface NormalizedImage {
   repository: string;
   digest?: string;
@@ -24,11 +16,6 @@ interface Reference {
   ref: string;
 }
 
-/**
- * Environment values: one whole image each, except a controller that builds the
- * image it deploys from `<P>_IMAGE_REGISTRY`, `<P>_IMAGE_REPOSITORY` and
- * `<P>_IMAGE_TAG`, which are joined into one reference.
- */
 function environmentReferences(document: string): Reference[] {
   const values = [...document.matchAll(imageEnvironment)].map((match) => ({
     index: match.index,
@@ -75,17 +62,14 @@ function referencesIn(document: string): string[] {
     .filter((ref) => !ref.includes("{{"));
 }
 
-/** Distinct image references the manifests run, in order of appearance. */
 export function renderedImages(manifests: string): string[] {
   const refs = manifests
     .split(/^---$/m)
-    // `helm install` never creates test hooks, so their images never run.
     .filter((document) => !helmTestHook.test(document))
     .flatMap(referencesIn);
   return [...new Set(refs)];
 }
 
-/** Resolves Docker Hub shorthand so one image has one repository name. */
 export function normalizeImage(ref: string): NormalizedImage {
   const [name = "", digest] = ref.split("@");
   const slash = name.indexOf("/");
@@ -104,11 +88,6 @@ export function normalizeImage(ref: string): NormalizedImage {
   return { repository, ...(digest ? { digest } : {}) };
 }
 
-/**
- * The problems with rendered images: each must be pinned by digest and be an
- * approved repository at an approved digest. A chart bump that moves an image
- * to a new digest fails here until the approved list records it.
- */
 export function unapprovedImages(
   rendered: string[],
   approved: string[],

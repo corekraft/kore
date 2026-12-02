@@ -4,14 +4,6 @@ import { registryNameProblem } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 import type { Check } from "./doctor.js";
 
-// ADR: 0132
-
-/**
- * Read-only doctor check of the registry's name, only while registry-by-name is
- * on: the name must resolve and answer `/v2/` with the registry's own
- * certificate. It never fails doctor; a name that cannot be reached warns with
- * the cause and the fix.
- */
 export async function registryNameCheck(
   repository: Repository,
   runner: Runner,

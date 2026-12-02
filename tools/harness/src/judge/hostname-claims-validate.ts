@@ -1,12 +1,3 @@
-// Runs kore validate over the merge of main and the PR, and reports the messages only the
-// merge raises. The harness never imports tools/kore/src (ADR 0082): the claim rules run in
-// kore's own CLI, which the judge's checkout builds. Validate needs a whole repository, so the
-// check works in a scratch clone: main at its commit, then the PR's changed files at its head
-// (a file the PR changes is the merge's version; a file it does not change is main's). Each
-// environment is validated at main and at the merge, and a message is a refusal only when
-// main does not raise it too.
-// ADR: 0159
-
 import type { Dirent } from "node:fs";
 import { access, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -15,19 +6,16 @@ import type { Runner } from "../runtime/index.js";
 import type { ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
 
-/** The built kore CLI, relative to the judge's checkout. */
 export const KORE_CLI = "tools/kore/dist/src/cli/cli.js";
 
 export interface ClaimRun {
   runner: Runner;
-  /** The judge's checkout: its origin is the repository, and its build holds the kore CLI. */
   root: string;
   mainSha: string;
   headSha: string;
   files: readonly ChangedFile[];
 }
 
-/** Whether the judge's checkout has the built kore CLI. */
 export async function cliBuilt(root: string): Promise<boolean> {
   try {
     await access(join(root, KORE_CLI));
@@ -51,7 +39,6 @@ async function git(
   return done.stdout;
 }
 
-/** The messages kore validate prints for one environment on stderr; empty when it passes. */
 async function validateOne(
   runner: Runner,
   scratch: string,
@@ -86,7 +73,6 @@ async function validateOne(
       ];
 }
 
-/** The environments the scratch checkout holds, each with its validate messages. */
 async function validateAll(
   runner: Runner,
   scratch: string,
@@ -104,7 +90,6 @@ async function validateAll(
   return results;
 }
 
-/** The environments of a checkout that have an overlay: the ones validate can check. */
 async function environmentsIn(scratch: string): Promise<string[]> {
   const directory = join(scratch, "infra/environments");
   let entries: Dirent[] = [];
@@ -128,7 +113,6 @@ async function environmentsIn(scratch: string): Promise<string[]> {
   return found.filter((name): name is string => name !== undefined);
 }
 
-/** The repository paths the PR changes, and the old path of each rename. */
 const pathsOf = (files: readonly ChangedFile[]) => ({
   present: files.filter((f) => !f.deleted).map((f) => f.path),
   removed: files.flatMap((f) => [
@@ -137,10 +121,6 @@ const pathsOf = (files: readonly ChangedFile[]) => ({
   ]),
 });
 
-/**
- * The messages the PR's merge with main raises in some environment and main does not. A
- * scratch checkout is removed whatever happens. Throws when git or validate cannot run.
- */
 export async function validateRefusals(run: ClaimRun): Promise<string[]> {
   const { runner, root, mainSha, headSha, files } = run;
   const cli = join(root, KORE_CLI);

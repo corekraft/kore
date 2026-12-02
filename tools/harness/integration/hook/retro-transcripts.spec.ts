@@ -1,8 +1,3 @@
-// Finding the transcript directories of a repository and its worktrees, over
-// real directories and real git through the fake runner. The unit spec at
-// src/hook/retro-transcripts.spec.ts mocks the file system and the runner.
-// Docs: infra/plans/5-self-maintenance.md#step-2-deterministic-retrospective-scan
-
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

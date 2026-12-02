@@ -1,6 +1,3 @@
-// The product ranking's loader and schema check: a missing file is no ranking, a valid ranking reads into typed ranks with capabilities inheriting their cross-domain product's rank, and an invalid one fails naming each problem and its fix. The kb flow parser is mocked, so this spec tests only the ranking's own steps; the real text is read in integration/plan/ranking-example.spec.ts (ADR 0098).
-// Docs: infra/plans/18-product-lanes.md
-
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlowError, parseFlow, type Flow } from "../kb/index.js";
@@ -30,28 +27,23 @@ beforeEach(() => {
   parse.mockReset();
 });
 
-/** A flow map with the given entries, as the kb flow parser returns one. */
 const map = (entries: Record<string, Flow>): Map<string, Flow> =>
   new Map(Object.entries(entries));
 
-/** One entry's value and time-criticality, as the flow parser returns it. */
 const rank = (value: string, timeCriticality: string): Map<string, Flow> =>
   map({ value, timeCriticality });
 
-/** A ranking document with its products and capabilities maps. */
 const document = (
   products: Record<string, Flow>,
   capabilities: Record<string, Flow>,
 ): Map<string, Flow> =>
   map({ products: map(products), capabilities: map(capabilities) });
 
-/** The ranking the parser reads from `flow`, which the mocked parser returns once. */
 function ranked(flow: Flow): Ranking {
   parse.mockReturnValueOnce(flow);
   return parseRanking(TEXT, FILE);
 }
 
-/** The message of the RankingError that `act` throws; any other error is rethrown. */
 function refusalFrom(act: () => unknown): string {
   try {
     act();
@@ -64,7 +56,6 @@ function refusalFrom(act: () => unknown): string {
   throw new Error("expected the ranking to be refused");
 }
 
-/** The message of the error a ranking document is refused with. */
 const refusalOf = (flow: Flow): string => refusalFrom(() => ranked(flow));
 
 const VALID = document(

@@ -7,10 +7,6 @@ import { createServer as createTls, type Server as TlsServer } from "node:tls";
 import { afterAll, afterEach, expect, test } from "vitest";
 import { forwardResponds } from "../../src/testing/index.js";
 
-// A kubectl port-forward whose pod was replaced keeps its listener until the
-// first request, then exits. Only an answered HTTPS request, verified against
-// the registry CA, proves the forward (ADR 0058).
-
 const dir = mkdtempSync(join(tmpdir(), "kore-forward-probe-"));
 const openssl = (args: string[]) =>
   execFileSync("openssl", args, { cwd: dir, stdio: "pipe" });

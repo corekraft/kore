@@ -1,6 +1,3 @@
-// Capability and glossary checks end to end: the real capability and glossary readers, the capability and glossary check, and kb-check's report run together over fake trees, and the repository's own domain documents. A capability with no flag or no products, a `flag: none` with no reason, and an id two domains use are errors; a term one glossary defines twice is an error, and a term two glossaries define is a pair, not an error (ADR 0193). The unit specs test each part alone; this one proves they run together (ADR 0098).
-// ADR: 0193
-
 import { spawnSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -21,7 +18,6 @@ const FIX_FIELD =
 const FIX_TERM =
   "keep one definition; a term with two meanings is listed as a pair in docs/domains/context-map.md";
 
-/** The context map: the platform charter, which owns every path so no file is unowned. */
 const CONTEXT_MAP_FILE = `---
 status: active
 summary: The domains.
@@ -32,7 +28,6 @@ owns: ["**"]
 # Context map
 `;
 
-/** A CAPABILITIES.md whose capabilities list is the given lines, from line 5 on. */
 function capabilities(list: string): string {
   return `---
 status: accepted
@@ -45,7 +40,6 @@ ${list}
 `;
 }
 
-/** One built capability in the Prettier form (trailing commas), with a flag, a product, an issue and a local environment. */
 const ONE_CAPABILITY = `capabilities: [
   {
     id: kb-check,
@@ -58,7 +52,6 @@ const ONE_CAPABILITY = `capabilities: [
   },
 ]`;
 
-/** Runs kb-check over the fake tree and returns its exit status and every line it printed. */
 async function kbCheck(tree: Tree) {
   const lines: string[] = [];
   const status = await run(["--strict"], fakeDeps(tree), (line) =>
@@ -174,7 +167,6 @@ it("a valid capability list and a glossary with each term once add no finding", 
   expect(lines).toEqual(["kb-check: clean"]);
 });
 
-/** The repository's tracked files and their text, read as the hook reads them. */
 function repositoryDeps(): TreeDeps {
   const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
   const listed = spawnSync(
@@ -185,7 +177,6 @@ function repositoryDeps(): TreeDeps {
   const files = listed.stdout.split("\0").filter(Boolean);
   return {
     files: () => files,
-    // A listed directory (a nested worktree) has no text, as the hook's own reader skips it.
     read: (path) => {
       const full = resolve(repo, path);
       return statSync(full, { throwIfNoEntry: false })?.isFile()

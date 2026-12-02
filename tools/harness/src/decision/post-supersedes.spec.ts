@@ -11,10 +11,6 @@ import { briefDigest, briefTextOf, renderBrief } from "./markers.js";
 import { BRIEF_LABEL, postBrief, type BriefPorts } from "./post-brief.js";
 import { checkSuperseded, recordSupersession } from "./post-supersession.js";
 
-// postBrief's supersession wiring: the supersession checks are mocked (they have their own spec), and every
-// other module postBrief imports that has behaviour is mocked too (ADR 0098). Only constants and the
-// DecisionError class are real.
-
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   carriesApproval: vi.fn(),
@@ -104,7 +100,6 @@ beforeEach(() => {
   vi.mocked(renderBrief).mockReturnValue("RENDERED BRIEF BODY");
   vi.mocked(checkSuperseded).mockResolvedValue(undefined);
   vi.mocked(recordSupersession).mockResolvedValue(undefined);
-  // The digest is the text itself, and the filed body's text is the body: two briefs match exactly when their texts do.
   vi.mocked(briefDigest).mockImplementation((text) => text);
   vi.mocked(briefTextOf).mockImplementation((body) => body);
 });

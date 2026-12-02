@@ -100,7 +100,6 @@ const view = (labels: string[] = []): FakeResponse => ({
   },
 });
 
-// A diagram and a named test, the parts the stubbed code profile needs.
 const MERMAID = "graph TD\n  A --> B\n";
 const input = (
   commands: string[],

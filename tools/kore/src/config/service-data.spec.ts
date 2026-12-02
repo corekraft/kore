@@ -1,8 +1,6 @@
-// ADR: 0155
 import { expect, test } from "vitest";
 import { serviceHasData } from "./service-data.js";
 
-/** A parsed spec file whose spec carries the given fields. */
 function manifest(spec: Record<string, unknown>): unknown {
   return {
     apiVersion: "platform.kore.dev/v1alpha1",

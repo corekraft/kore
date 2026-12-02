@@ -1,4 +1,3 @@
-// ADR: 0149
 import { describe, expect, it } from "vitest";
 import { retireHelp } from "./flag-retire-help.js";
 

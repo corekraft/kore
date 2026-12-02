@@ -5,7 +5,6 @@ import { failed, prNumber, repoOf } from "./judge-shared.js";
 const DIFF_USAGE =
   "Run `harness judge diff <pr> [--path <glob>[,<glob>]] [--stat] [--json]`.";
 
-/** The globs `--path` names: comma-separated, trimmed, none when the flag is absent. */
 function globsOf(context: CommandContext): string[] {
   const flag = context.options["path"];
   return typeof flag === "string"
@@ -16,7 +15,6 @@ function globsOf(context: CommandContext): string[] {
     : [];
 }
 
-/** Reads the PR's diff through gh and prints it (or its per-file stat), limited to the files the globs match. */
 async function runDiff(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {

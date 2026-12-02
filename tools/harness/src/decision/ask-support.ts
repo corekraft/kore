@@ -1,7 +1,3 @@
-// Fixtures for the owner question's specs (ADR 0120, #2832): the spawn environment, the question input, the
-// target issue and its brief, one counter-argument quote, the comment text the quote produces, and the ports
-// each spec passes to askOwner, every collaborator a vi.fn. Test support only; each spec mocks the modules
-// askOwner imports.
 import { vi } from "vitest";
 import type { IssueRead, Quote } from "./ask-outside.js";
 import type { TriedQuote } from "./ask-research.js";
@@ -20,7 +16,6 @@ export const TARGET: DecisionTarget = {
   number: "878",
   repo: "corekraft/kore",
 };
-/** A plain ticket's issue: no idea record, so the question names its issue number only. */
 export const ISSUE_TARGET: IssueTarget = {
   number: "2054",
   repo: "corekraft/kore",
@@ -56,7 +51,6 @@ export const TRIED_QUOTE: TriedQuote = {
 export const TRIED_BLOCK =
   "What was tried to make it reversible (researcher session research-1):\n> flag: a flag behind the local overlay, off by default\n> split: splitting the store into two halves\n> staged: a staged rollout to one pane first\n> alternative: keeping the old store beside the new one\n> first step: write the migration behind the flag";
 
-/** Every collaborator of askOwner as a vi.fn that answers the happy path; a spec overrides only what it varies. */
 export function ports(overrides: Partial<AskPorts> = {}): AskPorts {
   return {
     env: ENV,

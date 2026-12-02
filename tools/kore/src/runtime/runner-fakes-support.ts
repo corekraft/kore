@@ -1,6 +1,3 @@
-// Fakes shared by the runner's unit specs: a child process that emits what a test
-// tells it to, and a watchdog whose clock a test drives by hand. Not a unit.
-
 import { EventEmitter } from "node:events";
 import { vi, type Mock } from "vitest";
 import type { Signal } from "./watchdog.js";
@@ -12,7 +9,6 @@ export interface WatchdogSettings {
   settled: () => void;
 }
 
-/** Records the watchdog each run creates, so a test can expire it or settle it. */
 export class FakeWatchdog {
   static readonly created: FakeWatchdog[] = [];
   expired = false;
@@ -23,7 +19,6 @@ export class FakeWatchdog {
   constructor(readonly options: WatchdogSettings) {
     FakeWatchdog.created.push(this);
   }
-  /** Forgets the watchdogs of earlier tests, so `lastWatchdog` finds this test's. */
   static reset(): void {
     FakeWatchdog.created.length = 0;
   }
@@ -44,7 +39,6 @@ export class FakeWatchdog {
   }
 }
 
-/** The watchdog created by the most recent run. */
 export function lastWatchdog(): FakeWatchdog {
   const dog = FakeWatchdog.created.at(-1);
   if (dog === undefined) {
@@ -53,7 +47,6 @@ export function lastWatchdog(): FakeWatchdog {
   return dog;
 }
 
-/** A child process with the streams and signals the runner listens to. */
 export class FakeChild extends EventEmitter {
   readonly pid: number = 4242;
   readonly stdout: EventEmitter & { destroy: Mock<() => void> } = Object.assign(

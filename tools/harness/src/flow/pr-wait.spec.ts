@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { prWaitOf, TWO_WAY_PATTERNS, type PrWaitPull } from "./pr-wait.js";
 
-// The PR wait is one pure unit that imports nothing with behaviour, so nothing here is stubbed (ADR 0098).
-
 const HOUR = 3_600_000;
 const T0 = Date.parse("2026-11-08T00:00:00Z");
 const WINDOW: [number, number] = [T0, T0 + 100 * HOUR];
 const ASOF = new Date(T0 + 100 * HOUR);
 
-/** The instant the given number of hours after the window's start. */
 const at = (hours: number): Date => new Date(T0 + hours * HOUR);
 
-/** A merged pull request, opened and merged at the given hours into the window. */
 function merged(
   number: number,
   opened: number,
@@ -27,7 +23,6 @@ function merged(
   };
 }
 
-/** A pull request still open, opened at the given hours into the window. */
 function open(
   number: number,
   opened: number,

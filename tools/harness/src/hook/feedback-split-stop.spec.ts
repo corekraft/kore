@@ -1,7 +1,3 @@
-// The stop hook records the priced token split beside token.usage: one token.split reading
-// per model whose count grew, and nothing on a stop retry. The ledger, the token readers and
-// the split reader are mocks; the rest of the stop checks see no marker and run nothing.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SplitOrigin } from "../ledger/index.js";
 import type { CliDeps } from "../runtime/index.js";
@@ -25,7 +21,6 @@ vi.mock("./feedback-split.js", () => ({
 }));
 vi.mock("./ledger-event.js", () => ({ recordEvent: vi.fn() }));
 
-/** A stop with no changed-file marker, so the stop checks run nothing; the file system says so. */
 function fakeDeps() {
   return {
     fs: { exists: vi.fn(() => Promise.resolve(false)) },

@@ -11,25 +11,18 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 
-// ADR: 0157
-// ADR: 0161
-// Issue 1678: a foreign name gets one HTTP-01 Certificate of its own, behind acme-dns01, and no DNS-01 solver for a foreign zone.
-
 const run = promisify(execFile);
 const dnsFlag = "acme-dns01";
 const issuersFlag = "acme-issuers";
 const chartPath = "infra/charts/platform-certificate";
-// The domains are the documentation values example.com and example.net, never real ones.
 const exampleDomain = "example.com";
 const runTime = { KORE_PLATFORM_DOMAIN: exampleDomain };
-// The last name runs past forty characters once its dots are dashes, so its Certificate name is cut.
 const foreignNames = [
   "pay.example.net",
   "shop.example.org",
   "payments-checkout-service-east.example.net",
 ];
 
-/** The overlay with the given flags set; every other flag is the overlay's own. */
 async function withFlags(
   name: string,
   features: Record<string, boolean>,
@@ -44,7 +37,6 @@ async function withFlags(
   };
 }
 
-/** The platform certificate chart rendered as kore renders it, with the foreign names given. */
 async function renderCertificate(
   repository: Repository,
   foreign: readonly string[] = [],
@@ -70,14 +62,12 @@ async function renderCertificate(
   return stdout;
 }
 
-/** Each document of a kind in a render, split on the document separator. */
 function documentsOf(rendered: string, kind: string): string[] {
   return rendered
     .split(/^---$/m)
     .filter((document) => new RegExp(`^kind: ${kind}$`, "m").test(document));
 }
 
-/** The Certificates whose only DNS name is the given one. */
 function certificatesFor(rendered: string, name: string): string[] {
   return documentsOf(rendered, "Certificate").filter((document) =>
     document.includes(`dnsNames:\n    - "${name}"\n`),

@@ -1,23 +1,13 @@
-// ADR: 0036
-
-/**
- * Pure logic for the opt-in container smoke: turn rendered workloads into
- * `docker run` invocations of the pinned image, and judge what it logged.
- */
-
 type Json = Record<string, unknown>;
 
 export interface SmokeTarget {
-  /** `Kind namespace/name`. */
   workload: string;
   container: string;
   image: string;
   command: string[];
   args: string[];
   env: Record<string, string>;
-  /** Mount paths backed by PVCs or emptyDirs, served as tmpfs. */
   scratch: string[];
-  /** Why this container cannot run outside the cluster. */
   skip?: string;
 }
 
@@ -31,7 +21,6 @@ const failurePatterns: [RegExp, string][] = [
   ],
 ];
 
-/** Problems in a container's startup logs; empty when it looks healthy. */
 export function classifySmokeLogs(logs: string): string[] {
   return logs
     .split("\n")
@@ -111,7 +100,6 @@ function describe(
   return skip === undefined ? target : { ...target, skip };
 }
 
-/** Every container of every workload in the rendered manifests. */
 export function smokeTargets(manifests: unknown[]): SmokeTarget[] {
   return manifests.map(obj).flatMap((manifest) => {
     if (!workloadKinds.includes(String(manifest["kind"]))) {
@@ -126,10 +114,6 @@ export function smokeTargets(manifests: unknown[]): SmokeTarget[] {
   });
 }
 
-/**
- * Arguments for a detached, read-only run of the pinned image. There is no
- * `--rm`: a crashed container keeps its logs, and the caller removes it.
- */
 export function dockerRunArgs(target: SmokeTarget, name: string): string[] {
   const [entrypoint, ...command] = target.command;
   return [

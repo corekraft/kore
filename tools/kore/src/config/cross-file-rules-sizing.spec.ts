@@ -11,10 +11,6 @@ import { committedFraction, nodeBudget } from "./node-capacity.js";
 import { cpuMillis, formatCpu, formatMemory, memoryMiB } from "./quantity.js";
 import type { Environment } from "./types.js";
 
-// The sizing wiring of crossFileRules: with the app-sizing flag on, a service is judged by its
-// worst case through renderSizing, and the declared-requests check is not run beside it.
-// The plain (flag off) rules are covered in cross-file-rules.spec.ts.
-
 vi.mock("./app-sizing.js");
 vi.mock("./capacity-fit.js");
 vi.mock("./node-capacity.js");

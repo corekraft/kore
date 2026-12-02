@@ -14,7 +14,6 @@ import {
 import { asRecord, count, json, list, when, type Raw } from "./github-gh.js";
 import { readyEvents } from "./github-poll-ready.js";
 
-// A factory, not an automock: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-gh.js", () => ({
   asRecord: vi.fn(),
   count: vi.fn(),
@@ -26,7 +25,6 @@ vi.mock("./github-gh.js", () => ({
 const REPO = "corekraft/kore";
 const LABEL_AT_7 = labelled(11, "ready-for-agent", "2026-01-07T00:00:00Z");
 
-/** The helpers, stubbed to what they promise: records, present times and whole counts. */
 beforeEach(() => {
   vi.mocked(asRecord).mockImplementation((value): Raw =>
     typeof value === "object" && value !== null
@@ -43,15 +41,12 @@ beforeEach(() => {
   );
 });
 
-/** One read of the ready issues, over what `gh` answers. */
 function setup(gh: ReadyGh) {
   const runner = fakeRunner();
   const refresh = vi.fn(() => Promise.resolve());
-  // A test's queued page answers must not reach the next test's read.
   vi.mocked(json).mockReset();
   vi.mocked(json).mockResolvedValue(gh.search ?? readySearch([]));
   vi.mocked(list).mockImplementation(listAnswer(gh));
-  // The events of one full lap; the lap's own shape is asserted in github-poll-ready-lap.spec.ts.
   const read = async () => {
     const got = await readyEvents(runner, refresh, REPO);
     return typeof got === "string" ? got : got.events;
@@ -59,15 +54,12 @@ function setup(gh: ReadyGh) {
   return { runner, refresh, read };
 }
 
-/** One issue #7, ready-for-agent and unblocked, with the timeline and blockers given. */
 const issue7 = (gh: Omit<ReadyGh, "search">) =>
   setup({ search: readySearch([readyIssue(7)]), ...gh });
 
-/** The listings that were read, by what each read. */
 const reads = (what: string) =>
   vi.mocked(list).mock.calls.filter((c) => c[1].endsWith(what));
 
-/** The issue.ready event for #7 under the given readiness and date. */
 const ready7 = (tag: number | string, occurredAt: string) => ({
   id: `github:issue.ready:7:${tag}`,
   source: "github",
@@ -105,7 +97,6 @@ describe("readyEvents: when an issue becomes ready", () => {
   it("refreshes the poll's lock after each gh call", async () => {
     const { refresh, read } = issue7({ timeline: [[LABEL_AT_7]] });
     await read();
-    // The search, one timeline page and the blockers.
     expect(refresh).toHaveBeenCalledTimes(3);
   });
 
@@ -198,7 +189,6 @@ describe("readyEvents: a timeline it reads in pages", () => {
   });
 });
 
-/** One read over the search pages given, answered in order; every timeline and blocker list is empty. */
 function paged(pages: unknown[]) {
   const read = setup({}).read;
   for (const page of pages) {
@@ -207,10 +197,8 @@ function paged(pages: unknown[]) {
   return read;
 }
 
-/** The arguments of each search call, in order. */
 const searches = () => vi.mocked(json).mock.calls.map((c) => c[2]);
 
-/** Issues #1 to #n, each ready and unblocked. */
 const issues = (n: number) =>
   Array.from({ length: n }, (_, i) => readyIssue(i + 1));
 

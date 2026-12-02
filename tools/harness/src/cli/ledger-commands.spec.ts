@@ -37,7 +37,6 @@ vi.mock("../runtime/index.js", async (importOriginal) => ({
   mainRoot: vi.fn(),
 }));
 vi.mock("./poll-helpers.js");
-// One poll and its loop are doubles here: their own specs cover them (ADR 0098).
 vi.mock("./ledger-poll-once.js");
 vi.mock("./ledger-poll-every.js");
 

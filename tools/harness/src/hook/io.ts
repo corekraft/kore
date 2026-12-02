@@ -6,7 +6,6 @@ import {
 } from "../runtime/index.js";
 import { recordHookTime } from "./hook-time.js";
 
-/** What a hook did: text for the host and the exit code it signals with. */
 export interface HookResult {
   code?: number;
   stdout?: string;
@@ -15,15 +14,11 @@ export interface HookResult {
 
 export interface HookContext {
   deps: CliDeps;
-  /** The JSON the host sent on stdin; undefined when stdin was empty or not JSON. */
   payload: unknown;
-  /** The flags the hook declared, as parsed. */
   options: Readonly<Record<string, string | boolean>>;
-  /** The one positional argument, for a hook that declares an operand such as a mode. */
   operand: string | undefined;
 }
 
-/** Parses stdin as JSON, treating empty or malformed input as no payload. */
 export async function readPayload(deps: CliDeps): Promise<unknown> {
   const text = await deps.stdin();
   if (text.trim() === "") {
@@ -36,7 +31,6 @@ export async function readPayload(deps: CliDeps): Promise<unknown> {
   }
 }
 
-/** Prints a hook's output and returns the exit code it signals with. */
 function passOutput(deps: CliDeps, result: HookResult): number {
   if (result.stdout) {
     deps.stdout(result.stdout);
@@ -47,7 +41,6 @@ function passOutput(deps: CliDeps, result: HookResult): number {
   return result.code ?? 0;
 }
 
-/** A hook that broke: names the fault on stderr and returns the code it fails with, 0 unless it enforces. */
 function failed(
   deps: CliDeps,
   name: string,
@@ -70,27 +63,11 @@ function failed(
 export interface HookShape {
   flags?: Record<string, "string" | "boolean">;
   payload?: boolean;
-  /** Names the one positional argument, such as the feedback hook's mode. */
   operand?: string;
-  /**
-   * The exit code when the hook itself breaks, instead of failing open with 0.
-   * A hook that enforces (the guard) sets 1, which the host treats as
-   * non-blocking but shows, so a broken enforcer is never silent.
-   */
   faultCode?: number;
-  /** The help record `--help` reads for the command; every hook carries one. */
   help: CommandHelp;
 }
 
-/**
- * Wraps a hook as a command. The host speaks stdin JSON, exit code, stdout and
- * stderr. A hook that breaks unexpectedly fails open: it reports on stderr and
- * exits 0, so a harness fault never blocks the session, unless it declares a
- * `faultCode`. A check that must not
- * pass when it cannot run (mise, CI) adds --strict, which exits 1 instead. A
- * hook with flags of its own declares them in `flags`; one that ignores the
- * host's JSON sets `payload: false`, so a run by hand never waits on stdin.
- */
 export function hookCommand(
   name: string,
   summary: string,
@@ -119,7 +96,6 @@ export function hookCommand(
       } catch (error) {
         code = failed(deps, name, error, options, faultCode);
       }
-      // Every run, a fault included, hands its CPU meter over once; it is read only while hook-server is on (#2354).
       const meter = deps.cpuMs;
       if (meter !== undefined) {
         await recordHookTime(deps, name, given, seen.payload, meter);

@@ -1,4 +1,3 @@
-// ADR: 0167
 import { readdir, readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
@@ -16,9 +15,6 @@ import {
   suborgSecretStoreOn,
 } from "./suborg-names.js";
 import type { Environment } from "./types.js";
-
-// Issue 1555: with suborg-secret-store on, a suborg name must also fit the source namespace its
-// store reads, so the record check consults the store's name rule; with the flag off it never does.
 
 vi.mock("node:fs/promises");
 vi.mock("./internal-zone.js");
@@ -45,7 +41,6 @@ const suborg = {
   },
 };
 
-/** The local environment with the given feature flags set. */
 function environmentWith(flags: Record<string, boolean>): Environment {
   return {
     name: "local",
@@ -62,7 +57,6 @@ function environmentWith(flags: Record<string, boolean>): Environment {
   };
 }
 
-/** The directory listing and the text read, typed by the overloads the record check calls. */
 const listNames: (path: string) => Promise<string[]> = readdir;
 const readText: (path: string, encoding: "utf8") => Promise<string> = readFile;
 

@@ -9,7 +9,6 @@ export interface Overlay {
   path: string;
   text: string;
   features: Record<string, boolean>;
-  /** Whether the manifest marks the environment production, where an owner waiver is not proof (ADR 0147). readOverlay always sets it; an absent mark reads as not production. */
   production?: boolean;
 }
 
@@ -19,9 +18,7 @@ function parse(path: string, text: string): Record<string, unknown> {
     if (typeof value === "object" && value !== null && !Array.isArray(value)) {
       return value as Record<string, unknown>;
     }
-  } catch {
-    // Falls through to the actionable error below.
-  }
+  } catch {}
   throw new FlagError(
     `${path} is not a JSON object; environment overlays stay JSON-compatible YAML. Fix the syntax, then rerun.`,
   );
@@ -34,7 +31,6 @@ function notADirectory(error: unknown): boolean {
   throw error;
 }
 
-/** The environments that have an overlay, in name order. */
 export async function environments(
   fs: FileSystem,
   root: string,
@@ -51,7 +47,6 @@ export async function environments(
     });
   const found: string[] = [];
   for (const name of [...names].sort()) {
-    // A file beside the environment directories (schema.json) is not an environment.
     const overlay = `${root}/${ENVIRONMENTS}/${name}/environment.yaml`;
     if (await fs.exists(overlay).catch(notADirectory)) {
       found.push(name);
@@ -83,7 +78,6 @@ export async function readOverlay(
       `${path} has a features map that is not flag name to boolean (ADR 0077). Fix it, then rerun.`,
     );
   }
-  // Absent reads as not production, but any other value than true or false is refused, never guessed (fail closed).
   const mark = manifest["production"];
   if (mark !== undefined && typeof mark !== "boolean") {
     throw new FlagError(
@@ -99,7 +93,6 @@ export async function readOverlay(
   };
 }
 
-/** The span of the `features` object's braces, or undefined when the overlay has none. */
 export function featuresSpan(text: string): [number, number] | undefined {
   const key = /["']?features["']?\s*:\s*\{/.exec(text);
   if (key === null) {
@@ -120,14 +113,11 @@ export function featuresSpan(text: string): [number, number] | undefined {
   return undefined;
 }
 
-/** A flag entry written as false: optional quote, the whole name, the same quote, then the colon. */
 const FALSE_ENTRY = /(["']?)([a-z][a-z0-9-]*)\1(\s*:\s*)false\b/g;
 
-/** The overlay text with one flag set to true and every other byte unchanged. */
 export function withFlagOn(overlay: Overlay, flag: string): string {
   const span = featuresSpan(overlay.text);
   const block = span === undefined ? "" : overlay.text.slice(...span);
-  // Compares the captured key by string equality, so a flag named as a prefix of another never matches it.
   const entry = [...block.matchAll(FALSE_ENTRY)].find((m) => m[2] === flag);
   if (span === undefined || entry === undefined) {
     throw new FlagError(

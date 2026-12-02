@@ -36,7 +36,6 @@ const EXEMPT: ExemptRow[] = [
 ];
 const ISSUES = [{ number: 1600, labels: ["bug"] }];
 
-/** A command context over a fake harness whose context map holds the given text. */
 function contextWith(
   options: Record<string, string | boolean> = { repo: REPO },
   json = false,
@@ -45,7 +44,6 @@ function contextWith(
   return { h, context: { deps: h.deps, json, options } };
 }
 
-/** An audit report with one finding, as the audit returns it. */
 function reportWith(
   findings: AuditReport["findings"],
   checked = 4,
@@ -57,7 +55,6 @@ function reportWith(
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(repoOf).mockReturnValue(REPO);
-  // The command's refusals are guardRefusals' work, so this double only passes the run through.
   vi.mocked(guardRefusals).mockImplementation((context, run) => run(context));
   vi.mocked(parseProductTable).mockReturnValue(ROWS);
   vi.mocked(parseExemptTable).mockReturnValue(EXEMPT);

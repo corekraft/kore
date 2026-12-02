@@ -1,14 +1,12 @@
 import { FlagError } from "./overlay.js";
 import type { RecordedChart } from "./recorded-lock.js";
 
-/** The version and digest of each release in a chart lock, by release name. */
 export type ReleaseLock = Record<string, { version: string; digest: string }>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
 }
 
-/** The release chart lock's versions and digests; refuses a file that is not a `{version: 1, entries}` lock with both on every entry. */
 export function parseReleaseLock(text: string, path: string): ReleaseLock {
   const refusal = new FlagError(
     `${path} must be {version: 1, entries: {<release>: {chart, digest, version}}}; pass the platform-charts.lock.json attached to the release.`,
@@ -36,7 +34,6 @@ export function parseReleaseLock(text: string, path: string): ReleaseLock {
   return found;
 }
 
-/** One line per recorded chart that is not exactly in the release lock, naming what differs. */
 export function chartDifferences(
   charts: readonly RecordedChart[],
   release: ReleaseLock,

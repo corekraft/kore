@@ -5,9 +5,6 @@ import { externalDataErrors } from "./external-gateway-data.js";
 import { serviceNameErrors } from "./platform-claims.js";
 import { schemaErrors, type SchemaNode } from "./schema-subset.js";
 
-// The database backup rule is the unit under the wiring check here, so every
-// collaborator of specFileErrors is mocked (ADR 0098); the rule's own tests are in
-// database-backup.spec.ts. Factories default to no errors; beforeEach sets them again.
 vi.mock("./database-backup.js", () => ({
   databaseBackupErrors: vi.fn(() => []),
 }));

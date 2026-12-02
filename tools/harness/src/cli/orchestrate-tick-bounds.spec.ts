@@ -58,7 +58,6 @@ vi.mock("../session/index.js", () => ({
 
 const NOW = new Date("2026-11-16T12:00:00.000Z");
 
-/** Makes the ledger the tick builds, a constructor, record through the given function. */
 function ledgerRecording(record: unknown): void {
   vi.mocked(Ledger).mockImplementation(function () {
     return { record } as unknown as Ledger;
@@ -89,7 +88,6 @@ beforeEach(() => {
   vi.mocked(runTicks).mockResolvedValue({ status: "gave-up", rounds: 1 });
 });
 
-/** The gate the tick was built with, read from the Tick constructor's third argument. */
 async function gateOf(): Promise<{
   read(): Promise<unknown>;
   record(issue: number, bound: string): Promise<void>;

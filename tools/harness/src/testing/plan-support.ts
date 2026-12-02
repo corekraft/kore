@@ -4,10 +4,6 @@ import { FakeRunner } from "./runner-support.js";
 
 const ROOT = "/repo";
 
-/**
- * An in-memory repository holding plan files; writes land back in `files`.
- * Integration specs run the real plan commands through it.
- */
 export function planHarness(files: Record<string, string>) {
   const out: string[] = [];
   const err: string[] = [];
@@ -71,7 +67,6 @@ export function planHarness(files: Record<string, string>) {
 export const activePlan = (body: string) =>
   `---\nstatus: active\nsummary: s\nlast-verified: 2026-11-11\n---\n\n${body}`;
 
-/** The plan file the tick specs write, and its body: one open item per list entry, with totals. */
 export const TICK_PLAN_FILE = "infra/plans/2-a.md";
 
 export const TICK_BODY = `## Step 1: Alpha
