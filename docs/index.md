@@ -417,6 +417,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0105-decision-ask-outside-product-works-in-local-owner-waiver.md`](ideas/0105-decision-ask-outside-product-works-in-local-owner-waiver.md) — decision-ask-outside-product works in local (owner waiver)
 - [`docs/ideas/0106-the-unquoted-heredoc-tag-refusal-gets-its-own-guardrail-row.md`](ideas/0106-the-unquoted-heredoc-tag-refusal-gets-its-own-guardrail-row.md) — The unquoted heredoc tag refusal gets its own guardrail row, so role-read-only can retire with no gap
 - [`docs/ideas/0107-suborg-mesh-default-deny.md`](ideas/0107-suborg-mesh-default-deny.md) — A per-suborg-namespace Istio default-deny with explicit allows, behind its own off flag, as ADR 0037's second isolation layer (#2944)
+- [`docs/ideas/0109-judge-checks-evidence-is-valid.md`](ideas/0109-judge-checks-evidence-is-valid.md) — The judge reads the Evidence section's run, diagram, tests and proof and sends back a PR whose evidence does not prove the change
 
 ## Operations and Guides
 
