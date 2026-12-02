@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: A release rolls back through its owner (a git revert of the record for Argo CD releases, a reverted lock and a platform up for kore-owned Helm releases, never helm rollback under Argo CD), a revert keeps its image, a contract step waits for a per-rollout soak, and host maintenance never drains, with only the kernel reboot waiting for the Sunday 04:00 window.
 date: 2026-11-20
 last-verified: 2026-11-20
@@ -11,7 +11,7 @@ Source: [`infra/plans/15-next-horizon.md` § Step 5](../../../../infra/plans/15-
 
 Builds on [ADR 0043](../../portal/decisions/0043-platform-configuration-through-argo-cd.md) (the catalog names each release's owner), [ADR 0141](../../host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) and [ADR 0094](../../local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md).
 
-Status is `proposed`. It was settled in shape in the grilling of issue #1480 against the owner interview record of #1478 (decisions 3, 6, 7, 8); the owner then decided the parked numbers on #1480 (2026-11-20), and they are recorded below. The ADR stays `proposed` until the owner accepts it.
+Accepted by the owner on 2026-11-30 in [issue #2526](https://github.com/corekraft/kore/issues/2526). It was settled in shape in the grilling of issue #1480 against the owner interview record of #1478 (decisions 3, 6, 7, 8); the owner then decided the parked numbers on #1480 (2026-11-20), and they are recorded below.
 
 ## Context
 

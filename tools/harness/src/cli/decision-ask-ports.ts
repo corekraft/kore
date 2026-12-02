@@ -8,7 +8,7 @@ import {
   decisionResearchFirstOn,
   type AskPorts,
 } from "../decision/index.js";
-import { IdeaRepository, issueTarget } from "../idea/index.js";
+import { IdeaRepository, issueTarget, numberedIssue } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { readIssue } from "./decision-ask-read.js";
@@ -31,6 +31,9 @@ export function askPorts(
       );
       const at = await issueTarget(deps.runner, root, record);
       return { idea: record.number, ...at };
+    },
+    async issue(number) {
+      return numberedIssue(deps.runner, root, number);
     },
     async label({ number, repo }, label) {
       const done = await deps.runner.run(
@@ -62,7 +65,7 @@ export function askPorts(
         source: "claude",
         kind: "decision.routed",
         occurredAt: deps.clock.now().toISOString(),
-        idea: event.idea,
+        ...(event.idea === undefined ? {} : { idea: event.idea }),
         label: event.label,
         route: event.route,
         signal: event.signal,

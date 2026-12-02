@@ -79,7 +79,7 @@ const APPS = {
       repositories: [REPOSITORY],
       permissions: {
         pull_requests: "write",
-        contents: "read",
+        contents: "write",
         metadata: "read",
       },
     },

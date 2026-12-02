@@ -30,17 +30,17 @@ describe("the decision group without route", () => {
   });
 });
 
-// A reserved question on a plain ticket (--issue) is refused with a pointer to the ticket's issue,
-// because `decision ask` takes only --idea. The whenNot of `decision make` must give both routes.
+// A reserved question is put to the owner with `decision ask`, which takes --idea or --issue. The whenNot of
+// `decision make` must give both routes.
 describe("the decision make whenNot names both owner routes", () => {
-  it("names decision ask --idea for an idea, and the ticket's issue for --issue", () => {
+  it("names decision ask --idea for an idea, and decision ask --issue for a plain ticket", () => {
     const whenNot = decisionCommands["make"]?.help?.whenNot ?? "";
     expect(whenNot).toContain("decision ask --idea");
-    expect(whenNot).toContain("ask the owner on the ticket's issue");
+    expect(whenNot).toContain("decision ask --issue");
   });
 
-  it("does not send a plain --issue caller to decision ask alone", () => {
+  it("does not say decision ask takes only --idea", () => {
     const whenNot = decisionCommands["make"]?.help?.whenNot ?? "";
-    expect(whenNot).not.toContain("so use decision ask to put it to the owner");
+    expect(whenNot).not.toContain("takes only --idea");
   });
 });
