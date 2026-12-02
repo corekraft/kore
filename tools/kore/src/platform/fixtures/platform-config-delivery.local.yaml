@@ -59,6 +59,7 @@ spec:
         - p, proj:platform-configuration:operators, applications, *, platform-configuration/*, allow
 
 ---
+# Source: platform-config-delivery/templates/applications.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -91,6 +92,7 @@ spec:
       - CreateNamespace=true
 
 ---
+# Source: platform-config-delivery/templates/applications.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -127,6 +129,7 @@ spec:
       - CreateNamespace=true
 
 ---
+# Source: platform-config-delivery/templates/applications.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -156,6 +159,7 @@ spec:
       - CreateNamespace=true
 
 ---
+# Source: platform-config-delivery/templates/applications.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -185,6 +189,7 @@ spec:
       - CreateNamespace=true
 
 ---
+# Source: platform-config-delivery/templates/applications.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -214,6 +219,7 @@ spec:
       - CreateNamespace=true
 
 ---
+# Source: platform-config-delivery/templates/applications.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

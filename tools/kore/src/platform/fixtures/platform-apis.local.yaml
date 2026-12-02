@@ -11,6 +11,7 @@ rules:
     verbs: [get, list, watch, create, update, patch, delete]
 
 ---
+# Source: platform-apis/templates/namespace-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
@@ -82,14 +83,9 @@ spec:
                       required: [cpu, memory]
                       properties:
                         cpu: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?m?$" }
-                        memory:
-                          {
-                            type: string,
-                            pattern: "^[0-9]+(\\.[0-9]+)?(Mi|Gi|Ti)$",
-                          }
+                        memory: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?(Mi|Gi|Ti)$" }
                     pods: { type: integer, minimum: 1 }
-                    storage:
-                      { type: string, pattern: "^[0-9]+(\\.[0-9]+)?(Gi|Ti)$" }
+                    storage: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?(Gi|Ti)$" }
             status:
               type: object
               properties:
@@ -144,7 +140,7 @@ spec:
                     type: string,
                     maxLength: 54,
                     pattern: "^[a-z0-9]([a-z0-9]|-[a-z0-9])*$",
-                    description: "a DNS label of lowercase letters and digits with single hyphens, at most 54 characters; platform is the tenant root",
+                    description: "a DNS label of lowercase letters and digits with single hyphens, at most 54 characters; platform is the tenant root"
                   }
                 environments:
                   type: array
@@ -158,12 +154,12 @@ spec:
                 repository:
                   {
                     type: string,
-                    description: "the application's source repository, for example example.org/leads/checkout",
+                    description: "the application's source repository, for example example.org/leads/checkout"
                   }
                 path:
                   {
                     type: string,
-                    description: "the directory of the service inside its repository",
+                    description: "the directory of the service inside its repository"
                   }
                 components:
                   type: object
@@ -244,49 +240,45 @@ spec:
                         {
                           type: string,
                           pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
-                          description: "the database's name, a DNS label",
+                          description: "the database's name, a DNS label"
                         }
                       version:
-                        {
-                          type: integer,
-                          enum: [16, 17, 18],
-                          description: "the PostgreSQL major",
-                        }
+                        { type: integer, enum: [16, 17, 18], description: "the PostgreSQL major" }
                       size:
                         {
                           type: string,
                           pattern: "^[1-9][0-9]*Gi$",
-                          description: "the storage size, a whole number of Gi",
+                          description: "the storage size, a whole number of Gi"
                         }
                       retentionPolicy:
                         {
                           type: string,
                           enum: [Delete, Retain],
-                          description: "Retain keeps the data past the claim; a Delete claim cannot be backed up",
+                          description: "Retain keeps the data past the claim; a Delete claim cannot be backed up"
                         }
                       backup:
                         {
                           type: boolean,
                           default: false,
-                          description: "opt in to the scheduled backup; a Retain database with it off is allowed and reported unprotected",
+                          description: "opt in to the scheduled backup; a Retain database with it off is allowed and reported unprotected"
                         }
                 hostnames:
                   {
                     type: array,
                     items: { type: string },
-                    description: "reserved: the ingress decision owns the shape",
+                    description: "reserved: the ingress decision owns the shape"
                   }
                 backup:
                   {
                     type: object,
                     x-kubernetes-preserve-unknown-fields: true,
-                    description: "reserved: the backup decision owns the shape",
+                    description: "reserved: the backup decision owns the shape"
                   }
                 allowFrom:
                   {
                     type: array,
                     items: { type: string },
-                    description: "reserved: the names of the grantees; the access decision owns the shape",
+                    description: "reserved: the names of the grantees; the access decision owns the shape"
                   }
                 secrets:
                   type: array
@@ -303,6 +295,7 @@ spec:
                 phase: { type: string }
 
 ---
+# Source: platform-apis/templates/organization-composition.yaml
 apiVersion: apiextensions.crossplane.io/v1
 kind: Composition
 metadata:
@@ -394,6 +387,7 @@ spec:
       functionRef: { name: function-auto-ready }
 
 ---
+# Source: platform-apis/templates/service-composition.yaml
 apiVersion: apiextensions.crossplane.io/v1
 kind: Composition
 metadata:

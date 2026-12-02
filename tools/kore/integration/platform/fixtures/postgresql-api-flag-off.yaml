@@ -1,4 +1,5 @@
 ---
+# Source: kore-postgresql-api/templates/definition.yaml
 apiVersion: apiextensions.crossplane.io/v2
 kind: CompositeResourceDefinition
 metadata:
