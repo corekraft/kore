@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
+import { JudgeError } from "./errors.js";
 import { readIdentity } from "./identity.js";
 import { file } from "./tooling.fixtures.js";
 
@@ -38,10 +39,16 @@ describe("readIdentity", () => {
     ]);
   });
 
-  it("proves nothing when the check printed no result", async () => {
-    expect(
-      (await readIdentity(runnerOf("oops"), "/repo", RANGE, FILES)).size,
-    ).toBe(0);
+  it("fails with the command and its fix when the check printed no JSON", async () => {
+    await expect(
+      readIdentity(runnerOf("oops"), "/repo", RANGE, FILES),
+    ).rejects.toThrow(/mise run identity-check did not print the JSON.*fix/s);
+  });
+
+  it("fails when the JSON holds no files list", async () => {
+    await expect(
+      readIdentity(runnerOf('{"checked":2}'), "/repo", RANGE, FILES),
+    ).rejects.toThrow(JudgeError);
   });
 
   it("never proves a deleted or renamed path", async () => {
