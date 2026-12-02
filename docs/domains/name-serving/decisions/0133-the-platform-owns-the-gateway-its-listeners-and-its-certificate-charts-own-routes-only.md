@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The platform owns the shared Gateway in kore-system, its listeners and its wildcard certificate; a service chart owns only its routes, and keeps its own Gateway only until its routes move onto the platform Gateway.
-date: 2026-11-19
-last-verified: 2026-11-19
+date: 2026-11-30
+last-verified: 2026-12-02
 ---
 
 # ADR 0133: The platform owns the Gateway, its listeners and its certificate; charts own routes only
@@ -10,6 +10,10 @@ last-verified: 2026-11-19
 Source: [`infra/plans/15-next-horizon.md` § Step 5](../../../../infra/plans/15-next-horizon.md#step-5-platform-argo-cd-delivery-from-git)
 
 Refines: [ADR 0085](../../local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md).
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2551](https://github.com/corekraft/kore/issues/2551), as written, and confirmed on 2026-12-02. Proposed 2026-11-19.
 
 ## Context
 

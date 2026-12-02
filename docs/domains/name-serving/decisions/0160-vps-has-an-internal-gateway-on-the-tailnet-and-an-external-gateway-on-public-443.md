@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: vps runs two Gateways, an internal one reachable only on the tailnet that keeps the name kore-gateway and carries every platform name and every service by default, and an external one on public 80 and 443 that carries only HTTPS routes of services whose record opts in; both are published as node ports that the host's Ansible role maps to standard ports per address, with the addresses held by the host and never by the repository, and the external one is a dark flag proven only after the domain exists.
-date: 2026-11-20
-last-verified: 2026-11-20
+date: 2026-11-30
+last-verified: 2026-12-02
 ---
 
 # ADR 0160: vps has an internal Gateway on the tailnet and an external Gateway on public 443
@@ -10,6 +10,10 @@ last-verified: 2026-11-20
 Source: [issue #1482](https://github.com/corekraft/kore/issues/1482), under the platform v1 interview record [#1478](https://github.com/corekraft/kore/issues/1478) (decision 5 and the naming section).
 
 Refines: [ADR 0142](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (the vps overlay has one Gateway, the placeholder domain `kore.internal` and no public ingress), [ADR 0085](../../local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md) (the overlay declares the Gateway's node port) and [ADR 0133](0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md) (one shared Gateway).
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2551](https://github.com/corekraft/kore/issues/2551), as written; the owner's decision also lets this ADR refine ADR 0142 so the external Gateway runs behind `external-gateway`, and it is confirmed on 2026-12-02. Proposed 2026-11-20.
 
 ## Context
 
