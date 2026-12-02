@@ -117,7 +117,7 @@ spec:
               drop: [ALL]
 
 ---
-# Source: golden-path-workload/templates/ingress.yaml
+# Source: golden-path-workload/templates/certificate.yaml
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
