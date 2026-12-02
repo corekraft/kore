@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The platform-dns chart owns the k3s coredns-custom ConfigMap whose rewrite sends the platform zone to the Gateway Service's DNS name, and kore applies a kore-local-ca ConfigMap that the portal's proxy and backend mount, both only while platform-dns is on.
-date: 2026-11-19
-last-verified: 2026-11-19
+date: 2026-11-30
+last-verified: 2026-11-30
 ---
 
 # ADR 0135: Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap
@@ -14,6 +14,10 @@ which decides that the bundled DNS rewrites the zone to the Gateway Service's
 DNS name and that pods trust the local CA, but not who owns the ConfigMap or
 how the CA reaches a pod. Follows [ADR 0058](../../images/decisions/0058-registry-transport-tls.md)'s
 CA ConfigMap precedent.
+
+## Status
+
+Accepted on 2026-11-30 by the owner on [issue #2633](https://github.com/corekraft/kore/issues/2633), as written. Proposed 2026-11-19.
 
 ## Context
 

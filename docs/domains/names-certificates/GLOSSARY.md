@@ -40,7 +40,7 @@ _Avoid_: Fake domain, dummy domain
 As defined in the context map's
 [shared domain terms](../context-map.md#from-names-and-certificates); this
 domain keeps that meaning. The **Platform domain** is one on vps (ADR 0164,
-`proposed`).
+accepted on #2633).
 _Avoid_: Local config, env override
 
 **Default zone**:
@@ -53,7 +53,7 @@ _Avoid_: Default domain, org subdomain
 A zone, a whole domain or a subdomain, that an organization hands to the
 platform's DNS with NS records, so the platform writes records in it; a working
 delegation is the proof of control (ADR 0042). Decided, not built; ADR 0163
-(`proposed`) retires it for vps.
+(accepted on #2633) retires it for vps.
 _Avoid_: Custom domain, verified domain
 
 **Internal domain**:
@@ -75,14 +75,14 @@ _Avoid_: Private zone, tailnet zone
 Any domain other than the platform domain, including one the owner owns. The
 platform serves a name under it once a certificate challenge proves its DNS
 points here, and never writes its DNS or holds a credential for it (ADRs 0157
-and 0163, `proposed`).
+and 0163, accepted on #2633).
 _Avoid_: Custom domain, external domain
 
 **Foreign name**:
 As defined in the context map's
 [shared domain terms](../context-map.md#from-names-and-certificates); this
 domain keeps that meaning. Its proof is an **HTTP-01 challenge** (ADR 0157,
-`proposed`).
+accepted on #2633).
 _Avoid_: External domain, custom domain
 
 **Local CA**:
@@ -113,7 +113,7 @@ _Avoid_: CA, signer
 **Staging issuer**:
 The ACME **Issuer** against Let's Encrypt's staging service, which every ACME
 path starts on; a recorded outcome moves it to the **Production issuer** (ADRs
-0157 and 0161, `proposed`).
+0157 and 0161, accepted on #2633).
 _Avoid_: Test issuer, fake issuer
 
 **Production issuer**:
@@ -125,19 +125,19 @@ _Avoid_: Live issuer, real issuer
 **DNS-01 challenge**:
 An ACME proof of control made by writing a TXT record in the zone through the
 DNS provider. The platform uses it for its own zone, including wildcards (ADR
-0161, `proposed`).
+0161, accepted on #2633).
 _Avoid_: DNS validation, TXT proof
 
 **HTTP-01 challenge**:
 An ACME proof of control made by serving a token over port 80 at the name. The
 platform uses it for each **Foreign name**, one certificate per name (ADR 0157,
-`proposed`).
+accepted on #2633).
 _Avoid_: HTTP validation, web proof
 
 **Suborg wildcard**:
 The two certificates one suborg's names are served with,
 `*.<suborg>.<platform domain>` and `*.<suborg>.internal.<platform domain>`,
-issued by **DNS-01 challenge** (ADR 0161, `proposed`).
+issued by **DNS-01 challenge** (ADR 0161, accepted on #2633).
 _Avoid_: Org certificate, shared certificate
 
 **Platform wildcard**:
@@ -155,7 +155,7 @@ _Avoid_: Service certificate, app TLS
 The pinned DNS server in the cluster that answers the platform's zone, on
 loopback locally and on the tailnet address on vps, and owns the
 `coredns-custom` rewrite pods resolve through (ADRs 0132, 0135 and 0158,
-`proposed`; flag `platform-dns`).
+accepted on #2633; flag `platform-dns`).
 _Avoid_: Cluster DNS, CoreDNS
 
 **Resolver file**:
@@ -167,7 +167,7 @@ _Avoid_: Hosts entry, DNS config
 **Split DNS**:
 The tailnet setting that sends lookups for the **Internal zone** to the
 **Platform DNS**, made once by the owner in the Tailscale console (ADR 0158,
-`proposed`).
+accepted on #2633).
 _Avoid_: Conditional forwarding, private DNS
 
 **Deprecated alias**:
@@ -190,7 +190,7 @@ _Avoid_: Static record, manual record
 **Route record**:
 A DNS record the route controller creates from a route's hostname and withdraws
 only by its own ownership record. external-dns writes them (ADR 0162,
-`proposed`).
+accepted on #2633).
 _Avoid_: App record, dynamic record
 
 **Ownership record**:

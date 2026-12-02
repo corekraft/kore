@@ -14,7 +14,7 @@ Refines: [ADR 0016](../../catalog-engine/decisions/0016-release-readiness-checks
 
 > Proposed refinement by [ADR 0131](0131-k3d-publishes-host-ports-on-the-loopback-address.md): the host port would bind the loopback address, not every interface, and drift would compare the host address.
 
-> Proposed refinement by [ADR 0132](../../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md): host port 443 is published beside 8443, with a loopback DNS port; 8443 stays a deprecated alias until a contract ticket removes it.
+> Accepted refinement by [ADR 0132](../../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md): host port 443 is published beside 8443, with a loopback DNS port; 8443 stays a deprecated alias until a contract ticket removes it.
 
 > Refined by [ADR 0133](../../name-serving/decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md) (proposed): the platform owns the Gateway, its listeners and its certificate, and service charts own routes only.
 

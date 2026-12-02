@@ -118,12 +118,13 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   and
   [ADR 0176](decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision).
 
-### Waiting on ADRs 0132, 0135, 0157, 0158 and 0161 to 0164
+### Decided on #2633: ADRs 0132, 0135, 0157, 0158 and 0161 to 0164
 
-The rest of this domain's offer rests on eight ADRs that are all `proposed`.
-They are not yet capabilities: a capability enters `CAPABILITIES.md` only once
-an accepted ADR or a closed decision item decides it (ADR 0193, Refinements of
-2026-11-29). #2633 asks for that decision.
+The owner accepted these eight ADRs as written on 2026-11-30, on
+[issue #2633](https://github.com/corekraft/kore/issues/2633), so this domain's
+offer rests on them. Each decided capability is in `CAPABILITIES.md` with its
+`decided-by`. The part an ADR defers is listed under "Not yet a capability"
+there, and stays out of the capability list until a decision covers it.
 
 - **Platform DNS and the host resolver**
   ([ADR 0132](decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)):
@@ -179,22 +180,23 @@ unless it restates a rule cited beside it.
   record.** Not offered: ADR 0042 makes a working delegation the only proof of
   control, and adding another needs a new ADR
   ([ADR 0042](decisions/0042-organization-domains-by-delegation.md#consequences)).
-  ADR 0157 (`proposed`) would serve a foreign name after an HTTP-01 proof
+  ADR 0157 (accepted on #2633) serves a foreign name after an HTTP-01 proof
   instead.
 - **Serving a domain's apex from a delegated subdomain.** Not offered: the
   apex needs the whole domain delegated
   ([ADR 0042](decisions/0042-organization-domains-by-delegation.md#consequences)).
 - **A certificate from a public CA, or a public DNS record.** Names and
-  certificates does not offer them today. Both are built dark and wait on ADRs
-  0157, 0161, 0162 and 0163 (#2633); until then the platform issues only from
-  the local or in-cluster CA.
+  certificates does not offer them today. Both are built dark, behind
+  `acme-dns01`, `acme-issuers` and `external-dns`, which are off everywhere;
+  until a recorded live outcome turns one on, the platform issues only from the
+  local or in-cluster CA.
 - **Writing a foreign domain's DNS, or holding its credential.** Names and
   certificates does not offer it today; it would come as a filed capability
-  request. ADRs 0157 and 0163 (`proposed`) would leave the foreign owner to
+  request. ADRs 0157 and 0163 (accepted on #2633) leave the foreign owner to
   create the record.
 - **Buying or registering the platform domain.** Names and certificates does
   not offer it today. The purchase is the owner's (#2115, #2609); this domain
-  takes the domain as a run-time value once ADR 0164 is decided.
+  takes the domain as a run-time value under ADR 0164 (accepted on #2633).
 - **Running a Gateway, a listener or a route, or checking who owns a
   hostname.** Names and certificates does not offer it today; it would come as
   a filed capability request against Name serving, which owns them
@@ -421,8 +423,9 @@ Names and certificates files requests against:
   node's charter already offers to write it).
 
 Not filed yet: port 80 on the External Gateway for HTTP-01, which #1678 waits
-on (concept #1482). It rests on ADRs 0157 and 0160, both `proposed`, so it is
-filed against Name serving and Host and node once #2633 and #2551 decide them.
+on (concept #1482). It rests on ADR 0157 (accepted on #2633) and ADR 0160
+(`proposed`), so it is filed against Name serving and Host and node once #2551
+decides ADR 0160.
 
 Requests filed against Names and certificates: Name serving (#1634, #1636,
 #1673, #2553, #2554), Local environment (ADR 0132) and Names serve on vps, per
@@ -435,22 +438,19 @@ and the split itself stays #2553's.
 Capabilities found while drafting this charter are filed as requests against
 this domain:
 
-- #2633: decide ADRs 0132, 0135, 0157, 0158, 0161, 0162, 0163 and 0164, so
-  the platform DNS, ACME, route records, the Cloudflare zone and the run-time
-  domain can enter the capability list.
+- #2633, answered on 2026-11-30: the owner accepted ADRs 0132, 0135, 0157,
+  0158, 0161, 0162, 0163 and 0164 as written, so the platform DNS, ACME, route
+  records, the Cloudflare zone and the run-time domain enter the capability
+  list.
 
 ## Open questions
 
 - **Do delegated zones stay?** ADR 0042 (accepted) decides that organizations
   bring domains by delegation, with a delegation check and a seven-day grace.
-  None of it is built, and ADR 0163 (`proposed`) retires it for vps. #2633
-  asks.
+  None of it is built, and ADR 0163 (accepted on #2633) retires it for vps.
 - **When does the platform domain go on the Public Suffix List?** ADR 0042
   submits it before outside tenants are admitted. It waits on the purchase
   (#2115, #2609).
-- **Are ADRs 0132, 0135, 0157, 0158 and 0161 to 0164 accepted?** The platform
-  DNS is on in local after a confirmed live run (idea 0051), yet its ADRs are
-  `proposed`. #2633 asks.
 - **Who owns the opt-in Gateway proof?** `gateway-proof*`, `gateway-cluster*`
   and `gateway.live.spec.ts` check this domain's Gateway certificate and Secret
   together with the Gateway. The context map gives Gateways to Name serving,
@@ -477,7 +477,7 @@ and
 [ADR 0163](decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md)
 and
 [ADR 0164](decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md)
-(all `proposed`). They move into `decisions/` here with #2443. ADR 0006, which
+(all accepted on #2633, 2026-11-30). They move into `decisions/` here with #2443. ADR 0006, which
 binds cert-manager with the Gateway API, the mesh and identity, stays
 platform-wide, and ADR 0142, which decides the in-cluster CA, is Host and
 node's.
