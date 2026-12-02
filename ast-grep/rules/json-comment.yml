@@ -1,0 +1,6 @@
+id: json-comment
+language: Json
+severity: error
+message: JSON carries no comments.
+rule:
+  kind: comment
