@@ -1,6 +1,6 @@
 ---
-status: draft
-summary: Drafted 2026-12-01 from the owner's grilling. Code and config carry no comments; a pinned ast-grep check finds them, one mechanical strip removes the existing ones, and the check then enforces at edit, commit and CI.
+status: active
+summary: Accepted 2026-12-01 from the owner's grilling. Code and config carry no comments; a pinned ast-grep check finds them, one mechanical strip removes the existing ones, and the check then enforces at edit, commit and CI.
 last-verified: 2026-12-01
 ---
 
@@ -21,6 +21,8 @@ check in this plan runs locally.
 factory glossary.
 
 ## Decisions
+
+Recorded in [ADR 0204](../../docs/decisions/0204-code-and-config-carry-no-comments.md).
 
 The owner settled these in the grilling of 2026-12-01; an adversarial review the
 same day added the scope table and decisions 9 and 10, which follow from them.

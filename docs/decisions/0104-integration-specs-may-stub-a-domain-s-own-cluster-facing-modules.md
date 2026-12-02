@@ -10,6 +10,8 @@ last-verified: 2026-11-14
 
 Source: [`infra/plans/14-test-tiers.md` § Purpose](../../infra/plans/14-test-tiers.md#purpose)
 
+> Refined by [ADR 0204](0204-code-and-config-carry-no-comments.md): a spec declares its stubs through its `vi.mock` calls, not a header comment.
+
 Refines: [ADR 0098](0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md)
 
 ## Context
