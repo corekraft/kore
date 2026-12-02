@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signedBody } from "../sender/index.js";
 import { ASK_LABEL, askOwner } from "./ask.js";
-import { ENV, INPUT, COMMENT, TARGET, ports } from "./ask-support.js";
+import {
+  ENV,
+  INPUT,
+  COMMENT,
+  ISSUE_TARGET,
+  TARGET,
+  ports,
+} from "./ask-support.js";
 import { counterArgumentsOf, outsideProductRefusal } from "./ask-outside.js";
 import { classify } from "./classify.js";
 import { reservedCategory } from "./reserved.js";
@@ -75,6 +82,87 @@ describe("askOwner", () => {
       number: 878,
     });
     expect(vi.mocked(p.record).mock.calls[0]?.[0]).not.toHaveProperty("pane");
+  });
+});
+
+describe("askOwner targets an idea or a plain ticket", () => {
+  it("resolves an idea's target through target, never through the plain ticket lookup", async () => {
+    const p = ports();
+
+    await askOwner(p, INPUT);
+
+    expect(p.target).toHaveBeenCalledWith("0008");
+    expect(p.issue).not.toHaveBeenCalled();
+  });
+
+  it("asks on a plain ticket (--issue) the same as on an idea: the ticket's issue is labelled, posted on and recorded by number, with no idea", async () => {
+    const p = ports();
+
+    const asked = await askOwner(p, {
+      category: "credentials",
+      question: "Which token should the digest use?",
+      action: "Store the new token in the local overlay.",
+      issue: "2054",
+    });
+
+    expect(p.target).not.toHaveBeenCalled();
+    expect(p.issue).toHaveBeenCalledWith("2054");
+    expect(p.label).toHaveBeenCalledWith(ISSUE_TARGET, "needs-info");
+    expect(p.post).toHaveBeenCalledWith(ISSUE_TARGET, "SIGNED QUESTION");
+    expect(p.record).toHaveBeenCalledWith({
+      label: "credentials",
+      route: "owner",
+      signal: "reserved-category",
+      number: 2054,
+    });
+    expect(vi.mocked(p.record).mock.calls[0]?.[0]).not.toHaveProperty("idea");
+    expect(asked).toEqual({
+      category: "credentials",
+      issue: "https://github.com/corekraft/kore/issues/2054",
+      commentUrl: COMMENT,
+      signal: "reserved-category",
+    });
+    expect(asked).not.toHaveProperty("idea");
+  });
+
+  it("classifies a plain ticket's question with the same input as an idea's, so a credentials question still goes to the owner", async () => {
+    await askOwner(ports(), {
+      category: "credentials",
+      question: "Which token should the digest use?",
+      action: "Store the new token in the local overlay.",
+      issue: "2054",
+    });
+
+    expect(classify).toHaveBeenCalledWith({
+      category: "credentials",
+      question: "Which token should the digest use?",
+      action: "Store the new token in the local overlay.",
+    });
+  });
+});
+
+describe("askOwner refuses before anything is posted", () => {
+  it("refuses both --idea and --issue, or a non-numeric --issue, posting and recording nothing", async () => {
+    const p = ports();
+
+    await expect(askOwner(p, { ...INPUT, issue: "2054" })).rejects.toThrow(
+      /Give exactly one of --idea and --issue/,
+    );
+    await expect(
+      askOwner(p, { category: "scope", question: "Q", action: "A" }),
+    ).rejects.toThrow(/Give exactly one of --idea and --issue/);
+    await expect(
+      askOwner(p, {
+        category: "scope",
+        question: "Q",
+        action: "A",
+        issue: "#2054",
+      }),
+    ).rejects.toThrow(/is not an issue number/);
+
+    expect(p.label).not.toHaveBeenCalled();
+    expect(p.post).not.toHaveBeenCalled();
+    expect(p.record).not.toHaveBeenCalled();
   });
 
   it("does nothing while the decision-advisor flag is off", async () => {

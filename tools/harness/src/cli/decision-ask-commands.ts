@@ -1,6 +1,7 @@
-// `decision ask`: a pane's reserved question. It posts the question on the idea's issue under the
-// sender line with the needs-info label, and records decision.routed to the owner, behind the
-// decision-advisor flag (ADR 0120). A consent prompt is refused here and never routed.
+// `decision ask`: a pane's reserved question. It posts the question on the idea's issue, or a plain
+// ticket's issue with --issue, under the sender line with the needs-info label, and records
+// decision.routed to the owner, behind the decision-advisor flag (ADR 0120). A consent prompt is
+// refused here and never routed.
 import { askOwner, DecisionError } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { IdeaError } from "../idea/index.js";
@@ -15,7 +16,7 @@ const USAGE = 2;
 
 /** The `harness decision ask` form, quoted in the usage error. */
 const FORM =
-  "harness decision ask --idea <number or slug> --category <name> (--question <text> | --question-file <path>) (--action <text> | --action-file <path>) [--ledger]";
+  "harness decision ask (--idea <number or slug> | --issue <number>) --category <name> (--question <text> | --question-file <path>) (--action <text> | --action-file <path>) [--ledger]";
 
 function text(options: CommandContext["options"], key: string): string {
   const value = options[key];
@@ -47,9 +48,11 @@ function fail({ json, deps }: CommandContext, message: string, code: number) {
 }
 
 const ask: Command = {
-  summary: "post a reserved question to the owner on the idea's issue",
+  summary:
+    "post a reserved question to the owner on an idea's issue, or a plain ticket's with --issue",
   options: {
     idea: "string",
+    issue: "string",
     category: "string",
     question: "string",
     "question-file": "string",
@@ -60,8 +63,14 @@ const ask: Command = {
   help: help.askHelp,
   async run(context) {
     const { options, deps, json } = context;
-    if (text(options, "idea") === "") {
-      return fail(context, `Missing --idea; run \`${FORM}\`.`, USAGE);
+    const idea = text(options, "idea");
+    const issue = text(options, "issue");
+    if (idea === "" && issue === "") {
+      return fail(
+        context,
+        `Missing --idea or --issue; run \`${FORM}\`.`,
+        USAGE,
+      );
     }
     try {
       const question = await askedText(context, "question");
@@ -80,7 +89,8 @@ const ask: Command = {
       const asked = await askOwner(
         askPorts(context, await deps.root(), opened.ledger),
         {
-          idea: text(options, "idea"),
+          ...(idea === "" ? {} : { idea }),
+          ...(issue === "" ? {} : { issue }),
           category: text(options, "category"),
           question: question.text,
           action: action.text,
@@ -89,7 +99,7 @@ const ask: Command = {
       deps.stdout(
         json
           ? `${JSON.stringify(asked)}\n`
-          : `Asked the owner about idea ${asked.idea}: ${asked.commentUrl}\n`,
+          : `Asked the owner about ${asked.idea === undefined ? `the issue at ${asked.issue}` : `idea ${asked.idea}`}: ${asked.commentUrl}\n`,
       );
       return 0;
     } catch (error) {

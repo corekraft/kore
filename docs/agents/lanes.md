@@ -88,7 +88,8 @@ N --json body,comments`).
      `--help`).
    - **Reserved decision** (ADR 0120: destruction, credentials, external
      actions, flag activation, reversing an accepted ADR): use `H decision
-ask`. That labels the issue, and you skip it.
+ask --idea <n>`, or `H decision ask --issue <n>` for a plain ticket with no
+     idea record. That labels the issue, and you skip it.
      2b. **Owner-gated (ready-for-human) prep.** Do every step short of the owner's
      act and post it on the issue: a ready-to-run wizard script for a kore-vps
      apply or proof (the coordinator runs kore-vps proofs, see Coordinator step

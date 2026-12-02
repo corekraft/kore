@@ -47,7 +47,7 @@ see [The harness bundle](#the-harness-bundle).
    typecheck, lint and related tests by hand, without a commit, use
    `mise run test-related <files>`; it runs every step and reports each failure. The
    full suites with coverage thresholds run in `full.yml`, which `harness queue
-   merge` dispatches once per landing for the head, and `check.yml` runs the same unit suites and kb-check --strict too until a follow-up removes them from it; the `main` ruleset requires
+merge` dispatches once per landing for the head, and `check.yml` runs the same unit suites and kb-check --strict too until a follow-up removes them from it; the `main` ruleset requires
    `check` before merge (changes to that ruleset go through
    `harness ruleset sync`, previewed first and confirmed once the operator
    agrees (`harness ruleset sync --help` names the steps); a changed rule starts in the `main-candidate` ruleset, ADR 0090); run them locally with `mise run test`. The
@@ -1115,7 +1115,7 @@ The patterns there are a backstop for a fail-closed router, not the boundary, an
 changing the list is itself a reserved decision.
 
 `decision ask` (`harness decision ask --help` names its options) posts a
-reserved question on the idea's issue, under the sender line, with the `needs-info`
+reserved question on the idea's issue, or a plain ticket's issue with `--issue`, under the sender line, with the `needs-info`
 label, and records `decision.routed` to the owner ([ADR 0120](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)).
 The question and the action stay out of the ledger. It posts only a question the
 owner decides: one whose category is reserved, whose question or action matches the
