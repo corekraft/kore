@@ -223,13 +223,9 @@ export async function precheck(
     return invalidReport(pr, reviewers, declaration.reason);
   }
   const diff = await gh(context, root, repo, ["pr", "diff", String(pr)], pr);
-  const gathered = await gatherChecks(
-    context.deps.runner,
-    root,
-    { repo, pr },
-    view,
-    reviewers,
-  );
+  const { runner } = context.deps;
+  const target = { repo, pr };
+  const gathered = await gatherChecks(runner, root, target, view, reviewers);
   const api: Api = (args) => run(context, root, args, pr);
   const files = await withManifestSides(
     parseDiff(diff),
@@ -239,11 +235,12 @@ export async function precheck(
     view.headSha,
   );
   const hints = hintsFor(declaration.pattern, files);
+  const unavailable: string[] = [];
   const proven = await readIdentity(
-    context.deps.runner,
-    root,
-    { base: view.baseSha, head: view.headSha, pattern: declaration.pattern },
+    { runner, root, pattern: declaration.pattern },
+    view,
     files,
+    (note) => unavailable.push(note),
   );
   const verdictFor = (expandProven: boolean) =>
     assess(declaration.pattern, hints, files, expandProven, proven);
@@ -275,6 +272,7 @@ export async function precheck(
     checks,
     hints,
     ...verdict,
+    unverified: [...verdict.unverified, ...unavailable],
     ...(hostnames.touches ? { hostnames } : {}),
     ...(await diffChanges(api, repo, files, view, declaration.idea)),
   };

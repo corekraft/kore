@@ -85,10 +85,13 @@ describe("precheck gives the verdict the paths the identity check proved", () =>
     vi.mocked(readIdentity).mockResolvedValue(proven);
     await run();
     expect(readIdentity).toHaveBeenCalledWith(
-      expect.anything(),
-      "/repo",
-      { base: BASE, head: HEAD, pattern: "no-behaviour-change" },
+      expect.objectContaining({
+        root: "/repo",
+        pattern: "no-behaviour-change",
+      }),
+      expect.objectContaining({ baseSha: BASE, headSha: HEAD }),
       [],
+      expect.any(Function),
     );
     expect(assess).toHaveBeenCalledExactlyOnceWith(
       "no-behaviour-change",
@@ -96,6 +99,20 @@ describe("precheck gives the verdict the paths the identity check proved", () =>
       [],
       false,
       proven,
+    );
+  });
+
+  it("records an unavailable identity check as an unverified finding", async () => {
+    ready();
+    vi.mocked(readIdentity).mockImplementation(
+      (_run, _range, _files, unavailable) => {
+        unavailable("identity check unavailable: output is not JSON; fix it");
+        return Promise.resolve(new Set());
+      },
+    );
+    const report = await run();
+    expect(report.unverified).toContain(
+      "identity check unavailable: output is not JSON; fix it",
     );
   });
 });
