@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrView } from "./checks.js";
 import { JudgeError } from "./errors.js";
 import { ReviewRun, type ReviewPorts } from "./review-run.js";
+import { earlierReview, type EarlierReview } from "./review-delta.js";
 import { postReview, type ReviewPosted } from "./review-post.js";
 import { readVerdict } from "./review-verdict-read.js";
 import type { Sender } from "../sender/index.js";
@@ -15,6 +16,9 @@ vi.mock("./review-post.js", () => ({
         comment: (body: string) => Promise<string>,
       ) => Promise<ReviewPosted>
     >(),
+}));
+vi.mock("./review-delta.js", () => ({
+  earlierReview: vi.fn<(view: PrView) => EarlierReview | undefined>(),
 }));
 vi.mock("./review-verdict-read.js", () => ({
   readVerdict: vi.fn<(text: string) => string[] | undefined>(),
@@ -44,6 +48,7 @@ const posted = (head: string, wrote = true): ReviewPosted => ({
 function ports() {
   return {
     view: vi.fn<ReviewPorts["view"]>(),
+    deltaOn: vi.fn<ReviewPorts["deltaOn"]>(),
     comment: vi.fn<ReviewPorts["comment"]>(),
     spawn: vi.fn<ReviewPorts["spawn"]>(),
     wait: vi.fn<ReviewPorts["wait"]>(),
@@ -59,6 +64,8 @@ beforeEach(() => {
   io = ports();
   io.wait.mockResolvedValue({ outcome: "done" });
   io.read.mockResolvedValue("PANE");
+  io.deltaOn.mockResolvedValue(false);
+  vi.mocked(earlierReview).mockReturnValue(undefined);
   vi.mocked(readVerdict).mockReturnValue([]);
   vi.mocked(postReview).mockResolvedValue(posted(HEAD_A));
 });
