@@ -127,7 +127,7 @@ test("mise installs only the tools the checks need", () => {
   );
   assert.match(
     text,
-    /install_args: trufflehog osv-scanner semgrep actionlint zizmor hadolint$/m,
+    /install_args: trufflehog osv-scanner semgrep actionlint zizmor hadolint ast-grep$/m,
   );
 });
 
