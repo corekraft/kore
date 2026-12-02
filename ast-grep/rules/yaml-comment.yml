@@ -1,0 +1,8 @@
+id: yaml-comment
+language: Yaml
+severity: error
+message: YAML carries no comments.
+ignores:
+  - "**/templates/**"
+rule:
+  kind: comment
