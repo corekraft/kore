@@ -1,0 +1,10 @@
+id: typescript-semgrep-fixture-comments
+language: TypeScript
+severity: error
+message: A Semgrep fixture keeps only its ruleid and ok annotations.
+files:
+  - "infra/policies/semgrep/**"
+rule:
+  kind: comment
+  not:
+    regex: '^//[ \t]*(todoruleid|todook|ruleid|ok):'

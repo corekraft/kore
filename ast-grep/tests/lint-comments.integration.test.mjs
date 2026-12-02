@@ -26,3 +26,18 @@ test("given files, reports only those files", () => {
   assert.deepEqual(Object.keys(report.languages), []);
   assert.deepEqual(report.uncovered, []);
 });
+
+test("a Semgrep fixture keeps its ruleid and ok annotations and nothing else", () => {
+  const { status, report } = run([
+    "infra/policies/semgrep/kore-node.ts",
+    "infra/policies/semgrep/kore-node-listed-files.ts",
+    "infra/policies/semgrep/kore-audit.ts",
+  ]);
+  assert.equal(status, 0);
+  assert.equal(report.total, 4);
+  assert.deepEqual(Object.keys(report.languages), ["TypeScript"]);
+  assert.deepEqual(Object.keys(report.languages.TypeScript.files), [
+    "infra/policies/semgrep/kore-audit.ts",
+    "infra/policies/semgrep/kore-node.ts",
+  ]);
+});

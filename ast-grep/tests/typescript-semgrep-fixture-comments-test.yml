@@ -1,0 +1,29 @@
+id: typescript-semgrep-fixture-comments
+valid:
+  - |
+    // ruleid: kore-node-exec-template
+    exec(`ls ${userInput}`);
+  - |
+    // ok: kore-node-exec-template
+    exec("ls");
+  - |
+    // todoruleid: kore-node-exec-template
+    exec(`ls ${userInput}`);
+  - |
+    // todook: kore-node-exec-template
+    exec("ls");
+  - |
+    exec("ls"); // ok: kore-node-exec-template
+invalid:
+  - |
+    // a note
+    exec("ls");
+  - |
+    // ruleid kore-node-exec-template
+    exec("ls");
+  - |
+    /* ruleid: kore-node-exec-template */
+    exec("ls");
+  - |
+    // okay: kore-node-exec-template
+    exec("ls");
