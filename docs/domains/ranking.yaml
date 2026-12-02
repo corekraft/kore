@@ -23,6 +23,11 @@
         { "value": 5, "timeCriticality": "normal" },
       "service-default-hostname": { "value": 13, "timeCriticality": "urgent" },
       "hostname-ownership-audit": { "value": 2, "timeCriticality": "normal" },
+      "platform-shared-gateway": { "value": 5, "timeCriticality": "normal" },
+      "database-passthrough-listener":
+        { "value": 2, "timeCriticality": "normal" },
+      "service-listener-sets": { "value": 5, "timeCriticality": "normal" },
+      "vps-external-gateway": { "value": 2, "timeCriticality": "normal" },
       "dns-token-rotation-rolls-external-dns":
         { "value": 5, "timeCriticality": "normal" },
       "openbao-static-seal": { "value": 8, "timeCriticality": "normal" },
