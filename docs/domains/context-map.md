@@ -7,6 +7,7 @@ owns:
   [
     "AGENTS.md",
     "README.md",
+    "CONTRIBUTING.md",
     "GLOSSARY.md",
     "CHANGELOG.md",
     ".gitattributes",
@@ -501,7 +502,7 @@ charter's; the front-matter parser (#2278) reads it.
   platform-wide ADRs stay in `docs/decisions/`, not in a domain folder. This
   file is already the one statement every agent reads, so the platform's list
   lives in its front matter.
-- **What it owns:** AGENTS.md, the root README, glossary and changelog, root
+- **What it owns:** AGENTS.md, CONTRIBUTING.md, the root README, glossary and changelog, root
   configuration, the npm lockfiles, `docs/index.md`, the vision, this map,
   `infra/plans/` and `docs/decisions/`, where platform-wide ADRs stay after
   each domain's ADRs move out. The release lock

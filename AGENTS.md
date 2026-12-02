@@ -73,6 +73,7 @@ the plans and ADRs record why. Find them through
   expected errors; rethrow the rest.
 - **Structured output.** Commands that report state offer machine-readable
   output. Keep usage text and docs in step with command changes.
+- **Code and config carry no comments.** Names, types and tests carry intent; the rule is in [`CONTRIBUTING.md`](CONTRIBUTING.md). _Enforced: `lint:comments`._
 - **Formatting and lint are not up for debate.** Automated on commit; warnings
   fail the build. Format by hand with `mise run format <files>`, the pinned
   version, never a bare `npx prettier`. _Enforced: `no-verify`, post-edit feedback hook._
