@@ -39,7 +39,7 @@ export class IdentityConfigComparer implements IdentityComparer {
       try {
         JSON.parse(input);
       } catch {
-        throw new Error("invalid JSON");
+        throw Object.assign(new Error("invalid JSON"), { verdict: true });
       }
     }
     return this.run(

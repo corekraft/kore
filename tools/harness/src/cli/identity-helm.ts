@@ -22,7 +22,9 @@ export function exitedWithFailure(error: unknown): boolean {
   );
 }
 
-export class ChartLinkError extends Error {}
+export class ChartLinkError extends Error {
+  readonly verdict = true;
+}
 
 interface RenderedDocument {
   manifest: string;
@@ -126,7 +128,10 @@ export class IdentityHelmComparer implements IdentityComparer {
   ): string | null {
     const files = this.chartFiles(commit, root, readBlob);
     if (!files.some((file) => file.path === path.slice(root.length))) {
-      throw new Error(`${path} is not in the chart at ${commit}`);
+      throw Object.assign(
+        new Error(`${path} is not in the chart at ${commit}`),
+        { verdict: true },
+      );
     }
     try {
       return this.helm(files, []);

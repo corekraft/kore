@@ -70,7 +70,7 @@ it("keeps checking after a comparer reports a difference or cannot parse a file"
   const compare = vi
     .fn()
     .mockImplementationOnce(() => {
-      throw new Error("parse failed");
+      throw Object.assign(new Error("parse failed"), { verdict: true });
     })
     .mockReturnValueOnce("parsed values differ");
   const language = vi.fn().mockReturnValue("yaml");
@@ -92,6 +92,39 @@ it("keeps checking after a comparer reports a difference or cannot parse a file"
       },
     ],
   });
+});
+
+it("rethrows an error a comparer raises that is not an expected verdict", () => {
+  const run = vi
+    .fn()
+    .mockReturnValueOnce(base)
+    .mockReturnValueOnce(head)
+    .mockReturnValueOnce(
+      `:100644 100644 ${before} ${after} M\0bug.yml\0:100644 100644 ${before} ${after} M\0changed.yml\0`,
+    );
+  const compare = vi.fn().mockImplementationOnce(() => {
+    throw new TypeError("cannot read properties of undefined");
+  });
+  const language = vi.fn().mockReturnValue("yaml");
+  expect(() =>
+    new IdentityCheck(run, [{ language, compare }]).check("base", "head"),
+  ).toThrow(TypeError);
+  expect(compare).toHaveBeenCalledTimes(1);
+});
+
+it("rethrows a plain error a comparer raises instead of reporting it as a verdict", () => {
+  const run = vi
+    .fn()
+    .mockReturnValueOnce(base)
+    .mockReturnValueOnce(head)
+    .mockReturnValueOnce(`:100644 100644 ${before} ${after} M\0bug.yml\0`);
+  const compare = vi.fn().mockImplementationOnce(() => {
+    throw new Error("comparer lost its input");
+  });
+  const language = vi.fn().mockReturnValue("yaml");
+  expect(() =>
+    new IdentityCheck(run, [{ language, compare }]).check("base", "head"),
+  ).toThrow("comparer lost its input");
 });
 
 it("filters changed paths literally before invoking any comparer", () => {

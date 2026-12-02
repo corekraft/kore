@@ -45,7 +45,11 @@ it("does not prove identity from ast-grep error recovery nodes", () => {
       { ...change, path: "broken.kt" },
       context("val n =", "val n =\n"),
     ),
-  ).toThrow(new Error("ast-grep could not parse kotlin source"));
+  ).toThrow(
+    Object.assign(new Error("ast-grep could not parse kotlin source"), {
+      verdict: true,
+    }),
+  );
 });
 
 it("uses the image-policy chart's Rego v0 mode without dropping parsed metadata", () => {
@@ -99,6 +103,10 @@ it("does not send a non-shell extensionless file to ast-grep", () => {
         "#!/usr/bin/env python\nprint('b')\n",
       ),
     ),
-  ).toThrow(new Error("extensionless file has no shell shebang"));
+  ).toThrow(
+    Object.assign(new Error("extensionless file has no shell shebang"), {
+      verdict: true,
+    }),
+  );
   expect(run.mock.calls).toEqual([]);
 });

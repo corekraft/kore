@@ -107,7 +107,10 @@ export class IdentityOtherComparer implements IdentityComparer {
             left,
           )
         ) {
-          throw new Error("extensionless file has no shell shebang");
+          throw Object.assign(
+            new Error("extensionless file has no shell shebang"),
+            { verdict: true },
+          );
         }
         return this.tree(language, left) === this.tree(language, right)
           ? null
@@ -236,7 +239,10 @@ export class IdentityOtherComparer implements IdentityComparer {
       ] = match;
       const kind = label.replace(/^\w+: /, "");
       if (/^(?:ERROR|MISSING)(?: |$)/.test(kind)) {
-        throw new Error(`ast-grep could not parse ${language} source`);
+        throw Object.assign(
+          new Error(`ast-grep could not parse ${language} source`),
+          { verdict: true },
+        );
       }
       return {
         indent: indent.length,
