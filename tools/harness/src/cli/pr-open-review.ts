@@ -3,18 +3,24 @@ import { environments, FlagError, readOverlay } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
 
 export const REVIEW_AT_OPEN_FLAG = "review-at-open";
+/** The flag that gives a re-review the last verdict and only the change since it (`review run`). */
+export const REVIEW_DELTA_FLAG = "review-delta";
 
 const ENVIRONMENT = "local";
 const HARNESS = "skills/bin/harness.mjs";
 const LOG_DIR = ".kore/state";
 
-async function flagOn({ deps }: CommandContext): Promise<boolean> {
+/** Whether the named flag is on in the local overlay; false with no local environment or no such flag. */
+export async function localFlagOn(
+  { deps }: CommandContext,
+  flag: string,
+): Promise<boolean> {
   const root = await deps.root();
   if (!(await environments(deps.fs, root)).includes(ENVIRONMENT)) {
     return false;
   }
   const overlay = await readOverlay(deps.fs, root, ENVIRONMENT);
-  return overlay.features[REVIEW_AT_OPEN_FLAG] === true;
+  return overlay.features[flag] === true;
 }
 
 export async function startReviewAtOpen(
@@ -29,7 +35,7 @@ export async function startReviewAtOpen(
   const failed = (reason: string) =>
     `the review of PR #${pr} did not start: ${reason}. ${fix}`;
   try {
-    if (!(await flagOn(context))) {
+    if (!(await localFlagOn(context, REVIEW_AT_OPEN_FLAG))) {
       return undefined;
     }
     const { deps } = context;
