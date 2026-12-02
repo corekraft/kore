@@ -12,7 +12,8 @@ the plans and ADRs record why. Find them through
   may merge before a live run; live proof gates turning its flag on. Only
   `harness flag activate` turns a flag on, after a recorded live-run
   verification outcome for that flag and environment. A cluster-facing
-  `no-behaviour-change` has no flag, so it needs a live run before merge. When a
+  `no-behaviour-change` has no flag, so it needs a live run before merge, unless a
+  green identity check proves its output identical ([ADR 0204, decision 10](docs/decisions/0204-code-and-config-carry-no-comments.md)). When a
   run does fail, it fails fast and names the cause, never just a timeout.
   _Audited: `flag-activation`; kb-check reports `harness flag audit`._
 - **Desired state lives in the repository.** Catalogs, environment overlays,
@@ -93,7 +94,8 @@ the plans and ADRs record why. Find them through
   a commit.
 - **Live tests are opt-in.** Anything that creates or destroys a cluster runs
   only when requested, never in ordinary runs. A cluster-facing `no-behaviour-change`
-  still needs a live run before merge; any other needs one before its flag turns
+  still needs a live run before merge, unless a green identity check proves its
+  output identical ([ADR 0204, decision 10](docs/decisions/0204-code-and-config-carry-no-comments.md)); any other needs one before its flag turns
   on (see _It just works_).
 - **Coverage only goes up,** measured by the full suites in CI `full`, once per
   landing. _Enforced: `coverage-threshold`._

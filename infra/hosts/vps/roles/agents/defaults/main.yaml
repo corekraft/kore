@@ -13,7 +13,7 @@ agents_tools:
   node: "26.13.0"
   gh: "2.105.0"
   # The native release binary through aqua, which checks its checksum.
-  claude: "2.1.330"
+  claude: "2.1.333"
   neovim: "0.12.6"
   # The CA tool kore local up uses; the agent's mkcert is installed from this pin.
   mkcert: "1.4.4"
