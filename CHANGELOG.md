@@ -1,5 +1,56 @@
 # Changelog
 
+## [0.43.0](https://github.com/corekraft/kore/compare/v0.42.0...v0.43.0) (2026-12-02)
+
+
+### Features
+
+* **chart:** mount the service's flags as a ConfigMap in the golden-path BFF ([#3085](https://github.com/corekraft/kore/issues/3085)) ([b007b7a](https://github.com/corekraft/kore/commit/b007b7a9b82dfd2d7d0171261f1f1f6400fe38e7))
+* compare identity for kotlin, shell, hcl, and line-start formats ([#3006](https://github.com/corekraft/kore/issues/3006)) ([8647c94](https://github.com/corekraft/kore/commit/8647c943290b9a6b9deb024f4372bb26538ee885))
+* **harness:** add --brief-file to session spawn for long briefs ([#3052](https://github.com/corekraft/kore/issues/3052)) ([8b2af59](https://github.com/corekraft/kore/commit/8b2af597d4264e195b6387bc07f9730a67a52de1))
+* **harness:** brief a re-review with the last verdict and only the change since it ([#3024](https://github.com/corekraft/kore/issues/3024)) ([240f167](https://github.com/corekraft/kore/commit/240f167bf198892dac11fb05eb6a5486545d405a))
+* **harness:** compare emitted typescript and javascript ([#2995](https://github.com/corekraft/kore/issues/2995)) ([a4077dc](https://github.com/corekraft/kore/commit/a4077dcd3e553ae4b63c5e550b33c156224635b0))
+* **harness:** release an LLM size question behind a feature flag ([#3050](https://github.com/corekraft/kore/issues/3050)) ([ff42af3](https://github.com/corekraft/kore/commit/ff42af33ff08e63c8d5e9c1a40fcd85efd477c31))
+* **harness:** turn review-delta on in local ([#3035](https://github.com/corekraft/kore/issues/3035)) ([9925606](https://github.com/corekraft/kore/commit/9925606f32f76a4e2c5abceec6f6687ef7535fb7))
+* **judge:** lift the live run for a green identity check ([#2978](https://github.com/corekraft/kore/issues/2978)) ([36c07f5](https://github.com/corekraft/kore/commit/36c07f5ea7d724bfb05349e6e97d88ac91d9b11f))
+* **tooling:** add fixture-tested comment strip script ([#3016](https://github.com/corekraft/kore/issues/3016)) ([45c92db](https://github.com/corekraft/kore/commit/45c92db5009c6fca51418f66d577aae6d8448053))
+* **tooling:** add lint:comments audit task ([#3011](https://github.com/corekraft/kore/issues/3011)) ([036f803](https://github.com/corekraft/kore/commit/036f803f28f576b29a94120314e1dba2d5b16bc6))
+
+
+### Bug fixes
+
+* **harness:** ignore expression comments in script identity checks ([#3045](https://github.com/corekraft/kore/issues/3045)) ([b8e0583](https://github.com/corekraft/kore/commit/b8e05835570b8b7c81bb17d354d28b59ade5a99b))
+* **harness:** pass long briefs to session spawn as a file in the orchestrator and decision answer ([#3069](https://github.com/corekraft/kore/issues/3069)) ([7727921](https://github.com/corekraft/kore/commit/77279214f21e3dc9bd5df56e1d64e5ecb9924c62))
+* **harness:** prove identity for remaining comment strip cases ([#3077](https://github.com/corekraft/kore/issues/3077)) ([4d60948](https://github.com/corekraft/kore/commit/4d60948cf6ed4f8c266a5d4bd7fbae3585f746b3))
+* **harness:** shorten the inbox two-way digest before refusing an oversized body ([#3013](https://github.com/corekraft/kore/issues/3013)) ([3e1cd80](https://github.com/corekraft/kore/commit/3e1cd80055397f28184910809c03ef825706230a))
+* **harness:** stop counting an unrun named test as proof ([#3038](https://github.com/corekraft/kore/issues/3038)) ([bbd8003](https://github.com/corekraft/kore/commit/bbd8003770379e95968d02d280bd5653264e1fcd))
+* **plan:** bring the ranking data in line with the ranking-file spec ([#3066](https://github.com/corekraft/kore/issues/3066)) ([16bcb03](https://github.com/corekraft/kore/commit/16bcb03b26a0163ef61454e97a26bf368773a7fc))
+* **semgrep:** move nosemgrep exemptions into the kore-dynamic-regexp rule ([#2983](https://github.com/corekraft/kore/issues/2983)) ([3443a3e](https://github.com/corekraft/kore/commit/3443a3e14163996fa532628444602b5ef23eafec))
+
+
+### Refactoring
+
+* move oxlint disables into oxlintrc overrides ([#2977](https://github.com/corekraft/kore/issues/2977)) ([4e58ab0](https://github.com/corekraft/kore/commit/4e58ab09593c65f9566e7efcc8844d8ce1b990fa))
+
+
+### Documentation
+
+* accept adr 0154 and update its references ([#3023](https://github.com/corekraft/kore/issues/3023)) ([955cd74](https://github.com/corekraft/kore/commit/955cd7495d2a982b4d3e8d04a7b983a5d9788a9f))
+* **adr:** accept ADRs 0169, 0170 and 0172 and enter their capabilities ([#3042](https://github.com/corekraft/kore/issues/3042)) ([be42dbf](https://github.com/corekraft/kore/commit/be42dbf16ac8bcb325867998fdeada3df6ab2beb))
+* **data-protection:** restorable is job-attested, read from freshness and drills ([#3026](https://github.com/corekraft/kore/issues/3026)) ([86d163e](https://github.com/corekraft/kore/commit/86d163ec0d0e8dad0c0cdaf472fd74a9a02ab5de))
+* **domains:** mark accepted ADRs as decided in charters and glossaries ([#3067](https://github.com/corekraft/kore/issues/3067)) ([245e67e](https://github.com/corekraft/kore/commit/245e67e04bcc0f9b738dd317d2ff9cfb7a640a91))
+* **evidence:** accept ADRs 0148, 0149, 0173 and 0174 and enter their capabilities ([#3036](https://github.com/corekraft/kore/issues/3036)) ([c86a7cc](https://github.com/corekraft/kore/commit/c86a7cc86f4a10ee222c952a673237398d1941f0)), closes [#2559](https://github.com/corekraft/kore/issues/2559) [#2560](https://github.com/corekraft/kore/issues/2560)
+* **ideas:** record idea 0109 for a judge that checks evidence is valid ([#3040](https://github.com/corekraft/kore/issues/3040)) ([b67a414](https://github.com/corekraft/kore/commit/b67a4142665cbb4f218b5ffc8e5b995a86af986b))
+* **ideas:** record idea 0110 for adrs that invoke domain modeling ([#3054](https://github.com/corekraft/kore/issues/3054)) ([0609f72](https://github.com/corekraft/kore/commit/0609f72a7bf2ac532ca8ab4b408654fd2d013ccb))
+* **ideas:** record idea 0111 for agent roles that use mattpocock skills ([#3057](https://github.com/corekraft/kore/issues/3057)) ([4f7aafc](https://github.com/corekraft/kore/commit/4f7aafc4b3220be3392565936749885bcb9824ed))
+* **mesh-security:** record the agentgateway scrape bypass under ADR 0081 ([#3051](https://github.com/corekraft/kore/issues/3051)) ([7640bad](https://github.com/corekraft/kore/commit/7640baddda47f516aec52fc3b7f1e98d32384911))
+* **name-serving:** accept ADRs 0133, 0134, 0136, 0159 and 0160 ([#3041](https://github.com/corekraft/kore/issues/3041)) ([9e55403](https://github.com/corekraft/kore/commit/9e55403de3a4c876aae78a9230f3173feee75463))
+* **plan:** add backlog tiers 5 to 10 to plan 19, and [#2780](https://github.com/corekraft/kore/issues/2780), [#2916](https://github.com/corekraft/kore/issues/2916) and [#1240](https://github.com/corekraft/kore/issues/1240) to its tiers ([#3021](https://github.com/corekraft/kore/issues/3021)) ([4dc3eb3](https://github.com/corekraft/kore/commit/4dc3eb382553a58b4026eae1286962e1f7297c7b))
+* **secrets:** decide who owns OpenBao's secret mount and auth (ADR 0207) ([#3062](https://github.com/corekraft/kore/issues/3062)) ([d001a8f](https://github.com/corekraft/kore/commit/d001a8f757fec6229c1419cb4331ce54f1863a58))
+* **signals-alerts:** accept ADR 0182 and make its Prometheus consequence true of main ([#3083](https://github.com/corekraft/kore/issues/3083)) ([e320eda](https://github.com/corekraft/kore/commit/e320eda34253105356cb8ce8ac6d66463b015899))
+* **suborgs:** accept ADR 0165 and decide the suborg layout capabilities ([#2946](https://github.com/corekraft/kore/issues/2946)) ([0b967fe](https://github.com/corekraft/kore/commit/0b967fecfb3a2131de69837f68c0b322aa3a4268))
+* **writer:** name proof commands as mise tasks ([#3022](https://github.com/corekraft/kore/issues/3022)) ([483ea79](https://github.com/corekraft/kore/commit/483ea7979495fd6ef1bb31c6cb2b773204f38a74))
+
 ## [0.42.0](https://github.com/corekraft/kore/compare/v0.41.0...v0.42.0) (2026-12-02)
 
 

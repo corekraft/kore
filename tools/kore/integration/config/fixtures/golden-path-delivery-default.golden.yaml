@@ -1,5 +1,5 @@
 ---
----
+# Source: golden-path-delivery/templates/applicationset.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -16,10 +16,10 @@ spec:
           - path: "infra/services/*.yaml"
   template:
     metadata:
-      name: "golden-path-{{ .metadata.name }}"
+      name: 'golden-path-{{ .metadata.name }}'
       labels:
-        platform.kore.dev/service: "{{ .metadata.name }}"
-        app.kubernetes.io/part-of: "{{ .metadata.name }}"
+        platform.kore.dev/service: '{{ .metadata.name }}'
+        app.kubernetes.io/part-of: '{{ .metadata.name }}'
     spec:
       project: "default"
       source:
@@ -29,20 +29,20 @@ spec:
         helm:
           parameters:
             - name: service
-              value: "{{ .metadata.name }}"
+              value: '{{ .metadata.name }}'
             - name: frontend.image
               value: "ghcr.io/corekraft/kore/static-frontend-template@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
             - name: bff.image
               value: "ghcr.io/corekraft/kore/kotlin-bff-template@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
             - name: ingress.host
-              value: "{{ .metadata.name }}.{{ .spec.organization }}.kore.internal"
+              value: '{{ .metadata.name }}.{{ .spec.organization }}.kore.internal'
             - name: ingress.gatewayClassName
               value: "agentgateway"
             - name: ingress.issuer
               value: "kore-local-ca"
       destination:
         server: https://kubernetes.default.svc
-        namespace: "{{ .metadata.name }}--local"
+        namespace: '{{ .metadata.name }}--local'
       syncPolicy:
         automated:
           prune: true

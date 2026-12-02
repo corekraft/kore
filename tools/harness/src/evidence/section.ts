@@ -39,11 +39,22 @@ function lineOf(run: ProofRun, base: string): string {
   return `${inlineCode(run.command)} exits ${run.code} at the merge base ${inlineCode(base)}${VERDICT_PHRASE[run.verdict]}`;
 }
 
+export const MAX_LISTED_TEST_FILES = 50;
+
+function listedTestFiles(applied: readonly string[]): string {
+  const listed = applied
+    .slice(0, MAX_LISTED_TEST_FILES)
+    .map((file) => inlineCode(file))
+    .join(", ");
+  const hidden = applied.length - MAX_LISTED_TEST_FILES;
+  return hidden > 0 ? `${listed}, and ${hidden} more` : listed;
+}
+
 function renderProof({ base, applied, runs }: Proof): string[] {
   const files =
     applied.length === 0
       ? `No test file changed, so each named test runs unchanged at the merge base ${inlineCode(base)}.`
-      : `Test files applied at the merge base ${inlineCode(base)}: ${applied.map((file) => inlineCode(file)).join(", ")}.`;
+      : `Test files applied at the merge base ${inlineCode(base)}: ${listedTestFiles(applied)}.`;
   return [
     files,
     ...runs.map((run) => `${lineOf(run, base)}\n\n${renderOutput(run.output)}`),

@@ -1,15 +1,13 @@
 ---
+# Source: platform-config/templates/namespaces.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
   name: kore-system
-  labels:
-    {
-      app.kubernetes.io/managed-by: Helm,
-      platform.kore.dev/shared-gateway: "true",
-    }
+  labels: {app.kubernetes.io/managed-by: Helm, platform.kore.dev/shared-gateway: "true"}
 
 ---
+# Source: platform-config/templates/namespaces.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -18,13 +16,15 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     platform.kore.dev/secret-source: "true"
 
+
 ---
+# Source: platform-config/templates/gateway-service.yaml
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayParameters
 metadata:
   name: kore-gateway-service
   namespace: kore-system
-  labels: { app.kubernetes.io/managed-by: Helm }
+  labels: {app.kubernetes.io/managed-by: Helm}
 spec:
   service:
     spec:
@@ -39,15 +39,17 @@ spec:
           nodePort: 30432
 
 ---
+# Source: platform-config/templates/mesh-policy.yaml
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
-metadata: { name: default-deny, namespace: kore-system }
+metadata: {name: default-deny, namespace: kore-system}
 spec: {}
 
 ---
+# Source: platform-config/templates/mesh-policy.yaml
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
-metadata: { name: gateway-allow-https, namespace: kore-system }
+metadata: {name: gateway-allow-https, namespace: kore-system}
 spec:
   selector:
     matchLabels:
@@ -59,12 +61,13 @@ spec:
             ports: ["8443", "5432"]
 
 ---
+# Source: platform-config/templates/wildcard-certificate.yaml
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: kore-platform-wildcard
   namespace: kore-system
-  labels: { app.kubernetes.io/managed-by: Helm }
+  labels: {app.kubernetes.io/managed-by: Helm}
 spec:
   secretName: kore-platform-wildcard-tls
   dnsNames:
@@ -74,12 +77,13 @@ spec:
     name: kore-local-ca
 
 ---
+# Source: platform-config/templates/wildcard-certificate.yaml
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: kore-keycloak
   namespace: kore-system
-  labels: { app.kubernetes.io/managed-by: Helm }
+  labels: {app.kubernetes.io/managed-by: Helm}
 spec:
   secretName: keycloak-tls
   dnsNames:
@@ -89,6 +93,7 @@ spec:
     name: kore-local-ca
 
 ---
+# Source: platform-config/templates/secret-store.yaml
 apiVersion: external-secrets.io/v1
 kind: ClusterSecretStore
 metadata:
@@ -99,34 +104,25 @@ spec:
       remoteNamespace: kore-secret-source
       server:
         url: https://kubernetes.default.svc
-        caProvider:
-          {
-            type: ConfigMap,
-            name: kube-root-ca.crt,
-            key: ca.crt,
-            namespace: kore-secret-source,
-          }
+        caProvider: {type: ConfigMap, name: kube-root-ca.crt, key: ca.crt, namespace: kore-secret-source}
       auth:
         serviceAccount:
           name: external-secrets
           namespace: external-secrets
 
+
 ---
+# Source: platform-config/templates/gateway.yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: kore-gateway
   namespace: kore-system
-  labels: { app.kubernetes.io/managed-by: Helm }
+  labels: {app.kubernetes.io/managed-by: Helm}
 spec:
   infrastructure:
-    labels: { istio.io/dataplane-mode: ambient }
-    parametersRef:
-      {
-        group: agentgateway.dev,
-        kind: AgentgatewayParameters,
-        name: kore-gateway-service,
-      }
+    labels: {istio.io/dataplane-mode: ambient}
+    parametersRef: {group: agentgateway.dev, kind: AgentgatewayParameters, name: kore-gateway-service}
   gatewayClassName: agentgateway
   listeners:
     - name: https
@@ -136,14 +132,9 @@ spec:
       tls:
         mode: Terminate
         certificateRefs:
-          - { kind: Secret, name: kore-local-tls }
+          - {kind: Secret, name: kore-local-tls}
       allowedRoutes:
-        namespaces:
-          {
-            from: Selector,
-            selector:
-              { matchLabels: { platform.kore.dev/shared-gateway: "true" } },
-          }
+        namespaces: {from: Selector, selector: {matchLabels: {platform.kore.dev/shared-gateway: "true"}}}
     - name: https-platform
       hostname: "*.platform.kore.internal"
       port: 8443
@@ -151,14 +142,9 @@ spec:
       tls:
         mode: Terminate
         certificateRefs:
-          - { kind: Secret, name: kore-platform-wildcard-tls }
+          - {kind: Secret, name: kore-platform-wildcard-tls}
       allowedRoutes:
-        namespaces:
-          {
-            from: Selector,
-            selector:
-              { matchLabels: { platform.kore.dev/shared-gateway: "true" } },
-          }
+        namespaces: {from: Selector, selector: {matchLabels: {platform.kore.dev/shared-gateway: "true"}}}
     - name: https-keycloak
       hostname: "keycloak.platform.kore.internal"
       port: 8443
@@ -166,14 +152,9 @@ spec:
       tls:
         mode: Terminate
         certificateRefs:
-          - { kind: Secret, name: keycloak-tls }
+          - {kind: Secret, name: keycloak-tls}
       allowedRoutes:
-        namespaces:
-          {
-            from: Selector,
-            selector:
-              { matchLabels: { platform.kore.dev/shared-gateway: "true" } },
-          }
+        namespaces: {from: Selector, selector: {matchLabels: {platform.kore.dev/shared-gateway: "true"}}}
     - name: postgres
       hostname: "*.platform.kore.internal"
       port: 5432
@@ -181,12 +162,7 @@ spec:
       tls:
         mode: Passthrough
       allowedRoutes:
-        namespaces:
-          {
-            from: Selector,
-            selector:
-              { matchLabels: { platform.kore.dev/shared-gateway: "true" } },
-          }
+        namespaces: {from: Selector, selector: {matchLabels: {platform.kore.dev/shared-gateway: "true"}}}
     - name: tls-registry
       hostname: "registry.platform.kore.internal"
       port: 8443
@@ -194,29 +170,26 @@ spec:
       tls:
         mode: Passthrough
       allowedRoutes:
-        kinds: [{ kind: TLSRoute }]
-        namespaces:
-          {
-            from: Selector,
-            selector:
-              { matchLabels: { platform.kore.dev/shared-gateway: "true" } },
-          }
+        kinds: [{kind: TLSRoute}]
+        namespaces: {from: Selector, selector: {matchLabels: {platform.kore.dev/shared-gateway: "true"}}}
 
 ---
+# Source: platform-config/templates/mesh-policy.yaml
 apiVersion: security.istio.io/v1
 kind: PeerAuthentication
-metadata: { name: default, namespace: kore-system }
-spec: { mtls: { mode: STRICT } }
+metadata: {name: default, namespace: kore-system}
+spec: {mtls: {mode: STRICT}}
 
 ---
+# Source: platform-config/templates/mesh-policy.yaml
 apiVersion: security.istio.io/v1
 kind: PeerAuthentication
-metadata: { name: kore-gateway-listener, namespace: kore-system }
+metadata: {name: kore-gateway-listener, namespace: kore-system}
 spec:
   selector:
     matchLabels:
       gateway.networking.k8s.io/gateway-name: kore-gateway
-  mtls: { mode: STRICT }
+  mtls: {mode: STRICT}
   portLevelMtls:
-    "8443": { mode: PERMISSIVE }
-    "5432": { mode: PERMISSIVE }
+    "8443": {mode: PERMISSIVE}
+    "5432": {mode: PERMISSIVE}

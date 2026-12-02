@@ -1,4 +1,5 @@
 ---
+# Source: kore-postgresql-api/templates/definition.yaml
 apiVersion: apiextensions.crossplane.io/v2
 kind: CompositeResourceDefinition
 metadata:
@@ -49,6 +50,7 @@ spec:
                 port: { type: integer }
 
 ---
+# Source: kore-postgresql-api/templates/composition-database-routes.yaml
 apiVersion: apiextensions.crossplane.io/v1
 kind: Composition
 metadata:
@@ -202,7 +204,7 @@ spec:
               externalHost: {{ $host }}
               externalPort: "5432"
               externalSslmode: verify-full
-
+            
     - step: project-status
       functionRef: { name: function-go-templating }
       input:
@@ -269,6 +271,6 @@ spec:
                 message: "Postgres 16 is not reachable by name: use the port forward"
                 target: CompositeAndClaim
             {{- end }}
-
+            
     - step: mark-ready
       functionRef: { name: function-auto-ready }

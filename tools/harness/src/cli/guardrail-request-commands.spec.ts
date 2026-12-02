@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  GuardrailError,
   GuardrailRequest,
   pendingRequests,
   readInventory,
@@ -19,9 +20,10 @@ const wired = vi.hoisted(() => ({
   status: { summary: "status" },
 }));
 
-vi.mock("../guardrail/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../guardrail/index.js")>()),
+vi.mock("../guardrail/index.js", () => ({
+  GuardrailError: class extends Error {},
   GuardrailRequest: vi.fn(),
+  guardrailCommands: {},
   pendingRequests: vi.fn(),
   readInventory: vi.fn(),
   statusWith: (loader: unknown) => {
@@ -33,9 +35,10 @@ vi.mock("../idea/index.js", () => ({
   IdeaRepository: vi.fn(),
   IdeaError: class IdeaError extends Error {},
 }));
+vi.mock("../judge/index.js", () => ({ JudgeError: class extends Error {} }));
 vi.mock("./guardrail-activate-commands.js", () => ({ activate: {} }));
-vi.mock("./ledger-commands.js");
-vi.mock("./judge-shared.js");
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./judge-shared.js", () => ({ repoOf: vi.fn() }));
 
 const INVENTORY: Inventory = { guardrails: [] };
 const IDEA = {
@@ -183,9 +186,6 @@ describe("guardrail request usage and failures", () => {
   });
 
   it("exits 1 with the unit's message when it refuses", async () => {
-    const { GuardrailError } = await vi.importActual<
-      typeof import("../guardrail/index.js")
-    >("../guardrail/index.js");
     request.mockRejectedValue(new GuardrailError("no evidence"));
     expect(await command().run(ctx(FLAGS, true))).toBe(1);
     expect(stderr.mock.calls).toEqual([

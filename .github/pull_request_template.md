@@ -16,7 +16,9 @@ idea it delivers. `harness judge precheck <pr>` fails before reading the diff
 when the field is missing, repeated or unknown. Patterns (GLOSSARY.md, ADR 0077):
 
 - no-behaviour-change: nothing a user or cluster observes changes.
-- feature-flagged: the change ships behind a flag that is off.
+- feature-flagged: the change ships behind a flag that is off: a flag the diff
+  adds to an environment overlay, or a declared flag its non-test source reads
+  that is false wherever it is declared (ADR 0209).
 - dark-launched: the change is on only in `local`.
 - branch-by-abstraction: the old path stays until the new one is proven.
 - expand-contract: an additive step; the removal comes in a later PR.

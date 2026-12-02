@@ -1,4 +1,5 @@
 ---
+# Source: kore-postgresql-api/templates/definition.yaml
 apiVersion: apiextensions.crossplane.io/v2
 kind: CompositeResourceDefinition
 metadata:
@@ -49,6 +50,7 @@ spec:
                 port: { type: integer }
 
 ---
+# Source: kore-postgresql-api/templates/composition.yaml
 apiVersion: apiextensions.crossplane.io/v1
 kind: Composition
 metadata:

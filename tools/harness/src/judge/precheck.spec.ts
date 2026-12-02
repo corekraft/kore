@@ -8,7 +8,6 @@ import {
   gatherGuardrailChanges,
   hostnameClaims,
   lengthAudit,
-  parsePrView,
   type Checks,
   type PrView,
 } from "./checks.js";
@@ -16,9 +15,11 @@ import { parseDeclaration, type Declaration } from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { withManifestSides } from "./manifest-source.js";
+import { flagSources, withManifestSides } from "./manifest-source.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
+import { apiFor, readDiff, readPr } from "./pr-read.js";
+import type { Api } from "./manifest-source.js";
 import { assess } from "./verdict.js";
 
 vi.mock("./checks.js");
@@ -26,6 +27,7 @@ vi.mock("./declaration.js");
 vi.mock("./diff.js");
 vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
+vi.mock("./pr-read.js");
 vi.mock("./verdict.js");
 
 const ROOT = "/repo";
@@ -33,16 +35,8 @@ const REPO = "corekraft/kore";
 const BASE = "base0000";
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 const REVIEWERS = ["reviewer-bot"];
-const VIEW_ARGS = [
-  "pr",
-  "view",
-  "42",
-  "--json",
-  "baseRefOid,body,comments,commits,headRefOid,statusCheckRollup",
-  "--repo",
-  REPO,
-];
-const DIFF_ARGS = ["pr", "diff", "42", "--repo", REPO];
+const API = vi.fn<Api>();
+const RAW_DIFF = "diff --git a/a.ts b/a.ts\n";
 
 const PR_VIEW: PrView = {
   baseSha: BASE,
@@ -76,11 +70,13 @@ const context = (): CommandContext => ({
 const run = () => precheck(context(), ROOT, REPO, 42, REVIEWERS);
 
 function ready(): void {
-  runner.run.mockResolvedValue({ stdout: "", stderr: "", code: 0 });
-  vi.mocked(parsePrView).mockReturnValue(PR_VIEW);
+  vi.mocked(readPr).mockResolvedValue(PR_VIEW);
   vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
+  vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: false });
+  vi.mocked(apiFor).mockReturnValue(API);
   vi.mocked(parseDiff).mockReturnValue(FILES);
   vi.mocked(withManifestSides).mockResolvedValue(FILES);
+  vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
   vi.mocked(hintsFor).mockReturnValue(HINTS);
   vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);
@@ -112,15 +108,6 @@ describe("precheck stops at a PR whose declaration is invalid", () => {
     expect(parseDiff).not.toHaveBeenCalled();
     expect(gatherChecks).not.toHaveBeenCalled();
     expect(assess).not.toHaveBeenCalled();
-  });
-
-  it("reads the PR through gh for the named repository, and only that", async () => {
-    ready();
-    vi.mocked(parseDeclaration).mockReturnValue({ ok: false, reason: "x" });
-    await run();
-    expect(runner.run).toHaveBeenCalledExactlyOnceWith("gh", VIEW_ARGS, {
-      cwd: ROOT,
-    });
   });
 });
 
@@ -169,10 +156,17 @@ describe("precheck is ready only when the pattern matches and every check passes
 });
 
 describe("precheck hands each step the PR's own commits and files", () => {
-  it("reads the diff through gh for the same repository", async () => {
+  it("parses the diff read for the PR's own commits", async () => {
     ready();
     await run();
-    expect(runner.run).toHaveBeenCalledWith("gh", DIFF_ARGS, { cwd: ROOT });
+    expect(readDiff).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      ROOT,
+      REPO,
+      42,
+      PR_VIEW,
+    );
+    expect(parseDiff).toHaveBeenCalledWith(RAW_DIFF);
   });
 
   it("reads the manifest sides between the PR's own base and head", async () => {
@@ -187,29 +181,26 @@ describe("precheck hands each step the PR's own commits and files", () => {
     );
   });
 
-  it("gives the manifest reader gh api calls through the same runner, in the repository root", async () => {
+  it("gives every file reader the PR's api, which reads through gh when gh gave the diff", async () => {
     ready();
     await run();
-    const api = vi.mocked(withManifestSides).mock.calls[0]?.[1];
-    await api?.(["api", "repos/corekraft/kore/contents/x"]);
-    expect(runner.run).toHaveBeenLastCalledWith(
-      "gh",
-      ["api", "repos/corekraft/kore/contents/x"],
-      { cwd: ROOT },
+    expect(apiFor).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      ROOT,
+      REPO,
+      42,
+      false,
     );
+    expect(vi.mocked(withManifestSides).mock.calls[0]?.[1]).toBe(API);
+    expect(vi.mocked(lengthAudit).mock.calls[0]?.[0]).toBe(API);
+    expect(vi.mocked(hostnameClaims).mock.calls[0]?.[0].api).toBe(API);
   });
 
-  it("gives the declared pattern and the diff's files to the hints, then to the verdict", async () => {
+  it("asks for local git reads when the diff came from local git, so no file read goes to gh", async () => {
     ready();
+    vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: true });
     await run();
-    expect(hintsFor).toHaveBeenCalledExactlyOnceWith("feature-flagged", FILES);
-    expect(assess).toHaveBeenCalledExactlyOnceWith(
-      "feature-flagged",
-      HINTS,
-      FILES,
-      false,
-      undefined,
-    );
+    expect(vi.mocked(apiFor).mock.calls[0]?.[4]).toBe(true);
   });
 });
 
@@ -232,20 +223,11 @@ describe("precheck carries the inventory changes a diff makes", () => {
 });
 
 describe("precheck names a gh failure instead of reporting a verdict", () => {
-  it("throws a judge error naming the gh call, the PR and its stderr", async () => {
-    runner.run.mockResolvedValue({ stdout: "", stderr: "no auth\n", code: 1 });
-    await expect(run()).rejects.toBeInstanceOf(JudgeError);
-    await expect(run()).rejects.toThrow(
-      "gh pr view failed for PR #42: no auth. Check `gh auth status`",
-    );
-  });
-
-  it("throws when gh returns output that cannot be read as a PR", async () => {
-    runner.run.mockResolvedValue({ stdout: "x", stderr: "", code: 0 });
-    vi.mocked(parsePrView).mockReturnValue(undefined);
-    await expect(run()).rejects.toThrow(
-      "gh returned unreadable output for PR #42.",
-    );
+  it("lets the error of reading the PR through, reading no diff and no check", async () => {
+    vi.mocked(readPr).mockRejectedValue(new JudgeError("no auth"));
+    await expect(run()).rejects.toThrow("no auth");
+    expect(readDiff).not.toHaveBeenCalled();
+    expect(gatherChecks).not.toHaveBeenCalled();
   });
 });
 

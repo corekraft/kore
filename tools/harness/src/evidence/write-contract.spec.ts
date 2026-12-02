@@ -167,6 +167,7 @@ describe("writeEvidence adds the contract's renders to the Run part", () => {
       pr: PR,
       root: ROOT,
       head: HEAD,
+      paths: [],
       commands: ["npm test"],
       env: ENV,
       contract: { mergeBase: MERGE_BASE },

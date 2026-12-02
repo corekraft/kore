@@ -21,19 +21,25 @@ server=$(cat)
 printf '{"ServerURL":"%s","Username":"%s","Secret":"%s"}' "$server" "$KORE_REGISTRY_USERNAME" "$KORE_REGISTRY_PASSWORD"
 `;
 
+export interface RegistryClientOptions {
+  onlyAddress?: boolean;
+}
+
 export async function withRegistryClient<T>(
   credential: RegistryCredential,
   ca: string,
   action: (client: RegistryClient) => Promise<T>,
   address: string,
+  options: RegistryClientOptions = {},
 ): Promise<T> {
   const directory = await mkdtemp(join(tmpdir(), "kore-registry-"));
   try {
-    await writeFile(
-      join(directory, "config.json"),
-      JSON.stringify({ credsStore: "kore-env" }),
-      { mode: 0o600 },
-    );
+    const config = options.onlyAddress
+      ? { credHelpers: { [address]: "kore-env" } }
+      : { credsStore: "kore-env" };
+    await writeFile(join(directory, "config.json"), JSON.stringify(config), {
+      mode: 0o600,
+    });
     const caFile = join(directory, "ca.crt");
     await writeFile(caFile, ca, { mode: 0o600 });
     const helper = join(directory, "docker-credential-kore-env");

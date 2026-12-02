@@ -1,20 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
-import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import {
   addCheckout,
   checkoutDir,
   removeCheckout,
   runCommands,
 } from "./checkout.js";
+import { installDependencies, touchedPackages } from "./dependencies.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { testFilesOf, verdictOf } from "./proof.js";
+import { FakeRunner, type FakeResponse } from "./write-support.js";
 
+vi.mock("../judge/index.js", () => ({ JudgeError: class extends Error {} }));
 vi.mock("./checkout.js", () => ({
   addCheckout: vi.fn(),
   checkoutDir: vi.fn(),
   removeCheckout: vi.fn(),
   runCommands: vi.fn(),
+}));
+vi.mock("./dependencies.js", () => ({
+  installDependencies: vi.fn(),
+  touchedPackages: vi.fn(),
 }));
 vi.mock("./proof.js", () => ({
   testFilesOf: vi.fn(),
@@ -26,9 +32,15 @@ const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const BASE = "fedcba9876543210fedcba9876543210fedcba98";
 const MERGE_BASE = "1111222233334444555566667777888899990000";
 const DIR = "/repo/.kore/evidence/pr-2195-base-111122223333";
-const TEST_ONLY = { setup: [], tests: ["npx vitest run a"] };
-const NONE = { setup: [], tests: [] };
+const PATHS = ["tools/harness/src/a.spec.ts", "tools/harness/src/a.ts"];
+const TEST_ONLY = {
+  paths: PATHS,
+  setup: [],
+  tests: ["npx vitest run a"],
+};
+const NONE = { paths: PATHS, setup: [], tests: [] };
 const SETUP_THEN_TEST = {
+  paths: PATHS,
   setup: ["npm ci --prefix tools/harness"],
   tests: ["npx vitest run a"],
 };
@@ -54,6 +66,8 @@ beforeEach(() => {
     paths.filter((path) => path.endsWith(".spec.ts")),
   );
   vi.mocked(verdictOf).mockReturnValue("proves");
+  vi.mocked(touchedPackages).mockReturnValue([]);
+  vi.mocked(installDependencies).mockResolvedValue(undefined);
 });
 
 describe("mergeBaseOf reads the merge base of the head and the base commit", () => {
@@ -70,7 +84,7 @@ describe("mergeBaseOf reads the merge base of the head and the base commit", () 
   });
 
   it("refuses when gh gave no base commit, and runs no git", async () => {
-    const runner = new FakeRunner();
+    const runner = new FakeRunner([]);
     await expect(mergeBaseOf(runner, SITE, HEAD, undefined)).rejects.toThrow(
       /gh returned no base commit for PR #2195/,
     );
@@ -137,7 +151,9 @@ describe("runAtMergeBase applies the changed test files at the merge base and ru
     expect(gitCalls(runner, "checkout")).toEqual([]);
     expect(proof).toEqual({ base: MERGE_BASE, applied: [], runs: [] });
   });
+});
 
+describe("runAtMergeBase returns each named test's run with the verdict its result proves", () => {
   it("returns each run with the verdict its result proves", async () => {
     vi.mocked(runCommands).mockResolvedValue([
       { command: "npx vitest run a", code: 0, output: "ok\n" },
@@ -159,6 +175,51 @@ describe("runAtMergeBase applies the changed test files at the merge base and ru
         verdict: "passes",
       },
     ]);
+  });
+});
+
+describe("runAtMergeBase installs the dependencies the PR's paths touch, as the head checkout does", () => {
+  it("names the packages the PR's paths touch and installs them in the merge-base checkout", async () => {
+    vi.mocked(touchedPackages).mockReturnValue(["tools/harness"]);
+    const runner = new FakeRunner([git("diff", { stdout: "" })]);
+    await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY);
+    expect(touchedPackages).toHaveBeenCalledWith(PATHS);
+    expect(installDependencies).toHaveBeenCalledWith(
+      runner,
+      DIR,
+      2195,
+      { label: "merge base", commit: MERGE_BASE },
+      ["tools/harness"],
+    );
+  });
+
+  it("installs after the test files are applied, and before the setup and the tests run", async () => {
+    vi.mocked(touchedPackages).mockReturnValue(["tools/harness"]);
+    const runner = new FakeRunner([git("diff", { stdout: "src/a.spec.ts\n" })]);
+    let checkoutsAtInstall = 0;
+    vi.mocked(installDependencies).mockImplementation(async () => {
+      checkoutsAtInstall = gitCalls(runner, "checkout").length;
+    });
+    await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, SETUP_THEN_TEST);
+    const installed =
+      vi.mocked(installDependencies).mock.invocationCallOrder[0];
+    const setup = vi.mocked(runCommands).mock.invocationCallOrder[0] ?? 0;
+    expect(checkoutsAtInstall).toBe(1);
+    expect(installed).toBeLessThan(setup);
+  });
+
+  it("refuses when an install fails, naming its cause, and runs no command but still removes the checkout", async () => {
+    vi.mocked(installDependencies).mockRejectedValue(
+      new JudgeError(
+        "Cannot install the tools/harness dependencies in the checkout of PR #2195's head 0123456789ab",
+      ),
+    );
+    const runner = new FakeRunner([git("diff", { stdout: "" })]);
+    await expect(
+      runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY),
+    ).rejects.toThrow("Cannot install the tools/harness dependencies");
+    expect(runCommands).not.toHaveBeenCalled();
+    expect(removeCheckout).toHaveBeenCalledWith(runner, SITE, DIR);
   });
 });
 

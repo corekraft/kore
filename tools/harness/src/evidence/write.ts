@@ -192,7 +192,7 @@ function proofPartOf(
 async function proofOf(
   runner: Runner,
   input: EvidenceInput,
-  head: string,
+  view: View,
   mergeBase: string | undefined,
 ): Promise<Proof | undefined> {
   const tests = input.tests ?? [];
@@ -202,9 +202,9 @@ async function proofOf(
   return runAtMergeBase(
     runner,
     { pr: input.pr, root: input.root },
-    head,
+    view.headRefOid,
     mergeBase,
-    { setup: input.commands, tests },
+    { paths: view.paths, setup: input.commands, tests },
   );
 }
 
@@ -247,29 +247,29 @@ export async function writeEvidence(
 ): Promise<EvidenceResult> {
   const view = await readView(runner, input);
   const { profile, diagram, live } = await partsFor(runner, input, view);
-  const outcome = live?.ok === true ? live.outcome : undefined;
-  const tests = input.tests ?? [];
   const site = { pr: input.pr, root: input.root };
-  const contract = profile.name === "contract";
   const mergeBase =
-    tests.length > 0 || contract
+    (input.tests ?? []).length > 0 || profile.name === "contract"
       ? await mergeBaseOf(runner, site, view.headRefOid, view.baseRefOid)
       : undefined;
   const runs = await runsOf(runner, {
     pr: input.pr,
     root: input.root,
     head: view.headRefOid,
+    paths: view.paths,
     commands: input.commands,
     env: input.env,
-    ...(contract && mergeBase !== undefined ? { contract: { mergeBase } } : {}),
+    ...(profile.name === "contract" && mergeBase !== undefined
+      ? { contract: { mergeBase } }
+      : {}),
   });
-  const proof = await proofOf(runner, input, view.headRefOid, mergeBase);
+  const proof = await proofOf(runner, input, view, mergeBase);
   const section = renderSection({
     head: view.headRefOid,
     runs,
     ...(diagram === undefined ? {} : { diagram }),
     ...(proof === undefined ? {} : { proof }),
-    ...(outcome === undefined ? {} : { outcome }),
+    ...(live?.ok === true ? { outcome: live.outcome } : {}),
     ...proofPartOf(profile, view.body),
   });
   const spliced = spliceSection(view.body, section);

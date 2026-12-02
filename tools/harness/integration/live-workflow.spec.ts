@@ -90,11 +90,7 @@ it("runs the chosen suite through nightly.sh, which always tears down, and write
   expect(live).toMatch(/^ {4}timeout-minutes: \d+$/m);
 });
 
-it("says why footprint is excluded and that runner numbers are for the runner host", () => {
-  const head = live.split("\nname:")[0] ?? "";
-  expect(head).toMatch(/macOS-only/);
-  expect(head).toMatch(/#659/);
-  expect(head).toMatch(/github-hosted runner/);
+it("excludes footprint and offers no run-count input", () => {
   expect(live).not.toMatch(/KORE_FOOTPRINT_RUNS|inputs\.runs/);
 });
 

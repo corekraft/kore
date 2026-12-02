@@ -16,10 +16,14 @@ const renderedDocuments = `${canonicalYaml} | {
   "manifest": (del(${embeddedStrings}) | to_json(0))
 }`;
 
-function exitedWithFailure(error: unknown): boolean {
+export function exitedWithFailure(error: unknown): boolean {
   return (
     error instanceof Error && "exitStatus" in error && error.exitStatus === 1
   );
+}
+
+export class ChartLinkError extends Error {
+  readonly verdict = true;
 }
 
 interface RenderedDocument {
@@ -107,6 +111,15 @@ export class IdentityHelmComparer implements IdentityComparer {
       : "text outside comments differs";
   }
 
+  renderChart(
+    commit: string,
+    root: string,
+    values: readonly string[],
+    readBlob: (id: string) => string,
+  ): string {
+    return this.helm(this.chartFiles(commit, root, readBlob), values);
+  }
+
   private render(
     commit: string,
     root: string,
@@ -115,8 +128,22 @@ export class IdentityHelmComparer implements IdentityComparer {
   ): string | null {
     const files = this.chartFiles(commit, root, readBlob);
     if (!files.some((file) => file.path === path.slice(root.length))) {
-      throw new Error(`${path} is not in the chart at ${commit}`);
+      throw Object.assign(
+        new Error(`${path} is not in the chart at ${commit}`),
+        { verdict: true },
+      );
     }
+    try {
+      return this.helm(files, []);
+    } catch (error) {
+      if (exitedWithFailure(error)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  private helm(files: ChartFile[], values: readonly string[]): string {
     const workspace = this.charts.materialize(files);
     try {
       return this.run("helm", [
@@ -125,12 +152,8 @@ export class IdentityHelmComparer implements IdentityComparer {
         workspace.dir,
         "--namespace",
         "identity-check",
+        ...values,
       ]);
-    } catch (error) {
-      if (exitedWithFailure(error)) {
-        return null;
-      }
-      throw error;
     } finally {
       workspace.dispose();
     }
@@ -268,7 +291,9 @@ export class IdentityHelmComparer implements IdentityComparer {
         const [meta = "", path = ""] = entry.split("\t");
         const [mode, , blob = ""] = meta.split(" ");
         if (mode === "120000" || mode === "160000") {
-          throw new Error(`${path} is a link, not a regular chart file`);
+          throw new ChartLinkError(
+            `${path} is a link, not a regular chart file`,
+          );
         }
         return { path: path.slice(root.length), content: readBlob(blob) };
       });

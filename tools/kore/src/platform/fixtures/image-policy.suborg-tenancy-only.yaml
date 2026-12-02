@@ -1,4 +1,5 @@
 ---
+# Source: image-policy/templates/clusterimagepolicy.yaml
 apiVersion: policy.sigstore.dev/v1beta1
 kind: ClusterImagePolicy
 metadata:
@@ -24,6 +25,7 @@ spec:
             - name: "kore-registry-read"
 
 ---
+# Source: image-policy/templates/template-images.yaml
 apiVersion: policy.sigstore.dev/v1beta1
 kind: ClusterImagePolicy
 metadata:
@@ -44,6 +46,7 @@ spec:
         url: https://rekor.sigstore.dev
 
 ---
+# Source: image-policy/templates/upstream-images.yaml
 apiVersion: policy.sigstore.dev/v1beta1
 kind: ClusterImagePolicy
 metadata:

@@ -16,7 +16,7 @@ import {
   trustCommand,
 } from "./commands-local.js";
 import { dnsCommand } from "./commands-dns.js";
-import { evalCommand } from "./commands-delivery.js";
+import { appImagesCommand, evalCommand } from "./commands-delivery.js";
 import {
   doctorCommand,
   journalCommand,
@@ -68,6 +68,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["trust", { mutations: ["install"], alwaysMutates: true, run: trustCommand }],
   ["dns", { mutations: ["install", "uninstall"], run: dnsCommand }],
   ["eval", { mutations: [], noAction: true, run: evalCommand }],
+  ["app-images", { mutations: [], noAction: true, run: appImagesCommand }],
 ]);
 
 export function isMutating(
