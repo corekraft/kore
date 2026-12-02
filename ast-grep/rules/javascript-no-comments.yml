@@ -1,0 +1,6 @@
+id: javascript-no-comments
+language: JavaScript
+severity: error
+message: Code carries no comments.
+rule:
+  kind: comment

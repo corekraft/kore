@@ -1,0 +1,22 @@
+id: bash-comment
+valid:
+  - |
+    #!/usr/bin/env bash
+    echo ready
+  - |
+    #!/usr/bin/env sh
+    cat <<EOF
+    # a heredoc line
+    EOF
+  - |
+    echo "# in a string" '# single' $#
+invalid:
+  - |
+    echo ok # trailing
+  - |
+    #!/usr/bin/env sh
+    # leading
+    echo ok
+  - |
+    echo ok
+    #!/not/a/shebang
