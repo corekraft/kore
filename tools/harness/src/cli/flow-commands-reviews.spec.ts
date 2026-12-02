@@ -60,3 +60,41 @@ describe("flow report: review misses (#851)", () => {
     expect(json.reviewMisses).toEqual(populatedReport().reviewMisses);
   });
 });
+
+const HANDOFF = {
+  openToStart: { count: 4, p50Seconds: 30, p60Seconds: 45 },
+  startToVerdict: { count: 3, p50Seconds: 60, p60Seconds: 75 },
+};
+
+describe("flow report: review hand-off (#2993)", () => {
+  it("prints open to review start and review start to verdict in the text report", async () => {
+    const { context, stdout } = contextOf();
+    ledgerOf();
+    vi.mocked(buildReport).mockReturnValue(
+      emptyReport({ reviewHandoff: HANDOFF }),
+    );
+
+    await run(context);
+    const text = vi.mocked(stdout).mock.calls[0]?.[0] as string;
+
+    expect(text).toContain(
+      "Review hand-off, open to review start: 4 pull requests, p50 30s, p60 45s\n",
+    );
+    expect(text).toContain(
+      "Review hand-off, review start to verdict: 3 pull requests, p50 60s, p60 75s\n",
+    );
+  });
+
+  it("shows the two intervals in --json as reviewHandoff", async () => {
+    const { context, stdout } = contextOf({}, true);
+    ledgerOf();
+    vi.mocked(buildReport).mockReturnValue(
+      emptyReport({ reviewHandoff: HANDOFF }),
+    );
+
+    await run(context);
+    const json = JSON.parse(vi.mocked(stdout).mock.calls[0]?.[0] as string);
+
+    expect(json.reviewHandoff).toEqual(HANDOFF);
+  });
+});

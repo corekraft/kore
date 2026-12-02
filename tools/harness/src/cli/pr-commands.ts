@@ -176,7 +176,7 @@ const checksHelp: CommandHelp = {
 
 const openHelp: CommandHelp = {
   purpose:
-    "Opens a pull request whose body ends with the declaration the judge's precheck reads, rendered from the same module that parses it, and refuses before gh is reached any title, pattern or body it cannot use.",
+    "Opens a pull request whose body ends with the declaration the judge's precheck reads, rendered from the same module that parses it, and refuses before gh is reached any title, pattern or body it cannot use. With the review-at-open flag on, it also starts the principles review in the background once the PR exists, so the review runs beside CI.",
   when: "When a writer's branch is pushed and its change is ready for the judge.",
   whenNot:
     "When a PR for the branch is already open: gh refuses a second one, so check the open PR with pr check. To see the body without opening anything, add --dry-run.",
@@ -228,7 +228,7 @@ const openHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "opens a PR through gh in the repository, its body led by the sender line; when this pane is a writer, appends one pr.linked ledger event (PR number, session, idea), and a failed link is only a warning on stderr; then runs pr evidence for the PR with its --run commands, writing the Evidence section and the kore/evidence status, where a refusal or a failing command is only a warning on stderr. --dry-run and every refusal change nothing",
+      "opens a PR through gh in the repository, its body led by the sender line; when this pane is a writer, appends one pr.linked ledger event (PR number, session, idea), and a failed link is only a warning on stderr; with the review-at-open flag on in the local overlay, starts `harness review run <pr>` in the background for the new PR (the principles-review pane, not waited for), and a review that cannot start is only a warning on stderr naming `harness review run <pr>` as the fix; then runs pr evidence for the PR with its --run commands, writing the Evidence section and the kore/evidence status, where a refusal or a failing command is only a warning on stderr. --dry-run and every refusal change nothing",
   },
   seeAlso: ["pr check", "pr checks", "session spawn"],
 };
@@ -245,7 +245,7 @@ export const prCommands: Record<string, Command> = {
   check: prCheckCommand,
   open: {
     summary:
-      "Opens a pull request with its declared safety pattern and the body the judge's precheck reads.",
+      "Opens a pull request with its declared safety pattern and the body the judge's precheck reads, and, with review-at-open on, starts its principles review.",
     options: {
       title: "string",
       pattern: "string",

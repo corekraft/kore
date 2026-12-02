@@ -80,9 +80,20 @@ describe("ReviewRun reviews one PR head and posts the verdict for it", () => {
       expect.any(Function),
     );
     expect(done).toEqual({ pr: 42, head: "aaaaaaaa", posted: true, runs: 1 });
-    expect(io.record).toHaveBeenCalledExactlyOnceWith(42, "posted:aaaaaaaa", 0);
+    expect(io.record).toHaveBeenLastCalledWith(42, "posted:aaaaaaaa", 0);
   });
 
+  it("records a started event for the head once the Reviewer pane is launched, before it is waited on, so the hand-off can be timed (#2993)", async () => {
+    io.view.mockResolvedValue(view(HEAD_A));
+    await new ReviewRun(io).run(42, WHO);
+    expect(io.record).toHaveBeenNthCalledWith(1, 42, "started:aaaaaaaa");
+    const started = io.record.mock.invocationCallOrder[0] ?? 0;
+    expect(io.spawn.mock.invocationCallOrder[0]).toBeLessThan(started);
+    expect(started).toBeLessThan(io.wait.mock.invocationCallOrder[0] ?? 0);
+  });
+});
+
+describe("ReviewRun briefs the Reviewer", () => {
   it("tells the Reviewer the head to review and the form its verdict takes, and never to post", async () => {
     io.view.mockResolvedValue(view(HEAD_A));
     await new ReviewRun(io).run(42, WHO);
@@ -113,7 +124,7 @@ describe("ReviewRun reviews one PR head and posts the verdict for it", () => {
     ]);
     vi.mocked(postReview).mockResolvedValue({ ...posted(HEAD_A), count: 2 });
     await new ReviewRun(io).run(42, WHO);
-    expect(io.record).toHaveBeenCalledExactlyOnceWith(42, "posted:aaaaaaaa", 2);
+    expect(io.record).toHaveBeenLastCalledWith(42, "posted:aaaaaaaa", 2);
   });
 
   it("writes the comment through the port for this PR", async () => {
@@ -152,8 +163,8 @@ describe("ReviewRun never posts a verdict for a head it did not review", () => {
       expect.any(Function),
     );
     expect(done).toMatchObject({ head: "bbbbbbbb", runs: 2 });
-    expect(io.record).toHaveBeenNthCalledWith(1, 42, "rerun:aaaaaaaa");
-    expect(io.record).toHaveBeenNthCalledWith(2, 42, "posted:bbbbbbbb", 0);
+    expect(io.record).toHaveBeenNthCalledWith(2, 42, "rerun:aaaaaaaa");
+    expect(io.record).toHaveBeenLastCalledWith(42, "posted:bbbbbbbb", 0);
   });
 
   it("gives up after the head moves on every run, posting nothing", async () => {

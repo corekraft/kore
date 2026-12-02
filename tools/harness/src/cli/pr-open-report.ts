@@ -1,6 +1,7 @@
 import type { CommandContext } from "../runtime/index.js";
 import { linkPullRequest } from "./pr-link.js";
 import { evidenceAfterOpen } from "./pr-open-evidence.js";
+import { startReviewAtOpen } from "./pr-open-review.js";
 
 /**
  * Links the pull request gh just opened to its writer and the idea it serves, runs pr evidence
@@ -19,11 +20,20 @@ export async function reportOpened(
   if (linkWarning !== undefined) {
     deps.stderr(`warning: ${linkWarning}\n`);
   }
+  // Started before evidence runs, so the review runs beside it and CI; a failure to start is a warning only.
+  const reviewWarning = await startReviewAtOpen(context, url);
+  if (reviewWarning !== undefined) {
+    deps.stderr(`warning: ${reviewWarning}\n`);
+  }
   const evidence = await evidenceAfterOpen(context, url, commands);
   for (const warning of evidence) {
     deps.stderr(`warning: ${warning}\n`);
   }
-  const all = [...warnings, ...evidence];
+  const all = [
+    ...warnings,
+    ...(reviewWarning === undefined ? [] : [reviewWarning]),
+    ...evidence,
+  ];
   deps.stdout(
     json ? `${JSON.stringify({ url, warnings: all })}\n` : `${url}\n`,
   );

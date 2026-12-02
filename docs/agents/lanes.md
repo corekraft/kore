@@ -109,6 +109,9 @@ comment first; later advisor or owner comments override the body. Follow
    poll. Then `H session wait <name>` prints its result.
 5. **Review and judge.**
    - Run `H review run <pr>`, then `H judge precheck <pr>`.
+     With the `review-at-open` flag on, `pr open` has already started the review
+     in the background, so `review run` on a head that already has a verdict
+     posts nothing.
    - **Precheck fails:** `H judge send-back <pr> --reason ... --category ...`,
      close the old writer, and relaunch a fresh writer with `--pr <pr>` and the
      same `--idea`.
