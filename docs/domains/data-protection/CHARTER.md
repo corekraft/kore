@@ -117,22 +117,34 @@ glossary, ADR 0155, #1652), and every gate that needs a backup asks it
 instead of restating it. A database's newest backup is **restorable** when all
 three hold:
 
-1. its manifest's digest and size match the object in the target;
+1. its manifest's digest and size agree with the digest and size the backup
+   job recorded for the object it uploaded;
 2. it is under 24 hours old;
-3. the backup mechanism has a recorded passing restore drill within the last
-   30 days.
+3. the backup mechanism has a recorded passing restore drill in the
+   append-only drill evidence younger than 30 days.
 
-The rule reads only the freshness record and the drill evidence, and never
-decrypts. Drill evidence is an append-only record written by its owning
+Criterion 1 is job-attested. The digest is the one the job computed and sent
+while it streamed the upload, with the checksum the target verifies on write,
+and it is never read back from the target. That write checksum is not yet
+built; #2535 must require it, and the activation proof must show the target
+refuses a mismatched body.
+
+The rule reads only the freshness record and the drill evidence. It never
+reads the target object, never decrypts, and needs no target read and no new
+credential. Whether any gate also reads the target object stays on #2610 for
+the owner. Drill evidence is an append-only record written by its owning
 command, from the controller's restore drills and the weekly canary restore.
 A contract release is refused at the record bump without a restorable backup,
 by Database change safety's contract release gate (#1579), which asks this
 rule; a vps destroy (#1654) and a rollout that changes a database or OpenBao
-(#1655) are refused the same way. The
-rule is ADR 0155's draft, which #1652 decides (its brief is #2220) and #2535
-implements behind the interface #2534 sets. It enters `CAPABILITIES.md` as
-`restorable-backup` once #1652 closes. Until then no gate reads it. The local
-export is not a restorable backup; it counts for no gate (ADR 0155, Commands).
+(#1655) are refused the same way.
+
+The owner approved this rule on #2611 (2026-11-30). ADR 0155 stays `proposed`
+until #2568 decides it. #2535 implements the rule behind the interface #2534
+sets, and it enters `CAPABILITIES.md` as `restorable-backup` once #1652 closes.
+Activation also needs the weekly canary #1663 green. Until then no gate reads
+it. The local export is not a restorable backup; it counts for no gate (ADR
+0155, Commands).
 
 ## What it does not offer
 
