@@ -11,6 +11,10 @@ export const EMPTY_REPORT_FIELDS = {
     openToStart: { count: 0, p50Seconds: null, p60Seconds: null },
     startToVerdict: { count: 0, p50Seconds: null, p60Seconds: null },
   },
+  reReviews: {
+    delta: { reviews: 0, withFindings: 0, rate: null },
+    full: { reviews: 0, withFindings: 0, rate: null },
+  },
   finishDetection: {
     windowSeconds: 300,
     results: 0,

@@ -2,6 +2,7 @@ export type IdentityCommand = (
   command: string,
   args: string[],
   input?: string,
+  missingCommandMessage?: string,
 ) => string;
 
 export interface IdentityChange {

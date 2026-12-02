@@ -19,6 +19,8 @@ export {
   type HostnameClaimReport,
 } from "./hostname-claims.js";
 
+export { readIdentity } from "./identity.js";
+
 export const RESULTS = [
   "pass",
   "fail",

@@ -167,6 +167,64 @@ describe("assess: what the precheck cannot verify is listed", () => {
   });
 });
 
+describe("assess: an identity check replaces the live run for no-behaviour-change", () => {
+  it("lifts the live run and the equivalence caveat when identity proves every behavioural and cluster path", () => {
+    const files = [file("apps/web/values.yaml")];
+    const hints = {
+      noBehaviouralDiff: false,
+      behaviouralPaths: ["apps/web/values.yaml"],
+    };
+    expect(
+      assess(
+        "no-behaviour-change",
+        hints,
+        files,
+        false,
+        new Set(["apps/web/values.yaml"]),
+      ),
+    ).toEqual({ patternMatches: true, clusterFacing: false, unverified: [] });
+  });
+
+  it("keeps an unproven behavioural path behavioural, and the live run required", () => {
+    const files = [file("apps/a.yaml"), file("apps/b.yaml")];
+    const hints = {
+      noBehaviouralDiff: false,
+      behaviouralPaths: ["apps/a.yaml", "apps/b.yaml"],
+    };
+    expect(
+      assess(
+        "no-behaviour-change",
+        hints,
+        files,
+        false,
+        new Set(["apps/a.yaml"]),
+      ),
+    ).toEqual({
+      patternMatches: false,
+      patternMismatch:
+        "no-behaviour-change, but the diff changes behaviour in: apps/b.yaml",
+      clusterFacing: true,
+      unverified: [
+        "behaviour equivalence not verified",
+        "cluster-facing: live run required before merge",
+      ],
+    });
+  });
+
+  it("does not let identity lift the live proof of another pattern", () => {
+    const files = [file("infra/charts/x/values.yaml")];
+    expect(
+      assess(
+        "feature-flagged",
+        { flagPresentAndOff: true },
+        files,
+        false,
+        new Set(["infra/charts/x/values.yaml"]),
+      ).unverified,
+    ).toContain("cluster-facing: live proof required before the flag turns on");
+  });
+});
+
 describe("clusterFacing", () => {
   it.each([
     "apps/web/deploy.yaml",
