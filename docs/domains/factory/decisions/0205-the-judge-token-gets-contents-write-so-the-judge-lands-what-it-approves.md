@@ -1,8 +1,8 @@
 ---
 status: accepted
 summary: Refines ADR 0122. The kore-judge App token is minted with contents:write as well as pull_requests:write, so `harness judge merge` run from a judge pane can land the PR it approved. The squash commit stays authored by the PR author, the owner.
-date: 2026-12-02
-last-verified: 2026-12-02
+date: 2026-12-01
+last-verified: 2026-12-01
 ---
 
 # ADR 0205: The judge token gets contents write so the judge lands what it approves
