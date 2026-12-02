@@ -74,7 +74,7 @@ describe("runsOf installs the dependencies a change touches in the head checkout
       runner,
       HEAD_DIR,
       PR,
-      HEAD,
+      { label: "head", commit: HEAD },
       ["tools/kore"],
     );
     const installed =
