@@ -13,21 +13,20 @@ import { openLedger } from "./ledger-commands.js";
 import { outcomeCommands } from "./outcome-commands.js";
 import { provenancePorts } from "./outcome-provenance.js";
 
-vi.mock("../idea/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../idea/index.js")>()),
+vi.mock("../idea/index.js", () => ({
+  IdeaError: class extends Error {},
   IdeaRepository: vi.fn(function () {
     return { get: () => Promise.resolve({}) };
   }),
 }));
-vi.mock("../outcome/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../outcome/index.js")>()),
+vi.mock("../outcome/index.js", () => ({
   labelFor: vi.fn(),
   parseOutcome: vi.fn(),
   proofProvenance: vi.fn(),
   recordOutcome: vi.fn(),
 }));
-vi.mock("./ledger-commands.js");
-vi.mock("./outcome-provenance.js");
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./outcome-provenance.js", () => ({ provenancePorts: vi.fn() }));
 
 const ROOT = "/repo";
 const CONCLUDED: Concluded = {
