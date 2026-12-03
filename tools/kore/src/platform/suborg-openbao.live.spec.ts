@@ -110,9 +110,9 @@ async function preflight(
 }
 
 async function proveOwnRefusedAudited(scope: Scope): Promise<Results> {
-  const auditedFrom = await auditLineCount(scope);
   const own = await seedValue(scope, "proof-one");
   await seedValue(scope, "proof-two");
+  const auditedFrom = await auditLineCount(scope);
   const read = await applyAndSettle(
     scope,
     "proof-one",
@@ -146,6 +146,7 @@ async function proveOwnRefusedAudited(scope: Scope): Promise<Results> {
         holds: auditHas(audit, {
           path: `${kvMount}/data/${suborgSecretPath("proof-one")}`,
           denied: false,
+          operation: "read",
         }),
       },
       {
@@ -153,6 +154,7 @@ async function proveOwnRefusedAudited(scope: Scope): Promise<Results> {
         holds: auditHas(audit, {
           path: `${kvMount}/data/${suborgSecretPath("proof-two")}`,
           denied: true,
+          operation: "read",
         }),
       },
     ],

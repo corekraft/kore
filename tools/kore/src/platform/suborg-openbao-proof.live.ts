@@ -65,6 +65,8 @@ export function podExecArgs(
 ): string[] {
   return [
     ...base,
+    "--namespace",
+    openbaoNamespace,
     "exec",
     "-i",
     openbaoPod,
@@ -263,7 +265,11 @@ function openbaoGaps(
 
 export function auditHas(
   log: string,
-  { path, denied }: { path: string; denied: boolean },
+  {
+    path,
+    denied,
+    operation,
+  }: { path: string; denied: boolean; operation: string },
 ): boolean {
   return log.split("\n").some((line) => {
     if (line.trim() === "") {
@@ -283,7 +289,11 @@ export function auditHas(
       typeof request === "object" && request !== null && "path" in request
         ? request.path
         : undefined;
-    if (requestPath !== path) {
+    const requestOperation =
+      typeof request === "object" && request !== null && "operation" in request
+        ? request.operation
+        : undefined;
+    if (requestPath !== path || requestOperation !== operation) {
       return false;
     }
     const error = "error" in entry ? entry.error : undefined;

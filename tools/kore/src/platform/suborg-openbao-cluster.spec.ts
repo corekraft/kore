@@ -14,17 +14,52 @@ import {
   openbao,
   scopeFor,
 } from "./suborg-openbao-cluster-support.js";
-import { openbaoAuditFile } from "./suborg-openbao-proof.live.js";
+import {
+  externalSecretManifest,
+  openbaoAuditFile,
+} from "./suborg-openbao-proof.live.js";
 
-const base64 = (text: string) => Buffer.from(text, "utf8").toString("base64");
+vi.mock("./suborg-openbao-compose.live.js", () => ({
+  compositionGaps: vi.fn((): string[] => []),
+  convergeArgs: (cli: string, environment: string): string[] => [
+    cli,
+    environment,
+  ],
+  convergeFailure: (environment: string, code: number): string =>
+    `stub-converge ${environment} exited ${code}`,
+}));
+
+vi.mock("./suborg-openbao-proof.live.js", () => ({
+  externalSecretManifest: vi.fn(
+    ({ name }: { name: string }): string => `stub-manifest ${name}`,
+  ),
+  kvMount: "secret",
+  newSuborg: "stub-new",
+  openbaoAuditFile: "/stub/audit.log",
+  podExecArgs: (base: readonly string[], command: string): string[] => [
+    ...base,
+    "exec",
+    "-i",
+    "stub-pod",
+    "--",
+    command,
+  ],
+  podInput: (token: string, values: readonly string[] = []): string =>
+    [token, ...values].map((line) => `${line}\n`).join(""),
+  proofSuborgs: ["proof-one", "proof-two"],
+  readerServiceAccount: "stub-reader",
+  suborgNamespace: (name: string): string => `stub-namespace-${name}`,
+  suborgSecretPath: (name: string): string => `${name}/proof`,
+  suborgStore: (name: string): string => `stub-store-${name}`,
+}));
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const notFound = (kind: string, name: string): Reply => ({
   code: 1,
   stderr: `Error from server (NotFound): ${kind} "${name}" not found`,
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("exists", () => {
@@ -68,6 +103,8 @@ describe("exists", () => {
   });
 });
 
+const base64 = (text: string) => Buffer.from(text, "utf8").toString("base64");
+
 const readyAnswer: Answer = kube((joined) => {
   if (joined.includes("apply -f -")) {
     return {};
@@ -95,9 +132,13 @@ describe("applyAndSettle reports what the cluster holds", () => {
       "True",
     );
     expect(result).toEqual({ status: "True", value: "s3cret" });
+    expect(externalSecretManifest).toHaveBeenCalledWith({
+      suborg: "proof-one",
+      name: "own",
+      key: "proof-one/proof",
+    });
     const apply = calls.find((call) => call.args.includes("apply"));
-    expect(apply?.input).toContain("  namespace: kore-suborg-proof-one");
-    expect(apply?.input).toContain("key: proof-one/proof");
+    expect(apply?.input).toBe("stub-manifest own");
     expect(apply?.args.join(" ")).not.toContain("proof-one/proof");
   });
 

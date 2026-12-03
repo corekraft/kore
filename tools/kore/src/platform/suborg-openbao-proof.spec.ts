@@ -63,6 +63,14 @@ describe("podExecArgs and podInput", () => {
     const args = podExecArgs(["--context", "kore-local"], "bao status");
     expect(args.slice(0, 2)).toEqual(["--context", "kore-local"]);
   });
+
+  it("names the openbao namespace before exec, so the pod is never looked up in the context's default namespace", () => {
+    const args = podExecArgs(["--context", "kore-local"], "bao status");
+    const namespaceAt = args.indexOf("--namespace");
+    expect(namespaceAt).toBeGreaterThan(-1);
+    expect(args[namespaceAt + 1]).toBe("openbao");
+    expect(namespaceAt).toBeLessThan(args.indexOf("exec"));
+  });
 });
 
 const ready = {
@@ -253,12 +261,16 @@ describe("claimVerdict", () => {
 describe("auditHas", () => {
   const denied = JSON.stringify({
     type: "response",
-    request: { path: "secret/data/proof-two/proof" },
+    request: { path: "secret/data/proof-two/proof", operation: "read" },
     error: "1 error occurred: permission denied",
   });
   const allowed = JSON.stringify({
     type: "response",
-    request: { path: "secret/data/proof-one/proof" },
+    request: { path: "secret/data/proof-one/proof", operation: "read" },
+  });
+  const seeded = JSON.stringify({
+    type: "response",
+    request: { path: "secret/data/proof-one/proof", operation: "update" },
   });
 
   it("finds the denied request on the path it names", () => {
@@ -266,6 +278,7 @@ describe("auditHas", () => {
       auditHas(`${allowed}\n${denied}\n`, {
         path: "secret/data/proof-two/proof",
         denied: true,
+        operation: "read",
       }),
     ).toBe(true);
   });
@@ -275,6 +288,17 @@ describe("auditHas", () => {
       auditHas(`${allowed}\n`, {
         path: "secret/data/proof-one/proof",
         denied: true,
+        operation: "read",
+      }),
+    ).toBe(false);
+  });
+
+  it("does not count a write to the path as the read the claim names", () => {
+    expect(
+      auditHas(`${seeded}\n`, {
+        path: "secret/data/proof-one/proof",
+        denied: false,
+        operation: "read",
       }),
     ).toBe(false);
   });
@@ -284,6 +308,7 @@ describe("auditHas", () => {
       auditHas(`not json\n${allowed}\n`, {
         path: "secret/data/proof-one/proof",
         denied: false,
+        operation: "read",
       }),
     ).toBe(true);
   });

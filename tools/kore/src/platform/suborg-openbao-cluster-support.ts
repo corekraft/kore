@@ -20,16 +20,11 @@ export const context = ["--context", "kore-local"];
 
 export const token = "hvs.CAESIExampleOnlyNotARealToken";
 
-const scriptPrefix = "read -r VAULT_TOKEN; export VAULT_TOKEN; ";
-
 export function baoScript(call: Call): string | undefined {
   if (call.command !== "kubectl" || !call.args.includes("exec")) {
     return undefined;
   }
-  const script = call.args[call.args.length - 1] ?? "";
-  return script.startsWith(scriptPrefix)
-    ? script.slice(scriptPrefix.length)
-    : undefined;
+  return call.args[call.args.length - 1];
 }
 
 export function fakeCluster(answer: Answer): {
