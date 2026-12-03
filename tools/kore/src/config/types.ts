@@ -256,6 +256,7 @@ export interface GoldenPathDeliveryValues {
   templateAdmission?: boolean;
   safetyDefaults?: boolean;
   serviceIdentity?: boolean;
+  bffSharedSession?: boolean;
   appDelivery?: boolean;
   autoscaling?: boolean;
   serviceRecords?: boolean;

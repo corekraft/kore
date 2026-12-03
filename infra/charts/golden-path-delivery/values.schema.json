@@ -45,6 +45,10 @@
       "description": "Set by kore only while golden-path-service-identity is on (issue 1551). The sync then passes serviceIdentity=true to each workload, so its chart renders a Service and a ServiceAccount named after the service and runs each Deployment as that account. Off, the sync sets no such parameter.",
       "type": "boolean"
     },
+    "bffSharedSession": {
+      "description": "Set by kore only while golden-path-bff-shared-session is on (ADR 0184). The sync then passes bffSharedSession=true to each workload, so the signed-in BFF keeps its session in the claimed PostgreSQL database. Off, the sync sets no such parameter.",
+      "type": "boolean"
+    },
     "appDelivery": {
       "description": "Set by kore only while app-delivery is on (ADR 0166, ADR 0172). The sync then gives each Application its service's release file as an optional values file, so the workload deploys the release's digest. Off, the sync sets no values file.",
       "type": "boolean"
