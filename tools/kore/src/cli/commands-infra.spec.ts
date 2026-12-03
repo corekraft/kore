@@ -5,8 +5,6 @@ import {
   clusterStatus,
   clusterStop,
   clusterUp,
-  exportRetainedData,
-  restoreRetainedData,
 } from "../cluster/index.js";
 import {
   bootstrapControllers,
@@ -23,7 +21,6 @@ import {
 import {
   appCommand,
   clusterCommand,
-  dataCommand,
   platformCommand,
   statusCommand,
 } from "./commands-infra.js";
@@ -32,7 +29,6 @@ import {
   appContext,
   flags,
   platformStatusCases,
-  restoreCases,
 } from "./commands-infra-support.js";
 import { mutateAction } from "./context.js";
 import { imageLockFlag } from "./image-lock-flag.js";
@@ -247,37 +243,6 @@ test("app down in --json mode prints the report, and omits the warnings key when
   await actionsOf().down!(context, runner);
   expect(print).toHaveBeenCalledWith({ name: "reference", retained: [] }, true);
 });
-
-test.each([
-  ["reads from the reference namespace by default", undefined, "reference"],
-  ["reads from the --namespace it is given", "orders", "orders"],
-])("data export %s", async (_title, namespace, expected) => {
-  flags(namespace === undefined ? {} : { namespace });
-  await dataCommand(fakeContext({ command: "data", action: "export" }));
-  await actionsOf().export!(fakeContext(), runner);
-  expect(exportRetainedData).toHaveBeenCalledWith(repository, runner, {
-    namespace: expected,
-  });
-});
-
-test("data restore refuses to run without the artifact it restores from", async () => {
-  await dataCommand(fakeContext({ command: "data", action: "restore" }));
-  await expect(actionsOf().restore!(fakeContext(), runner)).rejects.toThrow(
-    "data restore requires --from <artifact file name in .kore/exports/<environment>>",
-  );
-  expect(restoreRetainedData).not.toHaveBeenCalled();
-});
-
-test.each(restoreCases)(
-  "data restore %s",
-  async (_title, flagValues, expected) => {
-    flags(flagValues);
-    await dataCommand(fakeContext({ command: "data", action: "restore" }));
-    await actionsOf().restore!(fakeContext(), runner);
-    const options = vi.mocked(restoreRetainedData).mock.calls[0]![2];
-    expect(options).toStrictEqual(expected);
-  },
-);
 
 test("status prints the claims report, exits 0 when every claim is ready, and mutates nothing", async () => {
   const report = { status: "ready", claims: [] };

@@ -59,7 +59,7 @@ test("each command's mutating actions are exactly the actions that change its en
     policy: [],
     cluster: ["up", "stop", "destroy"],
     platform: ["bootstrap", "up", "gate-check", "stop", "destroy", "uninstall"],
-    data: ["export", "restore"],
+    data: ["export", "restore", "backup", "clone", "openbao-restore"],
     backup: ["prune"],
     app: ["up", "down"],
     local: ["up", "down"],

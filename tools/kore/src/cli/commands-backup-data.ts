@@ -1,3 +1,13 @@
+import {
+  exportRetainedData,
+  restoreFromTarget,
+  restoreRetainedData,
+} from "../cluster/index.js";
+import { mutateAction } from "./context.js";
+import type { CommandContext } from "./context.js";
+import { boolFlag, scratchDatabaseFlag, stringFlag } from "./flags.js";
+import { print } from "./output.js";
+
 function notBuilt(subject: string, flag: string, ticket: number): Error {
   return new Error(
     `${subject} is not built yet: it is gated by the flag ${flag} and built by #${ticket}, so it refuses until then`,
@@ -14,4 +24,56 @@ export function dataCloneCommand(): never {
 
 export function openbaoSnapshotRestoreCommand(): never {
   throw notBuilt("the OpenBao snapshot restore", "openbao-snapshots", 1660);
+}
+
+export async function dataCommand(context: CommandContext): Promise<number> {
+  const { repository, parsed, json } = context;
+  return await mutateAction(context, {
+    export: async (_context, runner) =>
+      print(
+        await exportRetainedData(repository, runner, {
+          namespace: stringFlag(parsed, "namespace") ?? "reference",
+        }),
+        json,
+      ),
+    restore: async (_context, runner) => {
+      const from = stringFlag(parsed, "from");
+      if (!from) {
+        throw new Error(
+          "data restore requires --from <artifact file name in .kore/exports/<environment>>, or the object key the backup target holds",
+        );
+      }
+      const identity = stringFlag(parsed, "identity");
+      const into = scratchDatabaseFlag(parsed);
+      if (from.includes("/")) {
+        const restored = await restoreFromTarget(repository, runner, {
+          from,
+          ...(into ? { into } : {}),
+          ...(identity ? { identity } : {}),
+          overwriteData: boolFlag(parsed, "overwrite-data"),
+          yes: boolFlag(parsed, "yes"),
+          inCluster: process.env["KUBERNETES_SERVICE_HOST"] !== undefined,
+        });
+        print(restored, json);
+        return;
+      }
+      if (into !== undefined) {
+        throw new Error(
+          "--into applies only to a restore from the backup target (an object key with a slash); a local export loads into the database it holds, so drop --into or pass the object key of a backup in the target",
+        );
+      }
+      print(
+        await restoreRetainedData(repository, runner, {
+          from,
+          ...(identity ? { identity } : {}),
+          overwriteData: boolFlag(parsed, "overwrite-data"),
+          yes: boolFlag(parsed, "yes"),
+        }),
+        json,
+      );
+    },
+    backup: async () => dataBackupCommand(),
+    clone: async () => dataCloneCommand(),
+    "openbao-restore": async () => openbaoSnapshotRestoreCommand(),
+  });
 }

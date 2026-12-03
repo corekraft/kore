@@ -8,6 +8,8 @@ import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
 import { print } from "./output.js";
 
+export { dataCommand } from "./commands-backup-data.js";
+
 export async function backupCommand(context: CommandContext): Promise<number> {
   const { repository, json } = context;
   const declared = repository.environment.backup;
