@@ -53,6 +53,15 @@ export function backupObject(
   return { object, file, manifest: `${object}${MANIFEST_SUFFIX}` };
 }
 
+export const LEDGER_PREFIX = "stage-ledger";
+
+export function ledgerObject(environment: string, stamp: string): BackupObject {
+  assertSegment(environment, "environment");
+  const file = `${stamp}.jsonl.age`;
+  const object = [environment, LEDGER_PREFIX, file].join("/");
+  return { object, file, manifest: `${object}${MANIFEST_SUFFIX}` };
+}
+
 const OBJECT_FILE = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.sql\.age$/;
 
 export function parseBackupObject(
