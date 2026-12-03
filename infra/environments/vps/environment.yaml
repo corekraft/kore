@@ -166,6 +166,7 @@
         [
           "infra/environments/vps/values/mirror/prometheus.yaml",
           "infra/environments/vps/values/prometheus.yaml",
+          "infra/environments/vps/values/prometheus-data-plane-reload.yaml",
           "infra/environments/vps/values/prometheus-disk-alerts.yaml"
         ],
       "tempo":

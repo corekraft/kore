@@ -600,6 +600,8 @@
         "values": ["infra/environments/common/values/prometheus.yaml"],
         "valuesFlags":
           {
+            "infra/environments/local/values/prometheus-data-plane-reload.yaml": "agentgateway-data-plane-metrics",
+            "infra/environments/vps/values/prometheus-data-plane-reload.yaml": "agentgateway-data-plane-metrics",
             "infra/environments/vps/values/prometheus-disk-alerts.yaml": "prometheus-disk-alerts"
           }
       },

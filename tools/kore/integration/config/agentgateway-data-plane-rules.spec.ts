@@ -21,6 +21,9 @@ const ruleKey = "agentgateway-data-plane.yaml";
 const ruleDir = "/etc/kore/rules";
 const ruleMount = `${ruleDir}/${ruleKey}`;
 const podJob = /(^|[{,\s])job="kubernetes-pods"(,|\}|$)/;
+const flag = "agentgateway-data-plane-metrics";
+const reloadLayer = (environment: string) =>
+  `infra/environments/${environment}/values/prometheus-data-plane-reload.yaml`;
 
 const isMap = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -192,28 +195,75 @@ test.each([
   },
 );
 
+const reloaderOf = (rendered: Json): Json =>
+  rendered.configmapReload?.prometheus ?? {};
+
 test.each(["local", "vps"])(
-  "the %s config reloader mounts kore-prometheus-rules and watches /etc/kore/rules, so a flag flip reloads the rule files",
+  "with agentgateway-data-plane-metrics on, the %s config reloader mounts kore-prometheus-rules and watches /etc/kore/rules, so a flag flip reloads the rule files",
   async (environment) => {
-    const { configmapReload } = await renderedPrometheus(environment);
+    const rendered = await renderedPrometheus(environment, {
+      "agentgateway-data-plane-metrics": true,
+    });
     assert.deepEqual(
-      configmapReload.prometheus.extraConfigmapMounts,
+      reloaderOf(rendered).extraConfigmapMounts,
       [ruleMountEntry],
       "the reloader sidecar mounts the rules ConfigMap",
     );
     assert.ok(
-      configmapReload.prometheus.extraVolumeDirs.includes(ruleDir),
+      reloaderOf(rendered).extraVolumeDirs.includes(ruleDir),
       "the reloader sidecar watches the rules directory",
     );
   },
 );
 
-test("with prometheus-disk-alerts on, the vps config reloader still watches /etc/kore/rules, because the disk layer replaces only the server's lists", async () => {
-  const { configmapReload } = await renderedPrometheus("vps", {
+test.each(["local", "vps"])(
+  "with agentgateway-data-plane-metrics off, the %s config reloader has no rules mount and watches no rules directory, so the pod spec is unchanged",
+  async (environment) => {
+    const rendered = await renderedPrometheus(environment, {
+      "agentgateway-data-plane-metrics": false,
+    });
+    assert.equal(reloaderOf(rendered).extraConfigmapMounts, undefined);
+    assert.equal(reloaderOf(rendered).extraVolumeDirs, undefined);
+  },
+);
+
+test.each(["local", "vps"])(
+  "the %s reloader mount is a values layer that only agentgateway-data-plane-metrics applies, through valuesFlags",
+  async (environment) => {
+    const repository = await loadRepository(environment);
+    const prometheus = repository.catalog.components.find(
+      ({ name }) => name === "prometheus",
+    );
+    assert.ok(prometheus, "prometheus is a catalog component");
+    assert.equal(prometheus.valuesFlags?.[reloadLayer(environment)], flag);
+
+    const withFlag = (on: boolean) => ({
+      ...repository,
+      environment: {
+        ...repository.environment,
+        features: { [flag]: on },
+      },
+    });
+    assert.equal(
+      componentValues(withFlag(false), prometheus).includes(
+        reloadLayer(environment),
+      ),
+      false,
+    );
+    assert.equal(
+      componentValues(withFlag(true), prometheus).includes(
+        reloadLayer(environment),
+      ),
+      true,
+    );
+  },
+);
+
+test("with prometheus-disk-alerts on and agentgateway-data-plane-metrics on, the vps config reloader still watches /etc/kore/rules, because the disk layer replaces only the server's lists", async () => {
+  const rendered = await renderedPrometheus("vps", {
     "prometheus-disk-alerts": true,
+    "agentgateway-data-plane-metrics": true,
   });
-  assert.deepEqual(configmapReload.prometheus.extraConfigmapMounts, [
-    ruleMountEntry,
-  ]);
-  assert.ok(configmapReload.prometheus.extraVolumeDirs.includes(ruleDir));
+  assert.deepEqual(reloaderOf(rendered).extraConfigmapMounts, [ruleMountEntry]);
+  assert.ok(reloaderOf(rendered).extraVolumeDirs.includes(ruleDir));
 });
