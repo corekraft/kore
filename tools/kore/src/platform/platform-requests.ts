@@ -46,6 +46,13 @@ function podsOf(
       return { pods: nodes, spec: template };
     case "Job":
       return { pods: count(spec["parallelism"], 1), spec: template };
+    case "CronJob": {
+      const job = obj(obj(spec["jobTemplate"])["spec"]);
+      return {
+        pods: count(job["parallelism"], 1),
+        spec: obj(obj(job["template"])["spec"]),
+      };
+    }
     case "Pod":
       return { pods: 1, spec };
     default:
