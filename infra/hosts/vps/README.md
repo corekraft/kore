@@ -159,6 +159,18 @@ reported only after the node and every release are Ready, by the node read and
 changes nothing. Run it with `ansible-playbook --check --diff reboot.yaml` to see
 the steps, and `ansible-lint --strict reboot.yaml` to lint it.
 
+Before the reboot the run writes an unfinished-run marker, `/var/lib/kore-kernel-reboot.unfinished`,
+holding the boot id of the running kernel, and removes it only once the node and
+every release are Ready. A run that fails or is interrupted after that point leaves
+the marker behind. A rerun reads the host's boot id again: when it differs from the
+one the marker recorded, the host already rebooted, so the rerun skips the
+refusals, the pane stop, the marker and the reboot, and resumes at the pane restart
+and the readiness waits. When the boot id is the same, the reboot never happened,
+so the rerun runs every step again, reboot included. To discard a marker, remove
+`/var/lib/kore-kernel-reboot.unfinished` on kore-vps by hand, and only once the node
+and every release are Ready on their own: the next run then starts a new reboot,
+which refuses while `/var/run/reboot-required` is absent.
+
 ## The OpenBao static seal key
 
 The `openbao` role places the static seal key that OpenBao unseals itself with

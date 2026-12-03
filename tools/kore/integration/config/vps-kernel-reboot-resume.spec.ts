@@ -54,7 +54,11 @@ function taskNamed(tasks: Task[], name: string): string {
 const STEP = {
   flagOff: "Refuse the reboot while kernel-reboot-in-window is off",
   markerRead: "Read whether an unfinished reboot run left its marker",
+  recordedRead: "Read the boot id the unfinished run recorded",
+  bootRead: "Read the host's boot id",
+  recordedWork: "Work out the boot id the unfinished run recorded",
   resuming: "Work out whether this run resumes an unfinished reboot",
+  rebootRequired: "Read whether a kernel update left a reboot required",
   noRebootRequired: "Refuse a run when no reboot is required",
   clock: "Read the host's UTC clock",
   inWindow: "Work out whether the clock is inside the maintenance window",
@@ -88,7 +92,7 @@ test("the reboot playbook is run by an operator and nothing schedules it: site.y
   }
 });
 
-test("an unfinished reboot run leaves a marker under /var/lib after the panes stop and before the reboot starts, and removes it only once the node and every release are Ready", async () => {
+test("an unfinished reboot run leaves a marker under /var/lib after the panes stop and before the reboot starts, recording the running boot id, and removes it only once the node and every release are Ready", async () => {
   const playbook = await readRoot(PLAYBOOK);
   assert.match(
     playbook,
@@ -98,7 +102,7 @@ test("an unfinished reboot run leaves a marker under /var/lib after the panes st
   const mark = taskNamed(tasks, STEP.markStarted);
   assert.match(
     mark,
-    /^ {2}ansible\.builtin\.file:\n {4}path: "\{\{ kore_kernel_reboot_marker \}\}"\n {4}state: touch\n {4}mode: "0600"$/m,
+    /^ {2}ansible\.builtin\.copy:\n {4}dest: "\{\{ kore_kernel_reboot_marker \}\}"\n {4}content: "\{\{ kernel_reboot_boot\.stdout \| trim \}\}"\n {4}mode: "0600"$/m,
   );
   const clear = taskNamed(tasks, STEP.clearMarker);
   assert.match(
@@ -106,7 +110,7 @@ test("an unfinished reboot run leaves a marker under /var/lib after the panes st
     /^ {2}ansible\.builtin\.file:\n {4}path: "\{\{ kore_kernel_reboot_marker \}\}"\n {4}state: absent$/m,
   );
   assert.match(clear, /^ {2}when: not ansible_check_mode$/m);
-  const names = tasks.map((task) => task.name);
+  const names = tasksIn(playbook).map((task) => task.name);
   assert.ok(names.indexOf(STEP.stop) < names.indexOf(STEP.markStarted));
   assert.ok(names.indexOf(STEP.markStarted) < names.indexOf(STEP.reboot));
   assert.ok(names.indexOf(STEP.nodeReady) < names.indexOf(STEP.clearMarker));
@@ -115,7 +119,7 @@ test("an unfinished reboot run leaves a marker under /var/lib after the panes st
   );
 });
 
-test("a rerun with the marker resumes at the pane restart: the refusals, the stop, the marker and the reboot are skipped, so the host is not rebooted again", async () => {
+test("a rerun resumes at the pane restart only when the boot id the marker recorded differs from the running boot id, so a reboot that never happened is run again", async () => {
   const playbook = await readRoot(PLAYBOOK);
   const tasks = tasksIn(playbook);
   const read = taskNamed(tasks, STEP.markerRead);
@@ -124,10 +128,29 @@ test("a rerun with the marker resumes at the pane restart: the refusals, the sto
     /^ {2}ansible\.builtin\.stat:\n {4}path: "\{\{ kore_kernel_reboot_marker \}\}"$/m,
   );
   assert.match(read, /^ {2}check_mode: false$/m);
+  const recorded = taskNamed(tasks, STEP.recordedRead);
+  assert.match(
+    recorded,
+    /^ {2}ansible\.builtin\.slurp:\n {4}src: "\{\{ kore_kernel_reboot_marker \}\}"$/m,
+  );
+  assert.match(recorded, /^ {2}when: kernel_reboot_marker\.stat\.exists$/m);
+  assert.match(recorded, /^ {2}check_mode: false$/m);
+  const boot = taskNamed(tasks, STEP.bootRead);
+  assert.match(
+    boot,
+    /^ {2}ansible\.builtin\.command:\n {4}argv:\n {6}- cat\n {6}- \/proc\/sys\/kernel\/random\/boot_id$/m,
+  );
+  assert.match(boot, /^ {2}check_mode: false$/m);
+  assert.match(boot, /^ {2}changed_when: false$/m);
+  const parsed = taskNamed(tasks, STEP.recordedWork);
+  assert.match(
+    parsed,
+    /^ {2}ansible\.builtin\.set_fact:\n {4}kernel_reboot_recorded_boot_id: "\{\{ kernel_reboot_marker_content\.content \| b64decode \| trim if kernel_reboot_marker\.stat\.exists else '' \}\}"$/m,
+  );
   const resuming = taskNamed(tasks, STEP.resuming);
   assert.match(
     resuming,
-    /^ {2}ansible\.builtin\.set_fact:\n {4}kernel_reboot_resuming: "\{\{ kernel_reboot_marker\.stat\.exists \| bool \}\}"$/m,
+    /^ {2}ansible\.builtin\.set_fact:\n {4}kernel_reboot_resuming: "\{\{ kernel_reboot_recorded_boot_id \| length > 0 and kernel_reboot_recorded_boot_id != \(kernel_reboot_boot\.stdout \| trim\) \}\}"$/m,
   );
   for (const name of [
     STEP.noRebootRequired,
@@ -162,7 +185,36 @@ test("a rerun with the marker resumes at the pane restart: the refusals, the sto
   }
 });
 
-test("a node that does not become Ready after the reboot fails with its Ready reason and the next step, not a raw status", async () => {
+test("a reboot that fails or times out names the cause and the next step and keeps the marker, instead of ending with a raw error", async () => {
+  const playbook = await readRoot(PLAYBOOK);
+  const tasks = tasksIn(playbook);
+  const reboot = taskNamed(tasks, STEP.reboot);
+  const flat = reboot.replace(/\s+/g, " ");
+  assert.match(reboot, /^ {2}block:$/m);
+  assert.match(reboot, /^ {2}rescue:$/m);
+  assert.match(reboot, /ansible\.builtin\.reboot:\n {8}reboot_timeout: 900/);
+  assert.match(flat, /ansible_failed_result\.msg/);
+  assert.match(flat, /The reboot marker is kept/);
+  assert.match(flat, /run this playbook again/);
+});
+
+test("a failed agent pane restart after the reboot names the cause and the next step and keeps the marker", async () => {
+  const playbook = await readRoot(PLAYBOOK);
+  const tasks = tasksIn(playbook);
+  const restart = taskNamed(tasks, STEP.restart);
+  const flat = restart.replace(/\s+/g, " ");
+  assert.match(restart, /^ {2}block:$/m);
+  assert.match(restart, /^ {2}rescue:$/m);
+  assert.match(
+    restart,
+    /^ {6}ansible\.builtin\.command:\n {8}argv:\n {10}- "\{\{ kore_agent_panes_command \}\}"\n {10}- restart$/m,
+  );
+  assert.match(flat, /ansible_failed_result\.stderr/);
+  assert.match(flat, /The reboot marker is kept/);
+  assert.match(flat, /resumes without rebooting/);
+});
+
+test("a node that does not become Ready after the reboot fails with its Ready reason, the stderr of the read, and the next step, not a raw status", async () => {
   const playbook = await readRoot(PLAYBOOK);
   const tasks = tasksIn(playbook);
   const wait = taskNamed(tasks, STEP.nodeReady);
@@ -175,12 +227,15 @@ test("a node that does not become Ready after the reboot fails with its Ready re
   );
   assert.match(flat, /Ready is \{\{ kernel_reboot_node\.stdout/);
   assert.match(flat, /reason \{\{ kernel_reboot_node_cause\.stdout/);
+  assert.match(flat, /kernel_reboot_node_cause\.stderr/);
   assert.match(flat, /k3s kubectl describe node/);
+  assert.match(flat, /systemctl status k3s/);
+  assert.match(flat, /journalctl -u k3s/);
   assert.match(flat, /run this playbook again/);
   assert.match(flat, /resumes without rebooting/);
 });
 
-test("a release that is not Ready after the reboot fails with the command that shows it and the next step, not a raw return code", async () => {
+test("a release that is not Ready after the reboot fails with the command that shows it, its stderr, and the next step, not a raw return code", async () => {
   const playbook = await readRoot(PLAYBOOK);
   const tasks = tasksIn(playbook);
   const wait = taskNamed(tasks, STEP.releasesReady);
@@ -189,6 +244,7 @@ test("a release that is not Ready after the reboot fails with the command that s
   assert.match(wait, /^ {2}rescue:$/m);
   assert.match(flat, /kore platform status --environment vps --json/);
   assert.match(flat, /exited \{\{ kernel_reboot_releases\.rc/);
+  assert.match(flat, /kernel_reboot_releases\.stderr/);
   assert.match(flat, /run this playbook again/);
   assert.match(flat, /resumes without rebooting/);
 });
@@ -213,4 +269,18 @@ test("success is reported only after the node and every release are Ready, using
   const report = taskNamed(tasks, STEP.done);
   assert.match(report, /ansible\.builtin\.debug:/);
   assert.match(report, /every release Ready/);
+});
+
+test("the README documents the unfinished-run marker, what a rerun resumes and skips, and how to discard the marker", async () => {
+  const readme = await readRoot(README);
+  assert.match(readme, /\/var\/lib\/kore-kernel-reboot\.unfinished/);
+  assert.match(readme, /boot id/);
+  assert.match(readme, /resumes/);
+  assert.match(readme, /skips/);
+  assert.match(readme, /discard/);
+});
+
+test("unattended-upgrades is not given a reboot here either: the reboot playbook names no apt setting", async () => {
+  const playbook = await readRoot(PLAYBOOK);
+  assert.doesNotMatch(playbook, /unattended|20auto-upgrades|Automatic-Reboot/);
 });

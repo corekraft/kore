@@ -39,6 +39,9 @@ function taskNamed(tasks: Task[], name: string): string {
 const STEP = {
   flagOff: "Refuse the reboot while kernel-reboot-in-window is off",
   markerRead: "Read whether an unfinished reboot run left its marker",
+  recordedRead: "Read the boot id the unfinished run recorded",
+  bootRead: "Read the host's boot id",
+  recordedWork: "Work out the boot id the unfinished run recorded",
   resuming: "Work out whether this run resumes an unfinished reboot",
   rebootRequired: "Read whether a kernel update left a reboot required",
   noRebootRequired: "Refuse a run when no reboot is required",
@@ -63,6 +66,9 @@ const STEP = {
 const ORDER = [
   STEP.flagOff,
   STEP.markerRead,
+  STEP.recordedRead,
+  STEP.bootRead,
+  STEP.recordedWork,
   STEP.resuming,
   STEP.rebootRequired,
   STEP.noRebootRequired,
@@ -247,7 +253,7 @@ test("the agent panes are stopped before the reboot and restarted after it, and 
   );
   assert.match(
     taskNamed(tasks, STEP.restart),
-    /^ {2}ansible\.builtin\.command:\n {4}argv:\n {6}- "\{\{ kore_agent_panes_command \}\}"\n {6}- restart$/m,
+    /^ {6}ansible\.builtin\.command:\n {8}argv:\n {10}- "\{\{ kore_agent_panes_command \}\}"\n {10}- restart$/m,
   );
 });
 
