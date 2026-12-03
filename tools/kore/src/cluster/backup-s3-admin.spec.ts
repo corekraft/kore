@@ -208,3 +208,44 @@ test("a virtual-hosted target addresses the bucket in the host name, not the pat
     expect.anything(),
   );
 });
+
+test("a read fetches one object's text by its key, signed with the read credential", async () => {
+  const send = vi.fn<typeof fetch>(
+    async () =>
+      new Response("-----BEGIN AGE ENCRYPTED FILE-----\n", { status: 200 }),
+  );
+  const admin = s3ObjectAdmin({
+    target: pathStyle,
+    credentials: READ,
+    now: () => NOW,
+    fetch: send,
+  });
+  expect(await admin.get(KEY)).toBe("-----BEGIN AGE ENCRYPTED FILE-----\n");
+  expect(send).toHaveBeenCalledWith(
+    `https://s3.example.com/backups/${KEY}`,
+    expect.objectContaining({ method: "GET" }),
+  );
+  expect(authorization).toHaveBeenCalledWith(
+    expect.objectContaining({ method: "GET", path: `/backups/${KEY}` }),
+    READ,
+    { region: "eu-west-1", service: "s3" },
+    "20261123T040506Z",
+  );
+});
+
+test("a refused read names the key, the status and the read fix, and never the credential", async () => {
+  const admin = s3ObjectAdmin({
+    target: pathStyle,
+    credentials: READ,
+    now: () => NOW,
+    fetch: vi.fn<typeof fetch>(
+      async () => new Response("NoSuchKey", { status: 404 }),
+    ),
+  });
+  const failure = await admin.get(KEY).catch((error: unknown) => error);
+  expect(failure).toBeInstanceOf(Error);
+  expect((failure as Error).message).toBe(
+    `reading ${KEY} from backups failed with HTTP 404: NoSuchKey; check that the read credential may read objects under backups/vps/ and the endpoint is right`,
+  );
+  expect((failure as Error).message).not.toContain(READ.secretAccessKey);
+});

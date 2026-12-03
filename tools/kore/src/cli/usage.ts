@@ -14,7 +14,7 @@ Usage:
   kore app down <name> --environment <name> [--json]
   kore app status <name> [--environment <name>] [--json]   (reports degraded when the registry or verifier is down)
   kore data export --environment <name> [--namespace reference] [--json]
-  kore data restore --environment <name> --from <file> [--identity <age-key-file>] [--overwrite-data --yes] [--json]
+  kore data restore --environment <name> --from <file | object key in the backup target> [--into <database>] [--identity <age-key-file>] [--overwrite-data --yes] [--json]   (a key with a slash is pulled from the target with the controller's read credential, decrypted locally, and loaded into the primary; it refuses a PostgreSQL major mismatch before decrypting, and --into names a new scratch database, created beside the live one, which is refused when it already exists, with or without --overwrite-data --yes; it runs only while database-backups is on)
   kore backup prune --environment <name> [--json]   (deletes the environment's backups past the newest 14 per database, each object with its manifest, using the controller's read and delete credentials; it lists first, then asks for consent on a terminal and refuses without one, nothing is deleted when consent is not given, and it refuses in a job or a pod and while database-backups is off)
   kore backup policy --environment <name> [--json]   (read-only: prints the write-only policy the backup job's credential is attached to in the target, scoped to the environment's prefix; it allows only s3:PutObject and denies every delete and retention right)
   kore local lock-check --platform-chart-lock <platform-charts.lock.json> [--json]   (read-only: packages the checkout's charts offline with the release script, prints one row per handed-over release as name, repository, lock and drift plus a verdict that names each drifted chart and the fix, and exits 1 on any drift; run it before every live proof)
@@ -55,6 +55,16 @@ an export still matches its manifest.
 verifies the digest, decrypts with "age --decrypt --identity" (--identity or
 SOPS_AGE_KEY_FILE; Kore never reads the key), and refuses a database that
 already holds tables unless --overwrite-data --yes replaces it.
+
+"data restore --from <object key>" pulls one backup from the backup target
+(ADR 0155) with the controller's read credential and checks its manifest. It
+refuses a PostgreSQL major that differs from the server's before anything is
+decrypted, decrypts on the controller only, and streams the dump into the
+CloudNativePG primary. --into <database> loads into a new scratch database
+created beside the live one, which is left untouched. A name that already
+exists is refused before anything is pulled or decrypted, with or without
+--overwrite-data --yes, so --into never replaces a database. It runs only while
+database-backups is on, and never from a job or a pod.
 
 "app up" deploys only an image that release automation produced: the lock entry's
 signer must be a release workflow at a version tag, and cosign verifies that
