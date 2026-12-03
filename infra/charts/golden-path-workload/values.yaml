@@ -30,3 +30,10 @@ migration:
   contract:
     advisoryLock: true
     migrationsTable: schema_migrations
+
+externalCertificates:
+  issuer: ""
+  names: []
+  http01:
+    labelKey: platform.kore.dev/acme-challenge
+    labelValue: "http01"
