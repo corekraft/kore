@@ -7,9 +7,9 @@ import type { CliDeps } from "../runtime/index.js";
 import { provenanceOn } from "./outcome-provenance.js";
 
 export async function liveProofsFor(
-  deps: CliDeps,
+  deps: Pick<CliDeps, "fs">,
   root: string,
-  cli: TickCli,
+  cli: Pick<TickCli, "livePanes" | "spawn" | "close">,
 ): Promise<LiveProofs | undefined> {
   if (!(await liveProofsOn(deps.fs, root))) {
     return undefined;

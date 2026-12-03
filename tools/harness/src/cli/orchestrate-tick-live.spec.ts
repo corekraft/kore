@@ -4,7 +4,7 @@ import {
   liveProofsOn,
   type TickCli,
 } from "../orchestrator/index.js";
-import type { CliDeps } from "../runtime/index.js";
+import type { FileSystem } from "../runtime/index.js";
 import { liveProofsFor } from "./orchestrate-tick-live.js";
 import { provenanceOn } from "./outcome-provenance.js";
 
@@ -15,19 +15,19 @@ vi.mock("../orchestrator/index.js", () => ({
 vi.mock("./outcome-provenance.js", () => ({ provenanceOn: vi.fn() }));
 
 const ROOT = "/repo";
-const FS = { name: "fs" };
-const DEPS = { fs: FS } as unknown as CliDeps;
+const FS = {} as FileSystem;
+const DEPS = { fs: FS };
 
 function fakeCli() {
   const livePanes = vi.fn().mockResolvedValue([]);
   const spawn = vi.fn().mockResolvedValue(undefined);
   const close = vi.fn().mockResolvedValue(undefined);
-  return {
-    cli: { livePanes, spawn, close } as unknown as TickCli,
+  const cli: Pick<TickCli, "livePanes" | "spawn" | "close"> = {
     livePanes,
     spawn,
     close,
   };
+  return { cli, livePanes, spawn, close };
 }
 
 describe("liveProofsFor while tick-live-proofs is off", () => {
@@ -50,7 +50,12 @@ describe("liveProofsFor while tick-live-proofs is on", () => {
     expect(LiveProofs).toHaveBeenCalledTimes(1);
     const ports = vi.mocked(LiveProofs).mock.calls[0]?.[0];
     await ports?.panes();
-    await ports?.spawn({} as never);
+    await ports?.spawn({
+      role: "writer",
+      name: "live-proof-8",
+      issue: 8,
+      brief: "",
+    });
     await ports?.close("live-proof-8");
     expect(livePanes).toHaveBeenCalledTimes(1);
     expect(spawn).toHaveBeenCalledTimes(1);
