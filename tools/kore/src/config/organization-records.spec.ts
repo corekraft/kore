@@ -4,6 +4,7 @@ import {
   checkOrganizationRecords,
   organizationRecordErrors,
   suborgNames,
+  suborgRecords,
 } from "./organization-records.js";
 import { suborgInternalZoneErrors } from "./internal-zone.js";
 import { platformClaimErrors } from "./platform-claims.js";
@@ -288,4 +289,37 @@ test("a file in the organizations directory that is not <suborg>.json is refused
     organizations: [],
   });
   expect(readFile).not.toHaveBeenCalled();
+});
+
+test("suborgRecords marks a suborg sandbox only when its record sets spec.sandbox to true", async () => {
+  directory({
+    "api.json": JSON.stringify({
+      ...suborg,
+      spec: { ...suborg.spec, sandbox: true },
+    }),
+    "billing.json": JSON.stringify(suborg),
+  });
+  expect(await suborgRecords(root, environment)).toEqual([
+    {
+      name: "api",
+      file: "infra/environments/local/organizations/api.json",
+      sandbox: true,
+    },
+    {
+      name: "billing",
+      file: "infra/environments/local/organizations/billing.json",
+      sandbox: false,
+    },
+  ]);
+});
+
+test("suborgRecords reads a record that is not JSON as no sandbox, leaving its error to the record check", async () => {
+  directory({ "api.json": "{ not json" });
+  expect(await suborgRecords(root, environment)).toEqual([
+    {
+      name: "api",
+      file: "infra/environments/local/organizations/api.json",
+      sandbox: false,
+    },
+  ]);
 });

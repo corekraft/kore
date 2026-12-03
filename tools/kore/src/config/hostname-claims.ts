@@ -23,6 +23,7 @@ export interface ServiceClaim {
 export interface SuborgRecord {
   name: string;
   file: string;
+  sandbox: boolean;
 }
 
 export interface HostnameClaimInput {
@@ -30,6 +31,7 @@ export interface HostnameClaimInput {
   services: readonly ServiceClaim[];
   suborgs: readonly SuborgRecord[];
   reserved: ReadonlySet<string>;
+  sandboxRule: boolean;
 }
 
 export const reservedHostnamesFile = "infra/catalog/reserved-hostnames.json";
@@ -194,6 +196,23 @@ function entryFormErrors(host: unknown, at: string, domain: string): string[] {
   return [];
 }
 
+function sandboxError(
+  name: string,
+  { at, base, organization }: Pick<Scope, "at" | "base" | "organization">,
+  input: HostnameClaimInput,
+): string | undefined {
+  const rest = under(name, base) ?? "";
+  const own = rest === organization || rest.endsWith(`.${organization}`);
+  const sandbox = input.suborgs.some(
+    (suborg) => suborg.name === organization && suborg.sandbox,
+  );
+  if (!input.sandboxRule || !sandbox || own || rest === "") {
+    return undefined;
+  }
+  const zone = suborgZone(organization, base);
+  return `${at} "${name}" is outside the zone of sandbox suborg ${organization}: a sandbox suborg may not claim outside its own zone ${zone}, so an experiment cannot take a shared name: name a host in ${zone}, for example shop.${zone}`;
+}
+
 function hostnameErrors(
   service: ServiceClaim,
   input: HostnameClaimInput,
@@ -231,16 +250,18 @@ function hostnameErrors(
       }
       return;
     }
-    const zone = zoneError(name, {
-      at,
-      base,
-      organization,
-      organizations,
-      reserved,
-      domain,
-    });
-    if (zone !== undefined) {
-      errors.push(zone);
+    const refusal =
+      sandboxError(name, { at, base, organization }, input) ??
+      zoneError(name, {
+        at,
+        base,
+        organization,
+        organizations,
+        reserved,
+        domain,
+      });
+    if (refusal !== undefined) {
+      errors.push(refusal);
       return;
     }
     if (base !== domain || !isClaim(name, organization, domain)) {
