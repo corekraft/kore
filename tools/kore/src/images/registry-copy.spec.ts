@@ -17,6 +17,7 @@ import {
   destination,
   signatureTag,
   attestationTag,
+  referrersTag,
   attestationTypes,
   verifyIdentity,
   runnerFor,
@@ -25,6 +26,7 @@ import {
   ca,
   client,
   signer,
+  type Reject,
 } from "./registry-copy.fixtures.js";
 
 vi.mock("../config/index.js");
@@ -50,7 +52,7 @@ beforeEach(() => {
   );
 });
 
-test("a candidate is copied by digest with its signature and attestation tags, then its signature and each attestation are verified on the forward", async () => {
+test("a candidate is copied by digest with its legacy and referrers artifact tags, then its signature and each attestation are verified on the forward", async () => {
   const { runner, run } = runnerFor();
 
   const verdict = await copyAndVerifyCandidate(repository, runner, candidate);
@@ -61,6 +63,7 @@ test("a candidate is copied by digest with its signature and attestation tags, t
     `crane copy ${candidate.source}@${digest} ${destination}@${digest}`,
     `crane copy ${candidate.source}:${signatureTag} ${destination}:${signatureTag}`,
     `crane copy ${candidate.source}:${attestationTag} ${destination}:${attestationTag}`,
+    `crane copy ${candidate.source}:${referrersTag} ${destination}:${referrersTag}`,
     `cosign verify ${verifyIdentity.join(" ")} ${destination}@${digest}`,
     ...attestationTypes.map(
       (type) =>
@@ -97,10 +100,10 @@ test("no call resolves a tag: every digest lookup names a digest, and the only t
     .filter(([command, args]) => command === "crane" && args[0] === "copy")
     .flatMap(([, args]) => args.slice(1))
     .filter((reference) => !reference.includes("@"));
-  expect(copied).toHaveLength(4);
+  expect(copied).toHaveLength(6);
   expect(
     copied.every((reference) =>
-      /:sha256-[0-9a-f]{64}\.(sig|att)$/.test(reference),
+      /:sha256-[0-9a-f]{64}(\.sig|\.att)?$/.test(reference),
     ),
   ).toBe(true);
 });
@@ -242,4 +245,93 @@ test("an error that is not a failed command propagates instead of becoming a ver
   await expect(
     copyAndVerifyCandidate(repository, runner, candidate),
   ).rejects.toThrow(TypeError);
+});
+
+function tagCopies(tags: string[], stderr: string): Reject {
+  return (command, args) =>
+    command === "crane" &&
+    args[0] === "copy" &&
+    tags.some((tag) => args[1] === `${candidate.source}:${tag}`)
+      ? stderr
+      : undefined;
+}
+
+test("an image with only its legacy signature and attestation tags is copied and deployable", async () => {
+  const { runner, run } = runnerFor({
+    reject: tagCopies([referrersTag], "MANIFEST_UNKNOWN: manifest unknown"),
+  });
+
+  const verdict = await copyAndVerifyCandidate(repository, runner, candidate);
+
+  expect(verdict).toEqual({ deployable: true, copied: true });
+  expect(calls(run)).toEqual(
+    expect.arrayContaining([
+      `crane copy ${candidate.source}:${signatureTag} ${destination}:${signatureTag}`,
+      `crane copy ${candidate.source}:${attestationTag} ${destination}:${attestationTag}`,
+    ]),
+  );
+});
+
+test("an image with only its referrers artifact tag is copied and deployable", async () => {
+  const { runner } = runnerFor({
+    reject: tagCopies(
+      [signatureTag, attestationTag],
+      "MANIFEST_UNKNOWN: manifest unknown",
+    ),
+  });
+
+  const verdict = await copyAndVerifyCandidate(repository, runner, candidate);
+
+  expect(verdict).toEqual({ deployable: true, copied: true });
+});
+
+test("an image with none of its three artifact tags at the source is a named failure that lists them", async () => {
+  const { runner, run } = runnerFor({
+    reject: tagCopies(
+      [signatureTag, attestationTag, referrersTag],
+      "MANIFEST_UNKNOWN: manifest unknown",
+    ),
+  });
+
+  const verdict = await copyAndVerifyCandidate(repository, runner, candidate);
+
+  expect(verdict).toMatchObject({ deployable: false, copied: true });
+  expect(verdict).toMatchObject({
+    failures: [
+      expect.stringContaining(
+        `none of ${signatureTag}, ${attestationTag}, ${referrersTag}`,
+      ),
+    ],
+  });
+  expect(
+    calls(run).filter((line) => line.startsWith("crane copy")),
+  ).toHaveLength(4);
+});
+
+test("an artifact lookup that fails with something other than not-found is a named failure, and the candidate is not deployable even when verify passes", async () => {
+  const { runner } = runnerFor({
+    reject: (command, args) =>
+      command === "crane" &&
+      args[0] === "copy" &&
+      args[1] === `${candidate.source}:${signatureTag}`
+        ? "UNAUTHORIZED: authentication required"
+        : undefined,
+  });
+
+  const verdict = await copyAndVerifyCandidate(repository, runner, candidate);
+
+  expect(verdict).toMatchObject({ deployable: false, copied: true });
+  expect(verdict).toMatchObject({
+    failures: [expect.stringContaining(`copy ${signatureTag} from`)],
+  });
+});
+
+test("a stale referrers tag already on the target is copied again", async () => {
+  const { runner, run } = runnerFor({ present: true });
+
+  await copyAndVerifyCandidate(repository, runner, candidate);
+
+  expect(calls(run)).toContain(
+    `crane copy ${candidate.source}:${referrersTag} ${destination}:${referrersTag}`,
+  );
 });

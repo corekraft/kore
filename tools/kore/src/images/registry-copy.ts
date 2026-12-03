@@ -116,25 +116,14 @@ async function copyOntoForward(
           return { copied: false, ok: false };
         }
       }
-      const present = held ? await listTags(runner, target, env) : [];
-      let copied = !held;
-      for (const tag of artifactTags(candidate.digest)) {
-        if (present.includes(tag)) {
-          continue;
-        }
-        const done = await attempt(
-          failures,
-          `copy ${tag} from ${candidate.source}`,
-          () =>
-            runner.run(
-              "crane",
-              ["copy", `${candidate.source}:${tag}`, `${target}:${tag}`],
-              { capture: false, env },
-            ),
-        );
-        copied ||= done;
-      }
-      return { copied, ok: true };
+      const copiedArtifacts = await copyArtifacts(
+        runner,
+        candidate,
+        target,
+        env,
+        failures,
+      );
+      return { copied: !held || copiedArtifacts, ok: true };
     },
     forwardAddress,
     { onlyAddress: true },
@@ -206,13 +195,62 @@ async function holdsDigest(
   }
 }
 
-async function listTags(
+type ArtifactCopy = "copied" | "absent" | "failed";
+
+async function copyArtifacts(
   runner: Runner,
+  candidate: CopyCandidate,
   target: string,
   env: NodeJS.ProcessEnv,
-): Promise<string[]> {
-  const { stdout } = await runner.run("crane", ["ls", target], { env });
-  return stdout.split("\n").map((tag) => tag.trim());
+  failures: string[],
+): Promise<boolean> {
+  const tags = artifactTags(candidate.digest);
+  const outcomes: ArtifactCopy[] = [];
+  for (const tag of tags) {
+    outcomes.push(
+      await copyArtifact(
+        runner,
+        { source: candidate.source, target, tag },
+        env,
+        failures,
+      ),
+    );
+  }
+  if (outcomes.every((outcome) => outcome === "absent")) {
+    failures.push(
+      `none of ${tags.join(", ")} exists at ${candidate.source}, so the image has no signature or attestation to verify on the forward`,
+    );
+  }
+  return outcomes.includes("copied");
+}
+
+async function copyArtifact(
+  runner: Runner,
+  tagged: { source: string; target: string; tag: string },
+  env: NodeJS.ProcessEnv,
+  failures: string[],
+): Promise<ArtifactCopy> {
+  try {
+    await runner.run(
+      "crane",
+      [
+        "copy",
+        `${tagged.source}:${tagged.tag}`,
+        `${tagged.target}:${tagged.tag}`,
+      ],
+      { env },
+    );
+    return "copied";
+  } catch (error) {
+    if (!(error instanceof CommandError)) {
+      throw error;
+    }
+    if (unknownManifestPattern.test(error.result.stderr)) {
+      return "absent";
+    }
+    failures.push(`copy ${tagged.tag} from ${tagged.source}: ${error.message}`);
+    return "failed";
+  }
 }
 
 async function attempt(
@@ -234,7 +272,7 @@ async function attempt(
 
 function artifactTags(digest: string): string[] {
   const stem = digest.replace("sha256:", "sha256-");
-  return [`${stem}.sig`, `${stem}.att`];
+  return [`${stem}.sig`, `${stem}.att`, stem];
 }
 
 function messageOf(error: unknown): string {
