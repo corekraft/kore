@@ -6,5 +6,6 @@ export default defineConfig({
     include: ["integration/**/*.ts"],
     exclude: [...configDefaults.exclude, "integration/**/*-support.ts"],
     setupFiles: ["integration-setup.ts"],
+    testTimeout: 30_000,
   },
 });

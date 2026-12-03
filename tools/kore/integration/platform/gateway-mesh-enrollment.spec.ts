@@ -65,7 +65,7 @@ test("agentgateway with the flag on labels the data-plane pod through the Gatewa
   assert.match(output, /gatewayClassName: agentgateway/);
   assert.match(
     output,
-    /infrastructure:\s+(?:#.*\s+)*labels: \{istio\.io\/dataplane-mode: ambient\}\s+parametersRef: \{group: agentgateway\.dev, kind: AgentgatewayParameters, name: kore-gateway-service\}/,
+    /infrastructure:\s+labels: \{istio\.io\/dataplane-mode: ambient\}\s+annotations:\s+prometheus\.io\/scrape: "true"\s+prometheus\.io\/port: "15020"\s+ambient\.istio\.io\/bypass-inbound-capture: "true"\s+parametersRef: \{group: agentgateway\.dev, kind: AgentgatewayParameters, name: kore-gateway-service\}/,
   );
   assert.match(
     output,
@@ -171,7 +171,7 @@ test("with the shared Gateway on, agentgateway still labels the pod and publishe
   assert.match(output, /gatewayClassName: agentgateway/);
   assert.match(
     output,
-    /infrastructure:\s+(?:#.*\s+)*labels: \{istio\.io\/dataplane-mode: ambient\}\s+parametersRef: \{group: agentgateway\.dev, kind: AgentgatewayParameters, name: kore-gateway-service\}/,
+    /infrastructure:\s+labels: \{istio\.io\/dataplane-mode: ambient\}\s+annotations:\s+prometheus\.io\/scrape: "true"\s+prometheus\.io\/port: "15020"\s+ambient\.istio\.io\/bypass-inbound-capture: "true"\s+parametersRef: \{group: agentgateway\.dev, kind: AgentgatewayParameters, name: kore-gateway-service\}/,
   );
   assert.match(
     output,
