@@ -64,6 +64,7 @@ const platformRuleFiles = [
   "/etc/config/alerting_rules.yml",
   "/etc/kore/rules/platform.yaml",
   "/etc/kore/rules/services.yaml",
+  "/etc/kore/rules/agentgateway-data-plane.yaml",
 ];
 
 const platformMount = {
