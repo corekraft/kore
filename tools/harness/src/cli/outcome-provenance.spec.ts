@@ -71,6 +71,31 @@ function overlayWith(features: Record<string, boolean>): Overlay {
   };
 }
 
+function overlayAt(
+  environment: string,
+  kubeContext: string,
+  features: Record<string, boolean>,
+): Overlay {
+  return {
+    environment,
+    path: `infra/environments/${environment}/environment.yaml`,
+    text: JSON.stringify({ name: environment, kubeContext, features }),
+    features,
+  };
+}
+
+function overlaysNamed(overlays: Overlay[]): void {
+  vi.mocked(environments).mockResolvedValue(
+    overlays.map((overlay) => overlay.environment),
+  );
+  vi.mocked(readOverlay).mockImplementation((_fs, _root, environment) => {
+    const overlay = overlays.find((found) => found.environment === environment);
+    return overlay === undefined
+      ? Promise.reject(new FlagError(`no overlay ${environment}`))
+      : Promise.resolve(overlay);
+  });
+}
+
 function fakeHash() {
   const digest = vi.fn(() => DIGEST);
   const update = vi.fn<HashStub["update"]>(() => ({ digest }));
@@ -223,15 +248,81 @@ describe("provenancePorts wiring", () => {
       `sha256:${DIGEST}`,
     );
   });
+});
 
-  it("refuses an environment with no overlay, naming the fix", async () => {
-    const message = 'No environment "nope" has an overlay';
-    vi.mocked(readOverlay).mockRejectedValueOnce(new FlagError(message));
+describe("provenancePorts wiring by environment name", () => {
+  it("reads the vps overlay for kore-vps, the kubeContext it names, and returns its flag state and digest", async () => {
+    overlaysNamed([
+      overlayAt("local", "k3d-kore-local", { flag: false }),
+      overlayAt("vps", "kore-vps", { flag: true, zeta: false }),
+    ]);
+    const { hash, update } = fakeHash();
+    hashes.create.mockReturnValueOnce(hash);
+    const ports = provenancePorts(FS, fakeRunner({}), ROOT);
+    expect(await ports.wiring("flag", "kore-vps")).toBe("wired");
+    expect(readOverlay).toHaveBeenCalledWith(FS, ROOT, "vps");
+    expect(update).toHaveBeenCalledWith("flag=true\nzeta=false\n", "utf8");
+    expect(wiringValue).toHaveBeenCalledWith("flag", true, `sha256:${DIGEST}`);
+  });
+
+  it.each(["vps", "local"])(
+    "reads the %s overlay by its own name, as before, and touches no other",
+    async (environment) => {
+      overlaysNamed([
+        overlayAt("local", "k3d-kore-local", { flag: false }),
+        overlayAt("vps", "kore-vps", { flag: true }),
+      ]);
+      await provenancePorts(FS, fakeRunner({}), ROOT).wiring(
+        "flag",
+        environment,
+      );
+      expect(readOverlay).toHaveBeenCalledTimes(1);
+      expect(readOverlay).toHaveBeenCalledWith(FS, ROOT, environment);
+    },
+  );
+
+  it("prefers an overlay directory named like the environment over another overlay's kubeContext", async () => {
+    overlaysNamed([
+      overlayAt("local", "vps", { flag: false }),
+      overlayAt("vps", "kore-vps", { flag: true }),
+    ]);
+    await provenancePorts(FS, fakeRunner({}), ROOT).wiring("flag", "vps");
+    expect(readOverlay).toHaveBeenCalledTimes(1);
+    expect(wiringValue).toHaveBeenCalledWith("flag", true, `sha256:${DIGEST}`);
+  });
+});
+
+describe("provenancePorts wiring refuses an environment name it cannot map", () => {
+  it("refuses an environment name that is no overlay and no kubeContext, listing what exists and naming the fix", async () => {
+    overlaysNamed([
+      overlayAt("local", "k3d-kore-local", { flag: false }),
+      overlayAt("vps", "kore-vps", { flag: true }),
+    ]);
     const refusal = provenancePorts(FS, fakeRunner({}), ROOT).wiring(
       "flag",
       "nope",
     );
     await expect(refusal).rejects.toThrow(IdeaError);
-    await expect(refusal).rejects.toThrow(new IdeaError(message));
+    await expect(refusal).rejects.toThrow(
+      /No overlay is named "nope".*kubeContext "nope".*local \(kubeContext k3d-kore-local\), vps \(kubeContext kore-vps\).*Record the proof under one of those names/,
+    );
+    expect(wiringValue).not.toHaveBeenCalled();
+  });
+
+  it("refuses an environment name that two overlays share as kubeContext, and names both overlays and the fix", async () => {
+    overlaysNamed([
+      overlayAt("local", "k3d-kore-local", { flag: false }),
+      overlayAt("vps", "kore-vps", { flag: true }),
+      overlayAt("vps-copy", "kore-vps", { flag: false }),
+    ]);
+    const refusal = provenancePorts(FS, fakeRunner({}), ROOT).wiring(
+      "flag",
+      "kore-vps",
+    );
+    await expect(refusal).rejects.toThrow(IdeaError);
+    await expect(refusal).rejects.toThrow(
+      /vps, vps-copy all set kubeContext "kore-vps".*Give each overlay its own kubeContext/,
+    );
+    expect(wiringValue).not.toHaveBeenCalled();
   });
 });

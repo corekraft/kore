@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { environments, FlagError, readOverlay } from "../flag/index.js";
+import {
+  environments,
+  FlagError,
+  readOverlay,
+  type Overlay,
+} from "../flag/index.js";
 import { IdeaError } from "../idea/index.js";
 import {
   PROVENANCE_FLAG,
@@ -70,6 +75,57 @@ async function commitOf(runner: Runner, root: string): Promise<string> {
   return commit;
 }
 
+function kubeContextOf(overlay: Overlay): string | undefined {
+  const manifest: unknown = JSON.parse(overlay.text);
+  if (
+    typeof manifest === "object" &&
+    manifest !== null &&
+    "kubeContext" in manifest &&
+    typeof manifest.kubeContext === "string"
+  ) {
+    return manifest.kubeContext;
+  }
+  return undefined;
+}
+
+function describeOverlays(overlays: Overlay[]): string {
+  return overlays
+    .map(
+      (overlay) =>
+        `${overlay.environment} (kubeContext ${kubeContextOf(overlay) ?? "none"})`,
+    )
+    .join(", ");
+}
+
+async function overlayNamed(
+  fs: FileSystem,
+  root: string,
+  environment: string,
+): Promise<Overlay> {
+  const names = await environments(fs, root);
+  if (names.includes(environment)) {
+    return readOverlay(fs, root, environment);
+  }
+  const overlays = await Promise.all(
+    names.map((name) => readOverlay(fs, root, name)),
+  );
+  const matches = overlays.filter(
+    (overlay) => kubeContextOf(overlay) === environment,
+  );
+  const [only, ...rest] = matches;
+  if (only !== undefined && rest.length === 0) {
+    return only;
+  }
+  if (matches.length === 0) {
+    throw new FlagError(
+      `No overlay is named "${environment}", and no overlay sets kubeContext "${environment}". Overlays: ${describeOverlays(overlays) || "none"}. Record the proof under one of those names, or set the matching overlay's kubeContext to "${environment}" in its environment.yaml, then rerun.`,
+    );
+  }
+  throw new FlagError(
+    `${matches.map((overlay) => overlay.environment).join(", ")} all set kubeContext "${environment}", so the proof cannot tell which environment it ran on. Give each overlay its own kubeContext in its environment.yaml, then rerun.`,
+  );
+}
+
 function featuresDigest(features: Record<string, boolean>): string {
   const text = Object.keys(features)
     .sort()
@@ -88,7 +144,7 @@ export function provenancePorts(
     build: () => commitOf(runner, root),
     wiring: (flag, environment) =>
       overlayOr(async () => {
-        const overlay = await readOverlay(fs, root, environment);
+        const overlay = await overlayNamed(fs, root, environment);
         return wiringValue(
           flag,
           overlay.features[flag] === true,
