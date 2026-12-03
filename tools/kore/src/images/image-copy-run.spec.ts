@@ -202,7 +202,9 @@ test("a cosign failure that is not a signature or identity answer is rethrown, n
   );
 
   await expect(copyAndVerify(sessionFor(runner), artifacts)).rejects.toThrow(
-    `auth frontend: cosign could not verify 127.0.0.1:30500/corekraft/auth/frontend@${a} for signer-a: Error: x509: certificate signed by unknown authority`,
+    new Error(
+      `auth frontend: cosign could not verify 127.0.0.1:30500/corekraft/auth/frontend@${a} for signer-a: Error: x509: certificate signed by unknown authority. To fix: check the registry forward, CA or Sigstore access that the message above names, then rerun the copy.`,
+    ),
   );
   expect(
     calls.some(

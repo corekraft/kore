@@ -208,7 +208,9 @@ test("a git failure reading a commit's release file, other than an absent file, 
   });
 
   await expect(releaseArtifacts(runner, repository, "main")).rejects.toThrow(
-    `c1:${path}: git could not read the release file: fatal: loose object 3f2a is corrupt`,
+    new Error(
+      `c1:${path}: git could not read the release file: fatal: loose object 3f2a is corrupt. To fix: repair or refetch the checkout, then rerun the copy.`,
+    ),
   );
 });
 
@@ -224,7 +226,7 @@ test("a historical release file that is not strict JSON is refused, naming the c
   );
 });
 
-test("a branch the checkout cannot read is named, with git's reason", async () => {
+test("a branch the checkout cannot read is named, with git's reason and the fix", async () => {
   files({
     "infra/environments/vps/services/auth.release.json": '{"name":"auth"}',
   });
@@ -236,6 +238,8 @@ test("a branch the checkout cannot read is named, with git's reason", async () =
       "main",
     ),
   ).rejects.toThrow(
-    "the revert targets read the history of main, which this checkout cannot read: fatal: ambiguous argument 'main'",
+    new Error(
+      "the revert targets read the history of main, which this checkout cannot read: fatal: ambiguous argument 'main'. To fix: fetch or create the local main branch, then rerun the copy.",
+    ),
   );
 });

@@ -68,7 +68,7 @@ async function historyOf(
   } catch (error) {
     if (error instanceof CommandError) {
       throw new Error(
-        `the revert targets read the history of ${ref}, which this checkout cannot read: ${error.result.stderr.trim()}`,
+        `the revert targets read the history of ${ref}, which this checkout cannot read: ${error.result.stderr.trim()}. To fix: fetch or create the local ${ref} branch, then rerun the copy.`,
       );
     }
     throw error;
@@ -89,7 +89,7 @@ async function historyOf(
           continue;
         }
         throw new Error(
-          `${sha}:${path}: git could not read the release file: ${error.result.stderr.trim()}`,
+          `${sha}:${path}: git could not read the release file: ${error.result.stderr.trim()}. To fix: repair or refetch the checkout, then rerun the copy.`,
         );
       }
       throw error;

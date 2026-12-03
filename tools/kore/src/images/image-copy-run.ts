@@ -152,7 +152,7 @@ async function verifiedBy(
       }
       if (!otherSigner.test(error.result.stderr)) {
         throw new Error(
-          `${origin}: cosign could not verify ${reference} for ${signer}: ${error.result.stderr.trim()}`,
+          `${origin}: cosign could not verify ${reference} for ${signer}: ${error.result.stderr.trim()}. To fix: check the registry forward, CA or Sigstore access that the message above names, then rerun the copy.`,
         );
       }
     }
