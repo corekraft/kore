@@ -14,6 +14,8 @@ export const configMapName = "kore-platform-alert-rules";
 export const fileKey = "platform-alerts.yaml";
 export const externalDnsFlag = "external-dns";
 export const certificateFlag = "acme-dns01";
+export const listenerSetsFlag = "service-listener-sets";
+export const expiryRuleTitle = "CertificateExpiresWithin21Days";
 
 export interface Evaluator {
   type: "lt" | "gt";
@@ -81,6 +83,12 @@ export async function renderWithBothFlags(): Promise<string> {
       features: { [externalDnsFlag]: true, [certificateFlag]: true },
     }),
   );
+}
+
+export async function renderWithFlags(
+  features: Record<string, boolean>,
+): Promise<string> {
+  return render(await chartDir(), JSON.stringify({ features }));
 }
 
 export function alertDocument(rendered: string): string | undefined {

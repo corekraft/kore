@@ -11,6 +11,11 @@
 {{- $alerts = append $alerts (dict "uid" "kore-platform-certificate-near-expiry" "name" "CertificateNearExpiry" "severity" "warning" "for" "1h" "type" "lt" "params" (list 1209600) "expr" `certmanager_certificate_expiration_timestamp_seconds - time()` "summary" "A certificate expires within 14 days") }}
 {{- $groups = append $groups (dict "name" "kore.platform.certificates" "alerts" $alerts) }}
 {{- end }}
+{{- if index $features "service-listener-sets" }}
+{{- $alerts := list }}
+{{- $alerts = append $alerts (dict "uid" "kore-platform-certificate-expiry-21d" "name" "CertificateExpiresWithin21Days" "severity" "warning" "for" "1h" "type" "lt" "params" (list 1814401) "expr" `certmanager_certificate_expiration_timestamp_seconds - time()` "summary" "A certificate expires within 21 days") }}
+{{- $groups = append $groups (dict "name" "kore.platform.certificate-expiry" "alerts" $alerts) }}
+{{- end }}
 {{- $grafanaGroups := list }}
 {{- range $groups }}
 {{- $rules := list }}

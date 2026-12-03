@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
   allRules,
+  expiryRuleTitle,
+  listenerSetsFlag,
   renderWithBothFlags,
+  renderWithFlags,
   runPromtool,
 } from "./platform-alert-rules-support.js";
 
@@ -11,6 +14,14 @@ const ruleByTitle = async (title: string) => {
     (r) => r.title === title,
   );
   assert.ok(rule, `${title} is rendered`);
+  return rule;
+};
+
+const expiryRule = async () => {
+  const rule = allRules(
+    await renderWithFlags({ [listenerSetsFlag]: true }),
+  ).find((r) => r.title === expiryRuleTitle);
+  assert.ok(rule, `${expiryRuleTitle} is rendered`);
   return rule;
 };
 
@@ -151,6 +162,56 @@ test("the near-expiry rule fires for a certificate under fourteen days left, and
           {
             eval_time: "70m",
             alertname: "CertificateNearExpiry",
+            exp_alerts: [],
+          },
+        ],
+      },
+    ],
+  );
+});
+
+test("the 21-day expiry rule fires at twenty-one days or less left, and stays quiet with twenty-two days left", async () => {
+  const rule = await expiryRule();
+  const notAfter =
+    'certmanager_certificate_expiration_timestamp_seconds{name="shop-tls",namespace="platform"}';
+  await runPromtool(
+    [rule],
+    [
+      {
+        interval: "1m",
+        name: "a certificate with exactly twenty-one days left fires after an hour",
+        input_series: [{ series: notAfter, values: "1814400+0x130" }],
+        alert_rule_test: [
+          {
+            eval_time: "30m",
+            alertname: expiryRuleTitle,
+            exp_alerts: [],
+          },
+          {
+            eval_time: "70m",
+            alertname: expiryRuleTitle,
+            exp_alerts: [
+              {
+                exp_labels: {
+                  name: "shop-tls",
+                  namespace: "platform",
+                  severity: "warning",
+                  enforcement: "notify-only",
+                },
+                exp_annotations: rule.annotations,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        interval: "1m",
+        name: "a certificate with twenty-two days left stays quiet",
+        input_series: [{ series: notAfter, values: "1900800+0x130" }],
+        alert_rule_test: [
+          {
+            eval_time: "70m",
+            alertname: expiryRuleTitle,
             exp_alerts: [],
           },
         ],
