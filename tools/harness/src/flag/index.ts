@@ -1,5 +1,10 @@
 export { FlagError, environments, readOverlay, withFlagOn } from "./overlay.js";
 export type { Overlay } from "./overlay.js";
+export {
+  CLEARANCE_FLAG,
+  LOCAL_ENVIRONMENT,
+  clearanceAccepted,
+} from "./clearance.js";
 export { parseManifest } from "./manifest.js";
 export {
   FLAG_MANIFEST,
@@ -17,6 +22,7 @@ export { recordAppFlagWindow } from "./app-window-writer.js";
 export type { AppWindowInput } from "./app-window-writer.js";
 export {
   activationProof,
+  clearanceProof,
   datedProofs,
   findProof,
   isWaiverRefusal,

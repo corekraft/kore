@@ -5,15 +5,56 @@ import { noOutcomeMessage } from "./flag-activate-messages.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import {
   FlagError,
+  LOCAL_ENVIRONMENT,
   activationProof,
   assertMayTurnOn,
+  clearanceAccepted,
+  clearanceProof,
   flagRequires,
   isWaiverRefusal,
   readOverlay,
   withFlagOn,
 } from "../flag/index.js";
-import type { Proof } from "../flag/index.js";
+import type { ActivationProof, Proof, ProofSource } from "../flag/index.js";
 import { guarded, releaseLock, root, text } from "./flag-command-helpers.js";
+
+async function activationFor(
+  context: CommandContext,
+  base: string,
+  flag: string,
+  environment: string,
+  production: boolean | undefined,
+): Promise<ActivationProof> {
+  const { deps } = context;
+  const found = await activationProof(
+    new IdeaRepository(deps.fs, deps.clock, base),
+    flag,
+    environment,
+    await releaseLock(context, base),
+    production,
+  );
+  if (found.proof !== undefined) {
+    return found;
+  }
+  const cleared = await clearanceProof(
+    new IdeaRepository(deps.fs, deps.clock, base),
+    flag,
+    environment,
+    () => clearanceAccepted(deps.fs, base),
+  );
+  return { proof: cleared, refused: found.refused };
+}
+
+async function clearanceOn(
+  { deps }: CommandContext,
+  base: string,
+  environment: string,
+): Promise<boolean> {
+  return (
+    environment !== LOCAL_ENVIRONMENT &&
+    (await clearanceAccepted(deps.fs, base))
+  );
+}
 
 async function recordActivation(
   ledger: Ledger,
@@ -52,6 +93,13 @@ function activationTarget(context: CommandContext) {
   return { flag, environment };
 }
 
+const BASIS: Record<ProofSource, string> = {
+  "live-run": "",
+  "owner-waiver": " under an owner waiver, not a live run",
+  "release-gate-clearance":
+    " under a release-gate clearance of local proof, not a live run",
+};
+
 function activationReport(
   flag: string,
   environment: string,
@@ -67,11 +115,7 @@ function activationReport(
     (reason) =>
       `warning: a live run of ${flag} in ${environment} was refused, ${reason}\n`,
   );
-  const waiver =
-    proof.source === "owner-waiver"
-      ? " under an owner waiver, not a live run"
-      : "";
-  return `${warnings.join("")}Flag ${flag} is on in ${environment}${waiver}; proof: ${proof.path}\n`;
+  return `${warnings.join("")}Flag ${flag} is on in ${environment}${BASIS[proof.source]}; proof: ${proof.path}\n`;
 }
 
 async function activateFlag(context: CommandContext): Promise<number> {
@@ -80,22 +124,30 @@ async function activateFlag(context: CommandContext): Promise<number> {
   const base = await root(context);
   const overlay = await readOverlay(deps.fs, base, environment);
   assertMayTurnOn(overlay, flag, await flagRequires(deps.fs, base, flag));
-  const { proof, refused } = await activationProof(
-    new IdeaRepository(deps.fs, deps.clock, base),
+  const { proof, refused } = await activationFor(
+    context,
+    base,
     flag,
     environment,
-    await releaseLock(context, base),
     overlay.production,
   );
   if (proof === undefined && refused.length > 0) {
+    const clearance = await clearanceOn(context, base, environment);
     throw new FlagError(
       refused.every(isWaiverRefusal)
-        ? `${refused.join("; ")}. ${noOutcomeMessage(flag, environment, overlay)}`
-        : `No live run of ${flag} in ${environment} counts, so ${overlay.path} is unchanged: ${refused.join("; ")}. Re-prove it live on charts equal to the release chart lock, then record a new verification outcome with --lock and --charts.`,
+        ? `${refused.join("; ")}. ${noOutcomeMessage(flag, environment, overlay, clearance)}`
+        : `No live run of ${flag} in ${environment} counts, so ${overlay.path} is unchanged: ${refused.join("; ")}. Re-prove it live on charts equal to the release chart lock, then record a new verification outcome with --lock and --charts.${clearance ? " A release-gate clearance of local proof counts too (ADR 0188)." : ""}`,
     );
   }
   if (proof === undefined) {
-    throw new FlagError(noOutcomeMessage(flag, environment, overlay));
+    throw new FlagError(
+      noOutcomeMessage(
+        flag,
+        environment,
+        overlay,
+        await clearanceOn(context, base, environment),
+      ),
+    );
   }
   const opened = await openLedger(context);
   if ("error" in opened) {
@@ -126,7 +178,7 @@ async function activateFlag(context: CommandContext): Promise<number> {
 
 const activateHelp: CommandHelp = {
   purpose:
-    "Turns a feature flag on in an environment overlay (infra/environments/<environment>/environment.yaml) and records a flag.activated ledger event. It turns the flag on only when a confirmed verification outcome for that flag and environment is recorded, from a live run or an owner waiver; without one it changes nothing. In an environment the overlay marks production (ADR 0147) an owner waiver is not accepted: only a live run turns the flag on there.",
+    "Turns a feature flag on in an environment overlay (infra/environments/<environment>/environment.yaml) and records a flag.activated ledger event. It turns the flag on only when a confirmed verification outcome for that flag and environment is recorded, from a live run or an owner waiver; without one it changes nothing. When the local overlay turns flag-activate-accepts-clearance on, a non-local environment also takes a recorded release-gate clearance of local proof for the flag, in place of its own live run (ADR 0188). In an environment the overlay marks production (ADR 0147) an owner waiver is not accepted: a live run turns the flag on there, or a clearance when the clearance flag is on (ADR 0188).",
   when: "After a live run of the flag in the environment has been recorded with harness outcome record, to turn the flag on in that environment.",
   whenNot:
     "To see which flags that are on lack proof: use flag audit. To record a live run or a waiver: use outcome record, then return here. Do not edit the overlay by hand to turn a flag on: a flag the overlay does not declare is refused; declare it as false first.",

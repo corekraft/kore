@@ -41,3 +41,22 @@ describe("noOutcomeMessage in a local environment", () => {
     expect(message).toContain("--source owner-waiver --evidence <comment url>");
   });
 });
+
+describe("noOutcomeMessage when the clearance flag is on (ADR 0188)", () => {
+  const overlay = {
+    path: "infra/environments/managed-example/environment.yaml",
+  };
+  const clearance = `harness outcome record --idea <number> --kind verification --source release-gate-clearance --result confirmed --flag ${FLAG} --environment local --evidence <run> --summary <text>`;
+
+  it("names the clearance of local proof and the command that records it", () => {
+    expect(noOutcomeMessage(FLAG, "managed-example", overlay, true)).toContain(
+      `A release-gate clearance of local proof counts too: once local proof of ${FLAG} is recorded, run \`${clearance}\`.`,
+    );
+  });
+
+  it("is unchanged while the clearance flag is off", () => {
+    expect(noOutcomeMessage(FLAG, "managed-example", overlay, false)).toBe(
+      noOutcomeMessage(FLAG, "managed-example", overlay),
+    );
+  });
+});

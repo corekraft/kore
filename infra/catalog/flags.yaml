@@ -426,6 +426,11 @@
       { "name": "poll-schedule", "kind": "harness", "applies": ["local"] },
       { "name": "hook-server", "kind": "harness", "applies": ["local"] },
       { "name": "review-at-open", "kind": "harness", "applies": ["local"] },
-      { "name": "review-delta", "kind": "harness", "applies": ["local"] }
+      { "name": "review-delta", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "flag-activate-accepts-clearance",
+        "kind": "harness",
+        "applies": ["local"]
+      }
     ]
 }

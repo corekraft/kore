@@ -1,7 +1,8 @@
 import { IdeaRepository } from "../idea/index.js";
 import type { Clock, FileSystem } from "../runtime/index.js";
 import { UNRECORDED_WINDOWS, type ProofSources } from "./app-windows.js";
-import { findProof } from "./proof.js";
+import { clearanceAccepted } from "./clearance.js";
+import { clearanceProof, findProof } from "./proof.js";
 import { environments, readOverlay, type Overlay } from "./overlay.js";
 
 export interface UnprovenFlag {
@@ -48,13 +49,17 @@ export async function proofAudit(
       if (!on) {
         continue;
       }
-      const proof = await findProof(
-        repo,
-        flag,
-        overlay.environment,
-        sources,
-        overlay.production,
-      );
+      const proof =
+        (await findProof(
+          repo,
+          flag,
+          overlay.environment,
+          sources,
+          overlay.production,
+        )) ??
+        (await clearanceProof(repo, flag, overlay.environment, () =>
+          clearanceAccepted(fs, base),
+        ));
       if (proof === undefined) {
         audit.unproven.push({
           flag,
