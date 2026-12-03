@@ -6,6 +6,7 @@ import {
   readSplit,
   splitStateFile,
 } from "./feedback-split.js";
+import { commentFailure } from "./feedback-comments.js";
 import { readTokens, tokenStateFile } from "./feedback-tokens.js";
 import type { HookResult } from "./io.js";
 import { recordEvent } from "./ledger-event.js";
@@ -158,6 +159,24 @@ async function stopFor(
   return OK;
 }
 
+async function commentCheck(
+  call: Call,
+  deps: FeedbackDeps,
+): Promise<HookResult> {
+  const filePath = call.tool_input?.file_path;
+  if (typeof filePath !== "string") {
+    return OK;
+  }
+  const relative = relativeTo(filePath, deps.root);
+  const command = `mise run lint:comments ${relative}`;
+  const comments = await deps.run("mise", ["run", "lint:comments", relative]);
+  if (comments.status === 0) {
+    return OK;
+  }
+  const details = bound(comments.output, command);
+  return fail(commentFailure(filePath, command, comments.output, details));
+}
+
 export async function postEdit(
   payload: unknown,
   deps: FeedbackDeps,
@@ -165,6 +184,10 @@ export async function postEdit(
   const call = asCall(payload);
   if (!isEdit(call)) {
     return OK;
+  }
+  const comments = await commentCheck(call, deps);
+  if (comments.code !== undefined) {
+    return comments;
   }
   const kore = await postEditFor(
     call,
