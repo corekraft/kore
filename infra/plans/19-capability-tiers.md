@@ -1,7 +1,7 @@
 ---
 status: active
 summary: Accepted 2026-12-01. Work the open backlog in tiers ranked from docs/domains/ranking.yaml (value times two when urgent), labelled tier:0 to tier:4 on GitHub, then the backlog tiers tier:5 to tier:10 added 2026-12-02; every other open ticket is paused, and plan 18's lanes are on hold until the tiers clear.
-last-verified: 2026-12-02
+last-verified: 2026-12-03
 ---
 
 # Capability Tiers Plan
@@ -134,62 +134,66 @@ Edges not followed, which go the owner-item route:
 6. #2611 (wave 0): Record the owner's answer (option A) in ADR 0155, then close #2610, #1652 and #2220 as its duplicates and re-point #1652's blocked-by edge on #2534 to #2611
 7. #2756 (wave 0): Build the owner's answer (option 1, measure input and output tokens) in the reserved matcher
 8. #2780 (wave 0): Owner steps gating #2676 guard tickets; both guardrail requests approved on #2913 (2026-12-02)
-9. #2916 (wave 1): Remove the `role-read-only` row once #2780's enforce step lands
+9. #2916 (wave 1): Remove the `role-read-only` row once #2780's enforce step lands (done: PR #3181 merged 2026-12-03)
 
 - Owner items, to the researcher and challenger: #2771, #2913
 - Specs and concepts, closed by the building agent: #1479, #1480, #1484, #1485, #1486
 
 ### Tier 1 queue
 
-1. #1493 (wave 0): The flag audit reports every true vps flag with no live-run outcome, and a guardrail request asks to enforce it
-2. #1565 (wave 0): Platform workflow: build, evaluate, sign and attest an app's images
-3. #1634 (wave 0): Create each suborg's internal wildcard ListenerSet and certificate from the Organization composition
-4. #1661 (wave 0): Copy every image a record names into the vps registry from the controller
-5. #1841 (wave 0): feat(templates): keep the golden-path BFF session in a shared store so the signed-in BFF scales
-6. #1989 (wave 0): Release proof records the build it ran on
-7. #2022 (wave 0): flag activate accepts a release gate clearance
-8. #2493 (wave 0): decision: accept ADR 0169 and say where an app's flag state lives
-9. #2494 (wave 0): Capability request: the golden-path workload mounts its service's app flag state at /etc/kore/flags
-10. #2498 (wave 0): decision: accept ADR 0172 so the app release capabilities are decided
-11. #2502 (wave 0): Capability request: copy a candidate digest with its signatures into the vps registry and verify it there
-12. #2505 (wave 0): decision: accept ADR 0171 and say where the shadow migration's copy of the data comes from
-13. #2543 (wave 0): decision: how platform alerts reach the one contact point (ADR 0182 and the Prometheus rule file)
-14. #2544 (wave 0): decision: raise a notify-only alert from an event that is not a metric series, on the one path
-15. #2551 (wave 0): decision: accept ADRs 0133, 0134, 0136, 0159 and 0160, so Name serving's shared Gateway, listeners and claims are decided
-16. #2553 (wave 0): Capability request: the default-host certificate split out of the workload chart's ingress.yaml, owned by Names and certificates
-17. #2559 (wave 0): decision: accept ADRs 0148 and 0149 so the flag manifest and flag retirement are decided
-18. #2560 (wave 0): decision: accept ADR 0174 so the activation window's evidence rules are decided
-19. #2705 (wave 0): Name serving: render each service's route and ListenerSet listeners from its record (for #1636)
-20. #2706 (wave 0): Names and certificates: an HTTP-01 certificate for each claimed external name (for #1636)
-21. #2709 (wave 0): Alert on a certificate within 21 days of expiry on the notify-only path: the signals-alerts part of #1646
-22. #2712 (wave 0): Sandbox suborg: the sandbox attribute on the Organization API and its teardown (#1673)
-23. #2713 (wave 0): Sandbox suborg: confine its claims to its own zone in kore validate (#1673)
-24. #2714 (wave 0): Sandbox suborg: its internal certificate comes from the in-cluster CA (#1673)
-25. #2723 (wave 0): Deliver a preview app release into its suborg preview namespace, then remove it
-26. #2724 (wave 0): Add the suborg preview namespace with its guardrails, refusal on quota, and teardown
-27. #2737 (wave 0): split the alert thresholds into a Signals-owned values file
-28. #2879 (wave 0): Capability request: the platform workflow passes --plaintext-scan to kore eval when its flag is on
-29. #1568 (wave 1): Trust list accepts exact SHA subjects and the image policy verifies attestations, behind a flag
-30. #1588 (wave 1): Revise AGENTS.md, ADR 0120, ADR 0109 and ADR 0143 for the owner's delivery decisions
-31. #1673 (wave 1): Let a suborg be a sandbox: claims confined to its own zone and an internal certificate from the in-cluster CA
-32. #2495 (wave 1): Capability request: the delivery ApplicationSet passes each service's app flag state to its workload
-33. #2506 (wave 1): Capability request: the golden-path workload runs a shadow migration hook before the migration hook
-34. #1571 (wave 2): Per-app flag state and the mounted flags ConfigMap
-35. #1575 (wave 2): Delivery pass: discover, verify and copy a candidate, then open the bump PR
-36. #1524 (wave 3): Turn an app flag on from an activation window, by a git change
-37. #1554 (wave 3): Deliver services from the per-environment records into their suborg namespaces
-38. #1572 (wave 3): Kotlin BFF template reads flags from the mounted file
-39. #1576 (wave 3): Delivery pass: bump checklist and merge through the judge
-40. #1586 (wave 3): Shadow migration before the real migration
-41. #1530 (wave 4): Tell the owner when an activation window fails or is inconclusive
-42. #1557 (wave 4): Make record deletion and suborg removal safe
-43. #1573 (wave 4): Static frontend template reads flags through its BFF
-44. #1577 (wave 4): Delivery pass: watch the Application, revert an unhealthy bump and keep the rejected list
-45. #1583 (wave 4): Let an app declare its egress and have the platform enforce it
-46. #1587 (wave 4): Break-glass bypass of the shadow migration, recorded and owner-visible
-47. #1636 (wave 4): Render each service's route, and the listener and certificate of its claimed external names, from its record
-48. #1578 (wave 5): Per-app queue and flag state PRs, with a flag off and a revert going first
-49. #1579 (wave 5): Contract release gate: last-used release, soak and backup precondition
+Lifted on 2026-12-03 under the Step 0 lift rule: #1586 (tier 1) is blocked by #1657, and #1657 by #2534 (tier 2), so both move up to tier 1. Items 1 and 2 start the queue.
+
+1. #2534 (wave 0): Backup trial contract: the backup records, the restorable rule's interface and the stubs the implementations build on (lifted from tier 2; its only blocker, #2611, is closed)
+2. #1657 (wave 1): Clone a database from the live primary into a scratch database, never stored (lifted from tier 2; joins the queue once #2534 closes)
+3. #1493 (wave 0): The flag audit reports every true vps flag with no live-run outcome, and a guardrail request asks to enforce it
+4. #1565 (wave 0): Platform workflow: build, evaluate, sign and attest an app's images
+5. #1634 (wave 0): Create each suborg's internal wildcard ListenerSet and certificate from the Organization composition
+6. #1661 (wave 0): Copy every image a record names into the vps registry from the controller
+7. #1841 (wave 0): feat(templates): keep the golden-path BFF session in a shared store so the signed-in BFF scales
+8. #1989 (wave 0): Release proof records the build it ran on
+9. #2022 (wave 0): flag activate accepts a release gate clearance
+10. #2493 (wave 0): decision: accept ADR 0169 and say where an app's flag state lives
+11. #2494 (wave 0): Capability request: the golden-path workload mounts its service's app flag state at /etc/kore/flags
+12. #2498 (wave 0): decision: accept ADR 0172 so the app release capabilities are decided
+13. #2502 (wave 0): Capability request: copy a candidate digest with its signatures into the vps registry and verify it there
+14. #2505 (wave 0): decision: accept ADR 0171 and say where the shadow migration's copy of the data comes from
+15. #2543 (wave 0): decision: how platform alerts reach the one contact point (ADR 0182 and the Prometheus rule file)
+16. #2544 (wave 0): decision: raise a notify-only alert from an event that is not a metric series, on the one path
+17. #2551 (wave 0): decision: accept ADRs 0133, 0134, 0136, 0159 and 0160, so Name serving's shared Gateway, listeners and claims are decided
+18. #2553 (wave 0): Capability request: the default-host certificate split out of the workload chart's ingress.yaml, owned by Names and certificates
+19. #2559 (wave 0): decision: accept ADRs 0148 and 0149 so the flag manifest and flag retirement are decided
+20. #2560 (wave 0): decision: accept ADR 0174 so the activation window's evidence rules are decided
+21. #2705 (wave 0): Name serving: render each service's route and ListenerSet listeners from its record (for #1636)
+22. #2706 (wave 0): Names and certificates: an HTTP-01 certificate for each claimed external name (for #1636)
+23. #2709 (wave 0): Alert on a certificate within 21 days of expiry on the notify-only path: the signals-alerts part of #1646
+24. #2712 (wave 0): Sandbox suborg: the sandbox attribute on the Organization API and its teardown (#1673)
+25. #2713 (wave 0): Sandbox suborg: confine its claims to its own zone in kore validate (#1673)
+26. #2714 (wave 0): Sandbox suborg: its internal certificate comes from the in-cluster CA (#1673)
+27. #2723 (wave 0): Deliver a preview app release into its suborg preview namespace, then remove it
+28. #2724 (wave 0): Add the suborg preview namespace with its guardrails, refusal on quota, and teardown
+29. #2737 (wave 0): split the alert thresholds into a Signals-owned values file
+30. #2879 (wave 0): Capability request: the platform workflow passes --plaintext-scan to kore eval when its flag is on
+31. #1568 (wave 1): Trust list accepts exact SHA subjects and the image policy verifies attestations, behind a flag
+32. #1588 (wave 1): Revise AGENTS.md, ADR 0120, ADR 0109 and ADR 0143 for the owner's delivery decisions
+33. #1673 (wave 1): Let a suborg be a sandbox: claims confined to its own zone and an internal certificate from the in-cluster CA
+34. #2495 (wave 1): Capability request: the delivery ApplicationSet passes each service's app flag state to its workload
+35. #2506 (wave 1): Capability request: the golden-path workload runs a shadow migration hook before the migration hook
+36. #1571 (wave 2): Per-app flag state and the mounted flags ConfigMap
+37. #1575 (wave 2): Delivery pass: discover, verify and copy a candidate, then open the bump PR
+38. #1524 (wave 3): Turn an app flag on from an activation window, by a git change
+39. #1554 (wave 3): Deliver services from the per-environment records into their suborg namespaces
+40. #1572 (wave 3): Kotlin BFF template reads flags from the mounted file
+41. #1576 (wave 3): Delivery pass: bump checklist and merge through the judge
+42. #1586 (wave 3): Shadow migration before the real migration
+43. #1530 (wave 4): Tell the owner when an activation window fails or is inconclusive
+44. #1557 (wave 4): Make record deletion and suborg removal safe
+45. #1573 (wave 4): Static frontend template reads flags through its BFF
+46. #1577 (wave 4): Delivery pass: watch the Application, revert an unhealthy bump and keep the rejected list
+47. #1583 (wave 4): Let an app declare its egress and have the platform enforce it
+48. #1587 (wave 4): Break-glass bypass of the shadow migration, recorded and owner-visible
+49. #1636 (wave 4): Render each service's route, and the listener and certificate of its claimed external names, from its record
+50. #1578 (wave 5): Per-app queue and flag state PRs, with a flag off and a revert going first
+51. #1579 (wave 5): Contract release gate: last-used release, soak and backup precondition
 
 - Owner items, to the researcher and challenger: #1566, #1594, #2618, #2619
 - Live runs, to the live runner: #1504, #1534, #1562, #1567, #1580, #1581, #2233
@@ -205,23 +209,21 @@ Edges not followed, which go the owner-item route:
 5. #2725 (wave 0): Capability request (Secrets): OpenBao issues the migration DDL credential on demand, behind its own flag (for #1605)
 6. #2726 (wave 0): Capability request (Database change safety): the migration hook reads a short-lived DDL credential, behind its own flag (for #1605)
 7. #1664 (wave 1): Copy the stage ledger to the backup target daily, encrypted
-8. #2534 (wave 1): Backup trial contract: the backup records, the restorable rule's interface and the stubs the implementations build on
-9. #1647 (wave 2): Record the freshness of each backup and show it in the backups row on vps
-10. #1649 (wave 2): Take a backup on demand with kore data backup
-11. #1650 (wave 2): Restore a database from the backup target on the controller
-12. #1654 (wave 2): Refuse a destroy without a restorable backup and take a final backup before any data removal
-13. #1657 (wave 2): Clone a database from the live primary into a scratch database, never stored
-14. #1659 (wave 2): Snapshot OpenBao daily, encrypted, to the backup target
-15. #1660 (wave 2): Restore an OpenBao snapshot from the controller into a fresh instance
-16. #1662 (wave 2): Hold every app unsynced after a rebuild until its databases are restored
-17. #1663 (wave 2): Verify a restore every week without a person, with a canary database and a drill-only identity
-18. #1665 (wave 2): Tell the owner when a backup fails or goes missing, notify-only
-19. #2535 (wave 2): Implement the restorable rule and the append-only drill evidence record
-20. #2718 (wave 2): Capability request: refuse a rollout that changes a database or OpenBao unless it is restorable, for #1655
-21. #2719 (wave 2): Golden-path: order the backup PreSync hook before the shadow and migration hooks
-22. #2720 (wave 2): Data protection: an on-demand backup the migration hook can gate on
-23. #1655 (wave 3): Refuse a platform rollout that changes databases or OpenBao unless they are restorable
-24. #1658 (wave 3): Take a backup as the first PreSync hook of any release that carries a migration
+8. #1647 (wave 2): Record the freshness of each backup and show it in the backups row on vps
+9. #1649 (wave 2): Take a backup on demand with kore data backup
+10. #1650 (wave 2): Restore a database from the backup target on the controller
+11. #1654 (wave 2): Refuse a destroy without a restorable backup and take a final backup before any data removal
+12. #1659 (wave 2): Snapshot OpenBao daily, encrypted, to the backup target
+13. #1660 (wave 2): Restore an OpenBao snapshot from the controller into a fresh instance
+14. #1662 (wave 2): Hold every app unsynced after a rebuild until its databases are restored
+15. #1663 (wave 2): Verify a restore every week without a person, with a canary database and a drill-only identity
+16. #1665 (wave 2): Tell the owner when a backup fails or goes missing, notify-only
+17. #2535 (wave 2): Implement the restorable rule and the append-only drill evidence record
+18. #2718 (wave 2): Capability request: refuse a rollout that changes a database or OpenBao unless it is restorable, for #1655
+19. #2719 (wave 2): Golden-path: order the backup PreSync hook before the shadow and migration hooks
+20. #2720 (wave 2): Data protection: an on-demand backup the migration hook can gate on
+21. #1655 (wave 3): Refuse a platform rollout that changes databases or OpenBao unless they are restorable
+22. #1658 (wave 3): Take a backup as the first PreSync hook of any release that carries a migration
 
 - Owner items, to the researcher and challenger: #1481, #1500, #2115, #2533, #2609, #2624, #2625, #2715
 - Live runs, to the live runner: #1542, #1603, #1671, #1672, #2536
@@ -331,7 +333,152 @@ their blocker closes.
 - Live runs, to the live runner: #1143 (needs a per-tenant Keycloak, not built)
 - Specs and concepts, closed by the building agent: #1130
 
+### Recompute 2026-12-03
+
+Computed on 2026-12-03 from `harness plan graph-check --all` (critical path
+depth 12, no cycles), the GitHub tier labels, #1923's body, the lead's state and
+log, and the merged-PR audit. Each draft line was then checked against GitHub.
+Where a check disproved a line, the line is reworded here and listed under
+What changed.
+
+#### What changed
+
+1. **Strict tier order is the bottleneck.** The critical path (#3178 → #2495 →
+   #1571 → #1554 → #3170 → #1636 → #1642 → #1648 → #1651 → #1653 → #1599 →
+   #1603) crosses tiers 1–3. Its head is an owner decision, and the biggest
+   free blocker (#2534, 14 direct, 34 transitive) is labelled tier:2 and has no
+   open blocker. The plan's own rule ("a blocker in a lower tier is moved up to
+   its dependent's tier") already lifts #2534 and #1657 to tier 1, through
+   #1586. They were not lifted before this recompute.
+2. **The merge path is no longer red on the head.** #3137 (integration red on
+   main after the comment removal) is still open, but PR #3156 fixed it and
+   says `Refs #3137`. On 2026-12-03 the `integration`, `integration-harness` and
+   `integration-kore` checks passed on PR #3181, and the last full run on main
+   passed on 2026-12-02. The draft's "red" claim and its "last integration run
+   2026-11-14" are out of date, so #3137 leaves Wave 0 and goes to housekeeping.
+3. **The owner queue is too long to clear.** #1923 has 14 one-way items. Eight
+   of them only ask in what order local proofs run (#3123, #3124, #3138, #3139,
+   #3141, #3144, #3145, #3147). Proof order is reversible, so these are two-way
+   doors.
+4. **Two thirds of the live work waits on kore-vps.** #1404 is assigned to the
+   owner and is not in #1923 (checked: #1923's body does not mention #1404). It needs
+   three owner-run proofs on kore-vps. About 17 tier tickets wait on it. #2615
+   (a scoped, revocable identity for kore-agents to run kore-vps proofs) would
+   move these proofs to the runner.
+5. **Ten issues are open behind merged PRs.** Each is open on a `Refs`. Close
+   #1588, #1650 and #2122. #1841 (local) is live-proof. #1661 (kore-vps) is
+   already closed, so it gets no label. #1565 continues as #1567, #1541 as
+   #1953, and #2145 needs its reloader integration case checked. #1594 and
+   #1566 are owner items.
+6. **The local runner is held by plan 20's #3076.** It failed twice on
+   2026-12-03 (kore-config-delivery is required when argocd-delivery is off;
+   Backstage DB KnexTimeout after a restart). Plan 19's local proofs (#1841,
+   #1580, #1238, #2037) wait behind it.
+7. **Stale state.** The plan's Next line and checkboxes predate the lead's work.
+   Step headings disagree with the frontier tiers. lead.state contradicts the
+   log on #3076, #3060 and #2913. lead.md says not to dispatch full.yml by hand,
+   and the state's TOOLS says to do it.
+8. **Checks on 2026-12-03 changed these draft lines.** PR #3179 (#3158's writer)
+   closed unmerged at 14:06, and no PR is open for #3158. #2916 is closed, via
+   PR #3181. PR #3177 (behind #3178) closed unmerged at 13:37, while #3178 stays
+   open. #2609 closed on 2026-12-02 (bucket before domain; only the provider pick
+   is open, in #1610). #3074 closed at 14:24. #1661, #1635 (a blocker of #1657)
+   and #2553 are closed.
+
+#### How the existing rules apply (no rule changes)
+
+- **Lift rule (Step 0).** "A blocker in a lower tier is moved up to its
+  dependent's tier." #1586 (tier 1) is blocked by #1657 (tier 2), and #1657 is
+  blocked by #2534 (tier 2). So the rule lifts #1657 and #2534 to tier 1. #2534's
+  only blocker, #2611, is closed, so #2534 is wave 0. The backup requests the
+  draft named (#2715, #2716, #2717, #2719, #2720) are not lifted: neither #1657's
+  body nor #2534's body names them, and neither has a native blocked-by edge to
+  them, so the rule does not reach them. They stay in tier 2 until a blocker
+  edge or a body reference puts one on #1657's path.
+- **Merge-path blockers are tier 0 (Step 1's own category).** #3137 is not
+  added, because the integration checks on PR #3181 passed (What changed 2).
+  #2656 and #2050 are added, because they make the judge refuse green work or
+  land red work.
+- **Owner-item route (unchanged).** The eight proof-order items in #1923 (#3123,
+  #3124, #3138, #3139, #3141, #3144, #3145, #3147) get one batched challenger.
+  Its brief argues that proof order is reversible. Only the items it records as
+  two-way are closed with `harness decision default`. The rest stay in #1923.
+- **Parking (unchanged).** The domain-purchase subtree (#1612, #1622, #1624,
+  #1625, #1651, #2067 and their dependents) and the kore-vps live subtree
+  (#1404's dependents) are parked once each, with a `blocked by` comment. #1404
+  is added to #1923, because Done When requires every one-way dependency to be
+  listed there.
+
+#### Frontier waves
+
+Wave 0: merge path, now
+
+1. #3158: PR #3179 closed unmerged, and no PR is open for #3158. It needs a
+   writer: the building agent starts one, or plan19-lead takes it. (#2916 is
+   done: PR #3181 merged.)
+2. #2656, #2050: a stale bundle refuses approved pull requests; the judge merges
+   a PR that is not up to date.
+
+Wave 1: critical-path agent work
+
+3. #2494: golden-path workload mounts app flag state (on the critical path, 34
+   transitive).
+4. #2534: backup trial contract (14 direct, 34 transitive; lifted to tier 1).
+5. #1657: clone from the live primary (lifted to tier 1; waits on #2534).
+6. #1567: the #1565 remainder (fixture caller, failing-eval fixture).
+7. #2879: plaintext-scan flag in the platform workflow.
+8. #2569, #2725, #2726: OpenBao snapshot role, DDL credential (secrets and
+   database change safety).
+9. #3167: preview proof route for #1562.
+10. #1953 (closes the #1541 remainder), then #2145's reloader case.
+
+Wave 2: name serving without the domain (tier 3)
+
+11. #2554, #2708, #2739, #2740, #2741, #1623.
+
+#### Housekeeping (lead, no writer)
+
+- Close #1588, #1650 and #2122 after a one-line AC check each.
+- Close #3137 after an AC check on main: PR #3156 fixed it, and the integration
+  checks on PR #3181 passed.
+- Label #1841 (local) `live-proof`, with its proof command. #1661 is closed, so
+  it gets no label.
+- Relabel #2534 and #1657 from `tier:2` to `tier:1`, as the lift needs. This
+  plan change does not touch labels.
+- Run the batched challenger on the eight proof-order items. Add #1404 and the
+  two parked subtrees to #1923.
+- Skip closed items in the queues. As of 2026-12-03 these include #1661, #2609,
+  #2916, #2553, #1635, #1978, #2896, #2929, #2771, #2595, #2633, #2611, #2756,
+  #2913, #1479, #1480, #1484, #1485, #1486, #2610, #1652, #2220, #2493 and
+  #1493.
+- Update the plan: the Next line and the Step 1 and Step 2 ticks for closed
+  items are done by this recompute. Still open: Step headings that match the
+  frontier tiers, the lead.state contradictions on #3076, #3060 and #2913, and
+  the full.yml rule.
+
+#### Owner asks, ranked
+
+1. **#3178**: the route for the flag-state values file that PR #3177 carried for
+   #2495. PR #3177 closed unmerged on 2026-12-03, so the route decides how #2495
+   comes back. Head of the critical path, 36 tier tickets behind it.
+2. **#2615**: a scoped identity for kore-agents to run kore-vps proofs. Without
+   it, run #1404's three kore-vps proofs yourself (in-cluster-ca,
+   k3s-registry-trust, registry-tailnet-forward). About 17 live tickets wait on
+   this.
+3. **#2624 / #1594**: who owns OpenBao's `secret/` KV v2 mount and the Kubernetes
+   auth method. Unblocks #1595 (5 tickets).
+4. **#1610**: which off-host backup bucket provider. #2609 closed on 2026-12-02
+   with the order decided (the bucket before the domain), and only the owner can
+   pick the provider. The domain subtree stays parked until the bucket is bought.
+5. **#3109, #3169, #1566 (ADR 0213, in `docs/domains/app-flags/decisions`)**: one
+   tier-1 build each. #3074 closed on 2026-12-03 and is dropped from this list.
+6. **Live slot**: #3076 (plan 20) failed twice today. Can plan 19's local proofs
+   (#1841, #1580, #1238, #2037) take the runner until a #3076 fix PR names both
+   causes?
+
 ## Steps
+
+Next: Start at Wave 0 of the Recompute 2026-12-03 frontier: #3158 first (PR #3179 closed unmerged, so it needs a writer), then #2656 and #2050. Closed items in the queues are skipped; #1978, #2896, #2929 and #2771 are closed.
 
 ### Step 0: Hold and Relabel
 
@@ -350,16 +497,16 @@ their blocker closes.
 Not ranked capabilities: work done first, because the merge path carries
 every later tier.
 
-- [ ] Merge-path blockers: the PR secrets scan reads every branch (#1978); a
+- [x] Merge-path blockers: the PR secrets scan reads every branch (#1978); a
       flaky spec budget breaks unrelated PRs (#2896); no safety pattern fits a
       local flag activation (#2929). The judge token cannot merge (#2771): a
       permission only the owner can grant, so it goes the owner-item route.
-- [ ] Record answers the owner already gave: ADR 0165 (#2595), the Names and
+- [x] Record answers the owner already gave: ADR 0165 (#2595), the Names and
       certificates ADRs (#2633), restorable from freshness and drill (#2611;
       #2610, #1652 and #2220 close as its duplicates), the reserved matcher
       (#2756). The unquoted-tag guardrail (#2913) waits on the owner's
       `guardrail activate` and goes the owner-item route.
-- [ ] Confirm and close the concepts their specs replaced: #1479, #1480,
+- [x] Confirm and close the concepts their specs replaced: #1479, #1480,
       #1484, #1485, #1486.
 
 ### Step 2: Tier 1, Ship an App (score 26)
@@ -373,7 +520,7 @@ every later tier.
 - [ ] proof-clearance and app-flag-activation (Evidence and activation): #2559,
       #2560, #2022, #2233, #1524, #1530, #1534, #1562, #1489, #1493, #1504,
       #1510, #1989.
-- [ ] default-host-certificate (Names and certificates): #2553.
+- [x] default-host-certificate (Names and certificates): #2553.
 - [ ] service-default-hostname (Name serving): #2551, then #2705, #1636.
 - [ ] notify-only-alert-path and service-default-alerts (Signals and alerts):
       #2543, #2544, #2737, #2709, #1105.
@@ -415,12 +562,6 @@ workload-autoscaling also score 26 but are already decided in their domains'
 - [ ] suborg sandbox (Suborgs, Name serving): #2712, #2713, #1673, #1554,
       #1557, #1559, #1582, #1583, #1238, #2944, #1240.
 - [ ] hostname-ownership-audit (Name serving): #1642.
-
-## Next
-
-**Step 1.** The plan 18 lanes are on hold. The building agent works the
-[frontier](#frontier-for-one-agent) from its first item, #1978, and starts the
-owner-item route for #2771 and #2913 beside it.
 
 ## Done When
 
