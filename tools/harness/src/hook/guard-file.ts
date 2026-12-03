@@ -148,10 +148,32 @@ async function checkFlagOn(
   if (added.length === 0) {
     return null;
   }
+  const path = (await provenanceOnLocal(ctx)) ? " --path <flagged path>" : "";
   return warn(
     "flag-activation",
     `${relative} turns on flag ${added[0]} by hand. A flag turns on only with a recorded live proof. ` +
-      "Instead, record a confirmed live-run verification outcome (`harness outcome record --kind verification --source live-run --flag <name> --environment <env> ...`, or `--source owner-waiver --evidence <comment url>` when the owner waived the live run), then run `harness flag activate <flag> --environment <env>`.",
+      `Instead, record a confirmed live-run verification outcome (\`harness outcome record --kind verification --source live-run --flag <name> --environment <env>${path} ...\`, or \`--source owner-waiver --evidence <comment url>\` when the owner waived the live run), then run \`harness flag activate <flag> --environment <env>\`.`,
+  );
+}
+
+const LOCAL_OVERLAY = "infra/environments/local/environment.yaml";
+const PROVENANCE_FLAG = "proof-provenance";
+
+async function provenanceOnLocal(ctx: GuardContext): Promise<boolean> {
+  let local = "";
+  try {
+    local = await ctx.readFile(`${ctx.root}/${LOCAL_OVERLAY}`);
+  } catch (error) {
+    if (!(
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "ENOENT"
+    )) {
+      throw error;
+    }
+  }
+  return flagsIn(FEATURES_BLOCK.exec(local)?.[0] ?? "", FLAG_ON).has(
+    PROVENANCE_FLAG,
   );
 }
 
@@ -186,7 +208,7 @@ const ideaOutcomeWarn = (path: string): Finding =>
   warn(
     "idea-outcome",
     `${path} is an idea record: its outcome is written by the outcome tool, never by hand. ` +
-      "Instead, run `harness outcome record --idea <number or slug> --kind <experiment|usage|verification> --source <live-run|journal|eval-history|comparison|owner-waiver> --evidence <reference> --result <confirmed|refuted|inconclusive> --summary <text>`.",
+      "Instead, run `harness outcome record --idea <number or slug> --kind <experiment|usage|verification> --source <live-run|journal|eval-history|comparison|owner-waiver> --evidence <reference> --result <confirmed|refuted|inconclusive> --summary <text>`. A live run of a flag also takes --flag, --environment and, while proof-provenance is on, --path.",
   );
 
 async function checkCoverageThreshold(

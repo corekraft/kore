@@ -114,6 +114,30 @@ describe("liveProofOf refuses what does not prove the live proof, naming how to 
   });
 });
 
+describe("liveProofOf names --path in the command it refuses with, while proof-provenance is on", () => {
+  it("names --path with the flagged path in the command while proof-provenance is on", async () => {
+    const found = await liveProofOf(BODY, outcomeOf(undefined), () =>
+      Promise.resolve(true),
+    );
+    expect(found).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining(
+        "--summary <one line> --path <flagged path>, then rerun harness pr evidence.",
+      ),
+    });
+  });
+
+  it("leaves --path out of the command while proof-provenance is off", async () => {
+    const found = await liveProofOf(BODY, outcomeOf(undefined), () =>
+      Promise.resolve(false),
+    );
+    expect(found).toMatchObject({
+      ok: false,
+      reason: expect.not.stringContaining("--path"),
+    });
+  });
+});
+
 describe("liveProofOf reads nothing it cannot read", () => {
   it("refuses with the declaration's own reason, and reads nothing, when the declaration cannot be read", async () => {
     vi.mocked(parseDeclaration).mockReturnValue({

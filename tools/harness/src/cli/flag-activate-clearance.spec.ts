@@ -9,12 +9,14 @@ import {
 } from "../flag/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
+import { provenanceOn } from "./outcome-provenance.js";
 import { activate } from "./flag-activate-command.js";
 import { fakeContext, fakeLedger, NOW } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("./ledger-commands.js");
 vi.mock("./flag-activate-messages.js");
+vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   activationProof: vi.fn(),
@@ -38,6 +40,7 @@ const flagContext = (environment: string) =>
 
 beforeEach(() => {
   vi.mocked(flagRequires).mockResolvedValue([]);
+  vi.mocked(provenanceOn).mockResolvedValue(false);
   vi.mocked(readOverlay).mockResolvedValue({
     environment: CLEARED_IN,
     path: `infra/environments/${CLEARED_IN}/environment.yaml`,
@@ -138,6 +141,7 @@ describe("flag activate names the clearance in a refusal while the clearance fla
       CLEARED_IN,
       expect.anything(),
       true,
+      false,
     );
   });
 
@@ -150,6 +154,7 @@ describe("flag activate names the clearance in a refusal while the clearance fla
       CLEARED_IN,
       expect.anything(),
       false,
+      false,
     );
     vi.mocked(clearanceAccepted).mockClear();
     expect(await activate.run(flagContext("local").context)).toBe(1);
@@ -158,6 +163,7 @@ describe("flag activate names the clearance in a refusal while the clearance fla
       FLAG,
       "local",
       expect.anything(),
+      false,
       false,
     );
   });

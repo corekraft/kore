@@ -36,6 +36,7 @@ function ports(over: Partial<LiveProofPorts> = {}) {
     panes: vi.fn().mockResolvedValue([]),
     spawn: spawnMock,
     close: closeMock,
+    provenance: vi.fn().mockResolvedValue(false),
     spawnMock,
     closeMock,
     ...over,
@@ -100,6 +101,17 @@ describe("liveProofBrief", () => {
     );
   });
 
+  it("adds --path with the flagged path while proof-provenance is on, so the record is not refused", () => {
+    expect(liveProofBrief(1419, true)).toContain(
+      "--summary <one line> --path <flagged path>`",
+    );
+  });
+
+  it("leaves --path out while proof-provenance is off", () => {
+    expect(liveProofBrief(1419, false)).not.toContain("--path");
+    expect(liveProofBrief(1419)).toBe(liveProofBrief(1419, false));
+  });
+
   it("records nothing when no idea names the flag, and ends blocked with the gap commented", () => {
     expect(brief).toContain(
       "If no idea names the flag, record nothing: comment the gap on the ticket with `harness decision ask`, which labels it needs-info, and end blocked.",
@@ -147,6 +159,20 @@ describe("LiveProofs", () => {
       model: "claude-sonnet-5-5",
       brief: liveProofBrief(8),
     });
+  });
+
+  it("gives the writer the brief with --path while proof-provenance is on", async () => {
+    const p = ports({
+      provenance: vi.fn().mockResolvedValue(true),
+    });
+    const { starts: s } = starts();
+
+    await new LiveProofs(p).pass([ticket(8, PROOF)], s);
+
+    expect(p.spawnMock).toHaveBeenCalledWith(
+      expect.objectContaining({ brief: liveProofBrief(8, true) }),
+    );
+    expect(liveProofBrief(8, true)).toContain("--path <flagged path>");
   });
 
   it("does nothing when no ticket is labelled live-proof", async () => {

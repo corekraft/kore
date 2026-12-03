@@ -18,17 +18,25 @@ vi.mock("./model.js", () => ({
   labelFor: "labelFor",
   parseOutcome: "parseOutcome",
 }));
+vi.mock("./provenance.js", () => ({
+  PROVENANCE_FLAG: "PROVENANCE_FLAG",
+  proofProvenance: "proofProvenance",
+  wiringValue: "wiringValue",
+}));
 
-test("the outcome barrel exposes exactly the recording and vocabulary names", () => {
+test("the outcome barrel exposes exactly the recording, vocabulary and provenance names", () => {
   expect(Object.keys(barrel).sort()).toEqual([
     "OUTCOME_KINDS",
     "OUTCOME_SOURCES",
+    "PROVENANCE_FLAG",
     "RESULTS",
     "labelFor",
     "parseOutcome",
+    "proofProvenance",
     "recordOutcome",
     "recordedOutcomeOf",
     "recordedOutcomeReader",
+    "wiringValue",
   ]);
 });
 

@@ -7,6 +7,7 @@ import {
 } from "../flag/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
+import { provenanceOn } from "./outcome-provenance.js";
 import { activate } from "./flag-activate-command.js";
 import type { CommandContext } from "../runtime/index.js";
 import { fakeContext, fakeLedger, NOW } from "./command-support.js";
@@ -14,6 +15,7 @@ import { fakeContext, fakeLedger, NOW } from "./command-support.js";
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("./ledger-commands.js");
 vi.mock("./flag-activate-messages.js");
+vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   activationProof: vi.fn(),
@@ -55,6 +57,7 @@ beforeEach(() => {
   vi.mocked(readOverlay).mockResolvedValue(overlay(false));
   vi.mocked(activationProof).mockResolvedValue({ proof: PROOF, refused: [] });
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
+  vi.mocked(provenanceOn).mockResolvedValue(false);
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
 });
 
@@ -118,6 +121,35 @@ describe("flag activate refusals before any write", () => {
       "local",
       overlay(false),
       false,
+      false,
+    );
+    expect(err()).toBe("NO OUTCOME MESSAGE\n");
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("flag activate help names --path for a live run while proof-provenance is on", () => {
+  it("says the record a live run needs --path while the local overlay turns proof-provenance on", () => {
+    expect(activate.help.whenNot).toContain(
+      "use outcome record (a flag live run needs --path <flagged path> while the local overlay turns proof-provenance on), then return here",
+    );
+  });
+});
+
+describe("flag activate refusal while proof-provenance is on", () => {
+  it("tells the wording module that proof-provenance is on, so the live-run command names --path", async () => {
+    vi.mocked(activationProof).mockResolvedValue(NO_PROOF);
+    vi.mocked(provenanceOn).mockResolvedValue(true);
+    noOutcome.mockReturnValue("NO OUTCOME MESSAGE");
+    const { context, err, writeFile } = flagContext();
+    expect(await activate.run(context)).toBe(FAILED);
+    expect(provenanceOn).toHaveBeenCalledWith(expect.anything(), "/repo");
+    expect(noOutcome).toHaveBeenCalledWith(
+      FLAG,
+      "local",
+      overlay(false),
+      false,
+      true,
     );
     expect(err()).toBe("NO OUTCOME MESSAGE\n");
     expect(writeFile).not.toHaveBeenCalled();

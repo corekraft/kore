@@ -20,6 +20,12 @@ export const LOCK_KINDS = ["main", "release"] as const;
 export const RESULTS = ["confirmed", "refuted", "inconclusive"] as const;
 export type Result = (typeof RESULTS)[number];
 
+export interface Provenance {
+  build: string;
+  wiring: string;
+  path: string;
+}
+
 export interface Outcome {
   kind: (typeof OUTCOME_KINDS)[number];
   source: (typeof OUTCOME_SOURCES)[number];
@@ -28,6 +34,7 @@ export interface Outcome {
   summary: string;
   flag?: { name: string; environment: string };
   lock?: { kind: (typeof LOCK_KINDS)[number]; charts: RecordedChart[] };
+  provenance?: Provenance;
 }
 
 export const labelFor = (result: Result) => `outcome:${result}`;
@@ -255,6 +262,13 @@ export function renderSection(outcome: Outcome, date: string): string {
       : [
           `- Lock: ${outcome.lock.kind}`,
           `- Charts: ${renderCharts(outcome.lock.charts)}`,
+        ]),
+    ...(outcome.provenance === undefined
+      ? []
+      : [
+          `- Build: ${outcome.provenance.build}`,
+          `- Wiring: ${outcome.provenance.wiring}`,
+          `- Path: ${outcome.provenance.path}`,
         ]),
     `- Evidence: ${outcome.evidence}`,
     `- Recorded: ${date}`,

@@ -12,6 +12,7 @@ import {
 import type { Command } from "../runtime/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
+import { provenanceOn } from "./outcome-provenance.js";
 import { flagCommands } from "./flag-commands.js";
 import type { CommandContext } from "../runtime/index.js";
 import { fakeContext, fakeLedger } from "./command-support.js";
@@ -19,6 +20,7 @@ import { fakeContext, fakeLedger } from "./command-support.js";
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("./ledger-commands.js");
 vi.mock("./flag-activate-messages.js");
+vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   activationProof: vi.fn(),
@@ -74,6 +76,7 @@ function vpsOverlay() {
 
 beforeEach(() => {
   vi.mocked(flagRequires).mockResolvedValue([]);
+  vi.mocked(provenanceOn).mockResolvedValue(false);
   vi.mocked(readOverlay).mockResolvedValue(vpsOverlay());
   vi.mocked(activationProof).mockResolvedValue({ proof: PROOF, refused: [] });
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
@@ -100,6 +103,7 @@ describe("flag activate in a production environment (ADR 0147)", () => {
       FLAG,
       "vps",
       vpsOverlay(),
+      false,
       false,
     );
     expect(writeFile).not.toHaveBeenCalled();
@@ -132,6 +136,7 @@ describe("flag activate in a production environment (ADR 0147)", () => {
       FLAG,
       "vps",
       vpsOverlay(),
+      false,
       false,
     );
     expect(err()).toBe("NO LIVE RUN MESSAGE\n");

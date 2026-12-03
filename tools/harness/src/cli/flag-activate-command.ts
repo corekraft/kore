@@ -2,6 +2,7 @@ import { IdeaRepository } from "../idea/index.js";
 import { Ledger } from "../ledger/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
+import { provenanceOn } from "./outcome-provenance.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import {
   FlagError,
@@ -135,8 +136,8 @@ async function activateFlag(context: CommandContext): Promise<number> {
     const clearance = await clearanceOn(context, base, environment);
     throw new FlagError(
       refused.every(isWaiverRefusal)
-        ? `${refused.join("; ")}. ${noOutcomeMessage(flag, environment, overlay, clearance)}`
-        : `No live run of ${flag} in ${environment} counts, so ${overlay.path} is unchanged: ${refused.join("; ")}. Re-prove it live on charts equal to the release chart lock, then record a new verification outcome with --lock and --charts.${clearance ? " A release-gate clearance of local proof counts too (ADR 0188)." : ""}`,
+        ? `${refused.join("; ")}. ${noOutcomeMessage(flag, environment, overlay, clearance, await provenanceOn(deps.fs, base))}`
+        : `No live run of ${flag} in ${environment} counts, so ${overlay.path} is unchanged: ${refused.join("; ")}. Re-prove it live on charts equal to the release chart lock, then record a new verification outcome with --lock and --charts${(await provenanceOn(deps.fs, base)) ? " and --path <flagged path>" : ""}.${clearance ? " A release-gate clearance of local proof counts too (ADR 0188)." : ""}`,
     );
   }
   if (proof === undefined) {
@@ -146,6 +147,7 @@ async function activateFlag(context: CommandContext): Promise<number> {
         environment,
         overlay,
         await clearanceOn(context, base, environment),
+        await provenanceOn(deps.fs, base),
       ),
     );
   }
@@ -181,7 +183,7 @@ const activateHelp: CommandHelp = {
     "Turns a feature flag on in an environment overlay (infra/environments/<environment>/environment.yaml) and records a flag.activated ledger event. It turns the flag on only when a confirmed verification outcome for that flag and environment is recorded, from a live run or an owner waiver; without one it changes nothing. When the local overlay turns flag-activate-accepts-clearance on, a non-local environment also takes a recorded release-gate clearance of local proof for the flag, in place of its own live run (ADR 0188). In an environment the overlay marks production (ADR 0147) an owner waiver is not accepted: a live run turns the flag on there, or a clearance when the clearance flag is on (ADR 0188).",
   when: "After a live run of the flag in the environment has been recorded with harness outcome record, to turn the flag on in that environment.",
   whenNot:
-    "To see which flags that are on lack proof: use flag audit. To record a live run or a waiver: use outcome record, then return here. Do not edit the overlay by hand to turn a flag on: a flag the overlay does not declare is refused; declare it as false first.",
+    "To see which flags that are on lack proof: use flag audit. To record a live run or a waiver: use outcome record (a flag live run needs --path <flagged path> while the local overlay turns proof-provenance on), then return here. Do not edit the overlay by hand to turn a flag on: a flag the overlay does not declare is refused; declare it as false first.",
   flags: {
     environment:
       "The environment whose overlay turns the flag on, such as local. Required: the command never picks one for you.",

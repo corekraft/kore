@@ -3,6 +3,7 @@ import { IdeaError, IdeaRepository } from "../idea/index.js";
 import {
   labelFor,
   parseOutcome,
+  proofProvenance,
   recordOutcome,
   type Concluded,
 } from "../outcome/index.js";
@@ -10,18 +11,22 @@ import type { LedgerEvent, RecordResult } from "../ledger/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { openLedger } from "./ledger-commands.js";
 import { outcomeCommands } from "./outcome-commands.js";
+import { provenancePorts } from "./outcome-provenance.js";
 
-vi.mock("../idea/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../idea/index.js")>()),
-  IdeaRepository: vi.fn(),
+vi.mock("../idea/index.js", () => ({
+  IdeaError: class extends Error {},
+  IdeaRepository: vi.fn(function () {
+    return { get: () => Promise.resolve({}) };
+  }),
 }));
-vi.mock("../outcome/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../outcome/index.js")>()),
+vi.mock("../outcome/index.js", () => ({
   labelFor: vi.fn(),
   parseOutcome: vi.fn(),
+  proofProvenance: vi.fn(),
   recordOutcome: vi.fn(),
 }));
-vi.mock("./ledger-commands.js");
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./outcome-provenance.js", () => ({ provenancePorts: vi.fn() }));
 
 const ROOT = "/repo";
 const CONCLUDED: Concluded = {
@@ -31,14 +36,14 @@ const CONCLUDED: Concluded = {
   published: { commented: true, labelled: true, closed: true },
 };
 
-function parsedOutcome() {
+function parsedOutcome(): ReturnType<typeof parseOutcome> {
   return {
     kind: "experiment",
     source: "comparison",
     result: "confirmed",
     evidence: "kore local up p50 41s before, 29s after",
     summary: "Up time fell from 41s to 29s.",
-  } as ReturnType<typeof parseOutcome>;
+  };
 }
 
 function fakeDeps() {
@@ -95,6 +100,7 @@ beforeEach(() => {
   withLedger();
   vi.mocked(labelFor).mockImplementation((r) => `outcome:${r}`);
   vi.mocked(parseOutcome).mockReturnValue(parsedOutcome());
+  vi.mocked(proofProvenance).mockResolvedValue(undefined);
   vi.mocked(recordOutcome).mockResolvedValue(CONCLUDED);
 });
 
@@ -155,6 +161,36 @@ describe("outcome record", () => {
       idea: "0001",
       label: "outcome:confirmed",
       number: 300,
+    });
+  });
+});
+
+describe("outcome record proof provenance", () => {
+  it("checks --path against the proof's provenance, with the ports the checkout gives", async () => {
+    const ports = { enabled: vi.fn(), build: vi.fn(), wiring: vi.fn() };
+    vi.mocked(provenancePorts).mockReturnValue(ports);
+    const { ctx, deps } = context({ ...RECORD_FLAGS, path: "flagged_export" });
+    await outcomeCommands.record?.run(ctx);
+    expect(provenancePorts).toHaveBeenCalledWith(deps.fs, deps.runner, ROOT);
+    expect(proofProvenance).toHaveBeenCalledWith(
+      ports,
+      parsedOutcome(),
+      "flagged_export",
+    );
+  });
+
+  it("records the outcome with the provenance the check returns", async () => {
+    const provenance = {
+      build: "a".repeat(40),
+      wiring: `proof-provenance on; features sha256:${"b".repeat(64)}`,
+      path: "flagged_export",
+    };
+    vi.mocked(proofProvenance).mockResolvedValue(provenance);
+    const { ctx } = context({ ...RECORD_FLAGS, path: "flagged_export" });
+    await outcomeCommands.record?.run(ctx);
+    expect(recordOutcome).toHaveBeenCalledWith(expect.anything(), "1", {
+      ...parsedOutcome(),
+      provenance,
     });
   });
 });

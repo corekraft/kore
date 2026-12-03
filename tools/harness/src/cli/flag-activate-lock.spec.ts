@@ -13,11 +13,13 @@ import {
 import type { Command } from "../runtime/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { flagCommands } from "./flag-commands.js";
+import { provenanceOn } from "./outcome-provenance.js";
 import type { CommandContext } from "../runtime/index.js";
 import { fakeContext, fakeLedger } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("./ledger-commands.js");
+vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   activationProof: vi.fn(),
@@ -75,6 +77,7 @@ beforeEach(() => {
   vi.mocked(unprovenLine).mockImplementation((u) => `line ${u.flag}`);
   vi.mocked(waivedLine).mockImplementation((w) => `waived ${w.flag}`);
   vi.mocked(isWaiverRefusal).mockReturnValue(false);
+  vi.mocked(provenanceOn).mockResolvedValue(false);
 });
 
 describe("flag activate compares a main-lock proof with the release chart lock", () => {
@@ -147,6 +150,33 @@ describe("flag activate compares a main-lock proof with the release chart lock",
       "Cannot read the release chart lock release.lock.json: ENOENT. Pass --chart-lock <platform-charts.lock.json> attached to the release.\n",
     );
     expect(writeFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("flag activate's lock refusal names --path while proof-provenance is on", () => {
+  const REFUSAL = {
+    proof: undefined,
+    refused: [
+      "docs/ideas/0001-proof.md: its main-lock charts differ from the release lock: cilium (version 9.9.9, release lock 1.0.0)",
+    ],
+  };
+  const RELEASE = { cilium: { version: "1.0.0", digest: "sha256:a" } };
+
+  it("says the new verification outcome needs --path <flagged path> too, reading proof-provenance from the local overlay in the root", async () => {
+    vi.mocked(parseReleaseLock).mockReturnValue(RELEASE);
+    vi.mocked(activationProof).mockResolvedValue(REFUSAL);
+    vi.mocked(provenanceOn).mockResolvedValue(true);
+    const { context, deps, err } = flagContext({
+      options: { environment: "local", "chart-lock": "release.lock.json" },
+    });
+    Object.assign(deps.fs, {
+      readFile: vi.fn(() => Promise.resolve("LOCK TEXT")),
+    });
+    expect(await command("activate").run(context)).toBe(FAILED);
+    expect(provenanceOn).toHaveBeenCalledWith(expect.anything(), "/repo");
+    expect(err()).toBe(
+      `No live run of ${FLAG} in local counts, so ${OVERLAY} is unchanged: docs/ideas/0001-proof.md: its main-lock charts differ from the release lock: cilium (version 9.9.9, release lock 1.0.0). Re-prove it live on charts equal to the release chart lock, then record a new verification outcome with --lock and --charts and --path <flagged path>.\n`,
+    );
   });
 });
 

@@ -8,7 +8,6 @@ import {
   BranchStepNotifier,
   FileLeaseStore,
   HarnessCliError,
-  LiveProofs,
   NotifyLedger,
   PLANS_DIRECTORY,
   TICK_COMMAND,
@@ -24,7 +23,6 @@ import {
   WaitingTicketNotice,
   branchNoticeFlagOn,
   leasedPass,
-  liveProofsOn,
   reconcilingPass,
   runTicks,
   tickFlagOn,
@@ -46,6 +44,7 @@ import { paneEndsFor } from "./pane-ends.js";
 import { hcAttended, hcReconcile } from "./orchestrate-tick-hc.js";
 import { installTickJob } from "./orchestrate-tick-install.js";
 import { hasOutcomeFlags, runIdea } from "./orchestrate-tick-idea.js";
+import { liveProofsFor } from "./orchestrate-tick-live.js";
 import { runTickLoop } from "./orchestrate-tick-loop.js";
 
 const FAILED = 1;
@@ -130,13 +129,7 @@ async function build(
   const told = (await branchNoticeFlagOn(deps.fs, root))
     ? new BranchStepNotifier(notifier, branchNotice(deps, cli, main))
     : notifier;
-  const liveProofs = (await liveProofsOn(deps.fs, root))
-    ? new LiveProofs({
-        panes: () => cli.livePanes(),
-        spawn: (launch) => cli.spawn(launch),
-        close: (name) => cli.close(name),
-      })
-    : undefined;
+  const liveProofs = await liveProofsFor(deps, root, cli);
   const waiting = new WaitingStepNotifier(told, waitingNotice(deps, cli, main));
   const tick = new Tick(
     cli,

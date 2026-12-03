@@ -3,8 +3,10 @@ export function noOutcomeMessage(
   environment: string,
   overlay: { path: string; production?: boolean },
   clearance = false,
+  provenance = false,
 ): string {
-  const record = `harness outcome record --idea <number> --kind verification --source live-run --result confirmed --flag ${flag} --environment ${environment} --evidence <run> --summary <text>`;
+  const path = provenance ? " --path <flagged path>" : "";
+  const record = `harness outcome record --idea <number> --kind verification --source live-run --result confirmed --flag ${flag} --environment ${environment} --evidence <run> --summary <text>${path}`;
   const cleared = clearance
     ? ` A release-gate clearance of local proof counts too: once local proof of ${flag} is recorded, run \`harness outcome record --idea <number> --kind verification --source release-gate-clearance --result confirmed --flag ${flag} --environment local --evidence <run> --summary <text>\`.`
     : "";
