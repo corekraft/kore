@@ -1,8 +1,8 @@
 ---
 status: accepted
-summary: The controller reaches a managed cluster's in-cluster registry through a kubectl port-forward over that cluster's own kube context, which already runs over the tailnet, behind the registry-tailnet-forward flag, off in every overlay; the registry gets no listener of its own and the push transport stays an owner decision.
+summary: The controller reaches a managed cluster's in-cluster registry through a kubectl port-forward over that cluster's own kube context, which already runs over the tailnet, behind the registry-tailnet-forward flag, off in every overlay; the registry gets no listener of its own, and the push transport stays an owner decision for release images while application images use a pinned crane copy through the forward (ADR 0211).
 date: 2026-11-20
-last-verified: 2026-11-20
+last-verified: 2026-11-28
 ---
 
 # ADR 0143: The controller reaches a managed registry through a forward over the tailnet
@@ -32,3 +32,15 @@ The vps registry is `10.43.0.50:5000`, a ClusterIP that only the cluster reaches
 - With the flag off nothing changes: the k3d path, the managed-example path and the vps path are as they were, and no overlay turns anything on.
 - The proof is owed on [#1404](https://github.com/corekraft/kore/issues/1404). On the controller, with the flag on for vps, the owner runs `kore app up <name> --environment vps` for an image already in the vps registry. The forward starts, the image is verified over it, and the command stops before any cluster change if verification fails. The outcome is recorded for `harness flag activate`.
 - No live run exists yet, so the forward is unproven on `kore-vps`. This ADR changes no cluster object, so it needs no separate decision for the cluster.
+
+## Refinement, 2026-11-28: the application-image copy transport
+
+For application images copied into the vps registry, the transport is a pinned
+`crane copy` run from `kore-agents` through the forward above. It moves each
+signed digest through the registry's API and needs no node access. This settles
+the push transport the Decision section left open, for application images only.
+The owner decided this on 2026-11-20, in the answers to the parked questions on
+[#1485](https://github.com/corekraft/kore/issues/1485#issuecomment-7054603903).
+A release image keeps the path the Decision gives it: `withPublishSession` stays
+refused for a managed environment, and no other transport is chosen here. The
+rule and its scope are in [ADR 0211](../../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md).
