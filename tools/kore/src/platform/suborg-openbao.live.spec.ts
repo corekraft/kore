@@ -22,8 +22,10 @@ import {
   kvMount,
   newSuborg,
   newSuborgAbsentGaps,
+  openbaoAnswer,
   preflightGaps,
   readOperatorToken,
+  roleAnswer,
   suborgAuthRole,
   suborgNamespace,
   suborgSecretPath,
@@ -62,19 +64,22 @@ async function readStdin(): Promise<string> {
 }
 
 async function openbaoFacts(scope: Scope): Promise<OpenbaoFacts> {
-  const role = await bao(
-    scope,
-    `bao read -format=json auth/kubernetes/role/${suborgAuthRole}`,
+  const roleCommand = `bao read -format=json auth/kubernetes/role/${suborgAuthRole}`;
+  const mountsCommand = "bao secrets list -format=json";
+  const auditsCommand = "bao audit list -format=json";
+  const methodsCommand = "bao auth list -format=json";
+  const role = roleAnswer(await bao(scope, roleCommand), roleCommand);
+  const mounts = openbaoAnswer(await bao(scope, mountsCommand), mountsCommand);
+  const audits = openbaoAnswer(await bao(scope, auditsCommand), auditsCommand);
+  const methods = openbaoAnswer(
+    await bao(scope, methodsCommand),
+    methodsCommand,
   );
-  const mounts = await bao(scope, "bao secrets list -format=json");
-  const audits = await bao(scope, "bao audit list -format=json");
-  const methods = await bao(scope, "bao auth list -format=json");
   return {
-    roleFound: role.code === 0,
-    kvMountFound: mounts.code === 0 && mounts.stdout.includes(`"${kvMount}/"`),
-    auditDeviceFound: audits.code === 0 && auditDeviceFound(audits.stdout),
-    kubernetesAuthFound:
-      methods.code === 0 && kubernetesAuthFound(methods.stdout),
+    roleFound: role !== undefined,
+    kvMountFound: mounts.includes(`"${kvMount}/"`),
+    auditDeviceFound: auditDeviceFound(audits),
+    kubernetesAuthFound: kubernetesAuthFound(methods),
   };
 }
 

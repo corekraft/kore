@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CommandTimeoutError } from "../runtime/index.js";
 import { composeNewSuborg, seedValue } from "./suborg-openbao-cluster.live.js";
 import {
   type Answer,
@@ -118,6 +119,20 @@ describe("composeNewSuborg converges the copy, then checks the objects it compos
       readerFound: false,
       storeFound: false,
     });
+  });
+  it("names a convergence that timed out as a timeout, never as an exit code", async () => {
+    const timeout = new CommandTimeoutError(
+      process.execPath,
+      [],
+      { code: 1, stdout: "", stderr: "" },
+      1000,
+      true,
+    );
+    const { runner } = fakeCluster(converge(timeout));
+    await expect(composeNewSuborg(scopeFor(runner), "local")).rejects.toThrow(
+      /timed out after 1000ms/,
+    );
+    expect(convergeFailure).not.toHaveBeenCalled();
   });
 });
 

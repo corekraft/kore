@@ -263,6 +263,26 @@ function openbaoGaps(
   return gaps;
 }
 
+export function openbaoAnswer(result: ExecResult, command: string): string {
+  if (result.code === 0) {
+    return result.stdout;
+  }
+  const cause = result.stderr.trim() || result.stdout.trim();
+  throw new Error(
+    `${command} failed while the preflight reads OpenBao's prerequisites: ${cause}. Check that openbao-0 is Ready and unsealed, and that the operator token may read the configuration, then run the proof again`,
+  );
+}
+
+export function roleAnswer(
+  result: ExecResult,
+  command: string,
+): string | undefined {
+  if (result.code !== 0 && /No value found/i.test(result.stderr)) {
+    return undefined;
+  }
+  return openbaoAnswer(result, command);
+}
+
 export function auditHas(
   log: string,
   {

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { CommandError, type RunResult, type Runner } from "../runtime/index.js";
+import {
+  CommandError,
+  CommandTimeoutError,
+  type RunResult,
+  type Runner,
+} from "../runtime/index.js";
 import {
   compositionGaps,
   convergeArgs,
@@ -36,6 +41,9 @@ async function settled(run: Promise<RunResult>): Promise<RunResult> {
   try {
     return await run;
   } catch (error) {
+    if (error instanceof CommandTimeoutError) {
+      throw error;
+    }
     if (error instanceof CommandError) {
       return error.result;
     }
