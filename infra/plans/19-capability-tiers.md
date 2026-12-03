@@ -484,8 +484,8 @@ that needs kore-vps waits on #1404. The runner skips that run.
   `infra/environments/<environment>/environment.yaml`.
 - `<command>` is the live run command that the acceptance criteria name.
 - `<sha>` is the head commit. For a flag, `<sha>` is the commit of the
-  rehearsal. For a pull request, `<sha>` is the head commit of the pull
-  request.
+  rehearsal. For a pull request with no flag, `<sha>` is the head commit of
+  the pull request.
 - Done when:
   `gh issue view <n> --json labels,comments --jq '{labels:[.labels[].name],last:.comments[-1].body}'`
   shows `live-proof` and the five lines.
@@ -1150,8 +1150,8 @@ Labels.
   owner answers.
   Done: `gh issue view 1923 --json comments --jq '.comments[-1].body'` prints
   the comment.
-- Remove `ready-for-human` from #1841. The label stays from the request to
-  merge PR #1965. Done: `gh issue view 1841 --json labels` shows no `ready-for-human`.
+- Remove `ready-for-human` from #1841. The request to merge PR #1965 left
+  that label on #1841. Done: `gh issue view 1841 --json labels` shows no `ready-for-human`.
 - Queue the #1841 proof with live step 1. Done:
   `gh issue view 1841 --json labels` shows `live-proof`.
 
