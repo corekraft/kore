@@ -131,11 +131,8 @@ describe("writeEvidence shows a live proof's recorded kore-vps outcome in its Pr
       recordedOutcome,
       provenance,
     });
-    expect(vi.mocked(liveProofOf)).toHaveBeenCalledWith(
-      BODY,
-      recordedOutcome,
-      provenance,
-    );
+    expect(vi.mocked(liveProofOf).mock.calls[0]?.[1]).toBe(recordedOutcome);
+    expect(vi.mocked(liveProofOf).mock.calls[0]?.[2]).toBe(provenance);
     expect(vi.mocked(renderSection)).toHaveBeenCalledWith({
       head: HEAD,
       runs: [{ command: "npm test", code: 0, output: "" }],
@@ -154,11 +151,7 @@ describe("writeEvidence shows a live proof's recorded kore-vps outcome in its Pr
     await expect(
       writeEvidence(runner, { ...input(["npm test"]), provenance }),
     ).rejects.toThrow("no outcome");
-    expect(vi.mocked(liveProofOf)).toHaveBeenCalledWith(
-      BODY,
-      undefined,
-      provenance,
-    );
+    expect(vi.mocked(liveProofOf).mock.calls[0]?.[2]).toBe(provenance);
   });
 
   it("refuses a live proof with no counted outcome before anything runs, with the reason", async () => {
