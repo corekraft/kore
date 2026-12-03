@@ -35,12 +35,20 @@ const external: ClaimEnvironment = {
   placeholder: false,
 };
 
+const record = (name: string, sandbox: boolean): SuborgRecord => ({
+  name,
+  file: `infra/environments/local/organizations/${name}.json`,
+  sandbox,
+});
+
 const suborgs: SuborgRecord[] = [
-  { name: "api", file: "infra/environments/local/organizations/api.json" },
-  {
-    name: "billing",
-    file: "infra/environments/local/organizations/billing.json",
-  },
+  record("api", false),
+  record("billing", false),
+];
+
+const sandboxed: SuborgRecord[] = [
+  record("api", true),
+  record("billing", false),
 ];
 
 const reserved = new Set(["www", "mail", "internal", "platform", "kore"]);
@@ -73,12 +81,14 @@ const check = (
   services: ServiceClaim[],
   environment: ClaimEnvironment = local,
   records: SuborgRecord[] = suborgs,
+  sandboxRule = true,
 ) =>
   hostnameClaimErrors({
     environment,
     services,
     suborgs: records,
     reserved,
+    sandboxRule,
   });
 
 const leadsFile = "infra/environments/local/services/leads.json";
@@ -240,13 +250,7 @@ test("a relative label equal to a reserved name is refused, and the message poin
 });
 
 test("a suborg whose name a record claims is refused on the suborg's own record too", () => {
-  const records = [
-    ...suborgs,
-    {
-      name: "login",
-      file: "infra/environments/local/organizations/login.json",
-    },
-  ];
+  const records = [...suborgs, record("login", false)];
   expect(check([quotes(["login"])], local, records)).toEqual([
     'infra/environments/local/services/quotes.json: spec.hostnames[0] "login.example.com" is the name of organization login, whose zone is login.example.com: a claim cannot take an organization\'s name; choose a name that no organization uses, for example login-team.example.com',
     "infra/environments/local/organizations/login.json: suborg login is named like the hostname login.example.com claimed by infra/environments/local/services/quotes.json (service quotes): a suborg cannot take a name that a service claims; rename the suborg, or remove the claim",
@@ -306,4 +310,39 @@ test("a gateway internal service with an external Gateway may list a name in its
   expect(check([leads(["shop.api.internal.example.com"])], external)).toEqual(
     [],
   );
+});
+
+const outside = (host: string) =>
+  `${leadsFile}: spec.hostnames[0] "${host}" is outside the zone of sandbox suborg api: a sandbox suborg may not claim outside its own zone api.example.com, so an experiment cannot take a shared name: name a host in api.example.com, for example shop.api.example.com`;
+
+test("a sandbox suborg's claim of a name directly under the platform domain is refused, with the sandbox rule text", () => {
+  expect(check([leads(["login"])], local, sandboxed)).toEqual([
+    outside("login.example.com"),
+  ]);
+});
+
+test("a sandbox suborg's claim is refused under an external Gateway too", () => {
+  expect(
+    check([leads(["login"], { gateway: "external" })], external, sandboxed),
+  ).toEqual([outside("login.example.com")]);
+});
+
+test("a sandbox suborg's claim passes while the sandbox rule is off, as the flag gates it", () => {
+  expect(check([leads(["login"])], local, sandboxed, false)).toEqual([]);
+});
+
+test("a claim by a suborg that is not a sandbox passes the sandbox rule, as before", () => {
+  expect(check([quotes(["login"])], local, sandboxed)).toEqual([]);
+});
+
+test("a sandbox suborg may name its own zone and its apex, which are not claims", () => {
+  expect(
+    check([leads(["shop.api.example.com", "api"])], local, sandboxed),
+  ).toEqual([]);
+});
+
+test("a refused sandbox claim holds no name, so a later record may claim it", () => {
+  expect(
+    check([leads(["login"]), quotes(["login"])], local, sandboxed),
+  ).toEqual([outside("login.example.com")]);
 });
