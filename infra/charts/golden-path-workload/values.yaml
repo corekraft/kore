@@ -33,6 +33,9 @@ migration:
   credentialSecret:
     name: ""
   activeDeadlineSeconds: 600
+  backup:
+    command: []
+    activeDeadlineSeconds: 1800
   contract:
     advisoryLock: true
     migrationsTable: schema_migrations

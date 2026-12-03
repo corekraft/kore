@@ -110,6 +110,18 @@
           }
         },
         "activeDeadlineSeconds": { "type": "integer", "minimum": 1 },
+        "backup": {
+          "description": "The on-demand backup the PreSync hook runs before a release that carries a migration (ADR 0155, issue 2719). It renders only while migration.enabled is on and the database-backups and app-delivery features are both on; its command comes from the backup contract (issue 2534), not from this chart.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "command": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "activeDeadlineSeconds": { "type": "integer", "minimum": 1 }
+          }
+        },
         "contract": {
           "type": "object",
           "additionalProperties": false,

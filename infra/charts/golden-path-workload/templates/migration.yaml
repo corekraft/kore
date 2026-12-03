@@ -14,6 +14,7 @@
 {{- $image = printf "%s@%s" (splitList "@" $.Values.bff.image | first) . }}
 {{- end }}{{- end }}{{- end }}{{- end }}
 {{- $credential := $migration.credentialSecret.name }}
+{{- $backupOn := and (index (.Values.features | default dict) "database-backups") (index (.Values.features | default dict) "app-delivery") }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -68,4 +69,58 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+{{- if $backupOn }}
+{{- if not $migration.backup.command }}
+{{- fail "migration.backup.command needs the backup command: the on-demand backup the PreSync hook runs, taken from the backup contract (issue 2534), for example [\"kore-backup\", \"--mode\", \"backup\"]" }}
+{{- end }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $.Values.service }}-backup
+  labels:
+    app.kubernetes.io/name: {{ $.Values.service }}-backup
+    app.kubernetes.io/part-of: {{ $.Values.service }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $.Values.service }}-backup
+  labels:
+    app.kubernetes.io/name: {{ $.Values.service }}-backup
+    app.kubernetes.io/part-of: {{ $.Values.service }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: {{ $migration.backup.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $.Values.service }}-backup
+        app.kubernetes.io/part-of: {{ $.Values.service }}
+    spec:
+      serviceAccountName: {{ $.Values.service }}-backup
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backup
+          image: {{ $image | quote }}
+          command: {{ toJson $migration.backup.command }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+{{- end }}
 {{- end }}
