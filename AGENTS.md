@@ -11,7 +11,9 @@ the plans and ADRs record why. Find them through
   values, ports, probes, scheduling, readiness) declares a safety pattern and
   may merge before a live run; live proof gates turning its flag on. Only
   `harness flag activate` turns a flag on, after a recorded live-run
-  verification outcome for that flag and environment. A cluster-facing
+  verification outcome for that flag and environment, a recorded release-gate
+  clearance of local proof (when the clearance path is enabled), or an owner
+  waiver ([ADR 0188](docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)). A cluster-facing
   `no-behaviour-change` has no flag, so it needs a live run before merge, unless a
   green identity check proves its output identical ([ADR 0204, decision 10](docs/decisions/0204-code-and-config-carry-no-comments.md)). When a
   run does fail, it fails fast and names the cause, never just a timeout.

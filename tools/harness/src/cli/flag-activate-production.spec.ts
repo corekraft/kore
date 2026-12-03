@@ -22,6 +22,8 @@ vi.mock("./flag-activate-messages.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   activationProof: vi.fn(),
+  clearanceAccepted: vi.fn(() => Promise.resolve(false)),
+  clearanceProof: vi.fn(),
   flagRequires: vi.fn(),
   isWaiverRefusal: vi.fn(),
   readOverlay: vi.fn(),
@@ -94,7 +96,12 @@ describe("flag activate in a production environment (ADR 0147)", () => {
     expect(await command("activate").run(context)).toBe(FAILED);
     expect(err()).toBe(`${WAIVER_REFUSAL}. NO LIVE RUN MESSAGE\n`);
     expect(err()).not.toContain(CHART_ADVICE);
-    expect(noOutcomeMessage).toHaveBeenCalledWith(FLAG, "vps", vpsOverlay());
+    expect(noOutcomeMessage).toHaveBeenCalledWith(
+      FLAG,
+      "vps",
+      vpsOverlay(),
+      false,
+    );
     expect(writeFile).not.toHaveBeenCalled();
   });
 
@@ -121,7 +128,12 @@ describe("flag activate in a production environment (ADR 0147)", () => {
     vi.mocked(noOutcomeMessage).mockReturnValue("NO LIVE RUN MESSAGE");
     const { context, err, writeFile } = vpsContext();
     expect(await command("activate").run(context)).toBe(FAILED);
-    expect(noOutcomeMessage).toHaveBeenCalledWith(FLAG, "vps", vpsOverlay());
+    expect(noOutcomeMessage).toHaveBeenCalledWith(
+      FLAG,
+      "vps",
+      vpsOverlay(),
+      false,
+    );
     expect(err()).toBe("NO LIVE RUN MESSAGE\n");
     expect(writeFile).not.toHaveBeenCalled();
   });

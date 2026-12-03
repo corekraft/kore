@@ -1,0 +1,177 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  activationProof,
+  clearanceAccepted,
+  clearanceProof,
+  flagRequires,
+  readOverlay,
+  withFlagOn,
+} from "../flag/index.js";
+import { openLedger } from "./ledger-commands.js";
+import { noOutcomeMessage } from "./flag-activate-messages.js";
+import { activate } from "./flag-activate-command.js";
+import { fakeContext, fakeLedger, NOW } from "./command-support.js";
+
+vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
+vi.mock("./ledger-commands.js");
+vi.mock("./flag-activate-messages.js");
+vi.mock("../flag/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flag/index.js")>()),
+  activationProof: vi.fn(),
+  clearanceAccepted: vi.fn(),
+  clearanceProof: vi.fn(),
+  flagRequires: vi.fn(),
+  readOverlay: vi.fn(),
+  withFlagOn: vi.fn(),
+}));
+
+const FLAG = "ingress-agentgateway";
+const CLEARED_IN = "managed-example";
+const CLEARANCE = {
+  idea: "0003",
+  path: "docs/ideas/0003-proof.md",
+  source: "release-gate-clearance" as const,
+};
+
+const flagContext = (environment: string) =>
+  fakeContext({ options: { environment }, operand: FLAG });
+
+beforeEach(() => {
+  vi.mocked(flagRequires).mockResolvedValue([]);
+  vi.mocked(readOverlay).mockResolvedValue({
+    environment: CLEARED_IN,
+    path: `infra/environments/${CLEARED_IN}/environment.yaml`,
+    text: "",
+    features: { [FLAG]: false },
+    production: false,
+  });
+  vi.mocked(activationProof).mockResolvedValue({
+    proof: undefined,
+    refused: [],
+  });
+  vi.mocked(clearanceAccepted).mockResolvedValue(true);
+  vi.mocked(clearanceProof).mockImplementation(
+    async (_repo, _flag, _environment, accepted) =>
+      (await accepted()) ? CLEARANCE : undefined,
+  );
+  vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
+  vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
+  vi.mocked(noOutcomeMessage).mockReturnValue("NO OUTCOME MESSAGE");
+});
+
+describe("flag activate accepts a clearance in a non-local environment", () => {
+  it("accepts a clearance in a production-marked environment, as ADR 0188 says it covers production too", async () => {
+    vi.mocked(readOverlay).mockResolvedValue({
+      environment: CLEARED_IN,
+      path: `infra/environments/${CLEARED_IN}/environment.yaml`,
+      text: "",
+      features: { [FLAG]: false },
+      production: true,
+    });
+    const { context } = flagContext(CLEARED_IN);
+    expect(await activate.run(context)).toBe(0);
+  });
+
+  it("turns the flag on, records the activation, and names the clearance of local proof", async () => {
+    const { context, writeFile, out } = flagContext(CLEARED_IN);
+    const ledger = fakeLedger();
+    vi.mocked(openLedger).mockResolvedValue({ ledger: ledger.ledger });
+    expect(await activate.run(context)).toBe(0);
+    expect(writeFile.mock.calls).toEqual([
+      [`/repo/infra/environments/${CLEARED_IN}/environment.yaml`, "TURNED ON"],
+    ]);
+    expect(ledger.write.mock.calls).toEqual([
+      [
+        {
+          source: "claude",
+          kind: "flag.activated",
+          occurredAt: NOW,
+          idea: "0003",
+          label: `${FLAG}@${CLEARED_IN}`,
+        },
+      ],
+    ]);
+    expect(out()).toBe(
+      `Flag ${FLAG} is on in ${CLEARED_IN} under a release-gate clearance of local proof, not a live run; proof: ${CLEARANCE.path}\n`,
+    );
+  });
+});
+
+describe("flag activate still refuses without an accepted clearance", () => {
+  it("refuses a non-local flag with no clearance on record, leaving the overlay unchanged", async () => {
+    vi.mocked(clearanceProof).mockResolvedValue(undefined);
+    const { context, err, writeFile } = flagContext(CLEARED_IN);
+    expect(await activate.run(context)).toBe(1);
+    expect(err()).toBe("NO OUTCOME MESSAGE\n");
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it("refuses a recorded clearance while the clearance flag is off", async () => {
+    vi.mocked(clearanceAccepted).mockResolvedValue(false);
+    const { context, err, writeFile } = flagContext(CLEARED_IN);
+    expect(await activate.run(context)).toBe(1);
+    expect(err()).toBe("NO OUTCOME MESSAGE\n");
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it("asks the clearance lookup for local, which never accepts one, so local still needs its own live run", async () => {
+    vi.mocked(clearanceProof).mockResolvedValue(undefined);
+    const { context, err, writeFile } = flagContext("local");
+    expect(await activate.run(context)).toBe(1);
+    expect(clearanceProof).toHaveBeenCalledWith(
+      expect.anything(),
+      FLAG,
+      "local",
+      expect.any(Function),
+    );
+    expect(err()).toBe("NO OUTCOME MESSAGE\n");
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("flag activate names the clearance in a refusal while the clearance flag is on", () => {
+  it("passes the clearance flag to the refusal message for a non-local environment", async () => {
+    vi.mocked(clearanceProof).mockResolvedValue(undefined);
+    expect(await activate.run(flagContext(CLEARED_IN).context)).toBe(1);
+    expect(noOutcomeMessage).toHaveBeenLastCalledWith(
+      FLAG,
+      CLEARED_IN,
+      expect.anything(),
+      true,
+    );
+  });
+
+  it("passes false while the clearance flag is off, and never reads it for local", async () => {
+    vi.mocked(clearanceProof).mockResolvedValue(undefined);
+    vi.mocked(clearanceAccepted).mockResolvedValue(false);
+    expect(await activate.run(flagContext(CLEARED_IN).context)).toBe(1);
+    expect(noOutcomeMessage).toHaveBeenLastCalledWith(
+      FLAG,
+      CLEARED_IN,
+      expect.anything(),
+      false,
+    );
+    vi.mocked(clearanceAccepted).mockClear();
+    expect(await activate.run(flagContext("local").context)).toBe(1);
+    expect(clearanceAccepted).not.toHaveBeenCalled();
+    expect(noOutcomeMessage).toHaveBeenLastCalledWith(
+      FLAG,
+      "local",
+      expect.anything(),
+      false,
+    );
+  });
+
+  it("adds the clearance to a chart-lock refusal while the clearance flag is on", async () => {
+    vi.mocked(clearanceProof).mockResolvedValue(undefined);
+    vi.mocked(activationProof).mockResolvedValue({
+      proof: undefined,
+      refused: ["docs/ideas/0002-proof.md: its main-lock charts differ"],
+    });
+    const { context, err } = flagContext(CLEARED_IN);
+    expect(await activate.run(context)).toBe(1);
+    expect(err()).toContain(
+      "A release-gate clearance of local proof counts too (ADR 0188).",
+    );
+  });
+});
