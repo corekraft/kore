@@ -72,6 +72,7 @@
       "acme-issuers": false,
       "registry-by-name": false,
       "registry-tailnet-forward": false,
+      "image-copy": false,
       "otlp-route": false,
       "in-cluster-ca": false,
       "k3s-registry-trust": false,

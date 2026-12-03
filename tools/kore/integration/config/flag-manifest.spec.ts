@@ -138,6 +138,7 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "k3s-kubelet-reserves",
     "k3s-upgrade-window",
     "registry-tailnet-forward",
+    "image-copy",
   ]);
 });
 
