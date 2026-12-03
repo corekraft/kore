@@ -11,9 +11,15 @@ resources:
 signin:
   enabled: false
 
+database:
+  storageSize: 1Gi
+  compatibilityVersion: 17
+
 safetyDefaults: false
 
 serviceIdentity: false
+
+bffSharedSession: false
 
 rolloutDefaults:
   minReadySeconds: 10

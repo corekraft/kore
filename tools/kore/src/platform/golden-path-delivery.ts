@@ -71,10 +71,20 @@ function serviceIdentityValues(repository: Repository): {
     : {};
 }
 
+function bffSharedSessionValues(repository: Repository): {
+  bffSharedSession?: true;
+} {
+  return repository.environment.features?.["golden-path-bff-shared-session"] ===
+    true
+    ? { bffSharedSession: true }
+    : {};
+}
+
 function workloadFlagValues(repository: Repository) {
   return {
     ...safetyDefaultsValues(repository),
     ...serviceIdentityValues(repository),
+    ...bffSharedSessionValues(repository),
   };
 }
 
