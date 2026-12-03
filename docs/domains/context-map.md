@@ -407,7 +407,8 @@ partial run.
   `order*`, `readiness*`, `component-values*`, `crd-ownership*` and
   `patch-validation*` modules in `tools/kore/src/config/`, and
   `tools/kore/src/cluster/readiness.ts`. The domain-specific `helm-*` argument
-  modules stay with their domains.
+  modules stay with their domains. The `readiness-gateway*` modules are carved
+  out of `readiness*` and stay with Name serving (#2741).
 - Items: none.
 
 ## Cross-domain products
