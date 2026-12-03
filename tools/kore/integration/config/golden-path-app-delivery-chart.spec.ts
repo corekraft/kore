@@ -212,6 +212,22 @@ test("a preview renders one Application into <suborg>--preview, deployed by the 
   expect(app).toContain("resources-finalizer.argocd.argoproj.io");
 });
 
+test("the preview Application creates no namespace, leaving <suborg>--preview to the suborg tenancy owner, so its sync fails closed until that namespace exists", async () => {
+  const docs = await delivery(
+    "--set",
+    "appDelivery=true",
+    "--set-json",
+    `preview=${preview}`,
+  );
+  const applications = docs.filter((doc) =>
+    doc.includes('name: "golden-path-auth--preview"'),
+  );
+  expect(applications).toHaveLength(1);
+  const app = applications[0]!;
+  expect(app).not.toContain("CreateNamespace");
+  expect(app).not.toContain("managedNamespaceMetadata");
+});
+
 test("the preview leaves the ApplicationSet that delivers the real namespace unchanged", async () => {
   const applicationSet = (docs: string[]) =>
     docs

@@ -81,7 +81,7 @@ test("with app-delivery on a preview passes its suborg, service, flag and candid
   expect(composed.goldenPathDelivery?.preview).toEqual(preview);
 });
 
-test("with app-delivery off a preview is not passed, so the values carry no preview and neither a file nor git is read", async () => {
+test("with app-delivery off a preview is not passed, so the values carry no preview", async () => {
   const dark = {
     ...repository,
     environment: { ...repository.environment, features: {} },
