@@ -40,12 +40,15 @@ const neither =
   "environment staging must declare gateways.internal (or the single gateway field), for example kore-gateway in kore-system";
 
 test("the sandbox claim rule is on exactly while service-listener-sets is on", () => {
-  expect(
-    serviceListenerSetsOn({ features: { [serviceListenerSetsFlag]: true } }),
-  ).toBe(true);
-  expect(
-    serviceListenerSetsOn({ features: { [serviceListenerSetsFlag]: false } }),
-  ).toBe(false);
+  const environment = { features: { [serviceListenerSetsFlag]: true } };
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  expect(serviceListenerSetsOn(environment)).toBe(true);
+  expect(featureEnabled).toHaveBeenCalledWith(
+    environment,
+    serviceListenerSetsFlag,
+  );
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  expect(serviceListenerSetsOn(environment)).toBe(false);
 });
 
 test("the internal Gateway is the declared gateways.internal entry", () => {
