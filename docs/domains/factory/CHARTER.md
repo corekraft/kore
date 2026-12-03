@@ -90,6 +90,7 @@ owns:
     "tools/harness/src/ledger/schema-retro-filing*",
     "tools/harness/src/ledger/schema-review*",
     "tools/harness/src/ledger/schema-revert*",
+    "tools/harness/src/ledger/stage-ledger-copy*",
     "tools/harness/src/ledger/terminal-*",
     "tools/harness/package.json",
     "tools/harness/tsconfig.json",
