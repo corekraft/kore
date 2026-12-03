@@ -27,6 +27,7 @@ const RECORD: SessionRecord = {
 };
 const REPORT = "/work/reviewer/.kore/report/pr2132-reviewer.json";
 const TIMEOUT_MS = 60_000;
+const NOT_NEWER = `stopped without a report\nchecked ${REPORT} for a report newer than seq 1: it holds seq 1, which is not newer`;
 
 let deps: FakeDeps;
 let registry: ReturnType<typeof fakeRegistry>;
@@ -72,14 +73,14 @@ describe("waitForReport settles a new session only on a report newer than its ba
       name: "pr2132-reviewer",
       model: "claude-sonnet-5-5",
       outcome: "blocked",
-      summary: "stopped without a report",
+      summary: NOT_NEWER,
     });
     expect(registry.write).toHaveBeenCalledExactlyOnceWith({
       ...RECORD,
       reportBaseline: 1,
       result: {
         outcome: "blocked",
-        summary: "stopped without a report",
+        summary: NOT_NEWER,
         at: AT,
       },
     });

@@ -93,7 +93,7 @@ async function settleOnReport(
 
 export const waitHelp: CommandHelp = {
   purpose:
-    "Waits for one spawned session to settle, then prints its outcome, done or blocked, with its name and model. A session settles on its report file: done or blocked as the report says, or blocked, stopped without a report, when its terminal stops with none. --json prints {name, model, outcome, summary, seq}, with seq absent when it settled without a report.",
+    "Waits for one spawned session to settle, then prints its outcome, done or blocked, with its name and model. A session settles on its report file: done or blocked as the report says, or blocked, stopped without a report, when its terminal stops with none; that summary then names the report path it checked, the seq a report had to be newer than, and the seq it found there, if any. --json prints {name, model, outcome, summary, seq}, with seq absent when it settled without a report.",
   when: "When a session started with session spawn must be collected, typically in the background, so the main session hears when it settles.",
   whenNot:
     "To watch several targets at once, use harness wait. To see what a session's terminal shows now, read it with hc read: this command only settles on a report or a stop.",
