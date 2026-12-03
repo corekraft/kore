@@ -2,7 +2,7 @@
 status: accepted
 summary: The platform, not the owner or a decider, turns an app flag on when the criteria its manifest pre-registered hold over the rollout's soak window and the exposure is a controlled rollout (flag, canary or dark launch), recording an outcome; this revises ADR 0120's reserved list and the AGENTS.md flag rule for platform-owned app flags only, and `harness flag activate` stays the rule for the platform's own flags.
 date: 2026-11-30
-last-verified: 2026-12-02
+last-verified: 2026-12-03
 ---
 
 # ADR 0173: The platform turns an app flag on under a controlled rollout
