@@ -210,7 +210,7 @@ test("the copy is refused while the tailnet forward flag is off, naming it, and 
   );
 
   expect(error.message).toBe(
-    "the image copy reaches the vps registry only through its tailnet forward (ADR 0143), which is off for vps: turn registry-tailnet-forward on for the run and record its outcome",
+    "the image copy reaches the vps registry only through its tailnet forward (ADR 0143), which is off for vps. To fix: record the live-run outcome for registry-tailnet-forward in vps, then run harness flag activate registry-tailnet-forward for vps.",
   );
   expect(world.calls).toEqual([]);
 });
