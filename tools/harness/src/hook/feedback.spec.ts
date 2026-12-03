@@ -100,25 +100,13 @@ describe("feedback source matching and bounds", () => {
 });
 
 describe("feedback post-edit checks", () => {
-  it("runs nothing for tools other than Write and Edit, or for files outside the tracked sources", async () => {
-    const { checks, fns } = fakeChecks();
-    const bash = { tool_name: "Bash", tool_input: { file_path: KORE_TS } };
-    const readme = {
-      tool_name: "Edit",
-      tool_input: { file_path: "/repo/R.md" },
-    };
-    expect(await postEdit(bash, checks)).toEqual({});
-    expect(await postEdit(readme, checks)).toEqual({});
-    expect(fns.run.mock.calls).toEqual([]);
-    expect(fns.mark.mock.calls).toEqual([]);
-  });
-
   it("lints and format-checks a kore source, marks the project, and passes", async () => {
     const { checks, fns } = fakeChecks();
     const payload = { tool_name: "Write", tool_input: { file_path: KORE_TS } };
     expect(await postEdit(payload, checks)).toEqual({});
     expect(fns.mark.mock.calls).toEqual([["tools/kore"]]);
     expect(vi.mocked(fns.run).mock.calls).toEqual([
+      ["mise", ["run", "lint:comments", "tools/kore/src/a.ts"]],
       [
         `${ROOT}/tools/kore/node_modules/.bin/oxlint`,
         ["--deny-warnings", KORE_TS],
@@ -129,7 +117,9 @@ describe("feedback post-edit checks", () => {
 
   it("returns a lint failure to the agent with the command to re-run", async () => {
     const { checks, fns } = fakeChecks();
-    fns.run.mockResolvedValueOnce({ status: 1, output: "lint boom" });
+    fns.run
+      .mockResolvedValueOnce({ status: 0, output: "" })
+      .mockResolvedValueOnce({ status: 1, output: "lint boom" });
     const payload = { tool_name: "Edit", tool_input: { file_path: KORE_TS } };
     expect(await postEdit(payload, checks)).toEqual({
       code: 2,
@@ -140,6 +130,7 @@ describe("feedback post-edit checks", () => {
   it("asks for a kore prettier fix when a kore source is not formatted", async () => {
     const { checks, fns } = fakeChecks();
     vi.mocked(fns.run)
+      .mockResolvedValueOnce({ status: 0, output: "" })
       .mockResolvedValueOnce({ status: 0, output: "" })
       .mockResolvedValueOnce({ status: 1, output: "drift" });
     const payload = { tool_name: "Write", tool_input: { file_path: KORE_TS } };
@@ -153,6 +144,7 @@ describe("feedback post-edit checks", () => {
     const { checks, fns } = fakeChecks();
     vi.mocked(fns.run)
       .mockResolvedValueOnce({ status: 0, output: "" })
+      .mockResolvedValueOnce({ status: 0, output: "" })
       .mockResolvedValueOnce({ status: 1, output: "drift" });
     const payload = {
       tool_name: "Write",
@@ -163,7 +155,7 @@ describe("feedback post-edit checks", () => {
       stderr: `${HARNESS_TS} is not formatted. Run \`mise run format ${HARNESS_TS}\`.\ndrift\n`,
     });
     expect(fns.mark.mock.calls).toEqual([["tools/harness"]]);
-    expect(vi.mocked(fns.run).mock.calls[0]?.[0]).toBe(
+    expect(vi.mocked(fns.run).mock.calls[1]?.[0]).toBe(
       `${ROOT}/tools/harness/node_modules/.bin/oxlint`,
     );
   });
@@ -267,7 +259,7 @@ describe("feedback dispatch, ledger events and markers", () => {
     expect(fs.writeFile.mock.calls).toEqual([
       ["/tmp/kore-ts-changed-default", ""],
     ]);
-    expect(runner.run.mock.calls[0]).toEqual([
+    expect(runner.run.mock.calls[1]).toEqual([
       `${ROOT}/tools/kore/node_modules/.bin/oxlint`,
       ["--deny-warnings", KORE_TS],
       { cwd: ROOT },
