@@ -1,0 +1,286 @@
+- name: Reboot kore-vps for a kernel update, inside its maintenance window
+  hosts: kore-vps
+  vars:
+    kernel_reboot_in_window: >-
+      {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/vps/environment.yaml')
+      | from_yaml).features['kernel-reboot-in-window'] | default(false) }}
+    kernel_reboot_outside_window_override: false
+    kore_agent_panes_command: /usr/local/bin/kore-agent-panes
+    kore_kernel_reboot_marker: /var/lib/kore-kernel-reboot.unfinished
+    kore_repository_root: "{{ playbook_dir }}/../../.."
+  tasks:
+    - name: Refuse the reboot while kernel-reboot-in-window is off
+      ansible.builtin.assert:
+        that:
+          - kernel_reboot_in_window | bool
+        fail_msg: >-
+          kernel-reboot-in-window is off in infra/environments/vps/environment.yaml,
+          so this playbook changes nothing. Turn the flag on there only after its
+          activation is recorded, then run this playbook again.
+        quiet: true
+
+    - name: Read whether an unfinished reboot run left its marker
+      ansible.builtin.stat:
+        path: "{{ kore_kernel_reboot_marker }}"
+      register: kernel_reboot_marker
+      check_mode: false
+
+    - name: Read the boot id the unfinished run recorded
+      ansible.builtin.slurp:
+        src: "{{ kore_kernel_reboot_marker }}"
+      register: kernel_reboot_marker_content
+      check_mode: false
+      when: kernel_reboot_marker.stat.exists
+
+    - name: Read the host's boot id
+      ansible.builtin.command:
+        argv:
+          - cat
+          - /proc/sys/kernel/random/boot_id
+      register: kernel_reboot_boot
+      changed_when: false
+      check_mode: false
+
+    - name: Work out the boot id the unfinished run recorded
+      ansible.builtin.set_fact:
+        kernel_reboot_recorded_boot_id: "{{ kernel_reboot_marker_content.content | b64decode | trim if kernel_reboot_marker.stat.exists else '' }}"
+
+    - name: Work out whether this run resumes an unfinished reboot
+      ansible.builtin.set_fact:
+        kernel_reboot_resuming: "{{ kernel_reboot_recorded_boot_id | length > 0 and kernel_reboot_recorded_boot_id != (kernel_reboot_boot.stdout | trim) }}"
+
+    - name: Read whether a kernel update left a reboot required
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: kernel_reboot_required
+      check_mode: false
+
+    - name: Refuse a run when no reboot is required
+      ansible.builtin.assert:
+        that:
+          - kernel_reboot_required.stat.exists
+        fail_msg: >-
+          /var/run/reboot-required does not exist, so no kernel update needs a
+          reboot and this run changes nothing. The reboot-notifier kernel hook
+          writes that file after a kernel update.
+        quiet: true
+      when: not (kernel_reboot_resuming | bool)
+
+    - name: Read the host's UTC clock
+      ansible.builtin.command:
+        argv:
+          - date
+          - -u
+          - "+%A %H"
+      register: kernel_reboot_clock
+      changed_when: false
+      check_mode: false
+      when: not (kernel_reboot_resuming | bool)
+
+    - name: Work out whether the clock is inside the maintenance window
+      ansible.builtin.set_fact:
+        kernel_reboot_clock_in_window: >-
+          {{ (kernel_reboot_clock.stdout.split()[0] | lower == k3s_maintenance_window.weekday | lower)
+          and (kernel_reboot_clock.stdout.split()[1] | int == k3s_maintenance_window.hour_utc | int) }}
+      when: not (kernel_reboot_resuming | bool)
+
+    - name: Refuse a reboot outside the maintenance window
+      ansible.builtin.assert:
+        that:
+          - kernel_reboot_clock_in_window | bool or kernel_reboot_outside_window_override | bool
+        fail_msg: >-
+          The reboot is outside the kore-vps maintenance window in
+          infra/hosts/vps/inventory.yaml: {{ k3s_maintenance_window.weekday }} at hour
+          {{ k3s_maintenance_window.hour_utc }} UTC ({{ 'confirmed' if k3s_maintenance_window.confirmed | bool else 'unconfirmed' }}).
+          Run inside it, or name the override for this run:
+          -e kernel_reboot_outside_window_override=true. The playbook prints that
+          the override is used.
+        quiet: true
+      when: not (kernel_reboot_resuming | bool)
+
+    - name: Say the reboot is an override outside the window
+      ansible.builtin.debug:
+        msg: >-
+          OVERRIDE: kore-vps reboots outside its maintenance window because
+          kernel_reboot_outside_window_override is set.
+      when: not (kernel_reboot_resuming | bool) and not (kernel_reboot_clock_in_window | bool) and kernel_reboot_outside_window_override | bool
+
+    - name: Check that the agent pane interface is installed
+      ansible.builtin.stat:
+        path: "{{ kore_agent_panes_command }}"
+      register: kernel_reboot_agent_panes
+      check_mode: false
+
+    - name: Refuse a reboot until the agent pane interface is delivered
+      ansible.builtin.assert:
+        that:
+          - kernel_reboot_agent_panes.stat.exists
+        fail_msg: >-
+          {{ kore_agent_panes_command }} is not installed. Factory delivery loop has
+          not delivered the agent pane stop and restart interface (the request is
+          filed on issue 1539), so the agent panes cannot be stopped before the
+          reboot and this run changes nothing.
+        quiet: true
+      when: not ansible_check_mode
+
+    - name: List the steps check mode would take
+      ansible.builtin.debug:
+        msg:
+          - "Would stop the agent panes: {{ kore_agent_panes_command }} stop"
+          - Would reboot kore-vps
+          - "Would restart the agent panes: {{ kore_agent_panes_command }} restart"
+          - Would wait for the node to be Ready
+          - Would wait for every release to be Ready
+      when: ansible_check_mode
+
+    - name: Stop the agent panes before the reboot
+      ansible.builtin.command:
+        argv:
+          - "{{ kore_agent_panes_command }}"
+          - stop
+      changed_when: true
+      when: not ansible_check_mode and not (kernel_reboot_resuming | bool)
+
+    - name: Mark the reboot as started
+      ansible.builtin.copy:
+        dest: "{{ kore_kernel_reboot_marker }}"
+        content: "{{ kernel_reboot_boot.stdout | trim }}"
+        mode: "0600"
+      when: not ansible_check_mode and not (kernel_reboot_resuming | bool)
+
+    - name: Reboot kore-vps
+      when: not ansible_check_mode and not (kernel_reboot_resuming | bool)
+      block:
+        - name: Reboot the host
+          ansible.builtin.reboot:
+            reboot_timeout: 900
+      rescue:
+        - name: Name the cause and the next step for the reboot
+          ansible.builtin.fail:
+            msg: >-
+              kore-vps did not come back from the reboot:
+              {{ ansible_failed_result.msg | default('no message', true) }}.
+              The reboot marker is kept. Next step: check from the operator machine
+              that kore-vps answers, then run this playbook again. If the host
+              rebooted, it resumes without rebooting; if it did not, the run stops
+              the agent panes and reboots again.
+
+    - name: Restart the agent panes after the reboot
+      when: not ansible_check_mode
+      block:
+        - name: Run the agent pane restart
+          ansible.builtin.command:
+            argv:
+              - "{{ kore_agent_panes_command }}"
+              - restart
+          changed_when: true
+      rescue:
+        - name: Name the cause and the next step for the agent panes
+          ansible.builtin.fail:
+            msg: >-
+              kore-agent-panes restart failed on kore-vps after the reboot:
+              {{ ansible_failed_result.msg | default('no message', true) }}
+              {{ ansible_failed_result.stderr | default('', true) | trim }}.
+              The reboot marker is kept. Next step: fix the cause it names, then run
+              this playbook again; it resumes without rebooting.
+
+    - name: Wait for the node to be Ready
+      when: not ansible_check_mode
+      block:
+        - name: Read the node's Ready condition
+          ansible.builtin.command:
+            argv:
+              - k3s
+              - kubectl
+              - get
+              - node
+              - "{{ inventory_hostname }}"
+              - -o
+              - jsonpath={.status.conditions[?(@.type=="Ready")].status}
+          register: kernel_reboot_node
+          until: kernel_reboot_node.stdout == "True"
+          retries: 60
+          delay: 5
+          changed_when: false
+      rescue:
+        - name: Read why the node is not Ready
+          ansible.builtin.command:
+            argv:
+              - k3s
+              - kubectl
+              - get
+              - node
+              - "{{ inventory_hostname }}"
+              - -o
+              - 'jsonpath={.status.conditions[?(@.type=="Ready")].reason}: {.status.conditions[?(@.type=="Ready")].message}'
+          register: kernel_reboot_node_cause
+          changed_when: false
+          failed_when: false
+
+        - name: Name the cause and the next step for the node
+          ansible.builtin.fail:
+            msg: >-
+              kore-vps did not become Ready after the reboot. Ready is
+              {{ kernel_reboot_node.stdout | default('unknown', true) }}, reason
+              {{ kernel_reboot_node_cause.stdout | default('not read', true) }}
+              {{ kernel_reboot_node_cause.stderr | default('', true) | trim }}.
+              The reboot marker is kept and the agent panes are already restarted.
+              {% if kernel_reboot_node_cause.stdout | default('', true) | trim == '' %}
+              The reason could not be read, so run systemctl status k3s and
+              journalctl -u k3s on kore-vps and fix the cause they name.
+              {% else %}
+              Next step: run k3s kubectl describe node {{ inventory_hostname }} on
+              kore-vps and fix the cause it names.
+              {% endif %}
+              Then run this playbook again; it resumes without rebooting.
+
+    - name: Wait for every release to be Ready
+      when: not ansible_check_mode
+      block:
+        - name: Read every release's status from the operator machine
+          ansible.builtin.command:
+            argv:
+              - npm
+              - --prefix
+              - "{{ kore_repository_root }}/tools/kore"
+              - run
+              - kore
+              - --
+              - platform
+              - status
+              - --environment
+              - vps
+              - --json
+          environment:
+            KUBECONFIG: "{{ '~/.kube/kore-vps.yaml' | expanduser }}"
+          delegate_to: localhost
+          become: false
+          register: kernel_reboot_releases
+          until: kernel_reboot_releases.rc == 0
+          retries: 60
+          delay: 10
+          changed_when: false
+      rescue:
+        - name: Name the cause and the next step for the releases
+          ansible.builtin.fail:
+            msg: >-
+              Not every release is Ready on kore-vps after the reboot: kore platform
+              status --environment vps --json exited {{ kernel_reboot_releases.rc }}:
+              {{ kernel_reboot_releases.stderr | default('no error output', true) | trim }}.
+              The node is Ready and the reboot marker is kept. Next step: run kore
+              platform status --environment vps --json from the operator machine, fix
+              the release it names as not Ready, then run this playbook again; it
+              resumes without rebooting.
+
+    - name: Clear the unfinished-run marker once the node and every release are Ready
+      ansible.builtin.file:
+        path: "{{ kore_kernel_reboot_marker }}"
+        state: absent
+      when: not ansible_check_mode
+
+    - name: Report the reboot as done once the node and every release are Ready
+      ansible.builtin.debug:
+        msg: >-
+          kore-vps rebooted for a kernel update, the agent panes were restarted,
+          the node is Ready and every release Ready.
+      when: not ansible_check_mode

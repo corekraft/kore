@@ -340,6 +340,11 @@
       },
       { "name": "k3s-upgrade-window", "kind": "feature", "applies": ["vps"] },
       {
+        "name": "kernel-reboot-in-window",
+        "kind": "feature",
+        "applies": ["vps"]
+      },
+      {
         "name": "registry-tailnet-forward",
         "kind": "environment",
         "applies": ["vps", "managed-example"],
