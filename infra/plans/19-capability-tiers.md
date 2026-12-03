@@ -365,8 +365,10 @@ What changed.
    three owner-run proofs on kore-vps. About 17 tier tickets wait on it. #2615
    (a scoped, revocable identity for kore-agents to run kore-vps proofs) would
    move these proofs to the runner.
-5. **Ten issues are open behind merged PRs.** Each is open on a `Refs`. Close
-   #1588, #1650 and #2122. #1841 (local) is live-proof. #1661 (kore-vps) is
+5. **Ten issues are open behind merged PRs.** Each is open on a `Refs`. #1588
+   waits on the owner's review of PR #2147; #1650 is reshaped and blocked, and
+   #2122 waits on #1541's flag proof, so neither closes on an AC check alone.
+   #1841 (local) is live-proof. #1661 (kore-vps) is
    already closed, so it gets no label. #1565 continues as #1567, #1541 as
    #1953, and #2145 needs its reloader integration case checked. #1594 and
    #1566 are owner items.
@@ -438,10 +440,12 @@ Wave 2: name serving without the domain (tier 3)
 
 #### Housekeeping (lead, no writer)
 
-- Close #1650 and #2122 after a one-line AC check each.
 - Close #1588 only after the owner has reviewed PR #2147. Its AC is met on main,
   but the owner's 2026-11-28 decision asked for the AGENTS.md and ADR edits to
   come to the owner as a PR review, and #1588 stays open until that review.
+- Do not close #1650 now: #2218 reshaped it, and it is blocked by #1638, #1643
+  and #2534. Close #2122 only once its flag proof is recorded, since that proof
+  belongs to #1541 (idea 0098); an AC check alone does not close it.
 - Close #3137 after an AC check on main: PR #3156 fixed it, and the integration
   checks on PR #3181 passed.
 - Label #1841 (local) `live-proof`, with its proof command. #1661 is closed, so
