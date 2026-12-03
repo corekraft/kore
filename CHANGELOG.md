@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.46.0](https://github.com/corekraft/kore/compare/v0.45.0...v0.46.0) (2026-12-03)
+
+
+### Features
+
+* **app-release:** render a preview app release into its suborg preview namespace ([#3165](https://github.com/corekraft/kore/issues/3165)) ([a1c8695](https://github.com/corekraft/kore/commit/a1c869555fa3c7dce5c7aa5adeeed04b8d8d6f64))
+* **certificates:** leave sandbox suborgs out of the acme-dns01 wildcard list ([#3173](https://github.com/corekraft/kore/issues/3173)) ([b431a69](https://github.com/corekraft/kore/commit/b431a6927f0b7280c552fbf4d50745eaaaec37e0))
+* **guard:** enforce unquoted-heredoc-tag and emit it from the heredoc refusal ([#3151](https://github.com/corekraft/kore/issues/3151)) ([4800bdd](https://github.com/corekraft/kore/commit/4800bddebe695b682f37f94acf89109835be1094)), closes [#2780](https://github.com/corekraft/kore/issues/2780)
+* **harness:** map a kore-vps proof to its overlay by kubeContext ([#3176](https://github.com/corekraft/kore/issues/3176)) ([c967e7e](https://github.com/corekraft/kore/commit/c967e7e73e5b8c4c6f0419c5649a886050d5f121)), closes [#1989](https://github.com/corekraft/kore/issues/1989) [#3159](https://github.com/corekraft/kore/issues/3159)
+* **suborg-tenancy:** compose the suborg preview namespace behind its flag ([#3166](https://github.com/corekraft/kore/issues/3166)) ([3eff53b](https://github.com/corekraft/kore/commit/3eff53bfc4e32716f14bf33f716f72158aa28b6f))
+* **suborg-tenancy:** issue a sandbox suborg's internal certificate from the in-cluster CA ([#3163](https://github.com/corekraft/kore/issues/3163)) ([f01da73](https://github.com/corekraft/kore/commit/f01da7328f2c996d90d3f8adc94022e8f6e5668a))
+
+
+### Documentation
+
+* **plan:** record plan 20 progress and add the live-run strip as its last item ([#3152](https://github.com/corekraft/kore/issues/3152)) ([803c15b](https://github.com/corekraft/kore/commit/803c15bb77f2618380d12a0f544a76dd80c190e1))
+
 ## [0.45.0](https://github.com/corekraft/kore/compare/v0.44.0...v0.45.0) (2026-12-03)
 
 
