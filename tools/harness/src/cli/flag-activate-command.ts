@@ -137,7 +137,7 @@ async function activateFlag(context: CommandContext): Promise<number> {
     throw new FlagError(
       refused.every(isWaiverRefusal)
         ? `${refused.join("; ")}. ${noOutcomeMessage(flag, environment, overlay, clearance, await provenanceOn(deps.fs, base))}`
-        : `No live run of ${flag} in ${environment} counts, so ${overlay.path} is unchanged: ${refused.join("; ")}. Re-prove it live on charts equal to the release chart lock, then record a new verification outcome with --lock and --charts.${clearance ? " A release-gate clearance of local proof counts too (ADR 0188)." : ""}`,
+        : `No live run of ${flag} in ${environment} counts, so ${overlay.path} is unchanged: ${refused.join("; ")}. Re-prove it live on charts equal to the release chart lock, then record a new verification outcome with --lock and --charts${(await provenanceOn(deps.fs, base)) ? " and --path <flagged path>" : ""}.${clearance ? " A release-gate clearance of local proof counts too (ADR 0188)." : ""}`,
     );
   }
   if (proof === undefined) {

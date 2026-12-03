@@ -9,6 +9,7 @@ import {
 } from "../runtime/index.js";
 import {
   externalDnsLogProblems,
+  flaggedPathFor,
   outcomeArgs,
   proofDomain,
   proofFlags,
@@ -83,11 +84,17 @@ async function recordOutcome(
 ): Promise<void> {
   const evidence = `external-dns live proof on the copy at ${repository.root}: kubectl logs of ${namespace}/external-dns since ${startedAt}`;
   const checkout = resolve(process.cwd(), "../..");
+  const local = await loadRepository("local", checkout);
   const recorded = await runner.run(
     process.execPath,
     [
       resolve(checkout, "skills/bin/harness.mjs"),
-      ...outcomeArgs(idea, evidence, repository.environment.name),
+      ...outcomeArgs(
+        idea,
+        evidence,
+        repository.environment.name,
+        flaggedPathFor(local.environment),
+      ),
     ],
     { cwd: checkout, capture: true },
   );

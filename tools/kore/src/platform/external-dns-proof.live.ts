@@ -144,10 +144,23 @@ export function externalDnsLogProblems(log: string): string[] {
 const summary =
   "external-dns in local with the inmemory provider: app.example.com planned an A record and its ownership TXT (owner kore-vps); app.example.org and api.internal.example.com planned nothing; no delete was planned. The Cloudflare read-back is not covered here, and a record without an ownership TXT is not covered on the inmemory provider.";
 
+export const flaggedPath = "infra/environments/common/values/external-dns.yaml";
+
+const provenanceFlag = "proof-provenance";
+
+export function flaggedPathFor(
+  environment: Pick<Environment, "features">,
+): string | undefined {
+  return environment.features?.[provenanceFlag] === true
+    ? flaggedPath
+    : undefined;
+}
+
 export function outcomeArgs(
   idea: string,
   evidence: string,
   environment: string,
+  path?: string,
 ): string[] {
   if (idea.trim() === "") {
     throw new Error(
@@ -178,5 +191,6 @@ export function outcomeArgs(
     evidence,
     "--summary",
     summary,
+    ...(path === undefined ? [] : ["--path", path]),
   ];
 }
