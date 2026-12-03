@@ -86,6 +86,46 @@ export interface LoadOptions {
   plaintext: string;
 }
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function dropScratchCommand(
+  repository: Repository,
+  cell: ServerCell,
+  database: string,
+): string {
+  return `kubectl --context ${repository.environment.kubeContext} --namespace ${cell.namespace} exec ${cell.primary} --container=postgres -- psql --dbname postgres --command 'DROP DATABASE "${database}"'`;
+}
+
+async function removeFailedScratch(
+  repository: Repository,
+  runner: Runner,
+  cell: ServerCell,
+  database: string,
+  failure: unknown,
+): Promise<never> {
+  const loadFailed = `the load into scratch database "${database}" in ${cell.cluster} failed: ${errorText(failure)}.`;
+  try {
+    await psqlOutput(
+      repository,
+      runner,
+      cell,
+      "postgres",
+      `DROP DATABASE "${database}"`,
+    );
+  } catch (dropError) {
+    throw new Error(
+      `${loadFailed} The scratch database could not be removed (${errorText(dropError)}); drop it with ${dropScratchCommand(repository, cell, database)}, then rerun the same command`,
+      { cause: failure },
+    );
+  }
+  throw new Error(
+    `${loadFailed} The scratch database was removed, so rerun the same command`,
+    { cause: failure },
+  );
+}
+
 export async function loadDump(
   repository: Repository,
   runner: Runner,
@@ -102,23 +142,30 @@ export async function loadDump(
       `CREATE DATABASE "${database}"`,
     );
   }
-  await runner.run(
-    "kubectl",
-    execArgs(repository, cell.namespace, cell.primary, { stdin: true }, [
-      "psql",
-      "--dbname",
-      database,
-      "-v",
-      "ON_ERROR_STOP=1",
-      "--single-transaction",
-      "--file",
-      "-",
-    ]),
-    {
-      capture: true,
-      input: load.replace
-        ? `${REPLACE_SCHEMA}${load.plaintext}`
-        : load.plaintext,
-    },
-  );
+  try {
+    await runner.run(
+      "kubectl",
+      execArgs(repository, cell.namespace, cell.primary, { stdin: true }, [
+        "psql",
+        "--dbname",
+        database,
+        "-v",
+        "ON_ERROR_STOP=1",
+        "--single-transaction",
+        "--file",
+        "-",
+      ]),
+      {
+        capture: true,
+        input: load.replace
+          ? `${REPLACE_SCHEMA}${load.plaintext}`
+          : load.plaintext,
+      },
+    );
+  } catch (failure) {
+    if (!load.create) {
+      throw failure;
+    }
+    await removeFailedScratch(repository, runner, cell, database, failure);
+  }
 }

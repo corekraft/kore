@@ -23,8 +23,39 @@ const CELL: ServerCell = {
 };
 const REPOSITORY = {
   root: "/repo",
-  environment: { name: "vps" },
+  environment: { name: "vps", kubeContext: "kore-vps" },
 } as unknown as Repository;
+const SCRATCH = "app_drill";
+const CREATE_SQL = 'CREATE DATABASE "app_drill"';
+const DROP_SQL = 'DROP DATABASE "app_drill"';
+
+interface Failures {
+  create?: Error;
+  load?: Error;
+  drop?: Error;
+}
+
+function runnerFailingAt(failures: Failures) {
+  const run = vi.fn(
+    async (
+      _command: string,
+      args: readonly string[],
+      _options?: { input?: string },
+    ) => {
+      if (failures.create && args.includes(CREATE_SQL)) {
+        throw failures.create;
+      }
+      if (failures.drop && args.includes(DROP_SQL)) {
+        throw failures.drop;
+      }
+      if (failures.load && args.includes("--single-transaction")) {
+        throw failures.load;
+      }
+      return { stdout: "", stderr: "", code: 0 };
+    },
+  );
+  return { run, runner: { run } as unknown as Runner };
+}
 
 beforeEach(() => {
   vi.mocked(execArgs).mockImplementation(
@@ -111,6 +142,77 @@ test("a load into a scratch database creates it first, then streams the plaintex
     capture: true,
     input: "CREATE TABLE t (id int);\n",
   });
+});
+
+test("a load that fails after CREATE DATABASE drops the scratch database this run created, then rethrows saying so", async () => {
+  const failure = new Error('ERROR:  syntax error at or near "CRETE"');
+  const { run, runner } = runnerFailingAt({ load: failure });
+  const error = await loadDump(REPOSITORY, runner, CELL, SCRATCH, {
+    create: true,
+    replace: false,
+    plaintext: "CRETE TABLE t (id int);\n",
+  }).then(
+    () => undefined,
+    (caught: unknown) => caught,
+  );
+
+  expect(error).toEqual(
+    new Error(
+      'the load into scratch database "app_drill" in pg-main failed: ERROR:  syntax error at or near "CRETE". The scratch database was removed, so rerun the same command',
+    ),
+  );
+  expect((error as Error).cause).toBe(failure);
+  expect(run).toHaveBeenCalledTimes(3);
+  expect(psqlOf(run.mock.calls[2]![1])).toEqual({
+    database: "postgres",
+    sql: DROP_SQL,
+  });
+});
+
+test("a scratch database that cannot be dropped after a failed load is named, with the command that drops it", async () => {
+  const { runner } = runnerFailingAt({
+    load: new Error("ERROR:  syntax error"),
+    drop: new Error('database "app_drill" is being accessed by other users'),
+  });
+  await expect(
+    loadDump(REPOSITORY, runner, CELL, SCRATCH, {
+      create: true,
+      replace: false,
+      plaintext: "CRETE TABLE t (id int);\n",
+    }),
+  ).rejects.toThrow(
+    `the load into scratch database "app_drill" in pg-main failed: ERROR:  syntax error. The scratch database could not be removed (database "app_drill" is being accessed by other users); drop it with kubectl --context kore-vps --namespace golden-path exec pg-main-1 --container=postgres -- psql --dbname postgres --command 'DROP DATABASE "app_drill"', then rerun the same command`,
+  );
+});
+
+test("a failed load into a database that existed before is rethrown as it was, and that database is never dropped", async () => {
+  const failure = new Error("ERROR:  syntax error");
+  const { run, runner } = runnerFailingAt({ load: failure });
+  await expect(
+    loadDump(REPOSITORY, runner, CELL, "app", {
+      create: false,
+      replace: true,
+      plaintext: "CRETE TABLE t (id int);\n",
+    }),
+  ).rejects.toBe(failure);
+
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(run.mock.calls.some((call) => call[1].includes(DROP_SQL))).toBe(false);
+});
+
+test("a CREATE DATABASE that fails drops nothing, because this run did not create the database", async () => {
+  const failure = new Error('database "app_drill" already exists');
+  const { run, runner } = runnerFailingAt({ create: failure });
+  await expect(
+    loadDump(REPOSITORY, runner, CELL, SCRATCH, {
+      create: true,
+      replace: false,
+      plaintext: "CREATE TABLE t (id int);\n",
+    }),
+  ).rejects.toBe(failure);
+
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(run.mock.calls.some((call) => call[1].includes(DROP_SQL))).toBe(false);
 });
 
 test("a load into a database that holds tables replaces its schema first, and creates nothing", async () => {

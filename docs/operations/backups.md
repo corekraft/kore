@@ -109,6 +109,9 @@ overlay, so nothing here runs until a live proof turns a flag on.
   bootstrap. `--into` is create-only: a name that already exists (`postgres` or any other
   database) is refused before anything is pulled or decrypted, with or without
   `--overwrite-data --yes`, so no scratch restore ever replaces a database.
+  If the load into a scratch database this run created fails, the restore drops that
+  database before it reports the failure, so the same command reruns; if the drop fails,
+  the error names the database and the command that drops it.
   It runs only while `database-backups` is on.
 - **Status.** The `backups` row for vps (**planned**) is audit-only: it warns but
   does not close admission or change the exit status.
