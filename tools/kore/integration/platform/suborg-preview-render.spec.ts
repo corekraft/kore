@@ -70,27 +70,19 @@ test("the preview namespace is named <suborg>--preview and carries the identity 
   });
 });
 
-test("the shared-gateway label is on the preview namespace only while platform-shared-gateway is on", async () => {
+test("the preview namespace carries no shared-gateway label, even while platform-shared-gateway is on, so no route of it is admitted (its follow-up adds the label)", async () => {
   const on = await renderStep(
     previewStep(render(...suborgOn(true))),
     withPreview,
   );
-  assert.equal(
-    mapping(ofKind(on, "Namespace")!, "labels")[
-      "platform.kore.dev/shared-gateway"
-    ],
-    "true",
-  );
-  const off = await renderStep(
-    previewStep(render(...suborgOn(false))),
-    withPreview,
-  );
-  assert.equal(
-    mapping(ofKind(off, "Namespace")!, "labels")[
-      "platform.kore.dev/shared-gateway"
-    ],
-    undefined,
-  );
+  assert.doesNotMatch(on, /platform\.kore\.dev\/shared-gateway/);
+  assert.deepEqual(mapping(ofKind(on, "Namespace")!, "labels"), {
+    "platform.kore.dev/tenant": "platform",
+    "platform.kore.dev/organization": "api",
+    "pod-security.kubernetes.io/enforce": "restricted",
+    "istio.io/dataplane-mode": "ambient",
+    "policy.sigstore.dev/include": "true",
+  });
 });
 
 test("the preview's ResourceQuota and LimitRange take the preview's requests, in the preview namespace", async () => {

@@ -395,8 +395,7 @@ spec:
                 platform.kore.dev/organization: {{ $suborg.metadata.name }}
                 pod-security.kubernetes.io/enforce: restricted
                 istio.io/dataplane-mode: ambient
-                policy.sigstore.dev/include: "true"`}}{{ if index $features "platform-shared-gateway" }}
-                platform.kore.dev/shared-gateway: "true"{{ end }}{{`
+                policy.sigstore.dev/include: "true"`}}{{`
             ---
             apiVersion: v1
             kind: ResourceQuota
