@@ -137,3 +137,36 @@ test("a bad target stops the run before anything is dumped, and the config error
 test("an unknown flag is refused rather than ignored", async () => {
   await expect(program([...argv, "--purge"])).rejects.toThrow(/Unknown option/);
 });
+
+test("the openbao-snapshot mode refuses before anything runs, naming openbao-snapshots and #1659", async () => {
+  await expect(
+    program([...argv, "--mode", "openbao-snapshot"]),
+  ).rejects.toThrow(
+    "kore-backup --mode openbao-snapshot is not built yet: it is gated by the flag openbao-snapshots and built by #1659, so it refuses until then",
+  );
+  expect(backupConfigFromEnv).not.toHaveBeenCalled();
+  expect(runBackup).not.toHaveBeenCalled();
+});
+
+test("the weekly-restore-drill mode refuses before anything runs, naming database-backups and #1663", async () => {
+  await expect(
+    program([...argv, "--mode", "weekly-restore-drill"]),
+  ).rejects.toThrow(
+    "kore-backup --mode weekly-restore-drill is not built yet: it is gated by the flag database-backups and built by #1663, so it refuses until then",
+  );
+  expect(runBackup).not.toHaveBeenCalled();
+});
+
+test("an unknown mode is refused rather than run as a dump", async () => {
+  await expect(program([...argv, "--mode", "dump"])).rejects.toThrow(
+    '--mode must be backup, openbao-snapshot or weekly-restore-drill, not "dump"',
+  );
+  expect(runBackup).not.toHaveBeenCalled();
+});
+
+test("the backup mode is the default and runs the real-data backup", async () => {
+  await expect(program([...argv, "--mode", "backup"])).resolves.toEqual(
+    OUTCOME,
+  );
+  expect(runBackup).toHaveBeenCalledTimes(1);
+});
