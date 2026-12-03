@@ -2,7 +2,7 @@
 status: accepted
 summary: A resources-only release that holds a WaitForFirstConsumer claim sets helm.wait false so Helm does not wait for the bind; the consumer's own readiness check proves the volume.
 date: 2026-11-12
-last-verified: 2026-11-12
+last-verified: 2026-12-03
 ---
 
 # ADR 0086: Resources-only releases do not wait on claims that bind later
