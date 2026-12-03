@@ -4,6 +4,7 @@ import {
   checkOrganizationRecords,
   suborgNames,
 } from "./organization-records.js";
+import { featureEnabled } from "./features.js";
 import { suborgInternalZoneErrors } from "./internal-zone.js";
 import { platformClaimErrors } from "./platform-claims.js";
 import { platformPlan } from "./platform-domain.js";
@@ -15,6 +16,13 @@ import {
 import type { Environment } from "./types.js";
 
 vi.mock("node:fs/promises");
+vi.mock("./features.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./features.js")>();
+  return {
+    acmeDns01Flag: actual.acmeDns01Flag,
+    featureEnabled: vi.fn(),
+  };
+});
 vi.mock("./internal-zone.js");
 vi.mock("./platform-claims.js");
 vi.mock("./platform-domain.js");
@@ -85,6 +93,7 @@ beforeEach(() => {
 });
 
 test("with acme-dns01 on, a sandbox suborg is left out of the suborg names, so no ACME wildcard is planned for it, and a non-sandbox suborg keeps its name", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
   directory({
     "api.json": JSON.stringify(record("api")),
     "trial.json": JSON.stringify(record("trial", true)),
@@ -93,6 +102,7 @@ test("with acme-dns01 on, a sandbox suborg is left out of the suborg names, so n
 });
 
 test("with acme-dns01 off, a sandbox suborg keeps its name, so the suborg names match main", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
   directory({
     "api.json": JSON.stringify(record("api")),
     "trial.json": JSON.stringify(record("trial", true)),
@@ -101,6 +111,7 @@ test("with acme-dns01 off, a sandbox suborg keeps its name, so the suborg names 
 });
 
 test("a suborg whose record sets spec.sandbox to false is not a sandbox and keeps its name with acme-dns01 on", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
   directory({
     "api.json": JSON.stringify(record("api", false)),
     "team-b.json": JSON.stringify(record("team-b")),
@@ -109,6 +120,7 @@ test("a suborg whose record sets spec.sandbox to false is not a sandbox and keep
 });
 
 test("a sandbox suborg is still reported as an organization by the record check, so its record is still checked", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(suborgDefaultZone).mockReturnValue("trial.kore.internal");
   directory({ "trial.json": JSON.stringify(record("trial", true)) });
   expect(
