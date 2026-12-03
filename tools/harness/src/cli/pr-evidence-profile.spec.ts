@@ -8,11 +8,10 @@ import {
   writeEvidenceFor,
 } from "./pr-evidence-command.js";
 import { prNumber, repoOf } from "./judge-shared.js";
-import {
-  recordedOutcomeReader,
-  type RecordedOutcome,
-} from "../outcome/index.js";
+import type { RecordedOutcome } from "../outcome/index.js";
+import { liveProofReaders } from "./outcome-provenance.js";
 
+vi.mock("./outcome-provenance.js", () => ({ liveProofReaders: vi.fn() }));
 vi.mock("../evidence/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../evidence/index.js")>()),
   reachesCluster: vi.fn(),
@@ -38,7 +37,6 @@ vi.mock("./judge-shared.js", async (importOriginal) => ({
   prNumber: vi.fn(),
   repoOf: vi.fn(),
 }));
-vi.mock("../outcome/index.js", () => ({ recordedOutcomeReader: vi.fn() }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const MERMAID = "graph TD\n  A --> B\n";
@@ -192,10 +190,13 @@ describe("pr evidence reads a live proof's outcome through the outcome domain, f
       profile: PROFILE,
     });
     const read = vi.fn(() => Promise.resolve(OUTCOME));
-    vi.mocked(recordedOutcomeReader).mockReturnValue(read);
+    vi.mocked(liveProofReaders).mockReturnValue({
+      recordedOutcome: read,
+      provenance: () => Promise.resolve(true),
+    });
     const { context } = fixture(["npm test"]);
     await prEvidenceRun(context);
-    expect(recordedOutcomeReader).toHaveBeenCalledWith(
+    expect(liveProofReaders).toHaveBeenCalledWith(
       context.deps.fs,
       context.deps.clock,
       "/repo",
@@ -203,5 +204,6 @@ describe("pr evidence reads a live proof's outcome through the outcome domain, f
     const input = vi.mocked(writeEvidence).mock.calls[0]?.[1];
     expect(await input?.recordedOutcome?.("4")).toBe(OUTCOME);
     expect(read).toHaveBeenCalledWith("4");
+    expect(await input?.provenance?.()).toBe(true);
   });
 });

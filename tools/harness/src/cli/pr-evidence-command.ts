@@ -17,7 +17,6 @@ import {
   type GuardContext,
 } from "../hook/index.js";
 import { JudgeError } from "../judge/index.js";
-import { recordedOutcomeReader } from "../outcome/index.js";
 import type {
   CliDeps,
   Command,
@@ -26,6 +25,7 @@ import type {
 } from "../runtime/index.js";
 import { signedBody, withoutSender } from "../sender/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
+import { liveProofReaders } from "./outcome-provenance.js";
 
 const USAGE =
   "Run `harness pr evidence <pr> --run <command>... [--diagram <file>] [--test '<command>'...] [--json]`, once per command. A code profile needs --diagram and --test; a docs-only profile needs no --test and no local kb-check, as full.yml runs kb-check --strict, dispatched once per landing by harness queue merge.";
@@ -112,7 +112,7 @@ export async function writeEvidenceFor(
     commands,
     tests,
     env: deps.env,
-    recordedOutcome: recordedOutcomeReader(deps.fs, deps.clock, root),
+    ...liveProofReaders(deps.fs, deps.clock, root),
     ...(diagram === undefined
       ? {}
       : {

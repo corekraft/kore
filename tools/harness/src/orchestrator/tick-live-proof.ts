@@ -27,11 +27,12 @@ export function liveProofName(issue: number): string {
   return `${NAME_PREFIX}${issue}`;
 }
 
-export function liveProofBrief(issue: number): string {
+export function liveProofBrief(issue: number, provenance = false): string {
+  const path = provenance ? " --path <flagged path>" : "";
   return [
     `Run the live proof that issue #${issue} names, on the delivery host. Read the issue first.`,
     "Take the host lease the way a live run does (`kore local up` takes it), run `kore local up` on the configured local context, then the test task the issue names.",
-    "A ticket has no idea of its own. For each flag the ticket proves, find the idea whose record names that flag and environment (search docs/ideas, or run `harness idea list`), then record the result with the full command: `harness outcome record --idea <that idea> --kind verification --source live-run --result confirmed|refuted --flag <name> --environment local --evidence <the run's log or ledger reference> --summary <one line>`.",
+    `A ticket has no idea of its own. For each flag the ticket proves, find the idea whose record names that flag and environment (search docs/ideas, or run \`harness idea list\`), then record the result with the full command: \`harness outcome record --idea <that idea> --kind verification --source live-run --result confirmed|refuted --flag <name> --environment local --evidence <the run's log or ledger reference> --summary <one line>${path}\`.`,
     "If no idea names the flag, record nothing: comment the gap on the ticket with `harness decision ask`, which labels it needs-info, and end blocked.",
     "Also comment the result on the issue through a harness command, which writes the sender line. Never run `harness flag activate`.",
     "On a missing prerequisite, run `harness decision ask` to comment the blocker and its clearing command (it labels the issue needs-info), then end blocked.",
@@ -43,6 +44,7 @@ export interface LiveProofPorts {
   panes(): Promise<IdeaPane[]>;
   spawn(launch: Launch): Promise<void>;
   close(name: string): Promise<void>;
+  provenance(): Promise<boolean>;
 }
 
 const issueOf = (name: string): number =>
@@ -96,7 +98,7 @@ export class LiveProofs {
       issue,
       worktree: true,
       model: MODEL,
-      brief: liveProofBrief(issue),
+      brief: liveProofBrief(issue, await this.ports.provenance()),
     });
     starts.taken();
     return [{ ...stepFor(issue), step: "spawn-live-proof", pane: name }];

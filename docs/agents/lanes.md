@@ -230,7 +230,8 @@ writer --worktree --model claude-sonnet-5-5 --idea N --name live-proof-N
      `tools/harness/src/orchestrator/tick-live-proof.ts`:
      - run `kore local up`, then the test task the issue names;
      - record a verification outcome through `harness outcome record` for each
-       flag the ticket proves;
+       flag the ticket proves, with `--path <flagged path>` while proof-provenance
+       is on in the local overlay;
      - comment the result through a harness command;
      - never run `harness flag activate`; reach `kore-vps` only when the ticket
        is a kore-vps proof, and then only with the commands its issue names.
