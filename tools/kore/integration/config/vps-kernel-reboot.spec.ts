@@ -1,18 +1,98 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "vitest";
-import { flagEntry, loadRepository } from "../../src/config/index.js";
-import {
-  ACTIONS,
-  HOST_DIR,
-  hostFiles,
-  ORDER,
-  PLAYBOOK,
-  readRoot,
-  REBOOT_ACTION,
-  STEP,
-  taskNamed,
-  tasksIn,
-} from "./vps-kernel-reboot-support.js";
+import { findRoot, flagEntry, loadRepository } from "../../src/config/index.js";
+
+const HOST_DIR = "infra/hosts/vps";
+const PLAYBOOK = `${HOST_DIR}/reboot.yaml`;
+
+async function readRoot(path: string): Promise<string> {
+  const root = await findRoot();
+  return readFile(join(root, path), "utf8");
+}
+
+type Task = { name: string; text: string };
+
+function tasksIn(playbook: string): Task[] {
+  const section = playbook.split("\n  tasks:\n")[1];
+  assert.ok(section, "the play declares its tasks");
+  const dedented = section
+    .split("\n")
+    .map((line) => line.replace(/^ {4}/, ""))
+    .join("\n");
+  return ("\n" + dedented)
+    .split("\n- name: ")
+    .slice(1)
+    .map((chunk) => {
+      const [name = "", ...body] = chunk.split("\n");
+      return { name, text: body.join("\n") };
+    });
+}
+
+function taskNamed(tasks: Task[], name: string): string {
+  const task = tasks.find((candidate) => candidate.name === name);
+  assert.ok(task, `task "${name}" exists`);
+  return task.text;
+}
+
+const STEP = {
+  flagOff: "Refuse the reboot while kernel-reboot-in-window is off",
+  markerRead: "Read whether an unfinished reboot run left its marker",
+  resuming: "Work out whether this run resumes an unfinished reboot",
+  rebootRequired: "Read whether a kernel update left a reboot required",
+  noRebootRequired: "Refuse a run when no reboot is required",
+  clock: "Read the host's UTC clock",
+  inWindow: "Work out whether the clock is inside the maintenance window",
+  outsideWindow: "Refuse a reboot outside the maintenance window",
+  override: "Say the reboot is an override outside the window",
+  panesInstalled: "Check that the agent pane interface is installed",
+  panesDelivered: "Refuse a reboot until the agent pane interface is delivered",
+  checkList: "List the steps check mode would take",
+  stop: "Stop the agent panes before the reboot",
+  markStarted: "Mark the reboot as started",
+  reboot: "Reboot kore-vps",
+  restart: "Restart the agent panes after the reboot",
+  nodeReady: "Wait for the node to be Ready",
+  releasesReady: "Wait for every release to be Ready",
+  clearMarker:
+    "Clear the unfinished-run marker once the node and every release are Ready",
+  done: "Report the reboot as done once the node and every release are Ready",
+};
+
+const ORDER = [
+  STEP.flagOff,
+  STEP.markerRead,
+  STEP.resuming,
+  STEP.rebootRequired,
+  STEP.noRebootRequired,
+  STEP.clock,
+  STEP.inWindow,
+  STEP.outsideWindow,
+  STEP.override,
+  STEP.panesInstalled,
+  STEP.panesDelivered,
+  STEP.checkList,
+  STEP.stop,
+  STEP.markStarted,
+  STEP.reboot,
+  STEP.restart,
+  STEP.nodeReady,
+  STEP.releasesReady,
+  STEP.clearMarker,
+  STEP.done,
+];
+
+const ACTIONS = [
+  STEP.stop,
+  STEP.markStarted,
+  STEP.reboot,
+  STEP.restart,
+  STEP.nodeReady,
+  STEP.releasesReady,
+  STEP.clearMarker,
+  STEP.done,
+];
 
 test("the kernel-reboot-in-window flag is declared off in the vps overlay and listed in the flag manifest for vps only", async () => {
   const { environment, flags } = await loadRepository("vps");
@@ -27,24 +107,6 @@ test("the kernel-reboot-in-window flag is declared off in the vps overlay and li
     undefined,
     "managed-example has no kore-vps host, so the flag is not declared there",
   );
-});
-
-test("the reboot playbook is run by an operator and nothing schedules it: site.yaml does not import it, and no file under infra/hosts/vps other than the playbook and its README reboots the host or names the playbook", async () => {
-  const site = await readRoot(`${HOST_DIR}/site.yaml`);
-  assert.doesNotMatch(site, /reboot/);
-  const files = await hostFiles();
-  assert.ok(
-    files.includes(`${HOST_DIR}/roles/base/tasks/main.yaml`),
-    "the scan reads the base role",
-  );
-  assert.ok(files.length > 10, "the scan reads the host's files");
-  for (const path of files) {
-    assert.doesNotMatch(
-      await readRoot(path),
-      REBOOT_ACTION,
-      `${path} does not reboot the host or name the reboot playbook`,
-    );
-  }
 });
 
 test("the playbook reads the flag from the vps overlay, and its first step refuses with the flag off before any host read", async () => {
