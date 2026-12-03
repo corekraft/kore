@@ -73,7 +73,7 @@ test("with golden-path-signin and the shared session on, both Deployments carry 
   );
 });
 
-test("with golden-path-signin on a BFF autoscaler below two replicas is refused, naming minReplicas", async () => {
+test("with golden-path-signin on, any autoscaled render below two minReplicas is refused, naming minReplicas", async () => {
   const failure = await render(
     ...workload,
     ...signinOn,
