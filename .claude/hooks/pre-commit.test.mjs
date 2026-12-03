@@ -55,7 +55,7 @@ function script(path, body) {
 function commit(
   files,
   failing = [],
-  { withMise = true, seed = {}, gitCrash = false, rerun } = {},
+  { withMise = true, seed = {}, gitCrash = false, rerun, deleting = [] } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), "pre-commit-"));
   try {
@@ -110,6 +110,16 @@ function commit(
         join(bin, "git"),
         `case "$1" in write-tree) echo "fatal: simulated crash" >&2; exit 128;; esac\nexec "${realGit}" "$@"`,
       );
+    }
+    if (deleting.length > 0) {
+      for (const file of deleting) writeFileSync(join(root, file), "deleted\n");
+      spawnSync("git", ["add", "--", ...deleting], opts);
+      spawnSync(
+        "git",
+        ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "seed"],
+        opts,
+      );
+      spawnSync("git", ["rm", "-q", "--", ...deleting], opts);
     }
     for (const file of files) {
       mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -477,16 +487,17 @@ test("a staged comment refuses the commit, names the fix and runs no later check
   assert.notEqual(result.status, 0);
   assert.equal(
     result.stderr,
-    "pre-commit: a staged file carries a comment; run 'mise run lint:comments <files>' and remove it\n",
+    "pre-commit: the comment check failed; run 'mise run lint:comments <files>', then remove the reported comments or fix the error it prints\n",
   );
   assert.doesNotMatch(result.calls, /semgrep|run check|test:related/);
 });
 
 test("the comment check gets exactly the staged files that still exist, through the pinned toolchain", () => {
-  const result = commit(["a.sh", "b.yaml"]);
+  const result = commit(["a.sh", "b.yaml"], [], { deleting: ["gone.sh"] });
   assert.equal(result.status, 0);
   assert.match(
     result.calls,
     /^mise exec -- mise run lint:comments -- a\.sh b\.yaml$/m,
   );
+  assert.doesNotMatch(result.calls, /gone\.sh/);
 });
