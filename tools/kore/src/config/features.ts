@@ -105,6 +105,8 @@ export const inClusterCaFlag = "in-cluster-ca";
 
 export const registryTailnetForwardFlag = "registry-tailnet-forward";
 
+export const imageCopyFlag = "image-copy";
+
 export const platformPortalFlag = "platform-portal";
 
 export const keycloakWaitFlag = "platform-keycloak-wait";

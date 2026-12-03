@@ -137,6 +137,7 @@ export {
   portalStagedInstallFlag,
   releaseRecoveryArgocdRefusalFlag,
   startsAfterDelivery,
+  imageCopyFlag,
   registryPruneFlag,
   registryTailnetForwardFlag,
   revertKeepFlag,
@@ -185,6 +186,7 @@ export { exists } from "./files.js";
 export { platformClaimErrors } from "./platform-claims.js";
 export {
   checkAppRecords,
+  servicesDirectory,
   type AppRecordCheck,
   type AppRecordReport,
 } from "./app-records.js";
