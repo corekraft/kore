@@ -5,15 +5,67 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
-import { findRoot } from "../../src/config/index.js";
+import {
+  componentValues,
+  findRoot,
+  loadRepository,
+} from "../../src/config/index.js";
 
 const run = promisify(execFile);
+
+type Json = Record<string, any>;
 
 const flagOn = "features.agentgateway-data-plane-metrics=true";
 const flagOff = "features.agentgateway-data-plane-metrics=false";
 const ruleKey = "agentgateway-data-plane.yaml";
-const ruleMount = `/etc/kore/rules/${ruleKey}`;
+const ruleDir = "/etc/kore/rules";
+const ruleMount = `${ruleDir}/${ruleKey}`;
 const podJob = /(^|[{,\s])job="kubernetes-pods"(,|\}|$)/;
+
+const isMap = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function merge(base: Json, layer: Json): Json {
+  const out: Json = { ...base };
+  for (const [key, value] of Object.entries(layer)) {
+    const prior = out[key];
+    out[key] = isMap(prior) && isMap(value) ? merge(prior, value) : value;
+  }
+  return out;
+}
+
+async function renderedPrometheus(
+  environment: string,
+  features: Record<string, boolean> = {},
+): Promise<Json> {
+  const base = await loadRepository(environment);
+  const repository = {
+    ...base,
+    environment: {
+      ...base.environment,
+      features: { ...base.environment.features, ...features },
+    },
+  };
+  const component = repository.catalog.components.find(
+    (candidate) => candidate.name === "prometheus",
+  );
+  assert.ok(component, "prometheus is a catalog component");
+  let rendered: Json = {};
+  for (const path of componentValues(repository, component)) {
+    const layer = JSON.parse(
+      await readFile(join(repository.root, path), "utf8"),
+    );
+    rendered = merge(rendered, layer);
+  }
+  return rendered;
+}
+
+const ruleMountEntry = {
+  name: "kore-prometheus-rules",
+  mountPath: ruleDir,
+  configMap: "kore-prometheus-rules",
+  readOnly: true,
+};
 
 async function renderChart(...sets: string[]): Promise<string> {
   const root = await findRoot();
@@ -139,3 +191,29 @@ test.each([
     );
   },
 );
+
+test.each(["local", "vps"])(
+  "the %s config reloader mounts kore-prometheus-rules and watches /etc/kore/rules, so a flag flip reloads the rule files",
+  async (environment) => {
+    const { configmapReload } = await renderedPrometheus(environment);
+    assert.deepEqual(
+      configmapReload.prometheus.extraConfigmapMounts,
+      [ruleMountEntry],
+      "the reloader sidecar mounts the rules ConfigMap",
+    );
+    assert.ok(
+      configmapReload.prometheus.extraVolumeDirs.includes(ruleDir),
+      "the reloader sidecar watches the rules directory",
+    );
+  },
+);
+
+test("with prometheus-disk-alerts on, the vps config reloader still watches /etc/kore/rules, because the disk layer replaces only the server's lists", async () => {
+  const { configmapReload } = await renderedPrometheus("vps", {
+    "prometheus-disk-alerts": true,
+  });
+  assert.deepEqual(configmapReload.prometheus.extraConfigmapMounts, [
+    ruleMountEntry,
+  ]);
+  assert.ok(configmapReload.prometheus.extraVolumeDirs.includes(ruleDir));
+});

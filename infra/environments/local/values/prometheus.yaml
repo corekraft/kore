@@ -17,6 +17,22 @@
             ]
         }
     },
+  "configmapReload":
+    {
+      "prometheus":
+        {
+          "extraConfigmapMounts":
+            [
+              {
+                "name": "kore-prometheus-rules",
+                "mountPath": "/etc/kore/rules",
+                "configMap": "kore-prometheus-rules",
+                "readOnly": true
+              }
+            ],
+          "extraVolumeDirs": ["/etc/kore/rules"]
+        }
+    },
   "server":
     {
       "retention": "3d",
