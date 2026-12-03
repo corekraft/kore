@@ -130,7 +130,7 @@ does.
 - **Decided by** [ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md)
   (accepted): BFFs scale horizontally with at least two replicas. #1841 records
   the store it chooses in its own ADR.
-- **Flag:** `golden-path-signin`, which #1841 ships behind.
+- **Flag:** `golden-path-bff-shared-session` (requires `golden-path-signin`, off in every overlay), which #1841 ships behind. It turns on only once the locked kotlin-bff image contains the session store.
 - **Products:** Golden-path app kit; Ship an app from push to flag-on.
 - **Items:** #1841.
 - **Environments:** none activated.

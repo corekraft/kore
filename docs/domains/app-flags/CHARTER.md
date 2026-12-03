@@ -1,7 +1,7 @@
 ---
 status: active
 summary: App flags holds each app's flag state in git and delivers it into the pod as a mounted file, with no runtime flag service; it reads the flags an app declares, and it never decides a flag's state or reads it inside the app.
-last-verified: 2026-11-29
+last-verified: 2026-12-03
 owns:
   [
     "docs/domains/app-flags/**",
@@ -154,4 +154,6 @@ and Ship an app from push to flag-on.
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
 [ADR 0169](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)
-(`proposed`). It moves into `decisions/` here with #2421.
+(`accepted`) and
+[ADR 0213](decisions/0213-an-app-reads-its-own-flag-outcomes-from-a-file-the-platform-renders-beside-its-flag-state.md)
+(`proposed`). Both sit in `decisions/` here.

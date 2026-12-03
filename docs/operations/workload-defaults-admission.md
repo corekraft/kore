@@ -47,6 +47,11 @@ A hand-written manifest can copy the label, because admission cannot see who
 rendered it. The exemption is narrow and visible in the manifest, and the
 follow-up below may count the labelled workloads.
 
+While `golden-path-bff-shared-session` is on, the chart writes no label and the
+signed-in BFF is held to the replica rule like every other workload (ADR 0184).
+The exemption then matches nothing. It stays for the flag-off render, which
+still carries the label.
+
 ## Not covered yet
 
 - **PodDisruptionBudget: not checked.** ADR 0154 requires one per workload, and
