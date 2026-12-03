@@ -363,7 +363,7 @@ spec:
                 - "*.{{ $suborg.spec.internalZone }}"
               issuerRef:
                 kind: ClusterIssuer
-                name: `}}{{`{{ if $suborg.spec.sandbox }}kore-local-ca{{ else }}`}}{{ required "set gateways.internal.issuer in the environment: the issuer its suborgs' wildcard certificates come from, for example kore-local-ca, while service-listener-sets is on" .Values.internalGateway.issuer }}{{`{{ end }}`}}{{`
+                name: `}}{{ if index $features "service-listener-sets" }}{{`{{ if $suborg.spec.sandbox }}kore-local-ca{{ else }}`}}{{ required "set gateways.internal.issuer in the environment: the issuer its suborgs' wildcard certificates come from, for example kore-local-ca, while service-listener-sets is on" .Values.internalGateway.issuer }}{{`{{ end }}`}}{{ else }}{{ required "set gateways.internal.issuer in the environment: the issuer its suborgs' wildcard certificates come from, for example kore-local-ca, while service-listener-sets is on" .Values.internalGateway.issuer }}{{ end }}{{`
             {{- end }}`}}
 {{- end }}
     - step: mark-ready
