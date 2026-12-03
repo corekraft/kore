@@ -635,8 +635,9 @@ are not defined here. They stay open for [#2573](https://github.com/corekraft/ko
   and the writer's guard-file refusal went with it (#2770 (e)). Read-only roles
   are bounded by their definitions' `disallowedTools` (#2763 (b), #2847 (R0)).
   The role rules still in `.claude/guardrails.yaml` are role-worktree and
-  role-no-merge (enforce) and role-hc-raw (audit only). role-read-only keeps its
-  row only as the id of the unquoted-heredoc refusal, until #2916 retires it.
+  role-no-merge (enforce) and role-hc-raw (audit only). The unquoted heredoc
+  tag refusal is its own enforced row, unquoted-heredoc-tag (idea 0106).
+  role-read-only is no longer emitted; its row stays until #2916 removes it.
   `checkProtected` in `guard-role-protected.ts` refuses host secrets for every
   role, and gated harness commands and workflow dispatch for the writer. ADR 0091
   does not count a role guard as containment.
