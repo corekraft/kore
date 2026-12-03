@@ -1,5 +1,6 @@
 ---
 status: proposed
+scope: platform
 summary: The kore-suborgs Kubernetes-auth role and its one templated policy are owned by the pinned OpenTofu vault provider, the fallback ADR 0167 names, not by OpenBao's self-initialization; the operator token is short-lived, streamed through stdin and revoked after each run; the suborg-reader ServiceAccount belongs to the suborg composition; and the design is proven by a live run after the suborg composition merges.
 date: 2026-11-28
 last-verified: 2026-12-03
