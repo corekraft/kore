@@ -44,7 +44,7 @@ import {
 
 const feedbackHelp: CommandHelp = {
   purpose:
-    "Runs the checks behind a turn's feedback, one mode per host event. post-edit lints and format-checks the TypeScript file a Write or Edit changed; stop typechecks each project whose TypeScript changed this turn; tool-failure records the end of a failed tool. A failed check exits 2 with its report on stderr, which the host returns to the agent.",
+    "Runs the checks behind a turn's feedback, one mode per host event. post-edit runs the comment check (mise run lint:comments) on the file a Write or Edit changed, then lints and format-checks it when it is TypeScript; stop typechecks each project whose TypeScript changed this turn; tool-failure records the end of a failed tool. A failed check exits 2 with its report on stderr, which the host returns to the agent.",
   when: "The host runs post-edit on PostToolUse, tool-failure on PostToolUseFailure and stop on Stop, as .claude/settings.json wires them. Run one mode by hand only to see what the agent would be told.",
   whenNot:
     "To format or lint a file yourself, run mise run format on it, which writes the fix; this hook only checks and reports.",
@@ -58,7 +58,7 @@ const feedbackHelp: CommandHelp = {
     {
       command: "harness hook feedback post-edit",
       shows:
-        "oxlint and prettier on an edited Write or Edit file; a finding exits 2 with the report on stderr",
+        "the comment check on an edited Write or Edit file, then oxlint and prettier when it is TypeScript; a finding exits 2 with the report on stderr",
     },
     {
       command: "harness hook feedback stop",

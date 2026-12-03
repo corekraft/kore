@@ -106,7 +106,7 @@ describe("feedback post-edit checks", () => {
     expect(await postEdit(payload, checks)).toEqual({});
     expect(fns.mark.mock.calls).toEqual([["tools/kore"]]);
     expect(vi.mocked(fns.run).mock.calls).toEqual([
-      ["mise", ["run", "lint:comments", KORE_TS]],
+      ["mise", ["run", "lint:comments", "tools/kore/src/a.ts"]],
       [
         `${ROOT}/tools/kore/node_modules/.bin/oxlint`,
         ["--deny-warnings", KORE_TS],

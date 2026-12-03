@@ -12,7 +12,7 @@ describe("hook feedback post-edit", () => {
     expect(result.code).toBe(0);
     expect(result.err).toBe("");
     expect(result.calls).toEqual([
-      ["mise", "run", "lint:comments", "/repo/README.md"],
+      ["mise", "run", "lint:comments", "README.md"],
     ]);
     expect(marked(result.files, "ts")).toBe(false);
   });
