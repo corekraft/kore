@@ -1,15 +1,15 @@
 agents_user: agent
 
-agents_mise_version: "2026.11.10"
-agents_mise_sha256: "b603a4f48563fc379a794d9ea2cf9f709ed276c9141068604cb0c59fa3e674a9"
+agents_mise_version: "2026.11.16"
+agents_mise_sha256: "06f901c1f85ba68e2d91f395e0484007caa03cc9306995a5bf6e207efea8242c"
 
 agents_tools:
   node: "26.14.0"
-  gh: "2.105.0"
+  gh: "2.106.0"
   claude: "2.1.333"
   neovim: "0.12.6"
   mkcert: "1.4.4"
-  "npm:@earendil-works/pi-coding-agent": "1.6.0"
+  "npm:@earendil-works/pi-coding-agent": "1.7.0"
 
 agents_herdr_core_version: "0.1.23"
 agents_herdr_core_sha256: "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d"
