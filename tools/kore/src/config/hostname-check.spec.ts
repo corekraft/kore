@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { hostnameClaimErrors } from "./hostname-claims.js";
-import { externalGateway } from "./gateways.js";
+import { externalGateway, serviceListenerSetsOn } from "./gateways.js";
 import { suborgRecords } from "./organization-records.js";
 import { platformPlan } from "./platform-domain.js";
 import {
@@ -12,7 +12,10 @@ import { hostnameFileErrors, type HostnameCheck } from "./hostname-check.js";
 import type { Environment } from "./types.js";
 
 vi.mock("./hostname-claims.js", () => ({ hostnameClaimErrors: vi.fn() }));
-vi.mock("./gateways.js", () => ({ externalGateway: vi.fn() }));
+vi.mock("./gateways.js", () => ({
+  externalGateway: vi.fn(),
+  serviceListenerSetsOn: vi.fn(),
+}));
 vi.mock("./organization-records.js", () => ({ suborgRecords: vi.fn() }));
 vi.mock("./platform-domain.js", () => ({ platformPlan: vi.fn() }));
 vi.mock("./reserved-hostnames.js", () => ({
@@ -45,6 +48,20 @@ beforeEach(() => {
   vi.mocked(reservedSuborgNames).mockReturnValue(new Set(["argocd"]));
   vi.mocked(suborgRecords).mockResolvedValue([]);
   vi.mocked(hostnameClaimErrors).mockReturnValue([]);
+});
+
+test("the sandbox rule is on only while service-listener-sets is on, read from that flag", async () => {
+  vi.mocked(serviceListenerSetsOn).mockReturnValue(true);
+  await hostnameFileErrors(check, new Map());
+  expect(serviceListenerSetsOn).toHaveBeenCalledWith(environment);
+  expect(hostnameClaimErrors).toHaveBeenLastCalledWith(
+    expect.objectContaining({ sandboxRule: true }),
+  );
+  vi.mocked(serviceListenerSetsOn).mockReturnValue(false);
+  await hostnameFileErrors(check, new Map());
+  expect(hostnameClaimErrors).toHaveBeenLastCalledWith(
+    expect.objectContaining({ sandboxRule: false }),
+  );
 });
 
 test("the claim rules read the domain in force, and an internal domain of the platform domain with no external Gateway", async () => {

@@ -1,4 +1,4 @@
-import type { Repository } from "../config/index.js";
+import { isLocalProvider, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { assertExpectedCluster } from "./cluster.js";
 import { execArgs, retainedClusters } from "./export-cluster.js";
@@ -16,14 +16,22 @@ export interface RestoreOptions {
   env?: NodeJS.ProcessEnv;
 }
 
-const REPLACE_SCHEMA = [
+export const REPLACE_SCHEMA = [
   "DROP SCHEMA IF EXISTS public CASCADE;",
   "CREATE SCHEMA public AUTHORIZATION pg_database_owner;",
   "GRANT USAGE ON SCHEMA public TO PUBLIC;",
   "",
 ].join("\n");
 
-async function targetPrimary(
+function clusterFix(repository: Repository): string {
+  const { name } = repository.environment;
+  if (isLocalProvider(repository.environment)) {
+    return "bring the platform and reference app up first (kore local up)";
+  }
+  return `bring the platform up with kore platform up --environment ${name}, then deploy the application that owns the cluster with kore app up <name> --environment ${name}`;
+}
+
+export async function targetPrimary(
   repository: Repository,
   runner: Runner,
   namespace: string,
@@ -34,7 +42,7 @@ async function targetPrimary(
   );
   if (!target) {
     throw new Error(
-      `cluster ${cluster} not found in namespace ${namespace}; bring the platform and reference app up first (kore local up)`,
+      `cluster ${cluster} not found in namespace ${namespace}; ${clusterFix(repository)}`,
     );
   }
   if (!target.primary) {
@@ -43,7 +51,7 @@ async function targetPrimary(
   return target.primary;
 }
 
-async function tableCount(
+export async function tableCount(
   repository: Repository,
   runner: Runner,
   target: { namespace: string; primary: string; cluster: string },

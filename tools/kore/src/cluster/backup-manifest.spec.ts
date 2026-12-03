@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { buildBackupManifest } from "./backup-manifest.js";
+import { buildBackupManifest, parseBackupManifest } from "./backup-manifest.js";
 import { sha256 } from "./export-manifest.js";
 
 vi.mock("./export-manifest.js");
@@ -53,4 +53,29 @@ test("the digest is of the ciphertext, never of the plaintext dump, so a manifes
   buildBackupManifest(input);
   expect(sha256).toHaveBeenCalledWith(CIPHER);
   expect(sha256).toHaveBeenCalledTimes(1);
+});
+
+test("a stored manifest parses back into the backup manifest it was built from", () => {
+  const manifest = buildBackupManifest(input);
+  expect(
+    parseBackupManifest(JSON.stringify(manifest), "vps/app/manifest.json"),
+  ).toEqual(manifest);
+});
+
+test("text that is not a complete backup manifest is refused, so nothing is decrypted from it", () => {
+  const complete = buildBackupManifest(input);
+  const refused = [
+    "not json",
+    JSON.stringify({ version: 1 }),
+    JSON.stringify({
+      ...complete,
+      dump: { ...complete.dump, postgresMajor: "17" },
+    }),
+    JSON.stringify({ ...complete, target: { kind: "elsewhere" } }),
+  ];
+  for (const text of refused) {
+    expect(() => parseBackupManifest(text, "vps/app/manifest.json")).toThrow(
+      "the manifest at vps/app/manifest.json is missing or is not a backup manifest; nothing was decrypted. Pick another backup, or check that the backup job wrote a complete manifest beside its object",
+    );
+  }
 });

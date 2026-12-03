@@ -224,11 +224,35 @@ export async function suborgNames(
   return report.organizations.map((organization) => organization.name);
 }
 
+function parsedOrUndefined(text: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed;
+  } catch {
+    return undefined;
+  }
+}
+
+async function isSandbox(absolute: string): Promise<boolean> {
+  const manifest = parsedOrUndefined(await readFile(absolute, "utf8"));
+  return (
+    isRecord(manifest) &&
+    isRecord(manifest.spec) &&
+    manifest.spec.sandbox === true
+  );
+}
+
 export async function suborgRecords(
   root: string,
   environment: Environment,
 ): Promise<SuborgRecord[]> {
   const directory = organizationsDirectory(environment.name);
   const files = await recordFiles(join(root, directory), directory, []);
-  return [...files].map(([name, file]) => ({ name, file }));
+  return Promise.all(
+    [...files].map(async ([name, file]) => ({
+      name,
+      file,
+      sandbox: await isSandbox(join(root, file)),
+    })),
+  );
 }
