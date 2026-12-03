@@ -12,6 +12,7 @@ owns:
     "infra/observability/config/files/rules/platform.yaml",
     "infra/observability/config/templates/platform-alert-rules.yaml",
     "infra/observability/config/templates/prometheus-disk-rules.yaml",
+    "infra/observability/config/values-alerts.yaml",
     "infra/environments/vps/values/prometheus-disk-alerts.yaml",
     "tools/kore/src/config/alert-email*",
     "tools/kore/src/config/alert-forwarding*",
@@ -234,7 +235,8 @@ The `owns:` globs above are the claim; the ownership check reads them.
   beside it are Telemetry's); the platform rule file
   `infra/observability/config/files/rules/platform.yaml`; the platform alert
   template `platform-alert-rules.yaml`; and the disk template
-  `prometheus-disk-rules.yaml` with its vps values. The disk template also
+  `prometheus-disk-rules.yaml` with its vps values and the alert thresholds
+  in `values-alerts.yaml`. The disk template also
   records the free-space series Evidence and activation reads, because that
   series and the rules share one source and one flag.
 - The Service alert group settings and the alert destination:

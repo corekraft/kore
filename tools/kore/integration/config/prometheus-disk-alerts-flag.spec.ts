@@ -43,6 +43,18 @@ test("the vps Prometheus values take the disk layer after prometheus.yaml, and o
   assert.equal(componentValues(on, prometheus).includes(layer), true);
 });
 
+test("the observability config chart reads the disk alert thresholds from the Signals values file, in every overlay", async () => {
+  const alerts = "infra/observability/config/values-alerts.yaml";
+  for (const name of ["local", "vps"] as const) {
+    const repository = await loadRepository(name);
+    const component = repository.catalog.components.find(
+      (item) => item.name === "kore-observability-config",
+    );
+    assert.ok(component, "kore-observability-config is a catalog component");
+    assert.deepEqual(componentValues(repository, component), [alerts]);
+  }
+});
+
 test("the disk ConfigMap's readiness is waited on only while the flag is on", async () => {
   const repository = await loadRepository("local");
   const component = repository.catalog.components.find(

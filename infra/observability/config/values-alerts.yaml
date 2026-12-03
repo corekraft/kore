@@ -1,0 +1,3 @@
+disk:
+  volumeFillPercent: 85
+  nodeFilesystemCriticalPercent: 90

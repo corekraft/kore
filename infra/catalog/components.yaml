@@ -578,7 +578,8 @@
             "configmap/kore-grafana-dashboards"
           ],
         "readinessFlags":
-          { "configmap/kore-prometheus-disk-rules": "prometheus-disk-alerts" }
+          { "configmap/kore-prometheus-disk-rules": "prometheus-disk-alerts" },
+        "values": ["infra/observability/config/values-alerts.yaml"]
       },
       {
         "name": "prometheus",

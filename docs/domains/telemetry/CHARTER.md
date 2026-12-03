@@ -159,7 +159,8 @@ refused here: they stay filed.
   `infra/observability/config/templates/platform-alert-rules.yaml`,
   `prometheus-disk-rules.yaml`, `files/rules/platform.yaml` and
   `infra/charts/service-observability/templates/rules.yaml`, and this domain owns
-  none of them. This domain claims the chart's `Chart.yaml`, `values.yaml`,
+  none of them. This domain claims the chart's `Chart.yaml`, `values.yaml` (the
+  tracing values only; the alert thresholds moved to `values-alerts.yaml`),
   `templates/prometheus-rules.yaml` and `tests/platform.test.yaml` (see Owned
   code). Signals and alerts owns the alert thresholds and the rule content inside
   them.

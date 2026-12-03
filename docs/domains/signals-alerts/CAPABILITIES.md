@@ -121,7 +121,8 @@ Under `prometheus-disk-alerts`, the vps metrics store records
 `kore:node_filesystem_free_ratio` and `kore:volume_fill_ratio` from cAdvisor and
 kubelet volume stats, and loads `KoreVolumeFillHigh` (85 percent) and
 `KoreNodeFilesystemCritical` (90 percent), with the thresholds as chart values
-(`disk.volumeFillPercent`, `disk.nodeFilesystemCriticalPercent`). The
+(`disk.volumeFillPercent`, `disk.nodeFilesystemCriticalPercent`, set in
+`infra/observability/config/values-alerts.yaml`). The
 free-space series is the source of an activation window's disk floor.
 
 - **Decided by** ADR 0114 (accepted), whose operator alerts come from the
