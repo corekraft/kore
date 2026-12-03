@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: Every code and config file carries no comments, only directives; a pinned ast-grep check enforces it, and a change whose output is identical to its base needs no live run.
 date: 2026-12-01
-last-verified: 2026-12-01
+last-verified: 2026-12-03
 ---
 
 # ADR 0204: Code and config carry no comments

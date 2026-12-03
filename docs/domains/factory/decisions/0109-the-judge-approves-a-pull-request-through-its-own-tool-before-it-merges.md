@@ -2,7 +2,7 @@
 status: accepted
 summary: A judge approve command posts the approving review the ruleset requires, and the role guards allow it and no raw gh pr review.
 date: 2026-11-14
-last-verified: 2026-11-14
+last-verified: 2026-12-03
 ---
 
 # ADR 0109: The judge approves a pull request through its own tool before it merges
@@ -38,3 +38,18 @@ The judge approves, then runs `judge merge`, which stays the only merge.
   rules, and the merge's `--match-head-commit`, still refuse a head nobody
   verified.
 - A writer and the judge must be different logins; the same login refuses.
+
+## Refinement, 2026-11-28
+
+A bump or revert pull request of an application record
+([ADR 0172](../../app-release/decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md))
+has no judge pane. The deterministic checklist of ADR 0172 is its approval: the
+checklist is the verdict that the [ADR 0187](0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)
+merge tool reads, and that merge still runs through the merge tool, as the
+`kore-judge` identity, when every item holds. A failed item leaves the pull
+request open, with that item as a comment and in the owner digest. No agent
+pane and no person is in that path. The owner decided this on 2026-11-20,
+in the answers to the parked questions on
+[#1485](https://github.com/corekraft/kore/issues/1485#issuecomment-7054603903).
+Every other pull request keeps the judge path above, as ADR 0187 changes it.
+The rule is in [ADR 0211](../../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md).

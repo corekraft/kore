@@ -13,7 +13,6 @@ import {
   envOption,
   helmEnv,
   manifestSource,
-  patchFailure,
   releaseGatewayClassChange,
   withAbsoluteChart,
 } from "./helm.js";
@@ -24,15 +23,9 @@ import {
   helmReleaseStatus,
 } from "./probe.js";
 import { waitFor } from "./readiness.js";
-import { recoverRelease } from "./release-recovery.js";
+import { upgradeRecovering } from "./upgrade-recovery.js";
 
-export async function recoverUndeployedRelease(
-  repository: Repository,
-  runner: Runner,
-  component: Component,
-): Promise<boolean> {
-  return (await recoverRelease(repository, runner, component)) !== "none";
-}
+export { recoverUndeployedRelease } from "./upgrade-recovery.js";
 
 async function helmRuntime(
   repository: Repository,
@@ -52,6 +45,7 @@ async function applyComponent(
   runner: Runner,
   component: Component,
   watch: WatchOptions,
+  deliveryInstalled: boolean,
 ): Promise<void> {
   if (component.kind === "manifest") {
     await runner.run(
@@ -96,23 +90,13 @@ async function applyComponent(
         ),
       watch,
     );
-  try {
-    await upgrade();
-  } catch (error) {
-    if (!(error instanceof CommandError)) {
-      throw error;
-    }
-    if (!(await recoverUndeployedRelease(repository, runner, component))) {
-      const patchProblem = await patchFailure(repository, runner, component);
-      if (patchProblem) {
-        throw new Error(
-          `${patchProblem}; helm hid it as "plugin exited with error"`,
-        );
-      }
-      throw error;
-    }
-    await upgrade();
-  }
+  await upgradeRecovering(
+    repository,
+    runner,
+    component,
+    upgrade,
+    deliveryInstalled,
+  );
 }
 
 export async function reconcileComponent(
@@ -120,9 +104,16 @@ export async function reconcileComponent(
   runner: Runner,
   component: Component,
   watch: WatchOptions = {},
+  deliveryInstalled = false,
 ): Promise<void> {
   try {
-    await applyComponent(repository, runner, component, watch);
+    await applyComponent(
+      repository,
+      runner,
+      component,
+      watch,
+      deliveryInstalled,
+    );
     await withFailFast(
       repository,
       runner,
@@ -247,6 +238,7 @@ export async function reconcileConfiguration(
   runner: Runner,
   component: Component,
   watch: WatchOptions = {},
+  deliveryInstalled = false,
 ): Promise<void> {
   if (
     component.kind !== "manifest" &&
@@ -262,5 +254,11 @@ export async function reconcileConfiguration(
     );
     return;
   }
-  await reconcileComponent(repository, runner, component, watch);
+  await reconcileComponent(
+    repository,
+    runner,
+    component,
+    watch,
+    deliveryInstalled,
+  );
 }
