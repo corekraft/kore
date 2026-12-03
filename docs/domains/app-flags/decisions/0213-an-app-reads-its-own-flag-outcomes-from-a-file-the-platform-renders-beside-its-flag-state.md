@@ -75,14 +75,18 @@ write path to its own verdict. What exists today:
 - **The view is never an input.** The judge, `findProof` and the flag audit
   read the records in git, never the mounted file or anything an app reports
   about it.
-- **The capability request against App flags.** The App flags charter offers
-  no run-time view of outcomes today, so this decision is a capability request
-  against it: App flags renders `outcomes.json` into the flag ConfigMap beside
-  `flags.json`, with the same mount and read-only rules as ADR 0169. The
-  requester is Evidence and activation (#1524), whose outcome writer writes the
-  projection that the file renders. The app-side readers are Golden-path app
-  kit's BFF (#1572, which reads the mounted file) and its frontend (#1573,
-  which reads through the BFF). The request is not filed as an issue yet.
+- **The capability requests.** The App flags charter offers no run-time view
+  of outcomes today, so this decision is a capability request against it, for
+  the outcome file beside `flags.json`, with the same mount and read-only rules
+  as ADR 0169. The requester is Evidence and activation (#1524), whose outcome
+  writer writes the projection that the file renders. The chart change is not
+  App flags' work: the flag ConfigMap is rendered by
+  `infra/charts/golden-path-workload/templates/workload.yaml`, which Golden-path
+  app kit owns. Adding `outcomes.json` beside `flags.json` there is a request
+  against that kit, as #2494 is for the mount. The app-side readers are
+  Golden-path app kit's BFF (#1572, which reads the mounted file) and its
+  frontend (#1573, which reads through the BFF). Neither request is filed as an
+  issue yet.
 - **No outcome resource in the Kubernetes API in v1.** An outcome CRD would
   need the app's pod to carry an API token, and that token is a credential the
   pod does not have today. Kubernetes RBAC cannot narrow a Role in a shared
@@ -109,14 +113,18 @@ write path to its own verdict. What exists today:
   The run-time key waits on #1571, the state file and its validation, and is an
   additive change to the flag ConfigMap that #3085 already renders: an expand
   only.
-- For the activating sync of a platform-window activation, the pod never sees
-  the flag on without the outcome that turned it on. The activation command
-  writes both in one git change, Argo CD syncs one ConfigMap, and the kubelet
-  swaps a ConfigMap volume's keys atomically. The guarantee covers that sync
-  only. Later syncs, live-run and owner-waiver outcomes (which v1 does not
-  project), and later windows of the same flag are outside it: the file then
-  holds the latest outcome, which may differ from the one that turned the flag
-  on.
+- For the activating sync of a platform-window activation, the mounted volume
+  never holds the flag on without the outcome that turned it on. The activation
+  command writes both in one git change, Argo CD syncs one ConfigMap, and the
+  kubelet swaps a ConfigMap volume's keys in one update, so `flags.json` and
+  `outcomes.json` change together in the mount. That is all the guarantee
+  covers. Two separate reads of the two files are not one snapshot: an app that
+  reads `outcomes.json` and then `flags.json` across the swap can see the old
+  outcome with the new flag. An app that needs the two consistent must read
+  both from one resolved snapshot of the mounted directory. Later syncs,
+  live-run and owner-waiver outcomes (which v1 does not project), and later
+  windows of the same flag are outside it: the file then holds the latest
+  outcome, which may differ from the one that turned the flag on.
 - Like a flag flip, each new outcome is an Argo CD sync of the app, so the
   workload's migration hook runs again (ADR 0169). Each window adds one
   sync.
