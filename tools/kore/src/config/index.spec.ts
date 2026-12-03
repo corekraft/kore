@@ -253,6 +253,7 @@ const entryPoints = [
   "startsAfterDelivery",
   "suborgDeliveryArgs",
   "suborgDeliveryProjectFlag",
+  "suborgNames",
   "trustedSigners",
   "validateRepository",
 ];

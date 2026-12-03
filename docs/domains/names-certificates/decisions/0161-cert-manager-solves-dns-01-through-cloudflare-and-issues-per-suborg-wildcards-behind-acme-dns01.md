@@ -76,7 +76,11 @@ without approval (#1484).
   days, and every pair of the platform domain counts against that one domain, so the
   budget is 25 new suborgs per 7 days (2 issuances each, 50 in all). Renewals of an
   existing pair are not new certificates under that limit. A suborg with no
-  Organization record has no name, so it costs nothing.
+  Organization record has no name, so it costs nothing. A sandbox suborg (`spec.sandbox`
+  true) is left out of this list too while acme-dns01 is on, so it gets neither Certificate and spends none of
+  the budget; its internal certificate comes from the in-cluster CA, as
+  [ADR 0157](0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md)
+  says ([#3162](https://github.com/corekraft/kore/issues/3162)).
 - **Failure is an infrastructure event.** A revoked token or an unreachable
   Cloudflare stops new issuance and renewals; running certificates keep serving, and
   renewal starts 30 days before expiry. Notify-only alerts fire on a certificate not

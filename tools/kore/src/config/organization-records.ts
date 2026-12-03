@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { SuborgRecord } from "./hostname-claims.js";
 import { suborgInternalZoneErrors } from "./internal-zone.js";
+import { acmeDns01Flag, featureEnabled } from "./features.js";
 import { platformClaimErrors } from "./platform-claims.js";
 import { platformPlan } from "./platform-domain.js";
 import {
@@ -221,7 +221,16 @@ export async function suborgNames(
   check: OrganizationRecordCheck,
 ): Promise<string[]> {
   const report = await checkOrganizationRecords(check);
-  return report.organizations.map((organization) => organization.name);
+  const names = report.organizations.map((organization) => organization.name);
+  if (!featureEnabled(check.environment, acmeDns01Flag)) {
+    return names;
+  }
+  const sandboxes = new Set(
+    (await suborgRecords(check.root, check.environment))
+      .filter((record) => record.sandbox)
+      .map((record) => record.name),
+  );
+  return names.filter((name) => !sandboxes.has(name));
 }
 
 function parsedOrUndefined(text: string): unknown {
@@ -242,10 +251,7 @@ async function isSandbox(absolute: string): Promise<boolean> {
   );
 }
 
-export async function suborgRecords(
-  root: string,
-  environment: Environment,
-): Promise<SuborgRecord[]> {
+export async function suborgRecords(root: string, environment: Environment) {
   const directory = organizationsDirectory(environment.name);
   const files = await recordFiles(join(root, directory), directory, []);
   return Promise.all(

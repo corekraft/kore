@@ -206,6 +206,7 @@ export {
 export type { CrossFileRulesReport } from "./cross-file-rules.js";
 export {
   checkOrganizationRecords,
+  suborgNames,
   type OrganizationRecordCheck,
   type OrganizationRecordReport,
   type OrganizationSummary,
