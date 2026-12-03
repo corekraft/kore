@@ -2,7 +2,7 @@
 status: accepted
 summary: Harness ideas, guardrail changes included, are approved automatically when reversible and measurable, but a changed guardrail lands in audit mode and enforcing it needs a person's approval.
 date: 2026-11-11
-last-verified: 2026-11-11
+last-verified: 2026-12-03
 ---
 
 # ADR 0080: Guardrails change automatically and activate with approval

@@ -2,7 +2,7 @@
 status: accepted
 summary: Refines ADR 0117: a question that carries a recommendation goes to a read-only advisor role that records its decision on the issue, unless it is a reserved decision from a closed, fail-closed list whose entries already belong to the owner; the advisor grants nothing, reserved questions are posted at once and notified in one daily digest, a comment or pane message without a role line is the owner's; by delegation the advisor runs on Opus as ADR 0117's one exception and unattended sessions get their own identities; accepted on the owner's untagged comments on #794.
 date: 2026-11-16
-last-verified: 2026-11-28
+last-verified: 2026-12-03
 ---
 
 # ADR 0120: Recommended decisions go to an advisor, reserved decisions to the owner

@@ -18,7 +18,7 @@ the plans and ADRs record why. Find them through
   rollout (a feature flag or a dark launch) once the criteria its manifest
   pre-registered hold and an outcome is recorded
   ([ADR 0211](docs/decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md),
-  [ADR 0173](docs/decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md)). A cluster-facing
+  [ADR 0173](docs/domains/evidence-activation/decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md)). A cluster-facing
   `no-behaviour-change` has no flag, so it needs a live run before merge, unless a
   green identity check proves its output identical ([ADR 0204, decision 10](docs/decisions/0204-code-and-config-carry-no-comments.md)). When a
   run does fail, it fails fast and names the cause, never just a timeout.

@@ -2,7 +2,7 @@
 status: accepted
 summary: The controller reaches a managed cluster's in-cluster registry through a kubectl port-forward over that cluster's own kube context, which already runs over the tailnet, behind the registry-tailnet-forward flag, off in every overlay; the registry gets no listener of its own, and the push transport stays an owner decision for release images while application images use a pinned crane copy through the forward (ADR 0211).
 date: 2026-11-20
-last-verified: 2026-11-28
+last-verified: 2026-12-03
 ---
 
 # ADR 0143: The controller reaches a managed registry through a forward over the tailnet
