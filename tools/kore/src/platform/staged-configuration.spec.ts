@@ -54,7 +54,7 @@ test("only the releases that start after the delivery are reconciled, each prepa
   ]);
 });
 
-test("each release is given the repository and runner of this run", async () => {
+test("each release is given the repository and runner of this run, and is told kore-config-delivery is installed, since it starts after the delivery", async () => {
   const { runner } = fakeRunner();
   await reconcileStagedConfigurations(repository, runner);
 
@@ -62,6 +62,8 @@ test("each release is given the repository and runner of this run", async () => 
     repository,
     runner,
     keycloak,
+    {},
+    true,
   );
   expect(prepareConfigurationRelease).toHaveBeenCalledWith(
     repository,

@@ -85,15 +85,34 @@ const argocdRefused = fakeRepository({
 });
 const argocdFlagOff = fakeRepository({ features: argocdDelivery });
 
-test("with release-recovery-argocd-refusal on, a canceled upgrade of a release Argo CD owns is refused, naming its git revert, and no helm rollback runs", async () => {
+test("with release-recovery-argocd-refusal on and kore-config-delivery installed, a canceled upgrade of a release Argo CD owns is refused, naming its git revert, and no helm rollback runs", async () => {
   const { runner, calls } = helm(canceledUpgrade);
   await expect(
-    recoverRelease(argocdRefused, runner, argocdOwned),
+    recoverRelease(argocdRefused, runner, argocdOwned, undefined, true),
   ).rejects.toThrow(
     /release reference in namespace reference is owned by Argo CD.*git revert of its record in infra\/catalog\/components\.yaml.*platform-argocd-delivery/s,
   );
   expect(verbs(calls)).toEqual(["history"]);
   expect(calls.some((call) => call[1] === "rollback")).toBe(false);
+});
+
+test("with release-recovery-argocd-refusal on but kore-config-delivery not installed, a canceled upgrade of a release Argo CD owns is rolled back by helm, since helm still owns it in that window (ADR 0153)", async () => {
+  const { runner, calls } = helm(canceledUpgrade);
+  await expect(
+    recoverRelease(argocdRefused, runner, argocdOwned, undefined, false),
+  ).resolves.toBe("rolled-back");
+  expect(verbs(calls)).toEqual(["history", "rollback", "history"]);
+  expect(calls[1]).toEqual(
+    expect.arrayContaining(["reference", "2", "--wait"]),
+  );
+});
+
+test("with release-recovery-argocd-refusal off, a canceled upgrade of a release Argo CD owns is rolled back by helm even once kore-config-delivery is installed", async () => {
+  const { runner, calls } = helm(canceledUpgrade);
+  await expect(
+    recoverRelease(argocdFlagOff, runner, argocdOwned, undefined, true),
+  ).resolves.toBe("rolled-back");
+  expect(verbs(calls)).toEqual(["history", "rollback", "history"]);
 });
 
 test("with release-recovery-argocd-refusal off, a canceled upgrade of a release Argo CD owns is rolled back by helm as before, even while platform-argocd-delivery is on", async () => {
