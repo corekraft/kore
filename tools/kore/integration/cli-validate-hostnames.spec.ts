@@ -68,13 +68,17 @@ async function records(files: Record<string, string>): Promise<void> {
   }
 }
 
-const service = (name: string, hostnames?: unknown) =>
+const service = (
+  name: string,
+  hostnames?: unknown,
+  organization = "platform",
+) =>
   JSON.stringify({
     apiVersion: "platform.kore.dev/v1alpha1",
     kind: "Service",
     metadata: { name },
     spec: {
-      organization: "platform",
+      organization,
       environments: ["local"],
       components: {
         frontend: {
@@ -139,6 +143,111 @@ test("kore validate refuses a reserved-name list that drops a name the app model
   await expect(main(["validate"])).rejects.toThrow(
     `${reservedList}: names is missing "argocd", a suborg name the app model reserves (ADR 0165): add it, so no hostname claim takes a suborg's name`,
   );
+});
+
+const suborgRecord = (name: string, sandbox: boolean) =>
+  JSON.stringify({
+    apiVersion: "platform.kore.dev/v1alpha1",
+    kind: "Organization",
+    metadata: { name },
+    spec: {
+      tenant: "platform",
+      parent: "platform",
+      quota: {
+        requests: { cpu: "8", memory: "16Gi" },
+        pods: 50,
+        storage: "100Gi",
+      },
+      internalZone: `${name}.example.com`,
+      sandbox,
+    },
+  });
+
+const localEnvironment = "infra/environments/local/environment.yaml";
+
+async function exampleDomainWithFlags(flagsOn: boolean): Promise<void> {
+  const path = join(root, localEnvironment);
+  const text = await readFile(path, "utf8");
+  const domained = text.replace(
+    '"domain": "kore.internal"',
+    '"domain": "example.com"',
+  );
+  await writeFile(
+    path,
+    flagsOn
+      ? domained
+          .replace(
+            '"service-listener-sets": false',
+            '"service-listener-sets": true',
+          )
+          .replace(
+            '"platform-hostname-ownership": false',
+            '"platform-hostname-ownership": true',
+          )
+      : domained,
+  );
+}
+
+test("kore validate refuses a sandbox suborg's claim of a name under the platform domain, with the sandbox rule, once service-listener-sets is on", async () => {
+  await exampleDomainWithFlags(true);
+  await records({
+    "infra/environments/local/organizations/lab.json": suborgRecord(
+      "lab",
+      true,
+    ),
+    [`${servicesDir}/leads.json`]: service("leads", ["login"], "lab"),
+  });
+  await expect(main(["validate"])).rejects.toThrow(
+    `${servicesDir}/leads.json: spec.hostnames[0] "login.<platform domain>" is outside the zone of sandbox suborg lab: a sandbox suborg may not claim outside its own zone lab.<platform domain>, so an experiment cannot take a shared name: name a host in lab.<platform domain>, for example shop.lab.<platform domain>`,
+  );
+});
+
+test("kore validate refuses a sandbox suborg's claim of a name in another suborg's zone, with the sandbox rule, once service-listener-sets is on", async () => {
+  await exampleDomainWithFlags(true);
+  await records({
+    "infra/environments/local/organizations/lab.json": suborgRecord(
+      "lab",
+      true,
+    ),
+    "infra/environments/local/organizations/shop.json": suborgRecord(
+      "shop",
+      false,
+    ),
+    [`${servicesDir}/leads.json`]: service(
+      "leads",
+      ["shop.shop.example.com"],
+      "lab",
+    ),
+  });
+  await expect(main(["validate"])).rejects.toThrow(
+    `${servicesDir}/leads.json: spec.hostnames[0] "shop.shop.<platform domain>" is outside the zone of sandbox suborg lab: a sandbox suborg may not claim outside its own zone lab.<platform domain>, so an experiment cannot take a shared name: name a host in lab.<platform domain>, for example shop.lab.<platform domain>`,
+  );
+});
+
+test("kore validate accepts the same claim from a suborg that is not a sandbox, with service-listener-sets on", async () => {
+  await exampleDomainWithFlags(true);
+  await records({
+    "infra/environments/local/organizations/lab.json": suborgRecord(
+      "lab",
+      false,
+    ),
+    [`${servicesDir}/leads.json`]: service("leads", ["login"], "lab"),
+  });
+  expect(await main(["validate", "--json"])).toBe(0);
+  expect(JSON.parse(output())).toMatchObject({ status: "valid" });
+});
+
+test("kore validate accepts a sandbox suborg's claim while service-listener-sets is off in the overlay", async () => {
+  await exampleDomainWithFlags(false);
+  await records({
+    "infra/environments/local/organizations/lab.json": suborgRecord(
+      "lab",
+      true,
+    ),
+    [`${servicesDir}/leads.json`]: service("leads", ["login"], "lab"),
+  });
+  expect(await main(["validate", "--json"])).toBe(0);
+  expect(JSON.parse(output())).toMatchObject({ status: "valid" });
 });
 
 test("kore validate refuses a malformed reserved-name list, naming the file", async () => {

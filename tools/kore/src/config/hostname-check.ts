@@ -3,7 +3,7 @@ import {
   type ClaimEnvironment,
   type ServiceClaim,
 } from "./hostname-claims.js";
-import { externalGateway } from "./gateways.js";
+import { externalGateway, serviceListenerSetsOn } from "./gateways.js";
 import { suborgRecords } from "./organization-records.js";
 import { platformPlan } from "./platform-domain.js";
 import {
@@ -70,6 +70,7 @@ export async function hostnameFileErrors(
     services: claims,
     suborgs,
     reserved: reserved.names,
+    sandboxRule: serviceListenerSetsOn(environment),
   });
   return [
     ...reserved.errors,

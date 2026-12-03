@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
 import { MANIFEST_SUFFIX } from "./export-manifest.js";
-import { backupObject, backupStamp } from "./backup-layout.js";
+import {
+  backupObject,
+  backupStamp,
+  parseBackupObject,
+} from "./backup-layout.js";
 
 const target = {
   environment: "vps",
@@ -48,4 +52,29 @@ test("an empty name is refused rather than becoming an empty path segment", () =
   expect(() =>
     backupObject({ ...target, database: "" }, "2026-11-23T04-05-06Z"),
   ).toThrow('invalid backup name "" for database');
+});
+
+test("a key the target holds reads back into its parts, with the object and manifest names beside it", () => {
+  const key = "vps/golden-path/pg-main/app/2026-11-23T04-05-06Z.sql.age";
+  expect(parseBackupObject(key, "vps")).toEqual({
+    ...target,
+    file: "2026-11-23T04-05-06Z.sql.age",
+    object: key,
+    manifest: `${key}${MANIFEST_SUFFIX}`,
+  });
+});
+
+test("a key that backupObject could not have written is refused before anything is read", () => {
+  const refused = [
+    "prod/golden-path/pg-main/app/2026-11-23T04-05-06Z.sql.age",
+    "vps/golden-path/pg-main/app/latest.sql.age",
+    "vps/golden-path/pg-main/app/2026-11-23T04-05-06Z.sql",
+    "vps/golden-path/pg-main/2026-11-23T04-05-06Z.sql.age",
+    "vps/golden-path/pg-main/app/../2026-11-23T04-05-06Z.sql.age",
+  ];
+  for (const key of refused) {
+    expect(() => parseBackupObject(key, "vps")).toThrow(
+      `"${key}" is not an object the vps backup target holds; use the key the backup printed, <environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`,
+    );
+  }
 });

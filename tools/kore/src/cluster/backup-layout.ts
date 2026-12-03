@@ -1,6 +1,6 @@
 import { MANIFEST_SUFFIX } from "./export-manifest.js";
 
-const SEGMENT = /^[a-z0-9][a-z0-9_-]{0,62}$/;
+export const SEGMENT = /^[a-z0-9][a-z0-9_-]{0,62}$/;
 
 export interface BackupTarget {
   environment: string;
@@ -51,4 +51,35 @@ export function backupObject(
     file,
   ].join("/");
   return { object, file, manifest: `${object}${MANIFEST_SUFFIX}` };
+}
+
+const OBJECT_FILE = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.sql\.age$/;
+
+export function parseBackupObject(
+  key: string,
+  environment: string,
+): BackupTarget & BackupObject {
+  const [env, namespace, cluster, database, file, ...rest] = key.split("/");
+  if (
+    rest.length !== 0 ||
+    env !== environment ||
+    file === undefined ||
+    !OBJECT_FILE.test(file) ||
+    ![namespace, cluster, database].every((segment) =>
+      SEGMENT.test(segment ?? ""),
+    )
+  ) {
+    throw new Error(
+      `"${key}" is not an object the ${environment} backup target holds; use the key the backup printed, <environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`,
+    );
+  }
+  return {
+    environment,
+    namespace: namespace!,
+    cluster: cluster!,
+    database: database!,
+    file,
+    object: key,
+    manifest: `${key}${MANIFEST_SUFFIX}`,
+  };
 }
