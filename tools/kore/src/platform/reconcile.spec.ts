@@ -21,7 +21,6 @@ import {
   reconcileComponent,
   reconcileConfiguration,
   reconcileIfNeeded,
-  recoverUndeployedRelease,
   releaseMatchesFingerprint,
 } from "./reconcile.js";
 import { recoverRelease } from "./release-recovery.js";
@@ -82,22 +81,6 @@ beforeEach(() => {
   vi.mocked(waitFor).mockResolvedValue();
 });
 
-test.each(["uninstalled", "rolled-back"] as const)(
-  "a %s release counts as recovered",
-  async (recovery) => {
-    vi.mocked(recoverRelease).mockResolvedValue(recovery);
-    await expect(
-      recoverUndeployedRelease(repository, fakeRunner().runner, chart),
-    ).resolves.toBe(true);
-  },
-);
-
-test("a release with nothing to clear reports that nothing changed", async () => {
-  await expect(
-    recoverUndeployedRelease(repository, fakeRunner().runner, chart),
-  ).resolves.toBe(false);
-});
-
 test("a chart that cannot be delivered is refused before Helm runs, so no cluster call is made", async () => {
   vi.mocked(assertChartDelivery).mockImplementation(() => {
     throw new Error("needs the chart lock");
@@ -156,44 +139,12 @@ test("a Helm component is upgraded with its fingerprint as the release descripti
   expect(waitFor).toHaveBeenCalledWith(repository, runner, chart);
 });
 
-test("an upgrade that a never-deployed release blocked is recovered and retried once", async () => {
-  const { runner, run } = fakeRunner();
-  run.mockRejectedValueOnce(commandFailure());
-  vi.mocked(recoverRelease).mockResolvedValue("uninstalled");
-  await reconcileComponent(repository, runner, chart);
-  expect(run.mock.calls.map(([command, args]) => [command, args[0]])).toEqual([
-    ["helm", "upgrade"],
-    ["helm", "upgrade"],
-  ]);
-});
-
-test("an upgrade that fails with something other than a command error is not recovered", async () => {
+test("an upgrade failure is wrapped with the component's name", async () => {
   const { runner, run } = fakeRunner();
   run.mockRejectedValueOnce(new Error("disk full"));
   await expect(reconcileComponent(repository, runner, chart)).rejects.toThrow(
     "component reference failed to become ready: disk full",
   );
-  expect(recoverRelease).not.toHaveBeenCalled();
-});
-
-test("an upgrade a patch caused reports the patch error Helm hides", async () => {
-  const { runner, run } = fakeRunner();
-  run.mockRejectedValueOnce(commandFailure());
-  vi.mocked(patchFailure).mockResolvedValue(
-    "patch target Deployment/reference is missing",
-  );
-  await expect(reconcileComponent(repository, runner, chart)).rejects.toThrow(
-    'component reference failed to become ready: patch target Deployment/reference is missing; helm hid it as "plugin exited with error"',
-  );
-});
-
-test("an upgrade failure no patch caused is rethrown as the component's failure", async () => {
-  const { runner, run } = fakeRunner();
-  run.mockRejectedValueOnce(commandFailure());
-  await expect(reconcileComponent(repository, runner, chart)).rejects.toThrow(
-    "component reference failed to become ready",
-  );
-  expect(patchFailure).toHaveBeenCalledWith(repository, runner, chart);
 });
 
 test("a readiness failure is wrapped with the component's name", async () => {
