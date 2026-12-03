@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The signed-in golden-path BFF keeps its sessions in Spring Session JDBC on a database the platform PostgreSQL API claims per Service, not in Redis or Valkey, so it scales past one replica.
+summary: The signed-in golden-path BFF keeps its sessions in Spring Session JDBC on a database the platform PostgreSQL API claims per Service, not in Redis or Valkey, behind golden-path-bff-shared-session, so it can scale past one replica.
 date: 2026-11-23
 last-verified: 2026-11-23
 ---
@@ -24,6 +24,12 @@ Redis (Valkey).
 
 ## Decision
 
+- **Behind `golden-path-bff-shared-session`, off in every overlay.** The flag
+  requires `golden-path-signin`. The golden-path ApplicationSet passes the chart
+  `bffSharedSession=true` only while the flag is on. Off, the workload renders
+  what main renders: one signed-in BFF replica with the single-replica label,
+  in-memory sessions and no claim. The flag turns on only once the locked
+  kotlin-bff image contains the session store, and a live outcome is recorded.
 - **Spring Session JDBC on a database the platform PostgreSQL API claims.** The
   PostgreSQL API ([ADR 0008](../../data-services/decisions/0008-crossplane-postgresql-platform-api.md),
   [ADR 0020](../../data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md)) is built
@@ -36,14 +42,15 @@ Redis (Valkey).
   ADR. A session is rebuilt by signing in again, so the store needs no cache speed
   beyond a small PostgreSQL.
 - **The workload chart claims one `PostgreSQLInstance` per signed-in Service, only
-  while `signin.enabled`.** It follows `platform-backstage/templates/database.yaml`:
+  while `signin.enabled` and `golden-path-bff-shared-session` are on.** It follows
+  `platform-backstage/templates/database.yaml`:
   `serviceClass: standard`, `retentionPolicy: Delete`, a small `storageSize` and
   the `compatibilityVersion` as chart values. The claim is `<service>-db`, with
   the connection output `<service>-db-connection` and the Secret `<service>-db-app`
   that the composition's cluster owns. The BFF reads the connection output (host,
   port, database, sslmode, username) and the password by reference into the
   standard `SPRING_DATASOURCE_*` variables; nothing private is rendered or
-  committed. With sign-in off the render is byte-identical to before.
+  committed. With the flag off, or sign-in off, the render is byte-identical to main.
 - **Sessions are not retained data.** A lost session is rebuilt by signing in
   again, so the claim is not retained, no recovery objective is needed, and the
   claim deletes with the release. The platform storage classes `kore-standard` and
@@ -55,7 +62,9 @@ Redis (Valkey).
   database, no JDBC session and no session cookie, so the AOT training and verify
   runs (`-Dspring.context.exit=onRefresh`, no database) still refresh the context
   and the AOT cache stays valid. With it on, a missing datasource variable refuses
-  to start and names the variable.
+  to start and names the variable. So the image that carries this store is locked
+  only together with the flag on wherever sign-in is on: with the flag off, the
+  chart sets no datasource variable and that image would refuse to start.
 - **Schema creation is safe when replicas start together.** Spring Session's own
   script is a plain `CREATE TABLE`, which fails on the second start and when two
   replicas race. The template runs an idempotent copy (`IF NOT EXISTS`) in one
@@ -66,23 +75,28 @@ Redis (Valkey).
   request, matching the platform realm's SSO idle time, and each replica deletes
   expired rows every five minutes. The database is left out of `/actuator/health`,
   so a database blip does not make liveness restart every replica.
-- **The one-replica rule is removed.** The `$singleBff` condition leaves
-  `workload.yaml`, so the signed-in BFF autoscales like the frontend, and the
-  `minReplicas >= 2` guard applies to it again. The `platform.kore.dev/single-replica:
-sign-in-bff` label and the workload-defaults exemption that read it are removed
-  with it ([ADR 0154](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md) refinement).
+- **The one-replica rule lifts only while the flag is on.** While
+  `golden-path-bff-shared-session` is on, the `$singleBff` condition is off in
+  `workload.yaml`, so the signed-in BFF autoscales like the frontend, the
+  `minReplicas >= 2` guard applies to it again, and the label
+  `platform.kore.dev/single-replica: sign-in-bff` is not written. With the flag
+  off, the label, the one-replica render and the workload-defaults exemption that
+  reads the label stay as main has them ([ADR 0154](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md) refinement).
 
 ## Consequences
 
-- The signed-in BFF can run two or more replicas. That claim is not ticked until
+- The signed-in BFF can run two or more replicas while
+  `golden-path-bff-shared-session` is on. That claim is not ticked until
   `npm run test:live:golden-path-load` and `npm run test:live:golden-path-signin`
-  pass with sign-in on and two or more BFF replicas, and the outcome is recorded
-  on issue 1841.
+  pass with sign-in on, the flag on and two or more BFF replicas, and the outcome
+  is recorded on issue 1841.
 - `golden-path-signin` is off in `managed-example` and `vps`, and on in the
   `local` overlay (`infra/environments/local/environment.yaml`), which main already
-  sets. With this change the local overlay renders the session claim and the
-  two-replica signed-in BFF. Turning it on in any other overlay remains a separate
-  step after a recorded live outcome.
+  sets. `golden-path-bff-shared-session` is off in every overlay, so the local
+  overlay still renders main's signed-in chart: one BFF replica, in-memory
+  sessions and no claim. Turning the flag on in any overlay remains a separate
+  step after a recorded live outcome, with a locked kotlin-bff image that contains
+  the session store.
 - Each signed-in Service gets one small PostgreSQL cluster, which costs memory and
   start time; the golden-path namespace carries the claim.
 - The session cookie is named `SESSION` (Spring Session's default) instead of

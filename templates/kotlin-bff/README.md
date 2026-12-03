@@ -50,8 +50,9 @@ never served.
 With sign-in on, the session and the OAuth2 authorization request live in a
 PostgreSQL database through Spring Session JDBC
 ([ADR 0184](../../docs/domains/golden-path/decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md)),
-so a callback that lands on another replica finds them and the signed-in BFF can
-run more than one replica. The Service's chart claims the database through the
+so a callback that lands on another replica finds them, and the signed-in BFF can
+run more than one replica once the chart turns `golden-path-bff-shared-session` on.
+The Service's chart claims the database through the
 platform PostgreSQL API and passes its connection by reference as
 `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and
 `SPRING_DATASOURCE_PASSWORD`; set these at run time. They are never committed, the
@@ -68,7 +69,8 @@ it. `application.yaml` holds no connection value.
   restart or unready the replicas.
 - The session cookie is named `SESSION`; its attributes are unchanged.
 
-This replaces the one-replica rule of issue 1837. The signed-in scale-out and
+The one-replica rule of issue 1837 stays in the chart until
+`golden-path-bff-shared-session` is on. The signed-in scale-out and
 high-availability claims wait for the live runs on issue 1841.
 
 Pinned sign-in dependencies and their evidence are in

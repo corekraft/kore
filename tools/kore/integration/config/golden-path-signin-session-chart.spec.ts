@@ -38,6 +38,8 @@ const signinOn = [
   "signin.enabled=true",
   "--set-string",
   "signin.issuerUri=https://keycloak.kore.internal/realms/platform",
+  "--set",
+  "bffSharedSession=true",
 ];
 
 const driver = ["jdbc", "postgresql"].join(":");

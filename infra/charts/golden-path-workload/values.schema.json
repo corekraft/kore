@@ -73,6 +73,10 @@
       "description": "Set by the golden-path ApplicationSet only while golden-path-service-identity is on (issue 1551). Then the workload renders a Service and a ServiceAccount named after the service, and each Deployment runs as that account with its API token not mounted; off, every render is unchanged.",
       "type": "boolean"
     },
+    "bffSharedSession": {
+      "description": "Set by the golden-path ApplicationSet only while golden-path-bff-shared-session is on (ADR 0184). Then the signed-in BFF keeps its session in the claimed PostgreSQL database, renders two replicas or its autoscaler, and drops the single-replica label; off, every render is unchanged.",
+      "type": "boolean"
+    },
     "flags": {
       "type": "object",
       "additionalProperties": { "type": "boolean" }

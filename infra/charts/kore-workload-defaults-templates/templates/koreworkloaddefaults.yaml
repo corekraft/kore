@@ -22,6 +22,15 @@ spec:
         podspec = input.review.object.spec.template.spec { input.review.kind.kind != "CronJob" }
         podspec = input.review.object.spec.jobTemplate.spec.template.spec { input.review.kind.kind == "CronJob" }
         workload { input.review.kind.kind in {"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"} }
+        # The sign-in BFF is the one single-replica app workload while golden-path-signin
+        # is set (ADR 0154, #1747 option D). The chart writes the label only then, on the
+        # BFF Deployment. The exemption is for the replica rule alone, and only at exactly
+        # one replica, so zero replicas and a labelled workload with another name stay refused.
+        single_replica_bff {
+          input.review.object.metadata.labels["platform.kore.dev/single-replica"] == "sign-in-bff"
+          endswith(input.review.object.metadata.name, "-bff")
+          input.review.object.spec.replicas == 1
+        }
         # An absent replica count passes: an autoscaled chart omits it and its
         # HorizontalPodAutoscaler owns the count. This is a known gap, pinned by a test.
         violation[{"msg": msg}] {
@@ -29,6 +38,7 @@ spec:
           not exempt
           replicas := input.review.object.spec.replicas
           replicas < 2
+          not single_replica_bff
           msg := sprintf("the workload runs %v replicas; the default is at least 2, so a rollout or a drain keeps one pod serving (ADR 0154). Set spec.replicas to 2 or more, or leave it absent under an autoscaler whose minReplicas is 2", [replicas])
         }
         rolling_update_safe {

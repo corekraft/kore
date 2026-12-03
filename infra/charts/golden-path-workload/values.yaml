@@ -19,6 +19,8 @@ safetyDefaults: false
 
 serviceIdentity: false
 
+bffSharedSession: false
+
 rolloutDefaults:
   minReadySeconds: 10
   progressDeadlineSeconds: 600

@@ -182,6 +182,12 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "golden-path-bff-shared-session",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["golden-path-signin"]
+      },
+      {
         "name": "golden-path-template-admission",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

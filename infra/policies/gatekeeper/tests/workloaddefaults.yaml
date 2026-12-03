@@ -84,6 +84,42 @@ tests:
           assertions: [{ violations: 4 }]
         }
       - {
+          name: admits-sign-in-bff-with-the-single-replica-label,
+          object: objects/wd-bff-labelled.yaml,
+          inventory: [objects/wi-ns-app.yaml],
+          assertions: [{ violations: 0 }]
+        }
+      - {
+          name: rejects-sign-in-bff-without-the-label,
+          object: objects/wd-bff-unlabelled.yaml,
+          inventory: [objects/wi-ns-app.yaml],
+          assertions: [{ violations: 1, message: replicas }]
+        }
+      - {
+          name: rejects-sign-in-bff-with-another-label-value,
+          object: objects/wd-bff-other-label.yaml,
+          inventory: [objects/wi-ns-app.yaml],
+          assertions: [{ violations: 1, message: replicas }]
+        }
+      - {
+          name: rejects-labelled-workload-not-named-bff,
+          object: objects/wd-label-not-bff.yaml,
+          inventory: [objects/wi-ns-app.yaml],
+          assertions: [{ violations: 1, message: replicas }]
+        }
+      - {
+          name: rejects-labelled-bff-with-zero-replicas,
+          object: objects/wd-bff-zero.yaml,
+          inventory: [objects/wi-ns-app.yaml],
+          assertions: [{ violations: 1, message: replicas }]
+        }
+      - {
+          name: bff-exemption-covers-the-replica-rule-alone,
+          object: objects/wd-bff-unavailable.yaml,
+          inventory: [objects/wi-ns-app.yaml],
+          assertions: [{ violations: 1, message: unavailable }]
+        }
+      - {
           name: does-not-match-platform-namespaces,
           object: objects/wd-platform-single.yaml,
           inventory: [objects/wi-ns-observability.yaml],

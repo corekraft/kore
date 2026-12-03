@@ -33,6 +33,7 @@
 {{- with $.Values.spec }}{{- with .components }}{{- with (index . $name) }}{{- with .digest }}
 {{- $image = printf "%s@%s" (splitList "@" $workload.image | first) . }}
 {{- end }}{{- end }}{{- end }}{{- end }}
+{{- $singleBff := and $signin.enabled (eq $name "bff") (not $.Values.bffSharedSession) }}
 {{- $flagsMount := and (kindIs "map" $.Values.flags) (eq $name "bff") }}
 {{- $readinessPath := $path }}
 {{- $livenessPath := $path }}
@@ -48,9 +49,12 @@ metadata:
   labels:
     app.kubernetes.io/name: {{ $.Values.service }}-{{ $name }}
     app.kubernetes.io/part-of: {{ $.Values.service }}
+    {{- if $singleBff }}
+    platform.kore.dev/single-replica: sign-in-bff
+    {{- end }}
 spec:
-  {{- if not $autoscaling.enabled }}
-  replicas: {{ if $safety }}2{{ else }}1{{ end }}
+  {{- if or (not $autoscaling.enabled) $singleBff }}
+  replicas: {{ if and $safety (not $singleBff) }}2{{ else }}1{{ end }}
   {{- end }}
   {{- if $safety }}
   minReadySeconds: {{ $rollout.minReadySeconds }}
@@ -124,6 +128,7 @@ spec:
               value: framework
             - name: JAVA_TOOL_OPTIONS
               value: "-Djavax.net.ssl.trustStore=/truststore/cacerts -Djavax.net.ssl.trustStorePassword=changeit"
+          {{- if $.Values.bffSharedSession }}
             - name: SESSION_DB_HOST
               valueFrom:
                 secretKeyRef:
@@ -156,6 +161,7 @@ spec:
                 secretKeyRef:
                   name: {{ printf "%s-db-app" $.Values.service }}
                   key: password
+          {{- end }}
           volumeMounts:
             - {name: truststore, mountPath: /truststore, readOnly: true}
           {{- if $flagsMount }}
@@ -239,7 +245,7 @@ spec:
     matchLabels:
       app.kubernetes.io/name: {{ $.Values.service }}-{{ $name }}
 {{- end }}
-{{- if $autoscaling.enabled }}
+{{- if and $autoscaling.enabled (not $singleBff) }}
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
@@ -287,6 +293,7 @@ spec:
       targetPort: http
 {{- end }}
 {{- if $signin.enabled }}
+{{- if $.Values.bffSharedSession }}
 ---
 apiVersion: platform.kore.dev/v1alpha1
 kind: PostgreSQLInstance
@@ -300,6 +307,7 @@ spec:
   compatibilityVersion: {{ $.Values.database.compatibilityVersion }}
   connectionSecretName: {{ $.Values.service }}-db-connection
   retentionPolicy: Delete
+{{- end }}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate

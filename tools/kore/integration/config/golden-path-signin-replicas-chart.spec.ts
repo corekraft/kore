@@ -57,8 +57,13 @@ const named = (docs: string[], kind: string, name: string) =>
       doc.includes(`\n  name: ${name}\n`),
   );
 
-test("with golden-path-signin on both Deployments carry no replica count and both autoscalers render, so the signed-in BFF scales", async () => {
-  const docs = await render(...workload, ...signinOn);
+test("with golden-path-signin and the shared session on, both Deployments carry no replica count and both autoscalers render, so the signed-in BFF scales", async () => {
+  const docs = await render(
+    ...workload,
+    ...signinOn,
+    "--set",
+    "bffSharedSession=true",
+  );
   for (const name of ["auth-bff", "auth-frontend"]) {
     expect(named(docs, "Deployment", name)).not.toContain("replicas:");
     expect(named(docs, "HorizontalPodAutoscaler", name)).toBeDefined();
