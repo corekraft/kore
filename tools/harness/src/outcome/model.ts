@@ -1,4 +1,5 @@
 import {
+  LOCAL_ENVIRONMENT,
   parseCharts,
   renderCharts,
   type RecordedChart,
@@ -12,6 +13,7 @@ export const OUTCOME_SOURCES = [
   "eval-history",
   "comparison",
   "owner-waiver",
+  "release-gate-clearance",
   "platform-window",
 ] as const;
 export const LOCK_KINDS = ["main", "release"] as const;
@@ -107,9 +109,37 @@ export function parseOutcome(options: {
   if (source === "owner-waiver") {
     requireWaiver(kind, evidence);
   }
-  const flag = parseFlag(kind, source, options.flag, options.environment);
+  const flag =
+    source === "release-gate-clearance"
+      ? parseClearanceFlag(kind, result, options.flag, options.environment)
+      : parseFlag(kind, source, options.flag, options.environment);
   const lock = parseLock(source, flag, options.lock, options.charts);
   return { kind, source, result, evidence, summary, ...flag, ...lock };
+}
+
+function parseClearanceFlag(
+  kind: Outcome["kind"],
+  result: Result,
+  name: string | undefined,
+  environment: string | undefined,
+): Pick<Outcome, "flag"> {
+  if (kind !== "verification" || result !== "confirmed") {
+    throw new IdeaError(
+      `--source release-gate-clearance clears a flag only on --kind verification --result confirmed (got ${kind} with ${result}).`,
+    );
+  }
+  const parsed = parseFlag("verification", "live-run", name, environment);
+  if (parsed.flag === undefined) {
+    throw new IdeaError(
+      "--source release-gate-clearance needs --flag and --environment local, the local proof it clears.",
+    );
+  }
+  if (parsed.flag.environment !== LOCAL_ENVIRONMENT) {
+    throw new IdeaError(
+      `--source release-gate-clearance records local proof, so --environment must be local (got ${parsed.flag.environment}).`,
+    );
+  }
+  return parsed;
 }
 
 function parseLock(

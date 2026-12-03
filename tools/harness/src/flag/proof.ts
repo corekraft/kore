@@ -4,10 +4,12 @@ import {
   type AppFlagWindows,
   type ProofSources,
 } from "./app-windows.js";
+import { LOCAL_ENVIRONMENT } from "./clearance.js";
 import { readProofLock } from "./recorded-lock.js";
 import { chartDifferences, type ReleaseLock } from "./release-lock.js";
 
-export type ProofSource = "live-run" | "owner-waiver";
+export type ProofSource =
+  "live-run" | "owner-waiver" | "release-gate-clearance";
 
 export interface Proof {
   idea: string;
@@ -119,6 +121,40 @@ async function platformWindow(
   return record === undefined
     ? undefined
     : { source: "platform-window", path: record.path };
+}
+
+export async function clearanceProof(
+  repo: IdeaRepository,
+  flag: string,
+  environment: string,
+  accepted: () => Promise<boolean>,
+): Promise<Proof | undefined> {
+  if (environment === LOCAL_ENVIRONMENT) {
+    return undefined;
+  }
+  for (const record of await repo.list()) {
+    const section = outcomeSection(await repo.source(record));
+    if (section === undefined) {
+      continue;
+    }
+    const fields = lines(section);
+    if (
+      fields.get("Result") === "confirmed" &&
+      fields.get("Kind") === "verification" &&
+      fields.get("Source") === "release-gate-clearance" &&
+      fields.get("Flag") === flag &&
+      fields.get("Environment") === LOCAL_ENVIRONMENT
+    ) {
+      return (await accepted())
+        ? {
+            idea: record.number,
+            path: record.path,
+            source: "release-gate-clearance",
+          }
+        : undefined;
+    }
+  }
+  return undefined;
 }
 
 export async function findProof(

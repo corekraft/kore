@@ -17,10 +17,14 @@ vi.mock("./release-lock.js");
 test("the flag barrel exposes exactly the overlay, proof, audit, app window and retirement entry points", () => {
   expect(Object.keys(flag).sort()).toEqual(
     [
+      "CLEARANCE_FLAG",
       "FLAG_MANIFEST",
       "FlagError",
+      "LOCAL_ENVIRONMENT",
       "activationProof",
       "assertMayTurnOn",
+      "clearanceAccepted",
+      "clearanceProof",
       "datedProofs",
       "environments",
       "findProof",

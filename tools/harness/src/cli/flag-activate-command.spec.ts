@@ -113,7 +113,12 @@ describe("flag activate refusals before any write", () => {
     noOutcome.mockReturnValue("NO OUTCOME MESSAGE");
     const { context, err, writeFile } = flagContext();
     expect(await activate.run(context)).toBe(FAILED);
-    expect(noOutcome).toHaveBeenCalledWith(FLAG, "local", overlay(false));
+    expect(noOutcome).toHaveBeenCalledWith(
+      FLAG,
+      "local",
+      overlay(false),
+      false,
+    );
     expect(err()).toBe("NO OUTCOME MESSAGE\n");
     expect(writeFile).not.toHaveBeenCalled();
   });
