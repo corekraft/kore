@@ -165,8 +165,9 @@ test("an unknown mode is refused rather than run as a dump", async () => {
 });
 
 test("the backup mode is the default and runs the real-data backup", async () => {
-  await expect(program([...argv, "--mode", "backup"])).resolves.toEqual(
-    OUTCOME,
-  );
-  expect(runBackup).toHaveBeenCalledTimes(1);
+  const defaulted = await program();
+  const explicit = await program([...argv, "--mode", "backup"]);
+  expect(defaulted).toEqual(OUTCOME);
+  expect(explicit).toEqual(defaulted);
+  expect(runBackup).toHaveBeenCalledTimes(2);
 });
