@@ -1,7 +1,10 @@
 import { expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
-import { controllerCredentials } from "./backup-controller-credentials.js";
+import {
+  controllerCredentials,
+  errorText,
+} from "./backup-controller-credentials.js";
 import { parseBackupManifest, type BackupManifest } from "./backup-manifest.js";
 import { s3ObjectAdmin } from "./backup-s3-admin.js";
 import {
@@ -10,9 +13,9 @@ import {
 } from "./restore-target-checks.js";
 import { pullBackup } from "./restore-target-pull.js";
 
-vi.mock("./backup-controller-credentials.js", async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock("./backup-controller-credentials.js", () => ({
   controllerCredentials: vi.fn(),
+  errorText: vi.fn(),
 }));
 vi.mock("./backup-manifest.js", () => ({ parseBackupManifest: vi.fn() }));
 vi.mock("./backup-s3-admin.js", () => ({ s3ObjectAdmin: vi.fn() }));
@@ -98,6 +101,7 @@ test("the read credential is the target's read secret, and the manifest is read 
 test("a fetch that cannot reach the target names the endpoint and the network to check, and reads nothing further", async () => {
   const reads: string[] = [];
   vi.mocked(controllerCredentials).mockResolvedValue(READ);
+  vi.mocked(errorText).mockReturnValue("fetch failed");
   const get = vi.fn(async (key: string) => {
     reads.push(key);
     throw new Error("fetch failed");
