@@ -295,6 +295,9 @@ only when the platform generation is ready.
   `gatekeeper-admission*`, `gate-*`, `gate.live.spec.ts` and `policy-promotion*` modules in
   `tools/kore/src/platform/`. The `image-policy`, `kore-hostname-ownership*`
   and `kore-pvc-ownership*` charts stay with the domains whose rules they hold.
+  The hostname test files, `infra/policies/gatekeeper/tests/hostnameownership.yaml`
+  and `infra/policies/gatekeeper/tests/objects/host-*.yaml`, are carved out of
+  `infra/policies/gatekeeper/**` and stay with Name serving (#2740).
 - Items: #2004, untriaged.
 
 ### Operator portal and GitOps (`portal`)
