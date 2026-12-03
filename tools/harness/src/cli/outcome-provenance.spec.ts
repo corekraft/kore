@@ -6,9 +6,9 @@ import {
   type Overlay,
 } from "../flag/index.js";
 import { IdeaError } from "../idea/index.js";
-import { wiringValue } from "../outcome/index.js";
-import type { FileSystem, Runner, RunResult } from "../runtime/index.js";
-import { provenancePorts } from "./outcome-provenance.js";
+import { recordedOutcomeReader, wiringValue } from "../outcome/index.js";
+import type { Clock, FileSystem, Runner, RunResult } from "../runtime/index.js";
+import { liveProofReaders, provenancePorts } from "./outcome-provenance.js";
 
 interface HashStub {
   update(text: string, encoding: "utf8"): { digest(encoding: "hex"): string };
@@ -26,6 +26,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
 }));
 vi.mock("../outcome/index.js", () => ({
   PROVENANCE_FLAG: "proof-provenance",
+  recordedOutcomeReader: vi.fn(),
   wiringValue: vi.fn(),
 }));
 
@@ -84,6 +85,25 @@ beforeEach(() => {
     overlayWith({ "proof-provenance": true }),
   );
   vi.mocked(wiringValue).mockReturnValue("wired");
+});
+
+describe("liveProofReaders gives a live proof's outcome reader, and a reader for proof-provenance, in the root", () => {
+  const CLOCK: Clock = {
+    now: () => new Date(0),
+    sleep: () => Promise.resolve(),
+  };
+
+  it("reads the outcome through the outcome domain, over the root's ideas", () => {
+    const reader = vi.fn();
+    vi.mocked(recordedOutcomeReader).mockReturnValue(reader);
+    expect(liveProofReaders(FS, CLOCK, ROOT).recordedOutcome).toBe(reader);
+    expect(recordedOutcomeReader).toHaveBeenCalledWith(FS, CLOCK, ROOT);
+  });
+
+  it("reads proof-provenance from the local overlay in the root, when asked", async () => {
+    expect(await liveProofReaders(FS, CLOCK, ROOT).provenance()).toBe(true);
+    expect(readOverlay).toHaveBeenCalledWith(FS, ROOT, "local");
+  });
 });
 
 describe("provenancePorts enabled", () => {

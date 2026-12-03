@@ -10,4 +10,11 @@ describe("outcome record help for --path", () => {
     expect(path).toContain("its overlay for the environment");
     expect(path).not.toContain("ran on");
   });
+
+  it("says the flag live-run example needs --path while proof-provenance is on, since its help cannot read the flag", () => {
+    const shows = outcomeCommands["record"]?.help.examples[1]?.shows ?? "";
+    expect(shows).toContain(
+      "While the local overlay turns proof-provenance on, add --path <flagged path>",
+    );
+  });
 });

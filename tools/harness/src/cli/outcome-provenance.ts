@@ -3,10 +3,11 @@ import { environments, FlagError, readOverlay } from "../flag/index.js";
 import { IdeaError } from "../idea/index.js";
 import {
   PROVENANCE_FLAG,
+  recordedOutcomeReader,
   wiringValue,
   type ProvenancePorts,
 } from "../outcome/index.js";
-import type { FileSystem, Runner } from "../runtime/index.js";
+import type { Clock, FileSystem, Runner } from "../runtime/index.js";
 
 const LOCAL = "local";
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -33,6 +34,13 @@ export async function provenanceOn(
     const overlay = await readOverlay(fs, root, LOCAL);
     return overlay.features[PROVENANCE_FLAG] === true;
   });
+}
+
+export function liveProofReaders(fs: FileSystem, clock: Clock, root: string) {
+  return {
+    recordedOutcome: recordedOutcomeReader(fs, clock, root),
+    provenance: () => provenanceOn(fs, root),
+  };
 }
 
 async function commitOf(runner: Runner, root: string): Promise<string> {

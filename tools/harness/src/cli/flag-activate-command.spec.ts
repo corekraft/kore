@@ -128,6 +128,14 @@ describe("flag activate refusals before any write", () => {
   });
 });
 
+describe("flag activate help names --path for a live run while proof-provenance is on", () => {
+  it("says the record a live run needs --path while the local overlay turns proof-provenance on", () => {
+    expect(activate.help.whenNot).toContain(
+      "use outcome record (a flag live run needs --path <flagged path> while the local overlay turns proof-provenance on), then return here",
+    );
+  });
+});
+
 describe("flag activate refusal while proof-provenance is on", () => {
   it("tells the wording module that proof-provenance is on, so the live-run command names --path", async () => {
     vi.mocked(activationProof).mockResolvedValue(NO_PROOF);

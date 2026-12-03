@@ -163,7 +163,7 @@ const recordHelp: CommandHelp = {
       command:
         'harness outcome record --idea 412 --kind verification --source live-run --result confirmed --evidence "nightly run 1204" --summary "the flag ran live in the local environment" --flag automatic-revert --environment local',
       shows:
-        "a flag proof recorded for automatic-revert in local, the record a later flag activate reads",
+        "a flag proof recorded for automatic-revert in local, the record a later flag activate reads. While the local overlay turns proof-provenance on, add --path <flagged path>.",
     },
   ],
   exits: [

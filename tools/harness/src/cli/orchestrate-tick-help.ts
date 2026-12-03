@@ -11,7 +11,7 @@ export const tickHelp: CommandHelp = {
     loop: "Runs passes one after another until the flag is turned off, each as a child process, so a failing pass ends only itself. With --idea it runs passes scoped to that idea until it ends, then exits.",
     install:
       "Writes the owner's launchd restart job for the loop, behind the flag, and starts nothing; the owner loads it.",
-    kind: "The outcome's kind, as outcome record takes it; only with --idea and --loop. Give all five outcome flags or none.",
+    kind: "The outcome's kind, as outcome record takes it; only with --idea and --loop. Give all five outcome flags or none. The five name no flag, so a flag live run goes through outcome record itself, and while the local overlay turns proof-provenance on it needs --path <flagged path>.",
     source: "The outcome's source, as outcome record takes it.",
     result:
       "The outcome's result, as outcome record takes it: confirmed, refuted or inconclusive.",

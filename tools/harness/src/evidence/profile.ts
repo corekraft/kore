@@ -166,9 +166,13 @@ function refusalOf(outcome: RecordedOutcome): string | undefined {
 const NO_IDEA =
   "The live-proof profile needs its recorded kore-vps outcome in the Proof part, and the PR names no idea: open the PR with --idea <number or slug>, the idea whose outcome the live proof records, or add an Idea: <number or slug> line to its body, then rerun harness pr evidence.";
 
-function noOutcome(idea: string): string {
-  return `The live-proof profile needs a recorded kore-vps outcome in the Proof part, and idea ${idea} has none: record the live run's result with harness outcome record --idea ${idea} --kind verification --source live-run --result confirmed --flag <name> --environment kore-vps --evidence <the run's log or ledger reference> --summary <one line>, then rerun harness pr evidence.`;
+function noOutcome(idea: string, path: string): string {
+  return `The live-proof profile needs a recorded kore-vps outcome in the Proof part, and idea ${idea} has none: record the live run's result with harness outcome record --idea ${idea} --kind verification --source live-run --result confirmed --flag <name> --environment kore-vps --evidence <the run's log or ledger reference> --summary <one line>${path}, then rerun harness pr evidence.`;
 }
+
+const PATH_OPTION = " --path <flagged path>";
+
+const NO_PROVENANCE: () => Promise<boolean> = () => Promise.resolve(false);
 
 function refused(idea: string, why: string): string {
   return `The live-proof profile needs a kore-vps live run that confirmed its flag in the Proof part, and idea ${idea}'s outcome does not prove it: ${why}. An idea records one outcome, so name in the Idea line the idea whose outcome is the kore-vps live run, then rerun harness pr evidence.`;
@@ -177,6 +181,7 @@ function refused(idea: string, why: string): string {
 export async function liveProofOf(
   body: string,
   recordedOutcome: OutcomeReader | undefined,
+  provenance: () => Promise<boolean> = NO_PROVENANCE,
 ): Promise<LiveProof> {
   const declared = parseDeclaration(body);
   if (!declared.ok) {
@@ -189,7 +194,8 @@ export async function liveProofOf(
   const outcome =
     recordedOutcome === undefined ? undefined : await recordedOutcome(idea);
   if (outcome === undefined) {
-    return { ok: false, reason: noOutcome(idea) };
+    const path = (await provenance()) ? PATH_OPTION : "";
+    return { ok: false, reason: noOutcome(idea, path) };
   }
   const why = refusalOf(outcome);
   return why === undefined
