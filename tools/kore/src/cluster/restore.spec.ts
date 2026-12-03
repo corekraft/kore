@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import { isLocalProvider } from "../config/index.js";
 import { assertExpectedCluster } from "./cluster.js";
 import { execArgs, retainedClusters } from "./export-cluster.js";
 import {
@@ -9,6 +10,10 @@ import {
 import { restoreRetainedData, type RestoreOptions } from "./restore.js";
 import { fakeRepository, fakeRunner, commandLines } from "./cluster-support.js";
 
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  isLocalProvider: vi.fn(),
+}));
 vi.mock("./cluster.js");
 vi.mock("./export-cluster.js");
 vi.mock("./export-manifest.js");
@@ -70,6 +75,7 @@ function restoreRunner(tables = "0") {
 }
 
 beforeEach(() => {
+  vi.mocked(isLocalProvider).mockReturnValue(true);
   vi.mocked(assertExportFileName).mockReturnValue(undefined);
   vi.mocked(verifyManifest).mockResolvedValue({ manifest, artifact: CIPHER });
   vi.mocked(retainedClusters).mockResolvedValue([
@@ -214,6 +220,7 @@ test("the target cluster must exist in the namespace before anything is decrypte
 test("a missing cluster in a managed environment names that environment's own commands, never kore local up", async () => {
   vi.mocked(retainedClusters).mockResolvedValue([]);
   const { runner, run } = restoreRunner();
+  vi.mocked(isLocalProvider).mockReturnValue(false);
   const vps = fakeRepository({
     name: "vps",
     provider: "managed",

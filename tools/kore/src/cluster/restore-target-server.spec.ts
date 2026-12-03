@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { execArgs } from "./export-cluster.js";
-import { tableCount } from "./restore.js";
+import { REPLACE_SCHEMA, tableCount } from "./restore.js";
 import {
   databaseState,
   loadDump,
@@ -11,8 +11,8 @@ import {
 } from "./restore-target-server.js";
 
 vi.mock("./export-cluster.js", () => ({ execArgs: vi.fn() }));
-vi.mock("./restore.js", () => ({
-  REPLACE_SCHEMA: "DROP SCHEMA IF EXISTS public CASCADE;\n",
+vi.mock("./restore.js", async (importOriginal) => ({
+  ...(await importOriginal()),
   tableCount: vi.fn(),
 }));
 
@@ -123,6 +123,6 @@ test("a load into a database that holds tables replaces its schema first, and cr
   expect(run).toHaveBeenCalledTimes(1);
   expect(run.mock.calls[0]![2]).toEqual({
     capture: true,
-    input: "DROP SCHEMA IF EXISTS public CASCADE;\nCREATE TABLE t (id int);\n",
+    input: `${REPLACE_SCHEMA}CREATE TABLE t (id int);\n`,
   });
 });

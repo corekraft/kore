@@ -10,7 +10,8 @@ import {
 } from "./restore-target-checks.js";
 import { pullBackup } from "./restore-target-pull.js";
 
-vi.mock("./backup-controller-credentials.js", () => ({
+vi.mock("./backup-controller-credentials.js", async (importOriginal) => ({
+  ...(await importOriginal()),
   controllerCredentials: vi.fn(),
 }));
 vi.mock("./backup-manifest.js", () => ({ parseBackupManifest: vi.fn() }));
@@ -92,6 +93,25 @@ test("the read credential is the target's read secret, and the manifest is read 
     MANIFEST_KEY,
   );
   expect(assertManifestDescribes).toHaveBeenCalledWith(MANIFEST, PARSED);
+});
+
+test("a fetch that cannot reach the target names the endpoint and the network to check, and reads nothing further", async () => {
+  const reads: string[] = [];
+  vi.mocked(controllerCredentials).mockResolvedValue(READ);
+  const get = vi.fn(async (key: string) => {
+    reads.push(key);
+    throw new Error("fetch failed");
+  });
+  vi.mocked(s3ObjectAdmin).mockReturnValue({
+    get,
+    list: vi.fn(),
+    remove: vi.fn(),
+  });
+
+  await expect(pullBackup(REPOSITORY, RUNNER, CHECKED)).rejects.toThrow(
+    "fetch failed; check backup.target.endpoint and the network, then rerun kore data restore",
+  );
+  expect(reads).toEqual([MANIFEST_KEY]);
 });
 
 test("a manifest that is not a backup manifest stops the pull before the object is fetched", async () => {

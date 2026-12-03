@@ -9,9 +9,9 @@ import {
 } from "./restore-target-checks.js";
 
 vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
-vi.mock("./backup-layout.js", () => ({
+vi.mock("./backup-layout.js", async (importOriginal) => ({
+  ...(await importOriginal()),
   parseBackupObject: vi.fn(),
-  SEGMENT: /^[a-z0-9][a-z0-9_-]{0,62}$/,
 }));
 
 const OBJECT = "vps/golden-path/pg-main/app/2026-11-23T04-05-06Z.sql.age";

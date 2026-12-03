@@ -29,7 +29,7 @@ import {
 import type { Runner } from "../runtime/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
-import { boolFlag, stringFlag } from "./flags.js";
+import { boolFlag, scratchDatabaseFlag, stringFlag } from "./flags.js";
 import { imageLockFlag } from "./image-lock-flag.js";
 import { print } from "./output.js";
 
@@ -280,7 +280,7 @@ export async function dataCommand(context: CommandContext): Promise<number> {
         );
       }
       const identity = stringFlag(parsed, "identity");
-      const into = stringFlag(parsed, "into");
+      const into = scratchDatabaseFlag(parsed);
       if (from.includes("/")) {
         const restored = await restoreFromTarget(repository, runner, {
           from,

@@ -130,6 +130,22 @@ test.each([
   },
 );
 
+test.each([
+  ["a bare --into", true],
+  ["an empty --into", ""],
+])(
+  "%s names no scratch database, so it is refused before any request, and never restores into the live database",
+  async (_label, into) => {
+    const fetch = harness.stubTarget(storedBackup());
+    await expect(
+      harness.restore({ from: OBJECT, identity: IDENTITY, into }),
+    ).rejects.toThrow("--into needs a scratch database name");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(harness.callsTo("age")).toEqual([]);
+    expect(harness.load()).toBeUndefined();
+  },
+);
+
 test("a server version that cannot be read is refused with the fix, and nothing is decrypted", async () => {
   harness.world.versionNum = Number.NaN;
   harness.stubTarget(storedBackup());
