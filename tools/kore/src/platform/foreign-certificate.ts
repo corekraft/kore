@@ -1,11 +1,15 @@
 import {
+  featureEnabled,
   foreignCertificateName,
   type Component,
+  type Environment,
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
 const platformCertificateComponent = "kore-local-tls";
+
+const serviceListenerSetsFlag = "service-listener-sets";
 
 export const foreignCertificatePrefix = "certificate/foreign-";
 
@@ -18,10 +22,15 @@ const unreachableCause =
 const unservedCause = /wrong status code|invalid response|unexpected/i;
 
 export function foreignCertificateResources(
-  repository: Pick<Repository, "foreignNames">,
+  repository: Pick<Repository, "foreignNames"> & {
+    environment: Pick<Environment, "features">;
+  },
   component: Pick<Component, "name">,
 ): string[] {
   if (component.name !== platformCertificateComponent) {
+    return [];
+  }
+  if (featureEnabled(repository.environment, serviceListenerSetsFlag)) {
     return [];
   }
   return (repository.foreignNames ?? []).map(

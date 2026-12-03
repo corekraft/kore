@@ -14,6 +14,7 @@ import {
 const run = promisify(execFile);
 const dnsFlag = "acme-dns01";
 const issuersFlag = "acme-issuers";
+const listenerSetsFlag = "service-listener-sets";
 const chartPath = "infra/charts/platform-certificate";
 const exampleDomain = "example.com";
 const runTime = { KORE_PLATFORM_DOMAIN: exampleDomain };
@@ -206,5 +207,33 @@ test("with acme-dns01 off, a foreign name renders nothing, so the render is the 
   assert.equal(withNames, without);
   for (const name of foreignNames) {
     assert.equal(withNames.includes(name), false, name);
+  }
+});
+
+test("with service-listener-sets on, a foreign name renders no Certificate here, since the workload chart renders each claimed name's", async () => {
+  const on = await withFlags("vps", {
+    [dnsFlag]: true,
+    [listenerSetsFlag]: true,
+  });
+  const withNames = await renderCertificate(on, foreignNames);
+  const without = await renderCertificate(on, []);
+  assert.deepEqual(
+    documentsOf(withNames, "Certificate"),
+    documentsOf(without, "Certificate"),
+  );
+  for (const name of foreignNames) {
+    assert.equal(withNames.includes(name), false, name);
+  }
+});
+
+test("with service-listener-sets on, the issuers keep the HTTP-01 solver while foreign names are passed, so the workload's claimed-name Certificates can be proven", async () => {
+  const on = await withFlags("vps", {
+    [dnsFlag]: true,
+    [listenerSetsFlag]: true,
+  });
+  const issuers = issuersOf(await renderCertificate(on, foreignNames));
+  assert.ok(issuers.length > 0);
+  for (const issuer of issuers) {
+    assert.match(issuer, /^\s*http01:/m);
   }
 });

@@ -4,17 +4,25 @@ import {
   foreignCertificateMessage,
   foreignCertificateResources,
 } from "./foreign-certificate.js";
-import type { Component, Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  type Component,
+  type Environment,
+  type Repository,
+} from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
 vi.mock("../config/index.js", () => ({
+  featureEnabled: vi.fn(),
   foreignCertificateName: (host: string): string =>
     `foreign-${host.replaceAll(".", "-")}`,
 }));
 
 const repository = (
   foreignNames: string[],
-): Pick<Repository, "foreignNames"> => ({ foreignNames });
+): Pick<Repository, "foreignNames"> & {
+  environment: Pick<Environment, "features">;
+} => ({ foreignNames, environment: { features: {} } });
 
 const component = (name: string): Pick<Component, "name"> => ({ name });
 
@@ -35,6 +43,20 @@ test("each foreign name waits on its own Certificate, and only the platform cert
   expect(
     foreignCertificateResources(repository(names), component("cert-manager")),
   ).toEqual([]);
+});
+
+test("with service-listener-sets on, the platform certificate waits on no foreign Certificate, since the workload chart renders each claimed name's", () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  expect(
+    foreignCertificateResources(
+      repository(["pay.example.net"]),
+      component("kore-local-tls"),
+    ),
+  ).toEqual([]);
+  expect(featureEnabled).toHaveBeenCalledWith(
+    { features: {} },
+    "service-listener-sets",
+  );
 });
 
 test("with no foreign name, no foreign Certificate is waited on, so readiness is what it was", () => {
