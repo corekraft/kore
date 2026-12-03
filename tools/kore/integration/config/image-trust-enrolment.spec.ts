@@ -71,11 +71,23 @@ test("local keeps its key platform trust untouched", async () => {
 
 const enrolmentLabel = "policy.sigstore.dev/include";
 
-const flagGatedEnrolmentFiles = [
-  "infra/charts/golden-path-delivery/templates/applicationset.yaml",
-  "infra/charts/platform-apis/templates/service-composition.yaml",
-  "infra/charts/platform-apis/templates/organization-composition.yaml",
+const enrolmentCounts: Record<string, number> = {
+  "infra/charts/golden-path-delivery/templates/applicationset.yaml": 1,
+  "infra/charts/platform-apis/templates/service-composition.yaml": 1,
+  "infra/charts/platform-apis/templates/organization-composition.yaml": 2,
+};
+
+const organizationEnrolmentSteps = [
+  "compose-suborg-namespace",
+  "compose-suborg-preview",
 ];
+
+const enrolmentStepsOf = (body: string): string[] =>
+  body
+    .split(/^    - step: /m)
+    .slice(1)
+    .filter((step) => step.includes(enrolmentLabel))
+    .map((step) => step.slice(0, step.indexOf("\n")));
 
 test("the only namespace enrolment in git is a namespace creator's label, each behind its own flag (ADR 0181, ADR 0165)", async () => {
   const root = await findRoot();
@@ -93,15 +105,27 @@ test("the only namespace enrolment in git is a namespace creator's label, each b
   }
   assert.deepEqual(
     carriers.sort(),
-    [...flagGatedEnrolmentFiles].sort(),
+    Object.keys(enrolmentCounts).sort(),
     "only the golden-path creators may carry the enrolment label",
   );
-  for (const file of flagGatedEnrolmentFiles) {
+  for (const [file, count] of Object.entries(enrolmentCounts)) {
     const body = await readFile(join(root, file), "utf8");
     assert.equal(
       body.split(enrolmentLabel).length - 1,
-      1,
-      `${file} carries the enrolment label exactly once`,
+      count,
+      `${file} carries the enrolment label exactly ${count} time(s), one per creator step`,
     );
   }
+  const organization = await readFile(
+    join(
+      root,
+      "infra/charts/platform-apis/templates/organization-composition.yaml",
+    ),
+    "utf8",
+  );
+  assert.deepEqual(
+    enrolmentStepsOf(organization),
+    organizationEnrolmentSteps,
+    "the Organization composition enrols one namespace in each creator step, the suborg namespace and its preview",
+  );
 });

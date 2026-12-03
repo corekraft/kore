@@ -1,3 +1,5 @@
+import { previewQuotaErrors } from "./suborg-preview-quota.js";
+
 const platformApiVersion = "platform.kore.dev/v1alpha1";
 
 const dnsLabel = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
@@ -84,8 +86,8 @@ function requestErrors(requests: unknown, field: string): string[] {
   return errors;
 }
 
-function quotaErrors(quota: unknown, path: string): string[] {
-  const field = `${path}.spec.quota`;
+function quotaErrors(quota: unknown, path: string, section: string): string[] {
+  const field = `${path}.spec.${section}`;
   if (!isRecord(quota)) {
     return [
       `${field}: must be an object with requests (cpu and memory), pods and storage`,
@@ -167,7 +169,11 @@ function organizationErrors(claim: Claim, path: string): string[] {
     );
   }
   if (spec.quota !== undefined) {
-    errors.push(...quotaErrors(spec.quota, path));
+    errors.push(...quotaErrors(spec.quota, path, "quota"));
+  }
+  if (spec.preview !== undefined) {
+    errors.push(...quotaErrors(spec.preview, path, "preview"));
+    errors.push(...previewQuotaErrors(path, claim));
   }
   return errors;
 }
