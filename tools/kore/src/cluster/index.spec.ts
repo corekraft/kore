@@ -27,6 +27,7 @@ vi.mock("./retained.js");
 test("the cluster barrel exposes exactly the cluster domain's public entry points", () => {
   expect(Object.keys(cluster).sort()).toEqual([
     "ClusterUnavailableError",
+    "ObjectExistsError",
     "assertExpectedCluster",
     "assertRunningK3dMatchesOverlay",
     "backupJobPolicy",
@@ -39,6 +40,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "clusterUp",
     "credentialFromDocument",
     "decryptBackup",
+    "encryptDump",
     "exportRetainedData",
     "hasVerifiedExport",
     "k3dClusterInfo",
@@ -49,6 +51,8 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "restoreRetainedData",
     "retainedResources",
     "s3ObjectAdmin",
+    "s3ObjectStore",
+    "stageLedgerCopy",
   ]);
 });
 
