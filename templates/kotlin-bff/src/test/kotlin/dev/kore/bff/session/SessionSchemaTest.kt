@@ -73,13 +73,14 @@ class SessionSchemaTest {
     private class Recorder {
         val calls = mutableListOf<String>()
         var failOn: String? = null
+        var failure: Exception = SQLException("boom")
 
         fun connection(product: String): DataSource {
             val statement = proxy<Statement> { method, args ->
                 if (method.name == "execute") {
                     val sql = args!![0] as String
                     calls += "execute:${sql.trim().lineSequence().first().take(48)}"
-                    if (failOn != null && sql.contains(failOn!!)) throw SQLException("boom")
+                    if (failOn != null && sql.contains(failOn!!)) throw failure
                     false
                 } else {
                     null
@@ -130,6 +131,20 @@ class SessionSchemaTest {
             SessionSchema(recorder.connection("PostgreSQL")).create()
         }
         assertTrue(error.message!!.contains("session tables"), error.message)
+        assertTrue(recorder.calls.contains("rollback"), recorder.calls.toString())
+        assertFalse(recorder.calls.contains("commit"))
+    }
+
+    @Test
+    fun `an unexpected failure is rethrown unchanged and rolls the transaction back, not relabelled as a database URL problem`() {
+        val recorder = Recorder().apply {
+            failOn = "SPRING_SESSION_ATTRIBUTES"
+            failure = IllegalStateException("programming error")
+        }
+        val error = assertThrows(IllegalStateException::class.java) {
+            SessionSchema(recorder.connection("PostgreSQL")).create()
+        }
+        assertEquals("programming error", error.message)
         assertTrue(recorder.calls.contains("rollback"), recorder.calls.toString())
         assertFalse(recorder.calls.contains("commit"))
     }

@@ -2,6 +2,7 @@ package dev.kore.bff.session
 
 import org.springframework.beans.factory.InitializingBean
 import java.sql.Connection
+import java.sql.SQLException
 import javax.sql.DataSource
 
 class SessionSchema(private val dataSource: DataSource) : InitializingBean {
@@ -11,19 +12,21 @@ class SessionSchema(private val dataSource: DataSource) : InitializingBean {
         dataSource.connection.use { connection ->
             val autoCommit = connection.autoCommit
             connection.autoCommit = false
+            var committed = false
             try {
                 connection.createStatement().use { statement ->
                     if (isPostgreSql(connection)) statement.execute(LOCK)
                     STATEMENTS.forEach { statement.execute(it) }
                 }
                 connection.commit()
-            } catch (failure: Exception) {
-                connection.rollback()
+                committed = true
+            } catch (failure: SQLException) {
                 throw IllegalStateException(
                     "could not create the session tables in the session database: ${failure.message}; check SPRING_DATASOURCE_URL reaches the claimed database and its user may create tables",
                     failure,
                 )
             } finally {
+                if (!committed) connection.rollback()
                 connection.autoCommit = autoCommit
             }
         }
