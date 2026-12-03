@@ -58,6 +58,11 @@ export function checkTargetRestore(
       `--into "${options.into}" is not a database name: use lower-case letters, digits, "-" or "_", starting with a letter or digit`,
     );
   }
+  if (options.into !== undefined && options.into === object.database) {
+    throw new Error(
+      `--into "${options.into}" names the live database ${object.database}, which CloudNativePG owns: pass a different scratch name, or drop --into to restore into ${object.database} itself; nothing was read, decrypted or written`,
+    );
+  }
   if (options.overwriteData && !options.yes) {
     throw new Error(
       "--overwrite-data replaces the existing database and requires --yes",

@@ -211,6 +211,22 @@ test("the target cluster must exist in the namespace before anything is decrypte
   expect(run).not.toHaveBeenCalled();
 });
 
+test("a missing cluster in a managed environment names that environment's own commands, never kore local up", async () => {
+  vi.mocked(retainedClusters).mockResolvedValue([]);
+  const { runner, run } = restoreRunner();
+  const vps = fakeRepository({
+    name: "vps",
+    provider: "managed",
+    kubeContext: "kore-vps",
+  });
+  await expect(restoreRetainedData(vps, runner, base)).rejects.toThrow(
+    new Error(
+      "cluster pg-main not found in namespace reference; bring the platform up with kore platform up --environment vps, then deploy the application that owns the cluster with kore app up <name> --environment vps",
+    ),
+  );
+  expect(run).not.toHaveBeenCalled();
+});
+
 test("a target cluster with no primary yet is not loaded into", async () => {
   vi.mocked(retainedClusters).mockResolvedValue([
     { name: "pg-main", primary: "" },

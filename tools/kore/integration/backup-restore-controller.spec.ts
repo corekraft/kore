@@ -106,6 +106,30 @@ test("a live database that is missing is never created: without --into the resto
   ).toBe(false);
 });
 
+test.each([
+  ["missing", false],
+  ["present", true],
+])(
+  "--into naming the live database is refused when the live database is %s: nothing is pulled or decrypted, and no CREATE DATABASE or load runs",
+  async (_state, databaseExists) => {
+    harness.world.databaseExists = databaseExists;
+    const fetch = harness.stubTarget(storedBackup());
+    await expect(
+      harness.restore({ from: OBJECT, identity: IDENTITY, into: "app" }),
+    ).rejects.toThrow(
+      '--into "app" names the live database app, which CloudNativePG owns',
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    expect(harness.callsTo("age")).toEqual([]);
+    expect(harness.load()).toBeUndefined();
+    expect(
+      harness.calls.some((call) =>
+        call.args.some((arg) => arg.includes("CREATE DATABASE")),
+      ),
+    ).toBe(false);
+  },
+);
+
 test("a server version that cannot be read is refused with the fix, and nothing is decrypted", async () => {
   harness.world.versionNum = Number.NaN;
   harness.stubTarget(storedBackup());

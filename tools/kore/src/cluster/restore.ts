@@ -1,4 +1,4 @@
-import type { Repository } from "../config/index.js";
+import { isLocalProvider, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { assertExpectedCluster } from "./cluster.js";
 import { execArgs, retainedClusters } from "./export-cluster.js";
@@ -23,6 +23,14 @@ export const REPLACE_SCHEMA = [
   "",
 ].join("\n");
 
+function clusterFix(repository: Repository): string {
+  const { name } = repository.environment;
+  if (isLocalProvider(repository.environment)) {
+    return "bring the platform and reference app up first (kore local up)";
+  }
+  return `bring the platform up with kore platform up --environment ${name}, then deploy the application that owns the cluster with kore app up <name> --environment ${name}`;
+}
+
 export async function targetPrimary(
   repository: Repository,
   runner: Runner,
@@ -34,7 +42,7 @@ export async function targetPrimary(
   );
   if (!target) {
     throw new Error(
-      `cluster ${cluster} not found in namespace ${namespace}; bring the platform and reference app up first (kore local up)`,
+      `cluster ${cluster} not found in namespace ${namespace}; ${clusterFix(repository)}`,
     );
   }
   if (!target.primary) {

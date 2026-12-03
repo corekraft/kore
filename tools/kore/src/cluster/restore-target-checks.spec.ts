@@ -95,6 +95,15 @@ test("a scratch name that is not a plain database name is refused", () => {
   ).toThrow('--into "app drill" is not a database name');
 });
 
+test("a scratch name that is the live database the backup belongs to is refused, naming a different scratch name or dropping --into", () => {
+  enabled();
+  expect(() =>
+    checkTargetRestore(repository(), options({ into: "app" })),
+  ).toThrow(
+    '--into "app" names the live database app, which CloudNativePG owns: pass a different scratch name, or drop --into to restore into app itself; nothing was read, decrypted or written',
+  );
+});
+
 test("--overwrite-data without --yes is refused", () => {
   enabled();
   expect(() =>
