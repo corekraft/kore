@@ -137,6 +137,32 @@ agentgateway v1.7.0, flag on in a throwaway overlay copy):
 - `up{job="kubernetes-pods"}` is 0 for both pods, so the default job selects
   them; the scrape error is the EOF above.
 
+## The double scrape, and the per-route rules (#2118, #2145)
+
+With both data-plane flags on, every data-plane series is scraped **twice**.
+agentgateway copies the Gateway's scrape annotations onto the `kore-gateway`
+Service as well as onto the pod, so Prometheus scrapes the same `/metrics` as
+`job="kubernetes-pods"` (the pod) and as `job="kubernetes-service-endpoints"`
+(the Service). The live run of #2118 showed it: six requests counted as twelve
+in an unfiltered `sum`. The service-endpoints copy also carries
+`service="kore-gateway"`, the scrape target's Service, which collides with the
+derived `service` label of the query below.
+
+**Every query on these series filters on `job="kubernetes-pods"`.** An
+unfiltered query double-counts.
+
+The per-route recording rules (`infra/observability/config/files/flagged-rules/agentgateway-data-plane.yaml`)
+select the pod job only and are rendered only while `agentgateway-data-plane-metrics`
+is on. With the flag off the rule file is empty and no rule renders.
+
+- `kore:route_requests_rate5m`: request rate per route, from `agentgateway_requests_total`.
+- `kore:route_error_ratio_5m`: the 5xx share of the request rate per route.
+- `kore:route_latency_p95_5m`: p95 latency per route, from
+  `agentgateway_request_duration_seconds_bucket`.
+
+They key the route, not the service: the service derivation below still applies
+to them.
+
 ## Series from the live run
 
 The data plane's `/metrics` on port 15020 serves these series (verified live):
@@ -194,8 +220,11 @@ readiness (ADR 0174), and the service-keyed series are **unverified**.
 The derivation the live query below uses, in PromQL:
 
 ```
-label_replace(agentgateway_requests_total, "service", "$1", "route", "^[^/]+/(.+)-shared$")
+label_replace(agentgateway_requests_total{job="kubernetes-pods"}, "service", "$1", "route", "^[^/]+/(.+)-shared$")
 ```
+
+Every series in a query filters on `job="kubernetes-pods"`, as the section
+"The double scrape" explains.
 
 It keys the service only for shared-route services; a route without the
 `-shared` suffix does not match and gets no `service` label.
@@ -246,7 +275,7 @@ Run one step at a time.
    ```sh
    kubectl --context k3d-kore-local -n observability port-forward svc/prometheus-server 9090:80
    curl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="kubernetes-pods"}'
-   curl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=count by (__name__) ({__name__=~"agentgateway.*"})'
+   curl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=count by (__name__) ({__name__=~"agentgateway.*", job="kubernetes-pods"})'
    curl -s 'http://127.0.0.1:9090/api/v1/targets?state=active'
    ```
 
@@ -261,9 +290,9 @@ Run one step at a time.
    interval, then:
 
    ```sh
-   curl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=sum by (route, status) (agentgateway_requests_total)'
-   curl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=sum by (backend, status) (agentgateway_requests_total)'
-   curl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=sum by (service, status) (label_replace(agentgateway_requests_total, "service", "$1", "route", "^[^/]+/(.+)-shared$"))'
+   curl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=sum by (route, status) (agentgateway_requests_total{job="kubernetes-pods"})'
+   curl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=sum by (backend, status) (agentgateway_requests_total{job="kubernetes-pods"})'
+   curl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=sum by (service, status) (label_replace(agentgateway_requests_total{job="kubernetes-pods"}, "service", "$1", "route", "^[^/]+/(.+)-shared$"))'
    ```
 
    Record whether `route` and `backend` still carry the names above, and whether
