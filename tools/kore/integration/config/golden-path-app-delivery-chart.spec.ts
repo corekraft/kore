@@ -179,3 +179,64 @@ test("the ApplicationSet keeps the lock images as its image parameters while app
     ),
   );
 });
+
+const candidate = `sha256:${"3".repeat(64)}`;
+const preview = JSON.stringify({
+  suborg: "pay",
+  service: "auth",
+  flag: "auth.new-checkout",
+  components: {
+    frontend: {
+      digest: candidate,
+      attestation: `ghcr.io/corekraft/kore/static-frontend-template@${candidate}`,
+    },
+  },
+});
+
+test("a preview renders one Application into <suborg>--preview, deployed by the candidate's digest, with the flag under proof on", async () => {
+  const docs = await delivery(
+    "--set",
+    "appDelivery=true",
+    "--set-json",
+    `preview=${preview}`,
+  );
+  const applications = docs.filter((doc) =>
+    doc.includes('name: "golden-path-auth--preview"'),
+  );
+  expect(applications).toHaveLength(1);
+  const app = applications[0]!;
+  expect(app).toContain("kind: Application");
+  expect(app).toContain('namespace: "pay--preview"');
+  expect(app).toContain(candidate);
+  expect(app).toMatch(/flags:\n\s+"auth\.new-checkout": true\n/);
+  expect(app).toContain("resources-finalizer.argocd.argoproj.io");
+});
+
+test("the preview leaves the ApplicationSet that delivers the real namespace unchanged", async () => {
+  const applicationSet = (docs: string[]) =>
+    docs
+      .find((doc) => /^kind: ApplicationSet$/m.test(doc))
+      ?.replace(/^---\n/, "");
+  const plain = applicationSet(await delivery("--set", "appDelivery=true"));
+  const withPreview = applicationSet(
+    await delivery(
+      "--set",
+      "appDelivery=true",
+      "--set-json",
+      `preview=${preview}`,
+    ),
+  );
+  expect(plain).toBeDefined();
+  expect(withPreview).toBe(plain);
+});
+
+test("a preview is not rendered while app-delivery is off, so no preview Application exists", async () => {
+  const dark = await delivery("--set-json", `preview=${preview}`);
+  expect(dark).toHaveLength(1);
+  expect(dark[0]).not.toContain("--preview");
+});
+
+test("a preview is removed from the render once it is no longer requested", async () => {
+  const docs = await delivery("--set", "appDelivery=true");
+  expect(docs.join("\n")).not.toContain("--preview");
+});

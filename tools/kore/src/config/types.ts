@@ -261,6 +261,16 @@ export interface GoldenPathDeliveryValues {
   autoscaling?: boolean;
   serviceRecords?: boolean;
   signin?: { issuerUri: string } | undefined;
+  preview?: GoldenPathPreviewValues | undefined;
+}
+
+export interface GoldenPathPreviewValues {
+  suborg: string;
+  service: string;
+  flag: string;
+  components: Partial<
+    Record<"frontend" | "bff", { digest: string; attestation: string }>
+  >;
 }
 
 export interface Repository {
