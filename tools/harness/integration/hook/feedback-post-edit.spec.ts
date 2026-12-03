@@ -7,11 +7,13 @@ const { HARNESS_BIN, KORE_BIN, edited, failing, hook, lines, marked } =
   hookFeedback;
 
 describe("hook feedback post-edit", () => {
-  it("runs nothing for files outside the tracked sources", async () => {
+  it("runs only the comment check for files outside the tracked sources", async () => {
     const result = await hook("post-edit", edited("/repo/README.md"));
     expect(result.code).toBe(0);
     expect(result.err).toBe("");
-    expect(result.calls).toEqual([]);
+    expect(result.calls).toEqual([
+      ["mise", "run", "lint:comments", "/repo/README.md"],
+    ]);
     expect(marked(result.files, "ts")).toBe(false);
   });
 
@@ -20,6 +22,7 @@ describe("hook feedback post-edit", () => {
     expect(result.code).toBe(0);
     expect(result.err).toBe("");
     expect(result.calls.map(([c]) => c)).toEqual([
+      "mise",
       `${KORE_BIN}/oxlint`,
       `${KORE_BIN}/prettier`,
     ]);
@@ -95,6 +98,7 @@ describe("hook feedback post-edit on harness sources and other tools", () => {
     );
     expect(result.code).toBe(0);
     expect(result.calls.map(([c]) => c)).toEqual([
+      "mise",
       `${HARNESS_BIN}/oxlint`,
       `${HARNESS_BIN}/prettier`,
     ]);
@@ -146,7 +150,7 @@ describe("hook feedback post-edit ignores", () => {
     const result = await hook("post-edit", {
       tool_input: { file_path: "/repo/tools/kore/src/a.ts" },
     });
-    expect(result.calls).toHaveLength(2);
+    expect(result.calls).toHaveLength(3);
   });
 
   it("ignores a call whose input has no file path", async () => {
@@ -165,15 +169,15 @@ describe("hook feedback post-edit ignores", () => {
         }),
       );
     await run(["hook", "feedback", "post-edit"], h.deps);
-    expect(h.runner.calls.find((c) => c.command !== "git")?.command).toBe(
-      "/work/tools/kore/node_modules/.bin/oxlint",
-    );
+    expect(
+      h.runner.calls.find((c) => c.command.endsWith("/oxlint"))?.command,
+    ).toBe("/work/tools/kore/node_modules/.bin/oxlint");
     const bare = testHarness();
     bare.deps.stdin = () =>
       Promise.resolve(JSON.stringify(edited("/work/tree/tools/kore/src/a.ts")));
     await run(["hook", "feedback", "post-edit"], bare.deps);
-    expect(bare.runner.calls.find((c) => c.command !== "git")?.command).toBe(
-      "/work/tree/tools/kore/node_modules/.bin/oxlint",
-    );
+    expect(
+      bare.runner.calls.find((c) => c.command.endsWith("/oxlint"))?.command,
+    ).toBe("/work/tree/tools/kore/node_modules/.bin/oxlint");
   });
 });
