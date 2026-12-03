@@ -1,5 +1,11 @@
 import type { CliDeps } from "../runtime/index.js";
-import type { Status, TerminalError, Terminals } from "../terminal/index.js";
+import type {
+  Status,
+  Terminal,
+  TerminalError,
+  Terminals,
+  Waited,
+} from "../terminal/index.js";
 import { hcMessage } from "./backend.js";
 import type { SessionRecord, SessionRegistry } from "./registry.js";
 import { readReport, reportPath, type Report } from "./report-file.js";
@@ -149,27 +155,70 @@ async function settleWoken(
     : undefined;
 }
 
+function turnHasEnded(view: Terminal): boolean {
+  return (
+    view.state === "finished" ||
+    ((view.status === "idle" || view.status === "done") && (view.turn ?? 0) > 0)
+  );
+}
+
+async function stopped(s: Settling): Promise<boolean | { error: string }> {
+  const view = await s.terminals.get(s.terminal);
+  if ("error" in view) {
+    return failure(s.record.name, view);
+  }
+  return turnHasEnded(view);
+}
+
+async function awaitStop(
+  s: Settling,
+  waited: Waited | TerminalError,
+  deadline: number,
+  timeoutMs: number,
+): Promise<ReportWait | { error: string } | undefined> {
+  if (
+    "error" in waited &&
+    waited.error.kind !== "woke" &&
+    waited.error.kind !== "timeout"
+  ) {
+    return failure(s.record.name, waited);
+  }
+  const settled = await settleWoken(s);
+  if (settled !== undefined) {
+    return settled;
+  }
+  if (!("error" in waited)) {
+    const ended = await stopped(s);
+    if (typeof ended === "object") {
+      return ended;
+    }
+    if (ended) {
+      return undefined;
+    }
+  }
+  const left = deadline - s.deps.clock.now().getTime();
+  if (left <= 0) {
+    return stillWorking(s.record.name, s.terminal, timeoutMs);
+  }
+  return awaitStop(
+    s,
+    await s.terminals.wait({ terminal: s.terminal }, left),
+    deadline,
+    timeoutMs,
+  );
+}
+
 async function waitForFinish(
   s: Settling,
   timeoutMs: number,
 ): Promise<ReportWait | { error: string } | undefined> {
   const deadline = s.deps.clock.now().getTime() + timeoutMs;
-  let waited = await s.terminals.wait({ terminal: s.terminal }, timeoutMs);
-  while (
-    "error" in waited &&
-    (waited.error.kind === "woke" || waited.error.kind === "timeout")
-  ) {
-    const settled = await settleWoken(s);
-    if (settled !== undefined) {
-      return settled;
-    }
-    const left = deadline - s.deps.clock.now().getTime();
-    if (left <= 0) {
-      return stillWorking(s.record.name, s.terminal, timeoutMs);
-    }
-    waited = await s.terminals.wait({ terminal: s.terminal }, left);
-  }
-  return "error" in waited ? failure(s.record.name, waited) : undefined;
+  return awaitStop(
+    s,
+    await s.terminals.wait({ terminal: s.terminal }, timeoutMs),
+    deadline,
+    timeoutMs,
+  );
 }
 
 export async function waitForReport(
