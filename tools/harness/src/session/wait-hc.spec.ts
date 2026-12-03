@@ -33,11 +33,12 @@ const DONE_RESULT = {
   summary: "Opened PR #5.",
   at: "2026-01-02T03:04:05.000Z",
 };
+const NONE_ABOVE_0 = `stopped without a report\nchecked ${REPORT} for a report newer than seq 0: there is none`;
 const STOPPED = {
   ...RECORD,
   result: {
     outcome: "blocked",
-    summary: "stopped without a report",
+    summary: NONE_ABOVE_0,
     at: "2026-01-02T03:04:05.000Z",
   },
 };
@@ -159,7 +160,7 @@ describe("waitForReport reads a report the session has not consumed", () => {
       name: "image-trust-writer",
       model: "claude-sonnet-5-5",
       outcome: "blocked",
-      summary: "stopped without a report\nRan the tests.",
+      summary: `stopped without a report\nchecked ${REPORT} for a report newer than seq 1: it holds seq 1, which is not newer\nRan the tests.`,
     });
     expect(registry.write).not.toHaveBeenCalled();
   });
@@ -190,7 +191,7 @@ describe("waitForReport never reports done without a report", () => {
       name: "image-trust-writer",
       model: "claude-sonnet-5-5",
       outcome: "blocked",
-      summary: "stopped without a report\nRan the tests.\nNo PR was opened.",
+      summary: `${NONE_ABOVE_0}\nRan the tests.\nNo PR was opened.`,
     });
     expect(registry.write).toHaveBeenCalledExactlyOnceWith(STOPPED);
   });
@@ -202,7 +203,7 @@ describe("waitForReport never reports done without a report", () => {
       name: "image-trust-writer",
       model: "claude-sonnet-5-5",
       outcome: "blocked",
-      summary: "stopped without a report",
+      summary: NONE_ABOVE_0,
     });
     expect(registry.write).toHaveBeenCalledExactlyOnceWith(STOPPED);
   });
