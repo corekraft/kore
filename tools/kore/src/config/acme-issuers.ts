@@ -1,4 +1,4 @@
-import { appliedFlags } from "./flag-manifest.js";
+import { appliedFlags, flagEnvironment } from "./flag-manifest.js";
 import {
   acmeIssuersFlag,
   externalGatewayFlag,
@@ -19,7 +19,9 @@ export function externalGatewayAcmeIssuersErrors(
 ): string[] {
   if (
     !featureEnabled(environment, externalGatewayFlag) ||
-    !appliedFlags(flags, environment.name).includes(acmeIssuersFlag) ||
+    !appliedFlags(flags, flagEnvironment(environment)).includes(
+      acmeIssuersFlag,
+    ) ||
     featureEnabled(environment, acmeIssuersFlag)
   ) {
     return [];

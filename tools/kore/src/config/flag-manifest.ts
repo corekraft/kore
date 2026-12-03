@@ -1,4 +1,11 @@
-import type { FlagEntry, FlagKind, FlagManifest, Repository } from "./types.js";
+import { isLocalProvider } from "./provider.js";
+import type {
+  Environment,
+  FlagEntry,
+  FlagKind,
+  FlagManifest,
+  Repository,
+} from "./types.js";
 
 export const flagManifestPath = "infra/catalog/flags.yaml";
 
@@ -20,6 +27,12 @@ export function requiredFlags(manifest: FlagManifest, name: string): string[] {
 
 export function neverRetires(manifest: FlagManifest, name: string): boolean {
   return flagEntry(manifest, name)?.neverRetire === true;
+}
+
+export function flagEnvironment(
+  environment: Pick<Environment, "name" | "provider">,
+): string {
+  return isLocalProvider(environment) ? "local" : environment.name;
 }
 
 export function appliedFlags(
@@ -197,6 +210,7 @@ function entryErrors(manifest: FlagManifest): string[] {
 function overlayFlagErrors(repository: Repository): string[] {
   const { environment, flags } = repository;
   const env = environment.name;
+  const applied = flagEnvironment(environment);
   return Object.keys(environment.features ?? {}).flatMap((name) => {
     const entry = flagEntry(flags, name);
     if (!entry) {
@@ -204,17 +218,17 @@ function overlayFlagErrors(repository: Repository): string[] {
         `flag ${name} is in the ${env} overlay but has no entry in ${flagManifestPath}; add an entry with its kind and the environments it applies to (ADR 0148)`,
       ];
     }
-    if (!entry.applies.includes(env)) {
+    if (!entry.applies.includes(applied)) {
       return [
-        `flag ${name} is in the ${env} overlay but its entry applies to ${entry.applies.join(", ")} only; add ${env} to its applies or remove it from the ${env} overlay (ADR 0148)`,
+        `flag ${name} is in the ${env} overlay but its entry applies to ${entry.applies.join(", ")} only; add ${applied} to its applies or remove it from the ${env} overlay (ADR 0148)`,
       ];
     }
     if (
       environment.features?.[name] === true &&
-      entry.notApplicable?.includes(env)
+      entry.notApplicable?.includes(applied)
     ) {
       return [
-        `flag ${name} is on in the ${env} overlay but ${flagManifestPath} marks it not applicable to ${env} (${entry.reason ?? "no reason given"}); keep it off there (ADR 0148)`,
+        `flag ${name} is on in the ${env} overlay but ${flagManifestPath} marks it not applicable to ${applied} (${entry.reason ?? "no reason given"}); keep it off there (ADR 0148)`,
       ];
     }
     return [];

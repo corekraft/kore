@@ -7,6 +7,7 @@ import {
 import {
   appliedFlags,
   flagEntry,
+  flagEnvironment,
   flagManifestErrors,
   neverRetires,
   requiredFlags,
@@ -233,6 +234,36 @@ test("an overlay flag whose entry does not list the overlay's environment is ref
   });
   expect(flagManifestErrors(repository)).toEqual([
     "flag in-cluster-ca is in the local overlay but its entry applies to vps only; add local to its applies or remove it from the local overlay (ADR 0148)",
+  ]);
+});
+
+test("a k3d overlay reads the flag entries of local whatever its name, and a managed overlay reads its own", () => {
+  expect(flagEnvironment(fakeEnvironment({ name: "nightly" }))).toBe("local");
+  expect(flagEnvironment(fakeEnvironment({ name: "local" }))).toBe("local");
+  expect(
+    flagEnvironment(fakeEnvironment({ name: "vps", provider: "managed" })),
+  ).toBe("vps");
+});
+
+test("the nightly scratch copy of the local overlay validates against the local entries, harness flags included", () => {
+  const repository = repositoryOf({
+    name: "nightly",
+    features: {
+      "ingress-agentgateway": true,
+      "local-image-reuse": true,
+      "tick-self-update": false,
+    },
+  });
+  expect(flagManifestErrors(repository)).toEqual([]);
+});
+
+test("a k3d overlay under another name is refused a flag local does not apply, naming the overlay and local", () => {
+  const repository = repositoryOf({
+    name: "nightly",
+    features: { "in-cluster-ca": false },
+  });
+  expect(flagManifestErrors(repository)).toEqual([
+    "flag in-cluster-ca is in the nightly overlay but its entry applies to vps only; add local to its applies or remove it from the nightly overlay (ADR 0148)",
   ]);
 });
 

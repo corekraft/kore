@@ -31,6 +31,7 @@ read -r -a age_keygen_cmd <<<"${KORE_NIGHTLY_AGE_KEYGEN:-mise exec -- age-keygen
 read -r -a sops_cmd <<<"${KORE_NIGHTLY_SOPS:-mise exec -- sops}"
 meminfo="${KORE_NIGHTLY_MEMINFO:-/proc/meminfo}"
 read -r -a suite_cmd <<<"${KORE_NIGHTLY_SUITE_CMD:-mise exec -- npm --prefix tools/kore run --silent}"
+read -r -a gh_cmd <<<"${KORE_NIGHTLY_GH:-gh}"
 
 run_stage() {
   local name="$1"
@@ -225,10 +226,19 @@ if [ -z "${suites//[[:space:]]/}" ]; then
   exit 1
 fi
 
+chart_lock="$work/platform-charts.lock.json"
+template_lock="$work/template-images.lock.json"
+if ! run_stage "fetch the main chart lock of the checked-out commit" "${kore_cmd[@]}" local fetch-lock --output "$chart_lock" ||
+  ! run_stage "fetch the released template lock" "${gh_cmd[@]}" release download --pattern template-images.lock.json --dir "$work"; then
+  echo "local up needs both locks while platform-argocd-delivery is on: skipping local up and the suites" >&2
+  exit 1
+fi
+locks=(--platform-chart-lock "$chart_lock" --platform-template-lock "$template_lock")
+
 run_stage "clean start: purge any old profile" "${kore_cmd[@]}" local down --environment "$environment" --prune --purge-data
-if run_stage "clean local up" "${kore_cmd[@]}" local up --environment "$environment" &&
+if run_stage "clean local up" "${kore_cmd[@]}" local up --environment "$environment" "${locks[@]}" &&
   run_stage "platform status: every component ready" "${kore_cmd[@]}" platform status --environment "$environment" &&
-  run_stage "second local up converges" "${kore_cmd[@]}" local up --environment "$environment"; then
+  run_stage "second local up converges" "${kore_cmd[@]}" local up --environment "$environment" "${locks[@]}"; then
   while IFS= read -r suite; do
     [ -n "$suite" ] || continue
     run_stage "$suite" "${suite_cmd[@]}" "$suite"
