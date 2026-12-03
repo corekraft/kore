@@ -1,24 +1,67 @@
+import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
 import {
+  changedSources,
+  releasePins,
+  type ChangeSource,
+  type ReleaseFiles,
+  type ReleasePins,
+} from "./rollout-backup-gate-pins.js";
+import {
   guardRollout,
   openbaoSnapshotSubject,
+  readReleaseFiles,
   rolloutBackupGate,
   RolloutBackupRefusedError,
   type OnDemandBackup,
   type RolloutBackupOptions,
 } from "./rollout-backup-gate.js";
-import { release } from "./rollout-backup-gate-support.js";
 
+vi.mock("node:fs/promises");
 vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
+vi.mock("./rollout-backup-gate-pins.js", () => ({
+  releasePins: vi.fn(),
+  changedSources: vi.fn(),
+}));
+
+const noFiles: ReleaseFiles = {
+  platformChartsLock: undefined,
+  catalogVersions: undefined,
+  openbaoValues: undefined,
+  openbaoMirrorValues: undefined,
+  k3sDefaults: undefined,
+};
+
+const pins: ReleasePins = {
+  "cloudnative-pg": "0.29.1",
+  "postgresql-composition": "0.0.0-aaa111",
+  openbao: "pinned",
+  k3s: "v1.37.2+k3s1",
+};
+
+const allSources: ChangeSource[] = [
+  "cloudnative-pg",
+  "postgresql-composition",
+  "openbao",
+  "k3s",
+];
+
+const paths = {
+  platformChartsLock: "/release/platform-charts.lock.json",
+  catalogVersions: "/release/catalog-versions.json",
+  openbaoValues: "/release/openbao-values.json",
+  openbaoMirrorValues: "/release/openbao-mirror-values.json",
+  k3sDefaults: "/release/k3s-defaults.yaml",
+};
 
 function options(
   overrides: Partial<RolloutBackupOptions> = {},
 ): RolloutBackupOptions {
   return {
     environment: { features: { "database-backups": true } },
-    before: release(),
-    after: release(),
+    before: noFiles,
+    after: noFiles,
     databases: ["app"],
     restorable: () => ({ restorable: true }),
     takeOnDemandBackup: async (): Promise<OnDemandBackup> => ({ ok: true }),
@@ -29,27 +72,45 @@ function options(
 const backupRefused = (): Promise<OnDemandBackup> =>
   Promise.resolve({ ok: false, reason: "the target refused the upload" });
 
+function sourcesChanged(...sources: ChangeSource[]): void {
+  vi.mocked(changedSources).mockReturnValue(sources);
+}
+
+function readFailsFor(failing: string, error: Error): void {
+  vi.mocked(readFile).mockImplementation(async (path) => {
+    if (path === failing) {
+      throw error;
+    }
+    return "content";
+  });
+}
+
+function fileError(code: string): Error {
+  return Object.assign(new Error(`${code}: the release file cannot be read`), {
+    code,
+  });
+}
+
 beforeEach(() => {
-  vi.mocked(featureEnabled).mockReset();
   vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(releasePins).mockReturnValue(pins);
+  sourcesChanged();
 });
 
 test("the gate reads no verdict and takes no backup while database-backups is off", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
+  sourcesChanged("k3s");
   const restorable = vi.fn(() => ({ restorable: false, reason: "stale" }));
   const takeOnDemandBackup = vi.fn(async (): Promise<OnDemandBackup> => ({
     ok: true,
   }));
 
   const outcome = await rolloutBackupGate(
-    options({
-      after: release({ composition: "0.0.0-ccc333" }),
-      restorable,
-      takeOnDemandBackup,
-    }),
+    options({ restorable, takeOnDemandBackup }),
   );
 
   expect(outcome).toEqual({ outcome: "not-gated" });
+  expect(changedSources).not.toHaveBeenCalled();
   expect(restorable).not.toHaveBeenCalled();
   expect(takeOnDemandBackup).not.toHaveBeenCalled();
 });
@@ -62,18 +123,29 @@ test("the gate asks whether database-backups is on for the environment it is giv
   expect(featureEnabled).toHaveBeenCalledWith(environment, "database-backups");
 });
 
+test("the gate compares the pins read from BEFORE with those read from AFTER", async () => {
+  const beforePins: ReleasePins = { ...pins, k3s: "v1.37.2+k3s1" };
+  const afterPins: ReleasePins = { ...pins, k3s: "v1.38.0+k3s1" };
+  const before = { ...noFiles, k3sDefaults: "before" };
+  const after = { ...noFiles, k3sDefaults: "after" };
+  vi.mocked(releasePins).mockImplementation((files) =>
+    files === before ? beforePins : afterPins,
+  );
+
+  await rolloutBackupGate(options({ before, after }));
+
+  expect(changedSources).toHaveBeenCalledWith(beforePins, afterPins);
+});
+
 test("a change to a source passes without a backup when every subject is restorable", async () => {
+  sourcesChanged("k3s");
   const restorable = vi.fn(() => ({ restorable: true }));
   const takeOnDemandBackup = vi.fn(async (): Promise<OnDemandBackup> => ({
     ok: true,
   }));
 
   const outcome = await rolloutBackupGate(
-    options({
-      after: release({ k3s: "v1.38.0+k3s1" }),
-      restorable,
-      takeOnDemandBackup,
-    }),
+    options({ restorable, takeOnDemandBackup }),
   );
 
   expect(outcome).toEqual({
@@ -93,11 +165,7 @@ test("an unrelated change passes without reading any verdict or taking a backup"
   }));
 
   const outcome = await rolloutBackupGate(
-    options({
-      after: release({ unrelated: "0.0.0-ddd444" }),
-      restorable,
-      takeOnDemandBackup,
-    }),
+    options({ restorable, takeOnDemandBackup }),
   );
 
   expect(outcome).toEqual({ outcome: "unchanged" });
@@ -105,7 +173,8 @@ test("an unrelated change passes without reading any verdict or taking a backup"
   expect(takeOnDemandBackup).not.toHaveBeenCalled();
 });
 
-test("an unknown BEFORE counts every source as changed, so every stale subject is backed up first", async () => {
+test("an unknown BEFORE is compared as undefined, so every stale subject is backed up first", async () => {
+  sourcesChanged(...allSources);
   const steps: string[] = [];
 
   const outcome = await rolloutBackupGate(
@@ -120,22 +189,23 @@ test("an unknown BEFORE counts every source as changed, so every stale subject i
     }),
   );
 
+  expect(changedSources).toHaveBeenCalledWith(undefined, pins);
   expect(outcome).toEqual({
     outcome: "passed",
-    changed: ["cloudnative-pg", "postgresql-composition", "openbao", "k3s"],
+    changed: allSources,
     backedUp: ["app", "reports", openbaoSnapshotSubject],
   });
   expect(steps).toEqual(["app", "reports", openbaoSnapshotSubject]);
 });
 
 test("only a stale subject is backed up on demand; a restorable one is left alone", async () => {
+  sourcesChanged("openbao");
   const takeOnDemandBackup = vi.fn(async (): Promise<OnDemandBackup> => ({
     ok: true,
   }));
 
   const outcome = await rolloutBackupGate(
     options({
-      after: release({ openbaoChart: "0.31.0" }),
       databases: ["app", "reports"],
       restorable: (subject) => ({ restorable: subject !== "reports" }),
       takeOnDemandBackup,
@@ -152,9 +222,10 @@ test("only a stale subject is backed up on demand; a restorable one is left alon
 });
 
 test("a failed on-demand backup refuses the rollout, naming what is stale, why, and the fix", async () => {
+  sourcesChanged("postgresql-composition");
+
   const outcome = await rolloutBackupGate(
     options({
-      after: release({ composition: "0.0.0-ccc333" }),
       restorable: () => ({
         restorable: false,
         reason: "no backup of app is under 24 hours old",
@@ -173,11 +244,11 @@ test("a failed on-demand backup refuses the rollout, naming what is stale, why, 
 });
 
 test("a refusal stops at the first failed backup and takes no later backup", async () => {
+  sourcesChanged("k3s");
   const takeOnDemandBackup = vi.fn(backupRefused);
 
   await rolloutBackupGate(
     options({
-      after: release({ k3s: "v1.38.0+k3s1" }),
       databases: ["app", "reports"],
       restorable: () => ({ restorable: false }),
       takeOnDemandBackup,
@@ -189,12 +260,12 @@ test("a refusal stops at the first failed backup and takes no later backup", asy
 });
 
 test("the rollout applies no cluster change when the on-demand backup failed", async () => {
+  sourcesChanged("k3s");
   const apply = vi.fn(async (): Promise<void> => {});
 
   await expect(
     guardRollout(
       options({
-        after: release({ k3s: "v1.38.0+k3s1" }),
         restorable: () => ({ restorable: false }),
         takeOnDemandBackup: backupRefused,
       }),
@@ -205,11 +276,11 @@ test("the rollout applies no cluster change when the on-demand backup failed", a
 });
 
 test("the on-demand backup is taken before the cluster change is applied", async () => {
+  sourcesChanged("openbao");
   const steps: string[] = [];
 
   await guardRollout(
     options({
-      after: release({ openbaoChart: "0.31.0" }),
       restorable: () => ({ restorable: false }),
       takeOnDemandBackup: async (subject): Promise<OnDemandBackup> => {
         steps.push(`backup ${subject}`);
@@ -232,10 +303,33 @@ test("with database-backups off the rollout applies unchanged", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
   const apply = vi.fn(async (): Promise<void> => {});
 
-  await guardRollout(
-    options({ after: release({ k3s: "v1.38.0+k3s1" }) }),
-    apply,
-  );
+  await guardRollout(options(), apply);
 
   expect(apply).toHaveBeenCalledOnce();
+});
+
+test.each(["ENOENT", "EACCES", "EISDIR"])(
+  "a release file whose read fails with %s is read as absent",
+  async (code) => {
+    readFailsFor(paths.catalogVersions, fileError(code));
+
+    const files = await readReleaseFiles(paths);
+
+    expect(files.catalogVersions).toBeUndefined();
+    expect(files.platformChartsLock).toBe("content");
+  },
+);
+
+test("a release file whose read fails with any other code is rethrown, not read as absent", async () => {
+  const error = fileError("EIO");
+  readFailsFor(paths.catalogVersions, error);
+
+  await expect(readReleaseFiles(paths)).rejects.toBe(error);
+});
+
+test("a release file whose read fails without an error code is rethrown", async () => {
+  const error = new Error("the disk went away");
+  readFailsFor(paths.openbaoValues, error);
+
+  await expect(readReleaseFiles(paths)).rejects.toBe(error);
 });

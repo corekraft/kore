@@ -72,8 +72,8 @@ export {
 } from "./rollout-backup-gate.js";
 export type {
   OnDemandBackup,
-  ReleaseFiles,
   RestorableCheck,
   RolloutBackupOptions,
   RolloutBackupOutcome,
 } from "./rollout-backup-gate.js";
+export type { ReleaseFiles } from "./rollout-backup-gate-pins.js";

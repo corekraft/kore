@@ -3,7 +3,7 @@ import {
   changedSources,
   releasePins,
   type ChangeSource,
-} from "./rollout-backup-gate.js";
+} from "./rollout-backup-gate-pins.js";
 import { release, type Pins } from "./rollout-backup-gate-support.js";
 
 test.each<[ChangeSource, Partial<Pins>]>([

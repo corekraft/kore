@@ -1,4 +1,4 @@
-import type { ReleaseFiles } from "./rollout-backup-gate.js";
+import type { ReleaseFiles } from "./rollout-backup-gate-pins.js";
 
 export const PINS = {
   composition: "0.0.0-aaa111",
