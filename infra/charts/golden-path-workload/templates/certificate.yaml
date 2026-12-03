@@ -23,3 +23,28 @@ spec:
     name: {{ .issuer | default "kore-local-ca" }}
 {{- end }}
 {{- end }}
+{{- if index (.Values.features | default dict) "service-listener-sets" }}
+{{- with .Values.externalCertificates }}
+{{- $external := . }}
+{{- if $external.issuer }}
+{{- range $external.names }}
+{{- $certificate := printf "%s-external-%s" $.Values.service (. | sha256sum | trunc 8) }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $certificate }}
+  labels:
+    app.kubernetes.io/part-of: {{ $.Values.service }}
+    {{ $external.http01.labelKey }}: {{ $external.http01.labelValue | quote }}
+spec:
+  secretName: {{ printf "%s-tls" $certificate }}
+  dnsNames:
+    - {{ . | quote }}
+  issuerRef:
+    kind: ClusterIssuer
+    name: {{ $external.issuer }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
