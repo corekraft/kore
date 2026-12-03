@@ -14,7 +14,11 @@ export {
   reachedThroughForward,
   tailnetForwardApplies,
 } from "./registry.js";
-export { hostRegistryAddress, registryNameProblem } from "./registry-name.js";
+export {
+  forwardAddress,
+  hostRegistryAddress,
+  registryNameProblem,
+} from "./registry-name.js";
 export {
   ensureLocalSigningPublicKey,
   swapLocalSigningKey,
@@ -63,3 +67,6 @@ export {
   imageDigestFromRegistryHead,
   localDockerBuildArgs,
 } from "./local-image-args.js";
+export { copyImages } from "./image-copy.js";
+export type { ImageCopyOptions, ImageCopyResult } from "./image-copy.js";
+export { ghcrOrganization } from "./image-copy-plan.js";
