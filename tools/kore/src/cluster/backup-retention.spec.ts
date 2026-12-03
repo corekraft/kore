@@ -28,6 +28,16 @@ test("it selects by timestamp, never by the order the listing returns them", () 
   expect(prunableBackups(shuffled)).toEqual([backupOn(1), backupOn(2)]);
 });
 
+test("a stage ledger copy is never selected, however many the prefix holds, because the copies are append-only", () => {
+  const ledgers = Array.from(
+    { length: 20 },
+    (_, index) =>
+      `vps/stage-ledger/2026-11-${String(index + 1).padStart(2, "0")}T02-00-00Z.jsonl.age`,
+  );
+  const manifests = ledgers.map((key) => `${key}.manifest.json`);
+  expect(prunableBackups([...ledgers, ...manifests])).toEqual([]);
+});
+
 test("retention counts each database on its own, so one database never prunes another", () => {
   const platform = Array.from({ length: 15 }, (_, index) =>
     backupOn(index + 1, PLATFORM),
