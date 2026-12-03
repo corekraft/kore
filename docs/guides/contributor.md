@@ -280,6 +280,7 @@ Dark launch means on only in `local`.
 1. Merge the change with its flag `false`.
 2. Prove it live, then record the proof:
    `node skills/bin/harness.mjs outcome record`, with the idea, the verification kind, the live-run source, the result, the flag, its environment, the evidence and a summary (`harness outcome record --help` names each option).
+   While the local overlay turns `proof-provenance` on, a flag live run also needs `--path`, the flagged path it exercised; the record then names the commit its checkout is at, the flag's state in that checkout's overlay and the path.
    When the owner has waived the live run in a GitHub comment, record the waiver
    instead, with the owner-waiver source and the comment as evidence (verification
    only, [ADR 0127](../domains/evidence-activation/decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md));

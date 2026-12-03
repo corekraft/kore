@@ -22,7 +22,10 @@ async function overlayOr<T>(read: () => Promise<T>): Promise<T> {
   }
 }
 
-async function localFlagOn(fs: FileSystem, root: string): Promise<boolean> {
+export async function provenanceOn(
+  fs: FileSystem,
+  root: string,
+): Promise<boolean> {
   return overlayOr(async () => {
     if (!(await environments(fs, root)).includes(LOCAL)) {
       return false;
@@ -73,7 +76,7 @@ export function provenancePorts(
   root: string,
 ): ProvenancePorts {
   return {
-    enabled: () => localFlagOn(fs, root),
+    enabled: () => provenanceOn(fs, root),
     build: () => commitOf(runner, root),
     wiring: (flag, environment) =>
       overlayOr(async () => {

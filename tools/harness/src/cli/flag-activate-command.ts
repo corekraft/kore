@@ -2,6 +2,7 @@ import { IdeaRepository } from "../idea/index.js";
 import { Ledger } from "../ledger/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
+import { provenanceOn } from "./outcome-provenance.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import {
   FlagError,
@@ -135,7 +136,7 @@ async function activateFlag(context: CommandContext): Promise<number> {
     const clearance = await clearanceOn(context, base, environment);
     throw new FlagError(
       refused.every(isWaiverRefusal)
-        ? `${refused.join("; ")}. ${noOutcomeMessage(flag, environment, overlay, clearance)}`
+        ? `${refused.join("; ")}. ${noOutcomeMessage(flag, environment, overlay, clearance, await provenanceOn(deps.fs, base))}`
         : `No live run of ${flag} in ${environment} counts, so ${overlay.path} is unchanged: ${refused.join("; ")}. Re-prove it live on charts equal to the release chart lock, then record a new verification outcome with --lock and --charts.${clearance ? " A release-gate clearance of local proof counts too (ADR 0188)." : ""}`,
     );
   }
@@ -146,6 +147,7 @@ async function activateFlag(context: CommandContext): Promise<number> {
         environment,
         overlay,
         await clearanceOn(context, base, environment),
+        await provenanceOn(deps.fs, base),
       ),
     );
   }
