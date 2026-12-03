@@ -12,6 +12,7 @@ owns:
     "tools/kore/src/platform/chart-version-status*",
     "tools/kore/src/platform/release-lock*",
     "tools/kore/src/platform/preflight-locks*",
+    "tools/kore/src/platform/rollout-backup-gate*",
     "tools/kore/src/platform/release-recovery*",
     "tools/kore/integration/config/platform-charts-lock.spec.ts",
     "tools/harness/src/rollout/**",
@@ -252,8 +253,11 @@ The `owns:` globs above are the claim; the ownership check reads them.
   commit), `chart-lock-drift*` (the lock against the checkout),
   `chart-version-status*` (the chart version rows of `kore platform status`),
   `release-lock*` and `preflight-locks*` (whether a lock is a release lock, and
-  the locks a managed environment needs), and `release-recovery*` (a canceled
-  upgrade's recovery and the refusal for a release Argo CD owns).
+  the locks a managed environment needs), `rollout-backup-gate*` (the backup
+  a rollout that changes a database or OpenBao takes first, and its refusal
+  without a restorable backup, dark behind `database-backups`), and
+  `release-recovery*` (a canceled upgrade's recovery and the refusal for a
+  release Argo CD owns).
 - `tools/harness/src/rollout/**`, the `harness platform` commands and help, and
   the ledger's rollout schema (`schema-rollout*`): the rollout record and the
   drift comparison.
