@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.44.0](https://github.com/corekraft/kore/compare/v0.43.0...v0.44.0) (2026-12-03)
+
+
+### Features
+
+* **alerts:** alert on a certificate within 21 days behind service-listener-sets ([#3116](https://github.com/corekraft/kore/issues/3116)) ([64121f1](https://github.com/corekraft/kore/commit/64121f15124f23598926379fa62ac93cce974a95)), closes [#2709](https://github.com/corekraft/kore/issues/2709)
+* **chart:** render a claimed foreign name's certificate in the golden-path workload ([#3112](https://github.com/corekraft/kore/issues/3112)) ([c673a5a](https://github.com/corekraft/kore/commit/c673a5ae83e7a7a33d33a1e83e710eb8cb2574ef))
+* **harness:** flag activate accepts a release gate clearance behind a flag ([#3080](https://github.com/corekraft/kore/issues/3080)) ([abeece9](https://github.com/corekraft/kore/commit/abeece98b2f2a9bc69d60d95c9f9c8983ef569ef)), closes [#2022](https://github.com/corekraft/kore/issues/2022)
+* **harness:** prove a chart template change quiet by its helm renders ([#3087](https://github.com/corekraft/kore/issues/3087)) ([cd15d7a](https://github.com/corekraft/kore/commit/cd15d7a6f45f00b2117abfc1197096914ed8de45))
+* **images:** gate the registry copy on registry-tailnet-forward explicitly ([#3106](https://github.com/corekraft/kore/issues/3106)) ([0a10a3b](https://github.com/corekraft/kore/commit/0a10a3b12991f4dab73fb6bb5d0076b768e5908a))
+* **platform:** build, evaluate, sign and attest an app's images ([#2134](https://github.com/corekraft/kore/issues/2134)) ([821c6c0](https://github.com/corekraft/kore/commit/821c6c090e06283ab03f94e740e9799ee8875e86))
+* run the comment check in the post-edit hook ([#3115](https://github.com/corekraft/kore/issues/3115)) ([8ab3180](https://github.com/corekraft/kore/commit/8ab3180828b9c02bf457101cf22b93318240807d))
+* run the comment check in the pre-commit hook ([#3114](https://github.com/corekraft/kore/issues/3114)) ([7306823](https://github.com/corekraft/kore/commit/73068231d72538c35a3070e5de3398edbb12aaac))
+
+
+### Bug fixes
+
+* **harness:** install the dependencies a change touches in the evidence checkout ([#3097](https://github.com/corekraft/kore/issues/3097)) ([ea23f45](https://github.com/corekraft/kore/commit/ea23f45082276e7a323bf4f8f409edd65b705bac))
+* **harness:** install the dependencies the PR touches in the merge-base checkout ([#3111](https://github.com/corekraft/kore/issues/3111)) ([45bb06b](https://github.com/corekraft/kore/commit/45bb06b7e3246ca4ebba5071b9da305ef5a1a377))
+* **harness:** precheck matches feature-flagged to a flag read through its exported constant ([#3105](https://github.com/corekraft/kore/issues/3105)) ([cec4a23](https://github.com/corekraft/kore/commit/cec4a2358be9031598d2fe3c6730569c5440ffff))
+* **harness:** precheck matches feature-flagged to code gated by a declared off flag ([#3102](https://github.com/corekraft/kore/issues/3102)) ([59c87e2](https://github.com/corekraft/kore/commit/59c87e28bd0767bedfb5b5ab160893164900b7c5))
+* **harness:** read a too-large pr diff from local git and cap the evidence test list ([#3084](https://github.com/corekraft/kore/issues/3084)) ([6d5273b](https://github.com/corekraft/kore/commit/6d5273b4969172d330c7b4f6ad024f0289438a13))
+* **harness:** rethrow identity comparer errors that are not expected verdicts ([#3098](https://github.com/corekraft/kore/issues/3098)) ([0a8d691](https://github.com/corekraft/kore/commit/0a8d691a9d7c7e80543c69b276aba6e830495bb9))
+
+
+### Refactoring
+
+* **golden-path:** move the workload certificate out of the ingress template ([#3095](https://github.com/corekraft/kore/issues/3095)) ([288b8de](https://github.com/corekraft/kore/commit/288b8de887504597dfb345a36e6301956f733404))
+* remove every code and config comment and enforce lint:comments (plan 20) ([#3081](https://github.com/corekraft/kore/issues/3081)) ([d9531c4](https://github.com/corekraft/kore/commit/d9531c4cbaaa83a5d0cbfcbc9ded3f6078142bc6))
+
+
+### Documentation
+
+* **domains:** accept ADRs 0155 and 0171 and enter their capabilities ([#3033](https://github.com/corekraft/kore/issues/3033)) ([acf69f2](https://github.com/corekraft/kore/commit/acf69f224c93d2cb5cb7d16b23d410c1fb4a9006))
+* state the no-comments rule in CONTRIBUTING.md ([#3071](https://github.com/corekraft/kore/issues/3071)) ([c3284b9](https://github.com/corekraft/kore/commit/c3284b925fb1dd9e13fecde5326025a21f9cdc1f))
+
 ## [0.43.0](https://github.com/corekraft/kore/compare/v0.42.0...v0.43.0) (2026-12-02)
 
 
