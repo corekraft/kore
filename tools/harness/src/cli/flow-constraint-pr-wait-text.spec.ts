@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { HoursPercentiles, PrWait } from "../flow/index.js";
 import { prWaitLines } from "./flow-constraint-pr-wait-text.js";
 
-// The formatter imports only types, so nothing here is stubbed (ADR 0098).
-
 const HOUR = 3_600_000;
 const T0 = Date.parse("2026-11-08T00:00:00Z");
 const NONE: HoursPercentiles = {
@@ -13,7 +11,6 @@ const NONE: HoursPercentiles = {
   p90Hours: null,
 };
 
-/** A PR wait with nothing in it: no span, no merge, no open pull request. */
 const idle: PrWait = {
   resolved: [],
   open: [],

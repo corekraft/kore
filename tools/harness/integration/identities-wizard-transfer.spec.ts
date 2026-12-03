@@ -16,7 +16,6 @@ const APP_KEY = Buffer.from("-----BEGIN PRIVATE KEY-----\nMIIfake\n").toString(
   "base64",
 );
 
-/** The keychain holds the reviewer App and the judge PAT; values are the secrets the wizard must never show. */
 const ITEMS: Record<string, string> = {
   "kore.reviewer.app-id": "55555",
   "kore.reviewer.installation-id": "9001",
@@ -33,7 +32,6 @@ function stock(box: Sandbox, items: Record<string, string>): void {
   );
 }
 
-/** Answers for a transfer: ready to start, then the confirmation to send. */
 const YES = "\ny\n";
 
 describe("identities wizard --transfer arguments", () => {

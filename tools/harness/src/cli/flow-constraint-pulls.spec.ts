@@ -3,23 +3,16 @@ import type { Runner } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { pullRequestsOf } from "./flow-constraint-pulls.js";
 
-// The runner is the one side effect this reader has, so it is the fake; nothing else here is stubbed.
 const ASOF = new Date("2026-11-29T00:00:00Z");
 
-/** One gh answer: its exit code, stdout and stderr. */
 interface Answer {
   code?: number;
   stdout?: string;
   stderr?: string;
 }
 
-/** The labels of one issue as gh prints them, or the answer gh gives for it instead. */
 type IssueAnswer = string[] | Answer;
 
-/**
- * A runner for this reader's gh calls. The `gh pr list` calls answer in order from `listings`; each
- * `gh issue view <n>` answers from `issues`, and an issue the table omits is refused, so a test sees the read.
- */
 function runnerWith(
   listings: Answer[],
   issues: Record<number, IssueAnswer> = {},
@@ -64,7 +57,6 @@ function runnerWith(
 const contextOf = (run: ReturnType<typeof runnerWith>) =>
   contextWith({ runner: { run } });
 
-/** The pull requests of a reader that succeeds; a refusal throws with its message, so a test that expects one never reaches here. */
 async function listed(context: ReturnType<typeof contextOf>) {
   const result = await pullRequestsOf(context, ASOF);
   if ("error" in result) {
@@ -73,13 +65,11 @@ async function listed(context: ReturnType<typeof contextOf>) {
   return result;
 }
 
-/** The issue numbers of the `gh issue view` calls, in the order they were made. */
 const viewed = (run: ReturnType<typeof runnerWith>) =>
   run.mock.calls
     .filter(([, args]) => args[0] === "issue")
     .map(([, args]) => args[2]);
 
-/** One pull request as gh prints it: it refs issue 12, and carries a label of its own that is not a lane. */
 const RAW = {
   number: 7,
   createdAt: "2026-11-20T10:00:00Z",
@@ -93,7 +83,6 @@ const RAW = {
   ],
 };
 
-/** Issue 12 is in the measure lane, as its own labels say. */
 const ISSUE_12 = { 12: ["plan18-measure", "ready-for-agent"] };
 
 describe("flow constraint pull requests: what it reads (#2167)", () => {

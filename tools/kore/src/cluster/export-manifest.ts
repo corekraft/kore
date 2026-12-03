@@ -5,7 +5,6 @@ import type { Repository } from "../config/index.js";
 
 export const MANIFEST_SUFFIX = ".manifest.json";
 
-/** What an export holds, enough for a restore to find its target. */
 export interface ExportContents {
   kind: "cnpg-database";
   namespace: string;
@@ -23,7 +22,6 @@ export interface ExportManifest {
   artifact: { file: string; sha256: string; bytes: number };
 }
 
-/** Exports live under the gitignored `.kore/exports/<environment>/`. */
 export function exportDirectory(repository: Repository): string {
   return join(repository.root, ".kore", "exports", repository.environment.name);
 }
@@ -32,7 +30,6 @@ export function sha256(contents: string | Buffer): string {
   return createHash("sha256").update(contents).digest("hex");
 }
 
-/** An artifact name must be a plain file name inside the export directory. */
 export function assertExportFileName(name: string): void {
   if (!name || basename(name) !== name || name.startsWith(".")) {
     throw new Error(
@@ -64,10 +61,6 @@ function isManifest(value: unknown): value is ExportManifest {
   );
 }
 
-/**
- * Reads a manifest and its artifact and proves they belong to this
- * environment and still match. Returns undefined when they do not.
- */
 export async function verifyManifest(
   repository: Repository,
   manifestFile: string,
@@ -97,7 +90,6 @@ export async function verifyManifest(
   }
 }
 
-/** True when an encrypted export exists whose digest still matches its manifest. */
 export async function hasVerifiedExport(
   repository: Repository,
 ): Promise<boolean> {
@@ -117,10 +109,6 @@ export async function hasVerifiedExport(
   return false;
 }
 
-/**
- * Creation time of the newest export whose digest still matches its manifest,
- * from manifest metadata only: nothing is decrypted. Undefined when none.
- */
 export async function newestVerifiedExport(
   repository: Repository,
 ): Promise<Date | undefined> {

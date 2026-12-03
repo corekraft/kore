@@ -13,7 +13,6 @@ vi.mock("./output.js", async (importOriginal) => ({
 const MISSING = "Missing the role: run `session tier <role>`.";
 
 beforeEach(() => {
-  // fail returns the code it is given, as the real one does, so tier's return value is observable.
   vi.mocked(fail).mockImplementation((_deps, _json, code) => code);
 });
 

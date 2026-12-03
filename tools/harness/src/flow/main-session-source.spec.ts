@@ -1,8 +1,3 @@
-// The main session's pane figures once a terminal source is in the ledger (#1782). The
-// herdr reads and finished panes are herdr's; the scan's signed sends are net of the terminal
-// sends the main session made in the same windows. The ledger split is mocked here: it is
-// its own unit with its own spec.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kind, LedgerEvent, RetroOrigin } from "../ledger/index.js";
 import { sourceSplit } from "./ledger-source.js";
@@ -18,7 +13,6 @@ vi.mock("./ledger-source.js");
 const DAY = 86_400_000;
 const WINDOW: Span = [10 * DAY, 11 * DAY];
 
-/** An event at `ms`; its id and times read back as `ms`. */
 function event(
   ms: number,
   kind: Kind,
@@ -35,7 +29,6 @@ function event(
   } satisfies LedgerEvent;
 }
 
-/** A retro scan that scanned the day before it was recorded, with the figures given. */
 function scan(figures: Partial<RetroOrigin> = {}): LedgerEvent {
   return event(11 * DAY, "retro.main-session", {
     windowStart: new Date(10 * DAY).toISOString(),
@@ -50,7 +43,6 @@ function scan(figures: Partial<RetroOrigin> = {}): LedgerEvent {
 
 const merged = event(10 * DAY + 3600_000, "pr.merged", { number: 1 });
 
-/** Herdr panes finished inside the window: enough to clear the minimum. */
 const herdrPanes = () =>
   Array.from({ length: MIN_FINISHED_PANES }, (_, i) =>
     event(10 * DAY + i * 1000, "pane.finished", {
@@ -60,7 +52,6 @@ const herdrPanes = () =>
     }),
   );
 
-/** A terminal send the main session made: a `harness session send` on a terminal, with no sender role. */
 const terminalMainSend = (ms: number) =>
   event(ms, "session.send", { source: "terminal", pane: "t1", agent: "main" });
 
@@ -68,7 +59,6 @@ const figuresOf = (events: LedgerEvent[]) =>
   mainSessionFigures(events, WINDOW, { minMergedChanges: 1 });
 
 beforeEach(() => {
-  // A test double with the documented semantics: a terminal-source event reads as terminal, all others as herdr.
   vi.mocked(sourceSplit).mockImplementation((events) => ({
     terminal: events.some((e) => e.source === "terminal"),
     of: vi.fn(),

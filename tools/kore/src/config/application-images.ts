@@ -1,29 +1,16 @@
-// Application image admission in suborg namespaces (issue 1556, ADR 0165, ADR 0166):
-// while suborg-image-policy is on, the image-policy chart renders one enforce
-// ClusterImagePolicy per app record with a release, over the record's release
-// digests, whose Rego policy admits a signature only from the record's repository.
-// This module turns the records into the chart's applicationImages value and names
-// what kore validate refuses before any cluster. Pure: the reader passes the records in.
-// ADR: 0166
-
 import { featureEnabled, suborgImagePolicyFlag } from "./features.js";
 import type { ApplicationImage, Repository } from "./types.js";
 
 export type { ApplicationImage } from "./types.js";
 
-/** The release the application images are passed to. */
 const imagePolicyComponent = "kore-image-policy";
 
-/** A GitHub repository as a record names it: github.com, an owner and a name, nothing else. */
 const githubRepository = /^github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 
-/** A release's components in the order the policy lists their digests. */
 const componentOrder = ["frontend", "bff"];
 
-/** One app record as read: its spec and release manifests, unchecked. */
 export interface ApplicationRecord {
   service: string;
-  /** The spec file, as a repository path. */
   file: string;
   spec: unknown;
   release: unknown;
@@ -37,7 +24,6 @@ const specOf = (manifest: unknown): Record<string, unknown> => {
   return isRecord(spec) ? spec : {};
 };
 
-/** The release digests of a record, frontend first. */
 function digestsOf(release: unknown): string[] {
   const components = specOf(release).components;
   if (!isRecord(components)) {
@@ -50,11 +36,6 @@ function digestsOf(release: unknown): string[] {
   });
 }
 
-/**
- * The application images of the records: each record whose release carries a
- * digest, with its spec's repository when it names one. A record with no release
- * digest deploys no application image, so it gets no policy.
- */
 export function applicationImagesOf(
   records: readonly ApplicationRecord[],
 ): ApplicationImage[] {
@@ -75,11 +56,6 @@ export function applicationImagesOf(
   });
 }
 
-/**
- * With suborg-image-policy on, the image-policy chart's applicationImages: each
- * record's service, repository and release digests. Off, nothing, so the
- * flag-off render is unchanged.
- */
 export function applicationImageArgs(
   repository: Pick<Repository, "environment" | "applicationImages">,
   component: string,
@@ -100,12 +76,6 @@ export function applicationImageArgs(
   return ["--set-json", `applicationImages=${JSON.stringify(images)}`];
 }
 
-/**
- * What kore validate refuses while suborg-image-policy is on: a trust that is not
- * keyless, since the policy's one authority is the platform workflow identity, and
- * a record whose repository the binding cannot compare with a GitHub workflow's.
- * A missing trust is the existing trust check's to report.
- */
 export function applicationImageErrors(
   repository: Pick<
     Repository,

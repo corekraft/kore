@@ -1,4 +1,3 @@
-// The flow ladder's time-to-first-live figure as the command prints it, in the text and in the JSON. The report and the reads are mocked (ADR 0098); STARTING_POSITION is a constant, so the mock gives it its value.
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   ladderReport,
@@ -48,7 +47,6 @@ const LIVE: FirstLive = {
   liveAt: "2026-12-05",
 };
 
-/** The report with no capability listed, so only the time-to-live line varies. */
 const reportWith = (firstLive: FirstLive): LadderReport => ({
   falls: [],
   capabilities: [],
@@ -57,7 +55,6 @@ const reportWith = (firstLive: FirstLive): LadderReport => ({
   firstLive,
 });
 
-/** The command's context, with its output captured. */
 function contextOf(json = false) {
   const stdout = vi.fn();
   const stderr = vi.fn();

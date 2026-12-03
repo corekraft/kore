@@ -1,7 +1,3 @@
-// Per-merged-change fixtures the flow report specs share (#1012): the arms and the lead time over a
-// window with no merged change, each read as not read, never as a zero; and the review rounds per
-// writer tier over a range with none (#1050).
-
 import type { FlowReport, ReviewRounds } from "../flow/index.js";
 
 const emptyArm = {
@@ -48,7 +44,6 @@ export const emptyLeadTimePerMergedChange = {
   },
 };
 
-/** The review rounds with no tier and no merged change in the range: coverage not read. */
 export const emptyReviewRounds: ReviewRounds = {
   tiers: {},
   unlinked: {
@@ -59,7 +54,6 @@ export const emptyReviewRounds: ReviewRounds = {
   },
 };
 
-/** The violations by rule and the break-even with no tier and no merged change in the range: below the minimum, not read. */
 export const emptyViolationFigures: Pick<
   FlowReport,
   "violationsByRule" | "breakEven"
@@ -76,7 +70,6 @@ export const emptyViolationFigures: Pick<
   },
 };
 
-/** The text lines the empty violation figures print: the unlinked violations row and the break-even below the minimum. */
 export const EMPTY_VIOLATION_LINES = [
   "Review violations by rule, unlinked row (no writer tier): 0 failing verdicts",
   "Haiku-Sonnet break-even not read: insufficient merged changes, claude-haiku-5-5 0 merged changes, claude-sonnet-5-5 0 merged changes, 5 needed in each tier; claude-haiku-5-5 rework per merged change not read",

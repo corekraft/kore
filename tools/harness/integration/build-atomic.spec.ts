@@ -21,7 +21,6 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-// stderr is piped, not inherited, so the build's own error trace for the refused rename stays out of the test log.
 const build = (out: string) =>
   execFileSync(process.execPath, ["build.mjs", out], {
     cwd: harnessRoot,
@@ -33,7 +32,6 @@ describe("the bundle build", () => {
   it("replaces the live bundle by rename, so a reader never sees a half-written file", () => {
     const out = join(dir, "harness.mjs");
     writeFileSync(out, "// old bundle\n");
-    // A second name for the old inode keeps what an in-place write would truncate.
     linkSync(out, join(dir, "reader-view.mjs"));
     build(out);
     expect(readFileSync(join(dir, "reader-view.mjs"), "utf8")).toBe(
@@ -48,7 +46,6 @@ describe("the bundle build", () => {
   });
 
   it("fails loudly and leaves no temporary file when the bundle cannot be put in place", () => {
-    // The destination is a non-empty directory, so the final rename fails.
     const out = join(dir, "harness.mjs");
     mkdirSync(out);
     writeFileSync(join(out, "keep"), "x");

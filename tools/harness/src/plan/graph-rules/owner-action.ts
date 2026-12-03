@@ -1,10 +1,6 @@
 import type { WorkGraph } from "../graph.js";
 import type { Finding } from "./finding.js";
 
-/**
- * An owner action that other open tickets wait on is a decision instead (ADR 0191): the owner's
- * answer then carries a brief and unblocks the dependents, which an action alone cannot do.
- */
 export function ownerActionFindings(graph: WorkGraph): Finding[] {
   const found: Finding[] = [];
   for (const node of graph.nodes.values()) {

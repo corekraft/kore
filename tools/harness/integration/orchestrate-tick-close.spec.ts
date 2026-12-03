@@ -4,16 +4,11 @@ import type { FileSystem, RunResult, Runner } from "../src/runtime/index.js";
 import { TickCli } from "../src/orchestrator/index.js";
 import type { SessionRecord } from "../src/session/index.js";
 
-// Closing a pane through HarnessCli.close (endOnHc, then settleEnded) and reading it back through TickCli: the real
-// domains together, over an in-memory registry and terminals. A pane the tick closed must read as closed, and no
-// later tick pass may act on it again (#2787, PR #2905 review).
-
 const SESSIONS = "/main/.kore/state/sessions";
 const PLANS = "/main/.kore/state/tick-plans";
 const NAME = "idea-0042-writer";
 const FILE = `${SESSIONS}/${NAME}.json`;
 
-/** The session records as files, read and written the way the registry does. */
 function store(initial: Record<string, string>) {
   const files = new Map(Object.entries(initial));
   const fs = {
@@ -48,7 +43,6 @@ function store(initial: Record<string, string>) {
 
 describe("a pane closed through HarnessCli reads as closed to the tick", () => {
   it("is 'closed' after close(name), and a later tick pass runs no session wait on it", async () => {
-    // The caller's own terminal is t1; the session's terminal is started as its child.
     const terminals = new FakeTerminals({ self: "t1" });
     await terminals.run({ argv: ["claude"], cwd: "/repo" });
     const started = await terminals.run({
@@ -59,8 +53,6 @@ describe("a pane closed through HarnessCli reads as closed to the tick", () => {
     if ("error" in started) {
       throw new Error(started.error.message);
     }
-    // No result yet: the session is still running, so a tick pass that does not read the pane as closed must call
-    // `session wait` on it. That call is what the test looks for after close().
     const record = {
       name: NAME,
       terminal: started.id,
@@ -99,14 +91,12 @@ describe("a pane closed through HarnessCli reads as closed to the tick", () => {
       },
     );
 
-    // Before close the tick reads the pane through `session wait`, which reports it still working.
     expect((await tick.panes("0042"))[0]?.state).toBe("running");
     expect(calls.filter((c) => c.args.includes("wait")).length).toBe(1);
     calls.length = 0;
 
     await tick.close(NAME);
 
-    // A real tick pass after close: it must read the pane as closed without calling session wait on it.
     expect((await tick.panes("0042"))[0]?.state).toBe("closed");
     expect(calls.filter((c) => c.args.includes("wait"))).toEqual([]);
     expect(JSON.parse(files.get(FILE) ?? "{}")).toMatchObject({

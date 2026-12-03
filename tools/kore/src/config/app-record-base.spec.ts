@@ -7,20 +7,13 @@ vi.mock("./app-record-rules.js");
 
 const file = "infra/environments/local/services/leads.json";
 const record = { stem: "leads", file, organization: "platform" };
-/** The command the base reader runs; a name, so an assertion's first argument is not a literal. */
 const gitCommand = "git";
 
-/** A git subcommand that fails with git's own stderr instead of answering. */
 interface GitBreak {
   subcommand: "ls-tree" | "show";
   stderr: string;
 }
 
-/**
- * A runner whose git answers from `refs` (which refs resolve) and `blobs` (a file at a
- * ref). `ls-tree` prints the file's name when the ref has it and nothing when it does
- * not, as git does; `show` reads a blob. `broken` makes one subcommand fail as git does.
- */
 function gitRunner(
   refs: string[],
   blobs: Record<string, string> = {},
@@ -49,7 +42,6 @@ function gitRunner(
       throw new Error(`git rev-parse ${ref} failed`);
     }
     if (subcommand === "ls-tree") {
-      // ls-tree --full-tree --name-only <ref> -- <file>
       const ref = args[3]!;
       const path = args.at(-1)!;
       const present = blobs[`${ref}:${path}`] !== undefined;

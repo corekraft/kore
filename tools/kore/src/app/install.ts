@@ -47,19 +47,12 @@ export async function resolveCharts(
 const admissionLabel = "policy.sigstore.dev/include";
 const sharedGatewayLabel = "platform.kore.dev/shared-gateway";
 
-/**
- * The shared Gateway admits routes only from namespaces carrying this label
- * (ADR 0134), so an app namespace holding a route needs it while
- * platform-shared-gateway is on. Off, nothing is added and the namespace is
- * applied exactly as before.
- */
 function sharedGatewayLabelLines(repository: Repository): string {
   return repository.environment.features?.["platform-shared-gateway"] === true
     ? `    ${sharedGatewayLabel}: "true"\n`
     : "";
 }
 
-/** The Namespace `kore app up` applies for an application, labels included. */
 export function applicationNamespaceManifest(
   repository: Repository,
   name: string,
@@ -67,13 +60,6 @@ export function applicationNamespaceManifest(
   return `apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ${name}\n  labels:\n    istio.io/dataplane-mode: ambient\n    ${admissionLabel}: "true"\n${sharedGatewayLabelLines(repository)}`;
 }
 
-/**
- * `kore app up` is the single owner of an application namespace, its mesh
- * enrollment (ADR 0025), and its Sigstore admission enrollment (ADR 0032).
- * Helm's `--create-namespace` cannot label, so the namespace is applied here
- * and no release creates it. Enrollment is mandatory: the label is read back
- * and the release is refused when it is absent.
- */
 export async function enrollNamespace(
   repository: Repository,
   runner: Runner,
@@ -116,13 +102,6 @@ export async function enrollNamespace(
   await distributeSignatureCredential(repository, runner, name);
 }
 
-/**
- * Activates the namespace for one platform generation (ADR 0054): the
- * `activationLabel` names the generation of the open admission gate, so a
- * namespace activated under an earlier generation is stale. The cluster policy
- * lets only bootstrap automation set it. The label is read back and the release
- * is refused when it is absent.
- */
 export async function activateNamespace(
   repository: Repository,
   runner: Runner,
@@ -166,13 +145,6 @@ export async function activateNamespace(
   }
 }
 
-/**
- * Crossplane composes a claim's connection Secret in the claim's namespace, so
- * it gets the kore-owned `crossplane-postgresql-secrets` ClusterRole through a
- * RoleBinding in each application namespace and nowhere else (ADR 0061). The
- * namespace must already exist; platform namespaces, kore-system above all,
- * are refused so Crossplane can never read the local signing key.
- */
 export async function bindCrossplaneSecrets(
   repository: Repository,
   runner: Runner,
@@ -223,15 +195,6 @@ export async function bindCrossplaneSecrets(
   );
 }
 
-/**
- * Policy Controller reads an image's signatures with the Secret that the
- * kore-platform-images authority names in `source.signaturePullSecrets`, looked
- * up in the namespace of the workload being admitted and with no ServiceAccount
- * (verified against policy-controller v0.13.1, ADR 0034). The enrolled
- * namespace therefore gets the read-only identity, never the push credential.
- * App-owned ServiceAccounts are left alone. Environments using an external
- * registry keep the provider's credentials.
- */
 async function distributeSignatureCredential(
   repository: Repository,
   runner: Runner,
@@ -269,13 +232,6 @@ async function distributeSignatureCredential(
   );
 }
 
-/**
- * Upgrades an app release unless it is already deployed from the same desired
- * state: the Helm arguments (which carry the image digest, the registry address
- * and the gateway settings) and the chart's content. The fingerprint is stored
- * as the revision description, like a platform component's. Returns whether it
- * upgraded.
- */
 async function installRelease(
   repository: Repository,
   runner: Runner,

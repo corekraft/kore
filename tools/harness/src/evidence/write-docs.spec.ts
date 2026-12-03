@@ -1,6 +1,3 @@
-// writeEvidence for a docs-only change (ADR 0195, #2405): the change is read from the PR's changed
-// paths, the docs profile's stated Proof skip is written, and each --run reaches the profile. Every
-// collaborator with behaviour is mocked; gh is a fake runner.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   changeOf,

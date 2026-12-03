@@ -1,12 +1,6 @@
-// ADR: 0036
 import { expect, test, vi } from "vitest";
 import type { Environment } from "../config/index.js";
 import { goldenPathFeasibility } from "./golden-path-feasibility.live.js";
-
-// ADR: 0154
-// The flag-on golden render: two replicas per workload, RollingUpdate with one
-// surge pod and no unavailable pod, and a PodDisruptionBudget of maxUnavailable 1.
-// The renderer is mocked here; the opt-in spec renders the real chart.
 
 const environment = (fields: Partial<Environment> = {}) =>
   ({ name: "local", provider: "k3d", ...fields }) as Environment;

@@ -2,19 +2,11 @@ import { JudgeError } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { writeEvidenceFor } from "./pr-evidence-command.js";
 
-/** The PR number at the end of the URL gh printed when it opened the pull request, or undefined. */
 function numberOf(url: string): number | undefined {
   const match = /\/pull\/(\d+)\/?$/.exec(url);
   return match === null ? undefined : Number(match[1]);
 }
 
-/**
- * Runs pr evidence for the pull request pr open has just created, with the --run commands it was
- * given (ADR 0195). The PR is already open and pushed, so nothing is undone: a refusal, a missing
- * --run or a failing command comes back as a warning for the caller to report, never a failure.
- * Only an error the evidence domain does not expect is rethrown. Returns no warnings when every
- * command exits 0.
- */
 export async function evidenceAfterOpen(
   context: CommandContext,
   url: string,

@@ -11,7 +11,6 @@ import {
   terminalsFor,
 } from "../session/index.js";
 
-/** The notice's destination: the one attended agent terminal, over the hc port (plan 16, Step 4). */
 export function hcAttended(deps: CliDeps): {
   attendedPane: () => Promise<string | undefined>;
   send: (pane: string, body: string) => Promise<string | undefined>;
@@ -23,10 +22,6 @@ export function hcAttended(deps: CliDeps): {
   };
 }
 
-/**
- * The reconcile over this checkout's session records, hc's listing and the reports under each
- * terminal's checkout (plan 16, Step 4). A block is written into the stored record, every other field kept.
- */
 export async function hcReconcile(
   deps: CliDeps,
   main: string,
@@ -43,7 +38,6 @@ export async function hcReconcile(
       },
       block: async (name, summary) => {
         const record = await registry.read(name);
-        // Re-read, so a session that settled since the listing is left as it is.
         if (
           record === undefined ||
           record.result !== undefined ||

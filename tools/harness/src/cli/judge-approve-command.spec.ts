@@ -37,7 +37,6 @@ interface Review {
   commit: { oid: string };
 }
 
-/** The PR as `gh pr view --json author,headRefOid,reviews` prints it. */
 const viewJson = (
   over: { author?: string; head?: string; reviews?: Review[] } = {},
 ): string =>
@@ -53,10 +52,8 @@ type Answer = (
   options: { cwd: string },
 ) => Promise<typeof OK>;
 
-/** A context whose gh answers `gh api user` with the caller and `gh pr view` with the PR. */
 function setup(view = viewJson(), caller = "kore-judge", json = false) {
   const { run: untyped, ...made } = contextOf("42", {}, json);
-  // The one cast: the shared fixture's runner mock is untyped, and this types it for the whole spec.
   const run = untyped as Mock<Answer>;
   const answer: Answer = (_cmd, args) => {
     if (args[0] === "api") {

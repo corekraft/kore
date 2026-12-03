@@ -1,6 +1,3 @@
-// A kore/evidence status posted by hand, in audit mode (#2211, ADR 0195). The hook runs in process with the
-// committed guardrail inventory: each refused shape warns under evidence-status and still runs, and each
-// allowed shape passes with no evidence-status warning.
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import {
@@ -15,7 +12,6 @@ import {
 
 const ROOT = "/repo";
 
-/** The hook guard for one Bash command, in the given role or the person's own session. */
 async function guard(command: string, role: string | undefined) {
   const h = testHarness({
     env: { CLAUDE_PROJECT_DIR: ROOT, KORE_ROOT: ROOT },

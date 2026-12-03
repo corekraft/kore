@@ -5,7 +5,6 @@ import { readMetric } from "./judge.js";
 const DAY = 86_400_000;
 
 export interface MeasureSpec {
-  /** A dotted path into the flow report. */
   metric: string;
   changedAt: Date;
   windowDays: number;
@@ -16,11 +15,6 @@ export interface Measured {
   after: number | null;
 }
 
-/**
- * The metric over the equal-length window before the change and the window
- * after it, each from a flow report scoped to that window. A window the ledger
- * recorded nothing in has no figure, so an empty report never reads as zero.
- */
 export function measureChange(
   events: LedgerEvent[],
   { metric, changedAt, windowDays }: MeasureSpec,

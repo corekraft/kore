@@ -1,5 +1,3 @@
-// Feedback hook, stop mode.
-
 import { describe, expect, it } from "vitest";
 import * as hookFeedback from "./hook-feedback-support.js";
 

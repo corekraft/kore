@@ -11,7 +11,6 @@ const adr = readFileSync(
   "utf8",
 );
 
-/** The ADR's role table: role -> the model family and effort it names (effort absent when the cell gives only a model). */
 function tiers(): Map<string, { family: string; effort?: string }> {
   const rows = new Map<string, { family: string; effort?: string }>();
   for (const line of adr.split("\n")) {
@@ -26,7 +25,6 @@ function tiers(): Map<string, { family: string; effort?: string }> {
       });
     }
   }
-  // A refinement row ("- Writer: Haiku, medium.") overrides the table's tier.
   for (const line of adr.split("\n")) {
     const row = /^- (\w+): (Haiku|Sonnet|Opus), (low|medium|high|max)\.$/.exec(
       line,

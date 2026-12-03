@@ -1,13 +1,8 @@
-// ADR: 0165
 import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { featureEnabled } from "./features.js";
 import { suborgDeliveryArgs } from "./suborg-delivery-args.js";
 import type { Repository } from "./types.js";
-
-// Issue 1553: with suborg-delivery-project on, the platform-apis chart takes the Kore
-// repository URL its suborg AppProjects admit as their one source. The URL is composed from
-// the git origin before any command renders, so the argument is the composed field.
 
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
@@ -16,7 +11,6 @@ vi.mock("./features.js", () => ({
 
 const repoURL = "https://github.com/corekraft/kore.git";
 
-/** A repository whose Kore URL is composed, or not. */
 function repository(
   composed: boolean,
 ): Pick<Repository, "environment" | "suborgDelivery"> {

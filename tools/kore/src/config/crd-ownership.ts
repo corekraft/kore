@@ -1,18 +1,12 @@
-// Docs: infra/plans/2-implementation.md#step-7-bootstrap-registry-image-trust-controllers-and-crd-ownership
-
 export interface CrdOwnership {
   name: string;
-  /** CRD names the rendered chart installs. */
   rendered: string[];
-  /** CRD names the catalog declares in ownsCRDs. */
   declared: string[];
 }
 
-// A Kubernetes CRD name is <plural>.<group>, and a group has at least one dot.
 const label = "[a-z0-9]([-a-z0-9]*[a-z0-9])?";
 const crdName = new RegExp(`^${label}(\\.${label}){2,}$`);
 
-/** Names of every CustomResourceDefinition in a rendered multi-document YAML. */
 export function renderedCrdNames(manifest: string): string[] {
   const names = manifest
     .split(/^---\s*$/m)
@@ -39,7 +33,6 @@ export function crdNameFormatErrors(
     );
 }
 
-/** Missing, extra and duplicate CRD ownership across rendered components. */
 export function checkCrdOwnership(components: CrdOwnership[]): string[] {
   const errors: string[] = [];
   const installers = new Map<string, string>();
@@ -67,29 +60,20 @@ export function checkCrdOwnership(components: CrdOwnership[]): string[] {
   return errors;
 }
 
-/** Whether a string is a valid API group, such as widgets.example.com. */
 function isApiGroup(group: string): boolean {
-  // A CRD name is <plural>.<group>, so prefix a plural to reuse the CRD pattern.
   return crdName.test(`x.${group}`);
 }
 
-/** The API group of a CRD name: everything after the plural. */
 function crdGroup(crd: string): string {
   return crd.slice(crd.indexOf(".") + 1);
 }
 
 export interface CrdClaims {
   name: string;
-  /** CRD names the component declares. */
   ownsCRDs: string[];
-  /**
-   * API groups whose CRDs the component's controller creates at runtime
-   * (Crossplane packages, Gatekeeper constraint templates). Optional.
-   */
   ownsCRDGroups?: string[];
 }
 
-/** Components that own a CRD by name or by a claimed group, sorted. */
 export function crdOwners(components: CrdClaims[], crd: string): string[] {
   const group = crdGroup(crd);
   return components
@@ -101,7 +85,6 @@ export function crdOwners(components: CrdClaims[], crd: string): string[] {
     .sort();
 }
 
-/** Malformed group claims and overlaps between components' claims. */
 export function crdGroupErrors(components: CrdClaims[]): string[] {
   const errors: string[] = [];
   const claimed = new Map<string, string>();
@@ -136,10 +119,6 @@ export function crdGroupErrors(components: CrdClaims[]): string[] {
   return errors;
 }
 
-/**
- * Whether a CRD sits in a group the environment declares provider-owned
- * (ADR 0088): k3s ships its own CRDs, and no catalog component owns them.
- */
 export function providerOwnsCrd(
   providerGroups: Record<string, string> | undefined,
   crd: string,
@@ -147,20 +126,11 @@ export function providerOwnsCrd(
   return Object.hasOwn(providerGroups ?? {}, crdGroup(crd));
 }
 
-/**
- * The CRD groups each provider ships itself (ADR 0088). Only these may be
- * declared provider-owned; any other group belongs to a catalog component.
- */
 export const providerShippedCrdGroups: Record<string, readonly string[]> = {
   k3d: ["k3s.cattle.io", "helm.cattle.io"],
   managed: [],
 };
 
-/**
- * Problems with the environment's provider-owned groups: each must be an API
- * group the provider ships, with a reason, and none may also be owned by a
- * catalog component, so a resource keeps exactly one owner.
- */
 export function providerCrdGroupErrors(
   provider: string,
   providerGroups: Record<string, string> | undefined,

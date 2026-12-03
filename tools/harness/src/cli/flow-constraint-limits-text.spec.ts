@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { FlowLimits, WipGroups } from "../flow/index.js";
 import { limitLines } from "./flow-constraint-limits-text.js";
 
-// The lines are formatting only, so the spec reads them from plain limits and groups and stubs nothing.
 const EMPTY: FlowLimits = {
   lanes: [],
   approvedUnlanded: { count: 0, limit: 4, binds: false },

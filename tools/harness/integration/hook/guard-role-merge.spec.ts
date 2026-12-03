@@ -188,7 +188,6 @@ describe("role-no-merge: a push with no named target goes where the branch track
   const repo = (branch: string, merge?: string): string => {
     const dir = mkdtempSync(join(tmpdir(), "guard-push-"));
     dirs.push(dir);
-    // No GIT_*: under a git hook GIT_DIR names the real repository, which `git init` and `git config` would change.
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
     );

@@ -1,10 +1,3 @@
-// Feedback hooks: surface formatting, lint, and type errors in the turn that
-// introduces them. Plan: infra/plans/3-agent-harness.md (Step 3).
-//
-// Modes: post-edit (PostToolUse on every tool; checks run for Write|Edit only),
-// stop (Stop), tool-failure (PostToolUseFailure; records the failed tool end only).
-// Exit 2 with a message on stderr returns the failure to the agent.
-
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CommandError, type CliDeps } from "../runtime/index.js";
@@ -52,7 +45,6 @@ export function isHarnessSource(filePath: string, root: string): boolean {
 
 const MAX_LINES = 40;
 
-/** Keep the first lines of a report so a large one never floods the agent's context. */
 export function bound(output: string, command: string): string {
   const lines = output.split("\n");
   if (lines.length <= MAX_LINES) {
@@ -74,7 +66,6 @@ export interface Call {
 const asCall = (payload: unknown): Call =>
   typeof payload === "object" && payload !== null ? (payload as Call) : {};
 
-/** The post-edit checks apply to Write and Edit only; the hook sees every tool. */
 const isEdit = (call: Call) =>
   call.tool_name === undefined ||
   call.tool_name === "Write" ||
@@ -91,7 +82,6 @@ interface Checked {
   output: string;
 }
 
-/** What the checks need: a way to run tools and a marker per project that says its TypeScript changed. */
 export interface FeedbackDeps {
   root: string;
   run(command: string, args: readonly string[]): Promise<Checked>;
@@ -217,12 +207,6 @@ export async function stop(
   );
 }
 
-/**
- * Records the stop, then the session's tokens so far when they grew since the last stop,
- * then the priced token split (#1001), one reading per model whose count grew, measured
- * against the compaction cap the harness config sets under the root (#1032). The outcome
- * is not read here: a session reports it with `session report`.
- */
 async function recordStop(
   deps: CliDeps,
   call: Call,
@@ -274,7 +258,6 @@ function feedbackDeps(deps: CliDeps, root: string, call: Call): FeedbackDeps {
 
 export const MODES = ["post-edit", "stop", "tool-failure"];
 
-/** Runs one mode of the feedback hook against the payload the host sent. */
 export async function feedback(
   mode: string | undefined,
   payload: unknown,
@@ -296,8 +279,6 @@ export async function feedback(
     await recordEvent(deps, "tool.end", call, "failure");
     return OK;
   }
-  // Recording runs beside the checks, so resolving the ledger root (one git
-  // call when KORE_ROOT is unset) never adds to the hook's latency.
   let recorded: Promise<void> = Promise.resolve();
   if (mode === "post-edit") {
     recorded = recordEvent(deps, "tool.end", call, "success");

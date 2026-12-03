@@ -1,5 +1,3 @@
-// Feedback hook: post-edit checks, stop checks, and ledger-recording dispatch; tokens, ledger and paths are mocks.
-
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,7 +33,6 @@ vi.mock("../runtime/index.js", async (importOriginal) => {
   return { CommandError: real.CommandError };
 });
 
-/** The one assertion: a fake's parts as CliDeps, whose members the spec never reads. */
 const asCliDeps = (parts: object) => parts as CliDeps;
 const ROOT = "/repo";
 const KORE_TS = `${ROOT}/tools/kore/src/a.ts`;
@@ -43,7 +40,6 @@ const HARNESS_TS = `${ROOT}/tools/harness/src/hook/x.ts`;
 const lines = (count: number) =>
   Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n");
 
-/** Typed checks: `run` is a mock; `mark`, `isMarked` and `clear` act on a set of changed projects. */
 function fakeChecks() {
   const marked = new Set<string>();
   const fns = {
@@ -60,7 +56,6 @@ function fakeChecks() {
   return { checks, marked, fns };
 }
 
-/** A typed CliDeps for the dispatch: file system and runner are mocks; the root is the project dir. */
 function fakeCli() {
   const fs = {
     writeFile: vi.fn<FileSystem["writeFile"]>(() => Promise.resolve()),

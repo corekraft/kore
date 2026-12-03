@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { codeLineCount } from "./code-lines.js";
 
-// The count the lint's max-lines rule applies (skipBlankLines and skipComments): a line is
-// counted when it holds code, including code that sits beside a trailing comment or inside
-// a string or template literal.
 describe("codeLineCount counts the lines the lint's max-lines rule counts", () => {
   it("skips blank lines and lines that hold only a // comment", () => {
     expect(codeLineCount("const a = 1;\n\n// a note\nconst b = 2;\n")).toBe(2);

@@ -1,4 +1,3 @@
-// ADR: 0058
 import { spawn } from "node:child_process";
 import { connect } from "node:tls";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";

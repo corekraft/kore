@@ -1,4 +1,3 @@
-# A platform chart workload in an observability namespace is not an application workload.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata: { name: tempo, namespace: observability }

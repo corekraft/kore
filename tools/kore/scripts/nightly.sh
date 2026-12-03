@@ -1,39 +1,4 @@
 #!/usr/bin/env bash
-# Nightly live proof (issue #339): a clean `kore local up`, then every opt-in
-# named `test:live:<name>` suite in tools/kore/package.json against that one
-# cluster, then teardown. Opt-in only: it creates and destroys a scratch
-# profile (environment and cluster `kore-nightly`), so run it on a dedicated
-# host (ADR 0093).
-#
-# Scratch environment (issue #363): the `local` overlay's SOPS secrets are
-# encrypted to the owner's age key, which the runner does not have and must
-# not be given. The job copies `local` to a scratch overlay of its own name,
-# generates an age identity with `age-keygen`, replaces the overlay's recipient
-# with its public half, and generates fresh values for the overlay's secrets,
-# encrypting them with sops from stdin. The identity lives in the process
-# environment (SOPS_AGE_KEY) and the plaintext in shell variables and pipes:
-# neither touches disk and neither is uploaded. The committed `local` overlay
-# is never edited. The suites follow KORE_LIVE_ENVIRONMENT.
-#
-# Order: create the scratch overlay, purge any old profile, `local up`, check
-# platform status, `local up` again (must converge), run the suites (signer and lifecycle
-# last, they are destructive; the bare `test:live` and the measurement-only
-# suites in `excluded_suites` are skipped and named in the summary), and only
-# then purge and remove the overlay. The teardown is an EXIT trap, so it always
-# runs last, whatever failed. The job summary records duration and peak memory. A failing suite never
-# hides the ones after it: every suite runs, failures are named, and the exit
-# status is non-zero if any failed. If `local up` fails, the suites are skipped.
-#
-# Each stage runs under GNU `timeout --kill-after`, so a hung stage is stopped
-# and named instead of holding the runner. GNU timeout is required: Linux has
-# it; on macOS install coreutils (`brew install coreutils`, which provides
-# `gtimeout`).
-#
-# Test seams: KORE_NIGHTLY_KORE and KORE_NIGHTLY_SUITE_CMD replace the commands,
-# KORE_NIGHTLY_AGE_KEYGEN and KORE_NIGHTLY_SOPS replace age-keygen and sops,
-# KORE_NIGHTLY_MEMINFO and KORE_NIGHTLY_MEM_INTERVAL the memory sampling,
-# KORE_NIGHTLY_SUITES (even empty) replaces the discovered suite list, one per
-# line; KORE_NIGHTLY_DISCOVER_CMD replaces the discovery command.
 set -uo pipefail
 
 if [ "${KORE_RUN_NIGHTLY:-}" != "1" ]; then
@@ -94,8 +59,6 @@ overlay_created=0
 work="$(mktemp -d)"
 sampler_pid=""
 
-# Peak memory in use (MemTotal - MemAvailable, MiB), kept in a file because the
-# sampler is a background process. Unmeasured where there is no /proc/meminfo.
 sample_memory() {
   [ -r "$meminfo" ] || return 0
   local used
@@ -154,8 +117,6 @@ fail_setup() {
   exit 1
 }
 
-# The scratch overlay: a copy of `local` with its own name, cluster and context,
-# kept out of git, re-encrypted to a key made for this run.
 create_scratch_overlay() {
   [ -z "$(git ls-files -- "$scratch_dir")" ] || fail_setup "$scratch_dir is committed; the nightly only creates and removes scratch overlays"
   local secret known=sops-canary.enc.yaml
@@ -179,14 +140,10 @@ create_scratch_overlay() {
     -e "s#infra/environments/local/#$scratch_dir/#g" \
     "$env_file" && rm -f "$env_file.bak"
   local want
-  # The values files are named by repository path: left as copied, every
-  # chart would read `local`'s values and ignore the rewrites below.
   ! grep -qF "infra/environments/local/" "$env_file" || fail_setup "could not rewrite $env_file: it still reads values from infra/environments/local"
   for want in "\"name\": \"$environment\"" "\"kubeContext\": \"$context\"" "\"clusterName\": \"$cluster\""; do
     grep -qF "$want" "$env_file" || fail_setup "could not rewrite $env_file: missing $want"
   done
-  # The Collector stamps these on every signal; left as copied they would say
-  # `local` and the telemetry proof would read a different environment back.
   local collector="$scratch_dir/values/otel-collector.yaml"
   sed -i.bak \
     -e "s/\"value\": \"kore-local\"/\"value\": \"$cluster\"/" \
@@ -195,14 +152,12 @@ create_scratch_overlay() {
   for want in "\"value\": \"$cluster\"" "\"value\": \"$environment\""; do
     grep -qF "$want" "$collector" || fail_setup "could not rewrite $collector: missing $want"
   done
-  # Nothing in the copy is decryptable here: drop every encrypted document.
   rm -f "$scratch_dir"/secrets/*.enc.yaml
 
   local identity recipient
   identity="$("${age_keygen_cmd[@]}" | grep '^AGE-SECRET-KEY-')" || fail_setup "age-keygen did not produce an identity"
   recipient="$(printf '%s\n' "$identity" | "${age_keygen_cmd[@]}" -y)" || fail_setup "age-keygen -y could not derive the recipient"
   [ -n "$recipient" ] || fail_setup "age-keygen -y printed no recipient"
-  # Tell the Actions runner to mask the identity in every later log line.
   echo "::add-mask::$identity"
   export SOPS_AGE_KEY="$identity"
   unset identity
@@ -251,37 +206,7 @@ elif ! suites="$(bash -c "$discover_cmd")"; then
   failed+=("suite discovery failed")
   exit 1
 fi
-# Only `test:live:<name>` suites are nightly suites. The bare
-# `test:live` task also runs the unit suite and the OPA tests (its
-# platform spec bootstraps them), and its cluster spec stops and deletes the
-# night's cluster. Destructive suites run last, in this order, whatever order
-# discovery gives: signer swaps the local signing key and leaves the reference
-# image signed with the old one, so any suite after it that deploys that image
-# is denied; lifecycle destroys and recreates the cluster.
 destructive_suites=(test:live:signer test:live:lifecycle)
-# Measurement-only suites are never nightly suites: they measure the host, not
-# the platform, and need a host the runner is not (test:live:footprint reads the
-# macOS swap usage and fails on Linux; Linux support is debt #659). The
-# delivery-stage timer needs one merged change's service, merge time and host
-# for each run, so no nightly can supply them. test:live:golden-path-load scales
-# a delivered golden-path service under load on an idle host, and the night
-# delivers none. Add a future measurement suite here deliberately; each one found
-# is named in the summary.
-# test:live:golden-path-rollout rolls every Deployment of a delivered golden-path
-# service and the shared gateway proxy while it sends load, on an idle host, and
-# the night delivers no service, so it runs by hand against kore-vps.
-# test:live:golden-path-k3s-restart restarts k3s on kore-vps under that probe. A
-# restart takes the API server down for a while, so it never runs at night: it runs
-# by hand, on the coordinator, against kore-vps.
-# The golden-path sign-in check and its browser token test need the one delivered
-# Service's name at run time (KORE_SIGNIN_SERVICE), and the night delivers none, so
-# they run by hand.
-# The Backstage delivery check needs the delivered Service's name at run time
-# (KORE_BACKSTAGE_SERVICE), so it runs by hand too.
-# The alert delivery proof fires an alert on a delivered Service and needs the owner
-# address at run time; the night delivers none, so it runs by hand.
-# The external-dns proof needs a throwaway KORE_ROOT copy and an idea at run time
-# (KORE_EXTERNAL_DNS_IDEA), so it runs by hand too.
 excluded_suites=(test:live:footprint test:live:golden-path-load test:live:golden-path-rollout test:live:golden-path-k3s-restart test:live:delivery-stage test:live:alert-delivery test:live:golden-path-signin test:live:golden-path-token test:live:backstage-delivery test:live:external-dns)
 suites_all="$suites"
 for excluded in "${excluded_suites[@]}"; do

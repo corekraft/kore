@@ -41,7 +41,6 @@ const approved: ApprovedEntry[] = [
   },
 ];
 
-// An approved image that is not a seed (ADR 0033 refinement): same lock shape.
 const extra: ApprovedEntry = {
   image: `quay.io/jetstack/cert-manager-webhook:v1@sha256:${"e".repeat(64)}`,
   name: "cert-manager-webhook",

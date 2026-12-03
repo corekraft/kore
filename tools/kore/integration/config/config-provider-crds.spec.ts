@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { loadRepository, validateRepository } from "../../src/config/index.js";
 
-// ADR: 0088
-
 test("the local k3d overlay declares the k3s CRD groups as provider-owned", async () => {
   const { environment } = await loadRepository("local");
 

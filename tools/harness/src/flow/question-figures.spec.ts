@@ -8,7 +8,6 @@ import { waitingOnPerson } from "./owner-wait.js";
 import { questionFigures } from "./question-figures.js";
 import type { Span } from "./scope.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./advisor-quality.js", () => ({ advisorQuality: vi.fn() }));
 vi.mock("./evidence-audit.js", () => ({ evidenceAudit: vi.fn() }));
 vi.mock("./owner-questions.js", () => ({

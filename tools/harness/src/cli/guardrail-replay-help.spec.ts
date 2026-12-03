@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { replayHelp } from "./guardrail-replay-help.js";
 
-// The options `guardrail replay` declares, as its command table declares them. The record must
-// describe exactly these, and nothing else.
 const DECLARED = ["rule", "old", "new", "since", "until"];
 
 describe("the guardrail replay help record", () => {

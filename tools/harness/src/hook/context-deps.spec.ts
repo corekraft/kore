@@ -1,7 +1,3 @@
-// The files the context hook reads, through typed mocks of the file system,
-// the plan barrel and the clock of the retrospective window.
-// Docs: infra/plans/4-knowledge.md#step-4-upward-context
-
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,12 +11,10 @@ vi.mock("node:path", () => ({ join: vi.fn() }));
 vi.mock("../plan/index.js", () => ({ readPlans: vi.fn() }));
 vi.mock("./retro-scan.js", () => ({ windowStart: vi.fn() }));
 
-/** The one assertion: a fake's parts as CliDeps, whose members the spec never reads. */
 const asCliDeps = (parts: object) => parts as CliDeps;
 const enoent = () => Object.assign(new Error("missing"), { code: "ENOENT" });
 const JOURNALS = "/repo/.kore/state/journal";
 
-/** A typed file system whose every method is a mock; nothing is read from disk. */
 function fakeFs() {
   return {
     readFile: vi.fn<FileSystem["readFile"]>(),
@@ -29,7 +23,6 @@ function fakeFs() {
   };
 }
 
-/** CliDeps around the fake file system, with the environment the spec gives. */
 function fakeCli(env: Record<string, string | undefined> = {}) {
   const fs = fakeFs();
   return { fs, deps: asCliDeps({ fs, env }) };

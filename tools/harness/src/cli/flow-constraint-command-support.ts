@@ -1,4 +1,3 @@
-// Fixtures shared by the flow constraint command's specs: a command context with its output captured, a ledger, and the constraints constraintOf returns. A support file is not a unit, so it has no spec of its own (ADR 0098).
 import { vi } from "vitest";
 import type {
   Constraint,
@@ -20,7 +19,6 @@ export const HOUR = 3_600_000;
 export const T0 = Date.parse(SINCE);
 export const END = Date.parse(ASOF);
 
-/** The flow limits every constraint carries in these specs: nothing waiting, nothing dark. */
 export const LIMITS: FlowLimits = {
   lanes: [],
   approvedUnlanded: { count: 0, limit: 4, binds: false },
@@ -29,7 +27,6 @@ export const LIMITS: FlowLimits = {
   provisional: true,
 };
 
-/** The work in progress per product and per shape stage every constraint carries in these specs: one product open, one implementation pull request open. */
 export const WIP: WipGroups = {
   products: [
     {
@@ -57,7 +54,6 @@ const NONE: HoursPercentiles = {
   p90Hours: null,
 };
 
-/** The send-back share and host load every constraint carries in these specs: nothing merged and no host sample in range. */
 export const SHARES: ConstraintShares = {
   sendBacksPerMergedChange: {
     trailingDays: 7,
@@ -72,7 +68,6 @@ export const SHARES: ConstraintShares = {
   hostPressure: { trailingDays: 7, samples: 0, levels: [] },
 };
 
-/** A ledger event that the command hands on to constraintOf, unread. */
 export const OWNER_EVENTS = [
   {
     schema: 1,
@@ -86,7 +81,6 @@ export const OWNER_EVENTS = [
   },
 ] as LedgerEvent[];
 
-/** The command's context with the fakes it reads, every write spied on. */
 export function contextOf(
   options: Record<string, string | boolean> = {},
   json = false,
@@ -109,14 +103,12 @@ export function contextOf(
   return { context, stdout, stderr, writeFile, appendFile };
 }
 
-/** A ledger that lists these events, and the write spy it would record through. */
 export function ledgerWith(events: LedgerEvent[]) {
   const fake = fakeLedger(events);
   vi.mocked(openLedger).mockResolvedValue({ ledger: fake.ledger });
   return fake;
 }
 
-/** A wait with nothing waited in it. */
 export const idle = (wait: WaitRow["wait"]): WaitRow => ({
   wait,
   resolved: [],
@@ -126,7 +118,6 @@ export const idle = (wait: WaitRow["wait"]): WaitRow => ({
   totalSeconds: 0,
 });
 
-/** A PR wait with no pull request in it: nothing merged or open. */
 export const IDLE_PR: PrWait = {
   resolved: [],
   open: [],
@@ -134,7 +125,6 @@ export const IDLE_PR: PrWait = {
   openPulls: { count: 0, twoWay: 0, notTwoWay: 0, oldest: null, byAge: [] },
 };
 
-/** constraintOf returns this constraint: the owner wait resolved for three hours, the slot wait idle. */
 export function ownerConstraint(): Constraint {
   const owner: WaitRow = {
     wait: "owner-decision",
@@ -157,7 +147,6 @@ export function ownerConstraint(): Constraint {
   };
 }
 
-/** constraintOf returns this constraint: the proof wait open in two environments, local the larger. */
 export function proofConstraint(): Constraint {
   const slot = idle("slot");
   const owner = idle("owner-decision");

@@ -4,12 +4,9 @@ import type { Runner } from "../runtime/index.js";
 import { asFake } from "./images-support.js";
 import { readRevertRecord } from "./lock-digests.js";
 
-// ADR: 0153
-
 const repository = asFake<Repository>({ root: "/repo" });
 const digest = (letter: string): string => `sha256:${letter.repeat(64)}`;
 
-/** A release lock naming one digest per service. */
 const lock = (digests: Record<string, string>): string =>
   JSON.stringify({
     version: 1,
@@ -27,19 +24,13 @@ const lock = (digests: Record<string, string>): string =>
   });
 
 interface History {
-  /** Whether the checkout is shallow. */
   shallow?: boolean;
-  /** Commits that touch the lock, newest first. */
   commits: string[];
-  /** The lock's contents at each commit. */
   locks: Record<string, string>;
-  /** Commits whose lock cannot be read. */
   unreadable?: string[];
-  /** Receives every git call's arguments, in order. */
   calls?: string[][];
 }
 
-/** A git runner over a fixed history of the release lock. */
 function gitOver(history: History): Runner {
   const run = vi.fn(async (command: string, args: readonly string[]) => {
     history.calls?.push([...args]);

@@ -1,6 +1,3 @@
-// The repository tree the capability status reads. Its listing is every tracked path; its text is preloaded only for the domain documents, the ADRs and the flag manifest, since the status reads no other file (ADR 0193, #2281).
-// ADR: 0193
-
 import { FLAG_MANIFEST } from "../flag/index.js";
 import type { TreeDeps } from "../kb/index.js";
 import {
@@ -11,14 +8,11 @@ import {
 
 const ENOENT = "ENOENT";
 const EISDIR = "EISDIR";
-/** The domain documents and ADRs, at the root or in a domain folder. */
 const DOCUMENTS = /^docs\/(decisions|domains)\//;
 
-/** Whether the status reads a path's text: a domain document, an ADR, or the flag manifest. */
 const isRead = (path: string): boolean =>
   path === FLAG_MANIFEST || DOCUMENTS.test(path);
 
-/** A file's text, or null when it cannot be read as a file (ENOENT, EISDIR); any other failure is rethrown. */
 async function textOf(fs: FileSystem, path: string): Promise<string | null> {
   try {
     return await fs.readFile(path);
@@ -31,7 +25,6 @@ async function textOf(fs: FileSystem, path: string): Promise<string | null> {
   }
 }
 
-/** The tracked and untracked-but-not-ignored paths under root, with the text of the paths the status reads. */
 export async function repositoryTree(
   runner: Runner,
   fs: FileSystem,

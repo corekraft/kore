@@ -1,4 +1,3 @@
-// ADR: 0138
 import { describe, expect, it } from "vitest";
 import { FlagError } from "./overlay.js";
 import { chartDifferences, parseReleaseLock } from "./release-lock.js";

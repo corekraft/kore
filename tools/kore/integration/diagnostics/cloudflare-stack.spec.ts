@@ -1,17 +1,8 @@
-// ADR: 0163
-// ADR: 0164
-
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
-
-// Offline proof of the platform zone stack (ADR 0163): what it imports and
-// protects, which records it owns, and that it writes no token and no real
-// name. It reads the stack's files and never runs tofu or reaches Cloudflare.
-// The generic pins, backend and credential checks run for every stack in
-// tofu-stack.spec.ts.
 
 const root = await findRoot();
 const stackDirectory = join(root, "infra/tofu/stacks/cloudflare");
@@ -25,7 +16,6 @@ interface Block {
 const declaration =
   /^(resource|data|variable|output|terraform) ((?:"[^"]*" ?)*)\{/gm;
 
-/** Every top-level block of a file set, with its keyword, quoted labels and body. */
 function blocks(text: string): Block[] {
   return [...text.matchAll(declaration)].map((match) => {
     const start = (match.index ?? 0) + match[0].length;
@@ -49,18 +39,15 @@ function blocks(text: string): Block[] {
   });
 }
 
-/** The raw HCL text of one attribute of a block body, or undefined when it is absent. */
 function attribute(body: string, name: string): string | undefined {
   const match = new RegExp(`^\\s*${name}\\s*=\\s*(.+?)\\s*$`, "m").exec(body);
   return match?.[1];
 }
 
-/** A resource's name, the second label of a resource block. */
 function nameOf(block: Block): string {
   return block.labels[1] ?? "";
 }
 
-/** A quoted HCL string's value, without its quotes. */
 function unquoted(raw: string | undefined): string | undefined {
   return raw?.replace(/^"/, "").replace(/"$/, "");
 }
@@ -269,8 +256,6 @@ test("no real domain, zone id, account id, token or public address is written in
       );
     }
   }
-  // Only quoted literals can hold a name; a reference such as
-  // cloudflare_zone.platform.id is code, not a hostname.
   const hostnames = Object.entries(await stackFiles()).flatMap(([name, text]) =>
     [...text.matchAll(/"([^"]*)"/g)].flatMap((literal) =>
       (literal[1]?.match(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/g) ?? []).map(

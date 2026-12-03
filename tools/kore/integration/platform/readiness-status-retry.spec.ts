@@ -4,9 +4,6 @@ import { loadRepository } from "../../src/config/index.js";
 import type { Runner } from "../../src/runtime/index.js";
 import { readinessFailure, retryBudget } from "../../src/testing/index.js";
 
-// A loaded host (k3d's own VM during install) can make one `kubectl wait`
-// miss its 3s bound. #119 is the broader fix; this retries only that timeout.
-
 const timedOut =
   "error: timed out waiting for the condition on customresourcedefinitions/fakes.example.io";
 
@@ -125,7 +122,6 @@ test("a slow but ready component does not spend the retry budget", async () => {
   const { repository, runner, component, timeouts } = await subject([timedOut]);
   const budget = retryBudget();
 
-  // First component: 3s times out, the 15s retry passes (runner succeeds).
   assert.equal(
     await readinessFailure(repository, runner, component, budget),
     undefined,

@@ -1,10 +1,3 @@
-// `plan ranking-record` as its own unit: it reads the ranking file, resolves the owner-items issue and its owner login,
-// lists the issue's comments with read-only gh calls, and writes the ranking file only when the owner's reply sets one.
-// The ranking reader, the issue resolver and the gh-result check (plan-ranking-ask), the plan reply functions, the
-// refusal helpers, the sender and the owner login are faked (ADR 0098), so this spec asserts the command's own wiring.
-// The refusal on an invalid reply is in plan-ranking-record-reply.spec.ts. The runner answers every gh call, so this
-// spec starts no process.
-
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -76,7 +69,6 @@ interface Reply {
 
 const OK: Reply = { code: 0, stdout: "", stderr: "" };
 
-/** The comments the gh listing prints, one JSON object per line, as the jq filter writes them. */
 function listingOf(comments: readonly Comment[]): string {
   return comments
     .map((c) =>
@@ -85,7 +77,6 @@ function listingOf(comments: readonly Comment[]): string {
     .join("\n");
 }
 
-/** A runner that answers the listing with the comments, and every other call with nothing; nothing is sent. */
 function runnerWith(comments: readonly Comment[]) {
   return vi.fn(
     (

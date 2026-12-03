@@ -1,19 +1,11 @@
 import { chromiumProgram } from "./chromium-program.js";
 
-// ADR: 0111
-// ADR: 0113
-
-/** Where a target's sign-in starts, is called and is refused, relative to its host. */
 export interface SignInPaths {
-  /** The sign-in's start, such as /oauth2/start?rd=/. */
   startPath: string;
-  /** A route the signed-in browser fetches; it answers 200 for a signed-in session on the host. */
   signedInCallPath: string;
-  /** The request made with no sign-in, which must be refused. */
   anonymousPath: string;
 }
 
-/** Backstage's paths: the oauth2-proxy start, Backstage's readiness route, and the root. */
 export const backstageSignInPaths: SignInPaths = {
   startPath: "/oauth2/start?rd=/",
   signedInCallPath: "/.backstage/health/v1/readiness",
@@ -21,20 +13,11 @@ export const backstageSignInPaths: SignInPaths = {
 };
 
 export interface SignInProgramOptions {
-  /** The HTTPS host the sign-in lands on: Backstage's, or a golden-path Service's. */
   host: string;
-  /** Keycloak's host, from keycloakHostname in the config domain. */
   keycloakHost: string;
-  /** The gateway's HTTPS port. 443 is left out of the URLs. */
   port: number;
   username: string;
   password: string;
-  /**
-   * A target's own paths. Left out for Backstage, whose program keeps its exact
-   * text (Backstage's paths are the defaults). A target with paths also accepts,
-   * as a refusal, an absolute redirect to /oauth2/ on its own host, which Spring
-   * writes; Backstage's oauth2-proxy writes a relative one.
-   */
   paths?: SignInPaths | undefined;
 }
 
@@ -44,28 +27,9 @@ function origin(host: string, port: number): string {
   return port === 443 ? `https://${host}` : `https://${host}:${port}`;
 }
 
-/**
- * The facts of the page a refused request lands on, read in the browser. Only
- * the title and four booleans leave the page; its body never does.
- */
 const refusedPageFacts =
   "({ title: document.title, signInPage: !!document.body && /Sign in with Keycloak OIDC/.test(document.body.innerText), appRoot: document.querySelector('#root') !== null, appBundle: document.querySelector('script[src*=\"/static/\"]') !== null })";
 
-/**
- * The browser program of the sign-in check. It starts the flow the way a person
- * does, at the target's start path, signs in through the Keycloak form as the
- * test user, and asserts the signed-in call succeeds. Then it makes a request
- * with no sign-in to the target's root or anonymous path and asserts the sign-in
- * proxy refuses it: a 401, a redirect to /oauth2/ or Keycloak, or a 403 that is
- * the proxy's sign-in page with no app content. Its output is two assertions and
- * no credential, and no page body. The signed-in call asks Backstage's readiness
- * route on its own host: the sign-in lands on /, which the Kore backend has no
- * route for and answers with a 404.
- *
- * The local names in the browser program (backstageUrl, backstageHost) are kept
- * from the Backstage program, so its text is unchanged; for any target they hold
- * that target's URL or host.
- */
 export function signInProgram(options: SignInProgramOptions): string {
   const { host, keycloakHost } = options;
   const paths = options.paths;
@@ -75,7 +39,6 @@ export function signInProgram(options: SignInProgramOptions): string {
   const signInStartUrl = `${hostOrigin}${targetPaths.startPath}`;
   const signedInCallUrl = `${hostOrigin}${targetPaths.signedInCallPath}`;
   const keycloakOrigin = origin(keycloakHost, options.port);
-  // A target with its own paths also accepts an absolute redirect to its own /oauth2/.
   const ownOauthRedirect =
     paths === undefined
       ? ""

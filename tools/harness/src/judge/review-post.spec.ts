@@ -46,7 +46,6 @@ const request = (findings: string[] = [], dryRun = false): ReviewRequest => ({
   sender: WHO,
 });
 
-/** The formatter's answers: the body for the head, and the words for a count. */
 function formatter(words: string) {
   vi.mocked(reviewBody).mockReturnValue(BODY);
   vi.mocked(verdictText).mockReturnValue(words);

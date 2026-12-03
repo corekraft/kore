@@ -1,43 +1,27 @@
-/** A reviewer's line on the idea issue that proves the expand step named by its number. */
 const PROOF = /^\s*Expand proof:\s*#(\d+)\b/i;
-/** The Idea line's issue, with or without its `#`. */
 const ISSUE = /^#?(\d+)$/;
 
-/** A comment on an issue: its author's login, body and creation time. */
 export interface ExpandComment {
   body: string;
   author: string;
   createdAt: string;
 }
 
-/** The result of the expand step check: a subset of the precheck's check results. */
 export interface ExpandCheck {
   result: "pass" | "pending" | "fail" | "missing";
   detail?: string;
 }
 
 export interface ExpandFacts {
-  /** The contract PR the precheck judges. */
   pr: number;
-  /** The merged expand PR the contract names. */
   expandPr: number;
-  /** When the expand PR merged; undefined while it is not merged. */
   mergedAt: string | undefined;
-  /** When the contract's newest commit was made; undefined when it lists none. */
   headCommittedAt: string | undefined;
-  /** The Idea line of the contract; the issue that records the proof, when it names one. */
   idea: string | undefined;
-  /** The comments on that issue. */
   comments: ExpandComment[];
-  /** The logins whose proof counts. */
   reviewers: readonly string[];
 }
 
-/**
- * Whether a contract's expand step is proven: the expand PR merged, it merged before the
- * contract's head commit, and a recognised reviewer recorded its proof on the idea issue.
- * Each refusal names what is missing and how to fix it.
- */
 export function expandStepCheck(facts: ExpandFacts): ExpandCheck {
   const step = `expand step #${facts.expandPr}`;
   const rerun = `rerun \`harness judge precheck ${facts.pr}\``;

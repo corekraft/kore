@@ -14,19 +14,13 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 
-// ADR: 0157
-// ADR: 0161
-// Issue 1637: the acme-issuers flag adds an HTTP-01 solver to the two issuers acme-dns01 renders, dark until a live outcome.
-
 const run = promisify(execFile);
 const flag = "acme-issuers";
 const dnsFlag = "acme-dns01";
 const chartPath = "infra/charts/platform-certificate";
-// The domain is the documentation value example.com, never a real one.
 const exampleDomain = "example.com";
 const runTime = { KORE_PLATFORM_DOMAIN: exampleDomain };
 
-/** The overlay with the given flags set; every other flag is the overlay's own. */
 async function withFlags(
   name: string,
   features: Record<string, boolean>,
@@ -41,7 +35,6 @@ async function withFlags(
   };
 }
 
-/** The platform certificate chart rendered as kore renders it, with the run-time domain in force. */
 async function renderCertificate(repository: Repository): Promise<string> {
   const component = repository.catalog.components.find(
     (c) => c.name === "kore-local-tls",
@@ -58,7 +51,6 @@ async function renderCertificate(repository: Repository): Promise<string> {
   return stdout;
 }
 
-/** Each document of a kind in a render, split on the document separator. */
 function documentsOf(rendered: string, kind: string): string[] {
   return rendered
     .split(/^---$/m)

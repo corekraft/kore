@@ -31,7 +31,6 @@ const TIMEOUT_MS = 60_000;
 let deps: FakeDeps;
 let registry: ReturnType<typeof fakeRegistry>;
 let terminals: FakeTerminals;
-/** What the report file holds now: undefined when the checkout has none. */
 let onDisk: Report | undefined;
 
 beforeEach(async () => {

@@ -15,10 +15,6 @@ import {
   parseMemory,
 } from "../../src/testing/index.js";
 
-// Docs: docs/operations/resource-budgets.md
-// The local profile warns before node requests exhaust allocatable CPU or
-// memory. The check is read-only and audit-only: it never fails `platform up`.
-
 function pod(
   phase: string,
   ...requests: { cpu?: string; memory?: string }[]
@@ -147,7 +143,6 @@ test("the check only reads, through the configured context", async () => {
 test("the platform status report includes the capacity row only when unfiltered", async () => {
   const repository = await loadRepository("local");
   repository.catalog.components = [];
-  // Keep the backups row away from the real checkout's .kore exports.
   repository.root = await mkdtemp(join(tmpdir(), "kore-status-"));
   await mkdir(join(repository.root, "infra", "catalog"), { recursive: true });
   await writeFile(

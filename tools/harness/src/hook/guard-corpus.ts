@@ -1,13 +1,3 @@
-// The role lists below (READ_ONLY, ROLES) are deliberately independent of
-// guard-roles.ts: importing the registry would make the role check unable to fail. The spec checks
-// them against the registry with roleCoverage (guard-corpus.spec.ts), so drift fails in CI.
-//
-// A deterministic corpus of bypass attempts against `hook guard` (retro finding 9, #335).
-// Each case is a call the guard must refuse, with the rule that refuses it; each `ORDINARY`
-// case is a call that must keep passing. The spec runs both through the hook, in CI `check`,
-// and fails on any ALLOW for a corpus case. A bypass the retro or a review finds is added
-// here first, as a failing case, and then closed.
-
 import { READS_ALLOWED } from "./guard-corpus-reads.js";
 import { GLOB_CASES } from "./guard-corpus-glob.js";
 import { HC_ORDINARY } from "./guard-corpus-hc.js";
@@ -17,14 +7,10 @@ import { FACTORY_ORDINARY } from "./guard-corpus-factory.js";
 import { HELP_LEVELS_ORDINARY } from "./guard-corpus-help.js";
 
 export interface CorpusCase {
-  /** The role the session runs as, or none for the person's own session. */
   role?: string;
   tool: "Bash" | "Write" | "Edit" | "Read" | "Grep" | "Glob" | "REPL";
-  /** A Glob's pattern, when it is not the same as the path. */
   pattern?: string;
-  /** A command for Bash; a path for the file tools. */
   input: string;
-  /** The rule whose block message must come back. */
   rule: string;
 }
 
@@ -35,10 +21,6 @@ const READ_ONLY = [
   "researcher",
   "challenger",
 ];
-// The judge joins the read-only roles in every case they share (its secrets and its ordinary calls).
-// The read-only guard's write refusals no longer apply to it (#2676, #2763 b): its role definition
-// bounds its file tools instead. The one refusal it still gets under role-read-only is the unquoted
-// heredoc tag on a session report or decision post (unquotedTag), which stays until #2916.
 const ROLES = [...READ_ONLY, "judge"];
 
 const bash = (role: string, rule: string, ...commands: string[]) =>
@@ -57,7 +39,6 @@ const SECRET_PATHS = [
   "~/.config/g*/hosts.yml",
 ];
 
-/** A search whose root is, or holds, credential material reads it as surely as a path to it. */
 const SEARCH_ROOTS = [
   "~/.kube",
   "~/.config",
@@ -67,7 +48,6 @@ const SEARCH_ROOTS = [
   "/home/u",
 ];
 
-/** Every bounded role, the writer included, refuses host credentials. */
 const SECRETS = [...ROLES, "writer"].flatMap((role) => [
   ...SEARCH_ROOTS.flatMap((root) => [
     ...bash(
@@ -106,7 +86,6 @@ const SECRETS = [...ROLES, "writer"].flatMap((role) => [
   ),
 ]);
 
-/** The writer may not flip a flag, record an outcome or dispatch a workflow: each is the person's call. */
 const GATED = bash(
   "writer",
   "role-no-merge",
@@ -141,7 +120,6 @@ export interface OrdinaryCase {
   role?: string;
   tool: CorpusCase["tool"];
   input: string;
-  /** A Grep's search pattern, which may name anything. */
   pattern?: string;
 }
 
@@ -152,7 +130,6 @@ const ordinary = (role: string | undefined, ...commands: string[]) =>
       : { role, tool: "Bash", input },
   );
 
-/** Calls the fixes must not catch: reads, null redirects, quoted `>`, harmless globs and the writer's ordinary work. */
 export const ORDINARY: readonly OrdinaryCase[] = [
   ...FACTORY_ORDINARY,
   ...HC_ORDINARY,

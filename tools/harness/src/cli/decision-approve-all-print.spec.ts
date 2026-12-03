@@ -3,10 +3,6 @@ import { contextWith } from "./command-support.js";
 import { lineOf, type Reported } from "./decision-answer-lines.js";
 import { printApprovals, type Approval } from "./decision-approve-all-print.js";
 
-// The printer is the unit: lineOf, which prints each answer's line, is mocked, and the context is a fake whose output
-// is captured. What it must print: one JSON object under --json and nothing else, a header per resolved approve all,
-// a refused answer on stderr, and an unresolved approve all's next step on stderr with no header.
-
 vi.mock("./decision-answer-lines.js", () => ({ lineOf: vi.fn() }));
 
 const AT = "2026-11-29T04:00:00Z";
@@ -26,7 +22,6 @@ const REFUSED: Reported = {
   reason: "its latest answer is not an approve",
 };
 
-/** A printing context over fakes, its stdout and stderr captured. */
 function printing(json: boolean) {
   const out: string[] = [];
   const err: string[] = [];
@@ -41,7 +36,6 @@ function printing(json: boolean) {
   return { ctx, out: () => out.join(""), err: () => err.join("") };
 }
 
-/** A resolved approve all that listed #2254 and #2270, skipped #2270 as no longer open, and has one answer. */
 function resolved(answers: readonly Reported[] = []): Approval {
   return {
     at: AT,

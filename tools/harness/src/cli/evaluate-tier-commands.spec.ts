@@ -1,4 +1,3 @@
-// harness evaluate for a model-tier idea (#218): both metrics are reported, and a refuted tier change reverts like any other.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { evaluateIdea } from "../evaluate/index.js";
 import type { LedgerEvent } from "../ledger/index.js";

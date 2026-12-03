@@ -100,9 +100,7 @@ const HC_FINISH_READ = [
   "When you finish, print your summary, then as your very last action run `node skills/bin/harness.mjs session report --outcome <done|blocked> --summary - <<'EOF'`, with your summary on the lines after it, then a line that reads EOF. Use blocked only when you cannot go on without a person. Each report takes the next seq, so a rework reports again.",
 ].join("\n");
 
-/** A pushing role's brief: the skills section and the pinned-proof rule sit between the name and the finish. */
 const WRITER_BRIEF = [HEAD, NO_SKILL, "", LIVE_PROOF, "", HC_FINISH].join("\n");
-/** A read-only role's brief: the same text without the pushing-role sections. */
 const READER_BRIEF = [HEAD, HC_FINISH_READ].join("\n");
 
 const HC_GROUP = [

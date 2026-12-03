@@ -3,7 +3,6 @@ import { harness, INDEX } from "./records-support.js";
 export const LEDGER = "/repo/.kore/state/ledger.jsonl";
 export const OVERLAY = "infra/environments/local/environment.yaml";
 
-/** An environment overlay as prettier writes it: JSON-compatible YAML. */
 export function overlay(
   features: Record<string, boolean>,
   environment = "local",
@@ -23,7 +22,6 @@ export function overlay(
 
 export const MANIFEST = "infra/catalog/flags.yaml";
 
-/** The flag manifest of the two fixture flags, each with the requires the given map names. */
 export function flagManifest(requires: Record<string, string[]> = {}): string {
   const entries = ["ingress-agentgateway", "other-flag"].map((name) => ({
     name,
@@ -34,7 +32,6 @@ export function flagManifest(requires: Record<string, string[]> = {}): string {
   return `${JSON.stringify({ flags: entries }, null, 2)}\n`;
 }
 
-/** A fake repository whose local overlay declares two flags, both off, and whose manifest declares them. */
 export function repository(files: Record<string, string> = {}) {
   return harness({
     "docs/index.md": INDEX,
@@ -44,7 +41,6 @@ export function repository(files: Record<string, string> = {}) {
   });
 }
 
-/** An idea whose recorded outcome is confirmed live-run verification of the default flag; override any line. */
 export function provenIdea(change: Record<string, string> = {}): string {
   const lines = {
     Result: "confirmed",

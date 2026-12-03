@@ -12,7 +12,6 @@ describe("the products check help", () => {
   it("shows only declared flags in its examples, and says the command is read-only", () => {
     for (const example of checkHelp.examples) {
       for (const flag of example.command.match(/--[a-z-]+/g) ?? []) {
-        // --json is the global output flag, every command accepts it.
         expect([...Object.keys(checkHelp.flags), "json"]).toContain(
           flag.slice(2),
         );

@@ -36,7 +36,6 @@ const NEW_ADR: NewAdr = {
   source: `${PLAN}#${ANCHOR}`,
 };
 
-/** The file the decision writes, with its optional Refines paragraph. */
 const adrBody = (refines: string[] = []) =>
   [
     "---",
@@ -63,7 +62,6 @@ const adrBody = (refines: string[] = []) =>
 const numbered = (texts: string[]) =>
   texts.map((text, i) => ({ number: i + 1, text }));
 
-/** The numbered ADR files the lookup lists for these files: one in the root folder or any domain's. */
 const listed = (files: Record<string, string>) =>
   Object.keys(files).flatMap((path) => {
     const number =
@@ -154,7 +152,6 @@ describe("Adrs.create index placement", () => {
   it("puts the entry before the first later-numbered entry", async () => {
     const NINTH =
       "- [`docs/decisions/0009-ninth.md`](decisions/0009-ninth.md) — ninth.";
-    // Only 0001 exists, so the new ADR is 0002 and its entry precedes 0009.
     const { fs, adrs: decisions } = adrs({
       "docs/index.md": INDEX.replace(THIRD, NINTH),
       "docs/decisions/0001-first.md": adrFile("0001", "first"),

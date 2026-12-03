@@ -1,7 +1,3 @@
-// The reads the pull-request-outside-product audit makes (ADR 0193, #2286): a pull request's body and changed
-// paths, its linked issue's labels, and the charters the owners come from. Every gh call goes through the
-// injected runner, and nothing is written.
-
 import {
   readDomainDocuments,
   type Charter,
@@ -11,25 +7,21 @@ import type { Runner, RunResult } from "../runtime/index.js";
 import { ProductsError } from "./error.js";
 import type { ProductRow } from "./table.js";
 
-/** The most one gh file list returns; a pull request at this size may be cut short, so it is refused. */
 export const FILE_LIMIT = 100;
 
 const CONTEXT_MAP = "docs/domains/context-map.md";
 const RERUN_ISSUE =
   "Check gh auth status and the issue number, then rerun harness products pr-paths with the same flags.";
 
-/** A pull request as the audit reads it: its body, and the path of each file it changes. */
 export interface PullRequestView {
   body: string;
   files: string[];
 }
 
-/** The minimal file system the charter read needs: the text of a file by its absolute path. */
 interface TextFiles {
   readFile(path: string): Promise<string>;
 }
 
-/** Runs one gh call in the checkout; a non-zero exit becomes an error naming the call and the rerun. */
 async function gh(
   runner: Runner,
   root: string,
@@ -46,17 +38,14 @@ async function gh(
   return result;
 }
 
-/** Whether a value is a plain object, so its fields can be read by name. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** A value as a plain object, or undefined when it is not one. */
 function recordOf(value: unknown): Record<string, unknown> | undefined {
   return isRecord(value) ? value : undefined;
 }
 
-/** The body and changed paths in gh's JSON for a pull request; refuses output it cannot read, or a file list gh may have cut short. */
 export function parsePullRequest(
   stdout: string,
   repo: string,
@@ -94,7 +83,6 @@ export function parsePullRequest(
   return { body, files };
 }
 
-/** Reads a pull request's body and changed paths through gh, in the repository named. */
 export async function readPullRequest(
   runner: Runner,
   root: string,
@@ -111,7 +99,6 @@ export async function readPullRequest(
   return parsePullRequest(result.stdout, repo, pr);
 }
 
-/** Reads the names of an issue's labels through gh, in the repository named. */
 export async function readIssueLabels(
   runner: Runner,
   root: string,
@@ -147,7 +134,6 @@ export async function readIssueLabels(
   });
 }
 
-/** A file that is not there reads as absent; any other read error is a fault and propagates. */
 async function readIfPresent(
   files: TextFiles,
   path: string,
@@ -162,11 +148,6 @@ async function readIfPresent(
   }
 }
 
-/**
- * The charters the owners come from: the context map's own owns list, which is the platform's, and the
- * charter of each domain and dormant row in the products table. A cross-domain product has no charter; its
- * owns come from the cross-domain table, and a product-none row owns nothing.
- */
 export async function readCharters(
   files: TextFiles,
   root: string,

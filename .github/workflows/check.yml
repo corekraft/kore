@@ -69,7 +69,6 @@ jobs:
           SCAN_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: mise run scan
 
-  # The required check: an always-run aggregator. It fails unless every job above it passed.
   check:
     needs: [fast, scan]
     if: always()

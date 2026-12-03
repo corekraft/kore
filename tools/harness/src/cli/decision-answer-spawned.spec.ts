@@ -5,13 +5,6 @@ import type { SessionRecord, SessionRegistry } from "../session/index.js";
 import { researcherPortOf } from "./decision-answer-researcher.js";
 import { spawnedOf } from "./decision-answer-spawned.js";
 
-// spawnedOf is the unit (#2259, slice 3): applyAnswer, the step that performs the spawn, the researcher port the
-// runner gives, and the session registry a rerun reads are its siblings, so all are mocked. What is asserted: a
-// live run starts the researcher once, through applyAnswer with the port, and reports it spawned; a dry run calls
-// nothing and reports the spawn it would make; a failed start is the error the command reports; and a rerun whose
-// reply already has a researcher session, open or closed, starts nothing and reports it already spawned. A closed
-// one is reported with closed set, since it posted no reading, so the lead can act.
-
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   applyAnswer: vi.fn(),
@@ -42,10 +35,8 @@ const REPORT = {
   name: "reading-2300-1764410405",
   reason: SPAWN.reason,
 };
-/** The spawn on a paused decision: the pause is lifted before the researcher starts (contributor.md, decision answer). */
 const SPAWN_PAUSED: AnswerSpawn = { ...SPAWN, resume: true };
 
-/** A session record under the reply's name: open when closedAt is undefined, closed otherwise. */
 function recordOf(closedAt?: string): SessionRecord {
   return {
     name: SPAWN.name,
@@ -59,7 +50,6 @@ function recordOf(closedAt?: string): SessionRecord {
   };
 }
 
-/** Makes the registry open to one whose read finds `record` under the reply's name, or nothing when undefined. */
 function registryHolding(record: SessionRecord | undefined) {
   const read = vi.fn().mockResolvedValue(record);
   openRegistry.mockResolvedValue({

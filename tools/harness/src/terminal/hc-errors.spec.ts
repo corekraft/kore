@@ -3,14 +3,12 @@ import { HC_0_1_21 } from "./hc-0.1.21.fixtures.js";
 import { hcFailure, unfinishedWait } from "./hc-errors.js";
 import { failed } from "./hc-terminals-support.js";
 
-// terminalError is a function with behaviour, so it is a double (ADR 0098).
 vi.mock("./port.js", () => ({
   terminalError: vi.fn((kind: string, message: string, hint?: string) => ({
     error: { kind, message, hint },
   })),
 }));
 
-// hc 0.1.21 prints its structured error on stdout, with exit code 1, 3, 7 or 11.
 const printed: [
   name: string,
   stdout: string,

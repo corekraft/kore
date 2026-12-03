@@ -15,20 +15,14 @@ import { renderedImages, unapprovedImages } from "../../src/testing/index.js";
 
 const run = promisify(execFile);
 
-// Images a chart hard-codes and cannot take a digest for. Each is inert in this
-// platform; the test fails if one disappears so the entry is removed with it.
 const knownGaps: Record<string, string> = {
   "istiod: busybox:1.28":
     "Istio's grpc-agent injection template (proxyless gRPC) hard-codes this init container; no pod here opts into that template, and the chart exposes no value for it.",
 };
 
-// Opt-in: it pulls every pinned chart, and fast tests run offline
-// (AGENTS.md). Run with `npm run test:upstream-charts` when bumping a chart.
 test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
   "every image a rendered chart can run is pinned by digest and in the approved list",
   async () => {
-    // A chart bump that adds an image, or moves one to a new digest, fails
-    // here until infra/catalog/approved-images.yaml records it (ADR 0033).
     const repository = await loadRepository("local");
     const approved = approvedImageList(repository).map((entry) => entry.image);
     await assertRendersApproved(repository, approved);
@@ -36,10 +30,6 @@ test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
   300_000,
 );
 
-// A managed environment must run only the mirror's copies: the same digests,
-// under ghcr.io/corekraft/kore/mirror/<name> (ADR 0044). The approved list is
-// rewritten to those references, so an image still pulled from upstream, or a
-// mirror image at another digest, fails.
 test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
   "managed-example renders only mirror images, each by its approved digest",
   async () => {
@@ -58,10 +48,6 @@ test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
   300_000,
 );
 
-// managed-example carries no storage or sizing for the observability charts
-// (their environment values belong to a later step), and some charts refuse to
-// render without them. Those components borrow the local environment's overlay,
-// appended before nothing that sets an image, only so the chart renders.
 async function borrowedLocalValues(
   managed: Repository,
 ): Promise<Record<string, string[]>> {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chainOf, type ChainGraph } from "./slots-chain.js";
 
-/** The work graph of the spec: #1 needs #2 and #3, #2 needs #4, and #9 stands alone. */
 const GRAPH: ChainGraph = {
   files: new Map([
     [1, ["src/a.ts"]],

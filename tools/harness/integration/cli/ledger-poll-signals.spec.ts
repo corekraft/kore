@@ -10,12 +10,10 @@ const comment = (id: number, login: string) => ({
   user: { login },
 });
 
-/** The runs API's answer for a workflow with no completed runs in the window. */
 const NO_RUNS = JSON.stringify({ total_count: 0, workflow_runs: [] });
 const isRunListing = (c: string, a: readonly string[]) =>
   c === "gh" && a.join(" ").includes("actions/workflows/");
 
-/** gh answers the issue comments as given, no ready-for-agent issue, and everything else as an empty list. */
 function polling(comments: unknown[], config?: unknown) {
   const h = harness("", { env: { KORE_ROOT: "/repo" } });
   if (config !== undefined) {
@@ -91,7 +89,6 @@ describe("ledger poll-github owner login", () => {
   });
 });
 
-/** The ready-for-agent search when no open issue carries the label. */
 const NO_READY = JSON.stringify({
   data: {
     search: {

@@ -1,6 +1,3 @@
-// Typed fakes and fixtures the ledger domain's unit specs share. Each is a
-// `vi.fn` per member of the interface it stands in for, so a spec asserts the
-// calls it made. Not a unit, so no spec of its own (ADR 0098).
 import { vi, type Mock } from "vitest";
 import type {
   Clock,
@@ -47,7 +44,6 @@ export interface FakeClock {
   sleep: Mock<Clock["sleep"]>;
 }
 
-/** A clock that always reads `at`; nothing waits on it. */
 export function fakeClock(at = NOW): FakeClock {
   return {
     now: vi.fn<Clock["now"]>(() => new Date(at)),
@@ -62,11 +58,9 @@ export function fakeIds(first = "id-1"): { next: Mock<IdSource["next"]> } {
 export interface FakeLedger {
   ledger: Ledger;
   list: Mock<Ledger["list"]>;
-  /** Typed by the event the pollers hand it, so a spec reads each recorded input's fields. */
   record: Mock<(input: EventInput) => Promise<RecordResult>>;
 }
 
-/** The ledger's public surface; the class's private fields are not modelled. */
 export function fakeLedger(): FakeLedger {
   const list = vi.fn<Ledger["list"]>();
   const record = vi.fn<(input: EventInput) => Promise<RecordResult>>();
@@ -74,7 +68,6 @@ export function fakeLedger(): FakeLedger {
   return { ledger, list, record };
 }
 
-/** Makes a fake's `record` accept every input, as the real ledger does, and return the stored event. */
 export function recordsEverything(record: FakeLedger["record"]) {
   record.mockImplementation((input) =>
     Promise.resolve({
@@ -96,7 +89,6 @@ export const failed = (code: number, stderr: string): RunResult => ({
   code,
 });
 
-/** An error the way node's fs reports it: a message and a `code`. */
 export function withCode(code: string, message = code): Error {
   return Object.assign(new Error(message), { code });
 }

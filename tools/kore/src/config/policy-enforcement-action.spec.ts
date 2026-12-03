@@ -1,4 +1,3 @@
-// ADR: 0059
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -12,7 +11,6 @@ const NOW = new Date("2026-11-08T12:00:00Z");
 const FRESH = "2026-11-07T10:00:00Z";
 const CONSTRAINTS = "/repo/infra/policies/gatekeeper/constraints";
 const PROMOTIONS = "/repo/infra/policies/gatekeeper/promotions";
-// readdir is overloaded; the typed view is the one the policy code calls.
 const listDir = vi.mocked<(path: string) => Promise<string[]>>(readdir);
 
 const refusal = (file: string): string =>

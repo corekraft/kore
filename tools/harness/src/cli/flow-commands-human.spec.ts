@@ -24,7 +24,6 @@ const EMPTY_WRITING_LINES = [
   "    Per idea, a size, of one week's ceiling: not read, 0 idea(s), 5 needed",
 ];
 
-/** The human report of an empty range, in order (#1090 adds the finish lines after friction). */
 const EMPTY_HUMAN_TEXT = [
   "Flow report as of 2026-01-02T03:04:05Z: 2 of 3 ideas completed",
   "Covering the whole ledger",

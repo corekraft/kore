@@ -1,5 +1,3 @@
-// Append-only records: which paths a command rewrites, and the warning it raises. `warn` is mocked.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   appendOnlyWarn,

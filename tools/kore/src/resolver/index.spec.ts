@@ -1,4 +1,3 @@
-// ADR: 0132
 import { expect, test, vi } from "vitest";
 import * as resolver from "./index.js";
 import { resolverChecks } from "./checks.js";

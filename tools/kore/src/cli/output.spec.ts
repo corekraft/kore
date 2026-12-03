@@ -1,7 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { print } from "./output.js";
 
-// Output is the console and stdout: the process boundary this unit writes to.
 function captureOutput() {
   return {
     log: vi.spyOn(console, "log").mockImplementation(() => undefined),

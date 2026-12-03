@@ -1,14 +1,7 @@
-// The ADR lookup behind the vision check: status and replacement by ADR number, matching tracked ADR files by number in either decision folder.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { ADR } from "./adr-pattern.js";
 import { frontmatter } from "./markdown.js";
 import type { AdrLookup } from "./vision-check.js";
 
-/**
- * A lookup from a four-digit ADR number to its frontmatter status, read from the tracked files. The vision check is synchronous,
- * so it matches the tracked files by number rather than awaiting the adr lookup; it reads no path that a folder name builds.
- */
 export function adrLookup(
   files: readonly string[],
   read: (path: string) => string | null,

@@ -6,8 +6,6 @@ import {
   fakeRepository,
 } from "./config-support.js";
 
-// Issue 1593: a value file its flag gates reaches Helm only while that flag is on.
-
 test("a value file its flag gates reaches Helm only while the flag is on, between the component's own and the environment's", () => {
   const gated = "infra/environments/common/values/policy-controller-qos.yaml";
   const component = fakeComponent({

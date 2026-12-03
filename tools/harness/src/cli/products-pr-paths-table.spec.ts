@@ -2,13 +2,8 @@ import { describe, expect, it } from "vitest";
 import { testHarness } from "../testing/index.js";
 import { run } from "./cli.js";
 
-// The command table's own cases for `products pr-paths` (#2286): the audit run through `run`, over a
-// fake gh and a fake context map, the way an operator reaches it. The products apply and check cases
-// live in products-commands.spec.ts.
-
 const REPO = "corekraft/kore";
 
-/** The context map's product table, with the markers, as the fake file system holds it. */
 const TABLE = [
   "<!-- products:begin -->",
   "",
@@ -20,7 +15,6 @@ const TABLE = [
   "<!-- products:end -->",
 ].join("\n");
 
-/** The context map front matter, which makes the map a platform charter the audit reads. */
 const MAP_FRONT_MATTER = [
   "---",
   "status: active",
@@ -31,7 +25,6 @@ const MAP_FRONT_MATTER = [
   "---",
 ].join("\n");
 
-/** A cross-domain table with one product, ship-an-app, that owns its contract paths. */
 const CROSS_TABLE = [
   "<!-- cross-domain:begin -->",
   "",

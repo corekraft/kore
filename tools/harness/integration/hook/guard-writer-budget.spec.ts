@@ -1,8 +1,3 @@
-// The writer token budget (idea 0088) as the host runs the guard: the real rules, the real budget,
-// the real transcript reader and the real overlay reader, over the in-memory file system and fake
-// runner the guard's hook tests use. The budget's own rules are proved in
-// src/hook/writer-budget.spec.ts; this file proves the guard hands them through to exit 2 in
-// enforce, and to a recorded warning with exit 0 in audit (the committed mode, AGENTS.md).
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import { INVENTORY_PATH } from "../../src/guardrail/index.js";
@@ -17,14 +12,11 @@ const HANDOFF_TOKENS = 80_000;
 const FLAG = "writer-token-budget";
 const OVERLAY = "/repo/infra/environments/local/environment.yaml";
 const TRANSCRIPT = "/t/s1.jsonl";
-/** The committed inventory with the budget's rule moved to enforce. */
 const ENFORCE = inventoryWith({ [FLAG]: "enforce" });
 
-/** One assistant turn whose usage counts `tokens` (input, output and cache creation). */
 const transcript = (tokens: number) =>
   `${JSON.stringify({ type: "assistant", message: { id: "m1", usage: { input_tokens: tokens } } })}\n`;
 
-/** The guard as a writer's host runs it, at a session with `tokens` counted and the local flag set. */
 async function guardWriter(
   command: string,
   tokens: number,

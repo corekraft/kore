@@ -1,4 +1,3 @@
-// ADR: 0164
 import { expect, test } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import { platformDomainOrigin, runTimeDomain } from "./run-time-domain.js";

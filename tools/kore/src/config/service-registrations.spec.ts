@@ -15,18 +15,15 @@ import {
 } from "./service-registrations.js";
 
 vi.mock("node:fs/promises");
-// featureEnabled is a helper of this domain, so it is mocked; the flag constant stays real.
 vi.mock("./features.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./features.js")>()),
   featureEnabled: vi.fn(),
 }));
-// The foreign-name loader and the platform plan are other domains' units, so they are mocked.
 vi.mock("./foreign-certificates.js", () => ({
   loadForeignCertificateNames: vi.fn(),
 }));
 vi.mock("./platform-domain.js", () => ({ platformPlan: vi.fn() }));
 
-/** The text of each registration file, keyed by its path under the repository root. */
 let files: Record<string, string> = {};
 
 function registration(name: string, kind = "Service"): string {
@@ -38,7 +35,6 @@ function registration(name: string, kind = "Service"): string {
   });
 }
 
-/** The file names directly inside a directory of the fake repository. */
 function entriesOf(directory: string): string[] {
   const prefix = `${directory}/`;
   return Object.keys(files)
@@ -118,7 +114,6 @@ test("with no registrations directory the derived list is empty, so the profile 
   expect(await loadServiceRegistrations("/repo", "local")).toEqual([]);
 });
 
-/** The per-environment spec file of a Service, as the environment overlay holds it (ADR 0166). */
 function record(name: string, spec: Record<string, unknown> = {}): string {
   return JSON.stringify({
     apiVersion: "platform.kore.dev/v1alpha1",

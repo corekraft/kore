@@ -1,5 +1,3 @@
-// command.ts declares types only, so there is no run-time behaviour to call. Its
-// contract is a compile-time one: `tsc` (npm run check) fails when these shapes drift.
 import { describe, expectTypeOf, it } from "vitest";
 import type {
   CliDeps,

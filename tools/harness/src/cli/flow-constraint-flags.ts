@@ -1,4 +1,3 @@
-// Each manifest flag and whether any environment overlay turns it on, for the flow limits (dark unproven flags). Read-only: the flag domain reads the manifest and the overlays, and this reader keeps only each flag's name and on state. The flow domain takes these as plain values (flow/flow-limits.ts).
 import {
   FlagError,
   environments,
@@ -9,7 +8,6 @@ import type { FlagFacts } from "../flow/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { root } from "./flag-command-helpers.js";
 
-/** The flags in the manifest, each on when some environment overlay turns it on; a refusal from the flag domain comes back as an error. */
 export async function flagStatesOf(
   context: CommandContext,
 ): Promise<FlagFacts[] | { error: string }> {

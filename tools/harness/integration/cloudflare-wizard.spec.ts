@@ -19,7 +19,6 @@ const DOCUMENTS = join("infra", "environments", "vps", "secrets");
 const EXTERNAL_DOCUMENT = "cloudflare-external-dns.enc.yaml";
 const ACME_DOCUMENT = "cloudflare-acme-dns01.enc.yaml";
 const CIPHERTEXT = "sops-ciphertext-for-tests\n";
-// Fake token values: the wizard must never print them, pass them in argv, or write them to disk.
 const EXTERNAL_TOKEN = "cf_external_dns_test_token";
 const ACME_TOKEN = "cf_acme_dns01_test_token";
 
@@ -34,24 +33,17 @@ afterEach(() => {
 interface Sandbox {
   bin: string;
   home: string;
-  /** Where the wizard runs: the repository root in a real run. */
   cwd: string;
-  /** One line per outside command the wizard ran: `name args`. */
   calls: string;
-  /** What sops received on stdin, one encryption after another. */
   sopsStdin: string;
 }
 
 interface SandboxOptions {
-  /** A repository root holds .sops.yaml and the vps secrets directory. */
   repo?: boolean;
-  /** The owner's age key for the vps environment is present. */
   ageKey?: boolean;
-  /** Documents already in the secrets directory, by file name. */
   existing?: Record<string, string>;
 }
 
-/** Shims for every outside tool: they log what they were given and touch nothing real. */
 function sandbox(options: SandboxOptions = {}): Sandbox {
   const { repo = true, ageKey = true, existing = {} } = options;
   const root = mkdtempSync(join(tmpdir(), "kore-cloudflare-wizard-"));
@@ -84,7 +76,6 @@ function sandbox(options: SandboxOptions = {}): Sandbox {
     );
     chmodSync(path, 0o755);
   };
-  // sops encrypts: it reads the plaintext on stdin and answers with ciphertext only.
   shim(
     "sops",
     `if [ "$1" = --encrypt ]; then cat >> "${sopsStdin}"; printf '${CIPHERTEXT.replace("\n", "\\n")}'; exit 0; fi; exit 1`,
@@ -113,7 +104,6 @@ function read(path: string): string {
   return existsSync(path) ? readFileSync(path, "utf8") : "";
 }
 
-/** Every regular file under a directory, by path. */
 function filesUnder(dir: string): string[] {
   const found: string[] = [];
   for (const name of readdirSync(dir)) {
@@ -127,22 +117,8 @@ function filesUnder(dir: string): string[] {
   return found.sort();
 }
 
-/**
- * Every answer a full run gives, in order: the ready check, the domain, the
- * registrar settings, the OpenTofu token, then each in-cluster token and its store.
- */
 function fullRun(): string[] {
-  return [
-    "", // ready to start
-    "y", // ready check
-    "y", // the domain is registered
-    "y", // registrar lock, auto-renew and two-factor are on
-    "y", // the OpenTofu token is made and kept
-    EXTERNAL_TOKEN,
-    "y", // encrypt the external-dns token
-    ACME_TOKEN,
-    "y", // encrypt the acme-dns01 token
-  ];
+  return ["", "y", "y", "y", "y", EXTERNAL_TOKEN, "y", ACME_TOKEN, "y"];
 }
 
 describe("cloudflare wizard dry run", () => {
@@ -155,7 +131,6 @@ describe("cloudflare wizard dry run", () => {
       expect(result.stdout).toContain(`Stage ${n}/6`);
     }
     expect(result.stdout).toContain("Setup complete");
-    // No outside tool ran, and no file was created or changed.
     expect(existsSync(box.calls)).toBe(false);
     expect(filesUnder(box.cwd)).toEqual(before);
   });

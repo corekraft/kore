@@ -46,7 +46,6 @@ const words = (tokens: readonly string[]) => ({
 const join = (root: string, path: string) =>
   path.startsWith("/") ? path : `${root}/${path}`;
 
-/** Fake relative: the rest of `to` past `from`, else `../outside`. */
 function relativeTo(from: string, to: string): string {
   if (to === from) {
     return "";
@@ -57,9 +56,6 @@ function relativeTo(from: string, to: string): string {
 const bash = (role: string, command: string) =>
   checkDeliveryBash(role, REPORTING_ROLES.includes(role), command, ROOT);
 
-/**
- * The harness commands the role's list names. Only a reporting role's shell reads that list, through the report hint.
- */
 const listed = (role: string, command: string): readonly string[] => {
   vi.mocked(unquotedReport).mockClear();
   bash(role, command);

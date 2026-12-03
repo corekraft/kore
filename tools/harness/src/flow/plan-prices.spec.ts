@@ -3,8 +3,6 @@ import type { LedgerEvent } from "../ledger/index.js";
 import { planWeightedTokens, type PlanTokenCounts } from "./plan-tokens.js";
 import { planPricesOf } from "./plan-prices.js";
 
-// Everything outside the unit is mocked: the plan weights are a fixed fake, so the table below
-// moves only with how planPricesOf reads them. The assumed main-session model is a constant.
 vi.mock("./plan-tokens.js", () => ({ planWeightedTokens: vi.fn() }));
 
 const WEIGHTS: Record<string, { low: number; high: number }> = {

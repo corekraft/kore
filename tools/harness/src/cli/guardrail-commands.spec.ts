@@ -1,5 +1,3 @@
-// The guardrail domain's command table: every ledger-backed command, plus the replay.
-
 import { describe, expect, it, vi } from "vitest";
 import { guardrailCliCommands } from "./guardrail-commands.js";
 import { guardrailLedgerCommands } from "./guardrail-request-commands.js";

@@ -14,7 +14,6 @@ import { openLedger } from "./ledger-commands.js";
 const FAILED = 1;
 const USAGE = 2;
 
-/** Prints an error as the command's message, plus a JSON object first under --json. */
 function fail({ json, deps }: CommandContext, message: string, code: number) {
   deps.stderr(
     `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,

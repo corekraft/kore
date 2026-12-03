@@ -11,9 +11,6 @@ import type { IssueInput } from "../plan/index.js";
 import { contextWith } from "./command-support.js";
 import { decideOne } from "./decision-answer-decide.js";
 
-// decideOne is the unit: the gh comment read, the brief parser, the two-way route and the decision are mocked,
-// so each test asserts what decideOne reads and hands them, and what it returns for each.
-
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 

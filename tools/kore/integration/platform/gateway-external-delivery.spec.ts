@@ -6,11 +6,6 @@ import { test } from "vitest";
 import { loadRepository, type Repository } from "../../src/config/index.js";
 import { composeChartDelivery } from "../../src/platform/index.js";
 
-// ADR: 0043 (the handover values)
-// ADR: 0160
-// Issue 1633: the Argo CD-delivered kore-platform-config takes the same external Gateway flag and node port as the Helm path.
-
-/** The releases the delivery hands over, each with a lock entry at its own digest. */
 const handedOver = [
   "opa-authorizer",
   "kore-postgresql-api",
@@ -33,7 +28,6 @@ const entries = Object.fromEntries(
   ]),
 );
 
-/** vps with the delivery on and the external Gateway set as given. */
 async function deliveredVps(externalGateway: boolean): Promise<Repository> {
   const base = await loadRepository("vps");
   return {
@@ -51,8 +45,6 @@ async function deliveredVps(externalGateway: boolean): Promise<Repository> {
   };
 }
 
-/** The composed delivery of a repository, with its lock file written to a temporary directory. */
-// The release automation identity a release lock declares (the vps environment takes only this signer, #1952).
 const releaseSigner =
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.26.0";
 
@@ -66,7 +58,6 @@ async function composed(repository: Repository) {
   return composeChartDelivery(repository, lockPath);
 }
 
-/** The value of a flag in the features object the delivery hands kore-platform-config last, or undefined when none is there. */
 function deliveredFlag(texts: readonly string[], flag: string): unknown {
   const parsed: unknown = JSON.parse(texts[texts.length - 1] ?? "null");
   if (

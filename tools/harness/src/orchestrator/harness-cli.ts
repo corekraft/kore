@@ -23,10 +23,6 @@ export class HarnessCliError extends Error {}
 
 const HARNESS = "skills/bin/harness.mjs";
 
-/**
- * What a HarnessCli ends its panes with: the session registry and hc's terminals that endOnHc reads and kills
- * through, the stderr a pane it leaves alone is reported on, and the clock settleEnded stamps closedAt with.
- */
 export interface PaneEnds {
   registry: SessionRegistry;
   terminals: Terminals;
@@ -34,7 +30,6 @@ export interface PaneEnds {
   clock: Clock;
 }
 
-/** The Harness port over the real tools: every call is one `harness` or `gh` command through the runner. */
 export class HarnessCli implements Harness {
   constructor(
     protected readonly runner: Runner,
@@ -72,12 +67,6 @@ export class HarnessCli implements Harness {
     return waited.outcome;
   }
 
-  /**
-   * Ends the pane through hc, once its wait has returned: kills its terminal when live, then removes it. When this
-   * process ended it (or it was already gone), its record is marked closed so a tick reads it as closed. A pane
-   * this process did not spawn is left alone and its record is not marked closed. No ledger event is written
-   * (endOnHc and settleEnded, #2787).
-   */
   async close(name: string): Promise<void> {
     const ended = await endOnHc(
       this.ends.terminals,
@@ -123,15 +112,10 @@ export class HarnessCli implements Harness {
       : { pr: newest.number, merged: newest.mergedAt !== null };
   }
 
-  /** `review run`: the Reviewer's verdict is posted for the PR's head, or this throws. */
   async review(pr: number): Promise<void> {
     await this.harness("review", "run", String(pr));
   }
 
-  /**
-   * `judge precheck --json`: read-only. It exits 1 on a report that is not ready,
-   * so the report is read whatever the code; no report means the precheck itself failed.
-   */
   async precheck(pr: number): Promise<PrecheckVerdict> {
     const done = await this.runner.run(
       "node",
@@ -156,7 +140,6 @@ export class HarnessCli implements Harness {
       : { sendBack: true, ...sendBack };
   }
 
-  /** `judge send-back`: comments the reason on the PR and records the event with its category and the PR head in its label. */
   async sendBack(
     pr: number,
     reason: string,
@@ -203,7 +186,6 @@ export class HarnessCli implements Harness {
     );
   }
 
-  /** `retro due --json`: read-only. */
   async retroDue(): Promise<RetroReport> {
     const read = this.json(await this.harness("retro", "due", "--json")) as {
       due: boolean;
@@ -219,7 +201,6 @@ export class HarnessCli implements Harness {
       : { due: false };
   }
 
-  /** `retro record`: the owning script writes the ledger event and the marker. */
   async retroRecord(
     reason: string,
   ): Promise<{ recordedAt: string; appended: boolean }> {
@@ -229,7 +210,6 @@ export class HarnessCli implements Harness {
     return { recordedAt: done.recordedAt, appended: done.appended };
   }
 
-  /** `session spawn --no-wait` for the retro pane, on the model it names. */
   async spawnRetro(pane: RetroPane): Promise<void> {
     await this.harness(
       "session",
@@ -249,7 +229,6 @@ export class HarnessCli implements Harness {
     );
   }
 
-  /** `session wait`, then the retro's proposals: the summary its report carried. */
   async collect(name: string): Promise<{ outcome: string; text: string }> {
     const waited = this.json(
       await this.harness("session", "wait", name, "--json"),

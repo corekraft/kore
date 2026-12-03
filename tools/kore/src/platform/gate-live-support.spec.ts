@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-3-convert-everything-else
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { admissionGate, type AdmissionGate } from "./admission-gate.js";
 import {

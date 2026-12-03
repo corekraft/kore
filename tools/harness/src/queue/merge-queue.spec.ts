@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readyOrder, type ReadyItem } from "./lanes-ready.js";
 import { planMergeQueue, type QueuedPr } from "./merge-queue.js";
 
-// The order is lanes-ready's rule, and its own spec pins it (ADR 0098): this spec gives it a fixed
-// answer, so it tests only what the planner does with that order.
 vi.mock("./lanes-ready.js", () => ({ readyOrder: vi.fn() }));
 
 const HEAD = "a".repeat(40);

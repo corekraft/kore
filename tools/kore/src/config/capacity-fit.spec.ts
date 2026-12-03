@@ -6,14 +6,12 @@ import {
 } from "./capacity-fit.js";
 import type { NodeBudget } from "./node-capacity.js";
 
-/** The platform's summed pod requests, with the inputs it could not read (none unless given). */
 const platform = (
   cpuMillis: number,
   memoryMiB = 0,
   missing: string[] = [],
 ): PlatformRequests => ({ requests: { cpuMillis, memoryMiB }, missing });
 
-/** A judged budget for one node unless nodes says more: 1000m and 4096Mi allocatable per node. */
 const judged = (
   cpuMillis: number,
   memoryMiB: number,

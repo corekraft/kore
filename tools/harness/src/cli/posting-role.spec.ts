@@ -1,6 +1,3 @@
-// The posting commands take no --role flag. The sender line is read from the spawn
-// environment, so no flag can name a role: the parser refuses an undeclared flag
-// (cli.spec.ts), and this pins that no posting command declares one.
 import { describe, expect, it } from "vitest";
 import type { Command } from "../runtime/index.js";
 import { decisionCommands } from "./decision-commands.js";

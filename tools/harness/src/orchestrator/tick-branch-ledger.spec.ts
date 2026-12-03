@@ -18,7 +18,6 @@ function event(over: Partial<LedgerEvent>): LedgerEvent {
 }
 
 function ledger(events: LedgerEvent[] = []) {
-  // Like the real ledger, a list filtered by idea returns only that idea's events.
   const list = vi.fn(async (query: { idea?: string }) => ({
     events: events.filter(
       (e) => query.idea === undefined || e.idea === query.idea,

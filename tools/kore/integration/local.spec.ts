@@ -1,8 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
-// Real units together, no cluster: the local lifecycle reads the committed
-// image lock and the real local overlay, and the stale-key guarantees run on
-// real files. The platform, app and image steps are injected fakes, so nothing
-// here runs a process. The unit specs in src/local cover each unit alone.
 import {
   copyFile,
   mkdir,

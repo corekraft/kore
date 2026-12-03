@@ -7,12 +7,9 @@ import { fileURLToPath } from "node:url";
 import { afterEach, it } from "vitest";
 import { cleanGitEnv } from "../src/testing/index.js";
 
-// The session brief as the host runs it: the built bundle as a real process.
-// Docs: infra/plans/4-knowledge.md#step-4-upward-context
 const here = dirname(fileURLToPath(import.meta.url));
 const bundle = resolve(here, "../../../skills/bin/harness.mjs");
 
-// A project directory in the environment would point the hook at another tree than the one under test.
 const { CLAUDE_PROJECT_DIR: _project, ...inherited } = cleanGitEnv();
 
 const temps: string[] = [];

@@ -1,8 +1,3 @@
-// The testing barrel: the one import path the specs and fixtures use for the test-only surface.
-// Every module it forwards from is mocked to hand back tagged strings, so the test proves the
-// barrel forwards each name from the module that exports it, and nothing else.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { expect, test, vi } from "vitest";
 
 const FORWARDS: Record<string, readonly string[]> = {
@@ -216,13 +211,11 @@ const FORWARDS: Record<string, readonly string[]> = {
   ],
 };
 
-/** An entry is a module export name, or `<export> as <barrel name>` when the barrel renames it. */
 const parse = (entry: string) => {
   const [source, alias = source] = entry.split(" as ");
   return { source, alias };
 };
 
-/** A module's stand-in: each name it exports is the string `<path>#<name>`. */
 const tagged = (path: string) =>
   Object.fromEntries(
     (FORWARDS[path] ?? []).map((entry) => {
@@ -231,7 +224,6 @@ const tagged = (path: string) =>
     }),
   );
 
-// One mock per forwarded module, registered before the barrel is imported below.
 for (const path of Object.keys(FORWARDS)) {
   vi.doMock(path, () => tagged(path));
 }

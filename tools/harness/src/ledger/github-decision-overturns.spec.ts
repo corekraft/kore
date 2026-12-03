@@ -7,7 +7,6 @@ import {
 } from "./github-decision-overturns.js";
 import type { Raw } from "./github-gh.js";
 
-// Factories, not automocks: an automock loads the real module, which the unit test is not meant to load.
 vi.mock("./github-gh.js", () => ({
   asRecord: (value: unknown) =>
     typeof value === "object" && value !== null ? value : {},
@@ -18,22 +17,17 @@ vi.mock("../sender/index.js", () => ({ readSender: vi.fn() }));
 const OWNER = "junners";
 const ISSUE = 2265;
 
-/** The default is taken on the decision's date; the owner's reopen or edit comes after it. */
 const DEFAULTED_AT = "2026-12-02T00:00:00Z";
 const BEFORE = "2026-12-01T12:00:00Z";
 const AFTER = "2026-12-03T10:00:00Z";
 const LATER = "2026-12-04T10:00:00Z";
-/** A second and ten seconds after a role's comment: the reopen `gh issue reopen --comment` makes lands a second after it. */
 const PLUS_ONE_SECOND = "2026-12-03T10:00:01Z";
 const PLUS_TEN_SECONDS = "2026-12-03T10:00:10Z";
 
-/** The comment `decision default` posts when it closes a decision: its sender line, then the Defaulted line. */
 const DEFAULT_BODY =
   "sender: the main session (decision default)\nDefaulted: option A, the recommendation on silence.";
-/** The comment an audit posts: the same command, but it closes nothing, so its line says Would default. */
 const AUDIT_BODY =
   "sender: the main session (decision default)\nWould default: option A. Audit only.";
-/** A role's comment: a sender line for another command, posted at the instant of an action it tags. */
 const ROLE_BODY = "sender: writer fix-2265 (review post)\nthe review";
 
 const SENDERS = new Map<string, Sender>([
@@ -51,22 +45,18 @@ const SENDERS = new Map<string, Sender>([
   ],
 ]);
 
-/** A comment on the decision's issue, as GitHub lists it. */
 function comment(body: string, at: string): Raw {
   return { id: 1, body, created_at: at, user: { login: OWNER } };
 }
 
-/** A reopen listed in the issue's timeline, by `actor`. */
 function reopen(actor: string, at: string): Raw {
   return { id: 9, event: "reopened", created_at: at, actor: { login: actor } };
 }
 
-/** A body edit, as GraphQL lists the issue's user content edits, by `editor`. */
 function edit(editor: string, at: string): Raw {
   return { editedAt: at, editor: { login: editor } };
 }
 
-/** Runs the reader over one decision's listings, as the caller reads them. */
 function overturnsOf(
   listings: Partial<DecisionRead>,
 ): ReturnType<typeof decisionOverturnEvents> {

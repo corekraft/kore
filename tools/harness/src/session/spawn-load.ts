@@ -1,13 +1,7 @@
 import type { CliDeps, LoadReader } from "../runtime/index.js";
 
-/** The environment variable that sets the host load ceiling for a new writer. Unset means no ceiling. */
 export const SPAWN_MAX_LOAD = "KORE_SPAWN_MAX_LOAD";
 
-/**
- * Why a new writer must not start under the load ceiling, or undefined when it
- * may. Unset (or empty) means no ceiling and the load is not read. A ceiling
- * whose load cannot be read is refused rather than treated as clear.
- */
 export function spawnLoadRefusal(
   deps: Pick<CliDeps, "env"> & { hostLoad?: LoadReader },
 ): string | undefined {

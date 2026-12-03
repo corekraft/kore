@@ -8,36 +8,28 @@ export type Protection = "data-export" | "rebuild" | "scheduled-backup";
 export type Schedule =
   { kind: "on-demand"; trigger: string } | { kind: "cron"; expression: string };
 
-/** How one kind of platform data is protected and what recovery must achieve. */
 export interface Objective {
   name: string;
   components: string[];
   data: string;
   environment: "local" | "managed" | "vps";
-  /** A managed or vps objective is `planned` until a live restore test proves it. */
   status?: "planned" | "active";
   protection: Protection;
   schedule: Schedule;
-  /** Longest tolerated data loss; null when nothing is recovered (rebuild). */
   rpoMinutes: number | null;
-  /** Longest tolerated time from decision to restore until service is back. */
   rtoMinutes: number;
   reason?: string;
-  /** Repository path of the opt-in live spec that proves the restore. */
   restoreTest?: string;
 }
 
 export interface RecoveryContext {
   components: string[];
   stateful: string[];
-  /** The environment being checked; its stateful components need its own objectives. */
   environment: string;
   exists: (path: string) => boolean;
 }
 
 const RECOVERY = "infra/catalog/recovery.yaml";
-// Declarations that create a volume or label a claim; policy rules that merely
-// name PersistentVolumeClaim as a matched kind do not hold state.
 const STATE_MARKER =
   /"?platform\.kore\.dev\/retention"?:|"?persistence"?:|"?persistentVolume"?:|"?persistentVolumeClaim"?:|"?volumeClaimTemplates"?:|kind: PersistentVolumeClaim/;
 
@@ -87,7 +79,6 @@ function declaredPaths(component: Component, repository: Repository): string[] {
   ].filter(Boolean);
 }
 
-/** Catalog components whose values or sources declare a volume or retention label. */
 export async function statefulComponents(
   root: string,
   repository: Repository,
@@ -161,7 +152,6 @@ function objectiveProblems(
   return problems;
 }
 
-/** What is wrong with the declared objectives; empty means every state is covered and tested. */
 export function recoveryProblems(
   objectives: Objective[],
   context: RecoveryContext,
@@ -190,7 +180,6 @@ export function recoveryProblems(
   return problems;
 }
 
-/** Loads the objectives and checks them against the catalog and files of a repository. */
 export async function checkRecovery(repository: Repository): Promise<{
   problems: string[];
   objectives: number;

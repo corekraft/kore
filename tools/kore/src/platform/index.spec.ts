@@ -1,7 +1,5 @@
 import { expect, test, vi } from "vitest";
 
-// The barrel only re-exports. Each module it names is an automock, so this spec
-// tests the barrel's own surface and nothing the modules do (ADR 0098).
 vi.mock("./bootstrap.js");
 vi.mock("./readiness-manifest.js");
 vi.mock("./lifecycle.js");

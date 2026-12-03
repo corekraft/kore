@@ -1,10 +1,3 @@
-// Delta: tells the agent what changed since its previous turn: new commits on
-// main, plan items ticked or added, locks taken or released, and journal
-// operations started, finished, or failed. Parallel Herdr sessions change all
-// of these between turns. The first prompt of a session only writes the
-// baseline snapshot; an unchanged repository prints nothing.
-// Plan: infra/plans/6-agent-primitives.md#step-3-what-changed-between-turns
-
 import { activePlans, listItems } from "../plan/index.js";
 
 const MAX_CHARS = 600;
@@ -27,18 +20,15 @@ interface Operation {
   error?: string;
 }
 
-/** The comparable state of the repository and platform files at one prompt. */
 export interface Snapshot {
   head: string;
   branch: string;
   main: string | null;
-  /** Ticked state per plan item: {planName: {itemTitle: checked}}. */
   plans: Record<string, Record<string, boolean>>;
   locks: string[];
   journal: Record<string, Operation>;
 }
 
-/** Everything delta reads and writes, so tests inject it instead of git and disk. */
 export interface DeltaDeps {
   head(): Promise<string>;
   branch(): Promise<string>;
@@ -54,7 +44,6 @@ export interface DeltaDeps {
   now(): number;
 }
 
-/** The latest operation in a journal; outcome is null when it was interrupted. */
 function lastOperation(entries: JournalEntry[]): Operation | null {
   const start = entries.findLast((entry) => entry.kind === "start");
   if (start === undefined) {
@@ -92,7 +81,6 @@ function planItems(
   return result;
 }
 
-/** The comparable state of the repository and platform files right now. */
 export async function snapshot(deps: DeltaDeps): Promise<Snapshot> {
   const journal: Record<string, Operation> = {};
   for (const [environment, entries] of Object.entries(
@@ -187,7 +175,6 @@ function journalLines(before: Snapshot, after: Snapshot): string[] {
     .map(([environment, operation]) => operationLine(environment, operation));
 }
 
-/** What differs between two snapshots, at most 600 characters; empty when nothing does. */
 export function describeChanges(
   before: Snapshot,
   after: Snapshot,
@@ -209,7 +196,6 @@ export function describeChanges(
   return text.length <= MAX_CHARS ? text : `${text.slice(0, MAX_CHARS - 3)}...`;
 }
 
-/** Delete other sessions' snapshots older than two weeks; errors are ignored. */
 async function prune(currentId: string, deps: DeltaDeps): Promise<void> {
   try {
     const cutoff = deps.now() - SNAPSHOT_MAX_AGE_MS;
@@ -219,19 +205,11 @@ async function prune(currentId: string, deps: DeltaDeps): Promise<void> {
       }
       try {
         await deps.removeSnapshot(id);
-      } catch {
-        // Pruning is housekeeping; a stuck file must not break the turn.
-      }
+      } catch {}
     }
-  } catch {
-    // Same: an unreadable directory is not worth a failed prompt.
-  }
+  } catch {}
 }
 
-/**
- * Stores this turn's snapshot and returns what changed since the session's
- * last one. Fails open: any error yields no context.
- */
 export async function update(
   sessionId: string,
   deps: DeltaDeps,

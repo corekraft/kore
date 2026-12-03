@@ -1,12 +1,7 @@
-// The GitHub side of `products apply` (ADR 0193, #2283). Every gh call goes through
-// the injected runner: two reads (the labels, the open issues), then the writes a
-// plan names, creates first. A rerun over a labelled repository makes no write.
-
 import type { Runner, RunResult } from "../runtime/index.js";
 import { ProductsError } from "./error.js";
 import type { LabelPlan, OpenIssue } from "./plan.js";
 
-/** The most one gh list returns here; a list at this size may be cut short, so it is refused. */
 export const LIST_LIMIT = 1000;
 
 const RERUN =
@@ -19,10 +14,8 @@ export interface ProductRepoState {
   issues: OpenIssue[];
 }
 
-/** The command a refusal from these reads tells the user to rerun; `products check` names its own. */
 const APPLY = "products apply";
 
-/** The `name` of each object in a gh JSON array, or a refusal naming what was being read. */
 function namesOf(stdout: string, what: string, command = APPLY): string[] {
   const parsed = parseArray(stdout, what, command);
   return parsed.map((item) => {
@@ -40,9 +33,7 @@ function parseArray(stdout: string, what: string, command = APPLY): unknown[] {
     if (Array.isArray(value)) {
       return value;
     }
-  } catch {
-    // Reported below, with the same message as a value that is not an array.
-  }
+  } catch {}
   throw unreadable(what, command);
 }
 
@@ -52,7 +43,6 @@ function unreadable(what: string, command = APPLY): ProductsError {
   );
 }
 
-/** Runs one gh call in the checkout; a non-zero exit becomes an error naming the command and the rerun. */
 async function gh(
   runner: Runner,
   root: string,
@@ -67,7 +57,6 @@ async function gh(
   return result;
 }
 
-/** Reads the repository's label names and its open issues with their labels; the only reads the planner needs. */
 export async function readProductState(
   runner: Runner,
   root: string,
@@ -95,10 +84,6 @@ export async function readProductState(
   };
 }
 
-/**
- * Reads the repository's open issues with their label names, in one read. `command` is the
- * command a refusal tells the user to rerun, so each command's messages name themselves.
- */
 export async function readOpenIssues(
   runner: Runner,
   root: string,
@@ -143,10 +128,6 @@ function issueOf(item: unknown, command: string): OpenIssue {
   };
 }
 
-/**
- * Applies a plan: each missing label is created, then each issue gets its adds and
- * removes. Stops at the first gh failure, so a rerun picks up where it stopped.
- */
 export async function applyLabelPlan(
   runner: Runner,
   root: string,

@@ -7,31 +7,11 @@ import { managedNamespaces } from "./gated-release.js";
 import type { Runner } from "../runtime/index.js";
 import { enrollmentLabel } from "./image-inventory.js";
 
-/**
- * Policy Controller enrollment of the catalog-managed platform namespaces
- * (plan Step 7, ADR 0056). Enrollment follows the environment's inventory mode:
- * `enforce` labels every platform namespace except the declared exemptions,
- * `audit` labels none. Helm still creates the namespaces; kore owns only the
- * inclusion label, as server-side-apply field manager `kore-enrollment`, so no
- * other tool contests it and dropping the field releases it.
- */
 export const enrollmentFieldManager = "kore-enrollment";
 
-/**
- * Mesh enrollment of the namespaces whose catalog component sets
- * `meshEnrolled`: the ambient dataplane label, owned as `kore-mesh-enrollment`
- * so it never contests the inclusion label above. It applies in every
- * inventory mode and releases when the component is gated off again.
- */
 export const meshFieldManager = "kore-mesh-enrollment";
 const ambientLabel = "istio.io/dataplane-mode";
 
-/**
- * The label the shared Gateway's listeners select on (ADR 0134), on the
- * namespaces of the components that attach a route to it, owned as
- * `kore-shared-gateway-enrollment`. It applies only while
- * platform-shared-gateway is on and releases when the flag goes off.
- */
 export const sharedGatewayFieldManager = "kore-shared-gateway-enrollment";
 
 function sharedGatewayOn(repository: Repository): boolean {
@@ -48,7 +28,6 @@ interface NamespaceList {
   }[];
 }
 
-/** One label and the server-side-apply manager that owns it. */
 interface LabelOwner {
   label: string;
   value: string;
@@ -99,12 +78,6 @@ async function apply(
   );
 }
 
-/**
- * Brings the label in line with the catalog and the exemptions. Run after every
- * platform phase, so Policy Controller and the image policies are ready and its
- * own release was never verified by itself, and before the inventory reads the
- * result. Idempotent: it only applies what differs.
- */
 export async function enrollPlatformNamespaces(
   repository: Repository,
   runner: Runner,
@@ -147,7 +120,6 @@ export async function enrollPlatformNamespaces(
       await apply(repository, runner, namespace, true);
     }
   }
-  // Only a label this manager applied is released; another owner's is never touched.
   const wanted = new Set(desired);
   for (const [namespace, metadata] of existing) {
     if (
@@ -173,12 +145,6 @@ export async function enrollPlatformNamespaces(
   });
 }
 
-/**
- * Whether the component attaches a route to the shared Gateway right now:
- * platform-shared-gateway is on, and so is the component's own route flag
- * (`sharedGatewayRouteFlag`) when it has one, so the flag off changes no
- * namespace.
- */
 function attachesSharedGatewayRoute(
   repository: Repository,
   { sharedGatewayRoutes, sharedGatewayRouteFlag }: Component,
@@ -191,23 +157,12 @@ function attachesSharedGatewayRoute(
   );
 }
 
-/** The namespaces of the enabled components that attach a route to the shared Gateway. */
 function sharedGatewayNamespaces(repository: Repository): string[] {
   return enabledComponents(repository)
     .filter((component) => attachesSharedGatewayRoute(repository, component))
     .map(({ namespace }) => namespace);
 }
 
-/**
- * Labels the namespace of one component that attaches a route to the shared
- * Gateway, before its release is applied and waited on. A route waits for
- * admission inside its own readiness check (`httproute/otlp`), long before the
- * end-of-run enrollment above, so without this the wait times out with
- * NoMatchingParent (#1388). Server-side apply creates the namespace when the
- * chart has not yet (Helm's `--create-namespace` accepts an existing one) and
- * is a no-op when the label is already there. A component that attaches no
- * route, or whose flags are off, changes nothing.
- */
 export async function enrollSharedGatewayRoute(
   repository: Repository,
   runner: Runner,
@@ -229,10 +184,6 @@ type Existing = Map<
   { labels?: Record<string, string>; managedFields?: { manager?: string }[] }
 >;
 
-/**
- * Keeps one label on exactly the namespaces wanted, under its own manager. A
- * label only this manager applied is released; another owner's is never touched.
- */
 async function enrollOwned(
   runner: Runner,
   repository: Repository,

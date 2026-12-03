@@ -7,16 +7,6 @@ import type { Ledger } from "./ledger.js";
 import { readPollCursor, writePollCursor } from "./poll-cursor.js";
 import { acquire } from "./poll-lock.js";
 
-/**
- * The outcome signals agents do not write: how GitHub's own workflow runs
- * concluded (first attempts of runs GitHub started), which commits landed on
- * main as reverts, when the owner login acted, and the owner's replies to
- * advisor decisions. Only numbers, conclusions and times are kept: never a
- * title, body, message or login. `owner.action` trusts the login, which agents
- * share until #336.
- */
-
-/** What a signals poll needs. `budget`, when given, bounds its `gh` calls (#2517). */
 interface SignalsDeps {
   ledger: Ledger;
   runner: Runner;
@@ -28,24 +18,6 @@ interface SignalsDeps {
   budget?: PollBudget;
 }
 
-/**
- * Appends ci.main, ci.nightly, main.revert, owner.action, advisor.overturned,
- * decision.overturned and evidence.verdict events that the ledger does not hold. Ids come from GitHub's own run, commit,
- * comment, event and review ids, so re-polling appends nothing. `since` bounds
- * what is fetched, but never later than a day before the latest recorded
- * signal. A run or commit listing that cannot reach back that far fails the
- * poll instead of recording part of it; an owner-action listing records what it
- * read and its warning is returned with the result. `owner` is the one login
- * whose actions are kept.
- *
- * Under a request budget (#2517) the runs, commits and owner actions spend its
- * windowed share and the decided issues its overturns share. A window longer
- * than two days is read a day at a time, oldest first, and the decided issues
- * one lap at a time; each keeps where it stopped in the poll cursor, written
- * only after what it read is recorded, so the next poll goes on from there.
- * The owner's actions keep their own start there when the share ran out before
- * them, since the runs recorded meanwhile move the window start on.
- */
 export async function pollSignals(
   deps: SignalsDeps,
 ): Promise<GithubPollResult> {
@@ -64,10 +36,6 @@ export async function pollSignals(
   }
 }
 
-/**
- * The decisions the overturns pass reads: each decision.made, and each decision.defaulted a default
- * recorded when it closed its decision. An audit's would-default closed nothing, so it is left out.
- */
 async function decidedEvents(ledger: Ledger) {
   const made = await ledger.list({ kind: "decision.made" });
   const defaulted = await ledger.list({ kind: "decision.defaulted" });
@@ -79,7 +47,6 @@ async function decidedEvents(ledger: Ledger) {
 
 async function poll(deps: SignalsDeps): Promise<GithubPollResult> {
   const { events: known } = await deps.ledger.list({ source: "github" });
-  // The decisions name the issues to read: a decision may be older than the window.
   const decided = await decidedEvents(deps.ledger);
   const cursor = await readPollCursor(deps.fs, deps.ledger.path);
   const have = new Set(known.map((e) => e.id));
@@ -111,7 +78,6 @@ async function poll(deps: SignalsDeps): Promise<GithubPollResult> {
   if (typeof overturns === "string") {
     return { ok: false, message: overturns };
   }
-  // Two days of a catch-up share the instant between them, so a run there is listed twice.
   const listed = new Map(
     [...windowed.events, ...overturns.events].map((e) => [e.id, e]),
   );

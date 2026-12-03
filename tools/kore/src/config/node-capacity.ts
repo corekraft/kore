@@ -1,28 +1,18 @@
-// ADR: 0152
 import { kubeletSettingErrors } from "./kubelet-settings.js";
 import type { Environment } from "./types.js";
 
-/** One node unless an overlay declares more (ADR 0152). */
 export const DEFAULT_NODE_COUNT = 1;
 
-/** The share of the budget app quotas may commit (owner decision on #1480). */
 export const DEFAULT_COMMITTED_FRACTION = 0.8;
 
-/** The node count the environment runs; unset reads as one. */
 export function nodeCount(environment: Environment): number {
   return environment.nodeCount ?? DEFAULT_NODE_COUNT;
 }
 
-/** The share of the budget app quotas may commit; unset reads as 0.8. */
 export function committedFraction(environment: Environment): number {
   return environment.committedFraction ?? DEFAULT_COMMITTED_FRACTION;
 }
 
-/**
- * The one-node budget. Judged only when every kubelet reserve and the disk
- * reserve are declared; otherwise it names the fields to fill, and no capacity
- * verdict is made on it.
- */
 export type NodeBudget =
   | {
       judged: true;
@@ -33,20 +23,17 @@ export type NodeBudget =
 
 type Kind = "cpu" | "memory" | "disk";
 
-/** A reserve as written in the overlay: its field path, its text, and its kind. */
 interface Field {
   path: string;
   text: string | undefined;
   kind: Kind;
 }
 
-/** A reserve read to a number in its own unit, or undefined when absent or unreadable. */
 interface Reading {
   path: string;
   value: number | undefined;
 }
 
-/** The six reserves the budget reads, by name. */
 interface ReserveFields {
   kubeCpu: Field;
   kubeMemory: Field;
@@ -72,7 +59,6 @@ const diskUnits = new Map<string, number>([
   ["Ti", 1024],
 ]);
 
-/** A CPU quantity in millicores: `500m` is 500, `1` and `0.5` are 1000 and 500. */
 export function cpuMillis(text: string): number | undefined {
   const match = cpuQuantity.exec(text);
   if (!match) {
@@ -82,14 +68,12 @@ export function cpuMillis(text: string): number | undefined {
   return Math.round(match[2] ? cores : cores * 1000);
 }
 
-/** A memory quantity in mebibytes, such as `512Mi` or `1Gi`. */
 export function memoryMiB(text: string): number | undefined {
   const match = memoryQuantity.exec(text);
   const unit = match ? memoryUnits.get(match[2] ?? "") : undefined;
   return match && unit !== undefined ? Number(match[1]) * unit : undefined;
 }
 
-/** A disk size in gibibytes, read the way `cluster.diskSize` already is: `300g`. */
 function diskGiB(text: string): number | undefined {
   const match = diskQuantity.exec(text);
   const unit = match ? diskUnits.get(match[2] ?? "") : undefined;
@@ -108,7 +92,6 @@ const examples: Record<Kind, string> = {
   disk: "a size in GiB such as 20g or 20Gi",
 };
 
-/** Every reserve the budget reads, named by what it reserves. */
 function reserveFields(
   cluster: NonNullable<Environment["cluster"]>,
 ): ReserveFields {
@@ -147,7 +130,6 @@ function reserveFields(
   };
 }
 
-/** The reserves as a typed list, in the order the schema lists them. */
 function allReserves(fields: ReserveFields): Field[] {
   return [
     fields.kubeCpu,
@@ -165,16 +147,10 @@ function readField(field: Field): Reading {
   return { path: field.path, value };
 }
 
-/** What is left of `total` once every declared reserve is taken away. */
 function remaining(total: number, reserves: Reading[]): number {
   return reserves.reduce((left, reserve) => left - (reserve.value ?? 0), total);
 }
 
-/**
- * The budget one node offers, from the declared compute less the kubelet
- * reserves, the eviction floor and the disk reserve. A reserve that is absent
- * or unreadable is named in `missing` and the budget is not judged.
- */
 export function nodeBudget(environment: Environment): NodeBudget {
   const cluster = environment.cluster;
   if (cluster === undefined) {
@@ -283,10 +259,8 @@ function allocatableErrors(environment: Environment): string[] {
   return errors;
 }
 
-/** The kubelet's own memory.available floor; an overlay's floor must sit above it (ADR 0152). */
 const KUBELET_DEFAULT_MEMORY_FLOOR_MIB = 100;
 
-/** The memory eviction floor replaces kubelet's default, so it must sit above that default. */
 function evictionFloorErrors(environment: Environment): string[] {
   const memory = environment.cluster?.kubelet?.evictionHard?.memory;
   const floor = memory === undefined ? undefined : memoryMiB(memory);
@@ -297,11 +271,6 @@ function evictionFloorErrors(environment: Environment): string[] {
     : [];
 }
 
-/**
- * Errors of the node count, the committed fraction and the kubelet and disk
- * reserves, each naming its field and how to fix it. An overlay that declares
- * none of them reports nothing, so every existing overlay still validates.
- */
 export function nodeCapacityErrors(environment: Environment): string[] {
   return [
     ...countErrors(environment),

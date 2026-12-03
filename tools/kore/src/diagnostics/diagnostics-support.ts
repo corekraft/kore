@@ -1,5 +1,3 @@
-// Fakes shared by the diagnostics domain's unit specs. A support file is not a
-// unit, so it needs no spec of its own (ADR 0098).
 import { readdir, readFile } from "node:fs/promises";
 import type { Dirent } from "node:fs";
 import { vi } from "vitest";
@@ -8,7 +6,6 @@ import type { Runner } from "../runtime/index.js";
 
 export type Run = Runner["run"];
 
-/** The check names a managed environment's doctor reports, in order, while every probe passes. */
 export const managedCheckNames = [
   "tool:node",
   "tool:npm",
@@ -28,7 +25,6 @@ export function errno(code: string): NodeJS.ErrnoException {
   return Object.assign(new Error(code), { code });
 }
 
-/** A typed runner whose stdout depends on the command; `reply` may throw to fail it. */
 export function fakeRunner(
   reply: (command: string, args: readonly string[]) => string = () => "",
 ) {
@@ -40,11 +36,6 @@ export function fakeRunner(
   return { runner: { run } as Runner, run };
 }
 
-/**
- * A repository with the fields the diagnostics domain reads. Overrides replace
- * the environment's fields, and `tools` is the pinned version map. The one cast
- * stands in for the rest of the overlay, which these units never read.
- */
 export function fakeRepository(
   environment: Record<string, unknown> = {},
   tools: Record<string, string> = {},
@@ -62,11 +53,6 @@ export function fakeRepository(
   } as unknown as Repository;
 }
 
-/**
- * Serves `readFile` and `readdir` from a map of absolute paths to contents, as
- * a directory tree. A path under no file is missing: ENOENT, as on disk. The
- * domain only ever passes string paths, so each is read as one.
- */
 export function fakeFileTree(files: Record<string, string>): void {
   vi.mocked(readFile).mockImplementation(async (path) => {
     const text = files[path as string];
@@ -83,7 +69,6 @@ export function fakeFileTree(files: Record<string, string>): void {
   );
 }
 
-/** The direct children of `directory`, each a file or a directory, as Dirent. */
 function entriesIn(files: Record<string, string>, directory: string): Dirent[] {
   const children = new Map<string, boolean>();
   for (const path of Object.keys(files)) {

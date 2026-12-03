@@ -1,7 +1,3 @@
-// What counts as a person's approval, and what a refusal leaves behind.
-// Every port, the inventory parser and the text edits are mocks.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalLine, type IssueComment } from "./activate.js";
 import {

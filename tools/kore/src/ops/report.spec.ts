@@ -8,9 +8,6 @@ import { fakeRepository, fakeRunner } from "./ops-support.js";
 import { opsReport } from "./report.js";
 import { previousRelease, snapshotAt, upgradeCheck } from "./upgrade.js";
 
-// Every ops unit the report dispatches to is mocked, so each test shows the
-// verdict and the routing of one action and nothing else.
-
 vi.mock("./crd-compat.js");
 vi.mock("./crd-render.js");
 vi.mock("./inventory.js");

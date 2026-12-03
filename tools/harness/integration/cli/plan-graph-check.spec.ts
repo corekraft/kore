@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import { testHarness, type FakeResponse } from "../../src/testing/index.js";
 
-// `plan graph-check` with the real graph reader, the real rules, decide's real brief parser and the
-// real draft reader, over a fake gh that answers each GET. Nothing here reaches GitHub.
 const REPO = "repos/corekraft/kore";
 
 const issue = (
@@ -21,10 +19,6 @@ const issue = (
 const pathOf = (args: readonly string[]) =>
   (args.at(-1) ?? "").split("?")[0] ?? "";
 
-/**
- * One fake gh answer per endpoint, then the repository lookup, then empty lists for any sub-issues or
- * blocked-by link not named, then a 404 for any other issue, as gh answers it.
- */
 function ghAnswers(endpoints: Record<string, unknown>): FakeResponse[] {
   const named = Object.entries(endpoints).map(
     ([path, value]): FakeResponse => ({
@@ -59,7 +53,6 @@ const blockedBy = (number: number, ...by: number[]) => ({
   })),
 });
 
-/** Feature 10 with sub-issues 11 then 12, where 12 is blocked by 11: a clean chain of depth 2. */
 function cleanFeature(): Record<string, unknown> {
   return {
     [`${REPO}/issues/10`]: issue(10, { labels: ["shape:contract"] }),

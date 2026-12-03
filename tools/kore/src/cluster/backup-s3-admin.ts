@@ -1,7 +1,3 @@
-// ADR: 0155
-// The controller's list and remove over the same SigV4 signing as the job's store.
-// The read and delete credentials are held only on the controller; the box never
-// gets this module's credentials.
 import {
   amzDate,
   authorization as signedAuthorization,
@@ -9,11 +5,8 @@ import {
 import type { S3Credentials, S3Target } from "./backup-s3.js";
 import { sha256 } from "./export-manifest.js";
 
-/** What the controller prune reads and removes in the target. */
 export interface ObjectAdmin {
-  /** Every key under the prefix, across pages, as the target lists them. */
   list: (prefix: string) => Promise<string[]>;
-  /** Removes one object. An object already absent is not an error, so a rerun finishes. */
   remove: (key: string) => Promise<void>;
 }
 
@@ -25,12 +18,10 @@ type Call = (
 
 const TIMEOUT_MS = 15 * 60 * 1000;
 const DETAIL_CHARS = 300;
-/** The elements a ListObjectsV2 page carries: each object's key, and the next page's token. */
 const KEY_ELEMENT = /<Key>([^<]*)<\/Key>/g;
 const NEXT_TOKEN_ELEMENT =
   /<NextContinuationToken>([^<]*)<\/NextContinuationToken>/;
 
-/** RFC 3986 unreserved characters only, as SigV4 requires. */
 function encodeRfc3986(value: string): string {
   return encodeURIComponent(value).replace(
     /[!'()*]/g,
@@ -38,7 +29,6 @@ function encodeRfc3986(value: string): string {
   );
 }
 
-/** A canonical query: sorted by name, each name and value encoded. */
 function canonicalQuery(
   parameters: readonly (readonly [string, string])[],
 ): string {
@@ -57,30 +47,25 @@ function unescapeXml(text: string): string {
     .replace(/&amp;/g, "&");
 }
 
-/** The object keys a ListObjectsV2 page names, in the order the target lists them. */
 function keysIn(body: string): string[] {
   return [...body.matchAll(KEY_ELEMENT)].map(([, key]) =>
     unescapeXml(key ?? ""),
   );
 }
 
-/** The token that names the next page, or undefined when the page names none. */
 function nextTokenIn(body: string): string | undefined {
   const match = NEXT_TOKEN_ELEMENT.exec(body);
   return match === null ? undefined : unescapeXml(match[1] ?? "");
 }
 
-/** What the operator checks when a listing is refused or cut short: the read credential's right to list, and the endpoint. */
 function listingFix(bucket: string, prefix: string): string {
   return `check that the read credential may list ${bucket}/${prefix} and the endpoint is right`;
 }
 
-/** The environment prefix a backup key sits under: its first path segment, with the slash. */
 function environmentPrefix(key: string): string {
   return key.slice(0, key.indexOf("/") + 1);
 }
 
-/** What the operator checks when a removal is refused: the delete credential's right to delete, and the endpoint. */
 function deleteFix(bucket: string, prefix: string): string {
   return `check that the delete credential may delete objects under ${bucket}/${prefix} and the endpoint is right`;
 }
@@ -98,7 +83,6 @@ async function failure(
   );
 }
 
-/** Sends one request, signed with the credential, to the endpoint's host and path. */
 function signedCall(
   connection: {
     endpoint: URL;
@@ -143,7 +127,6 @@ function signedCall(
   };
 }
 
-/** One ListObjectsV2 page: its keys and the token of the next page, if any. */
 async function listPage(
   call: Call,
   bucketPrefix: string,
@@ -185,11 +168,6 @@ async function listPage(
   return { keys, next };
 }
 
-/**
- * The controller's S3 admin over fetch, with no SDK. Requests are signed with the
- * credential given, and a failure names the operation, the status and the target's
- * own reply, never a credential.
- */
 export function s3ObjectAdmin(options: {
   target: S3Target;
   credentials: S3Credentials;

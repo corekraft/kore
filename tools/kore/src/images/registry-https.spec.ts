@@ -1,4 +1,3 @@
-// ADR: 0058
 import type { ClientRequest, IncomingMessage } from "node:http";
 import { request } from "node:https";
 import { expect, test, vi } from "vitest";
@@ -14,7 +13,6 @@ interface FakeRequest {
   listener(event: string): (...args: unknown[]) => void;
 }
 
-/** A request whose listeners the test fires by hand. */
 function fakeRequest(): FakeRequest {
   const listeners = new Map<string, (...args: unknown[]) => void>();
   const req: FakeRequest = {
@@ -29,7 +27,6 @@ function fakeRequest(): FakeRequest {
   return req;
 }
 
-/** Starts a HEAD with `req` as the request node returns, and returns the response callback. */
 function start(req: FakeRequest) {
   vi.mocked(request).mockReturnValue(asFake<ClientRequest>(req));
   const promise = registryHead(
@@ -43,7 +40,6 @@ function start(req: FakeRequest) {
   return { promise, onResponse };
 }
 
-/** A response with the given status and headers, which records that it was drained. */
 function response(
   statusCode: number | undefined,
   headers: Record<string, string | string[] | undefined>,

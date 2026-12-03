@@ -1,5 +1,3 @@
-// Where the hook socket lives and whether the client may trust it (#2354): a directory only this user can open,
-// and a socket this user owns. The file system is a fake (ADR 0098).
 import { describe, expect, it, vi } from "vitest";
 import {
   socketDirFor,
@@ -26,7 +24,6 @@ function entry(
   };
 }
 
-/** A fake file system: each path's lstat entry, or undefined when the path is absent. */
 function fsWith(
   entries: Record<string, TrustEntry | undefined>,
   overrides: Partial<TrustFs> = {},

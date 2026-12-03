@@ -4,7 +4,6 @@ import { stdinOf, STDIN } from "./report-input.js";
 
 const USAGE = "session report --outcome done|blocked";
 
-/** Deps whose stdin holds this text; the stdin read is counted so a test can see whether it happened. */
 function depsWith(text: string) {
   const stdin = vi.fn(() => Promise.resolve(text));
   return { deps: { stdin } as unknown as CliDeps, stdin };

@@ -1,9 +1,6 @@
-// Fixtures shared by the readiness manifest unit spec. A support file is not a
-// unit, so it needs no spec of its own (ADR 0098).
 import type { Repository } from "../config/index.js";
 import type { ComponentStatus } from "./status.js";
 
-/** A repository whose readiness manifest has the given requirements. */
 export function repositoryWith(
   requirements: {
     name: string;
@@ -25,7 +22,6 @@ export const row = (
   detail = "ok",
 ) => ({ name, namespace: "kore-system", status, detail }) as ComponentStatus;
 
-/** Two requirements: the gateway, then the policy with its gate and registry trust. */
 export const manifest = repositoryWith([
   {
     name: "gateway-ready",

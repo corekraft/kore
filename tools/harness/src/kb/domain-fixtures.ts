@@ -1,4 +1,3 @@
-// Fixtures shared by the domain document unit specs: the two document paths, a fake tree, and a built capability record. A support file is not a unit, so it needs no spec of its own (ADR 0098).
 import type { Capability } from "./domain-capabilities.js";
 import type { TreeDeps } from "./index.js";
 
@@ -13,7 +12,6 @@ export function tree(docs: Record<string, string>): TreeDeps {
   };
 }
 
-/** A built capability record for a file and domain, as readCapability returns it. */
 export function capabilityRecord(
   file: string,
   domain: string,

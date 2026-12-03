@@ -4,7 +4,6 @@ import { loadRepository, validateRepository } from "../../src/config/index.js";
 import { enabledComponents } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-/** The local repository without the catalog's own gated components. */
 async function ungatedRepository(): Promise<Repository> {
   const base = await loadRepository("local");
   return {
@@ -20,7 +19,6 @@ async function ungatedRepository(): Promise<Repository> {
   };
 }
 
-/** Gates a leaf component: nothing in the catalog depends on it. */
 async function gatedRepository(
   features: Record<string, boolean> | undefined,
   flag = "autoscaling-defaults",

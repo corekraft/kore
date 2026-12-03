@@ -1,5 +1,3 @@
-// ADR: 0164
-// ADR: 0163
 import { beforeEach, expect, test, vi } from "vitest";
 import { isLocalProvider } from "../config/index.js";
 import { activeTokenConsumers } from "../security/index.js";

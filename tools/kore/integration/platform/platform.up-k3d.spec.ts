@@ -5,20 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, vi } from "vitest";
 
-// ADR: 0104
-// Stubs (ADR 0104) the platform's own modules that talk to the cluster:
-// ./enrollment.js (namespace labels; covered in enrollment.spec.ts),
-// ./admission-gate.js (gate open and close; covered in
-// platform.admission-gate.spec.ts) and ./status.js (prerequisite rows from
-// readyRows). It also stubs the images barrel's signing-key publish, covered in
-// platform.signing-key.spec.ts.
 vi.mock("../../src/platform/enrollment.js", () => ({
   enrollPlatformNamespaces: async () => undefined,
   enrollSharedGatewayRoute: async () => undefined,
 }));
-// ./handover.js stubs only the Argo CD delivery wait, which polls the cluster
-// for Applications; local turns platform-argocd-delivery on, and the wait is
-// covered in handover.spec.ts. Helm's own reconcile of each release stays real.
 vi.mock("../../src/platform/handover.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/platform/handover.js")>()),
   awaitArgocdDelivery: async () => undefined,
@@ -37,7 +27,6 @@ vi.mock("../../src/platform/admission-gate.js", async (importOriginal) => ({
 }));
 vi.mock("../../src/platform/status.js", () => ({
   imageInventoryStatusName: "image-inventory",
-  // Read lazily: the testing barrel loads this module, so it cannot be read while the factory runs.
   platformStatus: async (
     repository: Parameters<
       typeof import("../../src/testing/index.js").readyRows
@@ -68,7 +57,6 @@ const healthyGateway = JSON.stringify({
     ],
   },
 });
-// What the load balancer fronts: a NodePort Service, never a LoadBalancer address.
 const nodePortService = JSON.stringify({
   items: [
     {
@@ -90,7 +78,6 @@ const runningCluster = JSON.stringify([
   },
 ]);
 
-/** A fresh profile: no Gateway class to read and no Gateway or old proxy left to wait for. */
 function freshGatewayRead(args: readonly string[]): boolean {
   return (
     args.includes("jsonpath={.spec.gatewayClassName}") ||

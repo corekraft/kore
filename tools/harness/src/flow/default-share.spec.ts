@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { weekOf } from "./ladder-climbs.js";
 import { defaultShare, type DefaultShareInput } from "./default-share.js";
 
-// The week of each day the cases use, as weekOf answers it: Mondays, in UTC.
 vi.mock("./ladder-climbs.js", () => ({ weekOf: vi.fn() }));
 
 const WEEK_OF_DAY: Record<string, string> = {

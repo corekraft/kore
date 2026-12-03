@@ -1,8 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { contextInputs, sourceTagOf } from "./local-image-context.js";
 
-// Docs: AGENTS.md "Deploy what was verified." (a stale tag must never be reused)
-
 type Node =
   | { kind: "file"; content: string; mode: number }
   | { kind: "link"; target: string; mode: number };
@@ -73,7 +71,6 @@ function link(target: string): void {
   disk.nodes.set(`${root}/link`, { kind: "link", target, mode: 0o777 });
 }
 
-/** A context directory; its `.dockerignore` is the second argument. */
 function context(
   files: Record<string, string>,
   dockerignore = "node_modules\n.git\n",
@@ -165,7 +162,6 @@ test("a .dockerignore pattern with a wildcard, and a negation, decide what count
   put("keep.log", "2");
   expect(await hash()).not.toBe(before);
   const afterKeep = await hash();
-  // `*` does not cross a slash, so a nested .log is not matched by `*.log`.
   put("docs/b.log", "2");
   expect(await hash()).not.toBe(afterKeep);
 });

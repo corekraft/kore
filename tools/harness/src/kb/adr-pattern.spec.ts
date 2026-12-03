@@ -1,6 +1,3 @@
-// The tracked-file pattern for an ADR: a Markdown file directly in docs/decisions or in a domain's decisions folder (ADR 0193).
-// ADR: 0193
-
 import { describe, expect, it } from "vitest";
 import { ADR, ROOT_ADR } from "./adr-pattern.js";
 

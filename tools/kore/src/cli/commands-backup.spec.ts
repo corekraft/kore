@@ -1,4 +1,3 @@
-// ADR: 0155
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   backupJobPolicy,
@@ -36,7 +35,6 @@ const repository = fakeRepository({
 });
 const READ = { accessKeyId: "AK-READ", secretAccessKey: "SK-READ" };
 
-/** The action table the last mutation was given. */
 function actionsOf(): Record<string, ActionHandler> {
   return vi.mocked(mutateAction).mock.calls.at(-1)![1];
 }

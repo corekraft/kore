@@ -30,10 +30,6 @@ import { failed, prNumber, repoOf } from "./judge-shared.js";
 const USAGE =
   "Run `harness pr evidence <pr> --run <command>... [--diagram <file>] [--test '<command>'...] [--json]`, once per command. A code profile needs --diagram and --test; a docs-only profile needs no --test and no local kb-check, as full.yml runs kb-check --strict, dispatched once per landing by harness queue merge.";
 
-/**
- * The context the guard reads for a Bash call run in the root, built as the hook builds it: an
- * unreadable inventory enforces every rule, so a refusal is never read as a pass.
- */
 async function guardContext(
   deps: CliDeps,
   root: string,
@@ -60,11 +56,6 @@ async function guardContext(
   };
 }
 
-/**
- * Why each command or named test is refused, by its place in its list: it reaches a cluster, or
- * the guard would block it as a Bash call. The guard is consulted only for one that reaches no
- * cluster, and its text is never echoed in a refusal.
- */
 export async function refusalsOf(
   commands: readonly string[],
   noun: string,
@@ -93,15 +84,6 @@ export async function refusalsOf(
   return reasons;
 }
 
-/**
- * Runs each named command in a clean checkout of pull request `pr`'s head, and each named test at
- * its merge base with only the test files applied, then writes the Evidence section (ADR 0195),
- * and returns the head and each run and test. Refuses before anything runs when there is no
- * command, or a command or test reaches a cluster or the guard would block it. Prints nothing:
- * each caller reports the result, so `pr open` can reuse it. A refused command or test runs
- * nothing and posts nothing. The exit code counts only the --run commands: a named test is
- * expected to fail at the merge base, and its verdict is in the section.
- */
 export async function writeEvidenceFor(
   context: CommandContext,
   pr: number,
@@ -140,7 +122,6 @@ export async function writeEvidenceFor(
   });
 }
 
-/** Runs the named commands at the head of the PR and reports each run; a failing run exits 1. */
 export async function prEvidenceRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {

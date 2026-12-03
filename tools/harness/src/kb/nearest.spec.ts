@@ -1,4 +1,3 @@
-// The nearest real name a document's unknown command or flag is compared with.
 import { describe, expect, it } from "vitest";
 import { nearest } from "./nearest.js";
 

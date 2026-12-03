@@ -2,17 +2,11 @@ import type { Runner } from "../runtime/index.js";
 import { withoutSender } from "../sender/index.js";
 import { NAMED_HEAD, TRAILING_HEAD, VERDICT_LINE } from "./review-verdict.js";
 
-// The expand step gather lives in its own unit; precheck imports it through here.
 export { gatherExpandStep } from "./expand-gather.js";
-// So does the guardrail inventory gather.
 export { gatherGuardrailChanges } from "./guardrail-changes.js";
-// So does the file-length audit item.
 export { lengthAudit, type AuditFinding } from "./file-length.js";
-// So does the type-cast audit item.
 export { castAudit } from "./cast-audit.js";
-// So does the closing-keyword audit item.
 export { closingAudit } from "./closing-audit.js";
-// So does the hostname claims check, which reads the claim files of the PR and of main.
 export {
   hostnameClaims,
   type HostnameClaimCheck,
@@ -35,10 +29,8 @@ export interface Check {
   detail?: string;
 }
 
-/** One judge checklist item with the mode it read and its result. */
 export interface ItemVerdict {
   item: string;
-  /** The guardrail inventory rule the mode came from. */
   rule: string;
   mode: "audit" | "enforce";
   result: CheckResult;
@@ -50,7 +42,6 @@ export interface Checks {
   scan: Check;
   coverage: Check;
   principlesReview: Check;
-  /** Present only for a contract whose diff removes lines: its expand step is proven or not. */
   expandStep?: Check;
 }
 
@@ -60,7 +51,6 @@ export interface PrComment {
   createdAt: string;
 }
 
-/** One comment from gh's JSON, with its author's login. */
 function parseComment(c: Record<string, unknown>): PrComment {
   return {
     body: text(c["body"]),
@@ -69,46 +59,31 @@ function parseComment(c: Record<string, unknown>): PrComment {
   };
 }
 
-/** One entry of the PR's status check rollup, as gh lists it. */
 export interface RollupCheck {
   name: string;
   status: string;
   conclusion: string;
   url: string;
-  /** When the check run started; empty when gh gives none. */
   startedAt: string;
 }
 
 export interface PrView {
-  /** The commit the PR's base branch points at now; the merge base is found from it. */
   baseSha: string;
   body: string;
   comments: PrComment[];
-  /** When the newest commit on the PR was made; undefined when the PR lists none. */
   headCommittedAt: string | undefined;
-  /** The commit the PR's branch points at now. */
   headSha: string;
   rollup: RollupCheck[];
 }
 
-/** The repository and PR number that each coverage error's next step names. */
 type GatherTarget = { repo: string; pr: number };
 
-/** The workflow job that holds CI, and the one that holds the scans. */
 const CI_JOB = "check";
 const SCAN_JOB = "scan";
-/**
- * The dispatch-only workflow file and job that run the full suites and coverage, once per landing
- * (#2238). The file is its own workflow, so a dispatch never posts a check on the PR head; a landing
- * is judged on a green full job for its exact head, whichever path lands it: `queue merge` dispatches
- * it, and a hand `judge merge` refuses without one.
- */
 export const FULL_WORKFLOW = "full.yml";
 export const FULL_JOB = "full";
-/** How many of the workflow's newest dispatched runs are read for the head. */
 const FULL_RUNS = 100;
 
-/** The gh arguments that read the dispatched full runs (newest first) and one run's jobs. */
 const listArgs = (repo: string): string[] => [
   "run",
   "list",
@@ -134,7 +109,6 @@ const viewArgs = (repo: string, run: number): string[] => [
   "status,jobs,url",
 ];
 
-/** gh's stderr, or a note that gh printed none: the cause a coverage error names. */
 const ghCause = (stderr: string): string =>
   stderr.trim() || "gh printed no error text";
 
@@ -151,7 +125,6 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-/** The record gh printed, parsed; undefined when the output is not a JSON object. */
 function recordOf(stdout: string): Row | undefined {
   try {
     const value: unknown = JSON.parse(stdout);
@@ -161,7 +134,6 @@ function recordOf(stdout: string): Row | undefined {
   }
 }
 
-/** The list gh printed, parsed; undefined when the output is not a JSON array. */
 function arrayOf(stdout: string): unknown[] | undefined {
   try {
     const value: unknown = JSON.parse(stdout);
@@ -206,22 +178,15 @@ function fromConclusion(status: string, conclusion: string): CheckResult {
   return conclusion.toUpperCase() === "SUCCESS" ? "pass" : "fail";
 }
 
-/** The run id in a check's details URL; 0 when the URL names none. */
 function runId(url: string): number {
   return Number(/\/actions\/runs\/(\d+)/.exec(url)?.[1] ?? 0);
 }
 
-/** When a check run started, in milliseconds; 0 when gh gives no start time. */
 function startedMs(entry: RollupCheck): number {
   const ms = Date.parse(entry.startedAt);
   return Number.isNaN(ms) ? 0 : ms;
 }
 
-/**
- * The newest rollup entry named `name`. A head can carry several runs of a check (a rerun after
- * a fixed main, or a reopened PR), and gh lists the old ones first, so the highest run id wins;
- * a rerun inside one run shares its id, so the later start decides between those.
- */
 function newest(view: PrView, name: string): RollupCheck | undefined {
   return view.rollup
     .filter((c) => c.name === name)
@@ -240,11 +205,6 @@ function job(view: PrView, name: string): Check {
     : { result, detail: `${name}: ${found.conclusion || found.status}` };
 }
 
-/**
- * Whether a review covers the PR's current head. A review that names a commit
- * (`head <sha>`) is current only if that is the head; otherwise it must be newer
- * than the head commit.
- */
 function current(view: PrView, comment: PrComment): boolean {
   const named = NAMED_HEAD.exec(comment.body)?.[1]?.toLowerCase();
   if (named !== undefined) {
@@ -256,13 +216,7 @@ function current(view: PrView, comment: PrComment): boolean {
   );
 }
 
-/**
- * The newest `principles-review:` comment from a known reviewer, made after the head
- * commit, decides. A review from anyone else, or from before the head commit, is not
- * trusted: the result is unverified, not a pass.
- */
 export function reviewCheck(view: PrView, reviewers: readonly string[]): Check {
-  // A sender line is read past, so it is never taken for the verdict or its head.
   const reviews = view.comments
     .map((c) => ({ ...c, body: withoutSender(c.body) }))
     .filter((c) => VERDICT_LINE.test(c.body));
@@ -291,11 +245,6 @@ export function reviewCheck(view: PrView, reviewers: readonly string[]): Check {
     : { result: "fail", detail: verdict };
 }
 
-/**
- * Coverage is the full job of the head's newest dispatched run of the full workflow: the unit suites
- * with their coverage thresholds gate it, so a green full job is the coverage gate. A run for another
- * head does not count, and no run for the head is missing, never a pass.
- */
 async function coverage(
   runner: Runner,
   root: string,
@@ -329,7 +278,6 @@ async function coverage(
   return fullJobCheck(runner, root, target, own["databaseId"]);
 }
 
-/** The verdict on one dispatched run's full job: green passes, red fails, and no conclusion yet is pending. */
 async function fullJobCheck(
   runner: Runner,
   root: string,
@@ -368,7 +316,6 @@ async function fullJobCheck(
     : { result: "fail", detail: `${FULL_JOB}: ${concluded}` };
 }
 
-/** CI, scan, coverage and principles-review results, gathered through read-only gh calls. */
 export async function gatherChecks(
   runner: Runner,
   root: string,

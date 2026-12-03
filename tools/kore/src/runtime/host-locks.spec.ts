@@ -3,8 +3,6 @@ import { isAbsolute } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { hostRoot, lockScope } from "./host-locks.js";
 
-// Docs: AGENTS.md "Mutations are serialized per environment."
-
 vi.mock("node:os");
 vi.mock("node:path");
 

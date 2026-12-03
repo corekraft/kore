@@ -16,7 +16,6 @@ import {
 const NOT_DUE: RetroReport = { due: false };
 const DUE_COUNT: RetroReport = { due: true, reason: "count" };
 
-/** Scripted ports that log every call in order. */
 function ports(
   script: {
     flag?: boolean;

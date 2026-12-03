@@ -1,4 +1,3 @@
-// ADR: 0149
 import { describe, expect, it, vi } from "vitest";
 import { FlagError } from "../flag/index.js";
 import { parseEvent } from "../ledger/index.js";
@@ -26,10 +25,6 @@ const EDITS: RetireEdits = {
   },
 };
 
-/**
- * A file system whose writes record their path and text. `fails` returns the
- * message a write rejects with, or undefined for a write that succeeds.
- */
 function fakeFs(fails: (path: string, content: string) => string | undefined) {
   const writeFile = vi.fn((path: string, content: string) => {
     const message = fails(path, content);
@@ -42,7 +37,6 @@ function fakeFs(fails: (path: string, content: string) => string | undefined) {
 
 const NO_FAILURE = () => undefined;
 
-/** The FlagError a run is refused with; fails the test when it settles any other way. */
 async function refusalOf(run: Promise<unknown>): Promise<FlagError> {
   const thrown = await run.then(
     () => undefined,

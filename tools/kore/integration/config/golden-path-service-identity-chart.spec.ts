@@ -4,14 +4,6 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// Context: issue #1551. Each service gets a Service and a ServiceAccount named exactly like it.
-// The Service selects the BFF pods, or the frontend pods when the service has no BFF, so
-// <service>.<suborg>.svc.cluster.local reaches the service. The ServiceAccount is shared by the
-// service's components and mounts no API token, so a grant can name a stable identity. The
-// existing <service>-bff and <service>-frontend Services stay as they are. All of it renders only
-// while the golden-path-service-identity flag is on, which the ApplicationSet passes to the chart
-// as serviceIdentity; with the flag off the render is unchanged.
-
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;

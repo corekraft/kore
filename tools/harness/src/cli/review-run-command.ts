@@ -20,10 +20,6 @@ function summaryOf(done: ReviewRunResult): string {
     : `PR #${done.pr}: the verdict for head ${done.head} was already posted; nothing posted${after}\n`;
 }
 
-/**
- * Reviews the PR's head with a Reviewer pane and posts the verdict for that head. The ports
- * are built only after the PR number is accepted, so a refused number starts no pane.
- */
 export async function reviewRunRun(context: CommandContext): Promise<number> {
   try {
     const branch = context.options["branch"];

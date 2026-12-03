@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { beforeEach, expect, test, vi } from "vitest";
 import { isLocalProvider, type Repository } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
@@ -27,10 +26,6 @@ const repository = {
   environment: { name: "local", kubeContext: "k3d-kore-local" },
 } as unknown as Repository;
 
-/**
- * A typed runner that answers each kubectl call by its arguments: `replies`
- * maps the joined arguments to stdout, and a value that is an Error is thrown.
- */
 function fakeRunner(replies: Record<string, string | Error>) {
   const run = vi.fn<Run>(async (_command, args) => {
     const reply = replies[args.join(" ")];

@@ -1,5 +1,3 @@
-// Config answers the helm unit's specs read through the mocked config barrel.
-// Fixtures only the helm spec uses, so they live beside it (ADR 0098).
 import { vi } from "vitest";
 import {
   absolute,
@@ -21,7 +19,6 @@ import {
   suborgDeliveryArgs,
 } from "../config/index.js";
 
-/** Sets each config answer to the value a helm argument needs, as the real barrel gives it. */
 export function configAnswers(): void {
   vi.mocked(absolute).mockImplementation(
     (repo, path) => `${repo.root}/${path}`,

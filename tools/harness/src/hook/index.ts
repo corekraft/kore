@@ -3,7 +3,6 @@ export { checkProtected } from "./guard-role-protected.js";
 export type { DeltaDeps, Snapshot } from "./delta.js";
 export { checkDeliveryBash } from "./guard-role-delivery.js";
 export { evaluate } from "./guard.js";
-// The guard's decision types and host facts, so a command can be judged as the guard would judge it (pr evidence).
 export type { GuardContext, Verdict } from "./guard-verdict.js";
 export { hostFacts, terminalRoleFacts } from "./guard-host-shell.js";
 export {
@@ -12,18 +11,15 @@ export {
   scriptOf,
   splitSegments,
 } from "./guard-shell.js";
-// The secret-path pattern: the decision router reuses it as a guard library entry (ADR 0120, ADR 0091).
 export { SECRET_PATH } from "./guard-secrets.js";
 export { HC_AUDIT, HC_LAUNCH_AUDIT } from "./guard-corpus-hc.js";
 export {
   EVIDENCE_STATUS_ALLOWED,
   EVIDENCE_STATUS_AUDIT,
 } from "./guard-corpus-evidence.js";
-// The resident hook server (#2354): the bundle serves it with --serve-hooks, and answers each request through these.
 export { answerRequest, type Answer, type Serving } from "./serve-answer.js";
 export { serveHooks } from "./serve-hooks.js";
 export { serveIo } from "./serve-io.js";
-// The hook-times file a hook run writes while hook-server is on, and `flow hooks` reads (#2354).
 export {
   HOOK_TIMES_FILE,
   parseHookTimes,
@@ -146,7 +142,6 @@ const guardHook = hookCommand(
   { faultCode: 1, help: guardHelp },
 );
 
-/** The hooks the host runs as `harness hook <name>`; each is a command in this domain. */
 export const hook: Record<string, Command> = {
   context,
   delta,
@@ -159,14 +154,12 @@ export const hook: Record<string, Command> = {
   ...testHooks,
   "workflow-permissions": workflowPermissions,
 };
-// The session hint lines the context hook prints (#1803); the help check reads their help pointers.
 export {
   MAIN_SESSION_WAIT_LINE,
   RESULT_SUMMARY_LINE,
   SIGNED_SEND_LINE,
 } from "./context.js";
 export { lastRetrospective, markerInstant } from "./retro-scan.js";
-// The guard replay: the calls a rule's change allows, judged by each ref's own built guard.
 export {
   callsInWindow,
   replayRule,

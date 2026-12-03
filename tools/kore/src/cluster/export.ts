@@ -30,7 +30,6 @@ export interface ExportEntry {
   cluster: string;
 }
 
-/** age arguments that encrypt to every recipient, armored so the output is text. */
 export function ageArguments(recipients: readonly string[]): string[] {
   return [
     "--armor",
@@ -38,7 +37,6 @@ export function ageArguments(recipients: readonly string[]): string[] {
   ];
 }
 
-/** Retained claims that are not CloudNativePG data volumes, which pg_dump cannot cover. */
 async function uncoveredVolumes(
   repository: Repository,
   runner: Runner,
@@ -76,7 +74,6 @@ interface ExportWrite {
   ciphertext: string;
 }
 
-/** Writes the ciphertext, then the manifest; a failed manifest removes the artifact. */
 async function writeExport(
   repository: Repository,
   write: ExportWrite,
@@ -123,7 +120,6 @@ async function writeExport(
   };
 }
 
-/** Retained clusters that can be dumped now; throws when any export would be partial. */
 async function exportableClusters(
   repository: Repository,
   runner: Runner,
@@ -151,17 +147,11 @@ async function exportableClusters(
   return clusters;
 }
 
-/**
- * Dumps each retained CloudNativePG database with pg_dump in the primary and
- * encrypts the stream with age. Plaintext only ever exists in process memory
- * and the pipes between processes.
- */
 export async function exportRetainedData(
   repository: Repository,
   runner: Runner,
   options: ExportOptions,
 ): Promise<{ exports: ExportEntry[] }> {
-  // Fail on configuration before any cluster contact.
   const recipients = await exportRecipients(repository);
   await assertExpectedCluster(repository, runner);
   const { namespace } = options;

@@ -3,9 +3,6 @@ import { withSecretsRedacted } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 import { keycloakAdminUser } from "./keycloak-support.js";
 
-// ADR: 0034 (stream-only Secrets)
-// ADR: 0113
-
 const namespace = "crossplane-system";
 const secretName = "keycloak-provider-credentials";
 const fieldManager = "kore-keycloak-provider-credentials";
@@ -37,13 +34,6 @@ async function kubectlGet(
   return stdout.trim();
 }
 
-/**
- * Gives the Crossplane Keycloak provider the credential its ClusterProviderConfig
- * reads: the JSON the provider's Terraform backend expects, built in memory from
- * the platform Keycloak's bootstrap admin and streamed on kubectl's stdin, so
- * the password never reaches disk, an argument or git. An existing Secret is
- * never rewritten. Returns whether a Secret was applied.
- */
 export async function ensureKeycloakProviderCredentials(
   repository: Repository,
   runner: Runner,

@@ -14,9 +14,6 @@ import { backupFactsHelmArgs } from "./backup-facts-values.js";
 import { goldenPathArgs } from "./golden-path-args.js";
 import { platformChartArgs } from "./platform-chart-args.js";
 
-// The arguments a component takes last. They live here, not in helm.ts, which is held to its line budget.
-
-/** The arguments a component takes last: its golden-path values, then its alert email and registered Services. */
 export function trailingArgs(
   repository: Repository,
   component: Component,
@@ -34,7 +31,6 @@ export function trailingArgs(
   ];
 }
 
-/** The alert email, alert forwarding and registered Service arguments a component takes last. */
 function alertAndServiceArgs(
   repository: Repository,
   component: Component,

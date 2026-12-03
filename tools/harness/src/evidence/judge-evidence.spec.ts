@@ -1,6 +1,3 @@
-// The judge-evidence findings of a PR (ADR 0195, #2206): its missing or stale evidence, and the parts
-// its profile requires that the section leaves out. Every collaborator with behaviour is mocked;
-// gh is a fake runner.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError, type AuditFinding } from "../judge/index.js";
 import { FakeRunner } from "../testing/index.js";

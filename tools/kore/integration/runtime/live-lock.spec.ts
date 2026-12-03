@@ -8,10 +8,6 @@ import {
   withEnvironmentLock,
 } from "../../src/runtime/index.js";
 
-// The live run's locks, taken the way holdLiveLock takes them (the host lease,
-// then the cluster lock), through the public lock API on a temporary host root.
-// holdLiveLock's wiring is covered by its unit spec with mocks.
-
 const HELD = "KORE_HELD_ENVIRONMENT_LOCK";
 
 afterEach(() => {
@@ -74,7 +70,6 @@ test("a test child process that inherits the holder's token takes no second lock
   const parent = await holdEnvironmentLock(root, "kore-local");
   const before = await readFile(lockFile(root, "kore-local"), "utf8");
 
-  // node --test starts each spec file in a child that inherits the holder's token.
   await withEnvironmentLock(root, "kore-local", async () => undefined);
 
   expect(await readFile(lockFile(root, "kore-local"), "utf8")).toBe(before);

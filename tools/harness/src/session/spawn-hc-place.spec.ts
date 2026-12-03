@@ -48,7 +48,6 @@ beforeEach(() => {
   vi.mocked(terminalsFor).mockReturnValue(terminals);
 });
 
-/** An hc record for `name` that names terminal `terminal` and was not closed. */
 function hcRecord(name: string, terminal: string): SessionRecord {
   return {
     version: 1,

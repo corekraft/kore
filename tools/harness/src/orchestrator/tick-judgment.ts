@@ -26,7 +26,6 @@ import {
 } from "./judgment-read.js";
 import type { BoundName } from "./tick-bounds.js";
 
-/** What a judgment step did for an idea: the pane it started, the bound that held it, or nothing. */
 export type JudgmentStep =
   | "spawn-judgment"
   | "retry-judgment"
@@ -41,20 +40,14 @@ export interface JudgmentOutcome {
   bound?: BoundName;
 }
 
-/** Asks the host bounds whether one pane may start now; undefined when it may, and counts the start if so. */
 export type Admit = () => Promise<BoundName | undefined>;
 
-/** Every side effect a judgment step has: `session spawn`, the pane's end through hc once it has settled (#2787), the session's report, the PR and the label. */
 export interface JudgmentPorts {
   spawn: (launch: Launch) => Promise<void>;
   close: (name: string) => Promise<void>;
-  /** The report a finished hc session wrote, read-only; undefined when it wrote none. */
   reportOf: AnswerReads["reportOf"];
-  /** The idea's pull request, read-only, so a brief can name it. */
   delivery: (issue: number) => Promise<Delivery>;
-  /** Labels the issue `needs-info` with the reason, and says why in a comment. */
   needsInfo: (issue: number, reason: string) => Promise<void>;
-  /** Persists a checked work plan for the idea; a rerun of the same plan persists nothing twice (ADR 0121). */
   persistPlan: (
     idea: string,
     issue: number,
@@ -62,26 +55,19 @@ export interface JudgmentPorts {
   ) => Promise<void>;
 }
 
-/** The idea a step works for, and the admission each pane start asks first. */
 interface Ctx {
   idea: string;
   issue: number;
   admit: Admit;
 }
 
-/**
- * The tick's wiring to the judgment panes (ADR 0121). Each step acts before it closes the pane it
- * consumed, so a rerun after a crash finds that pane still open and does the step again.
- */
 export class TickJudgment {
   constructor(private readonly ports: JudgmentPorts) {}
 
-  /** Whether a judgment pane was ever started for the idea, so the flow decides or has ended. */
   begun(idea: string, panes: readonly FlowPane[]): boolean {
     return flowOf(idea, panes).decisions.length > 0;
   }
 
-  /** Starts the flow's first judgment pane for an idea whose writer was sent back three times. */
   async begin(
     idea: string,
     issue: number,
@@ -103,7 +89,6 @@ export class TickJudgment {
     return { step: "spawn-judgment", pane: name };
   }
 
-  /** The next step for the flow's finished pane, or undefined when no pane of it waits for the tick. */
   async consume(
     idea: string,
     issue: number,
@@ -126,7 +111,6 @@ export class TickJudgment {
     return this.collect(ctx, flow, round);
   }
 
-  /** Reads the decision's plan, checks it whole and does what the decision rules say. */
   private async act(
     ctx: Ctx,
     flow: Flow,
@@ -137,7 +121,6 @@ export class TickJudgment {
       ctx.idea,
       read.ok ? checkPlan(read.raw) : { ok: false, error: read.error },
     );
-    // The round this pane itself made does not count against it when it decides again.
     const priorRounds = flow.rounds.filter((r) => r.ord < latest.ord).length;
     const next: Next = decide(
       { readRounds: priorRounds, refusals: flow.refusals },
@@ -163,11 +146,6 @@ export class TickJudgment {
     return this.work(ctx, latest, next.work);
   }
 
-  /**
-   * Persists a checked work plan, then closes the decision that made it. The plan is persisted before the
-   * decision closes, so a crash leaves the decision open and a rerun persists the same plan again. The
-   * tick starts the plan's pieces from the persisted plan, on the passes after this one (ADR 0121).
-   */
   private async work(
     ctx: Ctx,
     latest: Decision,
@@ -178,7 +156,6 @@ export class TickJudgment {
     return { step: "plan-recorded" };
   }
 
-  /** Starts one reader per question the round does not have yet, then closes the pane that asked. */
   private async startReaders(
     ctx: Ctx,
     latest: Decision,
@@ -204,7 +181,6 @@ export class TickJudgment {
     return { step: "spawn-readers" };
   }
 
-  /** Starts the one retry with the refusal as its reason, then closes the refused pane. */
   private async retry(
     ctx: Ctx,
     latest: Decision,
@@ -226,7 +202,6 @@ export class TickJudgment {
     return { step: "retry-judgment", pane: name };
   }
 
-  /** Starts the fresh judgment pane with the round's summaries, then closes the readers. */
   private async collect(
     ctx: Ctx,
     flow: Flow,

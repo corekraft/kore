@@ -1,5 +1,3 @@
-// Records one hook run's CPU in the hook-times file, and only while hook-server is on in the local overlay: with it off,
-// nothing is measured, resolved or written (#2354). The flag read, the main root and the line format are mocks (ADR 0098).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mainRoot, type CliDeps } from "../runtime/index.js";
 import { localFlagOn } from "./guard-local-flag.js";
@@ -28,7 +26,6 @@ function depsOf() {
   return { deps, appendFile, stderr };
 }
 
-/** A file-system error with the code Node gives it. */
 function fsError(code: string): NodeJS.ErrnoException {
   return Object.assign(new Error(`${code}: refused`), { code });
 }

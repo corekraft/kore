@@ -13,7 +13,6 @@ import { PLANS_DIR, readPlans } from "./store.js";
 
 const NEXT = "Next:";
 
-/** Removals of every `Next:` paragraph, each with the blank line after it when a blank line precedes it. */
 function removals(lines: string[]): Edit[] {
   return nextBlocks(lines.join("\n")).map(({ line, end }) => {
     const blankBefore = line > 0 && (lines[line - 1] ?? "").trim() === "";
@@ -26,7 +25,6 @@ function removals(lines: string[]): Edit[] {
   });
 }
 
-/** Index of the `##` heading of the current step: where the `Next:` line is, else the first step with open items. */
 function currentHeading(lines: string[], markdown: string): number {
   const open = openCounts(markdown).map((c) => c.step);
   const held = nextStep(markdown)?.step.split(":")[0];
@@ -52,7 +50,6 @@ function insertion(lines: string[], heading: number, text: string): Edit {
   };
 }
 
-/** Put the insertion where a removal begins (replacing it), never leaving two blank lines in a row. */
 function withInsertion(lines: string[], removed: Edit[], added: Edit): Edit[] {
   const merged = removed.find((r) => r.start === added.start);
   const end = merged?.end ?? added.start;

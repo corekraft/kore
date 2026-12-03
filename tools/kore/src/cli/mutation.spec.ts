@@ -10,9 +10,6 @@ import {
 import type { Runner } from "../runtime/index.js";
 import { createMutate, lockWaitMs } from "./mutation.js";
 
-// Real locks and journal files are integration tests (tools/kore/integration).
-// Here the lock, lease and journal are typed mocks, and the clock is not read.
-
 vi.mock("../runtime/index.js");
 
 const tenMinutes = 10 * 60 * 1000;

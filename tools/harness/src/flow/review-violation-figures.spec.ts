@@ -32,7 +32,6 @@ const breakEven = (merged: number): BreakEven => ({
   sonnet: { tier: "s", mergedChanges: merged },
 });
 
-/** The marker each span reads as: 1 before the cut, 2 after it, 3 for the whole window. */
 const countOf = (side: Span) =>
   new Map([
     [BEFORE, 1],

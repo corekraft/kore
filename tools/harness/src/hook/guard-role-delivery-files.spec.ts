@@ -20,7 +20,6 @@ const hit = (rule: string, message: string) => ({
   message,
 });
 
-/** Fake relative: the rest of `to` past `from`, else `../outside`. */
 function relativeTo(from: string, to: string): string {
   if (to === from) {
     return "";

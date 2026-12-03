@@ -6,9 +6,6 @@ import { issuesOf, sourceOf } from "./plan-graph-check-source.js";
 import { draftIssues } from "./plan-graph-check-draft.js";
 import { repoName } from "./queue-gh.js";
 
-// The source of `plan graph-check`: which graph a command reads (ADR 0192). The graph reader, the
-// draft reader and the repository lookup are each another unit's (ADR 0098), so this spec fixes
-// what each is asked for and what the command refuses.
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   readGraphIssues: vi.fn(),

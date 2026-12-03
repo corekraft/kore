@@ -9,8 +9,6 @@ import {
   type SessionWindow,
 } from "./cost-waiting-support.js";
 
-// Everything outside the unit is mocked: the sessions of the week, the row a session belongs to,
-// the main session's assumed part, and the share arithmetic.
 vi.mock("./cost-waiting-support.js", () => ({ sessionsInWindow: vi.fn() }));
 vi.mock("./cost-waiting-agents.js", () => ({ rowOf: vi.fn() }));
 vi.mock("./cost-waiting-shares-assumed.js", () => ({ assumedPartIn: vi.fn() }));
@@ -40,7 +38,6 @@ const session = (
 
 beforeEach(() => {
   vi.mocked(assumedPartIn).mockReturnValue(undefined);
-  // A role is the word before "-" in the fake key, "main" being the main session.
   vi.mocked(rowOf).mockImplementation((s) =>
     s.key.startsWith("main") ? "orchestrate" : (s.key.split("-")[1] as "judge"),
   );

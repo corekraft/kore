@@ -4,8 +4,6 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-// Each package is pinned past the lowest fixed version of every advisory osv-scanner reports on it
-// (the scan-vulns task fails on any copy below it). The pin is an exact override in package.json.
 const PINNED = [
   {
     name: "http-proxy-middleware",
@@ -32,7 +30,6 @@ const lockfile = JSON.parse(
   readFileSync(join(root, "package-lock.json"), "utf8"),
 );
 
-/** True when an exact x.y.z version is at or past the floor, compared part by part. */
 function atLeast(version, floor) {
   const got = version.split(".").map(Number);
   const want = floor.split(".").map(Number);

@@ -1,4 +1,3 @@
-// Docs: infra/plans/6-agent-primitives.md#journal-format
 import { randomUUID } from "node:crypto";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -32,7 +31,6 @@ vi.mock("node:crypto");
 vi.mock("node:fs/promises");
 vi.mock("node:path");
 vi.mock("./runner.js", async (importOriginal) => ({
-  // Real, because the journal tells a failed command apart with `instanceof`.
   CommandError: (await importOriginal<typeof import("./runner.js")>())
     .CommandError,
 }));

@@ -1,6 +1,3 @@
-// Delta: what changed between a session's turns, as UserPromptSubmit context.
-// Plan: infra/plans/6-agent-primitives.md#step-3-what-changed-between-turns
-
 import { cleanGitEnv, planText, testHarness } from "../../src/testing/index.js";
 import { spawnSync } from "node:child_process";
 import {
@@ -22,13 +19,9 @@ import {
   systemClock,
 } from "../../src/runtime/index.js";
 
-// Under a git hook GIT_DIR and friends are set and would aim the fixture's git
-// calls at the real repository.
 const cleanEnv = cleanGitEnv();
-// Locks are host-wide; keep this spec's off the real home directory.
 const host = mkdtempSync(join(tmpdir(), "kore-delta-host-"));
 
-// ProcessRunner children inherit process.env, so drop GIT_* for each test.
 const savedGit: Record<string, string> = {};
 beforeEach(() => {
   for (const name of Object.keys(process.env)) {

@@ -1,4 +1,3 @@
-// ADR: 0132
 import { expect, test } from "vitest";
 import { ensureLocalCaTrust } from "./local-ca-trust.js";
 import { fakeRepository, fakeRunner } from "./security-support.js";
@@ -9,7 +8,6 @@ const cluster =
   "-----BEGIN CERTIFICATE-----\nQ0xVU1RFUg==\n-----END CERTIFICATE-----\n";
 const encoded = (value: string) => Buffer.from(value).toString("base64");
 
-/** The cluster's replies: the CA key pair Secret (with its private key) and the cluster CA ConfigMap. */
 function reply(_command: string, args: readonly string[]): string {
   if (args.includes("secret")) {
     return JSON.stringify({

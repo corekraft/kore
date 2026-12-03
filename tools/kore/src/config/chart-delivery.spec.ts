@@ -1,4 +1,3 @@
-// ADR: 0043 (the handover values)
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   chartDeliveryErrors,

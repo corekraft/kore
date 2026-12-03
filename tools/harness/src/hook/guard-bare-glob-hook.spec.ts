@@ -4,8 +4,6 @@ import { testHarness } from "../testing/index.js";
 import { INVENTORY_PATH } from "../guardrail/index.js";
 import { committedInventoryText } from "../testing/index.js";
 
-// The hook as the host runs it: the bare-glob rule resolves from the call's
-// directory, through the injected filesystem, and only warns.
 async function guard(payload: unknown, seeded: string[]) {
   const h = testHarness({
     env: {

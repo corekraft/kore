@@ -5,8 +5,6 @@ import { sendBacksInRange } from "./send-back-categories.js";
 import { ownerMinutesIn } from "./writer-tier-figures.js";
 import { latestResults } from "./writer-usage.js";
 
-// The guards are the unit under test: the figures they read come from the three helpers below,
-// each mocked here so the arithmetic is tested alone.
 vi.mock("./send-back-categories.js", () => ({ sendBacksInRange: vi.fn() }));
 vi.mock("./writer-tier-figures.js", () => ({ ownerMinutesIn: vi.fn() }));
 vi.mock("./writer-usage.js", () => ({ latestResults: vi.fn() }));

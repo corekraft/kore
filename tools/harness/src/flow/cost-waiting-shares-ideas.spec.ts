@@ -8,13 +8,10 @@ import { ideaSpanSeconds } from "./cost-waiting-shares-span.js";
 import type { IdeaFigure } from "./cost-waiting-types.js";
 import { planPricesOf } from "./plan-prices.js";
 
-// Everything outside the unit is mocked: the idea rows read at the plan prices (their dollars are
-// weighted tokens), the writers' spend by idea, an idea's span, and the share arithmetic.
 vi.mock("./cost-waiting-ideas-writing.js", () => ({
   ideasWithWritingIn: vi.fn(),
 }));
 vi.mock("./cost-waiting-shares-span.js", () => ({ ideaSpanSeconds: vi.fn() }));
-// The grouping is a pure helper of the idea rows' domain; the double groups the same way.
 const grouping = vi.hoisted(() => ({
   byIdea: (events: LedgerEvent[]) => {
     const grouped = new Map<string, LedgerEvent[]>();
@@ -41,7 +38,6 @@ const OPTIONS = { prices: {}, minimum: 1, weeklyTokenCeiling: 100 };
 const EVENTS = [{ idea: "7" } as LedgerEvent];
 const SIZE = "of one week's ceiling";
 
-/** An idea row as the cost figures list it; at the plan prices its dollars are weighted tokens. */
 const row = (idea: string, over: Partial<IdeaFigure> = {}): IdeaFigure => ({
   idea,
   dollars: 0,

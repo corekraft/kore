@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 
-/**
- * Advances the fake clock until the work settles, so a poll's bound passes at
- * once instead of in real seconds. The bound is still the one the code uses.
- */
 async function settleOnFakeClock<T>(work: Promise<T>): Promise<T> {
   let settled = false;
   const tracked = work.finally(() => {

@@ -15,14 +15,6 @@ import {
 } from "../../src/testing/index.js";
 import { localPlatform } from "../local-platform-support.js";
 
-// ADR: 0081
-// ADR: 0136
-
-// The gateway pod is enrolled in the ambient mesh, so its STRICT PeerAuthentication
-// rejects plaintext on every port but the ones it names. With database-routes on,
-// the database listener's port joins the listener port as PERMISSIVE, and the ALLOW
-// policy admits it. Off, the render is the golden captured before the flag existed.
-
 const platform = await localPlatform();
 const gatewayPort = String(platform.gatewayPort);
 const postgresPort = "5432";
@@ -43,7 +35,6 @@ async function overlay(features: Record<string, boolean>): Promise<Repository> {
       features: {
         ...base.environment.features,
         [sharedGatewayFlag]: false,
-        // ADR 0132: the deprecated alias listener is served only while platform-dns is on, and withGatewayFlagsOff pins it off, so these renders state it on.
         "platform-dns": true,
         ...features,
       },
@@ -70,8 +61,6 @@ function documents(output: string, kind: string): string[] {
   return output.split(/^---$/m).filter((doc) => doc.includes(`kind: ${kind}`));
 }
 
-// The documents mesh-policy.yaml renders; the Gateway and its Service change with
-// the same flag (ADR 0136) and are not this template's concern.
 function meshPolicy(output: string): string {
   return output
     .split(/^---$/m)

@@ -13,7 +13,6 @@ import {
   runK3d,
 } from "./k3d-cluster.js";
 
-/** Stops the cluster, keeping data; a stopped or absent cluster is a no-op. */
 export async function clusterStopK3d(
   repository: Repository,
   runner: Runner,
@@ -27,7 +26,6 @@ export async function clusterStopK3d(
   await runK3d(runner, ["cluster", "stop", clusterName], { capture: false });
 }
 
-/** Destroy's read-only pre-check: a wrong context pair throws; absent means no-op. */
 export async function k3dDestroyIsNoop(
   repository: Repository,
   runner: Runner,
@@ -42,11 +40,6 @@ export async function k3dDestroyIsNoop(
   return (await listOrUnavailable(environment, runner)).state === "absent";
 }
 
-/**
- * Deletes the cluster and its host registry-trust directory
- * (`~/.kore/k3d/<cluster>`, public material only); callers apply the consent
- * and data gates first.
- */
 export async function deleteK3dCluster(
   repository: Repository,
   runner: Runner,

@@ -11,20 +11,10 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 
-// ADR: 0159
-// ADR: 0161
-// Issue 1634: the Organization composition gates its ListenerSet step on platform-hostname-ownership
-// as well, so service-listener-sets must require it. Turned on without it, the step composes
-// nothing and nothing says why; validation refuses that combination before any mutation instead.
-// The composition owns each suborg's internal wildcard while its three flags are on, so the platform
-// certificate chart stops issuing that name then, and issues it in every other configuration.
-
 const run = promisify(execFile);
 const chartPath = "infra/charts/platform-certificate";
-// The domain is the documentation value example.com, never a real one.
 const runTime = { KORE_PLATFORM_DOMAIN: "example.com" };
 
-/** The overlay with the given flags set; every other flag is the overlay's own. */
 async function withFlags(
   features: Record<string, boolean>,
   name = "local",
@@ -39,7 +29,6 @@ async function withFlags(
   };
 }
 
-/** The platform certificate chart rendered as kore renders it, with the run-time domain and the suborg names. */
 async function renderCertificate(
   repository: Repository,
   suborgs: readonly string[],
@@ -64,7 +53,6 @@ async function renderCertificate(
   return stdout;
 }
 
-/** The names each wildcard Certificate of a render covers, in render order. */
 function wildcardNames(rendered: string): string[][] {
   return rendered
     .split(/^---$/m)
@@ -75,7 +63,6 @@ function wildcardNames(rendered: string): string[][] {
     .filter((names) => names.some((name) => name.startsWith("*.")));
 }
 
-/** The vps overlay with acme-dns01 on and the three listener-set flags set as given. */
 function vpsWithListenerSets(
   tenancy: boolean,
   listenerSets: boolean,

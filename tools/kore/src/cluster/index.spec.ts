@@ -1,4 +1,3 @@
-// Docs: infra/plans/2-implementation.md#step-6-repository-and-local-cluster-foundation
 import { expect, test, vi } from "vitest";
 import * as cluster from "./index.js";
 import {

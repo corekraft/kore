@@ -1,38 +1,26 @@
-// The slot wait (plan 18, step 1a): the spans an issue waits from ready to a session spawned for it.
-// Pure: the events and the as-of time come in; nothing is read from GitHub or the clock.
 import type { LedgerEvent } from "../ledger/index.js";
 import { minOf } from "./fold.js";
 import { time } from "./github-waits.js";
 import type { Span } from "./intervals.js";
 
 export interface SlotWaits {
-  /** Spans that ended before the as-of time: a session was spawned for the issue, or it became ready again. */
   resolved: Span[];
-  /** Spans still open at the as-of time; each runs to it. */
   open: Span[];
 }
 
-/** An issue.ready event: the issue, and when its readiness began. */
 interface Readiness {
   number: number;
   at: number;
 }
 
-/** A session.launch that names an idea, and when it launched. */
 interface Spawn {
   idea: string;
   at: number;
 }
 
-/** Whether an idea names the issue, written as its number or with its hash (`#338`). */
 const namesIssue = (idea: string, number: number): boolean =>
   idea === String(number) || idea === `#${number}`;
 
-/**
- * The readiness events up to as-of, earliest first, and the session launches
- * up to as-of that name an idea, each event's time read once. A re-poll
- * repeats an event's id, so each readiness counts once.
- */
 function marksOf(
   events: LedgerEvent[],
   end: number,
@@ -58,10 +46,6 @@ function marksOf(
   return { readinesses, spawns };
 }
 
-/**
- * The first spawn for a readiness's issue: at or after the readiness, and before
- * the issue's next readiness when it has one.
- */
 function firstSpawn(
   readiness: Readiness,
   next: Readiness | undefined,
@@ -78,14 +62,6 @@ function firstSpawn(
   return inSpan.length === 0 ? undefined : minOf(inSpan);
 }
 
-/**
- * The spans the issues wait in ready-for-agent before a session is spawned for
- * them, from the issue.ready and session.launch events and the as-of time. A
- * readiness's span ends at the first spawn for its issue; a new readiness of
- * the same issue after a re-block ends the earlier span there, so the two never
- * overlap. A span with no end before as-of runs to it. Zero-length spans are
- * dropped.
- */
 export function slotWaits(events: LedgerEvent[], asOf: Date): SlotWaits {
   const end = asOf.getTime();
   const { readinesses, spawns } = marksOf(events, end);

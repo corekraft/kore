@@ -25,7 +25,6 @@ const CLOSED = { ...RECORD, closedAt: "2026-01-02T03:06:00.000Z" };
 const OPEN_REASON =
   "A session record for image-trust-writer (terminal none) already exists and is not closed; it has no terminal to end, so its record stays open; pick another name.";
 
-/** Opens the registry the way a command does, over the fake deps. */
 async function openWith(deps: FakeDeps): Promise<SessionRegistry> {
   return SessionRegistry.open(deps);
 }
@@ -314,7 +313,6 @@ const NEWER = (version: number) =>
   `Session state ${FILE} was written by a newer harness (record version ${version}; this harness reads version 1). Update the harness, then retry.`;
 const INVALID = `Session state ${FILE} is not a valid session record; delete it and spawn the session again.`;
 
-/** Reads a file holding `text` through a fresh registry. */
 async function readText(text: string) {
   const deps = fakeDeps();
   deps.fs.exists.mockResolvedValue(true);

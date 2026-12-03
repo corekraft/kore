@@ -4,7 +4,6 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-// GHSA-qxr8-q827-836c is fixed in glob 14.0.6; the scan fails on any glob below it.
 const FIXED = "14.0.6";
 const EXACT = /^\d+\.\d+\.\d+$/;
 const CARET = /^\^\d+\.\d+\.\d+$/;
@@ -15,7 +14,6 @@ const lockfile = JSON.parse(
   readFileSync(join(root, "package-lock.json"), "utf8"),
 );
 
-/** True when an exact x.y.z version is at or past the fixed version, compared part by part. */
 function atLeast(version, floor) {
   const got = version.split(".").map(Number);
   const want = floor.split(".").map(Number);

@@ -1,12 +1,10 @@
 import { readFile } from "node:fs/promises";
 
-/** Who holds a lock. Written atomically with the lock itself. */
 export interface LockOwner {
   pid: number;
   host: string;
   token: string;
   acquiredAt: string;
-  /** The working directory of the holder, so a waiter can name its worktree. */
   cwd?: string;
 }
 
@@ -15,7 +13,6 @@ export function processAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    // EPERM means the process exists but belongs to someone else.
     return (error as NodeJS.ErrnoException).code === "EPERM";
   }
 }
@@ -36,13 +33,10 @@ function parseOwner(text: string): LockOwner | undefined {
       const { cwd, ...owner } = value as LockOwner;
       return typeof cwd === "string" ? { ...owner, cwd } : owner;
     }
-  } catch {
-    // Malformed content is treated like a missing owner.
-  }
+  } catch {}
   return undefined;
 }
 
-/** Reads the owner, or "gone" when the lock file does not exist (any more). */
 export async function readLock(
   lock: string,
 ): Promise<LockOwner | undefined | "gone"> {
@@ -53,7 +47,6 @@ export async function readLock(
     if (errorCode(error) === "ENOENT") {
       return "gone";
     }
-    // A legacy lock is a directory.
     if (errorCode(error) === "EISDIR") {
       return undefined;
     }

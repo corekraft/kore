@@ -1,7 +1,3 @@
-// The scan's roll-up of the main session's figures (#940), as a unit: the transcripts,
-// the session analysis and the locations are mocked, so only the scan's tally runs.
-// The analysis's own figures are in retro-session-main.spec.ts.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scan } from "./retro-scan.js";
 import { add, wireSessions } from "./retro-scan-support.js";

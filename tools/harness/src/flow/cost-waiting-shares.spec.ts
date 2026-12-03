@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { levelOf, readingOf } from "./cost-waiting-shares.js";
 
-// Everything outside the unit is mocked, the pure arithmetic helpers included: a share is the
-// plan-weighted tokens over the ceiling, a summary is a fixed fake.
 vi.mock("./cost-waiting-support.js", () => ({
   shareOf: (plan: number, ceiling: number | undefined) =>
     ceiling === undefined ? "not set" : plan / ceiling,

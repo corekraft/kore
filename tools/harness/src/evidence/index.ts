@@ -1,4 +1,3 @@
-// The evidence domain: the Run part of a pull request's Evidence section, written from a local run at its head (ADR 0195).
 export { reachesCluster, CLUSTER_TOOLS } from "./cluster.js";
 export { runCommands } from "./checkout.js";
 export {

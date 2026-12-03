@@ -23,9 +23,6 @@ import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.context.WebApplicationContext
 
-// The signed-in half of the whoami route, through the real filter chain. A
-// session that already holds an authenticated SecurityContext stands in for
-// a completed sign-in; the OIDC round trip is covered by SigninFlowTest.
 @SpringBootTest(
     properties = [
         "GOLDEN_PATH_SIGNIN=true",

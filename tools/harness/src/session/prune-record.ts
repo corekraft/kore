@@ -3,10 +3,6 @@ import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
 import { mainRoot, type CliDeps } from "../runtime/index.js";
 import type { PrunedWorktree } from "./close-worktree.js";
 
-/**
- * Appends one worktree.pruned event, written from an hc terminal (source terminal), to the main checkout's ledger.
- * Returns why it was not recorded, or undefined once it is. Only a ledger or file error is expected; any other error is rethrown.
- */
 export async function recordPrunedWorktree(
   deps: CliDeps,
   pruned: PrunedWorktree,

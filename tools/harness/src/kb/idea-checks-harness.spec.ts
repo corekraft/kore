@@ -1,6 +1,3 @@
-// A harness idea's hypothesis (#214): kind, metric from the flow report, direction and window.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { checkIdea } from "./idea-checks.js";
 import { finding, frontmatter, type Finding } from "./markdown.js";

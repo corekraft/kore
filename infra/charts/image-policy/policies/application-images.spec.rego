@@ -2,10 +2,6 @@ package sigstore
 
 import rego.v1
 
-# The rules of application-images.rego, against the PolicyResult JSON Policy
-# Controller v0.13.1 hands a ClusterImagePolicy's rego policy: one entry per
-# authority under authorityMatches, each verified signature with its subject,
-# issuer and githubWorkflowRepo (Fulcio OID 1.3.6.1.4.1.57264.1.5).
 
 checkout := {
 	"repository": "github.com/example-org/checkout",

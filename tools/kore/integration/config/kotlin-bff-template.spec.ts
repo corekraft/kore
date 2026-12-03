@@ -127,9 +127,7 @@ test("the build refuses and deletes an agent jar whose checksum differs from the
 
 test("the training run can write the cache and the build proves the runtime accepts it or fails", async () => {
   const script = await read(build);
-  // the unprivileged container user must be able to write the bind mount
   assert.match(script, /setPosixFilePermissions|rwxrwxrwx/);
-  // a second run with the cache required fails on a rejected cache
   assert.match(script, /-XX:AOTMode=on/);
   assert.match(script, /val aotVerify by tasks\.registering\(Exec::class\)/);
   assert.match(script, /dependsOn\(aotVerify\)/);
@@ -137,17 +135,14 @@ test("the training run can write the cache and the build proves the runtime acce
 
 test("the class path holds jars only, because the JDK cannot dump an AOT cache from a class path directory", async () => {
   const script = await read(build);
-  // The training class path and the image class path are one string.
   assert.match(script, /listOf\("\/app\/app\.jar"\)/);
   assert.match(script, /"\/app\/libs\/\$\{it\.name\}" ?\}\.sorted\(\)/);
   assert.doesNotMatch(script, /libs\/\*/);
   assert.doesNotMatch(script, /\/app\/classes|\/app\/resources/);
   assert.doesNotMatch(script, /resourcesDir|classesDirs/);
-  // The application is that one jar, staged and added to the image.
   assert.match(script, /archiveFileName = "app\.jar"/);
   assert.match(script, /from\(tasks\.jar\)/);
   assert.match(script, /it\.file\("app\/app\.jar"\)/);
-  // The container starts with the same class path the cache was trained on.
   assert.match(script, /entrypoint = /);
   assert.match(script, /"-cp", classPath/);
 });
@@ -208,8 +203,6 @@ test("the compatibility table records each Kotlin BFF template pin with full dig
   assert.match(table, /checksums\.txt/);
 });
 
-// The session cookie is the Tomcat cookie Spring Boot configures under
-// server.servlet.session.cookie. Its keys are read from the public config only.
 test("every session cookie the Kotlin BFF template sets is host-only, HttpOnly, Secure and SameSite", async () => {
   assert.deepEqual(
     sessionCookieViolations(

@@ -1,6 +1,3 @@
-// Stale documents: plans and ADRs whose last-verified date is older than a file they depend on.
-// Plan: infra/plans/5-self-maintenance.md#step-5-stale-documents
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { frontmatter, isExternal, proseLines, resolve } from "./markdown.js";
 import { staleDocuments } from "./stale.js";

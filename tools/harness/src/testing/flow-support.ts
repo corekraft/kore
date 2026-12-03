@@ -16,7 +16,6 @@ function sourceOf(kind: Kind): Source {
     : "claude";
 }
 
-/** A stored ledger event `seconds` after T0; fields default to a claude event. */
 export function at(
   seconds: number,
   kind: Kind,
@@ -35,10 +34,6 @@ export function at(
   };
 }
 
-/**
- * A token.split reading of a roleless main session on one model, `seconds` after T0: its input
- * tokens at the low prompt step, every other count zero.
- */
 export function mainSplit(
   seconds: number,
   session: string,
@@ -65,7 +60,6 @@ export function mainSplit(
   });
 }
 
-/** One idea that finished: opened, approved, written, merged, closed. */
 export function finishedIdea(
   n: number,
   waits: { approval: number; merge?: number },

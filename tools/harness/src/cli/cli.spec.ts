@@ -7,7 +7,6 @@ vi.mock("./domains.js", async () => ({
   domains: (await import("./cli-fakes-support.js")).table,
 }));
 
-// The help renderers and view builders are mocked, so each usage error shows the level its guide was rendered at.
 vi.mock("../help/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../help/index.js")>()),
   ...(await import("./cli-fakes-support.js")).help,
@@ -17,10 +16,6 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-/**
- * Runs argv and asserts it exits with the code, prints only the error line, then renders the one
- * guide of the closest level.
- */
 async function refused(
   argv: string[],
   message: string,

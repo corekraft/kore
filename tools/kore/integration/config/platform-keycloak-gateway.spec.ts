@@ -1,5 +1,3 @@
-// ADR: 0113
-// ADR: 0133
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { join } from "node:path";
@@ -12,10 +10,6 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 import { localPlatform } from "../local-platform-support.js";
-
-// With platform-shared-gateway on, Keycloak is served at one name through the
-// platform Gateway, and the portal's OIDC issuer names that same host. These
-// specs state the flag on and off instead of reading the local overlay's default.
 
 const run = promisify(execFile);
 const sharedGatewayFlag = "platform-shared-gateway";
@@ -39,7 +33,6 @@ async function render(
     ...(found?.values ?? []),
     ...(repository.environment.componentValues?.[component] ?? []),
   ].flatMap((file) => ["--values", join(root, file)]);
-  // kore hands the feature flags to kore-platform-config as features.<flag>.
   const featureArgs =
     component === "kore-platform-config" && shared
       ? ["--set", `features.${sharedGatewayFlag}=true`]

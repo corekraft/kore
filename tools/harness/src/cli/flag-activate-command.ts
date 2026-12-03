@@ -1,7 +1,3 @@
-// The `flag activate` command: turns a flag on in an environment overlay, only
-// after a recorded verification outcome. Split out of flag-commands.ts to keep
-// its dependencies within the lint cap.
-
 import { IdeaRepository } from "../idea/index.js";
 import { Ledger } from "../ledger/index.js";
 import { openLedger } from "./ledger-commands.js";
@@ -56,7 +52,6 @@ function activationTarget(context: CommandContext) {
   return { flag, environment };
 }
 
-/** The activation's output. A waiver stands in only after a live run was refused, so each reason is a warning: the waiver is never a silent fallback. */
 function activationReport(
   flag: string,
   environment: string,
@@ -93,7 +88,6 @@ async function activateFlag(context: CommandContext): Promise<number> {
     overlay.production,
   );
   if (proof === undefined && refused.length > 0) {
-    // A refused waiver has no chart lock to re-prove, so when every refusal is one, only the live run's guidance answers it.
     throw new FlagError(
       refused.every(isWaiverRefusal)
         ? `${refused.join("; ")}. ${noOutcomeMessage(flag, environment, overlay)}`
@@ -103,7 +97,6 @@ async function activateFlag(context: CommandContext): Promise<number> {
   if (proof === undefined) {
     throw new FlagError(noOutcomeMessage(flag, environment, overlay));
   }
-  // The ledger opens before the write, so a missing ledger fails with the flag still off.
   const opened = await openLedger(context);
   if ("error" in opened) {
     throw new FlagError(opened.error);
@@ -111,7 +104,6 @@ async function activateFlag(context: CommandContext): Promise<number> {
   const label = `${flag}@${environment}`;
   const logged = await opened.ledger.list({ kind: "flag.activated" });
   const recorded = logged.events.some((e) => e.label === label);
-  // A turn-on records its event; a rerun on a flag already on only repairs a missing one.
   const turningOn = overlay.features[flag] !== true;
   if (turningOn) {
     await deps.fs.writeFile(
@@ -132,7 +124,6 @@ async function activateFlag(context: CommandContext): Promise<number> {
   return 0;
 }
 
-/** The help record for `flag activate`: turns a flag on only after its verification outcome is recorded. */
 const activateHelp: CommandHelp = {
   purpose:
     "Turns a feature flag on in an environment overlay (infra/environments/<environment>/environment.yaml) and records a flag.activated ledger event. It turns the flag on only when a confirmed verification outcome for that flag and environment is recorded, from a live run or an owner waiver; without one it changes nothing. In an environment the overlay marks production (ADR 0147) an owner waiver is not accepted: only a live run turns the flag on there.",

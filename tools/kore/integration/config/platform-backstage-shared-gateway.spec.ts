@@ -1,4 +1,3 @@
-// ADR: 0133
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { join } from "node:path";
@@ -11,10 +10,6 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 import { escapeRegExp, localPlatform } from "../local-platform-support.js";
-
-// With platform-shared-gateway on, the portal also attaches one route to the
-// platform Gateway for the organization's host. These specs state the flag on
-// and off instead of reading the local overlay's default.
 
 const platform = await localPlatform();
 const domain = escapeRegExp(platform.domain);

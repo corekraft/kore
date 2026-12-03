@@ -22,7 +22,6 @@ export type Covered = {
   waits: [stage: Stage, start: number, stop: number][];
 };
 
-/** An event whose id is its time in milliseconds, which the mocked clock reads back. */
 export function ev(ms: number, kind: Kind, fields: Partial<LedgerEvent> = {}) {
   const occurredAt = new Date(ms).toISOString();
   return {
@@ -36,14 +35,12 @@ export function ev(ms: number, kind: Kind, fields: Partial<LedgerEvent> = {}) {
   } satisfies LedgerEvent;
 }
 
-/** An event of the writer pane `x-writer`, which the stage table maps to write. */
 export const writer = (ms: number, kind: Kind) =>
   ev(ms, kind, { pane: "x-writer" });
 
 export const run = (events: LedgerEvent[], minCompletedIdeas = 1): FlowReport =>
   buildReport(events, { asOf: ASOF, minCompletedIdeas });
 
-/** The tally the constructor hands back, holding the waiting time given per stage. */
 export function fakeTally(waiting: Partial<Record<Stage, number>> = {}) {
   const totals = new Map<Stage, Millis>(
     STAGES.map((stage): [Stage, Millis] => [
@@ -81,12 +78,10 @@ export function fakeLife(): Life {
   };
 }
 
-/** Covers one idea, `#1`, whose events are `own`. */
 export function coverIdea(...own: LedgerEvent[]) {
   cover(new Map([["#1", own]]));
 }
 
-/** Covers every idea in `byIdea` as the select domain would: all of it, with no open waits. */
 export function cover(
   byIdea: Map<string, LedgerEvent[]>,
   named: LedgerEvent[] = [],

@@ -1,4 +1,3 @@
-// The hooks that check the repository itself and read no host payload.
 import type { CommandHelp } from "../runtime/index.js";
 import { linkProblems } from "./skill-links.js";
 import { workflowProblems } from "./workflow-permissions.js";

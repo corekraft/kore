@@ -1,5 +1,3 @@
-// The help record of `decision default` (plan 18, #2264; ADR 0191). It sits beside the command file, which
-// attaches it, so no command file outgrows its size budget.
 import type { CommandHelp } from "../runtime/index.js";
 
 export const decisionDefaultHelp: CommandHelp = {

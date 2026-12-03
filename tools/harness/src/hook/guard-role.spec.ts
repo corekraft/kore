@@ -12,14 +12,12 @@ vi.mock("./guard-role-protected.js");
 
 const ROOT = "/repo";
 
-/** A block finding, as the verdict helpers build one. */
 const hit = (rule: string, message: string) => ({
   action: "block" as const,
   rule,
   message,
 });
 
-/** Runs one tool call as the host does, for a role with no protected finding. */
 const call = (
   role: unknown,
   tool: string,

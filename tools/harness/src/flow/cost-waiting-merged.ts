@@ -1,7 +1,3 @@
-// The merged-change rows of the token cost figures (#1019): each merged pull request in the window
-// with its all-in dollars and tokens (the writer cost attribution, #1008), its time from the first
-// writer launch to merge, and its wait from opening to merge (the open-PR span of the GitHub waits).
-
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Span } from "./scope.js";
 import { round, summaryOf, tokenPricesOf } from "./cost-waiting-support.js";
@@ -17,7 +13,6 @@ import {
   writerDollarsIn,
 } from "./writer-attribution.js";
 
-/** A merged change's all-in parts: its writer, its reviewer and its share of the shared spend. */
 export function allInOf(
   change: MergedChangeDollars,
   all: WriterDollars,
@@ -27,7 +22,6 @@ export function allInOf(
   return (change.writer ?? 0) + change.reviewer + shared;
 }
 
-/** The earliest time of each key the events name: the first occurrence a per-key scan would find. */
 interface FirstTimes {
   merged: Map<number, number>;
   opened: Map<number, number>;
@@ -48,7 +42,6 @@ function keepEarliest<K>(
   }
 }
 
-/** Each pull request's first merge and first opening, and each agent's first launch, in one pass. */
 function firstTimesOf(events: LedgerEvent[]): FirstTimes {
   const first: FirstTimes = {
     merged: new Map(),
@@ -67,7 +60,6 @@ function firstTimesOf(events: LedgerEvent[]): FirstTimes {
   return first;
 }
 
-/** One merged change's row: its all-in dollars and tokens, and its seconds from launch and from opening to merge. */
 function changeRow(
   first: FirstTimes,
   change: MergedChangeDollars,
@@ -105,7 +97,6 @@ function changeRow(
   };
 }
 
-/** The merged changes in the window, with their summaries once the joined count reaches the minimum. */
 export function mergedChangesIn(
   events: LedgerEvent[],
   window: Span,

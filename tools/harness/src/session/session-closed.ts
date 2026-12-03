@@ -3,16 +3,6 @@ import type { Terminals } from "../terminal/index.js";
 import type { SessionRecord } from "./registry.js";
 import { STUCK_START_AGE_MS } from "./stuck-start.js";
 
-/**
- * Whether a session is closed. A record is closed when it carries closedAt, when it is an hc record that names no
- * terminal and is not starting, when it is a starting hc record with no terminal that is stuck (see isStuckStart), or
- * when its hc terminal has finished or is not found. A live terminal or any other lookup error leaves it open, so its
- * name keeps blocking. A record with no hc backend stays open until it is closed. Read-only: the registry is not written
- * here.
- *
- * A starting record with no terminal stays open unless stuckStartFrees (the session-stuck-start-frees flag) is on; with it
- * off, the stuck rule is not read and the record stays open as on main.
- */
 export async function isSessionClosed(
   record: SessionRecord,
   terminals: Terminals,
@@ -38,11 +28,6 @@ export async function isSessionClosed(
   return found.state === "finished";
 }
 
-/**
- * A starting record with no terminal is stuck once its createdAt is at least STUCK_START_AGE_MS old, read from the record
- * alone, and then hc lists no live terminal labelled kore-session=<name>. The age is checked first, so a fresh record asks
- * hc nothing. An unparseable createdAt, or any hc error, keeps it open (#2848).
- */
 async function isStuckStart(
   record: SessionRecord,
   terminals: Terminals,

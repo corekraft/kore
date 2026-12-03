@@ -6,9 +6,6 @@ import {
   runPromtool,
 } from "./platform-alert-rules-support.js";
 
-// ADR: 0177
-
-/** The rendered rules keyed by title, for the proof below. */
 const ruleByTitle = async (title: string) => {
   const rule = allRules(await renderWithBothFlags()).find(
     (r) => r.title === title,

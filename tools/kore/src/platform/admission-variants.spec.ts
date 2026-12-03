@@ -5,9 +5,6 @@ import {
   tagOnlyReference,
 } from "./admission-probe.js";
 
-// ADR: 0028
-// Reference variants of a signed image for the opt-in live admission specs.
-
 const hex = "c".repeat(63);
 const signed = `10.96.0.50:5000/reference@sha256:${hex}c`;
 

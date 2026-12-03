@@ -73,7 +73,6 @@ test("the gate matches every PodSpec-bearing kind and the claim, and lets only c
   expect(controllerIdentities).toContain(
     "system:serviceaccount:kube-system:replicaset-controller",
   );
-  // An exemption by identity, never by a group developers can be placed in.
   for (const identity of controllerIdentities) {
     expect(identity).toMatch(/^system:(serviceaccount:kube-system:|kube-)/);
     expect(bootstrapGroups).not.toContain(identity);

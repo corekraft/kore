@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { hostDomains } from "./host.js";
 
-// Factory mocks: the host table only names the three domains, so their modules
-// must not load (importing them would cost the spec its time budget).
 const fakes = vi.hoisted(() => ({
   hook: { guard: {} },
   session: { spawn: {} },

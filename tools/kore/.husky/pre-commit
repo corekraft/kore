@@ -18,14 +18,7 @@ EOF
   "$@"
 }
 
-# Nothing here runs an integration test, whatever is staged (ADR 0098). The skill
-# links and workflow permissions are checked strictly by CI (mise run test-hooks), and
-# the hook tests run in the integration tier, which the merge check runs for a hook change.
 
-# The SAST rules (scan-sast) run on staged source only, so a finding such as
-# kore-dynamic-regexp fails here, with its rule and line, instead of in CI.
-# Semgrep reads each file as it is on disk, so a partly staged file is scanned
-# with its unstaged edits too. The grep skips even starting node when no staged path could qualify.
 sast_files=""
 if printf '%s\n' "$staged" | grep -qE '^(tools/kore/src/|tools/harness/src/|apps/|\.claude/).*\.(ts|mjs|js)$'; then
   sast_files="$(printf '%s\n' "$staged" | pinned node "$repo_root/tools/kore/.husky/sast-staged.mjs")" || {
@@ -34,7 +27,6 @@ if printf '%s\n' "$staged" | grep -qE '^(tools/kore/src/|tools/harness/src/|apps
   }
 fi
 if [ -n "$sast_files" ]; then
-  # A missing semgrep must not read as a finding.
   pinned semgrep --version >/dev/null 2>&1 || {
     echo "pre-commit: semgrep is missing; run 'mise install'" >&2
     exit 1
@@ -45,17 +37,7 @@ if [ -n "$sast_files" ]; then
   }
 fi
 
-# Every test run below goes through test-lock.mjs: a host-wide semaphore under
-# the main checkout's .kore/state, sized to the cores and load, so commits in
-# many worktrees share the cores instead of multiplying vitest workers beside a
-# live cluster. It also skips a step whose tree and command already passed
-# (recorded by test-lock.mjs itself after a real green run) and records a pass.
 
-# The kore specs read the CLI source and config (tools/kore/), and the files the
-# repository specs scan or render: infra/ (apis, catalog, charts, environments,
-# observability, policies, tofu) and apps/. infra/plans is prose no spec reads.
-# Only the specs related to the staged files run here; related-tests.mjs picks
-# them, and the full suite with coverage runs in CI before merge.
 if printf '%s\n' "$staged" |
   grep -qE '^(tools/kore/|apps/|infra/(apis|catalog|charts|environments|observability|policies|tofu)/)'; then
   (cd "$repo_root/tools/kore" && pinned npm run check --silent) || {
@@ -80,8 +62,6 @@ if printf '%s\n' "$staged" |
   esac
 fi
 
-# The harness has its own typecheck and tests; run them when its sources, tests,
-# or config are staged.
 if printf '%s\n' "$staged" | grep -qE '^tools/harness/'; then
   (cd "$repo_root/tools/harness" && pinned npm run check --silent) || {
     echo "pre-commit: harness typecheck failed; run 'npm run check' in tools/harness and fix the errors" >&2

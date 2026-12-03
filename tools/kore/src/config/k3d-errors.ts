@@ -63,7 +63,6 @@ function fieldErrors(k3d: Record<string, unknown>): string[] {
   ];
 }
 
-/** A dotted IPv4 literal in 127.0.0.0/8, with no leading zeros in any octet. */
 const loopbackIPv4 =
   /^127\.(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){2}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
 
@@ -137,11 +136,6 @@ function portErrors(ports: unknown): string[] {
   ];
 }
 
-/**
- * Schema errors for the provider-specific cluster block, found before any
- * cluster is touched. A k3d overlay carries `k3d`, never a managed environment's `cluster`;
- * every other provider carries no `k3d` block.
- */
 export function k3dErrors(
   environment: Environment,
   versions: Versions,

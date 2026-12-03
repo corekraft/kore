@@ -9,16 +9,9 @@ import {
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0043 (immutable, content-addressed charts)
-
 const prefix = "platform chart lock:";
 const script = ".github/scripts/package-platform-charts.sh";
 
-/**
- * The packaging itself could not run (a missing tool, a failed script), as
- * opposed to a lock or release problem the comparison found. `local up` warns
- * and goes on for this one alone, since nothing was compared.
- */
 export class ChartPackagingError extends Error {
   constructor(message: string) {
     super(message);
@@ -26,7 +19,6 @@ export class ChartPackagingError extends Error {
   }
 }
 
-/** One handed-over release: the version this checkout packages to, and the lock's. */
 export interface ChartLockRow {
   name: string;
   repository: string;
@@ -34,7 +26,6 @@ export interface ChartLockRow {
   drift: boolean;
 }
 
-/** The versions the lock records, by release; a lock that is not a release lock is refused. */
 async function lockVersions(
   lockPath: string,
 ): Promise<Record<string, { version?: unknown } | undefined>> {
@@ -58,7 +49,6 @@ async function lockVersions(
   return lock.entries as Record<string, { version?: unknown } | undefined>;
 }
 
-/** The version each chart packages to from this checkout, offline, pushing nothing. */
 async function checkoutVersions(
   repository: Repository,
   runner: Runner,
@@ -91,14 +81,6 @@ async function checkoutVersions(
   }
 }
 
-/**
- * Compares, for each release the environment hands to Argo CD (the image policy
- * and a release whose flag is off are not among them), the version this
- * checkout packages to with the lock's. The versions are content-addressed, so
- * a difference means the lock names a chart that lacks the repository's change.
- * Fails closed, naming the release, when one is missing from the lock or from
- * the packaging, since a skipped release would pass unchecked.
- */
 export async function chartLockDrift(
   repository: Repository,
   runner: Runner,
@@ -135,7 +117,6 @@ export async function chartLockDrift(
     });
 }
 
-/** What `local up` compares: nothing unless the delivery release is installed and a lock is given. */
 export async function upChartLockDrift(
   repository: Repository,
   runner: Runner,
@@ -152,7 +133,6 @@ export async function upChartLockDrift(
   return await chartLockDrift(repository, runner, lockPath);
 }
 
-/** One line per drifted release, each naming both versions, what the run would test, and the fix. */
 export function chartLockDriftMessage(
   rows: readonly ChartLockRow[],
   lockPath: string,

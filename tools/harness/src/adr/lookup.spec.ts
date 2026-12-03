@@ -21,14 +21,12 @@ const PLATFORM_ADR = "docs/decisions/0193-each-domain-keeps.md";
 const DOMAIN_ADR = "docs/domains/identity/decisions/0150-sessions-expire.md";
 const OTHER_DOMAIN_ADR = "docs/domains/telemetry/decisions/0001-other.md";
 
-/** The classification list as parseClassification reads it: 0001 and 0193 stay at the root, 0150 belongs to identity. */
 const LIST: Classified[] = [
   { number: "0001", home: "platform", why: "Stays at the root." },
   { number: "0150", home: "identity", why: "Sessions belong to identity." },
   { number: "0193", home: "platform", why: "Stays at the root." },
 ];
 
-/** A repository with ADRs at the root and in two domains, one domain with no decisions folder. */
 const TREE = {
   "docs/decisions/README.md": "# Decisions\n",
   [CLASSIFICATION]: "{}",

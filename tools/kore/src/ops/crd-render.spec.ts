@@ -16,7 +16,6 @@ const CRDS = [
   }),
 ].join("\n");
 
-/** helm renders the chart; yq reads the CRDs out of what helm rendered. */
 const cli = () =>
   fakeRunner((command) => (command === "helm" ? "rendered: yaml" : CRDS));
 

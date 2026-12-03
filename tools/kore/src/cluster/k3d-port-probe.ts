@@ -1,10 +1,8 @@
 import { createSocket } from "node:dgram";
 import { createServer } from "node:net";
 
-/** The transport a host port is published on; TCP unless the overlay says UDP. */
 export type HostProtocol = "tcp" | "udp";
 
-/** Binds a TCP port on the address and releases it at once; rejects with the bind error. */
 function bindTcp(hostAddress: string, hostPort: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const server = createServer();
@@ -18,7 +16,6 @@ function bindTcp(hostAddress: string, hostPort: number): Promise<void> {
   });
 }
 
-/** Binds a UDP port on the address and releases it at once; rejects with the bind error. */
 function bindUdp(hostAddress: string, hostPort: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const socket = createSocket("udp4");
@@ -38,12 +35,6 @@ function bindUdp(hostAddress: string, hostPort: number): Promise<void> {
 const addressInUse = (error: unknown): boolean =>
   error instanceof Error && "code" in error && error.code === "EADDRINUSE";
 
-/**
- * Whether a host port is free to bind on its loopback address, over the
- * mapping's own transport. It binds the declared address exclusively and
- * releases it at once: the bind k3d's load balancer will attempt, and no
- * network listener, no host setting.
- */
 export async function bindProbe(
   hostAddress: string,
   hostPort: number,

@@ -1,11 +1,3 @@
-// The judge precheck's hostname claims (ADR 0159). A PR that changes a claim input is checked
-// against main: kore validate runs over the merge of main and the PR, and the refusals are the
-// messages the merge raises that main does not. A PR that touches hostnames must be up to date
-// with main, because main's merge order is the claim order. A PR that changes no claim, or whose
-// claims hold, is unaffected. The claim rules are kore's (validate reads them); this module only
-// decides when a PR is checked and how its result reads.
-// ADR: 0159
-
 import type { Runner } from "../runtime/index.js";
 import type { ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
@@ -20,27 +12,19 @@ import type { Api } from "./manifest-source.js";
 export interface HostnameClaimCheck {
   api: Api;
   runner: Runner;
-  /** The judge's checkout, whose origin is the repository and whose build holds the kore CLI. */
   root: string;
   repo: string;
-  /** The commit main is at now, which the PR's base branch names. */
   mainSha: string;
-  /** The PR's head commit. */
   headSha: string;
-  /** The PR's changed files, from the diff. */
   files: readonly ChangedFile[];
 }
 
 export interface HostnameClaimReport {
-  /** Whether the PR changes a claim input: a hostname, a gateway, an organization, a reserved name or a platform domain. */
   touches: boolean;
-  /** How many commits main has that the PR does not; a claim is checked against an up-to-date branch only. */
   behindBy: number;
-  /** Each refusal names its file; empty when the PR is ready as far as its claims go. */
   refusals: string[];
 }
 
-/** A claim input the PR changes, at its path; gone when the PR removes it at this path. */
 interface Change {
   path: string;
   kind: ClaimKind;
@@ -71,11 +55,6 @@ function parseObject(text: string): Record<string, unknown> | undefined {
   }
 }
 
-/**
- * What a claim input says about the claims, so a change that keeps it is no touch. An
- * unreadable file says its own text, so a change to it still counts. An overlay's claims
- * depend on its platform domain and whether it declares an external Gateway.
- */
 function projection(kind: ClaimKind, text: string | undefined): string {
   if (text === undefined) {
     return "absent";
@@ -115,7 +94,6 @@ function projection(kind: ClaimKind, text: string | undefined): string {
   });
 }
 
-/** The claim inputs a diff changes, the new path and the path a rename left. */
 function changesOf(files: readonly ChangedFile[]): Change[] {
   return files.flatMap((file) => {
     const kind = claimKind(file.path);
@@ -134,7 +112,6 @@ function changesOf(files: readonly ChangedFile[]): Change[] {
   });
 }
 
-/** Whether any changed claim input says something different at the merge base and at the head. */
 async function changesClaims(
   api: Api,
   repo: string,
@@ -158,12 +135,6 @@ async function changesClaims(
   return differs.some(Boolean);
 }
 
-/**
- * The hostname claims of one PR. A diff that changes no claim input makes no GitHub read
- * beyond the diff. A PR that touches a claim is refused while it is behind main, and its
- * merge with main is validated by kore, reporting only the messages main does not raise.
- * Without the built kore CLI a touching PR is refused, since its claims cannot be checked.
- */
 export async function hostnameClaims(
   check: HostnameClaimCheck,
 ): Promise<HostnameClaimReport> {

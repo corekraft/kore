@@ -5,8 +5,6 @@ import { Cluster, httpsGet } from "./gateway-cluster.live.js";
 import type { ProofOptions } from "./gateway-proof.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 
-// The host dials the Gateway on the load balancer's entry port (ADR 0176); the
-// in-cluster listener, gateway.port, is no host port once the 8443 mapping is gone.
 const gateway = { namespace: "kore-system", name: "kore-gateway", port: 8443 };
 const options: ProofOptions = {
   namespace: "gateway-proof",

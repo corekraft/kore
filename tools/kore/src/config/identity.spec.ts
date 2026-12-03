@@ -1,4 +1,3 @@
-// ADR: 0007
 import { expect, test } from "vitest";
 import { parsePrincipal, spiffeId, spiffePrincipal } from "./identity.js";
 

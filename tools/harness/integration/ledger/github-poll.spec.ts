@@ -8,7 +8,6 @@ import {
   setup,
 } from "./github-poll-support.js";
 
-/** The issue and pull request listings among the gh calls, in order. */
 const listings = (calls: string[]) =>
   calls.filter((c) => /^(issue|pr) list /.test(c));
 
@@ -141,7 +140,6 @@ describe("pollGithub idempotence and --since", () => {
     for (const call of t.runner.calls) {
       expect(call.command).toBe("gh");
       expect(call.args.join(" ")).toMatch(
-        // The ready-for-agent search is GraphQL: it names the repo in its query.
         new RegExp(
           "--repo corekraft/kore|repos/corekraft/kore/|repo:corekraft/kore",
         ),

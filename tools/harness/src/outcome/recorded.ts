@@ -1,4 +1,3 @@
-// The outcome an idea records, read back from its `## Outcome` section: the one reader of what `harness outcome record` wrote.
 import { IdeaRepository, outcomeSection } from "../idea/index.js";
 import type { Clock, FileSystem } from "../runtime/index.js";
 import {
@@ -9,16 +8,12 @@ import {
   type Result,
 } from "./model.js";
 
-/** An outcome as it stands on its idea: each field `renderSection` wrote, read back, and the summary under the fields. */
 export interface RecordedOutcome {
-  /** The idea's number, such as `0004`. */
   idea: string;
-  /** The idea's file, under the repository root. */
   path: string;
   result: Result;
   kind: Outcome["kind"];
   source: Outcome["source"];
-  /** Set when the outcome proves a flag, and then with its environment. */
   flag?: string;
   environment?: string;
   evidence: string;
@@ -26,7 +21,6 @@ export interface RecordedOutcome {
   summary: string;
 }
 
-/** The field block: the lines under `## Outcome` up to the first blank line, and the summary after it. */
 function sectionParts(section: string): {
   fields: Map<string, string>;
   summary: string;
@@ -47,7 +41,6 @@ function sectionParts(section: string): {
   return { fields, summary };
 }
 
-/** The value among the allowed ones, or undefined when the field holds none of them. */
 function oneOf<T extends string>(
   allowed: readonly T[],
   value: string | undefined,
@@ -55,11 +48,6 @@ function oneOf<T extends string>(
   return allowed.find((candidate) => candidate === value);
 }
 
-/**
- * The outcome an idea records, or undefined when it records none the tool wrote: no Outcome section,
- * or a result, kind or source outside the ones `harness outcome record` accepts. The idea is found
- * by its number or slug through the repository.
- */
 export async function recordedOutcomeOf(
   repo: Pick<IdeaRepository, "get" | "source">,
   ref: string,
@@ -92,7 +80,6 @@ export async function recordedOutcomeOf(
   };
 }
 
-/** Reads the outcome of an idea by its number or slug, through the idea repository under the root. */
 export function recordedOutcomeReader(
   fs: FileSystem,
   clock: Clock,

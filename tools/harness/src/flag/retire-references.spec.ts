@@ -1,4 +1,3 @@
-// ADR: 0149
 import { describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { FlagError } from "./overlay.js";
@@ -8,7 +7,6 @@ const FLAG = "suborg-tenancy";
 const BASE = "/repo";
 const GIT_PROGRAM = "git";
 
-/** A runner whose one git grep answers with the given code, stdout and stderr. */
 function runnerAnswering(code: number, stdout = "", stderr = "") {
   const run = vi.fn<Runner["run"]>(() =>
     Promise.resolve({ code, stdout, stderr }),

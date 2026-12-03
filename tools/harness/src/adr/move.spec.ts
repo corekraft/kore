@@ -1,6 +1,3 @@
-// A domain move run against the repository: the charter check, the reads, then the git moves and writes the plan names, all through the injected runner and file system (#2315).
-// ADR: 0193
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunResult, Runner } from "../runtime/index.js";
 import { ROOT, fakeFileSystem } from "./adr-support.js";
@@ -41,7 +38,6 @@ const PLAN: MovePlan = {
 const ok = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
 const OPTIONS = { dryRun: false, main: "origin/main" };
 
-/** A runner that answers git's charter check and file list, and records every call. */
 function fakeRunner(charter: RunResult = ok()) {
   const run = vi.fn<Runner["run"]>((_command, args) => {
     if (args[0] === "cat-file") {

@@ -2,9 +2,6 @@ import { expect, test, vi } from "vitest";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { n1Check, type N1Inputs } from "./n1-check.js";
 
-// The check runs through the injected runner only, so these tests script each step's outcome and
-// observe the calls, the environment they get and the failures they produce (ADR 0098).
-// A bare placeholder: the redaction only needs a string to find, never a real connection string.
 const URL = "scratch-database-placeholder";
 const dir = "/work/leads";
 const baseEnv = { PATH: "/usr/bin" };
@@ -18,7 +15,6 @@ const complete = (runner: Runner): N1Inputs => ({
   databaseUrl: URL,
 });
 
-/** A runner whose calls get the next scripted outcome: "ok" for a passing step, or a rejection. */
 function scripted(...outcomes: ("ok" | Error)[]) {
   const run = vi.fn<Runner["run"]>();
   for (const outcome of outcomes) {

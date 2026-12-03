@@ -6,7 +6,6 @@ const ROOT = "/repo";
 const ok = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
 const failed = (stderr: string): RunResult => ({ stdout: "", stderr, code: 1 });
 
-/** Answers keyed by command line; a key with several answers gives them in turn, the last one repeating. */
 type Answers = Record<string, RunResult | RunResult[]>;
 
 const MAIN_BEHIND: Answers = {

@@ -2,9 +2,6 @@ import { readFile } from "node:fs/promises";
 import { describeSigners, isReleaseLock } from "./release-lock.js";
 import { reasonOf, type MissingPrerequisite } from "./preflight-message.js";
 
-// ADR: 0147
-
-/** The two release locks a managed environment takes, each named as the run's flag and file. */
 interface LockKind {
   name: string;
   flag: string;
@@ -22,7 +19,6 @@ const imageLock: LockKind = {
   file: "template-images.lock.json",
 };
 
-/** The one missing or refused lock, or undefined when it is a release lock that reads. */
 async function lockProblem(
   kind: LockKind,
   path: string | undefined,
@@ -35,8 +31,6 @@ async function lockProblem(
   try {
     lock = JSON.parse(await readFile(path, "utf8"));
   } catch (error) {
-    // An expected failure here: the file is absent or is not JSON. Named, not thrown,
-    // so the preflight lists it with the others.
     return {
       name: kind.name,
       problem: `${kind.flag} ${path} is not readable as ${kind.file}: ${reasonOf(error)}`,
@@ -53,12 +47,6 @@ async function lockProblem(
   };
 }
 
-/**
- * The release chart lock and the release image lock a managed environment
- * requires, each read once: a missing, unreadable or non-release lock is named
- * with its fix. Both are checked whether or not a run installs from them, since
- * ADR 0147 names both as prerequisites. Reads the two files and nothing else.
- */
 export async function lockProblems(locks: {
   chartLock: string | undefined;
   templateLock: string | undefined;

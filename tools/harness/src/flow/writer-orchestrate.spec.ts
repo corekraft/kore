@@ -7,8 +7,6 @@ const OPUS = "claude-opus-5-5";
 const FABLE = "claude-fable-5-2";
 const MILLION = 1_000_000;
 
-// A fixture price table, so the dollars below do not move with the published table. Haiku has a
-// step: a request over 100K pays its over-step rates, cache reads included.
 const HAIKU_PRICE: ModelPrice = {
   inputPerMTok: 1,
   cacheWrite5mPerMTok: 2,
@@ -37,7 +35,6 @@ const PRICES: Readonly<Record<string, ModelPrice>> = {
 
 type Kind = "input" | "output";
 
-/** A token.split reading: one model's cumulative counts at the low step and the high step, for a session. */
 const split = (
   ms: number,
   agent: string,
@@ -54,7 +51,6 @@ const split = (
     highOutput: high.output ?? 0,
   });
 
-/** A cumulative token.usage reading for a session with no role: the main session. */
 const mainUsage = (ms: number, session: string, tokens: number) =>
   event(ms, "token.usage", { session, tokens, source: "claude" });
 
@@ -72,7 +68,6 @@ describe("orchestrate dollars: the main session priced by its recorded model", (
   it("prices a Haiku reading and an Opus reading in one span, each at its own model and prompt step", () => {
     const r = orchestrateDollarsIn(
       [
-        // Haiku: 1M low input at 1, 1M low output at 5, 1M high input at 10 (over-step): 16.
         split(
           1100,
           "main-h",
@@ -80,7 +75,6 @@ describe("orchestrate dollars: the main session priced by its recorded model", (
           { input: MILLION, output: MILLION },
           { input: MILLION },
         ),
-        // Opus: 1M input at 2: 2. Priced as one Opus total the same counts would read 16.
         split(1200, "main-o", OPUS, { input: MILLION }),
       ],
       WINDOW,
@@ -108,7 +102,6 @@ describe("orchestrate dollars: the main session priced by its recorded model", (
       PRICES,
     );
 
-    // 2M of growth at Haiku's low input rate of 1.
     expect(r).toMatchObject({ recorded: 2, recordedModels: [HAIKU] });
   });
 });
@@ -181,7 +174,6 @@ describe("orchestrate dollars: a span with no reading is priced at the assumed m
       PRICES,
     );
 
-    // 2M tokens of growth at Opus's input rate of 2.
     expect(r).toEqual({
       recorded: 0,
       assumed: 4,

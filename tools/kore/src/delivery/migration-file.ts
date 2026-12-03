@@ -1,4 +1,3 @@
-// ADR: 0171
 import { splitStatements } from "./sql-lexer.js";
 import { classifyStatement } from "./statement-class.js";
 
@@ -6,10 +5,6 @@ export type MigrationFile =
   | { path: string; class: "expand" }
   | { path: string; class: "contract"; reason: string };
 
-/**
- * One migration file is one migration. It is expand only when it is a .sql file whose every
- * statement is on the expand allowlist; any other file is a contract, and its reason says why.
- */
 export function classifyMigrationFile(
   path: string,
   text: string,

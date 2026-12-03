@@ -15,7 +15,6 @@ import {
 const APPROVE_USAGE =
   "Run `harness judge approve <pr> [--json] [--reviewer <login>[,<login>]]`.";
 
-/** What the approval needs from the PR: who wrote it, its head now, and who approved which commit. */
 interface Standing {
   author: string;
   head: string;
@@ -29,16 +28,11 @@ const record_ = (value: unknown): Record<string, unknown> =>
 const text = (value: unknown): string =>
   typeof value === "string" ? value : "";
 
-/**
- * One spelling per identity. gh names a GitHub App `app/<slug>` as a PR author,
- * `<slug>` as a reviewer, and GraphQL's viewer calls it `<slug>[bot]`.
- */
 const loginOf = (value: unknown): string =>
   text(value)
     .replace(/^app\//, "")
     .replace(/\[bot\]$/, "");
 
-/** Runs gh with the pane's own environment (its GH_TOKEN) and returns stdout, or fails naming the step. */
 async function gh(
   context: CommandContext,
   root: string,
@@ -78,7 +72,6 @@ function parseStanding(stdout: string, pr: number): Standing {
   };
 }
 
-/** The PR's author, head and approvals as GitHub holds them now. */
 async function standingOf(
   context: CommandContext,
   root: string,
@@ -116,7 +109,6 @@ function refuseUnverified(context: CommandContext, report: Report): number {
   return FAILED;
 }
 
-/** The sender line the approval review carries, or a refusal when the environment cannot name the sender. */
 function senderLineOf({ deps }: CommandContext): string {
   const line = signedBody(deps.env, "judge approve", "");
   if ("error" in line) {
@@ -125,7 +117,6 @@ function senderLineOf({ deps }: CommandContext): string {
   return line.body;
 }
 
-/** Refuses a head that moved since the precheck verified it, and the caller's own PR. */
 function assertCanApprove(
   standing: Standing,
   verified: string,
@@ -144,11 +135,6 @@ function assertCanApprove(
   }
 }
 
-/**
- * The login this pane's gh runs as; refused when gh cannot report one. GraphQL's
- * viewer answers for a person's token and a GitHub App's installation token alike;
- * REST /user refuses the App with 403.
- */
 async function callerOf(
   context: CommandContext,
   root: string,
@@ -180,7 +166,6 @@ async function callerOf(
   return caller;
 }
 
-/** Approves the verified head as the pane's own identity, its sender line as the review's body. */
 async function approveReview(
   context: CommandContext,
   root: string,
@@ -197,12 +182,6 @@ async function approveReview(
   );
 }
 
-/**
- * Re-runs the precheck and, only when it passes, approves the commit it verified with the
- * pane's own gh identity (never overridden). The only review a judge pane may post: it
- * refuses a head that moved since the verdict and the caller's own PR, and posts nothing
- * again when the caller's approval already covers the head.
- */
 async function runApprove(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {

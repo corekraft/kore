@@ -56,7 +56,6 @@ async function repositoryWith(on: boolean): Promise<Repository> {
   };
 }
 
-/** A cluster where the gated release is (or is not) still installed. */
 function cluster(releaseInstalled: boolean) {
   const calls: string[] = [];
   const runner: Runner = {

@@ -11,8 +11,6 @@ import {
   validateRepository,
 } from "../../src/config/index.js";
 
-// ADR: 0132
-
 const run = promisify(execFile);
 const dnsPort = 1053;
 

@@ -3,10 +3,6 @@ import { CommandError } from "../runtime/index.js";
 import { readReferenceApiToken } from "./reference-token.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 
-// ADR: 0073
-// The live smoke spec obtains the API token from the cluster Secret, never
-// from .kore/. These fast tests fake the runner; no Secret value is printed.
-
 const token = "ab".repeat(32);
 const encoded = Buffer.from(token).toString("base64");
 const repository = fakeRepository();

@@ -2,8 +2,6 @@ import { createHash, randomBytes } from "node:crypto";
 import { registryPlan, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
-// ADR: 0034
-
 export const registryNamespace = "kore-registry";
 export const registryCredentialsSecret = "oci-registry-credentials";
 export const registryHtpasswdSecret = "oci-registry-auth";
@@ -30,14 +28,7 @@ const decode = (value: string | undefined): string =>
 export type RegistryCredentials = Record<RegistryRole, RegistryCredential>;
 type Credentials = RegistryCredentials;
 
-/**
- * Fresh passwords for both identities. A rotation passes a new read username
- * so the proxy can accept the old and the new read identity side by side while
- * pull Secrets are replaced (nginx stops at the first line of a username).
- */
 export function generated(readUsername: string = usernames.read): Credentials {
-  // 256 random bits per identity: a slow password hash adds nothing at that
-  // entropy, which is why {SHA} is enough and no bcrypt dependency is needed.
   const credential = (role: RegistryRole): RegistryCredential => ({
     username: role === "read" ? readUsername : usernames[role],
     password: randomBytes(32).toString("base64url"),
@@ -147,13 +138,6 @@ function manifests(
   ];
 }
 
-/**
- * Creates the registry's credentials once and reapplies them idempotently.
- * Passwords are generated in memory and reach the cluster only on kubectl's
- * stdin; the proxy mounts hashes, and kore's publish path reads the plaintext
- * back from the cluster when it needs it. Existing credentials are never
- * rotated here, so running pods keep working.
- */
 export async function ensureRegistryAuth(
   repository: Repository,
   runner: Runner,
@@ -165,10 +149,6 @@ export async function ensureRegistryAuth(
   );
 }
 
-/**
- * Applies both registry Secrets from `credentials` through stdin.
- * `retainedHtpasswdLines` keep extra identities valid in the proxy's htpasswd.
- */
 export async function applyRegistryCredentials(
   repository: Repository,
   runner: Runner,
@@ -211,7 +191,6 @@ export async function loadRegistryCredential(
   return credentials[role];
 }
 
-/** A dockerconfigjson pull Secret holding only the read-only identity. */
 export function registryPullSecret(
   address: string,
   credential: RegistryCredential,
@@ -243,26 +222,14 @@ export function registryPullSecret(
   };
 }
 
-/** The address pull Secrets and client config are keyed by. */
 export function registryAddress(repository: Repository): string {
   return registryPlan(repository.environment).address;
 }
 
-/**
- * Whether kore itself provides and authenticates this environment's registry.
- * A hostname address names an external registry whose credentials the
- * provider owns, so kore creates and distributes nothing for it.
- */
 export function koreManagesRegistryAuth(repository: Repository): boolean {
   return registryPlan(repository.environment).clusterIP !== undefined;
 }
 
-/**
- * Runs `operation` and, if it fails, removes every secret from the error's
- * message and stack before rethrowing. A credentialed command's captured
- * output ends up in kore's error text, the journal, and logs, so a secret that
- * reaches that output (for example a terminal echoing stdin) must not survive.
- */
 export async function withSecretsRedacted<T>(
   secrets: readonly string[],
   operation: () => Promise<T>,

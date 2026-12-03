@@ -2,10 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// The researcher and challenger prompts name the decision post commands (ADR 0191, #2599). Each step that
-// posts names the command, its stdin form and the refusals the agent should expect, and says nothing
-// about a command that lands later.
-
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (file: string) =>
   readFileSync(join(ROOT, ".claude/agents", file), "utf8");
@@ -13,7 +9,6 @@ const read = (file: string) =>
 const researcher = read("researcher.md");
 const challenger = read("challenger.md");
 
-/** The line that tells the agent how to post: step 8 of the researcher, step 6 of the challenger. */
 const postStep = (prompt: string, number: number) =>
   prompt.split("\n").find((line) => line.startsWith(`${number}. `)) ?? "";
 

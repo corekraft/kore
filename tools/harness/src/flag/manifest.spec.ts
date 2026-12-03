@@ -1,4 +1,3 @@
-// ADR: 0148
 import { describe, expect, it } from "vitest";
 import { FlagError } from "./overlay.js";
 import { parseManifest, readManifest, readManifestText } from "./manifest.js";
@@ -7,7 +6,6 @@ import { errno, fakeFileSystem } from "./flag-support.js";
 const ROOT = "/repo";
 const MANIFEST = `${ROOT}/infra/catalog/flags.yaml`;
 
-/** A manifest as the repository writes it: JSON-compatible YAML, one entry per flag. */
 const manifestText = (flags: unknown) => JSON.stringify({ flags }, null, 2);
 
 describe("parseManifest reads each entry", () => {

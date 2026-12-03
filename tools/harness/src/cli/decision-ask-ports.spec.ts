@@ -10,10 +10,6 @@ import { contextWith, fakeLedger } from "./command-support.js";
 import { askPorts } from "./decision-ask-ports.js";
 import { readIssue } from "./decision-ask-read.js";
 
-// askPorts is the unit for the ports askOwner takes: the two flags, the brief read, the idea's target, the label and
-// the comment through gh, and decision.routed through the ledger. Every collaborator is a mock (ADR 0098); the
-// DecisionError class stays real. The command's use of the ports is in decision-ask-commands.spec.ts.
-
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   askOutsideProductOn: vi.fn(),
@@ -32,7 +28,6 @@ const ROOT = "/repo";
 const FS = {};
 const TARGET = { idea: "0008", number: "878", repo: "corekraft/kore" };
 
-/** A runner whose one gh call answers with the given code, stdout and stderr. */
 function runnerReplying(reply: {
   code: number;
   stdout: string;
@@ -42,7 +37,6 @@ function runnerReplying(reply: {
   return { runner: { run } satisfies Runner, run };
 }
 
-/** The ports askPorts builds for one runner and one ledger, from a context carrying those fakes. */
 function portsWith(runner: Runner, ledger = fakeLedger()) {
   const context = contextWith({
     env: { KORE_ROLE: "writer" },
@@ -61,7 +55,6 @@ beforeEach(() => {
   vi.mocked(askOutsideProductOn).mockResolvedValue(false);
   vi.mocked(decisionResearchFirstOn).mockResolvedValue(false);
   vi.mocked(readIssue).mockResolvedValue({ body: "BRIEF", comments: [] });
-  // A constructor mock: askPorts calls `new IdeaRepository`, so the implementation must be a function.
   vi.mocked(IdeaRepository).mockImplementation(function FakeRepository() {
     return {
       get: vi.fn(() => Promise.resolve({ number: "0008", issue: "878" })),

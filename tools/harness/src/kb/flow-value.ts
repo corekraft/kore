@@ -1,16 +1,9 @@
-// A JSON-compatible YAML flow value: a list or a map, with quoted or bare scalars and a trailing comma wherever one is allowed. Front matter values beyond flat scalars are only this shape, so no YAML dependency is needed (AGENTS.md, Code).
-// ADR: 0193
-
-/** A parsed flow value: a scalar, a list, or a map from key to value. */
 export type Flow = string | readonly Flow[] | ReadonlyMap<string, Flow>;
 
-/** A flow value that is not well formed; the message says what is wrong. */
 export class FlowError extends Error {}
 
-/** Characters that end a bare scalar; a bare scalar never spans a line break. */
 const BARE_STOPS = new Set([",", "[", "]", "{", "}", ":"]);
 
-/** A double-quoted token's value under JSON's escapes, or undefined when the token is not a JSON string. */
 function jsonString(token: string): string | undefined {
   try {
     const value: unknown = JSON.parse(token);
@@ -20,7 +13,6 @@ function jsonString(token: string): string | undefined {
   }
 }
 
-/** Parse one flow value, the whole of `text` and nothing after it. */
 export function parseFlow(text: string): Flow {
   return new FlowParser(text).document();
 }
@@ -105,7 +97,6 @@ class FlowParser {
     }
   }
 
-  /** After an item: a comma means another item may follow, the closing character ends the collection. */
   private separate(close: string, kind: string): "more" | "end" {
     this.skipSpace();
     if (this.atEnd()) {
@@ -148,7 +139,6 @@ class FlowParser {
     return bare;
   }
 
-  /** A JSON string, so its escapes are JSON's. */
   private doubleQuoted(): string {
     const start = this.pos;
     let end = start + 1;
@@ -167,7 +157,6 @@ class FlowParser {
     return value;
   }
 
-  /** A YAML single-quoted string, where a doubled quote stands for one quote. */
   private singleQuoted(): string {
     let value = "";
     let index = this.pos + 1;

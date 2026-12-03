@@ -1,6 +1,3 @@
-// The agent rows of the token cost figures (#1019): each role's sessions in the window, with the
-// median and 90th percentile of their dollars and tokens and of their active and waiting seconds.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Span } from "./scope.js";
 import {
@@ -19,7 +16,6 @@ import {
 const isRole = (word: string) =>
   (AGENT_ROLES as readonly string[]).includes(word);
 
-/** The row a session belongs to: its role, else the main session when no agent names it, else other. */
 export function rowOf(session: SessionWindow): AgentRow {
   const role = session.key.split("-").reverse().find(isRole);
   if (role !== undefined) {
@@ -36,7 +32,6 @@ interface Bucket {
   unpriced: Set<string>;
 }
 
-/** The sessions of each row, bucketed; a row holds every session's values and any model it cannot price. */
 function bucketsOf(
   sessions: SessionWindow[],
   seconds: Map<string, SessionSeconds>,
@@ -64,7 +59,6 @@ function bucketsOf(
   return rows;
 }
 
-/** One row's figure: unpriced when a session ran on an unpriced model, insufficient below the minimum, else measured. */
 function figureOf(
   bucket: Bucket | undefined,
   options: CostWaitingOptions,
@@ -92,7 +86,6 @@ function figureOf(
   };
 }
 
-/** Every agent row over the window, each named row present even with no session in it. */
 export function agentRowsIn(
   events: LedgerEvent[],
   window: Span,

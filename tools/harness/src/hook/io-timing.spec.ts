@@ -1,5 +1,3 @@
-// hookCommand hands each run's CPU meter to recordHookTime, once per run, including a faulting run, and reads no CPU itself:
-// recordHookTime decides whether to measure (#2354). hook-time is mocked.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { stubHelp, testHarness } from "../testing/index.js";
 import { hookCommand } from "./io.js";

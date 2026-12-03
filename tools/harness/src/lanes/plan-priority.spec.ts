@@ -28,9 +28,6 @@ beforeEach(stubPlacement);
 
 describe("planSync: priority", () => {
   it("does not write an expedite-shaped ticket at P1", () => {
-    // Plan 18 computes expedite on read; bd never carries it. Ticket 12 gates
-    // three open tickets, yet it is created at P2 and the planner never hands
-    // priorityOf a graph-derived class.
     const gate = [{ number: 12, state: "OPEN" as const }];
     const writes = planSync({
       issues: [

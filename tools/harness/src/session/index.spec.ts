@@ -12,8 +12,6 @@ import { spawnHelp } from "./spawn-help.js";
 import { tier, tierHelp } from "./tier.js";
 import { wait, waitHelp } from "./wait.js";
 
-// Each command module's factory exports its handler and its help record, so the barrel
-// can wire both without loading the real modules.
 vi.mock("./agent-definition.js", () => ({ resolveTier: vi.fn() }));
 vi.mock("./check.js", () => ({
   check: vi.fn(),

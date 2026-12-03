@@ -123,7 +123,6 @@ test("a read that is not an Argo CD Application list is not answered", () => {
   expect(healthyApplicationOutput(["get", "pods"])).toBeUndefined();
 });
 
-/** A healthy-webhook wrapper over a wrapped runner that answers every call with `passed through`. */
 function wrapped() {
   const run = vi.fn<Runner["run"]>(async () => ({
     stdout: "passed through",

@@ -12,8 +12,6 @@ import { verificationProofs } from "./flow-constraint-proofs.js";
 import { QueueError } from "./queue-error.js";
 import { flowLimitsOutcome } from "./queue-flow-limits.js";
 
-// The flow limits lanes-ready reports (#2228). The readers, the flow figures and the inventory are each another
-// unit's (ADR 0098): these specs check what the reader hands on and what mode it reads.
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   flowLimitsOf: vi.fn(),
@@ -52,7 +50,6 @@ const LIMITS: FlowLimits = {
   provisional: false,
 };
 
-/** An inventory that lists the flow-limits rule in the given mode, or no rule at all. */
 const inventoryWith = (mode?: "audit" | "enforce") => ({
   guardrails:
     mode === undefined

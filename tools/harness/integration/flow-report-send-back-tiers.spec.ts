@@ -7,7 +7,6 @@ import {
 import { buildReport } from "../src/flow/index.js";
 import { T0, at } from "../src/testing/index.js";
 
-// Send-backs before 2026-11-16 are legacy (#1094), so these events run from the day after it.
 const START = Date.parse("2026-11-17T00:00:00.000Z");
 const atStart: typeof at = (seconds, kind, fields) =>
   at((START - T0) / 1000 + seconds, kind, fields);
@@ -16,7 +15,6 @@ const ASOF = new Date(START + 1_000_000_000);
 const HAIKU = "claude-haiku-5-5";
 const SONNET = "claude-sonnet-5-5";
 
-/** Every category at zero, with the given ones counted. */
 const counted = (over: Partial<Record<SendBackCategory, number>>) => ({
   ...(Object.fromEntries(SEND_BACK_CATEGORIES.map((c) => [c, 0])) as Record<
     SendBackCategory,
@@ -25,7 +23,6 @@ const counted = (over: Partial<Record<SendBackCategory, number>>) => ({
   ...over,
 });
 
-// Window: 1000 s to 2000 s after T0. Writers launch before it, as the join reads them.
 const WINDOW = {
   since: new Date(START + 1000 * 1000),
   until: new Date(START + 2000 * 1000),
@@ -46,12 +43,12 @@ const EVENTS: LedgerEvent[] = [
   }),
   atStart(1, "pr.linked", { number: 11, agent: "h-writer" }),
   atStart(1, "pr.linked", { number: 12, agent: "s-writer" }),
-  atStart(1100, "pr.merged", { number: 11 }), // joins to haiku
-  atStart(1300, "pr.merged", { number: 13 }), // no writer link: unlinked
+  atStart(1100, "pr.merged", { number: 11 }),
+  atStart(1300, "pr.merged", { number: 13 }),
   atStart(1150, "send-back", { number: 11, category: "scope" }),
-  atStart(1160, "send-back", { number: 13 }), // no category, no link: unlinked, uncategorised
-  atStart(1170, "send-back", { number: 12, category: "other" }), // sonnet, no send after it
-  atStart(1200, "session.send", { agent: "h-writer", pane: "w1:p1" }), // after haiku's send-back: rework
+  atStart(1160, "send-back", { number: 13 }),
+  atStart(1170, "send-back", { number: 12, category: "other" }),
+  atStart(1200, "session.send", { agent: "h-writer", pane: "w1:p1" }),
 ];
 
 describe("flow report send-backs by writer tier (#1045)", () => {
@@ -62,7 +59,6 @@ describe("flow report send-backs by writer tier (#1045)", () => {
       ...WINDOW,
     });
 
-    // Every priced tier has a row; only the two writer tiers and the unlinked row are read here.
     expect(r.sendBackTiers).toMatchObject({
       tiers: {
         [HAIKU]: {
@@ -116,8 +112,6 @@ describe("flow report send-backs by writer tier (#1045)", () => {
   });
 });
 
-// Split at 1500 s: a Haiku change merged just before it, a Haiku change merged exactly at it, and a
-// Sonnet change merged after it. The window keeps its 1000 s and 2000 s bounds.
 const SPLIT_EVENTS: LedgerEvent[] = [
   atStart(0, "session.launch", {
     agent: "h-writer",
@@ -135,11 +129,11 @@ const SPLIT_EVENTS: LedgerEvent[] = [
   atStart(1, "pr.linked", { number: 22, agent: "h-writer" }),
   atStart(1, "pr.linked", { number: 23, agent: "s-writer" }),
   atStart(1100, "send-back", { number: 21, category: "scope" }),
-  atStart(1400, "pr.merged", { number: 21 }), // before the split
-  atStart(1500, "pr.merged", { number: 22 }), // exactly at the split: after
+  atStart(1400, "pr.merged", { number: 21 }),
+  atStart(1500, "pr.merged", { number: 22 }),
   atStart(1600, "send-back", { number: 22, category: "failed-check" }),
-  atStart(1700, "send-back", { number: 99, category: "other" }), // unlinked, after
-  atStart(1800, "pr.merged", { number: 23 }), // after
+  atStart(1700, "send-back", { number: 99, category: "other" }),
+  atStart(1800, "pr.merged", { number: 23 }),
 ];
 
 describe("flow report send-backs by writer tier, split at a date (#1047)", () => {

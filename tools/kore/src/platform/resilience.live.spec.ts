@@ -15,14 +15,6 @@ import {
 import { scaleDeployment } from "./admission-probe.js";
 import { platformStatus } from "./status.js";
 
-// ADR: 0035
-// Live and opt-in: needs a running local profile (`kore local up`). It
-// restarts controllers and scales the OPA authorizer to zero, restoring it in
-// `finally`. Registry, verifier, and key-swap outages are proven by the
-// admission specs that `npm run test:live:resilience` runs alongside
-// this one. It never reads a Secret value and starts no image of its own.
-
-/** Controllers whose restart must not disturb anything else. */
 const restartable = ["cert-manager", "gatekeeper", "crossplane"];
 
 async function until<T>(

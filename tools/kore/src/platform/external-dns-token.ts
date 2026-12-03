@@ -7,27 +7,11 @@ import {
   cloudflareTokenSecretName,
 } from "../security/index.js";
 
-// ADR: 0075
-
 const NOT_FOUND = /NotFound|not found/i;
 const sha256Hex = /^[0-9a-f]{64}$/;
 
-/** Hex characters of the document checksum the pod-template marker carries (ADR 0075). */
 const markerLength = 16;
 
-/**
- * The token version external-dns's Helm release takes as its pod-template
- * marker (ADR 0075): the first 16 hex characters of the document checksum that
- * the live token Secret records. Helm then rolls the pod when a rotation changes
- * the checksum, so no restart runs beside Helm. Read-only, and the read asks for
- * the annotation alone, so the token value never leaves the cluster.
- *
- * Undefined, which adds no marker, for any component but external-dns, for a
- * local environment (it applies no token Secret), with the external-dns flag
- * off, for a Secret that is absent (the first apply) and for one with no
- * checksum annotation. A checksum that is not a sha256 digest is refused, naming
- * the fix. Any other read failure, an unreachable cluster included, is rethrown.
- */
 export async function externalDnsSecretVersion(
   repository: Repository,
   runner: Runner,

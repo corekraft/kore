@@ -1,4 +1,3 @@
-// ADR: 0028
 import { beforeEach, expect, test, vi } from "vitest";
 import { applicationImageErrors } from "./application-images.js";
 import { enrollmentExemptionErrors } from "./enrollment.js";
@@ -21,7 +20,6 @@ import {
 } from "./config-support.js";
 import type { Component, Environment, Repository } from "./types.js";
 
-// Factories, not automocks: the collaborators' real modules never load here.
 vi.mock("./enrollment.js", () => ({ enrollmentExemptionErrors: vi.fn() }));
 vi.mock("./application-images.js", () => ({ applicationImageErrors: vi.fn() }));
 vi.mock("./registry-address.js", () => ({ registryPlan: vi.fn() }));
@@ -48,7 +46,6 @@ const components = [
   fakeComponent({ name: "policy-controller", namespace: "cosign-system" }),
 ];
 
-/** A repository with only the fields the image trust checks read. */
 function repositoryWith(options: {
   trust?: Record<string, unknown> | undefined;
   provider?: Environment["provider"];

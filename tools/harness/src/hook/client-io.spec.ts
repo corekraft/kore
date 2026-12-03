@@ -1,4 +1,3 @@
-// The hook client's real adapters: the socket, the detached server start, the bundle run, the file removal and this process's CPU, with every Node module mocked.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
 import { lstatSync, mkdirSync, rmSync } from "node:fs";

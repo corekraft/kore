@@ -8,16 +8,8 @@ import {
   renderStep,
 } from "./platform.postgresql-chart-support.js";
 
-// ADR: 0154
-// With postgresql-service-class-instances on, the composed CloudNativePG Cluster takes its
-// instance count and sizing from the claim's serviceClass: standard gets two instances with
-// the disruption budget on, development one with it off; every instance uses switchover and
-// a memory request equal to its limit. Off, the Cluster is the one instance it was before.
-// Rendered offline with helm, as the function would run the step.
-
 const serviceClassFlag = ["--set", "serviceClassInstances=true"];
 
-/** The Cluster's spec, from its `spec:` key to the end of its document, exactly as rendered. */
 function clusterSpec(out: string): string {
   const cluster = kind(out, "Cluster");
   assert.ok(cluster, "a Cluster is composed");

@@ -1,6 +1,3 @@
-// Delta: what changed between a session's turns, as UserPromptSubmit context.
-// Plan: infra/plans/6-agent-primitives.md#step-3-what-changed-between-turns
-
 import type { DeltaDeps, Snapshot } from "../hook/index.js";
 
 export const planText = (...items: string[]) =>

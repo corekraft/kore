@@ -1,4 +1,3 @@
-// ADR: 0132
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
 import {
@@ -19,7 +18,6 @@ const resolverPath = "/etc/resolver/kore.internal";
 let calls: string[];
 let stderr: string[];
 
-/** The platform-dns flag is the only flag on, or none is. */
 function flagOn(on: boolean): void {
   vi.mocked(featureEnabled).mockImplementation(
     (_environment, flag) => on && flag === "platform-dns",
@@ -35,7 +33,6 @@ function stdinIsTerminal(isTTY: boolean): void {
   });
 }
 
-/** The cluster work the wrapper runs; it records that it ran. */
 async function upWork(): Promise<string> {
   calls.push("up");
   return "done";

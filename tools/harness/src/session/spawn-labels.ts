@@ -1,11 +1,5 @@
 import type { Runner } from "../runtime/index.js";
 
-/**
- * The label names the idea's issue carries right now, read through gh in the main
- * checkout. Only each label's name is kept: no title, body or colour leaves this
- * function. Returns undefined when the lookup did not work (gh failed or its reply
- * is not the shape expected), so the caller records none and the launch still starts.
- */
 export async function issueLabels(
   runner: Runner,
   cwd: string,

@@ -18,7 +18,6 @@ const DOLLARS = {
   median: 4.2,
 };
 
-/** A tier with no session, no change and no dollars, except the fields a test sets. */
 const tier = (over: Partial<Tier>): Tier => ({
   sessions: 0,
   weightedTokens: 0,
@@ -45,7 +44,6 @@ const RELAUNCH =
 
 type OkCurrent = Extract<WriterCost["current"], { status: "ok" }>;
 
-/** The ok figure with its orchestrate part replaced: the basis tests change only that part. */
 const withOrchestrate = (orchestrate: OkCurrent["orchestrate"]): OkCurrent => ({
   ...OK_CURRENT,
   orchestrate,

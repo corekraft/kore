@@ -1,4 +1,3 @@
-// ADR: 0132
 import type { Environment } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
@@ -9,7 +8,6 @@ import {
 } from "./resolver.js";
 
 export interface EnsureOptions {
-  /** Asks the operator before elevated rights; absent when there is no terminal. */
   confirm?: ((question: string) => Promise<boolean>) | undefined;
 }
 
@@ -17,13 +15,6 @@ export type EnsureResult =
   | { status: "unchanged" | "installed" | "updated"; path: string }
   | { status: "skipped" | "foreign"; path: string; next: string };
 
-/**
- * Brings the host resolver file up to date for `kore local up`: the install
- * `kore dns install` runs, asked on the terminal. A correct file is left
- * alone, a file without the Kore marker is reported and never touched, and
- * with no terminal nothing is asked or written. A declined or failed install
- * throws with its cause (ADR 0132).
- */
 export async function ensureResolver(
   environment: Environment,
   runner: Runner,
@@ -52,7 +43,6 @@ export async function ensureResolver(
   const ask = options.confirm;
   return await installResolver(environment, runner, host, {
     yes: false,
-    // A "no" fails here, naming both fixes, instead of in the install's own message.
     confirm: async (question) => {
       if (await ask(question)) {
         return true;

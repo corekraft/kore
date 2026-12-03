@@ -12,10 +12,6 @@ import {
   setUpDecisions,
 } from "./decision-answer-support.js";
 
-// The refusals and failures of `decision answer`: a reply the brief does not answer, a run with nothing
-// to act on, and a read or close that fails. Each asserts the exit code and that nothing was closed. The
-// text of a refused line is decision-answer-lines.spec.ts's, so lineOf is mocked here.
-
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("../plan/index.js", async (importOriginal) => ({

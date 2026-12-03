@@ -6,11 +6,6 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0137
-// Helpers for the PostgreSQL chart specs: render the chart with helm, and run one
-// composition step's Go template against a synthetic observed composite, as
-// function-go-templating does.
-
 const run = promisify(execFile);
 
 export const databaseRoutes = [
@@ -37,10 +32,6 @@ export async function chart(...set: string[]): Promise<string> {
   return stdout;
 }
 
-/**
- * The rendered documents, each without helm's `# Source:` header and without the
- * blank line helm puts before its `---` separator: the document's own bytes remain.
- */
 export function documents(stdout: string): string[] {
   return stdout
     .split(/^---$/m)
@@ -53,7 +44,6 @@ export function documents(stdout: string): string[] {
 export const kind = (stdout: string, name: string) =>
   documents(stdout).find((doc) => new RegExp(`^kind: ${name}$`, "m").test(doc));
 
-/** The inline Go template of one pipeline step, dedented, as function-go-templating reads it. */
 export function inlineTemplate(stdout: string, step: string): string {
   const composition = kind(stdout, "Composition");
   assert.ok(composition, "a Composition is rendered");
@@ -78,7 +68,6 @@ export function inlineTemplate(stdout: string, step: string): string {
   return body.map((line) => line.slice(indent)).join("\n");
 }
 
-/** Runs one step's template against a synthetic observed composite, as the function does. */
 export async function renderStep(
   template: string,
   version: number,

@@ -1,4 +1,3 @@
-// ADR: 0193 (the classification list)
 import { expect, test } from "vitest";
 import { adrHomes } from "./adr-classification.js";
 

@@ -1,6 +1,3 @@
-// The local overlay's flag read: the overlay reader and the environment list are mocked, so the spec
-// tests only the decision the guard makes from them.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { environments, FlagError, readOverlay } from "../flag/index.js";
 import type { FileSystem } from "../runtime/index.js";
@@ -12,7 +9,6 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   readOverlay: vi.fn(),
 }));
 
-/** A typed stand-in for the file system, whose members the unit never reads itself. */
 const fs = {} as FileSystem;
 type Overlay = Awaited<ReturnType<typeof readOverlay>>;
 const overlay = (features: Record<string, boolean>): Overlay => ({

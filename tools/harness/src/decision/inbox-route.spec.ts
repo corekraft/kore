@@ -71,7 +71,6 @@ function decision(overrides: Partial<OpenDecision> = {}): OpenDecision {
   };
 }
 
-/** A one-way verdict read from a body, given against the brief digest it names. */
 function verdictOn(digest: string) {
   return {
     writer: { role: "challenger", session: "c1", model: "claude-haiku-5-5" },

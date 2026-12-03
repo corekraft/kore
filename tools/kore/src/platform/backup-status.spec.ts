@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { beforeEach, expect, test, vi } from "vitest";
 import { newestVerifiedExport, retainedResources } from "../cluster/index.js";
 import type { Repository } from "../config/index.js";
@@ -10,9 +9,6 @@ import { errorMessage } from "./probe.js";
 vi.mock("../cluster/index.js");
 vi.mock("../ops/index.js");
 vi.mock("./probe.js");
-
-// Docs: docs/operations/backups.md
-// ADR: 0074
 
 type Recovery = Awaited<ReturnType<typeof loadRecovery>>;
 
@@ -26,7 +22,6 @@ const repository = {
 } as unknown as Repository;
 const runner = {} as Runner;
 
-/** A recovery catalog with the given data-export objectives. */
 function recovery(
   ...objectives: { environment: string; rpoMinutes: number | null }[]
 ): Recovery {

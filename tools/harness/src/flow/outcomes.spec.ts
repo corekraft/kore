@@ -10,7 +10,6 @@ vi.mock("./scope.js");
 const MINUTE = 60_000;
 const WINDOW: [number, number] = [0, 10 * MINUTE * 100];
 
-/** An event whose id is its time in milliseconds, so the mocked clock reads it back. */
 function event(ms: number, kind: Kind, fields: Partial<LedgerEvent> = {}) {
   return {
     schema: 1,

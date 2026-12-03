@@ -1,4 +1,3 @@
-// ADR: 0077
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeSection } from "../idea/index.js";
 import { fakeRepository, type FakeIdea } from "./flag-support.js";
@@ -18,7 +17,6 @@ const proven: Record<string, string> = {
   Environment: ENVIRONMENT,
 };
 
-/** An outcome section as the tool writes it: the heading, a blank line, then the field lines. */
 function section(fields: Record<string, string>, after = ""): string {
   return [
     "## Outcome",
@@ -35,7 +33,6 @@ const idea = (number: string, body: string): FakeIdea => ({
 });
 
 beforeEach(() => {
-  // The real section reader: the text from `## Outcome` on, or undefined when there is none.
   vi.mocked(outcomeSection).mockImplementation((text) =>
     text === "" ? undefined : text,
   );

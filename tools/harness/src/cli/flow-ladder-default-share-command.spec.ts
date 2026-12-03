@@ -1,4 +1,3 @@
-// The default share in the flow ladder command (#2189): the command prints the share's lines after the two-way door share's, and reports a read error with exit 1. The reads and the report are mocked (ADR 0098); the command's own wiring is what these specs test.
 import { beforeEach, expect, it, vi } from "vitest";
 import { ladderReport, twoWayDoorShare } from "../flow/index.js";
 import { ladder } from "./flow-ladder-command.js";
@@ -28,7 +27,6 @@ vi.mock("./flow-ladder-default-share.js", () => ({
   defaultShareLines: vi.fn(),
 }));
 
-/** A ladder read and a report with nothing in them: the command's wiring, not its figures, is under test. */
 const READ = {
   capabilities: [],
   items: [],

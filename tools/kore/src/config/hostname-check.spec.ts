@@ -1,4 +1,3 @@
-// ADR: 0159
 import { beforeEach, expect, test, vi } from "vitest";
 import { hostnameClaimErrors } from "./hostname-claims.js";
 import { externalGateway } from "./gateways.js";

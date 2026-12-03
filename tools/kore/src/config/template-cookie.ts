@@ -1,8 +1,3 @@
-// The session cookie policy every golden-path template must declare: host-only,
-// HttpOnly, Secure and SameSite (vision, host-only cookies; plan 15 Step 4).
-
-// The session cookie sits at server > servlet > session > cookie in the
-// template's application.yaml: its keys are at 8 spaces, its header at 6.
 function sessionCookieKeys(properties: string): Map<string, string> {
   const keys = new Map<string, string>();
   const lines = properties.split("\n");
@@ -19,8 +14,6 @@ function sessionCookieKeys(properties: string): Map<string, string> {
   return keys;
 }
 
-// Returns one message per way the template's session cookie breaks the policy;
-// an empty list means it complies. Pure: it reads only its argument.
 export function sessionCookieViolations(properties: string): string[] {
   const cookie = sessionCookieKeys(properties);
   const violations: string[] = [];

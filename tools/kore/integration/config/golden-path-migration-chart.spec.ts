@@ -6,15 +6,6 @@ import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 import { withoutSourceHeaders } from "./golden-source-headers.js";
 
-// ADR: 0171
-// ADR: 0024
-// Issue #1570. With migration.enabled the golden-path workload renders a PreSync hook: a Job
-// that runs the migrate command from the BFF image the workload deploys, as the DDL credential
-// (#1584), with its own ServiceAccount, a deadline and the hardened security context. Argo CD
-// runs it before the rollout, so a failed migration fails the sync and the old pods keep serving.
-// The workload never reads the migration credential. Off, nothing of it renders. No cluster:
-// helm template only.
-
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;
@@ -57,7 +48,6 @@ const migrationOn = [
   `migration.credentialSecret.name=${credential}`,
 ];
 
-/** The stderr helm prints when it refuses the render; the command echo in the error message is not the refusal. */
 async function refusal(...set: string[]): Promise<string> {
   try {
     await render(undefined, ...set);

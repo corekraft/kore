@@ -13,7 +13,6 @@ function commentOf(c: Record<string, unknown>): ExpandComment {
   };
 }
 
-/** The comments of an issue from `gh issue view --json comments`; undefined when the output is not JSON. */
 export function parseIssueComments(
   stdout: string,
 ): ExpandComment[] | undefined {

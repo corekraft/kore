@@ -3,9 +3,6 @@ tempo:
   resources:
     requests: { cpu: 100m, memory: 256Mi }
     limits: { cpu: 500m, memory: 1Gi }
-  # The final tempo chart (1.24.4) cannot label its volumeClaimTemplates, so
-  # traces live on the labelled tempo-storage claim owned by
-  # kore-observability-config.
   extraVolumeMounts:
     - { name: storage, mountPath: /var/tempo }
 persistence: { enabled: false }

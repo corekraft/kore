@@ -1,7 +1,3 @@
-// The report: warn and --strict exit codes, the skill audit and the flag audit.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-// Plan: infra/plans/8-harness-measurement.md#step-2-skill-budget-audit
-
 import assert from "node:assert/strict";
 import { it } from "vitest";
 import { run } from "../../src/kb/index.js";
@@ -44,9 +40,6 @@ it("a clean tree exits 0 in both modes and prints only the clean line", async ()
     });
   }
 });
-
-// Skill audit: kb-check prints the audit's report; --strict fails on a skill over budget (ADR 0080).
-// Plan: infra/plans/8-harness-measurement.md#step-2-skill-budget-audit
 
 const auditText = [
   "NAME   DESC  BODY  VERDICT",

@@ -13,11 +13,6 @@ import {
 } from "../../src/testing/index.js";
 import { CommandError, type Runner } from "../../src/runtime/index.js";
 
-// ADR: 0028
-// Helpers for the opt-in live admission specs; fast tests fake the runner.
-
-// The name check dials the registry's name, so this spec stubs it: it never
-// resolves the real registry name. Everything else in the path is real.
 const ensureRegistryName = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("../../src/images/registry-name.js", async (importOriginal) => ({
   ...(await importOriginal<
@@ -26,10 +21,6 @@ vi.mock("../../src/images/registry-name.js", async (importOriginal) => ({
   ensureRegistryName,
 }));
 
-/**
- * The local repository with the gateway flags off and registry-by-name on, so
- * a k3d registry is reached by its name, as it is in local today.
- */
 async function registryByNameRepository(): Promise<Repository> {
   const repository = withGatewayFlagsOff(await loadRepository("local"));
   return {
@@ -51,7 +42,6 @@ function denied(stderr: string): CommandError {
   return new CommandError("kubectl", [], { stdout: "", stderr, code: 1 });
 }
 
-/** No recorded call carries the push password in its arguments. */
 function assertNoSecretInArguments(calls: Call[]): void {
   for (const call of calls) {
     assert.ok(

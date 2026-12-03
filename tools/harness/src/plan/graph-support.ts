@@ -1,6 +1,5 @@
 import { buildWorkGraph, type GraphNode, type IssueInput } from "./graph.js";
 
-/** A ticket as the caller read it from GitHub; a spec overrides only what it tests. */
 export function issue(
   overrides: Partial<IssueInput> & { number: number },
 ): IssueInput {
@@ -13,7 +12,6 @@ export function issue(
   };
 }
 
-/** The node the graph builds for one issue number. */
 export function nodeOf(issues: IssueInput[], number: number): GraphNode {
   const node = buildWorkGraph(issues).nodes.get(number);
   if (node === undefined) {

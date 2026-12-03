@@ -18,13 +18,11 @@ export interface OpsOptions {
   repository: Repository;
   runner: Runner;
   json: boolean;
-  /** Release tag to compare against; defaults to the newest `v*` tag. */
   from?: string;
 }
 
 export interface OpsReport {
   report: Record<string, unknown>;
-  /** False when the report lists problems; the command then exits 1. */
   ok: boolean;
 }
 
@@ -94,7 +92,6 @@ async function crdCheck(options: OpsOptions): Promise<OpsReport> {
   return verdict(problems, { from, checked });
 }
 
-/** Read-only operational checks: pins, recovery objectives, upgrade and CRD safety. */
 export async function opsReport(
   action: string,
   options: OpsOptions,

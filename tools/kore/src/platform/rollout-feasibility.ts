@@ -1,10 +1,3 @@
-// ADR: 0036
-
-/**
- * Offline checks that a rendered workload can roll out, and a node can drain,
- * on an environment with a fixed node count. Inputs are parsed manifests.
- */
-
 type Json = Record<string, unknown>;
 
 const hostnameKey = "kubernetes.io/hostname";
@@ -32,7 +25,6 @@ function selects(selector: unknown, labels: Record<string, string>): boolean {
   return entries.length > 0 && entries.every(([k, v]) => labels[k] === v);
 }
 
-/** An int-or-percent as the controllers resolve it. */
 function resolve(value: unknown, total: number, fallback: number): number {
   if (typeof value === "number") {
     return value;
@@ -47,11 +39,9 @@ interface Workload {
   kind: string;
   id: string;
   replicas: number;
-  /** Extra pods the controller may run during a rollout. */
   surge: number;
   labels: Record<string, string>;
   selfAntiAffinity: boolean;
-  /** Selectors of required hostname anti-affinity terms. */
   antiSelectors: unknown[];
   hostPorts: number[];
 }
@@ -127,7 +117,6 @@ function workloadProblems(workload: Workload, nodes: number): string[] {
   const label = `${kind} ${name}`;
 
   if (kind === "DaemonSet") {
-    // One pod per node already; a surge pod shares the node with the old one.
     return surge > 0 && hostPorts.length > 0
       ? [
           `${label}: maxSurge ${surge} starts a new pod beside the old one, and both claim hostPort ${hostPorts[0]}. Set maxSurge to 0 so the old pod is replaced first.`,
@@ -157,10 +146,6 @@ function workloadProblems(workload: Workload, nodes: number): string[] {
   ];
 }
 
-/**
- * The running pods' anti-affinity applies to the surge pod too, even when the
- * new template drops the rule.
- */
 function inheritedProblems(
   workload: Workload,
   previous: Workload[],
@@ -207,10 +192,6 @@ function workloadsOf(manifests: unknown[]): Workload[] {
     .map(describe);
 }
 
-/**
- * Reasons a rollout or drain cannot progress on a cluster of `nodes` nodes.
- * `previous` is the manifests of the release already running, if any.
- */
 export function rolloutProblems(
   manifests: unknown[],
   nodes: number,

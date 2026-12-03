@@ -17,7 +17,6 @@ import {
   statusesPath,
 } from "./judge-support.js";
 
-/** The gh calls of one precheck: each one reads, none mutates. */
 const READS = [
   "gh pr view",
   "gh pr diff",

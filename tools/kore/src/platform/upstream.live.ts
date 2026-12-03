@@ -1,4 +1,3 @@
-// Helpers for the opt-in upstream-chart specs; they need helm and yq.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -36,12 +35,6 @@ function withoutScheduling(value: unknown): unknown {
   return value;
 }
 
-/**
- * Renders a chart as kore does, with the environment's values. With
- * `beforeSchedulingOverrides` the environment's values lose their scheduling
- * keys (affinity and rollout strategy), which renders the release that was
- * running before those overrides: the one a later overlay upgrades.
- */
 export async function renderChart(
   repository: Repository,
   component: Component,
@@ -90,7 +83,6 @@ export async function renderChart(
   return stdout;
 }
 
-/** Parses multi-document YAML with the pinned yq: one JSON document per line. */
 export async function yamlDocuments(yaml: string): Promise<unknown[]> {
   const json = await new Promise<string>((resolve, reject) => {
     const child = execFile(

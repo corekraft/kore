@@ -9,19 +9,13 @@ import {
 } from "./export-manifest.js";
 
 export interface RestoreOptions {
-  /** Artifact file name inside the environment's export directory. */
   from: string;
-  /** Path handed to `age --identity`; age reads it, Kore never does. */
   identity?: string;
   overwriteData: boolean;
   yes: boolean;
   env?: NodeJS.ProcessEnv;
 }
 
-// Recreate `public` exactly as PostgreSQL 15+ creates it: owned by the
-// database owner (the application role) with USAGE for everyone. A bare
-// CREATE SCHEMA would make it postgres-owned, and the app could no longer
-// create tables in its own database.
 const REPLACE_SCHEMA = [
   "DROP SCHEMA IF EXISTS public CASCADE;",
   "CREATE SCHEMA public AUTHORIZATION pg_database_owner;",
@@ -77,11 +71,6 @@ async function tableCount(
   return tables;
 }
 
-/**
- * Restores a verified export into the matching cluster of a fresh profile.
- * A database that already holds tables is left alone unless the caller opts
- * in to replacing it.
- */
 export async function restoreRetainedData(
   repository: Repository,
   runner: Runner,

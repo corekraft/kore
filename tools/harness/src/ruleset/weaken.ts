@@ -1,7 +1,3 @@
-// What makes a ruleset weaker than another, shared by the guard hook (edits to
-// the declared file) and by sync (a change on its way to the live main), so
-// both call the same things a weakening (ADR 0090).
-
 import type { Json } from "./declared.js";
 
 const object = (value: unknown): Json | undefined =>
@@ -12,14 +8,8 @@ const object = (value: unknown): Json | undefined =>
 const same = (a: unknown, b: unknown): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
 
-/** Lists where growing the list loosens it: every merge method added is one more way past review. */
 const LOOSENS_ON_GROWTH = [".allowed_merge_methods"];
 
-/**
- * Booleans where `true` is the stricter setting in a GitHub ruleset body, by
- * the dotted path suffix they sit under. Going false to true tightens them.
- * `do_not_enforce_on_create` is absent on purpose: true there loosens.
- */
 const TRUE_IS_STRICTER = [
   "strict_required_status_checks_policy",
   "dismiss_stale_reviews_on_push",
@@ -33,13 +23,6 @@ const TRUE_IS_STRICTER = [
 const isTrueStricter = (path: string): boolean =>
   TRUE_IS_STRICTER.some((name) => path.endsWith(`.${name}`));
 
-/**
- * Where a value got weaker: a key or element gone, a number lowered, or a
- * value changed. A changed boolean or string cannot be told stricter from
- * different, so it counts, except a false-to-true boolean on a listed field
- * where true is stricter; a new key or element, or a higher number, does not,
- * except in a list that loosens as it grows.
- */
 export function weaker(was: unknown, now: unknown, path: string): string[] {
   if (Array.isArray(was)) {
     const kept = Array.isArray(now) ? (now as unknown[]) : [];
@@ -72,7 +55,6 @@ export function weaker(was: unknown, now: unknown, path: string): string[] {
   return same(was, now) ? [] : [`${path} changes`];
 }
 
-/** The fields a ruleset body holds that the repository declares; GitHub adds others (id, timestamps, links). */
 export const RULESET_FIELDS = [
   "name",
   "target",
@@ -82,13 +64,11 @@ export const RULESET_FIELDS = [
   "bypass_actors",
 ];
 
-/** The declared fields of a live ruleset, so what GitHub adds does not read as a change. */
 export const declaredFields = (live: Json): Json =>
   Object.fromEntries(
     Object.entries(live).filter(([key]) => RULESET_FIELDS.includes(key)),
   );
 
-/** Fields compared on their own terms; every other field, such as `target`, weakens by changing at all. */
 const HANDLED = ["name", "enforcement", "rules", "conditions", "bypass_actors"];
 
 const typed = (body: Json): Map<string, unknown> =>
@@ -100,13 +80,10 @@ const typed = (body: Json): Map<string, unknown> =>
   );
 
 export interface Weakenings {
-  /** Rule types the new body drops. */
   removed: string[];
-  /** Parameters, conditions or bypass actors that got weaker. */
   weaker: string[];
 }
 
-/** Bypass modes from narrowest to widest; a mode GitHub leaves unset is `always`. */
 const BYPASS_MODES = ["pull_request", "always"];
 
 const modeRank = (actor: Json): number => {
@@ -118,7 +95,6 @@ const modeRank = (actor: Json): number => {
 const actorKey = (actor: Json): string =>
   `${String(actor["actor_type"])}:${String(actor["actor_id"])}`;
 
-/** Bypass actors the new body adds, or widens from `pull_request` to `always`; narrowing one is a tightening. */
 function widenedBypass(previous: Json, after: Json): string[] {
   const list = (body: Json) =>
     (body["bypass_actors"] as Json[] | undefined) ?? [];
@@ -134,7 +110,6 @@ function widenedBypass(previous: Json, after: Json): string[] {
   });
 }
 
-/** How the ruleset `after` is weaker than `previous`; empty when it is not. */
 export function weakenings(previous: Json, after: Json): Weakenings {
   const now = typed(after);
   const removed: string[] = [];

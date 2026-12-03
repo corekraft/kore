@@ -1,4 +1,3 @@
-// ADR: 0149
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   environments,
@@ -14,7 +13,6 @@ import { retireFactsOf } from "./flag-retire-facts.js";
 import { readRetireSoakDays } from "./flag-retire-soak.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
-// Every flag helper retireFactsOf calls is mocked; it uses nothing else from the barrel but types (ADR 0098).
 vi.mock("../flag/index.js", () => ({
   environments: vi.fn(),
   readOverlay: vi.fn(),
@@ -34,7 +32,6 @@ const ENTRY: ManifestEntry = {
   notApplicable: [],
 };
 
-/** A flag.activated or revert event as the ledger lists it. */
 function event(kind: string, occurredAt: string, label?: string): LedgerEvent {
   return {
     kind,
@@ -47,7 +44,6 @@ function event(kind: string, occurredAt: string, label?: string): LedgerEvent {
   } as unknown as LedgerEvent;
 }
 
-/** A ledger whose list answers each kind from the given events, and records the filter it was asked with. */
 function ledgerWith(events: LedgerEvent[]) {
   const list = vi.fn((filter: { kind?: string }) =>
     Promise.resolve({
@@ -61,7 +57,6 @@ function ledgerWith(events: LedgerEvent[]) {
 const clock = { now: () => new Date(NOW) } as unknown as Clock;
 const fs = {} as FileSystem;
 
-/** Inputs for the facts of FLAG, with the manifest entry the given overrides name. */
 function inputs(
   ledger: Ledger,
   overrides: Partial<Parameters<typeof retireFactsOf>[0]> = {},

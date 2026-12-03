@@ -1,15 +1,9 @@
-// The shares of the weekly token ceiling lines of the flow report (#1048, spec #1030): a rate per
-// agent and a size per merged change and per idea, each under its own label and never in one
-// column. A missing ceiling reads "not set", a level below the minimum count reads not read, and a
-// model with no plan weight is named; the lines name no winner and no verdict.
-
 import type { FlowReport } from "../flow/index.js";
 
 type Shares = FlowReport["costWaiting"]["ceilingShares"];
 type Reading = Shares["agents"]["rows"][keyof Shares["agents"]["rows"]];
 type Level = Shares["agents"] | Shares["mergedChanges"] | Shares["ideas"];
 
-/** A share as a percentage, or "not set"; "none" where a level has no median or p90. */
 function percent(value: number | "not set" | null): string {
   if (value === null) {
     return "none";
@@ -19,7 +13,6 @@ function percent(value: number | "not set" | null): string {
     : `${Math.round(value * 10_000) / 100}%`;
 }
 
-/** What a level or unit that is not read says: its count against the minimum, or the unweighted models. */
 function notRead(reading: Reading | Level, unit: string): string | undefined {
   if (reading.status === "insufficient weights") {
     return `not read, no plan weight for ${reading.models.join(", ")}`;
@@ -32,7 +25,6 @@ function notRead(reading: Reading | Level, unit: string): string | undefined {
   return undefined;
 }
 
-/** A level's heading: its kind and label, then its sum, median and p90, or why it is not read. */
 function levelLine(kind: string, level: Level, unit: string): string {
   const head = `  ${kind}, ${level.label}:`;
   if (level.status !== "measured") {
@@ -41,7 +33,6 @@ function levelLine(kind: string, level: Level, unit: string): string {
   return `${head} total ${percent(level.total)}, median ${percent(level.median)}, p90 ${percent(level.p90)}`;
 }
 
-/** A measured reading's text: the share under its label, the span or the main-session basis beside it. */
 function measured(reading: Extract<Reading, { status: "measured" }>): string {
   const span =
     reading.spanSeconds === undefined
@@ -54,7 +45,6 @@ function measured(reading: Extract<Reading, { status: "measured" }>): string {
 const rowLine = (name: string, reading: Reading, unit: string) =>
   `    ${name}: ${reading.status === "measured" ? measured(reading) : notRead(reading, unit)}`;
 
-/** The lines of the shares: the ceiling, then the agent rate, the merged-change sizes and the idea sizes. */
 export function shareLines(shares: Shares): string[] {
   const ceiling =
     shares.ceiling === "not set"

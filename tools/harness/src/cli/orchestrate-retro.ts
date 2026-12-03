@@ -26,11 +26,6 @@ function said(name: string, result: FilingResult): string {
   return `Retro ${name} filed ${noun(result.filed)} (${result.existing} already filed, ${result.dropped} dropped by the cap).\n`;
 }
 
-/**
- * The between-work hook of `orchestrate tick --idea <n> --loop` with the tick flag off: starts a retro when one is due,
- * then collects its pane and files the proposals through the idea domain. A
- * refused batch is reported on stderr and never fails the run.
- */
 export function retroHook(
   deps: CliDeps,
   root: string,

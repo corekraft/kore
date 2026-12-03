@@ -1,8 +1,3 @@
-// A request for a person to approve changing a guardrail's mode: one comment on
-// the idea's issue with the idea link and four figures, and one ledger event.
-// A request never changes a mode; `guardrail activate` is a later step.
-// Plan: infra/plans/12-self-improving-loop.md (Step 4).
-
 import { signedBody } from "../sender/index.js";
 import { requestEvidence, type Evidence } from "./evidence.js";
 import { GuardrailError, INVENTORY_PATH, type Inventory } from "./inventory.js";
@@ -13,9 +8,7 @@ const TARGETS: readonly string[] = ["enforce", "audit", "removed"];
 export interface RequestPorts {
   inventory: Inventory;
   idea: { number: string; title: string; path: string; issue?: string };
-  /** `owner/name`, for the idea link. */
   repo: string;
-  /** The labels of the guardrail.requested events already recorded. */
   events(): Promise<{ label?: string }[]>;
   recordEvent(
     label: string,
@@ -23,7 +16,6 @@ export interface RequestPorts {
   ): Promise<{ ok: true } | { ok: false; message: string }>;
   comments(issue: string): Promise<string[]>;
   comment(issue: string, body: string): Promise<string>;
-  /** The environment the request runs in; it names the sender on the comment's first line. */
   env: Readonly<Record<string, string | undefined>>;
 }
 
@@ -46,7 +38,6 @@ export interface RequestResult {
   commentUrl?: string;
 }
 
-/** The ledger label of one change to one rule; also the comment's marker. */
 export const requestLabel = (rule: string, from: string, to: string): string =>
   `${rule}:${from}>${to}`;
 
@@ -87,7 +78,6 @@ function body(
   return lines.join("\n");
 }
 
-/** Files approval requests; every port is injected, so nothing here touches GitHub or disk. */
 export class GuardrailRequest {
   constructor(private readonly ports: RequestPorts) {}
 
@@ -119,11 +109,6 @@ export class GuardrailRequest {
     return { from: found.mode, to: input.to as Target, issue: idea.issue };
   }
 
-  /**
-   * Posts the request once and records it. Everything is checked before the
-   * first write; a rerun finds the ledger event, or the comment's marker, and
-   * does not post again.
-   */
   async request(input: RequestInput): Promise<RequestResult> {
     const { from, to, issue } = this.check(input);
     const { idea } = this.ports;

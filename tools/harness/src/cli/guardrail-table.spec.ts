@@ -1,6 +1,3 @@
-// The guardrail command table: activate sits beside deny, request and status, so it is reachable as
-// `harness guardrail activate`. Every command module is a mock.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
 import { describe, expect, it, vi } from "vitest";
 import { activate } from "./guardrail-activate-commands.js";
 import { guardrailLedgerCommands } from "./guardrail-request-commands.js";

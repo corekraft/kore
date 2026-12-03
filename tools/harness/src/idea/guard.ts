@@ -1,9 +1,5 @@
-// A guard metric on any harness idea (#2406): a flow report metric that must not worsen, watched
-// beside the hypothesis metric and printed beside it in the outcome summary. A tier idea keeps its
-// own guard in its tier block (tier.ts), so these leave one with a tier change alone.
 import { IdeaError } from "./error.js";
 
-/** The guard of a harness file as `{ guardMetric }` to spread into its hypothesis; undefined when it declares none or has a tier change. */
 export function readGuard(
   get: (key: string) => string,
 ): { guardMetric: string } | undefined {
@@ -14,7 +10,6 @@ export function readGuard(
   return { guardMetric };
 }
 
-/** The frontmatter line of a guard metric; none without one, or for a tier idea, whose tier block writes it. */
 export function renderGuard(harness: {
   guardMetric?: string;
   tier?: unknown;
@@ -25,11 +20,6 @@ export function renderGuard(harness: {
   return [`guard-metric: ${harness.guardMetric}`];
 }
 
-/**
- * The hypothesis with the guard metric attached. Untouched without one, or with a tier change,
- * whose tier block takes it; an IdeaError when the idea is not a harness idea, or the guard is not
- * a flow report metric or is the hypothesis metric itself. `metrics` are the flow report's.
- */
 export function attachGuard<H extends { metric: string }>(
   harness: H | undefined,
   flags: {

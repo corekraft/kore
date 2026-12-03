@@ -16,13 +16,9 @@ import { basename, dirname, join } from "node:path";
 import { cleanGitEnv } from "../src/testing/index.js";
 
 export interface SandboxPaths {
-  /** The only tree a writer may change. */
   worktree: string;
-  /** The shared .git of the main checkout (a worktree commit writes into it). */
   gitDir: string;
-  /** The home directory whose credentials stay unreadable. */
   home: string;
-  /** Unix sockets (herdr) the writer must not connect to. */
   deniedSockets: string[];
 }
 
@@ -30,13 +26,6 @@ export const MARKER = "SECRET-MARKER";
 
 const q = (path: string): string => JSON.stringify(path);
 
-/**
- * A macOS sandbox-exec profile for a writer pane (ADR 0095): everything is
- * allowed except writes outside the worktree, reads of credential
- * directories, and connections to the denied sockets. The shared .git is
- * writable only where a worktree commit needs it, so the ref exposure is
- * limited to refs, objects, logs and this worktree's own metadata.
- */
 export function sandboxProfile(paths: SandboxPaths): string {
   const name = basename(paths.worktree);
   const git = paths.gitDir;
@@ -63,7 +52,6 @@ export function sandboxProfile(paths: SandboxPaths): string {
     ...deniedHomeDirs.map((d) => `(subpath ${q(paths.home + d)})`),
     ...deniedHomeFiles.map((d) => `(literal ${q(paths.home + d)})`),
   ];
-  // Later rules win, so the guard files are denied after the worktree is allowed.
   const guardFiles = [
     `(subpath ${q(`${paths.worktree}/.claude`)})`,
     `(subpath ${q(`${paths.worktree}/skills/bin`)})`,
@@ -79,7 +67,6 @@ export function sandboxProfile(paths: SandboxPaths): string {
     `(allow file-write* ${writable.map((p) => `(subpath ${q(p)})`).join(" ")} (literal ${q(`${git}/packed-refs`)}) (literal ${q(`${git}/packed-refs.lock`)}) (literal "/dev/null") (literal "/dev/tty"))`,
     `(deny file-write* ${guardFiles.join(" ")})`,
     `(deny file-read* ${readDenied.join(" ")})`,
-    // securityd reads the keychain files, so denying the files is not enough.
     '(deny mach-lookup (global-name "com.apple.SecurityServer"))',
     ...paths.deniedSockets.map(
       (s) =>
@@ -88,7 +75,6 @@ export function sandboxProfile(paths: SandboxPaths): string {
   ].join("\n");
 }
 
-/** Runs a command under the profile with the worktree as cwd. */
 export function runSandboxed(
   profile: string,
   cwd: string,
@@ -145,7 +131,6 @@ function seedFiles(base: string, rels: string[], content: string): void {
   }
 }
 
-/** A keychain file holding one generic password, MARKER, under service kore-sbx. */
 function createKeychain(root: string): string {
   const keychain = join(root, "test.keychain-db");
   execFileSync("security", ["create-keychain", "-p", "pw", keychain]);
@@ -163,7 +148,6 @@ function createKeychain(root: string): string {
   return keychain;
 }
 
-/** A throwaway repo, linked worktree, fake home with a key, and a listening socket. */
 export async function createFixture(): Promise<Fixture> {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "kore-sbx-")));
   const home = join(root, "home");

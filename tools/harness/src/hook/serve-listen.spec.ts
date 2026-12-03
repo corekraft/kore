@@ -1,5 +1,3 @@
-// The server's socket layer: one request per connection, answered in arrival order, and closed on request; it
-// stops removing only the socket it bound (#2539). The net module, the connections and the socket file are fakes.
 import { describe, expect, it, vi } from "vitest";
 import { listenForHooks } from "./serve-listen.js";
 import {
@@ -179,7 +177,6 @@ describe("hook server activity", () => {
   });
 });
 
-/** A server listening on its socket with the socket file and exit given, and its stop handle. */
 async function listening(io: ReturnType<typeof owned>) {
   const fake = fakeNet();
   const handle = await listenForHooks({

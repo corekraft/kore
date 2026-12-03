@@ -1,4 +1,3 @@
-// ADR: 0140
 import { expect, test, vi } from "vitest";
 import { otlpByName, otlpHostname } from "../config/index.js";
 import { loadLocalCa } from "../security/index.js";

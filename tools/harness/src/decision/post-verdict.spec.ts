@@ -13,11 +13,6 @@ import type { PostedVerdict, VerdictPorts } from "./verdict-ports.js";
 import { postOrResume } from "./verdict-rerun.js";
 import { parseVerdictInput, type VerdictInput } from "./verdict-input.js";
 
-// postVerdict is the unit: the sender reader, the approval check, the verdict parser, the brief's writer
-// marker, the digest, and both posts (postOnce with decision-two-way-check off, postOrResume with it on) are
-// mocked, so each test asserts what postVerdict hands them (ADR 0098). With the flag on it hands the verdict to
-// postOrResume alone; every refusal calls neither post. The flag-off post is in post-verdict-off.spec.ts.
-
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   carriesApproval: vi.fn(),
@@ -93,7 +88,6 @@ function portsFor(env: Readonly<Record<string, string | undefined>> = ENV) {
   return { ports, brief };
 }
 
-/** Neither post was called, so nothing was posted or recorded. */
 function nothingPosted(): void {
   expect(postOnce).not.toHaveBeenCalled();
   expect(postOrResume).not.toHaveBeenCalled();

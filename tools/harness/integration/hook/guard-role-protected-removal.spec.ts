@@ -1,6 +1,3 @@
-// The protected-path guard's refusals that already held, and its allows, on the real worktree.
-// Split from guard-role-protected.spec.ts to keep each spec under 300 lines. The writer's
-// refusals on the guard files were retired with the read-only guard (#2676 G8b, #2770 option e).
 import { checkProtected } from "../../src/hook/index.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {

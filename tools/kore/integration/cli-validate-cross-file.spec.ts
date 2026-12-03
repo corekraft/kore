@@ -1,8 +1,3 @@
-// kore validate over a copy of this repository, with suborg and service records written into the
-// environment's directories, and the cross-file rules checked end to end: the suborg a service
-// names, the grants, the requests against the suborg quota, and the suborg quotas against the
-// environment's capacity. The platform chart, the catalog and the overlays are copied, so the
-// Service schema is the one that ships. Real yq and git; no cluster is touched.
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -72,7 +67,6 @@ async function records(files: Record<string, string>): Promise<void> {
   }
 }
 
-/** A suborg record with a quota, one level below platform. */
 const suborg = (name: string, cpu = "2", memory = "4Gi") =>
   JSON.stringify({
     apiVersion: "platform.kore.dev/v1alpha1",
@@ -85,7 +79,6 @@ const suborg = (name: string, cpu = "2", memory = "4Gi") =>
     },
   });
 
-/** A Service spec file in a suborg, with a frontend, its requests and its grants. */
 const service = (
   name: string,
   organization: string,
@@ -109,7 +102,6 @@ const service = (
     },
   });
 
-/** What the command printed to stdout since the test began. */
 const written: string[] = [];
 
 function output(): string {

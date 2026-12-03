@@ -1,8 +1,3 @@
-// `plan ranking-ask` as its own unit: it reads and parses the ranking file, resolves the owner-items issue,
-// hands the ask the spawn environment, and wires three gh calls behind the ports the ask uses. The plan,
-// idea and sender domains are mocked (ADR 0098); the parser's refusal is a real RankingError, so its
-// message reaches the command unchanged. The gh calls are faked, so this spec starts no process.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IdeaError, numberedIssue } from "../idea/index.js";
 import {
@@ -55,7 +50,6 @@ interface Reply {
 
 const OK: Reply = { code: 0, stdout: "", stderr: "" };
 
-/** A runner that answers each gh call by its arguments. */
 function runnerAnswering(answer: (args: readonly string[]) => Reply) {
   return vi.fn(
     (
@@ -92,7 +86,6 @@ function contextFor(
   return { context, stdout, readFile };
 }
 
-/** The ports the command handed to the ask: the command must have run first. */
 function portsOf(): RankingAskPorts {
   const call = vi.mocked(askRanking).mock.calls[0];
   if (call === undefined) {

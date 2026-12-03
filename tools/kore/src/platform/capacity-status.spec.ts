@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -7,15 +6,12 @@ import { errorMessage } from "./probe.js";
 
 vi.mock("./probe.js");
 
-// Docs: docs/operations/resource-budgets.md
-
 type Run = Runner["run"];
 
 const repository = {
   environment: { kubeContext: "k3d-kore-local" },
 } as unknown as Repository;
 
-/** A typed runner answering `get nodes` and `get pods` with the given lists. */
 function fakeRunner(nodes: unknown, pods: unknown = { items: [] }) {
   const run = vi.fn<Run>(async (_command, args) => ({
     stdout: JSON.stringify(args.includes("nodes") ? nodes : pods),
@@ -25,12 +21,10 @@ function fakeRunner(nodes: unknown, pods: unknown = { items: [] }) {
   return { runner: { run } as Runner, run };
 }
 
-/** One node with the given allocatable CPU and memory. */
 function node(cpu: string, memory: string) {
   return { items: [{ status: { allocatable: { cpu, memory } } }] };
 }
 
-/** One container pod with the given requests, in the given phase. */
 function pod(cpu: string, memory: string, phase = "Running") {
   return {
     status: { phase },

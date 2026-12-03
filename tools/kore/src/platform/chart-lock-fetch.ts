@@ -3,12 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CommandError, type Runner } from "../runtime/index.js";
 
-// ADR: 0138 (the main chart lock and its artifact)
-
 const prefix = "main chart lock:";
 const lockFile = "platform-charts.lock.json";
 
-/** The lock fetched for one commit: where it was written, and which artifact and run it came from. */
 export interface MainChartLock {
   commit: string;
   path: string;
@@ -24,7 +21,6 @@ interface ArtifactRecord {
   workflow_run: { id: number };
 }
 
-/** The commit a ref names in this checkout, as its full sha; a ref it does not name is refused. */
 async function commitOf(
   root: string,
   runner: Runner,
@@ -47,7 +43,6 @@ async function commitOf(
   }
 }
 
-/** Refuses when `gh` has no login, since the artifact cannot be listed without one. */
 async function requireSignIn(root: string, runner: Runner): Promise<void> {
   try {
     await runner.run("gh", ["auth", "status"], { cwd: root, capture: true });
@@ -61,10 +56,6 @@ async function requireSignIn(root: string, runner: Runner): Promise<void> {
   }
 }
 
-/**
- * The artifacts of this name, newest first. The name carries the commit's full
- * sha, so an artifact is never taken for another commit's.
- */
 async function artifactsNamed(
   root: string,
   runner: Runner,
@@ -81,12 +72,6 @@ async function artifactsNamed(
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-/**
- * Writes the main chart lock of a commit (the checkout's HEAD when none is
- * given) to `output`. The charts-main job uploads it for each push to main; it
- * expires after 30 days. This is read-only: it touches no cluster, and
- * `--require-fresh-lock` still gates the proof that uses it.
- */
 export async function fetchMainChartLock(
   runner: Runner,
   options: { root: string; commit?: string | undefined; output: string },

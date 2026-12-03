@@ -5,11 +5,6 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0181
-
-// The ApplicationSet's enrolment label, rendered with templateAdmission off and
-// on (ADR 0181). No cluster: helm template only.
-
 const run = promisify(execFile);
 const revision = "c".repeat(40);
 const lockEntries = JSON.stringify({

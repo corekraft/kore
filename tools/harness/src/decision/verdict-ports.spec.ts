@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { postedVerdictOf, resumeCommand } from "./verdict-ports.js";
 
-// resumeCommand names the command a failed verdict post is resumed with: the same verdict, given again; and
-// postedVerdictOf builds what a post returns from its event (#2254). Both are pure, with no dependency to mock.
-
 describe("resumeCommand", () => {
   it("names decision post verdict for the brief's issue, so a rerun records only what a failed run left out", () => {
     expect(resumeCommand(2241)).toBe(

@@ -1,4 +1,3 @@
-// Docs: infra/plans/2-implementation.md#step-6-repository-and-local-cluster-foundation
 import { expect, expectTypeOf, test, vi } from "vitest";
 import * as config from "./index.js";
 import { approvedImageList } from "./approved.js";
@@ -20,8 +19,6 @@ import { evaluateAudit } from "./policy-promotion.js";
 import { promoteConstraint } from "./policy-promotion-change.js";
 import { validateRepository } from "./validate.js";
 
-// Factories, not automocks: each module exports exactly the names the barrel
-// re-exports, and no real module graph loads here.
 vi.mock("./alert-email.js", () => ({
   alertEmailHelmArgs: vi.fn(),
   smtpSecretName: "grafana-smtp",

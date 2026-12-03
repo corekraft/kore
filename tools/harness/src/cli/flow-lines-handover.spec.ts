@@ -1,6 +1,3 @@
-// The handover count's line in the flow report's text: its count with every reason, or
-// insufficient with the reason it is not read. Real module; the figures are fixtures.
-
 import { describe, expect, it } from "vitest";
 import { handoverLine } from "./flow-lines.js";
 import type { FlowReport } from "../flow/index.js";

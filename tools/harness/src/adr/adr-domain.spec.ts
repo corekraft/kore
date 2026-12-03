@@ -53,7 +53,6 @@ const NEW_ADR = {
   source: `${PLAN}#${ANCHOR}`,
 };
 
-/** The numbered ADR files the lookup lists: each file in a decisions folder, root or domain. */
 function listedAdrs(files: Record<string, string>) {
   return Object.keys(files).flatMap((path) => {
     const number =

@@ -1,5 +1,3 @@
-// Report fixtures for the advisor figures (ADR 0120, #862), beside the flow report support that
-// spreads them. Only the flow command specs use them, so they stay here (ADR 0098).
 import type { FlowReport } from "../flow/index.js";
 
 type AdvisorFields = Pick<
@@ -7,10 +5,6 @@ type AdvisorFields = Pick<
   "advisorQuality" | "ownerRoutes" | "waitingOnPerson" | "evidenceAudit"
 >;
 
-/**
- * An empty range: no decision, no route and no question, and the figures read from a source
- * the range has none of (handovers, compactions, main-session setups), each insufficient and never zero.
- */
 export const EMPTY_ADVISOR: AdvisorFields &
   Pick<FlowReport, "handovers" | "compactions" | "mainSessionSetups"> = {
   handovers: { status: "insufficient", reason: "no handover source" },
@@ -50,7 +44,6 @@ export const EMPTY_ADVISOR: AdvisorFields &
   },
 };
 
-/** A range with a refuted advisor, routed questions and a question that waited. */
 export const POPULATED_ADVISOR: AdvisorFields = {
   advisorQuality: {
     made: 10,

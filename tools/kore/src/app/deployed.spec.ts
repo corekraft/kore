@@ -1,4 +1,3 @@
-// ADR: 0063
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   isReleaseAutomationSigner,
@@ -18,7 +17,6 @@ const name = "reference";
 const releaseSigner = "release@kore.dev";
 const locked = (signer = releaseSigner): LockedImage => fakeImage(signer);
 
-/** Answers the two reads: the release's user values and the namespace label. */
 function cluster(options: { values: string; enrolled?: string }) {
   return fakeRunner((command, args) => {
     if (command === "helm") {

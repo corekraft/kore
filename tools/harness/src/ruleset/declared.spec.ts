@@ -13,7 +13,6 @@ import {
 } from "./declared.js";
 
 const DELETION = { type: "deletion" };
-// The declared checks require check and scan; the live version requires check only.
 const checks = (...contexts: string[]) => ({
   type: "required_status_checks",
   parameters: {
@@ -42,7 +41,6 @@ const ruleset = (rules: Json[], change: Json = {}): Json => ({
   rules,
   ...change,
 });
-/** The live candidate ruleset, in evaluate unless told otherwise. */
 const candidateOf = (id: number | undefined, rules: Json[]): Json => ({
   id,
   ...declared,

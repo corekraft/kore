@@ -1,5 +1,3 @@
-// The guard for a call in an hc terminal: the role its session record names reaches the evaluator, and a notice about
-// an unreadable record reaches the agent (plan 16, Grilled Decisions 5). The collaborators are mocked, as in guard.spec.ts.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
 import {
@@ -40,7 +38,6 @@ vi.mock("./guard-host-shell.js", () => ({
 vi.mock("./guard-launch-root.js", () => ({ launchRoot: vi.fn() }));
 vi.mock("./ledger-event.js", () => ({ recordEvent: vi.fn() }));
 
-/** The one assertion: a fake's parts as CliDeps, whose members the unit never reads. */
 const asCliDeps = (parts: object) => parts as CliDeps;
 
 const CALL: GuardCall = {
@@ -51,7 +48,6 @@ const CALL: GuardCall = {
 const EMPTY: Inventory = { guardrails: [] };
 const NOTICE = "\n[guard] The session record a.json cannot be read";
 
-/** Deps for one hc terminal run: the environment names the terminal, and the file system reads nothing. */
 function hcTerminalDeps(): CliDeps {
   const fs = {
     readFile: vi.fn((_path: string) => Promise.resolve("")),

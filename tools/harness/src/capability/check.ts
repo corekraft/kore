@@ -1,6 +1,3 @@
-// The capability check kb-check runs: the status run in read-only mode, its rows compared with each CAPABILITIES.md. Where the ledger file is missing (CI), no activations are read, so a live capability that names a flag is a warning and every other difference is a finding (#2282, D2). A gh failure is one line, never a clean check (D1).
-// ADR: 0193
-
 import { resolve } from "node:path";
 import type { Finding, TreeDeps } from "../kb/index.js";
 import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
@@ -8,7 +5,6 @@ import { CommandError, mainRoot, type CliDeps } from "../runtime/index.js";
 import { capabilityStatus, type StatusReport } from "./command.js";
 import { evidenceSource } from "./source.js";
 
-/** What kb-check reports from the capability check: findings, full lines that each count as a finding, and warnings that never fail --strict. */
 export interface CapabilityProblems {
   findings: Finding[];
   lines: string[];
@@ -18,12 +14,10 @@ export interface CapabilityProblems {
 const FIX =
   "run node skills/bin/harness.mjs capability status --write to rewrite it";
 
-/** Reads no activations: the ledger file is missing, so no flag can show as activated. */
 const NO_ACTIVATIONS = {
   list: () => Promise.resolve({ events: [], skipped: 0 }),
 };
 
-/** The main checkout's ledger, read only when its file exists; undefined when the file or the main checkout is missing. */
 async function ledgerOf(
   deps: CliDeps,
 ): Promise<Pick<Ledger, "list"> | undefined> {
@@ -38,7 +32,6 @@ async function ledgerOf(
   return new Ledger(deps.fs, deps.clock, deps.ids, path);
 }
 
-/** The rows that differ become findings, except a live capability that names a flag while no ledger is read, which warns. The run's own refusals are findings too. */
 function classify(
   report: StatusReport,
   ledgerPresent: boolean,
@@ -61,7 +54,6 @@ function classify(
   return { findings, lines: [], warnings };
 }
 
-/** Runs the capability status in read-only mode and classifies its rows for kb-check. A CommandError (a gh call that failed, or a missing manifest) is one line naming what could not be read; any other error is rethrown. */
 export async function capabilityCheck(
   deps: CliDeps,
   root: string,

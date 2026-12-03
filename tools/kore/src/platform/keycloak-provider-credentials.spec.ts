@@ -1,5 +1,3 @@
-// ADR: 0034 (stream-only Secrets)
-// ADR: 0113
 import { beforeEach, expect, test, vi } from "vitest";
 import { withSecretsRedacted } from "../images/index.js";
 import { keycloakAdminUser } from "./keycloak-support.js";
@@ -12,7 +10,6 @@ const repository = fakeRepository();
 const password = "admin-password-from-test";
 const encoded = Buffer.from(password).toString("base64");
 
-/** The provider Secret is missing; the admin Secret holds the password. */
 const adminOnly = (_command: string, args: readonly string[]): string =>
   args.includes("keycloak-admin") ? encoded : "";
 

@@ -1,4 +1,3 @@
-// ADR: 0132
 import { beforeEach, expect, test, vi } from "vitest";
 import { registryByName, registryHostname } from "../config/index.js";
 import { registryNameProblem } from "../images/index.js";

@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { optionLetterOf, optionNameOf, optionNamed } from "./option-name.js";
 
-// The label reader the caller passes in: the text before the option's first colon, or the whole option.
 const labelOf = (option: string): string => {
   const colon = option.indexOf(":");
   return (colon === -1 ? option : option.slice(0, colon)).trim();
 };
 
-// The option lines of #2763, #2769 and #2770 as their briefs write them: bold labels with a letter, and bullets
-// with no bold. #2770's bullets open "(e)" first.
 const OPTIONS_2763 = [
   "**(a) Nothing in the repository; rely on identities (ADR 0091).** Pane writes are bounded by GitHub App token scopes and rulesets.",
   "**(b) Role definition only.** Keep `tools: Read, Grep, Glob, Bash` in `.claude/agents/<role>.md`.",

@@ -1,6 +1,3 @@
-// Fakes shared by the ruleset domain's unit specs: typed objects whose members
-// are vi.fn mocks, so each spec states the answer it needs and reads the calls
-// it made. A support file is not a unit, so it needs no spec of its own (ADR 0098).
 import { vi, type Mock } from "vitest";
 import type {
   Clock,
@@ -35,7 +32,6 @@ export interface FakeRunner {
   run: Mock<Runner["run"]>;
 }
 
-/** A runner whose calls the spec answers with mockResolvedValue. */
 export function fakeRunner(): FakeRunner {
   return { run: vi.fn<Runner["run"]>() };
 }
@@ -76,7 +72,6 @@ export function fakeFileSystem(): FakeFileSystem {
   };
 }
 
-/** The collaborators a command touches, each a typed fake; the root is ROOT and the clock reads NOW. */
 export interface FakeDeps extends CliDeps {
   runner: FakeRunner;
   fs: FakeFileSystem;
@@ -106,7 +101,6 @@ export function fakeDeps(): FakeDeps {
   };
 }
 
-/** A command context over the given flags; `json` selects the machine-readable output. */
 export function fakeContext(
   options: Record<string, string | boolean> = {},
   deps: CliDeps = fakeDeps(),
@@ -115,7 +109,6 @@ export function fakeContext(
   return { json, options, deps };
 }
 
-/** The four GitHubRulesets methods a unit reads or writes, each a typed fake. */
 export interface FakeGitHub {
   find: Mock<GitHubRulesets["find"]>;
   save: Mock<GitHubRulesets["save"]>;
@@ -132,11 +125,9 @@ export function fakeGitHub(): FakeGitHub {
   };
 }
 
-/** The fake as the real class type: its private members are never read by a unit under test. */
 export const asGitHub = (fake: FakeGitHub): GitHubRulesets =>
   fake as unknown as GitHubRulesets;
 
-/** A candidate plan that changes nothing unless overridden. */
 export const candidatePlan = (
   overrides: Partial<CandidatePlan> = {},
 ): CandidatePlan => ({
@@ -148,13 +139,11 @@ export const candidatePlan = (
   ...overrides,
 });
 
-/** An inventory that lists the named rules, each as enforce; the one cast is the rest of the file, which the units never read. */
 export const inventoryOf = (...rules: string[]) =>
   ({
     guardrails: rules.map((rule) => ({ rule, mode: "enforce" })),
   }) as unknown as Inventory;
 
-/** A main plan with every field empty unless overridden. */
 export const mainPlan = (overrides: Partial<MainPlan> = {}): MainPlan => ({
   action: "none",
   enforcement: "active",
@@ -167,11 +156,6 @@ export const mainPlan = (overrides: Partial<MainPlan> = {}): MainPlan => ({
   ...overrides,
 });
 
-/**
- * Arms the collaborators of the sync unit (the spec mocks their modules) so a
- * repository declares main, has no live rulesets, and every plan changes nothing.
- * Specs override the one answer they test.
- */
 export function armSync(): { deps: FakeDeps; github: FakeGitHub } {
   const deps = fakeDeps();
   const github = fakeGitHub();

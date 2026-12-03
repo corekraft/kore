@@ -1,6 +1,3 @@
-// The judge-evidence item's mode (ADR 0080, #2206): an inventory that does not list the rule yet, such
-// as a main checkout not pulled since it landed, reads it in audit, never enforce. The inventory
-// lookup is mocked; only types and constants are real.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modeOf, type Inventory } from "../guardrail/index.js";
 import { modesFrom } from "./checklist.js";

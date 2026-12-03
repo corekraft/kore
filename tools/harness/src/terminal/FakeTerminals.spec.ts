@@ -3,8 +3,6 @@ import { ok, terminalContract } from "./contract-support.js";
 import { FakeTerminals } from "./FakeTerminals.js";
 import type { TerminalEvent } from "./port.js";
 
-// terminalError is the port's behaving error builder, so the fake's spec mocks it.
-// Its real output is covered by port.spec.ts; the mock keeps the same shape.
 vi.mock("./port.js", () => ({
   terminalError: vi.fn((kind: string, message: string, hint?: string) =>
     hint === undefined

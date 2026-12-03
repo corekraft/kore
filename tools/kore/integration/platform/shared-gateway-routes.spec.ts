@@ -1,4 +1,3 @@
-// ADR: 0133
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -14,10 +13,6 @@ import {
 import { helmTemplateArgs, routeHostErrors } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 import { escapeRegExp } from "../local-platform-support.js";
-
-// With platform-shared-gateway on, the golden-path and portal charts attach a
-// route to the shared Gateway beside the Gateway each creates today. Off, both
-// render what they rendered before. These specs render the real charts.
 
 const digest = `sha256:${"0".repeat(64)}`;
 
@@ -52,8 +47,6 @@ function renderConfig(repository: Repository): string {
   );
 }
 
-// The portal's schema is closed to the feature flags kore passes the other
-// charts, so it renders from its value files and the values kore derives.
 function renderBackstage(repository: Repository): string {
   const backstage = component(repository, "kore-platform-backstage");
   return helm(
@@ -75,9 +68,6 @@ function renderBackstage(repository: Repository): string {
   );
 }
 
-// The ApplicationSet hands the workload chart `ingress.*`; the delivery chart's
-// own values carry the same keys, so the arguments kore gives it render the
-// workload for one Service of the named organization.
 function renderWorkload(repository: Repository, host: string): string {
   const { name } = component(repository, "kore-golden-path-delivery");
   const sharedArgs = platformHelmArgs(repository.environment, name);

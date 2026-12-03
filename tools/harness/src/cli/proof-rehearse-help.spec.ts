@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { proofRehearseHelp } from "./proof-rehearse-help.js";
 
-// The help record is data: a spec reads what it promises, so a change that drops a promise fails here.
 describe("proof rehearse's help record", () => {
   it("says when to run it and when not to, and what it writes", () => {
     expect(proofRehearseHelp.when).toMatch(/passing rehearsal/);

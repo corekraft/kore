@@ -1,5 +1,3 @@
-// isDocPath and structuralIn read a pull request's documentation change (ADR 0195, #2405). Both are
-// pure: they need no collaborator, so the unit runs with none mocked.
 import { describe, expect, it } from "vitest";
 import { isDocPath, structuralIn } from "./doc-change.js";
 

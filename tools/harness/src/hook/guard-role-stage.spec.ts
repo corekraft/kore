@@ -8,10 +8,8 @@ vi.mock("./guard-shell.js");
 
 const ROOT = "/repo";
 const TEST = ".claude/hooks/workflow.test.mjs";
-/** A hook test path that is a symlink or a folder on disk, or missing: not a regular file. */
 const NOT_REGULAR = "/repo/.claude/hooks/link.test.mjs";
 
-/** The shell, faked as whitespace words in `&&`-separated segments. Quoting and escapes are guard-shell.spec.ts's job. */
 const shellFake = (command: string): string[][] =>
   command.split("&&").map((segment) => segment.trim().split(/\s+/));
 

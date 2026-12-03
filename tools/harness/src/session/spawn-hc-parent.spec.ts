@@ -11,7 +11,6 @@ vi.mock("./backend.js", () => ({
 const NO_DELIVERY =
   "No live terminal is labelled kore-delivery=1, so the session has no parent. Run session spawn from an hc terminal, or label the delivery terminal: hc label <id> kore-delivery=1.";
 
-/** Starts a terminal in the fake, labelled as the delivery terminal when asked. */
 async function start(
   terminals: FakeTerminals,
   name: string,

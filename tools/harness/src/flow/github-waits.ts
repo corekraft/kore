@@ -17,7 +17,6 @@ export function firstTime(
 
 export type GithubWait = [stage: Stage, start: number, stop: number];
 
-/** The GitHub waits: open issue until approval, open PR until merge, else to close or `asOf`. */
 export function githubSpans(events: LedgerEvent[], asOf: number): GithubWait[] {
   const closed = firstTime(events, (e) => e.kind === "issue.closed");
   const waits: [Stage, number | undefined, number | undefined][] = [
@@ -47,7 +46,6 @@ export function githubSpans(events: LedgerEvent[], asOf: number): GithubWait[] {
   return spans;
 }
 
-/** Charges the GitHub waits, minus the time a pane was alive (`holes`), inside the window. */
 export function githubWaits(tally: Tally, waits: GithubWait[], holes: Span[]) {
   const [lo, hi] = tally.window;
   for (const [stage, start, stop] of waits) {

@@ -1,7 +1,3 @@
-// The pre-commit SAST step scans only the staged source files the `scan-sast`
-// task would scan, so selection must mirror that task and skip everything else.
-// Docs: AGENTS.md
-
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -24,7 +20,6 @@ const mise = readFileSync(
   "utf8",
 );
 
-// Runs the helper in a repository where `existing` files exist on disk.
 function select(staged, existing = staged) {
   const root = mkdtempSync(join(tmpdir(), "sast-staged-"));
   try {

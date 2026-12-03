@@ -11,16 +11,6 @@ import {
 import { sendSyntheticSignals } from "./otlp-send.js";
 import { platformStatus } from "./status.js";
 
-// ADR: 0019
-// Live and opt-in: needs a converged local profile. It posts one synthetic
-// OTLP/HTTP trace, log record, and counter to the Collector's documented
-// endpoint, then reads each signal back from its backend. Everything goes
-// through the API server's Service proxy, except the OTLP POST, which goes to
-// the OTLP name through the shared Gateway (ADR 0140) and reads only the local
-// CA's public certificate. No port-forward carries it. With otlp-route off the
-// test is refused before it posts. No image or Pod is created. The synthetic
-// signals expire with the backends' bounded retention; there is nothing to delete.
-
 const namespace = "observability";
 const serviceName = "kore-telemetry-proof";
 
@@ -252,7 +242,6 @@ test(
     await assertExpectedCluster(repository, runner);
     const call = proxy(repository, runner);
 
-    // Needs the `reference` application up (kore app up) and some traffic.
     const metric = encodeURIComponent(
       "istio_tcp_connections_opened_total{source_principal!='',destination_principal!=''}",
     );

@@ -10,18 +10,8 @@ import {
 } from "../runtime/index.js";
 import { pollUntil } from "./readiness-poll.js";
 
-// ADR: 0043
-
-/** The release that starts after the delivery and serves the Keycloak the golden-path sign-in needs. */
 export const platformKeycloakRelease = "kore-platform-keycloak";
 
-/**
- * True while the golden-path sign-in waits for the platform Keycloak: its flags
- * are on and the platform Keycloak is enabled (issue 1880). Then the Application
- * waits read only the platform Applications, and the golden-path ones wait for
- * the portal. The delivery wait and the component's own check both ask this one
- * question, so they cannot disagree.
- */
 export function signinDeferred(repository: Repository): boolean {
   return (
     signinAwaitsPortal(repository.environment) &&
@@ -31,23 +21,12 @@ export function signinDeferred(repository: Repository): boolean {
   );
 }
 
-/** The catalog readiness entry that stands for every Argo CD Application. */
 export const APPLICATIONS = "applications.argoproj.io";
 
-/**
- * The label the golden-path ApplicationSet puts on each Service's Application
- * (ADR 0043, issue 1880). A labelled Application is a golden-path Service.
- */
 export const SERVICE_LABEL = "platform.kore.dev/service";
 
-/**
- * Which Applications a wait reads: every one (`all`), only the platform ones
- * that carry no service label (`platform`), or only the golden-path Service
- * ones (`service`). The platform scope never excuses an unlabelled Application.
- */
 export type ApplicationScope = "all" | "platform" | "service";
 
-/** What an Argo CD check reads from: the repository, runner and kubectl scope. */
 export interface ArgocdContext {
   repository: Repository;
   runner: Runner;
@@ -68,7 +47,6 @@ function kubectlArgocd(context: string): string {
   return `kubectl --context ${context} -n argocd`;
 }
 
-/** Whether an Application is read by a wait of this scope. */
 function inScope({ metadata }: Application, scope: ApplicationScope): boolean {
   if (scope === "all") {
     return true;
@@ -77,7 +55,6 @@ function inScope({ metadata }: Application, scope: ApplicationScope): boolean {
   return labelled === (scope === "service");
 }
 
-/** Why an Application is not Synced and Healthy, or undefined when it is. */
 function problem(
   { metadata, status }: Application,
   context: string,
@@ -100,7 +77,6 @@ function named(item: Application | null): boolean {
   return typeof item?.metadata?.name === "string";
 }
 
-/** The Applications in kubectl's answer, or undefined when it is not a list. */
 function applicationItems(stdout: string): Application[] | undefined {
   try {
     const parsed = JSON.parse(stdout) as { items?: Application[] } | null;
@@ -114,20 +90,10 @@ function applicationItems(stdout: string): Application[] | undefined {
   }
 }
 
-/**
- * kubectl could not write its answer to stdout while the host was under memory
- * pressure (#1380). The same read succeeds on a later try, so it is retried.
- */
 const STDOUT_BUFFER_FULL = /write \/dev\/stdout: no buffer space available/;
 
-/** Reads after the first one, made only while the stdout error repeats. */
 const RETRY_READS = 2;
 
-/**
- * Reads the Application list as JSON. A full stdout buffer is read again up to
- * RETRY_READS times; any other failure is rethrown at once, and a buffer error
- * that outlasts the retries names the command and the cause.
- */
 async function readApplications(
   { repository, runner, base }: ArgocdContext,
   resource: string,
@@ -153,11 +119,6 @@ async function readApplications(
   }
 }
 
-/**
- * kubectl's own failure to write its answer: a CommandError whose stderr carries
- * the text. A timeout is a CommandError too, but it hung rather than failed, so
- * it is never read again.
- */
 function isStdoutBufferFull(error: unknown): error is CommandError {
   return (
     error instanceof CommandError &&
@@ -166,11 +127,6 @@ function isStdoutBufferFull(error: unknown): error is CommandError {
   );
 }
 
-/**
- * Every Application in scope that exists must be Synced and Healthy. An
- * unreadable Application list is an error, never a pass, so the gate stays
- * closed.
- */
 async function applicationsProblem(
   context: ArgocdContext,
   resource: string,
@@ -190,12 +146,6 @@ async function applicationsProblem(
   return problems.length ? problems.join("; ") : undefined;
 }
 
-/**
- * Polls, within `timeout`, until every Application in `scope` that exists is
- * Synced and Healthy. A delivery is asynchronous, so the gate's single read can
- * race it; the failure names the Application that is not ready and its last
- * state. The scope defaults to every Application, the flag-off gate.
- */
 export function waitForApplications(
   context: ArgocdContext,
   timeout: string,
@@ -206,7 +156,6 @@ export function waitForApplications(
   );
 }
 
-/** The readiness check for the Application collection, if `resource` is it. */
 export function argocdApplicationsCheck(
   context: ArgocdContext,
   resource: string,
@@ -214,8 +163,6 @@ export function argocdApplicationsCheck(
   if (resource !== APPLICATIONS) {
     return undefined;
   }
-  // While the golden-path sign-in waits for the portal, a component's own check
-  // reads only the platform Applications, as the delivery wait does (issue 1880).
   const scope: ApplicationScope = signinDeferred(context.repository)
     ? "platform"
     : "all";

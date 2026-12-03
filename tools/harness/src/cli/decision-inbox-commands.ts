@@ -1,8 +1,3 @@
-// `decision inbox [--dry-run] [--json]` (plan 18, #2262; ADR 0191): the decision inbox, run from the terminal. It
-// writes the open owner decisions (the inbox block) and the two-way digest (the digest block) into the
-// owner-items issue (#1923) in one block write. It posts no comment, so it sends no notification. --dry-run
-// renders both and writes nothing. The run itself is decision/inbox.ts; this file reads what the run needs
-// and prints what it returns.
 import {
   decisionInboxCounterOn,
   decisionInboxRecheckOn,
@@ -23,16 +18,9 @@ const FAILED = 1;
 const WRITTEN =
   "Wrote the decision inbox and the two-way digest into the owner-items issue.\n";
 const DRY_RUN = "Dry run: nothing written.\n";
-/**
- * What a listing at the limit tells the inbox's user: the inbox takes no --since, so it cannot shorten its window.
- * The window starts at the earlier of the day of the owner's latest untagged comment on #1923 and seven days back
- * (digestWindowStart), so an untagged comment there brings the start to at most seven days back: it can shorten a
- * window an older comment stretched.
- */
 const LIMIT_HINT =
   "The decision inbox cannot shorten its window, so it writes nothing. The window starts at the earlier of the day of the owner's latest untagged comment on #1923 and seven days back, so posting an untagged comment there brings the start to at most seven days back, which can shorten a window an older comment stretched. Read a later window with `harness decision two-way-digest --since <day>`, which prints it without touching #1923.";
 
-/** Prints a refusal as the command's message, plus a JSON object first under --json. */
 function fail(
   { json, deps }: CommandContext,
   message: string,
@@ -44,7 +32,6 @@ function fail(
   return code;
 }
 
-/** The repository's owner/name as gh repo view prints it, or the empty text when it is not there. */
 function nameWithOwnerOf(view: unknown): string {
   if (typeof view !== "object" || view === null || !("nameWithOwner" in view)) {
     return "";
@@ -52,10 +39,6 @@ function nameWithOwnerOf(view: unknown): string {
   return typeof view.nameWithOwner === "string" ? view.nameWithOwner : "";
 }
 
-/**
- * Prints what the run returned: one JSON object under --json, else the inbox, the digest and whether it was written.
- * The object carries held only while the re-check is on (#2232); with it off the object is main's, without the key.
- */
 function printOutcome(
   context: CommandContext,
   dryRun: boolean,
@@ -87,7 +70,6 @@ function printOutcome(
   return 0;
 }
 
-/** The three inbox flags from the local overlay, or the message of the flag error that says what to fix. */
 async function inboxFlags(
   deps: CommandContext["deps"],
   root: string,
@@ -169,7 +151,6 @@ const decisionInbox: Command = {
   },
 };
 
-/** The decision inbox command, merged into the owner-facing decision group. */
 export const decisionInboxCommands: Record<string, Command> = {
   inbox: decisionInbox,
 };

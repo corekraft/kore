@@ -1,14 +1,11 @@
 import type { FrontierIssue } from "./exclusion.js";
 
-/** A search answer the frontier cannot use; the message says what to fix. */
 export class FrontierError extends Error {}
 
-/** Runs `gh` with these arguments and returns its stdout; the caller decides what a failure means. */
 export type GhRun = (args: string[]) => Promise<string>;
 
 const PAGE_SIZE = 100;
 
-/** The owner's search, the same string the owner has always used, with its paging variable. */
 const query = (repo: string) =>
   `query($cursor: String) { search(query: "repo:${repo} is:issue is:open label:ready-for-agent", type: ISSUE, first: ${PAGE_SIZE}, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { ... on Issue { number title body createdAt labels(first: ${PAGE_SIZE}) { nodes { name } } assignees { totalCount } issueDependenciesSummary { blockedBy } subIssuesSummary { total } } } } }`;
 
@@ -33,7 +30,6 @@ const unreadable = () =>
     "gh returned an unreadable issue search; rerun the command.",
   );
 
-/** One page of the search: its nodes and where the next page starts. */
 function parsePage(text: string): Page {
   let value: unknown;
   try {
@@ -70,7 +66,6 @@ function parsePage(text: string): Page {
 const textOf = (value: unknown): string =>
   typeof value === "string" ? value : "";
 
-/** One search node as the frontier's facts; a node that is not an issue is skipped. */
 function issueOf(node: unknown): FrontierIssue | undefined {
   const fields = record(node);
   if (fields === undefined || typeof fields["number"] !== "number") {
@@ -92,10 +87,6 @@ function issueOf(node: unknown): FrontierIssue | undefined {
   };
 }
 
-/**
- * Every open issue labelled ready-for-agent, read through one paginated GraphQL
- * search. Nothing is excluded here: the frontier rule decides that, with a reason.
- */
 export async function readReadyIssues(
   run: GhRun,
   repo: string,

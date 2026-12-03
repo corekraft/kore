@@ -4,7 +4,6 @@ import { add, ctx, del, file, withSides } from "./tooling.fixtures.js";
 
 const path = "tools/kore/package.json";
 
-/** A manifest's full text, with the sections the rule reads and one top-level key. */
 const manifest = (sections: {
   version?: string;
   scripts?: Record<string, string>;
@@ -23,7 +22,6 @@ const manifest = (sections: {
     2,
   );
 
-/** The PR 437 hunk: three lines of context, so no `"scripts": {` header is in view. */
 const scriptsHunk = [
   [
     ctx('    "format:check": "prettier --check src",'),

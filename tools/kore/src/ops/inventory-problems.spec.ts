@@ -2,9 +2,6 @@ import { expect, test } from "vitest";
 import type { Inventory, InventoryItem } from "./inventory.js";
 import { integrityProblems } from "./inventory-problems.js";
 
-// The check is pure over an inventory it is handed: nothing is mocked, because
-// the only import is the Inventory type.
-
 const DIGEST = `sha256:${"a".repeat(64)}`;
 const SHA512 = `sha512-${"b".repeat(86)}==`;
 const COMMIT = "c".repeat(40);

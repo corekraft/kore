@@ -1,4 +1,3 @@
-// ADR: 0077
 import { describe, expect, it, vi } from "vitest";
 import { flagCommands } from "./flag-commands.js";
 

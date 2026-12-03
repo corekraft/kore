@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkProtected } from "../../src/hook/index.js";
 
-/** The temporary worktree the protected-guard cases run in; set up before each file's cases. */
 export const worktree = { root: "" };
 
 export const setUp = (): void => {
@@ -31,7 +30,6 @@ export const tearDown = (): void => {
   rmSync(worktree.root, { recursive: true, force: true });
 };
 
-/** The repository's own path in a case, /repo, replaced with the temporary root. */
 export const at = (text: string) => text.replaceAll("/repo", worktree.root);
 export const writer = (tool: string, input: Record<string, unknown>) =>
   checkProtected("writer", tool, input, worktree.root);

@@ -1,4 +1,3 @@
-// Shared fixtures for the ingress measurement specs.
 import {
   RecordingRunner,
   type RunOptions,
@@ -34,7 +33,6 @@ export const gateway = ok(
 export const ztunnel = ok(
   metrics([{ name: "zt", containers: [["2m", "20Mi"]] }]),
 );
-/** One sample reads the Gateway pods, then the ztunnel pods. */
 export const sampleResponses = (count: number): RunResult[] =>
   Array.from({ length: count }, () => [gateway, ztunnel]).flat();
 
@@ -45,7 +43,6 @@ export const expectedStatus: Record<string, number> = {
   "/api/protected": 403,
 };
 
-/** A load runner answering every request of a curl call with `statusFor(path)`. */
 export class FakeLoad implements Runner {
   calls: { command: string; args: readonly string[] }[] = [];
   constructor(

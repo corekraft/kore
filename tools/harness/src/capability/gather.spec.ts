@@ -1,6 +1,3 @@
-// The facts each capability's evidence reads, gathered once through an injected source: each item's closing and its merged pull requests, and each flag's declaration, live run and vps activation (ADR 0193, ADR 0188, #2281). The source is faked, so this spec tests only the gathering (ADR 0098).
-// ADR: 0193
-
 import { describe, expect, it, vi, type Mock } from "vitest";
 import type { Capability } from "../kb/index.js";
 import {
@@ -36,7 +33,6 @@ const ISSUE: IssueRecord = {
   pullRequests: [],
 };
 
-/** A source that answers from the given tables; anything not listed is open, unmerged, undeclared and unactivated. */
 function source(
   tables: {
     issues?: Record<number, Partial<IssueRecord>>;

@@ -1,8 +1,3 @@
-// The workflow token-permission rules as a unit: each rule over workflow text,
-// the parser under them, and the directory read over a typed fake file system.
-// The real workflows and the hook run: integration/hook/workflow-permissions.spec.ts.
-// Plan: infra/plans/2-implementation.md (Step 7), ADR 0044.
-
 import { describe, expect, it } from "vitest";
 import { CommandError } from "../runtime/index.js";
 import {

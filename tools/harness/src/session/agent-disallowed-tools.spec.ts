@@ -5,7 +5,6 @@ import { parseDefinition } from "./agent-definition.js";
 
 const AGENTS = join(import.meta.dirname, "../../../../.claude/agents");
 
-/** The tools a read-only role must not be able to write files with (#2676 R0). */
 const WRITE_TOOLS = ["Edit", "Write", "NotebookEdit"];
 
 const definitions = (): Map<string, string> =>
@@ -18,7 +17,6 @@ const definitions = (): Map<string, string> =>
       ]),
   );
 
-/** Definitions whose tools line grants neither Edit nor Write: the read-only roles. */
 const readOnly = [...definitions()].filter(([, markdown]) => {
   const { tools } = parseDefinition(markdown);
   return (

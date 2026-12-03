@@ -3,8 +3,6 @@ import { classifyMigrationFile } from "./migration-file.js";
 import { splitStatements } from "./sql-lexer.js";
 import { classifyStatement } from "./statement-class.js";
 
-// The file rule is the unit: the lexer and the statement classifier are mocked, so these tests
-// observe how one file's verdict follows from them (ADR 0098).
 vi.mock("./sql-lexer.js");
 vi.mock("./statement-class.js");
 

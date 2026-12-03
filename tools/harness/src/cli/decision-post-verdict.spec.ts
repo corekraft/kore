@@ -6,9 +6,6 @@ import { FAILED, USAGE, fail } from "./decision-post-fail.js";
 import { postOneVerdict } from "./decision-post-verdict.js";
 import { openLedger } from "./ledger-commands.js";
 
-// postOneVerdict is the unit: the refusals it makes before anything is posted are tested here, so the decision
-// domain, the idea reader, the route ports, the ledger and the print helper are mocked (ADR 0098).
-
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   decisionTwoWayCheckOn: vi.fn(),

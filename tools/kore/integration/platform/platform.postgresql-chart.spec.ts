@@ -13,12 +13,6 @@ import {
   secretKeys,
 } from "./platform.postgresql-chart-support.js";
 
-// ADR: 0137
-// The PostgreSQL composition is a chart (ADR 0137). With database-routes off it
-// renders the manifests it replaced, byte for byte; on, it adds the derived name,
-// the local CA's certificate and the verifying connection keys. Rendered offline
-// with helm and the Go template engine that function-go-templating uses.
-
 test("with database-routes off the chart renders the composition and the definition byte-for-byte as the manifests they replace", async () => {
   const root = await findRoot();
   const rendered = documents(await chart());

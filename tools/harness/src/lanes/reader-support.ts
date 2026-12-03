@@ -11,13 +11,8 @@ import {
   type Row,
 } from "./reader-rows.js";
 
-// Shared by the reader specs. Each spec mocks ./reader-rows.js with plain stubs;
-// this file sets what those stubs return and holds the GitHub and bd fixtures.
-
-/** The rows a test sets for each read, keyed by the name the reader gives the read. */
 export type RowsByRead = Record<string, Row[]>;
 
-/** Sets the stubbed row helpers to answer from `byRead`: an unnamed read holds no rows, and each field is what the row carries. */
 export function answerRowsFrom(byRead: RowsByRead): void {
   vi.mocked(rowsOf).mockImplementation((_output, what) => byRead[what] ?? []);
   vi.mocked(rowsIn).mockImplementation(
@@ -38,7 +33,6 @@ export function answerRowsFrom(byRead: RowsByRead): void {
   );
 }
 
-/** A runner that answers each command from a table keyed by its first arguments, and fails any call the table omits. */
 export function runnerAnswering(answers: Record<string, Partial<RunResult>>) {
   const run = vi.fn<Runner["run"]>((command, args) => {
     const key = [command, ...args].join(" ");
@@ -55,7 +49,6 @@ export function runnerAnswering(answers: Record<string, Partial<RunResult>>) {
 }
 
 export const DB = "/repo/.beads/embeddeddolt";
-/** The bd read's key: the database is named on the call, never left for bd to find. */
 export const BD_LIST = `bd --db ${DB} list`;
 export const BLOCKED_BY_1 = "gh api blocked_by of #1";
 
@@ -87,7 +80,6 @@ export const PR_ROWS: Row[] = [
     mergeStateStatus: "CLEAN",
   },
 ];
-// bd lists each item's edges on the item itself, as `dependencies`, in the same read.
 export const BD_ROWS: Row[] = [
   {
     id: "kore-1",
@@ -107,7 +99,6 @@ export const FULL_ROWS: RowsByRead = {
   "bd list": BD_ROWS,
 };
 
-/** The runner's answers for a full read; the rows come from the stubs, so the list commands answer with no output. */
 export const FULL = {
   "gh repo view": {
     stdout: JSON.stringify({ nameWithOwner: "corekraft/kore" }),

@@ -1,22 +1,13 @@
 package dev.kore.bff.signin
 
-/**
- * Whether the golden-path sign-in flow is on for this run. The Service's chart
- * passes the golden-path-signin flag as GOLDEN_PATH_SIGNIN. The flow is off
- * unless that variable is exactly true, and the OIDC variables are read only
- * when it is on.
- */
 sealed interface SigninSettings {
-    /** The flow is off: no sign-in, and no OIDC variable is read. */
     data object Disabled : SigninSettings
 
-    /** The flow is on, with its three run-time settings. */
     class Enabled(
         val issuerUri: String,
         val clientId: String,
         private val secret: String,
     ) : SigninSettings {
-        /** The client secret, for the OAuth2 client only. Never log or print it. */
         fun clientSecret(): String = secret
 
         override fun toString(): String =
@@ -26,7 +17,6 @@ sealed interface SigninSettings {
     companion object {
         const val FLAG_VARIABLE = "GOLDEN_PATH_SIGNIN"
 
-        /** Reads the settings through [lookup], which returns a variable's value or null. */
         fun from(lookup: (String) -> String?): SigninSettings {
             val flag = lookup(FLAG_VARIABLE)?.takeIf { it.isNotBlank() } ?: return Disabled
             return when (flag) {

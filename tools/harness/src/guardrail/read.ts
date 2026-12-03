@@ -7,7 +7,6 @@ import {
   type Inventory,
 } from "./inventory.js";
 
-/** Reads and checks the inventory under a repository root; a missing file names its path. */
 export async function readInventory(
   readFile: FileSystem["readFile"],
   root: string,
@@ -26,10 +25,6 @@ export async function readInventory(
   return parseInventory(text);
 }
 
-/**
- * Finds the inventory from a directory, walking up through its parents, so a
- * hook running in a subdirectory still finds the repository's inventory.
- */
 export async function findInventory(
   readFile: FileSystem["readFile"],
   start: string,
@@ -44,7 +39,6 @@ export async function findInventory(
         throw error;
       }
       if (parent === dir) {
-        // Report against where the search began.
         return await readInventory(readFile, start);
       }
       dir = parent;

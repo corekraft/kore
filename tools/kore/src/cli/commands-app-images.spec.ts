@@ -8,8 +8,6 @@ import { appImagesCommand } from "./commands-delivery.js";
 import { fakeContext, parsedArgs } from "./cli-support.js";
 import { print } from "./output.js";
 
-// The command reads the app directory through node:fs and prints through output; both are mocked,
-// and so is the planner, so the command's own choices are what the tests observe (ADR 0098).
 vi.mock("node:fs/promises");
 vi.mock("../delivery/index.js");
 vi.mock("./output.js");
@@ -28,7 +26,6 @@ const plan: AppImagesPlan = {
     },
   ],
 };
-// Real Stats values, so the mocks return what stat returns: this spec file is a file, its folder a directory.
 const HERE = fileURLToPath(import.meta.url);
 const FILE = statSync(HERE);
 const DIRECTORY = statSync(dirname(HERE));

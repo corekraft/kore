@@ -2,12 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 
-// ADR: 0093
-// The nightly runs only named `test:live:<name>` suites, so an
-// live spec that registers a test but that no named script runs is never
-// proved at night, and a named script that runs only helper modules (no test)
-// passes green while proving nothing.
-
 const kore = new URL("../../", import.meta.url).pathname;
 const src = join(kore, "src");
 const scripts = (
@@ -19,9 +13,6 @@ const named = Object.entries(scripts).filter(([name]) =>
   name.startsWith("test:live:"),
 );
 
-// Run by the bare `test:live` task only, which the nightly skips: the
-// cluster spec deletes the night's cluster and the platform spec runs the unit
-// suite.
 const bareOnly = new Set([
   "cluster/cluster.live.spec",
   "platform/platform.live.spec",
@@ -34,7 +25,6 @@ const liveSpecs = readdirSync(src, { recursive: true, encoding: "utf8" })
   .filter((file) => file.endsWith(".live.spec.ts"))
   .map((file) => file.replace(/\.ts$/, ""));
 
-// What a script runs: explicit files, or the files a `dir/*.live.spec.js` glob matches.
 const runs = (command: string, spec: string): boolean =>
   command.includes(`dist/src/${spec}.js`) ||
   command.includes(

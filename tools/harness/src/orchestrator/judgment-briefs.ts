@@ -1,12 +1,10 @@
 import type { ReadRequest, WorkPiece } from "./judgment-check.js";
 
-/** One reader's summary, named by the session that wrote it, for a judgment session's next brief. */
 export interface ReaderSummary {
   name: string;
   text: string;
 }
 
-/** What a judgment session is started to decide: its first decision, a retry after a refusal, or the summaries its reads brought back. */
 export type JudgmentContext =
   | { kind: "start"; sendBacks: number }
   | { kind: "retry"; reason: string }
@@ -15,10 +13,8 @@ export type JudgmentContext =
 const RULES =
   "You are read-only: start no session, change no file, commit nothing and post nothing. Hand every read of files, diffs or logs to reader sessions through a reads plan, and open a file yourself only to settle a point a summary leaves open.";
 
-/** The plan: the object goes to session report on its standard input, which stores it as the report's plan. */
 const HC_PLAN = `End with one JSON object that is your plan, with exactly one of reads, work or stop. Reads is a list of objects with question and paths; work is a list of objects with role (writer or reader), name, brief, files and after; stop is an object with reason. Then, as your last action, run \`node skills/bin/harness.mjs session report --outcome done --summary "plan written" --plan - <<'EOF'\`, with that object on the lines after it, then a line that reads EOF.`;
 
-/** The answer: the answer goes to session report on its standard input, which stores it as the report's summary. */
 const HC_ANSWER = `Then, as your last action, run \`node skills/bin/harness.mjs session report --outcome done --summary - <<'EOF'\`, with your answer on the lines after it, then a line that reads EOF. Use --outcome blocked only when you cannot answer.`;
 
 function contextLines(decision: JudgmentContext): string {
@@ -37,7 +33,6 @@ function contextLines(decision: JudgmentContext): string {
   ].join("\n");
 }
 
-/** The brief of a judgment session: what it decides for the idea, its rules, its plan and the context it is started with. */
 export function judgmentBrief(
   idea: string,
   issue: number,
@@ -56,10 +51,6 @@ export function judgmentBrief(
   ].join("\n");
 }
 
-/**
- * The brief of a writer a judgment re-brief starts: the writer's own rules (one pull request that says
- * Refs, and no merge), then the judgment's brief as the work to do now, and the paths it may change.
- */
 export function rebriefBrief(
   idea: string,
   issue: number,
@@ -76,10 +67,6 @@ export function rebriefBrief(
     .join("\n");
 }
 
-/**
- * The brief of a work piece the tick starts: a writer is re-briefed on the idea's pull request with the
- * piece's work, and a reader answers the piece's brief as its question over the piece's files.
- */
 export function pieceBrief(
   idea: string,
   issue: number,
@@ -90,7 +77,6 @@ export function pieceBrief(
     : readerBrief(idea, issue, { question: piece.brief, paths: piece.files });
 }
 
-/** The brief of a reader session: one question, the only paths it may read, and where its answer goes. */
 export function readerBrief(
   idea: string,
   issue: number,

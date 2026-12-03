@@ -1,7 +1,3 @@
-// Every knowledge-base problem in the tree: links and anchors, the index,
-// frontmatter, Docs/Plan/ADR markers, and README coverage of CLI commands.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { flowMetricNames } from "../flow/index.js";
 import { ADR } from "./adr-pattern.js";
 import { commandFindings, type CommandDeps } from "./command-checks.js";
@@ -27,13 +23,11 @@ const SKILL = /^skills\/[^/]+\/SKILL\.md$/;
 export const MARKER =
   /^\s*(?:\/\/|#|\*|--|<!--)\s*(Docs|Plan|ADR):\s+([^\s#]+)(?:#(\S+))?/;
 
-/** The tree the checks read: tracked paths and their contents (null when unreadable). */
 export interface TreeDeps extends CommandDeps {
   files(): readonly string[];
   read(path: string): string | null;
 }
 
-/** What every check pass shares: the sorted tracked files and how to look a path or an anchor up. */
 export interface Tree {
   deps: TreeDeps;
   files: string[];
@@ -88,7 +82,6 @@ export function openTree(deps: TreeDeps): Tree {
   };
 }
 
-/** Problems with the relative links in one Markdown file. */
 function linkProblems(tree: Tree, file: string, text: string): Finding[] {
   const problems: Finding[] = [];
   for (const { line, text: prose } of proseLines(text)) {
@@ -120,7 +113,6 @@ function linkProblems(tree: Tree, file: string, text: string): Finding[] {
   return problems;
 }
 
-/** Link and frontmatter problems across every Markdown file. */
 function markdownProblems(tree: Tree, ideas: Map<string, string>): Finding[] {
   const problems: Finding[] = [];
   for (const file of tree.files.filter((name) => name.endsWith(".md"))) {
@@ -140,7 +132,6 @@ function markdownProblems(tree: Tree, ideas: Map<string, string>): Finding[] {
   return problems;
 }
 
-/** Index entries that name a missing file, then plans, ADRs, ideas and skills the index omits. */
 function indexProblems(tree: Tree): Finding[] {
   const index = tree.tracked.has(INDEX) ? tree.deps.read(INDEX) : null;
   if (index === null) {
@@ -197,13 +188,11 @@ function indexProblems(tree: Tree): Finding[] {
 
 const TRAILING = /[.,;:)]+$/;
 
-/** A marker that names an ADR by its bare number, with the anchor it carries, if any. */
 export interface BareAdr {
   number: string;
   anchor: string | undefined;
 }
 
-/** The bare ADR number a marker names, with its anchor, or null when it names a path (ADR 0193). */
 export function bareAdr(match: RegExpExecArray): BareAdr | null {
   const [, label = "", value = ""] = match;
   const number = value.replace(TRAILING, "");
@@ -213,7 +202,6 @@ export function bareAdr(match: RegExpExecArray): BareAdr | null {
   return { number, anchor: match[3]?.replace(TRAILING, "") };
 }
 
-/** Docs:, Plan: and ADR: markers in code comments whose path or anchor does not resolve. A bare ADR number is adrMarkerFindings' (ADR 0193). */
 function markerProblems(tree: Tree): Finding[] {
   const problems: Finding[] = [];
   for (const file of tree.files.filter((name) => !name.endsWith(".md"))) {
@@ -256,7 +244,6 @@ function markerProblems(tree: Tree): Finding[] {
   return problems;
 }
 
-/** Top-level `kore` commands in the CLI usage text that README.md does not mention. */
 function readmeProblems(tree: Tree): Finding[] {
   const cli = tree.tracked.has(CLI) ? tree.deps.read(CLI) : null;
   const readme = tree.tracked.has("README.md")
@@ -299,7 +286,6 @@ function readmeProblems(tree: Tree): Finding[] {
   return problems;
 }
 
-/** Every knowledge-base problem in the tree, each with file, line, message, and fix. */
 export function findings(deps: TreeDeps): Finding[] {
   const tree = openTree(deps);
   const { ideas, problems } = ideaNumbers(tree.files);

@@ -5,8 +5,6 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { main } from "../../src/testing/index.js";
 
-// `kore app-images` over a real directory: a copy of the fixture app, so each test may change
-// its files. The planner's rules are unit-tested in src/delivery/app-images.spec.ts (ADR 0170, #1565).
 const fixture = fileURLToPath(
   new URL("./fixtures/app-images", import.meta.url),
 );

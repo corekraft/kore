@@ -52,7 +52,6 @@ const split = (
   fields: Partial<LedgerEvent> = {},
 ) => event(minute, "token.split", { agent, model: "alpha", ...fields });
 
-/** A session's reading as the support reads it: 100 tokens and half a dollar per reading, zeta unpriced. */
 function read(events: LedgerEvent[]) {
   return {
     tokens: events.length * 100,
@@ -70,8 +69,6 @@ beforeEach(() => {
 });
 
 describe("writing: 30k readings of one writer", () => {
-  // Copying the list on each append is quadratic: 30k appends take about 5 s, so this fails at
-  // its 2000 ms timeout there, and takes milliseconds appending in place.
   it("charges one writer's 30k readings to its idea, without copying the writer's readings", () => {
     links({ w1: { number: 9, idea: "#7" } });
     const readings = Array<LedgerEvent>(30_000).fill(split(1, "w1"));

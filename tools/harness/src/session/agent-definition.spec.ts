@@ -16,7 +16,6 @@ vi.mock("./role-source.js", async (importOriginal) => ({
 }));
 
 beforeEach(() => {
-  // Every role reads .claude/agents.
   vi.mocked(definitionPath).mockImplementation(
     (role) => `.claude/agents/${role}.md`,
   );
@@ -36,7 +35,6 @@ const DEFINITION = [
 const missing = () =>
   Promise.reject(Object.assign(new Error("no such file"), { code: "ENOENT" }));
 
-/** Deps for the definition reads: a repository at /repo, and a file system whose readFile answers `read`. */
 function depsReading(
   read: (path: string) => Promise<string>,
   files: string[] = [],
@@ -44,7 +42,6 @@ function depsReading(
   const readdir = vi.fn<FileSystem["readdir"]>(() => Promise.resolve(files));
   const readFile = vi.fn<FileSystem["readFile"]>(read);
   const root = vi.fn<CliDeps["root"]>(() => Promise.resolve("/repo"));
-  // Only what the definition reads; the rest of CliDeps is never read.
   const deps = {
     fs: { readFile, readdir } as Pick<
       FileSystem,

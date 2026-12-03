@@ -1,4 +1,3 @@
-// ADR: 0031
 import { expect, test, vi } from "vitest";
 import {
   fakeEnvironment,

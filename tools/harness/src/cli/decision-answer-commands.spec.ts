@@ -18,12 +18,6 @@ import {
   setUpDecisions,
 } from "./decision-answer-support.js";
 
-// The command is the unit: the gh reads, the graph reader, the per-decision answer (decideOne), the close and the
-// line each report is printed by are mocked, so each test asserts what the command reads and hands them, what
-// it prints, and what it must not write. The text of a line is decision-answer-lines.spec.ts's. The decision's own
-// reads and route are decision-answer-decide.spec.ts's. The refusals and failures are in
-// decision-answer-refusals.spec.ts, the --json form in decision-answer-json.spec.ts.
-
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("../plan/index.js", async (importOriginal) => ({

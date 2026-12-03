@@ -4,8 +4,6 @@ import type { Runner, RunResult } from "../runtime/index.js";
 import { bdPriorities, priorityByIssue } from "./queue-bd.js";
 import { QueueError } from "./queue-error.js";
 
-// The database resolver is another unit's (ADR 0098): the spec fixes the path it names. LanesError
-// stays real, so the spec can throw the error the resolver throws.
 vi.mock("../lanes/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   resolveBdDatabase: vi.fn(),
@@ -66,7 +64,6 @@ describe("priorityByIssue", () => {
   });
 });
 
-/** A fake runner that answers the bd list and fails the spec on any other call. */
 function fakeBd(list: RunResult) {
   const run = vi.fn<Runner["run"]>((command, args) => {
     if (command === "bd" && args.includes("list")) {

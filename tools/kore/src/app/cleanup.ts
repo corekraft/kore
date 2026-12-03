@@ -3,19 +3,6 @@ import { retainedResources } from "../cluster/index.js";
 import { recoverRelease } from "../platform/index.js";
 import type { Runner } from "../runtime/index.js";
 
-/**
- * Before another `app up`, clears what a failed or canceled attempt left: a
- * release that never deployed is uninstalled and verified gone, a canceled
- * upgrade returns to its last deployed revision. Only this application's two
- * releases are examined; a healthy release is never touched. The Helm release
- * is what the attempt owns, with every object it rendered. The namespace, the
- * registry pull Secret and the claims of a deployed resources release are not
- * attempt-owned: they are applied idempotently or hold data.
- *
- * A never-deployed resources release is refused rather than uninstalled while
- * retained data exists in the namespace, because uninstalling it would delete
- * that data's claim (ADR 0063).
- */
 export async function cleanupInterruptedReleases(
   repository: Repository,
   runner: Runner,

@@ -1,10 +1,3 @@
-// Reads one environment's service spec files and suborg records and runs the cross-file rules
-// over them (cross-file-rules.ts). Read-only: it reads the working tree and contacts no cluster.
-// A record that is not valid JSON is named by an error here and judged no further; a read failure
-// other than an absent file stops the check. This check judges only what it can read.
-// ADR: 0165
-// ADR: 0166
-
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { servicesDirectory } from "./app-records.js";
@@ -20,12 +13,10 @@ import { organizationsDirectory } from "./organization-records.js";
 import type { Environment } from "./types.js";
 
 export interface CrossFileCheck {
-  /** The repository root. */
   root: string;
   environment: Environment;
 }
 
-/** A parsed-or-absent JSON value; an object's field, when it is one. */
 type Json = unknown;
 
 const isRecord = (value: Json): value is Record<string, Json> =>
@@ -34,7 +25,6 @@ const isRecord = (value: Json): value is Record<string, Json> =>
 const textOf = (value: Json): string | undefined =>
   typeof value === "string" ? value : undefined;
 
-/** The file names of a directory that are records, as sorted repository paths keyed by name. */
 async function recordPaths(
   root: string,
   directory: string,
@@ -58,17 +48,11 @@ async function recordPaths(
   return paths;
 }
 
-/** A record read as JSON: its value, and the error to report when the file is not valid JSON. */
 interface JsonRead {
   value: Json;
   error?: string;
 }
 
-/**
- * A record read as JSON. A missing file reads as absent. A file that is not valid JSON reads as
- * absent and reports an error naming it. Any other read failure is rethrown with the fix, so an
- * unreadable record never passes unchecked.
- */
 async function readJson(root: string, file: string): Promise<JsonRead> {
   try {
     return {
@@ -92,7 +76,6 @@ async function readJson(root: string, file: string): Promise<JsonRead> {
   }
 }
 
-/** A spec file's facts: its organization, its grants and each component's requests as written. */
 function serviceFacts(
   name: string,
   file: string,
@@ -140,7 +123,6 @@ function serviceFacts(
   };
 }
 
-/** A suborg record's facts: its quota's requests, when the record carries both fields. */
 function suborgFacts(name: string, file: string, manifest: Json): SuborgFacts {
   const spec =
     isRecord(manifest) && isRecord(manifest.spec) ? manifest.spec : {};
@@ -158,10 +140,6 @@ function suborgFacts(name: string, file: string, manifest: Json): SuborgFacts {
   };
 }
 
-/**
- * The cross-file problems of one environment: its services' spec files and its suborg
- * records, judged by the rules. An environment with neither directory has nothing to judge.
- */
 export async function checkCrossFileRules(
   check: CrossFileCheck,
 ): Promise<CrossFileRulesReport> {

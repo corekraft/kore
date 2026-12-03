@@ -1,4 +1,3 @@
-// Idea E3 (no polling session) is filed as an idea record the retro tooling can read, with its guards and rules in the body and no window opened (#1049).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { cleanTree, messages } from "../../src/testing/index.js";
@@ -9,7 +8,6 @@ const TEXT = readFileSync(
   "utf8",
 );
 const [, front = "", rawBody = ""] = TEXT.split(/^---\n/m);
-/** The body with each wrapped line joined, so a phrase is found wherever it wraps. */
 const body = rawBody.replace(/\s+/g, " ");
 const fields = new Map(
   front

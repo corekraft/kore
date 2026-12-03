@@ -1,13 +1,9 @@
-// harness adr move: moves one domain's ADRs into its decisions folder and rewrites every link to them (#2315).
-// ADR: 0193
-
 import type { Command } from "../runtime/index.js";
 import { AdrError } from "./layout.js";
 import { moveDomain, type MoveReport } from "./move.js";
 
 type Deps = Parameters<Command["run"]>[0]["deps"];
 
-/** Runs the move, turning an expected AdrError into exit code 1 with its message on stderr. */
 async function withAdrErrors(
   json: boolean,
   deps: Deps,

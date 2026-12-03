@@ -1,4 +1,3 @@
-// The capability ladder's report (plan 18, Step 1b): each capability's rung as of a time, its hand-written status checked against that rung, the climbs and falls its items book, and the problems that keep an item off every rung. Pure: the documents, each listed item's GitHub facts, the reverts on main, the reopens of listed issues with the closes the ledger recorded, and each flag's proofs and activations come in as values; nothing is read from GitHub, the ledger, the ADRs or the clock.
 import type { Capability, CapabilityStatus } from "../kb/index.js";
 import {
   capabilityRung,
@@ -21,62 +20,45 @@ import {
   type LiveCapability,
 } from "./ladder-first-live.js";
 
-/** The role an item plays on the ladder: a decision, a contract, or an implementation (ADR 0192). */
 export type LadderRole = LadderItem["role"];
 
-/** One listed item's facts as the caller read them from GitHub. */
 export interface ItemFacts {
-  /** The role its shape label gives it; undefined when it carries none. */
   role: LadderRole | undefined;
-  /** When its issue closed or its pull request merged; undefined while it is open or unmerged. */
   doneAt: Date | undefined;
-  /** A pull request's merge commit, which a revert on main names when it undoes the pull request. */
   mergeCommit?: string;
 }
 
-/** A commit on main that reverts an earlier commit, and when it landed. */
 export interface Revert {
   reverted: string;
   at: Date;
 }
 
-/** An issue reopened after it was closed, as the ledger recorded it. */
 export interface Reopen {
   number: number;
   at: Date;
 }
 
-/** What the report reads: the capabilities, the facts of every item they list, the reverts on main, the reopens of listed issues and the closes the ledger recorded for them, and each flag's proofs and activations. */
 export interface LadderInput {
   capabilities: readonly Capability[];
-  /** Every listed item's facts, by its issue or pull request number. */
   items: ReadonlyMap<number, ItemFacts>;
   reverts: readonly Revert[];
-  /** Reopens of listed issues; absent when the ledger holds none. */
   reopens?: readonly Reopen[];
-  /** The first close the ledger recorded for each listed issue, by number: the close a reopen undoes when the issue is open now. */
   closes?: ReadonlyMap<number, Date>;
-  /** The accept date of each accepted ADR, by number; a capability counts only the ADRs it lists in decided-by, and a listed number absent here counts nothing. Absent when the caller reads no ADRs. */
   adrs?: ReadonlyMap<number, Date>;
-  /** Proofs keyed by flag name: the recorded outcomes and clearances activation would count. */
   proofs: ReadonlyMap<string, EnvironmentRecord[]>;
-  /** flag.activated records keyed by flag name. */
   activations: ReadonlyMap<string, EnvironmentRecord[]>;
 }
 
-/** One capability as printed: its rung as of the time, and whether its hand-written status disagrees with it. */
 export interface LadderCapability {
   id: string;
   domain: string;
   file: string;
   status: CapabilityStatus;
-  /** The rung the facts reach as of the time; undefined when none is reached. */
   rung: CapabilityStatus | undefined;
   mismatch: boolean;
   products: string[];
 }
 
-/** A listed item that counts toward no rung, and why. */
 export interface LadderProblem {
   capability: string;
   item: number;
@@ -86,21 +68,16 @@ export interface LadderProblem {
 export interface LadderReport {
   capabilities: LadderCapability[];
   climbs: LadderClimbs;
-  /** The rungs lost, one per rung, from the same histories as the climbs; reported beside them and never netted against them. */
   falls: LadderFall[];
   problems: LadderProblem[];
-  /** The time to first live capability of ship-an-app, or the days so far while none is live. */
   firstLive: FirstLive;
 }
 
-/** The start of time for a capability's facts: every date a read records comes after it. */
 const EPOCH = new Date(0);
 
-/** What a listed item with no role is told: it counts toward no rung. */
 const NO_ROLE =
   "has no role: its issue or pull request has no shape:decision, shape:contract or shape:impl label, so it counts toward no rung";
 
-/** The items that count toward a rung: each listed item with a role; the rest become problems. */
 function itemsOf(
   capability: Capability,
   items: ReadonlyMap<number, ItemFacts>,
@@ -122,7 +99,6 @@ function itemsOf(
   return listed;
 }
 
-/** The time each listed item was reverted: the earliest revert that names its merge commit. */
 function revertedAt(
   capability: Capability,
   items: ReadonlyMap<number, ItemFacts>,
@@ -143,7 +119,6 @@ function revertedAt(
   return at;
 }
 
-/** The item as it stands once every revert at or before the time has undone it. */
 function undoneBy(
   item: LadderItem,
   reverted: ReadonlyMap<number, Date>,
@@ -155,13 +130,11 @@ function undoneBy(
     : item;
 }
 
-/** A listed item's closes and reopens: each close is a time it was done, each reopen a time it was undone. */
 interface Timeline {
   closes: Date[];
   reopens: Date[];
 }
 
-/** The timelines of the listed items a reopen touches: the close the ledger recorded, the close GitHub reports, and each reopen. Other items keep their own doneAt. */
 function timelinesOf(
   items: readonly LadderItem[],
   reopens: readonly Reopen[],
@@ -185,7 +158,6 @@ function timelinesOf(
   return timelines;
 }
 
-/** The item with its doneAt as of the time: the latest close by then, undone when a reopen at or after it is by then. */
 function reopenedAsOf(
   item: LadderItem,
   timeline: Timeline | undefined,
@@ -213,7 +185,6 @@ function reopenedAsOf(
   return { ...item, doneAt };
 }
 
-/** The capability's facts as of the time: each listed item's doneAt as its reopens and closes set it, then as each revert at or before the time undid it. */
 function factsAt(
   base: CapabilityFacts,
   reverted: ReadonlyMap<number, Date>,
@@ -232,7 +203,6 @@ function factsAt(
   };
 }
 
-/** The capability's facts in order: the base facts, then one observation at each revert, reopen and close of a listed item, each with every earlier one in effect. */
 function observationsOf(
   base: CapabilityFacts,
   reverted: ReadonlyMap<number, Date>,
@@ -253,7 +223,6 @@ function observationsOf(
   }));
 }
 
-/** The facts in effect at the as-of time: the latest observation read at or before it. */
 function factsAsOf(
   base: CapabilityFacts,
   observations: readonly FactsObservation[],
@@ -268,7 +237,6 @@ function factsAsOf(
   return facts;
 }
 
-/** The accept dates of the accepted ADRs a capability lists in decided-by, in the order it lists them (ADR 0193). */
 function acceptedAdrsOf(
   capability: Capability,
   adrs: ReadonlyMap<number, Date>,
@@ -276,7 +244,6 @@ function acceptedAdrsOf(
   return capability.decidedBy.flatMap((number) => adrs.get(number) ?? []);
 }
 
-/** The records of the capability's flag; a capability with no flag has none, so it never reaches live. */
 function recordsOf(
   records: ReadonlyMap<string, EnvironmentRecord[]>,
   capability: Capability,
@@ -286,9 +253,6 @@ function recordsOf(
     : [];
 }
 
-/**
- * The ladder as of the time: each capability's rung and whether its status disagrees with it, the climbs and falls of every capability's rung history, and the problems. A capability's rung history starts at the facts it held at the starting position; a revert that undoes a listed item drops its rung from the revert on, which is a fall; a reopen of a listed issue drops its rung from the reopen until the issue closes again, which is also a fall.
- */
 export function ladderReport(input: LadderInput, asOf: Date): LadderReport {
   const problems: LadderProblem[] = [];
   const capabilities: LadderCapability[] = [];

@@ -13,7 +13,6 @@ vi.mock("./ledger-event.js");
 vi.mock("./owner-question.js");
 vi.mock("./poll-schedule.js");
 
-/** The one assertion: a fake whose members the spec never reads, passed through to the mocked ledger. */
 const asCliDeps = (parts: object) => parts as CliDeps;
 const BUNDLE = "file:///repo/skills/bin/harness.mjs";
 const runnerRun = vi.fn();
@@ -23,7 +22,6 @@ const DEPS = asCliDeps({
   runner: { run: runnerRun },
 });
 
-/** The handler `record` was built from, read from the hookCommand call that ran when the module loaded. */
 function handlerOf() {
   const call = vi.mocked(hookCommand).mock.calls.at(0);
   if (call === undefined) {
@@ -33,12 +31,10 @@ function handlerOf() {
 }
 const handler = handlerOf();
 
-/** Runs the hook as the host does: the payload from stdin, and the mode as the operand, or none. */
 function runMode(payload: unknown, operand: string | undefined) {
   return handler({ deps: DEPS, payload, options: {}, operand });
 }
 
-/** Runs the hook as SessionStart wires it: the session-start mode. */
 const run = (payload: unknown) => runMode(payload, "session-start");
 
 describe("record hook: which session starts it records", () => {
@@ -114,7 +110,6 @@ describe("record hook: questions put to the owner (#859)", () => {
   const WITH_FS = asCliDeps({ tag: "deps-fs", fs: { readFile } });
   const TRANSCRIPT = "/home/jun/.claude/projects/kore/abc.jsonl";
 
-  /** Runs the mode the way the host does, with the file system the mode reads its transcript through. */
   const runOwner = (payload: unknown, operand: string) =>
     handler({ deps: WITH_FS, payload, options: {}, operand });
 

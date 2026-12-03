@@ -5,7 +5,6 @@ import { gitAppSource } from "./app-source.js";
 const dir = "/work/leads";
 const GIT = "git";
 
-// A fake runner: each call returns the next scripted outcome, or throws it.
 function scriptedRunner(...outcomes: (string | Error)[]) {
   const run = vi.fn<Runner["run"]>();
   for (const outcome of outcomes) {

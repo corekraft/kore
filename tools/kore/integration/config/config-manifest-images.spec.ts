@@ -9,8 +9,6 @@ import {
 import { unapprovedImages } from "../../src/images/index.js";
 import { manifestImages } from "../../src/testing/index.js";
 
-// Reads the committed manifests of the local environment, so it is an integration test (ADR 0098).
-
 async function yamlFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   const nested = await Promise.all(
@@ -47,7 +45,6 @@ test("every image or package a plain manifest installs is pinned by digest and a
       }),
     )
   ).flat();
-  // The Function packages are the manifest-installed images today.
   expect(refs.map((r) => r.ref).join("\n")).toContain("function-go-templating");
   const problems = refs.flatMap(({ file, ref }) =>
     unapprovedImages([ref], approved).map(

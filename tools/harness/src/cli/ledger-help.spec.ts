@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { CommandHelp } from "../runtime/index.js";
 import * as help from "./ledger-help.js";
 
-// The ledger help records are data. These tests pin what each record must say: its text,
-// its examples, its exits, and the append-only note on every command that writes the ledger.
 const records: [string, CommandHelp][] = [
   ["record", help.recordHelp],
   ["list", help.listHelp],

@@ -1,4 +1,3 @@
-// ADR: 0149
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError } from "../flag/index.js";
 import { parseHarnessConfig } from "../flow/index.js";
@@ -13,7 +12,6 @@ vi.mock("../flow/index.js", async (importOriginal) => ({
 const BASE = "/repo";
 const CONFIG = `${BASE}/.claude/harness.json`;
 
-/** A file system whose harness config reads as the given text, or fails with the given error. */
 function fsReading(result: string | Error) {
   const readFile = vi.fn(() =>
     typeof result === "string"

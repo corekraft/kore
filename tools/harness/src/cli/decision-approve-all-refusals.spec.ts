@@ -18,10 +18,6 @@ import {
   setUpApproveAll,
 } from "./decision-approve-all-support.js";
 
-// The command is the unit, as in decision-approve-all-commands.spec.ts: what it refuses and names, what it stops
-// at, and what it prints. A refusal is reported and its decision is left open, so the run exits 0 and a rerun
-// finishes the rest; an approve all it cannot read is skipped, and only the newest one fails the run.
-
 const OLDER = "2026-11-28T04:00:00Z";
 
 vi.mock("../decision/index.js");

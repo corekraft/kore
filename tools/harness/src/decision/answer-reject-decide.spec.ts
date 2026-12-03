@@ -15,7 +15,6 @@ import {
 } from "./answer-reject.js";
 import type { DecisionBrief } from "./brief.js";
 
-// The option readers reach this spec through answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
 vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
@@ -73,7 +72,6 @@ const REJECT_ACTION: AnswerReject = {
   notice: `${SENDER}\nRejected: #2300 (Which store holds the backups?) closed as not planned, so this issue is affected, not unblocked. It is sent to triage so the researcher re-plans it.`,
 };
 
-/** The owner's replies the classifier reads, keyed by the trimmed body. */
 const REPLIES: Record<string, DecisionReply> = {
   approve: { kind: "approve" },
   reject: { kind: "reject" },

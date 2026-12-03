@@ -1,15 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseBrief, type BriefFieldKey, type DecisionBrief } from "./brief.js";
 
-// brief.ts reads an option's letter through optionLetterOf, which option-name.spec.ts tests. This stand-in reads no
-// letter, so every listed line is an option, as a list with no lettered line reads; brief-options.spec.ts tests the
-// lettered selection alone.
 vi.mock("./option-name.js", () => ({ optionLetterOf: vi.fn() }));
 
-/**
- * A decision issue body as GitHub renders the brief form (ADR 0191): each field is a `### <label>`
- * section, an empty optional field reads `_No response_`, and the four tests are checkboxes.
- */
 type Section = readonly [heading: string, text: string];
 
 const COMPLETE: readonly Section[] = [
@@ -88,7 +81,6 @@ const COMPLETE_BRIEF: DecisionBrief = {
 const render = (sections: readonly Section[]): string =>
   sections.map(([heading, text]) => `### ${heading}\n\n${text}\n`).join("\n");
 
-/** The complete body with one field's text replaced. */
 const withText = (field: BriefFieldKey, text: string): string =>
   render(
     COMPLETE.map(([heading, value]) =>
@@ -96,17 +88,14 @@ const withText = (field: BriefFieldKey, text: string): string =>
     ),
   );
 
-/** The complete body with one field's section removed altogether. */
 const withoutSection = (field: BriefFieldKey): string =>
   render(COMPLETE.filter(([heading]) => heading !== FIELD_HEADINGS[field]));
 
-/** The fields a parse reports missing, or none when it returned a brief. */
 function missingOf(body: string): BriefFieldKey[] {
   const result = parseBrief(body);
   return "missing" in result ? result.missing.map((item) => item.field) : [];
 }
 
-/** The reason a parse gives for one missing field, or undefined when it does not report it. */
 function reasonOf(body: string, field: BriefFieldKey): string | undefined {
   const result = parseBrief(body);
   return "missing" in result

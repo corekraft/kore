@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resumeHelp } from "./plan-resume-help.js";
 
-// The resume's help record is data. These tests pin what it must say: that the comment is the only record the parked work
-// leaves, that a stale check is reported, that a missing spawn environment is refused, and that its examples start with the
-// command (ADR 0098).
-
 describe("the plan resume help record", () => {
   it("states that the comment is the one Resume comment per issue, and that work prepared ahead opens no pull request", () => {
     const text = `${resumeHelp.purpose} ${resumeHelp.effects.detail}`;

@@ -22,7 +22,6 @@ const entry = (path: string, branch = "feat/x"): WorktreeEntry => ({
 });
 const IN_FOLDER = entry(X);
 
-/** Every gh and git answer says the branch is merged at a clean HEAD, so only a live terminal can keep the worktree. */
 function mergeable() {
   return fakeRunner((command, args) => {
     if (command === "gh") {
@@ -35,7 +34,6 @@ function mergeable() {
   });
 }
 
-/** Links where each alias resolves to its real path, each path in `failures` rejects with its errno code, and any other path is its own real path. */
 function linksWith(
   aliases: Record<string, string> = {},
   failures: Record<string, string> = {},
@@ -53,7 +51,6 @@ function linksWith(
   };
 }
 
-/** Starts a terminal at `cwd` in the fake and returns its id. */
 async function startAt(terminals: FakeTerminals, cwd: string): Promise<string> {
   const started = await terminals.run({ argv: ["claude"], cwd });
   if (!("id" in started)) {

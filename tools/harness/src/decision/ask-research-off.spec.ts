@@ -14,9 +14,6 @@ import { researchRefusal, triedQuoteOf } from "./ask-research.js";
 import { classify } from "./classify.js";
 import { reservedCategory } from "./reserved.js";
 
-// askOwner with decision-research-first off: the research check never runs, and the question is labelled, posted
-// and recorded exactly as on main. Every collaborator is a mock (ADR 0098).
-
 vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
 vi.mock("./decision.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./decision.js")>()),

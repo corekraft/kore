@@ -1,15 +1,9 @@
-// Skill links as a unit: which skills `linkProblems` checks, and the problem
-// each broken link reports, over a typed fake file system. The real links on
-// disk and the hook dispatcher are in integration/hook/skill-links.spec.ts.
-// Plan: infra/plans/3-agent-harness.md (Step 9).
-
 import { describe, expect, it, vi } from "vitest";
 import { CommandError, type FileSystem } from "../runtime/index.js";
 import { linkProblems } from "./skill-links.js";
 
 const ROOT = "/repo";
 
-/** A typed file system whose three reads the unit makes are mocks; a link that is not set up is missing. */
 function fakeFs() {
   return {
     readdir: vi.fn<FileSystem["readdir"]>(),
@@ -20,7 +14,6 @@ function fakeFs() {
   };
 }
 
-/** The fake as the file system the unit reads through; only the three reads are mocked, so the one assertion stands for the rest. */
 function port(fake: ReturnType<typeof fakeFs>): FileSystem {
   const used: Pick<FileSystem, "readdir" | "exists" | "readlink"> = fake;
   return used as FileSystem;
@@ -28,7 +21,6 @@ function port(fake: ReturnType<typeof fakeFs>): FileSystem {
 
 const fsError = (code: string) => Object.assign(new Error(code), { code });
 
-/** The repository's skills, each with a SKILL.md, plus whatever else sits in skills/. */
 function skills(names: string[], others: string[] = []) {
   const fake = fakeFs();
   fake.readdir.mockResolvedValue([...names, ...others]);
@@ -40,7 +32,6 @@ function skills(names: string[], others: string[] = []) {
   return fake;
 }
 
-/** Each link path mapped to its target, or to the error readlink rejects with. */
 function linksAs(
   fake: ReturnType<typeof fakeFs>,
   table: Record<string, string | Error>,

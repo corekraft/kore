@@ -7,11 +7,6 @@ import { promisify } from "node:util";
 import { afterEach, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0059
-// OPA loads the chart bundle with `--bundle /bundle` and exits on a bundle it
-// cannot load, so the authorizer pod never becomes ready and the Istio
-// provider (failOpen: false) denies the protected route. `opa eval` uses the
-// same bundle loader, so these cases prove that load behavior without a cluster.
 const run = promisify(execFile);
 const temporary: string[] = [];
 

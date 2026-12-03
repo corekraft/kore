@@ -14,8 +14,6 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0043
-
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;

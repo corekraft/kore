@@ -2,15 +2,8 @@ import { test } from "vitest";
 import { loadRepository, type Repository } from "../../src/config/index.js";
 import { documents, renderComponent } from "./data-path-qos-support.js";
 
-// ADR: 0152
-// Opt-in: it pulls the pinned policy-controller chart, and fast tests run offline (AGENTS.md).
-// Run with `npm run test:upstream-charts` when bumping policy-controller.
-// Issue 1531: with data-path-priority-class on, the webhook and the leases-cleanup Job name the kore-owned class;
-// off, the chart renders no priority class, as it does today.
-
 const run = test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1");
 
-// Each render pulls the pinned chart over the network, so the tests get more than the default 5 s.
 const NETWORK_TIMEOUT_MS = 120_000;
 
 const flag = "data-path-priority-class";
@@ -26,7 +19,6 @@ function withPriority(repository: Repository, on: boolean): Repository {
   };
 }
 
-/** Every non-empty priorityClassName a render names, at any depth of the documents. */
 function priorityClassNames(value: unknown): string[] {
   if (Array.isArray(value)) {
     return value.flatMap(priorityClassNames);
@@ -36,7 +28,6 @@ function priorityClassNames(value: unknown): string[] {
       if (key !== "priorityClassName") {
         return priorityClassNames(child);
       }
-      // The chart renders `priorityClassName:` empty when no class is set, which is no name.
       return typeof child === "string" && child !== "" ? [child] : [];
     });
   }

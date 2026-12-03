@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { harnessAllowed } from "./guard-role-writes.js";
 
-// The decision-brief roles (researcher, challenger) post through `harness decision post`
-// (#2251). Their list names the two words, so the operand, brief or verdict, is read by the
-// command and not by the guard: the guard allows the posting command and no other decision command.
 const DECISION_POSTS = ["decision post"];
 const bundle = (...words: string[]) => ["skills/bin/harness.mjs", ...words];
 

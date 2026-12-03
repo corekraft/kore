@@ -1,4 +1,3 @@
-// ADR: 0034 (stream-only Secrets)
 import { randomBytes } from "node:crypto";
 import { beforeEach, expect, test, vi } from "vitest";
 import { withSecretsRedacted } from "../images/index.js";

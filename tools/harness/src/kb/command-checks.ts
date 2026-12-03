@@ -1,6 +1,3 @@
-// The harness commands and flags a current document, or a harness source file's string literal, names must exist, read against the command table.
-// Docs: infra/plans/17-harness-help-guide.md#step-1-help-guide
-
 import { harnessMentions, type HarnessMention } from "../help/index.js";
 import type { CommandTable } from "../runtime/index.js";
 import { checkedLines } from "./command-scope.js";
@@ -8,7 +5,6 @@ import { finding, type Finding } from "./markdown.js";
 import { nearest } from "./nearest.js";
 import { sourceTexts } from "./source-texts.js";
 
-/** Flags every harness command takes, so a document may name them after any command. */
 const GLOBAL_FLAGS = ["json"];
 
 const own = <T>(
@@ -16,7 +12,6 @@ const own = <T>(
   key: string,
 ): T | undefined => (Object.hasOwn(table, key) ? table[key] : undefined);
 
-/** Each command as the words that name it: `pr open`, or the domain alone for its only command. */
 function namesOf(commands: CommandTable): string[] {
   return Object.entries(commands).flatMap(([domain, table]) =>
     Object.keys(table).map((name) =>
@@ -25,7 +20,6 @@ function namesOf(commands: CommandTable): string[] {
   );
 }
 
-/** The problems one mention of a harness command has: an unknown command, or a flag it does not declare. */
 function mentionProblems(
   file: string,
   mention: HarnessMention,
@@ -73,7 +67,6 @@ function mentionProblems(
     });
 }
 
-/** Every harness command or flag a current document names that the command table does not have. */
 export function commandProblems(
   file: string,
   text: string,
@@ -86,7 +79,6 @@ export function commandProblems(
     .flatMap((mention) => mentionProblems(file, mention, commands, names));
 }
 
-/** A harness source file, whose string literals are read; its specs are not. */
 function isHarnessSource(file: string): boolean {
   return (
     file.startsWith("tools/harness/src/") &&
@@ -95,10 +87,6 @@ function isHarnessSource(file: string): boolean {
   );
 }
 
-/**
- * Every harness command or flag a harness source file's string literals name that the command table does not have.
- * Only code spans count, as in a Markdown file, so plain prose and comments are never read.
- */
 export function sourceProblems(
   file: string,
   text: string,
@@ -112,17 +100,14 @@ export function sourceProblems(
   );
 }
 
-/** The command table a tree gives; absent, no harness command is checked. */
 export interface CommandDeps {
   commands?(): CommandTable | undefined;
 }
 
-/** The tree the command check reads: its text by path, and the command table. */
 export interface CommandTree extends CommandDeps {
   read(path: string): string | null;
 }
 
-/** The command problems of every Markdown file and harness source file the tree gives; none when it gives no command table. */
 export function commandFindings(
   tree: CommandTree,
   files: readonly string[],

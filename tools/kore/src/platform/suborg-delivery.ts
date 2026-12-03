@@ -3,15 +3,6 @@ import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { koreRepositoryURL } from "./kore-repository.js";
 
-// ADR: 0165
-
-/**
- * With suborg-delivery-project on (ADR 0165, issue 1553), the repository carrying the Kore
- * URL its suborg AppProjects admit as their source, read from the git origin. Every command
- * that renders or installs the platform composes it first, so the platform-apis chart is
- * never handed a repository without it. Off, the repository is returned untouched and the
- * origin is not read.
- */
 export async function composeSuborgDelivery(
   repository: Repository,
   runner: Runner,

@@ -1,6 +1,3 @@
-// The route check's ports for `decision post verdict` (#2254): the comments on the brief issue, read through gh,
-// whether the ledger holds a verdict's events, and decision.route-checked recorded through the ledger. The command
-// hands them to postVerdict and recordVerdictRoute; the brief itself is read through the verdict's own ports.
 import {
   DecisionError,
   type IssueComment,
@@ -10,7 +7,6 @@ import { numberedIssue } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 
-/** The route check's ports: the comments on the brief issue, read through gh; the ledger's record of a verdict; and decision.route-checked through the ledger. */
 export function routePorts(
   context: CommandContext,
   root: string,
@@ -60,7 +56,6 @@ export function routePorts(
   };
 }
 
-/** The comments of a `gh issue view --json comments` reply, in order; refused when it names no comment list. */
 function commentsOf(stdout: string, issue: number): IssueComment[] {
   let parsed: unknown;
   try {
@@ -80,7 +75,6 @@ function commentsOf(stdout: string, issue: number): IssueComment[] {
   return comments.map((comment: unknown) => commentOf(comment));
 }
 
-/** The body and URL of a comment as gh printed it; a field that is absent or not a string reads as empty. */
 function commentOf(comment: unknown): IssueComment {
   const fields: Record<string, unknown> =
     typeof comment === "object" && comment !== null ? { ...comment } : {};

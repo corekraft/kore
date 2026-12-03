@@ -7,28 +7,20 @@ import {
 } from "./ladder-climbs.js";
 import { capabilityRung, type CapabilityFacts } from "./ladder-rungs.js";
 
-// ladderFalls takes a capability's rung from capabilityRung, which is mocked here (ADR 0098): each
-// facts object reports the rung its timeline gives, so a test sets the rungs a capability holds and
-// asserts only what ladderFalls books as falls.
-
 vi.mock("./ladder-rungs.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./ladder-rungs.js")>()),
   capabilityRung: vi.fn(),
 }));
 
-/** A day of November or December 2026 in UTC, so the tests read as calendar dates. */
 const nov = (date: number, hour = 0): Date =>
   new Date(Date.UTC(2026, 10, date, hour));
 const dec = (date: number, hour = 0): Date =>
   new Date(Date.UTC(2026, 11, date, hour));
 
-/** The rung a facts object reports from each time on: the last step at or before the as-of time. */
 type Timeline = readonly (readonly [Date, CapabilityStatus])[];
 
-/** The timeline each facts object reports, keyed by the object itself. */
 const timelines = new Map<CapabilityFacts, Timeline>();
 
-/** A facts object with nothing listed: the mocked rung ignores its items. */
 function factsOf(): CapabilityFacts {
   return { items: [], acceptedAdrs: [], proofs: [], activations: [] };
 }
@@ -43,7 +35,6 @@ beforeEach(() => {
   });
 });
 
-/** A history that holds the rung `before` from the starting position on, then the rung `after` from `at`. */
 function historyOf(
   capability: string,
   products: [string, ...string[]],

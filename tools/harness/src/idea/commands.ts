@@ -23,7 +23,6 @@ async function repository({ deps }: CommandContext): Promise<IdeaRepository> {
   return new IdeaRepository(deps.fs, deps.clock, root);
 }
 
-/** Runs an action, turning an IdeaError into an actionable message and a non-zero exit. */
 async function guarded(
   { json, deps }: CommandContext,
   action: () => Promise<void>,
@@ -213,11 +212,6 @@ const list: Command = {
   },
 };
 
-/**
- * Whether `harness idea sync` adds the harness label to a harness idea's issue. The
- * CLI supplies it (the tick-ticket-queue flag, read from the local overlay): the
- * flag domain reaches back to this one, so this domain must not import it.
- */
 export type HarnessLabelFlag = (context: CommandContext) => Promise<boolean>;
 
 const syncCommand = (harnessLabel: HarnessLabelFlag): Command => ({
@@ -253,7 +247,6 @@ const syncCommand = (harnessLabel: HarnessLabelFlag): Command => ({
   },
 });
 
-/** The idea commands, with the harness-label flag the CLI reads for `idea sync`. */
 export function ideaCommandsWith(
   harnessLabel: HarnessLabelFlag,
 ): Record<string, Command> {
@@ -265,7 +258,6 @@ export function ideaCommandsWith(
   };
 }
 
-/** The idea commands with the harness label off, as before the tick-ticket-queue flag. */
 export const ideaCommands: Record<string, Command> = ideaCommandsWith(() =>
   Promise.resolve(false),
 );

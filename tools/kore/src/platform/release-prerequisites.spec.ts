@@ -15,9 +15,6 @@ vi.mock("../security/index.js");
 vi.mock("./enrollment.js");
 vi.mock("./keycloak-realm-wait.js");
 
-// ADR: 0132
-// ADR: 0134
-
 const repository = fakeRepository();
 const portal = fakeComponent({
   name: "kore-platform-backstage",
@@ -25,7 +22,6 @@ const portal = fakeComponent({
 });
 const other = fakeComponent({ name: "policy", namespace: "kore-system" });
 
-/** The steps taken, in order. */
 let order: string[];
 
 beforeEach(() => {

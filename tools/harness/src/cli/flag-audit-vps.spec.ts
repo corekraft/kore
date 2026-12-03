@@ -1,4 +1,3 @@
-// ADR: 0147
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError, vpsLine, vpsUnprovenFlags } from "../flag/index.js";
 import { GuardrailError, modeOf, readInventory } from "../guardrail/index.js";
@@ -28,7 +27,6 @@ const UNPROVEN = [
   },
 ];
 
-/** Sets the vps rule's mode and what the vps audit finds. */
 function setVps(mode: "audit" | "enforce", unproven = UNPROVEN): void {
   vi.mocked(readInventory).mockResolvedValue(INVENTORY);
   vi.mocked(modeOf).mockReturnValue(mode);

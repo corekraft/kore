@@ -7,7 +7,6 @@ import {
 
 const at = (day: string) => `2026-01-${day}T12:00:00.000Z`;
 
-/** A stored review.run for a PR, with the findings count only when the verdict recorded one. */
 function review(
   id: string,
   day: string,
@@ -29,7 +28,6 @@ function review(
   };
 }
 
-/** A stored judge send-back on a PR, with its category. */
 function sendBack(id: string, day: string, number: number, category: string) {
   return {
     schema: 1,
@@ -57,18 +55,12 @@ describe("flow report review misses, from the ledger (#851)", () => {
   it("counts the clean reviews a rule-break send-back followed, and the reviews that found a violation, against the trailing days", async () => {
     const h = harness();
     const events = [
-      // The trailing days before the range: one clean review, nothing later.
       review("t1", "04", 46, "posted:5555555", 0),
-      // In the range: a clean review sent back for a rule break later.
       review("w1", "11", 42, "posted:1111111", 0),
       sendBack("s1", "12", 42, "rule-break"),
-      // In the range: a review that found a violation.
       review("w2", "12", 43, "posted:2222222", 2),
-      // In the range: a clean review that nothing sent back.
       review("w3", "13", 44, "posted:3333333", 0),
-      // In the range: a review from before the verdict was recorded.
       review("w4", "13", 45, "posted:4444444"),
-      // In the range: a failed review, which posts no verdict.
       review("w5", "14", 47, "failed:no verdict"),
     ];
     h.fs.files.set(
@@ -96,16 +88,12 @@ describe("flow report review misses, from the ledger (#851)", () => {
 });
 
 describe("flow report review misses: the re-review sample and the human report (#851, #852)", () => {
-  // The human report prints no re-review line; the JSON keeps the reviewMisses.resample figure.
   it("counts the re-reviews of sampled passed reviews beside the ratio, and keeps them out of the reviews", async () => {
     const h = harness();
     const events = [
-      // In the range: a clean review that nothing sent back, the only review.
       review("w1", "11", 42, "posted:1111111", 0),
-      // In the range: two re-reviews that read a verdict, one of them with a violation.
       review("r1", "15", 42, "resample:1111111", 0),
       review("r2", "15", 43, "resample:2222222", 2),
-      // In the range: a re-review that read no verdict, which is in no figure.
       review("r3", "16", 44, "resample-failed:3333333"),
     ];
     h.fs.files.set(

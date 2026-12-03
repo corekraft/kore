@@ -1,4 +1,3 @@
-// ADR: 0147
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeSection } from "../idea/index.js";
 import { fakeRepository, type FakeIdea } from "./flag-support.js";
@@ -14,7 +13,6 @@ const RELEASE: ReleaseLock = {
   cilium: { version: "1.0.0", digest: "sha256:aa" },
 };
 
-/** The lock each fake outcome states, keyed by the `Lock` field the spec writes. */
 const locks: Record<string, ProofLock> = {
   main: {
     kind: "main",
@@ -28,7 +26,6 @@ const locks: Record<string, ProofLock> = {
   none: { kind: "none" },
 };
 
-/** A confirmed verification outcome, as the tool writes it, with the given fields over the defaults. */
 function outcome(fields: Record<string, string> = {}): string {
   const all: Record<string, string> = {
     Result: "confirmed",

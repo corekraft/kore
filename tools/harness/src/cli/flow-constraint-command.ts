@@ -1,4 +1,3 @@
-// The `flow constraint` command: the owner decision, slot, PR and proof-to-activation waits, each resolved and open, the largest, the send-back share and host load, and the WIP per product and shape stage against its flow limits. Read-only. It sits beside `flow report`, which it leaves alone.
 import {
   constraintOf,
   constraintWindowOf,
@@ -29,7 +28,6 @@ interface PrintedSpan {
   seconds: number;
 }
 
-/** One wait as printed. The text and the JSON read the same figures. */
 interface PrintedRow {
   wait: WaitName;
   environment?: string;
@@ -40,7 +38,6 @@ interface PrintedRow {
   totalSeconds: number;
 }
 
-/** The documented `--json` shape of `flow constraint`. */
 interface Printed {
   asOf: string;
   window: { from: string; to: string };
@@ -50,17 +47,11 @@ interface Printed {
     environment?: string;
     totalSeconds: number;
   } | null;
-  /** The WIP against its flow limits, as of the as-of time: the approved and dark figures, and the lane figures. */
   limits: FlowLimits;
-  /** The open pull requests per product, and per shape stage, as of the as-of time (ADR 0192; #2171). */
   wip: WipGroups;
-  /** The send-backs per merged change over the window, with the trailing days before it. */
   sendBacksPerMergedChange: ConstraintShares["sendBacksPerMergedChange"];
-  /** The load by live-session count over the window, against the trailing days. */
   hostPressure: ConstraintShares["hostPressure"];
-  /** The hours from opening to merge, and the open pull requests by age, as of the window's end. */
   prWait: PrWait;
-  /** Ledger lines that were not valid events and were left out. */
   skippedLines: number;
 }
 
@@ -102,7 +93,6 @@ function printedRow(row: WaitRow): PrintedRow {
   };
 }
 
-/** The figures of one constraint, as printed: the same for the text and the JSON. */
 function printedOf(constraint: Constraint): Omit<Printed, "skippedLines"> {
   const largest = constraint.largest;
   return {
@@ -144,14 +134,12 @@ const labelOf = (row: { wait: WaitName; environment?: string }) =>
 
 const hours = (seconds: number) => `${(seconds / 3600).toFixed(1)} h`;
 
-/** "none", or the span count and the waited hours. */
 function summaryOf(spans: PrintedSpan[], seconds: number): string {
   return spans.length === 0
     ? "none"
     : `${spans.length} span${spans.length === 1 ? "" : "s"}, ${hours(seconds)}`;
 }
 
-/** A wait's line, then one line per span: resolved spans first, then the open one. */
 function rowLines(row: PrintedRow): string[] {
   return [
     `${labelOf(row)}: resolved ${summaryOf(row.resolved, row.resolvedSeconds)}; open ${summaryOf(row.open, row.openSeconds)}`,
@@ -164,7 +152,6 @@ function rowLines(row: PrintedRow): string[] {
   ];
 }
 
-/** The human report: the owner decision and slot waits, the PR wait, the proof waits per environment, then the largest. */
 function text(printed: Printed): string {
   const fixed = printed.rows.filter(
     (row) => row.wait !== "proof-activation" && row.wait !== "pr-wait",
@@ -190,7 +177,6 @@ function text(printed: Printed): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** The three waits and the largest, read from the ledger and the idea records; writes nothing. */
 export const constraint: Command = {
   help: constraintHelp,
   summary:

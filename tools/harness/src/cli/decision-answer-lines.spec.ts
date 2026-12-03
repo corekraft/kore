@@ -7,7 +7,6 @@ const COMMENT =
 const REJECT_COMMENT =
   "sender: the main session (decision answer)\nRejected: the decision closes as not planned.\nAffected, not unblocked: none.\nSent to triage: #13.";
 
-/** The labels a reject sent to triage gets: needs-triage added and ready-for-agent removed. */
 const TRIAGE = {
   triageAdd: ["needs-triage"],
   triageRemove: ["ready-for-agent"],

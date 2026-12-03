@@ -1,4 +1,3 @@
-// ADR: 0148
 import { describe, expect, it } from "vitest";
 import type { Proof } from "./proof.js";
 import type { FlagKind, ManifestEntry } from "./manifest.js";
@@ -21,7 +20,6 @@ const entry = (
   ...extra,
 });
 
-/** A small manifest that covers each way a flag can be in or out of a report. */
 const MANIFEST: ManifestEntry[] = [
   entry("in-cluster-ca", "environment", ["vps"]),
   entry("k3s-registry-trust", "environment", ["vps"]),

@@ -1,12 +1,7 @@
-// The writer's own check on its pull request (idea 0010): the judge's checklist read the way
-// the writer must act on it. A failing enforce item is a fault the writer owns; a pending one
-// is CI or a review the judge waits on; an audit item is reported by the judge and is never
-// either here.
 import type { SendBackCategory } from "../ledger/index.js";
 import type { AuditFinding, ItemVerdict } from "./checks.js";
 import type { Report } from "./precheck.js";
 
-/** The send-back categories a writer can be faulted with; the ledger counts them by these names. */
 export type AuthorCategory = Extract<
   SendBackCategory,
   | "declaration"
@@ -24,12 +19,9 @@ export interface AuthorFailure {
 
 export interface AuthorCheck {
   pr: number;
-  /** True when no failure the writer owns remains; pending items do not make it false. */
   ok: boolean;
   failures: AuthorFailure[];
-  /** The enforce items still running or unposted, which the judge waits on. */
   pending: string[];
-  /** Present only when a changed file is over a limit: shown to the writer, never counted as a failure. */
   audits?: AuditFinding[];
 }
 
@@ -48,7 +40,6 @@ const PENDING = new Set<ItemVerdict["result"]>([
   "unverified",
 ]);
 
-/** Classifies a judge report as the writer must read it: failures it owns, and items still pending. */
 export function authorCheck(
   report: Pick<Report, "pr" | "declaration" | "checklist" | "audits">,
 ): AuthorCheck {

@@ -1,6 +1,3 @@
-// The transcript reader as a unit: pure functions over JSONL text and events,
-// with no dependencies to mock. Each guarantee is pinned to its exact output.
-
 import { describe, expect, it } from "vitest";
 import { FOLLOW_UP_PREFIX } from "../session/index.js";
 import {

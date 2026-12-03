@@ -1,7 +1,3 @@
-// ADR: 0128
-
-// The inbox the owner reads the platform contact point's mail in, read through its API at run time.
-// Both settings come from the environment only, never a file, and no value is ever returned in a message.
 export const inboxUrlVariable = "KORE_ALERT_INBOX_API_URL";
 export const inboxKeyVariable = "KORE_ALERT_INBOX_API_KEY";
 
@@ -24,11 +20,9 @@ export type HttpGet = (
 ) => Promise<HttpResponse>;
 
 export interface InboxReader {
-  /** True once a message whose subject names the alert arrived at or after the given time. */
   arrivedSince(since: number, alertName: string): Promise<boolean>;
 }
 
-/** Reads the two settings; both unset or only one set skips the check, and the reason names the variables only. */
 export function inboxSetup(env: NodeJS.ProcessEnv): InboxSetup {
   const url = env[inboxUrlVariable];
   const key = env[inboxKeyVariable];

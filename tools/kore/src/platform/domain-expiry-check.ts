@@ -1,4 +1,3 @@
-// ADR: 0163
 import {
   platformDomainVariable,
   runTimeDomain,
@@ -11,11 +10,6 @@ import {
   parseRdapExpiry,
 } from "./domain-expiry.js";
 
-/**
- * What the check says. It never carries the domain value: the notice and the
- * unknown cause name only the number of days, the variable or the parser's cause.
- * `unknown` fails closed, so it is never read as ok.
- */
 export type DomainExpiryResult =
   | { status: "ok"; daysLeft: number }
   | { status: "notify"; daysLeft: number; message: string }
@@ -23,19 +17,11 @@ export type DomainExpiryResult =
 
 export interface DomainExpiryInput {
   environment: Environment;
-  /** The environment the run-time domain is read from (ADR 0164). */
   env: NodeJS.ProcessEnv;
-  /** The RDAP transport: given the domain, returns the response text. Injected, so no network call is made here. */
   read: (domain: string) => Promise<string>;
   now: Date;
 }
 
-/**
- * Reads the platform domain's expiry and says whether it is inside the notify
- * window. Notify-only: it never blocks or changes anything. A missing run-time
- * domain or a response that cannot give an expiry is `unknown`, naming the cause.
- * Any other failure of the reader is rethrown.
- */
 export async function checkDomainExpiry(
   input: DomainExpiryInput,
 ): Promise<DomainExpiryResult> {

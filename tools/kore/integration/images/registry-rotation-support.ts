@@ -19,12 +19,6 @@ interface Item {
   data?: Record<string, string>;
 }
 
-/**
- * An in-memory cluster for the registry rotation: the two registry Secrets,
- * the enrolled namespaces' pull Secrets, and the htpasswd file the proxy
- * serves. The proxy's view follows the htpasswd Secret only after `lag`
- * reads, like a kubelet syncing a mounted Secret.
- */
 export class FakeRegistryCluster implements Runner {
   calls: { command: string; args: readonly string[]; options?: RunOptions }[] =
     [];
@@ -37,11 +31,8 @@ export class FakeRegistryCluster implements Runner {
   htpasswd = `${hashLine("kore-push", oldCredentials.push.password)}\n${hashLine("kore-read", oldCredentials.read.password)}\n`;
   served = this.htpasswd;
   pull = new Map<string, { username: string; password: string }>();
-  /** Reads of the proxy's file before it shows the latest htpasswd. */
   lag = 2;
-  /** Never shows the new htpasswd when true. */
   stuck = false;
-  /** Fails the nth pull-Secret apply (1-based) with the secret in the message. */
   failPullApply: number | undefined;
   violations: string[] = [];
   private pullApplies = 0;

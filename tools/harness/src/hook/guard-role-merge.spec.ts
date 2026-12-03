@@ -15,7 +15,6 @@ vi.mock("./guard-shell.js");
 
 const HARNESS = /^(\.\/)?skills\/bin\/harness\.mjs$/;
 
-/** Fake shell: a segment is its words, and a command line is its first word and the rest. */
 const splitWords = (command: string) => [command.split(" ")];
 const commandWords = (words: readonly string[]) => ({
   name: words[0] ?? "",

@@ -16,7 +16,6 @@ import { composeChartDelivery } from "../src/platform/index.js";
 
 const run = promisify(execFile);
 
-/** The local repository with every flag the catalog gates a component on set to `on`, Argo CD delivery staying on. */
 export async function withFlags(on: boolean): Promise<Repository> {
   const repository = await loadRepository("local");
   const flags = new Set([
@@ -34,14 +33,12 @@ export async function withFlags(on: boolean): Promise<Repository> {
         [platformArgocdDeliveryFlag]: true,
       },
     },
-    // With every flag on, database-backups is on, so the chart needs the facts kore would hand it (ADR 0155).
     ...(on
       ? { backupFacts: { targetKind: "interim" as const, services: {} } }
       : {}),
   };
 }
 
-/** The repository with the delivery values `kore` composes from a lock covering every argocd-owned component. */
 export async function composed(repository: Repository): Promise<Repository> {
   const digest = `sha256:${"a".repeat(64)}`;
   const dir = await mkdtemp(join(tmpdir(), "kore-delivery-schema-"));
@@ -61,13 +58,11 @@ export async function composed(repository: Repository): Promise<Repository> {
   return composeChartDelivery(repository, lockPath);
 }
 
-/** The names of the enabled components Argo CD owns. */
 export const argocdOwned = (repository: Repository): string[] =>
   enabledComponents(repository)
     .filter((c) => c.owner === "argocd")
     .map((c) => c.name);
 
-/** Renders the delivery chart with the values `kore` composes, plus any extra Helm arguments, so Helm checks them against the chart's schema. */
 export async function renderDelivery(
   repository: Repository,
   extra: string[] = [],
@@ -124,7 +119,6 @@ export async function renderDelivery(
   };
 }
 
-/** The lines of one top-level field of the rendered AppProject spec, up to the next field. */
 function section(project: string, field: string, next: string): string {
   const start = project.indexOf(`\n  ${field}:`);
   const end = project.indexOf(`\n  ${next}:`, start);
@@ -132,7 +126,6 @@ function section(project: string, field: string, next: string): string {
   return project.slice(start, end);
 }
 
-/** What the AppProject lets an Application in it apply, read from its own whitelist and destinations. */
 export function admitted(project: string) {
   const whitelist = section(project, "clusterResourceWhitelist", "roles");
   const destinations = section(

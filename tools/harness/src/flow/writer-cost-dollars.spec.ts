@@ -17,8 +17,6 @@ import { writerCost } from "./writer-cost.js";
 const OPUS = "claude-opus-5-5";
 const MILLION = 1_000_000;
 
-// A fixture price table, so the dollars below do not move with the published table. Haiku has a
-// step: a request over 100K pays its over-step rates, cache reads included.
 const PRICES: Readonly<Record<string, ModelPrice>> = {
   [HAIKU]: {
     inputPerMTok: 1,
@@ -54,7 +52,6 @@ const DOLLARS = { ...OPTIONS, prices: PRICES };
 
 type Kind = "input" | "cacheRead" | "output";
 
-/** A token.split reading: one model's cumulative counts at the low step and the high step. */
 const split = (
   ms: number,
   agent: string,
@@ -73,26 +70,21 @@ const split = (
     highOutput: high.output ?? 0,
   });
 
-// Five merged changes in the window. Three link to haiku writers (100, 102, 103), one to a sonnet
-// writer (101), and 104 links to no one, so it is unjoinable.
 const TIERS_EVENTS = [
   launch(100, "h-writer", "w1:p1", HAIKU),
   launch(110, "h2-writer", "w1:p2", HAIKU),
   launch(120, "h3-writer", "w1:p3", HAIKU),
   launch(150, "s-writer", "w1:p4", SONNET),
-  // Spend with no link to any merged change: a stated limit, in no tier and in no change's figure.
   launch(160, "x-writer", "w1:p5", HAIKU),
   linked(1300, 100, "h-writer"),
   linked(1310, 102, "h2-writer"),
   linked(1320, 103, "h3-writer"),
   linked(1330, 101, "s-writer"),
-  // h-writer: 1M low + 1M high input at 1300 (1 + 10); its 1450 reading comes after PR 100 merges and is left out.
   split(1300, "h-writer", HAIKU, { input: MILLION }, { input: MILLION }),
   split(1450, "h-writer", HAIKU, { input: 2 * MILLION }, { input: MILLION }),
   split(1550, "h2-writer", HAIKU, { input: MILLION }),
   split(1650, "h3-writer", HAIKU, { input: 3 * MILLION }),
   split(1350, "s-writer", SONNET, { input: MILLION }),
-  // The reviewer of PR 100, named for its PR, is its own part; the judge and main session are shared.
   split(1380, "pr100-reviewer", SONNET, { input: MILLION }),
   split(1950, "idea7-judge", SONNET, { input: MILLION }),
   split(1200, "main-s", OPUS, { input: MILLION }),
@@ -116,8 +108,6 @@ describe("writer cost dollars: all-in cost per merged change by first-launch tie
         dollarsPerMergedChange: 0.4,
       },
     });
-    // Haiku: changes 100 (writer 11, reviewer 4), 102 (writer 1), 103 (writer 3); each carries 1.2 shared.
-    // Means: writer 5, reviewer 1.3333, all-in 7.5333. Median of the totals 16.2, 2.2, 4.2: 4.2.
     expect(
       r.current.status === "ok" && r.current.tiers["claude-haiku-5-5"],
     ).toMatchObject({
@@ -131,7 +121,6 @@ describe("writer cost dollars: all-in cost per merged change by first-launch tie
         median: 4.2,
       },
     });
-    // Sonnet: change 101's writer 4, no reviewer, and the shared 1.2: all-in 5.2, and its median too.
     expect(
       r.current.status === "ok" && r.current.tiers["claude-sonnet-5-5"],
     ).toMatchObject({
@@ -150,7 +139,6 @@ describe("writer cost dollars: all-in cost per merged change by first-launch tie
   it("reads a writer's whole life to its merge, so spend after the merge is left out", () => {
     const r = writerCost(TIERS_EVENTS, WINDOW, DOLLARS);
 
-    // 11 at the 1300 reading, not 12 with the 1450 reading that comes after PR 100 merged.
     expect(
       r.current.status === "ok" &&
         r.current.tiers["claude-haiku-5-5"]?.perMergedChangeDollars,
@@ -160,7 +148,6 @@ describe("writer cost dollars: all-in cost per merged change by first-launch tie
   it("leaves a merged change with no joinable writer out of every tier, though it still divides the shared spend", () => {
     const r = writerCost(TIERS_EVENTS, WINDOW, DOLLARS);
 
-    // The shared 6 (judge 4, orchestrate 2) is divided by all five merged changes, 1.2 each, not by the four joined.
     expect(r.current.status === "ok" && r.current.judge).toMatchObject({
       dollarsPerMergedChange: 0.8,
     });
@@ -183,7 +170,6 @@ describe("writer cost dollars: a writer with several merged changes", () => {
       DOLLARS,
     );
 
-    // Its whole life to its last merge (1500) is 4M input at 4 dollars: 16, split over two changes: 8 each.
     expect(
       r.current.status === "ok" && r.current.tiers["claude-sonnet-5-5"],
     ).toMatchObject({
@@ -246,7 +232,6 @@ describe("writer cost dollars: the main session's basis beside its figure (#1041
     ];
     const r = writerCost(events, WINDOW, DOLLARS);
 
-    // 1M tokens of growth at Opus's input rate of 2, the assumed model.
     expect(r.current).toMatchObject({
       status: "ok",
       orchestrate: {

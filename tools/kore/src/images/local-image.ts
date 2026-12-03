@@ -40,7 +40,6 @@ export interface BuiltLocalImage {
   publicKey: string;
 }
 
-/** Builds the image on the host and hands it to the cluster's nodes. */
 export async function loadLocalImage(
   repository: Repository,
   runner: Runner,
@@ -88,7 +87,6 @@ interface Context {
   session: PublishSession;
 }
 
-/** Per-run tags would pile up on the host; the registry and nodes hold the image by digest. */
 async function forgetHostTag(runner: Runner, imageTag: string): Promise<void> {
   try {
     await runner.run("docker", ["image", "rm", imageTag], { capture: true });
@@ -96,7 +94,6 @@ async function forgetHostTag(runner: Runner, imageTag: string): Promise<void> {
     if (!(error instanceof CommandError)) {
       throw error;
     }
-    // Removing the tag is housekeeping; the build itself already succeeded.
   }
 }
 
@@ -124,7 +121,6 @@ async function buildAndSign(
   application: string,
   entry: ImageLockEntry,
 ): Promise<BuiltLocalImage> {
-  // Reuse is behind a flag (#344): off, every run builds, as before.
   const found = featureEnabled(repository.environment, localImageReuseFlag)
     ? await lookUpSource(repository, runner, application, entry, session.client)
     : undefined;
@@ -132,8 +128,6 @@ async function buildAndSign(
     await signImage(repository, runner, found.reused, signer, session.client);
     return { image: found.reused, publicKey: signer.publicKey };
   }
-  // A tag of this run's own: a shared mutable tag lets a concurrent build in
-  // another worktree replace the image between build, import and digest read.
   const runTag = newRunTag();
   const imageTag = `kore-local/${application}:${runTag}`;
   try {
@@ -143,8 +137,6 @@ async function buildAndSign(
       `${entry.image}:${runTag}`,
     );
     await loadLocalImage(repository, runner, application, imageTag);
-    // An edit during the build may not have reached the image, so the source
-    // tag goes on only when the inputs are the ones the lookup named.
     const extraTags = await unchangedSourceTags(
       repository,
       runner,
@@ -164,8 +156,6 @@ async function buildAndSign(
       runTag,
     );
     const image: LockedImage = {
-      // The deployed name is the registry address the nodes pull from and the
-      // image policy matches, not the host the release lock records.
       reference: `${address}/${repositoryPath}@${digest}`,
       digest,
       signer: "local-kore-key",

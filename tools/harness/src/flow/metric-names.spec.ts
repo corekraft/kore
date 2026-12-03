@@ -1,4 +1,3 @@
-// The metric names a harness idea's hypothesis may name: read from the flow report itself, so no second list can drift.
 import { beforeEach, expect, test, vi } from "vitest";
 import { flowMetricNames, metricPaths } from "./metric-names.js";
 import { buildReport, type FlowReport } from "./report.js";

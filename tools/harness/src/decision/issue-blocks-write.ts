@@ -1,4 +1,3 @@
-// Writes marked blocks of one issue body through gh, then reads the body back to check the write.
 import type { Runner } from "../runtime/index.js";
 import {
   blockMismatch,
@@ -7,11 +6,9 @@ import {
   type IssueBlock,
 } from "./issue-blocks.js";
 
-/** The issue to write, on the repository every gh call names with --repo. */
 export interface BlockTarget {
   readonly repo: string;
   readonly issue: number;
-  /** The directory gh runs in; never decides the repository. */
   readonly cwd: string;
 }
 
@@ -19,7 +16,6 @@ export type WriteResult =
   | { readonly ok: true; readonly body: string }
   | { readonly ok: false; readonly error: string };
 
-/** One write and one retry: GitHub has no compare-and-swap, so a read-back mismatch is retried once. */
 const ATTEMPTS = 2;
 
 type Read = { readonly body: string } | { readonly error: string };
@@ -105,11 +101,6 @@ async function readBody(runner: Runner, target: BlockTarget): Promise<Read> {
   return { body };
 }
 
-/**
- * Replaces the named blocks of an issue body and checks the result by reading the body back.
- * Refused with nothing written when a marker is missing or the body would pass GitHub's limit;
- * a read-back mismatch is retried once, then fails naming its cause.
- */
 export async function writeIssueBlocks(
   runner: Runner,
   target: BlockTarget,

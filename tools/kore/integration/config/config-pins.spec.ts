@@ -98,9 +98,6 @@ test("chart image defaults and the reference base image match the catalog pins",
   );
 });
 
-// Paths under infra/ of the templates that enrol namespaces: the two golden-path
-// creators (ADR 0181), and the Organization composition, which enrols each suborg
-// namespace only behind suborg-tenancy (ADR 0165, issue 1550).
 const enrolmentCreators = [
   "charts/golden-path-delivery/templates/applicationset.yaml",
   "charts/platform-apis/templates/service-composition.yaml",
@@ -136,13 +133,9 @@ test("the catalog declares Sigstore Policy Controller as a bootstrap component w
   ).filter((file) => /\.ya?ml$/.test(file) && !file.startsWith("plans"));
   for (const file of files) {
     const text = await readFile(join(root, "infra", file), "utf8");
-    // Only the image-policy chart (ADR 0028) renders policies. Its namespaces
-    // are labelled only by the golden-path creators, behind a flag (ADR 0181).
     if (!file.startsWith("charts/image-policy/")) {
       assert.doesNotMatch(text, /kind:\s*"?ClusterImagePolicy"?/, file);
     }
-    // The two golden-path creators label their namespaces only behind
-    // golden-path-template-admission (ADR 0181); image-trust-enrolment pins them.
     if (!enrolmentCreators.includes(file)) {
       assert.doesNotMatch(text, /policy\.sigstore\.dev\/include/, file);
     }

@@ -3,7 +3,6 @@ function printList(items: unknown[]): void {
     console.log(
       typeof item === "object"
         ? Object.values(item as Record<string, unknown>)
-            // Nested detail has no tab-separated form; --json carries it.
             .filter(
               (field) =>
                 typeof field !== "object" ||

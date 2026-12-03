@@ -1,7 +1,3 @@
-// ADR: 0015
-// Real files, real units: app status reads the committed image lock, and the
-// local source-build lock when one exists. The unit spec (app/app.spec.ts)
-// covers the status fields with the lock mocked.
 import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,8 +8,6 @@ import type { Runner } from "../src/runtime/index.js";
 import { list } from "../src/testing/index.js";
 import { lockRegistryHost } from "../src/platform-domain.fixtures.js";
 
-
-/** Helm and kubectl answer healthy and the cluster is the local k3d one. */
 const healthy: Runner = {
   async run(command) {
     if (command === "k3d") {

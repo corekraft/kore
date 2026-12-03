@@ -9,27 +9,17 @@ import type { Ledger } from "./ledger.js";
 import { reconcileTerminals } from "./terminal-reconcile.js";
 import { lastReadings, planTerminals } from "./terminal-watch.js";
 
-/** The end of the watch: ok when hc's stream ended cleanly, else the message of the failure. */
 export type FollowEnd = { ok: true } | { ok: false; message: string };
 
-/** hc's message for an error: its message, with its hint in brackets when hc gives one. */
 function messageOf(error: TerminalError): string {
   const { message, hint } = error.error;
   return hint === undefined ? message : `${message} (${hint})`;
 }
 
-/**
- * Records terminal readings as hc reports them (plan 16, Step 4 (e)). It reconciles first, so the gap before the
- * follow is recorded. Then it follows hc events, which carry no labels, so each event's terminal is read with get
- * and planned: a terminal the watch does not record is never recorded, and a terminal removed since its event is
- * skipped. A line hc prints that is no event is logged with its note, and skipped: the stream goes on past it.
- * It runs until the stream ends or fails, and returns why, so the caller starts it again.
- */
 export async function followTerminals(deps: {
   ledger: Ledger;
   terminals: Terminals;
   clock: Clock;
-  /** Writes one line of the watch's log; the watch's stderr, in its own terminal. */
   log: (message: string) => void;
 }): Promise<FollowEnd> {
   const reconciled = await reconcileTerminals(deps);
@@ -74,10 +64,6 @@ export async function followTerminals(deps: {
   }
 }
 
-/**
- * One step of the stream: its event, its end, or the stream's own failure as a message. A notice is logged and
- * passed over, so the stream goes on past a line that is no event. Anything else is rethrown.
- */
 async function pull(
   stream: AsyncIterator<TerminalEvent | TerminalNotice>,
   log: (message: string) => void,

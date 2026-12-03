@@ -2,8 +2,6 @@ import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import { environmentStatePath } from "./environment-state.js";
 
-// Docs: AGENTS.md "Mutations are serialized per environment."
-
 vi.mock("node:path");
 
 beforeEach(() => {

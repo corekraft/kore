@@ -1,11 +1,3 @@
-// Decides which unit tests the pre-commit hook runs for one package.
-// Usage: printf '%s\n' "$staged" | node related-tests.mjs <kore|harness>
-// Prints a mode on the first line, then one test-runner argument per line:
-//   full     - run the whole suite (config or shared test setup changed)
-//   related  - run `vitest related` on the listed files
-//   none     - no test can be affected
-// Docs: docs/guides/contributor.md (Commit hooks)
-
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,7 +7,6 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const PACKAGES = {
   kore: {
     dir: "tools/kore",
-    // A change here can affect every spec.
     full: [
       "package.json",
       "package-lock.json",
@@ -23,7 +14,6 @@ const PACKAGES = {
       "vitest.config.ts",
       "src/test-setup-support.ts",
     ],
-    // Specs that read these repository paths by string, so the import graph misses them.
     readsRepository: true,
   },
   harness: {
@@ -53,9 +43,6 @@ function specs(dir) {
   return found;
 }
 
-// A spec reads `infra/<dir>` or `apps/<dir>` by path, or scans the whole tree
-// (`"infra"` or `"apps"` on their own); a staged file in that directory
-// relates to each such spec.
 function readers(pkgDir, staged) {
   const prefixes = new Set();
   for (const file of staged) {

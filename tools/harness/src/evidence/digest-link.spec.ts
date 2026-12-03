@@ -2,10 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sectionIn } from "./section.js";
 import { evidenceLinkOf, evidenceStatusOf } from "./digest-link.js";
 
-// The resolver reads a body's Evidence section through sectionIn, a sibling in this domain, and the
-// kore/evidence context name is a constant the status module owns. The section reader is mocked, so
-// each test says whether the body has a section and asserts only the resolver's own rules.
-
 vi.mock("./section.js");
 vi.mock("./status.js");
 
@@ -16,7 +12,6 @@ const OTHER = "b".repeat(40);
 const BODY = "Safety pattern: no-behaviour-change\n";
 const LINK = "https://github.com/corekraft/kore/pull/2473#evidence";
 
-/** The input of a merged pull request whose body has a section and whose head holds a success status. */
 function merged(overrides: Partial<Parameters<typeof evidenceLinkOf>[0]> = {}) {
   return {
     repo: REPO,

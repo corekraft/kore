@@ -12,8 +12,6 @@ import {
   readinessFailureSummary,
 } from "../../src/platform/index.js";
 
-// ADR: 0067
-
 const when = new Date("2026-11-08T12:00:00.000Z");
 
 test("evidence is open and names every requirement and prerequisite when all are ready", async () => {

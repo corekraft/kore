@@ -9,10 +9,6 @@ import { escapeRegExp, localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0012
-// Offline contract of the reference application charts: what the Step 12
-// smoke and negative tests assume is rendered, proven without a cluster.
-
 const run = promisify(execFile);
 const digest = "sha256:" + "a".repeat(64);
 const registry = platform.registry;

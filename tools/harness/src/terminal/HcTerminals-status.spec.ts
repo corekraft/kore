@@ -5,9 +5,6 @@ import { HcTerminals } from "./HcTerminals.js";
 import { HC_0_1_21, RECORDED_CWD } from "./hc-0.1.21.fixtures.js";
 import { WRITER_LIVE, ok, scripted } from "./hc-terminals-support.js";
 
-// The unit is the adapter's get, read through its status mapping. Its dependencies are doubles here
-// (ADR 0098): the version check, the shape guards, the argv refusals, the error mapping and the port's
-// error constructor. Each has its own spec. The guards pass, so this spec checks only the mapping.
 vi.mock("./hc-version.js", () => ({
   checkHcVersion: vi.fn(async () => undefined),
 }));
@@ -23,18 +20,12 @@ vi.mock("./hc-argv.js", () => ({ refuseRun: vi.fn(() => undefined) }));
 vi.mock("./hc-errors.js", () => ({ hcFailure: vi.fn() }));
 vi.mock("./port.js", () => ({ terminalError: vi.fn() }));
 
-/** A line stream no test in this file reads, since get never follows events. */
 const unused = { lines: vi.fn() };
 
-/** The adapter over a runner, with no environment and the line stream no test here reads. */
 function hc(runner: Runner): HcTerminals {
   return new HcTerminals({ runner, env: {}, lines: unused });
 }
 
-/**
- * A live terminal as get names it, with the fields the adapter reads. #1874 quotes get's status
- * object from a live run, `{"app":"claude-code","state":"working"}`, where ls gives a bare string.
- */
 const LIVE_REPLY = {
   address: "t2",
   cwd: RECORDED_CWD,
@@ -45,7 +36,6 @@ const LIVE_REPLY = {
   turn: 1,
 };
 
-/** The Terminal the adapter maps LIVE_REPLY to, with the status it reads, if it reads one. */
 function liveTerminal(status?: Status): Terminal {
   return {
     id: "t2",
@@ -59,7 +49,6 @@ function liveTerminal(status?: Status): Terminal {
   };
 }
 
-/** get's reply for LIVE_REPLY with the status given, as hc prints it. */
 function replyWith(status: unknown): string {
   return JSON.stringify({ ...LIVE_REPLY, status });
 }

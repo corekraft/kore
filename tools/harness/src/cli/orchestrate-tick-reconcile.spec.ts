@@ -80,7 +80,6 @@ function setup() {
   return { context, out, err };
 }
 
-/** Makes the tick's pass run under the lease, so the wiring build returns is what runs; returns the pass spy. */
 function wiredTick(order: string[]) {
   const pass = vi.fn(() => {
     order.push("pass");
@@ -100,7 +99,6 @@ function reconcileWith(reconcile: unknown): Reconcile {
   return { reconcile } as unknown as Reconcile;
 }
 
-/** Makes reconcilingPass return a distinct pass, so a test can tell it from the tick's own; returns its spy. */
 function reconciledPass(order: string[]) {
   const pass = vi.fn(() => {
     order.push("reconciled pass");

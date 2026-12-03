@@ -1,5 +1,3 @@
-// Fakes shared by the cluster domain's unit specs. A support file is not a unit,
-// so it needs no spec of its own (ADR 0098).
 import type { Mock } from "vitest";
 import { vi } from "vitest";
 import type { Repository } from "../config/index.js";
@@ -7,7 +5,6 @@ import { CommandError, type RunResult, type Runner } from "../runtime/index.js";
 
 export type Run = Runner["run"];
 
-/** A typed runner whose stdout comes from `reply`; a reply that throws fails the command. */
 export function fakeRunner(
   reply: (command: string, args: readonly string[]) => string = () => "",
 ) {
@@ -19,17 +16,12 @@ export function fakeRunner(
   return { runner: { run } as Runner, run };
 }
 
-/** Every command the runner received, as the line a person would type. */
 export function commandLines(run: Mock<Run>): string[] {
   return run.mock.calls.map(([command, args]) => [command, ...args].join(" "));
 }
 
 export const pinnedK3s = "rancher/k3s:v1.37.2-k3s1@sha256:abc";
 
-/**
- * A local k3d repository with the fields the cluster domain reads. Overrides
- * replace the environment's fields; `k3d: undefined` makes it a non-k3d overlay.
- */
 export function fakeRepository(
   environment: Record<string, unknown> = {},
   versions: Record<string, unknown> = { images: { k3s: pinnedK3s } },
@@ -53,7 +45,6 @@ export function fakeRepository(
   } as unknown as Repository;
 }
 
-/** One entry of `k3d cluster list --output json`, with a join token that must never leak. */
 export function k3dEntry(
   running: number,
   overrides: Record<string, unknown> = {},
@@ -70,11 +61,6 @@ export function k3dEntry(
   };
 }
 
-/**
- * A k3d cluster that answers like the real one: `running` is the running server
- * count (undefined when absent), and create or start brings every node up.
- * kubectl answers the context's namespace name with `namespace`.
- */
 export function fakeK3d(
   running: number | undefined,
   overrides: Record<string, unknown> = {},
@@ -98,7 +84,6 @@ export function fakeK3d(
       );
     }
     if (command === "docker") {
-      // Not modelled here: docker inspect cannot read the container, so the listing alone decides.
       throw new CommandError("docker", [...args], {
         stdout: "",
         stderr: "no such container",

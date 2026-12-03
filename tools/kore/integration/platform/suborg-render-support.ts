@@ -6,16 +6,10 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { findRoot } from "../../src/config/index.js";
 
-// Shared by the suborg render specs: an offline render of the platform-apis chart's
-// Organization and Service compositions. function-go-templating needs the Crossplane
-// function runtime, so the inline Go templates are rendered with `helm template`, which
-// uses the same engine, against a synthetic observed composite (ADR 0165, issue 1552).
-
 export const run = promisify(execFile);
 export const root = await findRoot();
 export const chart = join(root, "infra/charts/platform-apis");
 
-/** The chart rendered with the given extra Helm arguments, as kore passes them. */
 export function render(...extra: string[]): string {
   return execFileSync(
     "helm",
@@ -31,7 +25,6 @@ export function render(...extra: string[]): string {
   );
 }
 
-/** suborg-tenancy on, with the platform's shared Gateway on or off; the network policies stay off. */
 export function suborgOn(sharedGateway: boolean): string[] {
   return [
     "--set",
@@ -41,11 +34,6 @@ export function suborgOn(sharedGateway: boolean): string[] {
   ];
 }
 
-/**
- * suborg-network-policy on, which needs suborg-tenancy beside it. The cluster's service
- * range is passed too: the suborg policies exclude it from open internet egress (ADR
- * 0165, issue 1552), and the chart refuses to render the policies without it.
- */
 export const networkOn: string[] = [
   "--set",
   "features.suborg-network-policy=true",
@@ -53,7 +41,6 @@ export const networkOn: string[] = [
   "suborgNetwork.serviceCidr=10.96.0.0/12",
 ];
 
-/** The rendered Composition document with the given name. */
 export function composition(rendered: string, name: string): string {
   const found = rendered
     .split(/^---$/m)
@@ -62,7 +49,6 @@ export function composition(rendered: string, name: string): string {
   return found;
 }
 
-/** The inline Go template of one pipeline step, as Helm rendered it into the Composition. */
 export function stepTemplate(document: string, step: string): string {
   const lines = document.split("\n");
   const start = lines.findIndex((line) => line === `    - step: ${step}`);
@@ -82,7 +68,6 @@ export function stepTemplate(document: string, step: string): string {
   return body.map((line) => line.slice(indent)).join("\n");
 }
 
-/** The Kubernetes objects a step renders for an observed composite, through a temporary chart. */
 export async function renderStep(
   template: string,
   resource: Record<string, unknown>,
@@ -116,7 +101,6 @@ export async function renderStep(
   }
 }
 
-/** The documents of a render, each as one string. */
 export function documents(rendered: string): string[] {
   return rendered
     .split(/^---$/m)
@@ -124,14 +108,12 @@ export function documents(rendered: string): string[] {
     .filter((document) => document !== "");
 }
 
-/** The object of a kind in a render, or undefined. */
 export function ofKind(rendered: string, kind: string): string | undefined {
   return documents(rendered).find((document) =>
     new RegExp(`^kind: ${kind}$`, "m").test(document),
   );
 }
 
-/** The key-value pairs under one mapping key, such as labels, at the given indent. */
 export function mapping(document: string, key: string): Record<string, string> {
   const lines = document.split("\n");
   const start = lines.findIndex((line) => line.trim() === `${key}:`);

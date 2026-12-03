@@ -1,4 +1,3 @@
-# A workload in kube-system is not an application workload.
 apiVersion: apps/v1
 kind: Deployment
 metadata: { name: coredns, namespace: kube-system }

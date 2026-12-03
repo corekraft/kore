@@ -15,10 +15,6 @@ import {
 } from "./decision-default-support.js";
 import { dryRunnerOf, ledgerPortOf } from "./decision-default-ports.js";
 
-// The dry run is the unit's: the command hands the run the dry-run runner and ledger port, and prints that nothing
-// was written. The run's own writes are its own spec's (decision/default.spec.ts). Each module with behaviour the
-// command imports is mocked here; the flag module stays real for its error class.
-
 vi.mock("../decision/index.js", () => ({
   decisionDefaultOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),

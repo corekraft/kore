@@ -1,7 +1,3 @@
-// One session's main-session figures as a unit (#940): poll minutes from each foreground
-// poll's own time, pane-result reads, signed sends and raw sends. The transcript
-// helpers and the command classifier are mocked, so only SessionAnalysis runs.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bareSends } from "./retro-bare.js";
 import { mainCommand } from "./retro-main.js";
@@ -24,7 +20,6 @@ const BRIEF = "Implement #940.\n\nYou are w1; your session name is w1.";
 
 const NONE = { loop: false, prChecks: [], reads: 0, signed: 0, raw: 0 };
 
-/** A Bash call the assistant makes at `at`, optionally in the background or a sidechain. */
 const call = (
   line: number,
   id: string,
@@ -51,7 +46,6 @@ const call = (
   },
 });
 
-/** The result of a call, at `at`. */
 const result = (line: number, id: string, at: string): TranscriptEvent => ({
   line,
   type: "user",

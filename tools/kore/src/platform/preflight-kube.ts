@@ -2,16 +2,9 @@ import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { reasonOf, type MissingPrerequisite } from "./preflight-message.js";
 
-// ADR: 0147
-
 const READYZ = "/readyz";
 const BOUND = "10s";
 
-/**
- * Whether the environment's kube context answers `/readyz` ok over the tailnet,
- * read with one bounded GET. A context that does not answer, or answers
- * something other than `ok`, is missing. Read-only.
- */
 export async function kubeProblems(
   repository: Repository,
   runner: Runner,
@@ -34,8 +27,6 @@ export async function kubeProblems(
     );
     reply = result.stdout.trim();
   } catch (error) {
-    // An expected failure: an unreachable API server. Named here, not thrown,
-    // so the preflight lists it with the other missing prerequisites.
     return [
       {
         name: "tailnet reachability",

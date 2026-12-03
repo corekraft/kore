@@ -17,7 +17,6 @@ import { prWaitOf, type PrWait } from "./pr-wait.js";
 import type { SlotWaits } from "./slot-wait.js";
 import { slotWaits } from "./slot-wait.js";
 
-// The waits, the flow limits, the WIP groups and the send-back share and host load are units of their own (ADR 0098): each is stubbed here, so these specs test only how constraintOf carries the limits and the groups beside the waits.
 vi.mock("./owner-decision-wait.js", () => ({ ownerDecisionWaits: vi.fn() }));
 vi.mock("./slot-wait.js", () => ({ slotWaits: vi.fn() }));
 vi.mock("./pr-wait.js", () => ({ prWaitOf: vi.fn() }));
@@ -32,7 +31,6 @@ const HOUR = 3_600_000;
 const T0 = Date.parse("2026-11-01T00:00:00Z");
 const ASOF = new Date(T0 + 10 * HOUR);
 
-/** A counted proof recorded at a time in milliseconds: the limits read its time and flag only. */
 function proofAt(ms: number): ProofStart {
   return { idea: "12", flag: "flag", environment: "local", at: new Date(ms) };
 }
@@ -65,7 +63,6 @@ const WIP: WipGroups = {
   unstaged: 0,
 };
 
-/** Stubs the three waits and the PR wait; each one is idle unless a test gives it spans. */
 function stubWaits({
   owner = { resolved: [], open: [] },
   slot = { resolved: [], open: [] },
@@ -78,7 +75,6 @@ function stubWaits({
   vi.mocked(ownerDecisionWaits).mockReturnValue(owner);
   vi.mocked(slotWaits).mockReturnValue(slot);
   vi.mocked(proofActivationWaits).mockReturnValue(proof);
-  // The PR wait is idle here: nothing merged or open, so its row waits zero seconds.
   const none = { count: 0, p50Hours: null, p75Hours: null, p90Hours: null };
   const idle: PrWait = {
     resolved: [],

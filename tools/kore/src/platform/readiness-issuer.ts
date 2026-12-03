@@ -7,19 +7,9 @@ import {
 
 export { foreignCertificateResources } from "./foreign-certificate.js";
 
-// cert-manager keeps ClusterIssuer CA Secrets in its cluster resource namespace.
 const CA_SECRET_NAMESPACE = "cert-manager";
 const NOT_FOUND = /NotFound|not found/i;
 
-/**
- * Throws the named failure of a foreign name's Certificate whose wait failed, its cause and
- * the owner's fix in place of a bare timeout (ADR 0157, issue 1678). Any failed wait on a
- * foreign Certificate counts as unproven, never matched on kubectl's text: `platform up`
- * waits with capture off, so its error carries none. Returns for a platform Certificate, and
- * when the challenge cannot be read either because a command failed (an unreachable
- * cluster), so the caller rethrows the wait's own error as it was. Any other error, a
- * programming error included, is rethrown.
- */
 export async function namedForeignFailure(
   context: {
     repository: Pick<Repository, "foreignNames">;
@@ -48,7 +38,6 @@ export async function namedForeignFailure(
   throw new Error(named);
 }
 
-/** The actionable fix for a missing issuer, CA Secret, or issued TLS Secret. */
 export function trustRemedy(repository: Repository): string {
   return isLocalProvider(repository.environment)
     ? `Run: kore trust install --environment ${repository.environment.name}`
@@ -69,11 +58,6 @@ async function readOrMissing(
   }
 }
 
-/**
- * Read-only preflight for a Certificate: fails with the remedy when its
- * ClusterIssuer or the issuer's CA Secret is absent, instead of letting the
- * Ready wait time out.
- */
 export async function assertIssuerReady(
   repository: Repository,
   runner: Runner,

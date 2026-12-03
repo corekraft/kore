@@ -7,8 +7,6 @@ import { platformUp } from "./up.js";
 describe("platform safety boundaries", () => {
   it("does not start the k3d cluster when the configured context identifies another cluster", async () => {
     const loaded = await loadRepository("local");
-    // This test is about the context boundary, not the drift check: turn the
-    // drift-listing-mappings flag off so the faked k3d listing is not read for mappings.
     const repository = {
       ...loaded,
       environment: {

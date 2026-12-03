@@ -1,8 +1,3 @@
-// `queue merge [--dry-run]`: lands the approved pull requests one at a time, in computed priority
-// order. A pull request behind main is brought up to main; the first one approved, current and
-// proven at its head lands through `judge merge`, the same command a judge runs. Reads GitHub, bd and
-// the ranking; --dry-run changes nothing. A failed branch update or land stops the run and names the
-// pull request; a failed full dispatch is reported on its line and the run goes on.
 import {
   planMergeQueue,
   runMergeQueue,
@@ -22,7 +17,6 @@ import { readMergeQueue } from "./queue-merge-read.js";
 
 const FAILED = 1;
 
-/** Runs an action, turning a reported error into its message and a non-zero exit. */
 async function guarded(
   { json, deps }: CommandContext,
   action: () => Promise<number>,
@@ -43,10 +37,6 @@ async function guarded(
 const CONFLICT = /conflict/i;
 const AUTH = /\bauth|401|403|credentials|not logged/i;
 
-/**
- * The error for a failed branch update, naming the next step that applies: a conflict is resolved by
- * hand, an authentication failure by gh auth status, and any other failure is only rerun.
- */
 function updateFailure(pr: number, stderr: string): string {
   const detail = stderr.trim() || "no output";
   if (CONFLICT.test(stderr)) {
@@ -58,15 +48,12 @@ function updateFailure(pr: number, stderr: string): string {
   return `gh pr update-branch failed for PR #${pr}: ${detail}. Then rerun \`harness queue merge\`.`;
 }
 
-/** GitHub's refusal of a dispatch on a branch whose workflow file predates the workflow_dispatch trigger. */
 const NO_DISPATCH_TRIGGER = /'workflow_dispatch' trigger/;
 
-/** The error for that refusal: the branch needs main merged in, which brings the trigger, then a rerun (#2971). */
 function staleBranch(pr: number): string {
   return `PR #${pr}'s branch predates full.yml's workflow_dispatch trigger, so its full job cannot be dispatched: needs update-branch. Next step: gh pr update-branch it (a merge, never a rebase), rerun its pr evidence, then rerun \`harness queue merge\`.`;
 }
 
-/** Merges main into a pull request's head with gh (a merge commit, never a rebase); a failure names the pull request and the next step. */
 async function updateBranch(
   context: CommandContext,
   root: string,
@@ -83,11 +70,6 @@ async function updateBranch(
     : { ok: false, error: updateFailure(pr, done.stderr) };
 }
 
-/**
- * Lands one pull request: first the full suites on the head the plan read, then judge merge, run in
- * this process with its output captured, whose own refusal names the pull request and is the error.
- * Nothing here calls gh pr merge. A pull request the read gave no head is refused, never landed.
- */
 async function land(
   context: CommandContext,
   root: string,
@@ -121,10 +103,6 @@ async function land(
     : { ok: false, error: printed.join("").trim() };
 }
 
-/**
- * A full dispatch for a pull request's planned head, which it must still have. Nothing waits on the
- * run it makes: the head's green full run is what a later judge approve reads (#2940).
- */
 async function fullDispatch(
   context: CommandContext,
   root: string,
@@ -145,10 +123,6 @@ async function fullDispatch(
   return result;
 }
 
-/**
- * The run's writes, bound to this checkout and repository. Each pull request's head is the one
- * the plan read, so a land tests exactly the head that was planned.
- */
 function actionsOf(
   context: CommandContext,
   root: string,
@@ -162,11 +136,9 @@ function actionsOf(
   };
 }
 
-/** One step's line: its pull request, its label (the planned action, or what became of it), and why. */
 const lineOf = (step: { pr: number; reason: string }, label: string): string =>
   `#${step.pr} ${label}: ${step.reason}\n`;
 
-/** The label a settled step prints: a full dispatch reads as such, every other outcome as its name. */
 const outcomeLabel = (outcome: StepOutcome): string =>
   outcome === "full-dispatched" ? "full dispatched" : outcome;
 

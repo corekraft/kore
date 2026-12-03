@@ -30,11 +30,6 @@ import {
   setUpApproveAll,
 } from "./decision-approve-all-support.js";
 
-// The command is the unit: the gh reads, the decision functions and the line each report is printed by are
-// mocked, so each test asserts what the command reads and hands them, what it approves and closes, and what it
-// must not touch. The rules are decision/approve-all.spec.ts's, the reads are decision-approve-all-reads.spec.ts's,
-// and the refusals and printed output are decision-approve-all-refusals.spec.ts's.
-
 vi.mock("../decision/index.js");
 vi.mock("./decision-approve-all-reads.js");
 vi.mock("./decision-answer-lines.js", () => ({ lineOf: vi.fn() }));
@@ -134,7 +129,6 @@ describe("decision approve-all resolves each approve all to the inbox as it stoo
 });
 
 describe("decision approve-all closes each decision once per run", () => {
-  /** Two approve alls that both list #2254, the earlier one first, with targetsOf reading the open set it is given. */
   function twoApproveAlls(): void {
     vi.mocked(approveAllsOf).mockReturnValue([{ at: OLDER }, { at: AT }]);
     vi.mocked(targetsOf).mockImplementation((listed, open) => ({

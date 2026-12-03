@@ -9,7 +9,6 @@ const CLOSED_AT = "2026-11-15T11:30:00.000Z";
 const NOW = new Date("2026-11-15T11:30:00.000Z");
 const CREATED_AT = "2026-11-15T11:00:00.000Z";
 
-/** An hc record that names terminal t1 and was not closed. A spec overrides only what it reads. */
 function hcRecord(over: Partial<SessionRecord> = {}): SessionRecord {
   return {
     version: 1,
@@ -25,7 +24,6 @@ function hcRecord(over: Partial<SessionRecord> = {}): SessionRecord {
   };
 }
 
-/** An hc record that names no terminal id, as a record written before its start was recorded would. */
 function hcRecordWithoutTerminal(
   starting?: boolean,
   over: Partial<SessionRecord> = {},
@@ -38,12 +36,10 @@ function hcRecordWithoutTerminal(
   return record;
 }
 
-/** A starting hc record with no terminal, created at `createdAt`. */
 function startingRecord(createdAt: string): SessionRecord {
   return hcRecordWithoutTerminal(true, { createdAt });
 }
 
-/** A record with no backend, which is herdr: the record names no terminal. */
 function herdrRecord(): SessionRecord {
   const record = hcRecord();
   delete record.backend;
@@ -51,7 +47,6 @@ function herdrRecord(): SessionRecord {
   return record;
 }
 
-/** A clock that reads `now` and never sleeps; the rule reads only its time. */
 function clockAt(now: Date): Clock {
   return { now: () => now, sleep: vi.fn() };
 }

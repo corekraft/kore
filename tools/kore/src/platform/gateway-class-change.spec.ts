@@ -26,7 +26,6 @@ const config = fakeComponent({
   timeout: "10m",
 });
 
-/** A cluster whose Gateway has `current` class (empty: absent) and whose leftovers are `leftover`. */
 function cluster(current: string, leftover = "") {
   return fakeRunner((_command, args) =>
     args.includes("jsonpath={.spec.gatewayClassName}") ? current : leftover,

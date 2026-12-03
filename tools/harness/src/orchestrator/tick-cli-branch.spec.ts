@@ -177,7 +177,6 @@ describe("TickCli branch notice reads and sends", () => {
     await cli.sendToWriter(WRITER, "Branch update notice");
 
     const everything = calls.map((c) => c.args.join(" ")).join("\n");
-    // `gh pr merge` and `pulls/.../merge` are merges; `update-branch` and `pulls` update a branch.
     expect(everything).not.toMatch(
       / merge(\s|$)|\/merge|update-branch|pulls|rebase|\bpush\b/,
     );

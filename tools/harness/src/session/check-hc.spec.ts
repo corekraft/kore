@@ -31,14 +31,8 @@ const MAIN = "/main";
 let deps: FakeDeps;
 const all = vi.fn<SessionRegistry["all"]>();
 const registry: Pick<SessionRegistry, "all"> = { all };
-/** The report directories that exist, and the files in each. */
 let reports: Record<string, string[]>;
 
-/**
- * t1 is the main session: a top-level agent, which is not a spawn. t2 is a writer session.
- * t3 is a plain shell under t1. t4 is an agent under t1 that finished. t5 is an agent under t2 with
- * a role label and no kore-session label: the unmanaged one. t6 is an unmanaged agent with no role label.
- */
 async function world(): Promise<FakeTerminals> {
   const terminals = new FakeTerminals();
   await terminals.run({ argv: ["claude"], cwd: "/main" });

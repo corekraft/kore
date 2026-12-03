@@ -1,4 +1,3 @@
-// ADR: 0114
 import { expect, test, vi } from "vitest";
 import { awaitValue, type Clock } from "./alert-delivery-poll.live.js";
 

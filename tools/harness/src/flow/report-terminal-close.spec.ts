@@ -17,7 +17,6 @@ import {
   writer,
 } from "./report-support.js";
 
-// A pane's pane.finished closes its life when the terminal watch wrote it (#2785); a herdr one does not.
 vi.mock("./github-waits.js");
 vi.mock("./idea-metrics.js");
 vi.mock("./select.js");

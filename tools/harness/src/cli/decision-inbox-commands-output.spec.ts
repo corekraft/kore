@@ -10,10 +10,6 @@ import {
 } from "./decision-inbox-commands-support.js";
 import { DIGEST, SINCE, context } from "./decision-two-way-digest-support.js";
 
-// The command is the unit, as in decision-inbox-commands.spec.ts: the run, the ledger, the gh reads and the digest's
-// reads are mocked, so each test asserts what the command prints, and what it refuses with, for the run's outcome.
-// The flag module stays real for its error class.
-
 vi.mock("../decision/index.js", () => ({
   decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),

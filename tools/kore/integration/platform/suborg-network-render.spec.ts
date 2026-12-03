@@ -12,7 +12,6 @@ import {
   suborgOn,
 } from "./suborg-render-support.js";
 
-/** The object of a kind with the given name in a render, or undefined. */
 function named(
   rendered: string,
   kind: string,
@@ -25,19 +24,16 @@ function named(
   );
 }
 
-/** The namespaces a policy's selectors name, in document order. */
 function namespacesNamed(document: string): string[] {
   return [...document.matchAll(/kubernetes\.io\/metadata\.name: (\S+)$/gm)].map(
     (match) => match[1]!,
   );
 }
 
-/** The port numbers a policy names, in document order. */
 function portsNamed(document: string): string[] {
   return [...document.matchAll(/port: (\d+)$/gm)].map((match) => match[1]!);
 }
 
-/** The Organization composition's network-policy step, rendered for a suborg. */
 async function suborgNetworkPolicies(
   resource: Record<string, unknown> = suborg,
   extra: string[] = [],
@@ -210,7 +206,6 @@ test("with suborg-tenancy absent the Service composition has no grant step", () 
   assert.doesNotMatch(service, /compose-grant-policies/);
 });
 
-/** The Service composition's grant step, rendered for a service and its grants. */
 async function grantPolicies(
   name: string,
   organization: string,

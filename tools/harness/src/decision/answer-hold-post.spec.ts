@@ -4,9 +4,6 @@ import type { AnswerLabels } from "./answer-hold.js";
 import { applyLabels } from "./answer-hold-apply.js";
 import { ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL } from "./answer-labels.js";
 
-// applyLabels posts a hold's comment, then labels the decision. Its collaborators are the runner and the
-// constants, so no module is mocked; editLabels is the apply module's own function and runs for real.
-
 const DECISION = 2300;
 const REPO = "corekraft/kore";
 const CWD = "/work/issue-2300";

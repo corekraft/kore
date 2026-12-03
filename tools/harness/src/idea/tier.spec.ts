@@ -1,4 +1,3 @@
-// A model-tier idea (#218): the frontmatter that says an agent's model or effort changes, and the second metric it is guarded by.
 import { describe, expect, it } from "vitest";
 import {
   TIER_COST_METRIC,

@@ -18,7 +18,6 @@ export const INDEX = [
   "",
 ].join("\n");
 
-/** A fake repository at ROOT; `files` are keyed by repository-relative path. */
 export function harness(
   files: Record<string, string> = { "docs/index.md": INDEX },
 ) {
@@ -59,7 +58,6 @@ export function harness(
   };
 }
 
-/** `idea new` arguments for an idea of the given title. */
 export const newArgs = (title: string) => [
   "idea",
   "new",
@@ -83,7 +81,6 @@ export async function seeded() {
   return h;
 }
 
-/** A hand-written idea file for tests that need one; override or drop frontmatter lines. */
 export function ideaText(
   changes: Record<string, string | null> = {},
   title = "Done",

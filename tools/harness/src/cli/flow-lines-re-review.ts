@@ -7,7 +7,6 @@ function line(kind: string, { reviews, withFindings, rate }: ReReviewRate) {
     : `${title}: ${withFindings} of ${reviews} re-reviews found violations, ${Math.round(rate * 100)}%`;
 }
 
-/** The re-review finding rate, delta then full, so the two kinds of review read apart (#3018). */
 export function reReviewLines({
   delta,
   full,

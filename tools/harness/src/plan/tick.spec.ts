@@ -15,7 +15,6 @@ import {
 import { readPlans } from "./store.js";
 import { fakeDeps, ROOT } from "./plan-support.js";
 
-// localDate keeps the real CommandError; every other collaborator is a typed automock.
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof Runtime>()),
   localDate: vi.fn(),

@@ -8,8 +8,6 @@ import {
 import { fromOverturns } from "./github-overturns.js";
 import type { EventInput } from "./schema.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
-// The poll's same-domain helpers with behaviour are mocked (ADR 0098); the sender reader is another domain's.
 vi.mock("./github-gh.js", () => ({
   asRecord: (value: unknown) =>
     typeof value === "object" && value !== null ? value : {},
@@ -35,7 +33,6 @@ const REPO = "corekraft/kore";
 const ISSUE = 2265;
 const DEFAULTED_AT = "2026-11-16T09:00:00Z";
 
-/** The issue's comments as GitHub lists them: one default comment, which closed the decision. */
 const COMMENTS: Raw[] = [
   {
     id: 1,
@@ -63,7 +60,6 @@ const OVERTURN: EventInput = {
   number: ISSUE,
 };
 
-/** The issue's comments for the comments path, its timeline events for the events path. */
 function listings(_runner: Runner, path: string): Promise<Raw[]> {
   return Promise.resolve(path.endsWith("/comments") ? COMMENTS : EVENTS);
 }

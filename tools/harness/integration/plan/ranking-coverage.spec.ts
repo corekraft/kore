@@ -1,6 +1,3 @@
-// The per-PR ranking check (#2613) over a charter tree read through the real loader: a charter PR that adds a capability serving one ranked product fails until the ranking file carries its entry, and the failure names the charter line and the entry to add. kb-check runs this check in full.yml static-checks, dispatched once per landing by harness queue merge, so the PR fails before it lands (integration tests run real domains together, ADR 0098).
-// Docs: infra/plans/18-product-lanes.md (Step 6), ADR 0190
-
 import { describe, expect, it } from "vitest";
 import { readDomainDocuments, type TreeDeps } from "../../src/kb/index.js";
 import {
@@ -25,7 +22,6 @@ const RANKING_TAIL = `    }
 }
 `;
 
-/** A capabilities file that declares one capability, serving the products given. */
 function charterWith(products: string): string {
   return `---
 status: active
@@ -50,7 +46,6 @@ capabilities:
 `;
 }
 
-/** A tree of the given documents, read as kb-check reads a tree: each path by name, null when absent. */
 function treeOf(docs: Record<string, string>): TreeDeps {
   return {
     files: () => Object.keys(docs),

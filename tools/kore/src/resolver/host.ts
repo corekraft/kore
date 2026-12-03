@@ -1,4 +1,3 @@
-// ADR: 0132
 import { Resolver } from "node:dns/promises";
 import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
@@ -6,7 +5,6 @@ import type { ResolverHost } from "./resolver.js";
 
 const probeTimeoutMs = 2000;
 
-/** The resolver file's text, or undefined when it does not exist. */
 export async function readResolverFile(
   path: string,
 ): Promise<string | undefined> {
@@ -20,7 +18,6 @@ export async function readResolverFile(
   }
 }
 
-/** Asks the platform DNS at one server, never the system resolver. */
 export async function probeDns(
   name: string,
   server: { address: string; port: number },
@@ -30,7 +27,6 @@ export async function probeDns(
   return await resolver.resolve4(name);
 }
 
-/** Asks on the terminal; anything but yes is no. The prompt goes to stderr, keeping stdout clean. */
 async function askOnTerminal(question: string): Promise<boolean> {
   const readline = createInterface({
     input: process.stdin,
@@ -43,14 +39,12 @@ async function askOnTerminal(question: string): Promise<boolean> {
   }
 }
 
-/** The confirmation a command may ask, or none when there is no terminal to ask on. */
 export function terminalConfirm(
   isTerminal: boolean,
 ): ((question: string) => Promise<boolean>) | undefined {
   return isTerminal ? askOnTerminal : undefined;
 }
 
-/** The host effects the resolver domain uses in a real run. */
 export function systemResolverHost(): ResolverHost {
   return { read: readResolverFile, probe: probeDns };
 }

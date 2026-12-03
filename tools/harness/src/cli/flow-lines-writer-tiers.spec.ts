@@ -5,7 +5,6 @@ import { writerTierLines } from "./flow-lines.js";
 type WriterCost = FlowReport["writerCost"];
 type Tier = Extract<WriterCost["current"], { status: "ok" }>["tiers"][string];
 
-/** A tier with no session, no change and nothing read, except the fields a test sets. */
 const tier = (over: Partial<Tier>): Tier => ({
   sessions: 0,
   weightedTokens: 0,

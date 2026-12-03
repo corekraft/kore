@@ -1,4 +1,3 @@
-// Which lines of a document a harness command check reads: all of a current document, the open steps of a plan, none of history.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkedLines } from "./command-scope.js";
 import { frontmatter, proseLines } from "./markdown.js";
@@ -11,7 +10,6 @@ vi.mock("./markdown.js", () => ({
 const PLAN = "infra/plans/17-a.md";
 const ADR = "docs/decisions/0001-a.md";
 
-/** A plan whose step 1 is still open, step 2 is closed, and a Next section names no step. */
 const plan = [
   { line: 1, text: "# Plan" },
   { line: 2, text: "## Steps" },

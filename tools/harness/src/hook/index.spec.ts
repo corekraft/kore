@@ -1,7 +1,3 @@
-// The hook registry: each hook the host runs as `harness hook <name>` is keyed here.
-// The hooks are mocked; only the keys under which the unit-run hooks are registered are real.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { describe, expect, it, vi } from "vitest";
 import type { Command, CommandHelp } from "../runtime/index.js";
 

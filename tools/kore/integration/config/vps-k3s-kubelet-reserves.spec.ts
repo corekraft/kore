@@ -4,9 +4,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { flagEntry, findRoot, loadRepository } from "../../src/config/index.js";
 
-// ADR: 0152
-// ADR: 0151
-
 async function readRoot(path: string): Promise<string> {
   const root = await findRoot();
   return readFile(join(root, path), "utf8");
@@ -16,14 +13,12 @@ async function readRole(path: string): Promise<string> {
   return readRoot(join("infra/hosts/vps/roles/k3s", path));
 }
 
-/** The text of one task, from its name line to the next task. */
 function taskBlock(tasks: string, name: string): string {
   const block = tasks.split(`- name: ${name}\n`)[1]?.split("\n- name:")[0];
   assert.ok(block, `task "${name}" exists`);
   return block;
 }
 
-/** The kubelet's own memory floor is the one number the role names: kubelet's default, not an overlay figure. */
 const KUBELET_DEFAULT_FLOOR_LINE =
   /^k3s_kubelet_default_memory_floor_mib: 100$/m;
 
@@ -43,7 +38,6 @@ test("the kubelet settings come from the vps overlay's cluster.kubelet and the k
     "tasks/main.yaml",
     "templates/config.yaml.j2",
   ]) {
-    // No overlay figure is typed into the role: a quantity such as 1Gi, 500m or 10% would be a second copy.
     const text = (await readRole(path)).replace(KUBELET_DEFAULT_FLOOR_LINE, "");
     assert.doesNotMatch(text, /\b\d+(\.\d+)?(m|Mi|Gi|Ti|Ki|%)\b/, path);
   }
@@ -85,7 +79,6 @@ test("with the flag off the config template renders exactly today's file: every 
       "",
     ].join("\n"),
   );
-  // The gate closes on its own line; the eviction loop carries an inner endif beside a comma.
   const block = rest.split("\n{% endif %}")[0] ?? "";
   assert.match(block, /^kubelet-arg:$/m);
   for (const line of [
@@ -130,7 +123,6 @@ test("with the flag on and a figure absent, the role stops before it writes the 
   assert.match(check, /loop: "\{\{ k3s_kubelet_figures \}\}"/);
   assert.match(check, /fail_msg:\s+"\{\{ item\.name \}\} is not set/);
   assert.match(check, /\(#1542\)/);
-  // The check runs before the config is written, so a refusal leaves the file as it was.
   assert.ok(
     tasks.indexOf(
       "- name: Refuse kubelet reserves the overlay does not declare\n",

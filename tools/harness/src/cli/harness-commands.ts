@@ -89,7 +89,6 @@ const waitHelp: CommandHelp = {
   seeAlso: ["pr checks", "session wait", "ledger list"],
 };
 
-/** The harness domain: its version, and the one background wait over pull requests, sessions and ideas (ADR 0123). */
 export const harnessCommands: Record<string, Command> = {
   version,
   wait: { ...harnessWait, help: waitHelp },

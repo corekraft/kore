@@ -5,7 +5,6 @@ type Json = Record<string, unknown>;
 
 export const PERIODS = ["hour", "day", "week", "month"];
 
-/** What to summarize: the candidate ruleset (by name, and id when GitHub has it) of one target. */
 export interface Subject {
   repo: string;
   target: string;
@@ -17,23 +16,18 @@ export interface Subject {
 export interface Insights {
   repo: string;
   target: string;
-  /** The candidate ruleset the firings were read from. */
   ruleset: string;
   timePeriod: string;
-  /** Rule suites GitHub evaluated in the period. */
   suites: number;
-  /** Suites where the target ruleset, in evaluate mode, would have blocked. */
   firings: number;
   byRule: Record<string, number>;
   actors: string[];
-  /** The period held more suites than one page; the counts are a floor. */
   truncated: boolean;
 }
 
 const isObject = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The rule types of the target ruleset that fired in evaluate; entries that do not fit are skipped. */
 function firedRules(detail: Json, ruleset: string, id: number | undefined) {
   const evaluations = Array.isArray(detail["rule_evaluations"])
     ? (detail["rule_evaluations"] as unknown[])
@@ -53,11 +47,6 @@ function firedRules(detail: Json, ruleset: string, id: number | undefined) {
   });
 }
 
-/**
- * Summarizes what the evaluate-mode candidate ruleset would have blocked, for
- * the activation request (ADR 0080). Only suites GitHub flags as failing in
- * evaluation are fetched in full, since the list omits which rule fired.
- */
 export async function summarize(
   github: GitHubRulesets,
   { repo, target, ruleset, targetId, timePeriod }: Subject,

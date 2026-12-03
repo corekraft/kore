@@ -1,6 +1,3 @@
-// A domain's CHARTER.md and CAPABILITIES.md front matter, and the context map's owns list (the platform charter), read into typed records. Each malformed field is a finding that names its file and its fix.
-// ADR: 0193
-
 import type { TreeDeps } from "./findings.js";
 import { readCapability, type Capability } from "./domain-capabilities.js";
 import {
@@ -19,14 +16,12 @@ export {
   type CapabilityStatus,
 } from "./domain-capabilities.js";
 
-/** A charter: the domain's `owns:` globs over tracked paths. The platform charter is the context map's owns list. */
 export interface Charter {
   file: string;
   domain: string;
   owns: string[];
 }
 
-/** Every domain document in the tree, with the problems found reading them. */
 export interface DomainDocuments {
   charters: Charter[];
   capabilities: Capability[];
@@ -35,7 +30,6 @@ export interface DomainDocuments {
 
 const CHARTER = /^docs\/domains\/([^/]+)\/CHARTER\.md$/;
 const CAPABILITY_LIST = /^docs\/domains\/([^/]+)\/CAPABILITIES\.md$/;
-/** The context map: its owns list is the platform charter, and it holds no capabilities. */
 const CONTEXT_MAP = "docs/domains/context-map.md";
 const PLATFORM = "platform";
 const FIX_OWNS =
@@ -46,7 +40,6 @@ const FIX_CAPABILITIES =
 const isMap = (value: Flow): value is ReadonlyMap<string, Flow> =>
   value instanceof Map;
 
-/** A charter's owns list: non-empty glob strings, and an empty list for a domain that owns nothing yet. */
 function charterOf(
   file: string,
   domain: string,
@@ -79,7 +72,6 @@ function charterOf(
   return { file, domain, owns: globs };
 }
 
-/** A domain's capability records from its capabilities list, each malformed one reported and left out. */
 function capabilitiesOf(
   file: string,
   domain: string,
@@ -116,7 +108,6 @@ function capabilitiesOf(
   return capabilities;
 }
 
-/** Adds a capability; an id another file already defines is a problem on this file, and both records stay for the overlap checks. */
 function admit(
   file: string,
   capability: Capability,
@@ -140,7 +131,6 @@ function admit(
   result.capabilities.push(capability);
 }
 
-/** Reads one domain document into the result: a charter, or a capability list. */
 function readDocument(
   file: string,
   text: string,
@@ -173,7 +163,6 @@ function readDocument(
   }
 }
 
-/** Every charter and capability list in the tree, read in path order so each finding is stable. */
 export function readDomainDocuments(deps: TreeDeps): DomainDocuments {
   const result: DomainDocuments = {
     charters: [],

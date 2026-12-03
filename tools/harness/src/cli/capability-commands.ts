@@ -1,6 +1,3 @@
-// The `capability status` command: reads each CAPABILITIES.md's evidence and writes, or checks, each status (ADR 0193, #2281). Read-only unless --write is given; --check exits 1 on any difference.
-// ADR: 0193
-
 import {
   capabilityStatus,
   evidenceSource,
@@ -19,7 +16,6 @@ import { openLedger } from "./ledger-commands.js";
 
 const RERUN = "run harness capability status --write to rewrite them";
 
-/** The mode the flags name: --write, --check, or read-only by default. */
 function modeOf(options: CommandContext["options"]): StatusMode {
   const write = options["write"] === true;
   const check = options["check"] === true;
@@ -34,7 +30,6 @@ function modeOf(options: CommandContext["options"]): StatusMode {
   return check ? "check" : "read-only";
 }
 
-/** The summary line that says what the run did or would do. */
 function summaryOf(report: StatusReport): string {
   const changed = report.capabilities.filter((row) => row.changed).length;
   const total = report.capabilities.length;
@@ -54,7 +49,6 @@ function summaryOf(report: StatusReport): string {
     : `capability status: ${changed} would change; ${RERUN}`;
 }
 
-/** The report as one JSON object: each capability, the files written, and the problems. */
 function jsonOf(report: StatusReport): string {
   return `${JSON.stringify({
     mode: report.mode,
@@ -72,7 +66,6 @@ function jsonOf(report: StatusReport): string {
   })}\n`;
 }
 
-/** The report as text: a line per capability, then the summary; problems are printed as file:line lines. */
 function textOf(report: StatusReport): string[] {
   const rows = report.capabilities.map((row) => {
     const status = row.changed

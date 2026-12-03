@@ -16,7 +16,6 @@ import {
 } from "./writer-cost-support.js";
 import { writerCost } from "./writer-cost.js";
 
-// Two haiku writers (one a respawn) and one sonnet writer, plus the main session.
 const PRICED_EVENTS = [
   launch(100, "a-writer", "w1:p1", HAIKU),
   writerUsage(1100, "a-writer", "w1:p1", 40),
@@ -25,7 +24,6 @@ const PRICED_EVENTS = [
   writerUsage(1200, "b-writer", "w1:p2", 10),
   launch(1450, "a2-writer", "w1:p3", HAIKU),
   writerUsage(1460, "a2-writer", "w1:p3", 30),
-  // The main session has no agent: it orchestrates, and is priced at the main-session model.
   event(1300, "token.usage", {
     session: "main-s",
     tokens: 25,
@@ -34,14 +32,11 @@ const PRICED_EVENTS = [
   ...mergedAt(1400, 1500, 1600, 1700, 1800),
 ];
 
-// None of the five merged changes links to a writer, so all five are unjoinable and no tier has one.
 const PRICED_CURRENT = {
   status: "ok",
   merged: 5,
   unjoinable: 5,
   relaunchLimit: RELAUNCH_LIMIT,
-  // The main session's 25 tokens have no token.split reading, so they are priced at the assumed model's
-  // input rate: 25 at 4 per million is 0.0001 dollars, and 0 per merged change at four decimals.
   orchestrate: {
     ...NO_ORCHESTRATE,
     weightedTokens: 1000,
@@ -106,7 +101,6 @@ describe("writer cost: the superseded perMergedChange is gone (#1011)", () => {
   });
 });
 
-// Follow-ups to writer panes count; a send outside the window, or to a pane no writer launched, does not.
 const FOLLOW_UP_EVENTS = [
   launch(1100, "a-writer", "w1:p1", HAIKU),
   launch(1150, "b-writer", "w1:p2", SONNET),
@@ -115,7 +109,6 @@ const FOLLOW_UP_EVENTS = [
   event(1270, "session.send", { pane: "w1:p2" }),
   event(1280, "session.send", { pane: "w1:p9" }),
   event(500, "session.send", { pane: "w1:p1" }),
-  // A writer whose latest stop says blocked is blocked; one that says done is not.
   event(1350, "session.result", { agent: "a-writer", result: "blocked" }),
   event(1360, "session.result", { agent: "b-writer", result: "done" }),
   ...mergedAt(1400, 1500, 1600, 1700, 1800),

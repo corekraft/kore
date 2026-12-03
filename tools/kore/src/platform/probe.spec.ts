@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { expect, test, vi } from "vitest";
 import type { Component, Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -15,7 +14,6 @@ const repository = {
   environment: { kubeContext: "k3d-kore-local" },
 } as unknown as Repository;
 
-/** A helm component with the fields these probes read. */
 function component(extra: Record<string, unknown> = {}): Component {
   return {
     name: "gateway",
@@ -24,7 +22,6 @@ function component(extra: Record<string, unknown> = {}): Component {
   } as unknown as Component;
 }
 
-/** A typed runner that answers every call with the given stdout. */
 function fakeRunner(stdout = "") {
   const run = vi.fn<Run>(async () => ({ stdout, stderr: "", code: 0 }));
   return { runner: { run } as Runner, run };

@@ -30,7 +30,6 @@ const DEEP = "/repo/tools/harness";
 const splitWords = (command: string) =>
   command.split(" && ").map((s) => s.split(" "));
 
-/** Fake resolve: joins onto the base and folds `..` and `.`, as a POSIX resolve does. */
 function fold(base: string, path: string): string {
   const parts = (path.startsWith("/") ? path : `${base}/${path}`).split("/");
   const out: string[] = [];
@@ -44,7 +43,6 @@ function fold(base: string, path: string): string {
   return `/${out.join("/")}`;
 }
 
-/** Fake relative: the rest of `to` past `from`, else `../outside`. */
 function relativeTo(from: string, to: string): string {
   if (to === from) {
     return "";

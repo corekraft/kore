@@ -24,33 +24,16 @@ import { postOnce } from "./verdict-once.js";
 import { postOrResume } from "./verdict-rerun.js";
 import { parseVerdictInput } from "./verdict-input.js";
 
-/**
- * The verdict and the reading on a decision (ADR 0191, #2254, #2259). A brief is filed by
- * post-brief.ts; both share modelOf, which reads the model the session was spawned with.
- */
-
-/** The command a verdict's sender line names. */
 export const VERDICT_COMMAND = "decision post verdict";
 
-/** Only a challenger tests a brief, so only a challenger session posts its verdict (ADR 0191). */
 const CHALLENGER = "challenger";
 
 export interface VerdictOptions {
-  /** The brief issue's number. */
   readonly issue: number;
-  /** Whether the challenger was outside the product (`--outside-product`). */
   readonly outsideProduct: boolean;
-  /**
-   * Whether decision-two-way-check is on. On, the post is resumable and names the brief digest it was given on;
-   * off, the verdict is posted and recorded as main posts it, with no read of the issue's comments and no resume.
-   */
   readonly twoWayCheck: boolean;
 }
 
-/**
- * The challenger's sender and writer, read from the spawn environment. Refused when the session cannot
- * be named, is not a challenger, or its model is missing or not a model name.
- */
 function challengerOf(env: VerdictPorts["env"]): {
   sender: Sender;
   writer: Writer;
@@ -79,15 +62,6 @@ function challengerOf(env: VerdictPorts["env"]): {
   };
 }
 
-/**
- * Posts one challenger's verdict on a brief: the verdict is parsed from stdin first, then the brief is
- * read for its writer marker. Refused with nothing posted or recorded when the verdict is not one, the
- * brief carries no writer marker, the verdict's model equals the brief's, the verdict comes from the
- * brief author's session, the sender is not a challenger, or the body carries guardrail approval syntax.
- * With decision-two-way-check on, when the comment is posted but its event is not recorded, the refusal gives its URL
- * and the command that resumes it; posting the same verdict again finds it on the issue and records only the missing
- * event, so nothing is posted twice. With it off, the post is main's: one comment, one record, and no resume.
- */
 export async function postVerdict(
   ports: VerdictPorts,
   text: string,
@@ -152,15 +126,11 @@ export async function postVerdict(
   });
 }
 
-/** The command a reading's sender line names (#2259). */
 export const READING_COMMAND = "decision post reading";
 
 export interface ReadingPorts {
-  /** The spawn environment the sender line and the model are read from. */
   readonly env: Readonly<Record<string, string | undefined>>;
-  /** Posts the reading as one comment on the decision's issue, and returns its URL. */
   readonly comment: (body: string) => Promise<string>;
-  /** The marker that names the writing session and its model, rendered as a brief's writer marker is. */
   readonly marker: (writer: Writer) => string;
 }
 
@@ -168,11 +138,6 @@ export interface PostedReading {
   readonly url: string;
 }
 
-/**
- * Posts one reading on a decision's issue: the reading is read from stdin, and its sender line and model marker
- * come from the spawn environment, never the text. Refused with nothing posted when the reading is empty, the body
- * carries guardrail approval syntax, or the session cannot be named or its model is missing or not a model name.
- */
 export async function postReading(
   ports: ReadingPorts,
   body: string,
@@ -193,10 +158,6 @@ export async function postReading(
   return { url };
 }
 
-/**
- * The reading's sender and writer, read from the spawn environment. Refused when the session cannot be named
- * or its model is missing or not a model name.
- */
 function readingWriterOf(env: ReadingPorts["env"]): {
   sender: Sender;
   writer: Writer;

@@ -88,12 +88,11 @@ test("the run settles on exit plus the grace period even when a grandchild keeps
     .run("tool", ["go"], { timeoutMs: 100 })
     .catch((error: unknown) => error);
   await vi.advanceTimersByTimeAsync(100);
-  child.exit(null, "SIGTERM"); // 'close' never fires: a grandchild holds stdout
+  child.exit(null, "SIGTERM");
   await vi.advanceTimersByTimeAsync(1000);
   const error = await outcome;
   assert.ok(error instanceof CommandTimeoutError);
   expect(error.escalatedToKill).toBe(false);
-  // The group is still swept at the end of the grace period.
   expect(groupSignals).toEqual(["SIGTERM", "SIGKILL"]);
 });
 
@@ -146,7 +145,6 @@ test("a hung process with a grandchild is killed with its whole group (real proc
     .run("bash", ["-c", `sleep ${marker} & wait`], { timeoutMs: 200 })
     .catch((caught: unknown) => caught);
   assert.ok(error instanceof CommandTimeoutError);
-  // A killed process can still show as a zombie for a moment: poll briefly.
   const gone = async () => {
     for (let attempt = 0; attempt < 30; attempt += 1) {
       if (spawnSync("pgrep", ["-f", `sleep ${marker}`]).status === 1) {

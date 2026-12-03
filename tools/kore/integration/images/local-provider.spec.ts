@@ -13,8 +13,6 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0083
-
 const notLocal =
   /provider managed is not a local provider; local images need environment\.provider k3d and environment\.k3d \(ADR 0076\)/;
 

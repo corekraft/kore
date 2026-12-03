@@ -5,7 +5,6 @@ import {
   type TerminalErrorKind,
 } from "./port.js";
 
-/** hc's error kinds that name a port kind. Any other kind is unavailable. */
 const KINDS = new Map<string, TerminalErrorKind>([
   ["not_found", "not-found"],
   ["finished", "not-live"],
@@ -21,7 +20,6 @@ interface StructuredError {
   hint?: string;
 }
 
-/** Maps a failed hc command to the port's error: hc's kind, message and hint when stderr has them. */
 function isStructured(value: unknown): value is StructuredError {
   return (
     typeof value === "object" &&
@@ -33,7 +31,6 @@ function isStructured(value: unknown): value is StructuredError {
   );
 }
 
-/** hc's {error: {kind, message, hint}} from stderr, or undefined when stderr has none. */
 function parseStructured(stderr: string): StructuredError | undefined {
   try {
     const parsed: unknown = JSON.parse(stderr);
@@ -47,11 +44,6 @@ function parseStructured(stderr: string): StructuredError | undefined {
   }
 }
 
-/**
- * The port's error for a wait hc ended with nothing finished: its timeout, a message's wake (every wait
- * of the caller wakes on a message, not only on the awaited finish, so the caller waits again), or any
- * other reason, which is unavailable.
- */
 export function unfinishedWait(
   reason: string,
   timeoutMs: number,
@@ -72,7 +64,6 @@ export function unfinishedWait(
   );
 }
 
-/** hc 0.1.21 prints its structured error on stdout; stderr is read too, for a build that prints it there. */
 export function hcFailure(verb: string, result: RunResult): TerminalError {
   const structured =
     parseStructured(result.stdout) ?? parseStructured(result.stderr);

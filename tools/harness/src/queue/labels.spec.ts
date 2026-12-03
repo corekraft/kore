@@ -10,8 +10,6 @@ import {
   SPEC_LABEL,
 } from "./labels.js";
 
-// These strings are the owner's label vocabulary and the banner idea sync writes;
-// the frontier rule matches them exactly, so a change here is a change to the queue.
 describe("the frontier's label and marker vocabulary", () => {
   it("names the labels the owner applies, exactly", () => {
     expect({

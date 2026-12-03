@@ -1,26 +1,18 @@
-// The CI outcome signals of one stretch of a signals poll's window: how GitHub's own workflow runs
-// concluded (first attempts of runs GitHub started), and which commits landed on main as reverts.
-// Only numbers, conclusions and times are kept: never a title, body or message.
 import type { Runner } from "../runtime/index.js";
 import { asRecord, count, json, pages, when, type Raw } from "./github-gh.js";
 import type { EventInput } from "./schema.js";
 
 const WORKFLOWS = [
-  // Only runs GitHub starts itself: a run an agent dispatches by hand is not counted.
   { file: "check.yml", kind: "ci.main", branch: "main", event: "push" },
   { file: "nightly.yml", kind: "ci.nightly", event: "schedule" },
 ] as const;
 
 type Workflow = (typeof WORKFLOWS)[number];
 
-/** The runs the runs API lists in one page: the most it returns. */
 const RUN_PAGE = 100;
-/** The most runs GitHub lists for one filtered listing: it returns no run past this, so a window that holds more is refused. */
 const LISTING_CAP = 1000;
-/** A workflow's runs are read this many pages deep, newest first, which reaches LISTING_CAP. */
 const MAX_RUN_PAGES = LISTING_CAP / RUN_PAGE;
 
-/** Success is a pass; every other conclusion (failure, timed out, cancelled, never started) counts against. */
 function outcomeOf(conclusion: unknown): "success" | "failure" | undefined {
   if (typeof conclusion !== "string" || conclusion === "") {
     return undefined;
@@ -30,13 +22,10 @@ function outcomeOf(conclusion: unknown): "success" | "failure" | undefined {
 
 export interface Stretch {
   have: Set<string>;
-  /** Where to start: --since, else a day before the latest recorded signal. */
   since?: string;
-  /** Where to stop, for one closed day of a catch-up; unset reads to now. */
   until?: string;
 }
 
-/** A run's first attempt: a re-run keeps its id, so the later conclusion hides a failure. */
 async function firstAttempt(
   runner: Runner,
   repo: string,
@@ -52,7 +41,6 @@ async function firstAttempt(
     : { conclusion: raw["conclusion"], at: raw["updated_at"] };
 }
 
-/** One page of a workflow's completed runs created since `since`, newest first: its runs, and the total the listing counts. */
 async function runsPage(
   runner: Runner,
   repo: string,
@@ -89,11 +77,6 @@ async function runsPage(
   };
 }
 
-/**
- * Every completed run of a workflow in the window, newest first, or the message of what failed.
- * A listing that reports more runs than its pages hold, or more than MAX_RUN_PAGES
- * reach, is refused: some runs would be missing.
- */
 async function workflowRuns(
   runner: Runner,
   repo: string,
@@ -203,12 +186,6 @@ async function fromReverts(
   return out;
 }
 
-/**
- * The run and revert events of one stretch of a signals poll's window, from `since`, up to `until`
- * when it is a closed day of a catch-up, else to now. A run's result is its first attempt, so a
- * failure re-run to success is still seen; a run the ledger holds is skipped. A run or commit
- * listing that cannot reach back to `since` fails the stretch instead of returning part of it.
- */
 export async function fromStretch(
   runner: Runner,
   repo: string,

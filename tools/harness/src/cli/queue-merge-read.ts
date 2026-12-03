@@ -1,6 +1,3 @@
-// The reads `queue merge` plans from: each open pull request's head, merge state, approval and
-// evidence at its head, and the computed priority of each issue it refers to. Reads GitHub, bd and
-// the ranking; writes nothing.
 import {
   itemsOf,
   type MergeQueueInput,
@@ -28,7 +25,6 @@ const EVIDENCE_CONTEXT = "kore/evidence";
 const REFERENCE = /Refs #(\d+)/;
 const PULL_FIELDS = "number,headRefOid,mergeStateStatus,body,reviews";
 
-/** Whether a value is a JSON object, by a type guard: an array or a scalar is not one. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -36,26 +32,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const recordOf = (value: unknown): Record<string, unknown> =>
   isRecord(value) ? value : {};
 
-/** The first issue a body refers to with `Refs #n`, or undefined when it names none. */
 function referencedIssue(body: unknown): number | undefined {
   const match = REFERENCE.exec(typeof body === "string" ? body : "");
   return match === null ? undefined : Number(match[1]);
 }
 
-/** Whether a review approves exactly this head: an APPROVED review of that commit, never an older one. */
 function approvesHead(review: unknown, head: string): boolean {
   const { state, commit } = recordOf(review);
   return state === "APPROVED" && recordOf(commit)["oid"] === head;
 }
 
-/** Where the reads run: the gh context, the repository every call names, and the checkout gh runs in. */
 interface ReadScope {
   readonly context: CommandContext;
   readonly repo: string;
   readonly root: string;
 }
 
-/** The commit status gh returned, parsed; a reply that is not JSON is named with the rerun. */
 function parsedStatus(text: string, head: string): unknown {
   try {
     const parsed: unknown = JSON.parse(text);
@@ -67,7 +59,6 @@ function parsedStatus(text: string, head: string): unknown {
   }
 }
 
-/** The head's evidence, when GitHub's latest kore/evidence status there succeeded; undefined otherwise. */
 async function evidenceAt(
   { context, repo, root }: ReadScope,
   head: string,
@@ -85,26 +76,18 @@ async function evidenceAt(
   return evidence?.["state"] === "success" ? head : undefined;
 }
 
-/** The logins the judge trusts for principles-review verdicts, read once and only when a read needs them. */
 type Reviewers = () => Promise<string[]>;
 
-/** The two full-run facts a pull request carries when the judge has not approved it yet. */
 interface FullFacts {
   readonly readyExceptCoverage: boolean;
   readonly fullRunInFlight: boolean;
 }
 
-/** An approved pull request needs no full-run facts: the planner never dispatches for one. */
 const NO_FULL_FACTS: FullFacts = {
   readyExceptCoverage: false,
   fullRunInFlight: false,
 };
 
-/**
- * Whether an unapproved pull request is ready except coverage, and whether a full run for its head is
- * in flight. The judge's own checks are read through its gather: CI, scan and principles review must
- * pass, the kore/evidence status must succeed at the head, and coverage must be the one check missing.
- */
 async function fullFactsOf(
   scope: ReadScope,
   reviewers: Reviewers,
@@ -147,7 +130,6 @@ async function fullFactsOf(
   };
 }
 
-/** A judge read's refusal, as the queue's own: the judge's message already names the next step. */
 async function judgeRead<T>(read: () => Promise<T>): Promise<T> {
   try {
     return await read();
@@ -159,11 +141,6 @@ async function judgeRead<T>(read: () => Promise<T>): Promise<T> {
   }
 }
 
-/**
- * One open pull request as the planner sees it. Evidence is read only for an approved pull request
- * that is current with main: the planner never lands any other, so no other needs a read. The full
- * facts are read only for one the judge has not approved yet: the planner dispatches for no other.
- */
 async function queuedOf(
   scope: ReadScope,
   reviewers: Reviewers,
@@ -188,7 +165,6 @@ async function queuedOf(
   };
 }
 
-/** The pull request number and head of a row gh returned, or undefined for a row that lacks either. */
 function pullOf(
   row: Record<string, unknown>,
 ): { number: number; head: string } | undefined {
@@ -199,10 +175,6 @@ function pullOf(
     : undefined;
 }
 
-/**
- * The planner's input: every open pull request, and each open issue's computed item for the order
- * the queue lands in. A ranking is read here, so the order is the same as lanes-ready's.
- */
 export async function readMergeQueue(
   context: CommandContext,
   root: string,
@@ -226,7 +198,6 @@ export async function readMergeQueue(
     "PR list",
   );
   const scope = { context, repo, root };
-  // The trusted reviewers are read once, and only if an unapproved pull request needs them.
   let trusted: Promise<string[]> | undefined;
   const reviewers: Reviewers = () => {
     trusted ??= reviewersOf(context, repo);

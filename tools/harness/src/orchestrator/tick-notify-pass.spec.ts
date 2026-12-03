@@ -19,7 +19,6 @@ const pane = (name: string, state: IdeaPane["state"]): IdeaPane => ({
   state,
 });
 
-/** An idea whose only writer pane finished and left no pull request, so the pass ends blocked. */
 function blockedPorts(): TickPorts {
   return {
     queue: vi

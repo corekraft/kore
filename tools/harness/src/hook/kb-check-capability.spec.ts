@@ -22,7 +22,6 @@ const deps = {
 
 const ok = (stdout = ""): RunResult => ({ code: 0, stdout, stderr: "" });
 
-/** The deps kbCheck handed to the knowledge run, read from the call it made. */
 const kbDepsOf = (): Required<KbDeps> => {
   const call = vi.mocked(run).mock.calls.at(0);
   if (call === undefined) {

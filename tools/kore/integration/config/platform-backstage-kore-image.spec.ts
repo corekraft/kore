@@ -11,15 +11,9 @@ import {
 } from "../../src/config/index.js";
 import { escapeRegExp, localPlatform } from "../local-platform-support.js";
 
-// ADR: 0111
-// The Kore-built image is the chart's Backstage (issue 1708); the chart's other
-// behaviour is in platform-backstage-chart.spec.ts.
-
 const platform = await localPlatform();
 const run = promisify(execFile);
 
-// The flag is off here, as in platform-backstage-chart.spec.ts: the shared
-// Gateway's route is covered there.
 async function localRepository(): Promise<Repository> {
   const base = await loadRepository("local");
   return {
@@ -62,8 +56,6 @@ const document = (rendered: string, kind: string): string =>
     .split(/^---$/m)
     .find((part) => new RegExp("^kind: " + kind + "$", "m").test(part)) ?? "";
 
-// The Kore-built image (issue 1708): the digest the v0.24.0 release recorded in
-// backstage-image.lock.json, signed by that tag's release workflow.
 const koreBackstageImage =
   "ghcr.io/corekraft/kore/backstage@sha256:a47f1b52eb19b2619305bf35c179885472a4b5fc50b4e9dd8c2fee5ececdd866";
 
@@ -72,7 +64,6 @@ const backstageContainer = (deployment: string): string =>
     .split(/^ {8}- name: /m)
     .find((part) => part.startsWith("backstage\n")) ?? "";
 
-// An env entry as the chart renders it: its name, then its literal value line.
 const envValue = (name: string, value: string): RegExp =>
   new RegExp(
     "- name: " + name + "\\n\\s+value: " + escapeRegExp(value) + "\\n",

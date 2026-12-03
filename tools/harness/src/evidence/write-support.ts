@@ -1,4 +1,3 @@
-// Fixtures for write.spec.ts alone: a runner fake that replies from the command and its arguments.
 import type { RunOptions, RunResult, Runner } from "../runtime/index.js";
 
 export interface FakeResponse {
@@ -6,7 +5,6 @@ export interface FakeResponse {
   result: Partial<RunResult>;
 }
 
-// The testing barrel's FakeRunner, kept beside write.spec.ts: that barrel loads every fixture in the package, over this spec's budget (#2381).
 export class FakeRunner implements Runner {
   readonly calls: {
     command: string;

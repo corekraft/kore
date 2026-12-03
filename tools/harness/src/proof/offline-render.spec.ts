@@ -7,7 +7,6 @@ const CHECKOUT = "/repo/.kore/rehearsal/flag-head-0123456789ab";
 const OUT = "/repo/.kore/rehearsal/flag-on-0123456789ab";
 const OK: RunResult = { stdout: "", stderr: "", code: 0 };
 
-/** A runner that returns the results in order; its mock is returned beside it, so a spec asserts on it directly. */
 function runnerReturning(...results: RunResult[]) {
   const run = vi.fn<Runner["run"]>();
   for (const result of results) {
@@ -17,7 +16,6 @@ function runnerReturning(...results: RunResult[]) {
   return { run, runner };
 }
 
-/** A file system over the given files; a listing that fails with the error given, when one is. */
 function filesOf(files: Record<string, string>, listing?: Error) {
   const readFile = vi.fn<FileSystem["readFile"]>((path) => {
     const text = files[path];
@@ -37,7 +35,6 @@ function filesOf(files: Record<string, string>, listing?: Error) {
   return { fs: { readdir, readFile }, readFile };
 }
 
-/** An error with a Node error code, as the file system raises it. */
 function withCode(code: string): Error {
   return Object.assign(new Error(`${code}: test`), { code });
 }

@@ -1,6 +1,5 @@
 export type Span = [number, number];
 
-/** The part of `span` outside every span in `holes`, summed in milliseconds. */
 export function uncovered(span: Span, holes: Span[]): number {
   const sorted = holes
     .map(([a, b]): Span => [Math.max(a, span[0]), Math.min(b, span[1])])

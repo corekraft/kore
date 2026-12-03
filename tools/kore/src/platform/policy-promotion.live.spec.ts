@@ -14,16 +14,6 @@ import { live, namespace, read, setup } from "./identity-live.js";
 import { platformUp } from "./index.js";
 import { workloadVerdict } from "./workload-probe.js";
 
-// ADR: 0072
-// Live and opt-in; run: npm run test:live:policy. Needs a converged
-// local profile with the `reference` application up (`kore local up`,
-// `kore app up reference`). It promotes kore-workload-identity through the
-// repository (the same functions `kore policy` uses), applies it with
-// `platform up`, proves a default-ServiceAccount workload is rejected, rolls
-// back, and proves it is admitted again. The constraint file is restored in a
-// `finally`, so the working tree ends as it began; the committed constraint
-// stays dryrun until the orchestrator decides to promote it.
-
 const name = "kore-workload-identity";
 const constraintFile =
   "infra/policies/gatekeeper/constraints/koreworkloadidentity.yaml";
@@ -44,7 +34,6 @@ async function until<T>(
   }
 }
 
-/** Records the constraint's own live audit as its promotion evidence. */
 async function recordLiveAudit(
   repository: Repository,
   runner: Runner,
@@ -133,8 +122,6 @@ test(
       } else {
         await writeFile(recordPath, originalRecord);
       }
-      // Converge the cluster back to the committed constraint if a failure
-      // left it enforcing.
       if ((await action()) !== "dryrun") {
         await platformUp(repository, runner);
       }

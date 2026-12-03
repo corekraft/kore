@@ -14,14 +14,6 @@ import {
   renderStep,
 } from "./platform.postgresql-chart-support.js";
 
-// ADR: 0171
-// With database-role-split on, the composed CloudNativePG Cluster declares a DDL role and a DML
-// role beside the existing app role. The DDL role is a member of the database owner, so it runs the
-// migration; the DML role carries no schema privilege and runs the workload. Each role's password
-// comes from a Secret that an External Secrets Password generator creates and refreshes at the
-// rotation period; CloudNativePG reloads the role's password from that Secret. Off, every rendered
-// object is byte-identical to the golden render of the chart before the flag existed.
-
 const roleSplit = ["--set", "databaseRoleSplit=true"];
 
 const fixture = async (name: string) =>
@@ -30,13 +22,11 @@ const fixture = async (name: string) =>
     "utf8",
   );
 
-/** Every document of one kind in a rendered stream, in order. */
 const all = (stdout: string, name: string): string[] =>
   documents(stdout).filter((doc) =>
     new RegExp(`^kind: ${name}$`, "m").test(doc),
   );
 
-/** The composed Cluster, rendered from the compose step exactly as the function runs it. */
 async function composedCluster(set: string[] = []): Promise<string> {
   const template = inlineTemplate(
     await chart(...set),
@@ -48,7 +38,6 @@ async function composedCluster(set: string[] = []): Promise<string> {
   return cluster;
 }
 
-/** The documents the role step composes, rendered from its own template. */
 async function composedRoles(set: string[] = []): Promise<string> {
   const template = inlineTemplate(
     await chart(...set),
@@ -57,17 +46,12 @@ async function composedRoles(set: string[] = []): Promise<string> {
   return renderStep(template, 17, undefined, undefined, "standard");
 }
 
-/**
- * The flag-on resources one claim composes, as one stream: the Cluster with its managed roles,
- * then each role's password generator and ExternalSecret (the credential Secrets), in render order.
- */
 async function composedRoleSplitResources(): Promise<string> {
   const cluster = await composedCluster(roleSplit);
   const roles = documents(await composedRoles(roleSplit));
   return [cluster, ...roles].map((doc) => `---\n${doc}`).join("");
 }
 
-/** The rendered rbac chart, with the same flag the composition is given. */
 async function rbac(set: string[] = []): Promise<string> {
   const { stdout } = await promisify(execFile)("helm", [
     "template",

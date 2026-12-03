@@ -1,4 +1,3 @@
-// The retro due decision as a unit: a pure function of recorded data.
 import { describe, expect, it } from "vitest";
 import { COUNT_THRESHOLD, decideRetro, type DueInput } from "./due.js";
 

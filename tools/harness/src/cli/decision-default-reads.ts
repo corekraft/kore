@@ -1,6 +1,3 @@
-// The reads `decision default` makes for one run (plan 18, #2264): the repository's name, the open shape:decision
-// issues that carry a readable brief with their comments and verdicts, and the open graph the unblock counter
-// walks. A decision whose brief cannot be read is listed as skipped, never defaulted. Read-only: it writes nothing.
 import {
   BRIEF_LABEL,
   type DecisionBrief,
@@ -20,16 +17,13 @@ import {
 } from "../plan/index.js";
 import type { CommandContext } from "../runtime/index.js";
 
-/** A value, or the message of the gh read that failed. */
 type Result<T> = { readonly value: T } | { readonly error: string };
 
-/** A decision the run does not default, with why: its brief is not readable. */
 export interface SkippedDecision {
   readonly issue: number;
   readonly reason: string;
 }
 
-/** The decisions the default reads: each readable one as a rule input, and each skipped one with its reason. */
 export interface DueRead {
   readonly due: DueDecision[];
   readonly skipped: SkippedDecision[];
@@ -44,20 +38,17 @@ const text = (value: unknown): string =>
 const entries = (value: unknown): Obj[] =>
   Array.isArray(value) ? value.map(obj) : [];
 
-/** One comment on a decision as the default reads it: its author's login, body and time. */
 interface Comment {
   readonly login: string;
   readonly body: string;
   readonly at: string;
 }
 
-/** A decision's view as the default reads it: when it was opened and every comment on it. */
 interface View {
   readonly createdAt: string;
   readonly comments: readonly Comment[];
 }
 
-/** The repository's owner/name, read from gh repo view. */
 export async function repoOf(context: CommandContext): Promise<Result<string>> {
   const view = await ghJson(context.deps.runner, "repo view", [
     "repo",
@@ -77,11 +68,6 @@ export async function repoOf(context: CommandContext): Promise<Result<string>> {
     : { value: name };
 }
 
-/**
- * The open shape:decision issues that carry a readable brief, in ascending order, each as the rule reads it.
- * A brief that cannot be read is skipped with the fields it lacks. The owner's login decides which comments
- * are the owner's; the open graph is read once and handed to each decision for its unblock counter.
- */
 export async function readDueDecisions(
   context: CommandContext,
   repo: string,
@@ -129,7 +115,6 @@ export async function readDueDecisions(
   return { value: { due, skipped } };
 }
 
-/** The open issues of the repository, with every issue they are blocked by, as the graph model reads them. */
 async function openGraph(
   context: CommandContext,
   repo: string,
@@ -146,7 +131,6 @@ async function openGraph(
   }
 }
 
-/** One decision's view: its creation time and each of its comments. */
 async function readView(
   context: CommandContext,
   repo: string,
@@ -176,7 +160,6 @@ async function readView(
   };
 }
 
-/** What one readable decision's rule input is built from. */
 interface DueInput {
   readonly decision: IssueInput;
   readonly parsed: { readonly brief: DecisionBrief };
@@ -186,7 +169,6 @@ interface DueInput {
   readonly graph: readonly IssueInput[];
 }
 
-/** The rule's input for one readable decision: the owner's comments, the verdicts on record, and the matcher's reading. */
 function dueOf({
   decision,
   parsed,

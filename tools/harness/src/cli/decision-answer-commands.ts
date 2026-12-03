@@ -1,10 +1,3 @@
-// `decision answer [--dry-run] [--json]` (plan 18, #2256): acts on the owner's latest classified reply on
-// every open shape:decision issue. approve and option <X> close the issue with a sender-lined comment naming
-// the outcome, the issues it unblocks and those now ready. A hold adds decision:one-way-wait and a question
-// adds decision:paused, and both leave the issue open. With decision-free-text-readback on, free text starts one researcher (#2259) when no reading
-// follows it, and the reading rules act; with it off the answer is main's. Any other reply is not handled yet, and on a paused decision also lifts the pause. A decision
-// whose answer is already on it closes with no new comment, so a rerun posts nothing twice, unless the owner
-// has replied since. --dry-run decides and prints what it would do, and writes nothing.
 import {
   applyAnswer,
   BRIEF_LABEL,
@@ -39,7 +32,6 @@ import {
 
 const FAILED = 1;
 
-/** Prints an expected failure as the command's message, plus a JSON object first under --json. */
 function fail({ json, deps }: CommandContext, message: string, code: number) {
   deps.stderr(
     `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,
@@ -47,7 +39,6 @@ function fail({ json, deps }: CommandContext, message: string, code: number) {
   return code;
 }
 
-/** The graph of every open issue: the unblock counter needs each dependent, so the reader reads them all. */
 async function openGraph(
   context: CommandContext,
   repo: string,
@@ -66,7 +57,6 @@ async function openGraph(
   }
 }
 
-/** The open shape:decision issues, in ascending order: the decisions a reply can answer. */
 function decisionsOf(graph: readonly IssueInput[]): IssueInput[] {
   return graph
     .filter(
@@ -75,7 +65,6 @@ function decisionsOf(graph: readonly IssueInput[]): IssueInput[] {
     .sort((a, b) => a.number - b.number);
 }
 
-/** Labels a hold or a question through applyAnswer, or reports the labels and comment it would write under --dry-run. */
 async function labelled(
   context: CommandContext,
   repo: string,
@@ -116,7 +105,6 @@ async function labelled(
   };
 }
 
-/** Closes one decision through applyAnswer, or reports what it would do under --dry-run. */
 async function act(
   context: CommandContext,
   repo: string,
@@ -139,11 +127,9 @@ async function act(
     const cwd = await context.deps.root();
     return spawnedOf(context.deps, { repo, cwd }, dryRun, action);
   }
-  // A reject closes as not planned and reports the direct dependents it sent to triage; an approve or option closes as completed.
   const closedAs: ClosedAs =
     action.outcome === "reject" ? "not planned" : "completed";
   const triaged = action.outcome === "reject" ? action.direct : [];
-  // The labels the close changes: decision:paused when it lifts a pause, and a reject's triage labels when it sent any.
   const closed = {
     issue,
     closedAs,
@@ -175,7 +161,6 @@ async function act(
   };
 }
 
-/** The two flags the answer reads from the local overlay: decision-two-way-check, and decision-free-text-readback (#2259). */
 async function answerFlagsOf(context: CommandContext): Promise<AnswerFlags> {
   const root = await context.deps.root();
   return {
@@ -184,7 +169,6 @@ async function answerFlagsOf(context: CommandContext): Promise<AnswerFlags> {
   };
 }
 
-/** The answers the open decisions yield, in ascending order: a decision with nothing to act on is counted as skipped. */
 async function answerAll(
   context: CommandContext,
   repo: string,
@@ -218,7 +202,6 @@ async function answerAll(
   return { value: { reports, skipped } };
 }
 
-/** Prints the answers: one JSON object under --json, else one line each, with a refusal on stderr. */
 function printAnswers(
   context: CommandContext,
   dryRun: boolean,
@@ -285,7 +268,6 @@ const answer: Command = {
   },
 };
 
-/** The answer command, merged into the owner-facing decision group. */
 export const decisionAnswerCommands: Record<string, Command> = {
   answer,
 };

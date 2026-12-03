@@ -1,8 +1,3 @@
-// `plan resume write|read --issue <n>` as its own unit: it checks the operand and the issue, hands the write or the read to the
-// plan's resume functions through the gh ports, and prints what they found. The issue resolver, the gh ports and the plan's
-// resume functions are faked (ADR 0098), so this spec asserts the command's own checks and output only; the gh calls are in
-// plan-resume-gh.spec.ts.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IdeaError, numberedIssue } from "../idea/index.js";
 import {
@@ -37,7 +32,6 @@ const MAIN = "1".repeat(40);
 const MOVED = "2".repeat(40);
 const URL_POSTED =
   "https://github.com/corekraft/kore/issues/2231#issuecomment-5";
-/** The gh ports the command hands to the plan; the plan's functions are mocked, so each port is a stub that is never called. */
 const PORTS: ResumePorts = {
   env: {},
   comments: vi.fn(),
@@ -46,7 +40,6 @@ const PORTS: ResumePorts = {
   update: vi.fn(),
 };
 
-/** A command run with the given operand and flags, its stdin, and its output captured. */
 function runWith(
   operand: string | undefined,
   options: Record<string, string | boolean> = { issue: "2231" },
@@ -81,7 +74,6 @@ function runWith(
 beforeEach(() => {
   vi.mocked(numberedIssue).mockResolvedValue({ number: "2231", repo: REPO });
   vi.mocked(resumePortsOf).mockReturnValue(PORTS);
-  // The spawn check passes unless a test says the environment is missing.
   vi.mocked(spawnEnvError).mockReturnValue(undefined);
 });
 

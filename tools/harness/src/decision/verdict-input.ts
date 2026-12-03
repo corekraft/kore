@@ -1,22 +1,14 @@
 import type { DoorTests } from "./markers.js";
 
-/**
- * The stdin of `decision post verdict` (ADR 0191, #2252): a challenger's verdict as sections under
- * the headings below. Pure: it reads text and returns the verdict's fields, or the reason it refuses.
- * The outside-product flag is a command flag, not a section, so it is not read here.
- */
-
 export type VerdictDoor = "two-way" | "one-way";
 
 export interface VerdictInput {
   readonly door: VerdictDoor;
-  /** The four tests, each passing; present only for a two-way route. */
   readonly tests?: DoorTests;
   readonly counterArgument: string;
   readonly escalates: boolean;
 }
 
-/** The headings a verdict's stdin carries, as the challenger writes them. */
 export const VERDICT_HEADINGS = {
   route: "Route",
   tests: "Two-way-door tests",
@@ -28,7 +20,6 @@ const HEADINGS: readonly string[] = Object.values(VERDICT_HEADINGS);
 const CHECKBOX = /^\s*[-*] \[([ xX])\] /;
 const NO_RESPONSE = "_No response_";
 
-/** The lines under each known heading, in the body's order; a heading may appear more than once. */
 function sectionsOf(text: string): Map<string, string[][]> {
   const sections = new Map<string, string[][]>();
   let current: string[] | undefined;
@@ -46,7 +37,6 @@ function sectionsOf(text: string): Map<string, string[][]> {
 
 type Answer = { readonly text: string } | { readonly error: string };
 
-/** The trimmed text under one heading, or the reason there is none. */
 function answerOf(sections: Map<string, string[][]>, heading: string): Answer {
   const found = sections.get(heading) ?? [];
   if (found.length === 0) {
@@ -62,7 +52,6 @@ function answerOf(sections: Map<string, string[][]>, heading: string): Answer {
   return { text: (found[0] ?? []).join("\n").trim() };
 }
 
-/** The four checkbox marks of the tests section, each true when ticked; a reason when not four. */
 function testsOf(text: string): { marks: boolean[] } | { error: string } {
   const marks = text
     .split("\n")
@@ -77,7 +66,6 @@ function testsOf(text: string): { marks: boolean[] } | { error: string } {
   return { marks };
 }
 
-/** The two-way route's tests: all four ticked, or a refusal that says the route is one-way. */
 function passingTests(text: string): { tests: DoorTests } | { error: string } {
   const read = testsOf(text);
   if ("error" in read) {
@@ -101,7 +89,6 @@ function passingTests(text: string): { tests: DoorTests } | { error: string } {
   };
 }
 
-/** The route's door and, for a two-way route, its tests; a refusal when the pair does not agree. */
 function doorOf(
   sections: Map<string, string[][]>,
 ): { door: VerdictDoor; tests?: DoorTests } | { error: string } {
@@ -135,7 +122,6 @@ function doorOf(
     : { door: "two-way", tests: passing.tests };
 }
 
-/** The counter-argument, or the reason it is missing. */
 function counterOf(
   sections: Map<string, string[][]>,
 ): { counterArgument: string } | { error: string } {
@@ -158,7 +144,6 @@ function counterOf(
   return { counterArgument: answer.text };
 }
 
-/** Escalation as yes or no, or the reason it is neither. */
 function escalatesOf(
   sections: Map<string, string[][]>,
 ): { escalates: boolean } | { error: string } {
@@ -175,12 +160,6 @@ function escalatesOf(
   return { escalates: word === "yes" };
 }
 
-/**
- * The verdict a challenger wrote on stdin, checked section by section. Refused with the section it
- * names when a heading is missing or repeated, the route is neither door, a two-way route's tests are
- * not all ticked or not four, a one-way route carries tests, or the counter-argument or escalation
- * is not an answer.
- */
 export function parseVerdictInput(
   text: string,
 ): { input: VerdictInput } | { error: string } {

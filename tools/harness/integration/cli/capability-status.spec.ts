@@ -1,6 +1,3 @@
-// The capability status through the command table, with a fake runner for git and gh, a fake tree and fake ledger activations: the statuses it writes follow the evidence, local evidence never yields proven or live, and a second run writes nothing (ADR 0193, ADR 0188, #2281). Only the ledger opener and the idea-record proof lookup are mocked.
-// ADR: 0193
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findProof } from "../../src/flag/index.js";
 import type { CliDeps, Runner, RunResult } from "../../src/runtime/index.js";
@@ -21,7 +18,6 @@ vi.mock("../../src/cli/ledger-commands.js", async (importOriginal) => ({
 
 const CAPABILITIES = "docs/domains/knowledge/CAPABILITIES.md";
 
-/** The document: kb-check is decided by ADR 193 and built by its flag; kb-links has no flag and is decided by a closed decision. */
 const DOCUMENT = [
   "---",
   "status: active",
@@ -37,7 +33,6 @@ const DOCUMENT = [
   "",
 ].join("\n");
 
-/** The repository as git lists it: a decided ADR, the flag manifest, and one domain's capabilities. */
 const FILES: Record<string, string> = {
   "docs/decisions/0193-each-domain.md":
     "---\nstatus: accepted\nsummary: x\n---\n\n# ADR 0193\n",
@@ -48,7 +43,6 @@ const FILES: Record<string, string> = {
   [CAPABILITIES]: DOCUMENT,
 };
 
-/** The forge: a closed decision, and implementations closed by merged pull requests. */
 const ISSUES: Record<number, unknown> = {
   2270: {
     state: "CLOSED",
@@ -78,7 +72,6 @@ const reply = (value: unknown) =>
       : { code: 0, stdout: JSON.stringify(value), stderr: "" },
   );
 
-/** A runner that lists the given tree for git and answers gh from the forge table. */
 function runnerOf(listed: Record<string, string> = FILES): Runner {
   return {
     run: vi.fn(
@@ -100,7 +93,6 @@ function runnerOf(listed: Record<string, string> = FILES): Runner {
   };
 }
 
-/** The repository on an in-memory file system under /repo: each write is recorded and kept in the tree it was seeded from, and a folder lists each child once, as the real one does. */
 class RepositoryFs extends MemoryFileSystem {
   readonly writes: Array<{ path: string; text: string }> = [];
   readonly tree: Record<string, string>;
@@ -124,7 +116,6 @@ class RepositoryFs extends MemoryFileSystem {
   }
 }
 
-/** The deps the dispatcher needs, with a fake file system that records each write into the files it reads. */
 function depsOf(files: Record<string, string>, runner: Runner) {
   const out: string[] = [];
   const err: string[] = [];
@@ -152,7 +143,6 @@ function depsOf(files: Record<string, string>, runner: Runner) {
   };
 }
 
-/** The ledger holding the given flag.activated labels, such as kb.health@vps. */
 function ledgerWith(labels: string[]) {
   vi.mocked(openLedger).mockResolvedValue({
     ledger: {

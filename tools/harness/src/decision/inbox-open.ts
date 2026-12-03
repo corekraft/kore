@@ -1,6 +1,3 @@
-// The open owner decisions the inbox lists (plan 18, #2262; #2232): each open shape:decision issue, read with its title
-// and comments, counted for what it unblocks, and held back by the inbox re-check when its Resume state is stale
-// against main. Every gh call here is a read.
 import type { IssueInput, ResumeComment } from "../plan/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -9,22 +6,18 @@ import { briefRecheck, type HeldBrief } from "./inbox-recheck.js";
 import type { OpenDecision } from "./inbox-route.js";
 import { BRIEF_LABEL } from "./post-brief.js";
 
-/** A read that succeeded, or the message that says what to fix. */
 export type Read<T> = T | string;
 
-/** The repository a gh read names and the directory it runs in. */
 export interface ReadWhere {
   readonly repo: string;
   readonly cwd: string;
 }
 
-/** The open decisions the inbox lists, and the briefs the re-check held back from them. */
 export interface OpenBoard {
   readonly open: OpenDecision[];
   readonly held: HeldBrief[];
 }
 
-/** A comment as gh reads it: its author, body and time, with the id its URL names (0 when gh gives no URL). */
 export type Commented = IssueComment & ResumeComment;
 
 type Obj = Record<string, unknown>;
@@ -33,13 +26,11 @@ const isObj = (value: unknown): value is Obj =>
 const text = (value: unknown): string =>
   typeof value === "string" ? value : "";
 
-/** The comment id a comment URL ends with, or 0 when there is none; the id only names a comment in a message. */
 function idOf(url: unknown): number {
   const id = /issuecomment-(\d+)$/.exec(text(url))?.[1];
   return id === undefined ? 0 : Number(id);
 }
 
-/** One comment as the gh JSON gives it; a field it lacks reads as empty. */
 function commentOf(raw: unknown): Commented {
   const fields = isObj(raw) ? raw : {};
   const author = isObj(fields["author"]) ? fields["author"] : {};
@@ -51,16 +42,11 @@ function commentOf(raw: unknown): Commented {
   };
 }
 
-/**
- * The link to a comment on an issue, by the id its URL names; the issue's own link when the comment has no id
- * (gh gave it no URL, so the id is 0).
- */
 function linkOf(repo: string, issue: number, id: number): string {
   const issueUrl = `https://github.com/${repo}/issues/${issue}`;
   return id === 0 ? issueUrl : `${issueUrl}#issuecomment-${id}`;
 }
 
-/** An issue's title and comments as `gh issue view --json title,comments` prints them, or undefined when unreadable. */
 function issueOf(
   stdout: string,
 ): { title: string; comments: Commented[] } | undefined {
@@ -79,7 +65,6 @@ function issueOf(
   };
 }
 
-/** One issue's title and comments, read with gh, or the message that says what to fix. */
 export async function readIssue(
   runner: Runner,
   where: ReadWhere,
@@ -108,11 +93,6 @@ export async function readIssue(
   );
 }
 
-/**
- * The open shape:decision issues, in issue order, each with its title, comments and unblock count. With main given
- * (the inbox re-check is on), a brief whose Resume state is stale is held back instead of listed; a brief whose
- * Resume state cannot be read refuses the whole read.
- */
 export async function openDecisions(
   runner: Runner,
   where: ReadWhere,

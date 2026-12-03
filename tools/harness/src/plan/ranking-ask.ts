@@ -1,35 +1,20 @@
-// `plan ranking-ask`: posts the product ranking to the owner as one decision item on the owner-items
-// issue (#1923), in the shape of that issue's existing items. decide's inbox item format is not in
-// main yet (#2262), so the item follows #1923's bullets. The owner answers the ranking: the item lists
-// each product's value and time-criticality, pre-fills the capabilities from their product, and asks
-// for an untagged `approve`. It never defaults on silence. A rerun updates the item it posted, never a
-// second one. Docs: infra/plans/18-product-lanes.md (Step 6), ADR 0191.
-
 import { signedBody } from "../sender/index.js";
 import type { Ranking } from "./ranking.js";
 
-/** The hidden marker that finds the item on a rerun; the sender line stays first. */
 export const RANKING_ITEM_MARKER = "<!-- ranking-ask:item -->";
 
-/** The command word the sender line names, as every harness post names its command. */
 export const RANKING_ASK_COMMAND = "plan ranking-ask";
 
-/** A refusal that names what is wrong and how to fix it; nothing is posted or changed when one is thrown. */
 export class RankingAskError extends Error {}
 
 export interface RankingAskPorts {
-  /** The spawn environment the sender line is read from. */
   readonly env: Readonly<Record<string, string | undefined>>;
-  /** The ids of the comments on the owner-items issue that carry the marker, oldest first. */
   readonly existing: () => Promise<readonly number[]>;
-  /** Posts a new comment and returns its URL. */
   readonly post: (body: string) => Promise<string>;
-  /** Replaces the body of one comment and returns its URL. */
   readonly update: (id: number, body: string) => Promise<string>;
 }
 
 export interface Asked {
-  /** Whether the item was posted new or an existing one was updated. */
   readonly action: "posted" | "updated";
   readonly url: string;
 }
@@ -42,7 +27,6 @@ function rankLine(
   return `- ${name}: value ${value}, ${timeCriticality}`;
 }
 
-/** The item's text, without its sender line, which the post adds first. */
 export function rankingItem(ranking: Ranking): string {
   const products = [...ranking.products].map(([name, rank]) =>
     rankLine(name, rank.value, rank.timeCriticality),
@@ -81,11 +65,6 @@ export function rankingItem(ranking: Ranking): string {
   return lines.join("\n");
 }
 
-/**
- * Posts the ranking item, or updates the one it posted before. Refused with nothing posted or changed
- * when the ranking has no product, when the sender line cannot name its session, or when more than one
- * item already exists, since a rerun cannot tell which one the owner reads.
- */
 export async function askRanking(
   ports: RankingAskPorts,
   ranking: Ranking,

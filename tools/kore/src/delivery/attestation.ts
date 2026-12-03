@@ -1,6 +1,3 @@
-// ADR: 0169
-// The predicate shapes are documented in the eval command's usage text (cli/usage.ts).
-
 export const PREDICATE_TYPES = {
   evalResult: "urn:kore:eval-result:v1",
   flagsManifest: "urn:kore:flags-manifest:v1",
@@ -20,12 +17,10 @@ export interface Statement {
 export interface StatementInput {
   predicateType: string;
   version: string;
-  /** The image digest, as sha256:<64 hex>; the statement carries the hex alone. */
   digest: string;
   predicate: unknown;
 }
 
-/** An in-toto v1 statement whose subject is the candidate's image digest. */
 export function statement(input: StatementInput): Statement {
   return {
     _type: STATEMENT_TYPE,

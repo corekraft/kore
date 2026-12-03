@@ -30,7 +30,6 @@ tests:
           object: objects/mesh-platform.yaml,
           assertions: [{ violations: 0 }]
         }
-      # agentgateway-system is enrolled in the ambient mesh like any platform namespace, so an unenrolled one is a violation. Plan 13, ADR 0081.
       - {
           name: flags-unenrolled-agentgateway-system,
           object: objects/mesh-agentgateway-system.yaml,
@@ -41,7 +40,6 @@ tests:
           object: objects/mesh-agentgateway-system-enrolled.yaml,
           assertions: [{ violations: 0 }]
         }
-      # Only the kore-gateway data-plane pod joins the mesh (agentgateway-mesh-enrollment, ADR 0081); kore-system itself stays unlabelled and exempt, so the namespace rule must not ask for more.
       - {
           name: accepts-enrolled-gateway-pod-in-unenrolled-kore-system,
           object: objects/mesh-kore-gateway-pod-enrolled.yaml,

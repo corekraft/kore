@@ -6,9 +6,6 @@ import type { Command } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { postCommands } from "./decision-post-commands.js";
 
-// `decision post reading` is the unit with postReading mocked: each test asserts what the command hands
-// postReading (its ports and the stdin text), what its comment port does with gh, the output, and the exit codes.
-
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   postReading: vi.fn(),
@@ -27,7 +24,6 @@ const ENV = {
 const TEXT = "the reading read from stdin";
 const URL = "https://github.com/corekraft/kore/issues/2259#issuecomment-7";
 
-/** A command context for the reading operand, with the flags and stdin the test gives and a runner that answers with the reply. */
 function context({
   stdin = TEXT,
   run = vi.fn(() =>

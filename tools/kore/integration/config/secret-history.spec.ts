@@ -6,11 +6,6 @@ import { delimiter, join } from "node:path";
 import { test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 
-/**
- * The caller's environment without the git variables (under a git hook GIT_DIR
- * names the real repository, which a fixture's git would read or rewrite, #368)
- * and without any pull request commit id, which each case sets itself.
- */
 function cleanGitEnv(): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [name, value] of Object.entries(process.env)) {
@@ -54,15 +49,9 @@ interface Fixture {
   unrelated: string;
 }
 
-/**
- * main moves on after the feature branch forks, and a stale branch holds a
- * commit no pull request adds. A pull request's scan must read the feature
- * branch's own commits, never the stale branch, and never stop at the base's tip.
- */
 async function fixture(): Promise<Fixture> {
   const dir = await mkdtemp(join(tmpdir(), "secret-history-"));
   const stubDir = await mkdtemp(join(tmpdir(), "trufflehog-stub-"));
-  // The stub stands in for trufflehog: it prints the arguments it was given.
   const stub = join(stubDir, "trufflehog");
   await writeFile(stub, "#!/usr/bin/env bash\nprintf '%s\\n' \"$@\"\n");
   await chmod(stub, 0o755);
@@ -84,7 +73,6 @@ async function fixture(): Promise<Fixture> {
   return { dir, stubDir, main, mergeBase, feature, stale, unrelated };
 }
 
-/** Runs the range script in the fixture, with the stub first on PATH. */
 async function scan(
   fx: Fixture,
   commitIds: Record<string, string>,

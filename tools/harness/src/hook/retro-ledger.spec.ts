@@ -1,6 +1,3 @@
-// The ledger as the retro scan reads it for bare sends: the role each session name
-// was launched as. The ledger and the main checkout are mocked.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Ledger, type LedgerEvent } from "../ledger/index.js";
 import { mainRoot, type CliDeps } from "../runtime/index.js";

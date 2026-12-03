@@ -9,7 +9,6 @@ vi.mock("./wait-command.js", () => ({
   harnessWait: { summary: "wait", run: vi.fn() },
 }));
 
-/** The version command, as the harness domain holds it. */
 function versionCommand(): Command {
   const version = harnessCommands["version"];
   if (version === undefined) {

@@ -20,9 +20,7 @@ import {
 import { verifyImage } from "./verify.js";
 
 export interface AppUpOptions {
-  /** Verify against this public key instead of the image's signer key. */
   publicKey?: string;
-  /** Bound for each HTTPRoute wait; defaults to five minutes. */
   routeTimeout?: string;
 }
 
@@ -33,7 +31,6 @@ export async function converge(
   image: LockedImage,
   options: AppUpOptions,
 ): Promise<void> {
-  // Applications are admitted only through an open gate for this generation.
   const generation = await assertAppAdmissible(repository, runner);
   await verifyImage(repository, runner, image, options.publicKey);
   const charts = await resolveCharts(repository, name);

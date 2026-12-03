@@ -22,9 +22,6 @@ import { flowLimitsOutcome } from "./queue-flow-limits.js";
 import { lanesReadyCommand } from "./queue-lanes-ready.js";
 import { repoName } from "./queue-gh.js";
 
-// The flow limits lanes-ready reports (#2228), split from the lane listing's spec for its line limit. The
-// readers, the ready rule, the limit read and the report functions are each another unit's (ADR 0098):
-// these specs check what the command hands each one and prints what each returns, and what exit each mode gives.
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   readGraphIssues: vi.fn(),
@@ -72,7 +69,6 @@ const LIMITS: FlowLimits = {
   proofCapacity: { proofsInWindow: 0, perWeek: null },
   provisional: true,
 };
-/** What the report functions return, set per test: the figures under, or a lane at its limit. */
 const UNDER_REPORT: FlowLimitReport = {
   rows: [],
   laneCount: 0,
@@ -103,7 +99,6 @@ function run(options: { json?: boolean } = {}) {
   };
 }
 
-/** The flow limits outcome the command is handed: a mode with the figures, or with the read's error. */
 const outcomeIs = (outcome: Awaited<ReturnType<typeof flowLimitsOutcome>>) =>
   vi.mocked(flowLimitsOutcome).mockResolvedValue(outcome);
 

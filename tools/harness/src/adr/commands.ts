@@ -38,7 +38,6 @@ function repoRoot(deps: Deps): Promise<string> {
   });
 }
 
-/** The --domain choice: its checked slug and whether its charter is on the main ref; none when the flag is absent. */
 async function domainChoice(
   deps: Deps,
   root: string,
@@ -51,7 +50,6 @@ async function domainChoice(
   return { slug, charterOnMain: await charterOnMain(deps.runner, root, slug) };
 }
 
-/** Runs a command body, turning an expected AdrError into exit code 1. */
 async function withAdrErrors(
   json: boolean,
   deps: Deps,

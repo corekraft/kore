@@ -1,4 +1,3 @@
-// ADR: 0077
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activationProof,
@@ -34,7 +33,6 @@ const OVERLAY = "infra/environments/local/environment.yaml";
 const NO_PROOF = { proof: undefined, refused: [] };
 const noOutcome = vi.mocked(noOutcomeMessage);
 
-/** A flag command's context: the flag as its operand, in the local environment. */
 const flagContext = (overrides: Partial<CommandContext> = {}) =>
   fakeContext({
     options: { environment: "local" },
@@ -42,7 +40,6 @@ const flagContext = (overrides: Partial<CommandContext> = {}) =>
     ...overrides,
   });
 
-/** An overlay that declares the flag, off or on, in the local environment. */
 function overlay(on: boolean) {
   return {
     environment: "local",

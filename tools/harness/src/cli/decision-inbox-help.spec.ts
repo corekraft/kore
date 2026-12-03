@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decisionInboxHelp } from "./decision-inbox-help.js";
 
-// The decision inbox help record is data. These tests pin what it must say: that the command writes
-// the owner-items issue's body and posts no comment, that --dry-run writes nothing, its exits, and
-// that its examples name the command.
-
 describe("the decision inbox help record", () => {
   it("states its purpose, when and whenNot as text", () => {
     expect(decisionInboxHelp.purpose.trim()).not.toBe("");

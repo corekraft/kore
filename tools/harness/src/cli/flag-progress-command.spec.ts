@@ -1,4 +1,3 @@
-// ADR: 0148
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FlagError,
@@ -61,18 +60,15 @@ const REPORT: ProgressReport = {
 const USAGE =
   "Missing --environment; run `harness flag progress --environment <env>`.";
 
-/** The command's own context: the vps environment unless the options say otherwise. */
 const progressContext = (overrides: Partial<CommandContext> = {}) =>
   fakeContext({ options: { environment: "vps" }, ...overrides });
 
-/** The helper's option reader for these tests: a string option as given, anything else as absent. */
 function stringOption(options: CommandContext["options"], key: string) {
   const value = options[key];
   return typeof value === "string" ? value : undefined;
 }
 
 beforeEach(() => {
-  // The helpers pass their action through and read the options as given; their own spec covers the refusals.
   vi.mocked(guarded).mockImplementation((_context, action) => action());
   vi.mocked(root).mockResolvedValue("/repo");
   vi.mocked(text).mockImplementation(stringOption);

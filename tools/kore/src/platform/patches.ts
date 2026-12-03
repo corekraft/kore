@@ -1,19 +1,5 @@
 import { probeNames, type ProbePatch } from "../config/index.js";
 
-// ADR: 0089
-
-/**
- * Declarative probe patches for charts that give no value for a probe field.
- * The catalog lists them; a Helm post-renderer applies them to the rendered
- * manifest stream, so `helm template` and `helm upgrade` see the same output.
- * Only integer fields of a probe the chart already renders are set, and a
- * target that is missing fails loudly: a chart bump must not drop a patch.
- *
- * The stream is edited as text because the CLI uses only the Node standard
- * library, which has no YAML parser. Helm renders block-style YAML; a probe
- * written in flow style (`livenessProbe: {...}`) is refused, not guessed at.
- */
-
 export type { ProbePatch };
 
 type ProbeName = "livenessProbe" | "readinessProbe" | "startupProbe";
@@ -27,7 +13,6 @@ function describe(patch: ProbePatch): string {
   return `${kind}/${name} container ${container}`;
 }
 
-/** The kind and name of a document, from block or flow style metadata. */
 function identity(doc: string[]): { kind?: string; name?: string } {
   const kind = doc.map((l) => /^kind:\s*(\S+)/.exec(l)?.[1]).find(Boolean);
   const at = doc.findIndex((l) => l.startsWith("metadata:"));
@@ -45,7 +30,6 @@ function identity(doc: string[]): { kind?: string; name?: string } {
   };
 }
 
-/** Index ranges [start, end) of each container item under `containers:`. */
 function containerItems(doc: string[]): [number, number][] {
   const at = doc.findIndex((l) => /^\s*containers:\s*$/.test(l));
   if (at < 0) {
@@ -76,7 +60,6 @@ function containerItems(doc: string[]): [number, number][] {
   return items;
 }
 
-/** The text of a line as a key of the item (the dash line counts as indented). */
 function keyText(
   item: string[],
   index: number,
@@ -164,7 +147,6 @@ function patchDocument(doc: string[], patch: ProbePatch): boolean {
   return false;
 }
 
-/** Applies every patch to the rendered manifest stream. */
 export function applyProbePatches(
   stream: string,
   patches: ProbePatch[],

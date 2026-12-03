@@ -10,39 +10,20 @@ import { PacedRunner } from "./ingress-paced-runner.js";
 import { cpuPerRequest, matchRate, pacingPlan } from "./ingress-pacing.js";
 import type { RateCheck } from "./ingress-pacing.js";
 
-// Docs: infra/plans/13-agentgateway-ingress.md#measurement-method
-
 export type RatedOptions = MeasurementOptions & {
-  /**
-   * Offered requests per second (KORE_INGRESS_TARGET_RPS in the live run).
-   * Unset keeps the closed-loop load exactly.
-   */
   targetRequestsPerSecond?: number;
 };
 
 export interface RatedMeasurementResult extends Omit<Measurement, "method"> {
   method: Measurement["method"] & {
-    /** Present only for a paced load: the target and the requests per batch. */
     targetRequestsPerSecond?: number;
     batchSize?: number;
   };
-  /** Present only with a target: whether the achieved rate matched it. */
   rate?: RateCheck;
-  /** Median millicores per request per second at the achieved rate. */
   cpuPerRequest: { ingress?: number; ztunnel?: number };
-  /**
-   * The host's load, swap, free VM memory and agent panes before the run and
-   * after it; absent when no host reader was given.
-   */
   host?: { before: HostSnapshot; after: HostSnapshot };
 }
 
-/**
- * The ingress measurement with an optional target request rate. Without a
- * target it is the plain measurement, built from the very same arguments. With
- * one, each curl call sends one batch of about a second of the target through
- * a `PacedRunner`, and the result records whether the achieved rate matched.
- */
 export class RatedMeasurement {
   constructor(
     private readonly runner: Runner,
@@ -52,7 +33,6 @@ export class RatedMeasurement {
     private readonly host?: HostReader,
   ) {}
 
-  /** Reads the host before and after the run, so the result says what machine it ran on. */
   async measure(): Promise<RatedMeasurementResult> {
     const before = await this.host?.read();
     const result = await this.run();

@@ -10,13 +10,6 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// ADR: 0017
-// Offline negative tests for the reference application: the rendered
-// workloads satisfy every Gatekeeper constraint, and an invalid variant of
-// them is rejected by the constraint that owns the rule. `gator test` runs the
-// real templates and constraints, so this covers the invalid-workload case
-// without a cluster.
-
 const run = promisify(execFile);
 
 interface Violation {
@@ -24,8 +17,6 @@ interface Violation {
   msg: string;
 }
 
-// kore-workload-identity matches only activated application namespaces, so
-// gator needs the namespace object to evaluate its selector.
 const activatedNamespace =
   "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: reference\n  labels:\n    istio.io/dataplane-mode: ambient\n    platform.kore.dev/activation-generation: g-0123456789ab\n";
 
@@ -37,7 +28,6 @@ async function renderedWorkloads(): Promise<string> {
     join(root, "apps/reference/charts/workload"),
     "--set",
     `platform.gateway.hostname=${platform.domain}`,
-    // `app up` always deploys by digest (ADR 0073), so render the way it does.
     "--set-string",
     `image.digest=sha256:${"a".repeat(64)}`,
   ]);
@@ -68,11 +58,9 @@ async function violations(manifest: string): Promise<Violation[]> {
     let stdout: string;
     try {
       const pending = run("gator", args);
-      // gator reads stdin when it is a pipe; close it so the run ends.
       pending.child.stdin?.end();
       ({ stdout } = await pending);
     } catch (error) {
-      // gator exits non-zero when it finds violations; its report is on stdout.
       const failed = error as { stdout?: string; code?: number };
       if (failed.code !== 1 || !failed.stdout) {
         throw error;

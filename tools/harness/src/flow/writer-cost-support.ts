@@ -1,6 +1,3 @@
-// Shared fixtures for the writer cost specs: ledger events built at a time in milliseconds, and
-// the zero figures a tier with nothing in the window reads as.
-
 import type { Kind, LedgerEvent } from "../ledger/index.js";
 
 export const WINDOW: [number, number] = [1000, 2000];
@@ -13,7 +10,6 @@ export const SONNET = "claude-sonnet-5-5";
 export const RELAUNCH_LIMIT =
   "A relaunch on a new session with no idea stamp cannot be joined to the first launch: its merged change takes the relaunch's tier, not the first launch's.";
 
-/** An event at a time in milliseconds, with its occurredAt set to that time. */
 export function event(
   ms: number,
   kind: Kind,
@@ -30,11 +26,9 @@ export function event(
   } satisfies LedgerEvent;
 }
 
-/** A writer launched into a pane on a model tier. */
 export const launch = (ms: number, agent: string, pane: string, tier: string) =>
   event(ms, "session.launch", { agent, pane, role: "writer", tier });
 
-/** A writer launched on a model tier and stamped with an idea, as a spawn with --idea records it. */
 export const ideaLaunch = (
   ms: number,
   agent: string,
@@ -43,7 +37,6 @@ export const ideaLaunch = (
   idea: string,
 ) => event(ms, "session.launch", { agent, pane, role: "writer", tier, idea });
 
-/** A cumulative token reading for a writer session in its pane. */
 export const writerUsage = (
   ms: number,
   agent: string,
@@ -51,11 +44,9 @@ export const writerUsage = (
   tokens: number,
 ) => event(ms, "token.usage", { agent, pane, tokens, source: "claude" });
 
-/** The link event pr open writes: a pull request number and the writer session that opened it. */
 export const linked = (ms: number, number: number, agent: string) =>
   event(ms, "pr.linked", { number, session: agent, agent });
 
-/** Merged changes at the given times, numbered 100, 101, and so on in order. */
 export const mergedAt = (...times: number[]) =>
   times.map((ms, i) => event(ms, "pr.merged", { number: 100 + i }));
 
@@ -86,7 +77,6 @@ export const ZERO_TIERS = {
   "claude-haiku-5-5": ZERO_TIER,
 };
 
-/** The orchestrating part of a span with no spend: its tokens, and its dollars at the assumed main-session model. */
 export const NO_ORCHESTRATE = {
   weightedTokens: 0,
   model: "claude-opus-5-5",
@@ -97,7 +87,6 @@ export const NO_ORCHESTRATE = {
   dollarsPerMergedChange: 0,
 };
 
-/** A joined tier whose changes carry no spend: every part a dollar zero, not an unread null. */
 export const ZERO_DOLLARS = {
   writer: 0,
   reviewer: 0,
@@ -107,5 +96,4 @@ export const ZERO_DOLLARS = {
   median: 0,
 };
 
-/** The judge's shared part of a span with no spend. */
 export const NO_JUDGE = { dollars: 0, dollarsPerMergedChange: 0 };

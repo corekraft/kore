@@ -21,11 +21,6 @@ import {
 import type { DecisionBrief } from "./brief.js";
 import { READING_COMMAND } from "./post.js";
 
-// decideAnswer's reading rules (#2259): a reading posted after the owner's latest free-text reply is acted on
-// by a two-way decision at once, and by a one-way one only once an untagged approve follows it. The
-// collaborators are mocked, so this spec tests only what decideAnswer hands over and returns.
-
-// The option readers reach this spec through answer-reading.ts's re-export of option-name.ts, which option-name.spec.ts tests.
 vi.mock("./option-name.js");
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
@@ -92,13 +87,11 @@ const BRIEF: DecisionBrief = {
   default: { kind: "none" },
 };
 
-/** The owner's replies the classifier reads, keyed by the trimmed body. */
 const REPLIES: Record<string, DecisionReply> = {
   approve: { kind: "approve" },
   [FREE_TEXT]: { kind: "free-text" },
 };
 
-/** The option letters labelOf reads from the brief's options. */
 const LETTERS: Record<string, string> = {
   "A: the object store, costs more": "A",
   "B: the local disk, costs less": "B",
@@ -112,7 +105,6 @@ function reading(text: string, at: string): AnswerComment {
   return owner(`${READING_SENDER}\n${text}`, at);
 }
 
-/** Makes readingOf return this reading, posted at this time, and namedOptionOf name this option (undefined for none). */
 function readingNames(text: string, at: string, option: string | undefined) {
   const found: ReadingAt = {
     body: reading(text, at).body,
@@ -282,7 +274,6 @@ describe("decideAnswer waits on a one-way decision's reading for an untagged app
 
 describe("decideAnswer falls back when no reading qualifies (#2259)", () => {
   it("an approve posted before the reading closes on the recommendation, not on the reading", () => {
-    // readingOf returns nothing here: a reading that comes after an approve is not the answer.
     vi.mocked(readingOf).mockReturnValue(undefined);
 
     const action = decideAnswer(
@@ -305,7 +296,6 @@ describe("decideAnswer falls back when no reading qualifies (#2259)", () => {
   });
 
   it("a reading posted before the latest free-text reply is never acted on, and the free text starts one researcher to read it back", () => {
-    // readingOf returns nothing here: a reading older than the free-text reply is not read.
     vi.mocked(readingOf).mockReturnValue(undefined);
 
     const action = decideAnswer(

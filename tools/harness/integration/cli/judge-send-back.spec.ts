@@ -6,7 +6,6 @@ import { LEDGER, REPO, scenario, type Harness } from "./judge-support.js";
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 
 const CATEGORY = ["--category", "failed-check"];
-/** A send-back with a category; a caller that names one of its own keeps it. */
 const sendBack = (h: Harness, ...extra: string[]) =>
   run(
     [

@@ -8,7 +8,6 @@ import {
   RECORDED_MERGED,
 } from "./flow-ladder-two-way.fixtures.js";
 
-// The judge's declaration parser is another domain's public surface, so it is stubbed (ADR 0098): these specs test which gh calls the reader makes and how it maps the recorded answers.
 vi.mock("../judge/index.js", () => ({ parseDeclaration: vi.fn() }));
 
 const ok = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
@@ -21,7 +20,6 @@ const declared = (pattern: Pattern) => ({
   expandStep: undefined,
 });
 
-/** The gh answers: the merged listing for `gh pr list`, and each commits page by its page number. The calls it answers are recorded in `calls`. */
 function runnerWith(
   merged: RunResult,
   commitPage: (page: number) => RunResult = () => ok(JSON.stringify([])),
@@ -40,19 +38,14 @@ function runnerWith(
 
 const contextOf = (runner: Runner) => contextWith({ runner }) as CommandContext;
 
-/** The recorded merged listing, as gh prints it. */
 const RECORDED_LISTING = ok(JSON.stringify(RECORDED_MERGED));
 
-/** The recorded commits page, as the commits API prints it. */
 const commitsOf = (entries: readonly unknown[]) => ok(JSON.stringify(entries));
 
-/** The merged listing command, as the owner runs it by hand (the reader's own arguments). */
 const LISTING =
   "gh pr list --repo corekraft/kore --state merged --limit 5000 --json number,mergedAt,mergeCommit,body";
-/** The commits page 1 command, quoted so a shell takes its `?` and `&` as text. */
 const COMMITS =
   "gh api --method GET 'repos/corekraft/kore/commits?sha=main&since=2026-11-08T00:00:00Z&per_page=100&page=1'";
-/** The next step every JSON refusal names. */
 const NEXT_STEP =
   "Run that command by hand to see its output; if gh changed its format, update listOf in tools/harness/src/cli/flow-ladder-two-way.ts, then rerun.";
 

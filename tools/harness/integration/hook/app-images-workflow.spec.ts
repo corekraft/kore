@@ -1,10 +1,3 @@
-// The platform's reusable app-images workflow, read from the repository: its trigger and inputs, its
-// pinned actions and builder, the order of its steps (every eval runs before any signature, so a failing
-// eval signs nothing), and the signer guard's verdict on it. The refusal cases run the workflow's own step
-// scripts under bash in a temporary directory, with stub commands on PATH, so a refusal is observed rather
-// than read. The guard's rules are unit-tested in src/hook/workflow-permissions-app-images.spec.ts.
-// Plan: infra/plans/2-implementation.md, ADR 0170, #1565.
-
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -92,7 +85,6 @@ describe("the app-images workflow names the fix when a build reports no digest, 
           SHA,
         }),
         stubs: {
-          // buildx create succeeds; the version tag is not yet published; buildx build writes metadata with no digest.
           docker: `if [[ "$2" == "imagetools" ]]; then echo "manifest unknown" >&2; exit 1; fi
 if [[ "$2" == "build" ]]; then
   while [[ $# -gt 0 ]]; do

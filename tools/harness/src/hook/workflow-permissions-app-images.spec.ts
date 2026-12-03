@@ -1,8 +1,3 @@
-// The app-images exception of the signer guard: the reusable workflow's `sign`
-// job may hold id-token and packages write, and only when workflow_call is its
-// sole trigger. Every other job, trigger and file still fails. The rules are the
-// signer guard's (ADR 0044, ADR 0170, issue #1565).
-
 import { describe, expect, it } from "vitest";
 import { SIGNERS, appImages } from "./workflow-permissions-support.js";
 import { permissionProblems } from "./workflow-permissions.js";

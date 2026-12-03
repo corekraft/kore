@@ -1,9 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-// Docs: AGENTS.md "Mutations are serialized per environment."
-
-/** The repository root, found the way `findRoot` finds it, without awaiting. */
 function repositoryRoot(start: string): string {
   if (process.env.KORE_ROOT) {
     return resolve(process.env.KORE_ROOT);
@@ -21,7 +18,6 @@ function repositoryRoot(start: string): string {
   return candidate;
 }
 
-/** The environments a repository defines: each has an `environment.yaml`. */
 function environmentsIn(root: string): string[] {
   const base = join(root, "infra/environments");
   return readdirSync(base, { withFileTypes: true })
@@ -34,18 +30,10 @@ function environmentsIn(root: string): string[] {
     .sort();
 }
 
-/** A retired variable counts as set when it has a value, as an empty one did before the rename. */
 export function isSet(value: string | undefined): boolean {
   return value !== undefined && value !== "";
 }
 
-/**
- * The environment live specs test: `KORE_LIVE_ENVIRONMENT`, or
- * `local` when it is unset or empty. The lock key and every spec's
- * `loadRepository` read it here, so the variable picks the cluster tested and
- * not only the lock taken. A name that is no environment of the repository is
- * refused up front, naming the variable and the valid environments.
- */
 export function liveEnvironment(start = process.cwd()): string {
   if (isSet(process.env.KORE_INTEGRATION_ENVIRONMENT)) {
     throw new Error(

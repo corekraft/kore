@@ -115,7 +115,6 @@ const JUDGMENT_CONTEXTS: JudgmentContexts = {
 
 beforeEach(() => {
   vi.mocked(judgmentContexts).mockReturnValue(JUDGMENT_CONTEXTS);
-  // The writer dollars read the main session's token totals through countsBefore (#1041): none in these events.
   vi.mocked(countsBefore).mockReturnValue(new Map());
   vi.mocked(mergedChangeTokens).mockReturnValue(TOKENS);
   vi.mocked(mergedChangeSendBacks).mockReturnValue(SEND_BACKS);
@@ -170,7 +169,6 @@ describe("mergedChangeFigures: the figures over one window", () => {
       breakEven: NO_BREAK_EVEN,
       mainSession: MAIN_SESSION,
       judgmentContexts: JUDGMENT_CONTEXTS,
-      // The cost beside waiting figures are pinned in cost-waiting.spec.ts; here only their presence.
       costWaiting: expect.any(Object),
     });
   });

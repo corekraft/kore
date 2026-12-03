@@ -20,7 +20,6 @@ const DEPS = {
   clock: { now: () => new Date(NOW) },
 } as unknown as CliDeps;
 
-/** A stamp written this many milliseconds before now. */
 const stampAged = (ms: number) => new Date(NOW - ms);
 
 beforeEach(() => {

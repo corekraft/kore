@@ -5,11 +5,6 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0166
-
-// The records Application and the ApplicationSet's CreateNamespace, rendered
-// with serviceRecords off and on (ADR 0166). No cluster: helm template only.
-
 const run = promisify(execFile);
 const revision = "c".repeat(40);
 const lockEntries = JSON.stringify({

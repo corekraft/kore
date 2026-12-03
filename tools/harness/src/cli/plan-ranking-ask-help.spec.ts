@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rankingAskHelp } from "./plan-ranking-ask-help.js";
 
-// The ranking ask's help record is data. These tests pin what it must say: that the ask never
-// defaults on silence, that its examples start with the command, that each flag is described
-// on one line, and that its exits and effects name what happens (ADR 0098).
-
 describe("the plan ranking-ask help record", () => {
   it("states that the ask never defaults on silence and that bd priority applies until answered", () => {
     const text = `${rankingAskHelp.purpose} ${rankingAskHelp.when}`;

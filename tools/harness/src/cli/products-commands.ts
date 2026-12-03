@@ -1,10 +1,3 @@
-// The products domain's commands (plan 18 Step 4, ADR 0193). `products apply` gives each
-// open issue in the product table one product-<slug> label (#2283); `products check`
-// audits that every open issue carries exactly one (#2284); `products pr-paths` audits
-// that a pull request's changed paths stay inside its product (#2286). The table, the
-// planner, the audits and the gh calls live in the products domain; these files read the
-// flags, print the result and map a refusal to exit 1.
-
 import { join } from "node:path";
 import {
   ProductsError,
@@ -23,7 +16,6 @@ import { guardRefusals, repoOf } from "./products-support.js";
 const CONTEXT_MAP = "docs/domains/context-map.md";
 const OVERRIDE = /^#?(\d+)=([a-z][a-z0-9-]*)$/;
 
-/** The corrections the --override flags name, each once: issue number to product slug. */
 function overridesOf(values: readonly string[]): Map<number, string> {
   const overrides = new Map<number, string>();
   for (const value of values) {
@@ -44,7 +36,6 @@ function overridesOf(values: readonly string[]): Map<number, string> {
   return overrides;
 }
 
-/** One text line per change, then one per skipped issue; a dry run says so, a real run reports what it did. */
 function linesOf(plan: LabelPlan, dryRun: boolean): string[] {
   const lines = [
     ...plan.creates.map(
@@ -70,7 +61,6 @@ function linesOf(plan: LabelPlan, dryRun: boolean): string[] {
   return lines;
 }
 
-/** Reads the table and the repository, plans the labels, applies them unless it is a dry run, and prints the plan. */
 async function runApply(context: CommandContext): Promise<number> {
   const { deps, json, options } = context;
   const repo = repoOf(
@@ -103,7 +93,6 @@ async function runApply(context: CommandContext): Promise<number> {
   return 0;
 }
 
-/** The products domain's commands: `products apply` (labels), `products check` (the label audit) and `products pr-paths` (the pull-request audit). */
 export const productCommands = {
   apply: {
     summary:

@@ -163,8 +163,6 @@ test("the chart renders ClusterImagePolicy for all containers without regexps or
   const text = await readFile(join(dir, "clusterimagepolicy.yaml"), "utf8");
   assert.match(text, /kind: ClusterImagePolicy/);
   assert.match(text, /apiVersion: policy\.sigstore\.dev\/v1beta1/);
-  // A match on pods alone would leave Deployments and Jobs unmatched (the
-  // webhook evaluates the kind it is handed) and rejected as "no matching policies".
   assert.doesNotMatch(text, /^\s*match:/m);
   assert.match(text, /\.Values\.trust\.issuer/);
   assert.doesNotMatch(text, /RegExp/i);
@@ -236,7 +234,7 @@ test("the platform policy renders the environment trust mode for every environme
       assert.match(upstream, new RegExp(`mode: ${mode}\\b`), environment);
     }
   }
-}, 30_000); // Four real `helm template` renders: over the 5s default on a busy host.
+}, 30_000);
 
 test("both policies apply to every workload kind the webhook evaluates, not only pods", async () => {
   const { platform, upstream } = await render("local", "warn");
@@ -282,11 +280,9 @@ test("an unrecognised trust.mode never relaxes the no-match policy", async () =>
 
 test("upstream images get their own static policy and never widen the internal-image policy", async () => {
   const { platform, upstream } = await render("local", "enforce");
-  // Internal images: signature required, never a static pass.
   assert.doesNotMatch(platform, /static:/);
   assert.match(platform, /registry\.example:5000\/\*\*/);
   assert.doesNotMatch(platform, /proxyv2|cloudnative-pg/);
-  // Upstream images (waypoint, CloudNativePG) are named exactly, not by wildcard host.
   assert.match(upstream, /static:\s*\n\s*action: pass/);
   assert.match(upstream, /istio\/proxyv2/);
   assert.match(upstream, /ghcr\.io\/cloudnative-pg\/postgresql/);

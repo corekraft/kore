@@ -1,8 +1,4 @@
 #!/usr/bin/env sh
-# Builds skills/bin/harness.mjs after a checkout or merge (ADR 0092), so a pull
-# that stops tracking the bundle, or a fresh worktree, has hooks working at once.
-# Usage: build-harness-bundle.sh always|if-missing
-# Never fails the git operation: a failed build prints the fix and exits 0.
 mode="${1:-if-missing}"
 repo_root="$(git rev-parse --show-toplevel)"
 bundle="$repo_root/skills/bin/harness.mjs"

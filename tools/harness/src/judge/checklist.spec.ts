@@ -1,5 +1,3 @@
-// The checklist unit: which items fail the judge's verdict, by the mode each reads
-// from the inventory. The inventory is mocked; only types and constants are real.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modeOf, type Inventory } from "../guardrail/index.js";
 import {

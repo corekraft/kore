@@ -30,7 +30,6 @@ export interface Context {
   runner: Runner;
   clock: Clock;
   root: string;
-  /** Who posts the outcome comment; its line is the comment's first line. */
   sender: Sender;
 }
 
@@ -66,11 +65,6 @@ async function finish(
   };
 }
 
-/**
- * Writes the outcome into the idea, then publishes it: comment, label, close and any follow-up idea.
- * An idea that already has an outcome is a half-published one: the same result finishes its publishing,
- * each step skipped when done, and a different result is refused, so the recorded one never changes.
- */
 export async function recordOutcome(
   ctx: Context,
   ref: string,
@@ -80,11 +74,9 @@ export async function recordOutcome(
   if (record.outcome !== undefined) {
     return await resume(ctx, record, outcome.result);
   }
-  // Resolved before the write, so an idea with no issue changes nothing.
   const target = await issueTarget(ctx.runner, ctx.root, record);
   const date = ctx.clock.now().toISOString().slice(0, 10);
   const section = renderSection(outcome, date);
-  // Refused before the write: an outcome written here could never be published again.
   if (carriesApproval(section)) {
     throw new IdeaError(APPROVAL_REFUSAL);
   }
@@ -92,7 +84,6 @@ export async function recordOutcome(
   return await finish(ctx, record, outcome.result, target);
 }
 
-/** Finishes publishing an idea's recorded outcome; refuses, with no gh call, when it is not one the tool wrote. */
 async function resume(
   ctx: Context,
   record: IdeaRecord,

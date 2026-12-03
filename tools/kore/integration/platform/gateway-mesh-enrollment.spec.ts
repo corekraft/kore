@@ -17,9 +17,6 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// The shared Gateway adds a standard-port entry to the Service and a second
-// listener, so every render here states the flag instead of reading the local
-// overlay's default; the cases below name the state they depend on.
 const sharedGatewayFlag = "platform-shared-gateway";
 
 async function overlay(
@@ -34,7 +31,6 @@ async function overlay(
       features: {
         ...base.environment.features,
         [sharedGatewayFlag]: false,
-        // ADR 0132: the deprecated alias listener is served only while platform-dns is on, and withGatewayFlagsOff pins it off, so these renders state it on.
         "platform-dns": true,
         ...features,
       },

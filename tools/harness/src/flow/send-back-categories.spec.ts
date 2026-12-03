@@ -21,10 +21,8 @@ vi.mock("./scope.js");
 vi.mock("./send-back-share.js");
 
 const WINDOW: Span = [0, 1000];
-/** The legacy part of the window: send-backs before 5 ms were recorded before the requirement. */
 const LEGACY_END = 5;
 const MINIMUM = 7;
-/** A share the mocked helper returns, told from any real reading by its values. */
 const SHARE: OtherShare = {
   categorised: 41,
   otherShare: 0.5,
@@ -36,7 +34,6 @@ const HEAD_A = "abcdef1234567890abcdef1234567890abcdef12";
 const HEAD_B = "1234567abcdef1234567abcdef1234567abcdef1";
 
 let seq = 0;
-/** A send-back on PR 42 at the given head; no category unless one is given. */
 function sendBack(
   head: string,
   category?: SendBackCategory,
@@ -171,7 +168,6 @@ describe("sendBackCategories: legacy, uncategorised and the share of other", () 
       otherThreshold: OTHER_SHARE_THRESHOLD,
       ...SHARE,
     });
-    // The legacy pair is not in the byCategory counts the share is read from.
     expect(otherShareOf).toHaveBeenCalledWith(
       { ...NONE, other: 1, "failed-check": 2 },
       MINIMUM,
@@ -246,7 +242,6 @@ describe("categoryReport: per PR head and per merged change", () => {
       ...NONE,
       conflict: 1,
     });
-    // Both are read against the minimum the report was given.
     expect(report.perPrHead.minCategorised).toBe(MINIMUM);
     expect(otherShareOf).toHaveBeenCalledTimes(2);
   });

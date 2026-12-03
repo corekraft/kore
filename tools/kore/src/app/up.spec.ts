@@ -1,4 +1,3 @@
-// ADR: 0015
 import { beforeEach, expect, test, vi } from "vitest";
 import { converge } from "./converge.js";
 import { fakeImage, fakeRepository, fakeRunner } from "./app-support.js";

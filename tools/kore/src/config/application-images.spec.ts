@@ -1,4 +1,3 @@
-// ADR: 0166
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   applicationImageArgs,
@@ -9,10 +8,6 @@ import {
 import { fakeEnvironment } from "./config-support.js";
 import { featureEnabled } from "./features.js";
 import type { Repository } from "./types.js";
-
-// Issue 1556: while suborg-image-policy is on, the image-policy chart takes each app
-// record with a release (service, repository, release digests), renders one enforce
-// policy per record, and kore validate refuses what the policy could never admit.
 
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
@@ -35,7 +30,6 @@ type Fields = Pick<
   "environment" | "imageTrustValues" | "applicationImages"
 >;
 
-/** A repository with only the fields the application image checks read. */
 function repository(fields: Partial<Fields> = {}): Fields {
   return {
     environment: fakeEnvironment({ name: "vps" }),

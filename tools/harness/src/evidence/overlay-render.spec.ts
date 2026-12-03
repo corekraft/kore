@@ -24,7 +24,6 @@ function input(): OverlayRender {
   };
 }
 
-/** A render of one side, matched by the --output directory it writes, which ends with the side's name. */
 function renderOf(
   side: "base" | "head",
   result: Partial<FakeResponse["result"]>,
@@ -38,7 +37,6 @@ function renderOf(
   };
 }
 
-/** The diff of the two renders, which exits 1 when they differ and 0 when they are byte-identical. */
 function diffOf(result: Partial<FakeResponse["result"]>): FakeResponse {
   return { match: (command) => command === "diff", result };
 }

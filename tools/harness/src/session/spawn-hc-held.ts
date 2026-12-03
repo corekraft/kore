@@ -12,15 +12,10 @@ import type { Admitted } from "./spawn-hc-admit.js";
 import { briefOperand } from "./spawn-hc-brief.js";
 import type { SessionRecord } from "./registry.js";
 
-/** Whether a role's pane starts held: its model is verified on its screen before its brief is sent. */
 export function isHeld(role: string): boolean {
   return MODEL_CHECKED_ROLES.includes(role);
 }
 
-/**
- * The exec wrapper's last arguments: --hold for a held role, whose brief the spawn sends once its model verifies, else
- * the brief operand itself.
- */
 export async function launchArgs(
   fs: Pick<FileSystem, "writeFile">,
   main: string,
@@ -32,7 +27,6 @@ export async function launchArgs(
     : [await briefOperand(fs, main, values.name, brief)];
 }
 
-/** The refusal for a held role whose model has no display name, given before any pane starts; undefined when the model can be checked. */
 export function unknownHeldModel(values: {
   name: string;
   role: string;
@@ -43,10 +37,6 @@ export function unknownHeldModel(values: {
     : undefined;
 }
 
-/**
- * Stops a held pane that never got its brief, and closes its record as blocked with the refusal. When hc cannot stop the
- * pane, the record stays open and the refusal names the close to run.
- */
 async function stopHeld(
   deps: Pick<CliDeps, "clock">,
   admitted: Admitted,
@@ -67,10 +57,6 @@ async function stopHeld(
   return `${refusal} Its pane was stopped and its record closed as blocked.`;
 }
 
-/**
- * Verifies a held pane's model on its screen, then sends the pane its brief. A pane whose model drifted or cannot be
- * observed, or that hc will not take the brief in, is stopped and named, and the brief is never sent to a drifted pane.
- */
 export async function verifyThenSend(
   deps: Pick<CliDeps, "clock" | "fs">,
   admitted: Admitted,
@@ -91,7 +77,6 @@ export async function verifyThenSend(
       error: await stopHeld(deps, admitted, settled, terminal, refusal),
     };
   }
-  // A send is one line: hc submits each line of a multi-line send on its own, so the brief goes to its file and the pane is told where it is.
   const path = join(admitted.reserved.main, ".kore", "brief", `${name}.md`);
   await deps.fs.writeFile(path, brief);
   const pointer = `Your brief is in ${path}. Read that file in full and do the work it describes.`;

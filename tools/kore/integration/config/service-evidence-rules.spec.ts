@@ -6,8 +6,6 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0174
-
 const run = promisify(execFile);
 
 type Json = Record<string, any>;
@@ -29,23 +27,19 @@ async function renderChart(chart: string, ...sets: string[]): Promise<string> {
   return stdout;
 }
 
-/** The names of the recording rules a rule file defines, in order. */
 const recordedNames = (rules: string): string[] =>
   [...rules.matchAll(/^\s*- record: (\S+)$/gm)].map((match) => match[1]!);
 
-/** Every recorded series a rendered dashboard or alert reads, by name. */
 const readNames = (rendered: string): string[] => [
   ...new Set([...rendered.matchAll(/kore:[a-z0-9_:]+/g)].map((m) => m[0])),
 ];
 
-/** Raw metric names and rate functions that must never reach a dashboard or alert. */
 const rawMetric =
   /\b(kube_[a-z_]+|istio_[a-z_]+|otelcol_[a-z_]+)\b|\b(rate|increase)\(/;
 
 const ruleFile = "infra/observability/config/files/rules/services.yaml";
 const commonPrometheus = "infra/environments/common/values/prometheus.yaml";
 
-/** Each environment whose Prometheus values mount the kore-prometheus-rules ConfigMap, with that mount. */
 async function mountingOverlays(): Promise<
   { environment: string; mountPath: string; ruleFiles: string[] }[]
 > {

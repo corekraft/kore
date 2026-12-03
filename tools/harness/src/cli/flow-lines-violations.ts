@@ -1,7 +1,3 @@
-// The principles-review violations by rule per writer tier for the flow report's text (#1051), with
-// the same figures on each side of the split date when the report has one (#1047). Every share is
-// printed with the count it comes from and the citations it is read over.
-
 import type {
   FlowReport,
   TierViolations,
@@ -12,7 +8,6 @@ const TITLE = "Review violations by rule";
 
 const verdicts = (n: number) => `${n} failing verdict${n === 1 ? "" : "s"}`;
 
-/** One row's text: its failing verdicts, each cited rule with its count over the citations, and the unlabelled verdicts. */
 function rowText(row: TierViolations): string {
   const parts = [verdicts(row.failedVerdicts)];
   if (row.rules.length > 0) {
@@ -28,7 +23,6 @@ function rowText(row: TierViolations): string {
   return parts.join("; ");
 }
 
-/** The violations by rule, one line per writer tier in tier order, then the unlinked row. */
 export function violationLines({
   tiers,
   unlinked,
@@ -41,10 +35,6 @@ export function violationLines({
   ];
 }
 
-/**
- * The violation lines, then, when the report carries a split, the before side and the after side,
- * each under a header naming the date.
- */
 export function violationReportLines({
   violationsByRule,
   violationsByRuleSplit,

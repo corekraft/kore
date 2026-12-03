@@ -1,5 +1,3 @@
-// Feedback hook: ledger recording and fail-open behaviour.
-
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import { testHarness } from "../../src/testing/index.js";
@@ -90,7 +88,6 @@ const usageTurn = (id: string, input: number, output: number, cached = 0) =>
     },
   });
 
-/** Runs one stop over a transcript of these lines, and returns the ledger events it wrote. */
 async function stopWith(lines: string[], extra: object = {}) {
   const h = testHarness({
     env: { CLAUDE_PROJECT_DIR: root, KORE_ROOT: root },
@@ -173,7 +170,6 @@ const turn = (id: string, input: number, output: number) =>
     },
   })}\n`;
 
-/** One session whose transcript grows between stops; counts what each stop reads. */
 function session() {
   const h = testHarness({
     env: { CLAUDE_PROJECT_DIR: root, KORE_ROOT: root },
@@ -219,8 +215,6 @@ describe("hook feedback reads the transcript incrementally", () => {
     const next = turn("m2", 20, 5) + turn("m3", 1, 1);
     s.append(next);
     expect((await s.stop()).map((e) => e["tokens"])).toEqual([150, 177]);
-    // Each stop reads the new bytes twice: once for token.usage, once for the token split (#1001).
-    // Both readers start from their own saved offset, so each read is only what is new.
     expect(s.reads).toEqual([
       { offset: 0, bytes: Buffer.byteLength(first) },
       { offset: 0, bytes: Buffer.byteLength(first) },

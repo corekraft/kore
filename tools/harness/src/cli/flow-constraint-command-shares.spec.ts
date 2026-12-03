@@ -12,7 +12,6 @@ import { loadCost } from "./flow-commands.js";
 import { shareLines } from "./flow-constraint-shares-text.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
 
-// The command reads the ledger, the proofs, the limit reads and the cost settings, and prints what constraintOf returns: all of them, and the line formatters, are stubbed, so these specs test only where the share and load lines go, and what the command hands on.
 vi.mock("./ledger-commands.js");
 vi.mock("./flow-constraint-proofs.js");
 vi.mock("./flow-constraint-limit-reads.js", () => ({

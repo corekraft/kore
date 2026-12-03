@@ -5,7 +5,6 @@ const fakes = vi.hoisted(() => ({
   slots: { name: "slots" },
 }));
 
-// Factory mocks: each command is a unit of its own, so this spec only checks the table that names them.
 vi.mock("./proof-rehearse-command.js", () => ({
   proofRehearseCommand: fakes.rehearse,
 }));

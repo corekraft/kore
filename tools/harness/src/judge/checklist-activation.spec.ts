@@ -1,7 +1,3 @@
-// The judge's guardrail-activation item: a change that lands a new or changed guardrail in
-// enforce, loosens one or removes one is sent back unless `guardrail activate` recorded it.
-// The inventory is mocked; only types and constants are real.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
 import { describe, expect, it, vi } from "vitest";
 import {
   applyChecklist,

@@ -1,6 +1,3 @@
-// The change-evidence audit items of `pr check` (ADR 0195): a head with no kore/evidence status, a
-// status that sits on an earlier commit, or a digest that does not match the body's Evidence
-// section. They are audit items: the writer reads them, and no one fails the check on them.
 import { JudgeError, type AuditFinding } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 import { digestOf, sectionIn } from "./section.js";
@@ -11,13 +8,9 @@ export const STALE_ITEM = "evidence-stale";
 
 export interface EvidenceAuditInput {
   pr: number;
-  /** The `owner/name` every gh call names. */
   repo: string;
-  /** The repository root; gh runs there. */
   root: string;
-  /** The PR's head commit, the one the check is for. */
   head: string;
-  /** The PR body as it stands now. */
   body: string;
 }
 
@@ -28,7 +21,6 @@ const REWRITE = (pr: number): string =>
 const WRITE = (pr: number): string =>
   `run harness pr evidence ${pr} --run '<command>' to write the Evidence section and post the ${EVIDENCE_STATUS} status on the head`;
 
-/** A string field of one gh JSON object, or empty when it is absent or not a string. */
 function fieldOf(value: unknown, key: string): string {
   if (typeof value !== "object" || value === null) {
     return "";
@@ -37,7 +29,6 @@ function fieldOf(value: unknown, key: string): string {
   return typeof field === "string" ? field : "";
 }
 
-/** gh's JSON array, or a refusal that names the read that returned no list. */
 function listOf(stdout: string, what: string, pr: number): unknown[] {
   let parsed: unknown;
   try {
@@ -68,7 +59,6 @@ async function ghRead(
   return done.stdout;
 }
 
-/** The newest kore/evidence status of a commit, read from its statuses; undefined when it has none. */
 async function evidenceOn(
   runner: Runner,
   input: EvidenceAuditInput,
@@ -90,7 +80,6 @@ async function evidenceOn(
   return newest?.description;
 }
 
-/** The PR's commits, oldest first, as gh lists them. */
 async function commitsOf(
   runner: Runner,
   input: EvidenceAuditInput,
@@ -106,7 +95,6 @@ async function commitsOf(
     .filter((sha) => sha !== "");
 }
 
-/** The head's digest against the body's section: a mismatch, or no section, is stale. */
 function digestFinding(
   input: EvidenceAuditInput,
   description: string,
@@ -129,12 +117,6 @@ function digestFinding(
   ];
 }
 
-/**
- * The evidence findings for a PR's head: nothing when the head's kore/evidence digest matches the
- * body's Evidence section. Otherwise stale when the status sits on an earlier commit, and missing
- * when no commit of the PR carries one. Reads the head's statuses first, and the earlier commits'
- * only when the head has none.
- */
 export async function evidenceAudits(
   runner: Runner,
   input: EvidenceAuditInput,

@@ -1,0 +1,26 @@
+id: typescript-semgrep-fixture-comments
+snapshots:
+  "/* ruleid: kore-node-exec-template */\nexec(\"ls\");\n":
+    labels:
+      - source: "/* ruleid: kore-node-exec-template */"
+        style: primary
+        start: 0
+        end: 37
+  "// a note\nexec(\"ls\");\n":
+    labels:
+      - source: // a note
+        style: primary
+        start: 0
+        end: 9
+  "// okay: kore-node-exec-template\nexec(\"ls\");\n":
+    labels:
+      - source: "// okay: kore-node-exec-template"
+        style: primary
+        start: 0
+        end: 32
+  "// ruleid kore-node-exec-template\nexec(\"ls\");\n":
+    labels:
+      - source: // ruleid kore-node-exec-template
+        style: primary
+        start: 0
+        end: 33

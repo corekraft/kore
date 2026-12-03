@@ -2,14 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// The agent definitions, the pull request template and the write-adr and pin-upgrade skills name ADRs by
-// number, never by file path (#2312). Where a reader must open an ADR, the text names the lookup command,
-// `node skills/bin/harness.mjs adr show <NNNN>`, which prints the path from the number.
-
 const ROOT = join(import.meta.dirname, "../../../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
-/** An ADR file path: a `decisions/` folder whose next name starts with a four-digit number and a dash. */
 const ADR_PATH = /decisions\/\d{4}-/;
 
 const FILES = [

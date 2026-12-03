@@ -10,8 +10,6 @@ import { localPlatform } from "../local-platform-support.js";
 
 const platform = await localPlatform();
 
-// Docs: AGENTS.md "One owner per resource."
-
 vi.mock("../../src/images/registry-tls.js", () => ({
   loadRegistryCa: async () => "ca-pem",
 }));
@@ -21,7 +19,6 @@ const forwardCommand = `kubectl --context ${context} --namespace kore-registry p
 const roots: string[] = [];
 
 beforeEach(async () => {
-  // Ownership records are host-wide; give every test a host of its own.
   const host = await mkdtemp(join(tmpdir(), "kore-forward-host-"));
   roots.push(host);
   vi.stubEnv("KORE_HOST_ROOT", host);
@@ -43,7 +40,6 @@ async function worktree(): Promise<Repository> {
   } as unknown as Repository;
 }
 
-/** `repository` owns the forward (pid 4242) that its own kore process recorded. */
 async function start(repository: Repository): Promise<void> {
   await startedByAnotherProcess(repository, process.pid);
 }
@@ -120,7 +116,6 @@ test("the owner record names the starting process as well as the worktree", asyn
   });
 });
 
-/** A forward `repository`'s worktree started from another kore process, `starter`. */
 async function startedByAnotherProcess(
   repository: Repository,
   starter: number,

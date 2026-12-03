@@ -1,8 +1,3 @@
-// The platform's app-images workflow checks out the platform at its own commit, read from the job's OIDC
-// token, never at github.workflow_sha, which in a called workflow is the caller's commit. The resolve step
-// runs under bash with a stub curl that returns a token, so each refusal is observed rather than read.
-// Plan: infra/plans/2-implementation.md, ADR 0170, #1565.
-
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -19,8 +14,6 @@ afterEach(removeStepRoots);
 const PLATFORM_SHA = "fedcba9876543210fedcba9876543210fedcba98";
 const RESOLVE = "Resolve the platform commit from this workflow's own identity";
 
-// An OIDC token as the runner's token endpoint returns it: {"value": "<header>.<claims>.<signature>"},
-// with base64url segments and no padding, so the step's own decoding is exercised.
 function tokenResponse(claims: Record<string, string>): string {
   const segment = (value: object): string =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -29,7 +22,6 @@ function tokenResponse(claims: Record<string, string>): string {
   });
 }
 
-// Runs the resolve step with a stub curl that prints the given token response.
 function resolvePlatform(body: string, response: string | null): StepRun {
   return runStep(body, RESOLVE, {
     env: (root) => ({

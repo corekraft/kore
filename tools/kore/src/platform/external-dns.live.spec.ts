@@ -16,17 +16,6 @@ import {
   proofRoutesManifest,
 } from "./external-dns-proof.live.js";
 
-// ADR: 0162
-// Live and opt-in: local only, on the throwaway copy from `npm run external-dns:proof-root -- <new directory>`,
-// converged with `KORE_ROOT=<that copy> kore local up`. Run it with KORE_RUN_LIVE=1, KORE_ROOT=<that copy> and
-// KORE_EXTERNAL_DNS_IDEA=<the idea that records the proof>, through `npm run test:live:external-dns` in tools/kore.
-// It creates three HTTPRoutes on the external Gateway, waits for one reconcile of the 5-minute interval, reads
-// external-dns's log since the routes went in, and checks it (external-dns-proof.ts). Only a green run records the
-// outcome, through harness outcome record in this checkout. It removes its routes afterwards.
-//
-// The inmemory provider has no read API, so the log is the evidence. The Cloudflare read-back is not covered here.
-// Every kubectl call names the environment's kubeContext, never the current one (AGENTS.md, Safety).
-
 const live = {
   concurrency: false,
   skip:
@@ -40,17 +29,14 @@ const namespace = "kore-external-dns";
 const deployment = "deploy/external-dns";
 const routeNamespace = "kore-system";
 const proofLabel = "platform.kore.dev/proof=external-dns";
-/** The controller reconciles every 5 minutes (infra/environments/common/values/external-dns.yaml), so the wait covers two. */
 const reconcileDeadlineMs = 12 * 60 * 1000;
 const pollMs = 15 * 1000;
 
-// RFC 3339 without milliseconds, which kubectl's --since-time reads.
 const rfc3339 = (date: Date) => date.toISOString().replace(/\.\d{3}Z$/, "Z");
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 type Kubectl = (args: string[], input?: string) => Promise<string>;
 
-/** A kubectl that names the environment's context, and fails with stderr when kubectl does. */
 function kubectlFor(runner: Runner, repository: Repository): Kubectl {
   return async (args, input) => {
     const result = await runner.run(
@@ -71,11 +57,9 @@ function kubectlFor(runner: Runner, repository: Repository): Kubectl {
   };
 }
 
-/** external-dns's log since the routes went in. */
 const logsSince = (kubectl: Kubectl, startedAt: string) =>
   kubectl(["logs", deployment, "-n", namespace, `--since-time=${startedAt}`]);
 
-/** Polls the log until it names the published name, then waits one more interval so the reconcile has finished. */
 async function reconciledLogs(kubectl: Kubectl, startedAt: string) {
   const deadline = Date.now() + reconcileDeadlineMs;
   let logs = await logsSince(kubectl, startedAt);
@@ -91,7 +75,6 @@ async function reconciledLogs(kubectl: Kubectl, startedAt: string) {
   return logsSince(kubectl, startedAt);
 }
 
-/** Records the confirmed verification through harness outcome record, from this checkout; throws when the harness refuses it. */
 async function recordOutcome(
   runner: Runner,
   repository: Repository,
@@ -99,7 +82,6 @@ async function recordOutcome(
   startedAt: string,
 ): Promise<void> {
   const evidence = `external-dns live proof on the copy at ${repository.root}: kubectl logs of ${namespace}/external-dns since ${startedAt}`;
-  // The idea file is in this checkout; the copy is only the cluster's root.
   const checkout = resolve(process.cwd(), "../..");
   const recorded = await runner.run(
     process.execPath,
@@ -120,7 +102,6 @@ test(
   "external-dns plans the published name's A and ownership TXT, plans nothing for the names outside its filter, and records the outcome",
   live,
   async () => {
-    // Refused before any mutation: the outcome needs an idea, and the copy must be the proof's.
     const idea = process.env["KORE_EXTERNAL_DNS_IDEA"] ?? "";
     assert.ok(
       idea.trim() !== "",

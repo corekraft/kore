@@ -1,7 +1,3 @@
-// The unit-run hooks by name: the test budget and the one-spec check, which the
-// hook registry spreads in. Both commands are mocked; the name map is real.
-// Docs: infra/plans/14-test-tiers.md#step-1-foundations
-
 import { describe, expect, it, vi } from "vitest";
 import type { Command, CommandHelp } from "../runtime/index.js";
 

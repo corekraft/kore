@@ -1,6 +1,3 @@
-// Fakes the session unit specs share. Not a unit, so it has no spec of its own.
-// Every fake is a typed object whose methods are vi.fn spies, so a spec sets the
-// behaviour it needs and asserts the whole call list. No double casts (ADR 0098).
 import { vi, type Mock } from "vitest";
 import type {
   CliDeps,
@@ -12,7 +9,6 @@ import type {
 } from "../runtime/index.js";
 import type { SessionRecord, SessionRegistry } from "./registry.js";
 
-/** Every FileSystem method as a spy, so an unstubbed call returns undefined and fails the spec. */
 export type FakeFileSystem = { [K in keyof FileSystem]: Mock<FileSystem[K]> };
 
 export function fakeFileSystem(): FakeFileSystem {
@@ -39,10 +35,6 @@ export type FakeClock = {
   sleep: Mock<Clock["sleep"]>;
 };
 
-/**
- * A clock fixed at 2026-01-02T03:04:05Z. Sleeping advances it instead of
- * waiting, so a polling loop ends on its own and no real timer runs.
- */
 export function fakeClock(): FakeClock {
   let elapsed = 0;
   return {
@@ -58,12 +50,10 @@ export function fakeClock(): FakeClock {
 
 export type FakeRunner = { run: Mock<Runner["run"]> };
 
-/** A process runner whose calls the spec answers one by one. */
 export function fakeRunner(): FakeRunner {
   return { run: vi.fn<Runner["run"]>() };
 }
 
-/** Everything a session command may touch, as spies; the repository root resolves to /repo. */
 export interface FakeDeps {
   runner: FakeRunner;
   clock: FakeClock;
@@ -71,9 +61,7 @@ export interface FakeDeps {
   root: Mock<CliDeps["root"]>;
   ids: { next: Mock<IdSource["next"]> };
   env: Record<string, string | undefined>;
-  /** Set by a spec that runs on another host; absent, the host is macOS. */
   platform?: NodeJS.Platform;
-  /** Set by a spec that samples launches; absent, nothing is sampled. */
   random?: Mock<() => number>;
   cwd: string;
   stdin: Mock<CliDeps["stdin"]>;
@@ -96,17 +84,12 @@ export function fakeDeps(): FakeDeps {
   };
 }
 
-/**
- * The fake deps for a start, whose clock never fires on its own: a start waits on its run, and only a spec that
- * fires the timer it is given (#2874) moves past the start timeout. The default fake sleep resolves at once.
- */
 export function hungClockDeps(): FakeDeps {
   const deps = fakeDeps();
   deps.clock.sleep.mockReturnValue(new Promise<void>(() => undefined));
   return deps;
 }
 
-/** A command context over the fake deps; a spec overrides only what it reads. */
 export function contextOf(
   deps: FakeDeps,
   over: Partial<Omit<CommandContext, "deps">> = {},
@@ -114,7 +97,6 @@ export function contextOf(
   return { json: false, options: {}, deps, ...over };
 }
 
-/** The registry methods the session units call, as spies. */
 export interface FakeRegistry {
   read: Mock<(name: string) => Promise<SessionRecord | undefined>>;
   write: Mock<(record: SessionRecord) => Promise<void>>;
@@ -135,11 +117,6 @@ export function fakeRegistry(): FakeRegistry {
   };
 }
 
-/**
- * The class instance a unit receives. SessionRegistry has private members and a
- * private constructor, so no literal can be one; the fake's public methods are
- * the whole of its type, and the one assertion narrows to the class from them.
- */
 export function asRegistry(
   fake: Pick<
     SessionRegistry,

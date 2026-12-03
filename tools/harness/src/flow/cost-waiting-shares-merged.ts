@@ -1,8 +1,3 @@
-// The merged-pull-request shares of the weekly ceiling (#1048, spec #1030): a change's total
-// plan-weighted tokens (the all-in attribution of #1008, read at the plan prices) over one week's
-// ceiling, with the span from its first writer launch to merge beside it. A size, not a rate. A
-// change no writer launch joins has no share, never zero; a model with no plan weight is named.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Span } from "./scope.js";
 import { allInOf } from "./cost-waiting-merged.js";
@@ -18,7 +13,6 @@ import type {
 import { planPricesOf } from "./plan-prices.js";
 import { writerDollarsIn } from "./writer-attribution.js";
 
-/** The shares of the merged changes in the window, from the changes the cost figures list. */
 export function mergedSharesIn(
   events: LedgerEvent[],
   window: Span,

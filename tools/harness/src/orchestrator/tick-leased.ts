@@ -5,7 +5,6 @@ export type LeasedResult =
   | { status: "ran"; steps: IdeaStep[]; recovered?: LeaseRecord }
   | { status: "held"; holder?: LeaseRecord };
 
-/** One pass under the per-machine lease: none runs while another tick holds it, and the lease is released however the pass ends. */
 export async function leasedPass(
   lease: TickLease,
   tick: Pick<Tick, "pass">,

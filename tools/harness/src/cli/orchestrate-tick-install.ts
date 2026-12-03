@@ -10,11 +10,6 @@ import type { CliDeps } from "../runtime/index.js";
 const FAILED = 1;
 const HARNESS = "skills/bin/harness.mjs";
 
-/**
- * `orchestrate tick --install`: writes the opt-in restart job for the loop, behind
- * the flag. It writes the file and starts nothing; the owner loads it with the
- * launchctl line this prints. No agent runs this command.
- */
 export async function installTickJob(
   deps: CliDeps,
   root: string,

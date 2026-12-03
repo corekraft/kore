@@ -17,7 +17,6 @@ const writerSender: Sender = {
 
 const mainSender: Sender = { command: "decision inbox" };
 
-/** The sender domain is stubbed: each case says whether readSender finds a sender line, and by default it finds none. */
 beforeEach(() => {
   vi.mocked(readSender).mockReturnValue(undefined);
 });

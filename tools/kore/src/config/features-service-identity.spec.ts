@@ -1,5 +1,3 @@
-// Context: issue #1551. The golden-path-service-identity flag renders each service's Service,
-// ServiceAccount and pod identity; it is off while an overlay omits it.
 import { expect, test } from "vitest";
 import { featureEnabled, goldenPathServiceIdentityFlag } from "./features.js";
 import { fakeEnvironment } from "./config-support.js";

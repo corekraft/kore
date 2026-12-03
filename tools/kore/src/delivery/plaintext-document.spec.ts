@@ -1,8 +1,6 @@
 import { expect, test } from "vitest";
 import { detectDocument } from "./plaintext-document.js";
 
-// The detector is the unit under test: it is a pure function of one file's text, so each test
-// passes a text and observes the findings it returns; no runner, no tree (ADR 0098).
 const PEM = [
   "-----BEGIN RSA PRIVATE KEY-----",
   "MIIBOgIBAAJBAKj34GkxFhD9",

@@ -35,10 +35,6 @@
   changed_when: false
   check_mode: false
 
-# An auth key from the controller's environment joins a fresh machine without
-# opening a browser. The key streams through stdin and is never logged or
-# written to disk. Tags stay with OpenTofu (infra/tofu/stacks/tailnet), the
-# single owner of machine tags, so the key itself needs none.
 - name: Join the tailnet with an auth key from the controller
   ansible.builtin.command:
     argv:

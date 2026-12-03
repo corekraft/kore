@@ -3,10 +3,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "vitest";
 import { usage } from "../../src/cli/index.js";
 
-// Docs: docs/guides/operator.md
-// Operations pages name only `kore` commands, flags, and repository paths that
-// exist today. A step with no command is marked as a gap, never invented.
-
 const root = new URL("../../../../", import.meta.url);
 
 const pages = [
@@ -25,11 +21,9 @@ const pages = [
 const read = (path: string): string =>
   readFileSync(new URL(path, root), "utf8");
 
-/** Build outputs are git-ignored and absent until built; no other missing path is excused. */
 const buildOutputs = new Set(["skills/bin/harness.mjs"]);
 const isBuildOutput = (path: string): boolean => buildOutputs.has(path);
 
-/** Text inside fenced blocks and inline code spans. */
 function codeText(markdown: string): string[] {
   const fenced = [...markdown.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map(
     (m) => m[1] ?? "",
@@ -143,9 +137,6 @@ const manualMutation = new RegExp(
   "i",
 );
 
-/** Blocks (blank-line or list-item separated) that tell a reader to mutate by hand but
- * carry no plan-referenced Gap marker. Read-only `kubectl get` is not a
- * mutation. */
 function unmarkedManualSteps(markdown: string): string[] {
   return markdown
     .split(/\n\s*\n|\n(?=\s*(?:[-*]|\d+\.) )/)

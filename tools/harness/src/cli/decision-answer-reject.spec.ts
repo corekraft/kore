@@ -12,10 +12,6 @@ import {
   setUpDecisions,
 } from "./decision-answer-support.js";
 
-// `decision answer` on a reject (#2257): the decision closes as not planned, its comment names the
-// affected dependents, and the direct ones are reported as sent to triage. The decision, the close
-// and the line each report is printed by are mocked: the text of a line is decision-answer-lines.spec.ts's.
-
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("../plan/index.js", async (importOriginal) => ({

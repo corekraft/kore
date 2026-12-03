@@ -69,7 +69,6 @@ const posted = (over: Partial<ReviewPosted> = {}): ReviewPosted => ({
   ...over,
 });
 
-/** A record the domain did not post: no URL key at all, as the domain returns it. */
 const unposted = (): ReviewPosted => ({
   pr: 42,
   head: "abc1234d",

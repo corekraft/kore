@@ -27,9 +27,6 @@ import { flowLimitsOutcome } from "./queue-flow-limits.js";
 import { lanesReadyCommand } from "./queue-lanes-ready.js";
 import { repoName } from "./queue-gh.js";
 
-// The graph reader, graph builder, ready rule, ranking read, bd read and repository lookup are
-// each another unit's (ADR 0098): the spec fixes what each returns and checks what the command
-// passes to it.
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   readGraphIssues: vi.fn(),
@@ -92,7 +89,6 @@ const UNDER: FlowLimits = {
   proofCapacity: { proofsInWindow: 0, perWeek: null },
   provisional: true,
 };
-/** What the row report returns for the figures under: the report the command passes to the line report. */
 const UNDER_REPORT: FlowLimitReport = {
   rows: [],
   laneCount: 0,

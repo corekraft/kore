@@ -24,7 +24,6 @@ function isPlaceholderSegment(segment: string): boolean {
   );
 }
 
-/** Returns why a session name is unusable and how to fix it, or undefined when it is fine. */
 export function sessionNameError(name: string): string | undefined {
   if (!/^[a-z0-9_-]+$/.test(name)) {
     return `Session name "${name}" must use only lowercase letters, digits, "-" and "_"; ${EXAMPLE}.`;

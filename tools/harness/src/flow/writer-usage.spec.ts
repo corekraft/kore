@@ -29,7 +29,6 @@ const WEIGHTS: Record<string, number> = {
   [OPUS]: 40,
 };
 
-/** A ledger event with only the fields the mocked readers look at. */
 const at = (ms: number, extra: Partial<LedgerEvent>): LedgerEvent =>
   ({
     kind: "token.usage",
@@ -38,7 +37,6 @@ const at = (ms: number, extra: Partial<LedgerEvent>): LedgerEvent =>
     ...extra,
   }) as LedgerEvent;
 
-/** A priced writer launch, as the mocked join hands it over. */
 const writer = (
   agent: string,
   pane: string,
@@ -54,7 +52,6 @@ const writer = (
   at: launchedAt,
 });
 
-/** The cumulative token count per session, at the span's start or end. */
 function counts(end: Map<string, number>, start: Map<string, number>) {
   vi.mocked(countsBefore).mockImplementation((_events, ms) =>
     ms === WINDOW[1] ? end : start,

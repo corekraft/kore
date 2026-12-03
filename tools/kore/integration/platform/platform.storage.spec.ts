@@ -60,7 +60,6 @@ async function readText(path: string): Promise<string> {
   return readFile(join(repository.root, path), "utf8");
 }
 
-/** Flow-style values with whitespace and quotes removed, for formatter-proof matching. */
 async function compact(path: string): Promise<string> {
   return (await readText(path)).replace(/[\s"]/g, "");
 }
@@ -86,8 +85,6 @@ test("observability claims are disposable telemetry labelled Delete on kore-stan
 });
 
 test("Tempo stores traces on a labelled claim instead of an unlabellable claim template", async () => {
-  // tempo 1.24.4 (the final, deprecated chart) renders volumeClaimTemplates
-  // without labels, so the claim comes from the observability config chart.
   const tempo = await compact("infra/environments/local/values/tempo.yaml");
   expect(tempo).toContain("persistence:{enabled:false}");
   expect(tempo).toContain(

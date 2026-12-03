@@ -9,11 +9,9 @@ vi.mock("./scope.js");
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
-/** The report window is the eleventh day. */
 const WINDOW: [number, number] = [10 * DAY, 11 * DAY];
 const AT = 10 * DAY;
 
-/** An event whose id is its time in milliseconds, so the mocked clock reads it back. */
 function event(
   ms: number,
   kind: Kind,
@@ -30,11 +28,9 @@ function event(
   } satisfies LedgerEvent;
 }
 
-/** A session.result the Stop hook recorded on a pane. */
 const result = (ms: number, pane = "w3:p9") =>
   event(ms, "session.result", { pane, result: "done" });
 
-/** A pane.finished session wait recorded on a pane. */
 const finished = (ms: number, pane = "w3:p9") =>
   event(ms, "pane.finished", { source: "herdr", pane, result: "done" });
 

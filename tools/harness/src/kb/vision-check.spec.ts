@@ -1,6 +1,3 @@
-// The vision's Decisions list: each label must match the status of the ADRs it links.
-// Docs: infra/plans/4-knowledge.md#step-3-knowledge-health-check
-
 import { beforeEach, expect, test, vi } from "vitest";
 import { PROBLEM } from "./kb-support.js";
 import { finding } from "./markdown.js";
@@ -112,7 +109,6 @@ test("a file with no Decisions heading has no findings", () => {
   expect(check("# Vision\n\n1. **A.** Decided: x\n")).toEqual([]);
 });
 
-// vision.html: its Decision badges and "Last verified" date must match vision.md.
 const HTML_FILE = "docs/vision.html";
 const md = (date: string, ...items: string[]) =>
   `---\nlast-verified: ${date}\n---\n${decisions(...items)}`;

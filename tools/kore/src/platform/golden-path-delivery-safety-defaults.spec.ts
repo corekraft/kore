@@ -1,4 +1,3 @@
-// ADR: 0154
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {

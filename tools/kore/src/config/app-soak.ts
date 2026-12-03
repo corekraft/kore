@@ -1,53 +1,28 @@
-// The per-rollout soak of one app (#1535, ADR 0171, owner decision 5 on #1480). A contract release
-// waits until the release it follows has soaked: soak.duration (default 24h, no minimum, an audit
-// warning under 30m) and an optional soak.minRequests (off unless written). The verdict judges only
-// what it is given: the activation time and the observed request count are the platform's soak
-// evidence (#1485), passed in. Pure: the caller reads the record, the clock and the evidence.
-// ADR: 0171
-// ADR: 0166
-
-/** The soak window a record gets when it writes none (owner decision 5 on #1480). */
 export const defaultSoakDuration = "24h";
 
-/** A window shorter than this is accepted with an audit warning, never refused. */
 const auditFloorMs = 30 * 60 * 1000;
 
-/** A whole number of minutes, hours or days: 30m, 24h, 7d. Nothing else is a duration. */
 const DURATION = /^([1-9]\d*)([mhd])$/;
 const UNIT_MS = { m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
 
-/** One app's soak as the record writes it; an absent field is undefined. */
 export interface SoakRecord {
   duration?: string | undefined;
   minRequests?: number | undefined;
 }
 
 export interface ContractSoakInput {
-  /** The app record's soak, or undefined when the record writes none. */
   record: SoakRecord | undefined;
-  /** When the release the contract follows was activated, from the soak evidence; undefined when none is recorded. */
   activatedAt: Date | undefined;
-  /** The clock now, passed in so the verdict stays pure. */
   now: Date;
-  /** Requests through the shared gateway since activation, from the soak evidence; undefined when none is recorded. */
   observedRequests: number | undefined;
 }
 
 export interface ContractSoakVerdict {
-  /** True only when nothing refuses the contract. */
   allowed: boolean;
-  /** Each names what is missing and how to fix it; any refusal means the contract is not allowed. */
   refusals: string[];
-  /** Accepted, but worth an audit record; a warning never refuses. */
   warnings: string[];
 }
 
-/**
- * Judges whether a contract release may run now. A record that writes no soak gets the default
- * window. A malformed duration or minRequests is refused, never guessed at, and so is a soak the
- * evidence cannot judge (no activation time, or no request count when minRequests is set): a
- * release with no recorded clock has not soaked.
- */
 export function contractSoakVerdict(
   input: ContractSoakInput,
 ): ContractSoakVerdict {
@@ -77,7 +52,6 @@ export function contractSoakVerdict(
   return { allowed: refusals.length === 0, refusals, warnings };
 }
 
-/** The time still to soak, named in a refusal; a missing or unreadable activation time is refused, never read as elapsed. */
 function timeRefusals(
   input: ContractSoakInput,
   durationMs: number,
@@ -98,7 +72,6 @@ function timeRefusals(
     : [];
 }
 
-/** The requests still missing, named in a refusal; a missing or unreadable count is refused, never read as met. */
 function requestRefusals(
   observed: number | undefined,
   minRequests: number,
@@ -133,7 +106,6 @@ function shortSoakWarning(duration: string): string {
   return `soak.duration ${duration} is under 30m: accepted, but a soak this short may end before a delayed failure shows; recorded for audit`;
 }
 
-/** The window in milliseconds, or undefined when the text is not a whole number of minutes, hours or days. */
 function parseDuration(text: string): number | undefined {
   const match = DURATION.exec(text);
   const count = match?.[1];
@@ -144,7 +116,6 @@ function parseDuration(text: string): number | undefined {
   return Number(count) * UNIT_MS[unit];
 }
 
-/** A remaining time rounded up to whole minutes, written as days, hours and minutes, for a refusal to name. */
 function formatDuration(ms: number): string {
   const totalMinutes = Math.ceil(ms / 60_000);
   const days = Math.floor(totalMinutes / 1440);

@@ -35,7 +35,6 @@ const ROOT = "/repo";
 const REDIRECT = /^(>>?|>\|)$/;
 const WRITER = /^(cp|mv|rm|sed|tee|touch|chmod|mkdir|ln|install)$/;
 
-/** Fakes for the shell and path helpers: a command splits on `&&` and whitespace; a path is taken from the root. */
 const splitWords = (command: string) =>
   command.split("&&").map((s) => s.trim().split(/\s+/).filter(Boolean));
 const words = (tokens: readonly string[]) => ({
@@ -52,7 +51,6 @@ const redirectsFake = (seg: readonly string[]) =>
   );
 const withoutFake = (seg: readonly string[]) =>
   seg.filter((w, i) => !REDIRECT.test(w) && !REDIRECT.test(seg[i - 1] ?? ""));
-/** The sources and destination of git mv and git rm, or of rm without -f. */
 function removalFake(line: readonly string[]) {
   const [name = "", verb = "", ...rest] = line;
   if (name === "rm") {
@@ -86,7 +84,6 @@ const refused = (rule: string) => ({
   message: expect.stringContaining(`[guard:${rule}]`),
 });
 
-/** Paths that are symlinks, folders or missing on disk; each test sets them up. */
 let present: Set<string>;
 let symlinks: Set<string>;
 let missing: Set<string>;

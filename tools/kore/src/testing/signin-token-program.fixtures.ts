@@ -1,14 +1,6 @@
 import { Script } from "node:vm";
 import type { SignInAssertion } from "./signin-check.js";
 
-// The token check's browser, faked in-process (ADR 0098). The browser flow runs
-// in a VM context with a fake chromium API, and each page expression runs
-// against fake page globals (storage, cookies, fetch, location, the DOM), so
-// every channel is judged with no browser, no process and no real timer.
-
-/** A JWT-shaped access token, the kind the golden-path session must never expose. */
-// A fake token, assembled from its segments so no source line holds a JWT-shaped
-// literal that a secret scanner reports. It is not a credential.
 export const sessionToken = [
   "eyJhbGciOiJSUzI1NiJ9",
   "eyJzdWIiOiJrb3JlLXRlc3QifQ",
@@ -21,7 +13,6 @@ export interface FakeDocument {
   headers?: Record<string, string>;
 }
 
-/** A cookie as the chromium api's cookies(page) returns it: attributes only, never a value. */
 export interface FakeCookie {
   name: string;
   domain: string;
@@ -31,19 +22,13 @@ export interface FakeCookie {
 }
 
 export interface TokenPageScenario {
-  /** The browser's stored cookies for the page. */
   cookies?: FakeCookie[];
-  /** The signed-in page's network log of document responses. */
   documents?: FakeDocument[];
   localStorage?: Record<string, string>;
   sessionStorage?: Record<string, string>;
-  /** What document.cookie reads: the non-HttpOnly cookies. */
   cookie?: string;
-  /** The page's DOM as HTML. */
   html?: string;
-  /** location.href after the sign-in. */
   href?: string;
-  /** What the page's fetch of the signed-in call gets back. */
   whoami?: { status: number; body: string };
 }
 
@@ -92,10 +77,6 @@ function pageGlobals(scenario: TokenPageScenario) {
   };
 }
 
-/**
- * Runs a token-check browser flow against a fake signed-in page. The flow gets a
- * fake chromium API; its page expressions run in a VM over the fake page globals.
- */
 export async function runTokenFlow(
   flow: string,
   scenario: TokenPageScenario,

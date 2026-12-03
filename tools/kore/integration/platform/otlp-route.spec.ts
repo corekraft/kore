@@ -1,4 +1,3 @@
-// ADR: 0140
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "vitest";
@@ -9,12 +8,6 @@ import {
 } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
-
-// With otlp-route on, the shared Gateway's HTTPS listener for the platform
-// wildcard carries one HTTPRoute for otlp.platform.kore.internal, which reaches
-// the collector's standard OTLP/HTTP receiver on 4318 (ADR 0140). The loopback-only
-// receiver on 4319 is never routed. Off, the chart renders nothing. These specs
-// render the real chart, as the Helm path does, without a cluster.
 
 const component = "kore-otlp-route";
 

@@ -1,7 +1,3 @@
-// Token cost beside waiting time (#1019, spec #997): the public surface. The figures are read per
-// agent role, per merged pull request and per idea over the window, with writing by idea (#1093); the shapes live in
-// cost-waiting-types.ts and each level's arithmetic in its own cost-waiting-*.ts file.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Span } from "./scope.js";
 import { agentRowsIn } from "./cost-waiting-agents.js";
@@ -12,10 +8,6 @@ import type { CostWaiting, CostWaitingOptions } from "./cost-waiting-types.js";
 
 export type * from "./cost-waiting-types.js";
 
-/**
- * The window's figures for agent roles, ideas, merged pull requests and writing. A linked writer's
- * spend is in its pull request's idea; writing with no idea is in a named bucket (#1093).
- */
 export function costWaitingIn(
   events: LedgerEvent[],
   window: Span,

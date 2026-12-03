@@ -1,4 +1,3 @@
-/** Every ledger event kind. */
 export const KINDS = [
   "session.start",
   "session.stop",
@@ -29,7 +28,6 @@ export const KINDS = [
   "session.labelled",
   "guard.audit",
   "guard.block",
-  // Retired: no code records it, but a ledger written earlier holds it and must still parse.
   "challenge.round",
   "precheck",
   "send-back",
@@ -121,7 +119,6 @@ export const NUMBER_KINDS: readonly Kind[] = [
   "evidence.verdict",
 ];
 
-/** Kinds only `ledger poll-github` writes, from GitHub's own records; `ledger record` refuses them. */
 export const POLLER_KINDS: readonly Kind[] = [
   "issue.opened",
   "issue.labelled",
@@ -141,10 +138,8 @@ export const POLLER_KINDS: readonly Kind[] = [
   "evidence.verdict",
 ];
 
-/** The kinds that link a pull request to its writer: the writer's session and agent are required on them. */
 export const LINK_KINDS: readonly Kind[] = ["pr.linked"];
 
-/** The format of session and agent is checked by the generic rules; these only require both on LINK_KINDS. */
 export const LINK_RULES: ReadonlyArray<{
   readonly field: string;
   readonly check: (value: unknown) => boolean;
@@ -165,7 +160,6 @@ export const LINK_RULES: ReadonlyArray<{
   },
 ];
 
-/** The kinds whose `label` is written: a name, a category, or a reason. */
 export const LABEL_KINDS: readonly Kind[] = [
   "tick.self-update-failed",
   "issue.labelled",

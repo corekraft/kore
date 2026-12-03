@@ -26,10 +26,6 @@ import { flagSets, repositoryFor } from "./delivery-matrix-support.js";
 
 const platform = await localPlatform();
 
-// The composed values the delivery releases take when the flag is on. Their
-// charts' schemas are closed, so any key kore passes that the schema does not
-// name is refused by Helm before a cluster is reached.
-
 const digest = (fill: string) => `sha256:${fill.repeat(64)}`;
 
 const handedOver = [
@@ -96,8 +92,6 @@ for (const name of ["kore-config-delivery", "kore-golden-path-delivery"]) {
     if (component === undefined) {
       throw new Error(`${name} is not in the component catalog`);
     }
-    // helm template validates values against values.schema.json and fails
-    // with the schema error; a clean render means the values are accepted.
     await promisify(execFile)(
       "helm",
       withAbsoluteChart(
@@ -157,10 +151,6 @@ test("kore-config-delivery composed from the local overlay renders the platform-
   );
 });
 
-// The flag matrix: under each set of flags, the repository's charts are
-// rendered as Argo CD renders them. Live runs found faults a render shows; each
-// check fails on the fault it would have found (#1340 schema, #1343 AppProject
-// kind, #1345 derived hostname, #1347 Gateway Service port name).
 const checks: [string, typeof schemaProblems][] = [
   [
     "the delivery chart's schema accepts every enabled component",

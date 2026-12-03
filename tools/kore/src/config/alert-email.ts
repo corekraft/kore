@@ -1,19 +1,10 @@
 import { featureEnabled, platformPortalFlag } from "./features.js";
 import type { Environment, Repository } from "./types.js";
 
-// ADR: 0114
-// ADR: 0034 (stream-only Secrets)
-
-/** The Grafana contact point, and the Secret reference its SMTP login comes from. */
 const contactPointName = "kore-platform-email";
 export const smtpSecretName = "grafana-smtp";
 export const smtpSecretNamespace = "observability";
 
-/**
- * The operator-local source of the alert settings. The repository is public, so
- * the address is never committed: kore reads it from the environment it runs in,
- * over anything the overlay says (which stays unset).
- */
 const addressVariable = "KORE_ALERT_EMAIL_ADDRESSES";
 const smtpVariables = {
   host: "KORE_ALERT_SMTP_HOST",
@@ -33,7 +24,6 @@ interface Settings {
   smtp: Record<string, unknown>;
 }
 
-/** The overlay's settings with the operator's environment variables laid over them. */
 function settings(
   environment: Pick<Environment, "alertEmail">,
   env: NodeJS.ProcessEnv,
@@ -118,10 +108,6 @@ function smtpErrors(smtp: Settings["smtp"]): string[] {
 
 const credentialFields = ["user", "username", "password", "pass"];
 
-/**
- * Errors in the alert email settings, from the overlay and the operator's
- * environment; an unset address is valid (it is the operator's to set).
- */
 export function alertEmailErrors(
   environment: Pick<Environment, "alertEmail">,
   env: NodeJS.ProcessEnv = process.env,
@@ -150,7 +136,6 @@ const hasAddresses = (
 ): merged is Settings & { addresses: string[] } =>
   Array.isArray(merged.addresses) && merged.addresses.length > 0;
 
-/** The contact point name when alerts email somewhere: the flag is on and an address is set. */
 export function alertContactPoint(
   environment: Pick<Environment, "alertEmail" | "features">,
   env: NodeJS.ProcessEnv = process.env,
@@ -161,7 +146,6 @@ export function alertContactPoint(
     : undefined;
 }
 
-/** The actionable warning while the portal is on and no address is set. */
 export function alertEmailWarnings(
   repository: Pick<Repository, "environment">,
   env: NodeJS.ProcessEnv = process.env,
@@ -174,11 +158,6 @@ export function alertEmailWarnings(
     : [];
 }
 
-/**
- * Helm arguments carrying the alert email settings. Grafana owns the contact
- * point and policy; the service rules only carry its name. The SMTP login
- * is a Secret reference, so no credential is ever in an argument.
- */
 export function alertEmailHelmArgs(
   environment: Pick<Environment, "alertEmail" | "features">,
   component: string,

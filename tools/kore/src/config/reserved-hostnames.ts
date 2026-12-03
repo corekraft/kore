@@ -1,26 +1,13 @@
-// The labels no hostname claim may take (ADR 0159): one schema-checked list the owner
-// reviews, in infra/catalog. kore validate reads it, so the claim rules and the app
-// model's reserved suborg names (ADR 0165) cannot drift apart: a catalog namespace
-// added without a line here fails validation. Pure checks; readReservedHostnames reads
-// the two files and nothing else.
-// ADR: 0159
-
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { schemaErrors, type SchemaNode } from "./schema-subset.js";
 
 export type { SchemaNode } from "./schema-subset.js";
 
-/** The reserved-name list, a repository path. */
 export const reservedHostnamesPath = "infra/catalog/reserved-hostnames.json";
-/** The schema the list is checked against, a repository path. */
 export const reservedHostnamesSchemaPath =
   "infra/catalog/schemas/reserved-hostnames.schema.json";
 
-/**
- * The shape of the list against its schema, then the rules the schema cannot state:
- * a name is listed once. Messages begin with the file.
- */
 export function reservedListErrors(
   file: string,
   manifest: unknown,
@@ -43,10 +30,6 @@ export function reservedListErrors(
   return errors;
 }
 
-/**
- * Every name the app model reserves for suborgs must be in the list: a suborg may not
- * take a namespace the catalog installs, so the list carries each one (ADR 0165).
- */
 export function reservedCoverageErrors(
   file: string,
   names: ReadonlySet<string>,
@@ -63,7 +46,6 @@ export function reservedCoverageErrors(
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The string names of a list that has an array of names; undefined when it has none. */
 function namesOf(manifest: unknown): string[] | undefined {
   if (!isRecord(manifest) || !Array.isArray(manifest.names)) {
     return undefined;
@@ -73,19 +55,11 @@ function namesOf(manifest: unknown): string[] | undefined {
   );
 }
 
-/** The reading of the list and its schema, from the repository root. */
 export interface ReservedHostnames {
-  /** The reserved labels; a malformed list still yields the names it holds as strings. */
   names: ReadonlySet<string>;
-  /** Problems that fail kore validate, each naming the file. */
   errors: string[];
 }
 
-/**
- * Reads the reserved-name list and checks it against its schema. A missing or
- * unparseable list is an error that names the file, never an empty set that would
- * let every label through.
- */
 export async function readReservedHostnames(
   root: string,
 ): Promise<ReservedHostnames> {

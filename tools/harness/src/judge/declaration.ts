@@ -12,7 +12,6 @@ export type Declaration =
       ok: true;
       pattern: Pattern;
       idea: string | undefined;
-      /** The PR number of the merged expand step a contract names; undefined for any other PR. */
       expandStep: number | undefined;
     }
   | { ok: false; reason: string };
@@ -31,7 +30,6 @@ const EXPAND_FIX =
   "Name the merged expand PR on one `Expand step: #<number>` line in the PR body.";
 
 function lines(body: string, field: keyof typeof FIELDS): string[] {
-  // Text inside an HTML comment is template guidance, not a declaration.
   const visible = body.replace(/<!--[\s\S]*?-->/g, "");
   const found: string[] = [];
   for (const line of visible.split("\n")) {
@@ -46,7 +44,6 @@ function lines(body: string, field: keyof typeof FIELDS): string[] {
 const isPattern = (value: string): value is Pattern =>
   (PATTERNS as readonly string[]).includes(value);
 
-/** Reads the one safety pattern a PR body declares, and the idea it links to. */
 export function parseDeclaration(body: string): Declaration {
   const declared = lines(body, "pattern");
   if (declared.length !== 1) {
@@ -81,7 +78,6 @@ export function parseDeclaration(body: string): Declaration {
   };
 }
 
-/** Reads the one `Expand step: #<n>` line a contract may name; no line is no expand step. */
 function expandStepOf(
   body: string,
   pattern: Pattern,

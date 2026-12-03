@@ -1,6 +1,3 @@
-// Test helpers and expected values for the hc adapter's spec. Not a unit, so no
-// spec of its own (ADR 0098). The expected Terminal values are what the adapter
-// maps hc 0.1.21's recorded replies to (hc-0.1.21.fixtures.ts).
 import { vi, type Mock } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { HC_0_1_21, RECORDED_CWD } from "./hc-0.1.21.fixtures.js";
@@ -34,7 +31,6 @@ export function failed(code: number, stderr: string): RunResult {
   return { stdout: "", stderr, code };
 }
 
-/** A Runner whose calls return these results in order. */
 export function scripted(...results: RunResult[]): {
   run: Mock<Runner["run"]>;
 } {
@@ -45,10 +41,8 @@ export function scripted(...results: RunResult[]): {
   return { run };
 }
 
-/** The recorded reply's text, for the read row. */
 const READ_TEXT = (JSON.parse(HC_0_1_21.read) as { text: string }).text;
 
-/** s1 while it is live, as the recorded get reports it. */
 export const WRITER_LIVE: Terminal = {
   id: "t2",
   name: "s1",
@@ -59,7 +53,6 @@ export const WRITER_LIVE: Terminal = {
   turn: 0,
 };
 
-/** s1 after it exited with 0, labelled model=sonnet, as the recorded get reports it. */
 export const WRITER_FINISHED: Terminal = {
   id: "t2",
   name: "s1",
@@ -71,7 +64,6 @@ export const WRITER_FINISHED: Terminal = {
   exitCode: 0,
 };
 
-/** s2 after it exited with 2. */
 export const SIBLING_FINISHED: Terminal = {
   id: "t3",
   name: "s2",
@@ -83,7 +75,6 @@ export const SIBLING_FINISHED: Terminal = {
   exitCode: 2,
 };
 
-/** s3, killed with no exit code and no labels. */
 export const KILLED_SIBLING: Terminal = {
   id: "t4",
   name: "s3",
@@ -94,7 +85,6 @@ export const KILLED_SIBLING: Terminal = {
   turn: 0,
 };
 
-/** s4, the child that hc killed when its parent was killed. */
 export const KILLED_CHILD: Terminal = {
   id: "t5",
   name: "s4",
@@ -186,7 +176,6 @@ export const rows: Row[] = [
   ],
 ];
 
-/** The argv the adapter gives hc run for a labelled child with a parent, and the program's argv after --. */
 export const RUN_CLAUDE = [
   "claude",
   "--agent",
@@ -215,7 +204,6 @@ export const RUN_ARGV = [
   ...RUN_CLAUDE,
 ];
 
-/** The reply hc gives a wait that a message ended. hc documents the reason; the recording did not hit it. */
 export const MESSAGE_WAIT = JSON.stringify({
   terminal: "t1",
   ended: false,
@@ -223,7 +211,6 @@ export const MESSAGE_WAIT = JSON.stringify({
   children: [],
 });
 
-/** Each method that reads a reply, the shape check that guards it, and the call that reads it. */
 export const SHAPE_CHECKS: [
   verb: string,
   call: (t: Terminals) => Promise<unknown>,

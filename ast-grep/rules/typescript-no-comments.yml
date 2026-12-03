@@ -2,5 +2,7 @@ id: typescript-no-comments
 language: TypeScript
 severity: error
 message: Code carries no comments.
+ignores:
+  - "infra/policies/semgrep/**"
 rule:
   kind: comment

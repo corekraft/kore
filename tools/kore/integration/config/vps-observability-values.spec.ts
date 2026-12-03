@@ -4,16 +4,11 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { componentValues, loadRepository } from "../../src/config/index.js";
 
-// ADR: 0114
-// ADR: 0128
-// Issue: #1513 (vps observability stack: scrape, rules, Loki, Grafana datasources, retention)
-
 type Json = Record<string, any>;
 
 const isMap = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Helm's merge: maps merge key by key; lists and scalars from a later file replace. */
 function merge(base: Json, layer: Json): Json {
   const out: Json = { ...base };
   for (const [key, value] of Object.entries(layer)) {
@@ -23,10 +18,6 @@ function merge(base: Json, layer: Json): Json {
   return out;
 }
 
-/**
- * The values Helm renders a vps component with: the catalog file, then the vps overlay files, in order.
- * A flag given in `features` overrides the overlay's own value for this render only.
- */
 async function vpsRender(
   name: string,
   features: Record<string, boolean> = {},
@@ -120,7 +111,6 @@ test("the vps Prometheus render keeps metrics 15 days inside a size limit of 80 
   const { server } = await vpsRender("prometheus");
   assert.equal(server.retention, "15d");
   assert.equal(server.persistentVolume.size, "20Gi");
-  // Prometheus reads the size limit in base 2, so 16GB is 80 percent of 20Gi.
   assert.equal(server.retentionSize, "16GB");
   assert.equal(server.persistentVolume.enabled, true);
 });

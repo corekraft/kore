@@ -1,9 +1,5 @@
 import { JudgeError } from "./errors.js";
 
-/**
- * The verdict's findings from stdin, one per line: blank lines are dropped. `--none` is the
- * clean review, and it refuses findings and an empty stdin alike, each naming the fix.
- */
 export function findingsFrom(stdin: string, none: boolean): string[] {
   const findings = stdin
     .split("\n")

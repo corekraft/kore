@@ -10,10 +10,6 @@ import {
 import { modelOf } from "./post-brief.js";
 import { postReading, type ReadingPorts } from "./post.js";
 
-// postReading is the unit: the sender reader, the approval check, the model reader and the sender formatter are
-// mocked, so each test asserts what postReading does with their results (ADR 0098). The verdict is tested in
-// post-verdict.spec.ts; the constants and the DecisionError class are real.
-
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   carriesApproval: vi.fn(),

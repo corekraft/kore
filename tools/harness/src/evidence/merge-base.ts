@@ -1,4 +1,3 @@
-// Runs the named tests at a pull request's merge base, with only the test files the PR changes applied (ADR 0195).
 import { JudgeError } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
@@ -12,10 +11,6 @@ import { installDependencies, touchedPackages } from "./dependencies.js";
 import { testFilesOf, verdictOf } from "./proof.js";
 import type { Proof } from "./section.js";
 
-/**
- * The merge base of the head and the PR's base commit, read from this checkout. It is refused,
- * before any command runs, when this checkout cannot name it.
- */
 export async function mergeBaseOf(
   runner: Runner,
   site: CheckoutSite,
@@ -39,7 +34,6 @@ export async function mergeBaseOf(
   return mergeBase;
 }
 
-/** The test files the PR adds or changes between its merge base and its head. */
 async function testFilesChanged(
   runner: Runner,
   site: CheckoutSite,
@@ -59,12 +53,6 @@ async function testFilesChanged(
   return testFilesOf(done.stdout.split("\n").filter((path) => path !== ""));
 }
 
-/**
- * Runs each named test in a detached checkout of the merge base, with only the test files the PR
- * changes applied from its head, after the head's --run commands have run there as setup, and
- * removes the checkout whatever happens. The setup's own runs are not proof. Each test's run carries
- * what it proves (proof.ts).
- */
 export async function runAtMergeBase(
   runner: Runner,
   site: CheckoutSite,

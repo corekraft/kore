@@ -11,13 +11,11 @@ const ASOF = new Date(START + 1_000_000_000);
 const HAIKU = "claude-haiku-5-5";
 const SONNET = "claude-sonnet-5-5";
 
-// Window: 1000 s to 2000 s after START. Writers launch before it, as the join reads them.
 const WINDOW = {
   since: new Date(START + 1000 * 1000),
   until: new Date(START + 2000 * 1000),
 };
 
-/** A principles-review verdict as `review post` records it: the PR, the head in the label, the violation count. */
 const verdict = (
   seconds: number,
   number: number,
@@ -46,10 +44,8 @@ const EVENTS: LedgerEvent[] = [
   atStart(1, "pr.linked", { number: 11, agent: "h-writer" }),
   atStart(1, "pr.linked", { number: 12, agent: "h-writer" }),
   atStart(1, "pr.linked", { number: 14, agent: "s-writer" }),
-  // PR 11 (Haiku): a failing verdict, no send-back and no send to the writer; merged on that head.
   verdict(1050, 11, "aaaaaaaa", 2),
   atStart(1100, "pr.merged", { number: 11 }),
-  // PR 12 (Haiku): a clean verdict on one head, then a send-back on a later head with no verdict, then a send.
   verdict(1020, 12, "bbbbbbbb", 0),
   atStart(1100, "send-back", {
     number: 12,
@@ -58,9 +54,7 @@ const EVENTS: LedgerEvent[] = [
   }),
   atStart(1150, "session.send", { agent: "h-writer", pane: "w1:p1" }),
   atStart(1200, "pr.merged", { number: 12 }),
-  // PR 13: no writer link, no verdict.
   atStart(1300, "pr.merged", { number: 13 }),
-  // PR 14 (Sonnet): two clean verdicts on the same head count the change once.
   verdict(1310, 14, "dddddddd", 0),
   verdict(1320, 14, "dddddddd", 0),
   atStart(1400, "pr.merged", { number: 14 }),
@@ -101,7 +95,6 @@ describe("flow report failed review rounds and review coverage by writer tier (#
       reviewedChanges: 1,
       reviewCoverage: 1,
     });
-    // PR 12's only verdict is on an older head than its send-back names: it is not reviewed.
     expect(r.reviewRounds.tiers[HAIKU]?.reviewedChanges).toBe(1);
   });
 

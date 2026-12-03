@@ -1,6 +1,3 @@
-// The Service XRD carries the app record fields (ADR 0166), and the ServiceRelease
-// schema carries no flag state (ADR 0169). The chart is rendered with helm and the
-// XRD read with yq, so the proof is the chart's own output and no cluster is touched.
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
@@ -21,7 +18,6 @@ type Schema = {
   $defs?: Record<string, Schema>;
 };
 
-/** The Service XRD's v1alpha1 spec schema, from the chart's own rendered output. */
 function serviceSpec(): Schema {
   const rendered = execFileSync(
     "helm",

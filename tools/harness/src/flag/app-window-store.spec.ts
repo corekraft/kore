@@ -1,4 +1,3 @@
-// ADR: 0174
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { errno, fakeFileSystem } from "./flag-support.js";
 import { parseWindow, type AppWindow } from "./app-window-record.js";
@@ -12,7 +11,6 @@ const DIR = "infra/app-outcomes/local/leads.new-checkout";
 const FIRST = `${DIR}/20261123T100000000Z_20261123T110000000Z.json`;
 const SECOND = `${DIR}/20261124T100000000Z_20261124T110000000Z.json`;
 
-/** A parsed window for the given flag and environment, with the verdict it holds. */
 const parsed = (
   flag: string,
   environment: string,

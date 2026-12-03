@@ -2,8 +2,6 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// The tracker's vocabulary docs name the shape labels and the hot-file edge label exactly as the
-// GitHub labels are named (ADR 0192, issue #2168). A rename in one place must fail here.
 const ROOT = resolve(import.meta.dirname, "../../../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
@@ -17,7 +15,6 @@ const SHAPE_LABELS = [
 ];
 const EDGE_LABEL = "edge:hot-file";
 
-/** The body of one `## ` section: from its heading to the next `## ` heading or the end. */
 function section(markdown: string, heading: string): string {
   const lines = markdown.split("\n");
   const start = lines.findIndex((line) => line === `## ${heading}`);
@@ -30,7 +27,6 @@ function section(markdown: string, heading: string): string {
   return lines.slice(start + 1, next === -1 ? undefined : next).join("\n");
 }
 
-/** Every backticked label in a text, in order of appearance, without duplicates. */
 function labelsIn(text: string): string[] {
   const labels = [...text.matchAll(/`((?:shape|edge):[a-z-]+)`/g)].map(
     (m) => m[1] ?? "",

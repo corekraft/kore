@@ -1,15 +1,12 @@
-// ADR: 0128
 import { alertName } from "./alert-delivery-api.live.js";
 import type { DeliveryReport } from "./alert-delivery-types.live.js";
 
-/** Replaces every secret in the text; the empty ones are skipped. */
 export function redact(text: string, secrets: readonly string[]): string {
   return secrets
     .filter((secret) => secret.length > 0)
     .reduce((out, secret) => out.split(secret).join("[redacted]"), text);
 }
 
-/** The report as the lines an operator reads; every secret is redacted from the text. */
 export function renderDelivery(
   report: DeliveryReport,
   secrets: readonly string[],

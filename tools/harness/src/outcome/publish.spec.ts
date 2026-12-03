@@ -25,7 +25,6 @@ const VIEW = [
   { cwd: ROOT },
 ];
 
-/** The issue as `gh issue view --json state,labels,comments` prints it. */
 function view(
   state: string,
   labels: unknown[] = [],
@@ -34,10 +33,6 @@ function view(
   return JSON.stringify({ state, labels, comments });
 }
 
-/**
- * A runner whose `gh issue view` prints `viewed`. Any other call succeeds,
- * unless `fail` names its subcommand, which then exits 1 with `stderr`.
- */
 function ghRunner(viewed: string, fail?: { step: string; stderr: string }) {
   return fakeRunner((_command, args) => {
     if (args[1] === "view") {

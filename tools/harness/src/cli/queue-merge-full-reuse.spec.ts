@@ -4,9 +4,6 @@ import { fakeContext } from "./command-support.js";
 import { gh, listRows } from "./queue-gh.js";
 import { runFullSuites, type FullScope } from "./queue-merge-full.js";
 
-// The reuse step of `queue merge`'s full suites (#2238): a full run already made for the planned head
-// is waited on or landed from, not dispatched again. As queue-merge-full.spec.ts, this spec replaces
-// gh and listRows with scripted fakes (ADR 0098) and asserts only what the step does with each answer.
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
 
 const BRANCH = "issue-2238-ci-split";
@@ -14,14 +11,12 @@ const HEAD = "a".repeat(40);
 const OTHER = "b".repeat(40);
 const FULL_GREEN = [{ name: "full", conclusion: "success" }];
 
-/** One run row, as listRows returns it for the dispatched branch. */
 const listed = (id: number, headSha: string) => ({
   databaseId: id,
   headSha,
   url: `https://github.com/o/r/actions/runs/${id}`,
 });
 
-/** One run as gh run view returns it: its status, its head and its jobs. */
 const viewed = (
   headSha: string,
   jobs: { name: string; conclusion: string | null }[],
@@ -34,7 +29,6 @@ const viewed = (
   jobs,
 });
 
-/** gh answers the pull request read and the run views in turn, listRows the run lists; the last repeats. */
 function script(lists: Record<string, unknown>[][], views: unknown[]) {
   let listsRead = 0;
   let viewsRead = 0;
@@ -64,7 +58,6 @@ function script(lists: Record<string, unknown>[][], views: unknown[]) {
   return { scope, sleep };
 }
 
-/** The gh calls that dispatch the workflow. */
 const dispatches = () =>
   vi.mocked(gh).mock.calls.filter(([, args]) => args[0] === "workflow");
 

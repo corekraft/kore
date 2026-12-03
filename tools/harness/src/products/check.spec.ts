@@ -13,7 +13,6 @@ const EXEMPT: ExemptRow[] = [
   { number: 1122, kind: "grilling-source", reason: "Filed for a grilling" },
 ];
 
-/** An open issue with the given number and label names. */
 function issue(number: number, ...labels: string[]): OpenIssue {
   return { number, labels };
 }

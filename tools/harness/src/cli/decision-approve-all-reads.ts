@@ -1,7 +1,3 @@
-// The gh reads of `decision approve-all` (plan 18, #2260): the repository's name, the owner-items issue's body and
-// comments, its body's edit history, the open decisions, and each decision's comments. Beside the command file, so
-// that file stays within the line budget. Each read returns its value, or the message that says what failed and
-// what to do; no read writes anything.
 import type { AnswerComment, BodyEdit } from "../decision/index.js";
 import { editPageOf } from "../decision/index.js";
 import { ghJson, OWNER_ITEMS_ISSUE } from "../ledger/index.js";
@@ -12,7 +8,6 @@ import {
 } from "../plan/index.js";
 import type { CommandContext } from "../runtime/index.js";
 
-/** A value, or the message of the read that failed and what to do about it. */
 export type Result<T> = { readonly value: T } | { readonly error: string };
 
 type Obj = Record<string, unknown>;
@@ -23,10 +18,8 @@ const text = (value: unknown): string =>
 const entries = (value: unknown): Obj[] =>
   Array.isArray(value) ? value.map((item) => (isObj(item) ? item : {})) : [];
 
-/** The edit history query: one page of the owner-items body's edits, newest first as GitHub keeps them. */
 const EDIT_QUERY = `query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) { issue(number: ${OWNER_ITEMS_ISSUE}) { userContentEdits(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { editedAt diff } } } } }`;
 
-/** The repository's owner/name, read from gh. */
 export async function readRepo(
   context: CommandContext,
 ): Promise<Result<string>> {
@@ -48,7 +41,6 @@ export async function readRepo(
     : { value: name };
 }
 
-/** The owner-items issue's current body and its comments, read with gh. */
 export async function readOwnerItems(
   context: CommandContext,
   repo: string,
@@ -81,7 +73,6 @@ export async function readOwnerItems(
   };
 }
 
-/** The owner-items body's whole edit history, every page of it, read through gh api graphql. */
 export async function readEdits(
   context: CommandContext,
   repo: string,
@@ -126,10 +117,6 @@ export async function readEdits(
   }
 }
 
-/**
- * Every open issue, in ascending order. The unblock counter needs each dependent, so the reader reads them all;
- * the decisions are the ones carrying the decision brief label.
- */
 export async function readOpenGraph(
   context: CommandContext,
   repo: string,
@@ -151,7 +138,6 @@ export async function readOpenGraph(
   }
 }
 
-/** One decision's comments, as the decision answer reads them. */
 export async function readComments(
   context: CommandContext,
   repo: string,

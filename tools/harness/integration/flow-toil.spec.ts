@@ -148,7 +148,6 @@ describe("flow report toil edge cases", () => {
       at(45, "pane.closed", own),
     ];
     const combined = toil(events, "write");
-    // The 30s wait sits inside the last-tool-to-close gap, so stopping keeps only 5s.
     expect(combined).toEqual({
       startingSeconds: 4,
       stoppingSeconds: 5,
@@ -183,7 +182,6 @@ describe("flow report reused panes", () => {
       ],
       { asOf: new Date(T0 + 1_000_000), minCompletedIdeas: 1 },
     );
-    // Each life is charged on its own: starting 2s and 3s, stopping 6s and 26s, never the gap.
     expect(stageOf(r, "judge").toil).toEqual({
       startingSeconds: 5,
       stoppingSeconds: 32,
@@ -191,7 +189,6 @@ describe("flow report reused panes", () => {
       retryingSeconds: 0,
     });
     expect(stageOf(r, "judge").activeSeconds).toBe(40);
-    // Only the two lives, 10s and 30s, are carved out of the 200s PR wait.
     expect(stageOf(r, "merge").waitingSeconds).toBe(160);
   });
 });

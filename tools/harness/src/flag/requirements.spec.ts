@@ -1,4 +1,3 @@
-// ADR: 0148
 import { describe, expect, it } from "vitest";
 import { FlagError, type Overlay } from "./overlay.js";
 import { assertMayTurnOn, flagRequires } from "./requirements.js";
@@ -7,10 +6,8 @@ import { errno, fakeFileSystem } from "./flag-support.js";
 const ROOT = "/repo";
 const MANIFEST = `${ROOT}/infra/catalog/flags.yaml`;
 
-/** A manifest as the repository writes it: JSON-compatible YAML, one entry per flag. */
 const manifest = (flags: unknown) => JSON.stringify({ flags }, null, 2);
 
-/** A local overlay with the given features. */
 const overlayWith = (features: Record<string, boolean>): Overlay => ({
   environment: "local",
   path: "infra/environments/local/environment.yaml",

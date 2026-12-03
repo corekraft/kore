@@ -1,4 +1,3 @@
-// ADR: 0155
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   externalDataErrors,
@@ -6,14 +5,10 @@ import {
 } from "./external-gateway-data.js";
 import { serviceHasData } from "./service-data.js";
 
-// The has-data rule is its own unit (service-data.spec.ts), so it is mocked here (ADR 0098);
-// this spec tests only the gateway and kind conditions around it, and the real chain is in
-// integration/config/external-gateway-data.spec.ts.
 vi.mock("./service-data.js", () => ({ serviceHasData: vi.fn(() => true) }));
 
 const file = "infra/environments/vps/services/leads.json";
 
-/** A spec file for service leads, with the gateway field a test sets. */
 function input(
   spec: Record<string, unknown>,
   backupKind: ExternalDataInput["backupKind"],

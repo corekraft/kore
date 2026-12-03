@@ -73,11 +73,6 @@ function conversionProblems(before: Crd, after: Crd): string[] {
   return problems;
 }
 
-/**
- * Problems an upgrade from the CRDs of the old chart to the new chart's CRDs
- * would cause before any controller runs: removed CRDs, a dropped stored
- * version, an unsafe storage-version move, or a malformed conversion webhook.
- */
 export function crdUpgradeProblems(before: Crd[], after: Crd[]): string[] {
   const next = new Map(after.map((crd) => [crd.metadata.name, crd]));
   const problems: string[] = [];
@@ -109,11 +104,6 @@ export function crdUpgradeProblems(before: Crd[], after: Crd[]): string[] {
   return problems;
 }
 
-/**
- * Problems rolling the controller back to the old chart would cause after the
- * new CRDs are applied: an old CRD that cannot read the version the new one
- * now stores objects at.
- */
 export function crdRollbackProblems(before: Crd[], after: Crd[]): string[] {
   const old = new Map(before.map((crd) => [crd.metadata.name, crd]));
   const problems: string[] = [];

@@ -1,6 +1,3 @@
-// In-process subagent launches one session shows: Agent tool calls and the
-// agent definition each named. The transcript helpers are mocked.
-
 import { beforeEach, expect, it, vi } from "vitest";
 import { blocksOf, type Block } from "./retro-transcript.js";
 import { session } from "./retro-session-support.js";

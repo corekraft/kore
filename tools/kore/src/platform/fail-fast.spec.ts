@@ -1,4 +1,3 @@
-// ADR: 0035
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError, withSignal } from "../runtime/index.js";
 import { findings, type Finding } from "./fail-fast-detect.js";
@@ -41,7 +40,6 @@ beforeEach(() => {
   vi.mocked(findings).mockResolvedValue([]);
 });
 
-/** Watches the test component on a fake clock, one look per 1 s, grace 5 s. */
 function watch<T>(
   clock: WatchClock,
   command: () => Promise<T>,
@@ -54,7 +52,6 @@ function watch<T>(
   });
 }
 
-/** Settles once the command is cancelled, the way a command aborts on its signal. */
 function untilCancelled(): Promise<never> {
   return new Promise<never>((_resolve, reject) => {
     watchSignal?.addEventListener("abort", () => reject(new Error("aborted")), {

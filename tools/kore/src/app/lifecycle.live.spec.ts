@@ -9,16 +9,6 @@ import { recoverRelease } from "../platform/index.js";
 import { ProcessRunner, liveEnvironment } from "../runtime/index.js";
 import type { Repository } from "../config/index.js";
 
-// ADR: 0063
-// Live: proves, on a running local profile (after `kore local up`), what the
-// offline fakes cannot: that Helm accepts the recovery steps `recoverRelease`
-// takes for a failed first install and for a canceled upgrade, and that the
-// release is then gone or deployed. It installs a throwaway chart into its own
-// namespace, uses only an image already approved in the catalog (the pod never
-// schedules, so nothing is pulled), reads no Secret, passes --context from the
-// repository, and removes the namespace afterwards.
-// Run with: npm run test:live:lifecycle (sets KORE_RUN_LIVE=1).
-
 const namespace = "kore-lifecycle-test";
 const release = "lifecycle-probe";
 
@@ -95,7 +85,6 @@ const latest = async ({ runner, repository }: Probe) =>
 
 async function failedFirstInstall(probe: Probe): Promise<void> {
   const { runner, repository, target, install } = probe;
-  // A first install that cannot become ready fails and never deploys.
   await assert.rejects(
     runner.run(
       "helm",
@@ -110,8 +99,6 @@ async function failedFirstInstall(probe: Probe): Promise<void> {
 
 async function canceledUpgrade(probe: Probe): Promise<void> {
   const { runner, repository, target, install } = probe;
-  // A canceled upgrade leaves pending-upgrade; recovery returns to the last
-  // deployed revision without touching the healthy release.
   await runner.run("helm", install(), { capture: true });
   const upgrade = spawn(
     "helm",
@@ -130,7 +117,6 @@ async function canceledUpgrade(probe: Probe): Promise<void> {
   );
   assert.equal(await recoverRelease(repository, runner, target), "rolled-back");
   assert.equal(await latest(probe), "deployed");
-  // A rerun of the same change now proceeds instead of being refused.
   await runner.run("helm", install(), { capture: true });
 }
 

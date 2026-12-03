@@ -5,7 +5,6 @@ const HOST_KINDS: readonly Kind[] = ["host-sample"];
 const isCount = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0;
 const isShare = (v: unknown) => typeof v === "number" && v >= 0 && v <= 1;
 
-/** The host-sample payload fields: load, memory and swap may be absent; the count and the platform flag may not. */
 export const HOST_RULES = [
   {
     field: "load",

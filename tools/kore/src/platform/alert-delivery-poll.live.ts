@@ -1,11 +1,8 @@
-// ADR: 0114
-
 export interface Clock {
   now(): number;
   sleep(ms: number): Promise<void>;
 }
 
-/** Polls until the read returns a value or the deadline passes; undefined on timeout. */
 export async function awaitValue<T>(
   read: () => Promise<T | undefined>,
   deadline: number,

@@ -51,11 +51,6 @@ const NO_ROOT =
 
 export type Opened = { ledger: Ledger } | { error: string };
 
-/**
- * One ledger is shared by every worktree: <main checkout root>/.kore/state/ledger.jsonl.
- * The main root is the parent of git's common dir, so a subdirectory or a linked
- * worktree resolves to the same file. KORE_ROOT overrides; --ledger is cwd-relative.
- */
 async function ledgerPath({
   deps,
   options,
@@ -79,7 +74,6 @@ export async function openLedger(context: CommandContext): Promise<Opened> {
 
 type Input = { input: unknown } | { error: string; code?: number };
 
-/** Builds an event from flags, or from JSON on stdin when no event flag is given. */
 async function eventInput(context: CommandContext): Promise<Input> {
   const given = EVENT_FLAGS.filter((f) => context.options[f] !== undefined);
   if (given.length > 0) {
@@ -87,7 +81,6 @@ async function eventInput(context: CommandContext): Promise<Input> {
       input: Object.fromEntries(
         given.map((f) => {
           const value = String(context.options[f]);
-          // A number flag arrives as text; anything but digits is left for the schema to reject.
           const isCount =
             (f === "number" || f === "tokens") && /^\d+$/.test(value);
           return [camel(f), isCount ? Number(value) : value];
@@ -302,7 +295,6 @@ const pollGithubCommand: Command = {
   },
 };
 
-/** A poll's count, each partial-listing warning on stderr; or one --json payload with both (#2481). */
 function printPolled(
   context: CommandContext,
   { events, warnings = [] }: { events: unknown[]; warnings?: string[] },

@@ -46,7 +46,6 @@ export const list = (
 ): string =>
   JSON.stringify(running === undefined ? [] : [entry(running, overrides)]);
 
-/** A fake runner: k3d list reports `running` servers; kubectl answers ready. */
 export function fakeRunner(
   initial: number | undefined,
   kubectlFails = false,
@@ -93,11 +92,9 @@ export const text = (calls: { command: string; args: readonly string[] }[]) =>
 
 export const fast = { sleep: async () => undefined };
 
-/** A throwaway home for the k3d trust directory; removed when the worker exits. */
 export const testHome = mkdtempSync(join(tmpdir(), "kore-k3d-home-"));
 process.on("exit", () => rmSync(testHome, { recursive: true, force: true }));
 
-/** The registry trust volumes `k3d cluster create` receives under `testHome`. */
 export const trustVolumeArgs = (): string[] => {
   const directory = join(
     testHome,

@@ -11,15 +11,9 @@ import type { RegistryCredential } from "./index.js";
 import { localRegistryReference } from "./registry.js";
 import { loadRegistryCa } from "./registry-tls.js";
 
-// ADR: 0055
-// ADR: 0058
-// Live: needs a running local profile after `kore local up` (a signed,
-// deployed reference image). Run with KORE_RUN_LIVE=1.
-
 const forwardedHost = "registry.platform.kore.internal";
 const forwarded = `https://${forwardedHost}`;
 
-// The PUBLIC CA only, read the way kore reads it; credentials never use a file.
 let caDirectory: string | undefined;
 let caFile = "";
 async function registryCaFile(runner: Runner): Promise<string> {
@@ -39,10 +33,6 @@ cleanup(async () => {
 
 type Repository = Awaited<ReturnType<typeof loadRepository>>;
 
-/**
- * One request to the registry by its name. The credential reaches curl as a
- * config on stdin (`-K -`), never in an argument.
- */
 async function status(
   runner: Runner,
   method: string,
@@ -79,7 +69,6 @@ async function status(
   };
 }
 
-/** Retries while the registry's pod is replaced. */
 async function eventually<T>(
   work: () => Promise<T>,
   done: (value: T) => boolean,
@@ -163,8 +152,6 @@ test(
       "--timeout=180s",
     ]);
 
-    // The restart replaces the pod the forward was bound to; kore re-opens it
-    // the same way every command does before reaching the registry.
     const reachable = async () =>
       await localRegistryReference(repository, runner, "kore/x");
     const anonymous = await eventually(
@@ -244,8 +231,6 @@ test(
       "the new push credential must push",
     );
 
-    // A fresh pod must pass admission, which reads the signature with the
-    // rotated pull Secret in the namespace.
     const selector = "app.kubernetes.io/part-of=reference";
     await kubectl(repository, runner, [
       "--namespace",
@@ -315,8 +300,6 @@ test(
       "HTTPS with the CA must work",
     );
 
-    // nginx answers a plain request on its TLS port with 400 at most; no
-    // registry response (200, 401, 202) may ever come back over HTTP.
     const plain = await status(runner, "GET", "/v2/", read, {
       url: `http://${forwardedHost}`,
       cacert: false,
@@ -326,7 +309,6 @@ test(
       `plain HTTP must not reach the registry (got ${plain?.code})`,
     );
 
-    // Without the CA, curl must reject the certificate (exit 60), not skip it.
     await assert.rejects(
       status(runner, "GET", "/v2/", read, { cacert: false }),
       /certificate|\b60\b/i,

@@ -20,12 +20,8 @@ import {
   type FlagSet,
 } from "./delivery-matrix-support.js";
 
-// Each check returns the problems it found, every one naming the flag set, the
-// chart and the resource, and the fix, so a red run says where to look.
-
 const platform = await localPlatform();
 
-/** The delivery chart's schema accepts every enabled component, and delivers exactly those. */
 export async function schemaProblems(
   set: FlagSet,
   repository: Repository,
@@ -54,7 +50,6 @@ export async function schemaProblems(
   }
 }
 
-/** Every kind and namespace a delivered chart renders is admitted by the AppProject. */
 export async function unadmitted(
   set: FlagSet,
   repository: Repository,
@@ -87,7 +82,6 @@ export async function unadmitted(
 
 const unrendered = /^.*(?:<no value>|hostname: ""|hostname: '').*$/gm;
 
-/** A value the Application hands a chart that is empty, or that a template left unrendered. */
 function emptyValues(
   set: FlagSet,
   chart: string,
@@ -108,7 +102,6 @@ function emptyValues(
   ];
 }
 
-/** Every delivered chart renders from its Application's values and parameters alone, with the derived values non-empty. */
 export async function valueProblems(
   set: FlagSet,
   repository: Repository,
@@ -122,8 +115,6 @@ export async function valueProblems(
       "gateway.platformHostname": `*.platform.${platform.domain}`,
     },
     "kore-local-tls": { "gateway.hostname": platform.domain },
-    // With database-routes on, the PostgreSQL API takes its flag and the platform
-    // values its derived host needs (ADR 0137); off, it takes no parameter.
     ...(set.flags.includes("database-routes")
       ? {
           "kore-postgresql-api": {

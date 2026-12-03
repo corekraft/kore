@@ -5,7 +5,6 @@ import { childrenPause, pollPause } from "./wait-pause.js";
 
 const T0 = Date.parse("2026-01-02T03:04:05.000Z");
 
-/** A clock that moves only when the wait or the sleep moves it, so the bound is measured without a timer. */
 function clockAt() {
   let elapsed = 0;
   const sleep = vi.fn((ms: number) => {
@@ -24,12 +23,10 @@ type TerminalsMock = ReturnType<typeof terminalsMock>;
 const asTerminals = (terminals: TerminalsMock) =>
   terminals as unknown as Terminals;
 
-/** A listed child of the caller that finished, by its id and name. */
 function finished(id: string, name: string): Terminal {
   return { id, name, state: "finished", labels: {}, cwd: "/repo" };
 }
 
-/** The children pause on a fresh clock, for a terminal whose wait the test sets. */
 const pauseOf = (terminals: TerminalsMock, clock = clockAt().clock) =>
   childrenPause({ terminals: asTerminals(terminals), self: "t1", clock });
 

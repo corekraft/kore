@@ -18,7 +18,6 @@ import {
 } from "./port.js";
 import { keeps } from "./fake-filter.js";
 
-/** A terminal as the fake models it: everything get reports, plus its output and input. */
 interface Model {
   id: string;
   name?: string;
@@ -33,7 +32,6 @@ interface Model {
   sent: string[];
 }
 
-/** Re-checks one pending wait; returns true once it has resolved, so the fake drops it. */
 type Waiter = () => boolean;
 
 function viewOf(model: Model): Terminal {
@@ -61,12 +59,6 @@ function notLive(id: string, hint: string): TerminalError {
   return terminalError("not-live", `terminal ${id} has finished`, hint);
 }
 
-/**
- * An in-memory model of the Terminals port. It has no processes and no clock:
- * a test drives its programs with emit, finish and setStatus. A positive wait
- * timeout waits until the target can finish, since the fake keeps no clock;
- * a real backend enforces the timeout.
- */
 export class FakeTerminals implements Terminals {
   readonly #self: string | undefined;
   readonly #models = new Map<string, Model>();
@@ -74,7 +66,6 @@ export class FakeTerminals implements Terminals {
   readonly #waiters: Waiter[] = [];
   #next = 1;
 
-  /** The `self` option is what self() returns: the caller's own terminal, as HC_TERMINAL_ID would give it. */
   constructor(options: { self?: string } = {}) {
     this.#self = options.self;
   }
@@ -239,7 +230,6 @@ export class FakeTerminals implements Terminals {
     return { id };
   }
 
-  /** Replays the events recorded so far, in order, then ends; a label filter keeps the terminals carrying every label. */
   async *events(filter: EventFilter = {}): AsyncGenerator<TerminalEvent> {
     for (const event of this.#events.slice()) {
       if (keeps(event, this.#models.get(event.terminal)?.labels, filter)) {
@@ -248,24 +238,20 @@ export class FakeTerminals implements Terminals {
     }
   }
 
-  /** Prints text to a terminal's output, as its program would. */
   emit(id: string, text: string): void {
     this.#existing(id).output += text;
   }
 
-  /** Ends a terminal's program with an exit code, as the program exiting would. */
   finish(id: string, exitCode: number): void {
     this.#existing(id);
     this.#end(id, exitCode);
   }
 
-  /** Sets the status a terminal reports. */
   setStatus(id: string, status: Status): void {
     this.#existing(id).status = status;
     this.#events.push({ kind: "changed", terminal: id });
   }
 
-  /** The texts sent to a terminal, in order. */
   sent(id: string): string[] {
     return [...this.#existing(id).sent];
   }
@@ -278,7 +264,6 @@ export class FakeTerminals implements Terminals {
     return model;
   }
 
-  /** The error for a terminal that is missing or finished, or undefined while it is live. */
   #liveError(id: string): TerminalError | undefined {
     const model = this.#models.get(id);
     if (model === undefined) {
@@ -289,7 +274,6 @@ export class FakeTerminals implements Terminals {
       : notLive(id, "a finished terminal takes no signals; start a new one");
   }
 
-  /** Ends a terminal, then ends the children that do not outlive it, and wakes the waiters. */
   #end(id: string, exitCode: number | undefined): void {
     const model = this.#models.get(id);
     if (model === undefined || model.state !== "live") {
@@ -309,7 +293,6 @@ export class FakeTerminals implements Terminals {
     this.#waiters.splice(0, this.#waiters.length, ...pending);
   }
 
-  /** The result of a wait that can be answered now, or undefined while it must still wait. */
   #settle(target: WaitTarget): Waited | TerminalError | undefined {
     if ("terminal" in target) {
       const model = this.#models.get(target.terminal);

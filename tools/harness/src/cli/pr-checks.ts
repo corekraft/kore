@@ -1,12 +1,7 @@
 import { JudgeError } from "../judge/index.js";
 import type { Clock, Runner } from "../runtime/index.js";
 
-/**
- * The longest a `pr checks --wait` call may run. A placeholder under the host's 10 minute
- * foreground limit, to be set from measured CI duration (issue #863).
- */
 export const CHECKS_BOUND_MS = 540_000;
-/** How long the wait sleeps between reads of the PR's checks. */
 export const CHECKS_POLL_MS = 15_000;
 
 export type Outcome = "pass" | "fail" | "pending";
@@ -32,11 +27,6 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-/**
- * One entry of gh's statusCheckRollup. A check run carries a status and a conclusion; a
- * commit status carries only a state. A check run that has not completed is pending, and a
- * completed one passes only when its conclusion is success, neutral or skipped.
- */
 function outcomeOf(entry: Record<string, unknown>): Outcome {
   if (!("status" in entry) && typeof entry["state"] === "string") {
     const state = entry["state"].toUpperCase();
@@ -55,7 +45,6 @@ function outcomeOf(entry: Record<string, unknown>): Outcome {
     : "fail";
 }
 
-/** The checks on a PR, from gh's parsed `pr view --json statusCheckRollup`; none when the rollup lists none. */
 export function checkRuns(view: Record<string, unknown>): CheckRun[] {
   const rollup = Array.isArray(view["statusCheckRollup"])
     ? (view["statusCheckRollup"] as Record<string, unknown>[])
@@ -67,7 +56,6 @@ export function checkRuns(view: Record<string, unknown>): CheckRun[] {
   }));
 }
 
-/** The state of a set of checks, from how many there are and how many failed or are pending. */
 function stateOf(total: number, failed: number, pending: number): Settled {
   if (total === 0) {
     return "pending";
@@ -78,11 +66,6 @@ function stateOf(total: number, failed: number, pending: number): Settled {
   return pending > 0 ? "pending" : "green";
 }
 
-/**
- * Green only when every check passes. Red as soon as one fails, naming only the failures,
- * even while others still run. Pending while checks run or while none has appeared yet, so
- * a PR whose checks are not created yet is never read as green.
- */
 export function settle(checks: CheckRun[]): ChecksReport {
   const failed = checks.filter((c) => c.outcome === "fail").map((c) => c.name);
   const pending = checks
@@ -96,7 +79,6 @@ export function settle(checks: CheckRun[]): ChecksReport {
   };
 }
 
-/** Reads the PR's checks through gh in the named repository, from the checkout root. Refuses a gh error or unreadable output rather than reading either as no checks. */
 export async function readChecks(
   runner: Runner,
   root: string,
@@ -126,17 +108,11 @@ export async function readChecks(
 }
 
 export interface WaitOptions {
-  /** Without it the first read is the answer; with it, the wait polls until settled or the bound. */
   wait: boolean;
   boundMs: number;
   pollMs: number;
 }
 
-/**
- * Reads the checks once, or, with `wait`, again every poll interval until they settle or
- * the next read would pass the bound. The clock is injected, so a wait is measured without a
- * real timer, and the last read at the bound is the answer when checks are still pending.
- */
 export async function waitForChecks(
   read: () => Promise<ChecksReport>,
   clock: Clock,

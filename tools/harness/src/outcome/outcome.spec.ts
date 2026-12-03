@@ -62,7 +62,6 @@ const SENDER: Sender = {
 };
 const LINE = "sender: orchestrator queue-x (outcome record)";
 
-/** A context whose repository already holds `record`; `repo` is the mocks behind it. */
 function setUp(record = ideaRecord()): { ctx: Context; repo: RepositoryMocks } {
   const fake = fakeRepository();
   const ctx: Context = {

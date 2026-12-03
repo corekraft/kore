@@ -5,7 +5,6 @@ import type { LedgerEvent } from "../src/ledger/index.js";
 
 const ASOF = new Date(T0 + 1_000_000_000);
 
-/** One idea closed at `base + 100`, with `launches` sessions and `tokens` over its writer's stops. */
 function costed(
   n: number,
   base: number,
@@ -73,8 +72,6 @@ describe("flow report cost metrics", () => {
     const steady = [100, 100, 100].flatMap((tokens, i) =>
       costed(i + 1, i * 1000, 1, [tokens]),
     );
-    // 130 is 30% over the 100 before it; averaged with itself the baseline
-    // would be 107.5 and 130 would pass a 25% threshold.
     const { metrics } = report([...steady, ...costed(4, 3000, 1, [130])], {
       trailingIdeas: 3,
     });

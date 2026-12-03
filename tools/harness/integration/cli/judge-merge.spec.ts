@@ -108,7 +108,6 @@ const CLUSTER_DIFF = [
   "+replicas: 3",
 ].join("\n");
 
-/** Each way a PR is not safe to merge: the tool exits 1, says so, and issues no merge command. */
 const UNSAFE: [string, Scenario][] = [
   ["no declared pattern", { body: "no pattern here" }],
   ["a diff that does not match its pattern", { diff: kore }],

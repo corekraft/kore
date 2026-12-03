@@ -5,8 +5,6 @@ import { shellQuote } from "./local-image-args.js";
 import { requireK3d } from "./local-publish.js";
 import { pruneStaleImageTags } from "./image-prune.js";
 
-// ADR: 0094
-
 vi.mock("./local-image-args.js");
 vi.mock("./local-publish.js");
 

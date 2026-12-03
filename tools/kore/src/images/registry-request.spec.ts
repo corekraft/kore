@@ -4,13 +4,10 @@ import { expect, test, vi } from "vitest";
 import { asFake } from "./images-support.js";
 import { registryRequest } from "./registry-https.js";
 
-// ADR: 0058
-
 vi.mock("node:https");
 
 type Listener = (...args: unknown[]) => void;
 
-/** Starts a request and returns the listeners the test fires by hand. */
 function start(method = "DELETE") {
   const request_ = new Map<string, Listener>();
   const req = {

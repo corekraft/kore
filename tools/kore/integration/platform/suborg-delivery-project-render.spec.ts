@@ -15,14 +15,8 @@ import {
   suborgOn,
 } from "./suborg-render-support.js";
 
-// Issue 1553 (ADR 0165): with suborg-tenancy and suborg-delivery-project on, the Organization
-// composition makes one Argo CD AppProject per suborg, named after it, in the Argo CD
-// namespace, admitting only the suborg's namespace, the Kore repository and no cluster-scoped
-// kind. Off, the render is byte-identical to main.
-
 const repoURL = "https://github.com/corekraft/kore.git";
 
-/** suborg-tenancy and suborg-delivery-project on, with the Kore repository URL the chart takes. */
 const deliveryOn: string[] = [
   ...suborgOn(false),
   "--set",
@@ -31,7 +25,6 @@ const deliveryOn: string[] = [
   `suborgDelivery.repoURL=${repoURL}`,
 ];
 
-/** The Organization composition's AppProject step, rendered for a suborg. */
 async function suborgAppProject(
   resource: Record<string, unknown> = suborg,
 ): Promise<string> {
@@ -42,7 +35,6 @@ async function suborgAppProject(
   return renderStep(step, resource);
 }
 
-/** The AppProject documents in a rendered step. */
 function appProjects(rendered: string): string[] {
   return documents(rendered).filter((document) =>
     /^kind: AppProject$/m.test(document),
@@ -151,7 +143,6 @@ test("the platform tenant root, which has no parent, gets no AppProject", async 
 });
 
 test("with suborg-delivery-project on, the platform-apis render's other documents equal the render with it off, so existing platform projects render unchanged", () => {
-  // The AppProject grant's documents are covered by suborg-delivery-project-rbac.spec.ts.
   const other = (document: string): boolean =>
     !/^kind: (Composition|AppProject)$/m.test(document) &&
     !/^# Source: platform-apis\/templates\/appproject-rbac\.yaml$/m.test(

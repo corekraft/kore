@@ -1,7 +1,3 @@
-// `orchestrate tick --idea <n> --loop` end to end with real domains (orchestrator, flag overlay, retro
-// filing, flow metric names) and a scripted host in place of gh and the harness
-// tools (ADR 0104). It gates a release only, never a commit or a merge (ADR 0098).
-
 import { describe, expect, it } from "vitest";
 import { run as harnessRun } from "../src/cli/index.js";
 import {
@@ -71,7 +67,6 @@ describe("orchestrate tick --idea --loop", () => {
       "idea.filed",
       "idea.filed",
     ]);
-    // The only judge launch comes after the passing precheck, never after the failed one.
     const judge = kinds(h.events).indexOf(
       "session.launch:judge:idea-0042-judge",
     );

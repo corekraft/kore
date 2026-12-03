@@ -1,4 +1,3 @@
-// The decided-by ADRs the flow ladder reads: the accept date of each accepted ADR, the lookup's problems left out since kb-check reports them, and the ADR files the tree preloads. The capability domain's resolver is mocked, since it is another domain's function (ADR 0098).
 import { beforeEach, expect, it, vi } from "vitest";
 import { decidedByStatuses } from "../capability/index.js";
 import type { Capability, TreeDeps } from "../kb/index.js";

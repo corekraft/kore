@@ -14,8 +14,6 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   readOverlay: vi.fn(),
 }));
 
-// The overlay is read through the mocks above, so no file is read. Each method throws, so a call that
-// reached the file system would fail the test.
 const untouched = (): never => {
   throw new Error("the default flag reads no file: its overlay is mocked");
 };
@@ -36,7 +34,6 @@ const fs: FileSystem = {
   hasGlobMatch: untouched,
 };
 
-/** A local overlay whose features map is the given one; its other fields are the reader's. */
 function overlayWith(features: Record<string, boolean>): Overlay {
   return {
     environment: "local",

@@ -58,9 +58,6 @@ async function readable(path: string): Promise<boolean> {
   }
 }
 
-// mkcert has no read-only status command, so trust is inferred from the CA
-// files plus the host's own verification. Anything uncertain reports false and
-// the caller runs `mkcert -install`.
 async function mkcertCaTrusted(
   runner: Runner,
   caRoot: string,
@@ -162,7 +159,6 @@ async function applyIssuer(
   );
 }
 
-/** The issuer the local trust is reported under: the internal Gateway's name, as the trust command always printed it. */
 export function trustIssuer(repository: Repository): string {
   return internalGateway(repository.environment).name;
 }

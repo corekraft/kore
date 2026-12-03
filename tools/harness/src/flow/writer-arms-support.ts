@@ -1,6 +1,3 @@
-// Fixtures the writer arms specs share: a writer launch (randomized unless a reason says otherwise),
-// token readings, labels, results and the merged-change scenario they read.
-
 import type { LedgerEvent } from "../ledger/index.js";
 import {
   event,
@@ -17,7 +14,6 @@ export const MYSTERY = "claude-mystery-9";
 
 export const round = (value: number) => Math.round(value * 10_000) / 10_000;
 
-/** A writer launch; randomized (drawn Sonnet or control Haiku) unless a reason says otherwise. */
 export const writer = (
   ms: number,
   agent: string,
@@ -36,7 +32,6 @@ export const writer = (
     ...(tierReason === null ? {} : { tierReason }),
   });
 
-/** A session's cumulative input tokens on one model, read at a time (a token.split reading). */
 export const input = (
   ms: number,
   agent: string,
@@ -75,14 +70,6 @@ export const sendBack = (ms: number, number: number) =>
 export const ownerAction = (ms: number, number: number) =>
   event(ms, "owner.action", { number });
 
-// Five merged changes on the arms, and one on an Opus writer that is in neither arm.
-//   PR 100: Haiku writer h1 (high), label enhancement, 1M input tokens  -> $0.10
-//   PR 101: Haiku writer h2 (high), label harness,     3M input tokens  -> $0.30
-//   PR 102: Sonnet writer s1 (high), label enhancement, 2M tokens      -> $4.00
-//   PR 103: Sonnet writer s2 (high), label harness,    1M tokens      -> $2.00
-//   PR 104: Sonnet writer s3 (high), no label, 1M tokens               -> $2.00
-//   PR 105: Opus writer o1, hand-picked, label harness, 1M tokens: in neither arm.
-// Every arm launch is randomized at high, so the window effort is high with no setting given.
 export const SCENARIO: LedgerEvent[] = [
   writer(1 * MINUTE, "h1-writer", HAIKU, "high"),
   writer(1 * MINUTE, "h2-writer", HAIKU, "high"),

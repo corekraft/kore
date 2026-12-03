@@ -1,7 +1,3 @@
-// The verdict `harness review post` writes must read back through the precheck's own
-// review check as the verdict and head it was formatted with. Integration tier: the
-// formatter and the precheck run together, with no gh and no cluster (ADR 0098).
-
 import { describe, expect, it } from "vitest";
 import { reviewBody, reviewCheck, type PrView } from "../src/judge/index.js";
 

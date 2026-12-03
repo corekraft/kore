@@ -9,7 +9,6 @@ import * as policy from "./commands-policy.js";
 import { COMMANDS, isMutating, usage as commandsUsage } from "./commands.js";
 import { usage } from "./usage.js";
 
-/** A handler read off its module by name, typed as unknown so it is compared, not called. */
 function handlerOf(module: object, name: string): unknown {
   return (module as Record<string, unknown>)[name];
 }
@@ -74,7 +73,6 @@ test("each command's mutating actions are exactly the actions that change its en
   });
 });
 
-/** The handler a command's table entry runs, read as unknown so it is compared, not called. */
 function runOf(name: string): unknown {
   return (COMMANDS.get(name) as unknown as Record<string, unknown> | undefined)
     ?.run;

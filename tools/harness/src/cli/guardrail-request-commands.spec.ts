@@ -1,6 +1,3 @@
-// `guardrail request` and the ledger-backed `guardrail status`: flags in, the request
-// unit, the idea repository and the ledger mocked; gh runs through a fake runner.
-// Docs: infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GuardrailError,

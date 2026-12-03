@@ -19,7 +19,6 @@ const SONNET = "claude-sonnet-5-5";
 const SPAN: [number, number] = [0, 1000];
 const MINIMUM = 3;
 
-/** A merged change joined to a tier whose own part (writer plus reviewer) is `own` dollars. */
 const change = (
   number: number,
   tier: string | undefined,
@@ -32,7 +31,6 @@ const change = (
   unpriced: [],
 });
 
-/** The dollars of a span: the given changes and a shared part of `shared` dollars over all of them. */
 const dollars = (
   changes: MergedChangeDollars[],
   shared = 0,
@@ -61,7 +59,6 @@ const tierDollars = (middle: number): TierDollars => ({
   median: middle,
 });
 
-/** The median of numbers, as the wip module reads it, mocked here as a plain middle value. */
 const plainMedian = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)] ?? null;
@@ -100,8 +97,6 @@ const ENOUGH_HAIKU = [
 
 describe("breakEvenIn: the rework rounds per merged change at which Haiku's median cost reaches Sonnet's (#1051)", () => {
   it("divides the gap between Sonnet's median and Haiku's no-rework median by what one rework round adds", () => {
-    // Haiku with no rework: 0.25, 0.25, 0.25 (median 0.25); with one round: 1.0 (median 1.0).
-    // One round adds 0.75; Sonnet's median is 0.75 above the no-rework median: break-even 1.
     const haikus = [
       change(11, HAIKU, 0.25),
       change(12, HAIKU, 0.25),
@@ -133,7 +128,6 @@ describe("breakEvenIn: the rework rounds per merged change at which Haiku's medi
       change(13, HAIKU, 0.25),
       change(14, HAIKU, 1),
     ];
-    // Seven changes share 7 dollars: 1 dollar each.
     const figure = read([...haikus, ...SONNETS], [[14, 1]], 2, 7);
 
     expect(figure).toMatchObject({

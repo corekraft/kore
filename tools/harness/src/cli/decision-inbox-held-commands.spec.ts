@@ -20,10 +20,6 @@ import {
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
-// The command is the unit, as in decision-inbox-commands.spec.ts: the run, the flags, the ledger and the gh reads
-// are mocked, so each test asserts what the command hands the run, and what it prints or refuses, for the briefs
-// the inbox re-check holds back (#2232).
-
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("./decision-two-way-digest-reads.js");

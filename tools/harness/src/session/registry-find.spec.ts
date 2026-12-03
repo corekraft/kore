@@ -24,7 +24,6 @@ beforeEach(() => {
   vi.mocked(mainRoot).mockResolvedValue("/main");
 });
 
-/** Opens the registry the way a command does, over the fake deps. */
 async function openWith(deps: FakeDeps): Promise<SessionRegistry> {
   return SessionRegistry.open(deps);
 }

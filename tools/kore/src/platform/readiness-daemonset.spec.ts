@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { withScheduledPods } from "./readiness-daemonset.js";
@@ -9,7 +8,6 @@ type Rollout = { run: (timeout: string) => Promise<void> };
 const BASE = ["--context", "k3d-kore-local", "--namespace", "istio-system"];
 const RESOURCE = "daemonset/ztunnel";
 
-/** A typed runner whose kubectl reply is the DaemonSet status JSON, or the given stdout. */
 function fakeRunner(stdout: string) {
   const run = vi.fn<Run>(async () => ({ stdout, stderr: "", code: 0 }));
   return { runner: { run } as Runner, run };
@@ -19,7 +17,6 @@ function fakeRollout(): Rollout & { run: ReturnType<typeof vi.fn> } {
   return { run: vi.fn(async (_timeout: string) => undefined) };
 }
 
-/** A DaemonSet status with every count set; overrides replace single fields. */
 function status(overrides: Record<string, number> = {}): string {
   return JSON.stringify({
     desiredNumberScheduled: 3,

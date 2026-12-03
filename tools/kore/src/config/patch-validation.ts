@@ -1,4 +1,3 @@
-// ADR: 0089
 import type { Component } from "./types.js";
 
 export const probeNames = ["livenessProbe", "readinessProbe", "startupProbe"];
@@ -46,7 +45,6 @@ function probeErrors(label: string, probe: string, fields: unknown): string[] {
     if (!Number.isInteger(value) || (value as number) < 1) {
       return [`${label} ${probe}.${field} must be a positive integer`];
     }
-    // Kubernetes requires successThreshold 1 for liveness and startup probes.
     if (
       field === "successThreshold" &&
       probe !== "readinessProbe" &&
@@ -90,7 +88,6 @@ function patchErrors(label: string, raw: unknown): string[] {
   return errors;
 }
 
-/** Problems with a component's probe patches, each naming the component. */
 export function componentPatchErrors(component: Component): string[] {
   if (component.patches === undefined) {
     return [];

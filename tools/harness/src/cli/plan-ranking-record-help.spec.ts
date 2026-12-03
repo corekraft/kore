@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rankingRecordHelp } from "./plan-ranking-record-help.js";
 
-// The ranking record's help record is data. These tests pin what it must say: that the file is written only from the
-// owner's untagged reply, that its examples start with the command, that each flag is one line, and that its exits and
-// effects name what happens (ADR 0098).
-
 describe("the plan ranking-record help record", () => {
   it("states that the file is written only from the owner's untagged reply, and that silence writes nothing", () => {
     const text = `${rankingRecordHelp.purpose} ${rankingRecordHelp.whenNot}`;

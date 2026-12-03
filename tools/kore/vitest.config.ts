@@ -6,17 +6,13 @@ const workers = testWorkers();
 
 export default defineConfig({
   test: {
-    // One cap for every unit path; see .husky/test-workers.mjs. The threads pool
-    // starts a worker per thread, not a process, so the cap costs less memory (#405).
     pool: "threads",
     maxWorkers: workers,
-    // The test-budget hook reads this report; see `test:budget` in package.json.
     reporters: budgetReporters(
       "test-results/unit.json",
       configDefaults.reporters,
       workers,
     ),
-    // A mock's calls and behaviour, and a spy's real method, reset before each test (ADR 0098).
     mockReset: true,
     restoreMocks: true,
     setupFiles: ["src/test-setup-support.ts"],

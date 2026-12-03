@@ -3,18 +3,14 @@ import type { Kind, LedgerEvent } from "../ledger/index.js";
 import { waitingOnPerson } from "./owner-wait.js";
 import { inWindow } from "./scope.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
-// A plain stub, not a spy: a spy records every call, and the 30k case reads each event's time.
 vi.mock("./github-waits.js", () => ({
   time: (e: LedgerEvent) => Number(e.id),
 }));
 vi.mock("./scope.js", () => ({ inWindow: vi.fn() }));
 
-/** The window is [0, 1000000) milliseconds; the report's as-of time is 900000. */
 const WINDOW: [number, number] = [0, 1_000_000];
 const ASOF = new Date(900_000);
 
-/** An event whose id is its time in milliseconds, with the pane or session that wrote it. */
 function event(
   ms: number,
   kind: Kind,
@@ -38,8 +34,6 @@ beforeEach(() => {
 });
 
 describe("waitingOnPerson over 30k events of one pane", () => {
-  // Copying the list on each append is quadratic: 30k appends take about 5 s, so this fails at
-  // its 2000 ms timeout there, and takes milliseconds appending in place.
   it("ends a question's wait at the pane's next action among 30k events, without copying the pane's list", () => {
     const events = [
       event(0, "owner.asked"),

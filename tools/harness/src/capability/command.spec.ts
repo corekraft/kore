@@ -1,6 +1,3 @@
-// The status run in each mode: read-only by default, --check fails on any difference, and --write rewrites only the status tokens that differ, file by file. Every step it runs is mocked, so this spec tests only the run's own choices (ADR 0098, #2281).
-// ADR: 0193
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readDomainDocuments } from "../kb/index.js";
 import { decidedByStatuses } from "./adr-statuses.js";

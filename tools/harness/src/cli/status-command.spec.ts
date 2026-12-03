@@ -57,7 +57,6 @@ const PLAN: ActivePlan = {
   upcoming: [],
 };
 
-/** A command context over fake deps, with the ledger, plans and ideas the spec names. */
 function fixture(
   options: {
     events?: Partial<LedgerEvent>[];

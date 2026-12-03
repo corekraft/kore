@@ -22,7 +22,6 @@ function versionProblems(item: InventoryItem): string[] {
 }
 
 function imageProblems(item: InventoryItem): string[] {
-  // An image with no registry host is a local build, which never has a digest.
   if (item.digest || !/[.:]/.test(item.version.split("/")[0] ?? "")) {
     return [];
   }
@@ -72,7 +71,6 @@ const CHECKS: Record<
   action: actionProblems,
 };
 
-/** Reviewable pin violations; empty means every dependency is exact and verifiable. */
 export function integrityProblems(inventory: Inventory): string[] {
   const problems = inventory.items.flatMap((item) =>
     CHECKS[item.kind](item, inventory),

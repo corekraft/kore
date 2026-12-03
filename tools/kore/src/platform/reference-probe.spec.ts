@@ -1,4 +1,3 @@
-// Docs: infra/plans/14-test-tiers.md#step-2-pilots
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -8,8 +7,6 @@ import {
   runMeshProbe,
   type MeshProbe,
 } from "./reference-probe.js";
-
-// ADR: 0007
 
 const PROBE: MeshProbe = {
   image: "10.96.0.50:5000/reference@sha256:" + "d".repeat(64),
@@ -23,7 +20,6 @@ const repository = {
 
 type Run = Runner["run"];
 
-/** A typed runner whose reply depends on the verb; `failOn` names a verb that throws. */
 function fakeRunner(logs: string, failOn?: string) {
   const run = vi.fn<Run>(async (_command, args) => {
     const verb =

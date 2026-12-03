@@ -5,7 +5,6 @@ import { featureEnabled, featureHelmArgs } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import type { Repository } from "../../src/config/index.js";
 
-/** The repository without the catalog's own gated components. */
 async function ungated(name: string): Promise<Repository> {
   const base = await loadRepository(name);
   return {

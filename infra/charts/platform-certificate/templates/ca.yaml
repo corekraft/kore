@@ -1,11 +1,4 @@
 {{- if index .Values.features "in-cluster-ca" }}
-{{- /*
-A root CA created inside the cluster (ADR 0142): cert-manager makes the key, so
-it never leaves the cluster and never enters the repository. The CA Certificate
-lives in cert-manager's cluster resource namespace, where a ClusterIssuer reads
-its CA Secret. Environments that bring their own CA (local, from mkcert, through
-kore trust install) leave in-cluster-ca off and render none of this.
-*/}}
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:

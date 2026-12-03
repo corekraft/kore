@@ -1,7 +1,3 @@
-// Semgrep rule tests for kore-audit.yaml: `mise run scan-sast-test`.
-// The rule's `paths.exclude` (runtime/main-root.ts, runtime/root.ts) is not
-// exercised here: semgrep --test runs rules against this file only.
-
 declare const deps: { cwd: string };
 
 // ruleid: kore-harness-process-cwd

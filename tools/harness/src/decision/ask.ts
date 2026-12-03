@@ -1,6 +1,3 @@
-// The owner question (ADR 0120): a pane's reserved question, posted at once on the idea's issue under
-// the sender line with an existing label, and recorded as decision.routed to the owner. Consent for a
-// destructive command is never routed here; it stays inline with its gate.
 import type { DecisionRouteSignal } from "../ledger/index.js";
 import { signedBody } from "../sender/index.js";
 import {
@@ -25,42 +22,26 @@ import {
 import { classify } from "./classify.js";
 import { reservedCategory } from "./reserved.js";
 
-/** The existing label that puts the issue in the owner's queue (docs/agents/triage-labels.md). */
 export const ASK_LABEL = "needs-info";
 
 export interface AskInput {
-  /** The idea the question is about, as the pane names it; exactly one of idea and issue is given. */
   readonly idea?: string;
-  /** A plain ticket's issue number, for a ticket that has no idea record. */
   readonly issue?: string;
-  /** The category the asking pane declared. */
   readonly category: string;
   readonly question: string;
-  /** What the pane would do if the question were answered yes. */
   readonly action: string;
 }
 
 export interface AskPorts {
-  /** The spawn environment the sender line is read from. */
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly flagOn: () => Promise<boolean>;
   readonly target: (idea: string) => Promise<DecisionTarget>;
-  /** Resolves a plain ticket's issue number to the repository it is in. */
   readonly issue: (number: string) => Promise<IssueTarget>;
-  /** Whether decision-research-first is on; off, the brief's research is not checked and nothing is quoted from it. */
   readonly researchFirstOn: () => Promise<boolean>;
-  /** Whether decision-ask-outside-product is on; off, the issue is not read and the question posts as before. */
   readonly outsideProductOn: () => Promise<boolean>;
-  /** Reads the target issue's body and each comment's body and URL, which hold a brief and its verdicts. Read only while the check is on. */
   readonly read: (target: IssueTarget) => Promise<IssueRead>;
-  /** Adds the label to the issue. */
   readonly label: (target: IssueTarget, label: string) => Promise<void>;
-  /** Posts the comment and returns its URL. */
   readonly post: (target: IssueTarget, body: string) => Promise<string>;
-  /**
-   * Records decision.routed: the idea, the category, the route, the signal, and the issue number
-   * and posting pane that let the stall check exempt the pane (#854); never the text.
-   */
   readonly record: (event: {
     idea?: string;
     label: string;
@@ -72,7 +53,6 @@ export interface AskPorts {
 }
 
 export interface Asked {
-  /** Absent when the question was asked on a plain ticket. */
   readonly idea?: string;
   readonly category: string;
   readonly issue: string;
@@ -96,18 +76,11 @@ function checked(input: AskInput): void {
   }
 }
 
-/** What the comment quotes from the brief: its five tried lines, and its counter-arguments. */
 interface BriefQuotes {
   readonly tried: TriedQuote | undefined;
   readonly quotes: readonly Quote[];
 }
 
-/**
- * What the comment quotes from the brief. The brief is read once, and only while a check is on: with
- * decision-research-first on, a brief with no research is refused, and its five tried lines are quoted; with
- * decision-ask-outside-product on, a brief with no counted outside-product verdict is refused, and its
- * counter-arguments are quoted. With both off nothing is read, and nothing is quoted.
- */
 async function briefQuotesFor(
   ports: AskPorts,
   target: IssueTarget,
@@ -137,12 +110,6 @@ async function briefQuotesFor(
   return { tried, quotes: counterArgumentsOf(brief, number) };
 }
 
-/**
- * The comment's text: the question and the proposed action, then the five tried lines under What was tried (with
- * decision-research-first on), then each counter-argument quoted under the verdict it came from (its challenger
- * session and verdict link), then the line asking for a plain comment. With nothing to quote, it is the question
- * as it was posted before.
- */
 function questionText(input: AskInput, brief: BriefQuotes): string {
   return [
     `Question for the owner (${input.category}): ${input.question}`,
@@ -153,7 +120,6 @@ function questionText(input: AskInput, brief: BriefQuotes): string {
   ].join("\n\n");
 }
 
-/** The five tried lines as the researcher wrote them, each after `> `, under a heading that names the researcher's session. */
 function triedBlock(quote: TriedQuote): string {
   const { tried } = quote;
   const lines = [
@@ -167,7 +133,6 @@ function triedBlock(quote: TriedQuote): string {
   return [heading, ...lines.map((line) => `> ${line}`)].join("\n");
 }
 
-/** One counter-argument as a heading naming its verdict, then the text quoted line by line, blank lines included. */
 function quoteBlock(quote: Quote): string {
   const verdict =
     quote.perspective === "outside-product" ? "outside-product" : "in-product";
@@ -178,14 +143,6 @@ function quoteBlock(quote: Quote): string {
   return [heading, ...lines].join("\n");
 }
 
-/**
- * Posts one reserved question on the idea's issue, or a plain ticket's issue, and records decision.routed to the
- * owner. Refused with nothing posted while the flag is off, for an invalid input (exactly one of idea and issue),
- * for a consent prompt (a destructive action), for a question the advisor decides, for a brief with no counted
- * outside-product verdict while decision-ask-outside-product is on, for a brief no researcher wrote or whose
- * reversibility lacks its five lines while decision-research-first is on, and when the sender line cannot
- * be written. The label goes on before the comment, so a refused comment leaves no label behind.
- */
 export async function askOwner(
   ports: AskPorts,
   input: AskInput,

@@ -8,8 +8,6 @@ import {
 } from "../../src/config/index.js";
 import type { Environment, Repository } from "../../src/config/index.js";
 
-// ADR: 0155
-
 type Backup = NonNullable<Environment["backup"]>;
 
 async function rejectionOf(repository: Repository): Promise<string> {
@@ -44,7 +42,6 @@ test("a vps overlay declaring an off-host backup target on s3.example.com valida
   });
 });
 
-/** The vps overlay with its backup target's fields replaced; a test passes the bad field it checks. */
 async function vpsWithTarget(
   fields: Record<string, unknown>,
   retention: unknown = { daily: 14 },
@@ -54,7 +51,6 @@ async function vpsWithTarget(
     ...base,
     environment: {
       ...base.environment,
-      // A deliberately malformed declaration: the schema, not the type, must refuse it.
       backup: {
         target: {
           endpoint: "https://s3.example.com",

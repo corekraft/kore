@@ -1,5 +1,3 @@
-// Secret material and encrypted paths: the patterns, the keychain read check, and the sops pattern loader. `block` is mocked.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SECRET_PATH,
@@ -14,7 +12,6 @@ import { block, type GuardContext, type Hit } from "./guard-verdict.js";
 
 vi.mock("./guard-verdict.js", () => ({ block: vi.fn() }));
 
-/** A guard context whose only member the loader reads is the file reader, fed from a fixed map. */
 const ctxFiles = (files: Record<string, string>): GuardContext => ({
   root: "/repo",
   readFile: (path) =>
@@ -101,7 +98,6 @@ describe("loadSopsPatterns", () => {
         "creation_rules:\n  - path_regex: 'infra/.*\\.enc\\.yaml$'\n  - path_regex: secrets/x\n",
     };
     const patterns = await loadSopsPatterns(ctxFiles(files));
-    // Each pattern is judged by what it matches: RegExp.source escapes slashes, so it is not compared.
     expect(patterns).toHaveLength(2);
     expect(patterns[0]?.test("infra/a.enc.yaml")).toBe(true);
     expect(patterns[0]?.test("infra/a.yaml")).toBe(false);

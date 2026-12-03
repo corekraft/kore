@@ -1,88 +1,57 @@
-// The rules that span files (ADR 0165, ADR 0166): a service names a suborg the environment
-// declares, each grant names an existing service of the environment and not the service
-// itself, a service's requests fit its suborg's quota, and the suborg quotas together fit the
-// environment's committed capacity. Pure: the caller reads the records and passes them in.
-// The reader is cross-file-check.ts.
-// ADR: 0165
-// ADR: 0166
-// ADR: 0152
-
 import { renderSizing, type SizingQuota } from "./app-sizing.js";
 import { capacityFit, type Amount } from "./capacity-fit.js";
 import { committedFraction, nodeBudget } from "./node-capacity.js";
 import { cpuMillis, formatCpu, formatMemory, memoryMiB } from "./quantity.js";
 import type { Environment } from "./types.js";
 
-/** The tenant root: it is never a suborg record, and it carries no quota. */
 const platform = "platform";
 
-/** A DNS label: a suborg name, a service name or one half of a grant. */
 const dnsLabel = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
 
-/** One component's requests as written; an absent request is undefined and counts as zero. */
 export interface ComponentRequests {
   component: string;
   cpu: string | undefined;
   memory: string | undefined;
-  /** resources.limits.memory; with sizing on it must equal the request (#1525). */
   memoryLimit?: string | undefined;
-  /** resources.requests.ephemeralStorage (#1525). */
   ephemeralStorage?: string | undefined;
-  /** autoscaling.minReplicas and maxReplicas, when written as numbers (#1525). */
   minReplicas?: number | undefined;
   maxReplicas?: number | undefined;
 }
 
-/** A service spec file, as the rules read it: what it names, grants and requests. */
 export interface ServiceFacts {
-  /** The spec file's repository path, which the messages begin with. */
   file: string;
-  /** The service name: the spec file's name without .json. */
   name: string;
-  /** spec.organization, when it is a string. */
   organization: string | undefined;
-  /** The entries of spec.allowFrom that are strings; the schema refuses the rest. */
   allowFrom: readonly string[];
-  /** Each declared component's requests. */
   requests: readonly ComponentRequests[];
 }
 
-/** A suborg record, as the rules read it: its name, its file and its quota as written. */
 export interface SuborgFacts {
   name: string;
   file: string;
-  /** spec.quota.requests, when the record carries both; the record's own check refuses the rest. */
   quota: { cpu: string; memory: string } | undefined;
-  /** spec.quota.pods, when it is a whole number; read by the sizing judge (#1525). */
   pods?: number | undefined;
-  /** spec.quota.storage, when it is written; read by the sizing judge as the ephemeral storage budget. */
   storage?: string | undefined;
 }
 
 export interface CrossFileRulesInput {
   environment: Environment;
-  /** The environment's suborg directory, as a repository path, which the capacity messages name. */
   organizationsDirectory: string;
   services: readonly ServiceFacts[];
   suborgs: readonly SuborgFacts[];
-  /** The app-sizing flag (#1525): on, each service is judged by its worst case instead of its declared requests. */
   sizing?: boolean;
 }
 
 export interface CrossFileRulesReport {
-  /** Problems that fail kore validate, each naming its file and the fix. */
   errors: string[];
-  /** Checks that could not judge, or that judged with a limit; they never fail validation. */
   warnings: string[];
 }
 
-/** A grant as `<suborg>/<service>`. */
 interface Grant {
   suborg: string;
   service: string;
 }
 
-/** The grant an entry names, when it is `<suborg>/<service>` with two DNS labels. */
 function parseGrant(entry: string): Grant | undefined {
   const parts = entry.split("/");
   if (parts.length !== 2) {
@@ -94,7 +63,6 @@ function parseGrant(entry: string): Grant | undefined {
     : undefined;
 }
 
-/** A suborg's quota read to amounts, or undefined when either field cannot be read. */
 function quotaAmount(quota: {
   cpu: string;
   memory: string;
@@ -106,7 +74,6 @@ function quotaAmount(quota: {
     : { cpuMillis: cpu, memoryMiB: memory };
 }
 
-/** A suborg's quota for the sizing judge, or undefined when a field it needs cannot be read. */
 function sizingQuotaOf(suborg: SuborgFacts): SizingQuota | undefined {
   const amount =
     suborg.quota === undefined ? undefined : quotaAmount(suborg.quota);
@@ -129,7 +96,6 @@ function sizingQuotaOf(suborg: SuborgFacts): SizingQuota | undefined {
   };
 }
 
-/** The request fields a record writes that cannot be read, each named with the form it must take. */
 function requestFormErrors(service: ServiceFacts): string[] {
   const errors: string[] = [];
   for (const { component, cpu, memory } of service.requests) {
@@ -146,10 +112,6 @@ function requestFormErrors(service: ServiceFacts): string[] {
   return errors;
 }
 
-/**
- * Whether the service's requests, summed over its components, fit the suborg's quota. A
- * request that cannot be read is left to requestFormErrors, so the sum is not judged.
- */
 function quotaFitErrors(service: ServiceFacts, suborg: SuborgFacts): string[] {
   if (suborg.quota === undefined) {
     return [];
@@ -188,13 +150,11 @@ function quotaFitErrors(service: ServiceFacts, suborg: SuborgFacts): string[] {
       ];
 }
 
-/** A service of the environment with this name and a suborg, when there is one. */
 const namedService = (services: readonly ServiceFacts[], name: string) =>
   services.find(
     (service) => service.name === name && service.organization !== undefined,
   );
 
-/** A grant entry that is not `<suborg>/<service>`: a bare name is named with its suborg, anything else with the form. */
 function malformedGrantError(
   entry: string,
   path: string,
@@ -211,11 +171,6 @@ function malformedGrantError(
   return `${path}: "${entry}" must name its grantee as <suborg>/<service>, both DNS labels`;
 }
 
-/**
- * The grants of one service: each entry names an existing service of the environment in the
- * suborg it names. A grant to the service itself is refused, and a grant to a sibling in the
- * same suborg is accepted (it adds nothing, but it is a real service).
- */
 function grantErrors(
   service: ServiceFacts,
   services: readonly ServiceFacts[],
@@ -259,7 +214,6 @@ function grantErrors(
   return errors;
 }
 
-/** Whether a service's suborg is one the environment declares, when it names one that is not platform. */
 function organizationErrors(
   service: ServiceFacts,
   suborgs: ReadonlySet<string>,
@@ -279,10 +233,6 @@ function organizationErrors(
   ];
 }
 
-/**
- * The capacity verdict on the suborg quotas. A sum is judged only when a suborg carries a
- * readable quota; the verdict comes from the shared capacityFit, and this names it.
- */
 function capacityReport(input: CrossFileRulesInput): CrossFileRulesReport {
   const { environment, organizationsDirectory } = input;
   const quotas = input.suborgs
@@ -332,10 +282,6 @@ function capacityReport(input: CrossFileRulesInput): CrossFileRulesReport {
   };
 }
 
-/**
- * The cross-file problems of one environment: the suborg a service names, its grants, its
- * requests against its suborg's quota, and the suborg quotas against the environment's capacity.
- */
 export function crossFileRules(
   input: CrossFileRulesInput,
 ): CrossFileRulesReport {

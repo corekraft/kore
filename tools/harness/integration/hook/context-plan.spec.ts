@@ -1,7 +1,3 @@
-// The plan parser the context hook shares with the rest of the harness, and the
-// retrospective marker and window as the hook sees them over real transcripts.
-// Docs: infra/plans/4-knowledge.md#step-4-upward-context
-
 import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -27,7 +23,6 @@ const {
 
 afterEach(cleanTemps);
 
-/** A config dir whose project transcripts are the given names, each modified at its date. */
 function transcripts(root: string, files: [string, Date][]): string {
   const config = temp("kore-config-");
   const dir = join(config, "projects", root.replace(/[^a-zA-Z0-9]/g, "-"));

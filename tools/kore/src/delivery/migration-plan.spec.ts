@@ -2,8 +2,6 @@ import { expect, test } from "vitest";
 import { buildPlan } from "./migration-plan.js";
 import type { MigrationReview } from "./migration-rules.js";
 
-// The plan is a pure function of the review, so no dependency is mocked. Its key order is part of
-// the signed payload, so the tests check it as well as the values.
 const KEYS = ["release", "migrationsPath", "migrations", "contract", "n1"];
 
 test("the plan for an expand-only release lists each migration as expand, and records the N-1 check as passed", () => {

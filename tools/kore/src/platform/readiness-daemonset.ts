@@ -1,16 +1,6 @@
 import type { Runner } from "../runtime/index.js";
 
-/**
- * `kubectl rollout status` also reports a DaemonSet that schedules no pods as
- * rolled out, so an outage of ztunnel, istio-cni or the otel agent would read
- * as ready. A DaemonSet must schedule at least one pod (not one per node:
- * taints and node selectors legitimately exclude nodes, which `numberReady`
- * equal to `desiredNumberScheduled` already covers), with every scheduled pod
- * ready, available and on the current revision. Every catalog DaemonSet
- * targets all nodes; one that must target none would need a catalog
- * declaration, so none passes silently.
- */
-const STATUS_OUTPUT = "jsonpath={.status}"; // prints the status object as JSON; go-templates have no json function
+const STATUS_OUTPUT = "jsonpath={.status}";
 
 interface DaemonSetStatus {
   desiredNumberScheduled?: number;
@@ -19,7 +9,6 @@ interface DaemonSetStatus {
   updatedNumberScheduled?: number;
 }
 
-/** Names the first failing DaemonSet condition, or undefined when ready. */
 function daemonSetFailure(status: DaemonSetStatus): string | undefined {
   const desired = status.desiredNumberScheduled ?? 0;
   const ready = status.numberReady ?? 0;
@@ -39,7 +28,6 @@ function daemonSetFailure(status: DaemonSetStatus): string | undefined {
     : `updatedNumberScheduled ${updated} of ${desired} desired`;
 }
 
-/** Wraps the rollout wait with a read of the DaemonSet status. */
 export function withScheduledPods(
   { runner, base }: { runner: Runner; base: string[] },
   resource: string,

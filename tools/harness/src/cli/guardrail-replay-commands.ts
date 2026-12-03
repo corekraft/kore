@@ -1,10 +1,3 @@
-// `guardrail replay`: the recorded calls one guard rule refused under an old git ref and allows
-// under a new one, judged by each ref's own built guard. Each ref is checked out in a disposable
-// worktree under .claude/worktrees, built there, asked for each call through `hook guard`, and
-// removed when the replay ends. It is a developer tool under ADR 0101, not a guard: it reads the
-// transcripts and the inventory, never the ledger, and writes nothing outside its worktrees.
-// Ideas that change what a guard blocks use it (ADR 0119).
-
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { GuardrailError, readInventory } from "../guardrail/index.js";
@@ -40,7 +33,6 @@ const FORM =
 
 const REQUIRED = ["rule", "old", "new", "since"] as const;
 
-/** The flags as the command was asked: the rule, both refs, and the window it reads. */
 interface Request {
   rule: string;
   old: string;
@@ -48,13 +40,11 @@ interface Request {
   window: Window;
 }
 
-/** The commits the two refs name. */
 interface Commits {
   old: string;
   new: string;
 }
 
-/** Prints an error as the command's message, plus a JSON object first under --json. */
 function fail({ json, deps }: CommandContext, message: string, code: number) {
   deps.stderr(
     `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,
@@ -62,7 +52,6 @@ function fail({ json, deps }: CommandContext, message: string, code: number) {
   return code;
 }
 
-/** A flag's trimmed text, or "" when it is absent. */
 function text(options: CommandContext["options"], key: string): string {
   const value = options[key];
   return typeof value === "string" ? value.trim() : "";
@@ -71,7 +60,6 @@ function text(options: CommandContext["options"], key: string): string {
 const notADate = (value: string, flag: string) =>
   `--${flag} "${value}" is not a date (YYYY-MM-DD) or a UTC timestamp (YYYY-MM-DDTHH:MM:SSZ), in the form of the Last retrospective marker`;
 
-/** The window the flags name: since is required, until is open when absent. */
 function windowOf(since: string, until: string): Window | string {
   const start = markerInstant(since);
   if (!Number.isFinite(start)) {
@@ -86,7 +74,6 @@ function windowOf(since: string, until: string): Window | string {
     : notADate(until, "until");
 }
 
-/** The request the flags name, or the message of the first flag that is missing or wrong. */
 function requestOf(
   options: CommandContext["options"],
 ): Request | { error: string } {
@@ -109,7 +96,6 @@ function requestOf(
 const notACommit = (ref: string) =>
   `${ref} is not a commit; name a git ref such as main, or a commit sha`;
 
-/** The commit a ref names, or undefined when the ref names none. */
 async function commitOf(
   deps: CliDeps,
   root: string,
@@ -123,7 +109,6 @@ async function commitOf(
   return result.code === 0 ? result.stdout.trim() : undefined;
 }
 
-/** The commits both refs name, or the message of the first ref that names none. */
 async function commitsOf(
   deps: CliDeps,
   root: string,
@@ -140,21 +125,15 @@ async function commitsOf(
   return { old, new: next };
 }
 
-/** The environment git and the build run in: the caller's PATH and HOME, with no GIT_* variable. */
 const baseEnv = (deps: CliDeps) =>
   scrubbed({ PATH: deps.env["PATH"], HOME: deps.env["HOME"] });
 
-/**
- * The environment the guard runs in. Its project is the replay worktree, so the ref's own
- * inventory is read; KORE_ROOT names the worktree too, so no real ledger root is reachable.
- */
 const guardEnv = (deps: CliDeps, path: string): Record<string, string> => ({
   ...baseEnv(deps),
   CLAUDE_PROJECT_DIR: path,
   KORE_ROOT: path,
 });
 
-/** Checks out and builds a ref's worktree, records it for removal, and returns that ref's judge. */
 async function openJudge(
   context: CommandContext,
   root: string,
@@ -179,7 +158,6 @@ async function openJudge(
   );
 }
 
-/** The recorded calls in the window, read from the transcripts of this repository. */
 async function recordedCalls(
   deps: CliDeps,
   root: string,
@@ -193,7 +171,6 @@ async function recordedCalls(
   return callsInWindow(transcripts, window, root);
 }
 
-/** Opens both refs' worktrees, judges the window's calls under each, and prints the report. */
 async function replayOpened(
   context: CommandContext,
   request: Request,
@@ -229,7 +206,6 @@ async function replayOpened(
   return 0;
 }
 
-/** Removes every worktree the replay opened; returns the messages of those git could not remove. */
 async function closeAll(
   deps: CliDeps,
   root: string,
@@ -249,10 +225,6 @@ async function closeAll(
   return problems;
 }
 
-/**
- * Runs the replay and then removes its worktrees, whatever happened: a failed ref, a broken build
- * or a refusal to answer all leave no worktree behind, and a worktree git cannot remove is named.
- */
 async function replayWith(
   context: CommandContext,
   request: Request,

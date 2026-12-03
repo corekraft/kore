@@ -14,10 +14,8 @@ const MAIN = "/repo";
 const LEDGER_PATH = "/repo/.kore/ledger.jsonl";
 const NOW = new Date("2026-01-02T03:04:05.000Z");
 
-/** The one assertion: a fake whose members the unit reads only through its mocked collaborators. */
 const asCliDeps = (parts: object) => parts as CliDeps;
 
-/** Fresh deps per test, because the unit caches the ledger root per deps object. */
 function depsWith(env: Record<string, string | undefined> = {}) {
   return asCliDeps({
     env,
@@ -27,7 +25,6 @@ function depsWith(env: Record<string, string | undefined> = {}) {
   });
 }
 
-/** A ledger listing that holds events with the given ids: the one cast is this fake's, the rest of the result is real. */
 const listing = (...ids: string[]) =>
   ({ events: ids.map((id) => ({ id })) }) as Awaited<
     ReturnType<Ledger["list"]>

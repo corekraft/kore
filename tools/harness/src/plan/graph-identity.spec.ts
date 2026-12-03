@@ -19,7 +19,6 @@ const rest = (number: number, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-/** A fake gh that answers the open list and the blocked-by reads, and fails the spec on any other endpoint. */
 function fakeGh(open: unknown[]) {
   const run = vi.fn<Runner["run"]>((_command, args) => {
     const endpoint = args[3] ?? "";

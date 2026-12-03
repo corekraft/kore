@@ -5,7 +5,6 @@ import {
   whichMayRun,
 } from "./guard-role-reads.js";
 
-/** A line as the shell splits it: git and which go to their own check, the rest to command -v. */
 const mayRun = (line: readonly string[]): boolean => {
   const [name, ...args] = line;
   if (name === "git") {

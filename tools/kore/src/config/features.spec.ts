@@ -35,7 +35,6 @@ import {
 
 vi.mock("./order.js");
 
-/** An environment whose feature flags are the given map (a flag may hold any value). */
 function environment(features?: Record<string, unknown>): Environment {
   return fakeEnvironment(
     features === undefined

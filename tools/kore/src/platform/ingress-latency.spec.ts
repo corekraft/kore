@@ -11,8 +11,6 @@ import {
   summarizeSamples,
 } from "./ingress-metrics.js";
 
-// Same-domain units are typed stubs; the real percentile maths is covered in
-// ingress-metrics.spec.ts.
 vi.mock("./ingress-metrics.js", () => ({
   parsePodMetrics: vi.fn(),
   summarizeSamples: vi.fn(),

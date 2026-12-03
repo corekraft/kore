@@ -1,6 +1,3 @@
-// The pre-fill and the coverage check (#2613): prefillRanking adds the entry of each single-product capability that has none, as #2601 pre-filled the first one, and rankingCoverageFindings reports each single-product capability with no entry, so kb-check fails a charter PR that adds one without its entry. An entry that differs from its product is an owner's override and is never a finding. singleProductRank is mocked and stubbed per test, so this spec tests only the two steps (ADR 0098).
-// Docs: infra/plans/18-product-lanes.md (Step 6), ADR 0190
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   prefillRanking,
@@ -18,7 +15,6 @@ const URGENT_13: Rank = { value: 13, timeCriticality: "urgent" };
 const NORMAL_2: Rank = { value: 2, timeCriticality: "normal" };
 const NORMAL_5: Rank = { value: 5, timeCriticality: "normal" };
 
-/** Two ranked products and one capability with its own entry. */
 const RANKING: Ranking = {
   products: new Map([
     ["ship-an-app", URGENT_13],
@@ -29,7 +25,6 @@ const RANKING: Ranking = {
 
 const FILE = "docs/domains/app-flags/CAPABILITIES.md";
 
-/** A capability as the rule reads it: its id, the products it serves and the charter line that declares it. */
 function capability(
   id: string,
   products: string[],

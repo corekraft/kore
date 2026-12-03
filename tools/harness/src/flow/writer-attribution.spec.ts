@@ -4,7 +4,6 @@ import { tierDollarsIn, type WriterDollars } from "./writer-attribution.js";
 const HAIKU = "claude-haiku-5-5";
 const SONNET = "claude-sonnet-5-5";
 
-/** A span's dollars: the changes as they were attributed, and the shared judge and orchestrating spend. */
 const dollars = (
   changes: WriterDollars["changes"],
   shared: Partial<WriterDollars["shared"]> = {},
@@ -29,7 +28,6 @@ describe("tier dollars: a tier's all-in cost per merged change", () => {
           { number: 100, tier: HAIKU, writer: 11, reviewer: 4, unpriced: [] },
           { number: 102, tier: HAIKU, writer: 1, reviewer: 0, unpriced: [] },
           { number: 103, tier: HAIKU, writer: 3, reviewer: 0, unpriced: [] },
-          // Unjoinable: it takes its share of the shared spend but no tier's writer or reviewer.
           {
             number: 104,
             tier: undefined,
@@ -43,8 +41,6 @@ describe("tier dollars: a tier's all-in cost per merged change", () => {
       HAIKU,
     );
 
-    // Shared spend 6 over four merged changes: 1 judge and 0.5 orchestrate for each (1.5 with both).
-    // Writer mean 5, reviewer mean 4 over three: 1.3333. Totals 16.5, 2.5, 4.5: the median is 4.5.
     expect(r).toEqual({
       writer: 5,
       reviewer: 1.3333,

@@ -1,13 +1,9 @@
-// Shared by the role guards: which commands change files, and the read-only
-// finding. Owner approval to enforce the plan 11 role guards is recorded on
-// #190 and #191 (2026-11-12).
 import { basename } from "node:path";
 import { commandLookup } from "./guard-role-reads.js";
 import { commandOf } from "./guard-shell.js";
 
 export const WRITE_TOOLS = new Set(["Write", "Edit", "NotebookEdit"]);
 
-/** Commands whose job is to change files, the index, history or a pull request. */
 const WRITERS = new Set([
   "tee",
   "cp",
@@ -47,7 +43,6 @@ const WRITING_GIT = new Set([
 ]);
 const WRITING_GH = new Set(["merge", "close", "edit", "checkout"]);
 
-/** The reads a read-only role allows; guard-role-allow.spec.ts checks each is allowed. */
 export const WORKING_READS: readonly string[] = [
   "cat",
   "head",
@@ -84,12 +79,10 @@ export const WORKING_READS: readonly string[] = [
   "node skills/bin/harness.mjs ledger list",
 ];
 
-/** Output redirects and the read-write `<>`, which opens a file for writing without truncating it. */
 const FD_OPERATOR = /^(?:\d*>[>|]?|&>>?|\d*<>)$/;
 const harmless = (target: string | undefined): boolean =>
   target === "/dev/null" || target === "&1" || target === "&2";
 
-/** The files a segment redirects output to, joined to the operator or following it; /dev/null and another stream are not files. */
 export const redirectTargets = (segment: readonly string[]): string[] =>
   segment.flatMap((word, index) => {
     const target = FD_OPERATOR.test(word)
@@ -98,7 +91,6 @@ export const redirectTargets = (segment: readonly string[]): string[] =>
     return target === undefined || harmless(target) ? [] : [target];
   });
 
-/** The segment without its redirects, which are checked apart from the command's own words. */
 export const withoutRedirects = (segment: readonly string[]): string[] =>
   segment.filter(
     (word, index) =>
@@ -110,7 +102,6 @@ export const withoutRedirects = (segment: readonly string[]): string[] =>
 const redirectsToFile = (segment: readonly string[]): boolean =>
   redirectTargets(segment).length > 0;
 
-/** Whether a command writes: a writer, `sed -i`, writing git or gh verbs, or a redirect to a file. */
 export function writes(segment: readonly string[]): boolean {
   const { name, args } = commandOf(segment);
   const verb = args.find((arg) => !arg.startsWith("-"));
@@ -126,18 +117,15 @@ export function writes(segment: readonly string[]): boolean {
   );
 }
 
-/** Same pattern as `PREFIXED` in guard-role.ts, shared here so the delivery guard can use it without a circular import; the contract step removes that copy. A segment that starts with `VAR=value` or an `env`-style wrapper: git and the harness read variables such as GIT_EXTERNAL_DIFF, PAGER and KORE_ROOT to run a program or move the ledger. */
 export const PREFIXED =
   /^(?:[A-Za-z_][A-Za-z0-9_]*=|(?:sudo|env|time|command|nohup|exec)$)/;
 
-/** A segment that sets a variable for a command that follows, or changes shell state: the refusal the read-only roles share. A lone `NAME=value` is no change to a command, and `command -v NAME` runs nothing, so both pass. */
 export const setsEnvironment = (segment: readonly string[]): boolean =>
   (PREFIXED.test(segment[0] ?? "") &&
     !bareAssignment(segment) &&
     !commandLookup(segment)) ||
   changesShell(segment);
 
-/** Builtins that change the shell's environment, aliases or options, or load a file into it, so a later segment runs with a variable such as KORE_ROOT that the guard never sees. */
 const SHELL_STATE = new Set([
   "export",
   "declare",
@@ -151,26 +139,21 @@ const SHELL_STATE = new Set([
   ".",
 ]);
 
-/** A segment whose command changes shell state or sources a file. */
 export const changesShell = (segment: readonly string[]): boolean =>
   SHELL_STATE.has(segment[0] ?? "");
 
 const ASSIGNMENT = /^([A-Za-z_][A-Za-z0-9_]*)=/;
-/** Names a shell or program reads when it runs: a bare assignment to one would steer git, the shell or the harness, so it stays refused. */
 const STEERING =
   /^(?:GIT_|PATH$|IFS$|HOME$|XDG_|ENV$|BASH|SHELL|ZDOTDIR$|PAGER$|MANPAGER$|LESS|EDITOR$|VISUAL$|CDPATH$|PROMPT_COMMAND$|PS4$|KORE_|HC_|LD_|DYLD_|NODE_|PERL|PYTHON|RUBY)/;
 
-/** A segment that is one plain `NAME=value` and nothing else: no command follows it, and it is not a steering name. A redirect on it is still a write, which writes() flags. */
 export const bareAssignment = (segment: readonly string[]): boolean => {
   const words = withoutRedirects(segment);
   const name = ASSIGNMENT.exec(words[0] ?? "")?.[1];
   return words.length === 1 && name !== undefined && !STEERING.test(name);
 };
 
-/** A command substitution or process substitution runs a command the segment check never sees. */
 export const SUBSTITUTION = /\$\(|`|<\(|>\(/;
 
-/** Commands that run another command line, or an interpreter on a string, past the segment check. */
 const RUNS_OTHERS = new Set([
   "eval",
   "builtin",
@@ -193,7 +176,6 @@ const RUNS_OTHERS = new Set([
   "chroot",
 ]);
 
-/** Subshells, groups and control keywords: they wrap commands the segment check would not look inside. */
 const CONSTRUCT_WORDS = new Set([
   "if",
   "then",
@@ -214,7 +196,6 @@ const CONSTRUCT_WORDS = new Set([
   "coproc",
 ]);
 
-/** A segment that wraps or launches other command lines instead of running one plain command. */
 export const wrapsCommands = (segment: readonly string[]): boolean => {
   const first = segment[0] ?? "";
   return (
@@ -228,15 +209,9 @@ export const HARNESS = /^(\.\/)?skills\/bin\/harness\.mjs$/;
 const INTERPRETER = /^(?:node|bash|sh|zsh|dash|ksh)$/;
 const HELP_FLAGS = new Set(["--help", "-h"]);
 
-/**
- * Whether a command line runs the bundle (skills/bin/harness.mjs), by an interpreter or by its own path, with exactly three words
- * after the script: a gated pair and one help flag (#973). The caller checks the pair. A program named harness, or another
- * harness.mjs, is not the bundle.
- */
 export function bundleHelpRequest(line: readonly string[]): boolean {
   const { name, args } = commandOf(line);
   const interpreted = INTERPRETER.test(name);
-  // commandOf keeps only the basename, so the first word as written is read from the line itself.
   const invoked = interpreted
     ? (args[0] ?? "")
     : (line[line.length - args.length - 1] ?? "");
@@ -247,11 +222,9 @@ export function bundleHelpRequest(line: readonly string[]): boolean {
     HELP_FLAGS.has(words[2] ?? "")
   );
 }
-/** `--ledger <path>` makes a harness command append to any file, so a bounded role never passes it. */
 const namesLedger = (args: readonly string[]): boolean =>
   args.some((arg) => arg === "--ledger" || arg.startsWith("--ledger="));
 
-/** The command is the harness bundle and its `<domain> <command>` is on the role's list and names no --ledger; anything else, even a prefix match, is not. */
 export const harnessAllowed = (
   name: string,
   args: readonly string[],
@@ -262,7 +235,6 @@ export const harnessAllowed = (
   !namesLedger(args) &&
   allowed.includes(`${args[1] ?? ""} ${args[2] ?? ""}`);
 
-/** `harness status`, a domain with no command word: bare or with `--json` only. A separate check, so no other role's allowlist can match it. */
 export const harnessStatus = (name: string, args: readonly string[]): boolean =>
   name === "node" &&
   HARNESS.test(args[0] ?? "") &&
@@ -270,11 +242,6 @@ export const harnessStatus = (name: string, args: readonly string[]): boolean =>
   args.length <= 3 &&
   (args[2] === undefined || args[2] === "--json");
 
-/**
- * The finish notice every brief ends with, in its one allowed shape:
- * `node skills/bin/harness.mjs session notify <pane> --outcome done|blocked`.
- * The harness builds the line, so a role cannot write its own text into another pane.
- */
 export function notifiesFinish(segment: readonly string[]): boolean {
   const { name, args } = commandOf(segment);
   const [path, group, verb, pane, flag, outcome, ...rest] = args;
@@ -290,7 +257,6 @@ export function notifiesFinish(segment: readonly string[]): boolean {
   );
 }
 
-/** `herdr pane send-text` or `send-keys`: raw input typed into a pane. */
 export function sendsToPane(segment: readonly string[]): boolean {
   const { name, args } = commandOf(segment);
   return (
@@ -300,7 +266,6 @@ export function sendsToPane(segment: readonly string[]): boolean {
   );
 }
 
-/** The sources (and destination) of `git mv`, `git rm` or `rm [-f]`; any other flag stays a source and is no hook test. */
 export function removal(
   line: readonly string[],
 ): { sources: string[]; destination?: string } | undefined {

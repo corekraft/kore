@@ -1,20 +1,11 @@
-// ADR: 0128
 import type { Runner } from "../runtime/index.js";
-
-// The reads and the scale-down behind the live alert proof. Grafana is read from inside the grafana pod,
-// which holds the admin password in its environment (ADR 0177 moved the Service rules into Grafana): the
-// password is read there and never crosses into an argument, an output or this process. Kubernetes is read
-// and scaled with kubectl.
 
 export type RuleState = "absent" | "loaded" | "firing";
 
-/** The default rule the live proof fires: notify-only, on a Service with no available replica (ADR 0114). */
 export const alertName = "ServiceUnavailable";
 
-/** The annotation a run writes on each Deployment before it scales it to zero: the replica count a later run restores. */
 export const replicasAnnotation = "kore.dev/alert-proof-replicas";
 
-/** The names the proof's report gives each read and write, as an operator reads them. */
 export const callLabels = {
   rules: "Grafana GET /api/prometheus/grafana/api/v1/rules",
   deployments: "kubectl get deployments",
@@ -27,24 +18,16 @@ export const callLabels = {
 
 export interface DeploymentState {
   replicas: number;
-  /** The replica count a run recorded before it scaled the Deployment to zero; present only while that run is unfinished. */
   recorded?: number;
 }
 
 export interface ClusterApi {
-  /** Grafana GET /api/prometheus/grafana/api/v1/rules: whether the service's group holds the alert, and whether it is firing. */
   ruleState(service: string, alert: string): Promise<RuleState>;
-  /** Grafana GET /api/alertmanager/grafana/api/v2/alerts: the receivers of the alert for the service, once it is there. */
   alertReceivers(alert: string, service: string): Promise<string[] | undefined>;
-  /** Grafana GET /api/v1/provisioning/contact-points: the names only, never the settings. */
   contactPointNames(): Promise<string[]>;
-  /** kubectl get deployments in the namespace: each name with its replica count and any recorded count. */
   deployments(namespace: string): Promise<Record<string, DeploymentState>>;
-  /** kubectl annotate: records the replica count to restore on one Deployment. */
   record(namespace: string, name: string, replicas: number): Promise<void>;
-  /** kubectl annotate with the key removed: clears the record once the Deployment is restored. */
   forget(namespace: string, name: string): Promise<void>;
-  /** kubectl scale deployment: one Deployment to the given replica count. */
   scale(namespace: string, name: string, replicas: number): Promise<void>;
 }
 

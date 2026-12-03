@@ -1,6 +1,3 @@
-// The resident hook server's whole run (#2354, #2539): it listens on its socket, stops quietly when another
-// server holds it, and once listening watches its lifetime, so it stops when idle or when its checkout is gone.
-// The socket layer and the lifetime watch are mocked (ADR 0098).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { serveHooks, type ServeIo } from "./serve-hooks.js";
 import { listenForHooks, type ListenOptions } from "./serve-listen.js";

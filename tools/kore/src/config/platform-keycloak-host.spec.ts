@@ -6,9 +6,6 @@ import {
   platformHelmArgs,
 } from "./platform-domain.js";
 
-// ADR: 0113
-// ADR: 0133
-
 const sharedGateway = {
   platform: { domain: "kore.internal", organizationId: "platform" },
   gateway: { namespace: "kore-system", name: "kore-gateway", port: 8443 },

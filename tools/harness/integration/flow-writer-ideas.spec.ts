@@ -7,7 +7,6 @@ const ASOF = new Date(T0 + 1_000_000_000);
 const MILLION = 1_000_000;
 const SONNET = "claude-sonnet-5-5";
 
-/** A writer session's cumulative reading of Sonnet input tokens. */
 const split = (seconds: number, agent: string, lowInput: number) =>
   at(seconds, "token.split", {
     source: "claude",
@@ -17,14 +16,12 @@ const split = (seconds: number, agent: string, lowInput: number) =>
     lowInput,
   });
 
-/** The writer's session events with no idea of their own: what 0012's measure reads. */
 const work = (agent: string): LedgerEvent[] => [
   at(5, "tool.end", { source: "claude", agent, session: agent }),
   at(6, "tool.end", { source: "claude", agent, session: agent }),
   at(7, "tool.end", { source: "claude", agent, session: agent }),
 ];
 
-/** The pull request's link, as pr open writes it: a session name and no pane. */
 const link = (agent: string, number: number, idea?: string) =>
   at(8, "pr.linked", {
     source: "herdr",
@@ -43,8 +40,6 @@ function report(events: LedgerEvent[]): FlowReport {
 }
 
 describe("flow report: writing read per idea through the pull request's link (#1093)", () => {
-  // Three writers: one linked to a pull request with idea #7 ($2 per M tokens at Sonnet input),
-  // one linked to a pull request that serves no idea, and one with no pr.linked event.
   const events: LedgerEvent[] = [
     ...["a-writer", "b-writer", "c-writer"].map((agent, i) =>
       at(i, "session.launch", {
@@ -62,7 +57,6 @@ describe("flow report: writing read per idea through the pull request's link (#1
     link("b-writer", 10, "none"),
     at(20, "pr.opened", { source: "github", number: 9 }),
     at(20, "pr.opened", { source: "github", number: 10 }),
-    // Opened before the link event existed: no link, so unjoinable.
     at(20, "pr.opened", { source: "github", number: 11 }),
   ];
 

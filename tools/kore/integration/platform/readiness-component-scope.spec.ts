@@ -7,11 +7,6 @@ import {
 import type { Runner } from "../../src/runtime/index.js";
 import { readinessFailure } from "../../src/testing/index.js";
 
-// The component readiness of kore-config-delivery, with the real catalog, the
-// real local flags and the real readiness path, and no cluster (issue 1880).
-// While the golden-path sign-in waits for the portal, its Degraded golden-path
-// Applications must not fail the release; the unit specs cover the failing cases.
-
 const applications = JSON.stringify({
   items: [
     {
@@ -30,7 +25,6 @@ const applications = JSON.stringify({
 
 test("the component's Application readiness passes while only a golden-path Application is Degraded, with the local flags", async () => {
   const loaded = await loadRepository("local");
-  // The after-portal flag is off in the overlay; turn it on in memory only, never in the tracked overlay.
   const repository = {
     ...loaded,
     environment: {

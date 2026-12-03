@@ -13,14 +13,12 @@ import {
 } from "./github-gh.js";
 
 vi.mock("./schema.js", () => ({ isTimestamp: vi.fn() }));
-// The constants and the BudgetSpent error class stay real; only rateLimited has behaviour.
 vi.mock("./github-rate.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./github-rate.js")>()),
   rateLimited: vi.fn(),
 }));
 
 beforeEach(() => {
-  // Every listed date is a timestamp here, so paging reads the dates it is given.
   vi.mocked(isTimestamp).mockReturnValue(true);
 });
 
@@ -130,7 +128,6 @@ describe("list", () => {
   });
 });
 
-/** Answers each page request with the next array of `pages`, by the page number in the path. */
 function answerPages(
   runner: ReturnType<typeof fakeRunner>,
   ...listings: unknown[][]
@@ -209,7 +206,6 @@ describe("pages", () => {
   });
 });
 
-/** `length` commits as the commits API lists them, each committed at `date`. */
 const commits = (length: number, date: string) =>
   Array.from({ length }, () => ({ commit: { committer: { date } } }));
 
@@ -248,7 +244,6 @@ describe("pages: a stale window caught up through since=", () => {
   });
 });
 
-/** Ten full pages, 16 hours apart from 2026-11-28 back to 2026-11-22, none of which reaches the window start. */
 const tenFullPages = () =>
   Array.from({ length: 10 }, (_, i) =>
     full(

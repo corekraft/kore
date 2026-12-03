@@ -10,7 +10,6 @@ import { reportOpened } from "./pr-open-report.js";
 const USAGE =
   "Run `harness pr open --title <title> --pattern <pattern> [--body <summary> | --body-file <path>] [--issue <n>] [--closes] [--idea <number or slug, or none>] [--expand-step <pr or none>] [--run <command>...] [--base <branch>] [--head <branch>] [--dry-run] [--json]`.";
 
-/** The idea a pull request serves none of: no `Idea:` line, and `none` on its pr.linked event (ADR 0126). */
 const NONE = "none";
 
 function text(context: CommandContext, name: string): string | undefined {
@@ -18,7 +17,6 @@ function text(context: CommandContext, name: string): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined;
 }
 
-/** The expand step: a merged expand PR's number, `none` for an expand step that names no earlier one, or undefined when the flag is absent. */
 function expandStepOf(
   context: CommandContext,
 ): number | typeof NONE | undefined {
@@ -48,7 +46,6 @@ function number(context: CommandContext, name: string): number | undefined {
   return Number(value);
 }
 
-/** The PR body with its sender line first; refused when the environment cannot name the sender or the body carries approval syntax. */
 function signedPrBody(context: CommandContext, body: string): string {
   const signed = signedBody(context.deps.env, "pr open", body);
   if ("error" in signed) {
@@ -57,12 +54,6 @@ function signedPrBody(context: CommandContext, body: string): string {
   return signed.body;
 }
 
-/**
- * Opens the PR with a body the declaration module rendered, so the precheck never reads a
- * hand-written declaration. gh runs through the runner in the pane's own environment, so
- * the PR is authored by the identity the pane holds. Everything is validated, and the
- * body rendered, before gh is reached: a refused contract creates no PR.
- */
 export async function prOpenRun(context: CommandContext): Promise<number> {
   const { deps } = context;
   try {

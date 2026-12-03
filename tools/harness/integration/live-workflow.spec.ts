@@ -1,7 +1,3 @@
-// The manual live workflow runs ONE chosen test:live suite on demand. It is dispatch-only,
-// offers only real suites, holds least permissions, pins every action by SHA, and shares the
-// nightly's concurrency group so two live runs never overlap. Issue #623.
-
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,7 +18,6 @@ const realSuites = Object.keys(
   .filter((name) => name.startsWith("test:live:"))
   .map((name) => name.slice("test:live:".length));
 
-// The measurement-only suites nightly.sh skips, so the choice can never offer one it would refuse.
 const excluded = (() => {
   const list = /^excluded_suites=\(([^)]*)\)$/m.exec(
     read("tools/kore/scripts/nightly.sh"),
@@ -50,7 +45,6 @@ it("runs on workflow_dispatch only, with no schedule, push or pull_request trigg
 it("offers a choice input whose options are the real test:live suites minus the ones nightly.sh excludes", () => {
   expect(live).toMatch(/^ {6}suite:\n(?:.*\n)*?^ {8}type: choice$/m);
   expect(excluded).toContain("footprint");
-  // The external-dns proof needs a throwaway copy and an idea at run time, so it runs by hand only.
   expect(excluded).toContain("external-dns");
   expect([...options].sort()).toEqual(
     realSuites.filter((name) => !excluded.includes(name)).sort(),
@@ -96,11 +90,7 @@ it("runs the chosen suite through nightly.sh, which always tears down, and write
   expect(live).toMatch(/^ {4}timeout-minutes: \d+$/m);
 });
 
-it("says why footprint is excluded and that runner numbers are for the runner host", () => {
-  const head = live.split("\nname:")[0] ?? "";
-  expect(head).toMatch(/macOS-only/);
-  expect(head).toMatch(/#659/);
-  expect(head).toMatch(/github-hosted runner/);
+it("excludes footprint and offers no run-count input", () => {
   expect(live).not.toMatch(/KORE_FOOTPRINT_RUNS|inputs\.runs/);
 });
 

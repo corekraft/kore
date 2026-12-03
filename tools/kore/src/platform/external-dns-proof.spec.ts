@@ -31,8 +31,6 @@ const published = proofRoutes.published.hostname;
 const outside = proofRoutes.outside.hostname;
 const internal = proofRoutes.internal.hostname;
 
-// external-dns's planned-change lines for the published name: its A record, and the TXT record that
-// carries the ownership registry with the owner id kore-vps (ADR 0162).
 const plannedLines = [
   `level=info msg="Desired change: CREATE ${published} A"`,
   `level=info msg="Desired change: CREATE ${published} TXT \\"heritage=external-dns,external-dns/owner=kore-vps,external-dns/resource=httproute/kore-system/external-dns-proof-app\\""`,

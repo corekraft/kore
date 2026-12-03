@@ -3,17 +3,6 @@ import test from "node:test";
 import { checkBackstageDelivery } from "../testing/index.js";
 import { live, setup } from "./identity-live.js";
 
-// ADR: 0180
-// Docs: infra/plans/15-next-horizon.md (Step 6, the delivered services in Backstage)
-// Live and opt-in; see identity-live.ts. Run: npm run test:live:backstage-delivery
-// (in tools/kore), with KORE_RUN_LIVE=1 and KORE_BACKSTAGE_SERVICE=<service>, the
-// delivered Service's name, one DNS label, such as golden-path-example.
-// The preconditions: the platform-portal flag on and converged, and the Service
-// delivered (its Argo CD Application Synced). It creates a throwaway operators-group
-// user and removes it, on success and on failure. The output is one JSON line with
-// four assertions: statuses, names, the Application's sync and health and the
-// workload's replica counts. It holds no token, cookie or page text.
-
 const service = process.env.KORE_BACKSTAGE_SERVICE;
 
 test(

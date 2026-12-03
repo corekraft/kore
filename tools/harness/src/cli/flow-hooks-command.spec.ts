@@ -1,5 +1,3 @@
-// `flow hooks`: reads the hook-times file for a window and prints its calls and CPU per minute. The main root, the file's
-// parser and the figures are mocks (ADR 0098); the file system is the harness's fake.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hookCpu } from "../flow/index.js";
 import { parseHookTimes } from "../hook/index.js";

@@ -1,17 +1,11 @@
 import type { WorkGraph } from "../graph.js";
 import type { Finding } from "./finding.js";
 
-/** The critical path: its tickets in order, and how many of its trailing links are needed-to-prove. */
 export interface CriticalPath {
   readonly tickets: readonly number[];
   readonly proofTail: number;
 }
 
-/**
- * The critical path of the open tickets (ADR 0192): the longest chain, by how many tickets it
- * holds, with the proof tail at its end. Undefined where the open tickets hold a loop (the cycle
- * rule names the loop instead) or none is open.
- */
 export function criticalPathOf(graph: WorkGraph): CriticalPath | undefined {
   const open = new Set(
     [...graph.nodes.values()]
@@ -25,7 +19,6 @@ export function criticalPathOf(graph: WorkGraph): CriticalPath | undefined {
   return { tickets: path, proofTail: proofTailOf(graph, path) };
 }
 
-/** The critical path as information only: the chain and its proof tail, in one finding. */
 export function criticalPathFindings(graph: WorkGraph): Finding[] {
   const path = criticalPathOf(graph);
   if (path === undefined) {
@@ -44,7 +37,6 @@ export function criticalPathFindings(graph: WorkGraph): Finding[] {
   ];
 }
 
-/** The open links, each blocker to the tickets it blocks, in ascending order. */
 function successorsOf(
   graph: WorkGraph,
   open: ReadonlySet<number>,
@@ -64,10 +56,6 @@ function successorsOf(
   return successors;
 }
 
-/**
- * The longest chain, as its tickets in order, or undefined when the links hold a loop. Ties go to
- * the chain that starts at the lowest issue number, then to the lowest next ticket at each step.
- */
 export function longestChain(
   open: ReadonlySet<number>,
   successors: ReadonlyMap<number, readonly number[]>,
@@ -124,7 +112,6 @@ export function longestChain(
   return chain;
 }
 
-/** How many of the chain's last links are needed-to-prove, counted back from its end. */
 function proofTailOf(graph: WorkGraph, chain: readonly number[]): number {
   let tail = 0;
   for (let i = chain.length - 1; i > 0; i -= 1) {

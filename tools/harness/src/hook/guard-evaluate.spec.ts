@@ -1,5 +1,3 @@
-// The guard's dispatch: role bounds first, then Bash or file rules, else allow. The role check and both rule sets are mocked.
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { asCall, evaluate } from "./guard-evaluate.js";
 import { evaluateBash } from "./guard-bash.js";

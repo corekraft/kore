@@ -1,6 +1,3 @@
-// The compaction count's line in the flow report's text: the total over sessions, or
-// insufficient with why it is not read. Real module; the figures are fixtures.
-
 import { describe, expect, it } from "vitest";
 import type { FlowReport } from "../flow/index.js";
 import { compactionLine } from "./flow-lines.js";

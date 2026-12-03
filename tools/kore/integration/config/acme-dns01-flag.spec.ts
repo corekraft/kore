@@ -13,16 +13,12 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 
-// ADR: 0161
-
 const run = promisify(execFile);
 const flag = "acme-dns01";
 const chartPath = "infra/charts/platform-certificate";
-// The domain is the documentation value example.com, never a real one.
 const exampleDomain = "example.com";
 const runTime = { KORE_PLATFORM_DOMAIN: exampleDomain };
 
-/** The overlay with acme-dns01 set as given; every other flag is the overlay's own. */
 async function withAcme(name: string, on: boolean): Promise<Repository> {
   const base = await loadRepository(name);
   return {
@@ -34,10 +30,6 @@ async function withAcme(name: string, on: boolean): Promise<Repository> {
   };
 }
 
-/**
- * The platform certificate chart rendered as kore renders it, with the run-time domain
- * in force and the suborg names kore reads from the Organization records.
- */
 async function renderCertificate(
   repository: Repository,
   suborgs: readonly string[] = [],
@@ -62,26 +54,22 @@ async function renderCertificate(
   return stdout;
 }
 
-/** Each ClusterIssuer document in a render, split on the document separator. */
 function clusterIssuers(rendered: string): string[] {
   return rendered
     .split(/^---$/m)
     .filter((document) => /^kind: ClusterIssuer$/m.test(document));
 }
 
-/** Each Certificate document in a render, split on the document separator. */
 function certificates(rendered: string): string[] {
   return rendered
     .split(/^---$/m)
     .filter((document) => /^kind: Certificate$/m.test(document));
 }
 
-/** The names a Certificate document covers, its dnsNames. */
 function dnsNames(document: string): string[] {
   return [...document.matchAll(/^\s+- "([^"]+)"$/gm)].map((m) => m[1]!);
 }
 
-/** The wildcard Certificates of a render: those whose names are wildcards. */
 function wildcards(rendered: string): string[] {
   return certificates(rendered).filter((document) =>
     dnsNames(document).some((name) => name.startsWith("*.")),

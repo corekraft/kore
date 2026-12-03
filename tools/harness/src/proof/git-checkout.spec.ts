@@ -10,7 +10,6 @@ import {
   type GitDeps,
 } from "./git-checkout.js";
 
-// The git helpers and checkouts are one unit; the runner is its only collaborator, so it is a typed mock.
 const ROOT = "/repo";
 const DIR = "/repo/.kore/rehearsal/flag-head-0123456789ab";
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";

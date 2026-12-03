@@ -2,11 +2,8 @@ import { IdeaError } from "../idea/index.js";
 import type { Result } from "../outcome/index.js";
 
 export interface RevertChange {
-  /** The idea's number, as the ledger names it. */
   idea: string;
-  /** The idea's issue number. */
   issue: number;
-  /** The merged PR that delivered the change. */
   pr: number;
 }
 
@@ -15,19 +12,12 @@ export interface RevertPr {
   url: string;
 }
 
-/** Every side effect a revert has; each is faked in specs. */
 export interface RevertPorts {
-  /** Whether the local overlay turns the flag on. */
   flagOn(): Promise<boolean>;
-  /** Whether the ledger already holds a harness-change-reverted event for the idea. */
   reverted(idea: string): Promise<boolean>;
-  /** A revert PR already open or merged for the issue's branch. */
   existing(issue: number): Promise<RevertPr | undefined>;
-  /** Whether the change edited the guardrail inventory. */
   touchesGuardrail(pr: number): Promise<boolean>;
-  /** Opens the revert PR; never merges it. */
   prepare(change: RevertChange): Promise<RevertPr>;
-  /** Appends the harness-change-reverted event through the ledger. */
   record(idea: string, number: number): Promise<void>;
 }
 
@@ -37,11 +27,6 @@ export type RevertResult =
     }
   | { status: "prepared" | "already-prepared"; number: number; url: string };
 
-/**
- * Prepares the revert of a refuted harness change. A confirmed or inconclusive
- * outcome reverts nothing, a flag that is off prepares nothing, and an idea is
- * reverted once. It opens a PR and stops: the judge approves and merges it.
- */
 export class PrepareRevert {
   constructor(private readonly ports: RevertPorts) {}
 

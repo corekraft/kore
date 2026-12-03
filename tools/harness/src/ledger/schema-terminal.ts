@@ -1,7 +1,3 @@
-/**
- * The status a terminal event records (plan 16, Step 4 (e)): an hc status, `finished` once the terminal has
- * ended, or `unreported` while a live terminal has reported none.
- */
 export const TERMINAL_STATUSES = [
   "idle",
   "working",
@@ -13,16 +9,11 @@ export const TERMINAL_STATUSES = [
 ] as const;
 export type TerminalStatus = (typeof TERMINAL_STATUSES)[number];
 
-/**
- * A terminal event's reading: its status and its turn. With the terminal id they are the key the watch
- * records once per change, so a replayed or duplicate event is not written twice.
- */
 export interface TerminalOrigin {
   status: TerminalStatus;
   turn: number;
 }
 
-/** Both fields are optional: every line written before the terminal source has neither, and still reads. */
 export const TERMINAL_RULES = [
   {
     field: "status",

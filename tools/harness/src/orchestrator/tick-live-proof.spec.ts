@@ -42,7 +42,6 @@ function ports(over: Partial<LiveProofPorts> = {}) {
   };
 }
 
-/** A stub Starts: `held` answers with the bound given, and the mocks show what LiveProofs asked of it. */
 function starts(bound?: BoundName) {
   const held = vi.fn().mockResolvedValue(bound);
   const record = vi.fn().mockResolvedValue(undefined);

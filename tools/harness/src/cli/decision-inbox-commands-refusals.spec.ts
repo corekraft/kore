@@ -8,10 +8,6 @@ import { context } from "./decision-two-way-digest-support.js";
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
-// The command is the unit, as in decision-inbox-commands.spec.ts: the run, the flags, the ledger, the gh reads and the
-// owner's login are mocked, so each test asserts what the command refuses with, and that the run is never reached.
-// The flag module stays real for its error class.
-
 vi.mock("../decision/index.js", () => ({
   decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),

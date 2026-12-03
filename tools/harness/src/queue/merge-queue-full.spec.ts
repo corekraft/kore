@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readyOrder, type ReadyItem } from "./lanes-ready.js";
 import { planMergeQueue, type QueuedPr } from "./merge-queue.js";
 
-// The order is lanes-ready's rule, and its own spec pins it (ADR 0098): this spec gives it a fixed
-// answer, so it tests only what the planner does with a pull request that is not approved yet.
 vi.mock("./lanes-ready.js", () => ({ readyOrder: vi.fn() }));
 
 const HEAD = "a".repeat(40);
@@ -12,7 +10,6 @@ const DISPATCH =
 const IN_FLIGHT = "full run already in flight for the head: no second dispatch";
 const NOT_APPROVED = "not approved";
 
-/** An unapproved pull request whose precheck is ready except coverage, unless a field says otherwise. */
 const unapproved = (
   number: number,
   overrides: Partial<QueuedPr> = {},

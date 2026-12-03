@@ -4,10 +4,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-// ADR: 0116
-// The kore-backup image (issue 1639, spec 1610): the runtime stage is distroless with
-// no shell and no package manager; pg_dump and age come from pinned builder stages.
-
 async function dockerfile(): Promise<string> {
   return readFile(
     join(await findRoot(), "images/kore-backup/Dockerfile"),

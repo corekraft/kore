@@ -5,10 +5,6 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 
-// ADR: 0028 ("Fail closed")
-// Opt-in: it pulls the pinned chart, and fast tests run offline (AGENTS.md).
-// Run with `npm run test:upstream-charts` when bumping policy-controller.
-
 const run = promisify(execFile);
 
 interface Webhook {
@@ -17,7 +13,6 @@ interface Webhook {
   failurePolicy: string | undefined;
 }
 
-/** Every webhook the pinned chart renders, with its failurePolicy. */
 function webhooks(rendered: string): Webhook[] {
   const result: Webhook[] = [];
   for (const document of rendered.split(/^---$/m)) {
@@ -68,8 +63,6 @@ test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
     );
     const found = webhooks(stdout);
 
-    // The image-verifying webhook and the policy webhooks: if the controller is
-    // unreachable the API server must deny, never admit unverified images.
     assert.ok(found.length >= 4, `rendered ${found.length} webhooks`);
     assert.ok(
       found.some(({ name }) => name === "policy.sigstore.dev"),

@@ -11,10 +11,6 @@ import {
   type Snapshot,
 } from "./ops-support.js";
 
-// Real files and real units together: the CRD check renders the changed chart
-// through a fake CLI and reads the working tree through the ops barrel. Unit
-// tests of crd-render.ts and crd-compat.ts live beside them in src/ops.
-
 const trees = useWorkingTrees();
 
 test("crd-check renders changed charts at both versions and fails an unsafe storage move", async () => {

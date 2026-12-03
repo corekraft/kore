@@ -49,12 +49,10 @@ const repository = fakeRepository({ gateway: { name: "kore-gateway" } });
 const runner = sharedRunner;
 const chartsComposed = fakeRepository({ gateway: { name: "charts" } });
 
-/** The action table the last mutation was given. */
 function actionsOf(): Record<string, ActionHandler> {
   return vi.mocked(mutateAction).mock.calls.at(-1)![1];
 }
 
-/** Standalone flags that are set; every other flag is unset. */
 function setFlags(...names: string[]): void {
   vi.mocked(boolFlag).mockImplementation((_parsed, name) =>
     names.includes(name),

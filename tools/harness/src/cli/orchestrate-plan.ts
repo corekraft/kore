@@ -60,11 +60,6 @@ const planHelp: CommandHelp = {
   seeAlso: ["orchestrate tick"],
 };
 
-/**
- * The tick's owning script for a work plan (ADR 0121): it checks the plan on stdin whole, persists it
- * once per idea in the main checkout's state, and records one tick.plan event. A rerun changes nothing
- * twice. It refuses whatever the tick cannot run, so nothing is written for a bad plan.
- */
 export const planCommand: Command = {
   summary:
     "Records an idea's work plan from JSON on stdin, so the tick can start its pieces in order.",
@@ -79,7 +74,6 @@ type Persisted =
   | { ok: true; plan: "written" | "same"; event: "recorded" | "present" }
   | { ok: false; error: string };
 
-/** The work list on stdin, checked whole and given a pane name per piece the tick can spawn. */
 function readWork(text: string, idea: string): Work {
   let raw: unknown;
   try {
@@ -108,7 +102,6 @@ function readWork(text: string, idea: string): Work {
     : { ok: false, error: problem };
 }
 
-/** The plan written once for the idea, then the tick.plan event recorded once for it. */
 async function persist(
   deps: CliDeps,
   main: string,

@@ -1,4 +1,3 @@
-// ADR: 0163
 import { expect, test, vi } from "vitest";
 import { fakeRepository, fakeRunner } from "./diagnostics-support.js";
 import { environmentChecks } from "./environment-checks.js";

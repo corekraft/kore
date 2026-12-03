@@ -1,4 +1,3 @@
-// ADR: 0066 (exemption by name)
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { adrHomes, CLASSIFICATION, PLATFORM } from "./adr-classification.js";
@@ -8,7 +7,6 @@ import type {
   ListedExemption,
 } from "./exemption-check.js";
 
-/** Runs a read, naming the path and the fix when it does not exist. */
 async function reading<T>(path: string, read: () => Promise<T>): Promise<T> {
   try {
     return await read();
@@ -22,7 +20,6 @@ async function reading<T>(path: string, read: () => Promise<T>): Promise<T> {
   }
 }
 
-/** A folder's entries, or none when it or the path is not a folder; any other read error is rethrown. */
 async function listIfPresent(dir: string): Promise<string[]> {
   try {
     return await readdir(dir);
@@ -35,14 +32,12 @@ async function listIfPresent(dir: string): Promise<string[]> {
   }
 }
 
-/** One numbered ADR file: its repository path, the folder it sits in and its four-digit number. */
 interface AdrFile {
   path: string;
   folder: string;
   number: string;
 }
 
-/** The items of a one-line YAML flow list's body. */
 function flowList(body: string | undefined): string[] {
   return (body ?? "")
     .split(",")
@@ -50,7 +45,6 @@ function flowList(body: string | undefined): string[] {
     .filter(Boolean);
 }
 
-/** Reads the exemption inputs from a repository checkout. */
 export class FileExemptionSource implements ExemptionSource {
   constructor(private readonly root: string) {}
 
@@ -81,11 +75,6 @@ export class FileExemptionSource implements ExemptionSource {
     return (JSON.parse(text) as { exemptions: ListedExemption[] }).exemptions;
   }
 
-  /**
-   * The ADR's status, resolved only in its classified home (ADR 0193): docs/decisions
-   * for platform, else docs/domains/<slug>/decisions. Undefined when no file carries
-   * the number; a file outside its home, or a number with no classification entry, is refused.
-   */
   async adrStatus(adr: number): Promise<string | undefined> {
     const number = String(adr).padStart(4, "0");
     const homes = await this.homes();
@@ -114,13 +103,11 @@ export class FileExemptionSource implements ExemptionSource {
     return /^status:\s*(\S+)/m.exec(text)?.[1];
   }
 
-  /** Each ADR number's classified home, read from the classification list; refuses a checkout without one. */
   private async homes(): Promise<Map<string, string>> {
     const path = join(this.root, CLASSIFICATION);
     return adrHomes(await reading(path, () => readFile(path, "utf8")));
   }
 
-  /** Every numbered ADR file in docs/decisions and in each docs/domains/<slug>/decisions, read-only. */
   private async adrFiles(): Promise<AdrFile[]> {
     const folders = ["docs/decisions"];
     for (const slug of (

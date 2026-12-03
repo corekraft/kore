@@ -9,14 +9,11 @@ import { ownerRoutes } from "./owner-routes.js";
 import { time } from "./github-waits.js";
 import { inWindow } from "./scope.js";
 
-// Factories, not automocks: an automock loads the real module, which the budget charges to each test.
 vi.mock("./github-waits.js", () => ({ time: vi.fn() }));
 vi.mock("./scope.js", () => ({ inWindow: vi.fn() }));
 
-/** The window is [10, 1000) in milliseconds. */
 const WINDOW: [number, number] = [10, 1000];
 
-/** An event whose id is its time in milliseconds, so the mocked clock reads it back. */
 function event(ms: number, kind: Kind): LedgerEvent {
   return {
     schema: 1,
@@ -28,7 +25,6 @@ function event(ms: number, kind: Kind): LedgerEvent {
   };
 }
 
-/** A decision.routed event: where the router sent the question, and the rule that decided it. */
 function routed(
   ms: number,
   route: DecisionRoute,
