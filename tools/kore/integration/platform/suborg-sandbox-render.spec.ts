@@ -99,14 +99,10 @@ test("a sandbox suborg's Certificate is composed in its own namespace, so its te
     "compose-suborg-listener-set",
   );
   const rendered = await renderStep(step, sandbox);
-  assert.equal(
-    documents(rendered).filter((document) =>
-      /^kind: Certificate$/m.test(document),
-    ).length,
-    1,
-    "exactly one Certificate renders",
+  assert.deepEqual(
+    documents(rendered).map((document) => /^kind: (\w+)$/m.exec(document)?.[1]),
+    ["Certificate", "ListenerSet"],
   );
-  assert.match(rendered, /^kind: Certificate$/m);
   assert.deepEqual(
     namespacesOf(rendered),
     ["api", "api"],
