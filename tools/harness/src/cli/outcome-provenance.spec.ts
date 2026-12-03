@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createHash } from "node:crypto";
 import {
   environments,
   FlagError,
@@ -11,7 +10,15 @@ import { wiringValue } from "../outcome/index.js";
 import type { FileSystem, Runner, RunResult } from "../runtime/index.js";
 import { provenancePorts } from "./outcome-provenance.js";
 
-vi.mock("node:crypto", () => ({ createHash: vi.fn() }));
+interface HashStub {
+  update(text: string, encoding: "utf8"): { digest(encoding: "hex"): string };
+}
+
+const hashes = vi.hoisted(() => ({
+  create: vi.fn<(algorithm: string) => HashStub>(),
+}));
+
+vi.mock("node:crypto", () => ({ createHash: hashes.create }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   environments: vi.fn(),
@@ -23,7 +30,22 @@ vi.mock("../outcome/index.js", () => ({
 }));
 
 const ROOT = "/repo";
-const FS = {} as FileSystem;
+const FS: FileSystem = {
+  readFile: vi.fn(),
+  readLines: vi.fn(),
+  writeFile: vi.fn(),
+  createFile: vi.fn(),
+  appendFile: vi.fn(),
+  exists: vi.fn(),
+  readdir: vi.fn(),
+  remove: vi.fn(),
+  readlink: vi.fn(),
+  mtimeMs: vi.fn(),
+  isDirectory: vi.fn(),
+  readHead: vi.fn(),
+  readFrom: vi.fn(),
+  hasGlobMatch: vi.fn(),
+};
 const COMMIT = "c".repeat(40);
 const DIGEST = "d".repeat(64);
 
@@ -50,16 +72,13 @@ function overlayWith(features: Record<string, boolean>): Overlay {
 
 function fakeHash() {
   const digest = vi.fn(() => DIGEST);
-  const update = vi.fn(() => ({ digest }));
-  return {
-    hash: { update } as unknown as ReturnType<typeof createHash>,
-    update,
-  };
+  const update = vi.fn<HashStub["update"]>(() => ({ digest }));
+  return { hash: { update }, update };
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(createHash).mockReturnValue(fakeHash().hash);
+  hashes.create.mockReturnValue(fakeHash().hash);
   vi.mocked(environments).mockResolvedValue(["local", "vps"]);
   vi.mocked(readOverlay).mockResolvedValue(
     overlayWith({ "proof-provenance": true }),
@@ -156,14 +175,14 @@ describe("provenancePorts wiring", () => {
       overlayWith({ zeta: false, "ingress-agentgateway": true }),
     );
     const { hash, update } = fakeHash();
-    vi.mocked(createHash).mockReturnValueOnce(hash);
+    hashes.create.mockReturnValueOnce(hash);
     const wired = await provenancePorts(FS, fakeRunner({}), ROOT).wiring(
       "ingress-agentgateway",
       "local",
     );
     expect(wired).toBe("wired");
     expect(readOverlay).toHaveBeenCalledWith(FS, ROOT, "local");
-    expect(createHash).toHaveBeenCalledWith("sha256");
+    expect(hashes.create).toHaveBeenCalledWith("sha256");
     expect(update).toHaveBeenCalledWith(
       "ingress-agentgateway=true\nzeta=false\n",
       "utf8",

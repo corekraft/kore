@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { IdeaRepository } from "../idea/index.js";
 import {
   labelFor,
   parseOutcome,
@@ -15,9 +14,13 @@ import { openLedger } from "./ledger-commands.js";
 import { provenancePorts } from "./outcome-provenance.js";
 import { outcomeCommands } from "./outcome-commands.js";
 
+const repository = vi.hoisted(() => ({ get: vi.fn() }));
+
 vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
-  IdeaRepository: vi.fn(),
+  IdeaRepository: vi.fn(function () {
+    return { get: repository.get };
+  }),
 }));
 vi.mock("../outcome/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../outcome/index.js")>()),
@@ -33,7 +36,20 @@ vi.mock("../sender/index.js", async (importOriginal) => ({
 vi.mock("./ledger-commands.js");
 vi.mock("./outcome-provenance.js");
 
-const PORTS = {} as ProvenancePorts;
+const PORTS: ProvenancePorts = {
+  enabled: () => Promise.resolve(true),
+  build: () => Promise.resolve("a".repeat(40)),
+  wiring: () => Promise.resolve("proof-provenance on"),
+};
+
+const OUTCOME: ReturnType<typeof parseOutcome> = {
+  kind: "verification",
+  source: "live-run",
+  result: "confirmed",
+  evidence: "nightly run 1204",
+  summary: "the flag ran live in the local environment",
+  flag: { name: "automatic-revert", environment: "local" },
+};
 
 const ROOT = "/repo";
 const CONCLUDED: Concluded = {
@@ -68,11 +84,7 @@ const STORED: LedgerEvent = {
 };
 
 function repositoryHolding(record: { outcome?: string }) {
-  vi.mocked(IdeaRepository).mockImplementation(function () {
-    return {
-      get: vi.fn().mockResolvedValue(record),
-    } as unknown as IdeaRepository;
-  });
+  repository.get.mockResolvedValue(record);
 }
 
 function context(options: Record<string, string>) {
@@ -97,14 +109,7 @@ beforeEach(() => {
   });
   repositoryHolding({});
   vi.mocked(labelFor).mockImplementation((r) => `outcome:${r}`);
-  vi.mocked(parseOutcome).mockReturnValue({
-    kind: "verification",
-    source: "live-run",
-    result: "confirmed",
-    evidence: "nightly run 1204",
-    summary: "the flag ran live in the local environment",
-    flag: { name: "automatic-revert", environment: "local" },
-  } as unknown as ReturnType<typeof parseOutcome>);
+  vi.mocked(parseOutcome).mockReturnValue(OUTCOME);
   vi.mocked(senderFrom).mockReturnValue({ command: "outcome record" });
   vi.mocked(provenancePorts).mockReturnValue(PORTS);
   vi.mocked(proofProvenance).mockResolvedValue(undefined);
