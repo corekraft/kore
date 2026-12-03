@@ -198,20 +198,18 @@ function entryFormErrors(host: unknown, at: string, domain: string): string[] {
 
 function sandboxError(
   name: string,
-  organization: string,
-  at: string,
+  { at, base, organization }: Pick<Scope, "at" | "base" | "organization">,
   input: HostnameClaimInput,
 ): string | undefined {
-  const { domain } = input.environment;
-  const sandbox =
-    input.sandboxRule &&
-    input.suborgs.some(
-      (suborg) => suborg.name === organization && suborg.sandbox,
-    );
-  if (!sandbox || !isClaim(name, organization, domain)) {
+  const rest = under(name, base) ?? "";
+  const own = rest === organization || rest.endsWith(`.${organization}`);
+  const sandbox = input.suborgs.some(
+    (suborg) => suborg.name === organization && suborg.sandbox,
+  );
+  if (!input.sandboxRule || !sandbox || own || rest === "") {
     return undefined;
   }
-  const zone = suborgZone(organization, domain);
+  const zone = suborgZone(organization, base);
   return `${at} "${name}" is outside the zone of sandbox suborg ${organization}: a sandbox suborg may not claim outside its own zone ${zone}, so an experiment cannot take a shared name: name a host in ${zone}, for example shop.${zone}`;
 }
 
@@ -253,6 +251,7 @@ function hostnameErrors(
       return;
     }
     const refusal =
+      sandboxError(name, { at, base, organization }, input) ??
       zoneError(name, {
         at,
         base,
@@ -260,7 +259,7 @@ function hostnameErrors(
         organizations,
         reserved,
         domain,
-      }) ?? sandboxError(name, organization, at, input);
+      });
     if (refusal !== undefined) {
       errors.push(refusal);
       return;

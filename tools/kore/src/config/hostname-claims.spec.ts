@@ -321,6 +321,12 @@ test("a sandbox suborg's claim of a name directly under the platform domain is r
   ]);
 });
 
+test("a sandbox suborg's claim of a name in another suborg's zone is refused with the sandbox rule text", () => {
+  expect(
+    check([leads(["shop.billing.example.com"])], local, sandboxed),
+  ).toEqual([outside("shop.billing.example.com")]);
+});
+
 test("a sandbox suborg's claim is refused under an external Gateway too", () => {
   expect(
     check([leads(["login"], { gateway: "external" })], external, sandboxed),

@@ -202,6 +202,28 @@ test("kore validate refuses a sandbox suborg's claim of a name under the platfor
   );
 });
 
+test("kore validate refuses a sandbox suborg's claim of a name in another suborg's zone, with the sandbox rule, once service-listener-sets is on", async () => {
+  await exampleDomainWithFlags(true);
+  await records({
+    "infra/environments/local/organizations/lab.json": suborgRecord(
+      "lab",
+      true,
+    ),
+    "infra/environments/local/organizations/shop.json": suborgRecord(
+      "shop",
+      false,
+    ),
+    [`${servicesDir}/leads.json`]: service(
+      "leads",
+      ["shop.shop.example.com"],
+      "lab",
+    ),
+  });
+  await expect(main(["validate"])).rejects.toThrow(
+    `${servicesDir}/leads.json: spec.hostnames[0] "shop.shop.<platform domain>" is outside the zone of sandbox suborg lab: a sandbox suborg may not claim outside its own zone lab.<platform domain>, so an experiment cannot take a shared name: name a host in lab.<platform domain>, for example shop.lab.<platform domain>`,
+  );
+});
+
 test("kore validate accepts the same claim from a suborg that is not a sandbox, with service-listener-sets on", async () => {
   await exampleDomainWithFlags(true);
   await records({
