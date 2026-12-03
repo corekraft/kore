@@ -41,8 +41,7 @@ hc run --bg --name plan19-lead --cwd "$PWD" env KORE_ROLE=product-lead KORE_AGEN
 
 The start command sets the auto-compact window to 150000 tokens. The value
 is an absolute token count. It overrides `/autocompact`, `--autocompact` and
-`autoCompactWindow`. It supersedes `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=49` in
-`~/.claude/settings.json` on kore-agents.
+`autoCompactWindow`.
 
 ### Overrides of the `product-lead` definition
 
@@ -767,6 +766,8 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
   - #1539 (blocked by #1538, #2700, #2701)
   - #1582 (blocked by #1554, #1557, #1595)
   - #2944 (blocked by #1238, #1559, #2509)
+- Not agent work:
+  - #2947: assigned to the owner.
 - Specs and concepts, closed by the lead: #1511
 
 ### Backlog Tiers 5 to 10
@@ -1146,9 +1147,9 @@ queues need no fix for shared files.
 
 Each follow-up changes a file or a tool outside this plan.
 
-- session spawn passes CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000 to each session
-  that it starts. Today `tools/harness/src/session/exec.ts` sets only
-  CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, so it does not pass this value.
+- session spawn passes CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000 to every session
+  that it starts. Remove `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0`, which
+  `tools/harness/src/session/exec.ts` sets for each spawned session.
 - `.claude/agents/product-lead.md`, rule 1: allow a lead that works a
   cross-product plan.
 - `.claude/agents/product-lead.md`, rule 3: name `session spawn` in place of
@@ -1166,6 +1167,29 @@ Each follow-up changes a file or a tool outside this plan.
   measure is.
 
 ## Steps
+
+### Fresh start
+
+Run this step once, after this PR lands on `main`. The main session runs it,
+not the lead. It runs before the Next action.
+
+1. Run `hc ls --on kore-agents`. Then run `hc get <terminal>` for each terminal.
+   A lead has `KORE_ROLE=product-lead`. `plan19-lead` is one lead.
+2. Send each lead one message. The message says: write your state file, then
+   stop. Then run `hc wait <terminal>` for each lead.
+3. When a lead does not stop within its wait, interrupt it. If it still runs,
+   run `hc kill <terminal>`.
+4. Run `hc kill <terminal>`, then `hc rm <terminal>`, for each lead that stopped.
+5. Find each writer that the stopped leads started. Keep a writer that holds an
+   open pull request. Check with `gh pr list --state open`. Kill and remove each
+   other writer with `hc kill`, then `hc rm`.
+6. Check the status of `plan19-runner` before you touch it. Never kill or remove
+   `plan19-runner` while a live run is in progress.
+7. Start the lead with the start command in this plan. That command sets
+   `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`. The lead starts from a fresh
+   context and reads this plan again.
+8. Run `hc get plan19-lead`. The argv holds `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`,
+   and the turn is 0 or 1. This is the done check.
 
 Next: Run item step 1 for #2543, the first item of the tier 1 queue. Tier 0 holds no open issue. Then run item steps 2 to 7 as the queue entry of #2543 says.
 
