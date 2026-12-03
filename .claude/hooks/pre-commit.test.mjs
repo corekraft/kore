@@ -55,7 +55,7 @@ function script(path, body) {
 function commit(
   files,
   failing = [],
-  { withMise = true, seed = {}, gitCrash = false, rerun } = {},
+  { withMise = true, seed = {}, gitCrash = false, rerun, deleting = [] } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), "pre-commit-"));
   try {
@@ -91,7 +91,7 @@ function commit(
     if (withMise) {
       script(
         join(bin, "mise"),
-        `echo "mise $*" >> "${log}"\n[ "$1" = exec ] && [ "$2" = -- ] || exit 2\nshift 2\nexec "$@"`,
+        `echo "mise $*" >> "${log}"\nif [ "$1" = run ]; then case " ${failing.join(" ")} " in *" $2 "*) exit 1;; esac; exit 0; fi\n[ "$1" = exec ] && [ "$2" = -- ] || exit 2\nshift 2\nexec "$@"`,
       );
     }
     script(
@@ -110,6 +110,16 @@ function commit(
         join(bin, "git"),
         `case "$1" in write-tree) echo "fatal: simulated crash" >&2; exit 128;; esac\nexec "${realGit}" "$@"`,
       );
+    }
+    if (deleting.length > 0) {
+      for (const file of deleting) writeFileSync(join(root, file), "deleted\n");
+      spawnSync("git", ["add", "--", ...deleting], opts);
+      spawnSync(
+        "git",
+        ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "seed"],
+        opts,
+      );
+      spawnSync("git", ["rm", "-q", "--", ...deleting], opts);
     }
     for (const file of files) {
       mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -161,7 +171,7 @@ test("every tool the hook runs goes through the pinned toolchain", () => {
     tools.map((l) => l.split(" ")[0]),
     ["lint-staged", "node", "semgrep", "semgrep", "run", "node", "node", "run"],
   );
-  assert.equal(lines.length, 15);
+  assert.equal(lines.length, 17);
   for (const [i, l] of lines.entries()) {
     if (l.startsWith("mise ") || lines[i - 1]?.includes("test-lock.mjs"))
       continue;
@@ -470,4 +480,24 @@ test("a crashing tree check does not hide a failing test", () => {
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /related unit tests failed/);
+});
+
+test("a staged comment refuses the commit, names the fix and runs no later check", () => {
+  const result = commit(["tools/kore/src/a.ts"], ["lint:comments"]);
+  assert.notEqual(result.status, 0);
+  assert.equal(
+    result.stderr,
+    "pre-commit: the comment check failed; run 'mise run lint:comments <files>', then remove the reported comments or fix the error it prints\n",
+  );
+  assert.doesNotMatch(result.calls, /semgrep|run check|test:related/);
+});
+
+test("the comment check gets exactly the staged files that still exist, through the pinned toolchain", () => {
+  const result = commit(["a.sh", "b.yaml"], [], { deleting: ["gone.sh"] });
+  assert.equal(result.status, 0);
+  assert.match(
+    result.calls,
+    /^mise exec -- mise run lint:comments -- a\.sh b\.yaml$/m,
+  );
+  assert.doesNotMatch(result.calls, /gone\.sh/);
 });
