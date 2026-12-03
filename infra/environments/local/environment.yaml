@@ -49,6 +49,7 @@
       "ingress-agentgateway": true,
       "agentgateway-data-plane-metrics": true,
       "agentgateway-data-plane-scrape-bypass": true,
+      "agentgateway-pod-scrape-rules": false,
       "prometheus-disk-alerts": false,
       "role-tokens": true,
       "owner-writer": true,
@@ -165,7 +166,11 @@
   "componentValues":
     {
       "istio-cni": ["infra/environments/local/values/istio-cni.yaml"],
-      "prometheus": ["infra/environments/local/values/prometheus.yaml"],
+      "prometheus":
+        [
+          "infra/environments/local/values/prometheus.yaml",
+          "infra/environments/local/values/prometheus-data-plane-reload.yaml"
+        ],
       "loki": ["infra/environments/local/values/loki.yaml"],
       "tempo": ["infra/environments/local/values/tempo.yaml"],
       "grafana": ["infra/environments/local/values/grafana.yaml"],
