@@ -41,7 +41,7 @@
   "features":
     {
       "app-repository-plaintext-scan": false,
-      "proof-provenance": false,
+      "proof-provenance": true,
       "agentgateway-mesh-enrollment": true,
       "autoscaling-defaults": true,
       "gateway-class-change-release": true,
