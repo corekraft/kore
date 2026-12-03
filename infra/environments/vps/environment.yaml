@@ -78,6 +78,7 @@
       "k3s-registry-trust": false,
       "k3s-kubelet-reserves": false,
       "k3s-upgrade-window": false,
+      "kernel-reboot-in-window": false,
       "host-published-ports": false,
       "platform-hostname-ownership": false,
       "platform-portal": false,

@@ -139,6 +139,26 @@ succeeds. The next `mise run vps-apply` after the registry is deployed installs
 the CA. The role refuses a Secret whose `ca.crt` holds a private key or no
 certificate, before anything is written to the node.
 
+### Rebooting for a kernel update
+
+`reboot.yaml` is run by an operator and nothing schedules it;
+`unattended-upgrades` installs kernel updates and never reboots. While the
+`kernel-reboot-in-window` flag in `infra/environments/vps/environment.yaml` is off
+(off until its activation is recorded), the playbook refuses, says why, and changes
+nothing. With the flag on, it reboots only when `/var/run/reboot-required` exists
+and the UTC weekday and hour match `k3s_maintenance_window` in
+`infra/hosts/vps/inventory.yaml`. Outside the window it refuses and names the
+override, `-e kernel_reboot_outside_window_override=true`, which is printed when
+used. It never bypasses the flag or the reboot-required check.
+
+Before the reboot it stops the agent panes with `kore-agent-panes stop`, and after
+it restarts them with `kore-agent-panes restart`. That interface is not delivered
+yet, so the run refuses before any change until it is installed. Success is
+reported only after the node and every release are Ready, by the node read and
+`kore platform status --environment vps --json`. Check mode lists the steps and
+changes nothing. Run it with `ansible-playbook --check --diff reboot.yaml` to see
+the steps, and `ansible-lint --strict reboot.yaml` to lint it.
+
 ## The OpenBao static seal key
 
 The `openbao` role places the static seal key that OpenBao unseals itself with
