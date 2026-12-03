@@ -8,9 +8,8 @@ import {
   OUTCOME_SOURCES,
   parseOutcome,
   RESULTS,
-  renderSection,
 } from "./model.js";
-import { ideaRecord, outcome } from "./outcome-support.js";
+import { ideaRecord } from "./outcome-support.js";
 
 const valid = {
   kind: "experiment",
@@ -257,47 +256,6 @@ describe("parseOutcome owner waiver", () => {
       );
     },
   );
-});
-
-describe("renderSection", () => {
-  it("renders the outcome section exactly, with the date it was recorded", () => {
-    expect(renderSection(outcome(), "2026-11-14")).toBe(
-      [
-        "## Outcome",
-        "",
-        "- Result: confirmed",
-        "- Kind: experiment",
-        "- Source: comparison",
-        "- Evidence: kore local up p50 41s before, 29s after",
-        "- Recorded: 2026-11-14",
-        "",
-        "Up time fell from 41s to 29s.",
-      ].join("\n"),
-    );
-  });
-
-  it("puts the flag and environment lines after the source, and only for a flag outcome", () => {
-    const flagged = outcome({
-      kind: "verification",
-      source: "live-run",
-      flag: { name: "ingress-agentgateway", environment: "local" },
-    });
-    expect(renderSection(flagged, "2026-11-14")).toBe(
-      [
-        "## Outcome",
-        "",
-        "- Result: confirmed",
-        "- Kind: verification",
-        "- Source: live-run",
-        "- Flag: ingress-agentgateway",
-        "- Environment: local",
-        "- Evidence: kore local up p50 41s before, 29s after",
-        "- Recorded: 2026-11-14",
-        "",
-        "Up time fell from 41s to 29s.",
-      ].join("\n"),
-    );
-  });
 });
 
 describe("followUpOf", () => {

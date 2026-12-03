@@ -2,6 +2,7 @@ import { IdeaError, IdeaRepository } from "../idea/index.js";
 import {
   labelFor,
   parseOutcome,
+  proofProvenance,
   recordOutcome,
   type Concluded,
 } from "../outcome/index.js";
@@ -9,6 +10,7 @@ import type { Ledger } from "../ledger/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { senderFrom } from "../sender/index.js";
 import { openLedger } from "./ledger-commands.js";
+import { provenancePorts } from "./outcome-provenance.js";
 
 const FAILED = 1;
 
@@ -93,20 +95,29 @@ async function conclusion(context: CommandContext) {
     root,
     sender,
   };
+  const outcome = parseOutcome({
+    kind: text(context.options, "kind"),
+    source: text(context.options, "source"),
+    result: text(context.options, "result"),
+    evidence: text(context.options, "evidence"),
+    summary: text(context.options, "summary"),
+    flag: text(context.options, "flag"),
+    environment: text(context.options, "environment"),
+    lock: text(context.options, "lock"),
+    charts: text(context.options, "charts"),
+  });
+  const recorded = (await ctx.repo.get(ref)).outcome !== undefined;
+  const provenance = recorded
+    ? undefined
+    : await proofProvenance(
+        provenancePorts(deps.fs, deps.runner, root),
+        outcome,
+        text(context.options, "path"),
+      );
   const done = await recordOutcome(
     ctx,
     ref,
-    parseOutcome({
-      kind: text(context.options, "kind"),
-      source: text(context.options, "source"),
-      result: text(context.options, "result"),
-      evidence: text(context.options, "evidence"),
-      summary: text(context.options, "summary"),
-      flag: text(context.options, "flag"),
-      environment: text(context.options, "environment"),
-      lock: text(context.options, "lock"),
-      charts: text(context.options, "charts"),
-    }),
+    provenance === undefined ? outcome : { ...outcome, provenance },
   );
   await logOutcome(ledger, deps, done);
   deps.stdout(
@@ -137,6 +148,7 @@ const recordHelp: CommandHelp = {
     lock: "The chart lock the proof ran on: main or release. It needs flag, environment, live-run as the source, and charts, so activation can compare a main lock with the release lock.",
     charts:
       "The charts the proof ran on, as name=version@sha256:<64 hex digits>, separated by semicolons. It needs lock.",
+    path: "The flagged path a flag live run exercised, on one line. While the local overlay turns proof-provenance on, a flag live run needs it, and the record then names the commit it ran on, the flag's wiring and this path. With the flag off it is refused.",
     ledger:
       "A ledger file to append the outcome event to, relative to the working directory; by default the shared ledger in the main checkout.",
   },
@@ -169,7 +181,7 @@ const recordHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "writes the Outcome section into the idea's file, and creates the follow-up idea for a refuted or inconclusive result; comments on the issue (the comment opens with the sender's line), sets one outcome label in place of any other, closes the issue; appends one outcome event to the ledger unless the idea has one. A refusal before the write changes nothing; a failed publish leaves the outcome recorded, and rerunning the command with the same flags finishes it: comment, label and close, each skipped when already done, the follow-up idea reused, the ledger event written when missing",
+      "with proof-provenance on in the local overlay, a flag live run first reads the checkout's commit (refused while tracked files have uncommitted changes) and the environment's overlay, and refuses before any write when either cannot be read; writes the Outcome section into the idea's file, and creates the follow-up idea for a refuted or inconclusive result; comments on the issue (the comment opens with the sender's line), sets one outcome label in place of any other, closes the issue; appends one outcome event to the ledger unless the idea has one. A refusal before the write changes nothing; a failed publish leaves the outcome recorded, and rerunning the command with the same flags finishes it: comment, label and close, each skipped when already done, the follow-up idea reused, the ledger event written when missing",
   },
   seeAlso: ["evaluate", "idea list"],
 };
@@ -189,6 +201,7 @@ const record: Command = {
     environment: "string",
     lock: "string",
     charts: "string",
+    path: "string",
     ledger: "string",
   },
   run(context) {

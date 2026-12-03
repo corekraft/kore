@@ -1,0 +1,88 @@
+import { createHash } from "node:crypto";
+import { environments, FlagError, readOverlay } from "../flag/index.js";
+import { IdeaError } from "../idea/index.js";
+import {
+  PROVENANCE_FLAG,
+  wiringValue,
+  type ProvenancePorts,
+} from "../outcome/index.js";
+import type { FileSystem, Runner } from "../runtime/index.js";
+
+const LOCAL = "local";
+const COMMIT = /^[0-9a-f]{40}$/;
+
+async function overlayOr<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof FlagError) {
+      throw new IdeaError(error.message);
+    }
+    throw error;
+  }
+}
+
+async function localFlagOn(fs: FileSystem, root: string): Promise<boolean> {
+  return overlayOr(async () => {
+    if (!(await environments(fs, root)).includes(LOCAL)) {
+      return false;
+    }
+    const overlay = await readOverlay(fs, root, LOCAL);
+    return overlay.features[PROVENANCE_FLAG] === true;
+  });
+}
+
+async function commitOf(runner: Runner, root: string): Promise<string> {
+  const options = { cwd: root };
+  const status = await runner.run(
+    "git",
+    ["status", "--porcelain", "--untracked-files=no"],
+    options,
+  );
+  if (status.code !== 0) {
+    throw new IdeaError(
+      `git status failed in ${root} (${status.stderr.trim()}), so the build the proof ran on cannot be read. Fix the checkout, then rerun.`,
+    );
+  }
+  if (status.stdout.trim() !== "") {
+    throw new IdeaError(
+      `${root} has uncommitted changes to tracked files, so the build the proof ran on is not a commit. Commit them, then rerun \`harness outcome record\`.`,
+    );
+  }
+  const head = await runner.run("git", ["rev-parse", "HEAD"], options);
+  const commit = head.stdout.trim();
+  if (head.code !== 0 || !COMMIT.test(commit)) {
+    throw new IdeaError(
+      `git rev-parse HEAD did not name a commit in ${root}, so the build the proof ran on cannot be read. Fix the checkout, then rerun.`,
+    );
+  }
+  return commit;
+}
+
+function featuresDigest(features: Record<string, boolean>): string {
+  const text = Object.keys(features)
+    .sort()
+    .map((name) => `${name}=${String(features[name])}\n`)
+    .join("");
+  return `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
+}
+
+export function provenancePorts(
+  fs: FileSystem,
+  runner: Runner,
+  root: string,
+): ProvenancePorts {
+  return {
+    enabled: () => localFlagOn(fs, root),
+    build: () => commitOf(runner, root),
+    wiring: (flag, environment) =>
+      overlayOr(async () => {
+        const overlay = await readOverlay(fs, root, environment);
+        return wiringValue(
+          flag,
+          overlay.features[flag] === true,
+          featuresDigest(overlay.features),
+        );
+      }),
+  };
+}
