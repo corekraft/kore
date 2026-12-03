@@ -18,7 +18,11 @@ vi.mock("./suborg-openbao-proof.live.js", () => ({
 
 type Reply = { code?: number; stdout?: string; stderr?: string } | Error;
 
-const scope = {} as Scope;
+const scope: Scope = {
+  runner: { run: vi.fn() },
+  base: [],
+  token: "stub-token",
+};
 
 const proofValues = [
   "bao kv metadata delete -mount=secret proof-one/proof",

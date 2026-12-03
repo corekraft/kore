@@ -27,7 +27,11 @@ vi.mock("./suborg-openbao-snapshot.live.js", () => ({
 
 type Reply = { code?: number; stdout?: string; stderr?: string } | Error;
 
-const scope = {} as Scope;
+const scope: Scope = {
+  runner: { run: vi.fn() },
+  base: [],
+  token: "stub-token",
+};
 
 function answerOpenbao(replies: Record<string, Reply>): void {
   vi.mocked(bao).mockImplementation(async (_scope, command) => {
