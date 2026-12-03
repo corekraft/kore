@@ -8,7 +8,6 @@ import {
   envOption,
   helmEnv,
   manifestSource,
-  patchFailure,
   withAbsoluteChart,
 } from "./helm.js";
 import {
@@ -23,7 +22,7 @@ import {
   reconcileIfNeeded,
   releaseMatchesFingerprint,
 } from "./reconcile.js";
-import { recoverRelease } from "./release-recovery.js";
+import { upgradeRecovering } from "./upgrade-recovery.js";
 import {
   fakeComponent,
   fakeRepository,
@@ -38,7 +37,7 @@ vi.mock("./fingerprint.js");
 vi.mock("./helm.js");
 vi.mock("./probe.js");
 vi.mock("./readiness.js");
-vi.mock("./release-recovery.js");
+vi.mock("./upgrade-recovery.js");
 
 const repository = fakeRepository();
 const chart = fakeComponent();
@@ -71,8 +70,11 @@ beforeEach(() => {
   vi.mocked(envOption).mockReturnValue({});
   vi.mocked(withAbsoluteChart).mockImplementation((_repo, _c, args) => args);
   vi.mocked(manifestSource).mockReturnValue("manifests/crds");
-  vi.mocked(patchFailure).mockResolvedValue(undefined);
-  vi.mocked(recoverRelease).mockResolvedValue("none");
+  vi.mocked(upgradeRecovering).mockImplementation(
+    async (_repository, _runner, _component, upgrade) => {
+      await upgrade();
+    },
+  );
   vi.mocked(helmReleaseStatus).mockResolvedValue("deployed");
   vi.mocked(assertOwnedCrdsExist).mockResolvedValue();
   vi.mocked(errorMessage).mockImplementation((error) =>
