@@ -16,14 +16,14 @@ export interface RestoreOptions {
   env?: NodeJS.ProcessEnv;
 }
 
-const REPLACE_SCHEMA = [
+export const REPLACE_SCHEMA = [
   "DROP SCHEMA IF EXISTS public CASCADE;",
   "CREATE SCHEMA public AUTHORIZATION pg_database_owner;",
   "GRANT USAGE ON SCHEMA public TO PUBLIC;",
   "",
 ].join("\n");
 
-async function targetPrimary(
+export async function targetPrimary(
   repository: Repository,
   runner: Runner,
   namespace: string,
@@ -43,7 +43,7 @@ async function targetPrimary(
   return target.primary;
 }
 
-async function tableCount(
+export async function tableCount(
   repository: Repository,
   runner: Runner,
   target: { namespace: string; primary: string; cluster: string },

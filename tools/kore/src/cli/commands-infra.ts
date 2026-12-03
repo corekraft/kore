@@ -5,6 +5,7 @@ import {
   clusterStop,
   clusterUp,
   exportRetainedData,
+  restoreFromTarget,
   restoreRetainedData,
 } from "../cluster/index.js";
 import {
@@ -275,10 +276,28 @@ export async function dataCommand(context: CommandContext): Promise<number> {
       const from = stringFlag(parsed, "from");
       if (!from) {
         throw new Error(
-          "data restore requires --from <artifact file name in .kore/exports/<environment>>",
+          "data restore requires --from <artifact file name in .kore/exports/<environment>>, or the object key the backup target holds",
         );
       }
       const identity = stringFlag(parsed, "identity");
+      const into = stringFlag(parsed, "into");
+      if (from.includes("/")) {
+        const restored = await restoreFromTarget(repository, runner, {
+          from,
+          ...(into ? { into } : {}),
+          ...(identity ? { identity } : {}),
+          overwriteData: boolFlag(parsed, "overwrite-data"),
+          yes: boolFlag(parsed, "yes"),
+          inCluster: process.env["KUBERNETES_SERVICE_HOST"] !== undefined,
+        });
+        print(restored, json);
+        return;
+      }
+      if (into !== undefined) {
+        throw new Error(
+          "--into applies only to a restore from the backup target (an object key with a slash); a local export loads into the database it holds, so drop --into or pass the object key of a backup in the target",
+        );
+      }
       print(
         await restoreRetainedData(repository, runner, {
           from,
