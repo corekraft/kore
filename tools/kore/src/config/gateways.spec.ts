@@ -7,6 +7,7 @@ import {
   gatewayErrors,
   internalDomain,
   internalGateway,
+  serviceListenerSetsOn,
 } from "./gateways.js";
 import type { Environment } from "./types.js";
 
@@ -37,6 +38,15 @@ function staging(fields: Record<string, unknown>): Environment {
 
 const neither =
   "environment staging must declare gateways.internal (or the single gateway field), for example kore-gateway in kore-system";
+
+test("the sandbox claim rule is on exactly while service-listener-sets is on", () => {
+  expect(
+    serviceListenerSetsOn({ features: { [serviceListenerSetsFlag]: true } }),
+  ).toBe(true);
+  expect(
+    serviceListenerSetsOn({ features: { [serviceListenerSetsFlag]: false } }),
+  ).toBe(false);
+});
 
 test("the internal Gateway is the declared gateways.internal entry", () => {
   expect(internalGateway(staging({ gateways: { internal } }))).toEqual(
