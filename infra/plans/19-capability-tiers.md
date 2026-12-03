@@ -26,12 +26,15 @@ The owner agreed the tiering on 2026-12-01.
 - The writer changes files for one item, in its own worktree, and opens one
   pull request.
 - The judge approves and merges one pull request, or sends it back.
-- The researcher and the challengers work the owner-item route.
-- The advisor decides each question in no reserved category.
+- The researcher and the challengers do the steps of the owner-item route.
+- The advisor decides each question that is not in a reserved category.
 - The live runner is one session on kore-agents. The live runner does live runs
   only, one at a time ([ADR 0194, refinement of
   2026-12-01](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
-- The owner answers only what reaches #1923 as a one-way door. Only the owner activates a flag.
+- The owner answers only the one-way doors that #1923 lists. Only the owner
+  activates a flag.
+- `.claude/agents/challenger.md`, rule 1, defines a one-way door and a two-way
+  door.
 
 Start the lead from the repository root with this command.
 
@@ -40,67 +43,70 @@ hc run --bg --name plan19-lead --cwd "$PWD" env KORE_ROLE=product-lead KORE_AGEN
 ```
 
 The start command sets the auto-compact window to 150000 tokens. The value
-is an absolute token count. It overrides `/autocompact`, `--autocompact` and
+is an absolute token count. This value overrides `/autocompact`, `--autocompact` and
 `autoCompactWindow`.
 
 ### Overrides of the `product-lead` definition
 
 - This plan overrides product-lead rule 1. The lead leads each product that has
   a tier ticket.
-- Before you brief a writer, read the CHARTER, GLOSSARY and CAPABILITIES of the
-  item's `product-<slug>` label.
+- Before you write the brief of a writer, read the CHARTER, GLOSSARY and
+  CAPABILITIES files of the product that the item's `product-<slug>` label
+  names.
 - Each writer changes only the code of the item's product. File a request for
-  another product's change, as rule 1 says.
+  a change to the code of another product, as product-lead rule 1 says.
 - This plan overrides the `hc run` example in product-lead rule 3. Start each
   writer, researcher, challenger, advisor and judge with `session spawn`.
 - This plan overrides product-lead rule 6. Do not run `judge merge`. Only the
   judge runs `judge merge` (`judge.md`, rule 3).
-- Each other product-lead rule holds.
+- Each other product-lead rule applies.
 
 ## The Rules
 
 ### Context window
 
 - Each session that the lead starts through `harness session spawn` runs with
-  `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`. This covers each writer, judge,
-  researcher, challenger and advisor.
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`. This rule applies to each writer,
+  judge, researcher, challenger and advisor.
 - `session spawn` does not pass this value yet. See "Follow-ups outside this
-  plan". Until it does, export `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000` in the
-  lead's own environment. Children inherit it only if hc passes env. This is
-  unverified.
+  plan". Until `session spawn` passes the value, export
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000` in the lead's own environment.
+- A session that the lead starts gets the value only when hc passes the
+  environment of the lead to that session. No one checked whether hc does this.
 
 ### Plan and labels
 
 - Plan 19 is the lead's plan.
 - Pass `--plan 19` to each `plan` command.
-- Plan 20 is closed (owner, 2026-12-03). Its open tickets #2947 and #3076 are
-  not plan 19 work unless the owner tiers them.
-- Each tier ticket carries exactly one label from `tier:0` to `tier:10`.
+- Plan 20 is closed (owner, 2026-12-03). The open plan 20 tickets #2947 and
+  #3076 are not plan 19 work unless the owner gives them a tier.
+- A tier ticket is a ticket with a label from `tier:0` to `tier:10`. Each tier
+  ticket carries exactly one such label.
 - Each other open ticket carries `paused`. The exception is #1923, the owner's
   decision inbox.
 - A tier ticket carries neither `paused` nor `horizon:then`.
-- Only the owner re-tiers a ticket.
+- Only the owner re-tiers a ticket. To re-tier a ticket is to change its tier.
 
 ### Comments
 
-- Put a sender line first in each comment that the lead posts. Do the same for
-  each issue body that the lead creates.
+- Put a sender line first in each comment that the lead posts. Put a sender
+  line first in each issue body that the lead creates.
 - The sender line is `sender: product-lead <session> (<command>)`.
 - `<session>` is the `KORE_AGENT` value of the lead, `plan19-lead`.
 - `<command>` is the `gh` command that writes the text, such as
   `gh issue comment`.
-- Each comment text in this plan is the text below the sender line.
+- Each comment text that this plan gives goes below the sender line.
 
 ### Queue order
 
-- Tier 0 is the highest tier. Take the first free item of the highest tier that has a free
-  item. A free item passes item step 1.
+- Tier 0 is the highest tier. Take the first free item of the highest tier
+  that has a free item. A free item is an item that passes item step 1.
 - The recompute sorted each queue by wave, then by issue number. Keep that order.
 - Start a writer only for an item in a numbered queue.
 - Skip an item when `gh issue view <n> --json state --jq .state` prints
   `CLOSED`.
-- When an open pull request references the item, start no writer. Take that
-  pull request to item step 5.
+- When an open pull request references the item, start no writer. Run item
+  step 5 on that pull request.
 - Never stop the queue for one item.
 
 ### Items that are not agent work
@@ -110,35 +116,41 @@ An item is not agent work when one of these is true:
 - The item carries `ready-for-human`, `needs-info`, `shape:live-proof` or
   `live-proof`.
 - The item has an assignee.
-- The last comment says "parked for the owner" or "waits on the owner", or asks
-  the owner a question.
+- The item has an owner wait. An owner wait is a last comment that says
+  "parked for the owner" or "waits on the owner", or that asks the owner a
+  question.
 
 Route each such item.
 
-- Send a person's item to the owner-item route. Comment
-  `routed to owner items (plan 19)`.
-- Send a live run to the live runner. Comment
-  `routed to the live runner (plan 19)`.
+- Send each item that needs a person to the owner-item route. Comment
+  `routed to owner items (plan 19)` on the item.
+- Send each item that needs a live run to the live runner. Comment
+  `routed to the live runner (plan 19)` on the item.
 - The next recompute moves each routed item to the matching list.
 
 ### When the next item cannot start
 
-Read the native blockers and the body of the item.
+Read the native blockers of the item with the command below. A native blocker
+is an issue that a GitHub blocked-by edge names. Then read the body of the
+item.
 
 ```sh
 gh api repos/corekraft/kore/issues/<n>/dependencies/blocked_by --jq '[.[].number]'
 ```
 
-- Blocked: add the missing blocked-by edge with the command below. Then comment
-  `blocked by #m (plan 19)`.
+- When a blocker #m blocks the item: if the blocked-by edge to #m is missing,
+  add the edge with the command below. Then comment
+  `blocked by #m (plan 19)` on the item.
 
 ```sh
 gh api -X POST repos/corekraft/kore/issues/<n>/dependencies/blocked_by -F issue_id="$(gh api repos/corekraft/kore/issues/<m> --jq .id)"
 ```
 
-- Owner wait or live run: route the item as above.
-- Wrong tier: a blocker of the item carries a higher tier number. Comment
-  `tier check: blocker #m is tier:<k> (plan 19)`. Leave the label.
+- When the item has an owner wait or needs a live run: route the item as
+  "Items that are not agent work" says.
+- When a blocker #m of the item carries a higher tier number `<k>`: comment
+  `tier check: blocker #m is tier:<k> (plan 19)` on the item. Do not change
+  the tier label.
 - Then take the next item.
 
 ### Send-backs
@@ -149,10 +161,10 @@ After each send-back, run this command.
 node skills/bin/harness.mjs queue escalate <pr> --check
 ```
 
-- At two send-backs, run `queue escalate <pr>`. Start the writer with the spawn
-  line that the command prints.
-- At three send-backs, close the writer terminal that you started. Comment
-  `stopped after three send-backs (plan 19)`. Take the next item.
+- After the second send-back, run `queue escalate <pr>`. Start the writer with
+  the spawn line that the command prints.
+- After the third send-back, close the writer terminal that you started.
+  Comment `stopped after three send-backs (plan 19)`. Take the next item.
 
 ### Done
 
@@ -169,14 +181,15 @@ An issue is done when `gh issue view <n> --json state --jq .state` prints
 Park a pull request that needs a live run before merge. Add the `live-proof`
 label. Run item step 6
 after the runner records the outcome. A cluster-facing
-`no-behaviour-change` pull request needs such a run.
+`no-behaviour-change` pull request needs a live run before merge.
 
 ### New tickets and specs
 
-- A ticket filed as a split, follow-up or blocker of a tier ticket takes the
-  highest related tier. The relation is `Refs #n`, a sub-issue or a blocked-by
-  edge.
-- Give each other new ticket `paused`. Add a comment on #1923 that names the
+- Give a tier label to each new ticket that is a split, a follow-up or a
+  blocker of a tier ticket. Use the highest tier of the tier tickets that the
+  new ticket relates to. A relation is `Refs #n`, a sub-issue link or a
+  blocked-by edge.
+- Add `paused` to each other new ticket. Add a comment on #1923 that names the
   ticket. Never edit the body of #1923.
 - Close a spec or concept when each sub-issue is closed and each live-proof
   child has a recorded outcome. List the children in the closing comment.
@@ -184,21 +197,21 @@ after the runner records the outcome. A cluster-facing
 
 ### Plan 18 and AGENTS.md
 
-- Plan 18 is on hold. Its frontmatter stays `status: active`, because a plan
-  takes only `active` or `done`.
-- Plan 18 rules hold where this plan says nothing. The order comes from the
-  tiers, not from the lanes.
+- Plan 18 is on hold. The frontmatter of plan 18 stays `status: active`,
+  because the status of a plan is only `active` or `done`.
+- Plan 18 rules apply where this plan says nothing. The tiers set the order of
+  the work, not the plan 18 lanes.
 - An open plan 18 pull request for a tier ticket becomes the pull request of
   that ticket.
 - Make an open plan 18 pull request for a `paused` ticket a draft. Comment
-  `held by plan 19`. Close neither kind.
-- AGENTS.md holds unchanged.
+  `held by plan 19`. Close no open plan 18 pull request.
+- AGENTS.md applies unchanged.
 
 ## How to Run One Item
 
 Run these steps for each item of a numbered queue, in order. The default task
 is: deliver the acceptance criteria of the issue. A queue entry states each
-difference.
+difference from the default task.
 
 **Item step 1: Check the item.**
 
@@ -211,27 +224,33 @@ difference.
   gh pr list --state open --json number,body --jq '[.[]|select((.body // "")|test("(Refs|Closes) #<n>\\b"))|.number]'
   ```
 
-- Done when: the first command prints `0`. The second shows `OPEN`, no
-  assignee and no owner wait. The second shows no label from "Items that are
-  not agent work". The third prints `[]`.
-- If not: apply "When the next item cannot start". An owner wait that item step
-  3 answers is not a failure.
+- Done when: the first command prints `0`. The second command shows `OPEN`, no
+  assignee and no owner wait. The second command shows no label from "Items
+  that are not agent work". The third command prints `[]`.
+- If not: apply "When the next item cannot start". An owner wait that the
+  comment of item step 3 answers does not fail this step.
 
 **Item step 2: Check the host.**
 
 - Start when: item step 1 is done. No writer that you started is running.
-  Fewer than two pull requests from your writers are open. The plan pull
-  request counts.
-- Do: run `git pull --ff-only`, then `mise run harness-build`, then
-  `cat /proc/loadavg`.
+  Fewer than two pull requests from your writers are open. An open pull
+  request that changes this plan counts as one of these two.
+- Do: run these three commands in this order.
+
+  ```sh
+  git pull --ff-only
+  mise run harness-build
+  cat /proc/loadavg
+  ```
+
 - Done when: `git pull --ff-only` exits `0`. `mise run harness-build` exits
   `0`. The first number that `cat /proc/loadavg` prints is 8 or less.
-- If not: start no writer. Wait, then run item step 2 again.
+- If not: start no writer. Wait. Then run item step 2 again.
 
 **Item step 3: Comment, when the queue entry gives a comment.**
 
 - Start when: item step 2 is done.
-- Do: post the comment. Begin the comment with your sender line.
+- Do: post the comment. Put your sender line first in the comment.
 
   ```sh
   gh issue comment <n> --body 'sender: product-lead <session> (gh issue comment)
@@ -252,7 +271,12 @@ difference.
   node skills/bin/harness.mjs session spawn --role writer --worktree --idea <n> --name issue-<n>-<word> --brief '<brief>'
   ```
 
-  Build the brief from this template. `<name>` is the session name.
+  `<word>` is one short word that you choose for the item. Build the brief
+  from the template below.
+
+  - `<name>` is the session name, `issue-<n>-<word>`.
+  - `<task>` is the default task and each difference that the queue entry
+    states.
 
   ```sh
   Work #<n> (plan 19). <task>
@@ -263,30 +287,31 @@ difference.
   As your last action, run: node skills/bin/harness.mjs session report --outcome <done or blocked> --file .kore/report/<name>.md
   ```
 
-  Use `write-adr` for an item that writes an ADR. Otherwise use
+  For `<skill>`, use `write-adr` for an item that writes an ADR. Otherwise use
   `test-driven-development`.
   Use `--closes` only when the pull request delivers each acceptance criterion
-  and none needs a live run. Otherwise use `Refs`.
+  and no criterion needs a live run. Otherwise use `Refs`.
   Then run `node skills/bin/harness.mjs session wait issue-<n>-<word>` in the
   background.
 
 - Done when: `session wait` prints `done`, and the report names a pull request.
-- If not: when the spawn fails, fix the cause that the error names and run it
-  once. When the report says `blocked`, apply "When the next item cannot
+- If not: when the spawn fails, fix the cause that the error names. Then run
+  the spawn command once more. When the report says `blocked`, apply "When the next item cannot
   start".
 
 **Item step 5: Get the review and the full run.**
 
 - Start when: the writer reported `done`.
 - Do: run the principles review. Then run `queue merge`. The queue merge starts
-  `full.yml` for the head.
+  `full.yml` for the head of the pull request.
 
   ```sh
   node skills/bin/harness.mjs review run <pr>
   node skills/bin/harness.mjs queue merge
   ```
 
-  Read the run with this command. `<sha>` is the head of the pull request.
+  Read the run with this command. `<sha>` is the head commit of the pull
+  request.
 
   ```sh
   gh run list --workflow full.yml --commit <sha> --json status,conclusion
@@ -294,23 +319,23 @@ difference.
 
 - Done when: `review run` prints no violation. The `gh run list` command prints
   `completed` and `success`.
-- If not: send a finding or the failing job name to the writer with
+- If not: send a finding or the name of the failing job to the writer with
   `session send`. When the writer terminal is closed, start a new writer.
 
 **Item step 6: Get the judge.**
 
 - Start when: item step 5 is done.
 - Do: start a judge. Read the report of each terminal that you started. Then
-  close that terminal.
+  close each terminal whose report you read.
 
   ```sh
   node skills/bin/harness.mjs session spawn --role judge --name pr<pr>-judge --pr <pr> --idea <n> --brief 'Judge pull request #<pr>.'
   ```
 
 - Done when: `gh pr view <pr> --json state --jq .state` prints `MERGED`.
-- If not: for a send-back, apply "Send-backs". When `queue merge` brought the
-  branch up to `main`, the approval no longer holds. Run item step 5 again,
-  then start a new judge. For a pull request that is approved on its current
+- If not: for a send-back, apply "Send-backs". When `queue merge` updated the
+  branch from `main`, the approval is no longer valid. In that case, run item
+  step 5 again. After item step 5, start a new judge. For a pull request that is approved on its current
   head and stays open, run `queue merge` again.
 
 **Item step 7: Close the issue.**
@@ -318,7 +343,7 @@ difference.
 - Start when: item step 6 is done.
 - Do: run `gh issue view <n> --json state --jq .state`. When the output is
   `OPEN`, check each acceptance criterion on `main`.
-  When each criterion holds, close the issue.
+  When each criterion is true on `main`, close the issue.
 
   ```sh
   gh issue close <n> --comment 'sender: product-lead <session> (gh issue close)
@@ -327,9 +352,9 @@ difference.
   ```
 
 - Done when: `gh issue view <n> --json state --jq .state` prints `CLOSED`.
-- If not: comment which criterion fails. Leave the issue open. The next
-  recompute places the item again. A criterion that needs a live run keeps the
-  issue open.
+- If not: name the failing criterion in a comment on the issue. Leave the
+  issue open. The next recompute puts the item in a queue again. When a
+  criterion needs a live run, keep the issue open.
 
 ## The Owner-Item Route
 
@@ -342,7 +367,7 @@ names. Start no brief for a flag activation (`researcher.md`, rule 6).
 
 - Start when: the item has no usable brief.
 - Do: run `date -u +%Y-%m-%dT%H:%M:%SZ`. Keep the output as `<start>`. Then
-  start a researcher.
+  start a researcher. `<word>` is one short word that you choose for the item.
 
   ```sh
   node skills/bin/harness.mjs session spawn --role researcher --name <word>-brief --idea <n> --brief 'Write one decision brief for #<n>. Post the brief with decision post brief.'
@@ -351,14 +376,15 @@ names. Start no brief for a flag activation (`researcher.md`, rule 6).
 - Done when:
   `gh issue list --state all --label shape:decision --search '<n> in:body created:>=<start>' --json number,title`
   prints the new brief.
-- If not: read `session wait <word>-brief`. Comment the cause on the item, and
-  take the next item.
+- If not: run `session wait <word>-brief` and read the output. Comment the
+  cause on the item. Then take the next item.
 
 **Route step 2: Test the brief.**
 
 - Start when: a brief exists.
 - Do: start two challengers. Each challenger runs a model that differs from the
-  researcher model. One challenger is outside the product.
+  researcher model. One challenger is outside the product. `<brief>` is the
+  issue number of the brief.
 
   ```sh
   node skills/bin/harness.mjs session spawn --role challenger --name <word>-in --idea <brief> --brief 'Test brief #<brief>. Post your verdict with decision post verdict.'
@@ -384,8 +410,8 @@ names. Start no brief for a flag activation (`researcher.md`, rule 6).
   ```
 
 - Done when: the command below prints `["two-way","two-way"]` for the new
-  brief. The step is done also when `session wait <word>-redo` reports that no
-  two-way form exists.
+  brief. `<new>` is the issue number of the new brief. The step is done also
+  when `session wait <word>-redo` reports that no two-way form exists.
 
   ```sh
   gh issue view <new> --json comments --jq '[.comments[].body|capture("\"door\":\"(?<d>[a-z-]+)\"").d]'
@@ -396,9 +422,9 @@ names. Start no brief for a flag activation (`researcher.md`, rule 6).
 **Route step 4: Record a two-way door.**
 
 - Start when: each verdict says two-way.
-- Do: send the brief to the advisor. The advisor records the decision with
-  `decision make`.
-  `decision-default-on-silence` is off, so `decision default` closes nothing.
+- Do: start an advisor on the brief with the command below. The advisor
+  records the decision with `decision make`.
+  `decision-default-on-silence` is off. Thus `decision default` closes nothing.
 
   ```sh
   node skills/bin/harness.mjs session spawn --role advisor --name <word>-advisor --idea <brief> --brief 'Decide brief #<brief>. Record the decision with decision make.'
@@ -410,7 +436,8 @@ names. Start no brief for a flag activation (`researcher.md`, rule 6).
   gh issue view <brief> --json comments --jq '[.comments[].body|select(startswith("sender: advisor ") and contains("(decision make)"))]|length'
   ```
 
-- If not: when `decision make` refuses a reserved category, go to route step 5.
+- If not: when `decision make` refuses because the category is reserved, go to
+  route step 5.
 
 **Route step 5: List a one-way door for the owner.**
 
@@ -423,20 +450,21 @@ names. Start no brief for a flag activation (`researcher.md`, rule 6).
 
 ## Live Runs
 
-The lead starts no live runner and runs nothing live (product-lead rule 8).
+The lead starts no live runner and does no live run (product-lead rule 8).
 The owner starts the live runner. The runner terminal has no recorded name yet
 (see "Follow-ups outside this plan").
 Until kore-vps accepts deploys (#1404), the runner works on kore-agents. A run
-that needs kore-vps waits on #1404, and the runner skips that run.
+that needs kore-vps waits on #1404. The runner skips that run.
 
 **Live step 1: Queue a run.**
 
 - Start when: a flag or pull request needs a live run.
 - Do: for a flag, run `node skills/bin/harness.mjs proof rehearse <flag> --test '<test>'`
   at the head commit. `<test>` is the flag test that the acceptance criteria
-  name. When they name no test, queue nothing and comment the gap on the item.
+  name. When the acceptance criteria name no test, queue nothing. Comment the
+  gap on the item.
   For a pull request with no flag, run no rehearsal. Then post the comment below
-  on the item. Add the `live-proof` label.
+  on the item. Add the `live-proof` label to the item.
 
   ```sh
   gh issue comment <n> --body 'sender: product-lead <session> (gh issue comment)
@@ -455,6 +483,9 @@ that needs kore-vps waits on #1404, and the runner skips that run.
 - `<context>` is the `kubeContext` value in
   `infra/environments/<environment>/environment.yaml`.
 - `<command>` is the live run command that the acceptance criteria name.
+- `<sha>` is the head commit. For a flag, `<sha>` is the commit of the
+  rehearsal. For a pull request, `<sha>` is the head commit of the pull
+  request.
 - Done when:
   `gh issue view <n> --json labels,comments --jq '{labels:[.labels[].name],last:.comments[-1].body}'`
   shows `live-proof` and the five lines.
@@ -470,7 +501,7 @@ that needs kore-vps waits on #1404, and the runner skips that run.
   `harness outcome record` and removes the label.
 - Done when:
   `gh issue view <n> --json labels,comments --jq '{labels:[.labels[].name],last:.comments[-1].body}'`
-  shows no `live-proof`, and the comment names the outcome.
+  shows no `live-proof`, and the last comment names the outcome.
 - If not: when `hc ls` shows no live runner terminal, post one comment on
   #1923. The comment names each queued item. Post no second comment for the same
   items. Take the next item.
@@ -479,14 +510,15 @@ that needs kore-vps waits on #1404, and the runner skips that run.
 
 **Recompute step 1: Collect the facts.**
 
-- Start when: an owner item closed, or a live run closed. When neither closed,
-  run at most one recompute each day.
+- Start when: an owner item closed, or a live-run item closed. When neither
+  closed, run at most one recompute each day.
 - Do: read the body of each tier ticket. For each blocker that the body names,
-  add a blocked-by edge. Then run the commands.
+  add a blocked-by edge. Then run the two commands below. Run the second
+  command once for each tier `<k>` from 0 to 10.
 
   ```sh
   node skills/bin/harness.mjs plan graph-check --all
-  gh issue list --label tier:<n> --state open --limit 500 --json number,title,labels,assignees
+  gh issue list --label tier:<k> --state open --limit 500 --json number,title,labels,assignees
   ```
 
 - Done when: each command exits `0`. You have one list for each tier from 0 to 10.
@@ -496,12 +528,13 @@ that needs kore-vps waits on #1404, and the runner skips that run.
 **Recompute step 2: Update the queues in one pull request.**
 
 - Start when: recompute step 1 is done, and fewer than two pull requests of
-  your writers are open. The plan pull request counts.
+  your writers are open. An open pull request that changes this plan counts as
+  one of these two.
 - Do: start one writer on branch `plan19-recompute-<date>` as in item step 4.
   Put the new lists in the brief.
   Tell the writer to run `plan tick` and `plan next` with `--plan 19`.
-  Tell the writer to pass `--run 'git diff --stat origin/main...HEAD'` and to
-  run no local kb-check.
+  Tell the writer to pass `--run 'git diff --stat origin/main...HEAD'`.
+  Tell the writer to run no local kb-check.
   Then run item steps 5 and 6.
 - Done when: `gh pr view <pr> --json state --jq .state` prints `MERGED`.
 - If not: apply "Send-backs". Between recomputes, work from this file and `gh`,
@@ -967,9 +1000,11 @@ Start no route step for those eight items.
 
 The recompute changed no issue.
 
+- In this list, "block #a on #b" means: add a blocked-by edge so that #b
+  blocks #a.
 - Do one fix at a time while you wait for a writer, a judge or a full run.
   Done: each fix below passes its check before the next recompute.
-- If a command fails: comment the cause on the ticket and take the next fix.
+- If a command fails: comment the cause on the ticket. Then take the next fix.
   Done:
   `gh issue view <n> --json comments --jq '.comments[-1].body'` prints the
   comment.
@@ -1036,16 +1071,17 @@ Decisions.
 - Run route step 1 for #2622, which lacks brief fields. Done:
   `gh issue list --state all --label shape:decision --search '2622 in:body created:>=2026-12-03T20:00:00Z' --json number`
   prints a brief.
-- Run item step 7 for #2543 after its work is merged. Done:
+- Run item step 7 for #2543 after the work of #2543 merges. Done:
   `node skills/bin/harness.mjs plan graph-check --all | grep -c '^decision #2543:'`
   prints `0`.
-- Run item step 7 for #2544 after its work is merged. Done:
+- Run item step 7 for #2544 after the work of #2544 merges. Done:
   `node skills/bin/harness.mjs plan graph-check --all | grep -c '^decision #2544:'`
   prints `0`.
-- Run item step 7 for #2509 after its work is merged. Done:
+- Run item step 7 for #2509 after the work of #2509 merges. Done:
   `node skills/bin/harness.mjs plan graph-check --all | grep -c '^decision #2509:'`
   prints `0`.
-- Leave `decision #1923`, because #1923 is the inbox. Done:
+- Take no action on the finding `decision #1923`, because #1923 is the inbox.
+  Done:
   `gh issue view 1923 --json state --jq .state` prints `OPEN`.
 
 Blockers that a body or a comment states. Add each edge with the command in
@@ -1089,10 +1125,11 @@ Briefs to file.
   `k3s-registry-trust` and `registry-tailnet-forward`. Done:
   `gh issue list --state all --label shape:decision --search '1404 in:body created:>=2026-12-03T20:00:00Z' --json number`
   prints the brief.
-- Block a live ticket on the #1404 brief when its acceptance criteria name
-  `kore-vps` for the run. Check these: #1500, #1504, #1516, #1534, #1542,
-  #1544, #1545, #1559, #1581, #1603, #1624, #1625, #1648, #1998, #2233 and
-  #2536. Done:
+- Block each live ticket on the #1404 brief when the acceptance criteria of
+  the ticket name `kore-vps` for the run. Check these tickets: #1500, #1504,
+  #1516, #1534, #1542, #1544, #1545, #1559, #1581, #1603, #1624, #1625, #1648,
+  #1998, #2233 and #2536. `<brief>` is the issue number of the #1404 brief.
+  Done:
   `gh api repos/corekraft/kore/issues/<brief>/dependencies/blocking --jq '[.[].number]'`
   lists each such ticket.
 - Run route step 1 for #1610. The brief chooses the provider of the backup
@@ -1108,13 +1145,13 @@ Labels.
   lists the eight.
 - Comment once on #1923. Name the eight items. Say that the advisor recorded a
   decision on each item, and that #1923 lists each item as a one-way brief. For
-  each item, ask the owner to confirm or replace the decision, and to give a
-  tier. Add no blocked-by edge from the `### Unblocks` sections until the owner
-  answers.
+  each item, ask the owner to accept or replace the decision. For each item,
+  also ask the owner for a tier. Add no blocked-by edge from the `### Unblocks` sections until the
+  owner answers.
   Done: `gh issue view 1923 --json comments --jq '.comments[-1].body'` prints
   the comment.
-- Remove `ready-for-human` from #1841, left from the PR #1965 merge request.
-  Done: `gh issue view 1841 --json labels` shows no `ready-for-human`.
+- Remove `ready-for-human` from #1841. The label stays from the request to
+  merge PR #1965. Done: `gh issue view 1841 --json labels` shows no `ready-for-human`.
 - Queue the #1841 proof with live step 1. Done:
   `gh issue view 1841 --json labels` shows `live-proof`.
 
@@ -1131,13 +1168,14 @@ Cross-product and shared-file findings.
 - Run route step 1 for `cross-product #3200`: the edge from #2715. Done:
   `gh issue list --state all --label shape:decision --search '3200 in:body created:>=2026-12-03T20:00:00Z' --json number`
   prints a brief.
-- Block #2067 on #1665, which shares `infra/observability`, before the #1665
-  writer starts. Done:
+- #2067 and #1665 share `infra/observability`. Block #2067 on #1665 before
+  the writer of #1665 starts. Done:
   `gh api repos/corekraft/kore/issues/2067/dependencies/blocked_by --jq '[.[].number]'`
   lists 1665.
 - Before you start a writer on item `<n>`, read the findings that name `<n>`.
-  The other cross-product and shared-file findings wait for that moment.
-  Done: each finding for `<n>` has a fix in this list or a brief. Read with:
+  Act on the other cross-product and shared-file findings only at that time.
+  Done: each finding for `<n>` has a fix in this list or a brief. Read the
+  findings with this command:
   `node skills/bin/harness.mjs plan graph-check --all | grep '#<n>\b'`
 
 No shared-file finding joins two items of the tier 0 to tier 4 queues. The
@@ -1147,8 +1185,8 @@ queues need no fix for shared files.
 
 Each follow-up changes a file or a tool outside this plan.
 
-- session spawn passes CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000 to every session
-  that it starts. Remove `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0`, which
+- Make `session spawn` pass `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000` to each
+  session that it starts. Remove `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0`, which
   `tools/harness/src/session/exec.ts` sets for each spawned session.
 - `.claude/agents/product-lead.md`, rule 1: allow a lead that works a
   cross-product plan.
@@ -1163,35 +1201,39 @@ Each follow-up changes a file or a tool outside this plan.
 - The live runner has no agent definition and no recorded start command.
 - A spawned writer can inherit `KORE_HARNESS_BUNDLE` from the main checkout.
   The `.claude/hooks` launcher then writes plan files in the main checkout.
-- #2738 and #2841 are admitted "only if measured". No record says what the
-  measure is.
+- The 2026-12-02 order admits #2738 and #2841 "only if measured". No record
+  says what the measure is.
 
 ## Steps
 
 ### Fresh start
 
-Run this step once, after this PR lands on `main`. The main session runs it,
-not the lead. It runs before the Next action.
+Run this step once, after pull request #3185 merges into `main`. The main
+session runs this step, not the lead. Run this step before the action of the
+Next line.
 
 1. Run `hc ls --on kore-agents`. Then run `hc get <terminal>` for each terminal.
-   A lead has `KORE_ROLE=product-lead`. `plan19-lead` is one lead.
+   A lead has `KORE_ROLE=product-lead`. `plan19-lead` is a lead.
 2. Send each lead one message. The message says: write your state file, then
    stop. Then run `hc wait <terminal>` for each lead.
-3. When a lead does not stop within its wait, interrupt it. If it still runs,
-   run `hc kill <terminal>`.
-4. Run `hc kill <terminal>`, then `hc rm <terminal>`, for each lead that stopped.
-5. Find each writer that the stopped leads started. Keep a writer that holds an
-   open pull request. Check with `gh pr list --state open`. Kill and remove each
-   other writer with `hc kill`, then `hc rm`.
-6. Check the status of `plan19-runner` before you touch it. Never kill or remove
-   `plan19-runner` while a live run is in progress.
-7. Start the lead with the start command in this plan. That command sets
+3. When a lead does not stop within its wait, interrupt the lead. If the lead
+   still runs, run `hc kill <terminal>`.
+4. For each lead that stopped, run `hc kill <terminal>`. Then run
+   `hc rm <terminal>`.
+5. Find each writer that the stopped leads started. Find the open pull
+   requests with `gh pr list --state open`. Keep each writer that has an open
+   pull request. For each other writer, run `hc kill <terminal>`. Then run
+   `hc rm <terminal>`.
+6. Check the status of `plan19-runner` before you do an action on
+   `plan19-runner`. Never kill or remove `plan19-runner` while a live run is in
+   progress.
+7. Start the lead with the start command in "Who Does What". That command sets
    `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`. The lead starts from a fresh
    context and reads this plan again.
-8. Run `hc get plan19-lead`. The argv holds `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`,
-   and the turn is 0 or 1. This is the done check.
+8. Run `hc get plan19-lead`. Done when: the argv contains
+   `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`, and the turn is 0 or 1.
 
-Next: Run item step 1 for #2543, the first item of the tier 1 queue. Tier 0 holds no open issue. Then run item steps 2 to 7 as the queue entry of #2543 says.
+Next: Run item step 1 for #2543, the first item of the tier 1 queue. Tier 0 has no open issue. Then run item steps 2 to 7 as the queue entry of #2543 says.
 
 ### Step 0: Hold and Relabel
 
@@ -1280,15 +1322,15 @@ workload-autoscaling also score 26 but are already decided in their domains'
 
 ## Done When
 
-The plan is done when the four checks hold.
+The plan is done when the four checks pass.
 
 1. For each tier `<k>` from 0 to 10, run `gh issue list --label tier:<k> --state open --limit 500 --json number`. For each printed ticket `<n>`, run `gh api repos/corekraft/kore/issues/<n>/dependencies/blocked_by --jq 'map(select(.state=="open").number)'`. The output names one open dependency. #1923 lists that dependency as a one-way door.
-2. Run `gh issue view 1923 --json body --jq .body`. The output lists that set
-   of one-way doors.
+2. Run `gh issue view 1923 --json body --jq .body`. The output lists the set
+   of one-way doors from check 1.
 3. Run `gh issue list --label live-proof --state open --limit 500 --json number`.
    Each printed item waits on #1404. Each other live run in this plan has a
    recorded outcome.
 4. Run `grep '^Next:' infra/plans/19-capability-tiers.md`. The line names one
    action left: the owner re-tiers the `paused` backlog.
 
-When a check fails, work the queues. Then run a recompute.
+When a check fails, run the items of the queues. Then run a recompute.
