@@ -66,6 +66,16 @@ hc run --bg --name plan19-lead --cwd "$PWD" env KORE_ROLE=product-lead KORE_AGEN
 - A tier ticket carries neither `paused` nor `horizon:then`.
 - Only the owner re-tiers a ticket.
 
+### Comments
+
+- Begin each comment that the lead posts with a sender line. Do the same for
+  each issue body that the lead creates.
+- The sender line is `sender: product-lead <session> (<command>)`.
+- `<session>` is the `KORE_AGENT` value of the lead, `plan19-lead`.
+- `<command>` is the `gh` command that writes the text, such as
+  `gh issue comment`.
+- Each comment text in this plan is the text below the sender line.
+
 ### Queue order
 
 - Tier 0 is the highest tier. Take the first free item of the highest tier that has a free
@@ -266,8 +276,8 @@ difference.
   gh run list --workflow full.yml --commit <sha> --json status,conclusion
   ```
 
-- Done when: the review reports no violation, and the run shows `completed` and
-  `success`.
+- Done when: `review run` prints no violation. The `gh run list` command prints
+  `completed` and `success`.
 - If not: send a finding or the failing job name to the writer with
   `session send`. When the writer terminal is closed, start a new writer.
 
@@ -313,14 +323,15 @@ brief for a flag activation (`researcher.md`, rule 6).
 **Route step 1: Get a brief.**
 
 - Start when: the item has no usable brief.
-- Do: start a researcher.
+- Do: run `date -u +%Y-%m-%dT%H:%M:%SZ`. Keep the output as `<start>`. Then
+  start a researcher.
 
   ```sh
   node skills/bin/harness.mjs session spawn --role researcher --name <word>-brief --idea <n> --brief 'Write one decision brief for #<n>. Post the brief with decision post brief.'
   ```
 
 - Done when:
-  `gh issue list --state open --label shape:decision --search '<n> in:body' --json number,title`
+  `gh issue list --state all --label shape:decision --search '<n> in:body created:>=<start>' --json number,title`
   prints the new brief.
 - If not: read `session wait <word>-brief`. Comment the cause on the item, and
   take the next item.
@@ -336,17 +347,32 @@ brief for a flag activation (`researcher.md`, rule 6).
   node skills/bin/harness.mjs session spawn --role challenger --name <word>-out --idea <brief> --brief 'Test brief #<brief> from outside the product. Post your verdict with decision post verdict --outside-product.'
   ```
 
-- Done when: the brief carries two verdict comments.
+- Done when: this command prints `2` or more.
+
+  ```sh
+  gh issue view <brief> --json comments --jq '[.comments[].body|select(startswith("sender: challenger "))]|length'
+  ```
+
 - If not: start the missing challenger once more. On a second failure, comment
   the cause on the brief.
 
 **Route step 3: Make a one-way door two-way.**
 
 - Start when: a verdict says one-way.
-- Do: ask the researcher how to make the question a two-way door. Then run
-  route step 2 again.
-- Done when: each new verdict says two-way, or the researcher reports that no
+- Do: start a second researcher. Then run route step 2 on the new brief.
+
+  ```sh
+  node skills/bin/harness.mjs session spawn --role researcher --name <word>-redo --idea <n> --brief 'Make brief #<brief> a two-way door. Post the new brief with decision post brief.'
+  ```
+
+- Done when: the command below prints `["two-way","two-way"]` for the new
+  brief. The step is done also when `session wait <word>-redo` reports that no
   two-way form exists.
+
+  ```sh
+  gh issue view <new> --json comments --jq '[.comments[].body|capture("\"door\":\"(?<d>[a-z-]+)\"").d]'
+  ```
+
 - If not: treat the brief as a one-way door and go to route step 5.
 
 **Route step 4: Record a two-way door.**
@@ -360,7 +386,12 @@ brief for a flag activation (`researcher.md`, rule 6).
   node skills/bin/harness.mjs session spawn --role advisor --name <word>-advisor --idea <brief> --brief 'Decide brief #<brief>. Record the decision with decision make.'
   ```
 
-- Done when: a comment on the brief holds `(decision make)`.
+- Done when: this command prints `1` or more.
+
+  ```sh
+  gh issue view <brief> --json comments --jq '[.comments[].body|select(startswith("sender: advisor ") and contains("(decision make)"))]|length'
+  ```
+
 - If not: when `decision make` refuses a reserved category, go to route step 5.
 
 **Route step 5: List a one-way door for the owner.**
@@ -369,7 +400,7 @@ brief for a flag activation (`researcher.md`, rule 6).
 - Do: run `node skills/bin/harness.mjs decision inbox`. After the owner
   replies, run `node skills/bin/harness.mjs decision answer`.
 - Done when: `gh issue view 1923 --json body --jq .body` lists the brief. After
-  the reply, the brief is `CLOSED`.
+  the reply, `gh issue view <brief> --json state --jq .state` prints `CLOSED`.
 - If not: read the error of the command. Comment the cause on the brief.
 
 ## Live Runs
@@ -383,11 +414,31 @@ that needs kore-vps waits on #1404, and the runner skips that run.
 - Start when: a flag or pull request needs a live run.
 - Do: for a flag, run `node skills/bin/harness.mjs proof rehearse <flag>` at
   the head commit. For a pull request with no flag, run no rehearsal.
-  Comment the head commit and the flag or pull request on the item. Add the
-  `live-proof` label.
-- Done when: `gh issue view <n> --json labels` shows `live-proof`.
-- If not: when the rehearsal fails, queue nothing. Send the failure to a
-  writer.
+  Then comment the run on the item, and add the `live-proof` label.
+
+  ```sh
+  gh issue comment <n> --body 'sender: product-lead <session> (gh issue comment)
+
+  Live run queued (plan 19).
+  Environment: <environment>
+  Context: <context>
+  Command: <command>
+  Head: <sha>
+  Flag or pull request: <flag or #pr>'
+  gh issue edit <n> --add-label live-proof
+  ```
+
+- `<environment>` is `local`. When the acceptance criteria name `kore-vps`,
+  `<environment>` is `vps`.
+- `<context>` is the `kubeContext` value in
+  `infra/environments/<environment>/environment.yaml`.
+- `<command>` is the live run command that the acceptance criteria name.
+- Done when:
+  `gh issue view <n> --json labels,comments --jq '{labels:[.labels[].name],last:.comments[-1].body}'`
+  shows `live-proof` and the five lines.
+- If not: when the rehearsal fails, queue nothing. Send the failure to a writer.
+  When the acceptance criteria name no command, queue nothing. Comment the gap
+  on the item.
 
 **Live step 2: Wait for the outcome.**
 
@@ -395,8 +446,9 @@ that needs kore-vps waits on #1404, and the runner skips that run.
 - Do: leave the run to the runner. The runner takes the oldest `live-proof`
   item of the highest tier. The runner records the outcome with
   `harness outcome record` and removes the label.
-- Done when: `gh issue view <n> --json labels` no longer shows `live-proof`,
-  and a comment names the outcome.
+- Done when:
+  `gh issue view <n> --json labels,comments --jq '{labels:[.labels[].name],last:.comments[-1].body}'`
+  shows no `live-proof`, and the comment names the outcome.
 - If not: when `hc ls` shows no live runner, comment once on #1923 and name the
   queued items. Take the next item.
 
@@ -411,11 +463,10 @@ that needs kore-vps waits on #1404, and the runner skips that run.
 
   ```sh
   node skills/bin/harness.mjs plan graph-check --all
-  gh issue list --label tier:<n> --state open --json number,title,labels,assignees
+  gh issue list --label tier:<n> --state open --limit 500 --json number,title,labels,assignees
   ```
 
-- Done when: you have the output of `graph-check` and one list for each tier
-  from 0 to 10.
+- Done when: each command exits `0`. You have one list for each tier from 0 to 10.
 - If not: run the failed command once more. On a second failure, stop the
   recompute.
 
@@ -505,7 +556,8 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
    - File one follow-up ticket for each in-repository build that #3078 and
      #3075 name. Each body holds `Refs #2544`.
    - The follow-ups are done when
-     `gh issue list --search '2544 in:body' --json number` prints them.
+     `gh issue list --state all --search '"Refs #2544" in:body created:>=2026-12-03T20:00:00Z' --json number`
+     prints them.
    - Then run item step 7.
 
 - Owner items, to the researcher and challenger:
@@ -713,7 +765,8 @@ A blocked item joins its queue at the recompute after its blocker closes.
    - The lead does #2215 itself, because #2215 changes no file. Start no
      writer.
    - Start only when the audit gate in the body is met.
-   - Done when both guardrails are in one batch in the #1923 inbox.
+   - Done when `gh issue view 1923 --json body --jq .body` lists both
+     guardrails in one batch.
 
 - Owner items, to the researcher and challenger:
   - #2217 (blocked by #2215): the owner approved on 2026-11-30. The approval
@@ -876,6 +929,9 @@ Change no tier label from the list below.
 Owner items are listed in #1923 through `harness decision inbox`; see the decision briefs prepared on 2026-12-03.
 On 2026-12-03 the inbox listed these one-way briefs: #3178, #3183, #3202, #3109, #3199, #3169, #3186, #2615, #3123, #3124, #3138, #3139, #3141, #3144, #3145, #3147.
 Read the current list with `gh issue view 1923 --json body --jq .body`.
+Each of #3123, #3124, #3138, #3139, #3141, #3144, #3145 and #3147 also carries
+an advisor decision. "Proof-order decisions" above covers those eight items.
+Start no route step for those eight items.
 
 #### Graph fixes for the lead
 
@@ -884,9 +940,11 @@ The recompute changed no issue.
 - Do one fix at a time while you wait for a writer, a judge or a full run.
   Done: each fix below passes its check before the next recompute.
 - If a command fails: comment the cause on the ticket and take the next fix.
-  Done: the comment is on the ticket.
+  Done:
+  `gh issue view <n> --json comments --jq '.comments[-1].body'` prints the
+  comment.
 - If a fix needs a choice that this list does not make: run route step 1 for
-  the choice. Done: the brief exists.
+  the choice. Done: the done check of route step 1 passes.
 
 Owner actions (ADR 0191). Run route step 1 to file the owner's part as a
 `shape:decision` brief. Then add a blocked-by edge from each dependent to the
@@ -934,19 +992,19 @@ ticket goes to a brief.
 Decisions.
 
 - Run route step 1 for #1566, which lacks brief fields. Done:
-  `gh issue list --label shape:decision --search '1566 in:body' --json number`
+  `gh issue list --state all --label shape:decision --search '1566 in:body created:>=2026-12-03T20:00:00Z' --json number`
   prints a brief.
 - Run route step 1 for #1594, which lacks brief fields. Done:
-  `gh issue list --label shape:decision --search '1594 in:body' --json number`
+  `gh issue list --state all --label shape:decision --search '1594 in:body created:>=2026-12-03T20:00:00Z' --json number`
   prints a brief.
 - Run route step 1 for #2522, which lacks brief fields. Done:
-  `gh issue list --label shape:decision --search '2522 in:body' --json number`
+  `gh issue list --state all --label shape:decision --search '2522 in:body created:>=2026-12-03T20:00:00Z' --json number`
   prints a brief.
 - Run route step 1 for #2620, which lacks brief fields. Done:
-  `gh issue list --label shape:decision --search '2620 in:body' --json number`
+  `gh issue list --state all --label shape:decision --search '2620 in:body created:>=2026-12-03T20:00:00Z' --json number`
   prints a brief.
 - Run route step 1 for #2622, which lacks brief fields. Done:
-  `gh issue list --label shape:decision --search '2622 in:body' --json number`
+  `gh issue list --state all --label shape:decision --search '2622 in:body created:>=2026-12-03T20:00:00Z' --json number`
   prints a brief.
 - Run item step 7 for #2543 after its work is merged. Done:
   `node skills/bin/harness.mjs plan graph-check --all | grep -c '^decision #2543:'`
@@ -957,7 +1015,8 @@ Decisions.
 - Run item step 7 for #2509 after its work is merged. Done:
   `node skills/bin/harness.mjs plan graph-check --all | grep -c '^decision #2509:'`
   prints `0`.
-- Leave `decision #1923`, because #1923 is the inbox. Done: #1923 stays open.
+- Leave `decision #1923`, because #1923 is the inbox. Done:
+  `gh issue view 1923 --json state --jq .state` prints `OPEN`.
 
 Blockers that a body or a comment states. Add each edge with the command in
 "When the next item cannot start".
@@ -982,21 +1041,23 @@ Blockers that a body or a comment states. Add each edge with the command in
   `gh api repos/corekraft/kore/issues/1153/dependencies/blocked_by --jq '[.[].number]'`
   lists 1155.
 - File a `shape:contract` ticket for the DDL credential path of #2725 and
-  #2726. Block #2726 on the contract. Done: the blocked-by list of #2726 prints
-  the contract.
+  #2726. Block #2726 on the contract. Done:
+  `gh api repos/corekraft/kore/issues/2726/dependencies/blocked_by --jq '[.[].number]'`
+  lists the contract.
 - Run route step 1 for decision D2 of #2534. Block #2535 on the brief. Done:
-  the blocked-by list of #2535 prints the brief.
+  `gh api repos/corekraft/kore/issues/2535/dependencies/blocked_by --jq '[.[].number]'`
+  lists the brief.
 
 Briefs to file.
 
 - Run route step 1 for two open questions in the 2026-12-03 comment on #2719.
   The questions are the flag of `backup-before-migration` and the backup
   identity. Done:
-  `gh issue list --label shape:decision --search '2719 in:body' --json number`
+  `gh issue list --state all --label shape:decision --search '2719 in:body created:>=2026-12-03T20:00:00Z' --json number`
   prints a brief.
 - Run route step 1 for the three kore-vps proofs of #1404: `in-cluster-ca`,
   `k3s-registry-trust` and `registry-tailnet-forward`. Done:
-  `gh issue list --label shape:decision --search '1404 in:body' --json number`
+  `gh issue list --state all --label shape:decision --search '1404 in:body created:>=2026-12-03T20:00:00Z' --json number`
   prints the brief.
 - Block a live ticket on the #1404 brief when its acceptance criteria name
   `kore-vps` for the run. Check these: #1500, #1504, #1516, #1534, #1542,
@@ -1006,13 +1067,13 @@ Briefs to file.
   lists each such ticket.
 - Run route step 1 for the backup bucket provider pick of #1610. Block each
   ticket that needs the bought bucket on the brief. Done:
-  `gh issue list --label shape:decision --search '1610 in:body' --json number`
+  `gh issue list --state all --label shape:decision --search '1610 in:body created:>=2026-12-03T20:00:00Z' --json number`
   prints the brief.
 
 Labels.
 
 - Add `paused` to #3123, #3124, #3138, #3139, #3141, #3144, #3145 and #3147.
-  Done: `gh issue list --label paused --label shape:decision --json number`
+  Done: `gh issue list --label paused --label shape:decision --limit 500 --json number`
   lists the eight.
 - Comment once on #1923: name the eight items and ask the owner for their tier.
   Done: `gh issue view 1923 --json comments --jq '.comments[-1].body'` prints
@@ -1025,11 +1086,16 @@ Labels.
 Cross-product and shared-file findings.
 
 - Run route step 1 for `cross-product #1586`: a data-protection contract in
-  place of the #1657 edge. Done: the brief exists.
+  place of the #1657 edge. Done:
+  `gh issue list --state all --label shape:decision --search '1586 in:body created:>=2026-12-03T20:00:00Z' --json number`
+  prints a brief.
 - Run route step 1 for `cross-product #2716`: the edges from #3200 and #3201.
-  Done: the brief exists.
-- Run route step 1 for `cross-product #3200`: the edge from #2715. Done: the
-  brief exists.
+  Done:
+  `gh issue list --state all --label shape:decision --search '2716 in:body created:>=2026-12-03T20:00:00Z' --json number`
+  prints a brief.
+- Run route step 1 for `cross-product #3200`: the edge from #2715. Done:
+  `gh issue list --state all --label shape:decision --search '3200 in:body created:>=2026-12-03T20:00:00Z' --json number`
+  prints a brief.
 - Block #2067 on #1665, which shares `infra/observability`, before the #1665
   writer starts. Done:
   `gh api repos/corekraft/kore/issues/2067/dependencies/blocked_by --jq '[.[].number]'`
@@ -1038,8 +1104,9 @@ Cross-product and shared-file findings.
   The other cross-product and shared-file findings wait for that moment.
   Done: each finding for `<n>` has a fix in this list or a brief. Read with:
   `node skills/bin/harness.mjs plan graph-check --all | grep '#<n>\b'`
-- No shared-file finding joins two items of the tier 0 to tier 4 queues. Take no
-  action on the queues. Done: no queue changes.
+
+No shared-file finding joins two items of the tier 0 to tier 4 queues. The
+queues need no fix for shared files.
 
 #### Follow-ups outside this plan
 
@@ -1154,14 +1221,16 @@ workload-autoscaling also score 26 but are already decided in their domains'
 
 The plan is done when the four checks hold.
 
-1. Run `gh issue list --label tier:<n> --state open --json number` for each n
+1. Run `gh issue list --label tier:<n> --state open --limit 500 --json number` for each n
    from 0 to 10. Each printed ticket has one open
    dependency: a one-way door that #1923 lists. Read the open dependency with
    `gh api repos/corekraft/kore/issues/<n>/dependencies/blocked_by --jq 'map(select(.state=="open").number)'`.
 2. Run `gh issue view 1923 --json body --jq .body`. The output lists that set
    of one-way doors.
-3. Each live run in this plan has a recorded outcome or waits on #1404.
-4. The Next line names one action left: the owner re-tiers the `paused`
-   backlog.
+3. Run `gh issue list --label live-proof --state open --limit 500 --json number`.
+   Each printed item waits on #1404. Each other live run in this plan has a
+   recorded outcome.
+4. Run `grep '^Next:' infra/plans/19-capability-tiers.md`. The line names one
+   action left: the owner re-tiers the `paused` backlog.
 
 When a check fails, work the queues. Then run a recompute.
