@@ -117,7 +117,8 @@ moved up to its dependent's tier, so no tier waits on a later one: #1554,
 #1500, #1506, #1537, #1538 and #1542 to tier 2; #1642 to tier 3.
 
 The tier 0 to tier 4 lists below were re-derived from GitHub on 2026-12-03.
-Start a writer only on an item in a numbered queue.
+Start a writer only for an item in a numbered queue or in the
+Proof-order decisions list.
 A `(wave n)` tag records the 2026-12-01 level of an item.
 A queue keeps the 2026-12-01 order of each item that stays.
 A queue lists each added item last, in issue number order.
@@ -141,13 +142,15 @@ The output `0` means tier 0 holds no work.
 ### Tier 1 queue
 
 1. #2543 (wave 0): decision: how platform alerts reach the one contact point (ADR 0182 and the Prometheus rule file)
-   Record option (a), answered on #3074, as the acceptance criteria of #2543 ask.
+   First, comment on #2543 that #3074 recorded option (a) on 2026-12-03.
+   The comment states that #2543 is build work.
+   Then record option (a) as the acceptance criteria of #2543 ask.
    File the follow-up `shape:impl` ticket that moves the Prometheus alert rules.
-   The #3074 answer replaces the parked comment on #2543.
    Done when `gh issue view 2543 --json state --jq .state` prints `CLOSED`.
 2. #2544 (wave 0): decision: raise a notify-only alert from an event that is not a metric series, on the one path
-   First, comment on #2544 which recorded answer the ADR names.
-   The recorded answers are #3078 (option F) and #3075 (option A).
+   First, comment on #2544 that #3078 (option F) and #3075 (option A) are recorded.
+   The comment names the answer that the ADR records.
+   The comment states that #2544 is build work.
    Then land the ADR that the acceptance criteria of #2544 ask for.
    Done when `gh issue view 2544 --json state --jq .state` prints `CLOSED`.
 
@@ -212,18 +215,18 @@ The output `0` means tier 0 holds no work.
 2. #1663 (wave 2): Verify a restore every week without a person, with a canary database and a drill-only identity
 3. #1665 (wave 2): Tell the owner when a backup fails or goes missing, notify-only
 4. #2718 (wave 2): Capability request: refuse a rollout that changes a database or OpenBao unless it is restorable, for #1655
-5. #2720 (wave 2): Data protection: an on-demand backup the migration hook can gate on
-6. #3190 (added 2026-12-03): Delivery loop: schedule the daily stage-ledger
+5. #3190 (added 2026-12-03): Delivery loop: schedule the daily stage-ledger
    copy on kore-agents
-7. #3200 (added 2026-12-03): Secrets: copy each database's backup-role password
+6. #3200 (added 2026-12-03): Secrets: copy each database's backup-role password
    into kore-backup
-8. #3201 (added 2026-12-03): Data protection: hand the backup job's inputs to
+7. #3201 (added 2026-12-03): Data protection: hand the backup job's inputs to
    platform-config
 
 - Owner items, to the researcher and challenger:
   - #2535: decision D2 on #2534 (where drill evidence is stored) has no brief.
     The researcher files the brief.
-  - #2715: the body says the item waits until the owner ranks Data services.
+  - #2715 (blocked by #3202): the body also says the item waits until the owner
+    ranks Data services.
 - Live runs, to the live runner:
   - #1500 (blocked by #1537)
   - #1542
@@ -252,6 +255,7 @@ The output `0` means tier 0 holds no work.
   - #2569 (blocked by #1595)
   - #2716 (blocked by #2715, #3200, #3201)
   - #2719 (body names #2506, the shadow hook; no native edge)
+  - #2720 (blocked by #1649)
   - #2726 (body names the Secrets ADR that #2725 writes; no native edge)
   - #3192 (blocked by #3183)
   - #3194 (blocked by #3199)
@@ -307,7 +311,8 @@ The output `0` means tier 0 holds no work.
 
 1. #2700 (wave 0): Host and node: kernel reboot playbook with its window (for #1539)
 2. #2701 (wave 0): Factory delivery loop: stop and restart the delivery tick and agent panes around a host reboot (for #1539)
-3. #2532 (added 2026-12-03): Resolve host-node owner actions #1500 and #1542
+3. #2532 (moved from Owner items): Resolve host-node owner actions #1500 and
+   #1542
 
 - Live runs, to the live runner:
   - #1238
@@ -396,13 +401,13 @@ their blocker closes.
 
 #### Graph check
 
-`.claude/hooks/harness.sh plan graph-check --all` ran in audit mode on 2026-12-03 at 18:29Z.
+`.claude/hooks/harness.sh plan graph-check --all` ran in audit mode on 2026-12-03 at 19:02Z.
 
 - Critical path: 14 tickets deep, #3178 → #2495 → #1571 → #1554 → #3170 → #3113
   → #2706 → #1636 → #1642 → #1648 → #1651 → #1653 → #1599 → #1603. Proof tail:
   1 link.
 - Cycles: none.
-- Findings: 294. The kinds are 213 shared-file, 61 cross-product, 9 decision, 8
+- Findings: 288. The kinds are 207 shared-file, 61 cross-product, 9 decision, 8
   owner-action and 3 activation.
 - Legacy: 32 open tickets with no shape.
 
@@ -431,8 +436,8 @@ Change no tier label from the list below.
   refuse approved pull requests.
 - #1953 (tier 7): `release-recovery-argocd-refusal` must stay off until #1953
   is resolved.
-- #2145 (tier 8): PR #2151 merged, and closing #2145 needs the reloader
-  integration case checked.
+- #2145 (tier 8): PR #2151 merged, so one check of the reloader integration case
+  can close #2145.
 
 #### Owner asks
 
@@ -490,10 +495,9 @@ Briefs to file.
 
 - File #1404's three kore-vps proofs as a `shape:decision` brief. The proofs
   are `in-cluster-ca`, `k3s-registry-trust` and `registry-tailnet-forward`.
-- Add a native blocked-by edge from each open kore-vps live ticket to the #1404
-  brief. Candidates name vps: #1500, #1504, #1516, #1534, #1542, #1544, #1545,
-  #1559, #1581, #1603, #1624, #1625, #1648, #1998, #2233 and #2536. Add an edge
-  only where the candidate body needs a run on kore-vps.
+- Block each open kore-vps live ticket on the #1404 brief. Candidates name vps: #1500, #1504, #1516, #1534, #1542, #1544, #1545,
+  #1559, #1581, #1603, #1624, #1625, #1648, #1998, #2233 and #2536. Block a
+  candidate only where the candidate body needs a run on kore-vps.
 - Check the edges with the command below. The output lists each blocked ticket.
   `gh api repos/corekraft/kore/issues/<brief>/dependencies/blocking --jq '[.[].number]'`
 - File the backup bucket provider pick of #1610 as a `shape:decision` brief.
@@ -516,7 +520,7 @@ Cross-product and shared-file findings.
   #1657.
 - `cross-product #2716`: route the edges from #3200 and #3201 through
   contracts, or remove them.
-- List the 213 shared-file findings with the command below.
+- List the 207 shared-file findings with the command below.
   `.claude/hooks/harness.sh plan graph-check --all | grep '^shared-file'`
 - No shared-file finding joins two items of the tier 0 to tier 4 numbered
   queues.
@@ -525,7 +529,7 @@ Cross-product and shared-file findings.
 
 ## Steps
 
-Next: Start one writer for #2543, the first free item of tier 1. Tier 0 holds no open issue. Tell the writer to record option (a), answered on #3074, as the acceptance criteria of #2543 ask. Run `gh api repos/corekraft/kore/issues/2543/dependencies/blocked_by --jq 'map(select(.state=="open"))|length'` before the writer starts. The output `0` means no open blocker. Run `gh issue view 2543 --json labels,assignees`. Start only when the output shows no assignee and no `ready-for-human`, `needs-info` or `live-proof` label. Run `gh pr list --state open --json body --jq '[.[]|select(.body|test("Refs #2543"))]|length'`. The output `0` means no open pull request for #2543.
+Next: Comment on #2543, the first free item of tier 1. Tier 0 holds no open issue. The comment states that #3074 recorded option (a) on 2026-12-03, so #2543 is build work. Run `gh issue view 2543 --json comments --jq '.comments[-1].body'`. The output is that comment. Then start one writer for #2543. Tell the writer to record option (a) as the acceptance criteria of #2543 ask. Run `gh api repos/corekraft/kore/issues/2543/dependencies/blocked_by --jq 'map(select(.state=="open"))|length'` before the writer starts. The output `0` means no open blocker. Run `gh issue view 2543 --json labels,assignees`. Start only when the output shows no assignee and no `ready-for-human`, `needs-info` or `live-proof` label. Run `gh pr list --state open --json body --jq '[.[]|select((.body // "")|test("Refs #2543\\b"))]|length'`. The output `0` means no open pull request for #2543.
 
 ### Step 0: Hold and Relabel
 
