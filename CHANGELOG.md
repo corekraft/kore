@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.47.0](https://github.com/corekraft/kore/compare/v0.46.0...v0.47.0) (2026-12-03)
+
+
+### Features
+
+* **backup:** add the backup contract's records, stubs and refusals ([#3196](https://github.com/corekraft/kore/issues/3196)) ([cb17acd](https://github.com/corekraft/kore/commit/cb17acd0720f6290f71cda0598b5ad115eabab81))
+* **backup:** copy the stage ledger encrypted and append-only behind database-backups ([#3191](https://github.com/corekraft/kore/issues/3191)) ([9384b83](https://github.com/corekraft/kore/commit/9384b83632091a0aa5f16e64ec0356b95d17e714))
+* **golden-path:** add the backup PreSync hook ahead of the migration ([#3204](https://github.com/corekraft/kore/issues/3204)) ([890b3dd](https://github.com/corekraft/kore/commit/890b3dd1f95e98a5be955a81a905e0f0a4eafa02))
+* **harness:** activate proof-provenance in local ([#3180](https://github.com/corekraft/kore/issues/3180)) ([fe00b82](https://github.com/corekraft/kore/commit/fe00b821914215b810dbba698f00f2b0c48b2baf))
+* **harness:** copy the stage ledger daily behind database-backups ([#3189](https://github.com/corekraft/kore/issues/3189)) ([929cce2](https://github.com/corekraft/kore/commit/929cce2af8bbaa5749dd6ec5ba72c7c8671044fd))
+* **host:** add the kernel reboot playbook behind an off flag ([#3218](https://github.com/corekraft/kore/issues/3218)) ([da0f2cc](https://github.com/corekraft/kore/commit/da0f2cc945f12655ff6629282e545e61c73cca66))
+* **platform-config:** add the backup job values behind the backup flags ([#3198](https://github.com/corekraft/kore/issues/3198)) ([59cb03f](https://github.com/corekraft/kore/commit/59cb03fb8a96cc73399e9ab136a4d29c64e5497d))
+* **platform:** count a cronjob's pods in the platform reserve ([#3188](https://github.com/corekraft/kore/issues/3188)) ([5befea2](https://github.com/corekraft/kore/commit/5befea214d908973f20754077d374a7961f4fdc6))
+* **platform:** gate a database or OpenBao rollout behind a restorable backup ([#3205](https://github.com/corekraft/kore/issues/3205)) ([7a41ff2](https://github.com/corekraft/kore/commit/7a41ff2b6e19c7e5ae7e65a2c68f8cac19ff6081))
+* **platform:** read each hostname's certificate and DNS facts ([#3208](https://github.com/corekraft/kore/issues/3208)) ([4301a13](https://github.com/corekraft/kore/commit/4301a139174920525b21a0dccc1316d8249c926d)), closes [#2708](https://github.com/corekraft/kore/issues/2708)
+
+
+### Bug fixes
+
+* **guard:** remove the role-read-only row now the heredoc refusal has its own id ([#3181](https://github.com/corekraft/kore/issues/3181)) ([9961093](https://github.com/corekraft/kore/commit/9961093b4f1e82426609c2e491e58de15cc9d423)), closes [#2916](https://github.com/corekraft/kore/issues/2916)
+
+
+### Documentation
+
+* **context-map:** carve gateway templates out of platform-config ([#3209](https://github.com/corekraft/kore/issues/3209)) ([c4789a1](https://github.com/corekraft/kore/commit/c4789a16838afa5960cab0a760637c011d9c4071))
+* **context-map:** carve hostname tests out of admission policy ([#3210](https://github.com/corekraft/kore/issues/3210)) ([c1ee108](https://github.com/corekraft/kore/commit/c1ee108cd0f445b06f998334ec16dc53f33fdd42)), closes [#2740](https://github.com/corekraft/kore/issues/2740)
+* **context-map:** carve readiness-gateway out of catalog engine ([#3211](https://github.com/corekraft/kore/issues/3211)) ([7f19072](https://github.com/corekraft/kore/commit/7f1907279c0117f4251edca71bf6d3e42457c175))
+
 ## [0.46.0](https://github.com/corekraft/kore/compare/v0.45.0...v0.46.0) (2026-12-03)
 
 
