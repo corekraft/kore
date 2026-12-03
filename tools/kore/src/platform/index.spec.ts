@@ -25,6 +25,7 @@ test("the platform barrel exposes exactly the runtime names its callers use", ()
   expect(Object.keys(barrel).sort()).toEqual(
     [
       "ChartPackagingError",
+      "RolloutBackupRefusedError",
       "activationLabel",
       "admissionGate",
       "admissionGateStatusName",
@@ -62,6 +63,9 @@ test("the platform barrel exposes exactly the runtime names its callers use", ()
       "readinessFailureSummary",
       "recoverRelease",
       "releaseMatchesFingerprint",
+      "guardRollout",
+      "openbaoSnapshotSubject",
+      "readReleaseFiles",
       "routeHostErrors",
       "uninstallGatedRelease",
       "upChartLockDrift",

@@ -36,8 +36,13 @@ The owner agreed the tiering on 2026-12-01.
 Start the lead from the repository root with this command.
 
 ```sh
-hc run --bg --name plan19-lead --cwd "$PWD" env KORE_ROLE=product-lead KORE_AGENT=plan19-lead KORE_MODEL=claude-sonnet-5-5 claude --agent product-lead --model claude-sonnet-5-5 --effort high 'Work plan 19 (infra/plans/19-capability-tiers.md) across all products.'
+hc run --bg --name plan19-lead --cwd "$PWD" env KORE_ROLE=product-lead KORE_AGENT=plan19-lead KORE_MODEL=claude-sonnet-5-5 CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000 claude --agent product-lead --model claude-sonnet-5-5 --effort high 'Work plan 19 (infra/plans/19-capability-tiers.md) across all products.'
 ```
+
+The start command sets the auto-compact window to 150000 tokens. The value
+is an absolute token count. It overrides `/autocompact`, `--autocompact` and
+`autoCompactWindow`. It supersedes `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=49` in
+`~/.claude/settings.json` on kore-agents.
 
 ### Overrides of the `product-lead` definition
 
@@ -55,11 +60,22 @@ hc run --bg --name plan19-lead --cwd "$PWD" env KORE_ROLE=product-lead KORE_AGEN
 
 ## The Rules
 
+### Context window
+
+- Each session that the lead starts through `harness session spawn` runs with
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`. This covers each writer, judge,
+  researcher, challenger and advisor.
+- `session spawn` does not pass this value yet. See "Follow-ups outside this
+  plan". Until it does, export `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000` in the
+  lead's own environment. Children inherit it only if hc passes env. This is
+  unverified.
+
 ### Plan and labels
 
-- Plan 19 is the lead's plan. Plan 20 is also active and runs beside plan 19.
+- Plan 19 is the lead's plan.
 - Pass `--plan 19` to each `plan` command.
-- Keep the plan 20 tickets, #2947 and #3076, out of the plan 19 queues.
+- Plan 20 is closed (owner, 2026-12-03). Its open tickets #2947 and #3076 are
+  not plan 19 work unless the owner tiers them.
 - Each tier ticket carries exactly one label from `tier:0` to `tier:10`.
 - Each other open ticket carries `paused`. The exception is #1923, the owner's
   decision inbox.
@@ -751,8 +767,6 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
   - #1539 (blocked by #1538, #2700, #2701)
   - #1582 (blocked by #1554, #1557, #1595)
   - #2944 (blocked by #1238, #1559, #2509)
-- Not agent work:
-  - #2947: assigned to the owner.
 - Specs and concepts, closed by the lead: #1511
 
 ### Backlog Tiers 5 to 10
@@ -1132,6 +1146,9 @@ queues need no fix for shared files.
 
 Each follow-up changes a file or a tool outside this plan.
 
+- session spawn passes CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000 to each session
+  that it starts. Today `tools/harness/src/session/exec.ts` sets only
+  CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, so it does not pass this value.
 - `.claude/agents/product-lead.md`, rule 1: allow a lead that works a
   cross-product plan.
 - `.claude/agents/product-lead.md`, rule 3: name `session spawn` in place of
