@@ -171,3 +171,26 @@ test("the backup mode is the default and runs the real-data backup", async () =>
   expect(explicit).toEqual(defaulted);
   expect(runBackup).toHaveBeenCalledTimes(2);
 });
+
+test("a backup that fails rejects the program with its cause, so no outcome is reported", async () => {
+  vi.mocked(runBackup).mockRejectedValue(
+    new Error(
+      "storing vps/golden-path/pg-main/app/x.sql.age.manifest.json in backups failed with HTTP 500",
+    ),
+  );
+  await expect(program()).rejects.toThrow(
+    "storing vps/golden-path/pg-main/app/x.sql.age.manifest.json in backups failed with HTTP 500",
+  );
+});
+
+test("a rerun whose object is already stored is refused by the program, and reports no outcome", async () => {
+  vi.mocked(runBackup).mockRejectedValue(
+    new Error(
+      "vps/golden-path/pg-main/app/x.sql.age already exists in backups; a backup never overwrites an object, so this run is refused",
+    ),
+  );
+  await expect(program()).rejects.toThrow(
+    "a backup never overwrites an object, so this run is refused",
+  );
+  expect(runBackup).toHaveBeenCalledTimes(1);
+});
