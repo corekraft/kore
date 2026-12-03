@@ -207,7 +207,7 @@ elif ! suites="$(bash -c "$discover_cmd")"; then
   exit 1
 fi
 destructive_suites=(test:live:signer test:live:lifecycle)
-excluded_suites=(test:live:footprint test:live:golden-path-load test:live:golden-path-rollout test:live:golden-path-k3s-restart test:live:delivery-stage test:live:alert-delivery test:live:golden-path-signin test:live:golden-path-token test:live:backstage-delivery test:live:external-dns)
+excluded_suites=(test:live:footprint test:live:golden-path-load test:live:golden-path-rollout test:live:golden-path-k3s-restart test:live:delivery-stage test:live:alert-delivery test:live:golden-path-signin test:live:golden-path-token test:live:backstage-delivery test:live:external-dns test:live:suborg-openbao)
 suites_all="$suites"
 for excluded in "${excluded_suites[@]}"; do
   if printf '%s\n' "$suites_all" | grep -qxF "$excluded"; then

@@ -982,4 +982,9 @@
       "home": "secrets",
       "why": "Who owns OpenBao's secret/ mount and Kubernetes auth method, refining ADR 0167 for the secrets domain.",
     },
+  "0212":
+    {
+      "home": "platform",
+      "why": "The kore-suborgs role and its templated policy are OpenTofu's, and the live proof of a suborg's OpenBao access is the platform's, refining ADR 0167.",
+    },
 }
