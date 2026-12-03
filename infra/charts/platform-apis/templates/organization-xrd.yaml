@@ -69,6 +69,11 @@ spec:
                         memory: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?(Mi|Gi|Ti)$" }
                     pods: { type: integer, minimum: 1 }
                     storage: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?(Gi|Ti)$" }
+{{- if index $features "suborg-tenancy" }}
+                sandbox:
+                  type: boolean
+                  default: false
+{{- end }}
 {{- if index $features "platform-hostname-ownership" }}
                 zone:
                   type: string

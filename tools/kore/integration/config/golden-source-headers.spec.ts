@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { withoutSourceHeaders } from "./golden-source-headers.js";
+import { withoutSourceHeaders } from "./golden-source-headers-support.js";
 
 const document = (source: string, replicas: number) =>
   `---\n# Source: ${source}\napiVersion: apps/v1\nkind: Deployment\nspec:\n  replicas: ${replicas}\n`;

@@ -73,6 +73,7 @@ export async function recoverRelease(
   runner: Runner,
   target: ReleaseTarget,
   beforeUninstall?: () => Promise<void>,
+  deliveryInstalled = false,
 ): Promise<Recovery> {
   const revisions = await history(repository, runner, target);
   if (!revisions?.length) {
@@ -102,6 +103,7 @@ export async function recoverRelease(
       return "none";
     }
     if (
+      deliveryInstalled &&
       featureEnabled(
         repository.environment,
         releaseRecoveryArgocdRefusalFlag,

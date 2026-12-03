@@ -44,6 +44,12 @@
         "requires": ["agentgateway-data-plane-metrics"]
       },
       {
+        "name": "agentgateway-pod-scrape-rules",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["agentgateway-data-plane-metrics"]
+      },
+      {
         "name": "prometheus-disk-alerts",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

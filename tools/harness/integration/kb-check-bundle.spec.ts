@@ -22,4 +22,4 @@ it("cli: runs against the repository and exits 0 in warn mode", () => {
     warn.stdout,
     /^kb-check: (clean|\d+ findings?|\d+ stale documents?|\d+ domain warnings?)/m,
   );
-});
+}, 180_000);

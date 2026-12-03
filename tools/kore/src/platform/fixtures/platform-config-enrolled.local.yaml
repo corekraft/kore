@@ -85,6 +85,10 @@ metadata:
 spec:
   infrastructure:
     labels: {istio.io/dataplane-mode: ambient}
+    annotations:
+      prometheus.io/scrape: "true"
+      prometheus.io/port: "15020"
+      ambient.istio.io/bypass-inbound-capture: "true"
     parametersRef: {group: agentgateway.dev, kind: AgentgatewayParameters, name: kore-gateway-service}
   gatewayClassName: agentgateway
   listeners:

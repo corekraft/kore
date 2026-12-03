@@ -32,9 +32,11 @@ const FIRST_WRITE = {
   reportSeq: 1,
   result: { outcome: "done", summary: "Opened PR #5.", at: AT },
 };
+const REPORT = "/work/writer/.kore/report/image-trust-writer.json";
+const NONE_ABOVE_0 = `stopped without a report\nchecked ${REPORT} for a report newer than seq 0: there is none`;
 const STOPPED = {
   ...RECORD,
-  result: { outcome: "blocked", summary: "stopped without a report", at: AT },
+  result: { outcome: "blocked", summary: NONE_ABOVE_0, at: AT },
 };
 
 let deps: FakeDeps;
@@ -62,9 +64,7 @@ beforeEach(async () => {
     parent: "t1",
   });
   onDisk = undefined;
-  vi.mocked(reportPath).mockReturnValue(
-    "/work/writer/.kore/report/image-trust-writer.json",
-  );
+  vi.mocked(reportPath).mockReturnValue(REPORT);
   vi.mocked(readReport).mockImplementation(async () => onDisk);
 });
 
@@ -110,7 +110,7 @@ describe("readSettledOnce looks once and never waits", () => {
       name: "image-trust-writer",
       model: "claude-sonnet-5-5",
       outcome: "blocked",
-      summary: "stopped without a report",
+      summary: NONE_ABOVE_0,
     });
     expect(registry.write).toHaveBeenCalledExactlyOnceWith(STOPPED);
   });
@@ -122,7 +122,7 @@ describe("readSettledOnce looks once and never waits", () => {
       name: "image-trust-writer",
       model: "claude-sonnet-5-5",
       outcome: "blocked",
-      summary: "stopped without a report",
+      summary: `stopped without a report\nchecked ${REPORT} for a report newer than seq 1: there is none`,
     });
     expect(registry.write).not.toHaveBeenCalled();
   });

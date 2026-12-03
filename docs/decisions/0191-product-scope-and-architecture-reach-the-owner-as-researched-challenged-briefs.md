@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: Refines ADR 0120: two-way doors, checked by a test their author does not run, merge or take their default on silence and gather outcomes; one-way doors, including product scope and architecture, reach the owner only as a brief a domain researcher wrote and a challenger on another model tested.
 date: 2026-11-28
-last-verified: 2026-11-30
+last-verified: 2026-12-03
 ---
 
 # ADR 0191: Product scope and architecture reach the owner as researched, challenged briefs
