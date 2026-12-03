@@ -6,6 +6,19 @@ measurement: Count activations by proof kind and live runs per activated flag in
 safety-pattern: feature-flagged
 date: 2026-11-24
 issue: https://github.com/corekraft/kore/issues/2022
+outcome: confirmed
 ---
 
 # Idea 0093: flag activate accepts a release gate clearance
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: owner-waiver
+- Flag: flag-activate-accepts-clearance
+- Environment: local
+- Evidence: https://github.com/corekraft/kore/pull/3080#issuecomment-7363925258
+- Recorded: 2026-12-03
+
+The owner waived the live run for flag-activate-accepts-clearance in local; no release gate records a clearance yet, so a live run has nothing to exercise

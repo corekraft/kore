@@ -125,7 +125,7 @@
       "decision-inbox-recheck": false,
       "decision-inbox-counter": false,
       "decision-free-text-readback": false,
-      "flag-activate-accepts-clearance": false,
+      "flag-activate-accepts-clearance": true,
       "decision-advisor": true
     },
   "imageInventory": "audit",
