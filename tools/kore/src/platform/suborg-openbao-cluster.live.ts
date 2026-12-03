@@ -13,12 +13,9 @@ import {
   newSuborg,
   openbaoAuditFile,
   podExecArgs,
-  policyNamesFrom,
   podInput,
-  proofLabel,
   proofSuborgs,
   readerServiceAccount,
-  suborgAuthRole,
   suborgNamespace,
   suborgSecretPath,
   suborgStore,
@@ -52,18 +49,23 @@ export interface Scope {
   token: string;
 }
 
+const kubeContextRemedy =
+  "Check that the environment's kube context answers (kubectl cluster-info)";
+
 export async function kubectl(
   { runner, base }: Scope,
   args: readonly string[],
   input?: string,
 ): Promise<string> {
-  const result = await runner.run("kubectl", [...base, ...args], {
-    capture: true,
-    ...(input === undefined ? {} : { input }),
-  });
+  const result = await settled(
+    runner.run("kubectl", [...base, ...args], {
+      capture: true,
+      ...(input === undefined ? {} : { input }),
+    }),
+  );
   if (result.code !== 0) {
     throw new Error(
-      `kubectl ${args.join(" ")} failed: ${result.stderr.trim() || result.stdout.trim()}`,
+      `kubectl ${args.join(" ")} failed: ${result.stderr.trim() || result.stdout.trim()}. ${kubeContextRemedy}, fix the cause above, then run the proof again`,
     );
   }
   return result.stdout;
@@ -97,7 +99,7 @@ export async function exists(
     return false;
   }
   throw new Error(
-    `kubectl get ${kind} ${name} failed: ${result.stderr.trim()}`,
+    `kubectl get ${kind} ${name} failed: ${result.stderr.trim()}. ${kubeContextRemedy}, then run the proof again`,
   );
 }
 
@@ -112,30 +114,6 @@ export function bao(
       input: podInput(scope.token, values),
     }),
   );
-}
-
-export async function configSnapshot(scope: Scope): Promise<string> {
-  const listed = await bao(scope, "bao policy list -format=json");
-  assert.equal(
-    listed.code,
-    0,
-    `bao policy list failed, so the configuration snapshot cannot be taken: ${listed.stderr.trim()}`,
-  );
-
-  const commands = [
-    "bao policy list -format=json",
-    ...policyNamesFrom(listed.stdout).map(
-      (name) => `bao policy read -format=json ${name}`,
-    ),
-    `bao read -format=json auth/kubernetes/role/${suborgAuthRole}`,
-    "bao auth list -format=json",
-  ];
-  const parts: string[] = [];
-  for (const command of commands) {
-    const result = await bao(scope, command);
-    parts.push(`${command}\n${result.code}\n${result.stdout}`);
-  }
-  return parts.join("\n");
 }
 
 async function readyStatus(
@@ -215,13 +193,24 @@ export async function seedValue(scope: Scope, suborg: string): Promise<string> {
   return value;
 }
 
-export async function auditTail(scope: Scope): Promise<string> {
-  const result = await bao(scope, `tail -n 5000 ${openbaoAuditFile}`);
-  assert.equal(
-    result.code,
-    0,
-    `could not read ${openbaoAuditFile}: ${result.stderr.trim()}. The audit device must be enabled (ADR 0167)`,
-  );
+export async function auditLineCount(scope: Scope): Promise<number> {
+  const counted = await bao(scope, `wc -l < ${openbaoAuditFile}`);
+  const count = counted.stdout.trim();
+  if (counted.code !== 0 || !/^\d+$/.test(count)) {
+    throw new Error(
+      `could not read the audit log's line count from ${openbaoAuditFile}: ${counted.stderr.trim() || count}. The audit device must be enabled (ADR 0167): check that openbao-0 writes that file, then run the proof again`,
+    );
+  }
+  return Number(count);
+}
+
+export async function auditSince(scope: Scope, after: number): Promise<string> {
+  const result = await bao(scope, `tail -n +${after + 1} ${openbaoAuditFile}`);
+  if (result.code !== 0) {
+    throw new Error(
+      `could not read ${openbaoAuditFile} after line ${after}: ${result.stderr.trim()}. The audit device must be enabled (ADR 0167): check that openbao-0 writes that file, then run the proof again`,
+    );
+  }
   return result.stdout;
 }
 
@@ -265,40 +254,4 @@ export async function readerAccounts(scope: Scope): Promise<string[]> {
     }
   }
   return found;
-}
-
-export async function cleanup(scope: Scope): Promise<string[]> {
-  const leftovers: string[] = [];
-  try {
-    await kubectl(scope, [
-      "delete",
-      "externalsecret,secret",
-      "-A",
-      "-l",
-      proofLabel,
-      "--ignore-not-found",
-    ]);
-  } catch (error) {
-    leftovers.push(
-      `the proof's objects were not deleted: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-  for (const suborg of [...proofSuborgs, newSuborg]) {
-    const removed = await bao(
-      scope,
-      `bao kv metadata delete -mount=${kvMount} ${suborgSecretPath(suborg)}`,
-    );
-    if (removed.code !== 0 && !/No value found/i.test(removed.stderr)) {
-      leftovers.push(
-        `the proof value at ${kvMount}/${suborgSecretPath(suborg)} was not removed`,
-      );
-    }
-  }
-  const revoked = await bao(scope, "bao token revoke -self");
-  if (revoked.code !== 0) {
-    leftovers.push(
-      "the operator token was not revoked: run `bao token revoke -self` with it now, then discard it",
-    );
-  }
-  return leftovers;
 }

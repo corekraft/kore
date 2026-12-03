@@ -6,11 +6,10 @@ import { loadRepository, type Repository } from "../config/index.js";
 import { ProcessRunner, liveEnvironment } from "../runtime/index.js";
 import {
   applyAndSettle,
-  auditTail,
+  auditLineCount,
+  auditSince,
   bao,
-  cleanup,
   composeNewSuborg,
-  configSnapshot,
   exists,
   readerAccounts,
   seedValue,
@@ -36,6 +35,8 @@ import {
   type OpenbaoFacts,
   type Verdict,
 } from "./suborg-openbao-proof.live.js";
+import { cleanup, configSnapshot } from "./suborg-openbao-state.live.js";
+import { kubernetesAuthFound } from "./suborg-openbao-snapshot.live.js";
 
 const live = {
   concurrency: false,
@@ -67,10 +68,13 @@ async function openbaoFacts(scope: Scope): Promise<OpenbaoFacts> {
   );
   const mounts = await bao(scope, "bao secrets list -format=json");
   const audits = await bao(scope, "bao audit list -format=json");
+  const methods = await bao(scope, "bao auth list -format=json");
   return {
     roleFound: role.code === 0,
     kvMountFound: mounts.code === 0 && mounts.stdout.includes(`"${kvMount}/"`),
     auditDeviceFound: audits.code === 0 && auditDeviceFound(audits.stdout),
+    kubernetesAuthFound:
+      methods.code === 0 && kubernetesAuthFound(methods.stdout),
   };
 }
 
@@ -106,6 +110,7 @@ async function preflight(
 }
 
 async function proveOwnRefusedAudited(scope: Scope): Promise<Results> {
+  const auditedFrom = await auditLineCount(scope);
   const own = await seedValue(scope, "proof-one");
   await seedValue(scope, "proof-two");
   const read = await applyAndSettle(
@@ -122,7 +127,7 @@ async function proveOwnRefusedAudited(scope: Scope): Promise<Results> {
     suborgSecretPath("proof-two"),
     "False",
   );
-  const audit = await auditTail(scope);
+  const audit = await auditSince(scope, auditedFrom);
   return {
     own: [{ name: "proof-one reads its own value", holds: read.value === own }],
     refused: [
@@ -229,6 +234,11 @@ test(
       );
     } finally {
       leftovers = await cleanup(scope);
+      if (leftovers.length > 0) {
+        console.error(
+          `the proof's cleanup left these behind, so check them by hand now:\n${leftovers.join("\n")}`,
+        );
+      }
     }
     const verdicts = verdictsOf(results);
     console.log(JSON.stringify({ claims: results, verdicts }, null, 2));

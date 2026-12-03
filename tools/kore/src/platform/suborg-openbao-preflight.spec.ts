@@ -73,12 +73,18 @@ describe("preflightGaps, token lookup first", () => {
     newSuborgRecord: true,
     readerAccounts: proofSuborgs.map((name) => suborgNamespace(name)),
     tokenLookup: { code: 0, stdout: `${reached}{}`, stderr: "" },
-    openbao: { roleFound: true, kvMountFound: true, auditDeviceFound: true },
+    openbao: {
+      roleFound: true,
+      kvMountFound: true,
+      auditDeviceFound: true,
+      kubernetesAuthFound: true,
+    },
   };
   const nothingInOpenbao = {
     roleFound: false,
     kvMountFound: false,
     auditDeviceFound: false,
+    kubernetesAuthFound: false,
   };
 
   it("names only the failed exec, not a missing role, mount or audit device, when the pod could not be reached", () => {
@@ -113,7 +119,7 @@ describe("preflightGaps, token lookup first", () => {
     const gaps = preflightGaps({ ...ready, openbao: undefined });
     expect(gaps).toHaveLength(1);
     expect(gaps[0]).toMatch(
-      /role, the KV mount and the audit device were not checked/,
+      /role, the Kubernetes auth method, the KV mount and the audit device were not checked/,
     );
   });
 

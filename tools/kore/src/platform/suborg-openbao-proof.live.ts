@@ -1,3 +1,5 @@
+import { kubernetesAuthPath } from "./suborg-openbao-snapshot.live.js";
+
 export const openbaoNamespace = "openbao";
 export const openbaoPod = "openbao-0";
 export const openbaoContainer = "openbao";
@@ -112,6 +114,8 @@ export interface OpenbaoFacts {
   kvMountFound: boolean;
 
   auditDeviceFound: boolean;
+
+  kubernetesAuthFound: boolean;
 }
 
 export interface PreflightFacts {
@@ -124,35 +128,6 @@ export interface PreflightFacts {
   tokenLookup: ExecResult;
 
   openbao: OpenbaoFacts | undefined;
-}
-
-const policyNamePattern = /^[A-Za-z0-9._-]+$/;
-
-export function policyNamesFrom(listJson: string): string[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(listJson);
-  } catch {
-    throw new Error(
-      "bao policy list did not print its JSON array of policy names, so the configuration snapshot cannot cover the policies",
-    );
-  }
-  if (
-    !Array.isArray(parsed) ||
-    !parsed.every((name): name is string => typeof name === "string")
-  ) {
-    throw new Error(
-      "bao policy list did not print its JSON array of policy names, so the configuration snapshot cannot cover the policies",
-    );
-  }
-  for (const name of parsed) {
-    if (!policyNamePattern.test(name)) {
-      throw new Error(
-        `the policy name ${JSON.stringify(name)} is not a policy name the snapshot can read safely; refuse the run until it is renamed`,
-      );
-    }
-  }
-  return parsed;
 }
 
 export function auditDeviceFound(listJson: string): boolean {
@@ -259,13 +234,18 @@ function openbaoGaps(
   }
   if (facts === undefined) {
     return [
-      "the kore-suborgs role, the KV mount and the audit device were not checked after the token lookup passed; the run fails closed rather than start on unknown prerequisites",
+      "the kore-suborgs role, the Kubernetes auth method, the KV mount and the audit device were not checked after the token lookup passed; the run fails closed rather than start on unknown prerequisites",
     ];
   }
   const gaps: string[] = [];
   if (!facts.roleFound) {
     gaps.push(
       `the ${suborgAuthRole} Kubernetes-auth role is missing from OpenBao: the pinned OpenTofu vault provider owns it (ADR 0212), and its config lands with #1595`,
+    );
+  }
+  if (!facts.kubernetesAuthFound) {
+    gaps.push(
+      `the Kubernetes auth method at ${kubernetesAuthPath} is missing from OpenBao: self-initialization does not enable it, and the pinned OpenTofu vault config owns it (ADR 0207), so its config lands with #1595`,
     );
   }
   if (!facts.auditDeviceFound) {

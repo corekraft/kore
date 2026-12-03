@@ -7,7 +7,6 @@ import {
   externalSecretManifest,
   newSuborg,
   newSuborgAbsentGaps,
-  policyNamesFrom,
   proofLabel,
   podExecArgs,
   podInput,
@@ -66,15 +65,20 @@ describe("podExecArgs and podInput", () => {
   });
 });
 
-describe("preflightGaps", () => {
-  const ready = {
-    tokenPresent: true,
-    newSuborgRecord: true,
-    readerAccounts: proofSuborgs.map((name) => suborgNamespace(name)),
-    tokenLookup: { code: 0, stdout: `${execMarker}\n{}`, stderr: "" },
-    openbao: { roleFound: true, kvMountFound: true, auditDeviceFound: true },
-  };
+const ready = {
+  tokenPresent: true,
+  newSuborgRecord: true,
+  readerAccounts: proofSuborgs.map((name) => suborgNamespace(name)),
+  tokenLookup: { code: 0, stdout: `${execMarker}\n{}`, stderr: "" },
+  openbao: {
+    roleFound: true,
+    kvMountFound: true,
+    auditDeviceFound: true,
+    kubernetesAuthFound: true,
+  },
+};
 
+describe("preflightGaps", () => {
   it("names no gap when every prerequisite is present", () => {
     expect(preflightGaps(ready)).toEqual([]);
   });
@@ -195,26 +199,6 @@ describe("newSuborgAbsentGaps", () => {
     });
     expect(gaps).toHaveLength(1);
     expect(gaps[0]).toContain(suborgStore(newSuborg));
-  });
-});
-
-describe("policyNamesFrom", () => {
-  it("reads the policy names from bao policy list's JSON array", () => {
-    expect(policyNamesFrom('["default","root","kore-suborgs"]')).toEqual([
-      "default",
-      "root",
-      "kore-suborgs",
-    ]);
-  });
-
-  it("refuses a name with a character the pod shell could read as a command", () => {
-    expect(() => policyNamesFrom('["bad;rm -rf"]')).toThrow(/policy name/);
-    expect(() => policyNamesFrom('["bad name"]')).toThrow(/policy name/);
-  });
-
-  it("fails on output that is not a JSON array of names, rather than snapshotting nothing", () => {
-    expect(() => policyNamesFrom("not json")).toThrow(/policy list/);
-    expect(() => policyNamesFrom('{"a":1}')).toThrow(/policy list/);
   });
 });
 
