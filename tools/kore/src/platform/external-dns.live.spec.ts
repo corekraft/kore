@@ -84,7 +84,6 @@ async function recordOutcome(
 ): Promise<void> {
   const evidence = `external-dns live proof on the copy at ${repository.root}: kubectl logs of ${namespace}/external-dns since ${startedAt}`;
   const checkout = resolve(process.cwd(), "../..");
-  const local = await loadRepository("local", checkout);
   const recorded = await runner.run(
     process.execPath,
     [
@@ -93,7 +92,7 @@ async function recordOutcome(
         idea,
         evidence,
         repository.environment.name,
-        flaggedPathFor(local.environment),
+        flaggedPathFor(repository.environment),
       ),
     ],
     { cwd: checkout, capture: true },
