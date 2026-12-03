@@ -6,10 +6,13 @@ import {
   proofProvenance,
   recordOutcome,
   type Concluded,
+  type ProvenancePorts,
 } from "../outcome/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
+import { senderFrom } from "../sender/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { openLedger } from "./ledger-commands.js";
+import { provenancePorts } from "./outcome-provenance.js";
 import { outcomeCommands } from "./outcome-commands.js";
 
 vi.mock("../idea/index.js", async (importOriginal) => ({
@@ -23,7 +26,14 @@ vi.mock("../outcome/index.js", async (importOriginal) => ({
   proofProvenance: vi.fn(),
   recordOutcome: vi.fn(),
 }));
+vi.mock("../sender/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sender/index.js")>()),
+  senderFrom: vi.fn(),
+}));
 vi.mock("./ledger-commands.js");
+vi.mock("./outcome-provenance.js");
+
+const PORTS = {} as ProvenancePorts;
 
 const ROOT = "/repo";
 const CONCLUDED: Concluded = {
@@ -95,6 +105,8 @@ beforeEach(() => {
     summary: "the flag ran live in the local environment",
     flag: { name: "automatic-revert", environment: "local" },
   } as unknown as ReturnType<typeof parseOutcome>);
+  vi.mocked(senderFrom).mockReturnValue({ command: "outcome record" });
+  vi.mocked(provenancePorts).mockReturnValue(PORTS);
   vi.mocked(proofProvenance).mockResolvedValue(undefined);
   vi.mocked(recordOutcome).mockResolvedValue(CONCLUDED);
 });
@@ -104,7 +116,7 @@ describe("outcome record rerun with proof-provenance on", () => {
     const { ctx } = context(RERUN_FLAGS);
     expect(await outcomeCommands.record?.run(ctx)).toBe(0);
     expect(proofProvenance).toHaveBeenCalledWith(
-      expect.anything(),
+      PORTS,
       expect.anything(),
       "flagged_export",
     );

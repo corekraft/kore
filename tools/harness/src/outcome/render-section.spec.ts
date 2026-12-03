@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderCharts } from "../flag/index.js";
 import { renderSection } from "./model.js";
 import { outcome } from "./outcome-support.js";
+
+vi.mock("../flag/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flag/index.js")>()),
+  renderCharts: vi.fn(),
+}));
 
 const CHART = {
   name: "kore-platform-config",
@@ -9,6 +15,10 @@ const CHART = {
 };
 const BUILD = "a".repeat(40);
 const WIRING = `proof-provenance on; features sha256:${"b".repeat(64)}`;
+
+beforeEach(() => {
+  vi.mocked(renderCharts).mockReturnValue("RENDERED");
+});
 
 describe("renderSection", () => {
   it("renders the outcome section exactly, with the date it was recorded", () => {
@@ -70,7 +80,7 @@ describe("renderSection provenance", () => {
         "- Flag: proof-provenance",
         "- Environment: local",
         "- Lock: release",
-        `- Charts: ${CHART.name}=${CHART.version}@${CHART.digest}`,
+        "- Charts: RENDERED",
         `- Build: ${BUILD}`,
         `- Wiring: ${WIRING}`,
         "- Path: flagged_export",
