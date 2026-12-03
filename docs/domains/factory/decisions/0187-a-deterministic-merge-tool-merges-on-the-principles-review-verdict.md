@@ -2,7 +2,7 @@
 status: accepted
 summary: Refines ADR 0109: merge is deployment; the merge tool merges a head the principles review permits once required checks are green and the head is unchanged, with no judge pane or owner prompt.
 date: 2026-11-23
-last-verified: 2026-11-23
+last-verified: 2026-12-03
 ---
 
 # ADR 0187: A deterministic merge tool merges on the principles review verdict

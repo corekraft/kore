@@ -982,4 +982,9 @@
       "home": "secrets",
       "why": "Who owns OpenBao's secret/ mount and Kubernetes auth method, refining ADR 0167 for the secrets domain.",
     },
+  "0211":
+    {
+      "home": "platform",
+      "why": "App delivery answers: a deterministic checklist judges app bump and revert pull requests, the platform turns on its own app flags under a controlled rollout, and app images are copied by a pinned crane copy.",
+    },
 }
