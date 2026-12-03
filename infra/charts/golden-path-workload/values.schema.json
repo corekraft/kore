@@ -119,6 +119,32 @@
         }
       }
     },
+    "features": {
+      "description": "The flags the chart gates on, by name. service-listener-sets renders each claimed foreign name's Certificate; off, every render is unchanged.",
+      "type": "object",
+      "additionalProperties": { "type": "boolean" }
+    },
+    "externalCertificates": {
+      "description": "The claimed foreign names on the external Gateway (ADR 0157, ADR 0159), each given one HTTP-01 Certificate in the release namespace. Passed by the delivery only while service-listener-sets is on; with no issuer or no name, nothing renders.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issuer": { "type": "string" },
+        "names": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "http01": {
+          "type": "object",
+          "required": ["labelKey", "labelValue"],
+          "additionalProperties": false,
+          "properties": {
+            "labelKey": { "type": "string", "minLength": 1 },
+            "labelValue": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
     "ingress": {
       "description": "Set by the ApplicationSet from the Service's default host (ADR 0042); without it no ingress resource renders.",
       "type": "object",
