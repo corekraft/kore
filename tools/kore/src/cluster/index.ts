@@ -12,6 +12,11 @@ export { assertExpectedCluster, ClusterUnavailableError } from "./cluster.js";
 export { purgeRetainedResources, retainedResources } from "./retained.js";
 export { exportRetainedData } from "./export.js";
 export { restoreRetainedData } from "./restore.js";
+export { restoreFromTarget } from "./restore-target.js";
+export type {
+  TargetRestoreOptions,
+  TargetRestoreResult,
+} from "./restore-target.js";
 export { hasVerifiedExport, newestVerifiedExport } from "./export-manifest.js";
 export { backupObject, backupStamp } from "./backup-layout.js";
 export { buildBackupManifest } from "./backup-manifest.js";

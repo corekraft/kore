@@ -45,6 +45,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "newestVerifiedExport",
     "pruneBackups",
     "purgeRetainedResources",
+    "restoreFromTarget",
     "restoreRetainedData",
     "retainedResources",
     "s3ObjectAdmin",

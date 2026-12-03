@@ -1,7 +1,9 @@
-import { join } from "node:path";
 import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
-import { credentialFromDocument } from "./backup-credentials.js";
+import {
+  controllerCredentials,
+  errorText,
+} from "./backup-controller-credentials.js";
 import { DAILY_RETENTION, prunableBackups } from "./backup-retention.js";
 import type { ObjectAdmin } from "./backup-s3-admin.js";
 import type { S3Credentials } from "./backup-s3.js";
@@ -20,45 +22,7 @@ export interface PruneReport {
   deleted: string[];
 }
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function controllerDocument(
-  root: string,
-  environment: string,
-  name: string,
-): string {
-  return join(
-    root,
-    "infra/environments",
-    environment,
-    "controller-secrets",
-    `${name}.enc.yaml`,
-  );
-}
-
-async function controllerCredentials(
-  runner: Runner,
-  root: string,
-  environment: string,
-  name: string,
-): Promise<S3Credentials> {
-  const path = controllerDocument(root, environment, name);
-  let text: string;
-  try {
-    text = (
-      await runner.run("sops", ["--decrypt", "--output-type", "json", path], {
-        capture: true,
-      })
-    ).stdout;
-  } catch (error) {
-    throw new Error(
-      `could not decrypt ${path}: ${errorText(error)}; check that SOPS_AGE_KEY_FILE holds this environment's age identity and that the document exists, then rerun kore backup prune`,
-    );
-  }
-  return credentialFromDocument(text, name, path).credentials;
-}
+const PRUNE = "kore backup prune";
 
 async function listBackups(
   admin: ObjectAdmin,
@@ -125,6 +89,7 @@ export async function pruneBackups(
     root,
     environment.name,
     `${secret}-read`,
+    PRUNE,
   );
   const listed = await listBackups(options.admin(read), environment.name);
   const selected = prunableBackups(listed);
@@ -143,6 +108,7 @@ export async function pruneBackups(
       root,
       environment.name,
       `${secret}-delete`,
+      PRUNE,
     ),
   );
   await removeAll(remover, selected, environment.name);

@@ -2,19 +2,23 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
-import { credentialFromDocument } from "./backup-credentials.js";
+import {
+  controllerCredentials,
+  errorText,
+} from "./backup-controller-credentials.js";
 import { pruneBackups, type PruneOptions } from "./backup-prune.js";
 import { prunableBackups } from "./backup-retention.js";
 import type { ObjectAdmin } from "./backup-s3-admin.js";
 import type { S3Credentials } from "./backup-s3.js";
 
 vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
+vi.mock("./backup-controller-credentials.js", () => ({
+  controllerCredentials: vi.fn(),
+  errorText: vi.fn(),
+}));
 vi.mock("./backup-retention.js", () => ({
   DAILY_RETENTION: 14,
   prunableBackups: vi.fn(),
-}));
-vi.mock("./backup-credentials.js", () => ({
-  credentialFromDocument: vi.fn(),
 }));
 vi.mock("./export-manifest.js", () => ({ MANIFEST_SUFFIX: ".manifest.json" }));
 
@@ -63,14 +67,17 @@ function world(
   } = {},
 ) {
   const log: string[] = [];
-  const run = vi.fn<Runner["run"]>(async (_command, args) => {
-    const path = args.at(-1) ?? "";
-    log.push(`sops:${path}`);
-    if (options.decryptFails === true) {
-      throw new Error("no identity matched");
-    }
-    return { stdout: `{"path":"${path}"}`, stderr: "", code: 0 };
-  });
+  vi.mocked(controllerCredentials).mockImplementation(
+    async (_runner, _root, _environment, secret) => {
+      log.push(`credential:${secret}`);
+      if (options.decryptFails === true) {
+        throw new Error(
+          "could not decrypt /repo/infra/environments/vps/controller-secrets/backup-write-read.enc.yaml: no identity matched",
+        );
+      }
+      return secret.endsWith("-read") ? READ : DELETE;
+    },
+  );
   const admin = vi.fn((credentials: S3Credentials): ObjectAdmin => ({
     list: async (prefix) => {
       log.push(`list:${credentials.accessKeyId}:${prefix}`);
@@ -94,33 +101,32 @@ function world(
     return true;
   });
   const deps: PruneOptions = {
-    runner: { run } as unknown as Runner,
+    runner: {} as unknown as Runner,
     admin,
     confirm,
     inCluster: false,
   };
-  return { deps, run, admin, confirm, log };
+  return { deps, admin, confirm, log };
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(prunableBackups).mockReturnValue([OLDER]);
-  vi.mocked(credentialFromDocument).mockImplementation((_text, name) => ({
-    namespace: undefined,
-    credentials: name.endsWith("-read") ? READ : DELETE,
-  }));
+  vi.mocked(errorText).mockImplementation((error) =>
+    error instanceof Error ? error.message : String(error),
+  );
 });
 
 test("prune refuses while database-backups is off, with the flag's only way on, and reads no credential and touches no target", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
-  const { deps, run, admin } = world();
+  const { deps, admin } = world();
   await expect(pruneBackups(repository(), deps)).rejects.toThrow(
     new Error(
       "database-backups is off in vps; backup prune runs only where that flag is on, so nothing was read or deleted; the flag turns on only through harness flag activate, after its live-run outcome is recorded (ADR 0155)",
     ),
   );
-  expect(run).not.toHaveBeenCalled();
+  expect(controllerCredentials).not.toHaveBeenCalled();
   expect(admin).not.toHaveBeenCalled();
 });
 
@@ -129,17 +135,17 @@ test("prune refuses an environment with no backup.target, naming the overlay fix
     root: "/repo",
     environment: { name: "vps", provider: "managed", kubeContext: "kore-vps" },
   } as unknown as Repository;
-  const { deps, run } = world();
+  const { deps } = world();
   await expect(pruneBackups(undeclared, deps)).rejects.toThrow(
     new Error(
       "no backup.target is declared for vps, so there is nothing to prune; declare backup.target in the vps overlay (ADR 0155)",
     ),
   );
-  expect(run).not.toHaveBeenCalled();
+  expect(controllerCredentials).not.toHaveBeenCalled();
 });
 
 test("prune refuses inside a job or a pod, before any credential is read", async () => {
-  const { deps, run } = world();
+  const { deps } = world();
   await expect(
     pruneBackups(repository(), { ...deps, inCluster: true }),
   ).rejects.toThrow(
@@ -147,11 +153,11 @@ test("prune refuses inside a job or a pod, before any credential is read", async
       "backup prune never runs from a job or a pod; run it from the controller's terminal, where the delete credential is held (ADR 0155)",
     ),
   );
-  expect(run).not.toHaveBeenCalled();
+  expect(controllerCredentials).not.toHaveBeenCalled();
 });
 
 test("prune refuses when there is no terminal to ask consent on, before any credential is read", async () => {
-  const { deps, run } = world();
+  const { deps } = world();
   await expect(
     pruneBackups(repository(), { ...deps, confirm: undefined }),
   ).rejects.toThrow(
@@ -159,15 +165,15 @@ test("prune refuses when there is no terminal to ask consent on, before any cred
       "backup prune needs a terminal to ask for consent; run it in a terminal, nothing was deleted",
     ),
   );
-  expect(run).not.toHaveBeenCalled();
+  expect(controllerCredentials).not.toHaveBeenCalled();
 });
 
 test("the listing uses the controller's read credential and the deletes its delete credential, each from a controller document, never the box's write document", async () => {
-  const { deps, run, log } = world();
+  const { deps, log } = world();
   await pruneBackups(repository(), deps);
-  expect(run.mock.calls.map(([, args]) => args.at(-1))).toEqual([
-    "/repo/infra/environments/vps/controller-secrets/backup-write-read.enc.yaml",
-    "/repo/infra/environments/vps/controller-secrets/backup-write-delete.enc.yaml",
+  expect(log.filter((entry) => entry.startsWith("credential:"))).toEqual([
+    "credential:backup-write-read",
+    "credential:backup-write-delete",
   ]);
   expect(log.filter((entry) => entry.startsWith("list:"))).toEqual([
     "list:AK-READ:vps/",
@@ -186,10 +192,10 @@ test("only the backups retention selects are removed, each manifest before its o
     "Delete 1 backup object(s) from backups at https://s3.example.com, keeping the newest 14 per database? Type y to delete: ",
   );
   expect(log).toEqual([
-    "sops:/repo/infra/environments/vps/controller-secrets/backup-write-read.enc.yaml",
+    "credential:backup-write-read",
     "list:AK-READ:vps/",
     "confirm",
-    "sops:/repo/infra/environments/vps/controller-secrets/backup-write-delete.enc.yaml",
+    "credential:backup-write-delete",
     `remove:AK-DELETE:${OLDER}.manifest.json`,
     `remove:AK-DELETE:${OLDER}`,
   ]);
@@ -223,18 +229,16 @@ test("when retention selects nothing, no consent is asked and nothing is removed
   expect(admin).toHaveBeenCalledTimes(1);
 });
 
-test("a controller document that cannot be decrypted stops the run before the target is touched", async () => {
+test("a controller credential that cannot be read stops the run before the target is touched", async () => {
   const { deps, admin } = world({ decryptFails: true });
   await expect(pruneBackups(repository(), deps)).rejects.toThrow(
-    new Error(
-      "could not decrypt /repo/infra/environments/vps/controller-secrets/backup-write-read.enc.yaml: no identity matched; check that SOPS_AGE_KEY_FILE holds this environment's age identity and that the document exists, then rerun kore backup prune",
-    ),
+    "could not decrypt /repo/infra/environments/vps/controller-secrets/backup-write-read.enc.yaml: no identity matched",
   );
   expect(admin).not.toHaveBeenCalled();
 });
 
 test("a listing that fails stops the run before consent, names the fix and the rerun, and reads no delete credential", async () => {
-  const { deps, confirm, run, log } = world({
+  const { deps, confirm, log } = world({
     listFailure:
       "listing vps/ from backups failed with HTTP 403: AccessDenied; check that the read credential may list backups/vps/ and the endpoint is right",
   });
@@ -245,7 +249,9 @@ test("a listing that fails stops the run before consent, names the fix and the r
     "listing vps/ from backups failed with HTTP 403: AccessDenied; check that the read credential may list backups/vps/ and the endpoint is right; then rerun kore backup prune --environment vps",
   );
   expect(confirm).not.toHaveBeenCalled();
-  expect(run).toHaveBeenCalledTimes(1);
+  expect(log.filter((entry) => entry.startsWith("credential:"))).toEqual([
+    "credential:backup-write-read",
+  ]);
   expect(log.some((entry) => entry.startsWith("remove:"))).toBe(false);
 });
 

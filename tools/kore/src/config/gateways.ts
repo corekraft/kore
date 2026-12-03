@@ -55,6 +55,12 @@ export function externalGateway(
   return environment.gateways?.external;
 }
 
+export function serviceListenerSetsOn(
+  environment: Pick<Environment, "features">,
+): boolean {
+  return featureEnabled(environment, serviceListenerSetsFlag);
+}
+
 export function internalDomain(environment: Environment): string {
   return environment.platform.internalDomain ?? environment.platform.domain;
 }
