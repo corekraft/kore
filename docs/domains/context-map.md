@@ -312,7 +312,9 @@ and service workloads from git.
   `platform-config-delivery/**` under `infra/charts/`, `images/backstage/**`,
   and the `backstage-*` and `portal-secrets*` modules in
   `tools/kore/src/platform/`. The `golden-path-delivery` chart, which delivers
-  services through Argo CD, stays with App release pipeline.
+  services through Argo CD, stays with App release pipeline. The gateway
+  templates, `platform-config/templates/gateway*.yaml`, are carved out of
+  `platform-config/**` and stay with Name serving (#2739).
 - Items: #2037 (the Backstage proxy after a Keycloak upgrade) is open,
   `ready-for-agent` and not paused; #1358 is paused. #2037 is the one item that
   could give portal a lane: portal starts one when the owner ranks portal or
