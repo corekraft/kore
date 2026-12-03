@@ -102,7 +102,8 @@ provider install or the console steps.
 Two drills, each recorded as a live-run outcome, gate turning the `database-backups` flag on:
 
 - **Restore drill** (planned). From the controller, restore a real backup from
-  the target into a scratch database beside the live one. Check row counts
+  the target into a new scratch database beside the live one (`--into` never
+  replaces an existing database). Check row counts
   against the manifest and measure the time. It repeats quarterly, and once more
   before the first service with data goes public.
 - **Rebuild drill** (planned). Run steps 3, 4, 6, 8 and 10 to 15 against a

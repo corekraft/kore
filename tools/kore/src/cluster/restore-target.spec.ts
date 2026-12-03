@@ -42,7 +42,12 @@ const MANIFEST = {
   },
 } as unknown as BackupManifest;
 const CHECKED = {
-  object: { object: OBJECT },
+  object: {
+    object: OBJECT,
+    namespace: "golden-path",
+    cluster: "pg-main",
+    database: "app",
+  },
   identity: IDENTITY,
   target: {},
 } as unknown as CheckedRestore;
@@ -191,6 +196,70 @@ test("a scratch database that does not exist yet is created beside the live one,
     plaintext: PLAIN,
   });
   expect(outcome.database).toBe("app_drill");
+});
+
+test("a new scratch name is checked for existence before the backup is pulled, then created beside the live database", async () => {
+  arrange(0, false);
+  const { runner: fake } = runner();
+  await restoreFromTarget(REPOSITORY, fake, options({ into: "app_drill" }));
+  const probe = vi.mocked(databaseState).mock.invocationCallOrder[0]!;
+  expect(probe).toBeLessThan(
+    vi.mocked(pullBackup).mock.invocationCallOrder[0]!,
+  );
+  expect(vi.mocked(databaseState).mock.calls[0]).toEqual([
+    REPOSITORY,
+    fake,
+    CELL,
+    "app_drill",
+  ]);
+  expect(loadDump).toHaveBeenCalledWith(REPOSITORY, fake, CELL, "app_drill", {
+    create: true,
+    replace: false,
+    plaintext: PLAIN,
+  });
+});
+
+const OPT_INS: [string, { overwriteData?: boolean; yes?: boolean }][] = [
+  ["no opt-in", {}],
+  ["--overwrite-data", { overwriteData: true }],
+  ["--overwrite-data --yes", { overwriteData: true, yes: true }],
+];
+
+test.each(
+  ["postgres", "analytics"].flatMap((into) =>
+    OPT_INS.map(([label, opts]) => [into, label, opts] as const),
+  ),
+)(
+  "--into %s, a database that already exists, is refused under %s: nothing is pulled, decrypted, dropped, created or loaded",
+  async (into, _label, opts) => {
+    arrange(3, true);
+    const { run, runner: fake } = runner();
+    await expect(
+      restoreFromTarget(REPOSITORY, fake, options({ into, ...opts })),
+    ).rejects.toThrow(
+      `--into "${into}" names a database that already exists in pg-main`,
+    );
+    expect(databaseState).toHaveBeenCalledWith(REPOSITORY, fake, CELL, into);
+    expect(pullBackup).not.toHaveBeenCalled();
+    expect(decryptBackup).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+    expect(loadDump).not.toHaveBeenCalled();
+  },
+);
+
+test("a scratch name that appears between the check and the load is refused before anything is decrypted or loaded", async () => {
+  arrange(0, false);
+  vi.mocked(databaseState)
+    .mockResolvedValueOnce({ exists: false, tables: 0 })
+    .mockResolvedValueOnce({ exists: true, tables: 0 });
+  const { runner: fake } = runner();
+  await expect(
+    restoreFromTarget(REPOSITORY, fake, options({ into: "app_drill" })),
+  ).rejects.toThrow(
+    '--into "app_drill" names a database that already exists in pg-main',
+  );
+  expect(decryptBackup).not.toHaveBeenCalled();
+  expect(loadDump).not.toHaveBeenCalled();
 });
 
 test("a live database that is missing is never created: without --into the restore refuses, naming the fix, before anything is decrypted", async () => {

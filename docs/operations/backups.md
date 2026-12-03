@@ -103,9 +103,12 @@ overlay, so nothing here runs until a live proof turns a flag on.
 - **Restore.** Only from the controller, with `kore data restore --environment vps --from <object>`.
   It pulls the object with the controller's read credential and decrypts it locally.
   It refuses a non-empty database without `--overwrite-data --yes`, and it refuses
-  a major-version mismatch before it decrypts. `--into <database>` loads into a scratch
-  database beside the live one, and it is the only path that creates a database: a live
-  database that is missing is refused, since CloudNativePG creates it at bootstrap.
+  a major-version mismatch before it decrypts. `--into <database>` loads into a new
+  scratch database created beside the live one, and it is the only path that creates a
+  database: a live database that is missing is refused, since CloudNativePG creates it at
+  bootstrap. `--into` is create-only: a name that already exists (`postgres` or any other
+  database) is refused before anything is pulled or decrypted, with or without
+  `--overwrite-data --yes`, so no scratch restore ever replaces a database.
   It runs only while `database-backups` is on.
 - **Status.** The `backups` row for vps (**planned**) is audit-only: it warns but
   does not close admission or change the exit status.

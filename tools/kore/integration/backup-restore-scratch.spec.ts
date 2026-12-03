@@ -37,6 +37,61 @@ test("a restore into a scratch database creates it beside the live one and never
       .some((call) => call.args[call.args.indexOf("--dbname") + 1] === "app"),
   ).toBe(false);
   expect(JSON.parse(harness.output.join("")).database).toBe("app_drill");
+  const probe = harness.calls.findIndex(
+    (call) => sqlOf(call.args)?.includes("FROM pg_database") === true,
+  );
+  const fetched = harness.calls.findIndex((call) => call.command === "GET");
+  expect(probe).toBeGreaterThanOrEqual(0);
+  expect(probe).toBeLessThan(fetched);
+});
+
+const EXISTING_OPT_INS: [string, Record<string, boolean>][] = [
+  ["no opt-in", {}],
+  ["--overwrite-data --yes", { "overwrite-data": true, yes: true }],
+];
+
+test.each(
+  ["postgres", "analytics"].flatMap((into) =>
+    EXISTING_OPT_INS.map(([label, opts]) => [into, label, opts] as const),
+  ),
+)(
+  "--into %s, a database that already exists, is refused under %s: nothing is pulled, decrypted, dropped, created or loaded",
+  async (into, _label, opts) => {
+    harness.world.databaseExists = true;
+    const fetch = harness.stubTarget(storedBackup());
+    await expect(
+      harness.restore({ from: OBJECT, identity: IDENTITY, into, ...opts }),
+    ).rejects.toThrow(
+      `--into "${into}" names a database that already exists in pg-main`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    expect(harness.callsTo("age")).toEqual([]);
+    expect(harness.load()).toBeUndefined();
+    expect(
+      harness.calls.some(
+        (call) =>
+          sqlOf(call.args)?.startsWith("CREATE DATABASE") === true ||
+          call.input?.includes("DROP SCHEMA") === true,
+      ),
+    ).toBe(false);
+  },
+);
+
+test("--into an existing database with --overwrite-data alone is refused for the missing --yes, before any request is sent", async () => {
+  harness.world.databaseExists = true;
+  const fetch = harness.stubTarget(storedBackup());
+  await expect(
+    harness.restore({
+      from: OBJECT,
+      identity: IDENTITY,
+      into: "analytics",
+      "overwrite-data": true,
+    }),
+  ).rejects.toThrow(
+    "--overwrite-data replaces the existing database and requires --yes",
+  );
+  expect(fetch).not.toHaveBeenCalled();
+  expect(harness.calls).toEqual([]);
 });
 
 test("a scratch name that is not a plain database name is refused before any request", async () => {

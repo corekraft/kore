@@ -4,6 +4,7 @@ import { assertExpectedCluster } from "./cluster.js";
 import { decryptBackup } from "./backup-restore.js";
 import {
   checkTargetRestore,
+  type ParsedObject,
   type TargetRestoreOptions,
 } from "./restore-target-checks.js";
 import { pullBackup } from "./restore-target-pull.js";
@@ -37,12 +38,45 @@ async function decryptWithAge(
   return result.stdout;
 }
 
+function scratchTaken(scratch: string, cluster: string): Error {
+  return new Error(
+    `--into "${scratch}" names a database that already exists in ${cluster}: --into creates a new scratch database beside the live one and never loads into an existing one, with or without --overwrite-data --yes; pass a new scratch name that no database in ${cluster} has yet; nothing was decrypted, dropped or loaded`,
+  );
+}
+
+async function refuseTakenScratch(
+  repository: Repository,
+  runner: Runner,
+  object: ParsedObject,
+  scratch: string,
+): Promise<void> {
+  await assertExpectedCluster(repository, runner);
+  const primary = await targetPrimary(
+    repository,
+    runner,
+    object.namespace,
+    object.cluster,
+  );
+  const state = await databaseState(
+    repository,
+    runner,
+    { namespace: object.namespace, primary, cluster: object.cluster },
+    scratch,
+  );
+  if (state.exists) {
+    throw scratchTaken(scratch, object.cluster);
+  }
+}
+
 export async function restoreFromTarget(
   repository: Repository,
   runner: Runner,
   options: TargetRestoreOptions,
 ): Promise<TargetRestoreResult> {
   const checked = checkTargetRestore(repository, options);
+  if (options.into !== undefined) {
+    await refuseTakenScratch(repository, runner, checked.object, options.into);
+  }
   const { manifest, ciphertext } = await pullBackup(
     repository,
     runner,
@@ -54,6 +88,9 @@ export async function restoreFromTarget(
   const cell = { namespace, primary, cluster };
   const database = options.into ?? manifest.contents.database;
   const state = await databaseState(repository, runner, cell, database);
+  if (options.into !== undefined && state.exists) {
+    throw scratchTaken(options.into, cluster);
+  }
   if (!state.exists && options.into === undefined) {
     throw new Error(
       `database ${database} does not exist in ${cluster}; CloudNativePG creates it when the cluster bootstraps, so let the cluster finish bootstrapping, or pass --into <scratch name> to restore into a new scratch database beside it; nothing was decrypted or created`,
@@ -72,7 +109,7 @@ export async function restoreFromTarget(
     (armored) => decryptWithAge(runner, checked.identity, armored),
   );
   await loadDump(repository, runner, cell, database, {
-    create: options.into !== undefined && !state.exists,
+    create: options.into !== undefined,
     replace: state.tables > 0,
     plaintext,
   });
