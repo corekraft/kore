@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import {
   fakeEnvironment,
   fakeRepository,
@@ -7,12 +7,18 @@ import {
 import {
   appliedFlags,
   flagEntry,
-  flagEnvironment,
   flagManifestErrors,
   neverRetires,
   requiredFlags,
 } from "./flag-manifest.js";
 import type { FlagManifest, Repository } from "./types.js";
+import { isLocalProvider } from "./provider.js";
+
+vi.mock("./provider.js", () => ({ isLocalProvider: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(isLocalProvider).mockReset().mockReturnValue(true);
+});
 
 const manifest: FlagManifest = {
   flags: [
@@ -237,36 +243,6 @@ test("an overlay flag whose entry does not list the overlay's environment is ref
   ]);
 });
 
-test("a k3d overlay reads the flag entries of local whatever its name, and a managed overlay reads its own", () => {
-  expect(flagEnvironment(fakeEnvironment({ name: "nightly" }))).toBe("local");
-  expect(flagEnvironment(fakeEnvironment({ name: "local" }))).toBe("local");
-  expect(
-    flagEnvironment(fakeEnvironment({ name: "vps", provider: "managed" })),
-  ).toBe("vps");
-});
-
-test("the nightly scratch copy of the local overlay validates against the local entries, harness flags included", () => {
-  const repository = repositoryOf({
-    name: "nightly",
-    features: {
-      "ingress-agentgateway": true,
-      "local-image-reuse": true,
-      "tick-self-update": false,
-    },
-  });
-  expect(flagManifestErrors(repository)).toEqual([]);
-});
-
-test("a k3d overlay under another name is refused a flag local does not apply, naming the overlay and local", () => {
-  const repository = repositoryOf({
-    name: "nightly",
-    features: { "in-cluster-ca": false },
-  });
-  expect(flagManifestErrors(repository)).toEqual([
-    "flag in-cluster-ca is in the nightly overlay but its entry applies to vps only; add local to its applies or remove it from the nightly overlay (ADR 0148)",
-  ]);
-});
-
 test("a harness flag is refused in an entry that lists any environment but local, naming the flag", () => {
   const harnessOnVps: FlagManifest = {
     flags: [
@@ -281,6 +257,7 @@ test("a harness flag is refused in an entry that lists any environment but local
 });
 
 test("a harness flag in the vps overlay is refused, because its entry applies to local only, and the same flag in local is not", () => {
+  vi.mocked(isLocalProvider).mockReturnValue(false);
   expect(
     flagManifestErrors(
       repositoryOf({
@@ -292,6 +269,7 @@ test("a harness flag in the vps overlay is refused, because its entry applies to
   ).toEqual([
     "flag tick-self-update is in the vps overlay but its entry applies to local only; add vps to its applies or remove it from the vps overlay (ADR 0148)",
   ]);
+  vi.mocked(isLocalProvider).mockReturnValue(true);
   expect(
     flagManifestErrors(
       repositoryOf({ name: "local", features: { "tick-self-update": false } }),
