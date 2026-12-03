@@ -15,6 +15,8 @@ Refines: [ADR 0009](0009-encrypted-secrets-through-external-secrets.md), [ADR 00
 
 > Refined by [ADR 0207](0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md) (accepted): the pinned OpenTofu `vault` config owns the `secret/` mount, the Kubernetes auth method and its backend config, beside the `kore-suborgs` role and templated policy. That reverses "self-initialization is the only owner of OpenBao configuration" for those five objects, and answers "Open for the owner" for them.
 
+> Refined-by [ADR 0212](../../../decisions/0212-the-kore-suborgs-role-and-its-templated-policy-are-opentofu-s-as-the-fallback-of-0167.md) (proposed): the `kore-suborgs` Kubernetes-auth role and its templated policy are owned by the pinned OpenTofu `vault` provider, this ADR's fallback, not by self-initialization, which keeps only the audit device; the live proof of the templated design is #1594, run after #1595.
+
 ## Status
 
 Accepted on 2026-11-30 by the owner on [issue #2588](https://github.com/corekraft/kore/issues/2588), as written, except the section "Open for the owner", which #2588 does not decide: the owner settles it through [#1594](https://github.com/corekraft/kore/issues/1594). Proposed 2026-11-20.
