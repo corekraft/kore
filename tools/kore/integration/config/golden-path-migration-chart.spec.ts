@@ -220,6 +220,10 @@ const backupJob = (docs: string[]) =>
   kindDocs(docs, "Job").find((doc) =>
     doc.includes("\n  name: auth-backup\n"),
   ) ?? "";
+const backupServiceAccount = (docs: string[]) =>
+  kindDocs(docs, "ServiceAccount").find((doc) =>
+    doc.includes("\n  name: auth-backup\n"),
+  ) ?? "";
 const syncWave = (doc: string) =>
   Number(/argocd\.argoproj\.io\/sync-wave: "(-?\d+)"/.exec(doc)?.[1] ?? 0);
 
@@ -280,15 +284,14 @@ test("the backup Job runs the command from its values from the BFF image, with a
   expect(found).toContain("      restartPolicy: Never\n");
 });
 
-test("the backup hook's ServiceAccount is a PreSync hook that mounts no API token", async () => {
+test("the backup hook's ServiceAccount is a PreSync hook that mounts no API token and survives the hook's success, so its Job's pod can use it", async () => {
   const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
-  const serviceAccount = docs.find(
-    (doc) =>
-      doc.includes("\n  name: auth-backup\n") &&
-      /^kind: ServiceAccount$/m.test(doc),
-  );
+  const serviceAccount = backupServiceAccount(docs);
   expect(serviceAccount).toContain("    argocd.argoproj.io/hook: PreSync\n");
   expect(serviceAccount).toContain("automountServiceAccountToken: false\n");
+  expect(serviceAccount).toContain(
+    "    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation\n",
+  );
 });
 
 test("the backup hook renders only while the migration is on and both backup flags are on", async () => {
@@ -313,5 +316,12 @@ test("the backup hook renders only while the migration is on and both backup fla
 test("with the backup flags on and no backup command the render is refused, so the hook never runs an empty command", async () => {
   expect(await refusal(...both, ...migrationOn, ...backupFlags)).toContain(
     "migration.backup.command",
+  );
+});
+
+test("the backup Job's ServiceAccount is in a wave no later than the Job's, so the Job's pod can always be created with it", async () => {
+  const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
+  expect(syncWave(backupServiceAccount(docs))).toBeLessThanOrEqual(
+    syncWave(backupJob(docs)),
   );
 });
