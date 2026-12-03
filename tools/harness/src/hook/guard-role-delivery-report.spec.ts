@@ -100,7 +100,7 @@ describe("checkDeliveryBash: a reporting role's quoted session report (#2835)", 
 
   it("refuses an unquoted judge session report with the quoted form to retype (#2736)", () => {
     const command = `${REPORT} <<EOF\n$(id)\nEOF`;
-    const hint = hit("role-read-only", `${REPORT} <<EOF is unquoted`);
+    const hint = hit("unquoted-heredoc-tag", `${REPORT} <<EOF is unquoted`);
     vi.mocked(unquotedReport).mockReturnValue(hint);
 
     expect(judge(command)).toEqual(hint);

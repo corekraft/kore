@@ -16,7 +16,7 @@ const QUOTED = `${REPORT} <<'EOF'\nThe verdict cites \`src/a.ts:3\` and $(not ru
 const ALLOWED = ["session report", "judge diff"];
 const HINT = {
   action: "block" as const,
-  rule: "role-read-only",
+  rule: "unquoted-heredoc-tag",
   message: "the quoted form to retype",
 };
 

@@ -3,7 +3,7 @@
     { "rule": "secret-path", "kind": "bash-and-file", "mode": "enforce", "owner": "tools/harness/src/hook/guard-secrets.ts" },
     { "rule": "sops-plaintext", "kind": "bash-and-file", "mode": "enforce", "owner": "tools/harness/src/hook/guard-secrets.ts" },
     { "rule": "unquoted-glob", "kind": "bash", "mode": "enforce", "owner": "tools/harness/src/hook/guard-bash.ts" },
-    { "rule": "unquoted-heredoc-tag", "kind": "bash", "mode": "audit", "owner": "tools/harness/src/hook/guard-heredoc-tag.ts", "note": "Audit mode, inert until the owner approves enforce (#2914, ADR 0080): unquotedTag emits role-read-only until then. Plan 2676 step S1 (#2913) registers the row so role-read-only can retire later (ADR 0202 decision 1)." },
+    { "rule": "unquoted-heredoc-tag", "kind": "bash", "mode": "enforce", "owner": "tools/harness/src/hook/guard-heredoc-tag.ts", "note": "Enforced on the owner's approval of 2026-12-03 on #2913 (idea 0106, ADR 0080); unquotedTag emits this id, so role-read-only can retire (#2916, ADR 0202 decision 1)." },
     { "rule": "destructive", "kind": "bash", "mode": "enforce", "owner": "tools/harness/src/hook/guard-commands.ts" },
     { "rule": "kubectl-context", "kind": "bash", "mode": "enforce", "owner": "tools/harness/src/hook/guard-commands.ts" },
     { "rule": "helm-context", "kind": "bash", "mode": "enforce", "owner": "tools/harness/src/hook/guard-commands.ts" },

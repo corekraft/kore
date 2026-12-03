@@ -48,7 +48,7 @@ it("lists the known rules first in their list order, then any rule the list does
   expect(keys).toEqual([...KNOWN_GUARD_RULES, "zzz-new"]);
 });
 
-it("names unquoted-heredoc-tag at zero from an empty ledger, the audit row for the unquoted heredoc tag refusal (#2913)", () => {
+it("names unquoted-heredoc-tag at zero from an empty ledger, the row the unquoted heredoc tag refusal is counted under (#2913)", () => {
   expect(guardBlocksByRule(EVENTS, WINDOW)["unquoted-heredoc-tag"]).toBe(0);
 });
 

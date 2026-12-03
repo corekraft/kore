@@ -69,13 +69,13 @@ describe("the committed inventory", () => {
       ...source.matchAll(/\b(?:block|warn)\(\s*"([a-z0-9-]+)"/g),
     ].map((m) => m[1] ?? "");
     const byName = (a: string, b: string) => a.localeCompare(b);
-    const EMITTED_UNDER_OTHER_RULE = ["unquoted-heredoc-tag"];
+    const ROW_AWAITING_REMOVAL = ["role-read-only"];
     const coded = inventory.guardrails.filter(
       (g) =>
         g.deny === undefined &&
         g.kind !== "ruleset" &&
         g.kind !== "checklist" &&
-        !EMITTED_UNDER_OTHER_RULE.includes(g.rule) &&
+        !ROW_AWAITING_REMOVAL.includes(g.rule) &&
         g.owner.startsWith("tools/harness/src/hook/"),
     );
     expect(coded.map((g) => g.rule).sort(byName)).toEqual(
@@ -100,7 +100,6 @@ describe("the committed inventory", () => {
       "judge-guardrail-activation",
       "platform-domain-leak",
       "role-hc-raw",
-      "unquoted-heredoc-tag",
       "writer-token-budget",
     ]);
   });
