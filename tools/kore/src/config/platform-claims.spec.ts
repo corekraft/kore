@@ -1,5 +1,12 @@
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { platformClaimErrors } from "./platform-claims.js";
+import { previewQuotaErrors } from "./suborg-preview-quota.js";
+
+vi.mock("./suborg-preview-quota.js");
+
+beforeEach(() => {
+  vi.mocked(previewQuotaErrors).mockReturnValue([]);
+});
 
 const organization = {
   apiVersion: "platform.kore.dev/v1alpha1",
@@ -159,24 +166,21 @@ test("a suborg preview names each field that is missing or malformed, in the sam
   ]);
 });
 
-test("a suborg preview over its quota is refused by the claim, naming the limit and the fix", () => {
-  expect(
-    platformClaimErrors([
-      {
-        ...suborg,
-        spec: {
-          ...suborg.spec,
-          preview: {
-            requests: { cpu: "16", memory: "1Gi" },
-            pods: 5,
-            storage: "10Gi",
-          },
-        },
+test("a suborg preview is checked against the suborg quota with its claim path and claim, and the errors that check returns are reported", () => {
+  const claim = {
+    ...suborg,
+    spec: {
+      ...suborg.spec,
+      preview: {
+        requests: { cpu: "1", memory: "2Gi" },
+        pods: 5,
+        storage: "10Gi",
       },
-    ]),
-  ).toEqual([
-    "claims[0].spec.preview: the preview exceeds the quota of suborg api: cpu 16 requested, quota 8; lower spec.preview or raise spec.quota",
-  ]);
+    },
+  };
+  vi.mocked(previewQuotaErrors).mockReturnValueOnce(["the quota refusal"]);
+  expect(platformClaimErrors([claim])).toEqual(["the quota refusal"]);
+  expect(previewQuotaErrors).toHaveBeenCalledWith("claims[0]", claim);
 });
 
 test("a suborg name over 54 characters names the limit that keeps <suborg>--preview within 63", () => {
