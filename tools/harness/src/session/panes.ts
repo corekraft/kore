@@ -1,0 +1,152 @@
+import { mainRoot, type CliDeps, type Command } from "../runtime/index.js";
+import { terminalsFor } from "./backend.js";
+import { restartPanes, stopPanes, type StopPorts } from "./panes-core.js";
+import type { Relaunched, RestartPorts } from "./panes-core.js";
+import {
+  fileStopStore,
+  stopRecordPath,
+  type PaneRef,
+  type PaneStore,
+} from "./panes-record.js";
+import { restartHelp, stopHelp } from "./panes-help.js";
+import { FAILED } from "./output.js";
+
+export interface PaneOutput {
+  stdout(text: string): void;
+  stderr(text: string): void;
+}
+
+const named = (pane: PaneRef) => ({ terminal: pane.terminal, name: pane.name });
+
+function refusal(output: PaneOutput, json: boolean, message: string): number {
+  output.stderr(
+    `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,
+  );
+  return FAILED;
+}
+
+export async function runStop(
+  output: PaneOutput,
+  json: boolean,
+  ports: StopPorts,
+): Promise<number> {
+  const outcome = await stopPanes(ports);
+  if ("refused" in outcome) {
+    return refusal(output, json, outcome.refused);
+  }
+  const { stopped, failed } = outcome;
+  if (json) {
+    const body = {
+      stopped: stopped.map(named),
+      ...(failed === undefined
+        ? {}
+        : { failed: { ...named(failed.pane), cause: failed.cause } }),
+    };
+    output.stdout(`${JSON.stringify(body)}\n`);
+  } else {
+    for (const pane of stopped) {
+      output.stdout(`stopped ${pane.name} (${pane.terminal})\n`);
+    }
+    if (stopped.length === 0 && failed === undefined) {
+      output.stdout("no agent pane was live, so none was stopped\n");
+    }
+  }
+  if (failed === undefined) {
+    return 0;
+  }
+  output.stderr(
+    `cannot stop ${failed.pane.name} (${failed.pane.terminal}): ${failed.cause}. ${stopped.length} pane(s) before it are stopped and recorded; fix the cause, then run harness panes restart to start them again.\n`,
+  );
+  return FAILED;
+}
+
+export async function runRestart(
+  output: PaneOutput,
+  json: boolean,
+  ports: RestartPorts,
+): Promise<number> {
+  const outcome = await restartPanes(ports);
+  if ("refused" in outcome) {
+    return refusal(output, json, outcome.refused);
+  }
+  const { started, remaining, failed } = outcome;
+  if (json) {
+    const body = {
+      started: started.map((pane) => pane.name),
+      remaining: remaining.map((pane) => pane.name),
+      ...(failed === undefined
+        ? {}
+        : { failed: { name: failed.pane.name, cause: failed.cause } }),
+    };
+    output.stdout(`${JSON.stringify(body)}\n`);
+  } else {
+    for (const pane of started) {
+      output.stdout(`started ${pane.name}\n`);
+    }
+    if (
+      started.length === 0 &&
+      remaining.length === 0 &&
+      failed === undefined
+    ) {
+      output.stdout(
+        "the stop record lists no agent pane, so none was started\n",
+      );
+    }
+  }
+  if (failed === undefined) {
+    return 0;
+  }
+  output.stderr(
+    `cannot start ${failed.pane.name}: ${failed.cause}. ${remaining.length} pane(s) stay in the stop record; fix the cause, then run harness panes restart again.\n`,
+  );
+  return FAILED;
+}
+
+function cannotRelaunch(pane: PaneRef): Promise<Relaunched> {
+  return Promise.resolve({
+    ok: false,
+    cause: `${pane.name} cannot be started again: the stop record keeps its terminal, name, folder and labels, but not the launch that started it (its brief and role token), so there is nothing to start it with. Session spawn owes a launch recorded for each pane before restart can start it.`,
+  });
+}
+
+async function storeFor(deps: CliDeps): Promise<PaneStore | string> {
+  const main = await mainRoot(deps);
+  return main === undefined
+    ? "cannot find the main checkout to keep the stop record in"
+    : fileStopStore(deps.fs, stopRecordPath(main));
+}
+
+const stop: Command = {
+  summary:
+    "stop every live agent pane before a host reboot, recording each so restart can start it again",
+  help: stopHelp,
+  run: async (context) => {
+    const store = await storeFor(context.deps);
+    if (typeof store === "string") {
+      return refusal(context.deps, context.json, store);
+    }
+    return runStop(context.deps, context.json, {
+      terminals: terminalsFor(context.deps),
+      store,
+      now: () => context.deps.clock.now().toISOString(),
+    });
+  },
+};
+
+const restart: Command = {
+  summary:
+    "start again only the agent panes that the stop record lists, after a host reboot",
+  help: restartHelp,
+  run: async (context) => {
+    const store = await storeFor(context.deps);
+    if (typeof store === "string") {
+      return refusal(context.deps, context.json, store);
+    }
+    return runRestart(context.deps, context.json, {
+      store,
+      relaunch: cannotRelaunch,
+    });
+  },
+};
+
+export const panes = { stop, restart };

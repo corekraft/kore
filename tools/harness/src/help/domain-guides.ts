@@ -41,6 +41,12 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
     flow: "Run session spawn, then session wait for its name to collect its report; once the report is recorded, end the pane with hc kill and then hc rm on its terminal, and run session prune --apply once its pull request is merged to remove the worktree.",
     seeAlso: ["harness wait"],
   },
+  panes: {
+    purpose:
+      "Stops every live agent pane on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards.",
+    flow: "Run panes stop before the reboot, and panes restart after the host is back. Stop refuses while an earlier record still lists panes not restarted.",
+    seeAlso: ["session spawn", "session prune"],
+  },
   skill: {
     purpose:
       "Audits the skills under skills/ against their description and body budgets.",
