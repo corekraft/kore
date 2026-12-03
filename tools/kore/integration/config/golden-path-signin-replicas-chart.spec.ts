@@ -57,12 +57,28 @@ const named = (docs: string[], kind: string, name: string) =>
       doc.includes(`\n  name: ${name}\n`),
   );
 
-test("with golden-path-signin on the BFF runs as one replica with no autoscaler, and the frontend keeps its autoscaler", async () => {
+test("with golden-path-signin on both Deployments carry no replica count and both autoscalers render, so the signed-in BFF scales", async () => {
   const docs = await render(...workload, ...signinOn);
-  expect(named(docs, "Deployment", "auth-bff")).toContain("\n  replicas: 1\n");
-  expect(named(docs, "HorizontalPodAutoscaler", "auth-bff")).toBeUndefined();
-  expect(named(docs, "Deployment", "auth-frontend")).not.toContain("replicas:");
-  expect(named(docs, "HorizontalPodAutoscaler", "auth-frontend")).toBeDefined();
+  for (const name of ["auth-bff", "auth-frontend"]) {
+    expect(named(docs, "Deployment", name)).not.toContain("replicas:");
+    expect(named(docs, "HorizontalPodAutoscaler", name)).toBeDefined();
+  }
+  expect(named(docs, "HorizontalPodAutoscaler", "auth-bff")).toContain(
+    "minReplicas: 2\n",
+  );
+});
+
+test("with golden-path-signin on a BFF autoscaler below two replicas is refused, naming minReplicas", async () => {
+  const failure = await render(
+    ...workload,
+    ...signinOn,
+    "--set",
+    "autoscaling.minReplicas=1",
+  ).then(
+    () => "",
+    (error: { stderr: string }) => error.stderr,
+  );
+  expect(failure).toContain("autoscaling.minReplicas must be at least 2");
 });
 
 test("with golden-path-signin off both Deployments carry no replica count and both autoscalers render", async () => {

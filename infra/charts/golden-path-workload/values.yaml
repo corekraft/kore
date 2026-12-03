@@ -11,6 +11,10 @@ resources:
 signin:
   enabled: false
 
+database:
+  storageSize: 1Gi
+  compatibilityVersion: 17
+
 safetyDefaults: false
 
 serviceIdentity: false

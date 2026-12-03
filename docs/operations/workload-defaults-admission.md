@@ -23,7 +23,7 @@ checked.
 
 | Rule           | Refuses                                                                                                            | Default it protects             | Kinds                                            |
 | -------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------- | ------------------------------------------------ |
-| Replicas       | `spec.replicas` present and below 2, except the sign-in BFF (below)                                                | two replicas (ADR 0154)         | Deployment, StatefulSet                          |
+| Replicas       | `spec.replicas` present and below 2                                                                                | two replicas (ADR 0154)         | Deployment, StatefulSet                          |
 | Rolling update | `strategy.rollingUpdate.maxUnavailable` that is not `0` or `"0%"`; an absent field means 25 percent and is refused | `maxUnavailable: 0` (ADR 0154)  | Deployment                                       |
 | Memory         | a container whose memory request is absent or differs from its memory limit                                        | request equals limit (ADR 0152) | Deployment, StatefulSet, DaemonSet, Job, CronJob |
 | Priority       | any `priorityClassName`, the kore-owned class included                                                             | the default class (ADR 0152)    | Deployment, StatefulSet, DaemonSet, Job, CronJob |
@@ -31,21 +31,13 @@ checked.
 Each message names the default that is broken and the fix. The tests live beside
 the policy in `infra/policies/gatekeeper/tests/workloaddefaults.yaml`.
 
-## The sign-in BFF exemption
+## The signed-in BFF has no exemption
 
-While `golden-path-signin` is on, the chart writes the label
-`platform.kore.dev/single-replica: sign-in-bff` on the BFF Deployment, and only
-then. The BFF is the one single-replica app workload while sign-in is on
-(ADR 0154, [#1747](https://github.com/corekraft/kore/issues/1747) option D).
-
-The replica rule skips a workload only when all three hold: the label has
-exactly that value, the name ends in `-bff`, and `spec.replicas` is exactly 1.
-The exemption covers the replica rule alone. The rollout, memory and priority
-rules still apply to the BFF.
-
-A hand-written manifest can copy the label, because admission cannot see who
-rendered it. The exemption is narrow and visible in the manifest, and the
-follow-up below may count the labelled workloads.
+The signed-in BFF keeps its session in a shared PostgreSQL store
+([ADR 0184](../domains/golden-path/decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md)),
+so it runs two replicas like every app workload. The replica rule has no
+exemption, and the `platform.kore.dev/single-replica` label that the exemption
+read is no longer written.
 
 ## Not covered yet
 

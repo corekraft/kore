@@ -33,7 +33,6 @@
 {{- with $.Values.spec }}{{- with .components }}{{- with (index . $name) }}{{- with .digest }}
 {{- $image = printf "%s@%s" (splitList "@" $workload.image | first) . }}
 {{- end }}{{- end }}{{- end }}{{- end }}
-{{- $singleBff := and $signin.enabled (eq $name "bff") }}
 {{- $flagsMount := and (kindIs "map" $.Values.flags) (eq $name "bff") }}
 {{- $readinessPath := $path }}
 {{- $livenessPath := $path }}
@@ -49,12 +48,9 @@ metadata:
   labels:
     app.kubernetes.io/name: {{ $.Values.service }}-{{ $name }}
     app.kubernetes.io/part-of: {{ $.Values.service }}
-    {{- if $singleBff }}
-    platform.kore.dev/single-replica: sign-in-bff
-    {{- end }}
 spec:
-  {{- if or (not $autoscaling.enabled) $singleBff }}
-  replicas: {{ if and $safety (not $singleBff) }}2{{ else }}1{{ end }}
+  {{- if not $autoscaling.enabled }}
+  replicas: {{ if $safety }}2{{ else }}1{{ end }}
   {{- end }}
   {{- if $safety }}
   minReadySeconds: {{ $rollout.minReadySeconds }}
@@ -128,6 +124,38 @@ spec:
               value: framework
             - name: JAVA_TOOL_OPTIONS
               value: "-Djavax.net.ssl.trustStore=/truststore/cacerts -Djavax.net.ssl.trustStorePassword=changeit"
+            - name: SESSION_DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: {{ printf "%s-db-connection" $.Values.service }}
+                  key: host
+            - name: SESSION_DB_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: {{ printf "%s-db-connection" $.Values.service }}
+                  key: port
+            - name: SESSION_DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ printf "%s-db-connection" $.Values.service }}
+                  key: database
+            - name: SESSION_DB_SSLMODE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ printf "%s-db-connection" $.Values.service }}
+                  key: sslmode
+            - name: SPRING_DATASOURCE_URL
+              value: {{ printf "jdbc:postgresql:%s" "//$(SESSION_DB_HOST):$(SESSION_DB_PORT)/$(SESSION_DB_NAME)?sslmode=$(SESSION_DB_SSLMODE)" | quote }}
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ printf "%s-db-connection" $.Values.service }}
+                  key: username
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ printf "%s-db-app" $.Values.service }}
+                  key: password
           volumeMounts:
             - {name: truststore, mountPath: /truststore, readOnly: true}
           {{- if $flagsMount }}
@@ -211,7 +239,7 @@ spec:
     matchLabels:
       app.kubernetes.io/name: {{ $.Values.service }}-{{ $name }}
 {{- end }}
-{{- if and $autoscaling.enabled (not $singleBff) }}
+{{- if $autoscaling.enabled }}
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
@@ -259,6 +287,19 @@ spec:
       targetPort: http
 {{- end }}
 {{- if $signin.enabled }}
+---
+apiVersion: platform.kore.dev/v1alpha1
+kind: PostgreSQLInstance
+metadata:
+  name: {{ $.Values.service }}-db
+  labels:
+    app.kubernetes.io/part-of: {{ $.Values.service }}
+spec:
+  serviceClass: standard
+  storageSize: {{ $.Values.database.storageSize }}
+  compatibilityVersion: {{ $.Values.database.compatibilityVersion }}
+  connectionSecretName: {{ $.Values.service }}-db-connection
+  retentionPolicy: Delete
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
