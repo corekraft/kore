@@ -74,7 +74,7 @@ test("a copy is refused while database-backups is off, naming the flag and the e
   const { copy, store, encrypt } = copyFor([]);
 
   await expect(copy.copy(LEDGER)).rejects.toThrow(
-    "database-backups is off in vps",
+    "database-backups is off in vps; the stage ledger copy runs only where that flag is on, so nothing was encrypted or written; the flag turns on only through harness flag activate, after its live-run outcome is recorded (ADR 0155)",
   );
   expect(featureEnabled).toHaveBeenCalledWith(
     { name: "vps", features: { "database-backups": true } },
