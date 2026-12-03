@@ -2,7 +2,7 @@
 status: accepted
 summary: A diff that adds no overlay flag matches feature-flagged when its non-test source reads a flag that every base overlay declares false wherever it is declared; the overlay-line rule it extends is existing precheck behaviour, the patterns are ADR 0077's, and this names the fail-closed cases and what the match does not prove.
 date: 2026-12-02
-last-verified: 2026-12-02
+last-verified: 2026-12-03
 ---
 
 # ADR 0209: The judge precheck matches feature-flagged to code that reads a declared off flag
@@ -67,8 +67,9 @@ diff adds an overlay flag line, the existing overlay-line rule decides alone, as
   precheck cannot tell a misspelled flag from another string literal, so it reports
   the declared flags only; the judge reads the rest.
 - **No merge permission and no flag turned on.** The match grants no merge. Only
-  `harness flag activate` turns a flag on, after a recorded live-run outcome
-  (ADR 0077).
+  `harness flag activate` turns a platform flag on, after a recorded live-run
+  outcome (ADR 0077) or the other proofs AGENTS.md names. The one exception is a
+  platform-owned app flag, which the platform turns on under ADR 0211.
 
 ## Consequences
 

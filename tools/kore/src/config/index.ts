@@ -137,6 +137,7 @@ export {
   portalStagedInstallFlag,
   releaseRecoveryArgocdRefusalFlag,
   startsAfterDelivery,
+  imageCopyFlag,
   registryPruneFlag,
   registryTailnetForwardFlag,
   revertKeepFlag,
@@ -149,7 +150,10 @@ export {
   databaseRoutesDeliveryArgs,
 } from "./chart-delivery.js";
 export type { ChartDeliveryValues } from "./chart-delivery.js";
-export type { GoldenPathDeliveryValues } from "./types.js";
+export type {
+  GoldenPathDeliveryValues,
+  GoldenPathPreviewValues,
+} from "./types.js";
 export {
   configDeliveryRelease,
   helmInstalledComponents,
@@ -185,6 +189,7 @@ export { exists } from "./files.js";
 export { platformClaimErrors } from "./platform-claims.js";
 export {
   checkAppRecords,
+  servicesDirectory,
   type AppRecordCheck,
   type AppRecordReport,
 } from "./app-records.js";

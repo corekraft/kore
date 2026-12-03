@@ -86,6 +86,21 @@ spec:
                         memory: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?(Mi|Gi|Ti)$" }
                     pods: { type: integer, minimum: 1 }
                     storage: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?(Gi|Ti)$" }
+                sandbox:
+                  type: boolean
+                  default: false
+                preview:
+                  type: object
+                  required: [requests, pods, storage]
+                  properties:
+                    requests:
+                      type: object
+                      required: [cpu, memory]
+                      properties:
+                        cpu: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?m?$" }
+                        memory: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?(Mi|Gi|Ti)$" }
+                    pods: { type: integer, minimum: 1 }
+                    storage: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?(Gi|Ti)$" }
             status:
               type: object
               properties:
@@ -361,6 +376,64 @@ spec:
                 - type: PersistentVolumeClaim
                   max:
                     storage: {{ $quota.storage | quote }}
+            {{- end }}
+    - step: compose-suborg-preview
+      functionRef: { name: function-go-templating }
+      input:
+        apiVersion: gotemplating.fn.crossplane.io/v1beta1
+        kind: GoTemplate
+        source: Inline
+        inline:
+          template: |
+            {{- $suborg := .observed.composite.resource }}
+            {{- with $suborg.spec.preview }}
+            {{- $preview := . }}
+            {{- with $suborg.spec.parent }}
+            ---
+            apiVersion: v1
+            kind: Namespace
+            metadata:
+              name: {{ $suborg.metadata.name }}--preview
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: preview-namespace
+              labels:
+                platform.kore.dev/tenant: {{ . }}
+                platform.kore.dev/organization: {{ $suborg.metadata.name }}
+                pod-security.kubernetes.io/enforce: restricted
+                istio.io/dataplane-mode: ambient
+                policy.sigstore.dev/include: "true"
+            ---
+            apiVersion: v1
+            kind: ResourceQuota
+            metadata:
+              name: suborg-quota
+              namespace: {{ $suborg.metadata.name }}--preview
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: preview-quota
+            spec:
+              hard:
+                requests.cpu: {{ $preview.requests.cpu | quote }}
+                requests.memory: {{ $preview.requests.memory | quote }}
+                requests.storage: {{ $preview.storage | quote }}
+                pods: {{ $preview.pods | int | quote }}
+            ---
+            apiVersion: v1
+            kind: LimitRange
+            metadata:
+              name: suborg-limits
+              namespace: {{ $suborg.metadata.name }}--preview
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: preview-limits
+            spec:
+              limits:
+                - type: Container
+                  max:
+                    cpu: {{ $preview.requests.cpu | quote }}
+                    memory: {{ $preview.requests.memory | quote }}
+                - type: PersistentVolumeClaim
+                  max:
+                    storage: {{ $preview.storage | quote }}
+            {{- end }}
             {{- end }}
     - step: mark-ready
       functionRef: { name: function-auto-ready }

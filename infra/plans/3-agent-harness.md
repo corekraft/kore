@@ -1,7 +1,7 @@
 ---
 status: done
 summary: Moves checkable AGENTS.md rules into hooks, deny rules, skills, and evals, with a retrospective loop.
-last-verified: 2026-11-08
+last-verified: 2026-12-03
 ---
 
 # Agent Harness Plan

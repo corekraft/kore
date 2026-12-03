@@ -256,10 +256,21 @@ export interface GoldenPathDeliveryValues {
   templateAdmission?: boolean;
   safetyDefaults?: boolean;
   serviceIdentity?: boolean;
+  bffSharedSession?: boolean;
   appDelivery?: boolean;
   autoscaling?: boolean;
   serviceRecords?: boolean;
   signin?: { issuerUri: string } | undefined;
+  preview?: GoldenPathPreviewValues | undefined;
+}
+
+export interface GoldenPathPreviewValues {
+  suborg: string;
+  service: string;
+  flag: string;
+  components: Partial<
+    Record<"frontend" | "bff", { digest: string; attestation: string }>
+  >;
 }
 
 export interface Repository {

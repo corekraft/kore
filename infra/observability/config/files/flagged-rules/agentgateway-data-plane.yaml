@@ -1,0 +1,9 @@
+groups:
+  - name: kore.agentgateway.route
+    rules:
+      - record: kore:route_requests_rate5m
+        expr: sum by (route) (rate(agentgateway_requests_total{job="kubernetes-pods"}[5m]))
+      - record: kore:route_error_ratio_5m
+        expr: sum by (route) (rate(agentgateway_requests_total{job="kubernetes-pods", status=~"5.."}[5m])) / sum by (route) (rate(agentgateway_requests_total{job="kubernetes-pods"}[5m]))
+      - record: kore:route_latency_p95_5m
+        expr: histogram_quantile(0.95, sum by (le, route) (rate(agentgateway_request_duration_seconds_bucket{job="kubernetes-pods"}[5m])))

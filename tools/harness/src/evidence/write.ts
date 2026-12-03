@@ -40,6 +40,7 @@ export interface EvidenceInput {
   diagram?: { path: string; read: (path: string) => Promise<string> };
   env: Readonly<Record<string, string | undefined>>;
   recordedOutcome?: OutcomeReader;
+  provenance?: () => Promise<boolean>;
   sign(body: string): { body: string } | { error: string };
 }
 
@@ -224,7 +225,7 @@ async function partsFor(
   });
   const live =
     profile.proof === "live-outcome"
-      ? await liveProofOf(view.body, input.recordedOutcome)
+      ? await liveProofOf(view.body, input.recordedOutcome, input.provenance)
       : undefined;
   if (live !== undefined && !live.ok) {
     missing.push(live.reason);

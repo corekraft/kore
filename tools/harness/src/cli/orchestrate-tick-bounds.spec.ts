@@ -10,6 +10,7 @@ vi.mock("./orchestrate-tick-idea.js", () => ({
   hasOutcomeFlags: vi.fn(),
   runIdea: vi.fn(),
 }));
+vi.mock("./orchestrate-tick-live.js", () => ({ liveProofsFor: vi.fn() }));
 vi.mock("../orchestrator/index.js", async () => ({
   AttendedTerminal: vi.fn(),
   reconcilingPass: vi.fn(),

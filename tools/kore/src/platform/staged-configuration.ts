@@ -16,6 +16,6 @@ export async function reconcileStagedConfigurations(
       continue;
     }
     await prepareConfigurationRelease(repository, runner, component);
-    await reconcileConfiguration(repository, runner, component);
+    await reconcileConfiguration(repository, runner, component, {}, true);
   }
 }

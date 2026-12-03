@@ -33,6 +33,18 @@ export function stringFlag(args: ParsedArgs, name: string): string | undefined {
   const value = args.flags.get(name);
   return typeof value === "string" ? value : undefined;
 }
+export function scratchDatabaseFlag(args: ParsedArgs): string | undefined {
+  if (!args.flags.has("into")) {
+    return undefined;
+  }
+  const value = stringFlag(args, "into");
+  if (!value) {
+    throw new Error(
+      "--into needs a scratch database name: pass --into <scratch name>, or drop --into to restore into the live database",
+    );
+  }
+  return value;
+}
 export function boolFlag(args: ParsedArgs, name: string): boolean {
   return args.flags.get(name) === true;
 }

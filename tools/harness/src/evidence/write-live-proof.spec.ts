@@ -124,15 +124,34 @@ describe("writeEvidence shows a live proof's recorded kore-vps outcome in its Pr
   it("passes the outcome liveProofOf counts into the section, and reads it through the outcome port", async () => {
     vi.mocked(liveProofOf).mockResolvedValue({ ok: true, outcome: OUTCOME });
     const recordedOutcome = vi.fn();
+    const provenance = vi.fn(() => Promise.resolve(false));
     const runner = new FakeRunner([view]);
-    await writeEvidence(runner, { ...input(["npm test"]), recordedOutcome });
-    expect(vi.mocked(liveProofOf)).toHaveBeenCalledWith(BODY, recordedOutcome);
+    await writeEvidence(runner, {
+      ...input(["npm test"]),
+      recordedOutcome,
+      provenance,
+    });
+    expect(vi.mocked(liveProofOf).mock.calls[0]?.[1]).toBe(recordedOutcome);
+    expect(vi.mocked(liveProofOf).mock.calls[0]?.[2]).toBe(provenance);
     expect(vi.mocked(renderSection)).toHaveBeenCalledWith({
       head: HEAD,
       runs: [{ command: "npm test", code: 0, output: "" }],
       diagram: MERMAID,
       outcome: OUTCOME,
     });
+  });
+
+  it("hands the refusal the provenance reader, so the command it names carries --path while proof-provenance is on", async () => {
+    const provenance = vi.fn(() => Promise.resolve(true));
+    vi.mocked(liveProofOf).mockResolvedValue({
+      ok: false,
+      reason: "no outcome",
+    });
+    const runner = new FakeRunner([view]);
+    await expect(
+      writeEvidence(runner, { ...input(["npm test"]), provenance }),
+    ).rejects.toThrow("no outcome");
+    expect(vi.mocked(liveProofOf).mock.calls[0]?.[2]).toBe(provenance);
   });
 
   it("refuses a live proof with no counted outcome before anything runs, with the reason", async () => {

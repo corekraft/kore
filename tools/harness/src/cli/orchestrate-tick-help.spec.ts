@@ -46,6 +46,14 @@ describe("the orchestrate tick help record", () => {
     }
   });
 
+  it("says a flag live run is recorded through outcome record, which needs --path while proof-provenance is on", () => {
+    const kind = tickHelp.flags["kind"] ?? "";
+    expect(kind).toContain("so a flag live run goes through outcome record");
+    expect(kind).toContain(
+      "while the local overlay turns proof-provenance on it needs --path <flagged path>",
+    );
+  });
+
   it("says the self-update fast-forwards a clean main, and that nothing is pushed or merged", () => {
     expect(tickHelp.effects.kind).toBe("mutates");
     expect(tickHelp.effects.detail).toContain("git pull --ff-only");

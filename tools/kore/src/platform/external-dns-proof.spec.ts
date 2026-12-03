@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Environment } from "../config/index.js";
 import {
   externalDnsLogProblems,
+  flaggedPath,
+  flaggedPathFor,
   outcomeArgs,
   proofDomain,
   proofFlags,
@@ -228,5 +230,47 @@ describe("the outcome record", () => {
     expect(() => outcomeArgs("  ", "external-dns live proof", "local")).toThrow(
       /idea/,
     );
+  });
+});
+
+describe("the outcome record's --path while the local overlay turns proof-provenance on", () => {
+  it("names the flagged path the proof exercised when the local overlay turns proof-provenance on", () => {
+    const path = flaggedPathFor(localWith({ "proof-provenance": true }));
+    const args = outcomeArgs(
+      "412",
+      "external-dns live proof on abc1234",
+      "local",
+      path,
+    );
+
+    expect(args.slice(-2)).toEqual(["--path", flaggedPath]);
+    expect(args.indexOf("--path")).toBe(args.indexOf("--summary") + 2);
+  });
+
+  it("omits --path when the local overlay turns proof-provenance off, since outcome record refuses --path then", () => {
+    const path = flaggedPathFor(localWith({ "proof-provenance": false }));
+    const args = outcomeArgs(
+      "412",
+      "external-dns live proof on abc1234",
+      "local",
+      path,
+    );
+
+    expect(args).not.toContain("--path");
+    expect(args.at(-1)).not.toBe(flaggedPath);
+  });
+
+  it("omits --path when the local overlay does not declare proof-provenance", () => {
+    expect(flaggedPathFor(localWith({ "external-dns": true }))).toBeUndefined();
+  });
+
+  it("omits --path when the caller passes no path, so the record is never refused for an undeclared flagged path", () => {
+    const args = outcomeArgs(
+      "412",
+      "external-dns live proof on abc1234",
+      "local",
+    );
+
+    expect(args).not.toContain("--path");
   });
 });

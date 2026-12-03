@@ -4,7 +4,7 @@ export {
   recordedOutcomeReader,
   type RecordedOutcome,
 } from "./recorded.js";
-export type { Result } from "./model.js";
+export type { Provenance, Result } from "./model.js";
 export {
   OUTCOME_KINDS,
   OUTCOME_SOURCES,
@@ -12,3 +12,9 @@ export {
   labelFor,
   parseOutcome,
 } from "./model.js";
+export {
+  PROVENANCE_FLAG,
+  proofProvenance,
+  wiringValue,
+  type ProvenancePorts,
+} from "./provenance.js";

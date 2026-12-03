@@ -100,9 +100,19 @@ overlay, so nothing here runs until a live proof turns a flag on.
   is under 24 hours old, and a restore drill has passed in the append-only drill
   evidence younger than 30 days. The rule reads the freshness record and the
   drill evidence only, never the target object (ADR 0155). A stale or interim record never passes a gate.
-- **Restore.** Only from the controller, with `kore data restore --environment vps --from <object>`
-  (**planned**). It refuses a non-empty database without `--overwrite-data --yes`,
-  and it refuses a major-version mismatch before it decrypts.
+- **Restore.** Only from the controller, with `kore data restore --environment vps --from <object>`.
+  It pulls the object with the controller's read credential and decrypts it locally.
+  It refuses a non-empty database without `--overwrite-data --yes`, and it refuses
+  a major-version mismatch before it decrypts. `--into <database>` loads into a new
+  scratch database created beside the live one, and it is the only path that creates a
+  database: a live database that is missing is refused, since CloudNativePG creates it at
+  bootstrap. `--into` is create-only: a name that already exists (`postgres` or any other
+  database) is refused before anything is pulled or decrypted, with or without
+  `--overwrite-data --yes`, so no scratch restore ever replaces a database.
+  If the load into a scratch database this run created fails, the restore drops that
+  database before it reports the failure, so the same command reruns; if the drop fails,
+  the error names the database and the command that drops it.
+  It runs only while `database-backups` is on.
 - **Status.** The `backups` row for vps (**planned**) is audit-only: it warns but
   does not close admission or change the exit status.
 - **Manual copy.** `kore data export --environment <name>` stays a manual extra

@@ -224,6 +224,7 @@
     },
     {
       "files": [
+        "integration/config/agentgateway-data-plane-rules.spec.ts",
         "integration/config/openbao-flag.spec.ts",
         "integration/config/service-evidence-rules.spec.ts",
         "integration/config/vps-disk-alert-rules.spec.ts",

@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.45.0](https://github.com/corekraft/kore/compare/v0.44.0...v0.45.0) (2026-12-03)
+
+
+### Features
+
+* **backup:** restore a database from the target on the controller ([#2150](https://github.com/corekraft/kore/issues/2150)) ([2ca98a9](https://github.com/corekraft/kore/commit/2ca98a9c0b58e45f2536a5cac8fded73446f85d5))
+* **flags:** activate data-plane metrics, scrape bypass and sync window in local ([#3120](https://github.com/corekraft/kore/issues/3120)) ([e236214](https://github.com/corekraft/kore/commit/e23621462e4f13e1b2623c5e09868dfe31565e17))
+* **harness:** activate flag-activate-accepts-clearance in local ([#3117](https://github.com/corekraft/kore/issues/3117)) ([6828df3](https://github.com/corekraft/kore/commit/6828df3401b1d7d5c135e366b6825d6eac78fa69)), closes [#2022](https://github.com/corekraft/kore/issues/2022)
+* **images:** copy the release records' digests from GHCR into the vps registry ([#2133](https://github.com/corekraft/kore/issues/2133)) ([d5bbae9](https://github.com/corekraft/kore/commit/d5bbae94d6afed21d5f1978fb380d5297e6a5beb))
+* **name-serving:** refuse a sandbox suborg's claim outside its zone ([#3153](https://github.com/corekraft/kore/issues/3153)) ([30e4b1c](https://github.com/corekraft/kore/commit/30e4b1cebd7fc826bd0e2a5c0a5a82f1be91f56a))
+* **observability:** record per-route agentgateway evidence from the pod scrape only ([#2151](https://github.com/corekraft/kore/issues/2151)) ([44a823e](https://github.com/corekraft/kore/commit/44a823e14b3211df50787e8d2fd5bbbeee374cb2))
+* **outcome:** record a flag proof's build, wiring and path behind proof-provenance ([#2149](https://github.com/corekraft/kore/issues/2149)) ([d4e9100](https://github.com/corekraft/kore/commit/d4e910033d3ee81d0c27170e9c1457ad9a649131))
+* **platform:** refuse an Argo CD rollback only once kore-config-delivery is installed ([#2140](https://github.com/corekraft/kore/issues/2140)) ([e08ab25](https://github.com/corekraft/kore/commit/e08ab25a27fc02b51fc63ddc329c499b97b9bb42))
+* **suborgs:** add the sandbox attribute to the Organization API ([#3118](https://github.com/corekraft/kore/issues/3118)) ([9f907f2](https://github.com/corekraft/kore/commit/9f907f28b6a703e0f2792710424f1a925bae2260))
+* **templates:** keep the golden-path BFF session in a shared PostgreSQL store ([#1965](https://github.com/corekraft/kore/issues/1965)) ([65513e2](https://github.com/corekraft/kore/commit/65513e269c8ead8445e3474202db93c52069aa90))
+
+
+### Bug fixes
+
+* **kore:** make the integration tier pass on main ([#3156](https://github.com/corekraft/kore/issues/3156)) ([343c43a](https://github.com/corekraft/kore/commit/343c43aa5e28ee1a20473d04a3606681dbb97c20))
+* **session:** judge a waited pane stopped only when its turn or process has ended ([#3160](https://github.com/corekraft/kore/issues/3160)) ([a7bf6f3](https://github.com/corekraft/kore/commit/a7bf6f3ff16dfc8a258a85fbb637ec3d7534b46d))
+* **session:** name the report path and seq floor when a session stops without a report ([#3121](https://github.com/corekraft/kore/issues/3121)) ([ef298ef](https://github.com/corekraft/kore/commit/ef298ef69d76f4cb94983a37f3eac2c35dc94033))
+
+
+### Documentation
+
+* **decisions:** propose how an app reads its own flag outcomes ([#2131](https://github.com/corekraft/kore/issues/2131)) ([9d71ac4](https://github.com/corekraft/kore/commit/9d71ac4d02f16b67536166dd623383181f083fca))
+* **decisions:** revise AGENTS.md and ADRs 0109, 0120 and 0143 for the owner's delivery answers ([#2147](https://github.com/corekraft/kore/issues/2147)) ([5a2463e](https://github.com/corekraft/kore/commit/5a2463ee1eda97343670c503ec1a9691d706e218))
+* **ideas:** record idea 0112, proof-order decisions reach the advisor ([#3155](https://github.com/corekraft/kore/issues/3155)) ([36e4348](https://github.com/corekraft/kore/commit/36e4348fdf6c44245ebf1e064c08122a3513a2bd))
+
 ## [0.44.0](https://github.com/corekraft/kore/compare/v0.43.0...v0.44.0) (2026-12-03)
 
 

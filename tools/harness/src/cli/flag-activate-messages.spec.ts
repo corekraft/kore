@@ -60,3 +60,45 @@ describe("noOutcomeMessage when the clearance flag is on (ADR 0188)", () => {
     );
   });
 });
+
+describe("noOutcomeMessage while proof-provenance is on (ADR 0089)", () => {
+  const overlay = {
+    path: "infra/environments/vps/environment.yaml",
+    production: true,
+  };
+
+  it("adds --path to the live-run record command, which a flag live run needs", () => {
+    expect(noOutcomeMessage(FLAG, "vps", overlay, false, true)).toBe(
+      `No verification outcome records a live run of ${FLAG} in vps, so infra/environments/vps/environment.yaml is unchanged. Prove it live, then run \`${record("vps")} --path <flagged path>\`.`,
+    );
+  });
+
+  it("adds --path to the live-run record command in a local environment too", () => {
+    const message = noOutcomeMessage(
+      FLAG,
+      "local",
+      { path: "infra/environments/local/environment.yaml" },
+      false,
+      true,
+    );
+    expect(message).toContain(`${record("local")} --path <flagged path>\``);
+  });
+
+  it("leaves the record command unchanged while proof-provenance is off", () => {
+    expect(noOutcomeMessage(FLAG, "vps", overlay, false, false)).toBe(
+      noOutcomeMessage(FLAG, "vps", overlay),
+    );
+  });
+
+  it("never adds --path to the release-gate clearance command, which is not a live run", () => {
+    const clearance = `harness outcome record --idea <number> --kind verification --source release-gate-clearance --result confirmed --flag ${FLAG} --environment local --evidence <run> --summary <text>`;
+    const message = noOutcomeMessage(
+      FLAG,
+      "managed-example",
+      { path: "infra/environments/managed-example/environment.yaml" },
+      true,
+      true,
+    );
+    expect(message).toContain(`run \`${clearance}\`.`);
+  });
+});

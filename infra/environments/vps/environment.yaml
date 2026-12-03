@@ -48,6 +48,7 @@
       "ingress-agentgateway": false,
       "agentgateway-data-plane-metrics": false,
       "agentgateway-data-plane-scrape-bypass": false,
+      "agentgateway-pod-scrape-rules": false,
       "prometheus-disk-alerts": false,
       "platform-organization-service-apis": false,
       "platform-argocd-delivery": false,
@@ -71,6 +72,7 @@
       "acme-issuers": false,
       "registry-by-name": false,
       "registry-tailnet-forward": false,
+      "image-copy": false,
       "otlp-route": false,
       "in-cluster-ca": false,
       "k3s-registry-trust": false,
@@ -81,6 +83,7 @@
       "platform-portal": false,
       "portal-staged-install": false,
       "golden-path-signin": false,
+      "golden-path-bff-shared-session": false,
       "golden-path-template-admission": false,
       "golden-path-signin-after-portal": false,
       "postgresql-service-class-instances": false,
@@ -166,6 +169,7 @@
         [
           "infra/environments/vps/values/mirror/prometheus.yaml",
           "infra/environments/vps/values/prometheus.yaml",
+          "infra/environments/vps/values/prometheus-data-plane-reload.yaml",
           "infra/environments/vps/values/prometheus-disk-alerts.yaml"
         ],
       "tempo":

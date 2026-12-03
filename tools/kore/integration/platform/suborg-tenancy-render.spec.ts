@@ -184,3 +184,66 @@ test("with suborg-tenancy off the Service composition still creates one namespac
   const service = composition(render(), "service-local");
   assert.match(service, /kind: Namespace/);
 });
+
+const issuerOn: string[] = [
+  ...suborgOn(false),
+  "--set",
+  "features.platform-hostname-ownership=true",
+  "--set",
+  "features.service-listener-sets=true",
+  "--set-string",
+  "platformOrganizationId=platform",
+  "--set-string",
+  "platformInternalDomain=internal.example.com",
+  "--set-string",
+  "internalGateway.name=kore-gateway",
+  "--set-string",
+  "internalGateway.namespace=kore-system",
+  "--set",
+  "internalGateway.port=443",
+  "--set-string",
+  "internalGateway.issuer=example-acme-issuer",
+];
+
+const listenerSetStep = stepTemplate(
+  composition(render(...issuerOn), "organization-local"),
+  "compose-suborg-listener-set",
+);
+
+async function internalIssuer(spec: Record<string, unknown>): Promise<string> {
+  const rendered = await renderStep(listenerSetStep, {
+    metadata: { name: "api" },
+    spec: { ...suborg.spec, internalZone: "api.internal.example.com", ...spec },
+  });
+  const issuer =
+    /^ {2}issuerRef:\n {4}kind: ClusterIssuer\n {4}name: (\S+)$/m.exec(
+      ofKind(rendered, "Certificate") ?? "",
+    );
+  assert.ok(issuer, "the suborg's internal Certificate names a ClusterIssuer");
+  return issuer[1]!;
+}
+
+test("a sandbox suborg's internal certificate is issued by the in-cluster CA, not by the environment's internal issuer", async () => {
+  assert.equal(await internalIssuer({ sandbox: true }), "kore-local-ca");
+});
+
+test("an ordinary suborg's internal certificate is issued by the environment's internal issuer", async () => {
+  assert.equal(await internalIssuer({ sandbox: false }), "example-acme-issuer");
+});
+
+test("a suborg with no sandbox field is ordinary, so its internal certificate takes the environment's internal issuer", async () => {
+  assert.equal(await internalIssuer({}), "example-acme-issuer");
+});
+
+test("the in-cluster CA a sandbox suborg's certificate names is the issuer platform-certificate creates", async () => {
+  const values = await readFile(
+    join(root, "infra/charts/platform-certificate/values.yaml"),
+    "utf8",
+  );
+  const created = /^issuer:\n  name: (\S+)$/m.exec(values);
+  assert.ok(
+    created,
+    "platform-certificate's values name the issuer it creates",
+  );
+  assert.equal(await internalIssuer({ sandbox: true }), created[1]);
+});

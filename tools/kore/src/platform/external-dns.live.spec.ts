@@ -9,6 +9,7 @@ import {
 } from "../runtime/index.js";
 import {
   externalDnsLogProblems,
+  flaggedPathFor,
   outcomeArgs,
   proofDomain,
   proofFlags,
@@ -87,7 +88,12 @@ async function recordOutcome(
     process.execPath,
     [
       resolve(checkout, "skills/bin/harness.mjs"),
-      ...outcomeArgs(idea, evidence, repository.environment.name),
+      ...outcomeArgs(
+        idea,
+        evidence,
+        repository.environment.name,
+        flaggedPathFor(repository.environment),
+      ),
     ],
     { cwd: checkout, capture: true },
   );

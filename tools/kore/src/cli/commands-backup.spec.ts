@@ -91,6 +91,7 @@ test("the prune's admin is built against the declared target, for whichever cred
   vi.mocked(s3ObjectAdmin).mockReturnValue({
     list: async () => [],
     remove: async () => undefined,
+    get: async () => "",
   });
   const context = fakeContext({
     command: "backup",

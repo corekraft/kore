@@ -72,8 +72,8 @@ from; it holds the vps age identity, the kubeconfig and the sops checkout.
 | 8   | Install the platform under the recovery hold: kore platform up --environment vps --recover. It installs the platform and an Argo CD sync window that denies app syncs. It needs `platform-argocd-delivery` active, which the vps overlay has off today. Without `--recover`, `kore platform up --environment vps` installs the platform with no hold.                  | Automated                           | **Planned** (`--recover`)                                                                                                                                               |
 | 9   | `mise run vps-apply` installs the registry's public CA for k3s from the cluster: the role reads only `ca.crt` from the registry's Secret, with no by-hand copy. It is gated by the `k3s-registry-trust` flag, off today, and skips until step 8 has deployed the registry.                                                                                             | Automated                           | Built behind a flag                                                                                                                                                     |
 | 10  | Restore OpenBao from the newest snapshot on the target, into the freshly initialised instance, before External Secrets resyncs.                                                                                                                                                                                                                                        | Automated                           | **Planned**. Restore into a self-initialised instance is unproven until the rebuild drill                                                                               |
-| 11  | Restore each backed-up database from the controller: `kore data restore --environment vps --from <object>`. It decrypts on the controller and streams into the primary. A non-empty database is refused without `--overwrite-data --yes`. A database the owner names empty on purpose is the only other way out of the hold.                                           | Automated                           | **Planned**. `kore data restore` is built for local exports only                                                                                                        |
-| 12  | Copy the images by digest from GHCR, through the registry forward with the owner's GHCR read login. The copy covers every digest a current record names, plus the revert targets the retention rule keeps.                                                                                                                                                             | Automated                           | **Planned**                                                                                                                                                             |
+| 11  | Restore each backed-up database from the controller: `kore data restore --environment vps --from <object>`. It decrypts on the controller and streams into the primary. A non-empty database is refused without `--overwrite-data --yes`. A database the owner names empty on purpose is the only other way out of the hold.                                           | Automated                           | Built, dark behind `database-backups`; `kore data restore` reads the target                                                                                             |
+| 12  | Copy the images by digest from GHCR, through the registry forward with the owner's GHCR read login. The copy covers every digest a current record names, plus the revert targets the retention rule keeps.                                                                                                                                                             | Automated                           | Engine built (#1661); the `--recover` wiring is **planned**                                                                                                             |
 | 13  | Lift the hold, only after steps 10 to 12 have finished. Apps sync from git. Each app's PreSync migration then runs against restored data.                                                                                                                                                                                                                              | Automated                           | **Planned**                                                                                                                                                             |
 | 14  | Resume delivery: the delivery loop on `kore-agents` resumes and takes over copying digests.                                                                                                                                                                                                                                                                            | Automated                           | Loop built; the copy is **planned**                                                                                                                                     |
 | 15  | Check: `kore platform status --environment vps` shows every app serving. The `backups` row for vps reads the freshness record.                                                                                                                                                                                                                                         | Automated                           | Status built; the vps `backups` row is **planned**                                                                                                                      |
@@ -91,6 +91,8 @@ owner's own checks:
 - The provider OS install (step 1).
 - The Tailscale console steps and the auth key (step 2).
 - The agents VM logins (step 5).
+- The controller's GHCR login: `gh auth login` on a fresh controller, before
+  step 12 (see the [recovery kit](recovery-kit.md), item 8).
 - Supplying the seal key from the kit (step 7).
 
 The rebuild drill proves steps 3, 4, 6, 8 and 10 to 15 against a rehearsal k3s in
@@ -102,7 +104,8 @@ provider install or the console steps.
 Two drills, each recorded as a live-run outcome, gate turning the `database-backups` flag on:
 
 - **Restore drill** (planned). From the controller, restore a real backup from
-  the target into a scratch database beside the live one. Check row counts
+  the target into a new scratch database beside the live one (`--into` never
+  replaces an existing database). Check row counts
   against the manifest and measure the time. It repeats quarterly, and once more
   before the first service with data goes public.
 - **Rebuild drill** (planned). Run steps 3, 4, 6, 8 and 10 to 15 against a
@@ -112,17 +115,17 @@ Two drills, each recorded as a live-run outcome, gate turning the `database-back
 
 ## Commands
 
-| Command                                                        | Status                                             |
-| -------------------------------------------------------------- | -------------------------------------------------- |
-| `kore platform up --environment vps`                           | Built. It installs the platform without a hold     |
-| kore platform up --environment vps --recover                   | **Planned**. Installs under the recovery hold      |
-| `kore platform status --environment vps`                       | Built. The vps `backups` row is **planned**        |
-| `kore data restore --environment vps --from <object>`          | **Planned**. Built for local exports only          |
-| kore data backup --environment vps, optionally for one service | **Planned**                                        |
-| `kore data export --environment <name>`                        | Built. A manual extra copy that counts for no gate |
-| The OpenBao snapshot restore (step 10)                         | **Planned**                                        |
-| The controller's image copy (step 12)                          | **Planned**. Part of `--recover`                   |
-| Lifting the hold (step 13)                                     | **Planned**. Part of `--recover`                   |
+| Command                                                        | Status                                                                                  |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `kore platform up --environment vps`                           | Built. It installs the platform without a hold                                          |
+| kore platform up --environment vps --recover                   | **Planned**. Installs under the recovery hold                                           |
+| `kore platform status --environment vps`                       | Built. The vps `backups` row is **planned**                                             |
+| `kore data restore --environment vps --from <object>`          | Built, dark behind `database-backups`                                                   |
+| kore data backup --environment vps, optionally for one service | **Planned**                                                                             |
+| `kore data export --environment <name>`                        | Built. A manual extra copy that counts for no gate                                      |
+| The OpenBao snapshot restore (step 10)                         | **Planned**                                                                             |
+| The controller's image copy (step 12)                          | Engine built (#1661, `copyImages`). The `--recover` command that runs it is **planned** |
+| Lifting the hold (step 13)                                     | **Planned**. Part of `--recover`                                                        |
 
 ## Not in the rebuild
 

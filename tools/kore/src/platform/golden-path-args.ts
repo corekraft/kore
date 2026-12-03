@@ -31,5 +31,6 @@ export function goldenPathArgs(
     ...(golden.safetyDefaults ? ["--set", "safetyDefaults=true"] : []),
     ...(golden.appDelivery ? ["--set", "appDelivery=true"] : []),
     ...(golden.serviceIdentity ? ["--set", "serviceIdentity=true"] : []),
+    ...(golden.bffSharedSession ? ["--set", "bffSharedSession=true"] : []),
   ];
 }

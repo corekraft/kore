@@ -41,6 +41,7 @@
   "features":
     {
       "app-repository-plaintext-scan": false,
+      "proof-provenance": false,
       "agentgateway-mesh-enrollment": true,
       "autoscaling-defaults": true,
       "gateway-class-change-release": true,
@@ -48,6 +49,7 @@
       "ingress-agentgateway": true,
       "agentgateway-data-plane-metrics": true,
       "agentgateway-data-plane-scrape-bypass": true,
+      "agentgateway-pod-scrape-rules": false,
       "prometheus-disk-alerts": false,
       "role-tokens": true,
       "owner-writer": true,
@@ -99,6 +101,7 @@
       "review-at-open": false,
       "review-delta": true,
       "golden-path-signin": true,
+      "golden-path-bff-shared-session": false,
       "golden-path-template-admission": false,
       "golden-path-signin-after-portal": true,
       "postgresql-service-class-instances": false,
@@ -164,7 +167,11 @@
   "componentValues":
     {
       "istio-cni": ["infra/environments/local/values/istio-cni.yaml"],
-      "prometheus": ["infra/environments/local/values/prometheus.yaml"],
+      "prometheus":
+        [
+          "infra/environments/local/values/prometheus.yaml",
+          "infra/environments/local/values/prometheus-data-plane-reload.yaml"
+        ],
       "loki": ["infra/environments/local/values/loki.yaml"],
       "tempo": ["infra/environments/local/values/tempo.yaml"],
       "grafana": ["infra/environments/local/values/grafana.yaml"],

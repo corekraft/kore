@@ -10,6 +10,10 @@ export interface ObjectAdmin {
   remove: (key: string) => Promise<void>;
 }
 
+export interface ObjectReader {
+  get: (key: string) => Promise<string>;
+}
+
 type Call = (
   method: "GET" | "DELETE",
   path: string,
@@ -68,6 +72,10 @@ function environmentPrefix(key: string): string {
 
 function deleteFix(bucket: string, prefix: string): string {
   return `check that the delete credential may delete objects under ${bucket}/${prefix} and the endpoint is right`;
+}
+
+function readFix(bucket: string, prefix: string): string {
+  return `check that the read credential may read objects under ${bucket}/${prefix} and the endpoint is right`;
 }
 
 async function failure(
@@ -173,7 +181,7 @@ export function s3ObjectAdmin(options: {
   credentials: S3Credentials;
   now?: () => Date;
   fetch?: typeof fetch;
-}): ObjectAdmin {
+}): ObjectAdmin & ObjectReader {
   const { target } = options;
   const endpoint = new URL(target.endpoint);
   const host = target.pathStyle
@@ -185,8 +193,22 @@ export function s3ObjectAdmin(options: {
     options.now ?? (() => new Date()),
     options.fetch ?? fetch,
   );
+  const objectPath = (key: string): string =>
+    `${bucketPrefix}/${key.split("/").map(encodeRfc3986).join("/")}`;
 
   return {
+    async get(key) {
+      const response = await call("GET", objectPath(key), "");
+      if (!response.ok) {
+        throw await failure(
+          response,
+          target.bucket,
+          `reading ${key}`,
+          readFix(target.bucket, environmentPrefix(key)),
+        );
+      }
+      return await response.text();
+    },
     async list(prefix) {
       const keys: string[] = [];
       let token: string | undefined;
@@ -204,8 +226,7 @@ export function s3ObjectAdmin(options: {
       return keys;
     },
     async remove(key) {
-      const path = `${bucketPrefix}/${key.split("/").map(encodeRfc3986).join("/")}`;
-      const response = await call("DELETE", path, "");
+      const response = await call("DELETE", objectPath(key), "");
       if (response.ok || response.status === 404) {
         return;
       }

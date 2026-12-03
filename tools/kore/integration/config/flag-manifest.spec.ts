@@ -70,6 +70,21 @@ test("a harness flag in the vps overlay fails validation, because the manifest a
   );
 });
 
+test("golden-path-bff-shared-session is declared off in every overlay and requires golden-path-signin, so the flag-off render is main's", async () => {
+  for (const name of ["local", "vps", "managed-example"]) {
+    const { environment, flags } = await loadRepository(name);
+    assert.equal(
+      environment.features?.["golden-path-bff-shared-session"],
+      false,
+      name,
+    );
+    assert.deepEqual(
+      flagEntry(flags, "golden-path-bff-shared-session")?.requires,
+      ["golden-path-signin"],
+    );
+  }
+});
+
 test("the real vps overlay lists no harness flag, and every flag it lists applies to vps", async () => {
   const { environment, flags } = await loadRepository("vps");
   for (const name of Object.keys(environment.features ?? {})) {
@@ -90,6 +105,7 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "ingress-agentgateway",
     "agentgateway-data-plane-metrics",
     "agentgateway-data-plane-scrape-bypass",
+    "agentgateway-pod-scrape-rules",
     "prometheus-disk-alerts",
     "platform-organization-service-apis",
     "platform-argocd-delivery",
@@ -112,6 +128,7 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "portal-staged-install",
     "drift-listing-mappings",
     "golden-path-signin",
+    "golden-path-bff-shared-session",
     "golden-path-template-admission",
     "golden-path-signin-after-portal",
     "postgresql-service-class-instances",
@@ -137,6 +154,7 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "k3s-kubelet-reserves",
     "k3s-upgrade-window",
     "registry-tailnet-forward",
+    "image-copy",
   ]);
 });
 

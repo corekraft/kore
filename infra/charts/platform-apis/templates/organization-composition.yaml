@@ -191,13 +191,16 @@ spec:
         inline:
           template: |
             {{`{{- $suborg := .observed.composite.resource }}
+            {{- $namespaces := list $suborg.metadata.name }}
+            {{- if $suborg.spec.preview }}{{ $namespaces = append $namespaces (printf "%s--preview" $suborg.metadata.name) }}{{ end }}
             {{- with $suborg.spec.parent }}
+            {{- range $namespace := $namespaces }}
             ---
             apiVersion: networking.k8s.io/v1
             kind: NetworkPolicy
             metadata:
               name: suborg-default-deny-ingress
-              namespace: {{ $suborg.metadata.name }}
+              namespace: {{ $namespace }}
               annotations:
                 gotemplating.fn.crossplane.io/composition-resource-name: default-deny-ingress
             spec:
@@ -237,7 +240,7 @@ spec:
             kind: NetworkPolicy
             metadata:
               name: suborg-egress
-              namespace: {{ $suborg.metadata.name }}
+              namespace: {{ $namespace }}
               annotations:
                 gotemplating.fn.crossplane.io/composition-resource-name: egress
             spec:
@@ -265,7 +268,8 @@ spec:
 {{- range $cidr := $excluded }}
                           - {{ $cidr }}
 {{- end }}
-            {{`{{- end }}`}}
+            {{`{{- end }}
+            {{- end }}`}}
 {{- end }}
 {{- end }}
 {{- if and (index $features "suborg-tenancy") (index $features "suborg-secret-store") }}
@@ -363,7 +367,67 @@ spec:
                 - "*.{{ $suborg.spec.internalZone }}"
               issuerRef:
                 kind: ClusterIssuer
-                name: `}}{{ required "set gateways.internal.issuer in the environment: the issuer its suborgs' wildcard certificates come from, for example kore-local-ca, while service-listener-sets is on" .Values.internalGateway.issuer }}{{`
+                name: `}}{{ if index $features "service-listener-sets" }}{{`{{ if $suborg.spec.sandbox }}kore-local-ca{{ else }}`}}{{ required "set gateways.internal.issuer in the environment: the issuer its suborgs' wildcard certificates come from, for example kore-local-ca, while service-listener-sets is on" .Values.internalGateway.issuer }}{{`{{ end }}`}}{{ else }}{{ required "set gateways.internal.issuer in the environment: the issuer its suborgs' wildcard certificates come from, for example kore-local-ca, while service-listener-sets is on" .Values.internalGateway.issuer }}{{ end }}{{`
+            {{- end }}`}}
+{{- end }}
+{{- if index $features "suborg-tenancy" }}
+    - step: compose-suborg-preview
+      functionRef: { name: function-go-templating }
+      input:
+        apiVersion: gotemplating.fn.crossplane.io/v1beta1
+        kind: GoTemplate
+        source: Inline
+        inline:
+          template: |
+            {{`{{- $suborg := .observed.composite.resource }}
+            {{- with $suborg.spec.preview }}
+            {{- $preview := . }}
+            {{- with $suborg.spec.parent }}
+            ---
+            apiVersion: v1
+            kind: Namespace
+            metadata:
+              name: {{ $suborg.metadata.name }}--preview
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: preview-namespace
+              labels:
+                platform.kore.dev/tenant: {{ . }}
+                platform.kore.dev/organization: {{ $suborg.metadata.name }}
+                pod-security.kubernetes.io/enforce: restricted
+                istio.io/dataplane-mode: ambient
+                policy.sigstore.dev/include: "true"`}}{{`
+            ---
+            apiVersion: v1
+            kind: ResourceQuota
+            metadata:
+              name: suborg-quota
+              namespace: {{ $suborg.metadata.name }}--preview
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: preview-quota
+            spec:
+              hard:
+                requests.cpu: {{ $preview.requests.cpu | quote }}
+                requests.memory: {{ $preview.requests.memory | quote }}
+                requests.storage: {{ $preview.storage | quote }}
+                pods: {{ $preview.pods | int | quote }}
+            ---
+            apiVersion: v1
+            kind: LimitRange
+            metadata:
+              name: suborg-limits
+              namespace: {{ $suborg.metadata.name }}--preview
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: preview-limits
+            spec:
+              limits:
+                - type: Container
+                  max:
+                    cpu: {{ $preview.requests.cpu | quote }}
+                    memory: {{ $preview.requests.memory | quote }}
+                - type: PersistentVolumeClaim
+                  max:
+                    storage: {{ $preview.storage | quote }}
+            {{- end }}
             {{- end }}`}}
 {{- end }}
     - step: mark-ready

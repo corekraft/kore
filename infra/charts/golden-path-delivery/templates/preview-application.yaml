@@ -1,0 +1,39 @@
+{{- if and .Values.appDelivery .Values.preview }}
+{{- $preview := .Values.preview }}
+{{- $frontend := index .Values.templateImages "static-frontend" }}
+{{- $bff := index .Values.templateImages "kotlin-bff" }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ printf "golden-path-%s--preview" $preview.service | quote }}
+  namespace: {{ .Values.namespace }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: {{ .Values.project | quote }}
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.revision | quote }}
+    path: {{ .Values.workloadPath | quote }}
+    helm:
+      parameters:
+        - name: service
+          value: {{ $preview.service | quote }}
+        - name: frontend.image
+          value: {{ printf "%s@%s" $frontend.image $frontend.digest | quote }}
+        - name: bff.image
+          value: {{ printf "%s@%s" $bff.image $bff.digest | quote }}
+      valuesObject:
+        spec:
+          components:
+            {{- toYaml $preview.components | nindent 12 }}
+        flags:
+          {{ $preview.flag | quote }}: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ printf "%s--preview" $preview.suborg | quote }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+{{- end }}
