@@ -113,7 +113,7 @@ activates a flag in another (ADR 0194, Consequences).
   flag's evidence is only what the platform produces (ADR 0077, refinement of
   2026-11-23).
 - **An app's read-only view of its own outcomes.** This domain does not offer it
-  today. #1566's spike chooses its form, and its draft ADR 0200 is with the
+  today. #1566's spike chooses its form, and its draft ADR 0213 is with the
   owner.
 - **Retiring an environment or harness flag.** This domain does not offer it
   today. ADR 0149 makes only feature flags eligible.

@@ -49,6 +49,10 @@ spec:
             - name: serviceIdentity
               value: "true"
             {{- end }}
+            {{- if .Values.bffSharedSession }}
+            - name: bffSharedSession
+              value: "true"
+            {{- end }}
             {{- with .Values.ingress }}
             - name: ingress.host
               value: '{{`{{ .metadata.name }}`}}.{{`{{ .spec.organization }}`}}.{{ .platformDomain }}'

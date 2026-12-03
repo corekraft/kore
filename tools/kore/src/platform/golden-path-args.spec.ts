@@ -98,6 +98,28 @@ test("with serviceIdentity off, the golden-path arguments carry no serviceIdenti
   expect(args.some((arg) => arg.includes("serviceIdentity"))).toBe(false);
 });
 
+test("with bffSharedSession on, the golden-path arguments end with the bffSharedSession pair, so the sync sets the BFF's shared session store (ADR 0184)", () => {
+  const args = goldenPathArgs(
+    {
+      ...fakeRepository(),
+      goldenPathDelivery: { ...golden, bffSharedSession: true },
+    },
+    goldenComponent,
+  );
+  expect(args.slice(-2)).toEqual(["--set", "bffSharedSession=true"]);
+});
+
+test("with bffSharedSession off, the golden-path arguments carry no bffSharedSession argument, so the flag-off render is unchanged", () => {
+  const args = goldenPathArgs(
+    {
+      ...fakeRepository(),
+      goldenPathDelivery: { ...golden, bffSharedSession: false },
+    },
+    goldenComponent,
+  );
+  expect(args.some((arg) => arg.includes("bffSharedSession"))).toBe(false);
+});
+
 test("with appDelivery on, the golden-path arguments end with the appDelivery pair, so the sync gives each Application its release file (ADR 0172)", () => {
   const args = goldenPathArgs(
     {

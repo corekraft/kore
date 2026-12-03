@@ -37,6 +37,7 @@ owns:
     "tools/kore/integration/config/golden-path-service-identity-chart.spec.ts",
     "tools/kore/integration/config/golden-path-signin-*",
     "tools/kore/integration/config/golden-path-bff-ca-chart.spec.ts",
+    "tools/kore/integration/config/golden-path-bff-shared-session-chart.spec.ts",
     "tools/kore/integration/config/golden-path-single-replica-label-chart.spec.ts",
     "tools/kore/integration/config/fixtures/golden-path-workload-default.golden.yaml",
     "tools/kore/integration/config/fixtures/golden-path-workload-migration.golden.yaml",
