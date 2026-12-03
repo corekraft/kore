@@ -8,20 +8,26 @@ import { test } from "vitest";
 import {
   componentValues,
   findRoot,
+  flagEntry,
   loadRepository,
+  requiredFlags,
 } from "../../src/config/index.js";
 
 const run = promisify(execFile);
 
 type Json = Record<string, any>;
 
-const flagOn = "features.agentgateway-data-plane-metrics=true";
-const flagOff = "features.agentgateway-data-plane-metrics=false";
+const dataPlane = "agentgateway-data-plane-metrics";
+const podRules = "agentgateway-pod-scrape-rules";
+const podRulesOn = [`features.${dataPlane}=true`, `features.${podRules}=true`];
+const podRulesOff = [
+  `features.${dataPlane}=true`,
+  `features.${podRules}=false`,
+];
 const ruleKey = "agentgateway-data-plane.yaml";
 const ruleDir = "/etc/kore/rules";
 const ruleMount = `${ruleDir}/${ruleKey}`;
 const podJob = /(^|[{,\s])job="kubernetes-pods"(,|\}|$)/;
-const flag = "agentgateway-data-plane-metrics";
 const reloadLayer = (environment: string) =>
   `infra/environments/${environment}/values/prometheus-data-plane-reload.yaml`;
 
@@ -127,8 +133,8 @@ async function promtoolCheck(rules: string): Promise<void> {
   }
 }
 
-test("with agentgateway-data-plane-metrics on, the rule file records the request rate, the 5xx error ratio and the p95 latency per route", async () => {
-  const rules = ruleFile(await renderChart(flagOn));
+test("with agentgateway-pod-scrape-rules on, the rule file records the request rate, the 5xx error ratio and the p95 latency per route", async () => {
+  const rules = ruleFile(await renderChart(...podRulesOn));
   const records = [...rules.matchAll(/^\s*- record: (\S+)$/gm)].map(
     (match) => match[1],
   );
@@ -145,7 +151,7 @@ test("with agentgateway-data-plane-metrics on, the rule file records the request
 });
 
 test('every agentgateway series a rule reads is selected with job="kubernetes-pods", and no rule drops the filter', async () => {
-  const exprs = expressions(ruleFile(await renderChart(flagOn)));
+  const exprs = expressions(ruleFile(await renderChart(...podRulesOn)));
   const series = exprs.flatMap((expr) => [
     ...expr.matchAll(/agentgateway_[a-z_]+/g),
   ]);
@@ -165,8 +171,8 @@ test("the job check flags a series read without the pod filter, or with the serv
   ]);
 });
 
-test("with agentgateway-data-plane-metrics off, no agentgateway rule renders, and the platform rule files still do", async () => {
-  const rendered = await renderChart(flagOff);
+test("with agentgateway-data-plane-metrics on and agentgateway-pod-scrape-rules off, no agentgateway rule renders, and the platform rule files still do", async () => {
+  const rendered = await renderChart(...podRulesOff);
   const rules = ruleFile(rendered);
   assert.doesNotMatch(rules, /record:/);
   assert.doesNotMatch(rules, /agentgateway_/);
@@ -174,9 +180,9 @@ test("with agentgateway-data-plane-metrics off, no agentgateway rule renders, an
   assert.match(rendered, /^ {2}services\.yaml: /m);
 });
 
-test("the rendered rule file passes promtool check rules, with the flag on and with it off", async () => {
-  await promtoolCheck(ruleFile(await renderChart(flagOn)));
-  await promtoolCheck(ruleFile(await renderChart(flagOff)));
+test("the rendered rule file passes promtool check rules, with agentgateway-pod-scrape-rules on and off", async () => {
+  await promtoolCheck(ruleFile(await renderChart(...podRulesOn)));
+  await promtoolCheck(ruleFile(await renderChart(...podRulesOff)));
 });
 
 test.each([
@@ -199,10 +205,11 @@ const reloaderOf = (rendered: Json): Json =>
   rendered.configmapReload?.prometheus ?? {};
 
 test.each(["local", "vps"])(
-  "with agentgateway-data-plane-metrics on, the %s config reloader mounts kore-prometheus-rules and watches /etc/kore/rules, so a flag flip reloads the rule files",
+  "with agentgateway-pod-scrape-rules on, the %s config reloader mounts kore-prometheus-rules and watches /etc/kore/rules, so a flag flip reloads the rule files",
   async (environment) => {
     const rendered = await renderedPrometheus(environment, {
-      "agentgateway-data-plane-metrics": true,
+      [dataPlane]: true,
+      [podRules]: true,
     });
     assert.deepEqual(
       reloaderOf(rendered).extraConfigmapMounts,
@@ -217,10 +224,11 @@ test.each(["local", "vps"])(
 );
 
 test.each(["local", "vps"])(
-  "with agentgateway-data-plane-metrics off, the %s config reloader has no rules mount and watches no rules directory, so the pod spec is unchanged",
+  "with agentgateway-data-plane-metrics on and agentgateway-pod-scrape-rules off, the %s config reloader has no rules mount and watches no rules directory, so the pod spec is unchanged",
   async (environment) => {
     const rendered = await renderedPrometheus(environment, {
-      "agentgateway-data-plane-metrics": false,
+      [dataPlane]: true,
+      [podRules]: false,
     });
     assert.equal(reloaderOf(rendered).extraConfigmapMounts, undefined);
     assert.equal(reloaderOf(rendered).extraVolumeDirs, undefined);
@@ -228,20 +236,20 @@ test.each(["local", "vps"])(
 );
 
 test.each(["local", "vps"])(
-  "the %s reloader mount is a values layer that only agentgateway-data-plane-metrics applies, through valuesFlags",
+  "the %s reloader mount is a values layer that only agentgateway-pod-scrape-rules applies, through valuesFlags",
   async (environment) => {
     const repository = await loadRepository(environment);
     const prometheus = repository.catalog.components.find(
       ({ name }) => name === "prometheus",
     );
     assert.ok(prometheus, "prometheus is a catalog component");
-    assert.equal(prometheus.valuesFlags?.[reloadLayer(environment)], flag);
+    assert.equal(prometheus.valuesFlags?.[reloadLayer(environment)], podRules);
 
     const withFlag = (on: boolean) => ({
       ...repository,
       environment: {
         ...repository.environment,
-        features: { [flag]: on },
+        features: { [podRules]: on },
       },
     });
     assert.equal(
@@ -259,11 +267,31 @@ test.each(["local", "vps"])(
   },
 );
 
-test("with prometheus-disk-alerts on and agentgateway-data-plane-metrics on, the vps config reloader still watches /etc/kore/rules, because the disk layer replaces only the server's lists", async () => {
+test("with prometheus-disk-alerts on and agentgateway-pod-scrape-rules on, the vps config reloader still watches /etc/kore/rules, because the disk layer replaces only the server's lists", async () => {
   const rendered = await renderedPrometheus("vps", {
     "prometheus-disk-alerts": true,
-    "agentgateway-data-plane-metrics": true,
+    [dataPlane]: true,
+    [podRules]: true,
   });
   assert.deepEqual(reloaderOf(rendered).extraConfigmapMounts, [ruleMountEntry]);
   assert.ok(reloaderOf(rendered).extraVolumeDirs.includes(ruleDir));
+});
+
+test.each(["local", "vps", "managed-example"])(
+  "the %s overlay declares agentgateway-pod-scrape-rules false, so merging renders no pod-scrape rule and no reloader mount there",
+  async (environment) => {
+    const repository = await loadRepository(environment);
+    assert.equal(repository.environment.features?.[podRules], false);
+  },
+);
+
+test("agentgateway-pod-scrape-rules is a feature flag for local, vps and managed-example that requires agentgateway-data-plane-metrics, so it turns on only after the metrics flag", async () => {
+  const { flags } = await loadRepository("local");
+  assert.equal(flagEntry(flags, podRules)?.kind, "feature");
+  assert.deepEqual(flagEntry(flags, podRules)?.applies, [
+    "local",
+    "vps",
+    "managed-example",
+  ]);
+  assert.deepEqual(requiredFlags(flags, podRules), [dataPlane]);
 });

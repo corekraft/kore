@@ -152,8 +152,9 @@ derived `service` label of the query below.
 unfiltered query double-counts.
 
 The per-route recording rules (`infra/observability/config/files/flagged-rules/agentgateway-data-plane.yaml`)
-select the pod job only and are rendered only while `agentgateway-data-plane-metrics`
-is on. With the flag off the rule file is empty and no rule renders.
+select the pod job only and are rendered only while `agentgateway-pod-scrape-rules`
+is on, which requires `agentgateway-data-plane-metrics` and is off in every overlay.
+With the flag off the rule file is empty and no rule renders.
 
 - `kore:route_requests_rate5m`: request rate per route, from `agentgateway_requests_total`.
 - `kore:route_error_ratio_5m`: the 5xx share of the request rate per route.
