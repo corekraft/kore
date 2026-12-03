@@ -2,7 +2,7 @@
 status: proposed
 summary: An app's read-only view of its own app flag outcomes is the platform-written record in git for people and, at run time, a platform-rendered file beside the mounted flag state; no outcome resource in the Kubernetes API and no query service in v1.
 date: 2026-11-28
-last-verified: 2026-11-28
+last-verified: 2026-12-03
 ---
 
 # ADR 0213: An app reads its own flag outcomes from a file the platform renders beside its flag state
@@ -36,11 +36,13 @@ write path to its own verdict. What exists today:
 - **The Service composition** renders a Namespace, an AuthorizationPolicy and a
   NetworkPolicy. It has no outcome kind, and nothing in the cluster writes
   status for an app.
-- **Flag state at run time** is decided but not built. ADR 0169 renders one
-  ConfigMap per app from a platform-written state file and mounts it as the
-  directory `/etc/kore/flags` (#1571, open). Argo CD hands the workload chart
-  its platform-written files as Helm values files and ignores a missing one
-  (ADR 0166). Helm cannot read a directory outside the chart.
+- **Flag state at run time** is partly built. The golden-path workload chart
+  renders a ConfigMap `<service>-flags` holding `flags.json` and mounts it as
+  the directory `/etc/kore/flags` in the BFF (#3085, merged). Still open: the
+  platform-written state file that feeds it, and its validation. ADR 0169
+  decides that file, and #1571 builds it (open). Argo CD hands the workload
+  chart its platform-written files as Helm values files and ignores a missing
+  one (ADR 0166). Helm cannot read a directory outside the chart.
 - **In v1 the judge is the delivery loop on the delivery host.** It writes flag
   state and the outcome as one git change. No in-cluster controller exists
   (ADR 0174).
@@ -57,8 +59,12 @@ write path to its own verdict. What exists today:
   as `flags.json` (`/etc/kore/flags`). It holds the latest outcome of each of
   the app's own flags in that environment: result, window, evidence set,
   summary and the repository path of the full record. It never holds another
-  app's outcomes. The app reads it as it reads `flags.json`. A missing or
-  malformed file reads as no outcomes, never as an error.
+  app's outcomes. In v1 it holds platform-window outcomes only: a live-run or
+  owner-waiver outcome ([ADR 0127](../../evidence-activation/decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md),
+  [ADR 0174](../../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md))
+  stays in the record in git and is not projected until a later decision says
+  so. The app reads the file as it reads `flags.json`. A missing or malformed
+  file reads as no outcomes, never as an error.
 - **The projection is the platform's.** The command that writes an outcome
   record also writes the latest-per-flag projection into a platform-written
   values file that the app's Application already reads. That is the flag-state
@@ -69,6 +75,14 @@ write path to its own verdict. What exists today:
 - **The view is never an input.** The judge, `findProof` and the flag audit
   read the records in git, never the mounted file or anything an app reports
   about it.
+- **The capability request against App flags.** The App flags charter offers
+  no run-time view of outcomes today, so this decision is a capability request
+  against it: App flags renders `outcomes.json` into the flag ConfigMap beside
+  `flags.json`, with the same mount and read-only rules as ADR 0169. The
+  requester is Evidence and activation (#1524), whose outcome writer writes the
+  projection that the file renders. The app-side readers are Golden-path app
+  kit's BFF (#1572, which reads the mounted file) and its frontend (#1573,
+  which reads through the BFF). The request is not filed as an issue yet.
 - **No outcome resource in the Kubernetes API in v1.** An outcome CRD would
   need the app's pod to carry an API token, and that token is a credential the
   pod does not have today. Kubernetes RBAC cannot narrow a Role in a shared
@@ -91,12 +105,18 @@ write path to its own verdict. What exists today:
 
 ## Consequences
 
-- Nothing is built for people. The run-time file waits on #1571 and is an
-  additive change to the flag ConfigMap, an expand only.
-- An outcome and the flag state it caused reach the pod together. The
-  activation command writes both in one git change, Argo CD syncs one
-  ConfigMap, and the kubelet swaps a ConfigMap volume's keys atomically. So
-  an app never sees a flag on without the outcome that turned it on.
+- Nothing new is built for people: the records in git already exist (#1522).
+  The run-time key waits on #1571, the state file and its validation, and is an
+  additive change to the flag ConfigMap that #3085 already renders: an expand
+  only.
+- For the activating sync of a platform-window activation, the pod never sees
+  the flag on without the outcome that turned it on. The activation command
+  writes both in one git change, Argo CD syncs one ConfigMap, and the kubelet
+  swaps a ConfigMap volume's keys atomically. The guarantee covers that sync
+  only. Later syncs, live-run and owner-waiver outcomes (which v1 does not
+  project), and later windows of the same flag are outside it: the file then
+  holds the latest outcome, which may differ from the one that turned the flag
+  on.
 - Like a flag flip, each new outcome is an Argo CD sync of the app, so the
   workload's migration hook runs again (ADR 0169). Each window adds one
   sync.
