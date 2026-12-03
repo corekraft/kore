@@ -8,6 +8,7 @@ import {
   platformArgocdDeliveryFlag,
   platformPlan,
   platformPortalFlag,
+  type GoldenPathPreviewValues,
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -45,6 +46,25 @@ function templateImages(lock: unknown) {
     throw new Error(errors.join("\n"));
   }
   return result;
+}
+
+function previewValues(
+  repository: Repository,
+  preview: GoldenPathPreviewValues | undefined,
+): { preview?: GoldenPathPreviewValues } {
+  if (preview === undefined) {
+    return {};
+  }
+  for (const [name, component] of Object.entries(preview.components)) {
+    if (!digestPattern.test(component.digest)) {
+      throw new Error(
+        `preview ${name} digest must be sha256:<64 hex>, never a tag; name the candidate's signed digest`,
+      );
+    }
+  }
+  return repository.environment.features?.["app-delivery"] === true
+    ? { preview }
+    : {};
 }
 
 function appDeliveryValues(repository: Repository): { appDelivery?: true } {
@@ -92,6 +112,7 @@ export async function composeGoldenPathDelivery(
   repository: Repository,
   runner: Runner,
   lockPath: string | undefined,
+  preview?: GoldenPathPreviewValues,
 ): Promise<Repository> {
   if (
     !helmInstalledComponents(repository, false).some(
@@ -114,6 +135,7 @@ export async function composeGoldenPathDelivery(
     );
   }
   const templates = templateImages(lock);
+  const previewRequest = previewValues(repository, preview);
   const repoURL = await koreRepositoryURL(
     repository,
     runner,
@@ -138,6 +160,7 @@ export async function composeGoldenPathDelivery(
       autoscaling: repository.environment.features?.[autoscalingFlag] === true,
       ...workloadFlagValues(repository),
       ...appDeliveryValues(repository),
+      ...previewRequest,
       serviceRecords:
         repository.environment.features?.[platformPortalFlag] === true &&
         repository.environment.features?.[organizationServiceApisFlag] ===

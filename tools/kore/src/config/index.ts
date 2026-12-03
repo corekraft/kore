@@ -150,7 +150,10 @@ export {
   databaseRoutesDeliveryArgs,
 } from "./chart-delivery.js";
 export type { ChartDeliveryValues } from "./chart-delivery.js";
-export type { GoldenPathDeliveryValues } from "./types.js";
+export type {
+  GoldenPathDeliveryValues,
+  GoldenPathPreviewValues,
+} from "./types.js";
 export {
   configDeliveryRelease,
   helmInstalledComponents,
