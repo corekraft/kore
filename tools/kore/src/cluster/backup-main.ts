@@ -1,6 +1,11 @@
 import { parseArgs } from "node:util";
 import { ProcessRunner, type Runner } from "../runtime/index.js";
 import { backupConfigFromEnv } from "./backup-config.js";
+import {
+  NotBuiltError,
+  databaseBackupsFlag,
+  openbaoSnapshotsFlag,
+} from "./backup-records.js";
 import { runBackup, type BackupOutcome } from "./backup-run.js";
 import { s3ObjectStore } from "./backup-s3.js";
 import { dumpDatabase, encryptDump } from "./backup-tools.js";
@@ -12,11 +17,33 @@ export interface BackupProgramInput {
   now: Date;
 }
 
+const unbuiltModes = new Map<string, { flag: string; ticket: number }>([
+  ["openbao-snapshot", { flag: openbaoSnapshotsFlag, ticket: 1659 }],
+  ["weekly-restore-drill", { flag: databaseBackupsFlag, ticket: 1663 }],
+]);
+
 function requiredFlag(value: string | undefined, name: string): string {
   if (!value) {
     throw new Error(`--${name} is required`);
   }
   return value;
+}
+
+function refuseUnbuiltMode(mode: string | undefined): void {
+  if (mode === undefined || mode === "backup") {
+    return;
+  }
+  const unbuilt = unbuiltModes.get(mode);
+  if (unbuilt === undefined) {
+    throw new Error(
+      `--mode must be backup, openbao-snapshot or weekly-restore-drill, not "${mode}"`,
+    );
+  }
+  throw new NotBuiltError(
+    `kore-backup --mode ${mode}`,
+    unbuilt.flag,
+    unbuilt.ticket,
+  );
 }
 
 export async function backupProgram(
@@ -32,9 +59,11 @@ export async function backupProgram(
       recipient: { type: "string", multiple: true },
       "drill-recipient": { type: "string" },
       canary: { type: "boolean" },
+      mode: { type: "string" },
     },
     strict: true,
   });
+  refuseUnbuiltMode(values.mode);
   const job = {
     environment: requiredFlag(values.environment, "environment"),
     namespace: requiredFlag(values.namespace, "namespace"),
