@@ -73,6 +73,18 @@ spec:
                 sandbox:
                   type: boolean
                   default: false
+                preview:
+                  type: object
+                  required: [requests, pods, storage]
+                  properties:
+                    requests:
+                      type: object
+                      required: [cpu, memory]
+                      properties:
+                        cpu: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?m?$" }
+                        memory: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?(Mi|Gi|Ti)$" }
+                    pods: { type: integer, minimum: 1 }
+                    storage: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?(Gi|Ti)$" }
 {{- end }}
 {{- if index $features "platform-hostname-ownership" }}
                 zone:

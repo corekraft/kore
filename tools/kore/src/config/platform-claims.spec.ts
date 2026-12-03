@@ -122,6 +122,63 @@ test("a suborg quota with an unknown field names it and lists the fields allowed
   ]);
 });
 
+test("a suborg preview with a full request set, pods and storage passes", () => {
+  expect(
+    platformClaimErrors([
+      {
+        ...suborg,
+        spec: {
+          ...suborg.spec,
+          preview: {
+            requests: { cpu: "1", memory: "2Gi" },
+            pods: 5,
+            storage: "10Gi",
+          },
+        },
+      },
+    ]),
+  ).toEqual([]);
+});
+
+test("a suborg preview names each field that is missing or malformed, in the same form as the quota", () => {
+  expect(
+    platformClaimErrors([
+      {
+        ...suborg,
+        spec: {
+          ...suborg.spec,
+          preview: { requests: { cpu: "lots" }, pods: 0, storage: "10G" },
+        },
+      },
+    ]),
+  ).toEqual([
+    'claims[0].spec.preview.requests.cpu: must be a CPU quantity such as "8" or "500m"',
+    'claims[0].spec.preview.requests.memory: is required; set a memory quantity with a Mi, Gi or Ti suffix, such as "16Gi"',
+    "claims[0].spec.preview.pods: must be a whole number of at least 1, for example 50",
+    'claims[0].spec.preview.storage: must be a storage quantity with a Gi or Ti suffix, such as "100Gi"',
+  ]);
+});
+
+test("a suborg preview over its quota is refused by the claim, naming the limit and the fix", () => {
+  expect(
+    platformClaimErrors([
+      {
+        ...suborg,
+        spec: {
+          ...suborg.spec,
+          preview: {
+            requests: { cpu: "16", memory: "1Gi" },
+            pods: 5,
+            storage: "10Gi",
+          },
+        },
+      },
+    ]),
+  ).toEqual([
+    "claims[0].spec.preview: the preview exceeds the quota of suborg api: cpu 16 requested, quota 8; lower spec.preview or raise spec.quota",
+  ]);
+});
+
 test("a suborg name over 54 characters names the limit that keeps <suborg>--preview within 63", () => {
   const name = "a".repeat(55);
   expect(platformClaimErrors([{ ...suborg, metadata: { name } }])).toEqual([
