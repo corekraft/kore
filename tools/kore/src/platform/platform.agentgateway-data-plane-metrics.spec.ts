@@ -5,8 +5,12 @@ import { loadRepository } from "../config/index.js";
 const flag = "agentgateway-data-plane-metrics";
 const bypassFlag = "agentgateway-data-plane-scrape-bypass";
 
-test("every overlay declares the data-plane metrics flag, off, until a live run records its series", async () => {
-  for (const name of ["local", "vps", "managed-example"]) {
+test("local turns the data-plane metrics flag on after its live run, and every other overlay declares it off", async () => {
+  assert.equal(
+    (await loadRepository("local")).environment.features?.[flag],
+    true,
+  );
+  for (const name of ["vps", "managed-example"]) {
     const repository = await loadRepository(name);
     assert.equal(
       repository.environment.features?.[flag],
@@ -16,8 +20,12 @@ test("every overlay declares the data-plane metrics flag, off, until a live run 
   }
 });
 
-test("every overlay declares the scrape-bypass flag, off, until a live run records its outcome", async () => {
-  for (const name of ["local", "vps", "managed-example"]) {
+test("local turns the scrape-bypass flag on after its live run, and every other overlay declares it off", async () => {
+  assert.equal(
+    (await loadRepository("local")).environment.features?.[bypassFlag],
+    true,
+  );
+  for (const name of ["vps", "managed-example"]) {
     const repository = await loadRepository(name);
     assert.equal(
       repository.environment.features?.[bypassFlag],
