@@ -9,7 +9,7 @@ import org.springframework.core.env.Environment
 import javax.sql.DataSource
 
 @Configuration(proxyBeanMethods = false)
-@Conditional(SigninEnabledCondition::class)
+@Conditional(SigninEnabledCondition::class, SharedSessionCondition::class)
 class SessionStoreConfiguration {
     @Bean
     fun sessionStoreSettings(environment: Environment): SessionStoreSettings =

@@ -47,20 +47,25 @@ never served.
 
 ## Session store
 
-With sign-in on, the session and the OAuth2 authorization request live in a
-PostgreSQL database through Spring Session JDBC
+With sign-in on and `GOLDEN_PATH_BFF_SHARED_SESSION=true`, the session and the
+OAuth2 authorization request live in a PostgreSQL database through Spring Session
+JDBC
 ([ADR 0184](../../docs/domains/golden-path/decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md)),
 so a callback that lands on another replica finds them, and the signed-in BFF can
 run more than one replica once the chart turns `golden-path-bff-shared-session` on.
+The chart sets that variable only while the flag is on. Without it, sessions stay
+in memory and the signed-in BFF runs one replica.
 The Service's chart claims the database through the
 platform PostgreSQL API and passes its connection by reference as
 `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and
 `SPRING_DATASOURCE_PASSWORD`; set these at run time. They are never committed, the
-password is never logged or printed, and a missing one refuses to start and names
-it. `application.yaml` holds no connection value.
+password is never logged or printed, and with the store on a missing one refuses to
+start and names it and the flag. `application.yaml` holds no connection value.
 
 - With sign-in off there is no datasource, no JDBC session and no session cookie,
   so the AOT training and verify runs need no database.
+- With sign-in on and the flag off, the context starts with no datasource and the
+  sessions in memory.
 - The tables are created at start by an idempotent script under a PostgreSQL
   advisory lock, so replicas that start together do not race.
 - A session lasts 30 minutes from its last request, and each replica deletes

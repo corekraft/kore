@@ -32,6 +32,7 @@ private fun replica(vararg extra: String): ConfigurableApplicationContext =
         .properties(
             "spring.jmx.enabled=false",
             "GOLDEN_PATH_SIGNIN=true",
+            "GOLDEN_PATH_BFF_SHARED_SESSION=true",
             "OIDC_ISSUER_URI=${FakeIssuer.uri}",
             "OIDC_CLIENT_ID=golden-path",
             "OIDC_CLIENT_SECRET=test-only-secret-value",
@@ -74,7 +75,7 @@ class SessionStoreOnTest {
         context.getBean(SessionRepository::class.java) as SessionRepository<Session>
 
     @Test
-    fun `with sign-in on the sessions live in the database, so both replicas start against the one schema`() {
+    fun `with sign-in and golden-path-bff-shared-session on the sessions live in the database, so both replicas start against the one schema`() {
         assertNotNull(first.getBean(DataSource::class.java))
         assertTrue(repository(first) is JdbcIndexedSessionRepository, repository(first).toString())
         assertTrue(repository(second) is JdbcIndexedSessionRepository, repository(second).toString())
@@ -149,12 +150,58 @@ class SessionStoreOffTest {
     }
 
     @Test
-    fun `with sign-in on and no database configured it refuses to start, naming the missing variable`() {
+    fun `with sign-in on and golden-path-bff-shared-session off the sessions stay in memory, so the replica starts with no database and still signs in`() {
+        val context = SpringApplicationBuilder(Application::class.java)
+            .properties(
+                "spring.jmx.enabled=false",
+                "GOLDEN_PATH_SIGNIN=true",
+                "GOLDEN_PATH_BFF_SHARED_SESSION=false",
+                "OIDC_ISSUER_URI=${FakeIssuer.uri}",
+                "OIDC_CLIENT_ID=golden-path",
+                "OIDC_CLIENT_SECRET=test-only-secret-value",
+            )
+            .run("--server.port=0")
+        try {
+            assertTrue(context.getBeansOfType(DataSource::class.java).isEmpty())
+            assertTrue(context.getBeansOfType(JdbcIndexedSessionRepository::class.java).isEmpty())
+            assertEquals(200, context.get("/actuator/health").statusCode())
+            val answered = context.get("/api/whoami")
+            assertEquals(302, answered.statusCode())
+            assertEquals("/oauth2/authorization/golden-path", URI.create(answered.headers().firstValue("Location").get()).path)
+        } finally {
+            context.close()
+        }
+    }
+
+    @Test
+    fun `with golden-path-bff-shared-session off the session cookie keeps its host-only, HttpOnly, Secure and SameSite lax attributes`() {
+        val context = SpringApplicationBuilder(Application::class.java)
+            .properties(
+                "spring.jmx.enabled=false",
+                "GOLDEN_PATH_SIGNIN=true",
+                "OIDC_ISSUER_URI=${FakeIssuer.uri}",
+                "OIDC_CLIENT_ID=golden-path",
+                "OIDC_CLIENT_SECRET=test-only-secret-value",
+            )
+            .run("--server.port=0")
+        try {
+            val started = context.get("/oauth2/authorization/golden-path")
+            val cookie = started.headers().allValues("Set-Cookie").single()
+            assertEquals(setOf("Path=/", "Secure", "HttpOnly", "SameSite=Lax"), cookie.split(";").map { it.trim() }.drop(1).toSet(), cookie)
+            assertFalse(cookie.contains("Domain=", ignoreCase = true), cookie)
+        } finally {
+            context.close()
+        }
+    }
+
+    @Test
+    fun `with golden-path-bff-shared-session on and no database configured it refuses to start, naming the missing variable and the flag`() {
         val error = org.junit.jupiter.api.Assertions.assertThrows(Exception::class.java) {
             SpringApplicationBuilder(Application::class.java)
                 .properties(
                     "spring.jmx.enabled=false",
                     "GOLDEN_PATH_SIGNIN=true",
+                    "GOLDEN_PATH_BFF_SHARED_SESSION=true",
                     "OIDC_ISSUER_URI=${FakeIssuer.uri}",
                     "OIDC_CLIENT_ID=golden-path",
                     "OIDC_CLIENT_SECRET=test-only-secret-value",
@@ -165,6 +212,7 @@ class SessionStoreOffTest {
         val messages = mutableListOf<String>()
         while (cause != null) { messages += cause.message.orEmpty(); cause = cause.cause }
         assertTrue(messages.any { it.contains("SPRING_DATASOURCE_URL is not set") }, messages.toString())
+        assertTrue(messages.any { it.contains("golden-path-bff-shared-session") }, messages.toString())
         assertFalse(messages.any { it.contains("test-only") }, messages.toString())
     }
 }

@@ -42,6 +42,13 @@ const signinOn = [
   "bffSharedSession=true",
 ];
 
+const signinOnSharedSessionOff = [
+  "--set",
+  "signin.enabled=true",
+  "--set-string",
+  "signin.issuerUri=https://keycloak.kore.internal/realms/platform",
+];
+
 const driver = ["jdbc", "postgresql"].join(":");
 
 const ofKind = (docs: string[], kind: string) =>
@@ -49,7 +56,7 @@ const ofKind = (docs: string[], kind: string) =>
 const named = (docs: string[], kind: string, name: string) =>
   ofKind(docs, kind).find((doc) => doc.includes(`\n  name: ${name}\n`));
 
-test("with golden-path-signin on the workload claims one PostgreSQLInstance for the Service, standard class and not retained", async () => {
+test("with golden-path-signin and bffSharedSession=true the workload claims one PostgreSQLInstance for the Service, standard class and not retained", async () => {
   const docs = await render(...workload, ...signinOn);
   const claims = ofKind(docs, "PostgreSQLInstance");
   expect(claims).toHaveLength(1);
@@ -63,7 +70,7 @@ test("with golden-path-signin on the workload claims one PostgreSQLInstance for 
   expect(claim).toMatch(/  compatibilityVersion: 17\n/);
 });
 
-test("with golden-path-signin on only the BFF reads its datasource from the claim's connection output by reference", async () => {
+test("with golden-path-signin and bffSharedSession=true only the BFF reads its datasource from the claim's connection output by reference", async () => {
   const docs = await render(...workload, ...signinOn);
   const bffDeployment = named(docs, "Deployment", "auth-bff")!;
   for (const [variable, secret, key] of [
@@ -89,7 +96,7 @@ test("with golden-path-signin on only the BFF reads its datasource from the clai
   );
 });
 
-test("a variable the datasource URL expands is defined before the URL", async () => {
+test("with bffSharedSession=true a variable the datasource URL expands is defined before the URL", async () => {
   const docs = await render(...workload, ...signinOn);
   const bffDeployment = named(docs, "Deployment", "auth-bff")!;
   const url = bffDeployment.indexOf("name: SPRING_DATASOURCE_URL");
@@ -105,7 +112,7 @@ test("a variable the datasource URL expands is defined before the URL", async ()
   }
 });
 
-test("the rendered sign-in output carries no database password value, only the reference to it", async () => {
+test("with golden-path-signin and bffSharedSession=true the rendered output carries no database password value, only the reference to it", async () => {
   const docs = await render(...workload, ...signinOn);
   expect(docs.join("\n---\n")).not.toMatch(
     /SPRING_DATASOURCE_PASSWORD\n\s+value:/,
@@ -113,7 +120,7 @@ test("the rendered sign-in output carries no database password value, only the r
   expect(docs.join("\n---\n")).not.toMatch(/\bpassword:\s*\S/i);
 });
 
-test("the database claim takes its size and version from the chart values", async () => {
+test("with golden-path-signin and bffSharedSession=true the database claim takes its size and version from the chart values", async () => {
   const docs = await render(
     ...workload,
     ...signinOn,
@@ -127,10 +134,32 @@ test("the database claim takes its size and version from the chart values", asyn
   expect(claim).toMatch(/  compatibilityVersion: 18\n/);
 });
 
-test("with golden-path-signin off the workload renders no database claim and no datasource variable", async () => {
+test("with golden-path-signin and bffSharedSession unset the BFF keeps in-memory sessions: no database claim, no datasource variable and no shared-session flag", async () => {
+  const docs = await render(...workload, ...signinOnSharedSessionOff);
+  expect(ofKind(docs, "PostgreSQLInstance")).toHaveLength(0);
+  const bffDeployment = named(docs, "Deployment", "auth-bff")!;
+  expect(bffDeployment).toContain(
+    `            - name: GOLDEN_PATH_SIGNIN\n              value: "true"\n`,
+  );
+  expect(bffDeployment).not.toMatch(
+    /SESSION_DB|SPRING_DATASOURCE|GOLDEN_PATH_BFF_SHARED_SESSION/,
+  );
+});
+
+test("with bffSharedSession=true the BFF gets GOLDEN_PATH_BFF_SHARED_SESSION=true, the flag its session store checks, and the frontend does not", async () => {
+  const docs = await render(...workload, ...signinOn);
+  expect(named(docs, "Deployment", "auth-bff")).toContain(
+    `            - name: GOLDEN_PATH_BFF_SHARED_SESSION\n              value: "true"\n`,
+  );
+  expect(named(docs, "Deployment", "auth-frontend")).not.toMatch(
+    /GOLDEN_PATH_BFF_SHARED_SESSION/,
+  );
+});
+
+test("with golden-path-signin off and bffSharedSession unset the workload renders no database claim, no datasource variable and no shared-session flag", async () => {
   const docs = await render(...workload);
   expect(ofKind(docs, "PostgreSQLInstance")).toHaveLength(0);
   expect(docs.join("\n---\n")).not.toMatch(
-    /PostgreSQLInstance|SESSION_DB|SPRING_DATASOURCE|auth-db/,
+    /PostgreSQLInstance|SESSION_DB|SPRING_DATASOURCE|auth-db|GOLDEN_PATH_BFF_SHARED_SESSION/,
   );
 });

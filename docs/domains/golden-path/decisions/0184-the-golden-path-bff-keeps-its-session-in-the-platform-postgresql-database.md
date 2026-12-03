@@ -56,15 +56,17 @@ Redis (Valkey).
   claim deletes with the release. The platform storage classes `kore-standard` and
   `kore-retained` are what the API uses underneath; the claim itself goes through
   the PostgreSQL API, not through `platform-storage` directly.
-- **The datasource exists only with sign-in on.** The template excludes Spring
-  Boot's `DataSourceAutoConfiguration` and builds the one connection pool in a
-  configuration that matches only when sign-in is on. With it off there is no
-  database, no JDBC session and no session cookie, so the AOT training and verify
-  runs (`-Dspring.context.exit=onRefresh`, no database) still refresh the context
-  and the AOT cache stays valid. With it on, a missing datasource variable refuses
-  to start and names the variable. So the image that carries this store is locked
-  only together with the flag on wherever sign-in is on: with the flag off, the
-  chart sets no datasource variable and that image would refuse to start.
+- **The datasource exists only while the chart turns the store on.** The template
+  excludes Spring Boot's `DataSourceAutoConfiguration` and builds the one connection
+  pool in a configuration that matches only when sign-in is on and the chart sets
+  `GOLDEN_PATH_BFF_SHARED_SESSION=true`, which it does only while
+  `golden-path-bff-shared-session` is on. Otherwise the sessions stay in memory:
+  no database, no JDBC session, and the AOT training and verify runs
+  (`-Dspring.context.exit=onRefresh`, no database) still refresh the context and
+  the AOT cache stays valid. With the store on, a missing datasource variable
+  refuses to start and names the variable and the flag. So the image that carries
+  this store does not need the flag on to start: with the flag off it signs in on
+  one replica with in-memory sessions.
 - **Schema creation is safe when replicas start together.** Spring Session's own
   script is a plain `CREATE TABLE`, which fails on the second start and when two
   replicas race. The template runs an idempotent copy (`IF NOT EXISTS`) in one
