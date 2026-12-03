@@ -15,7 +15,22 @@ vi.mock("../orchestrator/index.js", () => ({
 vi.mock("./outcome-provenance.js", () => ({ provenanceOn: vi.fn() }));
 
 const ROOT = "/repo";
-const FS = {} as FileSystem;
+const FS: FileSystem = {
+  readFile: vi.fn(),
+  readLines: vi.fn(),
+  writeFile: vi.fn(),
+  createFile: vi.fn(),
+  appendFile: vi.fn(),
+  exists: vi.fn(),
+  readdir: vi.fn(),
+  remove: vi.fn(),
+  readlink: vi.fn(),
+  mtimeMs: vi.fn(),
+  isDirectory: vi.fn(),
+  readHead: vi.fn(),
+  readFrom: vi.fn(),
+  hasGlobMatch: vi.fn(),
+};
 const DEPS = { fs: FS };
 
 function fakeCli() {

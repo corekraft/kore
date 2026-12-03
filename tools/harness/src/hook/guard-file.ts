@@ -164,7 +164,11 @@ async function provenanceOnLocal(ctx: GuardContext): Promise<boolean> {
   try {
     local = await ctx.readFile(`${ctx.root}/${LOCAL_OVERLAY}`);
   } catch (error) {
-    if ((error as { code?: unknown } | null)?.code !== "ENOENT") {
+    if (!(
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "ENOENT"
+    )) {
       throw error;
     }
   }
