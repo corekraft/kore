@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
-import { withoutSourceHeaders } from "./golden-source-headers.js";
+import { withoutSourceHeaders } from "./golden-source-headers-support.js";
 
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;

@@ -2,7 +2,7 @@
 status: accepted
 summary: After k3d starts a cluster kore waits, bounded, for the API server's /readyz and a Ready node before any apply, and one runner layer retries mutating kubectl commands (apply, patch, label, annotate) that fail with a transient stderr, with capped exponential backoff and stdin replayed in memory; validation, authorization, and webhook denials fail at once, and exhausted retries name the cause.
 date: 2026-11-08
-last-verified: 2026-11-08
+last-verified: 2026-12-03
 ---
 
 # ADR 0065: Restart readiness and transient kubectl retry

@@ -2,7 +2,7 @@
 status: accepted
 summary: Refines ADR 0119 and ADR 0120: ideas 0019 to 0021 add no guard rule; the main session waits with one background harness wait, session wait keeps the pane result summary while notify and the ledger stay outcome-only, a wrapped message is confirmed as delivered, each idea is measured from transcripts on its own flag, and whether the digest counts the main session's bare herdr sends is parked for the owner.
 date: 2026-11-16
-last-verified: 2026-11-18
+last-verified: 2026-12-03
 ---
 
 # ADR 0123: The main session waits and sends through harness tools, not guards
