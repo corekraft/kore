@@ -33,8 +33,25 @@ function blocked(record: SessionRecord, summary: string): ReportWait {
   };
 }
 
+const STOPPED = "stopped without a report";
+
 function seqFloor(record: SessionRecord): number {
   return Math.max(record.reportSeq ?? 0, record.reportBaseline ?? 0);
+}
+
+async function stoppedSummary(
+  deps: WaitDeps,
+  cwd: string,
+  record: SessionRecord,
+): Promise<string> {
+  const path = reportPath(cwd, record.name);
+  const floor = seqFloor(record);
+  const found = await readReport(deps.fs, path);
+  const holds =
+    found === undefined
+      ? "there is none"
+      : `it holds seq ${found.seq}, which is not newer`;
+  return `${STOPPED}\nchecked ${path} for a report newer than seq ${floor}: ${holds}`;
 }
 
 async function unread(
@@ -71,7 +88,7 @@ async function settleStopped(
   deps: WaitDeps,
   registry: Pick<SessionRegistry, "write">,
   record: SessionRecord,
-  summary = "stopped without a report",
+  summary: string,
 ): Promise<void> {
   if (record.result !== undefined || record.reportSeq !== undefined) {
     return;
@@ -197,12 +214,11 @@ export async function waitForReport(
   if ("error" in last) {
     return failure(name, last);
   }
-  await settleStopped(deps, registry, record);
+  const summary = await stoppedSummary(deps, view.cwd, record);
+  await settleStopped(deps, registry, record, summary);
   return blocked(
     record,
-    last.text === ""
-      ? "stopped without a report"
-      : `stopped without a report\n${last.text}`,
+    last.text === "" ? summary : `${summary}\n${last.text}`,
   );
 }
 
@@ -232,8 +248,9 @@ export async function readSettledOnce(
   if (settled !== undefined || view.state !== "finished") {
     return settled;
   }
-  await settleStopped(deps, registry, record);
-  return blocked(record, "stopped without a report");
+  const summary = await stoppedSummary(deps, view.cwd, record);
+  await settleStopped(deps, registry, record, summary);
+  return blocked(record, summary);
 }
 
 export function formatReportWait(result: ReportWait): string {
