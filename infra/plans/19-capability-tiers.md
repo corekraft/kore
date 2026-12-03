@@ -86,6 +86,9 @@ is an absolute token count. This value overrides `/autocompact`, `--autocompact`
   decision inbox.
 - A tier ticket carries neither `paused` nor `horizon:then`.
 - Only the owner re-tiers a ticket. To re-tier a ticket is to change its tier.
+  To give a first tier to an existing `paused` ticket is also a re-tier.
+- To give a tier to a new split, follow-up or blocker ticket of a tier ticket
+  is not a re-tier. "New tickets and specs" gives this rule to the lead.
 
 ### Comments
 
@@ -179,7 +182,8 @@ An issue is done when `gh issue view <n> --json state --jq .state` prints
 `CLOSED`.
 
 Park a pull request that needs a live run before merge. Add the `live-proof`
-label. Run item step 6
+label to the item, as in live step 1. Put a comment on the pull request that
+names the item. Run item step 6
 after the runner records the outcome. A cluster-facing
 `no-behaviour-change` pull request needs a live run before merge.
 
@@ -191,8 +195,10 @@ after the runner records the outcome. A cluster-facing
   blocked-by edge.
 - Add `paused` to each other new ticket. Add a comment on #1923 that names the
   ticket. Never edit the body of #1923.
+- A child of a spec or concept is a GitHub sub-issue of that spec or concept.
 - Close a spec or concept when each sub-issue is closed and each live-proof
-  child has a recorded outcome. List the children in the closing comment.
+  sub-issue has a recorded outcome. List the sub-issues in the closing
+  comment.
 - Close a concept that a spec replaced. Name the spec in the closing comment.
 
 ### Plan 18 and AGENTS.md
@@ -204,7 +210,7 @@ after the runner records the outcome. A cluster-facing
 - An open plan 18 pull request for a tier ticket becomes the pull request of
   that ticket.
 - Make an open plan 18 pull request for a `paused` ticket a draft. Comment
-  `held by plan 19`. Close no open plan 18 pull request.
+  `held by plan 19` on that pull request. Close no open plan 18 pull request.
 - AGENTS.md applies unchanged.
 
 ## How to Run One Item
@@ -245,7 +251,9 @@ difference from the default task.
 
 - Done when: `git pull --ff-only` exits `0`. `mise run harness-build` exits
   `0`. The first number that `cat /proc/loadavg` prints is 8 or less.
-- If not: start no writer. Wait. Then run item step 2 again.
+- If not: start no writer. When a writer that you started is running, run
+  `hc wait <terminal>` on that writer. The wait has no fixed duration. Then run
+  item step 2 again.
 
 **Item step 3: Comment, when the queue entry gives a comment.**
 
@@ -277,6 +285,9 @@ difference from the default task.
   - `<name>` is the session name, `issue-<n>-<word>`.
   - `<task>` is the default task and each difference that the queue entry
     states.
+  - `<pattern>` is the value of the `Safety pattern:` line of the pull
+    request. Use the pattern that the queue entry names. When the queue entry
+    names no pattern, use the pattern that the pull request declares.
 
   ```sh
   Work #<n> (plan 19). <task>
@@ -360,12 +371,14 @@ difference from the default task.
 
 Use the route for each item in an Owner items list. Use the route also for each
 `shape:decision` queue item with no recorded decision. A `shape:decision` item
-that has a recorded decision is build work. Merge the change that the decision
-names. Start no brief for a flag activation (`researcher.md`, rule 6).
+that has a recorded decision is build work. For the change that the decision
+names, run `queue merge` on the approved pull request. Only the judge merges
+(the override of product-lead rule 6). Start no brief for a flag activation (`researcher.md`, rule 6).
 
 **Route step 1: Get a brief.**
 
-- Start when: the item has no usable brief.
+- Start when: the item has no usable brief. A usable brief is a brief that
+  `harness decision inbox` lists with no missing fields.
 - Do: run `date -u +%Y-%m-%dT%H:%M:%SZ`. Keep the output as `<start>`. Then
   start a researcher. `<word>` is one short word that you choose for the item.
 
@@ -451,8 +464,8 @@ names. Start no brief for a flag activation (`researcher.md`, rule 6).
 ## Live Runs
 
 The lead starts no live runner and does no live run (product-lead rule 8).
-The owner starts the live runner. The runner terminal has no recorded name yet
-(see "Follow-ups outside this plan").
+The owner starts the live runner. The runner terminal is `plan19-runner`. The
+runner has no recorded start command yet (see "Follow-ups outside this plan").
 Until kore-vps accepts deploys (#1404), the runner works on kore-agents. A run
 that needs kore-vps waits on #1404. The runner skips that run.
 
@@ -531,6 +544,7 @@ that needs kore-vps waits on #1404. The runner skips that run.
   your writers are open. An open pull request that changes this plan counts as
   one of these two.
 - Do: start one writer on branch `plan19-recompute-<date>` as in item step 4.
+  `<date>` is the date in UTC, in the form YYYY-MM-DD.
   Put the new lists in the brief.
   Tell the writer to run `plan tick` and `plan next` with `--plan 19`.
   Tell the writer to pass `--run 'git diff --stat origin/main...HEAD'`.
@@ -1218,9 +1232,11 @@ Next line.
    stop. Then run `hc wait <terminal>` for each lead.
 3. When a lead does not stop within its wait, interrupt the lead. If the lead
    still runs, run `hc kill <terminal>`.
-4. For each lead that stopped, run `hc kill <terminal>`. Then run
+4. A lead that you killed after its wait counts as a lead that stopped. For
+   each lead that stopped, run `hc kill <terminal>`. Then run
    `hc rm <terminal>`.
-5. Find each writer that the stopped leads started. Find the open pull
+5. Find each writer that a stopped lead started. Do this for each stopped
+   lead. Find the open pull
    requests with `gh pr list --state open`. Keep each writer that has an open
    pull request. For each other writer, run `hc kill <terminal>`. Then run
    `hc rm <terminal>`.
@@ -1332,5 +1348,7 @@ The plan is done when the four checks pass.
    recorded outcome.
 4. Run `grep '^Next:' infra/plans/19-capability-tiers.md`. The line names one
    action left: the owner re-tiers the `paused` backlog.
+
+These two readings wait for the owner to accept them. "One open dependency" means exactly one. "Lists the set" means exactly that set.
 
 When a check fails, run the items of the queues. Then run a recompute.
