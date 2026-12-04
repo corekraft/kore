@@ -118,7 +118,7 @@ export const lanesReadyHelp: CommandHelp = {
     {
       command: "harness queue lanes-ready plan18-graph --json",
       shows:
-        "the lane, its ready items, each with its computed class and score, and the flow limits as one object",
+        "the lane, its ready items, each with its computed class and score, and the flow limits as one object; with lane-factory-budget on, also factoryBudget: the share, the limit, the counts and the refused tickets",
     },
   ],
   exits: [
@@ -130,13 +130,13 @@ export const lanesReadyHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused: no lane given, a GitHub read failed or returned what the graph cannot use, the planner cannot build the graph from the issues, bd could not be read, the guardrail inventory cannot be read (it fails closed, as plan graph-check --all does), or, in enforce, a flow limit is at or over its limit or cannot be read",
+        "refused: no lane given, with lane-factory-budget on the open pull request read is full at 200, a GitHub read failed or returned what the graph cannot use, the planner cannot build the graph from the issues, bd could not be read, the guardrail inventory cannot be read (it fails closed, as plan graph-check --all does), or, in enforce, a flow limit is at or over its limit or cannot be read",
     },
   ],
   effects: {
     kind: "read-only",
     detail:
-      "reads GitHub's open issues and their blocked-by links, and bd's items; writes nothing",
+      "reads GitHub's open issues and their blocked-by links, and bd's items, and with lane-factory-budget on the open pull requests; writes nothing",
   },
   seeAlso: ["queue next", "lanes sync"],
 };

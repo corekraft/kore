@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { factoryShare } from "../goal/index.js";
+import { linkedIssuesOf } from "../products/index.js";
 import { factoryBudgetOn, type ReadyItem } from "../queue/index.js";
 import { contextWith } from "./command-support.js";
+import { applyFactoryBudget } from "./queue-factory-apply.js";
 import { factoryBudgetFor, factoryBudgetLine } from "./queue-factory-budget.js";
 import { listRows, repoName } from "./queue-gh.js";
 
@@ -8,6 +11,9 @@ vi.mock("../queue/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   factoryBudgetOn: vi.fn(),
 }));
+vi.mock("../goal/index.js", () => ({ factoryShare: vi.fn() }));
+vi.mock("../products/index.js", () => ({ linkedIssuesOf: vi.fn() }));
+vi.mock("./queue-factory-apply.js", () => ({ applyFactoryBudget: vi.fn() }));
 vi.mock("./queue-gh.js", () => ({ listRows: vi.fn(), repoName: vi.fn() }));
 
 const issue = (number: number, labels: string[]) => ({
@@ -54,22 +60,37 @@ describe("factoryBudgetFor", () => {
     expect(repoName).not.toHaveBeenCalled();
   });
 
-  it("counts as in flight the open issues an open pull request names, and refuses factory tickets at the limit", async () => {
+  it("shares out the open issues an open pull request names, then applies the budget to the ready tickets", async () => {
+    const share = { inFlight: 2, factory: 1, share: 0.5, limit: 0.3 };
+    const applied = { kept: [item(3)], refused: [1] };
     vi.mocked(listRows).mockResolvedValue([
-      { number: 10, body: "Refs #2" },
-      { number: 11, body: "Refs #3" },
-      { number: 12, body: "Refs #999" },
+      { number: 10, body: "two" },
+      { number: 11, body: "three" },
       { number: 13 },
     ]);
+    const linked: Record<string, number[]> = { two: [2], three: [3, 999] };
+    vi.mocked(linkedIssuesOf).mockImplementation((body) => linked[body] ?? []);
+    vi.mocked(factoryShare).mockReturnValue(share);
+    vi.mocked(applyFactoryBudget).mockReturnValue(applied);
 
-    expect(await budget()).toEqual({
-      inFlight: 2,
-      factory: 1,
-      share: 0.5,
-      limit: 0.3,
-      kept: [item(3)],
-      refused: [1],
-    });
+    expect(await budget()).toEqual({ ...share, ...applied });
+    expect(factoryShare).toHaveBeenCalledWith([ISSUES[1], ISSUES[2]]);
+    expect(applyFactoryBudget).toHaveBeenCalledWith(
+      [item(1), item(3)],
+      new Map(ISSUES.map(({ number, labels }) => [number, labels])),
+      share,
+    );
+  });
+
+  it("refuses when the open pull request read is full, so the share could be wrong", async () => {
+    vi.mocked(listRows).mockResolvedValue(
+      Array.from({ length: 200 }, (_, number) => ({ number })),
+    );
+
+    await expect(budget()).rejects.toThrow(
+      "gh listed 200 open pull requests, the most this read takes",
+    );
+    expect(factoryShare).not.toHaveBeenCalled();
   });
 });
 

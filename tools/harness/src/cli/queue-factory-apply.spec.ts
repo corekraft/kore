@@ -1,8 +1,20 @@
-import { describe, expect, it } from "vitest";
-import type { FactoryShare } from "../goal/index.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { factoryShare, type FactoryShare } from "../goal/index.js";
 import { applyFactoryBudget } from "./queue-factory-apply.js";
 
+vi.mock("../goal/index.js", () => ({ factoryShare: vi.fn() }));
+
 const FACTORY = "product-factory";
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(factoryShare).mockImplementation(([issue]) => ({
+    inFlight: 1,
+    factory: issue?.labels.includes(FACTORY) ? 1 : 0,
+    share: null,
+    limit: 0.3,
+  }));
+});
 
 const share = (factory: number, inFlight: number): FactoryShare => ({
   inFlight,

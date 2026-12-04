@@ -4,7 +4,10 @@ import { linkedIssuesOf } from "../products/index.js";
 import { factoryBudgetOn, type ReadyItem } from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { applyFactoryBudget, type Budgeted } from "./queue-factory-apply.js";
+import { QueueError } from "./queue-error.js";
 import { listRows, repoName } from "./queue-gh.js";
+
+const READ_CAP = 200;
 
 export type FactoryBudget = FactoryShare & Budgeted<ReadyItem>;
 
@@ -28,6 +31,11 @@ export async function factoryBudgetFor(
     ["pr", "list", "--state", "open", "--json", "number,body"],
     "PR list",
   );
+  if (pulls.length >= READ_CAP) {
+    throw new QueueError(
+      `gh listed ${READ_CAP} open pull requests, the most this read takes, so the factory share could be wrong. Close or merge open pull requests, or page the read in tools/harness/src/cli/queue-factory-budget.ts, then rerun.`,
+    );
+  }
   const linked = new Set(
     pulls.flatMap(({ body }) =>
       linkedIssuesOf(typeof body === "string" ? body : ""),
