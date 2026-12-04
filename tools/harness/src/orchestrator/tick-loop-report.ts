@@ -36,9 +36,9 @@ function failed(cause: string): FailedProof {
   return { result: "failed", cause };
 }
 
-function faultsIn(fields: ReadonlyMap<string | undefined, string>): string[] {
+function faultsIn(report: Partial<Record<string, string>>): string[] {
   return REQUIRED.flatMap(([name, form, expected]) => {
-    const value = fields.get(name);
+    const value = report[name];
     if (value !== undefined && form.test(value)) {
       return [];
     }
@@ -55,27 +55,34 @@ function malformed(faults: readonly string[], report: string): FailedProof {
   );
 }
 
+function isProven(
+  report: Partial<Record<string, string>>,
+  faults: readonly string[],
+): report is Omit<ProvenProof, "path"> & { path?: string } {
+  return faults.length === 0;
+}
+
 export function parseProofReport(text: string | undefined): ProofReport {
   if (text === undefined || text.trim() === "") {
     return failed("the proof pane ended without a report");
   }
-  const fields = new Map(
+  const report: Partial<Record<string, string>> = Object.fromEntries(
     [...text.matchAll(FIELD)].map(([, key, value]) => [key, value as string]),
   );
-  if (fields.get("result") === "failed") {
+  if (report["result"] === "failed") {
     return failed(text.trim());
   }
-  const faults = faultsIn(fields);
-  if (faults.length > 0) {
+  const faults = faultsIn(report);
+  if (!isProven(report, faults)) {
     return malformed(faults, text.trim());
   }
-  const path = fields.get("path");
+  const { result, idea, commit, evidence, summary, path } = report;
   return {
-    result: fields.get("result") as ProvenProof["result"],
-    idea: fields.get("idea") as string,
-    commit: fields.get("commit") as string,
-    evidence: fields.get("evidence") as string,
-    summary: fields.get("summary") as string,
+    result,
+    idea,
+    commit,
+    evidence,
+    summary,
     ...(path === undefined ? {} : { path }),
   };
 }
