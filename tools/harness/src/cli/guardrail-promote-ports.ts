@@ -17,14 +17,13 @@ const SETTINGS_PATH = ".claude/settings.json";
 
 export async function refuseUnderOwnerStop(
   context: CommandContext,
-  main: string,
   repo: string,
 ): Promise<void> {
   const owner = await ownerLogin(context, repo);
   if (typeof owner !== "string") {
     throw new GuardrailError(owner.error);
   }
-  const stop = await ownerStopOf(context, main, repo, owner);
+  const stop = await ownerStopOf(context, repo, owner);
   if ("error" in stop) {
     throw new GuardrailError(stop.error);
   }

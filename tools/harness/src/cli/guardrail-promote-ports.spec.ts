@@ -60,9 +60,9 @@ beforeEach(() => {
 
 describe("the owner stop before a promotion", () => {
   it("passes while no hold stands", async () => {
-    await refuseUnderOwnerStop(context, "/main", "o/r");
+    await refuseUnderOwnerStop(context, "o/r");
 
-    expect(ownerStopOf).toHaveBeenCalledWith(context, "/main", "o/r", "owner");
+    expect(ownerStopOf).toHaveBeenCalledWith(context, "o/r", "owner");
   });
 
   it.each([
@@ -71,15 +71,13 @@ describe("the owner stop before a promotion", () => {
   ])("refuses on %s", async (_name, stop, message) => {
     vi.mocked(ownerStopOf).mockResolvedValue(stop);
 
-    await expect(refuseUnderOwnerStop(context, "/main", "o/r")).rejects.toThrow(
-      message,
-    );
+    await expect(refuseUnderOwnerStop(context, "o/r")).rejects.toThrow(message);
   });
 
   it("refuses when the owner cannot be named", async () => {
     vi.mocked(ownerLogin).mockResolvedValue({ error: "no owner" });
 
-    await expect(refuseUnderOwnerStop(context, "/main", "o/r")).rejects.toThrow(
+    await expect(refuseUnderOwnerStop(context, "o/r")).rejects.toThrow(
       "no owner",
     );
   });

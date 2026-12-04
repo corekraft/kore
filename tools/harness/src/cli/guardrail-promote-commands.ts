@@ -34,7 +34,7 @@ function fail({ json, deps }: CommandContext, message: string, code = FAILED) {
   return code;
 }
 
-async function mainWithFlag(context: CommandContext): Promise<string> {
+async function requireFlagOn(context: CommandContext): Promise<void> {
   const main = await bundleMainRoot(context.deps);
   if (main === undefined) {
     throw new GuardrailError(
@@ -46,7 +46,6 @@ async function mainWithFlag(context: CommandContext): Promise<string> {
       "The loop-self-change flag is off in the local overlay, so the loop moves no guardrail. Ask the owner instead, through `harness guardrail request`.",
     );
   }
-  return main;
 }
 
 async function promoteMode(context: CommandContext): Promise<number> {
@@ -72,9 +71,9 @@ async function promoteMode(context: CommandContext): Promise<number> {
       USAGE,
     );
   }
-  const main = await mainWithFlag(context);
+  await requireFlagOn(context);
   const repo = await repoOf(context);
-  await refuseUnderOwnerStop(context, main, repo);
+  await refuseUnderOwnerStop(context, repo);
   const opened = await openLedger(context);
   if ("error" in opened) {
     return fail(context, opened.error);
