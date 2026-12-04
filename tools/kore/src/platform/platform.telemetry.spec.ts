@@ -26,7 +26,8 @@ async function readText(path: string): Promise<string> {
 
 const gateway = "infra/observability/collector/values.yaml";
 const agent = "infra/observability/agent/values.yaml";
-const rules = "infra/observability/config/files/rules/platform.yaml";
+const rules =
+  "infra/observability/config/files/flagged-rules/collector-health.yaml";
 
 test("the Collector exposes its Prometheus exporter and its own telemetry ports", async () => {
   const ports = (await readJson(gateway)).ports;

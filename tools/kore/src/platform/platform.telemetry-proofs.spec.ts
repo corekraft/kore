@@ -100,7 +100,7 @@ test("OPA decision logs keep the trace headers that correlate a decision with it
 
 test("the rule set alerts on a Collector exporter failure so a backend outage is visible", async () => {
   const rules = await readJson(
-    "infra/observability/config/files/rules/platform.yaml",
+    "infra/observability/config/files/flagged-rules/collector-health.yaml",
   );
   const failure = rules.groups
     .flatMap((group: Json) => group.rules)
