@@ -246,7 +246,12 @@ writer --worktree --model claude-sonnet-5-5 --idea N --name live-proof-N
    The "Needs the owner" list retires, and the current items stay inside
    `lanes-status` until each is filed as a decision. The former "Lane run: owner
    items" issue is closed and is not written to again.
-6. **Decisions.** After step 5's write to #1923, run the three decision commands
+6. **Decisions.** While the local overlay's `decision-schedule` flag is on, the
+   kore-agents timer (`kore-decision-schedule.timer`, #3269) owns these three
+   commands: it runs `decision schedule`, hourly. Skip the rest of this step then,
+   and never run the commands by hand beside it, since two drivers would close and
+   label the same decisions. With the flag off, which is the default, this step
+   runs them. After step 5's write to #1923, run the three decision commands
    from the main checkout, in this order, each with no flags: `H decision answer`,
    then `H decision inbox`, then `H decision default` (read each command's
    `--help` for its flags before you change how it runs). Append each command's
