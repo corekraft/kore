@@ -10,8 +10,8 @@ import { logOutcome } from "./outcome-commands.js";
 import { prepareRevertFor } from "./revert-commands.js";
 
 vi.mock("../evaluate/index.js", () => ({ evaluateIdea: vi.fn() }));
-vi.mock("../idea/index.js", () => ({
-  IdeaError: class extends Error {},
+vi.mock("../idea/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../idea/index.js")>()),
   IdeaRepository: vi.fn(),
 }));
 vi.mock("./evaluate-goal.js", () => ({ goalReader: vi.fn() }));
