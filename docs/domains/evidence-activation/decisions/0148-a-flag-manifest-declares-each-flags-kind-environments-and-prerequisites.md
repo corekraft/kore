@@ -72,3 +72,5 @@ A `requires` edge is live only where the requiring flag applies, so an edge whos
 ## Refinement: a k3d overlay reads the local entries (#3214)
 
 `applies` names environments by overlay, and `local` is the one k3d overlay. The nightly copies it to a scratch `nightly` overlay with its own cluster and context, so every flag in the copy was refused and the nightly stopped before any cluster work from 2026-11-23. A k3d overlay now reads the manifest's `local` entries whatever its name: what applies, what is not applicable, and the refusal, which names `local` as the environment to add. A managed overlay still reads its own name. The scratch overlay is a copy of local by construction, so giving it its own manifest name would only let the two drift.
+
+The same holds for what Argo CD reads from git (#3214): the scratch overlay is never committed, so the golden-path ApplicationSet names the committed environment the overlay stands for, `local`, for its namespaces and its per-environment release files. `committedEnvironment` in `tools/kore/src/config/provider.ts` is the one place that maps an overlay to that name.

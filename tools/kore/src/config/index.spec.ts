@@ -9,7 +9,7 @@ import { checkCrdOwnership } from "./crd-ownership.js";
 import { exists } from "./files.js";
 import { featureEnabled } from "./features.js";
 import { findRoot, loadRepository } from "./config.js";
-import { isLocalProvider } from "./provider.js";
+import { committedEnvironment, isLocalProvider } from "./provider.js";
 import { managedCluster } from "./managed-cluster.js";
 import { otlpByName, otlpHostname } from "./platform-domain.js";
 import { patchableKinds } from "./patch-validation.js";
@@ -114,7 +114,10 @@ vi.mock("./policy-promotion-change.js", () => ({
   recordPromotionEvidence: vi.fn(),
   rollbackConstraint: vi.fn(),
 }));
-vi.mock("./provider.js", () => ({ isLocalProvider: vi.fn() }));
+vi.mock("./provider.js", () => ({
+  committedEnvironment: vi.fn(),
+  isLocalProvider: vi.fn(),
+}));
 vi.mock("./registry-address.js", () => ({
   registryConsumers: [],
   registryHelmArgs: vi.fn(),
@@ -148,6 +151,7 @@ const entryPoints = [
   "checkCrdOwnership",
   "checkCrossFileRules",
   "checkOrganizationRecords",
+  "committedEnvironment",
   "committedFraction",
   "componentGatedOff",
   "componentValues",
@@ -264,6 +268,7 @@ test("the config barrel exposes exactly the entry points other domains use", () 
 
 test("each entry point is the function its own unit defines, not a copy", () => {
   expect(config.isLocalProvider).toBe(isLocalProvider);
+  expect(config.committedEnvironment).toBe(committedEnvironment);
   expect(config.loadRepository).toBe(loadRepository);
   expect(config.findRoot).toBe(findRoot);
   expect(config.checkCrdOwnership).toBe(checkCrdOwnership);

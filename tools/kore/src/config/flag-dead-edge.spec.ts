@@ -2,12 +2,12 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment, fakeRepository } from "./config-support.js";
 import { flagManifestErrors } from "./flag-manifest.js";
 import type { FlagManifest, Repository } from "./types.js";
-import { isLocalProvider } from "./provider.js";
+import { committedEnvironment } from "./provider.js";
 
-vi.mock("./provider.js", () => ({ isLocalProvider: vi.fn() }));
+vi.mock("./provider.js", () => ({ committedEnvironment: vi.fn() }));
 
 beforeEach(() => {
-  vi.mocked(isLocalProvider).mockReset().mockReturnValue(true);
+  vi.mocked(committedEnvironment).mockReset().mockReturnValue("local");
 });
 
 function repositoryOf(flags: FlagManifest): Repository {
