@@ -1,12 +1,14 @@
 import type { FileSystem } from "../runtime/index.js";
 import { localFlagOn } from "./local-flag.js";
 import { HarnessCliError } from "./harness-cli.js";
+import { loopProofBrief } from "./tick-loop-brief.js";
 import { parseProofReport } from "./tick-loop-report.js";
 import type { Starts } from "./tick-starts.js";
 import type {
   IdeaPane,
   IdeaStep,
   LiveProofPass,
+  Landing,
   LoopProofPorts,
 } from "./tick-step.js";
 
@@ -20,24 +22,6 @@ const PANE = /^loop-proof-(.+)-(\d{8})$/;
 
 export function loopProofsOn(fs: FileSystem, root: string): Promise<boolean> {
   return localFlagOn(fs, root, LOOP_PROOFS_FLAG);
-}
-
-export function loopProofBrief(flag: string, provenance = false): string {
-  return [
-    `Prove the flag ${flag} live on this host, unattended. This is the scheduled live proof of ADR 0215 for the local environment. You only run the proof and report it: record no outcome, turn no flag on, commit nothing and open no pull request. The tick does those from your report.`,
-    `Find the idea whose record names flag ${flag} and environment local (search docs/ideas, or run \`harness idea list\`). Its text says how the flag is proven.`,
-    `Rehearse first: \`harness proof rehearse ${flag} --test <the flag's test>\`. Run nothing live unless the rehearsal passes at your head.`,
-    "Then start from a fresh profile: `kore local down --environment local --prune`, then `kore local up --environment local`, which takes the host lease. Never pass `--purge-data`; if the prune refuses because data is retained, that refusal is the cause of a failed run.",
-    "Run the flag's proof. Never dispatch live.yml or the nightly, and never reach kore-vps.",
-    "End with `session report` and a summary file that holds one field per line:",
-    "result: confirmed, refuted or failed (failed means the proof could not run)",
-    "idea: <the idea's number>",
-    "commit: <the full 40-character SHA of the head you proved>",
-    "evidence: <the run's log or ledger reference>",
-    "summary: <what was observed>",
-    ...(provenance ? ["path: <the flagged path the run exercised>"] : []),
-    "For a failed run, add the cause in plain words: the failing step and what it reported or was waiting for, never only that something timed out.",
-  ].join("\n");
 }
 
 const STEP = { idea: `ticket-${TRACKING_ISSUE}`, issue: TRACKING_ISSUE };
@@ -67,9 +51,16 @@ export class LoopProofs implements LiveProofPass {
       (p) => p.state !== "closed" && p.state !== "running",
     );
     if (finished !== undefined) {
-      await this.settle(finished.name);
+      const notice = await this.settle(finished.name);
       await this.ports.close(finished.name);
-      return [{ ...STEP, step: "close", pane: finished.name }];
+      return [
+        {
+          ...STEP,
+          step: "close",
+          pane: finished.name,
+          ...(notice === undefined ? {} : { notice }),
+        },
+      ];
     }
     return this.start(flags, panes, starts);
   }
@@ -119,33 +110,53 @@ export class LoopProofs implements LiveProofPass {
     return all.some((p) => p.state === "running");
   }
 
-  private async settle(name: string): Promise<void> {
+  private async settle(name: string): Promise<string | undefined> {
     const [, flag, day] = PANE.exec(name) ?? [];
     if (
       flag === undefined ||
       day === undefined ||
       (await this.ports.marked("landed", flag, day))
     ) {
-      return;
+      return undefined;
     }
     const proof = parseProofReport((await this.ports.reportOf(name))?.summary);
     const run = `proof pane ${name}`;
     if (proof.result === "failed") {
       await this.ports.fileFailure(flag, proof.cause, run);
-      return;
+      return undefined;
     }
     const evidence = `${run}: ${proof.evidence}`;
+    let notice: string | undefined;
+    if (!(await this.ports.marked("recorded", flag, day))) {
+      const landed = await this.landOnce({ flag, day, proof }, evidence);
+      if (landed === undefined) {
+        return undefined;
+      }
+      notice = landed.notice;
+    }
+    if (proof.result === "refuted") {
+      await this.ports.fileFailure(flag, proof.summary, evidence);
+    }
+    await this.ports.mark("landed", flag, day);
+    return notice;
+  }
+
+  private async landOnce(
+    { flag, day, proof }: Omit<Landing, "activate">,
+    evidence: string,
+  ): Promise<{ notice: string | undefined } | undefined> {
     if (await this.ports.marked("landing", flag, day)) {
       await this.ports.fileFailure(
         flag,
         `the landing was interrupted; finish or discard it in .claude/worktrees/loop-proof-land-${flag}-${day}`,
         evidence,
       );
-      return;
+      return undefined;
     }
     await this.ports.mark("landing", flag, day);
+    let notice: string | undefined;
     try {
-      await this.ports.land({
+      notice = await this.ports.land({
         flag,
         day,
         proof,
@@ -156,11 +167,9 @@ export class LoopProofs implements LiveProofPass {
         throw error;
       }
       await this.ports.fileFailure(flag, error.message, evidence);
-      return;
+      return undefined;
     }
-    await this.ports.mark("landed", flag, day);
-    if (proof.result === "refuted") {
-      await this.ports.fileFailure(flag, proof.summary, evidence);
-    }
+    await this.ports.mark("recorded", flag, day);
+    return { notice };
   }
 }

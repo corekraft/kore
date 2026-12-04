@@ -6,10 +6,10 @@ import type { BoundName } from "./tick-bounds.js";
 import {
   LOOP_PROOFS_FLAG,
   LoopProofs,
-  loopProofBrief,
   loopProofsOn,
   type LoopProofPorts,
 } from "./tick-loop-proof.js";
+import { loopProofBrief } from "./tick-loop-brief.js";
 import { parseProofReport } from "./tick-loop-report.js";
 import type { Starts } from "./tick-starts.js";
 
@@ -17,6 +17,9 @@ vi.mock("./harness-cli.js", () => ({
   HarnessCliError: class extends Error {},
 }));
 vi.mock("./local-flag.js", () => ({ localFlagOn: vi.fn() }));
+vi.mock("./tick-loop-brief.js", () => ({
+  loopProofBrief: vi.fn(),
+}));
 vi.mock("./tick-loop-report.js", () => ({ parseProofReport: vi.fn() }));
 
 const NAME = "loop-proof-otlp-20261203";
@@ -69,6 +72,7 @@ const ran = (...entries: [string, string][]) =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(parseProofReport).mockReturnValue(PROVEN);
+  vi.mocked(loopProofBrief).mockReturnValue("brief");
 });
 
 describe("loopProofsOn", () => {
@@ -101,8 +105,9 @@ describe("LoopProofs starting a run", () => {
       issue: 3277,
       worktree: true,
       model: "claude-sonnet-5-5",
-      brief: loopProofBrief("openbao"),
+      brief: "brief",
     });
+    expect(loopProofBrief).toHaveBeenCalledWith("openbao", false);
     expect(s.taken).toHaveBeenCalled();
   });
 
@@ -199,6 +204,19 @@ describe("LoopProofs settling a finished pane", () => {
     },
   );
 
+  it("passes a landing's leftover on as the step's notice, and files nothing", async () => {
+    const p = ports({
+      panes: pane("done"),
+      land: vi.fn().mockResolvedValue("remove the worktree"),
+    });
+
+    const [step] = await run(p);
+
+    expect(step?.notice).toBe("remove the worktree");
+    expect(p.mark).toHaveBeenCalledWith("landed", "otlp", "20261203");
+    expect(p.fileFailure).not.toHaveBeenCalled();
+  });
+
   it("lands nothing twice for one run", async () => {
     const p = ports({
       panes: pane("done"),
@@ -232,6 +250,35 @@ describe("LoopProofs filing what went wrong", () => {
     );
   });
 
+  it("files a recorded refutation again when filing it failed, without landing twice", async () => {
+    vi.mocked(parseProofReport).mockReturnValue({
+      ...PROVEN,
+      result: "refuted",
+    });
+    const marks = new Set<string>();
+    const p = ports({
+      panes: pane("done"),
+      mark: vi.fn((mark: string) => Promise.resolve(void marks.add(mark))),
+      marked: vi.fn((mark: string) => Promise.resolve(marks.has(mark))),
+      fileFailure: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("gh is down"))
+        .mockResolvedValue(undefined),
+    });
+
+    await expect(run(p)).rejects.toThrow("gh is down");
+    expect(marks.has("landed")).toBe(false);
+    await run(p);
+
+    expect(p.land).toHaveBeenCalledTimes(1);
+    expect(p.fileFailure).toHaveBeenLastCalledWith(
+      "otlp",
+      "served",
+      `proof pane ${NAME}: run 7`,
+    );
+    expect(marks.has("landed")).toBe(true);
+  });
+
   it("files the cause of a run that could not be proven, and lands nothing", async () => {
     vi.mocked(parseProofReport).mockReturnValue({
       result: "failed",
@@ -248,7 +295,9 @@ describe("LoopProofs filing what went wrong", () => {
       `proof pane ${NAME}`,
     );
   });
+});
 
+describe("LoopProofs landing only once", () => {
   it("lets an unexpected error through and files nothing", async () => {
     const p = ports({
       panes: pane("done"),
@@ -275,7 +324,9 @@ describe("LoopProofs filing what went wrong", () => {
       `proof pane ${NAME}: run 7`,
     );
   });
+});
 
+describe("LoopProofs when a landing is refused", () => {
   it("files why the landing was refused", async () => {
     const p = ports({
       panes: pane("done"),
@@ -290,28 +341,5 @@ describe("LoopProofs filing what went wrong", () => {
       `proof pane ${NAME}: run 7`,
     );
     expect(p.close).toHaveBeenCalledWith(NAME);
-  });
-});
-
-describe("loopProofBrief", () => {
-  const brief = loopProofBrief("openbao");
-
-  it("tells the pane only to prove and report", () => {
-    expect(brief).toContain("record no outcome, turn no flag on");
-    expect(brief).not.toContain("outcome record");
-    expect(brief).not.toContain("flag activate");
-  });
-
-  it("rehearses first, starts from a fresh profile and keeps retained data", () => {
-    expect(brief).toContain("harness proof rehearse openbao");
-    expect(brief).toContain("kore local down --environment local --prune");
-    expect(brief).toContain("`kore local up --environment local`");
-    expect(brief).toContain("Never pass `--purge-data`");
-  });
-
-  it("asks for the report fields, and the flagged path only with provenance", () => {
-    expect(brief).toContain("commit: <the full 40-character SHA");
-    expect(brief).not.toContain("path: <");
-    expect(loopProofBrief("openbao", true)).toContain("path: <");
   });
 });

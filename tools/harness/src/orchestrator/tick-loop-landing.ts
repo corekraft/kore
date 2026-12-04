@@ -9,6 +9,8 @@ const ENVIRONMENT = "local";
 const ISSUE = "3277";
 const EVIDENCE_RUN = "git diff --stat origin/main...HEAD";
 const LANDING_BRANCH = /loop-proof-land-(.+)-\d{8}$/;
+const FIX_COMMAND =
+  "Check `gh auth status` and that the checkout is a healthy git repository, then rerun orchestrate tick.";
 const PR_NUMBER = /\/pull\/(\d+)/;
 
 export interface Landing {
@@ -27,7 +29,7 @@ export class LoopLanding {
     private readonly env: Record<string, string> = {},
   ) {}
 
-  async land(landing: Landing): Promise<void> {
+  async land(landing: Landing): Promise<string | undefined> {
     const { flag, day, proof } = landing;
     const branch = `loop-proof-land-${flag}-${day}`;
     const tree = `${this.main}/.claude/worktrees/${branch}`;
@@ -40,10 +42,26 @@ export class LoopLanding {
       `The landing is kept in ${tree} on branch ${branch}. Finish its remaining steps by hand (record the outcome, turn the flag on if confirmed, commit, push, open the pull request), or discard it with \`git worktree remove --force ${tree}\` and \`git branch -D ${branch}\`.`,
       () => this.finish(tree, branch, landing),
     );
-    await this.run("git", ["worktree", "remove", "--force", tree]);
+    return this.discard(tree);
   }
 
-  async pending(): Promise<string[]> {
+  pending(): Promise<string[]> {
+    return this.step(FIX_COMMAND, () => this.unmerged());
+  }
+
+  fileFailure(flag: string, cause: string, run: string): Promise<void> {
+    return this.step(FIX_COMMAND, () => this.file(flag, cause, run));
+  }
+
+  private async discard(tree: string): Promise<string | undefined> {
+    const remove = ["worktree", "remove", "--force", tree];
+    const done = await this.runner.run("git", remove, { cwd: this.main });
+    return done.code === 0
+      ? undefined
+      : `The pull request is open, but ${tree} was not removed: ${done.stderr.trim() || `exit ${done.code}`}. Remove it with \`git ${remove.join(" ")}\`.`;
+  }
+
+  private async unmerged(): Promise<string[]> {
     const prs = JSON.parse(
       await this.run("gh", [
         "pr",
@@ -80,12 +98,9 @@ export class LoopLanding {
     await this.publish(tree, branch, flag, proof, on);
   }
 
-  private async step(
-    next: string,
-    action: () => Promise<unknown>,
-  ): Promise<void> {
+  private async step<T>(next: string, action: () => Promise<T>): Promise<T> {
     try {
-      await action();
+      return await action();
     } catch (error) {
       if (!(error instanceof HarnessCliError)) {
         throw error;
@@ -94,7 +109,7 @@ export class LoopLanding {
     }
   }
 
-  async fileFailure(flag: string, cause: string, run: string): Promise<void> {
+  private async file(flag: string, cause: string, run: string): Promise<void> {
     const title = failureTitle(flag);
     const sender = senderFrom(TICK_ENV, TICK_COMMAND);
     if ("error" in sender) {

@@ -1,5 +1,6 @@
 import {
   LOCAL_ENVIRONMENT,
+  liveRunFlags,
   progressOf,
   readManifest,
   readOverlay,
@@ -40,9 +41,17 @@ async function waitingFlags(deps: Deps, root: string) {
       production,
     ),
   });
+  const ran = await liveRunFlags(
+    new IdeaRepository(deps.fs, deps.clock, root),
+    LOCAL_ENVIRONMENT,
+  );
   const flags = [...report.environmentFlags, ...report.features]
     .filter(
-      (row) => !row.on && row.proof !== "live-run" && row.waitsOn.length === 0,
+      (row) =>
+        !row.on &&
+        row.proof !== "live-run" &&
+        !ran.has(row.flag) &&
+        row.waitsOn.length === 0,
     )
     .map((row) => row.flag);
   return { production, flags };

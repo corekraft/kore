@@ -44,6 +44,8 @@ export interface IdeaStep {
   notice?: string;
 }
 
+export type { Landing };
+
 export interface LiveProofPass {
   pass(queue: Queue, starts: Starts): Promise<IdeaStep[]>;
 }
@@ -68,6 +70,6 @@ export interface LoopProofPorts {
   marked(mark: LoopProofMark, flag: string, day: string): Promise<boolean>;
   mark(mark: LoopProofMark, flag: string, day: string): Promise<void>;
   reportOf(name: string): Promise<{ summary: string } | undefined>;
-  land(landing: Landing): Promise<void>;
+  land(landing: Landing): Promise<string | undefined>;
   fileFailure(flag: string, cause: string, run: string): Promise<void>;
 }

@@ -140,6 +140,31 @@ describe("LoopLanding.pending", () => {
   });
 });
 
+describe("LoopLanding after the pull request is open", () => {
+  it("reports a worktree it cannot remove, without failing the landing", async () => {
+    const { landing } = setup((line) =>
+      line.includes("worktree remove") ? { code: 1 } : ok(line),
+    );
+
+    await expect(land(landing)).resolves.toContain(
+      `git worktree remove --force ${TREE}`,
+    );
+  });
+});
+
+describe("LoopLanding errors outside a landing", () => {
+  it.each([
+    ["pending", (l: LoopLanding) => l.pending()],
+    ["fileFailure", (l: LoopLanding) => l.fileFailure("otlp", "c", "r")],
+  ])("names the fix when %s cannot run a command", async (_name, act) => {
+    const { landing } = setup(() => ({ code: 1 }));
+
+    await expect(act(landing)).rejects.toThrow(
+      /boom[\s\S]*gh auth status[\s\S]*rerun orchestrate tick/,
+    );
+  });
+});
+
 describe("LoopLanding.fileFailure", () => {
   it("files one issue that names the cause and links the run", async () => {
     const { run, landing } = setup((line) =>

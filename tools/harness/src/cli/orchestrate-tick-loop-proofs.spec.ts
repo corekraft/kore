@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  liveRunFlags,
   progressOf,
   readManifest,
   readOverlay,
@@ -25,6 +26,7 @@ vi.mock("../orchestrator/index.js", () => ({
 }));
 vi.mock("../flag/index.js", () => ({
   LOCAL_ENVIRONMENT: "local",
+  liveRunFlags: vi.fn(),
   progressOf: vi.fn(),
   readManifest: vi.fn(),
   readOverlay: vi.fn(),
@@ -89,6 +91,7 @@ function overlayIs(production: boolean, features: object[] = []) {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(loopProofsOn).mockResolvedValue(true);
+  vi.mocked(liveRunFlags).mockResolvedValue(new Set());
 });
 
 describe("loopProofsFor", () => {
@@ -119,6 +122,17 @@ describe("loopProofsFor", () => {
       "local",
       undefined,
       false,
+    );
+  });
+
+  it("leaves out a flag whose live run is already recorded, refuted or not", async () => {
+    overlayIs(false, [row("refuted"), row("fresh")]);
+    vi.mocked(liveRunFlags).mockResolvedValue(new Set(["refuted"]));
+
+    expect((await (await ports()).waiting()).flags).toEqual(["fresh"]);
+    expect(liveRunFlags).toHaveBeenCalledWith(
+      vi.mocked(IdeaRepository).mock.instances[0],
+      "local",
     );
   });
 
