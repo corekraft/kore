@@ -158,6 +158,9 @@ export function run(
       KORE_NIGHTLY_KORE: `${fake} kore`,
       KORE_NIGHTLY_SUITE_CMD: `${fake} suite`,
       KORE_NIGHTLY_GH: `${fake} gh`,
+      KORE_NIGHTLY_SUDO: `${fake} sudo`,
+      KORE_NIGHTLY_HOST_OS: "Darwin",
+      KORE_NIGHTLY_NODE: "node",
       KORE_NIGHTLY_SUITES: suites.join("\n"),
       KORE_NIGHTLY_STAGE_TIMEOUT: "30s",
       ...Object.fromEntries(
