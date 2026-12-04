@@ -9,7 +9,7 @@ export const RECORD_LOCATION =
 const SECRET_NAME =
   /token|secret|passw|credential|api[-_]?key|private[-_]?key/i;
 const TOKEN_SHAPE =
-  /gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|authorization:|[a-z][\w+.-]*:\/\/[^\s/@:]+:[^\s/@]+@/i;
+  /gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|AGE-SECRET-KEY-1[A-Z0-9]{20,}|hvs\.[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|authorization:|[a-z][\w+.-]*:\/\/[^\s/@:]+:[^\s/@]+@/i;
 const HIDDEN_ASSIGNMENT =
   /(^|[^A-Za-z0-9_])[A-Za-z_]*(TOKEN|SECRET|PASSW|CREDENTIAL|API_?KEY)[A-Za-z_]*=\S/i;
 const ASSIGNMENT = /^([A-Za-z_][A-Za-z0-9_]*)=/;
@@ -66,7 +66,7 @@ export function manualReason(pane: PaneRef): string | undefined {
 }
 
 export function manualStep(pane: PaneRef): string {
-  return `start ${pane.name} by hand with the launch it had, then remove its entry from ${RECORD_LOCATION}`;
+  return `start ${pane.name} again with harness session spawn (a held pane's brief is in .kore/brief/${pane.name}.md), then remove its entry from ${RECORD_LOCATION}`;
 }
 
 export function causeOf(error: TerminalError): string {
@@ -87,8 +87,12 @@ export function relaunchOn(
       cwd: pane.cwd,
       labels: pane.labels,
     });
-    return "error" in started
-      ? { ok: false, cause: causeOf(started) }
-      : { ok: true };
+    if (!("error" in started)) {
+      return { ok: true };
+    }
+    if (started.error.kind === "name-taken") {
+      return { ok: true };
+    }
+    return { ok: false, cause: causeOf(started) };
   };
 }

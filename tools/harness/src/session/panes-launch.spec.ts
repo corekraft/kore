@@ -58,6 +58,19 @@ describe("launchOf records a launch that carries no secret", () => {
     ).toEqual({ manual: expect.stringContaining("held") });
   });
 
+  it("refuses an age identity or an OpenBao token, which carry no name, without echoing them", () => {
+    const age = `AGE-SECRET-KEY-1${"Q".repeat(58)}`;
+    const bao = `hvs.${"b".repeat(24)}`;
+
+    for (const value of [age, bao]) {
+      const launch = launchOf(["node", "x", value]);
+      expect(launch).toEqual({ manual: expect.any(String) });
+      expect(JSON.stringify(launch)).not.toContain(value);
+    }
+  });
+});
+
+describe("launchOf refuses what it cannot record safely", () => {
   it("refuses a URL that carries a password, without echoing it", () => {
     const launch = launchOf([
       "git",
@@ -103,15 +116,15 @@ describe("labelsOf keeps the labels a relaunch needs", () => {
   });
 });
 
-describe("relaunchOn starts a recorded launch with hc run", () => {
-  const pane: PaneRef = {
-    terminal: "t1",
-    name: "issue-1",
-    cwd: "/repo/.claude/worktrees/issue-1",
-    labels: { "kore-session": "issue-1" },
-    launch: { argv: ["node", "harness.mjs", "session", "exec"] },
-  };
+const pane: PaneRef = {
+  terminal: "t1",
+  name: "issue-1",
+  cwd: "/repo/.claude/worktrees/issue-1",
+  labels: { "kore-session": "issue-1" },
+  launch: { argv: ["node", "harness.mjs", "session", "exec"] },
+};
 
+describe("relaunchOn starts a recorded launch with hc run", () => {
   it("runs the recorded argv, name, folder and labels, and reports ok", async () => {
     const calls: unknown[] = [];
     const run: Terminals["run"] = (spec) => {
@@ -131,23 +144,39 @@ describe("relaunchOn starts a recorded launch with hc run", () => {
       },
     ]);
   });
+});
 
+describe("relaunchOn reports what hc refuses and what it never runs", () => {
   it("reports hc's refusal as the cause, with its hint", async () => {
     const relaunch = relaunchOn({
       run: () =>
         Promise.resolve({
           error: {
-            kind: "name-taken",
-            message: "a live terminal holds issue-1",
-            hint: "stop it first",
+            kind: "unavailable",
+            message: "hc is down",
+            hint: "start the core",
           },
         }),
     });
 
     expect(await relaunch(pane)).toEqual({
       ok: false,
-      cause: "a live terminal holds issue-1 (stop it first)",
+      cause: "hc is down (start the core)",
     });
+  });
+
+  it("counts a name a live terminal already holds as started, so a rerun does not stall", async () => {
+    const relaunch = relaunchOn({
+      run: () =>
+        Promise.resolve({
+          error: {
+            kind: "name-taken",
+            message: "a live terminal holds issue-1",
+          },
+        }),
+    });
+
+    expect(await relaunch(pane)).toEqual({ ok: true });
   });
 
   it("never runs a pane whose launch was refused, and names the manual step", async () => {
@@ -168,7 +197,8 @@ describe("relaunchOn starts a recorded launch with hc run", () => {
       cause: "its launch holds a secret in GH_TOKEN",
     });
     expect(runs).toBe(0);
-    expect(manualStep(manual)).toContain("by hand");
+    expect(manualStep(manual)).toContain("harness session spawn");
+    expect(manualStep(manual)).toContain(".kore/brief/issue-1.md");
     expect(manualStep(manual)).toContain(".kore/state/agent-panes/stop.json");
   });
 });

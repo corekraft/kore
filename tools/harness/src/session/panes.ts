@@ -24,6 +24,10 @@ export interface PaneOutput {
 
 const named = (pane: PaneRef) => ({ terminal: pane.terminal, name: pane.name });
 
+export function consentOf(options: Record<string, string | boolean>): boolean {
+  return options["yes"] === true;
+}
+
 function held(panes: PaneRef[]): { pane: PaneRef; cause: string }[] {
   return panes.flatMap((pane) => {
     const cause = manualReason(pane);
@@ -165,7 +169,7 @@ const stop: Command = {
       terminals: terminalsFor(context.deps),
       store,
       now: () => context.deps.clock.now().toISOString(),
-      consent: context.options["yes"] === true,
+      consent: consentOf(context.options),
     });
   },
 };

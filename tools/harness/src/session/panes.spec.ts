@@ -6,7 +6,13 @@ import {
   type RestartPorts,
   type StopPorts,
 } from "./panes-core.js";
-import { panes, runRestart, runStop, type PaneOutput } from "./panes.js";
+import {
+  consentOf,
+  panes,
+  runRestart,
+  runStop,
+  type PaneOutput,
+} from "./panes.js";
 import { manualReason, manualStep } from "./panes-launch.js";
 import { clock, fakeTerminals, memoryStore } from "./panes-support.js";
 
@@ -263,6 +269,12 @@ describe("the panes commands", () => {
     expect(Object.keys(panes)).toEqual(["stop", "restart"]);
     expect(panes.stop.help.when).toContain("reboot");
     expect(panes.restart.help.when).toContain("reboot");
+  });
+
+  it("read consent only from an explicit --yes", () => {
+    expect(consentOf({ yes: true })).toBe(true);
+    expect(consentOf({})).toBe(false);
+    expect(consentOf({ yes: "true" })).toBe(false);
   });
 
   it("make stop take a --yes consent flag, and document it", () => {
