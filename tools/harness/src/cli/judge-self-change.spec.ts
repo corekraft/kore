@@ -65,6 +65,11 @@ describe("the precheck's self-change gate", () => {
     expect(readPr).not.toHaveBeenCalled();
   });
 
+  it("refuses to judge when the main checkout cannot be found", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(undefined);
+    await expect(guard(report())).rejects.toThrow("main checkout");
+  });
+
   it("leaves a PR that names no idea as it is", async () => {
     const { idea: _idea, ...rest } = report();
     const given = rest as Report;
