@@ -16,6 +16,23 @@
 {{- $alerts = append $alerts (dict "uid" "kore-platform-certificate-expiry-21d" "name" "CertificateExpiresWithin21Days" "severity" "warning" "for" "1h" "type" "lt" "params" (list 1814401) "expr" `certmanager_certificate_expiration_timestamp_seconds - time()` "summary" "A certificate expires within 21 days") }}
 {{- $groups = append $groups (dict "name" "kore.platform.certificate-expiry" "alerts" $alerts) }}
 {{- end }}
+{{- if index $features "collector-health-alerts" }}
+{{- $alerts := list }}
+{{- $alerts = append $alerts (dict "uid" "kore-platform-collector-down" "name" "KoreCollectorDown" "severity" "critical" "for" "5m" "type" "gt" "params" (list 0) "expr" `absent(up{job="otel-collector-self"} == 1)` "summary" "OpenTelemetry Collector is not being scraped or is down") }}
+{{- $alerts = append $alerts (dict "uid" "kore-platform-collector-queue-full" "name" "KoreCollectorQueueNearCapacity" "severity" "warning" "for" "10m" "type" "gt" "params" (list 0.8) "expr" `max by (exporter) (otelcol_exporter_queue_size / otelcol_exporter_queue_capacity)` "summary" "OpenTelemetry Collector exporter queue is above 80 percent of capacity") }}
+{{- $alerts = append $alerts (dict "uid" "kore-platform-collector-dropped" "name" "KoreCollectorDroppedData" "severity" "warning" "for" "10m" "type" "gt" "params" (list 0) "expr" `sum(rate(otelcol_processor_dropped_spans_total[5m]) or rate(otelcol_processor_dropped_metric_points_total[5m]) or rate(otelcol_processor_dropped_log_records_total[5m]))` "summary" "OpenTelemetry Collector is dropping telemetry") }}
+{{- $alerts = append $alerts (dict "uid" "kore-platform-collector-refusing" "name" "KoreCollectorRefusingData" "severity" "warning" "for" "10m" "type" "gt" "params" (list 0) "expr" `sum(rate(otelcol_processor_refused_spans_total[5m]) or rate(otelcol_processor_refused_metric_points_total[5m]) or rate(otelcol_processor_refused_log_records_total[5m]))` "summary" "OpenTelemetry Collector is refusing telemetry because memory is limited") }}
+{{- $alerts = append $alerts (dict "uid" "kore-platform-collector-export-failure" "name" "KoreCollectorExporterFailure" "severity" "critical" "for" "5m" "type" "gt" "params" (list 0) "expr" `sum(rate(otelcol_exporter_send_failed_spans_total[5m]) or rate(otelcol_exporter_send_failed_metric_points_total[5m]) or rate(otelcol_exporter_send_failed_log_records_total[5m]))` "summary" "OpenTelemetry Collector exporter is failing") }}
+{{- $groups = append $groups (dict "name" "kore.platform.collector" "alerts" $alerts) }}
+{{- end }}
+{{- if index $features "prometheus-disk-alerts" }}
+{{- $fill := divf .Values.disk.volumeFillPercent 100 }}
+{{- $critical := divf .Values.disk.nodeFilesystemCriticalPercent 100 }}
+{{- $alerts := list }}
+{{- $alerts = append $alerts (dict "uid" "kore-platform-disk-volume-fill" "name" "KoreVolumeFillHigh" "severity" "warning" "for" "10m" "type" "gt" "params" (list $fill) "expr" `kore:volume_fill_ratio` "summary" (printf "A volume on the node is more than %v percent full" .Values.disk.volumeFillPercent)) }}
+{{- $alerts = append $alerts (dict "uid" "kore-platform-disk-node-fs-critical" "name" "KoreNodeFilesystemCritical" "severity" "critical" "for" "5m" "type" "gt" "params" (list $critical) "expr" `1 - kore:node_filesystem_free_ratio` "summary" (printf "The node filesystem that holds the volumes is more than %v percent full" .Values.disk.nodeFilesystemCriticalPercent)) }}
+{{- $groups = append $groups (dict "name" "kore.platform.disk" "alerts" $alerts) }}
+{{- end }}
 {{- $grafanaGroups := list }}
 {{- range $groups }}
 {{- $rules := list }}
