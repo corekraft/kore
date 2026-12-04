@@ -210,7 +210,9 @@ async function stopUnder(
         survivors.join(", ") +
         " was still running after hc server stop under " +
         session +
-        "; it was killed so that no server outlives its scratch core",
+        "; it was killed so that no server outlives its scratch core. To fix it, check that `hc --version` prints the pinned hc 0.1.23 (docs/operations/hc-pin.md) and that no herdr-core process still has HC_SESSION=" +
+        session +
+        " in its environment, then rerun `mise run test-integration-harness`",
     );
   }
 }
