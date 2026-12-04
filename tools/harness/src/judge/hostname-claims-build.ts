@@ -10,6 +10,15 @@ export const KORE_SOURCES = [
 const REBUILD =
   "build kore on the judge machine (npm run build in tools/kore), then rerun the precheck";
 
+function gitEnv(): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && !entry[0].startsWith("GIT_"),
+    ),
+  );
+}
+
 export async function koreBuildRefusal(
   runner: Runner,
   root: string,
@@ -37,7 +46,7 @@ async function uncommittedOf(
   const done = await runner.run(
     "git",
     ["status", "--porcelain", "--untracked-files=all", "--", ...KORE_SOURCES],
-    { cwd: root },
+    { cwd: root, env: gitEnv() },
   );
   if (done.code !== 0) {
     throw new JudgeError(
@@ -61,7 +70,7 @@ async function treeOf(
   const done = await runner.run(
     "git",
     ["rev-parse", "--verify", "--quiet", `HEAD:${path}`],
-    { cwd },
+    { cwd, env: gitEnv() },
   );
   if (done.code === 0) {
     return done.stdout.trim();

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
+import { cleanGitEnv } from "../testing/index.js";
 import {
   koreBuildRefusal,
   koreSourcesRefusal,
@@ -139,13 +140,28 @@ describe("koreSourcesRefusal refuses a judge checkout whose kore sources are not
     expect(runner.run).toHaveBeenCalledWith(
       "git",
       ["rev-parse", "--verify", "--quiet", "HEAD:tools/kore/src"],
-      { cwd: ROOT },
+      { cwd: ROOT, env: cleanGitEnv() },
     );
     expect(runner.run).toHaveBeenCalledWith(
       "git",
       ["rev-parse", "--verify", "--quiet", "HEAD:tools/kore/src"],
-      { cwd: SCRATCH },
+      { cwd: SCRATCH, env: cleanGitEnv() },
     );
+  });
+
+  it("runs each git read in the judge's checkout without a GIT_* variable from the environment", async () => {
+    vi.stubEnv("GIT_DIR", "/elsewhere/.git");
+    try {
+      const runner = treesRunner({}, {});
+      await koreSourcesRefusal(runner, ROOT, SCRATCH, MAIN);
+      for (const call of runner.run.mock.calls) {
+        const options = call[2] as { env?: Record<string, string> } | undefined;
+        expect(options?.env).toBeDefined();
+        expect(Object.keys(options?.env ?? {})).not.toContain("GIT_DIR");
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 
@@ -172,7 +188,7 @@ describe("koreSourcesRefusal reads the judge's checkout for uncommitted changes 
     expect(runner.run).toHaveBeenCalledWith(
       "git",
       ["status", "--porcelain", "--untracked-files=all", "--", ...KORE_SOURCES],
-      { cwd: ROOT },
+      { cwd: ROOT, env: cleanGitEnv() },
     );
   });
 
