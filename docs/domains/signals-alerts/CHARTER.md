@@ -9,7 +9,7 @@ owns:
     "infra/charts/service-observability/templates/rules.yaml",
     "infra/charts/service-observability/values.schema.json",
     "infra/charts/service-observability/values.yaml",
-    "infra/observability/config/files/rules/platform.yaml",
+    "infra/observability/config/files/flagged-rules/collector-health.yaml",
     "infra/observability/config/templates/platform-alert-rules.yaml",
     "infra/observability/config/templates/prometheus-disk-rules.yaml",
     "infra/charts/event-push-target/**",
@@ -96,8 +96,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `collector-health-alerts`, a flag declared in `infra/catalog/flags.yaml` and
   off in local, vps and managed-example. Grafana loads them only under
   `platform-portal` with an alert address set, the same gate as the disk rules;
-  without either it does not load them. Until #3295 lands, Prometheus keeps its
-  own copies and evaluates them whatever the flag says; Alertmanager is disabled
+  without either it does not load them. Prometheus keeps its own copies and
+  evaluates them only while the flag is off (#3295); Alertmanager is disabled
   in local and vps, so those copies notify no one there.
 - **External-dns and certificate alerts** (capabilities
   `external-dns-sync-alert` and `certificate-alerts`). `ExternalDNSSyncErrors`
@@ -276,7 +276,7 @@ The `owns:` globs above are the claim; the ownership check reads them.
 - The alert rules: the Service rules template
   `infra/charts/service-observability/templates/rules.yaml` (the dashboards
   beside it are Telemetry's); the platform rule file
-  `infra/observability/config/files/rules/platform.yaml`; the platform alert
+  `infra/observability/config/files/flagged-rules/collector-health.yaml`; the platform alert
   template `platform-alert-rules.yaml`; and the disk template
   `prometheus-disk-rules.yaml` with its vps values. The disk template also
   records the free-space series Evidence and activation reads, because that
@@ -341,9 +341,9 @@ the two disk rules to Grafana-managed rules, and Prometheus keeps only recording
 rules. #3236 built the Grafana side of that move. The disk alerts and the
 collector copies reach a contact point only under `platform-portal` with an
 alert address set; without both, Grafana does not load them and no component
-evaluates them. Until #3295 lands, Prometheus still loads the five collector
-alerts; Alertmanager is disabled in local and vps, so that copy notifies no one
-there.
+evaluates them. Prometheus loads the five collector alerts only while the flag is
+off (#3295); Alertmanager is disabled in local and vps, so that copy notifies no
+one there.
 
 ## Decisions
 

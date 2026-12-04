@@ -87,7 +87,7 @@ decided to move there (ADR 0177 refinement, #3074) and are not yet moved (#3236)
 _Avoid_: Operator alert, infrastructure alert
 
 **Platform rule file**:
-`infra/observability/config/files/rules/platform.yaml`, the Prometheus rule
+`infra/observability/config/files/flagged-rules/collector-health.yaml`, the Prometheus rule
 file holding the collector health alerts (ADR 0019). Prometheus evaluates it,
 so its alerts reach no **Contact point** until #3236 builds their move to
 **Grafana-managed rules** (decided by the ADR 0177 refinement of 2026-12-03).
