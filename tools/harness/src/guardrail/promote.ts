@@ -18,7 +18,7 @@ export interface PromotePorts {
   syncDeny(inventory: Inventory): Promise<void>;
   commented(issue: string, marker: string): Promise<boolean>;
   comment(issue: string, body: string): Promise<unknown>;
-  recorded(label: string): Promise<boolean>;
+  activations(): Promise<readonly string[]>;
   recordEvent(
     label: string,
     idea: string,
@@ -40,12 +40,12 @@ export interface PromoteResult {
   reason?: string;
 }
 
-const marker = (label: string): string =>
-  `<!-- guardrail-promote: ${label} -->`;
+const marker = (label: string, loosened: number): string =>
+  `<!-- guardrail-promote: ${label} after ${loosened} loosenings -->`;
 
-function body(rule: string, label: string, evidence: Evidence): string {
+function body(rule: string, mark: string, evidence: Evidence): string {
   return [
-    marker(label),
+    mark,
     `### The loop moved guardrail \`${rule}\` from audit to enforce`,
     "",
     `- Fired: ${evidence.fired}`,
@@ -81,24 +81,30 @@ export class GuardrailPromote {
     return { guardrail: found, issue: idea.issue };
   }
 
+  private async history(rule: string, label: string) {
+    const done = await this.ports.activations();
+    const loosening = requestLabel(rule, "enforce", "audit");
+    return {
+      loosened: done.filter((each) => each === loosening).length,
+      recorded: done.lastIndexOf(label) > done.lastIndexOf(loosening),
+    };
+  }
+
   private async announce(
     issue: string,
-    label: string,
+    mark: string,
     text: string,
   ): Promise<void> {
     const signed = signedBody(this.ports.env, "guardrail promote", text);
     if ("error" in signed) {
       throw new GuardrailError(signed.error);
     }
-    if (!(await this.ports.commented(issue, marker(label)))) {
+    if (!(await this.ports.commented(issue, mark))) {
       await this.ports.comment(issue, signed.body);
     }
   }
 
   private async record(rule: string, label: string): Promise<void> {
-    if (await this.ports.recorded(label)) {
-      return;
-    }
     const written = await this.ports.recordEvent(label, this.ports.idea.number);
     if (!written.ok) {
       throw new GuardrailError(
@@ -124,8 +130,12 @@ export class GuardrailPromote {
       };
     }
     const label = requestLabel(rule, "audit", "enforce");
-    await this.announce(issue, label, body(rule, label, evidence));
-    await this.record(rule, label);
+    const { loosened, recorded } = await this.history(rule, label);
+    const mark = marker(label, loosened);
+    await this.announce(issue, mark, body(rule, mark, evidence));
+    if (!recorded) {
+      await this.record(rule, label);
+    }
     const edited = withMode(this.ports.inventoryText, rule, "enforce");
     if (guardrail.deny !== undefined) {
       await this.ports.syncDeny(parseInventory(edited));

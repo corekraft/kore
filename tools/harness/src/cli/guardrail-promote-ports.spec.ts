@@ -114,11 +114,10 @@ describe("the promotion's ports", () => {
     ]);
   });
 
-  it("knows an event already recorded, and records a new one", async () => {
+  it("lists the activations in ledger order, and records a new one", async () => {
     const made = await ports();
 
-    expect(await made.recorded("a:audit>enforce")).toBe(true);
-    expect(await made.recorded("b:audit>enforce")).toBe(false);
+    expect(await made.activations()).toEqual(["a:audit>enforce"]);
     expect(await made.recordEvent("b:audit>enforce", "0224")).toEqual({
       ok: true,
     });

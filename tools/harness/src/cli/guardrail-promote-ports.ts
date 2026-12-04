@@ -83,9 +83,9 @@ export async function promotePorts(
       };
       return (comments ?? []).some((c) => c.body?.includes(marker) === true);
     },
-    recorded: async (label) =>
-      (await ledger.list({ kind: "guardrail.activated" })).events.some(
-        (e) => e.label === label,
+    activations: async () =>
+      (await ledger.list({ kind: "guardrail.activated" })).events.flatMap(
+        (e) => (e.label === undefined ? [] : [e.label]),
       ),
     comment: async (issue, body) => {
       const posted = await deps.runner.run(

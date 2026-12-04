@@ -36,7 +36,7 @@ const writeInventory = vi.fn();
 const syncDeny = vi.fn();
 const comment = vi.fn();
 const commented = vi.fn();
-const recorded = vi.fn();
+const activations = vi.fn();
 const recordEvent = vi.fn();
 
 const promoter = (guardrail: Guardrail = AUDIT, issue?: string) =>
@@ -49,7 +49,7 @@ const promoter = (guardrail: Guardrail = AUDIT, issue?: string) =>
     syncDeny,
     comment,
     commented,
-    recorded,
+    activations,
     recordEvent,
   });
 
@@ -65,7 +65,7 @@ beforeEach(() => {
   }));
   recordEvent.mockResolvedValue({ ok: true });
   commented.mockResolvedValue(false);
-  recorded.mockResolvedValue(false);
+  activations.mockResolvedValue([]);
 });
 
 describe("the loop's promotion of a guardrail", () => {
@@ -156,7 +156,7 @@ describe("the steps of a promotion", () => {
     writeInventory.mockRejectedValueOnce(new Error("disk full"));
     await expect(promoter().promote(input)).rejects.toThrow("disk full");
     commented.mockResolvedValue(true);
-    recorded.mockResolvedValue(true);
+    activations.mockResolvedValue(["bare-glob:audit>enforce"]);
 
     expect(await promoter().promote(input)).toMatchObject({ promoted: true });
 
@@ -165,7 +165,22 @@ describe("the steps of a promotion", () => {
     expect(writeInventory).toHaveBeenCalledTimes(2);
     expect(commented).toHaveBeenCalledWith(
       "224",
-      "<!-- guardrail-promote: bare-glob:audit>enforce -->",
+      "<!-- guardrail-promote: bare-glob:audit>enforce after 0 loosenings -->",
+    );
+  });
+
+  it("records and says a promotion again after the owner loosened the rule", async () => {
+    activations.mockResolvedValue([
+      "bare-glob:audit>enforce",
+      "bare-glob:enforce>audit",
+    ]);
+
+    await promoter().promote(input);
+
+    expect(recordEvent).toHaveBeenCalledTimes(1);
+    expect(commented).toHaveBeenCalledWith(
+      "224",
+      "<!-- guardrail-promote: bare-glob:audit>enforce after 1 loosenings -->",
     );
   });
 });
