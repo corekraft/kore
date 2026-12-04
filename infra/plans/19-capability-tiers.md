@@ -1,7 +1,7 @@
 ---
 status: active
 summary: Accepted 2026-12-01. Work the open backlog in tiers ranked from docs/domains/ranking.yaml (value times two when urgent), labelled tier:0 to tier:4 on GitHub, then the backlog tiers tier:5 to tier:10 added 2026-12-02; every other open ticket is paused, and plan 18's lanes are on hold until the tiers clear.
-last-verified: 2026-12-03
+last-verified: 2026-12-04
 ---
 
 # Capability Tiers Plan
@@ -565,7 +565,7 @@ moved up to its dependent's tier, so no tier waits on a later one: #1554,
 #1557, #1583, #1594, #1634, #1673, #2706, #2712, #2713 and #2714 to tier 1;
 #1500, #1506, #1537, #1538 and #1542 to tier 2; #1642 to tier 3.
 
-The lists below were re-derived from GitHub on 2026-12-03.
+The lists below were re-derived from GitHub on 2026-12-04.
 A `(wave n)` tag records the 2026-12-01 level of an item.
 A queue keeps the earlier order of each item that stays.
 A queue lists each added item last, in issue number order.
@@ -578,30 +578,41 @@ This plan does not follow one edge. Run route step 1 for that edge.
 
 ### Tier 0 queue
 
-On 2026-12-04, one open issue carries `tier:0`: #3269. Its build merged in PR #3301, and only its live proof is left, so tier 0 holds no build work.
+On 2026-12-04, one open issue carries `tier:0`: #3269. Its build merged in PR #3301. Its live proof is not queued, because its acceptance criteria name no flag test and no live run command (comment of 2026-12-04 on #3269). Tier 0 has no queue and no build work.
 Check with `gh issue list --label tier:0 --state open --json number --jq '.[].number'`.
 An item other than #3269 in the output means: take that item first.
 
 ### Tier 1 queue
 
-1. #2495 (moved from Blocked builds on 2026-12-04; no open native blocker): Capability request: the delivery ApplicationSet passes each service's app flag state to its workload
+1. #3232: Signer guard: refuse an on: value the workflow-permissions guard cannot read whole
+2. #3257: Signals and alerts: a notify-only rule reads a verdict ConfigMap's age, behind a new flag (for #1530)
+3. #3259: Signals and alerts: the one shared push target and its event-age rule, behind a new flag (ADR 0214)
+4. #3295: Capability request (Telemetry): stop loading the collector health alerts in Prometheus once their Grafana rules are on (for #3236)
+5. #3315: Tests leave temp folders and processes behind until /tmp runs out of inodes
+6. #3317: The judge's hostname claim check runs whatever kore build is on disk, however old
+7. #3318: Proof rehearsal: pass the platform lock files to the offline render, so a local flag can be rehearsed
 
-- Owner items, to the researcher and challenger:
-  - #1565: the owner reviews PR #2134. #1565 carries `ready-for-human`.
-  - #1566: the researcher files a brief first, because `graph-check` reports 9
-    missing fields.
-  - #1588: the owner reviews PR #2147. Close #1588 only after that review.
-  - #1594 (blocked by #1595): the researcher files a brief first, because
-    `graph-check` reports 9 missing fields.
-  - #3167: the body holds an open Question. #3167 blocks #1562.
+- Owner items or not agent work:
+  - #1504 (blocked by #3283, #3291)
+  - #1565 [unblocked, not buildable]
+  - #1566 (blocked by #3231)
+  - #1588 [unblocked, not buildable]
+  - #1594 (blocked by #1595, #3234)
+  - #1841 [unblocked, not buildable]
+  - #3227
+  - #3231
+  - #3234
+  - #3237
+  - #3238
+  - #3287
+  - #3289
+  - #3291
 - Live runs, to the live runner:
-  - #1504
-  - #1534 (blocked by #1524, #1562)
-  - #1567
-  - #1580 (blocked by #1524, #1565, #1568, #1571, #1572, #1578, #1586, #1587)
-  - #1581 (blocked by #1567, #1573, #1579, #1580, #1588)
-  - #1841: PR #1965 merged on 2026-12-03, and the local proof is still owed.
-  - #2233
+  - #1534 (blocked by #1524, #1562, #3283)
+  - #1567 (blocked by #1565, #3238)
+  - #1580 (blocked by #1524, #1565, #1568, #1571, #1572, #1578, #1586, #1587, #3237, #3318)
+  - #1581 (blocked by #1567, #1573, #1579, #1580, #1588, #3227, #3238, #3283)
+  - #2233 (blocked by #3283)
 - Blocked builds, join the queue when their blocker closes:
   - #1524 (blocked by #1571)
   - #1530 (blocked by #1524, #3257, #3258)
@@ -609,7 +620,7 @@ An item other than #3269 in the output means: take that item first.
   - #1557 (blocked by #1554)
   - #1562 (blocked by #1571, #3167)
   - #1568 (blocked by #1565, #3237)
-  - #1571 (blocked by #2495, #3183)
+  - #1571 (blocked by #3183)
   - #1572 (blocked by #1571)
   - #1573 (blocked by #1572)
   - #1575 (blocked by #1568)
@@ -632,37 +643,42 @@ An item other than #3269 in the output means: take that item first.
   - #2879 (blocked by #3186)
   - #3113 (blocked by #3170)
   - #3158 (blocked by #3183)
+  - #3167 (blocked by #3289)
   - #3170 (blocked by #1554)
+  - #3258 (blocked by #3257)
+  - #3260 (blocked by #3259)
 - Done for the queue, still open (start no writer):
   - #2494: PR #3085 merged. #1580 records the owed proof.
   - #2502: PR #3106 merged. #1580 records the owed proof.
-  - #3137: PR #3156 merged. Run `gh pr checks 3181`.
-    When the three `integration` checks pass, run item step 7. Otherwise
-    comment the failing check.
-- Specs and concepts, closed by the lead: #1489, #1510, #1527, #1561
+  - #3270: PR #3300 merged.
+  - #3271: PR #3294 merged.
+- Specs and concepts still open: #1489, #1510, #1527, #1561
 
 ### Tier 2 queue
 
 1. #2725 (wave 0): Capability request (Secrets): OpenBao issues the migration DDL credential on demand, behind its own flag (for #1605)
-2. #1663 (wave 2): Verify a restore every week without a person, with a canary database and a drill-only identity
-3. #1665 (wave 2): Tell the owner when a backup fails or goes missing, notify-only
-4. #3190 (added 2026-12-03): Delivery loop: schedule the daily stage-ledger
-   copy on kore-agents
-5. #3201 (added 2026-12-03): Data protection: hand the backup job's inputs to
-   platform-config
+2. #3201 (added 2026-12-03): Data protection: hand the backup job's inputs to platform-config
+3. #2535: Implement the restorable rule and the append-only drill evidence record
+4. #3220: Host and node: set the vps maintenance window to every Sunday 03:00 UTC, confirmed
+5. #3222: Contract (Secrets): how a migration asks OpenBao for a short-lived DDL credential (for #2725 and #2726)
 
-- Owner items, to the researcher and challenger:
-  - #2535: decision D2 on #2534 (where drill evidence is stored) has no brief.
-    The researcher files the brief.
-  - #2715 (blocked by #3202): the body also says the item waits until the owner
-    ranks Data services.
+- Owner items or not agent work:
+  - #2536 (blocked by #1671, #1672, #3283)
+  - #3190 [unblocked, not buildable]
+  - #3256
+  - #3263
+  - #3280
+  - #3281
+  - #3282
+  - #3284
+  - #3285
+  - #3286
 - Live runs, to the live runner:
   - #1500 (blocked by #1537)
-  - #1542
-  - #1603 (blocked by #1594, #1595, #1599, #1601)
-  - #1671 (blocked by #1644, #1647, #1649, #1650, #1668, #2535)
+  - #1542 (blocked by #3283)
+  - #1603 (blocked by #1594, #1595, #1599, #1601, #3283)
+  - #1671 (blocked by #1644, #1647, #1649, #1668, #2535)
   - #1672 (blocked by #1506, #1659, #1660, #1662, #1668, #1671)
-  - #2536 (blocked by #1671, #1672)
 - Blocked builds, join the queue when their blocker closes:
   - #1506 (blocked by #1500, #1538)
   - #1537 (blocked by #1542)
@@ -679,39 +695,47 @@ An item other than #3269 in the output means: take that item first.
   - #1659 (blocked by #2569)
   - #1660 (blocked by #3192)
   - #1662 (blocked by #3194)
+  - #1663 (blocked by #3263, #3281)
+  - #1665 (blocked by #3206)
   - #1668 (blocked by #1506)
   - #1670 (blocked by #1546)
   - #2569 (blocked by #1595)
+  - #2715 (blocked by #3202)
   - #2716 (blocked by #2715, #3200, #3201, #3285)
+  - #2719 (blocked by #3256)
   - #2720 (blocked by #1649)
   - #2726 (blocked by #3222; the body names the Secrets ADR the DDL credential item writes)
   - #3192 (blocked by #3183)
   - #3194 (blocked by #3199)
   - #3195 (blocked by #3199)
-  - #3200 (blocked by #2715, #3286). Before you start its writer, read the comment of
-    2026-12-03 on #3200.
+  - #3200 (blocked by #2715, #3286). Before you start its writer, read the comment of 2026-12-03 on #3200.
+  - #3206 (blocked by #1644)
+  - #3274 (blocked by #3270)
 - Done for the queue, still open (start no writer):
-  - #2719: PR #3204 merged. The comment of 2026-12-03 holds #2719 open until a
-    live proof.
-  - #1650: PR #2150 merged, and #1638, #1643 and #2534 are closed. Run item step 7. A failing criterion goes in a comment.
-- Specs and concepts, closed by the lead: #1481, #1610
+  - #2719: PR #3204 merged. #3256 blocks it. The comment of 2026-12-03 holds #2719 open until a live proof.
+  - #3276: PR #3306 merged.
+- Open PR of another session, start no writer: #3272 (PR #3303), #3273 (PR #3309, merged when checked on 2026-12-04), #3302 (PR #3309, merged when checked on 2026-12-04), #3275 (PR #3304)
+- Specs and concepts still open: #1610
 
 ### Tier 3 queue
 
 1. #1623 (wave 0): Refine ADR 0042 and ADR 0142 for the run-time domain, one zone and ACME
-2. #2702 (wave 0): Host and node: publish the port table and host addresses the vps overlay check reads (for #1632)
-3. #2703 (wave 0): Name serving: vps Gateway node ports match the port table, and external-gateway refuses without host addresses (for #1632)
-4. #2704 (wave 0): Names and certificates: platform-dns on vps refuses before any change without host addresses (for #1632)
+2. #2703 (wave 0): Name serving: vps Gateway node ports match the port table, and external-gateway refuses without host addresses (for #1632)
+3. #2704 (wave 0): Names and certificates: platform-dns on vps refuses before any change without host addresses (for #1632)
 
-- Owner items, to the researcher and challenger:
-  - #1404: assigned to the owner. See the graph fix below.
-  - #1628: carries `ready-for-human`.
+- Owner items or not agent work:
+  - #1404 [unblocked, not buildable]: assigned to the owner.
+  - #1622 [unblocked, not buildable]
+  - #1628 [unblocked, not buildable]
+  - #1998
+  - #2554
+  - #3212
+  - #3283
 - Live runs, to the live runner:
-  - #1624
-  - #1625 (blocked by #1624)
-  - #1648 (blocked by #1628, #1632, #1636, #1642, #1645)
+  - #1624 (blocked by #3283)
+  - #1625 (blocked by #1624, #3283)
+  - #1648 (blocked by #1628, #1632, #1636, #1642, #1645, #3283)
   - #1651 (blocked by #1640, #1646, #1648)
-  - #1998: PR #2084 merged, and the kore-vps proof is still owed.
 - Blocked builds, join the queue when their blocker closes:
   - #1626 (blocked by #1546, #1588, #3227)
   - #1632 (blocked by #1628, #2702, #2703, #2704)
@@ -722,41 +746,44 @@ An item other than #3269 in the output means: take that item first.
   - #1653 (blocked by #1651, #1658)
   - #1675 (blocked by #1651)
   - #1678 (blocked by #1624)
+  - #2067 (blocked by #1622, #1665)
+  - #2702 (blocked by #3212)
   - #2707 (blocked by #1647)
-- Parked until the owner buys the domain:
-  - #1622
-  - #2067
+  - #3278 (blocked by #3270, #3271)
 - Done for the queue, still open (start no writer):
-  - #2509: PR #3051 merged. `docs/domains/mesh-security/CAPABILITIES.md` lists
-    `gateway-scrape-bypass`. Run item step 7.
-  - #2554: `docs/domains/names-certificates/CHARTER.md` says the charter
-    answers #2554. Run item step 7. A failing criterion goes in a comment.
-- Specs and concepts, closed by the lead: #1482, #1483,
-  #1611, #1612
+  - #3277: PR #3310 merged. No flag test or command is named.
+- Open PR of another session, start no writer: #3307 (PR #3313), #3312 (PR #3314), #3212 (PR #3213)
+- Specs and concepts still open: #1611, #1612
 
 ### Tier 4 queue
 
-1. #2700 (wave 0): Host and node: kernel reboot playbook with its window (for #1539)
+1. #3217: Host and node: record ADRs 0151 and 0152 as accepted with the weekly Sunday 03:00 UTC reboot window
+2. #3223: Host and node: install kore-agent-panes where the kernel reboot playbook calls it
+3. #3224: Factory: record how to restart an ordinary agent pane, whose brief is passed inline
 
+- Owner items or not agent work:
+  - #1516 (blocked by #3283)
+  - #2947 [unblocked, not buildable]: assigned to the owner.
+  - #3225 (blocked by #3293)
+  - #3293
 - Live runs, to the live runner:
   - #1238
-  - #1516: PR #2006 merged, and the vps run is still owed.
-  - #1544
-  - #1545 (blocked by #1539, #1544)
-  - #1559 (blocked by #1554, #1557, #1582)
+  - #1544 (blocked by #3283)
+  - #1545 (blocked by #1539, #1544, #3283)
+  - #1559 (blocked by #1554, #1557, #1582, #3283)
 - Blocked builds, join the queue when their blocker closes:
   - #1240 (blocked by #1233)
   - #1539 (blocked by #1538, #2700)
   - #1582 (blocked by #1554, #1557, #1595)
   - #2944 (blocked by #1238, #1559)
-- Not agent work:
-  - #2947: assigned to the owner.
-- Specs and concepts, closed by the lead: #1511
+- Done for the queue, still open (start no writer):
+  - #2700: PR #3218 merged.
+- Specs and concepts still open: #1511
 
 ### Backlog Tiers 5 to 10
 
 Added 2026-12-02 on the owner's instruction, from a triage of the 141 open
-tickets that had no tier. Re-derived from GitHub on 2026-12-03: each numbered
+tickets that had no tier. Re-derived from GitHub on 2026-12-04: each numbered
 item names one ticket, in the 2026-12-02 order.
 
 Run these tiers as tiers 0 to 4.
@@ -780,21 +807,19 @@ A blocked item joins its queue at the recompute after its blocker closes.
    - Done when `gh issue view 1923 --json body --jq .body` lists both
      guardrails in one batch.
 
-- Owner items, to the researcher and challenger:
+- Owner items or not agent work:
+  - #1988: carries `needs-info`.
+  - #2182
   - #2217 (blocked by #2215): the owner approved on 2026-11-30. The approval
     takes effect when #2215 has its result.
   - #2274 (blocked by #2273): the owner approved on 2026-11-30. Local already
     declares `decision-two-way-check` true.
-  - #2276 (blocked by #2274, #2275): the owner approved on 2026-11-30.
 - The lead runs no activation and starts no brief for one (product-lead rule
   7).
 - Live runs, to the live runner:
-  - #2037
+  - #2037 (blocked by #3318)
   - #2273
   - #2275
-- Not agent work:
-  - #1988: carries `needs-info`.
-  - #2182: carries `ready-for-human`.
 
 #### Tier 6 queue: ship-an-app extensions (score 26)
 
@@ -804,10 +829,13 @@ A blocked item joins its queue at the recompute after its blocker closes.
 4. #1237: add the service-probes chart
 5. #2621: static frontend outside the cluster
 6. #2023: goal check records an outcome
+7. #3248: Golden path: file the built BFF sign-in as a proposed ADR
 
-- Owner items, to the researcher and challenger:
-  - #2620
-  - #2622: BFF sign-in ADR.
+- Owner items or not agent work:
+  - #2620 (blocked by #3240)
+  - #2622 (blocked by #3243): BFF sign-in ADR.
+  - #3240
+  - #3243
 - Live runs, to the live runner:
   - #1157 (blocked by #1156)
   - #1162 (blocked by #1161)
@@ -822,13 +850,13 @@ A blocked item joins its queue at the recompute after its blocker closes.
   - #1161 (blocked by #1158, #1159, #1160)
   - #1243 (blocked by #1237)
   - #1245 (blocked by #1243)
-- Specs and concepts, closed by the lead: #1149, #1150, #1230
+- Specs and concepts still open: #1149, #1150, #1230
 
 #### Tier 7 queue: rebuild the box (score 8)
 
 1. #1953: refuse a Helm rollback of an app release that Argo CD owns
 
-- Live runs, to the live runner:
+- Owner items or not agent work:
   - #2527 (blocked by #1597, #1600, #1602)
 - Blocked builds, join the queue when their blocker closes:
   - #1541 (blocked by #1953, #2122)
@@ -847,9 +875,6 @@ A blocked item joins its queue at the recompute after its blocker closes.
   - #1358: the body holds the run while `platform-portal` is off. Local
     declares `platform-portal` true on 2026-12-03. Read the body before you
     queue the run.
-- Done for the queue, still open (start no writer):
-  - #2145: PR #2151 merged. Run item step 7, and check the reloader integration
-    case.
 
 #### Tier 9 queue: factory throughput and hygiene (unscored)
 
@@ -867,17 +892,19 @@ A blocked item joins its queue at the recompute after its blocker closes.
   - #1187: the body says the item stays paused until the owner resumes it.
   - #2738: the 2026-12-02 order admits the item only if measured.
   - #2841: the 2026-12-02 order admits the item only if measured.
-- Owner items, to the researcher and challenger:
-  - #2668: "Remove orchestrate tick and the orchestrator domain; product leads
-    drive delivery"
-  - #2615
+- Owner items or not agent work:
+  - #804 [unblocked, not buildable]
+  - #1187 [unblocked, not buildable]
+  - #2021 [unblocked, not buildable]
+  - #2105 [unblocked, not buildable]
   - #2522
-  - #2105
-  - #2021
-  - #1021
-  - #804
+  - #2615
+  - #2668 [unblocked, not buildable]: "Remove orchestrate tick and the orchestrator domain; product leads drive delivery"
+  - #2738 [unblocked, not buildable]
+  - #2841 [unblocked, not buildable]
   - #994
-- Specs and concepts, closed by the lead: #998, #615, #818
+  - #1021
+- Specs and concepts still open: #615
 
 #### Tier 10 queue: suborg sandbox, OpenFGA (score 2)
 
@@ -890,21 +917,21 @@ A blocked item joins its queue at the recompute after its blocker closes.
   - #1140 (blocked by #1139)
   - #1141 (blocked by #1138)
   - #1142 (blocked by #1140, #1141)
-- Specs and concepts, closed by the lead: #1130
+- Specs and concepts still open: #1130
 
-### Recompute 2026-12-03
+### Recompute 2026-12-04
 
 #### Graph check
 
-`node skills/bin/harness.mjs plan graph-check --all` ran in audit mode on 2026-12-03 at 20:02Z.
+`node skills/bin/harness.mjs plan graph-check --all` ran in audit mode on 2026-12-04.
 
-- Critical path: 14 tickets deep, #3178 → #2495 → #1571 → #1554 → #3170 → #3113
-  → #2706 → #1636 → #1642 → #1648 → #1651 → #1653 → #1599 → #1603. Proof tail:
-  1 link.
+- Critical path: 13 tickets deep, #3183 → #1571 → #1554 → #3170 → #3113 → #2706
+  → #1636 → #1642 → #1648 → #1651 → #1653 → #1599 → #1603. Proof tail: 1 link.
 - Cycles: none.
-- Findings: 289. The kinds are 207 shared-file, 62 cross-product, 9 decision, 8
-  owner-action and 3 activation.
-- Legacy: 32 open tickets with no shape.
+- Findings: 262. The kinds are 179 shared-file, 71 cross-product, 9 decision, 3
+  activation and 0 owner-action.
+- Legacy: 31 open tickets with no shape.
+- The activation findings are #1504, #2217 and #2527.
 
 #### Proof-order decisions
 
@@ -961,35 +988,6 @@ The recompute changed no issue.
 - If a fix needs a choice that this list does not make: run route step 1 for
   the choice. Done: the done check of route step 1 passes.
 
-Owner actions (ADR 0191). Run route step 1 to file the owner's part as a
-`shape:decision` brief. Then add a blocked-by edge from each dependent to the
-brief.
-
-- File the owner's part of #1500. Dependents: #1506. Done:
-  `node skills/bin/harness.mjs plan graph-check --all | grep -c '^owner-action #1500:'`
-  prints `0`.
-- File the owner's part of #1542. Dependents: #1537 and #1597. Done:
-  `node skills/bin/harness.mjs plan graph-check --all | grep -c '^owner-action #1542:'`
-  prints `0`.
-- File the owner's part of #1544. Dependents: #1545. Done:
-  `node skills/bin/harness.mjs plan graph-check --all | grep -c '^owner-action #1544:'`
-  prints `0`.
-- File the owner's part of #1565. Dependents: #1568 and #1580. Done:
-  `node skills/bin/harness.mjs plan graph-check --all | grep -c '^owner-action #1565:'`
-  prints `0`.
-- File the owner's part of #1567. Dependents: #1581. Done:
-  `node skills/bin/harness.mjs plan graph-check --all | grep -c '^owner-action #1567:'`
-  prints `0`.
-- File the owner's part of #1588. Dependents: #1581 and #1626. Done:
-  `node skills/bin/harness.mjs plan graph-check --all | grep -c '^owner-action #1588:'`
-  prints `0`.
-- File the owner's part of #1628. Dependents: #1632, #1645 and #1648. Done:
-  `node skills/bin/harness.mjs plan graph-check --all | grep -c '^owner-action #1628:'`
-  prints `0`.
-- File the owner's part of #2182. Dependents: #2235. Done:
-  `node skills/bin/harness.mjs plan graph-check --all | grep -c '^owner-action #2182:'`
-  prints `0`.
-
 Activations. Block each activation on the live-proof ticket of its flag. When
 more than one live-proof ticket fits, run route step 1 to choose the ticket.
 
@@ -1003,118 +1001,8 @@ more than one live-proof ticket fits, run route step 1 to choose the ticket.
   `node skills/bin/harness.mjs plan graph-check --all | grep -c '^activation #2527:'`
   prints `0`.
 
-Decisions.
-
-- Run route step 1 for #1566, which lacks brief fields. Done:
-  `gh issue list --state all --label shape:decision --search '1566 in:body created:>=2026-12-03T20:00:00Z' --json number`
-  prints a brief.
-- Run route step 1 for #1594, which lacks brief fields. Done:
-  `gh issue list --state all --label shape:decision --search '1594 in:body created:>=2026-12-03T20:00:00Z' --json number`
-  prints a brief.
-- Run route step 1 for #2522, which lacks brief fields. Done:
-  `gh issue list --state all --label shape:decision --search '2522 in:body created:>=2026-12-03T20:00:00Z' --json number`
-  prints a brief.
-- Run route step 1 for #2620, which lacks brief fields. Done:
-  `gh issue list --state all --label shape:decision --search '2620 in:body created:>=2026-12-03T20:00:00Z' --json number`
-  prints a brief.
-- Run route step 1 for #2622, which lacks brief fields. Done:
-  `gh issue list --state all --label shape:decision --search '2622 in:body created:>=2026-12-03T20:00:00Z' --json number`
-  prints a brief.
-- Run item step 7 for #2509 after the work of #2509 merges. Done:
-  `node skills/bin/harness.mjs plan graph-check --all | grep -c '^decision #2509:'`
-  prints `0`.
-- Take no action on the finding `decision #1923`, because #1923 is the inbox.
-  Done:
-  `gh issue view 1923 --json state --jq .state` prints `OPEN`.
-
-Blockers that a body or a comment states. Add each edge with the command in
-"When the next item cannot start".
-
-- Block #2499 on #1580. Done:
-  `gh api repos/corekraft/kore/issues/2499/dependencies/blocked_by --jq '[.[].number]'`
-  lists 1580.
-- Block #2499 on #1581. Done:
-  `gh api repos/corekraft/kore/issues/2499/dependencies/blocked_by --jq '[.[].number]'`
-  lists 1581.
-- Block #2067 on #1622. Done:
-  `gh api repos/corekraft/kore/issues/2067/dependencies/blocked_by --jq '[.[].number]'`
-  lists 1622.
-
-- Block #1152 on #1568. Done:
-  `gh api repos/corekraft/kore/issues/1152/dependencies/blocked_by --jq '[.[].number]'`
-  lists 1568.
-- Block #1153 on #1154. Done:
-  `gh api repos/corekraft/kore/issues/1153/dependencies/blocked_by --jq '[.[].number]'`
-  lists 1154.
-- Block #1153 on #1155. Done:
-  `gh api repos/corekraft/kore/issues/1153/dependencies/blocked_by --jq '[.[].number]'`
-  lists 1155.
-- File a `shape:contract` ticket for the DDL credential path of #2725 and
-  #2726. Block #2726 on the contract. Done:
-  `gh api repos/corekraft/kore/issues/2726/dependencies/blocked_by --jq '[.[].number]'`
-  lists the contract.
-- Run route step 1 for decision D2 of #2534. Block #2535 on the brief. Done:
-  `gh api repos/corekraft/kore/issues/2535/dependencies/blocked_by --jq '[.[].number]'`
-  lists the brief.
-
-Briefs to file.
-
-- Run route step 1 for two open questions in the 2026-12-03 comment on #2719.
-  The questions are the flag of `backup-before-migration` and the backup
-  identity. Done:
-  `gh issue list --state all --label shape:decision --search '2719 in:body created:>=2026-12-03T20:00:00Z' --json number`
-  prints a brief.
-- Run route step 1 for the three kore-vps proofs of #1404: `in-cluster-ca`,
-  `k3s-registry-trust` and `registry-tailnet-forward`. Done:
-  `gh issue list --state all --label shape:decision --search '1404 in:body created:>=2026-12-03T20:00:00Z' --json number`
-  prints the brief.
-- Block each live ticket on the #1404 brief when the acceptance criteria of
-  the ticket name `kore-vps` for the run. Check these tickets: #1500, #1504,
-  #1516, #1534, #1542, #1544, #1545, #1559, #1581, #1603, #1624, #1625, #1648,
-  #1998, #2233 and #2536. `<brief>` is the issue number of the #1404 brief.
-  Done:
-  `gh api repos/corekraft/kore/issues/<brief>/dependencies/blocking --jq '[.[].number]'`
-  lists each such ticket.
-- Run route step 1 for #1610. The brief chooses the provider of the backup
-  bucket. Find each ticket that needs the bought bucket. Add a blocked-by edge
-  from that ticket to the brief. Done:
-  `gh issue list --state all --label shape:decision --search '1610 in:body created:>=2026-12-03T20:00:00Z' --json number`
-  prints the brief.
-
-Labels.
-
-- Add `paused` to #3123, #3124, #3138, #3139, #3141, #3144, #3145 and #3147.
-  Done: `gh issue list --label paused --label shape:decision --limit 500 --json number`
-  lists the eight.
-- Comment once on #1923. Name the eight items. Say that the advisor recorded a
-  decision on each item, and that #1923 lists each item as a one-way brief. For
-  each item, ask the owner to accept or replace the decision. For each item,
-  also ask the owner for a tier. Add no blocked-by edge from the `### Unblocks` sections until the
-  owner answers.
-  Done: `gh issue view 1923 --json comments --jq '.comments[-1].body'` prints
-  the comment.
-- Remove `ready-for-human` from #1841. The request to merge PR #1965 left
-  that label on #1841. Done: `gh issue view 1841 --json labels` shows no `ready-for-human`.
-- Queue the #1841 proof with live step 1. Done:
-  `gh issue view 1841 --json labels` shows `live-proof`.
-
 Cross-product and shared-file findings.
 
-- Run route step 1 for `cross-product #1586`: a data-protection contract in
-  place of the #1657 edge. Done:
-  `gh issue list --state all --label shape:decision --search '1586 in:body created:>=2026-12-03T20:00:00Z' --json number`
-  prints a brief.
-- Run route step 1 for `cross-product #2716`: the edges from #3200 and #3201.
-  Done:
-  `gh issue list --state all --label shape:decision --search '2716 in:body created:>=2026-12-03T20:00:00Z' --json number`
-  prints a brief.
-- Run route step 1 for `cross-product #3200`: the edge from #2715. Done:
-  `gh issue list --state all --label shape:decision --search '3200 in:body created:>=2026-12-03T20:00:00Z' --json number`
-  prints a brief.
-- #2067 and #1665 share `infra/observability`. Block #2067 on #1665 before
-  the writer of #1665 starts. Done:
-  `gh api repos/corekraft/kore/issues/2067/dependencies/blocked_by --jq '[.[].number]'`
-  lists 1665.
 - Before you start a writer on item `<n>`, read the findings that name `<n>`.
   Act on the other cross-product and shared-file findings only at that time.
   Done: each finding for `<n>` has a fix in this list or a brief. Read the
@@ -1146,10 +1034,11 @@ Each follow-up changes a file or a tool outside this plan.
   The `.claude/hooks` launcher then writes plan files in the main checkout.
 - The 2026-12-02 order admits #2738 and #2841 "only if measured". No record
   says what the measure is.
+- `harness proof rehearse` passes no platform lock files, so no local flag can be rehearsed until #3318 lands.
 
 ## Steps
 
-Next: Run item step 1 for #2495, the only tier 1 queue item. Tier 0 has no build work: #3269 built in PR #3301 and waits only for its live proof. Start the writer on the kept branch t2495-chart, under the owner's #3178 answer (option A).
+Next: Run item step 1 for #3232, the first tier 1 queue item.
 
 ### Fresh start
 
@@ -1215,7 +1104,7 @@ each ticket on its line is closed or has a recorded live-proof outcome.
 ### Step 2: Tier 1, Ship an App (score 26)
 
 - [ ] app-flag-state (App flags): #2493 decides where the state lives, then
-      #1571, #2495; #1566.
+      #1571; #1566.
 - [ ] app-flag-reading (Golden path): #2494, #1572, #1573.
 - [ ] service-delivery-by-digest (App release, Images): #2498, #2618, #2619,
       #2502, #1565, #1567, #1568, #1661, #2724, #2723, #1575 to #1581, #2499,
@@ -1240,7 +1129,7 @@ workload-autoscaling also score 26 but are already decided in their domains'
 - [ ] recovery-objectives (Data protection): the backup source is #2505's
       decision in tier 1, which #2568 follows; then #2534 (closed), #2535,
       #2715, #2716, #2717, #2719, #2720, #2722, the backup row #1644 to
-      #1672 under spec #1610, #1481, and the activation #2536. Owner items
+      #1672 under spec #1610, and the activation #2536. Owner items
       #2115, #2533 and #2609 are closed.
 - [ ] openbao-static-seal (Secrets): #2569, #1603, #2624, #2625, #1594, #1605,
       #2725, #2726.
@@ -1250,7 +1139,7 @@ workload-autoscaling also score 26 but are already decided in their domains'
 - [ ] Name serving and Names and certificates on vps: #2702 first (it unblocks
       #2703 and #2704), #2714, #1998, #1632, #1634, #1628, #1645, #1648, #1651,
       #1640, #1678, #1622, #1611, #1612, #1623 to #1626, #1653, #1675, #2706 to
-      #2707, #2554, #1194, #1195, #2509, #1482, #1483, #2067, #1404.
+      #2707, #2554, #1194, #1195, #2509, #2067, #1404.
 - [ ] The plan 13 gateway flags (ingress-agentgateway,
       gateway-class-change-release, gateway-rollback-order,
       agentgateway-mesh-enrollment) have recorded outcomes. Only the owner
