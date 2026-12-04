@@ -194,7 +194,7 @@ reads it yet.
 
 ## collector-health-alerts
 
-The platform rule file `infra/observability/config/files/rules/platform.yaml`
+The platform rule file `infra/observability/config/files/flagged-rules/collector-health.yaml`
 holds `KoreCollectorDown`, `KoreCollectorQueueNearCapacity`,
 `KoreCollectorDroppedData`, `KoreCollectorRefusingData` and
 `KoreCollectorExporterFailure`, over the OpenTelemetry Collector's own metrics.

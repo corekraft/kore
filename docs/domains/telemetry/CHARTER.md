@@ -157,7 +157,9 @@ refused here: they stay filed.
 - **Signals and alerts** owns the alert rules and the one notify-only alert path
   (ADRs 0114, 0128, 0177, 0182). It reads this domain's signals. It owns
   `infra/observability/config/templates/platform-alert-rules.yaml`,
-  `prometheus-disk-rules.yaml`, `files/rules/platform.yaml` and
+  `prometheus-disk-rules.yaml`, `files/flagged-rules/collector-health.yaml` (which
+  `prometheus-rules.yaml` renders as the `platform.yaml` key only while
+  `collector-health-alerts` is off, and as an empty group list once it is on) and
   `infra/charts/service-observability/templates/rules.yaml`, and this domain owns
   none of them. This domain claims the chart's `Chart.yaml`, `values.yaml`,
   `templates/prometheus-rules.yaml` and `tests/platform.test.yaml` (see Owned
@@ -291,7 +293,7 @@ this charter lists its own files one by one.
 
 - Not claimed, each named by the file:
   - `infra/observability/config/templates/platform-alert-rules.yaml`,
-    `prometheus-disk-rules.yaml` and `files/rules/platform.yaml`: Signals and
+    `prometheus-disk-rules.yaml` and `files/flagged-rules/collector-health.yaml`: Signals and
     alerts'.
   - `infra/charts/service-observability/templates/rules.yaml`: Signals and
     alerts'.

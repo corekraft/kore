@@ -9,7 +9,7 @@ owns:
     "infra/charts/service-observability/templates/rules.yaml",
     "infra/charts/service-observability/values.schema.json",
     "infra/charts/service-observability/values.yaml",
-    "infra/observability/config/files/rules/platform.yaml",
+    "infra/observability/config/files/flagged-rules/collector-health.yaml",
     "infra/observability/config/templates/platform-alert-rules.yaml",
     "infra/observability/config/templates/prometheus-disk-rules.yaml",
     "infra/charts/event-push-target/**",
@@ -276,7 +276,7 @@ The `owns:` globs above are the claim; the ownership check reads them.
 - The alert rules: the Service rules template
   `infra/charts/service-observability/templates/rules.yaml` (the dashboards
   beside it are Telemetry's); the platform rule file
-  `infra/observability/config/files/rules/platform.yaml`; the platform alert
+  `infra/observability/config/files/flagged-rules/collector-health.yaml`; the platform alert
   template `platform-alert-rules.yaml`; and the disk template
   `prometheus-disk-rules.yaml` with its vps values. The disk template also
   records the free-space series Evidence and activation reads, because that
