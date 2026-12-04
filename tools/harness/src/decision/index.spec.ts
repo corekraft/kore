@@ -112,6 +112,7 @@ const PUBLIC_NAMES = [
   "listedDecisionsOf",
   "makeDecision",
   "matchedBy",
+  "matchedText",
   "openOwnerQuestions",
   "ownerApproved",
   "parseBrief",

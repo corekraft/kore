@@ -1,6 +1,7 @@
 import { ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL } from "./answer-labels.js";
 import { parseBrief } from "./brief.js";
 import type { Counter, InboxItem } from "./inbox-render.js";
+import { matchedText } from "./matched-text.js";
 import { matchedBy } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
@@ -72,11 +73,13 @@ export function inboxItemOf(
       });
     }
   }
-  const { question, recommendation } = parsed.brief;
   const routed = decisionRoute(
     {
       brief: parsed,
-      matched: matchedBy(`${question}\n${recommendation}`, charterOn),
+      matched: matchedBy(
+        matchedText(decision.body, parsed.brief, charterOn),
+        charterOn,
+      ),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
       verdicts: current.map((entry) => entry.comment.body),
       issue: decision.issue,

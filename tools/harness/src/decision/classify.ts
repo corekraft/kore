@@ -1,6 +1,6 @@
 import type { DecisionRoute, DecisionRouteSignal } from "../ledger/index.js";
 import { CATEGORY_NAME } from "./decision.js";
-import { HARD_LIMITS, hardLimit } from "./hard-limits.js";
+import { namesHardLimit } from "./hard-limits.js";
 import { ADVISOR_FILES, matchedBy } from "./matcher.js";
 import { RESERVED_CATEGORIES, reservedCategory } from "./reserved.js";
 
@@ -18,10 +18,7 @@ export interface Classification {
 
 function isReserved(category: string, charterOn: boolean): boolean {
   if (charterOn) {
-    return (
-      HARD_LIMITS.some((entry) => entry.limit === category) ||
-      hardLimit(category) !== undefined
-    );
+    return namesHardLimit(category);
   }
   return (
     RESERVED_CATEGORIES.some((entry) => entry.category === category) ||

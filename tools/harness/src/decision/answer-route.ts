@@ -1,4 +1,5 @@
 import { parseBrief } from "./brief.js";
+import { matchedText } from "./matched-text.js";
 import { matchedBy } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
@@ -19,7 +20,6 @@ export function twoWayOf(
   if (!("brief" in parsed)) {
     return false;
   }
-  const { question, recommendation } = parsed.brief;
   const digest = briefDigest(decision.body);
   const verdicts = decision.comments.filter(
     (body) => parseVerdict(body)?.verdict.digest === digest,
@@ -27,7 +27,10 @@ export function twoWayOf(
   const routed = decisionRoute(
     {
       brief: parsed,
-      matched: matchedBy(`${question}\n${recommendation}`, charterOn),
+      matched: matchedBy(
+        matchedText(decision.body, parsed.brief, charterOn),
+        charterOn,
+      ),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
       verdicts,
       issue: decision.issue,

@@ -2,6 +2,7 @@ import {
   BRIEF_LABEL,
   type DecisionBrief,
   matchedBy,
+  matchedText,
   PAUSED_DECISION_LABEL,
   parseBrief,
   parseVerdict,
@@ -181,7 +182,6 @@ function dueOf({
   graph,
   charterOn,
 }: DueInput): DueDecision {
-  const { question, recommendation } = parsed.brief;
   return {
     rule: {
       issue: decision.number,
@@ -197,7 +197,10 @@ function dueOf({
           at: comment.at,
           issue: decision.number,
         })),
-      matched: matchedBy(`${question}\n${recommendation}`, charterOn),
+      matched: matchedBy(
+        matchedText(decision.body, parsed.brief, charterOn),
+        charterOn,
+      ),
       ...(charterOn ? { charterOn } : {}),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
       verdicts: view.comments

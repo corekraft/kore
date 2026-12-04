@@ -7,8 +7,9 @@ export const HARD_LIMITS: readonly HardLimit[] = [
   {
     limit: "destruction",
     patterns: [
-      /\b(delet(e|es|ed|ing|ion)|destroy(s|ed|ing)?|destruct\w*|purg\w*|wip(e|es|ed|ing)|prun\w*|eras\w*|truncat\w*|tear(ing)? down)\b/i,
+      /\b(delet(e|es|ed|ing|ion)|destroy(s|ed|ing)?|destruct\w*|purg\w*|wip(e|es|ed|ing)|(?<![-/])prun\w*|eras\w*|truncat\w*|tear(ing)? down)\b/i,
       /\bdrop (the )?(table|database|cluster|volume)|force[- ]push|reset --hard|rm -rf/i,
+      /\bretention (gate|guard|lock)s?\b/i,
       /\bretain(ed)? (data|claims?|volumes?)\b|\bdata retention\b/i,
       /\b(remov\w*|drop\w*|discard\w*|overwrit\w*|reset\w*)\b[^.?!\n]*\b(data|backups?|volumes?|databases?|snapshots?)\b/i,
       /\b(remov\w*|disabl\w*|loosen\w*|weaken\w*|bypass\w*|skip\w*|narrow\w*|drop(s|ping)?)\b[^.?!\n]*\bconsent\b/i,
@@ -53,7 +54,7 @@ export const HARD_LIMITS: readonly HardLimit[] = [
     patterns: [
       /\bsafety section\b|\b(owner|loop)('s)?[- ]charter\b|\badr[- ]?0215\b|0215-the-delivery-loop/i,
       /\bhard[- ]limits?\b|decision\/hard-limits/i,
-      /\bmeasur\w* the goal\b|\bgoal[- ](metric|measur\w*)\b|\bscorecard\b/i,
+      /\bmeasur\w* the goal\b|\bgoal[- ](metric|measur\w*)\b|\bscorecard\b|\bgoal[- ]check\b/i,
       /\bowner[- ]interrupts?\b|\bfactory share\b|\bproduct outcomes closed\b/i,
     ],
   },
@@ -71,4 +72,11 @@ export function hardLimit(text: string): string | undefined {
   return HARD_LIMITS.find((entry) =>
     entry.patterns.some((pattern) => pattern.test(text)),
   )?.limit;
+}
+
+export function namesHardLimit(category: string): boolean {
+  return (
+    HARD_LIMITS.some((entry) => entry.limit === category) ||
+    hardLimit(category) !== undefined
+  );
 }

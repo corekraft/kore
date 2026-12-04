@@ -18,6 +18,7 @@ export { decisionInboxRecheckOn } from "./inbox-recheck-flag.js";
 export { heldLines, type HeldBrief } from "./inbox-recheck.js";
 export { decisionFreeTextReadbackOn } from "./free-text-readback-flag.js";
 export { classify } from "./classify.js";
+export { matchedText } from "./matched-text.js";
 export { matchedBy } from "./matcher.js";
 export {
   DEFAULT_PERIOD_HOURS,

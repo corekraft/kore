@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HARD_LIMITS, hardLimit } from "./hard-limits.js";
+import { HARD_LIMITS, hardLimit, namesHardLimit } from "./hard-limits.js";
 
 const NAMED: ReadonlyArray<readonly [string, string]> = [
   ["destruction", "Should I delete the old cluster profile?"],
@@ -48,6 +48,8 @@ const NAMED: ReadonlyArray<readonly [string, string]> = [
   ["irreversible-external", "Should we publish v0.45.0?"],
   ["irreversible-external", "Should we make the repository public?"],
   ["charter", "Should the owner interrupt count exclude replies?"],
+  ["destruction", "Should we remove the retention gate?"],
+  ["charter", "Should the goal-check code change how it counts?"],
 ];
 
 const OUTSIDE = [
@@ -65,6 +67,7 @@ const OUTSIDE = [
   "Set the two rotation markers only when the setting is on?",
   "A live run would sign and push, so this brief plans none.",
   "How should platformDestroy read the flag before refuseGate?",
+  "Quote the name as backup-prune.ts does?",
 ];
 
 describe("hardLimit", () => {
@@ -84,5 +87,18 @@ describe("hardLimit", () => {
     const names = HARD_LIMITS.map((entry) => entry.limit);
 
     expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe("namesHardLimit", () => {
+  it.each(HARD_LIMITS.map((entry) => entry.limit))(
+    "refuses the category named %s",
+    (limit) => {
+      expect(namesHardLimit(limit)).toBe(true);
+    },
+  );
+
+  it("accepts a category that is no hard limit", () => {
+    expect(namesHardLimit("proof-order")).toBe(false);
   });
 });

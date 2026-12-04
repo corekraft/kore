@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ADVISOR_FILES, matchedBy } from "./matcher.js";
+import { namesHardLimit } from "./hard-limits.js";
 import { reservedCategory } from "./reserved.js";
 import { classify, type ClassifyInput } from "./classify.js";
 
@@ -7,10 +8,7 @@ vi.mock("./matcher.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./matcher.js")>()),
   matchedBy: vi.fn(),
 }));
-vi.mock("./hard-limits.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./hard-limits.js")>()),
-  hardLimit: vi.fn(),
-}));
+vi.mock("./hard-limits.js", () => ({ namesHardLimit: vi.fn() }));
 vi.mock("./reserved.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./reserved.js")>()),
   reservedCategory: vi.fn(),
@@ -98,6 +96,8 @@ describe("classify with the charter matcher on", () => {
   });
 
   it("keeps a hard-limit category with the owner", () => {
+    vi.mocked(namesHardLimit).mockReturnValue(true);
+
     expect(
       classify({ ...INPUT, category: "destruction", charterOn: true }),
     ).toEqual({ route: "owner", signal: "reserved-category" });
