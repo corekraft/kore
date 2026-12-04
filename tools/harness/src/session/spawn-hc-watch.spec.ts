@@ -19,6 +19,8 @@ beforeEach(() => {
   terminals = new FakeTerminals();
 });
 
+const WATCH_ARGV = ["node", "/main/skills/bin/harness.mjs", "ledger", "watch"];
+
 async function startParent(fake: FakeTerminals): Promise<{ id: string }> {
   const started = await fake.run({ argv: ["bash"], cwd: "/w" });
   if ("error" in started) {
@@ -43,6 +45,7 @@ describe("startLedgerWatch starts the core's one ledger watch under the parent, 
         state: "live",
         labels: {},
         cwd: "/main",
+        argv: WATCH_ARGV,
       },
     ]);
     expect(deps.stderr).not.toHaveBeenCalled();
@@ -55,7 +58,7 @@ describe("startLedgerWatch starts the core's one ledger watch under the parent, 
     await startLedgerWatch(deps, terminals, { ...WATCH, parent: parent.id });
 
     await expect(terminals.list()).resolves.toEqual([
-      { id: "t1", state: "live", labels: {}, cwd: "/w" },
+      { id: "t1", state: "live", labels: {}, cwd: "/w", argv: ["bash"] },
       {
         id: "t2",
         name: LEDGER_WATCH,
@@ -63,6 +66,7 @@ describe("startLedgerWatch starts the core's one ledger watch under the parent, 
         state: "live",
         labels: {},
         cwd: "/main",
+        argv: WATCH_ARGV,
       },
     ]);
     expect(deps.stderr).not.toHaveBeenCalled();
