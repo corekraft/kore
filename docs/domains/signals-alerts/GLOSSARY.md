@@ -111,8 +111,8 @@ _Avoid_: Delivery test, alert smoke test
 **Shared push target**:
 The one in-cluster Pushgateway, `kore-event-push-target`, that takes the
 timestamp a requester pushes for an event that is not a series, so the
-**Event rule** can read its age (ADR 0214). Rendered in `observability` only
-under `event-push-target`, with a ClusterIP Service and no route outside the
+**Event rule** can read its age (ADR 0214). Its own component, rendered in
+`observability` only under `event-push-target`, with a ClusterIP Service and no route outside the
 cluster. It holds pushed timestamps in memory and keeps no history.
 _Avoid_: Push gateway (unqualified), exporter, event endpoint
 

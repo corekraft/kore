@@ -1,4 +1,3 @@
-{{- if index (default dict .Values.features) "event-push-target" }}
 {{- $image := default dict (default dict .Values.pushTarget).image }}
 {{- $repository := default "quay.io/prometheus/pushgateway" $image.repository }}
 {{- $tag := default "v1.9.0" $image.tag }}
@@ -64,4 +63,3 @@ spec:
   selector: {app.kubernetes.io/name: kore-event-push-target}
   ports:
     - {name: http, port: 9091, targetPort: http}
-{{- end }}

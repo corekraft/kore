@@ -123,9 +123,9 @@
         ["infra/environments/managed-example/values/platform-config.yaml"],
       "kore-image-policy":
         ["infra/environments/managed-example/values/image-policy.yaml"],
-      "kore-observability-config":
+      "kore-event-push-target":
         [
-          "infra/environments/managed-example/values/mirror/observability-config.yaml"
+          "infra/environments/managed-example/values/mirror/event-push-target.yaml"
         ],
       "cert-manager":
         ["infra/environments/managed-example/values/mirror/cert-manager.yaml"],

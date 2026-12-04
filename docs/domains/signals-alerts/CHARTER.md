@@ -12,9 +12,9 @@ owns:
     "infra/observability/config/files/rules/platform.yaml",
     "infra/observability/config/templates/platform-alert-rules.yaml",
     "infra/observability/config/templates/prometheus-disk-rules.yaml",
-    "infra/observability/config/templates/event-push-target.yaml",
-    "infra/environments/managed-example/values/mirror/observability-config.yaml",
-    "infra/environments/vps/values/mirror/observability-config.yaml",
+    "infra/charts/event-push-target/**",
+    "infra/environments/managed-example/values/mirror/event-push-target.yaml",
+    "infra/environments/vps/values/mirror/event-push-target.yaml",
     "infra/environments/vps/values/prometheus-disk-alerts.yaml",
     "tools/kore/src/config/alert-email*",
     "tools/kore/src/config/alert-forwarding*",
@@ -281,12 +281,13 @@ The `owns:` globs above are the claim; the ownership check reads them.
   `prometheus-disk-rules.yaml` with its vps values. The disk template also
   records the free-space series Evidence and activation reads, because that
   series and the rules share one source and one flag.
-- The shared push target: the template `event-push-target.yaml` in the
-  observability config chart, which renders the Pushgateway Deployment, its
-  ServiceAccount and its ClusterIP Service behind `event-push-target`, and the
-  mirror overlays `observability-config.yaml` for vps and managed-example that
-  point its image at the platform mirror. Its image defaults sit in the
-  template, because the chart's `values.yaml` is Telemetry's.
+- The shared push target: the chart `infra/charts/event-push-target`, which
+  renders the Pushgateway Deployment, its ServiceAccount and its ClusterIP
+  Service as the component `kore-event-push-target`, gated on
+  `event-push-target` and waiting on its Deployment, and the mirror overlays
+  `event-push-target.yaml` for vps and managed-example that point its image at
+  the platform mirror. Its image defaults sit in the template, so the chart
+  needs no values file.
 - The Service alert group settings and the alert destination:
   `infra/charts/service-observability/Chart.yaml`, `values.yaml` and
   `values.schema.json`, which the Service rules template reads.

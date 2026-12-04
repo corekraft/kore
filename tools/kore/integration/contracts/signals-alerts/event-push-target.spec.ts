@@ -71,7 +71,14 @@ test("the rule's summary names the event by the label the contract gives, so a r
 });
 
 test("a requester pushes to the push target Service in observability on its port, cluster-internal only", async () => {
-  const rendered = await renderWithEventPush();
+  const chart = join(await findRoot(), "infra/charts/event-push-target");
+  const { stdout: rendered } = await run("helm", [
+    "template",
+    pushTargetService,
+    chart,
+    "--namespace",
+    pushedNamespace,
+  ]);
   const service = rendered
     .split(/^---$/m)
     .find(

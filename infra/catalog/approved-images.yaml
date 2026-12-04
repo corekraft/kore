@@ -608,7 +608,7 @@
       {
         "image": "quay.io/prometheus/pushgateway:v1.9.0@sha256:98a458415f8f5afcfd45622d289a0aa67063563bec0f90d598ebc76783571936",
         "name": "pushgateway",
-        "component": "kore-observability-config",
+        "component": "kore-event-push-target",
         "evidence":
           {
             "method": "registry-digest",

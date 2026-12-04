@@ -575,14 +575,23 @@
           [
             "configmap/kore-prometheus-rules",
             "configmap/kore-prometheus-disk-rules",
-            "configmap/kore-grafana-dashboards",
-            "deployment/kore-event-push-target"
+            "configmap/kore-grafana-dashboards"
           ],
         "readinessFlags":
-          {
-            "configmap/kore-prometheus-disk-rules": "prometheus-disk-alerts",
-            "deployment/kore-event-push-target": "event-push-target"
-          }
+          { "configmap/kore-prometheus-disk-rules": "prometheus-disk-alerts" }
+      },
+      {
+        "name": "kore-event-push-target",
+        "phase": "observability",
+        "namespace": "observability",
+        "kind": "local-chart",
+        "chart": "infra/charts/event-push-target",
+        "version": "local",
+        "featureFlag": "event-push-target",
+        "ownsCRDs": [],
+        "dependencies": ["kore-observability-config"],
+        "timeout": "3m",
+        "readiness": ["deployment/kore-event-push-target"]
       },
       {
         "name": "prometheus",
