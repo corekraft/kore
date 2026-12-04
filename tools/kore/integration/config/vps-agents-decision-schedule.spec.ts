@@ -101,3 +101,11 @@ test("the service names the agent's tools on its PATH, since a unit reads no .ba
   );
   assert.match(unit, /^Environment=HOME=\/home\/\{\{ agents_user \}\}$/m);
 });
+
+test("the service names the schedule as its sender, so its comments are not signed as the main session", async () => {
+  const unit = await readRoot(
+    `${templatesDir}/kore-decision-schedule.service.j2`,
+  );
+  assert.match(unit, /^Environment=KORE_ROLE=decision-schedule$/m);
+  assert.match(unit, /^Environment=KORE_AGENT=kore-decision-schedule$/m);
+});

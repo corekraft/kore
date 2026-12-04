@@ -38,8 +38,12 @@ function makeDeps() {
   };
 }
 
-function contextOf(deps: ReturnType<typeof makeDeps>, options = {}) {
-  return contextWith(deps as never, options, false);
+function contextOf(
+  deps: ReturnType<typeof makeDeps>,
+  options = {},
+  json = false,
+) {
+  return contextWith(deps as never, options, json);
 }
 
 function printed(deps: ReturnType<typeof makeDeps>): string {
@@ -158,5 +162,64 @@ describe("decision schedule refusals", () => {
     expect(answer.run).not.toHaveBeenCalled();
     expect(inbox.run).not.toHaveBeenCalled();
     expect(dflt.run).not.toHaveBeenCalled();
+  });
+});
+
+describe("decision schedule --json", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    answer.run.mockResolvedValue(0);
+    inbox.run.mockResolvedValue(0);
+    dflt.run.mockResolvedValue(0);
+  });
+
+  it("prints one object with the flag state and each step's exit code, with no step lines", async () => {
+    vi.mocked(decisionScheduleOn).mockResolvedValue(true);
+    const deps = makeDeps();
+    inbox.run.mockResolvedValue(1);
+
+    const code = await schedule().run(contextOf(deps, {}, true));
+
+    expect(code).toBe(1);
+    expect(JSON.parse(printed(deps))).toEqual({
+      flagOn: true,
+      failed: true,
+      steps: [
+        { name: "decision answer", exitCode: 0 },
+        { name: "decision inbox", exitCode: 1 },
+        { name: "decision default", exitCode: 0 },
+      ],
+    });
+  });
+
+  it("prints flagOn false and no steps while the flag is off", async () => {
+    vi.mocked(decisionScheduleOn).mockResolvedValue(false);
+    const deps = makeDeps();
+
+    const code = await schedule().run(contextOf(deps, {}, true));
+
+    expect(code).toBe(0);
+    expect(JSON.parse(printed(deps))).toEqual({
+      flagOn: false,
+      failed: false,
+      steps: [],
+    });
+    expect(answer.run).not.toHaveBeenCalled();
+  });
+
+  it("records a thrown step as its error with a null exit code, runs the rest, then rethrows", async () => {
+    vi.mocked(decisionScheduleOn).mockResolvedValue(true);
+    const deps = makeDeps();
+    answer.run.mockRejectedValue(new Error("gh is not logged in"));
+
+    await expect(schedule().run(contextOf(deps, {}, true))).rejects.toThrow(
+      "gh is not logged in",
+    );
+    expect(JSON.parse(printed(deps)).steps[0]).toEqual({
+      name: "decision answer",
+      exitCode: null,
+      error: "gh is not logged in",
+    });
+    expect(dflt.run).toHaveBeenCalledTimes(1);
   });
 });

@@ -30,60 +30,109 @@ const STEPS: readonly Step[] = [
   },
 ];
 
+interface StepResult {
+  readonly name: string;
+  readonly exitCode: number | null;
+  readonly error?: string;
+}
+
+interface Pass {
+  readonly steps: readonly StepResult[];
+  readonly thrown: { readonly error: unknown } | undefined;
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-interface Pass {
-  readonly failed: boolean;
-  readonly thrown: { readonly error: unknown } | undefined;
+function logStep(context: CommandContext, line: string): void {
+  if (!context.json) {
+    context.deps.stderr(line);
+  }
+}
+
+async function runOne(
+  context: CommandContext,
+  step: Step,
+): Promise<{ readonly result: StepResult; readonly thrown?: unknown }> {
+  const plain: CommandContext = { ...context, options: {}, json: false };
+  try {
+    const exitCode = await step.command.run(plain);
+    if (exitCode !== 0) {
+      logStep(
+        context,
+        `decision schedule: ${step.name} exited ${exitCode}; the next command still runs\n`,
+      );
+    }
+    return { result: { name: step.name, exitCode } };
+  } catch (error) {
+    logStep(
+      context,
+      `decision schedule: ${step.name} threw: ${errorMessage(error)}; the next command still runs\n`,
+    );
+    return {
+      result: { name: step.name, exitCode: null, error: errorMessage(error) },
+      thrown: error,
+    };
+  }
 }
 
 async function runSteps(context: CommandContext): Promise<Pass> {
-  const { deps } = context;
-  const plain: CommandContext = { ...context, options: {}, json: false };
-  let failed = false;
+  const steps: StepResult[] = [];
   let thrown: { readonly error: unknown } | undefined;
   for (const step of STEPS) {
-    deps.stdout(`decision schedule: running ${step.name}\n`);
-    try {
-      const code = await step.command.run(plain);
-      if (code !== 0) {
-        failed = true;
-        deps.stderr(
-          `decision schedule: ${step.name} exited ${code}; the next command still runs\n`,
-        );
-      }
-    } catch (error) {
-      failed = true;
-      thrown ??= { error };
-      deps.stderr(
-        `decision schedule: ${step.name} threw: ${errorMessage(error)}; the next command still runs\n`,
-      );
+    if (!context.json) {
+      context.deps.stdout(`decision schedule: running ${step.name}\n`);
+    }
+    const outcome = await runOne(context, step);
+    steps.push(outcome.result);
+    if ("thrown" in outcome && thrown === undefined) {
+      thrown = { error: outcome.thrown };
     }
   }
-  return { failed, thrown };
+  return { steps, thrown };
+}
+
+function printPass(
+  context: CommandContext,
+  flagOn: boolean,
+  steps: readonly StepResult[],
+): void {
+  const failed = steps.some((step) => step.exitCode !== 0);
+  context.deps.stdout(`${JSON.stringify({ flagOn, failed, steps })}\n`);
 }
 
 async function scheduleRun(context: CommandContext): Promise<number> {
-  const { deps } = context;
+  const { deps, json } = context;
+  let on: boolean;
   try {
-    if (!(await decisionScheduleOn(deps.fs, await deps.root()))) {
-      deps.stdout(OFF);
-      return 0;
-    }
+    on = await decisionScheduleOn(deps.fs, await deps.root());
   } catch (error) {
     if (error instanceof FlagError) {
-      deps.stderr(`${error.message}\n`);
+      const message = error.message;
+      deps.stderr(
+        `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,
+      );
       return FAILED;
     }
     throw error;
   }
-  const { failed, thrown } = await runSteps(context);
-  if (thrown !== undefined) {
-    throw thrown.error;
+  if (!on) {
+    if (json) {
+      printPass(context, false, []);
+    } else {
+      deps.stdout(OFF);
+    }
+    return 0;
   }
-  return failed ? FAILED : 0;
+  const pass = await runSteps(context);
+  if (json) {
+    printPass(context, true, pass.steps);
+  }
+  if (pass.thrown !== undefined) {
+    throw pass.thrown.error;
+  }
+  return pass.steps.some((step) => step.exitCode !== 0) ? FAILED : 0;
 }
 
 export const decisionScheduleCommands: Record<string, Command> = {

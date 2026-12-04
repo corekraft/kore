@@ -9,5 +9,7 @@ TimeoutStartSec=50min
 User={{ agents_user }}
 WorkingDirectory=/home/{{ agents_user }}/development/corekraft/kore
 Environment=HOME=/home/{{ agents_user }}
+Environment=KORE_ROLE=decision-schedule
+Environment=KORE_AGENT=kore-decision-schedule
 Environment=PATH=/home/{{ agents_user }}/.local/bin:/home/{{ agents_user }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
 ExecStart=/usr/bin/env node skills/bin/harness.mjs decision schedule
