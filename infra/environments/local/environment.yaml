@@ -53,6 +53,7 @@
       "prometheus-disk-alerts": false,
       "collector-health-alerts": false,
       "role-tokens": true,
+      "loop-triage": false,
       "owner-writer": true,
       "local-image-reuse": true,
       "registry-tag-pruning": false,

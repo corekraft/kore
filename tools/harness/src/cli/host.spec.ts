@@ -6,6 +6,7 @@ const fakes = vi.hoisted(() => ({
   panes: { stop: {}, restart: {} },
   session: { spawn: {} },
   skill: { audit: {} },
+  triage: { run: {} },
 }));
 
 vi.mock("../hook/index.js", () => ({ hook: fakes.hook }));
@@ -14,15 +15,18 @@ vi.mock("../session/index.js", () => ({
   session: fakes.session,
 }));
 vi.mock("../skill/index.js", () => ({ skill: fakes.skill }));
+vi.mock("./triage-commands.js", () => ({ triageCommands: fakes.triage }));
 
 describe("host domains", () => {
-  it("maps the hook, panes, session and skill domains to their own command tables", () => {
+  it("maps the hook, panes, session, skill and triage domains to their own command tables", () => {
     expect(Object.keys(hostDomains)).toEqual([
       "hook",
       "panes",
       "session",
       "skill",
+      "triage",
     ]);
+    expect(hostDomains["triage"]).toBe(fakes.triage);
     expect(hostDomains["hook"]).toBe(fakes.hook);
     expect(hostDomains["panes"]).toBe(fakes.panes);
     expect(hostDomains["skill"]).toBe(fakes.skill);

@@ -10,6 +10,10 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 | `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
 | `wontfix`                  | `wontfix`            | Will not be actioned                     |
 
+## Scheduled triage
+
+While the `loop-triage` flag is on in `local`, an hourly timer on kore-agents runs `harness triage run` over the open `needs-triage` issues (ADR 0215); `harness triage run --help` states the rules.
+
 ## Outcome labels
 
 `harness outcome record` marks the issue of a closed idea with exactly one of these labels (ADR 0079). They are not triage roles and no skill applies them by hand; each must exist in the repository, or the tool fails naming the `gh label create` command.

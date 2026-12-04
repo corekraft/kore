@@ -47,6 +47,11 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
     flow: "Run panes stop --yes before the reboot, and panes restart after the host is back. Stop carries an earlier record forward and stops only the panes still live. Restart reruns each recorded launch and names any pane it cannot run.",
     seeAlso: ["session spawn", "session prune"],
   },
+  triage: {
+    purpose:
+      "Moves each needs-triage issue to an agent or to the owner, or says why it could not (ADR 0215).",
+    flow: "The kore-agents timer runs triage run once an hour while the loop-triage flag is on; run it by hand after adding the labels a left issue lacked.",
+  },
   skill: {
     purpose:
       "Audits the skills under skills/ against their description and body budgets.",

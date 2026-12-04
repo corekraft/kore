@@ -442,6 +442,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "loop-triage", "kind": "harness", "applies": ["local"] },
       { "name": "role-tokens", "kind": "harness", "applies": ["local"] },
       { "name": "owner-writer", "kind": "harness", "applies": ["local"] },
       { "name": "tick-self-update", "kind": "harness", "applies": ["local"] },
