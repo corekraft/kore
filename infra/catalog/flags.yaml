@@ -60,6 +60,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "window-verdict-alerts",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-organization-service-apis",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

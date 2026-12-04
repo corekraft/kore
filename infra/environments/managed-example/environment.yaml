@@ -49,6 +49,7 @@
       "agentgateway-pod-scrape-rules": false,
       "prometheus-disk-alerts": false,
       "collector-health-alerts": false,
+      "window-verdict-alerts": false,
       "platform-organization-service-apis": false,
       "platform-argocd-delivery": false,
       "suborg-tenancy": false,

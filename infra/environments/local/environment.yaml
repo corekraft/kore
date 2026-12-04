@@ -54,6 +54,7 @@
       "agentgateway-pod-scrape-rules": false,
       "prometheus-disk-alerts": false,
       "collector-health-alerts": false,
+      "window-verdict-alerts": false,
       "role-tokens": true,
       "loop-triage": false,
       "owner-writer": true,
