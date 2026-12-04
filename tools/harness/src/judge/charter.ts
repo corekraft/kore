@@ -91,18 +91,38 @@ const commentedAt = ({ view, owner }: CharterRead): string | undefined =>
     .at(-1);
 
 interface Review {
-  readonly author?: { readonly login?: string };
-  readonly state?: string;
-  readonly body?: string;
-  readonly submittedAt?: string;
-  readonly commit?: { readonly oid?: string };
+  readonly author?: { readonly login?: string | null } | null;
+  readonly state?: string | null;
+  readonly body?: string | null;
+  readonly submittedAt?: string | null;
+  readonly commit?: { readonly oid?: string | null } | null;
 }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const absentOr = (value: unknown, is: (given: unknown) => boolean): boolean =>
+  value === undefined || value === null || is(value);
+
+const isText = (value: unknown): boolean => typeof value === "string";
+
+const holds = (key: string) => (value: unknown) =>
+  isRecord(value) && absentOr(value[key], isText);
+
+const isReview = (value: unknown): value is Review =>
+  isRecord(value) &&
+  ["state", "body", "submittedAt"].every((key) =>
+    absentOr(value[key], isText),
+  ) &&
+  absentOr(value["author"], holds("login")) &&
+  absentOr(value["commit"], holds("oid"));
 
 function reviewsIn(stdout: string): readonly Review[] {
   try {
-    const { reviews } = JSON.parse(stdout) as { reviews?: unknown };
-    if (Array.isArray(reviews)) {
-      return reviews as Review[];
+    const parsed: unknown = JSON.parse(stdout);
+    const reviews = isRecord(parsed) ? parsed["reviews"] : undefined;
+    if (Array.isArray(reviews) && reviews.every(isReview)) {
+      return reviews;
     }
   } catch (error) {
     if (!(error instanceof SyntaxError)) {

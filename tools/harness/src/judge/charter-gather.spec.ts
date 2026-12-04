@@ -2,23 +2,53 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
 import { guardCharter } from "./charter-gather.js";
 import { charterReview } from "./charter.js";
-import type { PrView } from "./checks.js";
+import { view as prView } from "./checks-support.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
 import type { Api } from "./manifest-source.js";
 import type { Report } from "./precheck.js";
+import { fakeDeps } from "./precheck-support.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 
 vi.mock("./charter.js");
 vi.mock("./diff.js");
 vi.mock("./pr-read.js");
 
-const context = {} as CommandContext;
+const context: CommandContext = {
+  json: false,
+  options: {},
+  deps: fakeDeps({ run: vi.fn() }),
+};
 const target = { root: "/repo", repo: "o/r", owner: "owner" };
-const view = { headSha: "head", baseSha: "base" } as PrView;
+const view = prView({ headSha: "head", baseSha: "base" });
 const api = vi.fn<Api>();
-const files = [{ path: "a.ts" } as ChangedFile];
-const report = { pr: 42, ok: true, head: "head", checks: {} } as Report;
+const files: ChangedFile[] = [
+  {
+    path: "a.ts",
+    previousPath: "a.ts",
+    deleted: false,
+    added: [],
+    addedLines: [],
+    removed: 0,
+    netRemoved: 0,
+    after: [],
+    trail: [],
+  },
+];
+const undeclared: Report = {
+  pr: 42,
+  ok: false,
+  reviewers: [],
+  pattern: undefined,
+  idea: undefined,
+  declaration: { ok: false },
+};
+const report: Report = {
+  ...undeclared,
+  ok: true,
+  head: "head",
+  declaration: { ok: true },
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -66,9 +96,7 @@ describe("guardCharter", () => {
   });
 
   it("reads nothing for a report that stopped at its declaration", async () => {
-    const stopped = { pr: 42, ok: false } as Report;
-
-    expect(await guardCharter(context, target, stopped)).toBe(stopped);
+    expect(await guardCharter(context, target, undeclared)).toBe(undeclared);
     expect(readPr).not.toHaveBeenCalled();
   });
 

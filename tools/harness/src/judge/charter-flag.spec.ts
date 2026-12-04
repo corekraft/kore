@@ -1,14 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { environments, readOverlay } from "../flag/index.js";
-import type { FileSystem } from "../runtime/index.js";
+import { environments, readOverlay, type Overlay } from "../flag/index.js";
 import { CHARTER_GUARD_FLAG, charterGuardOn } from "./charter-flag.js";
+import { fakeDeps } from "./precheck-support.js";
 
 vi.mock("../flag/index.js", () => ({
   environments: vi.fn(),
   readOverlay: vi.fn(),
 }));
 
-const fs = {} as FileSystem;
+const { fs } = fakeDeps({ run: vi.fn() });
+
+const overlay = (features: Record<string, boolean>): Overlay => ({
+  environment: "local",
+  path: "infra/environments/local/environment.yaml",
+  text: "",
+  features,
+});
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -33,10 +40,9 @@ describe("charterGuardOn", () => {
     "is what the local overlay says about loop-merge-charter-guard when it sets it to %s",
     async (set, expected) => {
       vi.mocked(environments).mockResolvedValue(["local"]);
-      vi.mocked(readOverlay).mockResolvedValue({
-        name: "local",
-        features: { [CHARTER_GUARD_FLAG]: set },
-      } as never);
+      vi.mocked(readOverlay).mockResolvedValue(
+        overlay({ [CHARTER_GUARD_FLAG]: set }),
+      );
 
       expect(await charterGuardOn(fs, "/repo")).toBe(expected);
       expect(readOverlay).toHaveBeenCalledWith(fs, "/repo", "local");
@@ -45,10 +51,7 @@ describe("charterGuardOn", () => {
 
   it("is off when the local overlay does not name the flag at all", async () => {
     vi.mocked(environments).mockResolvedValue(["local"]);
-    vi.mocked(readOverlay).mockResolvedValue({
-      name: "local",
-      features: {},
-    } as never);
+    vi.mocked(readOverlay).mockResolvedValue(overlay({}));
 
     expect(await charterGuardOn(fs, "/repo")).toBe(false);
   });

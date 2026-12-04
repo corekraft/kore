@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { modeOf, type Inventory } from "../guardrail/index.js";
+import { modeOf } from "../guardrail/index.js";
 import { applyChecklist, modesFrom, type ItemModes } from "./checklist.js";
 import type { Report } from "./precheck.js";
 
@@ -68,7 +68,7 @@ describe("the charter-review item", () => {
   it("is read in audit from an inventory that does not list it", () => {
     vi.mocked(modeOf).mockReturnValue("enforce");
 
-    const modes = modesFrom({ guardrails: [] } as Inventory);
+    const modes = modesFrom({ guardrails: [] });
 
     expect(modes["charter-review"]).toBe("audit");
   });

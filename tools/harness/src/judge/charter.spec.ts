@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readSender, type Sender } from "../sender/index.js";
+import { readSender } from "../sender/index.js";
 import { charterReview } from "./charter.js";
-import type { PrComment, PrView } from "./checks.js";
+import { view } from "./checks-support.js";
+import type { PrComment } from "./checks.js";
 import type { ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
 import type { Api } from "./manifest-source.js";
@@ -14,8 +15,18 @@ const MATCHER = "tools/harness/src/decision/reserved.ts";
 const api = vi.fn<Api>();
 const gh = vi.fn<(args: string[]) => Promise<string>>();
 
-const file = (path: string, more: Partial<ChangedFile> = {}): ChangedFile =>
-  ({ path, previousPath: path, deleted: false, ...more }) as ChangedFile;
+const file = (path: string, more: Partial<ChangedFile> = {}): ChangedFile => ({
+  path,
+  previousPath: path,
+  deleted: false,
+  added: [],
+  addedLines: [],
+  removed: 0,
+  netRemoved: 0,
+  after: [],
+  trail: [],
+  ...more,
+});
 
 const comment = (body: string, author = "owner"): PrComment => ({
   body,
@@ -31,7 +42,7 @@ const review = (files: ChangedFile[], comments: PrComment[] = []) =>
     owner: "owner",
     pr: 42,
     files,
-    view: { baseSha: "base", headSha: HEAD, comments } as PrView,
+    view: view({ baseSha: "base", headSha: HEAD, comments }),
   });
 
 const reviews = (
@@ -70,7 +81,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   reviews();
   vi.mocked(readSender).mockImplementation((body) =>
-    body.startsWith("sender:") ? ({} as Sender) : undefined,
+    body.startsWith("sender:") ? { command: "pr" } : undefined,
   );
 });
 
@@ -236,9 +247,29 @@ describe("the owner's review through GitHub", () => {
     },
   );
 
-  it("is refused with a cause when GitHub's reviews cannot be read", async () => {
-    gh.mockResolvedValue("nope");
+  it.each([
+    "nope",
+    "null",
+    "{}",
+    '{"reviews":[null]}',
+    '{"reviews":["APPROVED"]}',
+    '{"reviews":[{"state":1}]}',
+    '{"reviews":[{"author":"owner"}]}',
+    '{"reviews":[{"commit":{"oid":7}}]}',
+  ])(
+    "is refused with a cause when GitHub's reviews cannot be read: %s",
+    async (stdout) => {
+      gh.mockResolvedValue(stdout);
 
-    await expect(review([file(MATCHER)])).rejects.toThrow(JudgeError);
+      await expect(review([file(MATCHER)])).rejects.toThrow(JudgeError);
+    },
+  );
+
+  it("reads a review whose author and commit GitHub leaves null", async () => {
+    gh.mockResolvedValue(
+      '{"reviews":[{"author":null,"state":"APPROVED","body":null,"submittedAt":null,"commit":null}]}',
+    );
+
+    expect((await review([file(MATCHER)])).result).toBe("fail");
   });
 });
