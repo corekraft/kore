@@ -127,7 +127,7 @@ function refuseOver(
   }
   return {
     ok: false,
-    error: `The body for issue #${target.issue} would be ${over} characters, over GitHub's ${ISSUE_BODY_LIMIT}-character limit even with its shortened blocks, so nothing was written. The text this command does not write takes ${outside.size} characters, and the blocks at their shortest take ${over - outside.size} characters. If the text it does not write is most of the limit, shorten that text; if the blocks are, answer or close decisions so fewer rows are listed, or shorten their missing-field reasons, then rerun.`,
+    error: `The body for issue #${target.issue} would be ${over} characters, over GitHub's ${ISSUE_BODY_LIMIT}-character limit even with its shortened blocks, so nothing was written. The text this command does not write takes ${outside.size} characters, and the blocks at their shortest take ${over - outside.size} characters. If the text it does not write is most of the limit, shorten that text; if the blocks are, answer or close decisions so fewer rows are listed, or complete or fix the incomplete briefs so their missing-field lines go away, then rerun.`,
   };
 }
 

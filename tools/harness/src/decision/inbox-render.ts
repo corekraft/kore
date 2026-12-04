@@ -125,7 +125,8 @@ function shownTitle(item: InboxItem, cap: number | undefined): string {
   if (cap === undefined || item.title.length <= cap) {
     return item.title;
   }
-  return `${item.title.slice(0, cap - 1).trimEnd()}… (full title on #${item.issue})`;
+  const cut = `${item.title.slice(0, cap - 1).trimEnd()}… (full title on #${item.issue})`;
+  return cut.length < item.title.length ? cut : item.title;
 }
 
 export function shorterInboxOf(input: Omit<InboxInput, "titleCap">): string[] {

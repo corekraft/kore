@@ -38,7 +38,7 @@ describe("renderInbox cuts a title to a cap and says where the whole title is", 
     );
   });
 
-  it("ends a longer title with an ellipsis and names its issue, within the cap", () => {
+  it("ends a title longer than the cap with an ellipsis and names its issue", () => {
     const text = renderInbox({
       today: TODAY,
       items: [oneWay(2300, WORDY)],
@@ -50,6 +50,19 @@ describe("renderInbox cuts a title to a cap and says where the whole title is", 
       "- #2300 Which store holds the backups, and who… (full title on #2300); unblocks 3; opened 2026-11-20; age 9 days",
     );
     expect(text).not.toContain("restores them");
+  });
+
+  it("keeps a title just over the cap whole when the cut with its pointer would be longer", () => {
+    const title = "x".repeat(41);
+
+    expect(
+      renderInbox({
+        today: TODAY,
+        items: [oneWay(2300, title)],
+        counterOn: false,
+        titleCap: 40,
+      }),
+    ).toContain(`- #2300 ${title}; unblocks 3`);
   });
 
   it("writes the whole title when no cap is given", () => {
