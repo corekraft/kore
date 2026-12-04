@@ -66,7 +66,7 @@ beforeEach(() => {
     body === "open-body" ? [5, 404] : [1],
   );
   vi.mocked(openLedger).mockResolvedValue({
-    ledger: { list: async () => ({ events: EVENTS, skipped: 0 }) },
+    ledger: { list: async () => ({ events: EVENTS, skipped: 3 }) },
   } as unknown as Awaited<ReturnType<typeof openLedger>>);
   vi.mocked(IdeaRepository).mockImplementation(
     class {
@@ -100,6 +100,7 @@ describe("the scorecard's reads", () => {
       { number: 5, labels: ["product-factory"] },
     ]);
     expect(source.facts.events).toEqual(EVENTS);
+    expect(source.skippedLines).toBe(3);
     expect(source.facts.decisions).toEqual([
       { number: 6, createdAt: "2026-12-11T00:00:00Z" },
     ]);

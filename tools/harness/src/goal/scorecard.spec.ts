@@ -32,6 +32,7 @@ const SOURCE = {
     decisions: [],
   },
   open: [],
+  skippedLines: 0,
   harnessIdeas: new Set<string>(),
 };
 const KEPT_LINE =
@@ -84,6 +85,17 @@ describe("the scorecard", () => {
     expect(block).toContain("Loop ideas kept: 0001; reverted: none");
     expect(scorecardOf(SOURCE, block, NOW).baseline).toEqual(
       scorecardOf(SOURCE, "", NOW).baseline,
+    );
+  });
+
+  it("says how many ledger lines it could not read, and nothing when none", () => {
+    const short = scorecardOf({ ...SOURCE, skippedLines: 2 }, "", NOW);
+    expect(short.skippedLines).toBe(2);
+    expect(renderScorecard(short)).toContain(
+      "- Ledger lines skipped as malformed: 2",
+    );
+    expect(renderScorecard(scorecardOf(SOURCE, "", NOW))).not.toContain(
+      "skipped",
     );
   });
 

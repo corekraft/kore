@@ -137,6 +137,7 @@ function sourceOf(
   github: Awaited<ReturnType<typeof readGithub>>,
   events: LedgerEvent[],
   harnessIdeas: ReadonlySet<string>,
+  skippedLines: number,
 ): ScorecardSource {
   const { closed, merged, pulls, issues, decisions } = github;
   const inFlight = linked(pulls);
@@ -166,6 +167,7 @@ function sourceOf(
         body: issue.body ?? "",
       })),
     harnessIdeas,
+    skippedLines,
   };
 }
 
@@ -182,11 +184,11 @@ export async function readScorecardSource(
   try {
     const github = await readGithub(lister(context, repo), now);
     const ideas = new IdeaRepository(deps.fs, deps.clock, await deps.root());
-    const { events } = await opened.ledger.list({});
+    const { events, skipped } = await opened.ledger.list({});
     const harness = (await ideas.list())
       .filter((idea) => idea.harness !== undefined)
       .map((idea) => idea.number);
-    return sourceOf(github, events, new Set(harness));
+    return sourceOf(github, events, new Set(harness), skipped);
   } catch (error) {
     if (error instanceof ReadFailed) {
       return { error: error.message };

@@ -26,6 +26,7 @@ export interface ScorecardSource {
   readonly facts: GoalFacts;
   readonly open: readonly OpenQuestion[];
   readonly harnessIdeas: ReadonlySet<string>;
+  readonly skippedLines: number;
 }
 
 export interface Baseline extends GoalWindow {
@@ -40,6 +41,7 @@ export interface Scorecard extends GoalNumbers {
   readonly ideas: LoopIdeas;
   readonly hardLimitQuestions: Question[];
   readonly baseline: Baseline;
+  readonly skippedLines: number;
 }
 
 function lastDays(now: Date, days: number): GoalWindow {
@@ -107,6 +109,7 @@ export function scorecardOf(
     ...goalNumbers(source.facts, window),
     ideas: loopIdeas(source.facts.events, source.harnessIdeas, window),
     hardLimitQuestions: hardLimitQuestions(source.open),
+    skippedLines: source.skippedLines,
     baseline: recordedBaseline(body) ?? measuredBaseline(source, now),
   };
 }
@@ -138,6 +141,9 @@ function render(card: Scorecard, questions: readonly string[]): string {
     `- Loop ideas kept: ${listed(ideas.kept)}; reverted: ${listed(ideas.reverted)}`,
     `- Open hard-limit questions: ${count === 0 ? "none" : count}`,
     ...questions,
+    ...(card.skippedLines === 0
+      ? []
+      : [`- Ledger lines skipped as malformed: ${card.skippedLines}`]),
     `Baseline measured from ${baseline.from.slice(0, 10)} to ${baseline.to.slice(0, 10)}.`,
     `${BASELINE_MARKER}${JSON.stringify(baseline)} -->`,
   ].join("\n");
