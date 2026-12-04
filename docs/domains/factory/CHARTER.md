@@ -19,6 +19,7 @@ owns:
     "tools/harness/src/evaluate/**",
     "tools/harness/src/evidence/**",
     "tools/harness/src/flow/**",
+    "tools/harness/src/goal/**",
     "tools/harness/src/guardrail/**",
     "tools/harness/src/help/**",
     "tools/harness/src/hook/**",

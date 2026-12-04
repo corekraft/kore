@@ -10,6 +10,7 @@ import {
   RESERVED_CATEGORIES,
   type DueDecision,
 } from "../decision/index.js";
+import { FlagError } from "../flag/index.js";
 import { ghJson, type Ledger } from "../ledger/index.js";
 import {
   GraphReadError,
@@ -18,6 +19,7 @@ import {
 } from "../plan/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { carriedOfPort } from "./decision-carry.js";
+import { ownerStopOf, type OwnerStop } from "./owner-stop-gate.js";
 
 type Result<T> = { readonly value: T } | { readonly error: string };
 
@@ -68,6 +70,21 @@ export async function repoOf(context: CommandContext): Promise<Result<string>> {
           "gh repo view printed no nameWithOwner for this checkout, so decision default cannot name its repository. Check gh auth status and the checkout's remote, then rerun.",
       }
     : { value: name };
+}
+
+export async function readOwnerStop(
+  context: CommandContext,
+  repo: string,
+  owner: string,
+): Promise<OwnerStop> {
+  try {
+    return await ownerStopOf(context, repo, owner);
+  } catch (error) {
+    if (error instanceof FlagError) {
+      return { error: error.message };
+    }
+    throw error;
+  }
 }
 
 export async function readDueDecisions(
