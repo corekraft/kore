@@ -160,6 +160,15 @@ describe("a session that cannot give a proposal", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it("is given up on when its start was interrupted two hours ago", async () => {
+    recorded({ starting: true, createdAt: "2026-12-04T09:59:00.000Z" });
+
+    expect(await ask()).toEqual({
+      failure: expect.stringContaining("no report after 2 hours"),
+    });
+    expect(settleSessionTarget).not.toHaveBeenCalled();
+  });
+
   it("says how to recover when its terminal cannot be read", async () => {
     recorded({});
     vi.mocked(settleSessionTarget).mockResolvedValue({ error: "not found" });

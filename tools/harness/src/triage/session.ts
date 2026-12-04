@@ -69,12 +69,16 @@ async function collect(
 ): Promise<SessionAnswer> {
   const { name, record, registry } = target;
   if (record.result === undefined && record.closedAt === undefined) {
+    const age = deps.clock.now().getTime() - Date.parse(record.createdAt);
+    const silent = {
+      failure: `the session ${name} has no report after 2 hours`,
+    };
+    if (record.terminal === undefined && age > GIVE_UP_MS) {
+      return silent;
+    }
     const settled = await settleSessionTarget(deps, target);
     if (settled === "pending") {
-      const age = deps.clock.now().getTime() - Date.parse(record.createdAt);
-      return age > GIVE_UP_MS
-        ? { failure: `the session ${name} has no report after 2 hours` }
-        : "pending";
+      return age > GIVE_UP_MS ? silent : "pending";
     }
     if ("error" in settled) {
       throw new TriageError(
