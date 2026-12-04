@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { modeOf, readInventory } from "../guardrail/index.js";
+import { GuardrailError, modeOf, readInventory } from "../guardrail/index.js";
 import { IdeaError, IdeaRepository } from "../idea/index.js";
 import {
+  JudgeError,
   loopSelfChangeOn,
   readPr,
   selfChangeCheck,
@@ -143,5 +144,28 @@ describe("the precheck's self-change gate", () => {
   it("refuses to judge a head that moved", async () => {
     vi.mocked(readPr).mockResolvedValue({ headSha: "b".repeat(40) } as never);
     await expect(guard(report())).rejects.toThrow("moved");
+  });
+});
+
+describe("the self-change gate's inventory read", () => {
+  it("refuses an unreadable inventory with an actionable error", async () => {
+    vi.mocked(readInventory).mockRejectedValue(
+      new GuardrailError(".claude/guardrails.yaml: bad mode."),
+    );
+
+    await expect(guard(report())).rejects.toThrow(
+      new JudgeError(
+        ".claude/guardrails.yaml: bad mode. The judge reads the loop-challenge mode from the inventory; fix it, then rerun.",
+      ),
+    );
+    await expect(guard(report())).rejects.toBeInstanceOf(JudgeError);
+    expect(modeOf).not.toHaveBeenCalled();
+  });
+
+  it("rethrows an error it did not expect", async () => {
+    const bug = new Error("bug");
+    vi.mocked(readInventory).mockRejectedValue(bug);
+
+    await expect(guard(report())).rejects.toBe(bug);
   });
 });
