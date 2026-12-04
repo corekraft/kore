@@ -1,13 +1,18 @@
 import {
   decideAnswer,
+  decisionBriefDedupeOn,
+  decisionFreeTextReadbackOn,
+  decisionTwoWayCheckOn,
   parseBrief,
   twoWayOf,
   type AnswerAction,
   type AnswerComment,
 } from "../decision/index.js";
-import { ghJson } from "../ledger/index.js";
+import { ghJson, type Ledger } from "../ledger/index.js";
 import type { IssueInput } from "../plan/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { carriedOfPort } from "./decision-carry.js";
+import { openLedger } from "./ledger-commands.js";
 
 export type Result<T> = { readonly value: T } | { readonly error: string };
 
@@ -63,6 +68,23 @@ async function readComments(
 export interface AnswerFlags {
   readonly twoWayOn: boolean;
   readonly readingOn: boolean;
+  readonly chains?: Pick<Ledger, "list">;
+}
+
+export async function answerFlagsOf(
+  context: CommandContext,
+): Promise<AnswerFlags | { readonly error: string }> {
+  const { fs } = context.deps;
+  const root = await context.deps.root();
+  const flags = {
+    twoWayOn: await decisionTwoWayCheckOn(fs, root),
+    readingOn: await decisionFreeTextReadbackOn(fs, root),
+  };
+  if (!(await decisionBriefDedupeOn(fs, root))) {
+    return flags;
+  }
+  const opened = await openLedger(context);
+  return "error" in opened ? opened : { ...flags, chains: opened.ledger };
 }
 
 export async function decideOne(
@@ -76,12 +98,19 @@ export async function decideOne(
   if ("error" in comments) {
     return comments;
   }
+  const carried =
+    flags.chains &&
+    (await carriedOfPort(context, repo, flags.chains)(decision.number));
+  if (carried && "error" in carried) {
+    return carried;
+  }
   const parsed = parseBrief(decision.body);
   const route = twoWayOf(
     {
       issue: decision.number,
       body: decision.body,
       comments: comments.value.map((comment) => comment.body),
+      ...(carried?.value && { carried: carried.value }),
     },
     flags.twoWayOn,
   );

@@ -1,8 +1,6 @@
 import {
   applyAnswer,
   BRIEF_LABEL,
-  decisionFreeTextReadbackOn,
-  decisionTwoWayCheckOn,
   PAUSED_DECISION_LABEL,
   READY_LABEL,
   TRIAGE_LABEL,
@@ -17,6 +15,7 @@ import {
 } from "../plan/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import {
+  answerFlagsOf,
   decideOne,
   repoName,
   type AnswerFlags,
@@ -161,14 +160,6 @@ async function act(
   };
 }
 
-async function answerFlagsOf(context: CommandContext): Promise<AnswerFlags> {
-  const root = await context.deps.root();
-  return {
-    twoWayOn: await decisionTwoWayCheckOn(context.deps.fs, root),
-    readingOn: await decisionFreeTextReadbackOn(context.deps.fs, root),
-  };
-}
-
 async function answerAll(
   context: CommandContext,
   repo: string,
@@ -241,7 +232,7 @@ const answer: Command = {
     if ("error" in graph) {
       return fail(context, graph.error, FAILED);
     }
-    let flags: AnswerFlags;
+    let flags: Awaited<ReturnType<typeof answerFlagsOf>>;
     try {
       flags = await answerFlagsOf(context);
     } catch (error) {
@@ -249,6 +240,9 @@ const answer: Command = {
         return fail(context, error.message, FAILED);
       }
       throw error;
+    }
+    if ("error" in flags) {
+      return fail(context, flags.error, FAILED);
     }
     const answered = await answerAll(
       context,

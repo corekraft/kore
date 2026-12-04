@@ -13,6 +13,7 @@ import { openLedger } from "./ledger-commands.js";
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
+  decisionBriefDedupeOn: vi.fn(() => Promise.resolve(false)),
   postVerdict: vi.fn(),
   recordVerdictRoute: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
