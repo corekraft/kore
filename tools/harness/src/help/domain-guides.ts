@@ -44,7 +44,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   panes: {
     purpose:
       "Stops every live agent pane on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards.",
-    flow: "Run panes stop before the reboot, and panes restart after the host is back. Stop refuses while an earlier record still lists panes not restarted.",
+    flow: "Run panes stop --yes before the reboot, and panes restart after the host is back. Stop carries an earlier record forward and stops only the panes still live. Restart reruns each recorded launch and names any pane it cannot run.",
     seeAlso: ["session spawn", "session prune"],
   },
   skill: {

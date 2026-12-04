@@ -9,6 +9,7 @@ import {
   STOP_RECORD_VERSION,
   type PaneRef,
   type PaneStore,
+  type StopRecord,
 } from "./panes-record.js";
 
 export type TerminalPorts = Pick<Terminals, "list" | "kill" | "remove">;
@@ -138,6 +139,8 @@ export async function restartPanes(
   const started: PaneRef[] = [];
   const manual: PaneRef[] = [];
   let failed: PaneFailure | undefined;
+  const notStarted = () =>
+    record.panes.filter((pane) => !started.includes(pane));
   for (const pane of record.panes) {
     if (!("argv" in pane.launch)) {
       manual.push(pane);
@@ -149,12 +152,11 @@ export async function restartPanes(
       break;
     }
     started.push(pane);
+    await settle(ports.store, record, notStarted());
   }
-  const remaining = record.panes.filter((pane) => !started.includes(pane));
-  if (remaining.length === 0) {
-    await ports.store.clear();
-  } else {
-    await ports.store.write({ ...record, panes: remaining });
+  const remaining = notStarted();
+  if (started.length === 0) {
+    await settle(ports.store, record, remaining);
   }
   return {
     started,
@@ -162,4 +164,16 @@ export async function restartPanes(
     remaining,
     ...(failed === undefined ? {} : { failed }),
   };
+}
+
+async function settle(
+  store: PaneStore,
+  record: StopRecord,
+  remaining: PaneRef[],
+): Promise<void> {
+  if (remaining.length === 0) {
+    await store.clear();
+    return;
+  }
+  await store.write({ ...record, panes: remaining });
 }

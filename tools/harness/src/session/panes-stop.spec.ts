@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Terminal } from "../terminal/index.js";
 import { stopPanes } from "./panes-core.js";
+import { causeOf, labelsOf, launchOf } from "./panes-launch.js";
 import {
+  SESSION_ARGV,
   agentPane,
   clock,
   fakeTerminals,
@@ -9,7 +11,24 @@ import {
   recordOf,
 } from "./panes-support.js";
 
-const SECRET_ARGV = ["env", "GH_TOKEN=hunter2-not-real", "node", "x"];
+vi.mock("./panes-launch.js", () => ({
+  launchOf: vi.fn(),
+  labelsOf: vi.fn(),
+  causeOf: vi.fn(),
+}));
+
+beforeEach(() => {
+  vi.mocked(launchOf).mockReset();
+  vi.mocked(launchOf).mockReturnValue({ argv: SESSION_ARGV });
+  vi.mocked(labelsOf).mockReset();
+  vi.mocked(labelsOf).mockImplementation((labels) => labels);
+  vi.mocked(causeOf).mockReset();
+  vi.mocked(causeOf).mockImplementation((error) => error.error.message);
+});
+
+const HOLDS_SECRET = {
+  manual: "its launch sets GH_TOKEN, a secret-named variable",
+};
 
 describe("stopPanes stops the live agent panes, once consent is given", () => {
   it("records each pane before it kills it, then removes it", async () => {
@@ -48,6 +67,9 @@ describe("stopPanes stops the live agent panes, once consent is given", () => {
 
 describe("stopPanes records what restart needs to run each pane again", () => {
   it("records each pane's launch argv, so restart can run it again", async () => {
+    vi.mocked(launchOf).mockReturnValueOnce({
+      argv: ["node", "harness.mjs", "session", "exec"],
+    });
     const terminals = fakeTerminals([
       agentPane("t1", "issue-1", ["node", "harness.mjs", "session", "exec"]),
     ]);
@@ -72,7 +94,8 @@ describe("stopPanes records what restart needs to run each pane again", () => {
   });
 
   it("stops a pane whose launch holds a secret, but records no secret and marks it for a manual step", async () => {
-    const terminals = fakeTerminals([agentPane("t1", "issue-1", SECRET_ARGV)]);
+    vi.mocked(launchOf).mockReturnValueOnce(HOLDS_SECRET);
+    const terminals = fakeTerminals([agentPane("t1", "issue-1", SESSION_ARGV)]);
     const memory = memoryStore();
 
     const outcome = await stopPanes({

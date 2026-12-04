@@ -7,11 +7,17 @@ import {
   type StopPorts,
 } from "./panes-core.js";
 import { panes, runRestart, runStop, type PaneOutput } from "./panes.js";
+import { manualReason, manualStep } from "./panes-launch.js";
 import { clock, fakeTerminals, memoryStore } from "./panes-support.js";
 
 vi.mock("./panes-core.js", () => ({
   stopPanes: vi.fn(),
   restartPanes: vi.fn(),
+}));
+
+vi.mock("./panes-launch.js", () => ({
+  manualReason: vi.fn(),
+  manualStep: vi.fn(),
 }));
 
 const relaunchable = (name: string): PaneRef => ({
@@ -52,7 +58,14 @@ const restartPorts: RestartPorts = {
 beforeEach(() => {
   vi.mocked(stopPanes).mockReset();
   vi.mocked(restartPanes).mockReset();
+  vi.mocked(manualReason).mockReset();
+  vi.mocked(manualStep).mockReset();
+  vi.mocked(manualStep).mockReturnValue(
+    "start the pane by hand with the launch it had, then remove its entry from .kore/state/agent-panes/stop.json in the main checkout",
+  );
 });
+
+const holdsSecret = "its launch sets GH_TOKEN, a secret-named variable";
 
 describe("runStop prints each pane it stopped", () => {
   it("names each stopped pane and exits 0", async () => {
@@ -116,17 +129,20 @@ describe("runStop prints each pane it stopped", () => {
     vi.mocked(stopPanes).mockResolvedValueOnce({
       stopped: [manualPane("issue-1")],
     });
+    vi.mocked(manualReason).mockReturnValueOnce(holdsSecret);
     const printed = collect();
 
     const code = await runStop(printed.output, false, stopPorts);
 
     expect(code).toBe(0);
     expect(printed.out()).toContain(
-      "not relaunchable: issue-1 (issue-1-id): its launch holds a secret in GH_TOKEN",
+      `not relaunchable: issue-1 (issue-1-id): ${holdsSecret}`,
     );
     expect(printed.out()).toContain("by hand");
   });
+});
 
+describe("runStop reports the stop as JSON", () => {
   it("prints one JSON object with the stopped panes under --json", async () => {
     vi.mocked(stopPanes).mockResolvedValueOnce({
       stopped: [relaunchable("issue-1")],
@@ -179,14 +195,13 @@ describe("runRestart prints each pane it started", () => {
       manual: [manualPane("issue-1")],
       remaining: [manualPane("issue-1")],
     });
+    vi.mocked(manualReason).mockReturnValueOnce(holdsSecret);
     const printed = collect();
 
     const code = await runRestart(printed.output, false, restartPorts);
 
     expect(code).toBe(1);
-    expect(printed.err()).toContain(
-      "not relaunched: issue-1: its launch holds a secret in GH_TOKEN",
-    );
+    expect(printed.err()).toContain(`not relaunched: issue-1: ${holdsSecret}`);
     expect(printed.err()).toContain("by hand");
   });
 });

@@ -9,12 +9,18 @@ export const RECORD_LOCATION =
 const SECRET_NAME =
   /token|secret|passw|credential|api[-_]?key|private[-_]?key/i;
 const TOKEN_SHAPE =
-  /gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
+  /gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|authorization:|[a-z][\w+.-]*:\/\/[^\s/@:]+:[^\s/@]+@/i;
+const HIDDEN_ASSIGNMENT =
+  /(^|[^A-Za-z0-9_])[A-Za-z_]*(TOKEN|SECRET|PASSW|CREDENTIAL|API_?KEY)[A-Za-z_]*=\S/i;
 const ASSIGNMENT = /^([A-Za-z_][A-Za-z0-9_]*)=/;
 const LONG_FLAG = /^--([A-Za-z][\w-]*)(=(.*))?$/;
 const HC_LABEL_PREFIX = "herdr.";
+const HELD = "--hold";
 
 function secretIn(argv: readonly string[]): string | undefined {
+  if (argv.includes(HELD)) {
+    return "is a held launch: its brief is sent after a model check, which a restart does not repeat";
+  }
   for (const [index, item] of argv.entries()) {
     const assignment = ASSIGNMENT.exec(item);
     if (assignment !== null && SECRET_NAME.test(assignment[1] ?? "")) {
@@ -29,6 +35,9 @@ function secretIn(argv: readonly string[]): string | undefined {
     }
     if (TOKEN_SHAPE.test(item)) {
       return "holds a token-shaped value";
+    }
+    if (HIDDEN_ASSIGNMENT.test(item)) {
+      return "holds a secret-named variable inside an argument";
     }
   }
   return undefined;

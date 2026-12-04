@@ -91,6 +91,35 @@ describe("restartPanes leaves a pane it cannot relaunch to a manual step", () =>
   });
 });
 
+describe("restartPanes records each start, so an interrupted restart does not repeat one", () => {
+  it("drops each pane from the record as soon as it has started", async () => {
+    const memory = memoryStore({
+      state: "read",
+      record: recordOf(["issue-1", "issue-2", "issue-3"]),
+    });
+    const seenBeforeEachStart: string[][] = [];
+
+    await restartPanes({
+      store: memory.store,
+      relaunch: () => {
+        const current = memory.current();
+        seenBeforeEachStart.push(
+          current.state === "read"
+            ? current.record.panes.map((pane) => pane.name)
+            : [],
+        );
+        return Promise.resolve(started());
+      },
+    });
+
+    expect(seenBeforeEachStart).toEqual([
+      ["issue-1", "issue-2", "issue-3"],
+      ["issue-2", "issue-3"],
+      ["issue-3"],
+    ]);
+  });
+});
+
 describe("restartPanes keeps what it could not start", () => {
   it("keeps the failed pane and every later pane in the record, and names the cause", async () => {
     const memory = memoryStore({

@@ -44,6 +44,45 @@ describe("launchOf records a launch that carries no secret", () => {
     expect(JSON.stringify(launch)).not.toContain(TOKEN);
   });
 
+  it("refuses a held launch, because restart would start it without its brief", () => {
+    expect(
+      launchOf([
+        "node",
+        "harness.mjs",
+        "session",
+        "exec",
+        "--hold",
+        "--role",
+        "researcher",
+      ]),
+    ).toEqual({ manual: expect.stringContaining("held") });
+  });
+
+  it("refuses a URL that carries a password, without echoing it", () => {
+    const launch = launchOf([
+      "git",
+      "clone",
+      `https://user:${SECRET}@example.com/repo`,
+    ]);
+
+    expect(launch).toEqual({ manual: expect.any(String) });
+    expect(JSON.stringify(launch)).not.toContain(SECRET);
+  });
+
+  it("refuses an Authorization header, without echoing it", () => {
+    const launch = launchOf(["curl", "-H", `Authorization: Bearer ${SECRET}`]);
+
+    expect(launch).toEqual({ manual: expect.any(String) });
+    expect(JSON.stringify(launch)).not.toContain(SECRET);
+  });
+
+  it("refuses a secret-named assignment hidden inside a flag value, without echoing it", () => {
+    const launch = launchOf(["node", `--env=GH_TOKEN=${SECRET}`]);
+
+    expect(launch).toEqual({ manual: expect.any(String) });
+    expect(JSON.stringify(launch)).not.toContain(SECRET);
+  });
+
   it("refuses a launch hc did not report", () => {
     expect(launchOf(undefined)).toEqual({
       manual: "hc reported no launch argv for this terminal",
