@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   decisionBriefDedupeOn,
+  decisionCharterMatcherOn,
   decisionTwoWayCheckOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
@@ -10,6 +11,7 @@ import { inboxFlags } from "./decision-inbox-flags.js";
 
 vi.mock("../decision/index.js", () => ({
   decisionBriefDedupeOn: vi.fn(),
+  decisionCharterMatcherOn: vi.fn(),
   decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
@@ -41,6 +43,12 @@ describe("inboxFlags", () => {
       WHERE.repo,
       LEDGER,
     );
+  });
+
+  it("gives charterOn with decision-charter-matcher on", async () => {
+    vi.mocked(decisionCharterMatcherOn).mockResolvedValue(true);
+
+    await expect(read()).resolves.toMatchObject({ charterOn: true });
   });
 
   it("gives none with the flag off", async () => {

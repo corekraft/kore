@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { parseHarnessConfig } from "../flow/index.js";
 import { GuardrailError, readInventory } from "../guardrail/index.js";
 import {
   JudgeError,
   applyChecklist,
+  charterGuardOn,
+  guardCharter,
   modesFrom,
   precheck,
   type ItemModes,
@@ -12,10 +15,13 @@ import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { CLOCK, reportOf } from "./judge-command-support.js";
 import { recordEvidence, withEvidence } from "./judge-evidence.js";
-import { guardSelfChange } from "./judge-self-change.js";
 import { checkedPrecheck, checklistModes, record } from "./judge-shared.js";
 
 vi.mock("node:path");
+vi.mock("../flow/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flow/index.js")>()),
+  parseHarnessConfig: vi.fn(),
+}));
 vi.mock("../guardrail/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../guardrail/index.js")>()),
   readInventory: vi.fn(),
@@ -23,6 +29,8 @@ vi.mock("../guardrail/index.js", async (importOriginal) => ({
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   applyChecklist: vi.fn(),
+  charterGuardOn: vi.fn(),
+  guardCharter: vi.fn(),
   modesFrom: vi.fn(),
   precheck: vi.fn(),
 }));
@@ -35,7 +43,9 @@ vi.mock("../runtime/index.js", async (importOriginal) => ({
   bundleMainRoot: vi.fn(),
 }));
 vi.mock("./judge-evidence.js");
-vi.mock("./judge-self-change.js");
+vi.mock("./judge-self-change.js", () => ({
+  guardSelfChange: (...args: unknown[]) => Promise.resolve(args[2]),
+}));
 
 const MODES = { scan: "audit" } as unknown as ItemModes;
 const SCAN = {
@@ -66,9 +76,7 @@ beforeEach(() => {
     Promise.resolve(report),
   );
   vi.mocked(recordEvidence).mockResolvedValue();
-  vi.mocked(guardSelfChange).mockImplementation((_c, _target, report) =>
-    Promise.resolve(report),
-  );
+  vi.mocked(charterGuardOn).mockResolvedValue(false);
 });
 
 describe("judge checklist modes", () => {
@@ -171,22 +179,62 @@ describe("judge checked precheck", () => {
   });
 });
 
-describe("judge checked precheck and the self-change gate", () => {
-  it("returns what the self-change gate makes of the applied report", async () => {
-    const applied = reportOf();
+describe("judge checked precheck with the charter guard on", () => {
+  it("reads the flag from the main checkout and applies the modes to the guarded report", async () => {
+    const read = reportOf();
     const guarded = reportOf({ ok: false });
     vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
     vi.mocked(modesFrom).mockReturnValue(MODES);
-    vi.mocked(precheck).mockResolvedValue(reportOf());
-    vi.mocked(applyChecklist).mockReturnValue(applied);
-    vi.mocked(guardSelfChange).mockResolvedValue(guarded);
-    const c = context();
-    expect(await checkedPrecheck(c, "/r", "o/k", 42, ["bot"])).toBe(guarded);
-    expect(guardSelfChange).toHaveBeenCalledWith(
-      c,
-      { root: "/r", repo: "o/k", reviewers: ["bot"] },
-      applied,
+    vi.mocked(precheck).mockResolvedValue(read);
+    vi.mocked(guardCharter).mockResolvedValue(guarded);
+    vi.mocked(applyChecklist).mockReturnValue(guarded);
+    vi.mocked(charterGuardOn).mockResolvedValue(true);
+    const c = contextWith(
+      { fs: { readFile, exists: vi.fn().mockResolvedValue(false) } },
+      {},
+      false,
     );
+    await checkedPrecheck(c, "/work", "o/k", 42, ["bot"]);
+    expect(charterGuardOn).toHaveBeenCalledWith(c.deps.fs, "/main");
+    expect(guardCharter).toHaveBeenCalledWith(
+      c,
+      { root: "/work", repo: "o/k", owner: "o" },
+      read,
+    );
+    expect(applyChecklist).toHaveBeenCalledWith(guarded, MODES, new Set());
+  });
+
+  it("guards nothing while the flag is off", async () => {
+    vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
+    vi.mocked(modesFrom).mockReturnValue(MODES);
+    vi.mocked(precheck).mockResolvedValue(reportOf());
+    vi.mocked(applyChecklist).mockReturnValue(reportOf());
+    await checkedPrecheck(context(), "/work", "o/k", 42, ["bot"]);
+    expect(guardCharter).not.toHaveBeenCalled();
+  });
+});
+
+describe("judge checked precheck with an unreadable config", () => {
+  it("says to fix the file, and never suggests --reviewer, which cannot help", async () => {
+    vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
+    vi.mocked(modesFrom).mockReturnValue(MODES);
+    vi.mocked(charterGuardOn).mockResolvedValue(true);
+    vi.mocked(parseHarnessConfig).mockReturnValue({ error: "bad config" });
+    const c = contextWith(
+      {
+        fs: {
+          readFile: vi.fn().mockResolvedValue("{"),
+          exists: vi.fn().mockResolvedValue(true),
+        },
+      },
+      {},
+      false,
+    );
+    const refused = checkedPrecheck(c, "/work", "o/k", 42, ["bot"]);
+    await expect(refused).rejects.toThrow(
+      "The charter guard reads the owner from this file; fix it, then rerun.",
+    );
+    await expect(refused).rejects.not.toThrow("--reviewer");
   });
 });
 

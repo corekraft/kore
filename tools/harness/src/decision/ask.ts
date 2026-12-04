@@ -37,6 +37,7 @@ export interface AskPorts {
   readonly flagOn: () => Promise<boolean>;
   readonly target: (idea: string) => Promise<DecisionTarget>;
   readonly issue: (number: string) => Promise<IssueTarget>;
+  readonly charterMatcherOn?: () => Promise<boolean>;
   readonly researchFirstOn: () => Promise<boolean>;
   readonly outsideProductOn: () => Promise<boolean>;
   readonly read: (target: IssueTarget) => Promise<IssueRead>;
@@ -158,7 +159,9 @@ export async function askOwner(
       "The action is a destructive command, and consent for a destructive command is never routed (ADR 0120): it stays inline with its gate. Stop and report it; post nothing.",
     );
   }
+  const charterOn = (await ports.charterMatcherOn?.()) === true;
   const routed = classify({
+    ...(charterOn ? { charterOn } : {}),
     category: input.category,
     question: input.question,
     action: input.action,

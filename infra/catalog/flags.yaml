@@ -425,6 +425,11 @@
         "applies": ["local"]
       },
       {
+        "name": "decision-charter-matcher",
+        "kind": "harness",
+        "applies": ["local"]
+        },
+        {
         "name": "decision-brief-dedupe",
         "kind": "harness",
         "applies": ["local"],
@@ -466,6 +471,11 @@
       { "name": "review-delta", "kind": "harness", "applies": ["local"] },
       {
         "name": "flag-activate-accepts-clearance",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "loop-merge-charter-guard",
         "kind": "harness",
         "applies": ["local"]
       },

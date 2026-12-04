@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   matchedBy,
+  matchedText,
   parseBrief,
   parseVerdict,
   parseWriterMarker,
@@ -19,6 +20,7 @@ import { readDueDecisions, repoOf } from "./decision-default-reads.js";
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   matchedBy: vi.fn(),
+  matchedText: vi.fn(),
   parseBrief: vi.fn(),
   parseVerdict: vi.fn(),
   parseWriterMarker: vi.fn(),
@@ -86,6 +88,7 @@ beforeEach(() => {
     body === "VERDICT" ? ({ verdict: {} } as never) : undefined,
   );
   vi.mocked(parseWriterMarker).mockReturnValue({ session: "pane-7" } as never);
+  vi.mocked(matchedText).mockReturnValue("the matched text");
   vi.mocked(matchedBy).mockReturnValue("secret-path");
   vi.mocked(ghJson).mockImplementation(
     async (_runner, _label, args) => VIEWS[args[2] ?? ""] as never,
@@ -186,7 +189,7 @@ describe("readDueDecisions builds each rule input and refuses a partial read", (
         skipped: [],
       },
     });
-    expect(matchedBy).toHaveBeenCalledWith("Ship the default?\napprove");
+    expect(matchedBy).toHaveBeenCalledWith("the matched text", false);
   });
 
   it("refuses with the graph's message when the open issues cannot be read", async () => {
@@ -212,11 +215,28 @@ describe("readDueDecisions builds each rule input and refuses a partial read", (
   });
 });
 
+describe("readDueDecisions with the charter matcher on", () => {
+  it("matches with the flag on and hands the rule charterOn: true", async () => {
+    vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
+    vi.mocked(matchedText).mockReturnValue("the matched text");
+
+    const read = await readDueDecisions(context(), REPO, OWNER, NOW, {
+      charterOn: true,
+    });
+
+    expect(matchedText).toHaveBeenCalledWith("B7", BRIEF, true);
+    expect(matchedBy).toHaveBeenCalledWith("the matched text", true);
+    expect(read).toMatchObject({
+      value: { due: [{ rule: { charterOn: true } }] },
+    });
+  });
+});
+
 describe("readDueDecisions with the ledger's supersession chains", () => {
   const LEDGER = { list: vi.fn() };
   const carriedOf = vi.fn();
   const read = (chains?: typeof LEDGER) =>
-    readDueDecisions(context(), REPO, OWNER, NOW, chains);
+    readDueDecisions(context(), REPO, OWNER, NOW, { chains });
 
   beforeEach(() => {
     carriedOf.mockReset();

@@ -11,7 +11,7 @@ function refused(name: string, error: TerminalError): { error: string } {
   };
 }
 
-function notOurs(
+export function notOurs(
   terminals: Terminals,
   name: string,
   target: Terminal,
@@ -26,7 +26,7 @@ function notOurs(
   return undefined;
 }
 
-async function killIfLive(
+export async function killIfLive(
   terminals: Terminals,
   name: string,
   target: Terminal,
