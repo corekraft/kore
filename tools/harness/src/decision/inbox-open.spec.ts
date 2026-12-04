@@ -258,3 +258,30 @@ describe("openDecisions gives each comment its body, time and link", () => {
     });
   });
 });
+
+describe("openDecisions routes a superseding brief on its chain's round", () => {
+  const graph = [issueFixture(5)];
+
+  it("puts the round carried to a decision on it", async () => {
+    const carried = { from: 4, verdicts: ["v"] };
+    const carriedOf = vi.fn().mockResolvedValue({ value: carried });
+
+    const board = await openDecisions(
+      runner,
+      { ...WHERE, carriedOf },
+      graph,
+      undefined,
+    );
+
+    expect(board).toMatchObject({ open: [{ issue: 5, carried }] });
+    expect(carriedOf).toHaveBeenCalledWith(5);
+  });
+
+  it("fails the read when a chain cannot be read", async () => {
+    const carriedOf = vi.fn().mockResolvedValue({ error: "gh failed" });
+
+    await expect(
+      openDecisions(runner, { ...WHERE, carriedOf }, graph, undefined),
+    ).resolves.toBe("gh failed");
+  });
+});

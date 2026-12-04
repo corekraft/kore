@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import {
+  appDeliveryFlag,
   autoscalingFlag,
   committedEnvironment,
   gatewayClassName,
@@ -69,7 +70,7 @@ function previewValues(
 }
 
 function appDeliveryValues(repository: Repository): { appDelivery?: true } {
-  return repository.environment.features?.["app-delivery"] === true
+  return repository.environment.features?.[appDeliveryFlag] === true
     ? { appDelivery: true }
     : {};
 }

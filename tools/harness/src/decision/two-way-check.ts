@@ -15,6 +15,7 @@ export interface RouteInput {
   readonly verdicts: readonly string[];
   readonly issue: number;
   readonly author: string;
+  readonly carriedFrom?: number;
 }
 
 export interface RouteDecision {
@@ -93,7 +94,7 @@ function countedVerdicts(input: RouteInput): ReadVerdict[] {
     if (
       read === undefined ||
       read.writer.session === input.author ||
-      read.verdict.brief !== input.issue
+      read.verdict.brief !== (input.carriedFrom ?? input.issue)
     ) {
       return [];
     }

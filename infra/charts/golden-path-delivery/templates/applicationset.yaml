@@ -83,6 +83,7 @@ spec:
           ignoreMissingValueFiles: true
           valueFiles:
             - "{{ $up }}infra/environments/{{ .Values.environment }}/services/{{`{{ .metadata.name }}`}}.release.json"
+            - "{{ $up }}infra/environments/{{ .Values.environment }}/flags/{{`{{ .metadata.name }}`}}.json"
             {{- end }}
       destination:
         server: https://kubernetes.default.svc

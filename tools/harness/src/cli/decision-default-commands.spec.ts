@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  decisionBriefDedupeOn,
   decisionDefaultOn,
   decisionTwoWayCheckOn,
   defaultDecisions,
@@ -13,6 +14,7 @@ import {
   context,
   DUE,
   ENV,
+  LEDGER,
   PORT,
   REPO,
   ROOT,
@@ -21,6 +23,7 @@ import {
 import { readDueDecisions } from "./decision-default-reads.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionBriefDedupeOn: vi.fn(),
   decisionDefaultOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
   defaultDecisions: vi.fn(),
@@ -137,5 +140,21 @@ describe("a malformed overlay refuses with exit 1 and runs nothing", () => {
     const { ctx } = context();
 
     await expect(command()?.run(ctx)).rejects.toThrow("disk gone");
+  });
+});
+
+describe("decision default with decision-brief-dedupe", () => {
+  it("reads the due decisions with the ledger's chains with the flag on", async () => {
+    vi.mocked(decisionBriefDedupeOn).mockResolvedValue(true);
+
+    await command()?.run(context().ctx);
+
+    expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]).toBe(LEDGER);
+  });
+
+  it("hands the read no chains with the flag off", async () => {
+    await command()?.run(context().ctx);
+
+    expect(vi.mocked(readDueDecisions).mock.calls[0]).toHaveLength(4);
   });
 });

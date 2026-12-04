@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   decideAnswer,
+  decisionBriefDedupeOn,
   parseBrief,
   twoWayOf,
   type AnswerAction,
@@ -9,10 +10,14 @@ import {
 import { ghJson } from "../ledger/index.js";
 import type { IssueInput } from "../plan/index.js";
 import { contextWith } from "./command-support.js";
-import { decideOne } from "./decision-answer-decide.js";
+import { carriedOfPort } from "./decision-carry.js";
+import { answerFlagsOf, decideOne } from "./decision-answer-decide.js";
+import { openLedger } from "./ledger-commands.js";
 
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
+vi.mock("./decision-carry.js", () => ({ carriedOfPort: vi.fn() }));
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 
 const REPO = "corekraft/kore";
 const COMMENTS = [
@@ -197,5 +202,68 @@ describe("decideOne hands decideAnswer what the decision and its comments give",
     expect(decideAnswer).toHaveBeenCalledWith(
       expect.objectContaining({ brief: undefined }),
     );
+  });
+});
+
+describe("decideOne with the ledger's supersession chains", () => {
+  const LEDGER = { list: vi.fn() };
+  const carriedOf = vi.fn();
+  const decide = () =>
+    decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: true,
+      readingOn: false,
+      chains: LEDGER,
+    });
+
+  beforeEach(() => {
+    carriedOf.mockReset();
+    vi.mocked(carriedOfPort).mockReturnValue(carriedOf);
+  });
+
+  it("routes on the round carried to the decision", async () => {
+    const carried = { from: 9, verdicts: ["v"] };
+    carriedOf.mockResolvedValue({ value: carried });
+
+    await decide();
+
+    expect(carriedOf).toHaveBeenCalledWith(12);
+    expect(twoWayOf).toHaveBeenCalledWith(
+      expect.objectContaining({ issue: 12, carried }),
+      true,
+    );
+  });
+
+  it("answers nothing when the chain cannot be read", async () => {
+    carriedOf.mockResolvedValue({ error: "gh failed" });
+
+    await expect(decide()).resolves.toEqual({ error: "gh failed" });
+    expect(decideAnswer).not.toHaveBeenCalled();
+  });
+});
+
+describe("answerFlagsOf with decision-brief-dedupe", () => {
+  const LEDGER = { list: vi.fn() };
+  const read = () =>
+    answerFlagsOf(
+      contextWith({ fs: {}, root: () => Promise.resolve("/repo") }),
+    );
+
+  it("gives the ledger's chains with the flag on", async () => {
+    vi.mocked(decisionBriefDedupeOn).mockResolvedValue(true);
+    vi.mocked(openLedger).mockResolvedValue({ ledger: LEDGER } as never);
+
+    await expect(read()).resolves.toHaveProperty("chains", LEDGER);
+  });
+
+  it("returns the error when the ledger cannot be opened", async () => {
+    vi.mocked(decisionBriefDedupeOn).mockResolvedValue(true);
+    vi.mocked(openLedger).mockResolvedValue({ error: "no ledger" });
+
+    await expect(read()).resolves.toEqual({ error: "no ledger" });
+  });
+
+  it("opens no ledger with the flag off", async () => {
+    await expect(read()).resolves.not.toHaveProperty("chains");
+    expect(openLedger).not.toHaveBeenCalled();
   });
 });

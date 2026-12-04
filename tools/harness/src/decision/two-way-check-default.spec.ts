@@ -134,3 +134,29 @@ describe("a brief with a dated default", () => {
     expect(route(brief()).route).toBe("two-way");
   });
 });
+
+describe("verdicts carried from a superseded brief", () => {
+  function carried(carriedFrom: number | undefined): RouteDecision {
+    const verdicts = RECORD.map((_, index) => `verdict body ${index}`);
+    vi.mocked(parseVerdict).mockImplementation(
+      (body) => RECORD[verdicts.indexOf(body)],
+    );
+    return checkRoute({
+      brief: brief(),
+      matched: undefined,
+      reserved: ["product-scope", "architecture"],
+      verdicts,
+      issue: ISSUE + 1,
+      author: AUTHOR,
+      ...(carriedFrom === undefined ? {} : { carriedFrom }),
+    });
+  }
+
+  it("count for the new brief when it names the brief they were given on", () => {
+    expect(carried(ISSUE).route).toBe("two-way");
+  });
+
+  it("do not count when no brief is named", () => {
+    expect(carried(undefined).route).toBe("one-way");
+  });
+});

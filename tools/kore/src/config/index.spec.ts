@@ -138,6 +138,7 @@ const entryPoints = [
   "alertEmailHelmArgs",
   "alertForwardingHelmArgs",
   "apiserverReadyFlag",
+  "appDeliveryFlag",
   "applicationImageArgs",
   "appliedFlags",
   "approvedImageList",
