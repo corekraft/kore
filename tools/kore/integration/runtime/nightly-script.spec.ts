@@ -16,14 +16,49 @@ test("the cluster stays up while the suites run, and cleanup runs last", () => {
   const { status, calls } = run(["test:live:a", "test:live:b"]);
   expect(status).toBe(0);
   expect(calls).toEqual([
+    expect.stringMatching(
+      /^kore local fetch-lock --output \S+\/platform-charts\.lock\.json$/,
+    ),
+    expect.stringMatching(
+      /^gh release download --pattern template-images\.lock\.json --dir \S+$/,
+    ),
     "kore local down --environment nightly --prune --purge-data",
-    "kore local up --environment nightly",
+    expect.stringMatching(/^kore local up --environment nightly /),
     "kore platform status --environment nightly",
-    "kore local up --environment nightly",
+    expect.stringMatching(/^kore local up --environment nightly /),
     "suite test:live:a",
     "suite test:live:b",
     "kore local down --environment nightly --prune --purge-data",
   ]);
+});
+
+test("each local up installs from the main chart lock of the checked-out commit and the released template lock it fetched", () => {
+  const { status, calls } = run(["test:live:a"]);
+  expect(status).toBe(0);
+  const chartLock = /--output (\S+)/.exec(
+    calls.find((call) => call.startsWith("kore local fetch-lock")) ?? "",
+  )?.[1];
+  const templateDir = /--dir (\S+)/.exec(
+    calls.find((call) => call.startsWith("gh release download")) ?? "",
+  )?.[1];
+  const ups = calls.filter((call) => call.startsWith("kore local up"));
+  expect(ups).toEqual([
+    `kore local up --environment nightly --platform-chart-lock ${chartLock} --platform-template-lock ${templateDir}/template-images.lock.json`,
+    `kore local up --environment nightly --platform-chart-lock ${chartLock} --platform-template-lock ${templateDir}/template-images.lock.json`,
+  ]);
+});
+
+test("a lock that cannot be fetched fails the night before any local up, naming the lock, and cleanup still runs", () => {
+  const { status, stderr, calls } = run(["test:live:a"], [], {
+    KORE_NIGHTLY_GH: "false",
+  });
+  expect(status).toBe(1);
+  expect(stderr).toMatch(/failed: fetch the released template lock/);
+  expect(calls.some((call) => call.startsWith("kore local up"))).toBe(false);
+  expect(calls.some((call) => call.startsWith("suite"))).toBe(false);
+  expect(calls.at(-1)).toBe(
+    "kore local down --environment nightly --prune --purge-data",
+  );
 });
 
 test("the lifecycle suite runs last, whatever order discovery gives, so it never tears the cluster down under the others", () => {
@@ -91,7 +126,7 @@ test("a failing suite never hides the ones after it, is named, and cleanup still
 test("when local up fails the suites are skipped, and cleanup still runs", () => {
   const { status, stderr, calls } = run(
     ["test:live:a"],
-    ["kore local up --environment nightly"],
+    ["kore local up --environment nightly *"],
   );
   expect(status).toBe(1);
   expect(calls.some((call) => call.startsWith("suite"))).toBe(false);

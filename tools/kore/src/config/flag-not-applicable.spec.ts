@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import {
   fakeEnvironment,
   fakeRepository,
@@ -10,6 +10,13 @@ import {
   notApplicableReason,
 } from "./flag-manifest.js";
 import type { FlagManifest, Repository } from "./types.js";
+import { committedEnvironment } from "./provider.js";
+
+vi.mock("./provider.js", () => ({ committedEnvironment: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(committedEnvironment).mockReset().mockReturnValue("local");
+});
 
 function repositoryOf(
   environment: Parameters<typeof fakeEnvironment>[0],
@@ -121,6 +128,7 @@ test("a not-applicable mark that is not a list of environment names is refused, 
 });
 
 test("an overlay that turns on a flag the manifest marks not applicable to its environment is refused, naming the manifest and the reason; the flag held off is allowed", () => {
+  vi.mocked(committedEnvironment).mockReturnValue("vps");
   expect(
     flagManifestErrors(
       repositoryOf(

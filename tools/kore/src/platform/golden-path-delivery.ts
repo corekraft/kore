@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import {
   autoscalingFlag,
+  committedEnvironment,
   gatewayClassName,
   helmInstalledComponents,
   keycloakHostname,
@@ -146,7 +147,7 @@ export async function composeGoldenPathDelivery(
     goldenPathDelivery: {
       repoURL,
       revision: await git(repository, runner, ["rev-parse", "HEAD"]),
-      environment: repository.environment.name,
+      environment: committedEnvironment(repository.environment),
       templateImages: templates,
       ingress: {
         platformDomain: platformPlan(repository.environment).domain,

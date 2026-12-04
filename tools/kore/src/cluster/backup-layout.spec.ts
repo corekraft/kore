@@ -3,6 +3,7 @@ import { MANIFEST_SUFFIX } from "./export-manifest.js";
 import {
   backupObject,
   backupStamp,
+  ledgerObject,
   parseBackupObject,
 } from "./backup-layout.js";
 
@@ -52,6 +53,20 @@ test("an empty name is refused rather than becoming an empty path segment", () =
   expect(() =>
     backupObject({ ...target, database: "" }, "2026-11-23T04-05-06Z"),
   ).toThrow('invalid backup name "" for database');
+});
+
+test("a stage ledger copy lives under its own prefix in the environment, beside the databases and never among them", () => {
+  expect(ledgerObject("vps", "2026-11-23T04-05-06Z")).toEqual({
+    object: "vps/stage-ledger/2026-11-23T04-05-06Z.jsonl.age",
+    file: "2026-11-23T04-05-06Z.jsonl.age",
+    manifest: "vps/stage-ledger/2026-11-23T04-05-06Z.jsonl.age.manifest.json",
+  });
+});
+
+test("a stage ledger copy refuses an environment name that could leave its prefix", () => {
+  expect(() => ledgerObject("../vps", "2026-11-23T04-05-06Z")).toThrow(
+    'invalid backup name "../vps" for environment: use lower-case letters, digits, "-" or "_", starting with a letter or digit',
+  );
 });
 
 test("a key the target holds reads back into its parts, with the object and manifest names beside it", () => {

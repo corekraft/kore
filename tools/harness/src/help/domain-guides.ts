@@ -41,6 +41,12 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
     flow: "Run session spawn, then session wait for its name to collect its report; once the report is recorded, end the pane with hc kill and then hc rm on its terminal, and run session prune --apply once its pull request is merged to remove the worktree.",
     seeAlso: ["harness wait"],
   },
+  panes: {
+    purpose:
+      "Stops every live agent pane on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards.",
+    flow: "Run panes stop --yes before the reboot, and panes restart after the host is back. Stop carries an earlier record forward and stops only the panes still live. Restart reruns each recorded launch and names any pane it cannot run.",
+    seeAlso: ["session spawn", "session prune"],
+  },
   skill: {
     purpose:
       "Audits the skills under skills/ against their description and body budgets.",
@@ -114,7 +120,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   flow: {
     purpose:
       "Reads the ledger into the stage report: each stage's active and waiting time, toil, work in progress and the metrics ideas measure.",
-    flow: "Run flow report over a window to see where the time goes; it reads the ledger and writes nothing.",
+    flow: "Run flow report over a window to see where the time goes; it reads the ledger and writes nothing. Run flow scorecard --dry-run to read the loop's weekly goal and guard figures; without it, and only with the loop-scorecard flag on, it writes them into the owner-items issue.",
   },
   queue: {
     purpose:

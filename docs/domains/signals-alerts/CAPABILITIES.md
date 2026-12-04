@@ -1,7 +1,7 @@
 ---
 status: active
-summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts wait on a live proof and #2543's route for the platform rule file, and alerts from events that are not series on #2544's.
-last-verified: 2026-11-29
+summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the two disk rules moved to Grafana-managed rules behind `prometheus-disk-alerts` and the five collector rules have Grafana-managed copies behind `collector-health-alerts` (#3236), with Prometheus still loading the collector rules until Telemetry splits them (#3295), and alerts from events that are not series are decided by #2544 (the event-alert-path capability) and not built.
+last-verified: 2026-12-04
 capabilities:
   [
     {
@@ -38,18 +38,48 @@ capabilities:
       flag: prometheus-disk-alerts,
       products: [signals-alerts, evidence-activation, host-node],
       items: [1516],
-      decided-by: [114],
+      decided-by: [114, 177],
       environments: {},
     },
     {
       id: collector-health-alerts,
       title: OpenTelemetry Collector health alerts,
       status: decided,
-      flag: none,
-      flag-reason: "Older than flags: the platform rule file landed with ADR 0019 (2026-11-08), before ADR 0077 put changes behind flags",
+      flag: collector-health-alerts,
       products: [signals-alerts, telemetry],
-      items: [2543],
-      decided-by: [19, 114],
+      items: [3236],
+      decided-by: [19, 114, 177],
+      environments: {},
+    },
+    {
+      id: external-dns-sync-alert,
+      title: Notify-only alert for external-dns sync errors,
+      status: decided,
+      flag: external-dns,
+      products: [signals-alerts, names-certificates],
+      items: [1619],
+      decided-by: [182],
+      environments: {},
+    },
+    {
+      id: certificate-alerts,
+      title: Notify-only alerts for certificates not Ready and near expiry,
+      status: decided,
+      flag: acme-dns01,
+      products: [signals-alerts, names-certificates],
+      items: [1619],
+      decided-by: [182],
+      environments: {},
+    },
+    {
+      id: event-alert-path,
+      title: Notify-only alerts from events that are not metric series on the one path,
+      status: decided,
+      flag: none,
+      flag-reason: "Decided and not built: the flag the build declares for the two routes does not exist yet, so no row can name it",
+      products: [signals-alerts, evidence-activation, names-certificates],
+      items: [2544],
+      decided-by: [177, 214],
       environments: {},
     },
   ]
@@ -119,20 +149,27 @@ series.
 
 Under `prometheus-disk-alerts`, the vps metrics store records
 `kore:node_filesystem_free_ratio` and `kore:volume_fill_ratio` from cAdvisor and
-kubelet volume stats, and loads `KoreVolumeFillHigh` (85 percent) and
-`KoreNodeFilesystemCritical` (90 percent), with the thresholds as chart values
-(`disk.volumeFillPercent`, `disk.nodeFilesystemCriticalPercent`). The
-free-space series is the source of an activation window's disk floor.
+kubelet volume stats. Grafana-managed rules `KoreVolumeFillHigh` (85 percent)
+and `KoreNodeFilesystemCritical` (90 percent) carry the thresholds as chart
+values (`disk.volumeFillPercent`, `disk.nodeFilesystemCriticalPercent`). The
+free-space series is meant to feed an activation window's disk floor; no code
+reads it yet.
 
 - **Decided by** ADR 0114 (accepted), whose operator alerts come from the
-  platform rule files. The owner set the thresholds on #1486; ADR 0174
-  (proposed) records them beside the disk floor.
+  platform rule files; and the ADR 0177 refinement of 2026-12-03 (#3074,
+  option (a)), which moves the two rules to Grafana-managed rules. The owner
+  set the thresholds on #1486; ADR 0174 (proposed) records them beside the
+  disk floor.
 - **Flag:** `prometheus-disk-alerts`, declared in `infra/catalog/flags.yaml`,
   off in local, vps and managed-example.
-- **Products:** Signals and alerts itself; Evidence and activation, which reads
-  the free-space series; Host and node, whose disk it watches.
-- **Items:** #1516: the vps live run is owed. The rules are Prometheus rules,
-  so they reach no contact point until #2543 decides the route.
+- **Products:** Signals and alerts itself; Evidence and activation, whose disk
+  floor is meant to read the free-space series; Host and node, whose disk it
+  watches.
+- **Items:** #1516: the vps live run is owed. #3236 built the move: the two
+  rules are Grafana-managed rules behind this flag. Grafana loads them only
+  under `platform-portal` with an alert address set; without either, it does not
+  load them, so they are not shown and no component evaluates them. The
+  free-space series stays a Prometheus recording rule.
 - **Environments:** none activated.
 
 ## collector-health-alerts
@@ -141,29 +178,91 @@ The platform rule file `infra/observability/config/files/rules/platform.yaml`
 holds `KoreCollectorDown`, `KoreCollectorQueueNearCapacity`,
 `KoreCollectorDroppedData`, `KoreCollectorRefusingData` and
 `KoreCollectorExporterFailure`, over the OpenTelemetry Collector's own metrics.
-Prometheus evaluates them.
+Until #3295 lands, Prometheus evaluates these whatever the flag says. #3236
+adds Grafana-managed copies behind `collector-health-alerts`. Grafana loads them
+only under `platform-portal` with an alert address set; without either it does
+not load them, so no component evaluates the Grafana copies.
 
 - **Decided by** [ADR 0019](../telemetry/decisions/0019-telemetry-pipeline-wiring.md)
   (accepted), which put the rules in a plain rule file and kept Alertmanager
-  disabled until routing was designed, and ADR 0114 (accepted), whose operator
-  alerts come from the platform rule files.
-- **Flag:** none. The rule file landed with ADR 0019 on 2026-11-08, before
-  ADR 0077 put changes behind flags.
+  disabled until routing was designed; ADR 0114 (accepted), whose operator
+  alerts come from the platform rule files; and the ADR 0177 refinement of
+  2026-12-03 (#3074, option (a)), which moves the five rules to Grafana-managed
+  rules.
+- **Flag:** `collector-health-alerts`, declared in `infra/catalog/flags.yaml`,
+  off in local, vps and managed-example.
 - **Products:** Signals and alerts itself; Telemetry, whose collector they
   watch.
-- **Items:** #2543: the route that would carry them to the contact point.
-- **Environments:** none activated; it has no flag.
+- **Items:** #3236: built, the Grafana copies behind the flag. Open: #3295, the
+  request to Telemetry to stop Prometheus loading its copies while the flag is
+  on.
+- **Environments:** none activated; the flag is off in every environment.
+
+## external-dns-sync-alert
+
+The `kore-platform-alert-rules` ConfigMap, which the observability configuration
+chart renders, holds `ExternalDNSSyncErrors` as a Grafana-managed rule over the
+Prometheus datasource (PR #2026). It renders only while `external-dns` is on. It
+fires when external-dns's consecutive soft errors, or its registry or source
+error counters over fifteen minutes, stay above zero for fifteen minutes. It
+stays quiet until external-dns's metrics are scraped (ADR 0182). It has its own
+row, since this file's flag field names one flag and the certificate alerts sit
+behind another.
+
+- **Decided by** [ADR 0182](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
+  (accepted 2026-12-02, #3079), which renders it as a Grafana-managed rule on
+  the one path and refines ADR 0177.
+- **Flag:** `external-dns`, declared in `infra/catalog/flags.yaml` and off by
+  default.
+- **Products:** Signals and alerts itself; Names and certificates, whose
+  external-dns records the rule watches.
+- **Items:** #1619 (closed): the request. Built in PR #2026, merged 2026-11-24.
+  No live proof is recorded, so it is neither proven nor live.
+- **Environments:** none activated.
+
+## certificate-alerts
+
+The same ConfigMap holds `CertificateNotReady` (critical) and
+`CertificateNearExpiry` (under fourteen days), from cert-manager's ready-status
+and expiration series. They render only while `acme-dns01` is on.
+
+- **Decided by** [ADR 0182](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
+  (accepted 2026-12-02, #3079), which renders them as Grafana-managed rules on
+  the one path and refines ADR 0177.
+- **Flag:** `acme-dns01`, declared in `infra/catalog/flags.yaml`, which applies
+  to vps.
+- **Products:** Signals and alerts itself; Names and certificates, whose
+  certificates they watch.
+- **Items:** #1619 (closed): the request. Built in PR #2026, merged 2026-11-24.
+  No live proof is recorded, so it is neither proven nor live.
+- **Environments:** none activated.
+
+## event-alert-path
+
+A notify-only alert from an event that is not a metric series, on the one
+path, by two routes and no others. A verdict is written as a named ConfigMap,
+and a notify-only rule reads its age (ADR 0177, refined 2026-12-04). Any other
+event is pushed as its timestamp to one shared push target, and a notify-only
+rule reads its age (ADR 0214). Neither route adds a contact point, an alert
+manager or a route.
+
+- **Decided by** [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  (accepted; its 2026-12-04 refinement records option F of #3078, the verdict
+  route) and
+  [ADR 0214](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
+  (accepted; it records option A of #3075, the push route).
+- **Flag:** none yet. Both routes sit behind a new flag that the build declares
+  in `infra/catalog/flags.yaml`, off in every overlay. No row can name it until
+  the build declares it.
+- **Products:** Signals and alerts itself; Evidence and activation, whose
+  activation verdict is the verdict route (#1530); Names and certificates,
+  whose domain expiry check is the push route (#1622, #2067) once the endpoint
+  is decided.
+- **Items:** #2544, the decision. The in-repository builds are filed as
+  follow-ups after the merge, each with `Refs #2544`.
+- **Environments:** none activated.
 
 ## Not yet a capability
 
-- **External-dns and certificate alerts.** `ExternalDNSSyncErrors` under
-  `external-dns`, and `CertificateNotReady` and `CertificateNearExpiry` under
-  `acme-dns01`, render as Grafana-managed rules in `kore-platform-alert-rules`
-  (PR #2026). They are built. ADR 0182 is accepted (#3079, 2026-12-02), but no
-  live proof is recorded, and the route of the seven collector and disk rules
-  is still open under #2543. They enter this list once a live proof is
-  recorded; they are not proven or live today.
-- **An alert raised from an event that is not a series.** #2544 decides how,
-  for #1530 and #1622.
 - **SLO burn-rate alerts** (#1158 to #1162) and the **probe-failure alert**
   (#1245) are paused and have no accepted decision yet.

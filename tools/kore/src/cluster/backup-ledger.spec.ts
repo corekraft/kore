@@ -1,0 +1,173 @@
+import { beforeEach, expect, test, vi } from "vitest";
+import { featureEnabled } from "../config/index.js";
+import {
+  stageLedgerCopy,
+  type StageLedgerCopyOptions,
+} from "./backup-ledger.js";
+import {
+  buildLedgerManifest,
+  type LedgerManifest,
+} from "./backup-ledger-manifest.js";
+import { backupStamp, ledgerObject } from "./backup-layout.js";
+import { backupRecipients } from "./backup-recipients.js";
+import { ObjectExistsError, type ObjectStore } from "./backup-s3.js";
+
+vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
+vi.mock("./backup-layout.js");
+vi.mock("./backup-recipients.js");
+vi.mock("./backup-ledger-manifest.js");
+
+const NOW = new Date("2026-11-23T04:05:06.000Z");
+const STAMP = "2026-11-23T04-05-06Z";
+const LEDGER =
+  '{"kind":"platform.rolled-out"}\n{"kind":"orchestrate.tick-plan"}\n';
+const CIPHERTEXT = "AGE-ENCRYPTED-LEDGER";
+const RECIPIENTS = ["age1vps", "age1recovery"];
+const OBJECT = `vps/stage-ledger/${STAMP}.jsonl.age`;
+const MANIFEST = `${OBJECT}.manifest.json`;
+const MANIFEST_RECORD: LedgerManifest = {
+  version: 1,
+  environment: "vps",
+  createdAt: NOW.toISOString(),
+  contents: { kind: "stage-ledger", format: "jsonl" },
+  artifact: { file: `${STAMP}.jsonl.age`, sha256: "digest", bytes: 19 },
+  target: { kind: "interim" },
+  recipients: RECIPIENTS,
+};
+
+function copyFor(log: string[]) {
+  const store = {
+    put: vi.fn<ObjectStore["put"]>(async (key) => {
+      log.push(`put:${key}`);
+    }),
+  };
+  const encrypt = vi.fn<StageLedgerCopyOptions["encrypt"]>(async () => {
+    log.push("encrypt");
+    return CIPHERTEXT;
+  });
+  const copy = stageLedgerCopy({
+    environment: { name: "vps", features: { "database-backups": true } },
+    recipients: RECIPIENTS,
+    kind: "interim",
+    store,
+    encrypt,
+    now: () => NOW,
+  });
+  return { copy, store, encrypt };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(backupStamp).mockReturnValue(STAMP);
+  vi.mocked(ledgerObject).mockReturnValue({
+    object: OBJECT,
+    file: `${STAMP}.jsonl.age`,
+    manifest: MANIFEST,
+  });
+  vi.mocked(backupRecipients).mockReturnValue(RECIPIENTS);
+  vi.mocked(buildLedgerManifest).mockReturnValue(MANIFEST_RECORD);
+});
+
+test("a copy is refused while database-backups is off, naming the flag and the environment, and encrypts and stores nothing", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  const { copy, store, encrypt } = copyFor([]);
+
+  await expect(copy.copy(LEDGER)).rejects.toThrow(
+    "database-backups is off in vps; the stage ledger copy runs only where that flag is on, so nothing was encrypted or written; the flag turns on only through harness flag activate, after its live-run outcome is recorded (ADR 0155)",
+  );
+  expect(featureEnabled).toHaveBeenCalledWith(
+    { name: "vps", features: { "database-backups": true } },
+    "database-backups",
+  );
+  expect(encrypt).not.toHaveBeenCalled();
+  expect(store.put).not.toHaveBeenCalled();
+});
+
+test("the ledger is encrypted to the backup recipients, checked the way a database backup checks them", async () => {
+  const { copy, encrypt } = copyFor([]);
+
+  await copy.copy(LEDGER);
+
+  expect(backupRecipients).toHaveBeenCalledWith({
+    canary: false,
+    recipients: RECIPIENTS,
+  });
+  expect(encrypt).toHaveBeenCalledTimes(1);
+  expect(encrypt).toHaveBeenCalledWith(RECIPIENTS, LEDGER);
+});
+
+test("a recipient the backup rule refuses is refused before anything is encrypted or stored", async () => {
+  vi.mocked(backupRecipients).mockImplementation(() => {
+    throw new Error("the recipient age1... is still the placeholder");
+  });
+  const { copy, store, encrypt } = copyFor([]);
+
+  await expect(copy.copy(LEDGER)).rejects.toThrow("still the placeholder");
+  expect(encrypt).not.toHaveBeenCalled();
+  expect(store.put).not.toHaveBeenCalled();
+});
+
+test("the ciphertext is stored under the ledger object, and the plaintext never reaches the store", async () => {
+  const { copy, store } = copyFor([]);
+
+  await copy.copy(LEDGER);
+
+  expect(ledgerObject).toHaveBeenCalledWith("vps", STAMP);
+  expect(store.put).toHaveBeenNthCalledWith(
+    1,
+    OBJECT,
+    Buffer.from(CIPHERTEXT),
+    "application/octet-stream",
+  );
+  for (const [, body] of store.put.mock.calls) {
+    expect(Buffer.from(body).toString()).not.toContain("platform.rolled-out");
+  }
+});
+
+test("the manifest is stored only after the object, beside it, and describes the ciphertext it was built from", async () => {
+  const log: string[] = [];
+  const { copy, store } = copyFor(log);
+
+  await copy.copy(LEDGER);
+
+  expect(log).toEqual(["encrypt", `put:${OBJECT}`, `put:${MANIFEST}`]);
+  expect(buildLedgerManifest).toHaveBeenCalledWith({
+    environment: "vps",
+    createdAt: NOW.toISOString(),
+    file: `${STAMP}.jsonl.age`,
+    ciphertext: CIPHERTEXT,
+    kind: "interim",
+    recipients: RECIPIENTS,
+  });
+  expect(store.put).toHaveBeenNthCalledWith(
+    2,
+    MANIFEST,
+    Buffer.from(`${JSON.stringify(MANIFEST_RECORD, null, 2)}\n`),
+    "application/json",
+  );
+});
+
+test("a copy the store refuses as already present fails, and no manifest is written for it", async () => {
+  const { copy, store } = copyFor([]);
+  store.put.mockRejectedValueOnce(new ObjectExistsError(OBJECT, "backups"));
+
+  await expect(copy.copy(LEDGER)).rejects.toBeInstanceOf(ObjectExistsError);
+  expect(store.put).toHaveBeenCalledTimes(1);
+  expect(store.put).not.toHaveBeenCalledWith(
+    MANIFEST,
+    expect.anything(),
+    expect.anything(),
+  );
+});
+
+test("the object name and the manifest's creation time come from the same instant the copy is taken", async () => {
+  const { copy } = copyFor([]);
+
+  await copy.copy(LEDGER);
+
+  expect(backupStamp).toHaveBeenCalledWith(NOW);
+  expect(buildLedgerManifest).toHaveBeenCalledWith(
+    expect.objectContaining({ createdAt: NOW.toISOString() }),
+  );
+});

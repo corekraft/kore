@@ -17,47 +17,9 @@ import {
   type WaitTarget,
 } from "./port.js";
 import { keeps } from "./fake-filter.js";
-
-interface Model {
-  id: string;
-  name?: string;
-  parent?: string;
-  state: "live" | "finished";
-  status?: Status;
-  exitCode?: number;
-  labels: Record<string, string>;
-  cwd: string;
-  outliveParent: boolean;
-  output: string;
-  sent: string[];
-}
+import { notFound, notLive, viewOf, type Model } from "./fake-view.js";
 
 type Waiter = () => boolean;
-
-function viewOf(model: Model): Terminal {
-  return {
-    id: model.id,
-    state: model.state,
-    labels: { ...model.labels },
-    cwd: model.cwd,
-    ...(model.name === undefined ? {} : { name: model.name }),
-    ...(model.parent === undefined ? {} : { parent: model.parent }),
-    ...(model.status === undefined ? {} : { status: model.status }),
-    ...(model.exitCode === undefined ? {} : { exitCode: model.exitCode }),
-  };
-}
-
-function notFound(id: string): TerminalError {
-  return terminalError(
-    "not-found",
-    `no terminal ${id}`,
-    "check the id with list()",
-  );
-}
-
-function notLive(id: string, hint: string): TerminalError {
-  return terminalError("not-live", `terminal ${id} has finished`, hint);
-}
 
 export class FakeTerminals implements Terminals {
   readonly #self: string | undefined;
@@ -99,6 +61,7 @@ export class FakeTerminals implements Terminals {
       id,
       state: "live",
       cwd: spec.cwd,
+      argv: [...spec.argv],
       labels: { ...spec.labels },
       outliveParent: spec.outliveParent === true,
       output: "",

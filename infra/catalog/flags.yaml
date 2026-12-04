@@ -55,6 +55,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "collector-health-alerts",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-organization-service-apis",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -340,6 +345,11 @@
       },
       { "name": "k3s-upgrade-window", "kind": "feature", "applies": ["vps"] },
       {
+        "name": "kernel-reboot-in-window",
+        "kind": "feature",
+        "applies": ["vps"]
+      },
+      {
         "name": "registry-tailnet-forward",
         "kind": "environment",
         "applies": ["vps", "managed-example"],
@@ -402,6 +412,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "decision-schedule", "kind": "harness", "applies": ["local"] },
       {
         "name": "decision-research-first",
         "kind": "harness",
@@ -449,6 +460,8 @@
         "name": "flag-activate-accepts-clearance",
         "kind": "harness",
         "applies": ["local"]
-      }
+      },
+      { "name": "loop-scorecard", "kind": "harness", "applies": ["local"] },
+      { "name": "loop-owner-stop", "kind": "harness", "applies": ["local"] }
     ]
 }

@@ -27,6 +27,7 @@ export {
   type OwnerComment,
 } from "./default-rule.js";
 export { DEFAULT_FLAG, decisionDefaultOn } from "./default-flag.js";
+export { SCHEDULE_FLAG, decisionScheduleOn } from "./schedule-flag.js";
 export type { AuditFlag } from "./default-comment.js";
 export {
   defaultDecisions,
@@ -189,3 +190,10 @@ export {
   type BodyEdit,
   type EditPage,
 } from "./approve-all.js";
+export {
+  loopOwnerStopOn,
+  OWNER_STOP_FLAG,
+  standingHoldOf,
+  type StandingHold,
+  type StopComment,
+} from "./owner-stop.js";

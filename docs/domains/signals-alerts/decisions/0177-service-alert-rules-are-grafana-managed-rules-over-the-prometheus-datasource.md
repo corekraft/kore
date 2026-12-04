@@ -2,7 +2,7 @@
 status: accepted
 summary: Service alert rules are provisioned into Grafana over the Prometheus datasource and route to the single contact point; Prometheus keeps the platform rule file and no longer pushes alerts to Grafana.
 date: 2026-11-22
-last-verified: 2026-11-22
+last-verified: 2026-12-04
 ---
 
 # ADR 0177: Service alert rules are Grafana-managed rules over the Prometheus datasource
@@ -56,3 +56,70 @@ and its admin password are replaced. Its notify-only label and its gate stay.
 - A live run owes the proof: that Grafana accepts the provisioned rules, that
   the sidecar reloads them, and that a fired alert reaches the contact point
   (#1118, #1732). Until that run is green no outcome is recorded.
+
+## Refinements (2026-12-03, the route of the Prometheus rules, #3074)
+
+Recorded from the owner's decision on
+[#3074](https://github.com/corekraft/kore/issues/3074), option (a), approved
+on 2026-12-03. [ADR 0182](0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
+names #3074 as the separate brief that its Consequences wait for, and this
+refinement is that decision. It refines the Prometheus bullet of the Decision
+above and leaves the rest of this ADR standing.
+
+- **The five collector rules and the two disk rules move to Grafana.** The
+  collector rules in `platform.yaml` and the disk rules `KoreVolumeFillHigh`
+  and `KoreNodeFilesystemCritical` become Grafana-managed rules over the
+  Prometheus datasource, in the same folder and with the same notify-only
+  labels as the Service rules. Grafana's one root policy routes what fires to
+  the one contact point. The collector rules sit behind a new flag that starts
+  off; the disk rules stay behind `prometheus-disk-alerts`.
+- **Prometheus keeps only recording rules.** Once the move is built, the
+  platform rule file holds no alerting rule, and Prometheus alerting stays
+  disabled. Its recording rules stay where they are, including
+  `kore:node_filesystem_free_ratio`, which Evidence and activation reads. This
+  replaces "Prometheus keeps the platform rule file only" for the alerts that
+  move.
+- **Decided, not built.** This refinement moves no rule and changes no chart.
+  The seven rules stay in Prometheus until the build work under #3236 moves
+  them, with a rendered-output test that fails if a rule is dropped. Each flag
+  turns on only after a recorded live run.
+- **Why.** Every platform alert then has one owner and one route, Grafana
+  (ADRs 0128 and 0177), and no second destination. The cost is that, once the
+  flags are on, collector and disk alerts send email to the operator that
+  notify nobody today.
+- **ADR 0114 is not changed here.** Its sentence that Alertmanager serves
+  operator alerts from the platform rule files describes the route this
+  refinement leaves. After the move the platform rule file holds recording
+  rules only, so that sentence would need its own refinement; this one does
+  not make it.
+
+## Refinements (2026-12-04, the verdict pointer, #3078)
+
+Recorded from the owner's answer on
+[#3078](https://github.com/corekraft/kore/issues/3078), option F, approved on
+2026-12-04. It adds a route for one kind of event and leaves the rest of this
+ADR standing.
+
+- **A verdict is a named ConfigMap.** When an activation window is refuted or
+  inconclusive (#1530), the judge writes a ConfigMap whose name carries the
+  verdict's pointer. The ConfigMap holds that pointer and no store. The harness
+  record stays the record of the verdict.
+- **A notify-only rule reads the ConfigMap's age.** A Grafana-managed rule in
+  the same folder, with the same notify-only labels, fires while the named
+  ConfigMap is young. It reads the age from the creation time that the cluster's
+  state metrics export. The build confirms that series is exported. If it is
+  not, the signal comes as a capability request against Telemetry, the charter's
+  route for a missing signal. Grafana's one root policy routes what fires, and
+  no route or contact point is added.
+- **The notice is best-effort.** The rule fires only in a short window after
+  the ConfigMap is created. A missed scrape or evaluation loses the notice, not
+  the verdict, and the owner is not assured of hearing.
+- **Scope.** This serves #1530's refuted and inconclusive verdicts. It does not
+  serve #1622 or #2067, or any event that is not a verdict. Those are decided in
+  [ADR 0214](0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md).
+- **Decided, not built.** The build adds the route behind a new flag that is
+  off in every overlay, so the chart renders byte-identical to main until a
+  recorded live proof turns it on
+  ([ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+  How long verdict ConfigMaps are kept is not decided. They stay until a later
+  destruction decision.

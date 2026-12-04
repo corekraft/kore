@@ -199,3 +199,129 @@ test("the contract refuses a migrations table other than schema_migrations", asy
     ),
   ).toContain("migrationsTable");
 });
+
+const backupFlags = [
+  "--set",
+  "features.database-backups=true",
+  "--set",
+  "features.app-delivery=true",
+];
+const backupCommand = ["kore-backup", "--mode", "backup"];
+const backupCommandSet = [
+  "--set-json",
+  `migration.backup.command=${JSON.stringify(backupCommand)}`,
+];
+const backupOn = [...backupFlags, ...backupCommandSet];
+const migrateJob = (docs: string[]) =>
+  kindDocs(docs, "Job").find((doc) =>
+    doc.includes("\n  name: auth-migrate\n"),
+  ) ?? "";
+const backupJob = (docs: string[]) =>
+  kindDocs(docs, "Job").find((doc) =>
+    doc.includes("\n  name: auth-backup\n"),
+  ) ?? "";
+const backupServiceAccount = (docs: string[]) =>
+  kindDocs(docs, "ServiceAccount").find((doc) =>
+    doc.includes("\n  name: auth-backup\n"),
+  ) ?? "";
+const syncWave = (doc: string) =>
+  Number(/argocd\.argoproj\.io\/sync-wave: "(-?\d+)"/.exec(doc)?.[1] ?? 0);
+
+test("the migration with both backup flags on renders the backup hook beside it as its golden fixture", async () => {
+  const root = await findRoot();
+  const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
+  const golden = withoutSourceHeaders(
+    await readFile(
+      join(
+        root,
+        "tools/kore/integration/config/fixtures/golden-path-workload-release-backup-hook.golden.yaml",
+      ),
+      "utf8",
+    ),
+  );
+  expect(withoutSourceHeaders(docs.join("\n---\n")).trimEnd()).toBe(
+    golden.trimEnd(),
+  );
+});
+
+test("the backup hook runs before the migration hook, so a failed backup stops the release before the shadow run and the migration", async () => {
+  const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
+  expect(backupJob(docs)).toContain("    argocd.argoproj.io/hook: PreSync\n");
+  expect(syncWave(backupJob(docs))).toBeLessThan(syncWave(migrateJob(docs)));
+});
+
+test("the backup hook keeps its failure: its Job has a finite backoff limit and no ignore annotation", async () => {
+  const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
+  const found = backupJob(docs);
+  expect(found).toContain("  backoffLimit: 3\n");
+  expect(found).not.toMatch(/ignore/i);
+});
+
+test("the backup hook is idempotent: its Job has one fixed name and deletes its previous Job before a rerun, so a flag-state sync that runs hooks again is safe", async () => {
+  const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
+  const found = backupJob(docs);
+  expect(found).toContain("  name: auth-backup\n");
+  expect(found).toContain(
+    "    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded\n",
+  );
+});
+
+test("the backup Job runs the command from its values from the BFF image, with a deadline, its own ServiceAccount and the hardened security context", async () => {
+  const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
+  const found = backupJob(docs);
+  expect(found).toContain(
+    `          command: ${JSON.stringify(backupCommand)}\n`,
+  );
+  expect(found).toContain(`          image: "${bff}"\n`);
+  expect(found).toContain("  activeDeadlineSeconds: 1800\n");
+  expect(found).toContain("      serviceAccountName: auth-backup\n");
+  expect(found).toContain("      automountServiceAccountToken: false\n");
+  expect(found).toContain("        runAsNonRoot: true\n");
+  expect(found).toContain("          type: RuntimeDefault\n");
+  expect(found).toContain("            allowPrivilegeEscalation: false\n");
+  expect(found).toContain("            readOnlyRootFilesystem: true\n");
+  expect(found).toContain("              drop: [ALL]\n");
+  expect(found).toContain("      restartPolicy: Never\n");
+});
+
+test("the backup hook's ServiceAccount is a PreSync hook that mounts no API token and survives the hook's success, so its Job's pod can use it", async () => {
+  const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
+  const serviceAccount = backupServiceAccount(docs);
+  expect(serviceAccount).toContain("    argocd.argoproj.io/hook: PreSync\n");
+  expect(serviceAccount).toContain("automountServiceAccountToken: false\n");
+  expect(serviceAccount).toContain(
+    "    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation\n",
+  );
+});
+
+test("the backup hook renders only while the migration is on and both backup flags are on", async () => {
+  const withoutMigration = await render(undefined, ...both, ...backupOn);
+  expect(backupJob(withoutMigration)).toBe("");
+  const oneFlagOff = await render(
+    undefined,
+    ...both,
+    ...migrationOn,
+    "--set",
+    "features.database-backups=false",
+    "--set",
+    "features.app-delivery=true",
+    ...backupCommandSet,
+  );
+  expect(backupJob(oneFlagOff)).toBe("");
+  const noFlags = await render(undefined, ...both, ...migrationOn);
+  expect(backupJob(noFlags)).toBe("");
+  expect(noFlags.join("\n")).not.toContain("auth-backup");
+});
+
+test("with the backup flags on and no backup command the render is refused, so the hook never runs an empty command", async () => {
+  expect(await refusal(...both, ...migrationOn, ...backupFlags)).toContain(
+    "migration.backup.command",
+  );
+});
+
+test("the backup Job's ServiceAccount is in a wave no later than the Job's, so the Job's pod can always be created with it", async () => {
+  const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
+  expect(syncWave(backupServiceAccount(docs))).toBeLessThanOrEqual(
+    syncWave(backupJob(docs)),
+  );
+});

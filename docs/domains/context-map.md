@@ -295,6 +295,9 @@ only when the platform generation is ready.
   `gatekeeper-admission*`, `gate-*`, `gate.live.spec.ts` and `policy-promotion*` modules in
   `tools/kore/src/platform/`. The `image-policy`, `kore-hostname-ownership*`
   and `kore-pvc-ownership*` charts stay with the domains whose rules they hold.
+  The hostname test files, `infra/policies/gatekeeper/tests/hostnameownership.yaml`
+  and `infra/policies/gatekeeper/tests/objects/host-*.yaml`, are carved out of
+  `infra/policies/gatekeeper/**` and stay with Name serving (#2740).
 - Items: #2004, untriaged.
 
 ### Operator portal and GitOps (`portal`)
@@ -312,7 +315,9 @@ and service workloads from git.
   `platform-config-delivery/**` under `infra/charts/`, `images/backstage/**`,
   and the `backstage-*` and `portal-secrets*` modules in
   `tools/kore/src/platform/`. The `golden-path-delivery` chart, which delivers
-  services through Argo CD, stays with App release pipeline.
+  services through Argo CD, stays with App release pipeline. The gateway
+  templates, `platform-config/templates/gateway*.yaml`, are carved out of
+  `platform-config/**` and stay with Name serving (#2739).
 - Items: #2037 (the Backstage proxy after a Keycloak upgrade) is open,
   `ready-for-agent` and not paused; #1358 is paused. #2037 is the one item that
   could give portal a lane: portal starts one when the owner ranks portal or
@@ -402,7 +407,8 @@ partial run.
   `order*`, `readiness*`, `component-values*`, `crd-ownership*` and
   `patch-validation*` modules in `tools/kore/src/config/`, and
   `tools/kore/src/cluster/readiness.ts`. The domain-specific `helm-*` argument
-  modules stay with their domains.
+  modules stay with their domains. The `readiness-gateway*` modules are carved
+  out of `readiness*` and stay with Name serving (#2741).
 - Items: none.
 
 ## Cross-domain products
