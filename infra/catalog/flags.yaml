@@ -454,6 +454,11 @@
         "name": "flag-activate-accepts-clearance",
         "kind": "harness",
         "applies": ["local"]
+      },
+      {
+        "name": "loop-merge-charter-guard",
+        "kind": "harness",
+        "applies": ["local"]
       }
     ]
 }

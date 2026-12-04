@@ -3,6 +3,8 @@ import { GuardrailError, readInventory } from "../guardrail/index.js";
 import {
   JudgeError,
   applyChecklist,
+  charterGuardOn,
+  guardCharter,
   modesFrom,
   precheck,
   type ItemModes,
@@ -22,6 +24,8 @@ vi.mock("../guardrail/index.js", async (importOriginal) => ({
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   applyChecklist: vi.fn(),
+  charterGuardOn: vi.fn(),
+  guardCharter: vi.fn(),
   modesFrom: vi.fn(),
   precheck: vi.fn(),
 }));
@@ -64,6 +68,7 @@ beforeEach(() => {
     Promise.resolve(report),
   );
   vi.mocked(recordEvidence).mockResolvedValue();
+  vi.mocked(charterGuardOn).mockResolvedValue(false);
 });
 
 describe("judge checklist modes", () => {
@@ -163,6 +168,41 @@ describe("judge checked precheck", () => {
       checkedPrecheck(context(), "/r", "o/k", 42, []),
     ).rejects.toThrow(JudgeError);
     expect(precheck).not.toHaveBeenCalled();
+  });
+});
+
+describe("judge checked precheck with the charter guard on", () => {
+  it("reads the flag from the main checkout and applies the modes to the guarded report", async () => {
+    const read = reportOf();
+    const guarded = reportOf({ ok: false });
+    vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
+    vi.mocked(modesFrom).mockReturnValue(MODES);
+    vi.mocked(precheck).mockResolvedValue(read);
+    vi.mocked(guardCharter).mockResolvedValue(guarded);
+    vi.mocked(applyChecklist).mockReturnValue(guarded);
+    vi.mocked(charterGuardOn).mockResolvedValue(true);
+    const c = contextWith(
+      { fs: { readFile, exists: vi.fn().mockResolvedValue(false) } },
+      {},
+      false,
+    );
+    await checkedPrecheck(c, "/work", "o/k", 42, ["bot"]);
+    expect(charterGuardOn).toHaveBeenCalledWith(c.deps.fs, "/main");
+    expect(guardCharter).toHaveBeenCalledWith(
+      c,
+      { root: "/work", repo: "o/k", owner: "o" },
+      read,
+    );
+    expect(applyChecklist).toHaveBeenCalledWith(guarded, MODES, new Set());
+  });
+
+  it("guards nothing while the flag is off", async () => {
+    vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
+    vi.mocked(modesFrom).mockReturnValue(MODES);
+    vi.mocked(precheck).mockResolvedValue(reportOf());
+    vi.mocked(applyChecklist).mockReturnValue(reportOf());
+    await checkedPrecheck(context(), "/work", "o/k", 42, ["bot"]);
+    expect(guardCharter).not.toHaveBeenCalled();
   });
 });
 

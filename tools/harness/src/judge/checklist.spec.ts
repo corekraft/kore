@@ -156,6 +156,11 @@ describe("applyChecklist", () => {
     ]);
   });
 
+  it("never makes a report ready that the charter review failed, whatever the item modes", () => {
+    const charter = { result: "fail", detail: "protected" } as const;
+    expect(applyChecklist(report({ charter }), SCAN_AUDIT).ok).toBe(false);
+  });
+
   it("makes the report ready, and names the audit item, when only an audit item fails", () => {
     const out = applyChecklist(report(), SCAN_AUDIT);
     expect(out.ok).toBe(true);

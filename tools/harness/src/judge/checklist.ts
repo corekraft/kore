@@ -145,7 +145,7 @@ export function applyChecklist(
   );
   return {
     ...report,
-    ok: checklist.ok,
+    ok: checklist.ok && report.charter?.result !== "fail",
     checklist: checklist.items,
     audited: checklist.audited,
   };
