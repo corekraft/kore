@@ -1,103 +1,80 @@
 import { describe, expect, it } from "vitest";
-import type { Terminals } from "../terminal/index.js";
+import type { Terminal, Terminals } from "../terminal/index.js";
 import type { PaneRef } from "./panes-record.js";
 import { labelsOf, launchOf, manualStep, relaunchOn } from "./panes-launch.js";
 
-const SECRET = "hunter2-not-real";
-const TOKEN = "ghp_" + "a".repeat(36);
+const BRIEF_PATH = "/repo/.kore/brief/issue-1.md";
+const POINTER = `Your brief is longer than one command line can carry, so it is in ${BRIEF_PATH}. Read that file in full and do the work it describes.`;
+const SHAPE = [
+  "node",
+  "/repo/skills/bin/harness.mjs",
+  "session",
+  "exec",
+  "--role",
+  "issue",
+  "--model",
+  "claude-sonnet-5-5",
+  "--effort",
+  "high",
+  "--name",
+  "issue-1",
+];
+const KNOWN = [...SHAPE, POINTER];
+const INLINE_BRIEF = "Work the ticket and do not print the lead's notes";
 
-describe("launchOf records a launch that carries no secret", () => {
-  it("keeps the argv of a launch that names no secret", () => {
-    expect(
-      launchOf(["env", "KORE_ROLE=product-lead", "claude", "--agent", "lead"]),
-    ).toEqual({
-      argv: ["env", "KORE_ROLE=product-lead", "claude", "--agent", "lead"],
+describe("launchOf records only the known session exec shape", () => {
+  it("keeps the argv of a session exec launch whose brief is in its brief file", () => {
+    expect(launchOf(KNOWN)).toEqual({ argv: KNOWN });
+  });
+
+  it("marks a session exec launch with a short inline brief as manual, and records none of the brief", () => {
+    const launch = launchOf([...SHAPE, INLINE_BRIEF]);
+
+    expect(launch).toEqual({ manual: expect.stringContaining("session exec") });
+    expect(JSON.stringify(launch)).not.toContain(INLINE_BRIEF);
+  });
+
+  it("marks a launch of any other shape as manual, even one with no secret in it", () => {
+    const argv = ["env", "KORE_ROLE=lead", "claude", "--agent", "lead"];
+
+    expect(launchOf(argv)).toEqual({
+      manual: expect.stringContaining("not the known session exec shape"),
     });
   });
 
-  it("keeps a brief that mentions a token in prose", () => {
-    const argv = ["node", "harness.mjs", "session", "exec", "Rotate the token"];
+  it("marks a launch whose brief file names another session as manual", () => {
+    const other = KNOWN.map((item) =>
+      item === POINTER ? POINTER.replace("issue-1.md", "issue-2.md") : item,
+    );
 
-    expect(launchOf(argv)).toEqual({ argv });
+    expect(launchOf(other)).toEqual({ manual: expect.any(String) });
   });
 
-  it("refuses a variable whose name says secret, naming the key and never its value", () => {
-    const launch = launchOf(["env", `GH_TOKEN=${SECRET}`, "node"]);
-
-    expect(launch).toEqual({ manual: expect.stringContaining("GH_TOKEN") });
-    expect(JSON.stringify(launch)).not.toContain(SECRET);
-  });
-
-  it("refuses a flag whose name says secret, in either form", () => {
-    expect(launchOf(["node", "--password", SECRET])).toEqual({
-      manual: expect.stringContaining("--password"),
-    });
-    expect(launchOf(["node", `--api-key=${SECRET}`])).toEqual({
-      manual: expect.stringContaining("--api-key"),
+  it("marks a launch with an extra argument as manual", () => {
+    expect(launchOf([...KNOWN, "--extra"])).toEqual({
+      manual: expect.any(String),
     });
   });
 
-  it("refuses a token-shaped value anywhere in the launch, without echoing it", () => {
-    const launch = launchOf(["sh", "-c", TOKEN]);
+  it("marks a held launch as manual, because restart would start it without its brief", () => {
+    expect(launchOf([...SHAPE, "--hold"])).toEqual({
+      manual: expect.stringContaining("held"),
+    });
+  });
+
+  it("marks a secret-named variable as manual without echoing its value, because only the known shape is recorded", () => {
+    const secret = "hunter2-not-real";
+    const launch = launchOf(["env", `GH_TOKEN=${secret}`, "node"]);
 
     expect(launch).toEqual({ manual: expect.any(String) });
-    expect(JSON.stringify(launch)).not.toContain(TOKEN);
+    expect(JSON.stringify(launch)).not.toContain(secret);
   });
 
-  it("refuses a held launch, because restart would start it without its brief", () => {
-    expect(
-      launchOf([
-        "node",
-        "harness.mjs",
-        "session",
-        "exec",
-        "--hold",
-        "--role",
-        "researcher",
-      ]),
-    ).toEqual({ manual: expect.stringContaining("held") });
-  });
-
-  it("refuses an age identity or an OpenBao token, which carry no name, without echoing them", () => {
-    const age = `AGE-SECRET-KEY-1${"Q".repeat(58)}`;
-    const bao = `hvs.${"b".repeat(24)}`;
-
-    for (const value of [age, bao]) {
-      const launch = launchOf(["node", "x", value]);
-      expect(launch).toEqual({ manual: expect.any(String) });
-      expect(JSON.stringify(launch)).not.toContain(value);
-    }
-  });
-});
-
-describe("launchOf refuses what it cannot record safely", () => {
-  it("refuses a URL that carries a password, without echoing it", () => {
-    const launch = launchOf([
-      "git",
-      "clone",
-      `https://user:${SECRET}@example.com/repo`,
-    ]);
-
-    expect(launch).toEqual({ manual: expect.any(String) });
-    expect(JSON.stringify(launch)).not.toContain(SECRET);
-  });
-
-  it("refuses an Authorization header, without echoing it", () => {
-    const launch = launchOf(["curl", "-H", `Authorization: Bearer ${SECRET}`]);
-
-    expect(launch).toEqual({ manual: expect.any(String) });
-    expect(JSON.stringify(launch)).not.toContain(SECRET);
-  });
-
-  it("refuses a secret-named assignment hidden inside a flag value, without echoing it", () => {
-    const launch = launchOf(["node", `--env=GH_TOKEN=${SECRET}`]);
-
-    expect(launch).toEqual({ manual: expect.any(String) });
-    expect(JSON.stringify(launch)).not.toContain(SECRET);
-  });
-
-  it("refuses a launch hc did not report", () => {
+  it("refuses a launch hc did not report, and an empty one", () => {
     expect(launchOf(undefined)).toEqual({
+      manual: "hc reported no launch argv for this terminal",
+    });
+    expect(launchOf([])).toEqual({
       manual: "hc reported no launch argv for this terminal",
     });
   });
@@ -121,27 +98,82 @@ const pane: PaneRef = {
   name: "issue-1",
   cwd: "/repo/.claude/worktrees/issue-1",
   labels: { "kore-session": "issue-1" },
-  launch: { argv: ["node", "harness.mjs", "session", "exec"] },
+  launch: { argv: KNOWN },
 };
 
-describe("relaunchOn starts a recorded launch with hc run", () => {
-  it("runs the recorded argv, name, folder and labels, and reports ok", async () => {
-    const calls: unknown[] = [];
-    const run: Terminals["run"] = (spec) => {
+type RunSpy = { calls: unknown[]; run: Terminals["run"] };
+
+function runSpy(result: Awaited<ReturnType<Terminals["run"]>>): RunSpy {
+  const calls: unknown[] = [];
+  return {
+    calls,
+    run: (spec) => {
       calls.push(spec);
-      return Promise.resolve({ id: "t9" });
-    };
+      return Promise.resolve(result);
+    },
+  };
+}
 
-    const relaunch = relaunchOn({ run });
+function liveTerminal(id: string, state: Terminal["state"] = "live"): Terminal {
+  return {
+    id,
+    state,
+    labels: { "kore-session": "issue-1" },
+    cwd: "/repo/.claude/worktrees/issue-1",
+  };
+}
 
-    expect(await relaunch(pane)).toEqual({ ok: true });
-    expect(calls).toEqual([
+const noList: Terminals["list"] = () => Promise.resolve([]);
+const noGet: Terminals["get"] = () =>
+  Promise.resolve({ error: { kind: "not-found", message: "no terminal" } });
+
+describe("relaunchOn starts a recorded launch with hc run", () => {
+  it("runs the recorded argv, name, folder and labels, and reports the new terminal id", async () => {
+    const spy = runSpy({ id: "t9" });
+    const relaunch = relaunchOn({ run: spy.run, get: noGet, list: noList });
+
+    expect(await relaunch(pane, undefined)).toEqual({
+      ok: true,
+      terminal: "t9",
+    });
+    expect(spy.calls).toEqual([
       {
-        argv: ["node", "harness.mjs", "session", "exec"],
+        argv: KNOWN,
         name: "issue-1",
         cwd: "/repo/.claude/worktrees/issue-1",
         labels: { "kore-session": "issue-1" },
       },
+    ]);
+  });
+
+  it("restores the parent when hc still has it live, so the pane stays under it", async () => {
+    const spy = runSpy({ id: "t9" });
+    const relaunch = relaunchOn({
+      run: spy.run,
+      get: () => Promise.resolve(liveTerminal("p1")),
+      list: noList,
+    });
+
+    expect(await relaunch(pane, "p1")).toEqual({ ok: true, terminal: "t9" });
+    expect(spy.calls).toEqual([expect.objectContaining({ parent: "p1" })]);
+  });
+
+  it("starts the pane without its parent when hc no longer has the parent live, and says so", async () => {
+    const spy = runSpy({ id: "t9" });
+    const relaunch = relaunchOn({
+      run: spy.run,
+      get: () => Promise.resolve(liveTerminal("p1", "finished")),
+      list: noList,
+    });
+
+    expect(await relaunch(pane, "p1")).toEqual({
+      ok: true,
+      terminal: "t9",
+      unparented:
+        "its parent p1 is not live, and hc starts a child only under a live parent",
+    });
+    expect(spy.calls).toEqual([
+      expect.not.objectContaining({ parent: expect.anything() }),
     ]);
   });
 });
@@ -157,15 +189,17 @@ describe("relaunchOn reports what hc refuses and what it never runs", () => {
             hint: "start the core",
           },
         }),
+      get: noGet,
+      list: noList,
     });
 
-    expect(await relaunch(pane)).toEqual({
+    expect(await relaunch(pane, undefined)).toEqual({
       ok: false,
       cause: "hc is down (start the core)",
     });
   });
 
-  it("counts a name a live terminal already holds as started, so a rerun does not stall", async () => {
+  it("counts a name held by a live terminal with this pane's session label and folder as started, and rebinds to that terminal", async () => {
     const relaunch = relaunchOn({
       run: () =>
         Promise.resolve({
@@ -174,29 +208,74 @@ describe("relaunchOn reports what hc refuses and what it never runs", () => {
             message: "a live terminal holds issue-1",
           },
         }),
+      get: noGet,
+      list: () => Promise.resolve([liveTerminal("t7")]),
     });
 
-    expect(await relaunch(pane)).toEqual({ ok: true });
+    expect(await relaunch(pane, undefined)).toEqual({
+      ok: true,
+      terminal: "t7",
+    });
+  });
+});
+
+describe("relaunchOn refuses a name that another terminal holds", () => {
+  it("refuses a name held by a terminal in another folder, and names the fix", async () => {
+    const elsewhere = { ...liveTerminal("t7"), cwd: "/repo/other" };
+    const relaunch = relaunchOn({
+      run: () =>
+        Promise.resolve({
+          error: {
+            kind: "name-taken",
+            message: "a live terminal holds issue-1",
+          },
+        }),
+      get: noGet,
+      list: () => Promise.resolve([elsewhere]),
+    });
+
+    expect(await relaunch(pane, undefined)).toEqual({
+      ok: false,
+      cause: expect.stringContaining("hc ls --all"),
+    });
+  });
+
+  it("refuses a name held by a terminal whose session label is another name", async () => {
+    const other = {
+      ...liveTerminal("t7"),
+      labels: { "kore-session": "issue-2" },
+    };
+    const relaunch = relaunchOn({
+      run: () =>
+        Promise.resolve({
+          error: {
+            kind: "name-taken",
+            message: "a live terminal holds issue-1",
+          },
+        }),
+      get: noGet,
+      list: () => Promise.resolve([other]),
+    });
+
+    expect(await relaunch(pane, undefined)).toEqual({
+      ok: false,
+      cause: expect.stringContaining("kore-session label and folder"),
+    });
   });
 
   it("never runs a pane whose launch was refused, and names the manual step", async () => {
     const manual: PaneRef = {
       ...pane,
-      launch: { manual: "its launch holds a secret in GH_TOKEN" },
+      launch: { manual: "its launch is not the known session exec shape" },
     };
-    let runs = 0;
-    const relaunch = relaunchOn({
-      run: () => {
-        runs += 1;
-        return Promise.resolve({ id: "t9" });
-      },
-    });
+    const spy = runSpy({ id: "t9" });
+    const relaunch = relaunchOn({ run: spy.run, get: noGet, list: noList });
 
-    expect(await relaunch(manual)).toEqual({
+    expect(await relaunch(manual, undefined)).toEqual({
       ok: false,
-      cause: "its launch holds a secret in GH_TOKEN",
+      cause: "its launch is not the known session exec shape",
     });
-    expect(runs).toBe(0);
+    expect(spy.calls).toEqual([]);
     expect(manualStep(manual)).toContain("harness session spawn");
     expect(manualStep(manual)).toContain(".kore/brief/issue-1.md");
     expect(manualStep(manual)).toContain(".kore/state/agent-panes/stop.json");

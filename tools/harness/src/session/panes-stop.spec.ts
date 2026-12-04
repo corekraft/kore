@@ -52,6 +52,7 @@ describe("stopPanes stops the live agent panes, once consent is given", () => {
         expect.objectContaining({ terminal: "t1", name: "issue-1" }),
         expect.objectContaining({ terminal: "t2", name: "issue-2" }),
       ],
+      kept: [],
     });
     expect(log).toEqual([
       "write:1",
@@ -134,6 +135,7 @@ describe("stopPanes finishes a stop that an earlier run began", () => {
 
     expect(outcome).toEqual({
       stopped: [expect.objectContaining({ terminal: "t9", name: "issue-9" })],
+      kept: [],
     });
     expect(terminals.killed).toEqual(["t9"]);
     expect(memory.writes.at(-1)?.panes.map((pane) => pane.name)).toEqual([
@@ -189,6 +191,7 @@ describe("stopPanes tolerates a pane that is already gone", () => {
 
     expect(outcome).toEqual({
       stopped: [expect.objectContaining({ name: "issue-1" })],
+      kept: [],
     });
     expect(terminals.removed).toEqual(["t1"]);
   });
@@ -217,7 +220,7 @@ describe("stopPanes ignores what is not a live agent pane", () => {
       consent: true,
     });
 
-    expect(outcome).toEqual({ stopped: [] });
+    expect(outcome).toEqual({ stopped: [], kept: [] });
     expect(terminals.killed).toEqual([]);
   });
 });
@@ -249,7 +252,7 @@ describe("stopPanes refuses without consent, and stops nothing", () => {
       consent: false,
     });
 
-    expect(outcome).toEqual({ stopped: [] });
+    expect(outcome).toEqual({ stopped: [], kept: [] });
   });
 });
 

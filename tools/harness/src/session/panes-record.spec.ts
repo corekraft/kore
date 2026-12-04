@@ -55,6 +55,22 @@ describe("parseStopRecord reads each pane's launch", () => {
     });
   });
 
+  it("reads the parent a pane records, so restart can hand it back", () => {
+    const parsed = parseStopRecord(
+      recordText([
+        {
+          ...LISTED,
+          parent: "p1",
+          launch: { argv: ["claude", "--agent", "x"] },
+        },
+      ]),
+    );
+
+    expect(parsed).toMatchObject({
+      record: { panes: [{ ...LISTED, parent: "p1" }] },
+    });
+  });
+
   it("reads a pane recorded for a manual step, with its reason", () => {
     const parsed = parseStopRecord(
       recordText([

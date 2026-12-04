@@ -10,6 +10,7 @@ export interface PaneRef {
   name: string;
   cwd: string;
   labels: Record<string, string>;
+  parent?: string;
   launch: Launch;
 }
 
@@ -81,19 +82,27 @@ function paneOf(value: unknown): PaneRef | undefined {
   if (!isObject(value)) {
     return undefined;
   }
-  const { terminal, name, cwd } = value;
+  const { terminal, name, cwd, parent } = value;
   const labels = labelsOf(value.labels);
   const launch = launchOf(value.launch);
   if (
     typeof terminal !== "string" ||
     typeof name !== "string" ||
     typeof cwd !== "string" ||
+    (parent !== undefined && typeof parent !== "string") ||
     labels === undefined ||
     launch === undefined
   ) {
     return undefined;
   }
-  return { terminal, name, cwd, labels, launch };
+  return {
+    terminal,
+    name,
+    cwd,
+    labels,
+    ...(parent === undefined ? {} : { parent }),
+    launch,
+  };
 }
 
 export type ParsedStop = { record: StopRecord } | { error: string };

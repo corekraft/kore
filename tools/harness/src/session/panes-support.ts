@@ -1,7 +1,10 @@
 import type { Terminal, Terminals } from "../terminal/index.js";
 import type { PaneStore, ReadStop, StopRecord } from "./panes-record.js";
 
-export type TerminalPorts = Pick<Terminals, "list" | "kill" | "remove">;
+export type TerminalPorts = Pick<
+  Terminals,
+  "self" | "list" | "kill" | "remove"
+>;
 
 export const STOPPED_AT = "2026-12-03T02:00:00.000Z";
 
@@ -33,13 +36,28 @@ export function agentPane(
 
 export function fakeTerminals(
   rows: Terminal[],
-  failing: { kill?: string; killMissing?: string; remove?: string } = {},
+  failing: {
+    kill?: string;
+    killMissing?: string;
+    remove?: string;
+    list?: boolean;
+  } = {},
   log: string[] = [],
+  self?: string,
 ) {
   const killed: string[] = [];
   const removed: string[] = [];
   const ports: TerminalPorts = {
-    list: () => Promise.resolve(rows),
+    self: () => self,
+    list: () =>
+      failing.list === true
+        ? Promise.resolve({
+            error: {
+              kind: "unavailable",
+              message: "hc is not running",
+            },
+          })
+        : Promise.resolve(rows),
     kill: (id) => {
       log.push(`kill:${id}`);
       if (id === failing.kill) {

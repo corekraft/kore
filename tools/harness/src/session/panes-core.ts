@@ -12,7 +12,10 @@ import {
   type StopRecord,
 } from "./panes-record.js";
 
-export type TerminalPorts = Pick<Terminals, "list" | "kill" | "remove">;
+export type TerminalPorts = Pick<
+  Terminals,
+  "self" | "list" | "kill" | "remove"
+>;
 
 export interface PaneFailure {
   pane: PaneRef;
@@ -27,11 +30,13 @@ export interface StopPorts {
 }
 
 export type StopOutcome =
-  { refused: string } | { stopped: PaneRef[]; failed?: PaneFailure };
+  | { refused: string }
+  | { stopped: PaneRef[]; kept: PaneRef[]; failed?: PaneFailure };
 
 export interface RestartPorts {
   store: PaneStore;
-  relaunch: (pane: PaneRef) => Promise<Relaunched>;
+  relaunch: (pane: PaneRef, parent: string | undefined) => Promise<Relaunched>;
+  rebind: (name: string, terminal: string) => Promise<void>;
 }
 
 export type RestartOutcome =
@@ -39,6 +44,7 @@ export type RestartOutcome =
   | {
       started: PaneRef[];
       manual: PaneRef[];
+      unparented: PaneFailure[];
       failed?: PaneFailure;
       remaining: PaneRef[];
     };
@@ -59,6 +65,7 @@ function paneOf(terminal: Terminal): PaneRef | undefined {
     name,
     cwd: terminal.cwd,
     labels: labelsOf(terminal.labels),
+    ...(terminal.parent === undefined ? {} : { parent: terminal.parent }),
     launch: launchOf(terminal.argv),
   };
 }
@@ -88,23 +95,28 @@ export async function stopPanes(ports: StopPorts): Promise<StopOutcome> {
   const carried = read.state === "read" ? read.record.panes : [];
   const listed = await ports.terminals.list();
   if ("error" in listed) {
-    return { refused: `cannot list the agent panes: ${causeOf(listed)}` };
+    return {
+      refused: `cannot list the agent panes: ${causeOf(listed)}. Check that hc runs and lists its terminals (hc ls --all), then rerun harness panes stop.`,
+    };
   }
-  const panes = listed.flatMap((terminal) => {
+  const self = ports.terminals.self();
+  const live = listed.flatMap((terminal) => {
     const pane = paneOf(terminal);
     return pane === undefined ? [] : [pane];
   });
+  const kept = live.filter((pane) => pane.terminal === self);
+  const panes = live.filter((pane) => pane.terminal !== self);
   if (panes.length > 0 && !ports.consent) {
     return { refused: consentMessage(panes) };
   }
-  return stopEach(ports, carried, panes);
+  return { ...(await stopEach(ports, carried, panes)), kept };
 }
 
 async function stopEach(
   ports: StopPorts,
   carried: PaneRef[],
   panes: PaneRef[],
-): Promise<StopOutcome> {
+): Promise<{ stopped: PaneRef[]; failed?: PaneFailure }> {
   const stopped: PaneRef[] = [];
   let record = carried;
   for (const pane of panes) {
@@ -119,10 +131,61 @@ async function stopEach(
     stopped.push(pane);
     const removed = await ports.terminals.remove(pane.terminal);
     if ("error" in removed && !isNotFound(removed)) {
-      return { stopped, failed: { pane, cause: causeOf(removed) } };
+      return {
+        stopped,
+        failed: {
+          pane,
+          cause: `${causeOf(removed)}; the pane is killed and recorded, so remove its terminal with hc rm ${pane.terminal}, then rerun harness panes restart`,
+        },
+      };
     }
   }
   return { stopped };
+}
+
+interface Progress {
+  started: PaneRef[];
+  manual: PaneRef[];
+  unparented: PaneFailure[];
+  failed?: PaneFailure;
+}
+
+function parentOf(
+  pane: PaneRef,
+  moved: Map<string, string>,
+): string | undefined {
+  return pane.parent === undefined
+    ? undefined
+    : (moved.get(pane.parent) ?? pane.parent);
+}
+
+async function startEach(
+  ports: RestartPorts,
+  record: StopRecord,
+): Promise<Progress> {
+  const progress: Progress = { started: [], manual: [], unparented: [] };
+  const moved = new Map<string, string>();
+  for (const pane of record.panes) {
+    if (!("argv" in pane.launch)) {
+      progress.manual.push(pane);
+      continue;
+    }
+    const outcome = await ports.relaunch(pane, parentOf(pane, moved));
+    if (!outcome.ok) {
+      return { ...progress, failed: { pane, cause: outcome.cause } };
+    }
+    moved.set(pane.terminal, outcome.terminal);
+    await ports.rebind(pane.name, outcome.terminal);
+    progress.started.push(pane);
+    if (outcome.unparented !== undefined) {
+      progress.unparented.push({ pane, cause: outcome.unparented });
+    }
+    const notStarted = record.panes.filter(
+      (item) => !progress.started.includes(item),
+    );
+    await settle(ports.store, record, notStarted);
+  }
+  return progress;
 }
 
 export async function restartPanes(
@@ -133,37 +196,17 @@ export async function restartPanes(
     return { refused: read.error };
   }
   if (read.state === "absent") {
-    return { started: [], manual: [], remaining: [] };
+    return { started: [], manual: [], unparented: [], remaining: [] };
   }
   const { record } = read;
-  const started: PaneRef[] = [];
-  const manual: PaneRef[] = [];
-  let failed: PaneFailure | undefined;
-  const notStarted = () =>
-    record.panes.filter((pane) => !started.includes(pane));
-  for (const pane of record.panes) {
-    if (!("argv" in pane.launch)) {
-      manual.push(pane);
-      continue;
-    }
-    const outcome = await ports.relaunch(pane);
-    if (!outcome.ok) {
-      failed = { pane, cause: outcome.cause };
-      break;
-    }
-    started.push(pane);
-    await settle(ports.store, record, notStarted());
-  }
-  const remaining = notStarted();
-  if (started.length === 0) {
+  const progress = await startEach(ports, record);
+  const remaining = record.panes.filter(
+    (pane) => !progress.started.includes(pane),
+  );
+  if (progress.started.length === 0) {
     await settle(ports.store, record, remaining);
   }
-  return {
-    started,
-    manual,
-    remaining,
-    ...(failed === undefined ? {} : { failed }),
-  };
+  return { ...progress, remaining };
 }
 
 async function settle(

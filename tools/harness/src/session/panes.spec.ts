@@ -58,7 +58,9 @@ const stopPorts: StopPorts = {
 
 const restartPorts: RestartPorts = {
   store: memoryStore().store,
-  relaunch: () => Promise.resolve({ ok: true }),
+  relaunch: (pane) =>
+    Promise.resolve({ ok: true, terminal: `${pane.name}-new` }),
+  rebind: () => Promise.resolve(),
 };
 
 beforeEach(() => {
@@ -77,6 +79,7 @@ describe("runStop prints each pane it stopped", () => {
   it("names each stopped pane and exits 0", async () => {
     vi.mocked(stopPanes).mockResolvedValueOnce({
       stopped: [relaunchable("issue-1"), relaunchable("issue-2")],
+      kept: [],
     });
     const printed = collect();
 
@@ -90,7 +93,7 @@ describe("runStop prints each pane it stopped", () => {
   });
 
   it("says no pane was stopped when none is live, and exits 0", async () => {
-    vi.mocked(stopPanes).mockResolvedValueOnce({ stopped: [] });
+    vi.mocked(stopPanes).mockResolvedValueOnce({ stopped: [], kept: [] });
     const printed = collect();
 
     const code = await runStop(printed.output, false, stopPorts);
@@ -98,10 +101,28 @@ describe("runStop prints each pane it stopped", () => {
     expect(code).toBe(0);
     expect(printed.out()).toBe("no agent pane was live, so none was stopped\n");
   });
+});
+
+describe("runStop names the pane it keeps and the pane it cannot stop", () => {
+  it("names the pane it keeps because it runs from that terminal, and exits 0", async () => {
+    vi.mocked(stopPanes).mockResolvedValueOnce({
+      stopped: [],
+      kept: [relaunchable("issue-1")],
+    });
+    const printed = collect();
+
+    const code = await runStop(printed.output, false, stopPorts);
+
+    expect(code).toBe(0);
+    expect(printed.out()).toBe(
+      "kept issue-1 (issue-1-id): it is the terminal this command runs from, so it is not stopped\n",
+    );
+  });
 
   it("names the pane that cannot be stopped on stderr and exits 1", async () => {
     vi.mocked(stopPanes).mockResolvedValueOnce({
       stopped: [relaunchable("issue-1")],
+      kept: [],
       failed: {
         pane: relaunchable("issue-2"),
         cause: "hc refused to kill issue-2-id",
@@ -134,6 +155,7 @@ describe("runStop prints each pane it stopped", () => {
   it("names a pane stopped without a relaunchable launch, with the manual step, and exits 0", async () => {
     vi.mocked(stopPanes).mockResolvedValueOnce({
       stopped: [manualPane("issue-1")],
+      kept: [],
     });
     vi.mocked(manualReason).mockReturnValueOnce(holdsSecret);
     const printed = collect();
@@ -149,9 +171,10 @@ describe("runStop prints each pane it stopped", () => {
 });
 
 describe("runStop reports the stop as JSON", () => {
-  it("prints one JSON object with the stopped panes under --json", async () => {
+  it("prints one JSON object with the stopped and kept panes under --json", async () => {
     vi.mocked(stopPanes).mockResolvedValueOnce({
       stopped: [relaunchable("issue-1")],
+      kept: [relaunchable("issue-2")],
     });
     const printed = collect();
 
@@ -159,6 +182,7 @@ describe("runStop reports the stop as JSON", () => {
 
     expect(JSON.parse(printed.out())).toEqual({
       stopped: [{ terminal: "issue-1-id", name: "issue-1" }],
+      kept: [{ terminal: "issue-2-id", name: "issue-2" }],
       notRelaunchable: [],
     });
   });
@@ -169,6 +193,7 @@ describe("runRestart prints each pane it started", () => {
     vi.mocked(restartPanes).mockResolvedValueOnce({
       started: [relaunchable("issue-1"), relaunchable("issue-2")],
       manual: [],
+      unparented: [],
       remaining: [],
     });
     const printed = collect();
@@ -179,10 +204,33 @@ describe("runRestart prints each pane it started", () => {
     expect(printed.out()).toBe("started issue-1\nstarted issue-2\n");
   });
 
+  it("names a pane that started without its parent, and still exits 0", async () => {
+    vi.mocked(restartPanes).mockResolvedValueOnce({
+      started: [relaunchable("issue-1")],
+      manual: [],
+      unparented: [
+        {
+          pane: relaunchable("issue-1"),
+          cause: "its parent t9 is not live",
+        },
+      ],
+      remaining: [],
+    });
+    const printed = collect();
+
+    const code = await runRestart(printed.output, false, restartPorts);
+
+    expect(code).toBe(0);
+    expect(printed.out()).toBe(
+      "started issue-1, without its parent: its parent t9 is not live\n",
+    );
+  });
+
   it("says nothing was recorded when there is no stop record, and exits 0", async () => {
     vi.mocked(restartPanes).mockResolvedValueOnce({
       started: [],
       manual: [],
+      unparented: [],
       remaining: [],
     });
     const printed = collect();
@@ -199,6 +247,7 @@ describe("runRestart prints each pane it started", () => {
     vi.mocked(restartPanes).mockResolvedValueOnce({
       started: [],
       manual: [manualPane("issue-1")],
+      unparented: [],
       remaining: [manualPane("issue-1")],
     });
     vi.mocked(manualReason).mockReturnValueOnce(holdsSecret);
@@ -217,6 +266,7 @@ describe("runRestart names the pane that failed, and what stays in the record", 
     vi.mocked(restartPanes).mockResolvedValueOnce({
       started: [],
       manual: [],
+      unparented: [],
       failed: { pane: relaunchable("issue-1"), cause: "no launch" },
       remaining: [relaunchable("issue-1"), relaunchable("issue-2")],
     });
@@ -230,10 +280,11 @@ describe("runRestart names the pane that failed, and what stays in the record", 
     );
   });
 
-  it("prints the started, remaining and failed panes as one JSON object under --json", async () => {
+  it("prints the started, unparented, remaining and failed panes as one JSON object under --json", async () => {
     vi.mocked(restartPanes).mockResolvedValueOnce({
       started: [relaunchable("issue-1")],
       manual: [],
+      unparented: [{ pane: relaunchable("issue-1"), cause: "no parent" }],
       failed: { pane: relaunchable("issue-2"), cause: "no launch" },
       remaining: [relaunchable("issue-2")],
     });
@@ -244,6 +295,7 @@ describe("runRestart names the pane that failed, and what stays in the record", 
     expect(JSON.parse(printed.out())).toEqual({
       started: ["issue-1"],
       notRelaunchable: [],
+      unparented: [{ name: "issue-1", cause: "no parent" }],
       remaining: ["issue-2"],
       failed: { name: "issue-2", cause: "no launch" },
     });

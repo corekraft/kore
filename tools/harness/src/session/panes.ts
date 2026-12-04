@@ -16,6 +16,7 @@ import {
 } from "./panes-record.js";
 import { restartHelp, stopHelp } from "./panes-help.js";
 import { FAILED } from "./output.js";
+import { SessionRegistry } from "./registry.js";
 
 export interface PaneOutput {
   stdout(text: string): void;
@@ -55,11 +56,12 @@ export async function runStop(
   if ("refused" in outcome) {
     return refusal(output, json, outcome.refused);
   }
-  const { stopped, failed } = outcome;
+  const { stopped, kept, failed } = outcome;
   const manual = held(stopped);
   if (json) {
     const body = {
       stopped: stopped.map(named),
+      kept: kept.map(named),
       notRelaunchable: manual.map(({ pane, cause }) => ({
         ...named(pane),
         cause,
@@ -71,12 +73,17 @@ export async function runStop(
     for (const pane of stopped) {
       output.stdout(`stopped ${pane.name} (${pane.terminal})\n`);
     }
+    for (const pane of kept) {
+      output.stdout(
+        `kept ${pane.name} (${pane.terminal}): it is the terminal this command runs from, so it is not stopped\n`,
+      );
+    }
     for (const { pane, cause } of manual) {
       output.stdout(
         `not relaunchable: ${pane.name} (${pane.terminal}): ${cause}. ${manualStep(pane)}\n`,
       );
     }
-    if (stopped.length === 0 && failed === undefined) {
+    if (stopped.length === 0 && kept.length === 0 && failed === undefined) {
       output.stdout("no agent pane was live, so none was stopped\n");
     }
   }
@@ -95,16 +102,21 @@ function printRestart(
   outcome: {
     started: PaneRef[];
     manual: PaneRef[];
+    unparented: PaneFailure[];
     remaining: PaneRef[];
     failed?: PaneFailure;
   },
 ): void {
-  const { started, remaining, failed } = outcome;
+  const { started, remaining, failed, unparented } = outcome;
   const manual = held(outcome.manual);
   if (json) {
     const body = {
       started: started.map((pane) => pane.name),
       notRelaunchable: manual.map(({ pane, cause }) => ({
+        name: pane.name,
+        cause,
+      })),
+      unparented: unparented.map(({ pane, cause }) => ({
         name: pane.name,
         cause,
       })),
@@ -117,7 +129,12 @@ function printRestart(
     return;
   }
   for (const pane of started) {
-    output.stdout(`started ${pane.name}\n`);
+    const note = unparented.find((item) => item.pane.name === pane.name);
+    output.stdout(
+      note === undefined
+        ? `started ${pane.name}\n`
+        : `started ${pane.name}, without its parent: ${note.cause}\n`,
+    );
   }
   for (const { pane, cause } of manual) {
     output.stderr(
@@ -183,9 +200,11 @@ const restart: Command = {
     if (typeof store === "string") {
       return refusal(context.deps, context.json, store);
     }
+    const registry = await SessionRegistry.open(context.deps);
     return runRestart(context.deps, context.json, {
       store,
       relaunch: relaunchOn(terminalsFor(context.deps)),
+      rebind: (name, terminal) => registry.rebind(name, terminal),
     });
   },
 };
