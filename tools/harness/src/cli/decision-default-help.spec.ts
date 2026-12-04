@@ -47,4 +47,13 @@ describe("the decision default help record", () => {
     expect(decisionDefaultHelp.when).not.toMatch(/tick/);
     expect(decisionDefaultHelp.purpose).not.toMatch(/the tick/);
   });
+
+  it("says loop-owner-stop is read from the main checkout, and that a missing one exits 1 even with the flag off", () => {
+    expect(decisionDefaultHelp.purpose).toContain(
+      "With loop-owner-stop on in the main checkout's local overlay",
+    );
+    expect(decisionDefaultHelp.exits[1]?.meaning).toContain(
+      "the main checkout cannot be found from the harness bundle's location (with loop-owner-stop on or off)",
+    );
+  });
 });
