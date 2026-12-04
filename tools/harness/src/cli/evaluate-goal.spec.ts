@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { goalNumbers } from "../goal/index.js";
 import { IdeaError } from "../idea/index.js";
-import { JudgeError, loopSelfChangeOn } from "../judge/index.js";
+import { JudgeError, localFlagOn } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { goalReader } from "./evaluate-goal.js";
@@ -11,7 +11,7 @@ import { repoOf } from "./judge-shared.js";
 vi.mock("../goal/index.js");
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
-  loopSelfChangeOn: vi.fn(),
+  localFlagOn: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
@@ -33,7 +33,7 @@ const numbers = (productOutcomes: number) => ({
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
-  vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
+  vi.mocked(localFlagOn).mockResolvedValue(true);
   vi.mocked(repoOf).mockResolvedValue("o/r");
   vi.mocked(readScorecardSource).mockImplementation((_c, _r, now) =>
     Promise.resolve({ facts: { at: now.toISOString() } } as never),
@@ -48,15 +48,19 @@ describe("the evaluate command's goal reader", () => {
     goalReader(context);
 
     expect(bundleMainRoot).not.toHaveBeenCalled();
-    expect(loopSelfChangeOn).not.toHaveBeenCalled();
+    expect(localFlagOn).not.toHaveBeenCalled();
   });
 
   it("answers nothing while loop-self-change is off, and reads no GitHub", async () => {
-    vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+    vi.mocked(localFlagOn).mockResolvedValue(false);
 
     expect(await goalReader(context)(CHANGED, 14)).toBeUndefined();
 
-    expect(loopSelfChangeOn).toHaveBeenCalledWith(context.deps.fs, "/main");
+    expect(localFlagOn).toHaveBeenCalledWith(
+      context.deps.fs,
+      "/main",
+      "loop-self-change",
+    );
     expect(readScorecardSource).not.toHaveBeenCalled();
     expect(repoOf).not.toHaveBeenCalled();
   });
@@ -66,13 +70,11 @@ describe("the evaluate command's goal reader", () => {
 
     expect(await goalReader(context)(CHANGED, 14)).toBeUndefined();
 
-    expect(loopSelfChangeOn).not.toHaveBeenCalled();
+    expect(localFlagOn).not.toHaveBeenCalled();
   });
 
   it("reports an unreadable flag as the evaluation's own refusal", async () => {
-    vi.mocked(loopSelfChangeOn).mockRejectedValue(
-      new JudgeError("bad overlay"),
-    );
+    vi.mocked(localFlagOn).mockRejectedValue(new JudgeError("bad overlay"));
 
     await expect(goalReader(context)(CHANGED, 7)).rejects.toThrow(IdeaError);
   });

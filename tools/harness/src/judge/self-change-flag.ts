@@ -6,26 +6,38 @@ export const LOOP_SELF_CHANGE_FLAG = "loop-self-change";
 
 const ENVIRONMENT = "local";
 
-async function read(fs: FileSystem, root: string): Promise<boolean> {
+async function read(
+  fs: FileSystem,
+  root: string,
+  flag: string,
+): Promise<boolean> {
   if (!(await environments(fs, root)).includes(ENVIRONMENT)) {
     return false;
   }
   const overlay = await readOverlay(fs, root, ENVIRONMENT);
-  return overlay.features[LOOP_SELF_CHANGE_FLAG] === true;
+  return overlay.features[flag] === true;
 }
 
-export async function loopSelfChangeOn(
+export async function localFlagOn(
   fs: FileSystem,
   root: string,
+  flag: string,
 ): Promise<boolean> {
   try {
-    return await read(fs, root);
+    return await read(fs, root, flag);
   } catch (error) {
     if (!(error instanceof FlagError)) {
       throw error;
     }
     throw new JudgeError(
-      `The ${LOOP_SELF_CHANGE_FLAG} flag cannot be read from the local overlay: ${error.message}`,
+      `The ${flag} flag cannot be read from the local overlay: ${error.message}`,
     );
   }
+}
+
+export function loopSelfChangeOn(
+  fs: FileSystem,
+  root: string,
+): Promise<boolean> {
+  return localFlagOn(fs, root, LOOP_SELF_CHANGE_FLAG);
 }

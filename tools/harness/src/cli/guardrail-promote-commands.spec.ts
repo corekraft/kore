@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GuardrailError, GuardrailPromote } from "../guardrail/index.js";
-import { loopSelfChangeOn } from "../judge/index.js";
+import { localFlagOn } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { promote } from "./guardrail-promote-commands.js";
@@ -19,8 +19,7 @@ vi.mock("../guardrail/index.js", () => ({
 vi.mock("../idea/index.js", () => ({ IdeaError: class extends Error {} }));
 vi.mock("../judge/index.js", () => ({
   JudgeError: class extends Error {},
-  LOOP_SELF_CHANGE_FLAG: "loop-self-change",
-  loopSelfChangeOn: vi.fn(),
+  localFlagOn: vi.fn(),
 }));
 vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
 vi.mock("./guardrail-promote-ports.js", () => ({
@@ -48,7 +47,7 @@ const invoke = (options: Record<string, string> = FLAGS) =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
-  vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
+  vi.mocked(localFlagOn).mockResolvedValue(true);
   vi.mocked(repoOf).mockResolvedValue("o/r");
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
   vi.mocked(promotePorts).mockResolvedValue({} as never);
@@ -67,7 +66,11 @@ describe("harness guardrail promote", () => {
   it("promotes from the scan report", async () => {
     expect(await invoke()).toBe(0);
 
-    expect(loopSelfChangeOn).toHaveBeenCalledWith(expect.anything(), "/main");
+    expect(localFlagOn).toHaveBeenCalledWith(
+      expect.anything(),
+      "/main",
+      "loop-self-change",
+    );
     expect(doPromote).toHaveBeenCalledWith({
       rule: "bare-glob",
       scan: {},
@@ -79,7 +82,7 @@ describe("harness guardrail promote", () => {
   });
 
   it("changes nothing while loop-self-change is off", async () => {
-    vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+    vi.mocked(localFlagOn).mockResolvedValue(false);
 
     expect(await invoke()).toBe(1);
 

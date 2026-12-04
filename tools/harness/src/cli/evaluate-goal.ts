@@ -1,7 +1,7 @@
 import type { ReadGoal } from "../evaluate/index.js";
 import { goalNumbers, type GoalWindow } from "../goal/index.js";
 import { IdeaError } from "../idea/index.js";
-import { JudgeError, loopSelfChangeOn } from "../judge/index.js";
+import { JudgeError, localFlagOn } from "../judge/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { readScorecardSource } from "./flow-scorecard-reads.js";
 import { repoOf } from "./judge-shared.js";
@@ -14,7 +14,7 @@ async function flagOn(
   main: string,
 ): Promise<boolean> {
   try {
-    return await loopSelfChangeOn(deps.fs, main);
+    return await localFlagOn(deps.fs, main, "loop-self-change");
   } catch (error) {
     if (error instanceof JudgeError) {
       throw new IdeaError(error.message);

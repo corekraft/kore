@@ -61,4 +61,8 @@ export {
   selfChangeCheck,
   type ChallengeVerdict,
 } from "./self-change.js";
-export { LOOP_SELF_CHANGE_FLAG, loopSelfChangeOn } from "./self-change-flag.js";
+export {
+  LOOP_SELF_CHANGE_FLAG,
+  localFlagOn,
+  loopSelfChangeOn,
+} from "./self-change-flag.js";
