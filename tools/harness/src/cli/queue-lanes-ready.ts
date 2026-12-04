@@ -19,6 +19,11 @@ import {
 } from "../queue/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { bdPriorities } from "./queue-bd.js";
+import {
+  factoryBudgetFor,
+  factoryBudgetLine,
+  type FactoryBudget,
+} from "./queue-factory-budget.js";
 import { QueueError } from "./queue-error.js";
 import {
   flowLimitsOutcome,
@@ -120,10 +125,12 @@ function render(
   lane: string,
   ready: readonly ReadyItem[],
   limits: LimitsView,
+  budget: FactoryBudget | undefined,
   json: boolean,
 ): string {
   if (json) {
-    return `${JSON.stringify({ lane, ready, flowLimits: jsonLimitsOf(limits) })}\n`;
+    const factoryBudget = budget && { ...budget, kept: undefined };
+    return `${JSON.stringify({ lane, ready, flowLimits: jsonLimitsOf(limits), factoryBudget })}\n`;
   }
   const items =
     ready.length === 0
@@ -132,7 +139,8 @@ function render(
           (item) =>
             `#${item.number} priority ${item.priority} unblocks ${item.unblocks} since ${item.createdAt ?? "unknown"}`,
         );
-  return `${[...items, ...limitLinesOf(limits)].join("\n")}\n`;
+  const budgetLines = budget ? [factoryBudgetLine(budget)] : [];
+  return `${[...items, ...budgetLines, ...limitLinesOf(limits)].join("\n")}\n`;
 }
 
 async function lanesReadyRun(context: CommandContext): Promise<number> {
@@ -149,8 +157,10 @@ async function lanesReadyRun(context: CommandContext): Promise<number> {
     ranking,
     products: productsOf(graph),
   });
+  const budget = await factoryBudgetFor(context, root, { issues, ready });
   const limits = limitsViewOf(await flowLimitsOutcome(context));
-  context.deps.stdout(render(lane, ready, limits, context.json));
+  const kept = budget?.kept ?? ready;
+  context.deps.stdout(render(lane, kept, limits, budget, context.json));
   return exitOf(limits);
 }
 
