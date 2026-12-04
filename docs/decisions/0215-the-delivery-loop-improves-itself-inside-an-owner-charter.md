@@ -14,7 +14,8 @@ Refines: [ADR 0191](0191-product-scope-and-architecture-reach-the-owner-as-resea
 
 ## Status
 
-Accepted on 2026-12-04. The owner asked the main session to merge PR #3267, which carries this ADR.
+Accepted on 2026-12-04 by the owner, in an untagged comment on PR #3267:
+["Approve. I accept ADR 0215."](https://github.com/corekraft/kore/pull/3267#issuecomment-7414058312)
 
 ## Context
 
@@ -114,6 +115,18 @@ The rules below are the loop's to change, by the process in rule 4.
    kept and reverted ideas and the open hard-limit questions into the
    owner-items issue. The scorecard is the owner's normal view of the loop.
    Goal-check reads the same numbers.
+
+## Sentences this ADR replaces
+
+- ADR 0080: "Turning it to enforce needs a person's approval." Rule 5 of
+  Inside the charter replaces it.
+- ADR 0120: the reserved entries for the advisor's own definition, tier,
+  router, matcher and digest. Rule 4 of Inside the charter replaces them. The
+  hard-limit patterns stay with the owner.
+- ADR 0191: "Product scope and architecture are reserved, as one-way doors."
+  Rule 1 of Inside the charter replaces it.
+
+Each older ADR has a dated note that points here.
 
 ## Consequences
 
