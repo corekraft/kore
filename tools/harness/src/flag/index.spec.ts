@@ -40,6 +40,7 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window and 
       "readManifestText",
       "readOverlay",
       "recordAppFlagWindow",
+      "liveRunFlags",
       "recordedProofs",
       "remainingReferences",
       "renderCharts",

@@ -7,6 +7,8 @@ import {
   LiveProofs,
   Tick,
   liveProofsOn,
+  LoopProofs,
+  loopProofsOn,
   leasedPass,
   tickFlagOn,
 } from "../orchestrator/index.js";
@@ -50,6 +52,10 @@ vi.mock("../orchestrator/index.js", async () => ({
   branchNoticeFlagOn: vi.fn(),
   LiveProofs: vi.fn(),
   liveProofsOn: vi.fn(),
+  LoopLanding: vi.fn(),
+  LoopProofLedger: vi.fn(),
+  LoopProofs: vi.fn(),
+  loopProofsOn: vi.fn(),
   leasedPass: vi.fn(),
   runTicks: vi.fn(),
   tickFlagOn: vi.fn(),
@@ -164,6 +170,17 @@ describe("orchestrate tick with live proofs", () => {
     expect(LiveProofs).toHaveBeenCalledTimes(1);
     expect(withLiveProofs).toHaveBeenCalledWith(
       vi.mocked(LiveProofs).mock.instances[0],
+    );
+  });
+
+  it("hands the tick a scheduled proof pass once loop-live-proofs is on", async () => {
+    vi.mocked(loopProofsOn).mockResolvedValue(true);
+    vi.mocked(leasedPass).mockResolvedValue({ status: "ran", steps: [] });
+    const { context } = setup();
+
+    expect(await tickCommand.run(context)).toBe(0);
+    expect(withLiveProofs).toHaveBeenCalledWith(
+      vi.mocked(LoopProofs).mock.instances[0],
     );
   });
 });

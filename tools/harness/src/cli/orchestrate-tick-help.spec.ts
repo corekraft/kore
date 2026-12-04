@@ -54,11 +54,11 @@ describe("the orchestrate tick help record", () => {
     );
   });
 
-  it("says the self-update fast-forwards a clean main, and that nothing is pushed or merged", () => {
+  it("says the self-update fast-forwards a clean main, and that only a loop proof landing is pushed", () => {
     expect(tickHelp.effects.kind).toBe("mutates");
     expect(tickHelp.effects.detail).toContain("git pull --ff-only");
     expect(tickHelp.effects.detail).toContain(
-      "never pushes or merges a branch",
+      "never merges a branch, and pushes only the branch of a loop-live-proofs landing",
     );
   });
 });

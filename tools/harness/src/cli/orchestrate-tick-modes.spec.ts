@@ -6,6 +6,9 @@ import { hasOutcomeFlags, runIdea } from "./orchestrate-tick-idea.js";
 import { installTickJob } from "./orchestrate-tick-install.js";
 import { runTickLoop } from "./orchestrate-tick-loop.js";
 
+vi.mock("./orchestrate-tick-loop-proofs.js", () => ({
+  loopProofsFor: vi.fn(),
+}));
 vi.mock("./orchestrate-tick-install.js", () => ({ installTickJob: vi.fn() }));
 vi.mock("./orchestrate-tick-live.js", () => ({ liveProofsFor: vi.fn() }));
 vi.mock("./orchestrate-tick-loop.js", () => ({ runTickLoop: vi.fn() }));
