@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the route of the five collector and two disk rules is decided and not yet built (#3236), and alerts from events that are not series are decided by #2544 (the event-alert-path capability) and not built.
+summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the five collector and two disk rules are built as Grafana-managed rules behind their flags (#3236) with the Prometheus copies left to Telemetry (#3295), and alerts from events that are not series are decided by #2544 (the event-alert-path capability) and not built.
 last-verified: 2026-12-04
 capabilities:
   [
@@ -46,7 +46,7 @@ capabilities:
       title: OpenTelemetry Collector health alerts,
       status: decided,
       flag: none,
-      flag-reason: "Older than flags: the platform rule file landed with ADR 0019 (2026-11-08), before ADR 0077 put changes behind flags",
+      flag-reason: "Behind collector-health-alerts, which flags.yaml does not declare yet (#3296), so no row can name it; the Prometheus copies stay until #3295",
       products: [signals-alerts, telemetry],
       items: [3236],
       decided-by: [19, 114, 177],
@@ -164,10 +164,10 @@ free-space series is the source of an activation window's disk floor.
   off in local, vps and managed-example.
 - **Products:** Signals and alerts itself; Evidence and activation, which reads
   the free-space series; Host and node, whose disk it watches.
-- **Items:** #1516: the vps live run is owed. The route is decided, not built:
-  #3236's build moves the two rules to Grafana-managed rules. Until that move,
-  they are Prometheus rules and reach no contact point. The free-space series
-  stays a Prometheus recording rule.
+- **Items:** #1516: the vps live run is owed. #3236 built the move: the two
+  rules are Grafana-managed rules behind this flag, and they reach the contact
+  point once the flag is on. The free-space series stays a Prometheus recording
+  rule.
 - **Environments:** none activated.
 
 ## collector-health-alerts
@@ -176,7 +176,8 @@ The platform rule file `infra/observability/config/files/rules/platform.yaml`
 holds `KoreCollectorDown`, `KoreCollectorQueueNearCapacity`,
 `KoreCollectorDroppedData`, `KoreCollectorRefusingData` and
 `KoreCollectorExporterFailure`, over the OpenTelemetry Collector's own metrics.
-Prometheus evaluates them today, and they reach no contact point.
+Prometheus evaluates these today. #3236 adds Grafana-managed copies behind
+`collector-health-alerts`, which reach the contact point once that flag is on.
 
 - **Decided by** [ADR 0019](../telemetry/decisions/0019-telemetry-pipeline-wiring.md)
   (accepted), which put the rules in a plain rule file and kept Alertmanager
@@ -184,14 +185,15 @@ Prometheus evaluates them today, and they reach no contact point.
   alerts come from the platform rule files; and the ADR 0177 refinement of
   2026-12-03 (#3074, option (a)), which moves the five rules to Grafana-managed
   rules.
-- **Flag:** none. The rule file landed with ADR 0019 on 2026-11-08, before
-  ADR 0077 put changes behind flags.
+- **Flag:** `collector-health-alerts`, not yet declared in
+  `infra/catalog/flags.yaml`, so it is off everywhere. The catalog entry is
+  requested from Evidence and activation (#3296).
 - **Products:** Signals and alerts itself; Telemetry, whose collector they
   watch.
-- **Items:** #3236: the build that moves the five rules to Grafana-managed
-  rules, behind a new flag. The route is decided; the move is not built, so
-  they reach no contact point until it lands.
-- **Environments:** none activated; it has no flag.
+- **Items:** #3236: built, the Grafana copies behind the flag. Open: #3295, the
+  request to Telemetry to stop Prometheus loading its copies while the flag is
+  on, and #3296, the flag's catalog entry.
+- **Environments:** none activated; the flag is off everywhere.
 
 ## external-dns-sync-alert
 
