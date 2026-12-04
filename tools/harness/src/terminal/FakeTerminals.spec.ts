@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { ok, terminalContract } from "./contract-support.js";
 import { FakeTerminals } from "./FakeTerminals.js";
-import type { TerminalEvent } from "./port.js";
+import type { TerminalEvent, Terminal, TerminalError } from "./port.js";
+import type { Model } from "./fake-view.js";
 
 vi.mock("./port.js", () => ({
   terminalError: vi.fn((kind: string, message: string, hint?: string) =>
@@ -9,6 +10,24 @@ vi.mock("./port.js", () => ({
       ? { error: { kind, message } }
       : { error: { kind, message, hint } },
   ),
+}));
+
+vi.mock("./fake-view.js", () => ({
+  viewOf: (model: Model): Terminal => {
+    const {
+      outliveParent: _outlive,
+      output: _output,
+      sent: _sent,
+      ...view
+    } = model;
+    return { ...view, labels: { ...view.labels }, argv: [...view.argv] };
+  },
+  notFound: (id: string): TerminalError => ({
+    error: { kind: "not-found", message: `no terminal ${id}` },
+  }),
+  notLive: (id: string, hint: string): TerminalError => ({
+    error: { kind: "not-live", message: `terminal ${id} has finished`, hint },
+  }),
 }));
 
 async function collect(

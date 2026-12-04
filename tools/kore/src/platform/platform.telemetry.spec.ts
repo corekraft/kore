@@ -7,13 +7,20 @@ import { orderedComponents } from "../config/index.js";
 
 type Json = Record<string, any>;
 
+let loaded: ReturnType<typeof loadRepository> | undefined;
+
+function localRepository(): ReturnType<typeof loadRepository> {
+  loaded ??= loadRepository("local");
+  return loaded;
+}
+
 async function readJson(path: string): Promise<Json> {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   return JSON.parse(await readFile(join(repository.root, path), "utf8"));
 }
 
 async function readText(path: string): Promise<string> {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   return readFile(join(repository.root, path), "utf8");
 }
 
@@ -61,7 +68,7 @@ test("Prometheus loads the platform rule files from the owning ConfigMap", async
 });
 
 test("observability config is installed before Prometheus and Grafana mount it", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const order = orderedComponents(repository.catalog).map(({ name }) => name);
   const config = repository.catalog.components.find(
     ({ name }) => name === "kore-observability-config",
@@ -115,7 +122,7 @@ test("rule unit tests exist and run through a pinned promtool", async () => {
   const mise = await readText(".mise.toml");
   assert.match(mise, /promtool = "3\.16\.0"/);
   assert.match(mise, /\[tasks\.test-promtool\]/);
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   assert.equal(repository.versions.tools.promtool, "3.16.0");
   const tests = await readText(
     "infra/observability/config/tests/platform.test.yaml",
@@ -130,7 +137,7 @@ test("signals carry cluster, environment, and part-of attributes from environmen
       ({ key }: Json) => key === "app.kubernetes.io/part-of",
     ),
   );
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const overlay = await readJson(
     "infra/environments/local/values/otel-collector.yaml",
   );
@@ -217,7 +224,7 @@ test("Kubernetes sources run as separate pipelines with minimal RBAC", async () 
 });
 
 test("the node agent is its own release ordered after the gateway Collector", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const order = orderedComponents(repository.catalog).map(({ name }) => name);
   const component = repository.catalog.components.find(
     ({ name }) => name === "otel-agent",
@@ -266,7 +273,7 @@ test("both Collector releases use the renamed component names the pinned chart e
 });
 
 test("the OpenTelemetry operator manager has bounded requests and limits", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const component = repository.catalog.components.find(
     ({ name }) => name === "opentelemetry-operator",
   );
