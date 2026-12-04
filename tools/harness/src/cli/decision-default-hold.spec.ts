@@ -42,6 +42,12 @@ beforeEach(() => {
 });
 
 describe("decision default under the owner's stop", () => {
+  it("says in its summary that a standing hold makes it decide and write nothing", () => {
+    expect(command()?.summary).toContain(
+      "with loop-owner-stop on, a standing owner hold all makes it decide and write nothing",
+    );
+  });
+
   it.each<[string, Record<string, boolean>]>([
     ["a real run", {}],
     ["a dry run", { "dry-run": true }],

@@ -157,7 +157,7 @@ async function targetOf(
 
 const decisionDefault: Command = {
   summary:
-    "take the default on silence for each due two-way shape:decision issue: acts only when decision-default-on-silence and decision-two-way-check are both on, closing each with a sender-lined comment; otherwise it audits and says why; --dry-run decides and prints, writing nothing",
+    "take the default on silence for each due two-way shape:decision issue: acts only when decision-default-on-silence and decision-two-way-check are both on, closing each with a sender-lined comment; otherwise it audits and says why; --dry-run decides and prints, writing nothing; with loop-owner-stop on, a standing owner hold all makes it decide and write nothing",
   options: { "dry-run": "boolean" },
   help: decisionDefaultHelp,
   async run(context) {
