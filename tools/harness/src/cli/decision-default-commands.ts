@@ -1,4 +1,5 @@
 import {
+  decisionBriefDedupeOn,
   decisionDefaultOn,
   decisionTwoWayCheckOn,
   defaultDecisions,
@@ -30,6 +31,7 @@ const AUDIT_REASON: Record<AuditFlag, string> = {
 interface Flags {
   readonly defaultOn: boolean;
   readonly twoWayOn: boolean;
+  readonly dedupeOn: boolean;
 }
 
 function modeOf({
@@ -106,6 +108,7 @@ async function flagsOf(
     return {
       defaultOn: await decisionDefaultOn(fs, root),
       twoWayOn: await decisionTwoWayCheckOn(fs, root),
+      dedupeOn: await decisionBriefDedupeOn(fs, root),
     };
   } catch (error) {
     if (error instanceof FlagError) {
@@ -146,6 +149,7 @@ const decisionDefault: Command = {
       repo.value,
       owner,
       deps.clock.now().toISOString(),
+      ...(flags.dedupeOn ? [opened.ledger] : []),
     );
     if ("error" in read) {
       return fail(context, read.error, FAILED);

@@ -9,10 +9,13 @@ import {
 import { ghJson } from "../ledger/index.js";
 import type { IssueInput } from "../plan/index.js";
 import { contextWith } from "./command-support.js";
+import { carriedOfPort } from "./decision-carry.js";
 import { decideOne } from "./decision-answer-decide.js";
 
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
+vi.mock("./decision-carry.js", () => ({ carriedOfPort: vi.fn() }));
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 
 const REPO = "corekraft/kore";
 const COMMENTS = [
@@ -197,5 +200,41 @@ describe("decideOne hands decideAnswer what the decision and its comments give",
     expect(decideAnswer).toHaveBeenCalledWith(
       expect.objectContaining({ brief: undefined }),
     );
+  });
+});
+
+describe("decideOne with the ledger's supersession chains", () => {
+  const LEDGER = { list: vi.fn() };
+  const carriedOf = vi.fn();
+  const decide = () =>
+    decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: true,
+      readingOn: false,
+      chains: LEDGER,
+    });
+
+  beforeEach(() => {
+    carriedOf.mockReset();
+    vi.mocked(carriedOfPort).mockReturnValue(carriedOf);
+  });
+
+  it("routes on the round carried to the decision", async () => {
+    const carried = { from: 9, verdicts: ["v"] };
+    carriedOf.mockResolvedValue({ value: carried });
+
+    await decide();
+
+    expect(carriedOf).toHaveBeenCalledWith(12);
+    expect(twoWayOf).toHaveBeenCalledWith(
+      expect.objectContaining({ issue: 12, carried }),
+      true,
+    );
+  });
+
+  it("answers nothing when the chain cannot be read", async () => {
+    carriedOf.mockResolvedValue({ error: "gh failed" });
+
+    await expect(decide()).resolves.toEqual({ error: "gh failed" });
+    expect(decideAnswer).not.toHaveBeenCalled();
   });
 });

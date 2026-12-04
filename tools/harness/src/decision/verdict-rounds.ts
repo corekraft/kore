@@ -13,6 +13,9 @@ interface Given {
   readonly round: string;
   readonly verdict: Verdict;
   readonly url: string;
+  readonly brief: number;
+  readonly session: string;
+  readonly body: string;
 }
 
 async function chainOf(ports: RoundPorts, issue: number): Promise<number[]> {
@@ -30,11 +33,35 @@ async function chainOf(ports: RoundPorts, issue: number): Promise<number[]> {
 async function verdictsOn(ports: RoundPorts, issue: number): Promise<Given[]> {
   const comments = await ports.comments(issue);
   return comments.flatMap(({ body, url }) => {
-    const verdict = parseVerdict(body)?.verdict;
-    return verdict === undefined || verdict.brief !== issue
-      ? []
-      : [{ round: `${issue}:${verdict.digest}`, verdict, url }];
+    const read = parseVerdict(body);
+    if (read === undefined || read.verdict.brief !== issue) {
+      return [];
+    }
+    const { verdict, writer } = read;
+    const round = `${issue}:${verdict.digest}`;
+    return [
+      { round, verdict, url, brief: issue, session: writer.session, body },
+    ];
   });
+}
+
+async function givenAlong(ports: RoundPorts, issue: number): Promise<Given[]> {
+  const given: Given[] = [];
+  for (const brief of await chainOf(ports, issue)) {
+    given.push(...(await verdictsOn(ports, brief)));
+  }
+  return given;
+}
+
+export async function latestRound(
+  ports: RoundPorts,
+  issue: number,
+): Promise<{ brief: number; session: string; body: string }[]> {
+  const given = await givenAlong(ports, issue);
+  const last = given.at(-1)?.round;
+  return given
+    .filter((entry) => entry.round === last)
+    .map(({ brief, session, body }) => ({ brief, session, body }));
 }
 
 export async function refuseThirdRound(
@@ -42,10 +69,7 @@ export async function refuseThirdRound(
   issue: number,
   digest: string,
 ): Promise<void> {
-  const given: Given[] = [];
-  for (const brief of await chainOf(ports, issue)) {
-    given.push(...(await verdictsOn(ports, brief)));
-  }
+  const given = await givenAlong(ports, issue);
   const rounds = new Set(given.map((entry) => entry.round));
   const latest = given.at(-1);
   if (
@@ -62,6 +86,6 @@ export async function refuseThirdRound(
   );
   const stands = oneWay ?? latest;
   throw new DecisionError(
-    `Brief #${issue} has had ${rounds.size} challenger rounds, counting the briefs it supersedes, and ${MAX_CHALLENGER_ROUNDS} is the most, so nothing is posted. The latest round said ${oneWay === undefined ? "two-way" : "one-way"}, at ${stands.url}, and that verdict stands: do not argue the door type again. A brief text with no verdict of its own routes one-way, to the owner.`,
+    `Brief #${issue} has had ${rounds.size} challenger rounds, counting the briefs it supersedes, and ${MAX_CHALLENGER_ROUNDS} is the most, so nothing is posted. The latest round said ${oneWay === undefined ? "two-way" : "one-way"}, at ${stands.url}, and that verdict stands: do not argue the door type again. A superseding brief with no verdict of its own routes by that round; an edited brief whose verdicts no longer cover its text routes one-way, to the owner.`,
   );
 }

@@ -331,3 +331,21 @@ describe("a due and silent decision that passes the re-check", () => {
     );
   });
 });
+
+describe("a round carried from a superseded brief", () => {
+  it("is what the due decision is rechecked on, naming the brief it was given on", () => {
+    const carried = { from: 9, verdicts: ["carried verdict"] };
+
+    const outcome = decideDefault(input({ carried }));
+
+    expect(outcome.outcome).toBe("default");
+    expect(decisionRoute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        verdicts: ["carried verdict"],
+        carriedFrom: 9,
+        issue: ISSUE,
+      }),
+      true,
+    );
+  });
+});

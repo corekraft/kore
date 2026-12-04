@@ -91,6 +91,7 @@ const PUBLIC_NAMES = [
   "askOwner",
   "bodyAt",
   "briefDigest",
+  "carriedRound",
   "checkRoute",
   "classify",
   "decideAnswer",

@@ -1,5 +1,6 @@
 import {
   BRIEF_LABEL,
+  type CarriedOf,
   type DecisionBrief,
   matchedBy,
   PAUSED_DECISION_LABEL,
@@ -9,13 +10,14 @@ import {
   RESERVED_CATEGORIES,
   type DueDecision,
 } from "../decision/index.js";
-import { ghJson } from "../ledger/index.js";
+import { ghJson, type Ledger } from "../ledger/index.js";
 import {
   GraphReadError,
   readGraphIssues,
   type IssueInput,
 } from "../plan/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { carriedOfPort } from "./decision-carry.js";
 
 type Result<T> = { readonly value: T } | { readonly error: string };
 
@@ -73,7 +75,9 @@ export async function readDueDecisions(
   repo: string,
   owner: string,
   now: string,
+  chains?: Pick<Ledger, "list">,
 ): Promise<Result<DueRead>> {
+  const carriedOf = chains && carriedOfPort(context, repo, chains);
   const graph = await openGraph(context, repo);
   if ("error" in graph) {
     return graph;
@@ -101,7 +105,7 @@ export async function readDueDecisions(
     if ("error" in view) {
       return view;
     }
-    due.push(
+    const read = await carryInto(
       dueOf({
         decision,
         parsed,
@@ -110,9 +114,29 @@ export async function readDueDecisions(
         now,
         graph: graph.value,
       }),
+      carriedOf,
     );
+    if ("error" in read) {
+      return read;
+    }
+    due.push(read.value);
   }
   return { value: { due, skipped } };
+}
+
+async function carryInto(
+  due: DueDecision,
+  carriedOf: CarriedOf | undefined,
+): Promise<Result<DueDecision>> {
+  const carried = await carriedOf?.(due.rule.issue);
+  if (carried && "error" in carried) {
+    return carried;
+  }
+  return {
+    value: carried?.value
+      ? { ...due, rule: { ...due.rule, carried: carried.value } }
+      : due,
+  };
 }
 
 async function openGraph(

@@ -5,6 +5,7 @@ import { matchedBy } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
 import { decisionRoute } from "./two-way-route.js";
+import type { Carried } from "./verdict-carry.js";
 
 export interface CommentRef {
   readonly body: string;
@@ -20,6 +21,7 @@ export interface OpenDecision {
   readonly body: string;
   readonly comments: readonly CommentRef[];
   readonly unblocks: number;
+  readonly carried?: Carried | undefined;
 }
 
 interface Current {
@@ -77,9 +79,12 @@ export function inboxItemOf(
       brief: parsed,
       matched: matchedBy(`${question}\n${recommendation}`),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
-      verdicts: current.map((entry) => entry.comment.body),
+      verdicts:
+        decision.carried?.verdicts ??
+        current.map((entry) => entry.comment.body),
       issue: decision.issue,
       author: parseWriterMarker(decision.body)?.session ?? "",
+      ...(decision.carried && { carriedFrom: decision.carried.from }),
     },
     twoWayOn,
   );

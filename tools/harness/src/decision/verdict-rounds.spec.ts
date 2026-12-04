@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DecisionError } from "./decision.js";
 import { parseVerdict } from "./markers.js";
-import { refuseThirdRound, type RoundPorts } from "./verdict-rounds.js";
+import {
+  latestRound,
+  refuseThirdRound,
+  type RoundPorts,
+} from "./verdict-rounds.js";
 
 vi.mock("./markers.js", () => ({ parseVerdict: vi.fn() }));
 
@@ -25,10 +29,11 @@ function portsFor(
 
 beforeEach(() => {
   vi.mocked(parseVerdict).mockImplementation((body) => {
-    const [brief, digest, door] = body.split(":");
+    const [brief, digest, door, session] = body.split(":");
     return digest === undefined
       ? undefined
       : ({
+          writer: { session },
           verdict: { brief: Number(brief), digest, door },
         } as unknown as ReturnType<typeof parseVerdict>);
   });
@@ -92,5 +97,23 @@ describe("refuseThirdRound", () => {
 
     await expect(refuseThirdRound(ports, 10, "c")).resolves.toBeUndefined();
     expect(ports.comments).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("latestRound", () => {
+  it("gives every verdict of the last round along the chain, with its brief and writer", async () => {
+    const ports = portsFor(
+      { 8: ["8:a:one-way:x"], 9: ["9:b:two-way:y", "9:b:two-way:z"] },
+      { 10: [9], 9: [8] },
+    );
+
+    await expect(latestRound(ports, 10)).resolves.toEqual([
+      { brief: 9, session: "y", body: "9:b:two-way:y" },
+      { brief: 9, session: "z", body: "9:b:two-way:z" },
+    ]);
+  });
+
+  it("gives nothing when the chain holds no verdict", async () => {
+    await expect(latestRound(portsFor({}), 10)).resolves.toEqual([]);
   });
 });
