@@ -147,7 +147,14 @@ interface Progress {
   started: PaneRef[];
   manual: PaneRef[];
   unparented: PaneFailure[];
+  remaining: PaneRef[];
   failed?: PaneFailure;
+}
+
+function repoint(panes: PaneRef[], from: string, to: string): PaneRef[] {
+  return panes.map((item) =>
+    item.parent === from ? { ...item, parent: to } : item,
+  );
 }
 
 function parentOf(
@@ -163,7 +170,12 @@ async function startEach(
   ports: RestartPorts,
   record: StopRecord,
 ): Promise<Progress> {
-  const progress: Progress = { started: [], manual: [], unparented: [] };
+  const progress: Progress = {
+    started: [],
+    manual: [],
+    unparented: [],
+    remaining: record.panes,
+  };
   const moved = new Map<string, string>();
   for (const pane of record.panes) {
     if (!("argv" in pane.launch)) {
@@ -180,10 +192,12 @@ async function startEach(
     if (outcome.unparented !== undefined) {
       progress.unparented.push({ pane, cause: outcome.unparented });
     }
-    const notStarted = record.panes.filter(
-      (item) => !progress.started.includes(item),
+    progress.remaining = repoint(
+      progress.remaining.filter((item) => item.name !== pane.name),
+      pane.terminal,
+      outcome.terminal,
     );
-    await settle(ports.store, record, notStarted);
+    await settle(ports.store, record, progress.remaining);
   }
   return progress;
 }
@@ -200,13 +214,10 @@ export async function restartPanes(
   }
   const { record } = read;
   const progress = await startEach(ports, record);
-  const remaining = record.panes.filter(
-    (pane) => !progress.started.includes(pane),
-  );
   if (progress.started.length === 0) {
-    await settle(ports.store, record, remaining);
+    await settle(ports.store, record, progress.remaining);
   }
-  return { ...progress, remaining };
+  return progress;
 }
 
 async function settle(

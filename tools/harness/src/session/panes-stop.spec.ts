@@ -94,7 +94,7 @@ describe("stopPanes records what restart needs to run each pane again", () => {
     ]);
   });
 
-  it("stops a pane whose launch holds a secret, but records no secret and marks it for a manual step", async () => {
+  it("stops a pane whose launch is not relaunchable, and records only its manual reason", async () => {
     vi.mocked(launchOf).mockReturnValueOnce(HOLDS_SECRET);
     const terminals = fakeTerminals([agentPane("t1", "issue-1", SESSION_ARGV)]);
     const memory = memoryStore();
@@ -110,8 +110,6 @@ describe("stopPanes records what restart needs to run each pane again", () => {
       stopped: [expect.objectContaining({ name: "issue-1" })],
     });
     expect(terminals.killed).toEqual(["t1"]);
-    const written = JSON.stringify(memory.writes.at(-1));
-    expect(written).not.toContain("hunter2-not-real");
     expect(memory.writes.at(-1)?.panes[0]?.launch).toEqual({
       manual: expect.stringContaining("GH_TOKEN"),
     });

@@ -141,6 +141,33 @@ describe("restartPanes restores each parent that an earlier restart in the run m
 
     expect(parents).toEqual([undefined, "n-issue-1"]);
   });
+});
+
+describe("restartPanes keeps each child's parent current, and names a parent it cannot restore", () => {
+  it("rewrites a child still in the record to its parent's new id, so a rerun finds the parent", async () => {
+    const parent = recordOf(["issue-1"]).panes[0]!;
+    const child: PaneRef = {
+      ...recordOf(["issue-2"]).panes[0]!,
+      parent: parent.terminal,
+    };
+    const memory = memoryStore({
+      state: "read",
+      record: { ...recordOf([]), panes: [parent, child] },
+    });
+
+    await restartPanes({
+      store: memory.store,
+      rebind: rebinds().rebind,
+      relaunch: (pane) =>
+        pane.name === "issue-2"
+          ? Promise.resolve({ ok: false, cause: "hc refused" })
+          : fresh(pane),
+    });
+
+    expect(memory.writes.at(-1)?.panes).toEqual([
+      expect.objectContaining({ name: "issue-2", parent: "n-issue-1" }),
+    ]);
+  });
 
   it("names a child whose parent hc would not restore, and still starts it", async () => {
     const memory = memoryStore({
