@@ -173,6 +173,21 @@ describe("decision schedule --json", () => {
     dflt.run.mockResolvedValue(0);
   });
 
+  it("keeps stdout parseable as the one object when a step prints, sending the step's text to stderr", async () => {
+    vi.mocked(decisionScheduleOn).mockResolvedValue(true);
+    const deps = makeDeps();
+    answer.run.mockImplementation(async (ctx) => {
+      ctx.deps.stdout("answer printed its own line\n");
+      return 0;
+    });
+
+    const code = await schedule().run(contextOf(deps, {}, true));
+
+    expect(code).toBe(0);
+    expect(JSON.parse(printed(deps)).flagOn).toBe(true);
+    expect(errored(deps)).toContain("answer printed its own line");
+  });
+
   it("prints one object with the flag state and each step's exit code, with no step lines", async () => {
     vi.mocked(decisionScheduleOn).mockResolvedValue(true);
     const deps = makeDeps();

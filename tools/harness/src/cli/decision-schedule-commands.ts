@@ -51,11 +51,23 @@ function logStep(context: CommandContext, line: string): void {
   }
 }
 
+function stepContext(context: CommandContext): CommandContext {
+  const { deps } = context;
+  return {
+    ...context,
+    options: {},
+    json: false,
+    deps: context.json
+      ? { ...deps, stdout: (text: string) => deps.stderr(text) }
+      : deps,
+  };
+}
+
 async function runOne(
   context: CommandContext,
   step: Step,
 ): Promise<{ readonly result: StepResult; readonly thrown?: unknown }> {
-  const plain: CommandContext = { ...context, options: {}, json: false };
+  const plain = stepContext(context);
   try {
     const exitCode = await step.command.run(plain);
     if (exitCode !== 0) {
