@@ -18,7 +18,7 @@ export const scorecardHelp: CommandHelp = {
     {
       command: "harness flow scorecard --dry-run --json",
       shows:
-        "one object with productOutcomes, ownerInterrupts, factoryShare, ideas, hardLimitQuestions, baseline, dryRun and written",
+        "one object with asOf, window, skippedLines, productOutcomes, ownerInterrupts, factoryShare, ideas, hardLimitQuestions, baseline, dryRun and written",
     },
   ],
   exits: [
