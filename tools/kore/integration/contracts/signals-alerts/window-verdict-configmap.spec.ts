@@ -9,15 +9,17 @@ const run = promisify(execFile);
 
 const verdictConfigMapNamespace = "observability";
 
-const verdictConfigMapNamePattern =
-  /^kore-window-verdict-(refuted|inconclusive)-[a-z][a-z0-9.-]*-(dark|flag-proof)$/;
-
 const verdictConfigMapName = (
   outcome: string,
   app: string,
   flag: string,
   window: string,
 ): string => `kore-window-verdict-${outcome}-${app}-${flag}-${window}`;
+
+const contractOutcomes = ["refuted", "inconclusive"];
+const contractWindows = ["dark", "flag-proof"];
+const notContractOutcomes = ["confirmed", "pending"];
+const notContractWindows = ["weekly", "flag"];
 
 async function renderVerdictRule(): Promise<string> {
   const chart = join(await findRoot(), "infra/observability/config");
@@ -32,33 +34,6 @@ async function renderVerdictRule(): Promise<string> {
   ]);
   return stdout;
 }
-
-test("the verdict ConfigMap is named kore-window-verdict-<outcome>-<app>-<flag>-<window> for a refuted or inconclusive outcome", () => {
-  assert.match(
-    verdictConfigMapName("refuted", "hello-app", "proof-provenance", "dark"),
-    verdictConfigMapNamePattern,
-  );
-  assert.match(
-    verdictConfigMapName(
-      "inconclusive",
-      "hello-app",
-      "proof-provenance",
-      "flag-proof",
-    ),
-    verdictConfigMapNamePattern,
-  );
-});
-
-test("a confirmed verdict or an unknown window is not a name the rule reads", () => {
-  assert.doesNotMatch(
-    verdictConfigMapName("confirmed", "hello-app", "proof-provenance", "dark"),
-    verdictConfigMapNamePattern,
-  );
-  assert.doesNotMatch(
-    verdictConfigMapName("refuted", "hello-app", "proof-provenance", "weekly"),
-    verdictConfigMapNamePattern,
-  );
-});
 
 function verdictExpression(rendered: string): string {
   const document = rendered
@@ -90,16 +65,57 @@ function verdictExpression(rendered: string): string {
   return query.model.expr;
 }
 
-test("the rule reads verdict ConfigMaps in the observability namespace under the name the contract states", async () => {
+function renderedNamePattern(expression: string): RegExp {
+  const selector = /configmap=~"([^"]+)"/.exec(expression);
+  assert.ok(selector, "the rule selects ConfigMaps by a name pattern");
+  return new RegExp(`^(?:${selector[1]})$`);
+}
+
+test("the rule's name pattern selects every verdict ConfigMap the writer names for a refuted or inconclusive outcome in a dark or flag-proof window", async () => {
+  const pattern = renderedNamePattern(
+    verdictExpression(await renderVerdictRule()),
+  );
+  for (const outcome of contractOutcomes) {
+    for (const window of contractWindows) {
+      const name = verdictConfigMapName(
+        outcome,
+        "hello-app",
+        "proof-provenance",
+        window,
+      );
+      assert.match(name, pattern, `${name} is selected`);
+    }
+  }
+});
+
+test("the rule's name pattern does not select a confirmed verdict, another outcome, or another window", async () => {
+  const pattern = renderedNamePattern(
+    verdictExpression(await renderVerdictRule()),
+  );
+  for (const outcome of notContractOutcomes) {
+    const name = verdictConfigMapName(
+      outcome,
+      "hello-app",
+      "proof-provenance",
+      "dark",
+    );
+    assert.doesNotMatch(name, pattern, `${name} is not selected`);
+  }
+  for (const window of notContractWindows) {
+    const name = verdictConfigMapName(
+      "refuted",
+      "hello-app",
+      "proof-provenance",
+      window,
+    );
+    assert.doesNotMatch(name, pattern, `${name} is not selected`);
+  }
+});
+
+test("the rule reads verdict ConfigMaps in the observability namespace the contract states", async () => {
   const expression = verdictExpression(await renderVerdictRule());
   assert.ok(
     expression.includes(`namespace="${verdictConfigMapNamespace}"`),
     "the rule selects the contract namespace",
-  );
-  assert.ok(
-    expression.includes(
-      'configmap=~"kore-window-verdict-(refuted|inconclusive)-[a-z0-9.-]+-(dark|flag-proof)"',
-    ),
-    "the rule selects the contract name pattern",
   );
 });
