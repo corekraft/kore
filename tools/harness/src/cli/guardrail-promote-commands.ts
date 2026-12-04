@@ -1,6 +1,10 @@
 import { GuardrailError, GuardrailPromote } from "../guardrail/index.js";
 import { IdeaError } from "../idea/index.js";
-import { JudgeError, loopSelfChangeOn } from "../judge/index.js";
+import {
+  JudgeError,
+  LOOP_SELF_CHANGE_FLAG,
+  loopSelfChangeOn,
+} from "../judge/index.js";
 import {
   bundleMainRoot,
   type Command,
@@ -38,12 +42,12 @@ async function requireFlagOn(context: CommandContext): Promise<void> {
   const main = await bundleMainRoot(context.deps);
   if (main === undefined) {
     throw new GuardrailError(
-      "Cannot find the main checkout from the harness bundle's location, so the loop-self-change flag cannot be read. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.",
+      `Cannot find the main checkout from the harness bundle's location, so the ${LOOP_SELF_CHANGE_FLAG} flag cannot be read. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.`,
     );
   }
   if (!(await loopSelfChangeOn(context.deps.fs, main))) {
     throw new GuardrailError(
-      "The loop-self-change flag is off in the local overlay, so the loop moves no guardrail. Ask the owner instead, through `harness guardrail request`.",
+      `The ${LOOP_SELF_CHANGE_FLAG} flag is off in the local overlay, so the loop moves no guardrail. Ask the owner instead, through \`harness guardrail request\`.`,
     );
   }
 }

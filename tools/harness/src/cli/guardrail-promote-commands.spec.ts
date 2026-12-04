@@ -19,6 +19,7 @@ vi.mock("../guardrail/index.js", () => ({
 vi.mock("../idea/index.js", () => ({ IdeaError: class extends Error {} }));
 vi.mock("../judge/index.js", () => ({
   JudgeError: class extends Error {},
+  LOOP_SELF_CHANGE_FLAG: "loop-self-change",
   loopSelfChangeOn: vi.fn(),
 }));
 vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
