@@ -52,7 +52,7 @@ function lister({ deps }: CommandContext, repo: string): List {
     const items = answer as Listed[];
     if (items.length >= LIMIT) {
       throw new ReadFailed(
-        `gh listed ${LIMIT} ${what}, the most one read takes, so the figures could be short and nothing was written. Page the ${what} read, or raise LIMIT in tools/harness/src/cli/flow-scorecard-reads.ts, then rerun.`,
+        `gh listed ${LIMIT} ${what}, the most one read takes, so the figures could be short and nothing was written. GitHub's search returns no more than that, so split the ${what} read into shorter date ranges, or page it, in tools/harness/src/cli/flow-scorecard-reads.ts, then rerun.`,
       );
     }
     return items;
