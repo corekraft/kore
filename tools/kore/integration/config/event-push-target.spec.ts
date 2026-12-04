@@ -9,6 +9,8 @@ import {
   approvedImageList,
   findRoot,
   loadRepository,
+  readinessGatedOff,
+  type Repository,
 } from "../../src/config/index.js";
 import {
   chartDir,
@@ -151,15 +153,53 @@ test("the push target runs non-root with a read-only root and no privilege escal
   assert.match(deployment, /automountServiceAccountToken: false/);
 });
 
-test("with event-push-target on the flag adds only the push target and its rule, with no alert manager, contact point or route", async () => {
+function identityOf(doc: string): string {
+  const kind = /^kind: (\S+)$/m.exec(doc)?.[1];
+  const name = /^  name: (\S+)$/m.exec(doc)?.[1];
+  return kind && name ? `${kind}/${name}` : "unnamed";
+}
+
+test("with event-push-target on the flag adds exactly the push target's objects and the event rule's ConfigMap, with no alert manager, contact point or route", async () => {
   const on = await renderWithFlags({ [eventPushFlag]: true });
   const off = await renderWithFlags({ [eventPushFlag]: false });
-  const added = addedDocuments(on, off);
-  assert.ok(added.length > 0, "the flag adds documents");
+  const added = addedDocuments(on, off).filter((doc) => /^kind: /m.test(doc));
+  assert.deepEqual(
+    added.map(identityOf).sort((a, b) => a.localeCompare(b)),
+    [
+      "ConfigMap/kore-platform-alert-rules",
+      "Deployment/kore-event-push-target",
+      "Service/kore-event-push-target",
+      "ServiceAccount/kore-event-push-target",
+    ],
+  );
   for (const doc of added) {
     assert.doesNotMatch(
       doc,
       /Alertmanager|contact_?point|contactPoint|receiver|route/i,
     );
   }
+});
+
+async function withEventPush(on: boolean): Promise<Repository> {
+  const base = await loadRepository("local");
+  return {
+    ...base,
+    environment: {
+      ...base.environment,
+      features: { ...base.environment.features, [eventPushFlag]: on },
+    },
+  };
+}
+
+test("the push target's Deployment is in the observability readiness list, waited on only while event-push-target is on", async () => {
+  const resource = `deployment/${pushTargetName}`;
+  const off = await withEventPush(false);
+  const on = await withEventPush(true);
+  const component = off.catalog.components.find(
+    (c) => c.name === "kore-observability-config",
+  );
+  assert.ok(component, "kore-observability-config is a component");
+  assert.ok(component.readiness?.includes(resource), resource);
+  assert.equal(readinessGatedOff(off.environment, component, resource), true);
+  assert.equal(readinessGatedOff(on.environment, component, resource), false);
 });

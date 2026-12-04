@@ -575,10 +575,14 @@
           [
             "configmap/kore-prometheus-rules",
             "configmap/kore-prometheus-disk-rules",
-            "configmap/kore-grafana-dashboards"
+            "configmap/kore-grafana-dashboards",
+            "deployment/kore-event-push-target"
           ],
         "readinessFlags":
-          { "configmap/kore-prometheus-disk-rules": "prometheus-disk-alerts" }
+          {
+            "configmap/kore-prometheus-disk-rules": "prometheus-disk-alerts",
+            "deployment/kore-event-push-target": "event-push-target"
+          }
       },
       {
         "name": "prometheus",
