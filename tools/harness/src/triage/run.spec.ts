@@ -4,7 +4,10 @@ import { TriageError } from "./error.js";
 import { blockersIn, planTriage, type TriagePlan } from "./plan.js";
 import { runTriage, type TriagePorts } from "./run.js";
 
-vi.mock("../decision/index.js", () => ({ matchedBy: vi.fn() }));
+vi.mock("../decision/index.js", () => ({
+  isRejectNotice: vi.fn((body: string) => body === "rejected"),
+  matchedBy: vi.fn(),
+}));
 vi.mock("./plan.js", () => ({ blockersIn: vi.fn(), planTriage: vi.fn() }));
 
 const ISSUE = { number: 5, title: "T", body: "B", labels: ["needs-triage"] };
@@ -55,7 +58,16 @@ describe("one triage run", () => {
     await runTriage(ports(), "sender: x");
 
     expect(matchedBy).toHaveBeenCalledWith("T\nB");
-    expect(planTriage).toHaveBeenCalledWith(ISSUE, "destruction");
+    expect(planTriage).toHaveBeenCalledWith(ISSUE, "destruction", false);
+  });
+
+  it("tells the plan when a comment is a reject notice", async () => {
+    await runTriage(
+      ports({ comments: () => Promise.resolve(["hi", "rejected"]) }),
+      "sender: x",
+    );
+
+    expect(planTriage).toHaveBeenCalledWith(ISSUE, undefined, true);
   });
 
   it("comments with the sender line first, then moves the labels", async () => {

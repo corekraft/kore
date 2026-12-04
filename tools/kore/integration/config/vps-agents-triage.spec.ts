@@ -29,6 +29,8 @@ test("the timer fires hourly and the service runs triage run once, as the agent"
   assert.match(timer, /^OnCalendar=hourly$/m);
   assert.match(timer, /^Unit=kore-triage\.service$/m);
   assert.match(unit, /^Type=oneshot$/m);
+  assert.match(unit, /^Environment=KORE_ROLE=triage$/m);
+  assert.match(unit, /^Environment=KORE_AGENT=triage-timer$/m);
   assert.match(unit, /^User=\{\{ agents_user \}\}$/m);
   assert.match(
     unit,

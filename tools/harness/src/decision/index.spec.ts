@@ -106,6 +106,7 @@ const PUBLIC_NAMES = [
   "defaultDecisions",
   "editPageOf",
   "heldLines",
+  "isRejectNotice",
   "listedDecisionsOf",
   "makeDecision",
   "matchedBy",

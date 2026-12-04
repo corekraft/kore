@@ -1,4 +1,4 @@
-import { matchedBy } from "../decision/index.js";
+import { isRejectNotice, matchedBy } from "../decision/index.js";
 import { TriageError } from "./error.js";
 import {
   blockersIn,
@@ -61,7 +61,12 @@ async function triageOne(
   issue: TriageIssue,
   sender: string,
 ): Promise<TriageResult> {
-  const plan = planTriage(issue, matchedBy(`${issue.title}\n${issue.body}`));
+  const comments = await ports.comments(issue.number);
+  const plan = planTriage(
+    issue,
+    matchedBy(`${issue.title}\n${issue.body}`),
+    comments.some(isRejectNotice),
+  );
   const message = `${plan.message}${await linkStated(ports, issue)}`;
   await say(ports, issue.number, sender, message);
   if (plan.add.length > 0 || plan.remove.length > 0) {

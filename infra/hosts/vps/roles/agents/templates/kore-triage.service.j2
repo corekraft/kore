@@ -10,4 +10,6 @@ User={{ agents_user }}
 WorkingDirectory=/home/{{ agents_user }}/development/corekraft/kore
 Environment=HOME=/home/{{ agents_user }}
 Environment=PATH=/home/{{ agents_user }}/.local/bin:/home/{{ agents_user }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+Environment=KORE_ROLE=triage
+Environment=KORE_AGENT=triage-timer
 ExecStart=/usr/bin/env node skills/bin/harness.mjs triage run

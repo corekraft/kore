@@ -17,7 +17,9 @@ async function triageRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   const root = await deps.root();
   if (!(await loopTriageOn(deps.fs, root))) {
-    deps.stdout(OFF);
+    deps.stdout(
+      json ? `${JSON.stringify({ flag: "off", issues: [] })}\n` : OFF,
+    );
     return 0;
   }
   const sender = senderFrom(deps.env, "triage run");

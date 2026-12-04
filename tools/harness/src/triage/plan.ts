@@ -53,6 +53,7 @@ function counted(kind: string, count: number): string[] {
 export function planTriage(
   issue: TriageIssue,
   hardLimit: string | undefined,
+  rejected = false,
 ): TriagePlan {
   const has = (label: string) => issue.labels.includes(label);
   const shapes = issue.labels.filter((label) => label.startsWith(SHAPE_PREFIX));
@@ -78,6 +79,9 @@ export function planTriage(
   }
 
   const reasons = [
+    ...(rejected
+      ? ["a rejected decision sent it to triage to be planned again"]
+      : []),
     ...HELD.filter(has).map((label) => `it is labelled ${label}`),
     ...counted("shape", shapes.length + shape.length),
     ...counted("product", products.length),

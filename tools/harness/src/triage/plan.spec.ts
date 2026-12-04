@@ -80,6 +80,20 @@ describe("planning one issue's triage", () => {
       expect(plan.message).toContain(reason);
     }
   });
+});
+
+describe("planning an issue that must stay in triage", () => {
+  it("does not release an issue a rejected decision sent back to triage", () => {
+    const plan = planTriage(
+      issue(["shape:impl", "product-a"]),
+      undefined,
+      true,
+    );
+
+    expect(plan.outcome).toBe("left");
+    expect(plan.add).toEqual([]);
+    expect(plan.message).toContain("rejected decision");
+  });
 
   it("does not take a Shape line that names no known shape", () => {
     const plan = planTriage(

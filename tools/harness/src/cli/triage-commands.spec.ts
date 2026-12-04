@@ -69,6 +69,14 @@ describe("harness triage run", () => {
     expect(runTriage).not.toHaveBeenCalled();
   });
 
+  it("keeps the flag-off answer machine-readable on request", async () => {
+    vi.mocked(loopTriageOn).mockResolvedValue(false);
+
+    await run(true);
+
+    expect(JSON.parse(out)).toEqual({ flag: "off", issues: [] });
+  });
+
   it("runs with the sender line and prints each issue's outcome", async () => {
     expect(await run()).toBe(0);
 
