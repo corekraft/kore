@@ -21,7 +21,12 @@ vi.mock("./decision-inbox-flags.js", () => ({ inboxFlags: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 
-const FLAGS = { twoWayOn: true, recheckOn: false, counterOn: false };
+const FLAGS = {
+  charterOn: false,
+  twoWayOn: true,
+  recheckOn: false,
+  counterOn: false,
+};
 
 async function inputWith(carriedOf: CarriedOf | undefined) {
   vi.mocked(inboxFlags).mockResolvedValue({ ...FLAGS, carriedOf });

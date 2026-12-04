@@ -8,6 +8,7 @@ import {
   type PostedVerdict,
   type RoutePorts,
   type VerdictPorts,
+  decisionCharterMatcherOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { IdeaError, numberedIssue } from "../idea/index.js";
@@ -27,6 +28,7 @@ function verdictPorts(
   const { deps } = context;
   return {
     env: deps.env,
+    charterOn: () => decisionCharterMatcherOn(deps.fs, root),
     async brief(issue) {
       const { number, repo } = await numberedIssue(
         deps.runner,

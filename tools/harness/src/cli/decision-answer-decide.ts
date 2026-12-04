@@ -1,6 +1,7 @@
 import {
   decideAnswer,
   decisionBriefDedupeOn,
+  decisionCharterMatcherOn,
   decisionFreeTextReadbackOn,
   decisionTwoWayCheckOn,
   parseBrief,
@@ -68,6 +69,7 @@ async function readComments(
 export interface AnswerFlags {
   readonly twoWayOn: boolean;
   readonly readingOn: boolean;
+  readonly charterOn?: boolean;
   readonly chains?: Pick<Ledger, "list">;
 }
 
@@ -78,6 +80,7 @@ export async function answerFlagsOf(
   const root = await context.deps.root();
   const flags = {
     twoWayOn: await decisionTwoWayCheckOn(fs, root),
+    charterOn: await decisionCharterMatcherOn(fs, root),
     readingOn: await decisionFreeTextReadbackOn(fs, root),
   };
   if (!(await decisionBriefDedupeOn(fs, root))) {
@@ -113,6 +116,7 @@ export async function decideOne(
       ...(carried?.value && { carried: carried.value }),
     },
     flags.twoWayOn,
+    flags.charterOn,
   );
   return {
     value: decideAnswer({

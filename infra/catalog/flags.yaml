@@ -430,6 +430,11 @@
         "applies": ["local"]
       },
       {
+        "name": "decision-charter-matcher",
+        "kind": "harness",
+        "applies": ["local"]
+        },
+        {
         "name": "decision-brief-dedupe",
         "kind": "harness",
         "applies": ["local"],

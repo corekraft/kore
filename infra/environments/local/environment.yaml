@@ -131,6 +131,7 @@
       "decision-schedule": false,
       "decision-research-first": true,
       "decision-supersedes": true,
+      "decision-charter-matcher": false,
       "decision-brief-dedupe": false,
       "session-stuck-start-frees": false,
       "decision-inbox-recheck": true,

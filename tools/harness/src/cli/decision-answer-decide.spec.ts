@@ -71,6 +71,7 @@ describe("decideOne reads the route the decision's body and comments give, with 
     expect(twoWayOf).toHaveBeenCalledWith(
       { issue: 12, body: "a brief", comments: ["the owner's reply"] },
       true,
+      undefined,
     );
   });
 
@@ -205,6 +206,18 @@ describe("decideOne hands decideAnswer what the decision and its comments give",
   });
 });
 
+describe("decideOne with the charter matcher on", () => {
+  it("asks twoWayOf for the route with the charter matcher on", async () => {
+    await decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: true,
+      readingOn: false,
+      charterOn: true,
+    });
+
+    expect(twoWayOf).toHaveBeenCalledWith(expect.anything(), true, true);
+  });
+});
+
 describe("decideOne with the ledger's supersession chains", () => {
   const LEDGER = { list: vi.fn() };
   const carriedOf = vi.fn();
@@ -230,6 +243,7 @@ describe("decideOne with the ledger's supersession chains", () => {
     expect(twoWayOf).toHaveBeenCalledWith(
       expect.objectContaining({ issue: 12, carried }),
       true,
+      undefined,
     );
   });
 
