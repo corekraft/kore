@@ -103,7 +103,7 @@ export const escalateHelp: CommandHelp = {
 
 export const lanesReadyHelp: CommandHelp = {
   purpose:
-    "Lists the ready items of one lane, in the order to take them: open issues the lane places, with no assignee and no open dependency. Without a product ranking (docs/domains/ranking.yaml) they sort by bd priority, then unblock count, then age. With one, each item's computed class (expedite first) sorts them, then its score (the value of the ranked products it unblocks), then unblock count, then age. The class and score are computed on read and never written to bd. Then it reports the flow limits (plan 18): each figure under, at or over its limit, with the unblocking advice once one is at a limit. The limits are audit (the guardrail flow-limits in .claude/guardrails.yaml): audit reports and never refuses, and enforce exits 1 at a limit or when a limit cannot be read. Reads GitHub, bd, the ranking, the flag manifest and the counted proofs; writes nothing.",
+    "Lists the ready items of one lane, in the order to take them: open issues the lane places, with no assignee and no open dependency. Without a product ranking (docs/domains/ranking.yaml) they sort by bd priority, then unblock count, then age. With one, each item's computed class (expedite first) sorts them, then its score (the value of the ranked products it unblocks), then unblock count, then age. The class and score are computed on read and never written to bd. Then it reports the flow limits (plan 18): each figure under, at or over its limit, with the unblocking advice once one is at a limit. The limits are audit (the guardrail flow-limits in .claude/guardrails.yaml): audit reports and never refuses, and enforce exits 1 at a limit or when a limit cannot be read. Reads GitHub, bd, the ranking, the flag manifest and the counted proofs; writes nothing. With the local lane-factory-budget flag on (ADR 0215), it also reads the open pull requests, and refuses each product-factory ticket while the factory share of work in flight (the open issues an open pull request names) is at or over its limit, except a bug labelled tier:0, and prints the share, the limit and the refused tickets. That refusal is audit (the guardrail factory-budget): audit names what it would refuse and keeps those tickets listed, and only enforce drops them.",
   when: "When a lane's writer needs its next ticket, or to see what a lane can start now.",
   whenNot:
     "When you need the approved ideas and send-backs the orchestrator takes: use queue next. To mirror GitHub into bd, use lanes sync.",
@@ -118,7 +118,7 @@ export const lanesReadyHelp: CommandHelp = {
     {
       command: "harness queue lanes-ready plan18-graph --json",
       shows:
-        "the lane, its ready items, each with its computed class and score, and the flow limits as one object",
+        "the lane, its ready items, each with its computed class and score, and the flow limits as one object; with lane-factory-budget on, also factoryBudget: the share, the limit, the counts and the refused tickets",
     },
   ],
   exits: [
@@ -130,13 +130,13 @@ export const lanesReadyHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused: no lane given, a GitHub read failed or returned what the graph cannot use, the planner cannot build the graph from the issues, bd could not be read, the guardrail inventory cannot be read (it fails closed, as plan graph-check --all does), or, in enforce, a flow limit is at or over its limit or cannot be read",
+        "refused: no lane given, with lane-factory-budget on the open pull request read is full at 200, a GitHub read failed or returned what the graph cannot use, the planner cannot build the graph from the issues, bd could not be read, the guardrail inventory cannot be read (it fails closed, as plan graph-check --all does), or, in enforce, a flow limit is at or over its limit or cannot be read",
     },
   ],
   effects: {
     kind: "read-only",
     detail:
-      "reads GitHub's open issues and their blocked-by links, and bd's items; writes nothing",
+      "reads GitHub's open issues and their blocked-by links, and bd's items, and with lane-factory-budget on the open pull requests; writes nothing",
   },
   seeAlso: ["queue next", "lanes sync"],
 };

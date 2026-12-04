@@ -41,6 +41,7 @@ vi.mock("../queue/index.js", async (importOriginal) => ({
 }));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
 vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
+vi.mock("./queue-factory-budget.js", () => ({ factoryBudgetFor: vi.fn() }));
 vi.mock("./queue-flow-limits.js", () => ({ flowLimitsOutcome: vi.fn() }));
 
 const ISSUES: IssueInput[] = [

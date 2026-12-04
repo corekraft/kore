@@ -37,6 +37,7 @@ spec:
           ignoreMissingValueFiles: true
           valueFiles:
             - "../../../infra/environments/local/services/{{ .metadata.name }}.release.json"
+            - "../../../infra/environments/local/flags/{{ .metadata.name }}.json"
       destination:
         server: https://kubernetes.default.svc
         namespace: '{{ .metadata.name }}--local'

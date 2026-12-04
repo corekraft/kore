@@ -1,0 +1,116 @@
+import { isRejectNotice, matchedBy } from "../decision/index.js";
+import { TriageError } from "./error.js";
+import {
+  blockersIn,
+  planTriage,
+  type TriageIssue,
+  type TriagePlan,
+} from "./plan.js";
+
+const MARKER = "<!-- kore-triage -->";
+
+export interface TriagePorts {
+  issues(): Promise<readonly TriageIssue[]>;
+  comments(issue: number): Promise<readonly string[]>;
+  blockers(issue: number): Promise<readonly number[]>;
+  link(issue: number, blocker: number): Promise<void>;
+  comment(issue: number, body: string): Promise<void>;
+  relabel(
+    issue: number,
+    add: readonly string[],
+    remove: readonly string[],
+  ): Promise<void>;
+}
+
+export interface TriageResult {
+  readonly number: number;
+  readonly outcome: TriagePlan["outcome"] | "failed";
+  readonly message: string;
+}
+
+async function say(
+  ports: TriagePorts,
+  issue: number,
+  sender: string,
+  message: string,
+): Promise<void> {
+  const marked = `${MARKER}\n${message}`;
+  const posted = await ports.comments(issue);
+  if (!posted.some((body) => body.replace(/\r\n/g, "\n").endsWith(marked))) {
+    await ports.comment(issue, `${sender}\n\n${marked}`);
+  }
+}
+
+async function linkStated(
+  ports: TriagePorts,
+  issue: TriageIssue,
+): Promise<string> {
+  const stated = blockersIn(issue.body).filter((n) => n !== issue.number);
+  if (stated.length === 0) {
+    return "";
+  }
+  const linked = await ports.blockers(issue.number);
+  for (const blocker of stated.filter((n) => !linked.includes(n))) {
+    await ports.link(issue.number, blocker);
+  }
+  return ` Blocked-by edges: ${stated.map((n) => `#${n}`).join(", ")}.`;
+}
+
+async function triageOne(
+  ports: TriagePorts,
+  issue: TriageIssue,
+  sender: string,
+): Promise<TriageResult> {
+  const comments = await ports.comments(issue.number);
+  const plan = planTriage(
+    issue,
+    matchedBy(`${issue.title}\n${issue.body}`),
+    comments.some(isRejectNotice),
+  );
+  const message = `${plan.message}${await linkStated(ports, issue)}`;
+  await say(ports, issue.number, sender, message);
+  if (plan.add.length > 0 || plan.remove.length > 0) {
+    await ports.relabel(issue.number, plan.add, plan.remove);
+  }
+  return { number: issue.number, outcome: plan.outcome, message };
+}
+
+async function failed(
+  ports: TriagePorts,
+  issue: number,
+  sender: string,
+  error: unknown,
+): Promise<TriageResult> {
+  if (!(error instanceof TriageError)) {
+    throw error;
+  }
+  const message = error.message;
+  try {
+    await say(
+      ports,
+      issue,
+      sender,
+      `Triage could not triage this issue: ${message}`,
+    );
+  } catch (second) {
+    if (!(second instanceof TriageError)) {
+      throw second;
+    }
+  }
+  return { number: issue, outcome: "failed", message };
+}
+
+export async function runTriage(
+  ports: TriagePorts,
+  sender: string,
+): Promise<TriageResult[]> {
+  const results: TriageResult[] = [];
+  for (const issue of await ports.issues()) {
+    try {
+      results.push(await triageOne(ports, issue, sender));
+    } catch (error) {
+      results.push(await failed(ports, issue.number, sender, error));
+    }
+  }
+  return results;
+}

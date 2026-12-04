@@ -10,7 +10,7 @@ import { contextWith } from "./command-support.js";
 import { limitReadsOf } from "./flow-constraint-limit-reads.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
 import { QueueError } from "./queue-error.js";
-import { flowLimitsOutcome } from "./queue-flow-limits.js";
+import { flowLimitsOutcome, guardrailModeOf } from "./queue-flow-limits.js";
 
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -103,6 +103,24 @@ describe("queue flow limits: the mode the rule is in", () => {
     const { context } = contextOf();
     expect((await flowLimitsOutcome(context)).mode).toBe("enforce");
     expect(modeOf).toHaveBeenCalledWith(inventory, "flow-limits");
+  });
+
+  it("reads the mode of whichever rule it is asked for", async () => {
+    const inventory = {
+      guardrails: [
+        {
+          rule: "factory-budget",
+          kind: "report" as const,
+          mode: "enforce" as const,
+          owner: "tools/harness/src/cli/queue-factory-budget.ts",
+        },
+      ],
+    };
+    vi.mocked(readInventory).mockResolvedValue(inventory);
+    vi.mocked(modeOf).mockReturnValue("enforce");
+    const { context } = contextOf();
+    expect(await guardrailModeOf(context, "factory-budget")).toBe("enforce");
+    expect(modeOf).toHaveBeenCalledWith(inventory, "factory-budget");
   });
 
   it("reads audit when the inventory does not list the rule yet, as the whole-graph rule does", async () => {
