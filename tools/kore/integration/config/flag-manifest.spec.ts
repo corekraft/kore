@@ -108,6 +108,7 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "agentgateway-pod-scrape-rules",
     "prometheus-disk-alerts",
     "collector-health-alerts",
+    "window-verdict-alerts",
     "platform-organization-service-apis",
     "platform-argocd-delivery",
     "suborg-tenancy",
