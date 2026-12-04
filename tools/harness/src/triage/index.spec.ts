@@ -17,11 +17,13 @@ describe("the triage domain's public surface", () => {
       "TriageError",
       "githubTriagePorts",
       "loopTriageOn",
+      "repositoryOf",
       "runTriage",
     ]);
     expect(triage.TriageError).toBe(error.TriageError);
     expect(triage.loopTriageOn).toBe(flag.loopTriageOn);
     expect(triage.githubTriagePorts).toBe(github.githubTriagePorts);
     expect(triage.runTriage).toBe(run.runTriage);
+    expect(triage.repositoryOf).toBe(github.repositoryOf);
   });
 });

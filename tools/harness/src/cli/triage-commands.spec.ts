@@ -6,6 +6,7 @@ import {
   TriageError,
   githubTriagePorts,
   loopTriageOn,
+  repositoryOf,
   runTriage,
 } from "../triage/index.js";
 import { triageCommands } from "./triage-commands.js";
@@ -19,6 +20,7 @@ vi.mock("../triage/index.js", () => ({
   TriageError: class extends Error {},
   githubTriagePorts: vi.fn(),
   loopTriageOn: vi.fn(),
+  repositoryOf: vi.fn(),
   runTriage: vi.fn(),
 }));
 vi.mock("./triage-help.js", () => ({ triageRunHelp: {} }));
@@ -54,6 +56,7 @@ beforeEach(() => {
   vi.mocked(loopTriageOn).mockResolvedValue(true);
   vi.mocked(senderFrom).mockReturnValue({ command: "triage run" });
   vi.mocked(formatSender).mockReturnValue("sender: x");
+  vi.mocked(repositoryOf).mockResolvedValue("o/r");
   vi.mocked(githubTriagePorts).mockReturnValue("ports" as never);
   vi.mocked(runTriage).mockResolvedValue([
     { number: 5, outcome: "left", message: "why" },
@@ -81,6 +84,7 @@ describe("harness triage run", () => {
     expect(await run()).toBe(0);
 
     expect(senderFrom).toHaveBeenCalledWith({}, "triage run");
+    expect(githubTriagePorts).toHaveBeenCalledWith({}, "/repo", "o/r");
     expect(runTriage).toHaveBeenCalledWith("ports", "sender: x");
     expect(out).toBe("#5 left: why\n");
   });

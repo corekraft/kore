@@ -4,7 +4,6 @@ import { NEEDS_TRIAGE, type TriageIssue } from "./plan.js";
 import type { TriagePorts } from "./run.js";
 
 const LIST_LIMIT = 1000;
-const ISSUES = "repos/{owner}/{repo}/issues";
 
 interface Listed {
   number: number;
@@ -40,8 +39,25 @@ function ghIn(runner: Runner, root: string): Gh {
   };
 }
 
+export async function repositoryOf(
+  runner: Runner,
+  root: string,
+): Promise<string> {
+  const view = parse<{ nameWithOwner?: string }>(
+    await ghIn(runner, root)(["repo", "view", "--json", "nameWithOwner"]),
+    "repository",
+  );
+  if (!view.nameWithOwner) {
+    throw new TriageError(
+      "gh could not tell which repository this is; run triage run inside the checkout.",
+    );
+  }
+  return view.nameWithOwner;
+}
+
 function readsOf(
   gh: Gh,
+  repo: string,
 ): Pick<TriagePorts, "issues" | "comments" | "blockers"> {
   return {
     async issues(): Promise<TriageIssue[]> {
@@ -57,6 +73,8 @@ function readsOf(
           String(LIST_LIMIT),
           "--json",
           "number,title,body,labels",
+          "--repo",
+          repo,
         ]),
         "issue list",
       );
@@ -72,7 +90,15 @@ function readsOf(
     },
     async comments(issue) {
       const view = parse<{ comments: { body: string }[] }>(
-        await gh(["issue", "view", String(issue), "--json", "comments"]),
+        await gh([
+          "issue",
+          "view",
+          String(issue),
+          "--json",
+          "comments",
+          "--repo",
+          repo,
+        ]),
         "comments",
       );
       return view.comments.map((comment) => comment.body);
@@ -81,7 +107,7 @@ function readsOf(
       const listed = await gh([
         "api",
         "--paginate",
-        `${ISSUES}/${issue}/dependencies/blocked_by`,
+        `repos/${repo}/issues/${issue}/dependencies/blocked_by`,
         "--jq",
         ".[].number",
       ]);
@@ -90,25 +116,41 @@ function readsOf(
   };
 }
 
-export function githubTriagePorts(runner: Runner, root: string): TriagePorts {
+export function githubTriagePorts(
+  runner: Runner,
+  root: string,
+  repo: string,
+): TriagePorts {
   const gh = ghIn(runner, root);
   return {
-    ...readsOf(gh),
+    ...readsOf(gh, repo),
     async link(issue, blocker) {
-      const id = (
-        await gh(["api", `${ISSUES}/${blocker}`, "--jq", ".id"])
-      ).trim();
-      await gh([
-        "api",
-        "--method",
-        "POST",
-        `${ISSUES}/${issue}/dependencies/blocked_by`,
-        "-F",
-        `issue_id=${id}`,
-      ]);
+      try {
+        const id = (
+          await gh(["api", `repos/${repo}/issues/${blocker}`, "--jq", ".id"])
+        ).trim();
+        await gh([
+          "api",
+          "--method",
+          "POST",
+          `repos/${repo}/issues/${issue}/dependencies/blocked_by`,
+          "-F",
+          `issue_id=${id}`,
+        ]);
+      } catch (error) {
+        if (!(error instanceof TriageError)) {
+          throw error;
+        }
+        throw new TriageError(
+          `could not mark #${issue} blocked by #${blocker}: ${error.message} Check or correct #${blocker} on the "Blocked by:" line of #${issue}, then rerun triage run.`,
+        );
+      }
     },
     async comment(issue, body) {
-      await gh(["issue", "comment", String(issue), "--body-file", "-"], body);
+      await gh(
+        ["issue", "comment", String(issue), "--body-file", "-", "--repo", repo],
+        body,
+      );
     },
     async relabel(issue, add, remove) {
       await gh([
@@ -117,6 +159,8 @@ export function githubTriagePorts(runner: Runner, root: string): TriagePorts {
         String(issue),
         ...add.flatMap((label) => ["--add-label", label]),
         ...remove.flatMap((label) => ["--remove-label", label]),
+        "--repo",
+        repo,
       ]);
     },
   };

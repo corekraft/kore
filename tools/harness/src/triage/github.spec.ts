@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunResult, Runner } from "../runtime/index.js";
-import { githubTriagePorts } from "./github.js";
+import { githubTriagePorts, repositoryOf } from "./github.js";
 
 function fake(...replies: Partial<RunResult>[]) {
   const calls: { args: readonly string[]; input?: string | undefined }[] = [];
@@ -19,7 +19,7 @@ function fake(...replies: Partial<RunResult>[]) {
       });
     },
   } as unknown as Runner;
-  return { calls, ports: githubTriagePorts(runner, "/repo") };
+  return { calls, ports: githubTriagePorts(runner, "/repo", "o/r"), runner };
 }
 
 describe("the GitHub reads and writes triage uses", () => {
@@ -34,7 +34,7 @@ describe("the GitHub reads and writes triage uses", () => {
       { number: 5, title: "T", body: "B", labels: ["shape:impl"] },
     ]);
     expect(calls[0]?.args.join(" ")).toBe(
-      "issue list --state open --label needs-triage --limit 1000 --json number,title,body,labels",
+      "issue list --state open --label needs-triage --limit 1000 --json number,title,body,labels --repo o/r",
     );
   });
 
@@ -67,7 +67,7 @@ describe("the GitHub reads and writes triage uses", () => {
     expect(await ports.comments(5)).toEqual(["hi"]);
     expect(await ports.blockers(5)).toEqual([7, 9]);
     expect(calls[1]?.args).toContain(
-      "repos/{owner}/{repo}/issues/5/dependencies/blocked_by",
+      "repos/o/r/issues/5/dependencies/blocked_by",
     );
   });
 
@@ -76,7 +76,7 @@ describe("the GitHub reads and writes triage uses", () => {
 
     await ports.link(5, 7);
 
-    expect(calls[0]?.args).toContain("repos/{owner}/{repo}/issues/7");
+    expect(calls[0]?.args).toContain("repos/o/r/issues/7");
     expect(calls[1]?.args).toContain("issue_id=4242");
   });
 
@@ -87,11 +87,31 @@ describe("the GitHub reads and writes triage uses", () => {
     await ports.relabel(5, ["a"], ["b"]);
 
     expect(calls[0]).toEqual({
-      args: ["issue", "comment", "5", "--body-file", "-"],
+      args: ["issue", "comment", "5", "--body-file", "-", "--repo", "o/r"],
       input: "body",
     });
     expect(calls[1]?.args.join(" ")).toBe(
-      "issue edit 5 --add-label a --remove-label b",
+      "issue edit 5 --add-label a --remove-label b --repo o/r",
+    );
+  });
+});
+
+describe("the failures a triage write reports", () => {
+  it("names the issue and the blocker when an edge cannot be linked", async () => {
+    const { ports } = fake({ code: 1, stderr: "Not Found" });
+
+    await expect(ports.link(5, 7)).rejects.toThrow(
+      /#5.*#7.*Not Found.*Blocked by:.*rerun triage run/,
+    );
+  });
+
+  it("asks gh which repository it writes to, and refuses no answer", async () => {
+    const named = fake({ stdout: JSON.stringify({ nameWithOwner: "o/r" }) });
+    expect(await repositoryOf(named.runner, "/repo")).toBe("o/r");
+
+    const unnamed = fake({ stdout: "{}" });
+    await expect(repositoryOf(unnamed.runner, "/repo")).rejects.toThrow(
+      "which repository",
     );
   });
 
