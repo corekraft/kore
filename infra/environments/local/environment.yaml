@@ -131,6 +131,7 @@
       "decision-inbox-counter": true,
       "decision-free-text-readback": true,
       "flag-activate-accepts-clearance": true,
+      "loop-owner-stop": false,
       "decision-advisor": true
     },
   "imageInventory": "audit",
