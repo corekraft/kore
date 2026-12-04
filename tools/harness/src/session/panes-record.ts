@@ -3,11 +3,14 @@ import type { FileSystem } from "../runtime/index.js";
 
 export const STOP_RECORD_VERSION = 1;
 
+export type Launch = { argv: string[] } | { manual: string };
+
 export interface PaneRef {
   terminal: string;
   name: string;
   cwd: string;
   labels: Record<string, string>;
+  launch: Launch;
 }
 
 export interface StopRecord {
@@ -31,6 +34,8 @@ type StoreFs = Pick<FileSystem, "exists" | "readFile" | "writeFile" | "remove">;
 
 type Json = Record<string, unknown>;
 
+const UNREADABLE_REPAIR = "inspect the file, then repair it or remove it";
+
 function isObject(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -49,21 +54,46 @@ function labelsOf(value: unknown): Record<string, string> | undefined {
   return labels;
 }
 
+function stringsOf(value: unknown): string[] | undefined {
+  if (
+    !Array.isArray(value) ||
+    !value.every((item) => typeof item === "string")
+  ) {
+    return undefined;
+  }
+  return [...value];
+}
+
+function launchOf(value: unknown): Launch | undefined {
+  if (!isObject(value)) {
+    return undefined;
+  }
+  const argv = stringsOf(value.argv);
+  if (argv !== undefined) {
+    return { argv };
+  }
+  return typeof value.manual === "string"
+    ? { manual: value.manual }
+    : undefined;
+}
+
 function paneOf(value: unknown): PaneRef | undefined {
   if (!isObject(value)) {
     return undefined;
   }
   const { terminal, name, cwd } = value;
   const labels = labelsOf(value.labels);
+  const launch = launchOf(value.launch);
   if (
     typeof terminal !== "string" ||
     typeof name !== "string" ||
     typeof cwd !== "string" ||
-    labels === undefined
+    labels === undefined ||
+    launch === undefined
   ) {
     return undefined;
   }
-  return { terminal, name, cwd, labels };
+  return { terminal, name, cwd, labels, launch };
 }
 
 export type ParsedStop = { record: StopRecord } | { error: string };
@@ -96,7 +126,7 @@ export function parseStopRecord(text: string): ParsedStop {
     if (pane === undefined) {
       return {
         error:
-          "the stop record has a pane with no usable terminal, name, cwd or labels",
+          "the stop record has a pane with no usable terminal, name, cwd, labels or launch",
       };
     }
     panes.push(pane);
@@ -117,7 +147,10 @@ export function fileStopStore(fs: StoreFs, path: string): PaneStore {
       const text = await fs.readFile(path);
       const parsed = parseStopRecord(text);
       return "error" in parsed
-        ? { state: "unreadable", error: `${parsed.error} (${path})` }
+        ? {
+            state: "unreadable",
+            error: `${parsed.error} (${path}): ${UNREADABLE_REPAIR}`,
+          }
         : { state: "read", record: parsed.record };
     },
     write(record) {

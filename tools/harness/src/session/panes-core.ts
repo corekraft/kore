@@ -1,5 +1,11 @@
 import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
 import {
+  causeOf,
+  labelsOf,
+  launchOf,
+  type Relaunched,
+} from "./panes-launch.js";
+import {
   STOP_RECORD_VERSION,
   type PaneRef,
   type PaneStore,
@@ -7,7 +13,7 @@ import {
 
 export type TerminalPorts = Pick<Terminals, "list" | "kill" | "remove">;
 
-export interface StopFailure {
+export interface PaneFailure {
   pane: PaneRef;
   cause: string;
 }
@@ -16,12 +22,11 @@ export interface StopPorts {
   terminals: TerminalPorts;
   store: PaneStore;
   now: () => string;
+  consent: boolean;
 }
 
 export type StopOutcome =
-  { refused: string } | { stopped: PaneRef[]; failed?: StopFailure };
-
-export type Relaunched = { ok: true } | { ok: false; cause: string };
+  { refused: string } | { stopped: PaneRef[]; failed?: PaneFailure };
 
 export interface RestartPorts {
   store: PaneStore;
@@ -30,27 +35,48 @@ export interface RestartPorts {
 
 export type RestartOutcome =
   | { refused: string }
-  | { started: PaneRef[]; failed?: StopFailure; remaining: PaneRef[] };
+  | {
+      started: PaneRef[];
+      manual: PaneRef[];
+      failed?: PaneFailure;
+      remaining: PaneRef[];
+    };
 
 const SESSION_LABEL = "kore-session";
 
-function causeOf(error: TerminalError): string {
-  const { message, hint } = error.error;
-  return hint === undefined ? message : `${message} (${hint})`;
+function isNotFound(error: TerminalError): boolean {
+  return error.error.kind === "not-found";
 }
 
-function paneOf(terminal: Terminal): PaneRef[] {
+function paneOf(terminal: Terminal): PaneRef | undefined {
   const name = terminal.labels[SESSION_LABEL];
-  return terminal.state === "live" && name !== undefined
-    ? [
-        {
-          terminal: terminal.id,
-          name,
-          cwd: terminal.cwd,
-          labels: terminal.labels,
-        },
-      ]
-    : [];
+  if (terminal.state !== "live" || name === undefined) {
+    return undefined;
+  }
+  return {
+    terminal: terminal.id,
+    name,
+    cwd: terminal.cwd,
+    labels: labelsOf(terminal.labels),
+    launch: launchOf(terminal.argv),
+  };
+}
+
+function consentMessage(panes: PaneRef[]): string {
+  const names = panes.map((pane) => `${pane.name} (${pane.terminal})`);
+  return `stop would stop ${names.join(", ")}; nothing was stopped. Rerun with --yes to stop them`;
+}
+
+async function saveRecord(
+  store: PaneStore,
+  now: () => string,
+  panes: PaneRef[],
+): Promise<void> {
+  if (panes.length === 0) {
+    await store.clear();
+    return;
+  }
+  await store.write({ version: STOP_RECORD_VERSION, stoppedAt: now(), panes });
 }
 
 export async function stopPanes(ports: StopPorts): Promise<StopOutcome> {
@@ -58,29 +84,40 @@ export async function stopPanes(ports: StopPorts): Promise<StopOutcome> {
   if (read.state === "unreadable") {
     return { refused: read.error };
   }
-  if (read.state === "read") {
-    return {
-      refused: `a stop record from ${read.record.stoppedAt} still lists ${read.record.panes.length} agent panes that were not restarted; run harness panes restart before stopping again`,
-    };
-  }
+  const carried = read.state === "read" ? read.record.panes : [];
   const listed = await ports.terminals.list();
   if ("error" in listed) {
     return { refused: `cannot list the agent panes: ${causeOf(listed)}` };
   }
+  const panes = listed.flatMap((terminal) => {
+    const pane = paneOf(terminal);
+    return pane === undefined ? [] : [pane];
+  });
+  if (panes.length > 0 && !ports.consent) {
+    return { refused: consentMessage(panes) };
+  }
+  return stopEach(ports, carried, panes);
+}
+
+async function stopEach(
+  ports: StopPorts,
+  carried: PaneRef[],
+  panes: PaneRef[],
+): Promise<StopOutcome> {
   const stopped: PaneRef[] = [];
-  for (const pane of listed.flatMap(paneOf)) {
+  let record = carried;
+  for (const pane of panes) {
+    const before = record;
+    record = [...record.filter((other) => other.name !== pane.name), pane];
+    await saveRecord(ports.store, ports.now, record);
     const killed = await ports.terminals.kill(pane.terminal);
-    if ("error" in killed) {
+    if ("error" in killed && !isNotFound(killed)) {
+      await saveRecord(ports.store, ports.now, before);
       return { stopped, failed: { pane, cause: causeOf(killed) } };
     }
     stopped.push(pane);
-    await ports.store.write({
-      version: STOP_RECORD_VERSION,
-      stoppedAt: ports.now(),
-      panes: [...stopped],
-    });
     const removed = await ports.terminals.remove(pane.terminal);
-    if ("error" in removed) {
+    if ("error" in removed && !isNotFound(removed)) {
       return { stopped, failed: { pane, cause: causeOf(removed) } };
     }
   }
@@ -95,19 +132,34 @@ export async function restartPanes(
     return { refused: read.error };
   }
   if (read.state === "absent") {
-    return { started: [], remaining: [] };
+    return { started: [], manual: [], remaining: [] };
   }
   const { record } = read;
   const started: PaneRef[] = [];
-  for (const [index, pane] of record.panes.entries()) {
+  const manual: PaneRef[] = [];
+  let failed: PaneFailure | undefined;
+  for (const pane of record.panes) {
+    if (!("argv" in pane.launch)) {
+      manual.push(pane);
+      continue;
+    }
     const outcome = await ports.relaunch(pane);
     if (!outcome.ok) {
-      const remaining = record.panes.slice(index);
-      await ports.store.write({ ...record, panes: remaining });
-      return { started, failed: { pane, cause: outcome.cause }, remaining };
+      failed = { pane, cause: outcome.cause };
+      break;
     }
     started.push(pane);
   }
-  await ports.store.clear();
-  return { started, remaining: [] };
+  const remaining = record.panes.filter((pane) => !started.includes(pane));
+  if (remaining.length === 0) {
+    await ports.store.clear();
+  } else {
+    await ports.store.write({ ...record, panes: remaining });
+  }
+  return {
+    started,
+    manual,
+    remaining,
+    ...(failed === undefined ? {} : { failed }),
+  };
 }

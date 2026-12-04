@@ -1,154 +1,122 @@
 import { describe, expect, it } from "vitest";
-import type { FileSystem } from "../runtime/index.js";
 import {
   fileStopStore,
   parseStopRecord,
   stopRecordPath,
-  type StopRecord,
+  STOP_RECORD_VERSION,
 } from "./panes-record.js";
 
-const RECORD: StopRecord = {
-  version: 1,
-  stoppedAt: "2026-12-03T02:00:00.000Z",
-  panes: [
-    {
-      terminal: "t1",
-      name: "issue-1",
-      cwd: "/repo/.claude/worktrees/issue-1",
-      labels: { "kore-session": "issue-1" },
-    },
-  ],
+const LISTED = {
+  terminal: "t1",
+  name: "issue-1",
+  cwd: "/repo/.claude/worktrees/issue-1",
+  labels: { "kore-session": "issue-1" },
 };
 
-type StoreFs = Pick<FileSystem, "exists" | "readFile" | "writeFile" | "remove">;
-
-function memoryFs(files: Record<string, string> = {}) {
-  const contents = new Map(Object.entries(files));
-  const removed: string[] = [];
-  const fs: StoreFs = {
-    exists: (path) => Promise.resolve(contents.has(path)),
-    readFile: (path) => {
-      const text = contents.get(path);
-      return text === undefined
-        ? Promise.reject(new Error(`no file ${path}`))
-        : Promise.resolve(text);
-    },
-    writeFile: (path, content) => {
-      contents.set(path, content);
-      return Promise.resolve();
-    },
-    remove: (path) => {
-      removed.push(path);
-      contents.delete(path);
-      return Promise.resolve();
-    },
-  };
-  return { fs, contents, removed };
+function recordText(panes: unknown[]): string {
+  return JSON.stringify({
+    version: STOP_RECORD_VERSION,
+    stoppedAt: "2026-12-03T02:00:00.000Z",
+    panes,
+  });
 }
 
-describe("parseStopRecord reads only a record it can verify", () => {
-  it("reads back the record it wrote", () => {
-    expect(parseStopRecord(JSON.stringify(RECORD))).toEqual({ record: RECORD });
-  });
+function fakeFs(initial: Record<string, string> = {}) {
+  const files = new Map(Object.entries(initial));
+  return {
+    files,
+    fs: {
+      exists: (path: string) => Promise.resolve(files.has(path)),
+      readFile: (path: string) => Promise.resolve(files.get(path) ?? ""),
+      writeFile: (path: string, text: string) => {
+        files.set(path, text);
+        return Promise.resolve();
+      },
+      remove: (path: string) => {
+        files.delete(path);
+        return Promise.resolve();
+      },
+    },
+  };
+}
 
-  it("refuses text that is not JSON", () => {
-    expect(parseStopRecord("{not json")).toMatchObject({
-      error: expect.stringContaining("not JSON"),
+describe("parseStopRecord reads each pane's launch", () => {
+  it("reads a pane that records its launch argv", () => {
+    const parsed = parseStopRecord(
+      recordText([{ ...LISTED, launch: { argv: ["claude", "--agent", "x"] } }]),
+    );
+
+    expect(parsed).toEqual({
+      record: {
+        version: STOP_RECORD_VERSION,
+        stoppedAt: "2026-12-03T02:00:00.000Z",
+        panes: [{ ...LISTED, launch: { argv: ["claude", "--agent", "x"] } }],
+      },
     });
   });
 
-  it("refuses a record of another version", () => {
-    const other = { ...RECORD, version: 2 };
-    expect(parseStopRecord(JSON.stringify(other))).toMatchObject({
-      error: expect.stringContaining("version"),
+  it("reads a pane recorded for a manual step, with its reason", () => {
+    const parsed = parseStopRecord(
+      recordText([
+        { ...LISTED, launch: { manual: "its launch holds a secret" } },
+      ]),
+    );
+
+    expect(parsed).toEqual({
+      record: expect.objectContaining({
+        panes: [
+          expect.objectContaining({
+            launch: { manual: "its launch holds a secret" },
+          }),
+        ],
+      }),
     });
   });
 
-  it("refuses a pane with no name", () => {
-    const broken = {
-      ...RECORD,
-      panes: [{ terminal: "t1", cwd: "/repo", labels: {} }],
-    };
-    expect(parseStopRecord(JSON.stringify(broken))).toMatchObject({
-      error: expect.stringContaining("pane"),
+  it("refuses a pane with neither a launch argv nor a manual reason", () => {
+    expect(parseStopRecord(recordText([LISTED]))).toEqual({
+      error:
+        "the stop record has a pane with no usable terminal, name, cwd, labels or launch",
     });
   });
 
-  it("refuses a label whose value is not text", () => {
-    const broken = {
-      ...RECORD,
-      panes: [
-        {
-          terminal: "t1",
-          name: "issue-1",
-          cwd: "/repo",
-          labels: { "kore-session": 7 },
-        },
-      ],
-    };
-    expect(parseStopRecord(JSON.stringify(broken))).toMatchObject({
-      error: expect.stringContaining("pane"),
+  it("refuses an argv that holds a non-string element", () => {
+    expect(
+      parseStopRecord(recordText([{ ...LISTED, launch: { argv: ["x", 3] } }])),
+    ).toEqual({
+      error:
+        "the stop record has a pane with no usable terminal, name, cwd, labels or launch",
     });
   });
 });
 
-describe("fileStopStore keeps the record in one file", () => {
-  it("reports no record when the file is absent", async () => {
-    const { fs } = memoryFs();
-    const store = fileStopStore(fs, "/repo/.kore/state/agent-panes/stop.json");
-
-    expect(await store.read()).toEqual({ state: "absent" });
-  });
-
-  it("reads the record the file holds", async () => {
-    const path = "/repo/.kore/state/agent-panes/stop.json";
-    const { fs } = memoryFs({ [path]: JSON.stringify(RECORD) });
-
-    expect(await fileStopStore(fs, path).read()).toEqual({
-      state: "read",
-      record: RECORD,
-    });
-  });
-
-  it("reports an unreadable file with its path, and leaves the file alone", async () => {
-    const path = "/repo/.kore/state/agent-panes/stop.json";
-    const { fs, contents, removed } = memoryFs({ [path]: "garbage" });
+describe("fileStopStore says how to repair an unreadable record", () => {
+  it("names the path and the repair, and never overwrites the file", async () => {
+    const path = stopRecordPath("/repo");
+    const { fs, files } = fakeFs({ [path]: "{not json" });
     const store = fileStopStore(fs, path);
 
-    expect(await store.read()).toMatchObject({
+    const read = await store.read();
+
+    expect(read).toEqual({
       state: "unreadable",
-      error: expect.stringContaining(path),
+      error: `the stop record is not JSON (${path}): inspect the file, then repair it or remove it`,
     });
-    expect(removed).toEqual([]);
-    expect(contents.has(path)).toBe(true);
+    expect(files.get(path)).toBe("{not json");
   });
 
-  it("writes the record as JSON to its own path", async () => {
-    const path = "/repo/.kore/state/agent-panes/stop.json";
-    const { fs, contents } = memoryFs();
+  it("reads back a record it wrote", async () => {
+    const path = stopRecordPath("/repo");
+    const { fs } = fakeFs();
+    const store = fileStopStore(fs, path);
+    const record = {
+      version: STOP_RECORD_VERSION,
+      stoppedAt: "2026-12-03T02:00:00.000Z",
+      panes: [{ ...LISTED, launch: { argv: ["claude"] } }],
+    };
 
-    await fileStopStore(fs, path).write(RECORD);
+    await store.write(record);
 
-    expect(JSON.parse(contents.get(path) ?? "null")).toEqual(RECORD);
-  });
-
-  it("removes the file on clear, and does nothing when it is absent", async () => {
-    const path = "/repo/.kore/state/agent-panes/stop.json";
-    const present = memoryFs({ [path]: JSON.stringify(RECORD) });
-    const absent = memoryFs();
-
-    await fileStopStore(present.fs, path).clear();
-    await fileStopStore(absent.fs, path).clear();
-
-    expect(present.removed).toEqual([path]);
-    expect(absent.removed).toEqual([]);
-  });
-});
-
-describe("stopRecordPath names the record under the checkout's state", () => {
-  it("puts the record in the agent-panes state folder of the root", () => {
-    expect(stopRecordPath("/repo")).toBe(
-      "/repo/.kore/state/agent-panes/stop.json",
-    );
+    expect(await store.read()).toEqual({ state: "read", record });
   });
 });

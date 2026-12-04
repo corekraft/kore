@@ -9,6 +9,7 @@ export interface HcTerminal {
   turn?: number;
   exit_code?: number | null;
   labels?: Record<string, string>;
+  argv?: string[] | null;
   cwd: string;
 }
 

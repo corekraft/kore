@@ -61,6 +61,7 @@ describe("HcTerminals: get maps a status in either shape hc prints", () => {
       state: "live",
       labels: { where: "tools / 1" },
       cwd: "/home/x/kore",
+      argv: ["/bin/bash"],
       status: "working",
       turn: 2,
     });

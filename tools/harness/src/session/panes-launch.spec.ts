@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import type { Terminals } from "../terminal/index.js";
+import type { PaneRef } from "./panes-record.js";
+import { labelsOf, launchOf, manualStep, relaunchOn } from "./panes-launch.js";
+
+const SECRET = "hunter2-not-real";
+const TOKEN = "ghp_" + "a".repeat(36);
+
+describe("launchOf records a launch that carries no secret", () => {
+  it("keeps the argv of a launch that names no secret", () => {
+    expect(
+      launchOf(["env", "KORE_ROLE=product-lead", "claude", "--agent", "lead"]),
+    ).toEqual({
+      argv: ["env", "KORE_ROLE=product-lead", "claude", "--agent", "lead"],
+    });
+  });
+
+  it("keeps a brief that mentions a token in prose", () => {
+    const argv = ["node", "harness.mjs", "session", "exec", "Rotate the token"];
+
+    expect(launchOf(argv)).toEqual({ argv });
+  });
+
+  it("refuses a variable whose name says secret, naming the key and never its value", () => {
+    const launch = launchOf(["env", `GH_TOKEN=${SECRET}`, "node"]);
+
+    expect(launch).toEqual({ manual: expect.stringContaining("GH_TOKEN") });
+    expect(JSON.stringify(launch)).not.toContain(SECRET);
+  });
+
+  it("refuses a flag whose name says secret, in either form", () => {
+    expect(launchOf(["node", "--password", SECRET])).toEqual({
+      manual: expect.stringContaining("--password"),
+    });
+    expect(launchOf(["node", `--api-key=${SECRET}`])).toEqual({
+      manual: expect.stringContaining("--api-key"),
+    });
+  });
+
+  it("refuses a token-shaped value anywhere in the launch, without echoing it", () => {
+    const launch = launchOf(["sh", "-c", TOKEN]);
+
+    expect(launch).toEqual({ manual: expect.any(String) });
+    expect(JSON.stringify(launch)).not.toContain(TOKEN);
+  });
+
+  it("refuses a launch hc did not report", () => {
+    expect(launchOf(undefined)).toEqual({
+      manual: "hc reported no launch argv for this terminal",
+    });
+  });
+});
+
+describe("labelsOf keeps the labels a relaunch needs", () => {
+  it("drops the labels hc itself sets, and keeps the session and user labels", () => {
+    expect(
+      labelsOf({
+        "kore-session": "issue-1",
+        "herdr.seen": "8",
+        "herdr.space": "sp1",
+        where: "plan19 / 1",
+      }),
+    ).toEqual({ "kore-session": "issue-1", where: "plan19 / 1" });
+  });
+});
+
+describe("relaunchOn starts a recorded launch with hc run", () => {
+  const pane: PaneRef = {
+    terminal: "t1",
+    name: "issue-1",
+    cwd: "/repo/.claude/worktrees/issue-1",
+    labels: { "kore-session": "issue-1" },
+    launch: { argv: ["node", "harness.mjs", "session", "exec"] },
+  };
+
+  it("runs the recorded argv, name, folder and labels, and reports ok", async () => {
+    const calls: unknown[] = [];
+    const run: Terminals["run"] = (spec) => {
+      calls.push(spec);
+      return Promise.resolve({ id: "t9" });
+    };
+
+    const relaunch = relaunchOn({ run });
+
+    expect(await relaunch(pane)).toEqual({ ok: true });
+    expect(calls).toEqual([
+      {
+        argv: ["node", "harness.mjs", "session", "exec"],
+        name: "issue-1",
+        cwd: "/repo/.claude/worktrees/issue-1",
+        labels: { "kore-session": "issue-1" },
+      },
+    ]);
+  });
+
+  it("reports hc's refusal as the cause, with its hint", async () => {
+    const relaunch = relaunchOn({
+      run: () =>
+        Promise.resolve({
+          error: {
+            kind: "name-taken",
+            message: "a live terminal holds issue-1",
+            hint: "stop it first",
+          },
+        }),
+    });
+
+    expect(await relaunch(pane)).toEqual({
+      ok: false,
+      cause: "a live terminal holds issue-1 (stop it first)",
+    });
+  });
+
+  it("never runs a pane whose launch was refused, and names the manual step", async () => {
+    const manual: PaneRef = {
+      ...pane,
+      launch: { manual: "its launch holds a secret in GH_TOKEN" },
+    };
+    let runs = 0;
+    const relaunch = relaunchOn({
+      run: () => {
+        runs += 1;
+        return Promise.resolve({ id: "t9" });
+      },
+    });
+
+    expect(await relaunch(manual)).toEqual({
+      ok: false,
+      cause: "its launch holds a secret in GH_TOKEN",
+    });
+    expect(runs).toBe(0);
+    expect(manualStep(manual)).toContain("by hand");
+    expect(manualStep(manual)).toContain(".kore/state/agent-panes/stop.json");
+  });
+});
