@@ -584,26 +584,7 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
 
 ### Tier 1 queue
 
-1. #2544 (wave 0): decision: raise a notify-only alert from an event that is not a metric series, on the one path
-   - Comment (item step 3):
-     `#3078 (option F) and #3075 (option A) are recorded. #2544 is build work.`
-   - Add to the comment: `The pull request records both options.`
-   - Task: add a dated refinement to ADR 0177 for option F of #3078. A verdict
-     is a named ConfigMap, and a notify-only rule reads its age.
-   - Task: add a new ADR in `docs/domains/signals-alerts/decisions` for option
-     A of #3075. One shared push target takes pushed events, with no second
-     contact point.
-   - Task: meet the contract and capability criteria of #2544 in the same pull
-     request.
-   - Skill `write-adr`. Pattern `no-behaviour-change`. Link with `Refs #2544`.
-   - After the merge, post one comment on #1530 and one comment on #2067. Each
-     comment names the option (F of #3078 or A of #3075) that serves that issue.
-   - File one follow-up ticket for each in-repository build that #3078 and
-     #3075 name. Each body holds `Refs #2544`.
-   - The follow-ups are done when
-     `gh issue list --state all --search '"Refs #2544" in:body created:>=2026-12-03T20:00:00Z' --json number`
-     prints them.
-   - Then run item step 7.
+1. #2495 (moved from Blocked builds on 2026-12-04; no open native blocker): Capability request: the delivery ApplicationSet passes each service's app flag state to its workload
 
 - Owner items, to the researcher and challenger:
   - #1565: the owner reviews PR #2134. #1565 carries `ready-for-human`.
@@ -623,7 +604,7 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
   - #2233
 - Blocked builds, join the queue when their blocker closes:
   - #1524 (blocked by #1571)
-  - #1530 (blocked by #1524, #2544)
+  - #1530 (blocked by #1524, #3257, #3258)
   - #1554 (blocked by #1571)
   - #1557 (blocked by #1554)
   - #1562 (blocked by #1571, #3167)
@@ -637,15 +618,14 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
   - #1578 (blocked by #1571, #1577)
   - #1579 (blocked by #1577, #1586)
   - #1583 (blocked by #1554)
-  - #1586 (blocked by #1571, #1657, #2506)
+  - #1586 (blocked by #1571, #1657, #2506, #3287)
   - #1587 (blocked by #1586)
   - #1595 (blocked by #1557)
   - #1599 (blocked by #1583, #1595, #1653)
   - #1601 (blocked by #1595)
   - #1636 (blocked by #1554, #1586, #2705, #2706, #3170)
-  - #2495 (blocked by #3178)
   - #2499 (blocked by #1580, #1581; the body also names an `app-delivery` soak)
-  - #2506 (blocked by #3178)
+  - #2506 (blocked by #3183)
   - #2705 (blocked by #3109)
   - #2706 (blocked by #3113)
   - #2737 (blocked by #3169)
@@ -702,13 +682,13 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
   - #1668 (blocked by #1506)
   - #1670 (blocked by #1546)
   - #2569 (blocked by #1595)
-  - #2716 (blocked by #2715, #3200, #3201)
+  - #2716 (blocked by #2715, #3200, #3201, #3285)
   - #2720 (blocked by #1649)
   - #2726 (blocked by #3222; the body names the Secrets ADR the DDL credential item writes)
   - #3192 (blocked by #3183)
   - #3194 (blocked by #3199)
   - #3195 (blocked by #3199)
-  - #3200 (blocked by #2715). Before you start its writer, read the comment of
+  - #3200 (blocked by #2715, #3286). Before you start its writer, read the comment of
     2026-12-03 on #3200.
 - Done for the queue, still open (start no writer):
   - #2719: PR #3204 merged. The comment of 2026-12-03 holds #2719 open until a
@@ -768,7 +748,7 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
   - #1240 (blocked by #1233)
   - #1539 (blocked by #1538, #2700)
   - #1582 (blocked by #1554, #1557, #1595)
-  - #2944 (blocked by #1238, #1559, #2509)
+  - #2944 (blocked by #1238, #1559)
 - Not agent work:
   - #2947: assigned to the owner.
 - Specs and concepts, closed by the lead: #1511
@@ -1040,9 +1020,6 @@ Decisions.
 - Run route step 1 for #2622, which lacks brief fields. Done:
   `gh issue list --state all --label shape:decision --search '2622 in:body created:>=2026-12-03T20:00:00Z' --json number`
   prints a brief.
-- Run item step 7 for #2544 after the work of #2544 merges. Done:
-  `node skills/bin/harness.mjs plan graph-check --all | grep -c '^decision #2544:'`
-  prints `0`.
 - Run item step 7 for #2509 after the work of #2509 merges. Done:
   `node skills/bin/harness.mjs plan graph-check --all | grep -c '^decision #2509:'`
   prints `0`.
@@ -1172,7 +1149,7 @@ Each follow-up changes a file or a tool outside this plan.
 
 ## Steps
 
-Next: #2544, in flight as PR #3241. Land #3241 with harness queue merge. Then run node skills/bin/harness.mjs plan next and take the first free item it names, in strict tier order.
+Next: Run item step 1 for #3269, the open tier 0 issue. Tier 0 comes before tier 1, so #3269 goes before #2495, the tier 1 queue item.
 
 ### Fresh start
 
@@ -1249,7 +1226,7 @@ each ticket on its line is closed or has a recorded live-proof outcome.
 - [x] default-host-certificate (Names and certificates): #2553.
 - [ ] service-default-hostname (Name serving): #2551, then #2705, #1636.
 - [ ] notify-only-alert-path and service-default-alerts (Signals and alerts):
-      #2544, #2737, #2709, #1105.
+      #2737, #2709, #1105.
 - [ ] service-secrets and app-repository-plaintext-scan (Secrets): #2879,
       #1599, #1595, #1601, #1527.
 - [ ] signed-in-bff-scales (Golden path): #1841.
