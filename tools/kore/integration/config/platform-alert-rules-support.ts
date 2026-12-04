@@ -15,6 +15,8 @@ export const fileKey = "platform-alerts.yaml";
 export const externalDnsFlag = "external-dns";
 export const certificateFlag = "acme-dns01";
 export const listenerSetsFlag = "service-listener-sets";
+export const collectorFlag = "collector-health-alerts";
+export const diskFlag = "prometheus-disk-alerts";
 export const expiryRuleTitle = "CertificateExpiresWithin21Days";
 
 export interface Evaluator {
