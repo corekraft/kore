@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authorMarker, JudgeError, loopSelfChangeOn } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
+import { signedBody } from "../sender/index.js";
 import { contextWith } from "./command-support.js";
 import { openedBody, withAuthorMarker } from "./pr-author-marker.js";
 
 vi.mock("../judge/index.js");
+vi.mock("../sender/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sender/index.js")>()),
+  signedBody: vi.fn(),
+}));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
   bundleMainRoot: vi.fn(),
@@ -52,17 +57,17 @@ describe("pr open records the author's model for the challenger check", () => {
 });
 
 describe("pr open signs the body before it records the author", () => {
+  const context = contextWith({ env: ENV, fs: {} }, {}, false);
+
   it("writes the sender line, then the marker", async () => {
-    const context = contextWith({ env: ENV, fs: {} }, {}, false);
+    vi.mocked(signedBody).mockReturnValue({ body: BODY });
     expect(await openedBody(context, "Summary.\n", "123")).toBe(
       "sender: writer w1 (pr open)\nMARK\nSummary.\n",
     );
   });
 
-  it("refuses a body with approval syntax, which only a person may write", async () => {
-    const context = contextWith({ env: ENV, fs: {} }, {}, false);
-    await expect(
-      openedBody(context, "approve x:audit>enforce\n", "123"),
-    ).rejects.toThrow(JudgeError);
+  it("refuses a body the signer refuses", async () => {
+    vi.mocked(signedBody).mockReturnValue({ error: "refused" });
+    await expect(openedBody(context, "x", "123")).rejects.toThrow(JudgeError);
   });
 });

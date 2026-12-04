@@ -8,6 +8,7 @@ import {
   readAuthor,
   readPr,
   type ChallengeVerdict,
+  type PrView,
 } from "../judge/index.js";
 import {
   bundleMainRoot,
@@ -30,7 +31,12 @@ const CHALLENGER = "challenger";
 
 async function requireFlag(context: CommandContext): Promise<void> {
   const main = await bundleMainRoot(context.deps);
-  if (main === undefined || !(await loopSelfChangeOn(context.deps.fs, main))) {
+  if (main === undefined) {
+    throw new JudgeError(
+      "Cannot find the main checkout from the harness bundle's location, so the flag cannot be read. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.",
+    );
+  }
+  if (!(await loopSelfChangeOn(context.deps.fs, main))) {
     throw new JudgeError(
       `The ${LOOP_SELF_CHANGE_FLAG} flag is off in the local overlay, so no verdict was posted. Turn it on after its recorded outcome with harness flag activate.`,
     );
@@ -81,6 +87,50 @@ async function reasonOf(context: CommandContext): Promise<string> {
   return reason;
 }
 
+interface Posting {
+  readonly pr: number;
+  readonly root: string;
+  readonly repo: string;
+  readonly view: PrView;
+  readonly challenger: ReturnType<typeof challengerOf>;
+  readonly verdict: ChallengeVerdict;
+  readonly reason: string;
+}
+
+async function postVerdict(
+  { deps }: CommandContext,
+  { pr, root, repo, view, challenger, verdict, reason }: Posting,
+): Promise<void> {
+  const writer = renderWriterMarker(challenger);
+  const marker = challengeMarker(verdict, view.headSha);
+  const mine = view.comments.filter((c) => c.body.includes(writer)).at(-1);
+  if (mine?.body.includes(marker) === true) {
+    deps.stdout(`PR #${pr}: this verdict is already posted\n`);
+    return;
+  }
+  const signed = signedBody(
+    deps.env,
+    "judge challenge",
+    [writer, marker, reason].join("\n"),
+  );
+  if ("error" in signed) {
+    throw new JudgeError(signed.error);
+  }
+  const done = await deps.runner.run(
+    "gh",
+    ["pr", "comment", String(pr), "--repo", repo, "--body", signed.body],
+    { cwd: root },
+  );
+  if (done.code !== 0) {
+    throw new JudgeError(
+      `gh pr comment failed for PR #${pr}: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun.`,
+    );
+  }
+  deps.stdout(
+    `PR #${pr}: posted ${verdict} for head ${view.headSha.slice(0, 8)}\n`,
+  );
+}
+
 async function runChallenge(context: CommandContext): Promise<number> {
   const { deps } = context;
   try {
@@ -95,7 +145,7 @@ async function runChallenge(context: CommandContext): Promise<number> {
     const author = readAuthor(view.body);
     if (author === undefined) {
       throw new JudgeError(
-        `PR #${pr} names no author model, so no verdict can be checked against it. Its author opens it with \`harness pr open --idea <n>\` from a spawned session.`,
+        `PR #${pr} names no author model, so no verdict can be checked against it. Its author closes it and opens it again with \`harness pr open --idea <n>\` from a spawned session.`,
       );
     }
     if (
@@ -106,31 +156,15 @@ async function runChallenge(context: CommandContext): Promise<number> {
         `PR #${pr} was written by session ${author.session} on ${author.model}; the verdict must come from another session on another model. Spawn the challenger with \`harness session spawn --model\`, then rerun.`,
       );
     }
-    const signed = signedBody(
-      deps.env,
-      "judge challenge",
-      [
-        renderWriterMarker(challenger),
-        challengeMarker(verdict, view.headSha),
-        reason,
-      ].join("\n"),
-    );
-    if ("error" in signed) {
-      throw new JudgeError(signed.error);
-    }
-    const done = await deps.runner.run(
-      "gh",
-      ["pr", "comment", String(pr), "--repo", repo, "--body", signed.body],
-      { cwd: root },
-    );
-    if (done.code !== 0) {
-      throw new JudgeError(
-        `gh pr comment failed for PR #${pr}: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun.`,
-      );
-    }
-    deps.stdout(
-      `PR #${pr}: posted ${verdict} for head ${view.headSha.slice(0, 8)}\n`,
-    );
+    await postVerdict(context, {
+      pr,
+      root,
+      repo,
+      view,
+      challenger,
+      verdict,
+      reason,
+    });
     return 0;
   } catch (error) {
     return failed(context, error);

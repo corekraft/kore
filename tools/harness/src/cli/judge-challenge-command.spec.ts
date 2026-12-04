@@ -10,7 +10,8 @@ import { bundleMainRoot } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { contextWith } from "./command-support.js";
 import { challengeCommands } from "./judge-challenge-command.js";
-import { repoOf } from "./judge-shared.js";
+import { failed, prNumber, repoOf } from "./judge-shared.js";
+import { readTextOption } from "./text-option.js";
 
 vi.mock("../decision/index.js");
 vi.mock("../judge/index.js", async (importOriginal) => ({
@@ -28,10 +29,12 @@ vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   signedBody: vi.fn(),
 }));
-vi.mock("./judge-shared.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-shared.js")>()),
+vi.mock("./judge-shared.js", () => ({
+  failed: vi.fn(),
+  prNumber: vi.fn(),
   repoOf: vi.fn(),
 }));
+vi.mock("./text-option.js", () => ({ readTextOption: vi.fn() }));
 
 const HEAD = "a".repeat(40);
 const AUTHOR = { session: "w1", model: "claude-haiku-5-5" };
@@ -67,7 +70,23 @@ beforeEach(() => {
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
   vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
   vi.mocked(repoOf).mockResolvedValue("o/r");
-  vi.mocked(readPr).mockResolvedValue({ body: "b", headSha: HEAD } as never);
+  vi.mocked(prNumber).mockReturnValue(7);
+  vi.mocked(failed).mockImplementation((_context, error) => {
+    stderr((error as Error).message);
+    return 1;
+  });
+  vi.mocked(readTextOption).mockImplementation((_names, given) =>
+    Promise.resolve(
+      typeof given.inline === "string"
+        ? { text: given.inline }
+        : { error: "A reason is needed." },
+    ),
+  );
+  vi.mocked(readPr).mockResolvedValue({
+    body: "b",
+    headSha: HEAD,
+    comments: [],
+  } as never);
   vi.mocked(readAuthor).mockReturnValue(AUTHOR);
   vi.mocked(renderWriterMarker).mockReturnValue("WRITER");
   vi.mocked(challengeMarker).mockReturnValue("VERDICT");
@@ -162,5 +181,23 @@ describe("harness judge challenge reports a failed post", () => {
     run.mockResolvedValue({ code: 1, stdout: "", stderr: "boom" });
     expect(await challenge()).toBe(1);
     expect(said()).toContain("boom");
+  });
+});
+
+describe("harness judge challenge reruns", () => {
+  it("posts nothing when its newest comment already gives this verdict", async () => {
+    vi.mocked(readPr).mockResolvedValue({
+      body: "b",
+      headSha: HEAD,
+      comments: [{ body: "WRITER\nVERDICT" }],
+    } as never);
+    expect(await challenge()).toBe(0);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("names a missing main checkout, not the flag", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(undefined);
+    expect(await challenge()).toBe(1);
+    expect(said()).toContain("main checkout");
   });
 });

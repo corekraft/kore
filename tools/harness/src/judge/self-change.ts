@@ -75,7 +75,7 @@ export function selfChangeCheck(
     return {
       result: "fail",
       detail:
-        "this self-change names no author model, so no challenger can be checked against it; open it with `harness pr open --idea <n>` from a spawned session",
+        "this self-change names no author model, so no challenger can be checked against it; close it and open it again with `harness pr open --idea <n>` from a spawned session",
     };
   }
   const newest = verdictsOn(view, reviewers, writerOf).at(-1);
