@@ -75,10 +75,11 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   operator alerts from the platform rule files; the owner set the thresholds on
   #1486. #1516 owes the vps live run. Their route is decided (the ADR 0177
   refinement of 2026-12-03, from #3074): they move to Grafana-managed rules.
-  #3236 built that move: they are Grafana-managed rules. They reach the contact
-  point only under `platform-portal` with an alert address set, the same gate
-  as every other alert; elsewhere the disk series are recorded and no component
-  evaluates the two alerts. The vps live run is recorded before the flag is on.
+  #3236 built that move: they are Grafana-managed rules behind
+  `prometheus-disk-alerts`. They reach a contact point only under
+  `platform-portal` with an alert address set, the same gate as every other
+  alert; without one, Grafana still shows them and notifies no one. Turning the
+  flag on waits for the vps live run to be recorded (AGENTS.md, It just works).
 - **Collector health alerts** (capability `collector-health-alerts`). The
   platform rule file holds five rules on the OpenTelemetry Collector's own
   metrics: down, queue near capacity, dropped data, refused data and exporter
@@ -87,8 +88,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   in a plain rule file, by ADR 0114, and by the ADR 0177 refinement of
   2026-12-03 (#3074, option (a)), which moves them to Grafana-managed rules.
   #3236 built that move: they are Grafana-managed rules behind
-  `collector-health-alerts`, a flag the catalog does not declare yet (#3296).
-  Prometheus keeps its copies until #3295 lands.
+  `collector-health-alerts`, a flag declared in `infra/catalog/flags.yaml` and
+  off in local, vps and managed-example. Prometheus keeps its copies until
+  #3295 lands.
 - **External-dns and certificate alerts** (capabilities
   `external-dns-sync-alert` and `certificate-alerts`). `ExternalDNSSyncErrors`
   renders under `external-dns`, and `CertificateNotReady` and
@@ -283,9 +285,8 @@ The `owns:` globs above are the claim; the ownership check reads them.
 
 Signals and alerts files requests against Telemetry (the signals alerts read)
 and Mesh and network security (a signal past the mesh that Telemetry cannot
-provide). For #3236 it filed two: #3295 against Telemetry, to stop Prometheus
-loading the collector copies while their flag is on, and #3296 against Evidence
-and activation, to declare the flag in the catalog. Requests filed against it come
+provide). For #3236 it filed #3295 against Telemetry, to stop Prometheus loading
+the collector copies while their flag is on. Requests filed against it come
 from Evidence and activation (#1530), Data protection and recovery (#1665) and
 Names and certificates (#1622, #2067). Capabilities found while drafting this
 charter are filed as requests against this domain:
@@ -304,10 +305,10 @@ target (ADR 0214). That step is one-way, and the owner decides it when a
 requester needs it. The route of Prometheus's alerting rules is decided: the ADR 0177
 refinement of 2026-12-03 (#3074, option (a)) moves the five collector rules and
 the two disk rules to Grafana-managed rules, and Prometheus keeps only recording
-rules. #3236 built the move. The disk alerts reach the contact point once their
-flag is on, under `platform-portal` with an alert address set, and the vps live
-run (#1516) is recorded; that meets "through the ADR 0128 path" there. The collector alerts also stay in Prometheus until #3295
-lands; Prometheus has alerting disabled, so that copy notifies no one.
+rules. #3236 built the Grafana side of that move. The disk alerts reach a contact
+point once their flag is on, under `platform-portal` with an alert address set.
+Prometheus still loads the five collector alerts until #3295 lands; its
+Alertmanager is disabled in local and vps, so that copy notifies no one.
 
 ## Decisions
 

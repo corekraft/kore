@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the five collector and two disk rules are built as Grafana-managed rules behind their flags (#3236) with the Prometheus copies left to Telemetry (#3295), and alerts from events that are not series are decided by #2544 (the event-alert-path capability) and not built.
+summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the two disk rules moved to Grafana-managed rules behind `prometheus-disk-alerts` and the five collector rules have Grafana-managed copies behind `collector-health-alerts` (#3236), with Prometheus still loading the collector rules until Telemetry splits them (#3295), and alerts from events that are not series are decided by #2544 (the event-alert-path capability) and not built.
 last-verified: 2026-12-04
 capabilities:
   [
@@ -45,8 +45,7 @@ capabilities:
       id: collector-health-alerts,
       title: OpenTelemetry Collector health alerts,
       status: decided,
-      flag: none,
-      flag-reason: "Behind collector-health-alerts, which flags.yaml does not declare yet (#3296), so no row can name it; the Prometheus copies stay until #3295",
+      flag: collector-health-alerts,
       products: [signals-alerts, telemetry],
       items: [3236],
       decided-by: [19, 114, 177],
@@ -165,10 +164,10 @@ free-space series is the source of an activation window's disk floor.
 - **Products:** Signals and alerts itself; Evidence and activation, which reads
   the free-space series; Host and node, whose disk it watches.
 - **Items:** #1516: the vps live run is owed. #3236 built the move: the two
-  rules are Grafana-managed rules behind this flag. They reach the contact point
+  rules are Grafana-managed rules behind this flag. They reach a contact point
   only under `platform-portal` with an alert address set, as every alert does;
-  elsewhere no component evaluates them. The free-space series stays a
-  Prometheus recording rule.
+  without one, Grafana still shows them and notifies no one. The free-space
+  series stays a Prometheus recording rule.
 - **Environments:** none activated.
 
 ## collector-health-alerts
@@ -178,7 +177,8 @@ holds `KoreCollectorDown`, `KoreCollectorQueueNearCapacity`,
 `KoreCollectorDroppedData`, `KoreCollectorRefusingData` and
 `KoreCollectorExporterFailure`, over the OpenTelemetry Collector's own metrics.
 Prometheus evaluates these today. #3236 adds Grafana-managed copies behind
-`collector-health-alerts`, which reach the contact point once that flag is on.
+`collector-health-alerts`, which reach a contact point only under
+`platform-portal` with an alert address set, once that flag is on.
 
 - **Decided by** [ADR 0019](../telemetry/decisions/0019-telemetry-pipeline-wiring.md)
   (accepted), which put the rules in a plain rule file and kept Alertmanager
@@ -186,15 +186,14 @@ Prometheus evaluates these today. #3236 adds Grafana-managed copies behind
   alerts come from the platform rule files; and the ADR 0177 refinement of
   2026-12-03 (#3074, option (a)), which moves the five rules to Grafana-managed
   rules.
-- **Flag:** `collector-health-alerts`, not yet declared in
-  `infra/catalog/flags.yaml`, so it is off everywhere. The catalog entry is
-  requested from Evidence and activation (#3296).
+- **Flag:** `collector-health-alerts`, declared in `infra/catalog/flags.yaml`,
+  off in local, vps and managed-example.
 - **Products:** Signals and alerts itself; Telemetry, whose collector they
   watch.
 - **Items:** #3236: built, the Grafana copies behind the flag. Open: #3295, the
   request to Telemetry to stop Prometheus loading its copies while the flag is
-  on, and #3296, the flag's catalog entry.
-- **Environments:** none activated; the flag is off everywhere.
+  on.
+- **Environments:** none activated; the flag is off in every environment.
 
 ## external-dns-sync-alert
 
