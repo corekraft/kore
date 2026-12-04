@@ -61,14 +61,6 @@ beforeEach(() => {
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
 });
 
-describe("flag activate summary", () => {
-  it("names the owner's stop on a loop session", () => {
-    expect(activate.summary).toContain(
-      "with loop-owner-stop on, refuses a loop session while the owner's hold all stands",
-    );
-  });
-});
-
 describe("flag activate refusals before any write", () => {
   it("refuses a command with no flag name, naming the usage", async () => {
     const { context, writeFile, err } = flagContext({ operand: undefined });

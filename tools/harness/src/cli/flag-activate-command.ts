@@ -234,7 +234,7 @@ const activateHelp: CommandHelp = {
 export const activate: Command = {
   help: activateHelp,
   summary:
-    "turn a flag on in an environment overlay, only after a recorded verification outcome; with loop-owner-stop on, refuses a loop session while the owner's hold all stands",
+    "turn a flag on in an environment overlay, only after a recorded verification outcome",
   operand: "flag",
   options: { environment: "string", ledger: "string", "chart-lock": "string" },
   run: (context) => guarded(context, () => activateFlag(context)),
