@@ -10,6 +10,8 @@ import {
 } from "../revert/index.js";
 import type { CommandContext } from "../runtime/index.js";
 
+export type { RevertResult };
+
 const KIND = "harness-change-reverted";
 
 export async function prepareRevertFor(

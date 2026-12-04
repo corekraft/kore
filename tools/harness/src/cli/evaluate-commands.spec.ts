@@ -4,6 +4,7 @@ import { IdeaError, IdeaRepository } from "../idea/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { evaluateCommand } from "./evaluate-commands.js";
+import { goalReader } from "./evaluate-goal.js";
 import { openLedger } from "./ledger-commands.js";
 import { logOutcome } from "./outcome-commands.js";
 import { prepareRevertFor } from "./revert-commands.js";
@@ -13,6 +14,7 @@ vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
   IdeaRepository: vi.fn(),
 }));
+vi.mock("./evaluate-goal.js");
 vi.mock("./ledger-commands.js");
 vi.mock("./outcome-commands.js");
 vi.mock("./revert-commands.js");
@@ -67,6 +69,19 @@ beforeEach(() => {
 });
 
 describe("harness evaluate", () => {
+  it("hands evaluate the goal reader the flag gives", async () => {
+    const read = vi.fn();
+    vi.mocked(goalReader).mockResolvedValue(read);
+
+    expect(await run({ idea: "7" }).result).toBe(0);
+
+    expect(evaluateIdea).toHaveBeenCalledWith(
+      expect.anything(),
+      EVENTS,
+      expect.objectContaining({ goal: read }),
+    );
+  });
+
   it("evaluates the idea against the ledger's events and logs the outcome event", async () => {
     const { deps, result } = run({ idea: "7" });
     expect(await result).toBe(0);

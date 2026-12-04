@@ -37,3 +37,8 @@ export {
   type ActivateResult,
   type IssueComment,
 } from "./activate.js";
+export {
+  GuardrailPromote,
+  type PromotePorts,
+  type PromoteResult,
+} from "./promote.js";

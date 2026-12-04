@@ -3,6 +3,7 @@ import type { IdeaRecord } from "../idea/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
 import { recordOutcome } from "../outcome/index.js";
 import type { Concluded, Context, Result } from "../outcome/index.js";
+import { goalWorsening, type ReadGoal } from "./goal.js";
 import { judgeChange } from "./judge.js";
 import { measureChange } from "./measure.js";
 import { judgeTier } from "./tier.js";
@@ -16,6 +17,7 @@ export interface EvaluateInput {
   now: Date;
   threshold: number;
   changedByPr?: number;
+  goal?: ReadGoal;
 }
 
 export type Evaluated =
@@ -150,10 +152,32 @@ function judgeIdea(
   };
 }
 
+async function againstGoal(
+  judged: Judged,
+  read: ReadGoal,
+  change: { changedAt: Date; windowDays: number; threshold: number },
+): Promise<Judged> {
+  const pair = await read(change.changedAt, change.windowDays);
+  if ("unjudged" in pair) {
+    return {
+      ...judged,
+      summary: `${judged.summary} The goal was not judged: ${pair.unjudged}.`,
+    };
+  }
+  const worse = goalWorsening(pair.before, pair.after, change.threshold);
+  return worse.length === 0
+    ? judged
+    : {
+        ...judged,
+        result: "refuted",
+        summary: `${judged.summary} The goal got worse: ${worse.join(" and ")}.`,
+      };
+}
+
 export async function evaluateIdea(
   ctx: EvaluateContext,
   events: LedgerEvent[],
-  { ref, now, threshold, changedByPr }: EvaluateInput,
+  { ref, now, threshold, changedByPr, goal }: EvaluateInput,
 ): Promise<Evaluated> {
   const record = await ctx.repo.get(ref);
   if (record.harness === undefined) {
@@ -179,7 +203,11 @@ export async function evaluateIdea(
       evaluableAt: evaluable.toISOString(),
     };
   }
-  const judged = judgeIdea(events, record.harness, changedAt, threshold);
+  const measured = judgeIdea(events, record.harness, changedAt, threshold);
+  const judged =
+    goal === undefined
+      ? measured
+      : await againstGoal(measured, goal, { changedAt, windowDays, threshold });
   const { before, after, result } = judged;
   const concluded = await recordOutcome(ctx, ref, {
     kind: "experiment",
