@@ -97,6 +97,15 @@ describe("evaluateIdea against the goal (#3312)", () => {
     expect(written()?.summary).not.toContain("goal");
   });
 
+  it("changes nothing when the reader finds the flag off", async () => {
+    goal.mockResolvedValue(undefined);
+
+    expect(await evaluate(goal)).toMatchObject({ result: "confirmed" });
+
+    expect(goalWorsening).not.toHaveBeenCalled();
+    expect(written()?.summary).not.toContain("goal");
+  });
+
   it("reads no goal inside the window", async () => {
     await evaluate(goal, new Date("2026-11-02T00:00:00.000Z"));
 

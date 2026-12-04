@@ -23,19 +23,16 @@ async function flagOn(
   }
 }
 
-export async function goalReader(
-  context: CommandContext,
-): Promise<ReadGoal | undefined> {
+async function selfChangeOn(context: CommandContext): Promise<boolean> {
   const main = await bundleMainRoot(context.deps);
-  if (main === undefined) {
-    throw new IdeaError(
-      "Cannot find the main checkout from the harness bundle's location, so the loop-self-change flag cannot be read. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.",
-    );
-  }
-  if (!(await flagOn(context, main))) {
-    return undefined;
-  }
+  return main !== undefined && (await flagOn(context, main));
+}
+
+export function goalReader(context: CommandContext): ReadGoal {
   return async (changedAt, windowDays) => {
+    if (!(await selfChangeOn(context))) {
+      return undefined;
+    }
     if (windowDays > COVERED_DAYS) {
       return {
         unjudged: `the scorecard reads cover a window of at most ${COVERED_DAYS} days`,

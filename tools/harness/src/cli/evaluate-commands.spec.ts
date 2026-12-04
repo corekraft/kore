@@ -69,9 +69,9 @@ beforeEach(() => {
 });
 
 describe("harness evaluate", () => {
-  it("hands evaluate the goal reader the flag gives", async () => {
+  it("hands evaluate the goal reader", async () => {
     const read = vi.fn();
-    vi.mocked(goalReader).mockResolvedValue(read);
+    vi.mocked(goalReader).mockReturnValue(read);
 
     expect(await run({ idea: "7" }).result).toBe(0);
 

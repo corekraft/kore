@@ -12,7 +12,7 @@ export type GoalPair =
 export type ReadGoal = (
   changedAt: Date,
   windowDays: number,
-) => Promise<GoalPair>;
+) => Promise<GoalPair | undefined>;
 
 function movedPast(from: number, by: number, threshold: number): boolean {
   return by > 0 && by >= from * threshold;

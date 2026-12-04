@@ -117,7 +117,6 @@ async function evaluation(context: CommandContext, input: Parsed) {
     sender,
   };
   const { events } = await opened.ledger.list({});
-  const goal = await goalReader(context);
   const done = await evaluateIdea(ctx, events, {
     ref: input.ref,
     now: deps.clock.now(),
@@ -125,7 +124,7 @@ async function evaluation(context: CommandContext, input: Parsed) {
     ...(input.changedByPr === undefined
       ? {}
       : { changedByPr: input.changedByPr }),
-    ...(goal === undefined ? {} : { goal }),
+    goal: goalReader(context),
   });
   if (done.status === "too-early") {
     const message = `Idea ${done.idea} is inside its measurement window; run \`harness evaluate --idea ${input.ref}\` from ${done.evaluableAt}.`;

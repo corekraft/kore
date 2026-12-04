@@ -44,14 +44,29 @@ beforeEach(() => {
 });
 
 describe("the evaluate command's goal reader", () => {
-  it("is absent while loop-self-change is off, and reads no GitHub", async () => {
+  it("reads no flag until a goal is asked for", () => {
+    goalReader(context);
+
+    expect(bundleMainRoot).not.toHaveBeenCalled();
+    expect(loopSelfChangeOn).not.toHaveBeenCalled();
+  });
+
+  it("answers nothing while loop-self-change is off, and reads no GitHub", async () => {
     vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
 
-    expect(await goalReader(context)).toBeUndefined();
+    expect(await goalReader(context)(CHANGED, 14)).toBeUndefined();
 
     expect(loopSelfChangeOn).toHaveBeenCalledWith(context.deps.fs, "/main");
     expect(readScorecardSource).not.toHaveBeenCalled();
     expect(repoOf).not.toHaveBeenCalled();
+  });
+
+  it("takes the flag as off when there is no main checkout to read", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(undefined);
+
+    expect(await goalReader(context)(CHANGED, 14)).toBeUndefined();
+
+    expect(loopSelfChangeOn).not.toHaveBeenCalled();
   });
 
   it("reports an unreadable flag as the evaluation's own refusal", async () => {
@@ -59,19 +74,13 @@ describe("the evaluate command's goal reader", () => {
       new JudgeError("bad overlay"),
     );
 
-    await expect(goalReader(context)).rejects.toThrow(IdeaError);
-  });
-
-  it("refuses when the main checkout cannot be found", async () => {
-    vi.mocked(bundleMainRoot).mockResolvedValue(undefined);
-
-    await expect(goalReader(context)).rejects.toThrow("main checkout");
+    await expect(goalReader(context)(CHANGED, 7)).rejects.toThrow(IdeaError);
   });
 
   it("reads the window before the change and the equal window after it", async () => {
-    const read = await goalReader(context);
+    const read = goalReader(context);
 
-    expect(await read?.(CHANGED, 14)).toEqual({
+    expect(await read(CHANGED, 14)).toEqual({
       before: numbers(4),
       after: numbers(2),
     });
@@ -89,9 +98,9 @@ describe("the evaluate command's goal reader", () => {
   });
 
   it("does not judge a window longer than the scorecard's reads cover", async () => {
-    const read = await goalReader(context);
+    const read = goalReader(context);
 
-    expect(await read?.(CHANGED, 15)).toEqual({
+    expect(await read(CHANGED, 15)).toEqual({
       unjudged: "the scorecard reads cover a window of at most 14 days",
     });
 
@@ -100,8 +109,8 @@ describe("the evaluate command's goal reader", () => {
 
   it("stops the evaluation when the goal cannot be read", async () => {
     vi.mocked(readScorecardSource).mockResolvedValue({ error: "gh failed" });
-    const read = await goalReader(context);
+    const read = goalReader(context);
 
-    await expect(read?.(CHANGED, 7)).rejects.toThrow(IdeaError);
+    await expect(read(CHANGED, 7)).rejects.toThrow(IdeaError);
   });
 });

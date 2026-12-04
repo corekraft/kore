@@ -158,6 +158,9 @@ async function againstGoal(
   change: { changedAt: Date; windowDays: number; threshold: number },
 ): Promise<Judged> {
   const pair = await read(change.changedAt, change.windowDays);
+  if (pair === undefined) {
+    return judged;
+  }
   if ("unjudged" in pair) {
     return {
       ...judged,
