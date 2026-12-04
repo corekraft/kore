@@ -17,6 +17,7 @@ import * as defaultRun from "./default.js";
 import * as twoWayFlag from "./two-way-flag.js";
 import * as researchFirstFlag from "./research-first-flag.js";
 import * as supersedesFlag from "./supersedes-flag.js";
+import * as ownerStop from "./owner-stop.js";
 import * as freeTextReadbackFlag from "./free-text-readback-flag.js";
 import * as twoWayRoute from "./two-way-route.js";
 import * as verdictRouteRecord from "./verdict-route-record.js";
@@ -56,6 +57,7 @@ vi.mock("./two-way-check.js");
 vi.mock("./two-way-digest-render.js");
 vi.mock("./research-first-flag.js");
 vi.mock("./supersedes-flag.js");
+vi.mock("./owner-stop.js");
 vi.mock("./free-text-readback-flag.js");
 vi.mock("./two-way-flag.js");
 vi.mock("./two-way-route.js");
@@ -78,6 +80,7 @@ const PUBLIC_NAMES = [
   "DecisionError",
   "INBOX_BLOCK",
   "ONE_WAY_WAIT_LABEL",
+  "OWNER_STOP_FLAG",
   "PAUSED_DECISION_LABEL",
   "READING_COMMAND",
   "READY_LABEL",
@@ -111,6 +114,7 @@ const PUBLIC_NAMES = [
   "heldLines",
   "isRejectNotice",
   "listedDecisionsOf",
+  "loopOwnerStopOn",
   "makeDecision",
   "matchedBy",
   "openOwnerQuestions",
@@ -132,6 +136,7 @@ const PUBLIC_NAMES = [
   "reservedCategory",
   "runDecisionInbox",
   "spliceBlocks",
+  "standingHoldOf",
   "targetsOf",
   "twoWayDigestFalls",
   "twoWayDigestItems",
@@ -169,6 +174,8 @@ describe("the decision barrel's re-exports", () => {
     expect(barrel.decisionSupersedesOn).toBe(
       supersedesFlag.decisionSupersedesOn,
     );
+    expect(barrel.loopOwnerStopOn).toBe(ownerStop.loopOwnerStopOn);
+    expect(barrel.standingHoldOf).toBe(ownerStop.standingHoldOf);
     expect(barrel.decisionFreeTextReadbackOn).toBe(
       freeTextReadbackFlag.decisionFreeTextReadbackOn,
     );
