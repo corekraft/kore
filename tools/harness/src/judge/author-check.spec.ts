@@ -227,19 +227,20 @@ describe("authorCheck never counts an audit item, which the judge only reports",
 });
 
 describe("authorCheck names a charter change that waits on the owner", () => {
-  it("lists a failing charter review as pending, with its detail", () => {
-    const charter = { result: "fail", detail: "x is protected" } as const;
+  it("lists an enforced failing charter review as pending, never as the writer's failure", () => {
+    const held = item("charter-review", "fail", "enforce", "x is protected");
 
-    expect(authorCheck({ ...report(PASSING), charter })).toMatchObject({
+    expect(authorCheck(report(withItem(held)))).toMatchObject({
       ok: true,
       failures: [],
       pending: ["charter-review (x is protected)"],
     });
   });
 
-  it("lists nothing for a charter review that passes", () => {
-    const charter = { result: "pass" } as const;
-
-    expect(authorCheck({ ...report(PASSING), charter }).pending).toEqual([]);
+  it.each([
+    item("charter-review", "fail", "audit", "x is protected"),
+    item("charter-review", "pass", "enforce"),
+  ])("holds nothing for the item %o", (next) => {
+    expect(authorCheck(report(withItem(next))).pending).toEqual([]);
   });
 });

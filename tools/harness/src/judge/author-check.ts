@@ -31,6 +31,8 @@ const CATEGORY: Partial<Record<string, AuthorCategory>> = {
   "guardrail-activation": "rule-break",
 };
 
+const OWNERS_STEP = "charter-review";
+
 const categoryOf = (item: string): AuthorCategory =>
   CATEGORY[item] ?? "failed-check";
 
@@ -41,10 +43,7 @@ const PENDING = new Set<ItemVerdict["result"]>([
 ]);
 
 export function authorCheck(
-  report: Pick<
-    Report,
-    "pr" | "declaration" | "checklist" | "audits" | "charter"
-  >,
+  report: Pick<Report, "pr" | "declaration" | "checklist" | "audits">,
 ): AuthorCheck {
   if (!report.declaration.ok) {
     const detail = report.declaration.reason;
@@ -63,19 +62,18 @@ export function authorCheck(
   }
   const enforced = (report.checklist ?? []).filter((i) => i.mode === "enforce");
   const failures = enforced
-    .filter((i) => i.result === "fail")
+    .filter((i) => i.result === "fail" && i.item !== OWNERS_STEP)
     .map((i) => ({
       category: categoryOf(i.item),
       item: i.item,
       ...(i.detail === undefined ? {} : { detail: i.detail }),
     }));
   const waiting = enforced
-    .filter((i) => PENDING.has(i.result))
+    .filter((i) => PENDING.has(i.result) && i.item !== OWNERS_STEP)
     .map((i) => i.item);
-  const held =
-    report.charter?.result === "fail"
-      ? [`charter-review (${report.charter.detail ?? ""})`]
-      : [];
+  const held = enforced
+    .filter((i) => i.item === OWNERS_STEP && i.result !== "pass")
+    .map((i) => `${i.item} (${i.detail ?? ""})`);
   return {
     pr: report.pr,
     ok: failures.length === 0,

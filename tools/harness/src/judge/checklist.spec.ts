@@ -23,6 +23,7 @@ const ENFORCE: ItemModes = {
   "expand-step": "enforce",
   "pattern-match": "enforce",
   "guardrail-activation": "enforce",
+  "charter-review": "enforce",
   evidence: "enforce",
 };
 const PASSING: Findings = {
@@ -156,11 +157,6 @@ describe("applyChecklist", () => {
     ]);
   });
 
-  it("never makes a report ready that the charter review failed, whatever the item modes", () => {
-    const charter = { result: "fail", detail: "protected" } as const;
-    expect(applyChecklist(report({ charter }), SCAN_AUDIT).ok).toBe(false);
-  });
-
   it("makes the report ready, and names the audit item, when only an audit item fails", () => {
     const out = applyChecklist(report(), SCAN_AUDIT);
     expect(out.ok).toBe(true);
@@ -210,6 +206,7 @@ describe("modes today", () => {
       "judge-pattern-match",
       "judge-guardrail-activation",
       "judge-evidence",
+      "judge-charter-review",
     ]);
   });
 });
@@ -221,7 +218,11 @@ describe("modesFrom", () => {
     vi.mocked(modeOf).mockImplementation((_i, rule) =>
       rule === "judge-scan" ? "audit" : "enforce",
     );
-    expect(modesFrom(inventory)).toEqual({ ...SCAN_AUDIT, evidence: "audit" });
+    expect(modesFrom(inventory)).toEqual({
+      ...SCAN_AUDIT,
+      evidence: "audit",
+      "charter-review": "audit",
+    });
     expect(modeOf).toHaveBeenCalledWith(inventory, "judge-ci");
   });
 

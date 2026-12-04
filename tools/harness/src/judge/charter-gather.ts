@@ -36,5 +36,5 @@ export async function guardCharter(
     files: parseDiff(read.text),
     view,
   });
-  return { ...report, ok: report.ok && charter.result !== "fail", charter };
+  return { ...report, charter };
 }

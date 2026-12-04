@@ -94,6 +94,7 @@ describe("the committed inventory", () => {
       "idea-issue-close",
       "idea-outcome",
       "image-digest",
+      "judge-charter-review",
       "judge-evidence",
       "judge-guardrail-activation",
       "platform-domain-leak",

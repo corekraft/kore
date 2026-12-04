@@ -2,7 +2,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const mergeHelp: CommandHelp = {
   purpose:
-    "Squash-merges a PR's head commit on GitHub, but only after it re-runs the precheck and every enforced result passes on that same commit. It is the one merge a judge pane may run, and it refuses a head that moved after the verdict. With the loop-merge-charter-guard flag on in the local overlay, the precheck also refuses a change to a file the owner charter protects (ADR 0215), naming the file, until the owner approves that head with an APPROVED review or an untagged comment with the line `approve charter` that names `head <sha>`. A failing audit gate is logged and never blocks the merge.",
+    "Squash-merges a PR's head commit on GitHub, but only after it re-runs the precheck and every enforced result passes on that same commit. It is the one merge a judge pane may run, and it refuses a head that moved after the verdict. With the loop-merge-charter-guard flag on in the local overlay, the precheck also refuses a change to a file the owner charter protects (ADR 0215), naming the file, until the owner approves that head with an APPROVED review or an untagged comment with the line `approve charter` that names `head <sha>`. The charter-review item lists such a change as audited, and the merge refuses it only once the judge-charter-review rule is in enforce. A failing audit gate is logged and never blocks the merge.",
   when: "For the judge, as the last step on a passing PR, after judge approve.",
   whenNot:
     "When the precheck does not pass, send the change back with judge send-back. When the PR is behind main the command refuses it and names the next step. Do not run gh pr merge by hand: a role-bound pane is refused it.",

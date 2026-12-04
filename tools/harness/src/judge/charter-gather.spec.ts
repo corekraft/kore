@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe("guardCharter", () => {
-  it("reviews the PR's own files and keeps a passing report ready", async () => {
+  it("reviews the PR's own files and records a passing review", async () => {
     expect(await guardCharter(context, target, report)).toEqual({
       ...report,
       charter: { result: "pass" },
@@ -56,10 +56,13 @@ describe("guardCharter", () => {
     );
   });
 
-  it("makes the report not ready when the review fails", async () => {
+  it("records a failing review and leaves readiness to the item's mode", async () => {
     vi.mocked(charterReview).mockResolvedValue({ result: "fail" });
 
-    expect((await guardCharter(context, target, report)).ok).toBe(false);
+    expect(await guardCharter(context, target, report)).toEqual({
+      ...report,
+      charter: { result: "fail" },
+    });
   });
 
   it("reads nothing for a report that stopped at its declaration", async () => {
