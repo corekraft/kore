@@ -61,6 +61,7 @@ cluster="kore-$environment"
 context="k3d-$cluster"
 overlay_created=0
 dns_link="$(printf 'kdns-%s' "$environment" | cut -c1-15)"
+dns_link_address="${KORE_NIGHTLY_DNS_LINK_ADDRESS:-198.18.53.53/32}"
 dns_link_created=0
 work="$(mktemp -d)"
 sampler_pid=""
@@ -221,10 +222,12 @@ route_platform_zone() {
     exit 1
   fi
   dns_link_created=1
-  if ! "${sudo_cmd[@]}" ip link set "$dns_link" up ||
+  if ! "${sudo_cmd[@]}" ip address add "$dns_link_address" dev "$dns_link" ||
+    ! "${sudo_cmd[@]}" ip link set "$dns_link" up ||
     ! "${sudo_cmd[@]}" resolvectl dns "$dns_link" "$nameserver:$port" ||
-    ! "${sudo_cmd[@]}" resolvectl domain "$dns_link" "~$zone"; then
-    echo "FAILED: $step: systemd-resolved did not take the route for ~$zone to $nameserver:$port on $dns_link; check that systemd-resolved runs (resolvectl status) and serves /etc/resolv.conf through its stub, then rerun. kore dns install cannot help here: it writes macOS /etc/resolver files only" >&2
+    ! "${sudo_cmd[@]}" resolvectl domain "$dns_link" "~$zone" ||
+    ! "${sudo_cmd[@]}" resolvectl default-route "$dns_link" no; then
+    echo "FAILED: $step: systemd-resolved did not take the route for ~$zone to $nameserver:$port on $dns_link ($dns_link_address); check that systemd-resolved runs (resolvectl status) and serves /etc/resolv.conf through its stub, then rerun. kore dns install cannot help here: it writes macOS /etc/resolver files only" >&2
     failed+=("$step")
     exit 1
   fi
