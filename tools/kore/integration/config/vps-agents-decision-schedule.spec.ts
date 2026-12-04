@@ -79,6 +79,7 @@ test("the service runs decision schedule from the agent's checkout, as the agent
     `${templatesDir}/kore-decision-schedule.service.j2`,
   );
   assert.match(unit, /^Type=oneshot$/m);
+  assert.match(unit, /^TimeoutStartSec=50min$/m);
   assert.match(unit, /^User=\{\{ agents_user \}\}$/m);
   assert.match(
     unit,

@@ -5,6 +5,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
+TimeoutStartSec=50min
 User={{ agents_user }}
 WorkingDirectory=/home/{{ agents_user }}/development/corekraft/kore
 Environment=HOME=/home/{{ agents_user }}
