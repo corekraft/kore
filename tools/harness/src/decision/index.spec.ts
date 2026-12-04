@@ -16,6 +16,8 @@ import * as scheduleFlag from "./schedule-flag.js";
 import * as defaultRun from "./default.js";
 import * as twoWayFlag from "./two-way-flag.js";
 import * as researchFirstFlag from "./research-first-flag.js";
+import * as briefDedupeFlag from "./brief-dedupe-flag.js";
+import * as verdictRounds from "./verdict-rounds.js";
 import * as supersedesFlag from "./supersedes-flag.js";
 import * as ownerStop from "./owner-stop.js";
 import * as freeTextReadbackFlag from "./free-text-readback-flag.js";
@@ -95,10 +97,12 @@ const PUBLIC_NAMES = [
   "askOwner",
   "bodyAt",
   "briefDigest",
+  "carriedRound",
   "checkRoute",
   "classify",
   "decideAnswer",
   "decideDefault",
+  "decisionBriefDedupeOn",
   "decisionCharterMatcherOn",
   "decisionDefaultOn",
   "decisionFlagOn",
@@ -131,6 +135,7 @@ const PUBLIC_NAMES = [
   "postReading",
   "postVerdict",
   "recordVerdictRoute",
+  "refuseThirdRound",
   "renderBrief",
   "renderInbox",
   "renderTwoWayDigest",
@@ -174,6 +179,10 @@ describe("the decision barrel's re-exports", () => {
     expect(barrel.decisionTwoWayCheckOn).toBe(twoWayFlag.decisionTwoWayCheckOn);
     expect(barrel.decisionResearchFirstOn).toBe(
       researchFirstFlag.decisionResearchFirstOn,
+    );
+    expect(barrel.refuseThirdRound).toBe(verdictRounds.refuseThirdRound);
+    expect(barrel.decisionBriefDedupeOn).toBe(
+      briefDedupeFlag.decisionBriefDedupeOn,
     );
     expect(barrel.decisionSupersedesOn).toBe(
       supersedesFlag.decisionSupersedesOn,

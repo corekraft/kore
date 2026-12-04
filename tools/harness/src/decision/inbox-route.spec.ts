@@ -293,3 +293,20 @@ describe("inboxItemOf routes on what the default rule would count", () => {
     expect(decisionRoute).toHaveBeenCalledWith(expect.anything(), false);
   });
 });
+
+describe("inboxItemOf with a round carried from a superseded brief", () => {
+  it("routes on the carried verdicts and names the brief they were given on", () => {
+    const carried = { from: 9, verdicts: ["carried verdict"] };
+
+    inboxItemOf(decision({ carried }), true);
+
+    expect(decisionRoute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        verdicts: ["carried verdict"],
+        carriedFrom: 9,
+        issue: ISSUE,
+      }),
+      true,
+    );
+  });
+});

@@ -124,3 +124,20 @@ describe("twoWayOf reads a brief's two-way route through decisionRoute", () => {
     expect(decisionRoute).toHaveBeenCalledWith(expect.anything(), false);
   });
 });
+
+describe("twoWayOf with a round carried from a superseded brief", () => {
+  it("routes on the carried verdicts and names the brief they were given on", () => {
+    const carried = { from: 9, verdicts: ["carried verdict"] };
+
+    twoWayOf({ issue: ISSUE, body: BODY, comments: [], carried }, true);
+
+    expect(decisionRoute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        verdicts: ["carried verdict"],
+        carriedFrom: 9,
+        issue: ISSUE,
+      }),
+      true,
+    );
+  });
+});

@@ -1,15 +1,11 @@
 import {
-  decisionInboxCounterOn,
-  decisionInboxRecheckOn,
-  decisionTwoWayCheckOn,
   heldLines,
   runDecisionInbox,
   type InboxOutcome,
-  decisionCharterMatcherOn,
 } from "../decision/index.js";
-import { FlagError } from "../flag/index.js";
 import { ghJson } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
+import { inboxFlags } from "./decision-inbox-flags.js";
 import { decisionInboxHelp } from "./decision-inbox-help.js";
 import { readDigestSource } from "./decision-two-way-digest-reads.js";
 import { openLedger } from "./ledger-commands.js";
@@ -71,33 +67,6 @@ function printOutcome(
   return 0;
 }
 
-async function inboxFlags(
-  deps: CommandContext["deps"],
-  root: string,
-): Promise<
-  | {
-      readonly twoWayOn: boolean;
-      readonly charterOn: boolean;
-      readonly recheckOn: boolean;
-      readonly counterOn: boolean;
-    }
-  | string
-> {
-  try {
-    return {
-      twoWayOn: await decisionTwoWayCheckOn(deps.fs, root),
-      charterOn: await decisionCharterMatcherOn(deps.fs, root),
-      recheckOn: await decisionInboxRecheckOn(deps.fs, root),
-      counterOn: await decisionInboxCounterOn(deps.fs, root),
-    };
-  } catch (error) {
-    if (error instanceof FlagError) {
-      return error.message;
-    }
-    throw error;
-  }
-}
-
 const decisionInbox: Command = {
   summary:
     "write the open owner decisions and the two-way digest into the owner-items issue (#1923) in one block write, posting no comment; --dry-run renders and prints without writing",
@@ -133,11 +102,11 @@ const decisionInbox: Command = {
       return fail(context, owner.error, FAILED);
     }
     const root = await deps.root();
-    const flags = await inboxFlags(deps, root);
+    const flags = await inboxFlags(context, { repo, root }, ledger);
     if (typeof flags === "string") {
       return fail(context, flags, FAILED);
     }
-    const { twoWayOn, charterOn, recheckOn, counterOn } = flags;
+    const { twoWayOn, charterOn, recheckOn, counterOn, carriedOf } = flags;
     const outcome = await runDecisionInbox(deps.runner, {
       repo,
       cwd: root,
@@ -148,6 +117,7 @@ const decisionInbox: Command = {
       recheckOn,
       counterOn,
       dryRun,
+      ...(carriedOf && { carriedOf }),
       readDigest: (since) =>
         readDigestSource(context, ledger, repo, since, LIMIT_HINT),
     });

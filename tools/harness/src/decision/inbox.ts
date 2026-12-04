@@ -14,7 +14,12 @@ import {
 } from "./inbox-digest.js";
 import { inboxItemOf } from "./inbox-route.js";
 import { mainHeadOf, type HeldBrief } from "./inbox-recheck.js";
-import { openDecisions, readIssue, type Read } from "./inbox-open.js";
+import {
+  openDecisions,
+  readIssue,
+  type Read,
+  type ReadWhere,
+} from "./inbox-open.js";
 import { writeIssueBlocks } from "./issue-blocks-write.js";
 
 export const INBOX_BLOCK = "decision-inbox";
@@ -30,6 +35,7 @@ export interface DecisionInboxInput {
   readonly recheckOn: boolean;
   readonly counterOn: boolean;
   readonly dryRun: boolean;
+  readonly carriedOf?: ReadWhere["carriedOf"];
   readonly readDigest: (since: string) => Promise<DigestSource | string>;
 }
 

@@ -1,0 +1,44 @@
+import {
+  decisionBriefDedupeOn,
+  decisionCharterMatcherOn,
+  decisionInboxCounterOn,
+  decisionInboxRecheckOn,
+  decisionTwoWayCheckOn,
+  type CarriedOf,
+} from "../decision/index.js";
+import { FlagError } from "../flag/index.js";
+import type { Ledger } from "../ledger/index.js";
+import type { CommandContext } from "../runtime/index.js";
+import { carriedOfPort } from "./decision-carry.js";
+
+export interface InboxFlags {
+  readonly twoWayOn: boolean;
+  readonly charterOn: boolean;
+  readonly recheckOn: boolean;
+  readonly counterOn: boolean;
+  readonly carriedOf: CarriedOf | undefined;
+}
+
+export async function inboxFlags(
+  context: CommandContext,
+  { repo, root }: { readonly repo: string; readonly root: string },
+  ledger: Pick<Ledger, "list">,
+): Promise<InboxFlags | string> {
+  const { fs } = context.deps;
+  try {
+    return {
+      twoWayOn: await decisionTwoWayCheckOn(fs, root),
+      charterOn: await decisionCharterMatcherOn(fs, root),
+      recheckOn: await decisionInboxRecheckOn(fs, root),
+      counterOn: await decisionInboxCounterOn(fs, root),
+      carriedOf: (await decisionBriefDedupeOn(fs, root))
+        ? carriedOfPort(context, repo, ledger)
+        : undefined,
+    };
+  } catch (error) {
+    if (error instanceof FlagError) {
+      return error.message;
+    }
+    throw error;
+  }
+}

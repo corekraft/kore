@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  decisionBriefDedupeOn,
   decisionCharterMatcherOn,
   decisionDefaultOn,
   decisionTwoWayCheckOn,
@@ -14,6 +15,7 @@ import {
   context,
   DUE,
   ENV,
+  LEDGER,
   PORT,
   REPO,
   ROOT,
@@ -22,6 +24,7 @@ import {
 import { readDueDecisions } from "./decision-default-reads.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionBriefDedupeOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
   decisionDefaultOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
@@ -149,6 +152,26 @@ describe("decision default reads the charter matcher flag", () => {
 
     await command()?.run(ctx);
 
-    expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]).toBe(true);
+    expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]?.charterOn).toBe(
+      true,
+    );
+  });
+});
+
+describe("decision default with decision-brief-dedupe", () => {
+  it("reads the due decisions with the ledger's chains with the flag on", async () => {
+    vi.mocked(decisionBriefDedupeOn).mockResolvedValue(true);
+
+    await command()?.run(context().ctx);
+
+    expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]?.chains).toBe(LEDGER);
+  });
+
+  it("hands the read no chains with the flag off", async () => {
+    await command()?.run(context().ctx);
+
+    expect(
+      vi.mocked(readDueDecisions).mock.calls[0]?.[4]?.chains,
+    ).toBeUndefined();
   });
 });

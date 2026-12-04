@@ -1,4 +1,5 @@
 import {
+  decisionBriefDedupeOn,
   decisionDefaultOn,
   decisionTwoWayCheckOn,
   defaultDecisions,
@@ -33,6 +34,7 @@ interface Flags {
   readonly defaultOn: boolean;
   readonly twoWayOn: boolean;
   readonly charterOn: boolean;
+  readonly dedupeOn: boolean;
 }
 
 function modeOf({
@@ -110,6 +112,7 @@ async function flagsOf(
       defaultOn: await decisionDefaultOn(fs, root),
       twoWayOn: await decisionTwoWayCheckOn(fs, root),
       charterOn: await decisionCharterMatcherOn(fs, root),
+      dedupeOn: await decisionBriefDedupeOn(fs, root),
     };
   } catch (error) {
     if (error instanceof FlagError) {
@@ -193,7 +196,10 @@ const decisionDefault: Command = {
       repo,
       owner,
       deps.clock.now().toISOString(),
-      flags.charterOn,
+      {
+        chains: flags.dedupeOn ? opened.ledger : undefined,
+        charterOn: flags.charterOn,
+      },
     );
     if ("error" in read) {
       return fail(context, read.error, FAILED);

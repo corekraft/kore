@@ -171,6 +171,16 @@ test("the ApplicationSet gives each Application its release as an optional value
   );
 });
 
+test("the ApplicationSet passes each Application its flag state as a values file after its release, optional so a service with no state file passes no flag, only while app-delivery is on", async () => {
+  const on = (await delivery("--set", "appDelivery=true"))[0]!;
+  assert.match(
+    on,
+    /\n          ignoreMissingValueFiles: true\n          valueFiles:\n            - "\.\.\/\.\.\/\.\.\/infra\/environments\/local\/services\/\{\{ \.metadata\.name \}\}\.release\.json"\n            - "\.\.\/\.\.\/\.\.\/infra\/environments\/local\/flags\/\{\{ \.metadata\.name \}\}\.json"\n/,
+  );
+  const off = (await delivery())[0]!;
+  assert.doesNotMatch(off, /flags\//);
+});
+
 test("the ApplicationSet keeps the lock images as its image parameters while app-delivery is on, so a service with no release still deploys the lock", async () => {
   const on = (await delivery("--set", "appDelivery=true"))[0]!;
   assert.ok(

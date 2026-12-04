@@ -1,5 +1,7 @@
 import { checkRoute, type Route, type RouteInput } from "./two-way-check.js";
 
+export type { Carried } from "./verdict-carry.js";
+
 export interface GatedRoute {
   readonly route: Route;
   readonly audited: Route;

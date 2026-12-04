@@ -1,8 +1,10 @@
 import {
   DecisionError,
+  decisionBriefDedupeOn,
   decisionTwoWayCheckOn,
   postVerdict,
   recordVerdictRoute,
+  refuseThirdRound,
   type PostedVerdict,
   type RoutePorts,
   type VerdictPorts,
@@ -12,6 +14,7 @@ import { FlagError } from "../flag/index.js";
 import { IdeaError, numberedIssue } from "../idea/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { FAILED, USAGE, fail } from "./decision-post-fail.js";
+import { roundPorts } from "./decision-post-dedupe.js";
 import { routePorts } from "./decision-post-route.js";
 import { type Opened, openLedger } from "./ledger-commands.js";
 
@@ -96,6 +99,12 @@ function verdictRecord(
   };
 }
 
+function roundCap(ledger: Ledger, comments: VerdictPorts["comments"]) {
+  const rounds = roundPorts(ledger, comments);
+  return (issue: number, digest: string) =>
+    refuseThirdRound(rounds, issue, digest);
+}
+
 function briefBodyOf(stdout: string): string | undefined {
   let parsed: unknown;
   try {
@@ -155,10 +164,14 @@ export async function postOneVerdict(context: CommandContext) {
     const root = await deps.root();
     const twoWayCheck = await decisionTwoWayCheckOn(deps.fs, root);
     const links = verdictPorts(context, root, opened.ledger);
+    const capRound = (await decisionBriefDedupeOn(deps.fs, root))
+      ? roundCap(opened.ledger, links.comments)
+      : undefined;
     const posted = await postVerdict(links, await deps.stdin(), {
       issue: Number(issue),
       outsideProduct: options["outside-product"] === true,
       twoWayCheck,
+      ...(capRound === undefined ? {} : { capRound }),
     });
     if (twoWayCheck) {
       await recordVerdictRoute(links, {
