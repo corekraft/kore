@@ -7,7 +7,8 @@ export const challengeHelp: CommandHelp = {
   whenNot:
     "For a decision brief, use decision post verdict; for a send-back, use judge send-back. The author never runs it.",
   flags: {
-    verdict: "agree or disagree; disagree keeps the PR from merging.",
+    verdict:
+      "agree or disagree; disagree fails the loop-challenge item, which keeps the PR unmerged only once judge-loop-challenge is in enforce.",
     reason: "The strongest argument for the verdict, in plain text.",
     "reason-file":
       "A file holding the reason, for a multi-line one; never pass it beside --reason.",

@@ -9,15 +9,15 @@ import { openLedger } from "./ledger-commands.js";
 import { logOutcome } from "./outcome-commands.js";
 import { prepareRevertFor } from "./revert-commands.js";
 
-vi.mock("../evaluate/index.js");
-vi.mock("../idea/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../idea/index.js")>()),
+vi.mock("../evaluate/index.js", () => ({ evaluateIdea: vi.fn() }));
+vi.mock("../idea/index.js", () => ({
+  IdeaError: class extends Error {},
   IdeaRepository: vi.fn(),
 }));
-vi.mock("./evaluate-goal.js");
-vi.mock("./ledger-commands.js");
-vi.mock("./outcome-commands.js");
-vi.mock("./revert-commands.js");
+vi.mock("./evaluate-goal.js", () => ({ goalReader: vi.fn() }));
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./outcome-commands.js", () => ({ logOutcome: vi.fn() }));
+vi.mock("./revert-commands.js", () => ({ prepareRevertFor: vi.fn() }));
 
 const ROOT = "a-root";
 const EVENTS = [{ kind: "pr.merged" }] as LedgerEvent[];
