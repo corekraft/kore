@@ -12,6 +12,7 @@ import * as inboxRender from "./inbox-render.js";
 import * as twoWayCheck from "./two-way-check.js";
 import * as defaultRule from "./default-rule.js";
 import * as defaultFlag from "./default-flag.js";
+import * as scheduleFlag from "./schedule-flag.js";
 import * as defaultRun from "./default.js";
 import * as twoWayFlag from "./two-way-flag.js";
 import * as researchFirstFlag from "./research-first-flag.js";
@@ -81,6 +82,7 @@ const PUBLIC_NAMES = [
   "READING_COMMAND",
   "READY_LABEL",
   "RESERVED_CATEGORIES",
+  "SCHEDULE_FLAG",
   "TRIAGE_LABEL",
   "applyAnswer",
   "approveAllsOf",
@@ -101,6 +103,7 @@ const PUBLIC_NAMES = [
   "decisionLlmSizeReleaseOn",
   "decisionResearchFirstOn",
   "decisionRoute",
+  "decisionScheduleOn",
   "decisionSupersedesOn",
   "decisionTwoWayCheckOn",
   "defaultDecisions",
@@ -169,6 +172,8 @@ describe("the decision barrel's re-exports", () => {
       freeTextReadbackFlag.decisionFreeTextReadbackOn,
     );
     expect(barrel.decisionDefaultOn).toBe(defaultFlag.decisionDefaultOn);
+    expect(barrel.decisionScheduleOn).toBe(scheduleFlag.decisionScheduleOn);
+    expect(barrel.SCHEDULE_FLAG).toBe(scheduleFlag.SCHEDULE_FLAG);
     expect(barrel.defaultDecisions).toBe(defaultRun.defaultDecisions);
     expect(barrel.recordVerdictRoute).toBe(
       verdictRouteRecord.recordVerdictRoute,
