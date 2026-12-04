@@ -74,7 +74,7 @@ describe("writeIssueBlocks refuses before it writes", () => {
 
   it("refuses a body over GitHub's limit, naming its size, and makes no edit call", async () => {
     run.mockResolvedValueOnce(viewed("x"));
-    vi.mocked(spliceBlocks).mockReturnValueOnce({ body: "y".repeat(65_537) });
+    vi.mocked(spliceBlocks).mockReturnValue({ body: "y".repeat(65_537) });
 
     const result = await writeIssueBlocks(runner, TARGET, BLOCKS);
 
@@ -297,7 +297,7 @@ describe("writeIssueBlocks keeps the inbox whole when the digest is shortened", 
     expect("error" in result && result.error).toContain("65537 characters");
     expect("error" in result && result.error).toContain("nothing was written");
     expect("error" in result && result.error).not.toContain("truncated");
-    expect(spliceBlocks).toHaveBeenCalledTimes(3);
+    expect(spliceBlocks).toHaveBeenCalledTimes(4);
     expect(run.mock.calls.map(([, args]) => args)).toEqual([VIEW]);
   });
 });

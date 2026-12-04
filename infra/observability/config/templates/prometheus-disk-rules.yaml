@@ -1,15 +1,9 @@
 {{- if index (.Values.features | default dict) "prometheus-disk-alerts" }}
-{{- $fill := divf .Values.disk.volumeFillPercent 100 }}
-{{- $critical := divf .Values.disk.nodeFilesystemCriticalPercent 100 }}
 {{- $records := list
   (dict "record" "kore:node_filesystem_free_ratio" "expr" "min by (instance) (1 - container_fs_usage_bytes{id=\"/\", device=~\"/dev/.+\"} / container_fs_limit_bytes{id=\"/\", device=~\"/dev/.+\"})")
   (dict "record" "kore:volume_fill_ratio" "expr" "kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes")
 }}
-{{- $alerts := list
-  (dict "alert" "KoreVolumeFillHigh" "expr" (printf "kore:volume_fill_ratio > %v" $fill) "for" "10m" "labels" (dict "severity" "warning" "enforcement" "notify-only") "annotations" (dict "summary" (printf "A volume on the node is more than %v percent full" .Values.disk.volumeFillPercent)))
-  (dict "alert" "KoreNodeFilesystemCritical" "expr" (printf "1 - kore:node_filesystem_free_ratio > %v" $critical) "for" "5m" "labels" (dict "severity" "critical" "enforcement" "notify-only") "annotations" (dict "summary" (printf "The node filesystem that holds the volumes is more than %v percent full" .Values.disk.nodeFilesystemCriticalPercent)))
-}}
-{{- $groups := list (dict "name" "kore.disk" "rules" (concat $records $alerts)) }}
+{{- $groups := list (dict "name" "kore.disk" "rules" $records) }}
 apiVersion: v1
 kind: ConfigMap
 metadata:

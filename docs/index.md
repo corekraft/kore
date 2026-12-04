@@ -433,6 +433,11 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0110-adr-invokes-domain-modeling.md`](ideas/0110-adr-invokes-domain-modeling.md) — The write-adr skill tells the writer to invoke the domain-modeling skill, so each ADR also updates its domain's glossary and context
 - [`docs/ideas/0111-agent-roles-use-mattpocock-skills.md`](ideas/0111-agent-roles-use-mattpocock-skills.md) — Roles beyond the griller invoke the mattpocock skills that fit them, such as grill-with-docs and domain-modeling, as a complement to their own definitions
 - [`docs/ideas/0112-proof-order-decisions-reach-the-advisor.md`](ideas/0112-proof-order-decisions-reach-the-advisor.md) — Give the decision brief form a non-reserved category so proof-order questions reach the advisor
+- [`docs/ideas/0113-decision-default-on-silence-works-in-local-owner-waiver.md`](ideas/0113-decision-default-on-silence-works-in-local-owner-waiver.md) — decision-default-on-silence works in local (owner waiver)
+- [`docs/ideas/0114-decision-inbox-recheck-works-in-local-owner-waiver.md`](ideas/0114-decision-inbox-recheck-works-in-local-owner-waiver.md) — decision-inbox-recheck works in local (owner waiver)
+- [`docs/ideas/0115-decision-inbox-counter-works-in-local-owner-waiver.md`](ideas/0115-decision-inbox-counter-works-in-local-owner-waiver.md) — decision-inbox-counter works in local (owner waiver)
+- [`docs/ideas/0116-decision-free-text-readback-works-in-local-owner-waiver.md`](ideas/0116-decision-free-text-readback-works-in-local-owner-waiver.md) — decision-free-text-readback works in local (owner waiver)
+- [`docs/ideas/0117-decision-llm-size-release-works-in-local-owner-waiver.md`](ideas/0117-decision-llm-size-release-works-in-local-owner-waiver.md) — decision-llm-size-release works in local (owner waiver)
 
 ## Operations and Guides
 
