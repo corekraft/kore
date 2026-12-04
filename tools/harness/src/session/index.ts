@@ -24,6 +24,7 @@ export {
 export { recordsOfTerminal, type TerminalRecords } from "./terminal-record.js";
 export { hcMessage, terminalsFor } from "./backend.js";
 export { endOnHc, settleEnded, type EndOutcome } from "./end-on-hc.js";
+export { endReported } from "./end-reported.js";
 export { startLedgerWatch } from "./spawn-hc-watch.js";
 export { readReport, reportPath } from "./report-file.js";
 export { panes } from "./panes.js";

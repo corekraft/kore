@@ -55,11 +55,29 @@ export async function repositoryOf(
   return view.nameWithOwner;
 }
 
+async function labelNames(gh: Gh, repo: string): Promise<string[]> {
+  const listed = parse<{ name: string }[]>(
+    await gh([
+      "label",
+      "list",
+      "--limit",
+      String(LIST_LIMIT),
+      "--json",
+      "name",
+      "--repo",
+      repo,
+    ]),
+    "label list",
+  );
+  return listed.map((label) => label.name);
+}
+
 function readsOf(
   gh: Gh,
   repo: string,
-): Pick<TriagePorts, "issues" | "comments" | "blockers"> {
+): Pick<TriagePorts, "issues" | "comments" | "blockers" | "repositoryLabels"> {
   return {
+    repositoryLabels: () => labelNames(gh, repo),
     async issues(): Promise<TriageIssue[]> {
       const listed = parse<Listed[]>(
         await gh([
@@ -120,7 +138,7 @@ export function githubTriagePorts(
   runner: Runner,
   root: string,
   repo: string,
-): TriagePorts {
+): Omit<TriagePorts, "proposal"> {
   const gh = ghIn(runner, root);
   return {
     ...readsOf(gh, repo),
