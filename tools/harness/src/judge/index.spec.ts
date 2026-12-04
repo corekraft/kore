@@ -1,5 +1,7 @@
 import { expect, it, vi } from "vitest";
 import * as authorCheckUnit from "./author-check.js";
+import * as charterFlag from "./charter-flag.js";
+import * as charterGather from "./charter-gather.js";
 import * as checklist from "./checklist.js";
 import * as checks from "./checks.js";
 import * as declarationAudit from "./declaration-audit.js";
@@ -22,6 +24,8 @@ import * as reviewers from "./reviewers.js";
 import * as sendBack from "./send-back.js";
 
 vi.mock("./author-check.js");
+vi.mock("./charter-flag.js");
+vi.mock("./charter-gather.js");
 vi.mock("./checklist.js");
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
@@ -53,10 +57,12 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "applyChecklist",
     "auditDeclaration",
     "authorCheck",
+    "charterGuardOn",
     "cliBuilt",
     "diffStat",
     "findingsFrom",
     "gatherChecks",
+    "guardCharter",
     "harnessFreshness",
     "hasSentBack",
     "hostnameClaims",
@@ -106,5 +112,7 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.selectDiff).toBe(diffSelect.selectDiff);
   expect(judge.diffStat).toBe(diffSelect.diffStat);
   expect(judge.cliBuilt).toBe(hostnameValidate.cliBuilt);
+  expect(judge.charterGuardOn).toBe(charterFlag.charterGuardOn);
+  expect(judge.guardCharter).toBe(charterGather.guardCharter);
   expect(judge.KORE_CLI).toBe(hostnameValidate.KORE_CLI);
 });

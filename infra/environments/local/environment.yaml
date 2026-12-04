@@ -127,6 +127,7 @@
       "decision-llm-size-release": true,
       "decision-ask-outside-product": true,
       "decision-default-on-silence": true,
+      "loop-merge-charter-guard": false,
       "decision-schedule": false,
       "decision-research-first": true,
       "decision-supersedes": true,

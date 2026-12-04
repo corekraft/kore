@@ -9,6 +9,7 @@ import {
   lengthAudit,
   readIdentity,
   type AuditFinding,
+  type Check,
   type Checks,
   type HostnameClaimReport,
   type ItemVerdict,
@@ -39,6 +40,7 @@ export interface Report {
   idea: string | undefined;
   declaration: { ok: boolean; reason?: string };
   checks?: Checks;
+  charter?: Check;
   checklist?: ItemVerdict[];
   audited?: ItemVerdict[];
   hints?: Hints;
@@ -250,6 +252,12 @@ export function summary(report: Report): string {
   const hints = Object.entries(report.hints ?? {}).map(
     ([k, v]) => `${k}: ${JSON.stringify(v)}`,
   );
+  const charter =
+    report.charter === undefined
+      ? []
+      : [
+          `charter-review: ${report.charter.result}${report.charter.detail === undefined ? "" : ` (${report.charter.detail})`}`,
+        ];
   const mismatch =
     report.patternMismatch === undefined
       ? []
@@ -268,6 +276,7 @@ export function summary(report: Report): string {
     `pattern: ${report.pattern ?? "none"}${report.idea === undefined ? "" : ` (idea ${report.idea})`}`,
     `reviewers: ${report.reviewers.join(", ")}`,
     ...checks,
+    ...charter,
     ...audited,
     ...found,
     ...hints.map((h) => `hint ${h}`),

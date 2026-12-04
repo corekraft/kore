@@ -1242,9 +1242,9 @@ answered, and that no `reserved` `session.send` has come after, gets one such li
 The `needs-info` label is not read, since a judgment-flow stop writes no `decision.routed`.
 
 Each checklist item of the precheck (`ci`, `scan`, `coverage`,
-`principles-review`, `expand-step`, `pattern-match`, `guardrail-activation`) reads its mode from the
+`principles-review`, `expand-step`, `pattern-match`, `guardrail-activation`, `charter-review`) reads its mode from the
 guardrail inventory, `.claude/guardrails.yaml`, as the rule `judge-<item>` of kind
-`checklist`; every item is in `enforce` today except `guardrail-activation`, which starts in `audit`. A failing `enforce` item makes the
+`checklist`; every item is in `enforce` today except `guardrail-activation` and `charter-review`, which start in `audit`. A failing `enforce` item makes the
 report not ready, so the change goes back. A failing `audit` item is listed in the
 report (`audited` in the JSON form, an `audit:` line in the text) and never makes it
 not ready; each audit firing writes one `guard.audit` ledger event labelled with

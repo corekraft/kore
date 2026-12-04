@@ -18,6 +18,7 @@ const ENFORCE: ItemModes = {
   "expand-step": "enforce",
   "pattern-match": "enforce",
   "guardrail-activation": "enforce",
+  "charter-review": "enforce",
   evidence: "enforce",
 };
 const CHECKS: Checks = {

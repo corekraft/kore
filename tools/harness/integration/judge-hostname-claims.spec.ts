@@ -72,11 +72,7 @@ async function originOf() {
   git(origin, ["add", "-A"]);
   git(origin, ["commit", "-q", "-m", "base"]);
   const base = git(origin, ["rev-parse", "HEAD"]);
-  const withA = commit(
-    origin,
-    { [LOGIN]: service("login", ["login"]) },
-    "a",
-  );
+  const withA = commit(origin, { [LOGIN]: service("login", ["login"]) }, "a");
   const onto = (name: string, from: string, files: Record<string, string>) => {
     git(origin, ["checkout", "-q", "-b", name, from]);
     return commit(origin, files, name);
