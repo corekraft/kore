@@ -1,23 +1,51 @@
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "vitest";
-import { run, useNightlySandbox } from "../../src/testing/index.js";
+import { ctx, run, useNightlySandbox } from "../../src/testing/index.js";
 
 useNightlySandbox();
 
-test("on a Linux host the platform zone is routed to the cluster's DNS before the first local up, and the route is removed after cleanup", () => {
-  const { status, calls } = run(["test:live:a"], [], {
-    KORE_NIGHTLY_HOST_OS: "Linux",
-  });
+const dropIn = "/etc/systemd/resolved.conf.d/kore-nightly.conf";
+
+function linuxSudo(failOn = ""): Record<string, string> {
+  const sudo = join(ctx.dir, "sudo.sh");
+  writeFileSync(
+    sudo,
+    `#!/usr/bin/env bash
+echo "sudo $*" >> "${join(ctx.dir, "log")}"
+[ "$1" = tee ] && cat > "${join(ctx.dir, "outside", "drop-in")}"
+[ -n "${failOn}" ] && [ "sudo $*" = "${failOn}" ] && exit 1
+exit 0
+`,
+  );
+  chmodSync(sudo, 0o755);
+  return { KORE_NIGHTLY_HOST_OS: "Linux", KORE_NIGHTLY_SUDO: sudo };
+}
+
+test("on a Linux host a resolved drop-in sends only the platform zone to the cluster's DNS before the first local up", () => {
+  const { status, calls } = run(["test:live:a"], [], linuxSudo());
   expect(status).toBe(0);
-  const route = [
-    "sudo ip link add kdns-nightly type dummy",
-    "sudo ip link set kdns-nightly up",
-    "sudo resolvectl dns kdns-nightly 127.0.0.1:1053",
-    "sudo resolvectl domain kdns-nightly ~kore.internal",
-  ];
+  expect(readFileSync(join(ctx.dir, "outside", "drop-in"), "utf8")).toBe(
+    "[Resolve]\nDNS=127.0.0.1:1053\nDomains=~kore.internal\n",
+  );
   const firstUp = calls.findIndex((call) => call.startsWith("kore local up"));
-  const routed = route.map((call) => calls.indexOf(call));
-  expect(routed.every((index) => index >= 0 && index < firstUp)).toBe(true);
-  expect(calls.at(-1)).toBe("sudo ip link del kdns-nightly");
+  const route = [
+    "sudo mkdir -p /etc/systemd/resolved.conf.d",
+    `sudo tee ${dropIn}`,
+    "sudo systemctl restart systemd-resolved",
+  ].map((call) => calls.indexOf(call));
+  expect(route.every((index) => index >= 0 && index < firstUp)).toBe(true);
+  expect(route).toEqual([...route].sort((a, b) => a - b));
+});
+
+test("cleanup removes the drop-in and restarts the resolver after the profile is purged", () => {
+  const { status, calls } = run(["test:live:a"], [], linuxSudo());
+  expect(status).toBe(0);
+  expect(calls.slice(-3)).toEqual([
+    "kore local down --environment nightly --prune --purge-data",
+    `sudo rm -f ${dropIn}`,
+    "sudo systemctl restart systemd-resolved",
+  ]);
 });
 
 test("on a macOS host the zone is left to kore dns install, so the night runs no sudo", () => {
@@ -26,49 +54,17 @@ test("on a macOS host the zone is left to kore dns install, so the night runs no
   expect(calls.some((call) => call.startsWith("sudo"))).toBe(false);
 });
 
-test("a zone that cannot be routed fails the night before any local up, naming the step", () => {
+test("a resolver that does not restart fails the night before any local up, names the zone and how to check, and the drop-in is still removed", () => {
   const { status, stderr, calls } = run(
     ["test:live:a"],
-    ["sudo resolvectl dns kdns-nightly 127.0.0.1:1053"],
-    { KORE_NIGHTLY_HOST_OS: "Linux" },
+    [],
+    linuxSudo("sudo systemctl restart systemd-resolved"),
   );
   expect(status).toBe(1);
   expect(stderr).toMatch(/failed: route the platform DNS zone kore\.internal/);
-  expect(calls.some((call) => call.startsWith("kore local up"))).toBe(false);
-  expect(calls.at(-1)).toBe("sudo ip link del kdns-nightly");
-});
-
-test("a DNS route link left by an earlier run is removed before the new one is added, so a rerun converges", () => {
-  const { status, calls } = run(["test:live:a"], [], {
-    KORE_NIGHTLY_HOST_OS: "Linux",
-  });
-  expect(status).toBe(0);
-  const removed = calls.indexOf("sudo ip link del kdns-nightly");
-  expect(removed).toBeGreaterThanOrEqual(0);
-  expect(removed).toBeLessThan(
-    calls.indexOf("sudo ip link add kdns-nightly type dummy"),
-  );
-});
-
-test("a route systemd-resolved refuses names the zone, the address and how to check the resolver", () => {
-  const { status, stderr } = run(
-    ["test:live:a"],
-    ["sudo resolvectl domain kdns-nightly ~kore.internal"],
-    { KORE_NIGHTLY_HOST_OS: "Linux" },
-  );
-  expect(status).toBe(1);
   expect(stderr).toMatch(
-    /~kore\.internal to 127\.0\.0\.1:1053 on kdns-nightly; check that systemd-resolved runs \(resolvectl status\)/,
+    /check that systemd-resolved runs \(resolvectl status\)/,
   );
-});
-
-test("the nightly DNS route link name fits the kernel's 15-character interface limit", () => {
-  const { status, calls } = run(["test:live:a"], [], {
-    KORE_NIGHTLY_HOST_OS: "Linux",
-  });
-  expect(status).toBe(0);
-  const add = calls.find((call) => call.startsWith("sudo ip link add")) ?? "";
-  const name = /ip link add (\S+) type dummy/.exec(add)?.[1] ?? "";
-  expect(name.length).toBeGreaterThan(0);
-  expect(name.length).toBeLessThanOrEqual(15);
+  expect(calls.some((call) => call.startsWith("kore local up"))).toBe(false);
+  expect(calls).toContain(`sudo rm -f ${dropIn}`);
 });
