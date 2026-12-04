@@ -44,14 +44,24 @@ describe("koreBuildRefusal refuses a kore build older than the sources it judges
     ).toBeUndefined();
   });
 
-  it("searches the kore sources for files newer than the built CLI, from the judge's checkout", async () => {
+  it("searches the kore sources for anything newer than the built CLI, from the judge's checkout", async () => {
     const runner = findRunner(ok(""));
     await koreBuildRefusal(runner, ROOT, CLI);
     expect(runner.run).toHaveBeenCalledWith(
       "find",
-      [...KORE_SOURCES, "-type", "f", "-newer", CLI, "-print", "-quit"],
+      [...KORE_SOURCES, "-newer", CLI, "-print", "-quit"],
       { cwd: ROOT },
     );
+  });
+
+  it("refuses a deletion-only change, naming the directory the removed source left", async () => {
+    const refusal = await koreBuildRefusal(
+      findRunner(ok("tools/kore/src/validate\n")),
+      ROOT,
+      CLI,
+    );
+    expect(refusal).toMatch(/tools\/kore\/src\/validate/);
+    expect(refusal).toMatch(/npm run build in tools\/kore/);
   });
 
   it("refuses, rather than passes, when the comparison cannot run", async () => {
@@ -180,6 +190,8 @@ describe("koreSourcesRefusal reads the judge's checkout for uncommitted changes 
     expect(refusal).toMatch(/tools\/kore\/src\/cli\/cli\.ts/);
     expect(refusal).toMatch(/tools\/kore\/src\/new\.ts/);
     expect(refusal).toMatch(/uncommitted or untracked/);
+    expect(refusal).toMatch(/remove or stash those changes/);
+    expect(refusal).not.toMatch(/commit or remove/);
   });
 
   it("reads the judge's kore sources for uncommitted and untracked changes, including untracked files", async () => {

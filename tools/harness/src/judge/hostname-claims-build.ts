@@ -26,7 +26,7 @@ export async function koreBuildRefusal(
 ): Promise<string | undefined> {
   const done = await runner.run(
     "find",
-    [...KORE_SOURCES, "-type", "f", "-newer", cli, "-print", "-quit"],
+    [...KORE_SOURCES, "-newer", cli, "-print", "-quit"],
     { cwd: root },
   );
   if (done.code !== 0) {
@@ -59,7 +59,7 @@ async function uncommittedOf(
     .map((line) => line.slice(3));
   return files.length === 0
     ? undefined
-    : `the kore sources in ${root} have uncommitted or untracked changes (${files.join(", ")}), so a kore CLI built from them is not built from main's sources: commit or remove those changes, then ${REBUILD}`;
+    : `the kore sources in ${root} have uncommitted or untracked changes (${files.join(", ")}), so a kore CLI built from them is not built from main's sources: remove or stash those changes, then ${REBUILD}`;
 }
 
 async function treeOf(
