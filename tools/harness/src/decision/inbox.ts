@@ -4,7 +4,7 @@ import {
   type IssueInput,
 } from "../plan/index.js";
 import type { Runner } from "../runtime/index.js";
-import { renderInbox, type InboxItem } from "./inbox-render.js";
+import { renderInbox, shorterInboxOf, type InboxItem } from "./inbox-render.js";
 import {
   digestWindowStart,
   OWNER_ISSUE,
@@ -62,7 +62,9 @@ async function readBoard(
   runner: Runner,
   input: DecisionInboxInput,
   main: string | undefined,
-): Promise<Read<{ since: string; inbox: string; held: HeldBrief[] }>> {
+): Promise<
+  Read<{ since: string; inbox: string; shorter: string[]; held: HeldBrief[] }>
+> {
   const graph = await openGraph(runner, input.repo);
   if (typeof graph === "string") {
     return graph;
@@ -78,13 +80,15 @@ async function readBoard(
   const items = decisions.open
     .map((decision) => inboxItemOf(decision, input.twoWayOn))
     .filter((item): item is InboxItem => item !== undefined);
+  const view = {
+    today: new Date(Date.parse(input.now)).toISOString().slice(0, 10),
+    items,
+    counterOn: input.counterOn,
+  };
   return {
     since: digestWindowStart(owner.comments, input.owner, input.now),
-    inbox: renderInbox({
-      today: new Date(Date.parse(input.now)).toISOString().slice(0, 10),
-      items,
-      counterOn: input.counterOn,
-    }),
+    inbox: renderInbox(view),
+    shorter: shorterInboxOf(view),
     held: decisions.held,
   };
 }
@@ -128,8 +132,8 @@ export async function runDecisionInbox(
     runner,
     { repo: input.repo, issue: OWNER_ISSUE, cwd: input.cwd },
     [
-      { name: INBOX_BLOCK, content: board.inbox },
       { name: DIGEST_BLOCK, content: digest.folded, shorter: digest.shorter },
+      { name: INBOX_BLOCK, content: board.inbox, shorter: board.shorter },
     ],
   );
   if (!written.ok) {

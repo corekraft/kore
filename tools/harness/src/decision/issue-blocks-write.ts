@@ -25,23 +25,26 @@ type Fitted =
   | { readonly over: number }
   | { readonly error: string };
 
+function shortestOf(block: IssueBlock): IssueBlock {
+  const last = block.shorter?.at(-1);
+  return last === undefined ? block : { name: block.name, content: last };
+}
+
 function stepsOf(blocks: readonly IssueBlock[]): IssueBlock[][] {
-  const steps = Math.max(
-    0,
-    ...blocks.map((block) => block.shorter?.length ?? 0),
-  );
-  return Array.from({ length: steps + 1 }, (_, step) =>
-    blocks.map((block) => {
-      const shorter = block.shorter ?? [];
-      if (step === 0 || shorter.length === 0) {
-        return block;
-      }
-      return {
-        name: block.name,
-        content: shorter[Math.min(step, shorter.length) - 1] ?? block.content,
-      };
-    }),
-  );
+  const steps: IssueBlock[][] = [[...blocks]];
+  blocks.forEach((block, index) => {
+    for (const content of block.shorter ?? []) {
+      steps.push(
+        blocks.map((other, at) => {
+          if (at === index) {
+            return { name: other.name, content };
+          }
+          return at < index ? shortestOf(other) : other;
+        }),
+      );
+    }
+  });
+  return steps;
 }
 
 function fitBody(body: string, blocks: readonly IssueBlock[]): Fitted {
@@ -57,6 +60,17 @@ function fitBody(body: string, blocks: readonly IssueBlock[]): Fitted {
     over = next.body.length;
   }
   return { over };
+}
+
+function outsideOf(
+  body: string,
+  blocks: readonly IssueBlock[],
+): { readonly size: number } | { readonly error: string } {
+  const emptied = spliceBlocks(
+    body,
+    blocks.map((block) => ({ name: block.name, content: "" })),
+  );
+  return "error" in emptied ? emptied : { size: emptied.body.length };
 }
 
 function bodyOf(stdout: string): string | undefined {
@@ -101,6 +115,22 @@ async function readBody(runner: Runner, target: BlockTarget): Promise<Read> {
   return { body };
 }
 
+function refuseOver(
+  target: BlockTarget,
+  body: string,
+  blocks: readonly IssueBlock[],
+  over: number,
+): WriteResult {
+  const outside = outsideOf(body, blocks);
+  if ("error" in outside) {
+    return { ok: false, error: outside.error };
+  }
+  return {
+    ok: false,
+    error: `The body for issue #${target.issue} would be ${over} characters, over GitHub's ${ISSUE_BODY_LIMIT}-character limit even with its shortened blocks, so nothing was written. The text this command does not write takes ${outside.size} characters, and the blocks at their shortest take ${over - outside.size} characters. If the text it does not write is most of the limit, shorten that text; if the blocks are, answer or close decisions so fewer rows are listed, or complete or fix the incomplete briefs so their missing-field lines go away, then rerun.`,
+  };
+}
+
 export async function writeIssueBlocks(
   runner: Runner,
   target: BlockTarget,
@@ -120,10 +150,7 @@ export async function writeIssueBlocks(
       return { ok: false, error: fitted.error };
     }
     if ("over" in fitted) {
-      return {
-        ok: false,
-        error: `The body for issue #${target.issue} would be ${fitted.over} characters, over GitHub's ${ISSUE_BODY_LIMIT}-character limit even with its shortened blocks, so nothing was written. Shorten the block that does not shrink further, then rerun.`,
-      };
+      return refuseOver(target, before.body, blocks, fitted.over);
     }
     const { body, chosen } = fitted;
     const written = await runner.run(
