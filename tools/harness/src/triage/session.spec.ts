@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CliDeps } from "../runtime/index.js";
+import { CommandError, type CliDeps } from "../runtime/index.js";
 import {
   briefArgs,
   openSessionTarget,
@@ -9,6 +9,9 @@ import { TriageError } from "./error.js";
 import { sessionPorts } from "./session.js";
 
 vi.mock("../plan/index.js", () => ({ SHAPES: ["decision", "impl"] }));
+vi.mock("../runtime/index.js", () => ({
+  CommandError: class extends Error {},
+}));
 vi.mock("../session/index.js", () => ({
   briefArgs: vi.fn(),
   openSessionTarget: vi.fn(),
@@ -24,7 +27,12 @@ const ISSUE = {
 const LABELS = ["shape:impl", "product-factory", "ready-for-agent"];
 
 const run = vi.fn();
-const deps = { runner: { run }, fs: {} } as unknown as CliDeps;
+const NOW = new Date("2026-12-04T12:00:00.000Z");
+const deps = {
+  runner: { run },
+  fs: {},
+  clock: { now: () => NOW },
+} as unknown as CliDeps;
 const ask = () =>
   sessionPorts(deps, "/repo", async () => LABELS).proposal(ISSUE);
 
@@ -93,7 +101,7 @@ describe("the first run that asks about an issue", () => {
 
 describe("a later run for the same issue starts no second session", () => {
   it("waits while the session is still working", async () => {
-    recorded({});
+    recorded({ createdAt: "2026-12-04T11:00:00.000Z" });
     vi.mocked(settleSessionTarget).mockResolvedValue("pending");
 
     expect(await ask()).toBe("pending");
@@ -131,5 +139,45 @@ describe("a later run for the same issue starts no second session", () => {
     vi.mocked(settleSessionTarget).mockResolvedValue({ error: "hc down" });
 
     await expect(ask()).rejects.toThrow("hc down");
+  });
+});
+
+describe("a session that cannot give a proposal", () => {
+  it("is started again when it never started at all", async () => {
+    recorded({ starting: true, closedAt: "then" });
+
+    expect(await ask()).toBe("pending");
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("is given up on after two hours with no report", async () => {
+    recorded({ createdAt: "2026-12-04T09:59:00.000Z" });
+    vi.mocked(settleSessionTarget).mockResolvedValue("pending");
+
+    expect(await ask()).toEqual({
+      failure: expect.stringContaining("no report after 2 hours"),
+    });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("says how to recover when its terminal cannot be read", async () => {
+    recorded({});
+    vi.mocked(settleSessionTarget).mockResolvedValue({ error: "not found" });
+
+    await expect(ask()).rejects.toThrow(/not found.*by hand/);
+  });
+
+  it("fails only its own issue on an unreadable session record", async () => {
+    vi.mocked(openSessionTarget).mockRejectedValue(
+      new CommandError("bad record"),
+    );
+
+    await expect(ask()).rejects.toThrow(TriageError);
+  });
+
+  it("rethrows an error it does not expect", async () => {
+    vi.mocked(openSessionTarget).mockRejectedValue(new Error("bug"));
+
+    await expect(ask()).rejects.not.toThrow(TriageError);
   });
 });

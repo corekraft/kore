@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { SHAPES } from "../plan/index.js";
-import type { CliDeps } from "../runtime/index.js";
+import { CommandError, type CliDeps } from "../runtime/index.js";
 import {
   briefArgs,
   openSessionTarget,
@@ -11,6 +11,7 @@ import { TriageError } from "./error.js";
 import type { TriageIssue } from "./plan.js";
 
 const ROLE = "reader";
+const GIVE_UP_MS = 2 * 60 * 60 * 1000;
 
 export type SessionAnswer =
   "pending" | { readonly summary: string } | { readonly failure: string };
@@ -70,10 +71,15 @@ async function collect(
   if (record.result === undefined && record.closedAt === undefined) {
     const settled = await settleSessionTarget(deps, target);
     if (settled === "pending") {
-      return "pending";
+      const age = deps.clock.now().getTime() - Date.parse(record.createdAt);
+      return age > GIVE_UP_MS
+        ? { failure: `the session ${name} has no report after 2 hours` }
+        : "pending";
     }
     if ("error" in settled) {
-      throw new TriageError(settled.error);
+      throw new TriageError(
+        `${settled.error} If the session ${name} is gone, add the issue's shape and product labels by hand.`,
+      );
     }
   }
   const result = (await registry.read(name))?.result;
@@ -84,6 +90,30 @@ async function collect(
   return { failure: `the session ${name} gave no proposal (${why})` };
 }
 
+function neverStarted({ record }: SessionWaitTarget): boolean {
+  return record.starting === true && record.terminal === undefined
+    ? record.closedAt !== undefined
+    : false;
+}
+
+async function ask(
+  deps: CliDeps,
+  root: string,
+  issue: TriageIssue,
+  labels: () => Promise<readonly string[]>,
+): Promise<SessionAnswer> {
+  const name = `triage-issue${issue.number}`;
+  const opened = await openSessionTarget(deps, name);
+  if ("usage" in opened) {
+    throw new TriageError(opened.usage);
+  }
+  if ("target" in opened && !neverStarted(opened.target)) {
+    return collect(deps, opened.target);
+  }
+  await start(deps, root, name, briefOf(issue, await labels()));
+  return "pending";
+}
+
 export function sessionPorts(
   deps: CliDeps,
   root: string,
@@ -91,16 +121,14 @@ export function sessionPorts(
 ): SessionPorts {
   return {
     async proposal(issue) {
-      const name = `triage-issue${issue.number}`;
-      const opened = await openSessionTarget(deps, name);
-      if ("target" in opened) {
-        return collect(deps, opened.target);
+      try {
+        return await ask(deps, root, issue, labels);
+      } catch (error) {
+        if (error instanceof CommandError) {
+          throw new TriageError(error.message);
+        }
+        throw error;
       }
-      if ("usage" in opened) {
-        throw new TriageError(opened.usage);
-      }
-      await start(deps, root, name, briefOf(issue, await labels()));
-      return "pending";
     },
   };
 }
