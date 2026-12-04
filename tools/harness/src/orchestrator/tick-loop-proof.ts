@@ -1,11 +1,16 @@
 import type { FileSystem } from "../runtime/index.js";
 import { localFlagOn } from "./local-flag.js";
-import type { Launch } from "./idea-run.js";
-import type { Landing } from "./tick-loop-landing.js";
-import type { LoopProofMark } from "./tick-loop-ledger.js";
+import { HarnessCliError } from "./harness-cli.js";
 import { parseProofReport } from "./tick-loop-report.js";
 import type { Starts } from "./tick-starts.js";
-import type { IdeaPane, IdeaStep, LiveProofPass } from "./tick-step.js";
+import type {
+  IdeaPane,
+  IdeaStep,
+  LiveProofPass,
+  LoopProofPorts,
+} from "./tick-step.js";
+
+export type { LoopProofPorts } from "./tick-step.js";
 
 export const LOOP_PROOFS_FLAG = "loop-live-proofs";
 
@@ -35,27 +40,6 @@ export function loopProofBrief(flag: string, provenance = false): string {
   ].join("\n");
 }
 
-export interface WaitingFlags {
-  production: boolean;
-  flags: readonly string[];
-}
-
-export interface LoopProofPorts {
-  waiting(): Promise<WaitingFlags>;
-  panes(): Promise<IdeaPane[]>;
-  ticketPanes(): Promise<IdeaPane[]>;
-  spawn(launch: Launch): Promise<void>;
-  close(name: string): Promise<void>;
-  provenance(): Promise<boolean>;
-  today(): string;
-  runs(): Promise<Map<string, string>>;
-  marked(mark: LoopProofMark, flag: string, day: string): Promise<boolean>;
-  mark(mark: LoopProofMark, flag: string, day: string): Promise<void>;
-  reportOf(name: string): Promise<{ summary: string } | undefined>;
-  land(landing: Landing): Promise<void>;
-  fileFailure(flag: string, cause: string, run: string): Promise<void>;
-}
-
 const STEP = { idea: `ticket-${TRACKING_ISSUE}`, issue: TRACKING_ISSUE };
 
 function leastRecent(
@@ -66,9 +50,6 @@ function leastRecent(
     (runs.get(a) ?? "").localeCompare(runs.get(b) ?? ""),
   )[0];
 }
-
-const messageOf = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
 
 export class LoopProofs implements LiveProofPass {
   constructor(private readonly ports: LoopProofPorts) {}
@@ -150,7 +131,15 @@ export class LoopProofs implements LiveProofPass {
       return;
     }
     const evidence = `${run}: ${proof.evidence}`;
-    await this.ports.mark("landed", flag, day);
+    if (await this.ports.marked("landing", flag, day)) {
+      await this.ports.fileFailure(
+        flag,
+        `the landing was interrupted; finish or discard it in .claude/worktrees/loop-proof-land-${flag}-${day}`,
+        evidence,
+      );
+      return;
+    }
+    await this.ports.mark("landing", flag, day);
     try {
       await this.ports.land({
         flag,
@@ -159,9 +148,13 @@ export class LoopProofs implements LiveProofPass {
         activate: proof.result === "confirmed",
       });
     } catch (error) {
-      await this.ports.fileFailure(flag, messageOf(error), evidence);
+      if (!(error instanceof HarnessCliError)) {
+        throw error;
+      }
+      await this.ports.fileFailure(flag, error.message, evidence);
       return;
     }
+    await this.ports.mark("landed", flag, day);
     if (proof.result === "refuted") {
       await this.ports.fileFailure(flag, proof.summary, evidence);
     }

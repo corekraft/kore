@@ -148,25 +148,26 @@ describe("loopProofsFor", () => {
   it("sends marks to the ledger, landings to the lander, and reads provenance", async () => {
     vi.mocked(provenanceOn).mockResolvedValue(true);
     const built = await ports();
-    const marks = vi.mocked(LoopProofLedger).mock.instances[0] as unknown;
-    const landing = vi.mocked(LoopLanding).mock.instances[0] as unknown;
-    Object.assign(marks as object, {
-      runs: vi.fn(),
-      marked: vi.fn(),
-      mark: vi.fn(),
-    });
-    Object.assign(landing as object, { land: vi.fn(), fileFailure: vi.fn() });
+    const marks = { runs: vi.fn(), marked: vi.fn(), mark: vi.fn() };
+    const landing = { land: vi.fn(), fileFailure: vi.fn() };
+    Object.assign(
+      vi.mocked(LoopProofLedger).mock.instances[0] as object,
+      marks,
+    );
+    Object.assign(vi.mocked(LoopLanding).mock.instances[0] as object, landing);
+    const request = { flag: "f" } as never;
 
     await built.runs();
     await built.marked("landed", "f", "d");
     await built.mark("started", "f", "d");
-    await built.land({} as never);
+    await built.land(request);
     await built.fileFailure("f", "c", "r");
 
-    expect(marks).toMatchObject({ mark: expect.any(Function) });
-    expect(
-      (landing as { fileFailure: unknown }).fileFailure,
-    ).toHaveBeenCalledWith("f", "c", "r");
+    expect(marks.runs).toHaveBeenCalled();
+    expect(marks.marked).toHaveBeenCalledWith("landed", "f", "d");
+    expect(marks.mark).toHaveBeenCalledWith("started", "f", "d");
+    expect(landing.land).toHaveBeenCalledWith(request);
+    expect(landing.fileFailure).toHaveBeenCalledWith("f", "c", "r");
     expect(await built.provenance()).toBe(true);
   });
 });

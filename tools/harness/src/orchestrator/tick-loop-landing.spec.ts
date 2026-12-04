@@ -72,6 +72,7 @@ describe("LoopLanding.land", () => {
     expect(at("--add-label")).toBeLessThan(at("pr evidence 9 --run"));
     expect(all[at("pr open")]).not.toContain("--run");
     expect(all).toContain("gh pr edit 9 --add-label shape:activation");
+    expect(all.at(-1)).toBe(`git worktree remove --force ${TREE}`);
     const inTree = run.mock.calls.filter(([command]) => command === "node");
     expect(inTree.map((call) => (call as unknown[])[2])).toEqual(
       inTree.map(() => ({ cwd: TREE, env: { KORE_ROLE: "tick" } })),
@@ -107,7 +108,7 @@ describe("LoopLanding.land", () => {
     await expect(land(landing)).rejects.toThrow(/outcome record.*boom/);
     expect(lines().join("\n")).not.toContain("flag activate");
     expect(lines().join("\n")).not.toContain("git push");
-    expect(lines().at(-1)).toBe(`git worktree remove --force ${TREE}`);
+    expect(lines().join("\n")).not.toContain("worktree remove");
   });
 });
 

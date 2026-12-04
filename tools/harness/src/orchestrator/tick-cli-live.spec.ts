@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { FileSystem, Runner } from "../runtime/index.js";
+import { readReport, reportPath } from "../session/index.js";
 import { TickCli } from "./tick-cli.js";
+
+vi.mock("../session/index.js", () => ({
+  readReport: vi.fn(),
+  reportPath: vi.fn(),
+}));
 
 const SESSIONS = "/main/.kore/state/sessions";
 
@@ -64,22 +70,10 @@ describe("TickCli loopProofPanes", () => {
 
 describe("TickCli loopProofReport", () => {
   it("reads the report the pane wrote in its own worktree, not in the checkout", async () => {
-    const read: string[] = [];
+    vi.mocked(reportPath).mockReturnValue("/tree/report.json");
     const fs = {
-      exists: () => Promise.resolve(true),
-      readFile: (path: string) => {
-        read.push(path);
-        return Promise.resolve(
-          path.startsWith(SESSIONS)
-            ? JSON.stringify({ worktree: { path: "/tree" } })
-            : JSON.stringify({
-                outcome: "done",
-                summary: "s",
-                seq: 1,
-                at: "t",
-              }),
-        );
-      },
+      readFile: () =>
+        Promise.resolve(JSON.stringify({ worktree: { path: "/tree" } })),
     } as unknown as FileSystem;
     const cli = new TickCli(
       {} as Runner,
@@ -91,6 +85,10 @@ describe("TickCli loopProofReport", () => {
 
     await cli.loopProofReport("loop-proof-otlp-20261204");
 
-    expect(read[1]).toBe("/tree/.kore/report/loop-proof-otlp-20261204.json");
+    expect(reportPath).toHaveBeenCalledWith(
+      "/tree",
+      "loop-proof-otlp-20261204",
+    );
+    expect(readReport).toHaveBeenCalledWith(fs, "/tree/report.json");
   });
 });

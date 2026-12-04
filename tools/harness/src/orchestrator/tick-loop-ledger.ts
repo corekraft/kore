@@ -5,7 +5,7 @@ export const LOOP_PROOF_KIND = "tick.live-proof";
 
 const IDEA = "#3277";
 
-export type LoopProofMark = "started" | "landed";
+export type LoopProofMark = "started" | "landing" | "landed";
 
 export class LoopProofLedger {
   constructor(

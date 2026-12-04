@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileSystem } from "../runtime/index.js";
 import { localFlagOn } from "./local-flag.js";
+import { HarnessCliError } from "./harness-cli.js";
 import type { BoundName } from "./tick-bounds.js";
 import {
   LOOP_PROOFS_FLAG,
@@ -12,6 +13,9 @@ import {
 import { parseProofReport } from "./tick-loop-report.js";
 import type { Starts } from "./tick-starts.js";
 
+vi.mock("./harness-cli.js", () => ({
+  HarnessCliError: class extends Error {},
+}));
 vi.mock("./local-flag.js", () => ({ localFlagOn: vi.fn() }));
 vi.mock("./tick-loop-report.js", () => ({ parseProofReport: vi.fn() }));
 
@@ -236,10 +240,37 @@ describe("LoopProofs filing what went wrong", () => {
     );
   });
 
+  it("lets an unexpected error through and files nothing", async () => {
+    const p = ports({
+      panes: pane("done"),
+      land: vi.fn().mockRejectedValue(new TypeError("bug")),
+    });
+
+    await expect(run(p)).rejects.toThrow("bug");
+    expect(p.fileFailure).not.toHaveBeenCalled();
+    expect(p.mark).not.toHaveBeenCalledWith("landed", "otlp", "20261203");
+  });
+
+  it("files an interrupted landing and never lands it twice", async () => {
+    const p = ports({
+      panes: pane("done"),
+      marked: vi.fn((mark: string) => Promise.resolve(mark === "landing")),
+    });
+
+    await run(p);
+
+    expect(p.land).not.toHaveBeenCalled();
+    expect(p.fileFailure).toHaveBeenCalledWith(
+      "otlp",
+      expect.stringContaining("loop-proof-land-otlp-20261203"),
+      `proof pane ${NAME}: run 7`,
+    );
+  });
+
   it("files why the landing was refused", async () => {
     const p = ports({
       panes: pane("done"),
-      land: vi.fn().mockRejectedValue(new Error("push refused")),
+      land: vi.fn().mockRejectedValue(new HarnessCliError("push refused")),
     });
 
     await run(p);

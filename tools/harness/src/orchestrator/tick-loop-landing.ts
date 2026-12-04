@@ -38,22 +38,17 @@ export class LoopLanding {
       tree,
       proof.commit,
     ]);
-    try {
-      await this.build(tree);
-      await this.record(tree, flag, proof);
-      if (on) {
-        await this.run(
-          "node",
-          [HARNESS, "flag", "activate", flag, "--environment", ENVIRONMENT],
-          tree,
-        );
-      }
-      await this.publish(tree, branch, flag, proof, on);
-    } finally {
-      await this.runner.run("git", ["worktree", "remove", "--force", tree], {
-        cwd: this.main,
-      });
+    await this.build(tree);
+    await this.record(tree, flag, proof);
+    if (on) {
+      await this.run(
+        "node",
+        [HARNESS, "flag", "activate", flag, "--environment", ENVIRONMENT],
+        tree,
+      );
     }
+    await this.publish(tree, branch, flag, proof, on);
+    await this.run("git", ["worktree", "remove", "--force", tree]);
   }
 
   async fileFailure(flag: string, cause: string, run: string): Promise<void> {
@@ -203,7 +198,7 @@ export class LoopLanding {
     });
     if (done.code !== 0) {
       throw new HarnessCliError(
-        `\`${command} ${args.slice(0, 4).join(" ")}\` failed in ${cwd}: ${done.stderr.trim() || `exit ${done.code}`}`,
+        `\`${command} ${args.slice(0, 4).join(" ")}\` failed in ${cwd}: ${done.stderr.trim() || `exit ${done.code}`}. Fix that, then rerun the command there; a landing worktree is kept until its pull request is open.`,
       );
     }
     return done.stdout;
