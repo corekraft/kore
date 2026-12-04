@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { environments, readOverlay } from "../flag/index.js";
 import type { FileSystem } from "../runtime/index.js";
-import { TICKET_QUEUE_FLAG, ticketQueueOn } from "./flag.js";
+import {
+  FACTORY_BUDGET_FLAG,
+  TICKET_QUEUE_FLAG,
+  factoryBudgetOn,
+  ticketQueueOn,
+} from "./flag.js";
 
 vi.mock("../flag/index.js", () => ({
   environments: vi.fn(),
@@ -52,4 +57,20 @@ describe("ticketQueueOn", () => {
 
     expect(await ticketQueueOn(fs, "/repo")).toBe(false);
   });
+});
+
+describe("factoryBudgetOn", () => {
+  it.each([true, false])(
+    "is what the local overlay says about lane-factory-budget when it sets it to %s",
+    async (set) => {
+      vi.mocked(environments).mockResolvedValue(["local"]);
+      vi.mocked(readOverlay).mockResolvedValue({
+        name: "local",
+        features: { "lane-factory-budget": set },
+      } as never);
+
+      expect(FACTORY_BUDGET_FLAG).toBe("lane-factory-budget");
+      expect(await factoryBudgetOn(fs, "/repo")).toBe(set);
+    },
+  );
 });

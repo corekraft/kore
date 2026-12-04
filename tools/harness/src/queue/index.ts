@@ -18,7 +18,12 @@ export {
 } from "./frontier.js";
 export type { ExclusionReason, FrontierIssue } from "./exclusion.js";
 export { FrontierError, readReadyIssues } from "./ready-search.js";
-export { TICKET_QUEUE_FLAG, ticketQueueOn } from "./flag.js";
+export {
+  FACTORY_BUDGET_FLAG,
+  TICKET_QUEUE_FLAG,
+  factoryBudgetOn,
+  ticketQueueOn,
+} from "./flag.js";
 export {
   lanesReady,
   readyOrder,

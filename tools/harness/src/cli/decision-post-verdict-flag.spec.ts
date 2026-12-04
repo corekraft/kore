@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError } from "../flag/index.js";
 import {
+  decisionBriefDedupeOn,
   decisionTwoWayCheckOn,
+  DecisionError,
   postVerdict,
   recordVerdictRoute,
 } from "../decision/index.js";
@@ -13,6 +15,7 @@ import { openLedger } from "./ledger-commands.js";
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
+  decisionBriefDedupeOn: vi.fn(() => Promise.resolve(false)),
   postVerdict: vi.fn(),
   recordVerdictRoute: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
@@ -149,5 +152,35 @@ describe("decision post verdict: a flag that cannot be read posts nothing", () =
     );
     expect(postVerdict).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("decision post verdict with decision-brief-dedupe off", () => {
+  it("hands postVerdict no round cap", async () => {
+    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(false);
+    const { ctx } = contextFor(runnerReplying());
+
+    await post()?.run(ctx);
+
+    expect(vi.mocked(postVerdict).mock.calls.at(-1)?.[2]).not.toHaveProperty(
+      "capRound",
+    );
+  });
+});
+
+describe("decision post verdict with decision-brief-dedupe on", () => {
+  it("hands postVerdict the ports that cap the challenger rounds", async () => {
+    vi.mocked(decisionBriefDedupeOn).mockResolvedValueOnce(true);
+    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(false);
+    vi.mocked(postVerdict).mockRejectedValueOnce(
+      new DecisionError("two rounds already"),
+    );
+    const { ctx } = contextFor(runnerReplying());
+
+    expect(await post()?.run(ctx)).toBe(1);
+
+    expect(vi.mocked(postVerdict).mock.calls.at(-1)?.[2]).toHaveProperty(
+      "capRound",
+    );
   });
 });

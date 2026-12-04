@@ -116,6 +116,7 @@ export type { ApprovedEntry } from "./approved.js";
 export {
   agentgatewayMeshEnrollmentFlag,
   apiserverReadyFlag,
+  appDeliveryFlag,
   autoscalingFlag,
   componentGatedOff,
   readinessGatedOff,

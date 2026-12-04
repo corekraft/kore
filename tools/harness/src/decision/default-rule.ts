@@ -2,6 +2,7 @@ import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import type { BriefResult } from "./brief.js";
 import { briefDigest, parseVerdict } from "./markers.js";
 import { decisionRoute } from "./two-way-route.js";
+import type { Carried } from "./verdict-carry.js";
 
 export const DEFAULT_PERIOD_HOURS = 24;
 
@@ -26,6 +27,7 @@ export interface DefaultInput {
   readonly verdicts: readonly string[];
   readonly author: string;
   readonly twoWayOn: boolean;
+  readonly carried?: Carried | undefined;
 }
 
 export type DefaultOutcome =
@@ -118,9 +120,10 @@ function recheck(
       brief,
       matched: input.matched,
       reserved: input.reserved,
-      verdicts: current,
+      verdicts: input.carried?.verdicts ?? current,
       issue: input.issue,
       author: input.author,
+      ...(input.carried && { carriedFrom: input.carried.from }),
     },
     input.twoWayOn,
   );
@@ -128,7 +131,7 @@ function recheck(
     return { outcome: "default", option, reasons: route.reasons };
   }
   const changed =
-    stale && current.length === 0
+    !input.carried && stale && current.length === 0
       ? ["the brief changed since its verdicts, so they no longer cover it"]
       : [];
   return oneWay([...route.reasons, ...changed]);

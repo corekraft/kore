@@ -41,6 +41,7 @@
   "features":
     {
       "loop-scorecard": false,
+      "lane-factory-budget": false,
       "app-repository-plaintext-scan": false,
       "proof-provenance": true,
       "agentgateway-mesh-enrollment": true,
@@ -129,6 +130,7 @@
       "decision-schedule": false,
       "decision-research-first": true,
       "decision-supersedes": true,
+      "decision-brief-dedupe": false,
       "session-stuck-start-frees": false,
       "decision-inbox-recheck": true,
       "decision-inbox-counter": true,
