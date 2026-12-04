@@ -13,7 +13,7 @@ vi.mock("../plan/index.js", () => ({}));
 vi.mock("./owner-stop-gate.js", () => ({ ownerStopOf: vi.fn() }));
 
 const read = () =>
-  readOwnerStop(contextWith({}), "/repo", "corekraft/kore", "owner-login");
+  readOwnerStop(contextWith({}), "corekraft/kore", "owner-login");
 
 beforeEach(() => {
   vi.resetAllMocks();

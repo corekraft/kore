@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loopOwnerStopOn, standingHoldOf } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
+import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
-import { ownerStopOf } from "./owner-stop-gate.js";
+import { ownerStopOf, stopFlagOn } from "./owner-stop-gate.js";
 
 vi.mock("../decision/index.js", () => ({
   loopOwnerStopOn: vi.fn(),
   standingHoldOf: vi.fn(),
 }));
+vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
+vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
 vi.mock("../ledger/index.js", () => ({
   ghJson: vi.fn(),
   OWNER_ITEMS_ISSUE: 1923,
@@ -16,10 +19,11 @@ vi.mock("../ledger/index.js", () => ({
 const REPO = "corekraft/kore";
 const OWNER = "owner-login";
 const context = () => contextWith({ fs: {}, runner: {} }, {}, false);
-const read = () => ownerStopOf(context(), "/repo", REPO, OWNER);
+const read = () => ownerStopOf(context(), REPO, OWNER);
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(bundleMainRoot).mockResolvedValue("/main");
   vi.mocked(loopOwnerStopOn).mockResolvedValue(true);
   vi.mocked(ghJson).mockResolvedValue({
     comments: [
@@ -34,6 +38,20 @@ beforeEach(() => {
 });
 
 describe("the owner stop gate", () => {
+  it("reads loop-owner-stop from the main checkout, never the session's", async () => {
+    expect(await stopFlagOn(context())).toBe(true);
+    expect(loopOwnerStopOn).toHaveBeenCalledWith(expect.anything(), "/main");
+  });
+
+  it("refuses when the main checkout cannot be found, so the stop is not skipped", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(undefined);
+
+    await expect(read()).rejects.toThrow(
+      /Cannot find the main checkout.*harness-build/,
+    );
+    expect(ghJson).not.toHaveBeenCalled();
+  });
+
   it("reads nothing from GitHub, and stops nothing, while loop-owner-stop is off", async () => {
     vi.mocked(loopOwnerStopOn).mockResolvedValue(false);
 

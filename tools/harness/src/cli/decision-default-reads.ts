@@ -72,12 +72,11 @@ export async function repoOf(context: CommandContext): Promise<Result<string>> {
 
 export async function readOwnerStop(
   context: CommandContext,
-  root: string,
   repo: string,
   owner: string,
 ): Promise<OwnerStop> {
   try {
-    return await ownerStopOf(context, root, repo, owner);
+    return await ownerStopOf(context, repo, owner);
   } catch (error) {
     if (error instanceof FlagError) {
       return { error: error.message };
