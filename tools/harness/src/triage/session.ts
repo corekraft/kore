@@ -3,6 +3,7 @@ import { SHAPES } from "../plan/index.js";
 import { CommandError, type CliDeps } from "../runtime/index.js";
 import {
   briefArgs,
+  endReported,
   openSessionTarget,
   settleSessionTarget,
   type SessionWaitTarget,
@@ -87,6 +88,10 @@ async function collect(
     }
   }
   const result = (await registry.read(name))?.result;
+  const left = await endReported(deps, registry, name);
+  if (left !== undefined) {
+    deps.stderr(`${left}\n`);
+  }
   if (result?.outcome === "done" && result.summary !== undefined) {
     return { summary: result.summary };
   }

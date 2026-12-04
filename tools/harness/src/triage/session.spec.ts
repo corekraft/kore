@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CommandError, type CliDeps } from "../runtime/index.js";
 import {
   briefArgs,
+  endReported,
   openSessionTarget,
   settleSessionTarget,
 } from "../session/index.js";
@@ -14,6 +15,7 @@ vi.mock("../runtime/index.js", () => ({
 }));
 vi.mock("../session/index.js", () => ({
   briefArgs: vi.fn(),
+  endReported: vi.fn(),
   openSessionTarget: vi.fn(),
   settleSessionTarget: vi.fn(),
 }));
@@ -28,7 +30,9 @@ const LABELS = ["shape:impl", "product-factory", "ready-for-agent"];
 
 const run = vi.fn();
 const NOW = new Date("2026-12-04T12:00:00.000Z");
+const stderr = vi.fn();
 const deps = {
+  stderr,
   runner: { run },
   fs: {},
   clock: { now: () => NOW },
@@ -188,5 +192,35 @@ describe("a session that cannot give a proposal", () => {
     vi.mocked(openSessionTarget).mockRejectedValue(new Error("bug"));
 
     await expect(ask()).rejects.toThrow("bug");
+  });
+});
+
+describe("the reader's terminal", () => {
+  const done = { result: { outcome: "done", summary: "{}" } };
+
+  it("is ended once its outcome is read", async () => {
+    recorded(done);
+
+    await ask();
+
+    expect(endReported).toHaveBeenCalledWith(deps, { read }, "triage-issue5");
+    expect(stderr).not.toHaveBeenCalled();
+  });
+
+  it("is not touched while the session still works", async () => {
+    recorded({ terminal: "t2", createdAt: NOW.toISOString() });
+    vi.mocked(settleSessionTarget).mockResolvedValue("pending");
+
+    await ask();
+
+    expect(endReported).not.toHaveBeenCalled();
+  });
+
+  it("is named on stderr when it cannot be ended, and the report still counts", async () => {
+    recorded(done);
+    vi.mocked(endReported).mockResolvedValue("hc refused.");
+
+    expect(await ask()).toEqual({ summary: "{}" });
+    expect(stderr).toHaveBeenCalledWith("hc refused.\n");
   });
 });

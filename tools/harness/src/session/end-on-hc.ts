@@ -26,7 +26,7 @@ function notOurs(
   return undefined;
 }
 
-async function killIfLive(
+export async function killIfLive(
   terminals: Terminals,
   name: string,
   target: Terminal,
