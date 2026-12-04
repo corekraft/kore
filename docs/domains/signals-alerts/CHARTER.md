@@ -68,18 +68,19 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **Node disk and volume fill alerts**
   (capability `disk-fill-alerts`). Under `prometheus-disk-alerts`, the vps
   metrics store records the free-space series `kore:node_filesystem_free_ratio`
-  and `kore:volume_fill_ratio`, which an activation window reads for its disk
-  floor, and Grafana evaluates `KoreVolumeFillHigh` (85 percent) and
-  `KoreNodeFilesystemCritical` (90 percent), with the thresholds as chart
-  values. Decided by ADR 0114's
+  and `kore:volume_fill_ratio`; the activation verdict's disk floor is meant to
+  read the first, and no code reads it yet. The same flag makes Grafana-managed
+  rules `KoreVolumeFillHigh` (85 percent) and `KoreNodeFilesystemCritical`
+  (90 percent), with the thresholds as chart values. Decided by ADR 0114's
   operator alerts from the platform rule files; the owner set the thresholds on
   #1486. #1516 owes the vps live run. Their route is decided (the ADR 0177
   refinement of 2026-12-03, from #3074): they move to Grafana-managed rules.
   #3236 built that move: they are Grafana-managed rules behind
-  `prometheus-disk-alerts`. They reach a contact point only under
-  `platform-portal` with an alert address set, the same gate as every other
-  alert; without one, Grafana still shows them and notifies no one. Turning the
-  flag on waits for the vps live run to be recorded (AGENTS.md, It just works).
+  `prometheus-disk-alerts`. Grafana loads them only under `platform-portal` with
+  an alert address set; without either, it does not load them, so they are not
+  shown and no component evaluates them. The free-space series are still
+  recorded. Turning the flag on waits for the vps live run to be recorded
+  (AGENTS.md, It just works).
 - **Collector health alerts** (capability `collector-health-alerts`). The
   platform rule file holds five rules on the OpenTelemetry Collector's own
   metrics: down, queue near capacity, dropped data, refused data and exporter
@@ -89,8 +90,11 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   2026-12-03 (#3074, option (a)), which moves them to Grafana-managed rules.
   #3236 built that move: they are Grafana-managed rules behind
   `collector-health-alerts`, a flag declared in `infra/catalog/flags.yaml` and
-  off in local, vps and managed-example. Prometheus keeps its copies until
-  #3295 lands.
+  off in local, vps and managed-example. Grafana loads them only under
+  `platform-portal` with an alert address set, the same gate as the disk rules;
+  without either it does not load them. Until #3295 lands, Prometheus keeps its
+  own copies and evaluates them whatever the flag says; Alertmanager is disabled
+  in local and vps, so those copies notify no one there.
 - **External-dns and certificate alerts** (capabilities
   `external-dns-sync-alert` and `certificate-alerts`). `ExternalDNSSyncErrors`
   renders under `external-dns`, and `CertificateNotReady` and
@@ -305,10 +309,12 @@ target (ADR 0214). That step is one-way, and the owner decides it when a
 requester needs it. The route of Prometheus's alerting rules is decided: the ADR 0177
 refinement of 2026-12-03 (#3074, option (a)) moves the five collector rules and
 the two disk rules to Grafana-managed rules, and Prometheus keeps only recording
-rules. #3236 built the Grafana side of that move. The disk alerts reach a contact
-point once their flag is on, under `platform-portal` with an alert address set.
-Prometheus still loads the five collector alerts until #3295 lands; its
-Alertmanager is disabled in local and vps, so that copy notifies no one.
+rules. #3236 built the Grafana side of that move. The disk alerts and the
+collector copies reach a contact point only under `platform-portal` with an
+alert address set; without both, Grafana does not load them and no component
+evaluates them. Until #3295 lands, Prometheus still loads the five collector
+alerts; Alertmanager is disabled in local and vps, so that copy notifies no one
+there.
 
 ## Decisions
 

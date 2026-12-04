@@ -149,10 +149,11 @@ series.
 
 Under `prometheus-disk-alerts`, the vps metrics store records
 `kore:node_filesystem_free_ratio` and `kore:volume_fill_ratio` from cAdvisor and
-kubelet volume stats. Grafana evaluates `KoreVolumeFillHigh` (85 percent) and
-`KoreNodeFilesystemCritical` (90 percent), with the thresholds as chart values
-(`disk.volumeFillPercent`, `disk.nodeFilesystemCriticalPercent`). The
-free-space series is the source of an activation window's disk floor.
+kubelet volume stats. Grafana-managed rules `KoreVolumeFillHigh` (85 percent)
+and `KoreNodeFilesystemCritical` (90 percent) carry the thresholds as chart
+values (`disk.volumeFillPercent`, `disk.nodeFilesystemCriticalPercent`). The
+free-space series is meant to feed an activation window's disk floor; no code
+reads it yet.
 
 - **Decided by** ADR 0114 (accepted), whose operator alerts come from the
   platform rule files; and the ADR 0177 refinement of 2026-12-03 (#3074,
@@ -161,13 +162,14 @@ free-space series is the source of an activation window's disk floor.
   disk floor.
 - **Flag:** `prometheus-disk-alerts`, declared in `infra/catalog/flags.yaml`,
   off in local, vps and managed-example.
-- **Products:** Signals and alerts itself; Evidence and activation, which reads
-  the free-space series; Host and node, whose disk it watches.
+- **Products:** Signals and alerts itself; Evidence and activation, whose disk
+  floor is meant to read the free-space series; Host and node, whose disk it
+  watches.
 - **Items:** #1516: the vps live run is owed. #3236 built the move: the two
-  rules are Grafana-managed rules behind this flag. They reach a contact point
-  only under `platform-portal` with an alert address set, as every alert does;
-  without one, Grafana still shows them and notifies no one. The free-space
-  series stays a Prometheus recording rule.
+  rules are Grafana-managed rules behind this flag. Grafana loads them only
+  under `platform-portal` with an alert address set; without either, it does not
+  load them, so they are not shown and no component evaluates them. The
+  free-space series stays a Prometheus recording rule.
 - **Environments:** none activated.
 
 ## collector-health-alerts
@@ -176,9 +178,10 @@ The platform rule file `infra/observability/config/files/rules/platform.yaml`
 holds `KoreCollectorDown`, `KoreCollectorQueueNearCapacity`,
 `KoreCollectorDroppedData`, `KoreCollectorRefusingData` and
 `KoreCollectorExporterFailure`, over the OpenTelemetry Collector's own metrics.
-Prometheus evaluates these today. #3236 adds Grafana-managed copies behind
-`collector-health-alerts`, which reach a contact point only under
-`platform-portal` with an alert address set, once that flag is on.
+Until #3295 lands, Prometheus evaluates these whatever the flag says. #3236
+adds Grafana-managed copies behind `collector-health-alerts`. Grafana loads them
+only under `platform-portal` with an alert address set; without either it does
+not load them, so no component evaluates the Grafana copies.
 
 - **Decided by** [ADR 0019](../telemetry/decisions/0019-telemetry-pipeline-wiring.md)
   (accepted), which put the rules in a plain rule file and kept Alertmanager
