@@ -55,6 +55,8 @@ const PORTS: BriefPorts = {
   openBriefs: vi.fn(),
   supersessionRecorded: vi.fn(),
   closeBrief: vi.fn(),
+  dependentsOf: vi.fn(),
+  addBlocker: vi.fn(),
 };
 const POSTED: PostedBrief = {
   number: 2600,

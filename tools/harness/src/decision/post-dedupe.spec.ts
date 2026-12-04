@@ -30,7 +30,46 @@ function portsFor(issues = [open(3253, "2535"), open(3200, "99")]) {
   const closeBrief = vi.fn<DedupePorts["closeBrief"]>(() =>
     Promise.resolve({ ok: true as const }),
   );
-  return { openBriefs, closeBrief };
+  const dependentsOf = vi.fn<DedupePorts["dependentsOf"]>(() =>
+    Promise.resolve({ dependents: [] }),
+  );
+  const addBlocker = vi.fn<DedupePorts["addBlocker"]>(() =>
+    Promise.resolve({ ok: true as const }),
+  );
+  return { openBriefs, closeBrief, dependentsOf, addBlocker };
+}
+
+const ticket = (number: number) =>
+  `https://github.com/corekraft/kore/issues/${number}`;
+
+function graph(links: Record<number, number[]>) {
+  const closed = new Set<number>();
+  const blocks = new Map(
+    Object.entries(links).map(([blocker, held]) => [
+      Number(blocker),
+      new Set(held.map(ticket)),
+    ]),
+  );
+  const ports = portsFor();
+  ports.dependentsOf.mockImplementation((issue) =>
+    Promise.resolve({ dependents: [...(blocks.get(issue) ?? [])] }),
+  );
+  ports.addBlocker.mockImplementation((dependent, blocker) => {
+    blocks.set(blocker, (blocks.get(blocker) ?? new Set()).add(dependent));
+    return Promise.resolve({ ok: true as const });
+  });
+  ports.closeBrief.mockImplementation((issue) => {
+    closed.add(issue);
+    return Promise.resolve({ ok: true as const });
+  });
+  const openBlockersOf = (dependent: number) =>
+    [...blocks]
+      .filter(
+        ([blocker, held]) =>
+          !closed.has(blocker) && held.has(ticket(dependent)),
+      )
+      .map(([blocker]) => blocker);
+  return { ports, closed, openBlockersOf };
 }
 
 beforeEach(() => {
@@ -145,5 +184,58 @@ describe("closeSuperseded", () => {
     await expect(closeSuperseded(ports, SENDER, FILED, 3253)).rejects.toThrow(
       /gh down.*--supersedes 3253/,
     );
+  });
+
+  it("moves every dependent to the new brief before the earlier one closes", async () => {
+    const { ports, closed, openBlockersOf } = graph({ 3253: [2535, 2600] });
+
+    await closeSuperseded(ports, SENDER, FILED, 3253);
+
+    expect(closed).toContain(3253);
+    expect(openBlockersOf(2535)).toEqual([3255]);
+    expect(openBlockersOf(2600)).toEqual([3255]);
+  });
+
+  it("keeps the earlier brief open when a dependent cannot be moved, and a rerun finishes", async () => {
+    const { ports, closed, openBlockersOf } = graph({ 3253: [2535, 2600] });
+    const add = ports.addBlocker.getMockImplementation()!;
+    ports.addBlocker.mockImplementationOnce(add);
+    ports.addBlocker.mockResolvedValueOnce({ ok: false, message: "gh down" });
+
+    await expect(closeSuperseded(ports, SENDER, FILED, 3253)).rejects.toThrow(
+      /gh down.*--supersedes 3253/,
+    );
+    expect(closed).not.toContain(3253);
+    expect(openBlockersOf(2600)).toEqual([3253]);
+
+    await closeSuperseded(ports, SENDER, FILED, 3253);
+
+    expect(openBlockersOf(2535)).toEqual([3255]);
+    expect(openBlockersOf(2600)).toEqual([3255]);
+    expect(ports.addBlocker).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([3253, 3255])(
+    "keeps the earlier brief open when the dependents of #%i cannot be read",
+    async (unread) => {
+      const { ports, closed } = graph({ 3253: [2535] });
+      const read = ports.dependentsOf.getMockImplementation()!;
+      ports.dependentsOf.mockImplementation((issue) =>
+        issue === unread ? Promise.resolve({ error: "gh down" }) : read(issue),
+      );
+
+      await expect(closeSuperseded(ports, SENDER, FILED, 3253)).rejects.toThrow(
+        "gh down",
+      );
+      expect(closed.size).toBe(0);
+    },
+  );
+
+  it("never makes the new brief block itself", async () => {
+    const { ports } = graph({ 3253: [3255] });
+
+    await closeSuperseded(ports, SENDER, FILED, 3253);
+
+    expect(ports.addBlocker).not.toHaveBeenCalled();
   });
 });

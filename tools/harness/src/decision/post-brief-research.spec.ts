@@ -79,6 +79,8 @@ function portsFor() {
     openBriefs: vi.fn(),
     supersessionRecorded: vi.fn(),
     closeBrief: vi.fn(),
+    dependentsOf: vi.fn(),
+    addBlocker: vi.fn(),
   };
   return { ports, file, record };
 }

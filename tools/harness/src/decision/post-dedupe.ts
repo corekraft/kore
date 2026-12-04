@@ -20,6 +20,13 @@ export interface DedupePorts {
     number: number,
     comment: string,
   ) => Promise<{ ok: true } | { ok: false; message: string }>;
+  readonly dependentsOf: (
+    issue: number,
+  ) => Promise<{ dependents: readonly string[] } | { error: string }>;
+  readonly addBlocker: (
+    dependent: string,
+    blocker: number,
+  ) => Promise<{ ok: true } | { ok: false; message: string }>;
 }
 
 const UNBLOCKS = /^### Unblocks[ \t]*$([\s\S]*?)(?=^### |(?![\s\S]))/m;
@@ -60,19 +67,47 @@ export async function refuseDuplicate(
   );
 }
 
+async function moveDependents(
+  ports: Pick<DedupePorts, "dependentsOf" | "addBlocker">,
+  filed: { number: number; url: string },
+  supersedes: number,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const earlier = await ports.dependentsOf(supersedes);
+  if ("error" in earlier) {
+    return { ok: false, message: earlier.error };
+  }
+  const later = await ports.dependentsOf(filed.number);
+  if ("error" in later) {
+    return { ok: false, message: later.error };
+  }
+  const held = new Set([...later.dependents, filed.url]);
+  for (const dependent of earlier.dependents) {
+    if (!held.has(dependent)) {
+      const added = await ports.addBlocker(dependent, filed.number);
+      if (!added.ok) {
+        return added;
+      }
+    }
+  }
+  return { ok: true };
+}
+
 export async function closeSuperseded(
-  ports: Pick<DedupePorts, "closeBrief">,
+  ports: Pick<DedupePorts, "closeBrief" | "dependentsOf" | "addBlocker">,
   sender: Sender,
   filed: { number: number; url: string },
   supersedes: number,
 ): Promise<void> {
-  const closed = await ports.closeBrief(
-    supersedes,
-    `${formatSender(sender)}\nSuperseded by #${filed.number}: ${filed.url}`,
-  );
+  const moved = await moveDependents(ports, filed, supersedes);
+  const closed = moved.ok
+    ? await ports.closeBrief(
+        supersedes,
+        `${formatSender(sender)}\nSuperseded by #${filed.number}: ${filed.url}`,
+      )
+    : moved;
   if (!closed.ok) {
     throw new DecisionError(
-      `The brief was filed at ${filed.url}, but #${supersedes} was not closed: ${closed.message} Rerun the same command with --supersedes ${supersedes} and the same brief: it files nothing again and closes #${supersedes}.`,
+      `The brief was filed at ${filed.url}, but #${supersedes} was not closed: ${closed.message} Rerun the same command with --supersedes ${supersedes} and the same brief: it files nothing again, makes the new brief block what #${supersedes} blocks, and closes #${supersedes}.`,
     );
   }
 }

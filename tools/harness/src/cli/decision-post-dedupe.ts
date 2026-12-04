@@ -7,6 +7,50 @@ import {
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 
+type Gh = (
+  args: string[],
+) => ReturnType<CommandContext["deps"]["runner"]["run"]>;
+
+function linkPorts(gh: Gh): Pick<DedupePorts, "dependentsOf" | "addBlocker"> {
+  return {
+    async dependentsOf(issue) {
+      const done = await gh([
+        "api",
+        "--paginate",
+        `repos/{owner}/{repo}/issues/${issue}/dependencies/blocking`,
+        "--jq",
+        '.[] | select(.state == "open") | .html_url',
+      ]);
+      return done.code === 0
+        ? { dependents: done.stdout.split("\n").filter((line) => line !== "") }
+        : { error: done.stderr.trim() };
+    },
+    async addBlocker(dependent, blocker) {
+      const found = await gh([
+        "api",
+        `repos/{owner}/{repo}/issues/${blocker}`,
+        "--jq",
+        ".id",
+      ]);
+      if (found.code !== 0) {
+        return { ok: false, message: found.stderr.trim() };
+      }
+      const path = new URL(dependent).pathname.slice(1);
+      const done = await gh([
+        "api",
+        "--method",
+        "POST",
+        `repos/${path}/dependencies/blocked_by`,
+        "-F",
+        `issue_id=${found.stdout.trim()}`,
+      ]);
+      return done.code === 0
+        ? { ok: true }
+        : { ok: false, message: done.stderr.trim() };
+    },
+  };
+}
+
 export function dedupePorts(
   context: CommandContext,
   root: string,
@@ -41,6 +85,7 @@ export function dedupePorts(
           }
         : { issues };
     },
+    ...linkPorts(gh),
     async closeBrief(number, comment) {
       const issue = String(number);
       const view = await gh(["issue", "view", issue, "--json", "state"]);

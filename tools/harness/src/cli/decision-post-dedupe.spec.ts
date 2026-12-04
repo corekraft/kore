@@ -92,6 +92,77 @@ describe("dedupePorts", () => {
   });
 });
 
+describe("dependency links", () => {
+  const ports = (context: ReturnType<typeof setup>["context"]) =>
+    dedupePorts(context, "/repo", fakeLedger().ledger);
+
+  it("lists the open issues an issue blocks, one URL for each", async () => {
+    const { run, context } = setup({
+      code: 0,
+      stdout:
+        "https://github.com/o/r/issues/1\nhttps://github.com/o/r/issues/2\n",
+    });
+
+    expect(await ports(context).dependentsOf(3253)).toEqual({
+      dependents: [
+        "https://github.com/o/r/issues/1",
+        "https://github.com/o/r/issues/2",
+      ],
+    });
+    expect(run.mock.calls[0]?.[1]).toEqual([
+      "api",
+      "--paginate",
+      "repos/{owner}/{repo}/issues/3253/dependencies/blocking",
+      "--jq",
+      '.[] | select(.state == "open") | .html_url',
+    ]);
+  });
+
+  it("reports dependents it cannot read", async () => {
+    const { context } = setup({ code: 1, stdout: "" });
+
+    expect(await ports(context).dependentsOf(3253)).toEqual({ error: "boom" });
+  });
+
+  it("adds the blocker by its database id, in the dependent's repository", async () => {
+    const { run, context } = setup(
+      { code: 0, stdout: "987654\n" },
+      { code: 0, stdout: "" },
+    );
+
+    expect(
+      await ports(context).addBlocker("https://github.com/o/r/issues/7", 3255),
+    ).toEqual({ ok: true });
+    expect(run.mock.calls.map((call) => call[1])).toEqual([
+      ["api", "repos/{owner}/{repo}/issues/3255", "--jq", ".id"],
+      [
+        "api",
+        "--method",
+        "POST",
+        "repos/o/r/issues/7/dependencies/blocked_by",
+        "-F",
+        "issue_id=987654",
+      ],
+    ]);
+  });
+
+  it.each([
+    [[{ code: 1, stdout: "" }]],
+    [
+      [
+        { code: 0, stdout: "987654" },
+        { code: 1, stdout: "" },
+      ],
+    ],
+  ])("reports a link it cannot add (%o)", async (results) => {
+    const { context } = setup(...results);
+
+    expect(
+      await ports(context).addBlocker("https://github.com/o/r/issues/7", 3255),
+    ).toEqual({ ok: false, message: "boom" });
+  });
+});
+
 describe("roundPorts", () => {
   it("reads from the ledger the briefs a brief supersedes", async () => {
     const { ledger, list } = fakeLedger();
