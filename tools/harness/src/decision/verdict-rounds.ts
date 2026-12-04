@@ -62,6 +62,6 @@ export async function refuseThirdRound(
   );
   const stands = oneWay ?? latest;
   throw new DecisionError(
-    `Brief #${issue} has had ${rounds.size} challenger rounds, counting the briefs it supersedes, and ${MAX_CHALLENGER_ROUNDS} is the most, so nothing is posted. The latest round said ${oneWay === undefined ? "two-way" : "one-way"}, at ${stands.url}, and that verdict stands: do not argue the door type again. A brief text with no verdict of its own routes one-way, to the owner.`,
+    `Brief #${issue} has had ${rounds.size} challenger rounds, counting the briefs it supersedes, and ${MAX_CHALLENGER_ROUNDS} is the most, so nothing is posted. The latest round said ${oneWay === undefined ? "two-way" : "one-way"}, at ${stands.url}. Do not argue the door type again. This brief text has no verdict of its own, so it routes one-way to the owner; run no further command.`,
   );
 }
