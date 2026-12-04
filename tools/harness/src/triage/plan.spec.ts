@@ -93,6 +93,9 @@ describe("planning an issue that must stay in triage", () => {
     expect(plan.outcome).toBe("left");
     expect(plan.add).toEqual([]);
     expect(plan.message).toContain("rejected decision");
+    expect(plan.message).toContain(
+      "remove needs-triage and add ready-for-agent by hand",
+    );
   });
 
   it("does not take a Shape line that names no known shape", () => {

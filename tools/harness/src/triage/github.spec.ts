@@ -47,7 +47,9 @@ describe("the GitHub reads and writes triage uses", () => {
     }));
     const { ports } = fake({ stdout: JSON.stringify(many) });
 
-    await expect(ports.issues()).rejects.toThrow("1000");
+    await expect(ports.issues()).rejects.toThrow(
+      /1000.*by hand until fewer than 1000/,
+    );
   });
 
   it("refuses output it cannot read", async () => {

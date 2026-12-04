@@ -80,7 +80,9 @@ export function planTriage(
 
   const reasons = [
     ...(rejected
-      ? ["a rejected decision sent it to triage to be planned again"]
+      ? [
+          `a rejected decision sent it to triage to be planned again; after planning it, remove ${NEEDS_TRIAGE} and add ${AGENT} by hand`,
+        ]
       : []),
     ...HELD.filter(has).map((label) => `it is labelled ${label}`),
     ...counted("shape", shapes.length + shape.length),

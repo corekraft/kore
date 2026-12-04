@@ -62,7 +62,7 @@ function readsOf(
       );
       if (listed.length >= LIST_LIMIT) {
         throw new TriageError(
-          `gh listed ${LIST_LIMIT} issues, the most one read takes, so some may be missing; nothing is changed. Page the list before running triage run again.`,
+          `gh listed ${LIST_LIMIT} issues, the most one read takes, so some may be missing; nothing is changed. Triage some of them by hand until fewer than ${LIST_LIMIT} carry ${NEEDS_TRIAGE}, then rerun triage run.`,
         );
       }
       return listed.map((issue) => ({
