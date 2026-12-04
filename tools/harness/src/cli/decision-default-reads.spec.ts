@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   matchedBy,
+  matchedText,
   parseBrief,
   parseVerdict,
   parseWriterMarker,
@@ -18,6 +19,7 @@ import { readDueDecisions, repoOf } from "./decision-default-reads.js";
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
   matchedBy: vi.fn(),
+  matchedText: vi.fn(),
   parseBrief: vi.fn(),
   parseVerdict: vi.fn(),
   parseWriterMarker: vi.fn(),
@@ -83,6 +85,7 @@ beforeEach(() => {
     body === "VERDICT" ? ({ verdict: {} } as never) : undefined,
   );
   vi.mocked(parseWriterMarker).mockReturnValue({ session: "pane-7" } as never);
+  vi.mocked(matchedText).mockReturnValue("the matched text");
   vi.mocked(matchedBy).mockReturnValue("secret-path");
   vi.mocked(ghJson).mockImplementation(
     async (_runner, _label, args) => VIEWS[args[2] ?? ""] as never,
@@ -183,7 +186,7 @@ describe("readDueDecisions builds each rule input and refuses a partial read", (
         skipped: [],
       },
     });
-    expect(matchedBy).toHaveBeenCalledWith("Ship the default?\napprove", false);
+    expect(matchedBy).toHaveBeenCalledWith("the matched text", false);
   });
 
   it("refuses with the graph's message when the open issues cannot be read", async () => {
