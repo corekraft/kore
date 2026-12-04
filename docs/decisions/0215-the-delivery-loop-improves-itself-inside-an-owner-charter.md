@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 scope: platform
 summary: Refines ADRs 0080, 0120 and 0191. The owner keeps a short charter of hard limits and one goal. Inside the charter, the loop decides, merges, proves, activates local flags and changes its own process without the owner. It keeps or reverts each change to its own process by the goal.
 date: 2026-12-04
@@ -11,6 +11,10 @@ last-verified: 2026-12-04
 Source: [`infra/plans/12-self-improving-loop.md` § Purpose](../../infra/plans/12-self-improving-loop.md#purpose)
 
 Refines: [ADR 0191](0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md), [ADR 0120](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) and [ADR 0080](../domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)
+
+## Status
+
+Accepted on 2026-12-04. The owner asked the main session to merge PR #3267, which carries this ADR.
 
 ## Context
 
