@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { parseHarnessConfig } from "../flow/index.js";
 import { GuardrailError, readInventory } from "../guardrail/index.js";
 import {
   JudgeError,
@@ -17,6 +18,10 @@ import { recordEvidence, withEvidence } from "./judge-evidence.js";
 import { checkedPrecheck, checklistModes, record } from "./judge-shared.js";
 
 vi.mock("node:path");
+vi.mock("../flow/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flow/index.js")>()),
+  parseHarnessConfig: vi.fn(),
+}));
 vi.mock("../guardrail/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../guardrail/index.js")>()),
   readInventory: vi.fn(),
@@ -211,6 +216,7 @@ describe("judge checked precheck with an unreadable config", () => {
     vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
     vi.mocked(modesFrom).mockReturnValue(MODES);
     vi.mocked(charterGuardOn).mockResolvedValue(true);
+    vi.mocked(parseHarnessConfig).mockReturnValue({ error: "bad config" });
     const c = contextWith(
       {
         fs: {

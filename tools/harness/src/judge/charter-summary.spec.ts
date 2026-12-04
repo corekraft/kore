@@ -1,5 +1,13 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { summary, type Report } from "./precheck.js";
+
+vi.mock("./checks.js");
+vi.mock("./declaration.js");
+vi.mock("./diff.js");
+vi.mock("./hints.js");
+vi.mock("./manifest-source.js");
+vi.mock("./pr-read.js");
+vi.mock("./verdict.js");
 
 it("names why the charter review failed in the precheck summary", () => {
   const report: Report = {
