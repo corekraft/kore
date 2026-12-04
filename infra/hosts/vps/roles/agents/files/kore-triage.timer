@@ -1,0 +1,10 @@
+[Unit]
+Description=Triage needs-triage issues every hour on kore-agents
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=kore-triage.service
+
+[Install]
+WantedBy=timers.target

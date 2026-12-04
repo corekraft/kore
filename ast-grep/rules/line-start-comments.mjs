@@ -11,6 +11,7 @@ const prefixesByLanguage = {
   Npmrc: ["#", ";"],
   AnsibleCfg: ["#", ";"],
   AptConf: ["//"],
+  Systemd: ["#", ";"],
 };
 
 function lineStartLanguage(path) {
@@ -27,6 +28,7 @@ function lineStartLanguage(path) {
   if (name.startsWith("Dockerfile")) return "Dockerfile";
   if (extension === ".rego") return "Rego";
   if (extension === ".conf") return "Conf";
+  if (extension === ".timer") return "Systemd";
   if (
     extension === ".tpl" ||
     extension === ".gotmpl" ||
