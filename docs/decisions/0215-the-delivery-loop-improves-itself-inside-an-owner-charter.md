@@ -125,6 +125,10 @@ The rules below are the loop's to change, by the process in rule 4.
   hard-limit patterns stay with the owner.
 - ADR 0191: "Product scope and architecture are reserved, as one-way doors."
   Rule 1 of Inside the charter replaces it.
+- ADR 0191: "Everything else reserved (...) is a one-way door by
+  definition." Only the hard limits of the charter stay one-way doors. Rules
+  4, 5 and 7 of Inside the charter cover the advisor's own files, guardrail
+  moves to enforce and flag activation outside a production environment.
 
 Each older ADR has a dated note that points here.
 

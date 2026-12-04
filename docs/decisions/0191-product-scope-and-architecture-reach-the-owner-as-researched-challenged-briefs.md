@@ -110,7 +110,11 @@ fails closed, at the cost of a challenger run per two-way decision.
 ## Refinement, 2026-12-04
 
 [ADR 0215](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)
-replaces two parts of this Decision. Product scope and architecture are no
+replaces three parts of this Decision. Product scope and architecture are no
 longer reserved one-way doors. They take a default on silence unless they
-touch a hard limit of the owner charter. "A one-way door never defaults"
-still holds for the hard limits. The other rules of this ADR stay in force.
+touch a hard limit of the owner charter. The sentence "Everything else
+reserved (...) is a one-way door by definition" now covers only the hard
+limits of the owner charter. Flag activation outside a production
+environment, guardrail moves to enforce, dispatch and the advisor's own files
+leave it. "A one-way door never defaults" still holds for the hard limits.
+The other rules of this ADR stay in force.
