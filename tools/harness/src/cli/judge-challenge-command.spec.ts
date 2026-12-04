@@ -201,3 +201,21 @@ describe("harness judge challenge reruns", () => {
     expect(said()).toContain("main checkout");
   });
 });
+
+describe("harness judge challenge under --json", () => {
+  it("prints one object naming the verdict and head", async () => {
+    const context = {
+      ...contextWith(
+        { env: ENV, stderr, stdout, runner: { run }, fs: {}, cwd: "/wt" },
+        { verdict: "agree", reason: "holds" },
+        true,
+      ),
+      operand: "7",
+    };
+    context.deps.root = () => Promise.resolve("/wt");
+    await challengeCommands["challenge"]!.run(context);
+    expect(stdout).toHaveBeenLastCalledWith(
+      `${JSON.stringify({ pr: 7, verdict: "agree", head: HEAD, posted: true })}\n`,
+    );
+  });
+});

@@ -98,14 +98,20 @@ interface Posting {
 }
 
 async function postVerdict(
-  { deps }: CommandContext,
+  { deps, json }: CommandContext,
   { pr, root, repo, view, challenger, verdict, reason }: Posting,
 ): Promise<void> {
+  const say = (posted: boolean, text: string) =>
+    deps.stdout(
+      json
+        ? `${JSON.stringify({ pr, verdict, head: view.headSha, posted })}\n`
+        : `PR #${pr}: ${text}\n`,
+    );
   const writer = renderWriterMarker(challenger);
   const marker = challengeMarker(verdict, view.headSha);
   const mine = view.comments.filter((c) => c.body.includes(writer)).at(-1);
   if (mine?.body.includes(marker) === true) {
-    deps.stdout(`PR #${pr}: this verdict is already posted\n`);
+    say(false, "this verdict is already posted");
     return;
   }
   const signed = signedBody(
@@ -126,9 +132,7 @@ async function postVerdict(
       `gh pr comment failed for PR #${pr}: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun.`,
     );
   }
-  deps.stdout(
-    `PR #${pr}: posted ${verdict} for head ${view.headSha.slice(0, 8)}\n`,
-  );
+  say(true, `posted ${verdict} for head ${view.headSha.slice(0, 8)}`);
 }
 
 async function runChallenge(context: CommandContext): Promise<number> {

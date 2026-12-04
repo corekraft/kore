@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { environments, readOverlay } from "../flag/index.js";
+import { environments, FlagError, readOverlay } from "../flag/index.js";
+import { JudgeError } from "./errors.js";
 import { loopSelfChangeOn } from "./self-change-flag.js";
 
-vi.mock("../flag/index.js");
+vi.mock("../flag/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flag/index.js")>()),
+  environments: vi.fn(),
+  readOverlay: vi.fn(),
+}));
 
 const fs = {} as Parameters<typeof loopSelfChangeOn>[0];
 
@@ -25,5 +30,10 @@ describe("the loop-self-change flag", () => {
   it("is off when there is no local environment", async () => {
     vi.mocked(environments).mockResolvedValue([]);
     expect(await loopSelfChangeOn(fs, "/main")).toBe(false);
+  });
+
+  it("refuses an overlay it cannot read as the judge's own refusal", async () => {
+    vi.mocked(environments).mockRejectedValue(new FlagError("bad overlay"));
+    await expect(loopSelfChangeOn(fs, "/main")).rejects.toThrow(JudgeError);
   });
 });
