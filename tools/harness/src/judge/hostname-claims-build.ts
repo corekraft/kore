@@ -1,4 +1,5 @@
 import type { Runner } from "../runtime/index.js";
+import { JudgeError } from "./errors.js";
 
 export const KORE_SOURCES = [
   "tools/kore/src",
@@ -29,6 +30,29 @@ export async function koreBuildRefusal(
   return `the kore CLI in ${root} is older than its source ${newer}: it was built before that source changed, so it may not hold the current hostname claim rules: ${REBUILD}`;
 }
 
+async function uncommittedOf(
+  runner: Runner,
+  root: string,
+): Promise<string | undefined> {
+  const done = await runner.run(
+    "git",
+    ["status", "--porcelain", "--untracked-files=all", "--", ...KORE_SOURCES],
+    { cwd: root },
+  );
+  if (done.code !== 0) {
+    throw new JudgeError(
+      `git status failed in ${root} while the hostname claim check looked for uncommitted kore changes: ${done.stderr.trim()}. Check that ${root} is a git checkout, then rerun the precheck.`,
+    );
+  }
+  const files = done.stdout
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => line.slice(3));
+  return files.length === 0
+    ? undefined
+    : `the kore sources in ${root} have uncommitted or untracked changes (${files.join(", ")}), so a kore CLI built from them is not built from main's sources: commit or remove those changes, then ${REBUILD}`;
+}
+
 async function treeOf(
   runner: Runner,
   cwd: string,
@@ -39,7 +63,15 @@ async function treeOf(
     ["rev-parse", "--verify", "--quiet", `HEAD:${path}`],
     { cwd },
   );
-  return done.code === 0 ? done.stdout.trim() : undefined;
+  if (done.code === 0) {
+    return done.stdout.trim();
+  }
+  if (done.code === 1 && done.stderr.trim() === "") {
+    return undefined;
+  }
+  throw new JudgeError(
+    `git rev-parse failed for ${path} in ${cwd} while the hostname claim check compared kore sources: ${done.stderr.trim()}. Check that ${cwd} is a git checkout with a commit, then rerun the precheck.`,
+  );
 }
 
 export async function koreSourcesRefusal(
@@ -48,6 +80,10 @@ export async function koreSourcesRefusal(
   scratch: string,
   mainSha: string,
 ): Promise<string | undefined> {
+  const uncommitted = await uncommittedOf(runner, root);
+  if (uncommitted !== undefined) {
+    return uncommitted;
+  }
   for (const path of KORE_SOURCES) {
     const judged = await treeOf(runner, root, path);
     const onMain = await treeOf(runner, scratch, path);

@@ -5,6 +5,7 @@ import {
   koreSourcesRefusal,
   KORE_SOURCES,
 } from "./hostname-claims-build.js";
+import { JudgeError } from "./errors.js";
 
 const ROOT = "/judge";
 const SCRATCH = "/scratch/kore-claims-1";
@@ -65,22 +66,36 @@ describe("koreBuildRefusal refuses a kore build older than the sources it judges
 
 type Trees = Record<string, string | undefined>;
 
-const treesRunner = (judged: Trees, main: Trees) => {
+const absent: RunResult = { stdout: "", stderr: "", code: 1 };
+
+const treesRunner = (
+  judged: Trees,
+  main: Trees,
+  dirty = "",
+  broken?: RunResult,
+) => {
   const run = vi.fn(
     async (
       command: string,
       args: readonly string[],
       options?: { cwd?: string },
     ) => {
-      if (command !== "git" || args[0] !== "rev-parse") {
+      if (command !== "git") {
         return failed(`unexpected ${command}`);
+      }
+      if (args[0] === "status") {
+        return broken ?? ok(dirty);
+      }
+      if (args[0] !== "rev-parse") {
+        return failed(`unexpected git ${args[0]}`);
+      }
+      if (broken !== undefined) {
+        return broken;
       }
       const path = (args[args.length - 1] ?? "").replace(/^HEAD:/, "");
       const trees = options?.cwd === ROOT ? judged : main;
       const tree = path in trees ? trees[path] : `tree-of-${path}`;
-      return tree === undefined
-        ? failed("fatal: bad revision")
-        : ok(`${tree}\n`);
+      return tree === undefined ? absent : ok(`${tree}\n`);
     },
   );
   return { run } as Runner & { run: typeof run };
@@ -131,5 +146,66 @@ describe("koreSourcesRefusal refuses a judge checkout whose kore sources are not
       ["rev-parse", "--verify", "--quiet", "HEAD:tools/kore/src"],
       { cwd: SCRATCH },
     );
+  });
+});
+
+describe("koreSourcesRefusal reads the judge's checkout for uncommitted changes and git failures", () => {
+  it("refuses naming each uncommitted or untracked kore source, even when the committed trees match main's", async () => {
+    const refusal = await koreSourcesRefusal(
+      treesRunner(
+        {},
+        {},
+        " M tools/kore/src/cli/cli.ts\n?? tools/kore/src/new.ts\n",
+      ),
+      ROOT,
+      SCRATCH,
+      MAIN,
+    );
+    expect(refusal).toMatch(/tools\/kore\/src\/cli\/cli\.ts/);
+    expect(refusal).toMatch(/tools\/kore\/src\/new\.ts/);
+    expect(refusal).toMatch(/uncommitted or untracked/);
+  });
+
+  it("reads the judge's kore sources for uncommitted and untracked changes, including untracked files", async () => {
+    const runner = treesRunner({}, {});
+    await koreSourcesRefusal(runner, ROOT, SCRATCH, MAIN);
+    expect(runner.run).toHaveBeenCalledWith(
+      "git",
+      ["status", "--porcelain", "--untracked-files=all", "--", ...KORE_SOURCES],
+      { cwd: ROOT },
+    );
+  });
+
+  it("throws a judge error with git's message when git status fails", async () => {
+    await expect(
+      koreSourcesRefusal(
+        treesRunner({}, {}, "", failed("fatal: not a git repository", 128)),
+        ROOT,
+        SCRATCH,
+        MAIN,
+      ),
+    ).rejects.toThrow(/fatal: not a git repository/);
+    await expect(
+      koreSourcesRefusal(
+        treesRunner({}, {}, "", failed("fatal: not a git repository", 128)),
+        ROOT,
+        SCRATCH,
+        MAIN,
+      ),
+    ).rejects.toBeInstanceOf(JudgeError);
+  });
+
+  it("throws a judge error, rather than calling the source absent, when rev-parse fails for another reason", async () => {
+    const runner = {
+      run: vi.fn(async (command: string, args: readonly string[]) => {
+        if (args[0] === "status") {
+          return ok("");
+        }
+        return failed("fatal: bad object HEAD", 128);
+      }),
+    } as Runner;
+    await expect(
+      koreSourcesRefusal(runner, ROOT, SCRATCH, MAIN),
+    ).rejects.toThrow(/fatal: bad object HEAD/);
   });
 });
