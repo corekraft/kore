@@ -43,6 +43,9 @@ vi.mock("../runtime/index.js", async (importOriginal) => ({
   bundleMainRoot: vi.fn(),
 }));
 vi.mock("./judge-evidence.js");
+vi.mock("./judge-self-change.js", () => ({
+  guardSelfChange: (...args: unknown[]) => Promise.resolve(args[2]),
+}));
 
 const MODES = { scan: "audit" } as unknown as ItemModes;
 const SCAN = {

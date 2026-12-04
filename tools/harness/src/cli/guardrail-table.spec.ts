@@ -24,6 +24,7 @@ vi.mock("./judge-evidence.js", () => ({
   recordEvidence: vi.fn(),
   withEvidence: vi.fn(),
 }));
+vi.mock("./judge-self-change.js", () => ({ guardSelfChange: vi.fn() }));
 vi.mock("./judge-shared.js");
 vi.mock("./ledger-commands.js");
 

@@ -98,6 +98,7 @@ describe("the committed inventory", () => {
       "judge-charter-review",
       "judge-evidence",
       "judge-guardrail-activation",
+      "judge-loop-challenge",
       "platform-domain-leak",
       "role-hc-raw",
       "writer-token-budget",

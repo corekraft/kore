@@ -3,6 +3,7 @@ import { HARNESS_CONFIG, parseHarnessConfig } from "../flow/index.js";
 import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { recordEvidence, withEvidence } from "./judge-evidence.js";
+import { guardSelfChange } from "./judge-self-change.js";
 import { GuardrailError, readInventory } from "../guardrail/index.js";
 import {
   JudgeError,
@@ -129,7 +130,11 @@ export async function checkedPrecheck(
       ? read
       : await guardCharter(context, { root, repo, owner }, read),
   );
-  return applyChecklist(report, modes, await activatedBy(context, report));
+  return guardSelfChange(
+    context,
+    { root, repo, reviewers },
+    applyChecklist(report, modes, await activatedBy(context, report)),
+  );
 }
 
 async function recordAudits(
