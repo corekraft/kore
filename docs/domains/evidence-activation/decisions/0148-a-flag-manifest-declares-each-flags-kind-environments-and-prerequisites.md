@@ -2,7 +2,7 @@
 status: accepted
 summary: One flag manifest declares every flag's kind (feature, environment or harness), the environments it applies to and the flags it requires, replacing the hardcoded prerequisite check and the vps assertion that every flag is off, so that "all on" is computed from it and harness flags leave the vps overlay.
 date: 2026-11-30
-last-verified: 2026-12-02
+last-verified: 2026-12-03
 ---
 
 # ADR 0148: A flag manifest declares each flag's kind, environments and prerequisites
@@ -68,3 +68,7 @@ Still open:
 ## Refinement: a requires edge binds only where the required flag applies (#2055)
 
 A `requires` edge is live only where the requiring flag applies, so an edge whose required flag does not apply there (not in its `applies`, or marked `notApplicable`) can never bind and is refused by validation, naming both flags and the environment, because such an edge would make "turn on" impossible there and hide a broken prerequisite until activation.
+
+## Refinement: a k3d overlay reads the local entries (#3214)
+
+`applies` names environments by overlay, and `local` is the one k3d overlay. The nightly copies it to a scratch `nightly` overlay with its own cluster and context, so every flag in the copy was refused and the nightly stopped before any cluster work from 2026-11-23. A k3d overlay now reads the manifest's `local` entries whatever its name: what applies, what is not applicable, and the refusal, which names `local` as the environment to add. A managed overlay still reads its own name. The scratch overlay is a copy of local by construction, so giving it its own manifest name would only let the two drift.

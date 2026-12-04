@@ -87,7 +87,7 @@ live_check() {
 live_check
 echo "$* identity=$([ -n "${"$"}{SOPS_AGE_KEY:-}" ] && echo yes || echo no) env=${"$"}{KORE_LIVE_ENVIRONMENT:-unset} overlay=$([ -f "${ctx.repo}/infra/environments/nightly/environment.yaml" ] && echo present || echo absent)" >> "${outside("facts")}"
 for bad in ${failOn.map((f) => `"${f}"`).join(" ")}; do
-  [ "$*" = "$bad" ] && exit 1
+  [[ "$*" == $bad ]] && exit 1
 done
 exit 0
 `,
@@ -157,6 +157,7 @@ export function run(
       KORE_NIGHTLY_MEM_INTERVAL: "0.1",
       KORE_NIGHTLY_KORE: `${fake} kore`,
       KORE_NIGHTLY_SUITE_CMD: `${fake} suite`,
+      KORE_NIGHTLY_GH: `${fake} gh`,
       KORE_NIGHTLY_SUITES: suites.join("\n"),
       KORE_NIGHTLY_STAGE_TIMEOUT: "30s",
       ...Object.fromEntries(
