@@ -1374,15 +1374,13 @@ command writes nothing. Its options and exits are in `harness flow hooks --help`
 
 ## Flow scorecard
 
-`node skills/bin/harness.mjs flow scorecard --dry-run` prints the loop's weekly
-scorecard: product outcomes closed, owner interrupts, the factory share of work in
-flight, harness ideas kept and reverted, open hard-limit questions, and the baseline
-from the 14 days before the first write. `--json` prints the same figures as one
-object. Without `--dry-run`, and only while the `loop-scorecard` flag is on in the
-local overlay (off by default), it writes the block between the
-`<!-- loop-scorecard:start -->` and `<!-- loop-scorecard:end -->` markers of issue
-#1923 and posts no comment. Each metric's definition is in
-`harness flow scorecard --help`.
+`node skills/bin/harness.mjs flow scorecard` writes the loop's weekly scorecard into
+its marked block of issue #1923 and posts no comment: product outcomes closed, owner
+interrupts, the factory share of work in flight, harness ideas kept and reverted,
+open hard-limit questions, and the baseline from the 14 days before the first write.
+It writes only while the `loop-scorecard` flag is on in the local overlay (off by
+default). The block's two markers, each metric's definition and the read-only form
+are in `harness flow scorecard --help`.
 
 ## Flow ladder
 

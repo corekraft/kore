@@ -40,6 +40,7 @@
   "registry": { "address": "10.96.0.50:5000" },
   "features":
     {
+      "loop-scorecard": false,
       "app-repository-plaintext-scan": false,
       "proof-provenance": true,
       "agentgateway-mesh-enrollment": true,
@@ -129,8 +130,7 @@
       "decision-inbox-counter": true,
       "decision-free-text-readback": true,
       "flag-activate-accepts-clearance": true,
-      "decision-advisor": true,
-      "loop-scorecard": false
+      "decision-advisor": true
     },
   "imageInventory": "audit",
   "exemptionCheck": "audit",
