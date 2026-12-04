@@ -67,6 +67,26 @@ export async function promotePorts(
         settingsWithDeny(await deps.fs.readFile(path), denyList(inventory)),
       );
     },
+    commented: async (issue, marker) => {
+      const view = await deps.runner.run(
+        "gh",
+        ["issue", "view", issue, "--repo", repo, "--json", "comments"],
+        { cwd: root },
+      );
+      if (view.code !== 0) {
+        throw new GuardrailError(
+          `gh issue view failed for issue #${issue}: ${view.stderr.trim()}. Check \`gh auth status\`, then rerun the same command.`,
+        );
+      }
+      const { comments } = JSON.parse(view.stdout) as {
+        comments?: { body?: string }[];
+      };
+      return (comments ?? []).some((c) => c.body?.includes(marker) === true);
+    },
+    recorded: async (label) =>
+      (await ledger.list({ kind: "guardrail.activated" })).events.some(
+        (e) => e.label === label,
+      ),
     comment: async (issue, body) => {
       const posted = await deps.runner.run(
         "gh",
@@ -75,7 +95,7 @@ export async function promotePorts(
       );
       if (posted.code !== 0) {
         throw new GuardrailError(
-          `The guardrail is enforced and recorded, but gh issue comment failed for issue #${issue}: ${posted.stderr.trim()}. Say so on the issue by hand.`,
+          `gh issue comment failed for issue #${issue}, so nothing was changed: ${posted.stderr.trim()}. Check \`gh auth status\`, then rerun the same command.`,
         );
       }
     },

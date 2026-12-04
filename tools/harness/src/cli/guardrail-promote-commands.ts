@@ -107,7 +107,7 @@ async function promoteMode(context: CommandContext): Promise<number> {
 
 const promoteHelp: CommandHelp = {
   purpose:
-    "Moves a guardrail from audit to enforce with no owner step when its audit window is clean: at least five warnings in the retro-scan report, every one heeded, and no false positive (ADR 0215). It can move nothing else: never enforce to audit, never a removal. It rewrites the rule in .claude/guardrails.yaml, regenerates the settings deny list for a deny rule, records a guardrail.activated event and comments the figures on the idea's issue. It works only while the loop-self-change flag is on in the main checkout's local overlay and the owner's hold all does not stand.",
+    "Moves a guardrail from audit to enforce with no owner step when its audit window is clean: at least five warnings in the retro-scan report, every one heeded, and no false positive (ADR 0215). It can move nothing else: never enforce to audit, never a removal. It rewrites the rule in .claude/guardrails.yaml, regenerates the settings deny list for a deny rule, records a guardrail.activated event and comments the figures on the idea's issue. It works only while the loop-self-change flag is on in the main checkout's local overlay and, while loop-owner-stop is on there, the owner's hold all does not stand.",
   when: "When a retro-scan shows an audit guardrail with a clean window and the loop is to enforce it; land the changed inventory in a pull request.",
   whenNot:
     "To loosen or remove a guardrail, or to enforce one whose window is not clean: use guardrail request, then guardrail activate on the owner's approval.",
@@ -139,7 +139,7 @@ const promoteHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "nothing moved: the flag is off, the owner's hold all stands, the window is not clean, the rule is unknown or not in audit, the idea has no issue, or the scan or a gh read failed; also a ledger event or comment that failed after the change, which stays and whose message says what to do",
+        "nothing moved: the flag is off, the owner's hold all stands, the window is not clean, the rule is unknown or not in audit, the idea has no issue, or the scan or a gh read failed; also a comment, ledger event or file write that failed part way, which a rerun of the same command finishes",
     },
     {
       code: 2,

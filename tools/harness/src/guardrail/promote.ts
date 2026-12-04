@@ -16,7 +16,9 @@ export interface PromotePorts {
   env: Readonly<Record<string, string | undefined>>;
   writeInventory(text: string): Promise<void>;
   syncDeny(inventory: Inventory): Promise<void>;
+  commented(issue: string, marker: string): Promise<boolean>;
   comment(issue: string, body: string): Promise<unknown>;
+  recorded(label: string): Promise<boolean>;
   recordEvent(
     label: string,
     idea: string,
@@ -38,8 +40,12 @@ export interface PromoteResult {
   reason?: string;
 }
 
-function body(rule: string, evidence: Evidence): string {
+const marker = (label: string): string =>
+  `<!-- guardrail-promote: ${label} -->`;
+
+function body(rule: string, label: string, evidence: Evidence): string {
   return [
+    marker(label),
     `### The loop moved guardrail \`${rule}\` from audit to enforce`,
     "",
     `- Fired: ${evidence.fired}`,
@@ -75,6 +81,32 @@ export class GuardrailPromote {
     return { guardrail: found, issue: idea.issue };
   }
 
+  private async announce(
+    issue: string,
+    label: string,
+    text: string,
+  ): Promise<void> {
+    const signed = signedBody(this.ports.env, "guardrail promote", text);
+    if ("error" in signed) {
+      throw new GuardrailError(signed.error);
+    }
+    if (!(await this.ports.commented(issue, marker(label)))) {
+      await this.ports.comment(issue, signed.body);
+    }
+  }
+
+  private async record(rule: string, label: string): Promise<void> {
+    if (await this.ports.recorded(label)) {
+      return;
+    }
+    const written = await this.ports.recordEvent(label, this.ports.idea.number);
+    if (!written.ok) {
+      throw new GuardrailError(
+        `${rule} stays in audit, since its ledger event was rejected: ${written.message}. Fix the ledger, then rerun the same command.`,
+      );
+    }
+  }
+
   async promote(input: PromoteInput): Promise<PromoteResult> {
     const { rule, scan, falsePositives } = input;
     const { guardrail, issue } = this.check(rule);
@@ -91,28 +123,14 @@ export class GuardrailPromote {
         reason: `The audit window of "${rule}" is not clean (${evidence.classification}, ${evidence.falsePositives} false positives), so it stays in audit.`,
       };
     }
-    const signed = signedBody(
-      this.ports.env,
-      "guardrail promote",
-      body(rule, evidence),
-    );
-    if ("error" in signed) {
-      throw new GuardrailError(signed.error);
-    }
-    const text = withMode(this.ports.inventoryText, rule, "enforce");
-    const changed = parseInventory(text);
-    await this.ports.writeInventory(text);
-    if (guardrail.deny !== undefined) {
-      await this.ports.syncDeny(changed);
-    }
     const label = requestLabel(rule, "audit", "enforce");
-    const written = await this.ports.recordEvent(label, idea.number);
-    if (!written.ok) {
-      throw new GuardrailError(
-        `${rule} is now in enforce mode, but its ledger event was rejected: ${written.message}. Record it with \`harness ledger record --kind guardrail.activated --label ${label} --idea ${idea.number}\`.`,
-      );
+    await this.announce(issue, label, body(rule, label, evidence));
+    await this.record(rule, label);
+    const edited = withMode(this.ports.inventoryText, rule, "enforce");
+    if (guardrail.deny !== undefined) {
+      await this.ports.syncDeny(parseInventory(edited));
     }
-    await this.ports.comment(issue, signed.body);
+    await this.ports.writeInventory(edited);
     return { ...result, promoted: true };
   }
 }

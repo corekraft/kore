@@ -35,6 +35,8 @@ const CLEAN: Evidence = {
 const writeInventory = vi.fn();
 const syncDeny = vi.fn();
 const comment = vi.fn();
+const commented = vi.fn();
+const recorded = vi.fn();
 const recordEvent = vi.fn();
 
 const promoter = (guardrail: Guardrail = AUDIT, issue?: string) =>
@@ -46,6 +48,8 @@ const promoter = (guardrail: Guardrail = AUDIT, issue?: string) =>
     writeInventory,
     syncDeny,
     comment,
+    commented,
+    recorded,
     recordEvent,
   });
 
@@ -60,6 +64,8 @@ beforeEach(() => {
     body,
   }));
   recordEvent.mockResolvedValue({ ok: true });
+  commented.mockResolvedValue(false);
+  recorded.mockResolvedValue(false);
 });
 
 describe("the loop's promotion of a guardrail", () => {
@@ -121,7 +127,9 @@ describe("the loop's promotion of a guardrail", () => {
     );
     expect(writeInventory).not.toHaveBeenCalled();
   });
+});
 
+describe("the steps of a promotion", () => {
   it("regenerates the deny list for a deny rule", async () => {
     await promoter({ ...AUDIT, deny: ["Bash(x:*)"] }).promote(input);
 
@@ -135,11 +143,29 @@ describe("the loop's promotion of a guardrail", () => {
     expect(writeInventory).not.toHaveBeenCalled();
   });
 
-  it("says what to record when the ledger rejects the event", async () => {
+  it("keeps the rule in audit when the ledger rejects the event", async () => {
     recordEvent.mockResolvedValue({ ok: false, message: "bad ledger" });
 
     await expect(promoter().promote(input)).rejects.toThrow(
-      "harness ledger record --kind guardrail.activated --label bare-glob:audit>enforce --idea 0224",
+      "bare-glob stays in audit, since its ledger event was rejected: bad ledger",
+    );
+    expect(writeInventory).not.toHaveBeenCalled();
+  });
+
+  it("finishes a promotion that failed part way, saying and recording it once", async () => {
+    writeInventory.mockRejectedValueOnce(new Error("disk full"));
+    await expect(promoter().promote(input)).rejects.toThrow("disk full");
+    commented.mockResolvedValue(true);
+    recorded.mockResolvedValue(true);
+
+    expect(await promoter().promote(input)).toMatchObject({ promoted: true });
+
+    expect(comment).toHaveBeenCalledTimes(1);
+    expect(recordEvent).toHaveBeenCalledTimes(1);
+    expect(writeInventory).toHaveBeenCalledTimes(2);
+    expect(commented).toHaveBeenCalledWith(
+      "224",
+      "<!-- guardrail-promote: bare-glob:audit>enforce -->",
     );
   });
 });

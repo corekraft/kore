@@ -1,67 +1,47 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { GuardrailPromote, parseInventory } from "../guardrail/index.js";
-import { IdeaRepository } from "../idea/index.js";
+import { GuardrailError, GuardrailPromote } from "../guardrail/index.js";
 import { loopSelfChangeOn } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { promote } from "./guardrail-promote-commands.js";
 import { repoOf } from "./judge-shared.js";
+import {
+  promotePorts,
+  readScan,
+  refuseUnderOwnerStop,
+} from "./guardrail-promote-ports.js";
 import { openLedger } from "./ledger-commands.js";
-import { ownerStopOf } from "./owner-stop-gate.js";
-import { ownerLogin } from "./poll-helpers.js";
 
 vi.mock("../guardrail/index.js", () => ({
   GuardrailError: class extends Error {},
   GuardrailPromote: vi.fn(),
-  INVENTORY_PATH: ".claude/guardrails.yaml",
-  denyList: vi.fn(),
-  parseInventory: vi.fn(),
-  settingsWithDeny: vi.fn(),
 }));
-vi.mock("../idea/index.js", () => ({
-  IdeaError: class extends Error {},
-  IdeaRepository: vi.fn(),
-}));
+vi.mock("../idea/index.js", () => ({ IdeaError: class extends Error {} }));
 vi.mock("../judge/index.js", () => ({
   JudgeError: class extends Error {},
   loopSelfChangeOn: vi.fn(),
 }));
 vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
+vi.mock("./guardrail-promote-ports.js", () => ({
+  promotePorts: vi.fn(),
+  readScan: vi.fn(),
+  refuseUnderOwnerStop: vi.fn(),
+}));
 vi.mock("./judge-shared.js", () => ({ repoOf: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
-vi.mock("./owner-stop-gate.js", () => ({ ownerStopOf: vi.fn() }));
-vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 
 const FLAGS = {
   idea: "224",
   scan: "scan.json",
   "false-positives": "0",
 };
-const readFile = vi.fn();
-const writeFile = vi.fn();
 const stdout = vi.fn();
 const stderr = vi.fn();
-const run = vi.fn();
 const doPromote = vi.fn();
-const record = vi.fn();
 
 const invoke = (options: Record<string, string> = FLAGS) =>
   promote.run(
-    contextWith(
-      {
-        runner: { run },
-        fs: { readFile, writeFile },
-        clock: { now: () => new Date("2026-01-02T03:04:05.000Z") },
-        root: () => Promise.resolve("/wt"),
-        cwd: "/wt",
-        env: {},
-        stdout,
-        stderr,
-      },
-      options,
-      false,
-      "bare-glob",
-    ),
+    contextWith({ stdout, stderr, fs: {} }, options, false, "bare-glob"),
   );
 
 beforeEach(() => {
@@ -69,21 +49,12 @@ beforeEach(() => {
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
   vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
   vi.mocked(repoOf).mockResolvedValue("o/r");
-  vi.mocked(ownerLogin).mockResolvedValue("owner");
-  vi.mocked(ownerStopOf).mockResolvedValue({ stopped: false });
-  const ledger = fakeLedger();
-  ledger.ledger.record = record.mockResolvedValue({ ok: true });
-  vi.mocked(openLedger).mockResolvedValue({ ledger: ledger.ledger });
-  vi.mocked(IdeaRepository).mockImplementation(function () {
-    return {
-      get: () => Promise.resolve({ number: "0224", issue: "224" }),
-    } as unknown as IdeaRepository;
-  });
-  vi.mocked(parseInventory).mockReturnValue({ guardrails: [] });
+  vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
+  vi.mocked(promotePorts).mockResolvedValue({} as never);
+  vi.mocked(readScan).mockResolvedValue({});
   vi.mocked(GuardrailPromote).mockImplementation(function () {
     return { promote: doPromote } as unknown as GuardrailPromote;
   });
-  readFile.mockResolvedValue("{}");
   doPromote.mockResolvedValue({
     rule: "bare-glob",
     idea: "0224",
@@ -112,16 +83,14 @@ describe("harness guardrail promote", () => {
     expect(await invoke()).toBe(1);
 
     expect(GuardrailPromote).not.toHaveBeenCalled();
-    expect(run).not.toHaveBeenCalled();
-    expect(writeFile).not.toHaveBeenCalled();
+    expect(promotePorts).not.toHaveBeenCalled();
     expect(stderr.mock.calls[0]?.[0]).toContain("loop-self-change");
   });
 
   it("changes nothing under the owner's hold all", async () => {
-    vi.mocked(ownerStopOf).mockResolvedValue({
-      stopped: true,
-      reason: "hold all stands",
-    });
+    vi.mocked(refuseUnderOwnerStop).mockRejectedValue(
+      new GuardrailError("hold all stands"),
+    );
 
     expect(await invoke()).toBe(1);
 
