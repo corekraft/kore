@@ -207,6 +207,26 @@ function countedSource(
   return source === "owner-waiver" && !production ? source : undefined;
 }
 
+export async function liveRunFlags(
+  repo: IdeaRepository,
+  environment: string,
+): Promise<Set<string>> {
+  const found = new Set<string>();
+  for (const record of await repo.list()) {
+    const section = outcomeSection(await repo.source(record));
+    const fields = section === undefined ? undefined : lines(section);
+    const flag = fields?.get("Flag");
+    if (
+      flag !== undefined &&
+      fields?.get("Source") === "live-run" &&
+      fields.get("Environment") === environment
+    ) {
+      found.add(flag);
+    }
+  }
+  return found;
+}
+
 export async function recordedProofs(
   repo: IdeaRepository,
   environment: string,

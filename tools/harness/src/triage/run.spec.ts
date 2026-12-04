@@ -71,7 +71,7 @@ beforeEach(() => {
 });
 
 describe("one triage run", () => {
-  it("matches the hard limits on the title and the whole body", async () => {
+  it("matches the reserved categories on the title and the whole body", async () => {
     vi.mocked(matchedBy).mockReturnValue("destruction");
 
     await runTriage(ports(), "sender: x");

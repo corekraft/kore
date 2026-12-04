@@ -105,9 +105,9 @@ async function triageOne(
   sender: string,
 ): Promise<TriageResult> {
   const comments = await ports.comments(issue.number);
-  const hardLimit = matchedBy(`${issue.title}\n${issue.body}`);
+  const reserved = matchedBy(`${issue.title}\n${issue.body}`);
   const rejected = comments.some(isRejectNotice);
-  const kinds = missingKinds(issue, hardLimit, rejected);
+  const kinds = missingKinds(issue, reserved, rejected);
   const answer = kinds.length === 0 ? undefined : await ports.proposal(issue);
   const edges = await linkStated(ports, issue);
   if (answer === "pending") {
@@ -119,7 +119,7 @@ async function triageOne(
   }
   const plan =
     answer === undefined
-      ? planTriage(issue, hardLimit, rejected, [])
+      ? planTriage(issue, reserved, rejected, [])
       : await planAsked(ports, issue, kinds, answer);
   const message = `${plan.message}${edges}`;
   await say(ports, issue.number, sender, message);

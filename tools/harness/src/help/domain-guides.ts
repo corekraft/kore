@@ -125,7 +125,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   flow: {
     purpose:
       "Reads the ledger into the stage report: each stage's active and waiting time, toil, work in progress and the metrics ideas measure.",
-    flow: "Run flow report over a window to see where the time goes; it reads the ledger and writes nothing.",
+    flow: "Run flow report over a window to see where the time goes; it reads the ledger and writes nothing. Run flow scorecard --dry-run to read the loop's weekly goal and guard figures; without it, and only with the loop-scorecard flag on, it writes them into the owner-items issue.",
   },
   queue: {
     purpose:

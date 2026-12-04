@@ -58,7 +58,7 @@ function labelled(issue: TriageIssue, prefix: string): string[] {
 
 export function missingKinds(
   issue: TriageIssue,
-  hardLimit: string | undefined,
+  reserved: string | undefined,
   rejected: boolean,
 ): Kind[] {
   const excluded = [...HELD, HUMAN].some((label) =>
@@ -69,7 +69,7 @@ export function missingKinds(
     (shapeFromBody(issue.body) === undefined ? 0 : 1);
   const products = labelled(issue, PRODUCT_PREFIX).length;
   if (
-    hardLimit !== undefined ||
+    reserved !== undefined ||
     rejected ||
     excluded ||
     shapes > 1 ||
@@ -85,7 +85,7 @@ export function missingKinds(
 
 export function planTriage(
   issue: TriageIssue,
-  hardLimit: string | undefined,
+  reserved: string | undefined,
   rejected = false,
   proposed: readonly string[] = [],
 ): TriagePlan {
@@ -96,13 +96,13 @@ export function planTriage(
   const fromBody = shapes.length === 0 ? shapeFromBody(issue.body) : undefined;
   const shape = fromBody === undefined ? [] : [fromBody];
 
-  if (hardLimit !== undefined || has(HUMAN)) {
+  if (reserved !== undefined || has(HUMAN)) {
     const add = [...shape, ...(has(HUMAN) ? [] : [HUMAN])];
     const remove = [NEEDS_TRIAGE, ...(has(AGENT) ? [AGENT] : [])];
     const why =
-      hardLimit === undefined
+      reserved === undefined
         ? `it is already labelled ${HUMAN}`
-        : `its title or body matches the owner's hard limit \`${hardLimit}\``;
+        : `its title or body matches the reserved category \`${reserved}\``;
     return {
       outcome: "ready-for-human",
       add,
