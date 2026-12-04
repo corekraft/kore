@@ -9,6 +9,7 @@ import {
   type SessionWaitTarget,
 } from "../session/index.js";
 import { TriageError } from "./error.js";
+import { localFlagOn } from "./flag.js";
 import type { TriageIssue } from "./plan.js";
 
 const ROLE = "reader";
@@ -18,7 +19,7 @@ export type SessionAnswer =
   "pending" | { readonly summary: string } | { readonly failure: string };
 
 export interface SessionPorts {
-  proposal(issue: TriageIssue): Promise<SessionAnswer>;
+  proposal(issue: TriageIssue): Promise<SessionAnswer | undefined>;
 }
 
 function briefOf(issue: TriageIssue, labels: readonly string[]): string {
@@ -130,6 +131,9 @@ export function sessionPorts(
 ): SessionPorts {
   return {
     async proposal(issue) {
+      if (!(await localFlagOn(deps.fs, root, "loop-triage"))) {
+        return undefined;
+      }
       try {
         return await ask(deps, root, issue, labels);
       } catch (error) {

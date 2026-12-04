@@ -7,8 +7,10 @@ import {
   settleSessionTarget,
 } from "../session/index.js";
 import { TriageError } from "./error.js";
+import { localFlagOn } from "./flag.js";
 import { sessionPorts } from "./session.js";
 
+vi.mock("./flag.js", () => ({ localFlagOn: vi.fn() }));
 vi.mock("../plan/index.js", () => ({ SHAPES: ["decision", "impl"] }));
 vi.mock("../runtime/index.js", () => ({
   CommandError: class extends Error {},
@@ -54,12 +56,25 @@ const recorded = (...records: unknown[]) => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(localFlagOn).mockResolvedValue(true);
   vi.mocked(briefArgs).mockImplementation(async (_f, _r, _n, brief) => [
     "--brief",
     brief,
   ]);
   vi.mocked(openSessionTarget).mockResolvedValue({ error: "no session" });
   run.mockResolvedValue({ code: 0, stdout: "", stderr: "" });
+});
+
+describe("while loop-triage is off", () => {
+  it("proposes nothing, opens no session record and starts no session", async () => {
+    vi.mocked(localFlagOn).mockResolvedValue(false);
+
+    expect(await ask()).toBeUndefined();
+
+    expect(localFlagOn).toHaveBeenCalledWith(deps.fs, "/repo", "loop-triage");
+    expect(openSessionTarget).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  });
 });
 
 describe("the first run that asks about an issue", () => {
