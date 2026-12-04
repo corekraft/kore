@@ -29,12 +29,10 @@ export interface Check {
   detail?: string;
 }
 
-export interface ItemVerdict {
+export interface ItemVerdict extends Check {
   item: string;
   rule: string;
   mode: "audit" | "enforce";
-  result: CheckResult;
-  detail?: string;
 }
 
 export interface Checks {
@@ -43,6 +41,7 @@ export interface Checks {
   coverage: Check;
   principlesReview: Check;
   expandStep?: Check;
+  loopChallenge?: Check;
 }
 
 export interface PrComment {

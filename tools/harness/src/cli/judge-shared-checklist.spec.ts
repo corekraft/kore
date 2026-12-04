@@ -12,6 +12,7 @@ import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { CLOCK, reportOf } from "./judge-command-support.js";
 import { recordEvidence, withEvidence } from "./judge-evidence.js";
+import { guardSelfChange } from "./judge-self-change.js";
 import { checkedPrecheck, checklistModes, record } from "./judge-shared.js";
 
 vi.mock("node:path");
@@ -34,6 +35,7 @@ vi.mock("../runtime/index.js", async (importOriginal) => ({
   bundleMainRoot: vi.fn(),
 }));
 vi.mock("./judge-evidence.js");
+vi.mock("./judge-self-change.js");
 
 const MODES = { scan: "audit" } as unknown as ItemModes;
 const SCAN = {
@@ -64,6 +66,9 @@ beforeEach(() => {
     Promise.resolve(report),
   );
   vi.mocked(recordEvidence).mockResolvedValue();
+  vi.mocked(guardSelfChange).mockImplementation((_c, _target, report) =>
+    Promise.resolve(report),
+  );
 });
 
 describe("judge checklist modes", () => {
@@ -163,6 +168,25 @@ describe("judge checked precheck", () => {
       checkedPrecheck(context(), "/r", "o/k", 42, []),
     ).rejects.toThrow(JudgeError);
     expect(precheck).not.toHaveBeenCalled();
+  });
+});
+
+describe("judge checked precheck and the self-change gate", () => {
+  it("returns what the self-change gate makes of the applied report", async () => {
+    const applied = reportOf();
+    const guarded = reportOf({ ok: false });
+    vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
+    vi.mocked(modesFrom).mockReturnValue(MODES);
+    vi.mocked(precheck).mockResolvedValue(reportOf());
+    vi.mocked(applyChecklist).mockReturnValue(applied);
+    vi.mocked(guardSelfChange).mockResolvedValue(guarded);
+    const c = context();
+    expect(await checkedPrecheck(c, "/r", "o/k", 42, ["bot"])).toBe(guarded);
+    expect(guardSelfChange).toHaveBeenCalledWith(
+      c,
+      { root: "/r", repo: "o/k", reviewers: ["bot"] },
+      applied,
+    );
   });
 });
 

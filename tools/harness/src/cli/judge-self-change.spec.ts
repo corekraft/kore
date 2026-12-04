@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { modeOf, readInventory } from "../guardrail/index.js";
 import { IdeaError, IdeaRepository } from "../idea/index.js";
 import {
   loopSelfChangeOn,
@@ -10,6 +11,12 @@ import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { guardSelfChange } from "./judge-self-change.js";
 
+vi.mock("../guardrail/index.js", () => ({
+  GuardrailError: class extends Error {},
+  INVENTORY_PATH: ".claude/guardrails.yaml",
+  modeOf: vi.fn(),
+  readInventory: vi.fn(),
+}));
 vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
   IdeaRepository: vi.fn(),
@@ -55,6 +62,8 @@ beforeEach(() => {
   get.mockResolvedValue({ harness: { metric: "m" } });
   vi.mocked(readPr).mockResolvedValue({ headSha: HEAD } as never);
   vi.mocked(selfChangeCheck).mockReturnValue({ result: "pass" });
+  vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
+  vi.mocked(modeOf).mockReturnValue("enforce");
 });
 
 describe("the precheck's self-change gate", () => {
@@ -101,11 +110,24 @@ describe("the precheck's self-change gate", () => {
       vi.mocked(selfChangeCheck).mockReturnValue({ result, detail: "why" });
       const done = await guard(report());
       expect(done.ok).toBe(false);
-      expect(done.checks).toMatchObject({
-        loopChallenge: { result, detail: "why" },
-      });
+      expect(done.checks?.loopChallenge).toEqual({ result, detail: "why" });
     },
   );
+
+  it("only lists a missing verdict while its guardrail is in audit", async () => {
+    vi.mocked(modeOf).mockReturnValue("audit");
+    vi.mocked(selfChangeCheck).mockReturnValue({ result: "missing" });
+
+    const done = await guard(report());
+
+    expect(modeOf).toHaveBeenCalledWith(
+      { guardrails: [] },
+      "judge-loop-challenge",
+    );
+    expect(done.ok).toBe(true);
+    expect(done.checklist?.[0]?.mode).toBe("audit");
+    expect(done.audited).toEqual(done.checklist);
+  });
 
   it("never makes a report that was not ready ready", async () => {
     expect((await guard(report({ ok: false }))).ok).toBe(false);

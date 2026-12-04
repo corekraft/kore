@@ -1,4 +1,10 @@
 import { parseWriterMarker } from "../decision/index.js";
+import {
+  GuardrailError,
+  modeOf,
+  readInventory,
+  type Mode,
+} from "../guardrail/index.js";
 import { IdeaError, IdeaRepository } from "../idea/index.js";
 import {
   JudgeError,
@@ -33,25 +39,46 @@ async function mayChangeTheLoop(
   }
 }
 
-function withItem(report: Report, check: Check): Report {
+const RULE = "judge-loop-challenge";
+
+async function challengeMode(
+  { deps }: CommandContext,
+  main: string,
+): Promise<Mode> {
+  try {
+    const read = (path: string) => deps.fs.readFile(path);
+    return modeOf(await readInventory(read, main), RULE);
+  } catch (error) {
+    if (!(error instanceof GuardrailError)) {
+      throw error;
+    }
+    throw new JudgeError(
+      `${error.message} The judge reads the loop-challenge mode from the inventory; fix it, then rerun.`,
+    );
+  }
+}
+
+function withItem(report: Report, check: Check, mode: Mode): Report {
   const { checks } = report;
   if (checks === undefined) {
     return report;
   }
   const challenged = { ...checks, loopChallenge: check };
+  const item = {
+    item: "loop-challenge" as const,
+    rule: RULE,
+    mode,
+    ...check,
+  };
+  const failed = check.result !== "pass";
   return {
     ...report,
-    ok: report.ok && check.result === "pass",
+    ok: report.ok && !(failed && mode === "enforce"),
     checks: challenged,
-    checklist: [
-      ...(report.checklist ?? []),
-      {
-        item: "loop-challenge",
-        rule: "judge-loop-challenge",
-        mode: "enforce",
-        ...check,
-      },
-    ],
+    checklist: [...(report.checklist ?? []), item],
+    ...(failed && mode === "audit"
+      ? { audited: [...(report.audited ?? []), item] }
+      : {}),
   };
 }
 
@@ -82,5 +109,9 @@ export async function guardSelfChange(
       `The head of PR #${pr} moved while the precheck read it. Rerun \`harness judge precheck ${pr}\`.`,
     );
   }
-  return withItem(report, selfChangeCheck(view, reviewers, parseWriterMarker));
+  return withItem(
+    report,
+    selfChangeCheck(view, reviewers, parseWriterMarker),
+    await challengeMode(context, main),
+  );
 }
