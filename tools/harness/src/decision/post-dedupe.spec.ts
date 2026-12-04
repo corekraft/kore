@@ -92,6 +92,17 @@ describe("refuseDuplicate", () => {
     );
   });
 
+  it.each([[[open(3253, "2535")]], [[open(3253, "2535"), open(3255, "2535")]]])(
+    "says not to supersede an open brief that asks a different question",
+    async (issues) => {
+      await expect(
+        refuseDuplicate(portsFor(issues), 2535, undefined),
+      ).rejects.toThrow(
+        "If an open brief asks a different question, do not supersede it: wait until it is answered or closed, then rerun this command.",
+      );
+    },
+  );
+
   it("reads nothing for a brief that unblocks no ticket", async () => {
     const ports = portsFor();
 

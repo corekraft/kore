@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: Refines ADR 0120: two-way doors, checked by a test their author does not run, merge or take their default on silence and gather outcomes; one-way doors, including product scope and architecture, reach the owner only as a brief a domain researcher wrote and a challenger on another model tested.
 date: 2026-11-28
-last-verified: 2026-12-03
+last-verified: 2026-12-04
 ---
 
 # ADR 0191: Product scope and architecture reach the owner as researched, challenged briefs
@@ -106,3 +106,15 @@ fails closed, at the cost of a challenger run per two-way decision.
   owner's attention, is what delivery spends.
 - The owner's decision wait is measured before and after (plan 18 Step 1),
   so the effect is an outcome, not an impression.
+
+## Refinement, 2026-12-04
+
+[ADR 0215](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)
+replaces three parts of this Decision. Product scope and architecture are no
+longer reserved one-way doors. They take a default on silence unless they
+touch a hard limit of the owner charter. The sentence "Everything else
+reserved (...) is a one-way door by definition" now covers only the hard
+limits of the owner charter. Flag activation outside a production
+environment, guardrail moves to enforce, dispatch and the advisor's own files
+leave it. "A one-way door never defaults" still holds for the hard limits.
+The other rules of this ADR stay in force.

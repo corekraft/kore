@@ -13,7 +13,10 @@ the plans and ADRs record why. Find them through
   `harness flag activate` turns a platform flag on, after a recorded live-run
   verification outcome for that flag and environment, a recorded release-gate
   clearance of local proof (when the clearance path is enabled), or an owner
-  waiver ([ADR 0188](docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)). The one exception is a
+  waiver ([ADR 0188](docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
+  Inside the owner's charter, the loop runs it itself after a confirmed
+  outcome, never in a production environment
+  ([ADR 0215](docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)). The one exception is a
   platform-owned app flag, which the platform turns on itself under a controlled
   rollout (a feature flag or a dark launch) once the criteria its manifest
   pre-registered hold and an outcome is recorded
@@ -42,7 +45,9 @@ the plans and ADRs record why. Find them through
   static seal key, a root-only file on the root filesystem
   ([ADR 0168](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
   _Enforced: `secret-path`, `sops-plaintext`._
-- **Audit before enforce.** New policies start in audit mode.
+- **Audit before enforce.** New policies start in audit mode. The loop may
+  move a guardrail to enforce. Only the owner moves one back
+  ([ADR 0215](docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)).
 - **Fail closed.** Admission stays closed until every prerequisite proves
   ready. A step isn't done until its readiness checks pass.
 

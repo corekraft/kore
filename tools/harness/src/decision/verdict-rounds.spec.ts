@@ -70,6 +70,19 @@ describe("refuseThirdRound", () => {
     );
   });
 
+  it("says the refused text routes one-way to the owner with no further command, never that a verdict stands for it", async () => {
+    const ports = portsFor({ 10: ["10:a:one-way", "10:b:two-way"] });
+
+    const error = await refuseThirdRound(ports, 10, "c").catch(
+      (thrown: unknown) => thrown,
+    );
+
+    expect((error as Error).message).toContain(
+      "This brief text has no verdict of its own, so it routes one-way to the owner; run no further command",
+    );
+    expect((error as Error).message).not.toContain("stands");
+  });
+
   it("counts rounds across the briefs this one supersedes", async () => {
     const ports = portsFor(
       { 8: ["8:a:one-way"], 9: ["9:b:two-way"] },
