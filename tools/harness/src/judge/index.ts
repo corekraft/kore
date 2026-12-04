@@ -53,7 +53,9 @@ export {
 } from "./pr-diff.js";
 export {
   CHALLENGE_VERDICTS,
+  authorMarker,
   challengeMarker,
+  readAuthor,
   selfChangeCheck,
   type ChallengeVerdict,
 } from "./self-change.js";

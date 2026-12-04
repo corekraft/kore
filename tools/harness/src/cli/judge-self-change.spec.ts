@@ -106,11 +106,11 @@ describe("the precheck's self-change gate", () => {
     expect((await guard(report({ ok: false }))).ok).toBe(false);
   });
 
-  it("refuses an idea the main checkout does not hold", async () => {
+  it("asks for a verdict on an idea the main checkout does not hold yet", async () => {
     get.mockRejectedValue(new IdeaError('No idea matches "123".'));
-    const done = await guard(report());
-    expect(done.ok).toBe(false);
-    expect(done.checklist?.[0]?.detail).toContain("123");
+    vi.mocked(selfChangeCheck).mockReturnValue({ result: "missing" });
+    expect((await guard(report())).ok).toBe(false);
+    expect(selfChangeCheck).toHaveBeenCalled();
   });
 
   it("refuses to judge a head that moved", async () => {

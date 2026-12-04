@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PrComment } from "./checks.js";
-import { challengeMarker, selfChangeCheck } from "./self-change.js";
+import {
+  authorMarker,
+  challengeMarker,
+  readAuthor,
+  selfChangeCheck,
+} from "./self-change.js";
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
@@ -28,7 +33,9 @@ function comment(
   };
 }
 
-function check(comments: PrComment[], body = "pr-body") {
+const BODY = `sender: writer w1 (pr evidence)\n${authorMarker(AUTHOR)}\nSummary.`;
+
+function check(comments: PrComment[], body = BODY) {
   return selfChangeCheck({ body, comments, headSha: HEAD }, ["owner"], (text) =>
     writers.get(text),
   );
@@ -36,7 +43,6 @@ function check(comments: PrComment[], body = "pr-body") {
 
 beforeEach(() => {
   writers.clear();
-  writers.set("pr-body", AUTHOR);
 });
 
 describe("a self-change needs a challenger verdict from another model", () => {
@@ -91,5 +97,20 @@ describe("a self-change needs a challenger verdict from another model", () => {
       result: "fail",
       detail: expect.stringContaining("harness pr open"),
     });
+  });
+});
+
+describe("the author marker names who wrote the change", () => {
+  it("reads it whatever command signed the body last", () => {
+    const other = `sender: orchestrator o1 (pr evidence)\n${authorMarker(AUTHOR)}\n`;
+    expect(readAuthor(other)).toEqual({
+      session: "w1",
+      model: "claude-haiku-5-5",
+    });
+  });
+
+  it("reads nothing from a body that names two authors", () => {
+    const two = `${authorMarker(AUTHOR)}\n${authorMarker(OTHER)}\n`;
+    expect(readAuthor(two)).toBeUndefined();
   });
 });

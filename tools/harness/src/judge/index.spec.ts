@@ -59,6 +59,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "applyChecklist",
     "auditDeclaration",
     "authorCheck",
+    "authorMarker",
     "challengeMarker",
     "cliBuilt",
     "diffStat",
@@ -72,6 +73,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "parseDeclaration",
     "postReview",
     "precheck",
+    "readAuthor",
     "readPr",
     "readPrDiff",
     "renderPrBody",
@@ -117,6 +119,8 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.cliBuilt).toBe(hostnameValidate.cliBuilt);
   expect(judge.KORE_CLI).toBe(hostnameValidate.KORE_CLI);
   expect(judge.CHALLENGE_VERDICTS).toBe(selfChange.CHALLENGE_VERDICTS);
+  expect(judge.authorMarker).toBe(selfChange.authorMarker);
+  expect(judge.readAuthor).toBe(selfChange.readAuthor);
   expect(judge.challengeMarker).toBe(selfChange.challengeMarker);
   expect(judge.selfChangeCheck).toBe(selfChange.selfChangeCheck);
   expect(judge.loopSelfChangeOn).toBe(selfChangeFlag.loopSelfChangeOn);

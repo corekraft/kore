@@ -1,5 +1,4 @@
-import { renderWriterMarker } from "../decision/index.js";
-import { JudgeError, loopSelfChangeOn } from "../judge/index.js";
+import { authorMarker, JudgeError, loopSelfChangeOn } from "../judge/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import {
   MODEL_VARIABLE,
@@ -36,7 +35,5 @@ export async function withAuthorMarker(
     return body;
   }
   const [sender, ...rest] = body.split("\n");
-  return [sender, renderWriterMarker({ role, session, model }), ...rest].join(
-    "\n",
-  );
+  return [sender, authorMarker({ session, model }), ...rest].join("\n");
 }

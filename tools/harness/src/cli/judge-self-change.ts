@@ -16,23 +16,20 @@ export interface SelfChangeTarget {
   readonly reviewers: readonly string[];
 }
 
-export async function harnessIdeaCheck(
+async function mayChangeTheLoop(
   context: CommandContext,
   main: string,
   ref: string,
-): Promise<Check | "harness" | "other"> {
+): Promise<boolean> {
   const { fs, clock } = context.deps;
   try {
     const idea = await new IdeaRepository(fs, clock, main).get(ref);
-    return idea.harness === undefined ? "other" : "harness";
+    return idea.harness !== undefined;
   } catch (error) {
     if (!(error instanceof IdeaError)) {
       throw error;
     }
-    return {
-      result: "fail",
-      detail: `the main checkout cannot say whether idea ${ref} changes the loop: ${error.message} Land the idea on main, then rerun.`,
-    };
+    return true;
   }
 }
 
@@ -73,12 +70,8 @@ export async function guardSelfChange(
   ) {
     return report;
   }
-  const kind = await harnessIdeaCheck(context, main, idea);
-  if (kind === "other") {
+  if (!(await mayChangeTheLoop(context, main, idea))) {
     return report;
-  }
-  if (kind !== "harness") {
-    return withItem(report, kind);
   }
   const view = await readPr(context, root, repo, pr);
   if (view.headSha !== head) {

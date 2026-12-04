@@ -1,10 +1,11 @@
-import { parseWriterMarker, renderWriterMarker } from "../decision/index.js";
+import { renderWriterMarker } from "../decision/index.js";
 import {
   CHALLENGE_VERDICTS,
   challengeMarker,
   JudgeError,
   LOOP_SELF_CHANGE_FLAG,
   loopSelfChangeOn,
+  readAuthor,
   readPr,
   type ChallengeVerdict,
 } from "../judge/index.js";
@@ -91,7 +92,7 @@ async function runChallenge(context: CommandContext): Promise<number> {
     const root = await deps.root();
     const repo = await repoOf(context);
     const view = await readPr(context, root, repo, pr);
-    const author = parseWriterMarker(view.body);
+    const author = readAuthor(view.body);
     if (author === undefined) {
       throw new JudgeError(
         `PR #${pr} names no author model, so no verdict can be checked against it. Its author opens it with \`harness pr open --idea <n>\` from a spawned session.`,

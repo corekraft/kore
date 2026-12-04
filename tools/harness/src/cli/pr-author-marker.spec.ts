@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderWriterMarker } from "../decision/index.js";
-import { JudgeError, loopSelfChangeOn } from "../judge/index.js";
+import { authorMarker, JudgeError, loopSelfChangeOn } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { openedBody, withAuthorMarker } from "./pr-author-marker.js";
 
-vi.mock("../decision/index.js");
 vi.mock("../judge/index.js");
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
@@ -25,7 +23,7 @@ const marked = (idea: string | undefined, env: Record<string, string> = ENV) =>
 beforeEach(() => {
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
   vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
-  vi.mocked(renderWriterMarker).mockReturnValue("MARK");
+  vi.mocked(authorMarker).mockReturnValue("MARK");
 });
 
 describe("pr open records the author's model for the challenger check", () => {
@@ -33,8 +31,7 @@ describe("pr open records the author's model for the challenger check", () => {
     expect(await marked("123")).toBe(
       "sender: writer w1 (pr open)\nMARK\nSummary.\n",
     );
-    expect(renderWriterMarker).toHaveBeenCalledWith({
-      role: "writer",
+    expect(authorMarker).toHaveBeenCalledWith({
       session: "w1",
       model: "claude-haiku-5-5",
     });

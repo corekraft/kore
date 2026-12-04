@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { parseWriterMarker, renderWriterMarker } from "../decision/index.js";
-import { challengeMarker, loopSelfChangeOn, readPr } from "../judge/index.js";
+import { renderWriterMarker } from "../decision/index.js";
+import {
+  challengeMarker,
+  loopSelfChangeOn,
+  readAuthor,
+  readPr,
+} from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { contextWith } from "./command-support.js";
@@ -12,6 +17,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   challengeMarker: vi.fn(),
   loopSelfChangeOn: vi.fn(),
+  readAuthor: vi.fn(),
   readPr: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
@@ -28,7 +34,7 @@ vi.mock("./judge-shared.js", async (importOriginal) => ({
 }));
 
 const HEAD = "a".repeat(40);
-const AUTHOR = { role: "writer", session: "w1", model: "claude-haiku-5-5" };
+const AUTHOR = { session: "w1", model: "claude-haiku-5-5" };
 const ENV = {
   KORE_ROLE: "challenger",
   KORE_AGENT: "c1",
@@ -62,7 +68,7 @@ beforeEach(() => {
   vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
   vi.mocked(repoOf).mockResolvedValue("o/r");
   vi.mocked(readPr).mockResolvedValue({ body: "b", headSha: HEAD } as never);
-  vi.mocked(parseWriterMarker).mockReturnValue(AUTHOR);
+  vi.mocked(readAuthor).mockReturnValue(AUTHOR);
   vi.mocked(renderWriterMarker).mockReturnValue("WRITER");
   vi.mocked(challengeMarker).mockReturnValue("VERDICT");
   vi.mocked(signedBody).mockImplementation((_env, _command, body) => ({
@@ -139,7 +145,7 @@ describe("harness judge challenge refuses", () => {
     ],
     [
       "the PR names no author model",
-      () => vi.mocked(parseWriterMarker).mockReturnValue(undefined),
+      () => vi.mocked(readAuthor).mockReturnValue(undefined),
       ENV,
       "pr open",
     ],

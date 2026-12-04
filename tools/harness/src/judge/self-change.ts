@@ -22,6 +22,26 @@ export type ReadWriter = (body: string) =>
     }
   | undefined;
 
+const AUTHOR =
+  /^<!-- loop-change-author session=([a-z0-9_-]+) model=([a-z0-9][a-z0-9._-]{0,99}) -->\r?$/gm;
+
+export interface Author {
+  readonly session: string;
+  readonly model: string;
+}
+
+export function authorMarker({ session, model }: Author): string {
+  return `<!-- loop-change-author session=${session} model=${model} -->`;
+}
+
+export function readAuthor(body: string): Author | undefined {
+  const found = [...body.matchAll(AUTHOR)];
+  const [, session, model] = found[0] ?? [];
+  return found.length === 1 && session !== undefined && model !== undefined
+    ? { session, model }
+    : undefined;
+}
+
 export type SelfChangeView = Pick<PrView, "body" | "comments" | "headSha">;
 
 function verdictsOn(
@@ -50,7 +70,7 @@ export function selfChangeCheck(
   reviewers: readonly string[],
   writerOf: ReadWriter,
 ): Check {
-  const author = writerOf(view.body);
+  const author = readAuthor(view.body);
   if (author === undefined) {
     return {
       result: "fail",
