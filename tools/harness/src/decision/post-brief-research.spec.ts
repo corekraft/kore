@@ -77,6 +77,7 @@ function portsFor() {
     filedWithTitle: vi.fn(() => Promise.resolve({ issues: [] })),
     briefRecorded: vi.fn(() => Promise.resolve(false)),
     openBriefs: vi.fn(),
+    supersessionRecorded: vi.fn(),
     closeBrief: vi.fn(),
   };
   return { ports, file, record };

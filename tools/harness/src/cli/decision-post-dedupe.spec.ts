@@ -23,7 +23,9 @@ describe("dedupePorts", () => {
       stdout: JSON.stringify([issue]),
     });
 
-    expect(await dedupePorts(context, "/repo").openBriefs()).toEqual({
+    expect(
+      await dedupePorts(context, "/repo", fakeLedger().ledger).openBriefs(),
+    ).toEqual({
       issues: [issue],
     });
     expect(run.mock.calls[0]?.[1]).toEqual(
@@ -37,9 +39,9 @@ describe("dedupePorts", () => {
   ])("reports a list it cannot read (%o)", async (result) => {
     const { context } = setup(result);
 
-    expect(await dedupePorts(context, "/repo").openBriefs()).toHaveProperty(
-      "error",
-    );
+    expect(
+      await dedupePorts(context, "/repo", fakeLedger().ledger).openBriefs(),
+    ).toHaveProperty("error");
   });
 
   it("closes an open brief with the comment", async () => {
@@ -48,9 +50,12 @@ describe("dedupePorts", () => {
       { code: 0, stdout: "" },
     );
 
-    expect(await dedupePorts(context, "/repo").closeBrief(3253, "why")).toEqual(
-      { ok: true },
-    );
+    expect(
+      await dedupePorts(context, "/repo", fakeLedger().ledger).closeBrief(
+        3253,
+        "why",
+      ),
+    ).toEqual({ ok: true });
     expect(run.mock.calls[1]?.[1]).toEqual([
       "issue",
       "close",
@@ -63,9 +68,12 @@ describe("dedupePorts", () => {
   it("leaves a closed brief alone", async () => {
     const { run, context } = setup({ code: 0, stdout: '{"state":"CLOSED"}' });
 
-    expect(await dedupePorts(context, "/repo").closeBrief(3253, "why")).toEqual(
-      { ok: true },
-    );
+    expect(
+      await dedupePorts(context, "/repo", fakeLedger().ledger).closeBrief(
+        3253,
+        "why",
+      ),
+    ).toEqual({ ok: true });
     expect(run).toHaveBeenCalledTimes(1);
   });
 
@@ -75,9 +83,12 @@ describe("dedupePorts", () => {
       { code: 1, stdout: "" },
     );
 
-    expect(await dedupePorts(context, "/repo").closeBrief(3253, "why")).toEqual(
-      { ok: false, message: "boom" },
-    );
+    expect(
+      await dedupePorts(context, "/repo", fakeLedger().ledger).closeBrief(
+        3253,
+        "why",
+      ),
+    ).toEqual({ ok: false, message: "boom" });
   });
 });
 
@@ -94,5 +105,16 @@ describe("roundPorts", () => {
 
     expect(await roundPorts(ledger, vi.fn()).supersededBy(10)).toEqual([9]);
     expect(list).toHaveBeenCalledWith({ kind: "decision.superseded" });
+  });
+});
+
+describe("supersessionRecorded", () => {
+  it("is true only for the same brief and earlier brief pair", async () => {
+    const { ledger } = fakeLedger([{ number: 10, supersedes: 9 }]);
+    const { context } = setup({ code: 0, stdout: "" });
+    const ports = dedupePorts(context, "/repo", ledger);
+
+    expect(await ports.supersessionRecorded(10, 9)).toBe(true);
+    expect(await ports.supersessionRecorded(10, 8)).toBe(false);
   });
 });

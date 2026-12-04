@@ -155,6 +155,19 @@ describe("decision post verdict: a flag that cannot be read posts nothing", () =
   });
 });
 
+describe("decision post verdict with decision-brief-dedupe off", () => {
+  it("hands postVerdict no round cap", async () => {
+    vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(false);
+    const { ctx } = contextFor(runnerReplying());
+
+    await post()?.run(ctx);
+
+    expect(vi.mocked(postVerdict).mock.calls.at(-1)?.[2]).not.toHaveProperty(
+      "capRound",
+    );
+  });
+});
+
 describe("decision post verdict with decision-brief-dedupe on", () => {
   it("hands postVerdict the ports that cap the challenger rounds", async () => {
     vi.mocked(decisionBriefDedupeOn).mockResolvedValueOnce(true);

@@ -30,7 +30,7 @@ export function briefPorts(
     env: deps.env,
     ...supersessionPorts(context, root, ledger),
     ...resumePorts(context, root, ledger),
-    ...dedupePorts(context, root),
+    ...dedupePorts(context, root, ledger),
     async file({ title, body, label }) {
       const done = await deps.runner.run(
         "gh",

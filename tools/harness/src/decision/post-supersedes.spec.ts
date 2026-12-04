@@ -94,6 +94,7 @@ function portsFor() {
     filedWithTitle,
     briefRecorded,
     openBriefs: vi.fn(),
+    supersessionRecorded: vi.fn(() => Promise.resolve(false)),
     closeBrief: vi.fn(),
   };
   return { ports, file, record };
@@ -239,6 +240,18 @@ describe("postBrief: decision-brief-dedupe and a brief already filed", () => {
 
     expect(file).not.toHaveBeenCalled();
     expect(refuseDuplicate).not.toHaveBeenCalled();
+    expect(closeSuperseded).toHaveBeenCalled();
+  });
+
+  it("records no second decision.superseded on a rerun, and still closes", async () => {
+    const { ports } = portsFor();
+    vi.mocked(ports.supersessionRecorded).mockResolvedValueOnce(true);
+    vi.mocked(recordSupersession).mockClear();
+
+    await postBrief(ports, BODY, DEDUPE);
+
+    expect(ports.supersessionRecorded).toHaveBeenCalledWith(2600, 2189);
+    expect(recordSupersession).not.toHaveBeenCalled();
     expect(closeSuperseded).toHaveBeenCalled();
   });
 

@@ -9,6 +9,10 @@ export interface OpenBrief {
 }
 
 export interface DedupePorts {
+  readonly supersessionRecorded: (
+    number: number,
+    supersedes: number,
+  ) => Promise<boolean>;
   readonly openBriefs: () => Promise<
     { issues: readonly OpenBrief[] } | { error: string }
   >;
@@ -41,13 +45,18 @@ export async function refuseDuplicate(
   const others = listed.issues.filter(
     (issue) => issue.number !== supersedes && parentOf(issue.body) === parent,
   );
-  const [first] = others;
+  const [first, ...rest] = others.toSorted((a, b) => a.number - b.number);
   if (first === undefined) {
     return;
   }
   const named = others.map((issue) => `#${issue.number}`).join(", ");
+  const newest = rest.at(-1);
+  const remedy =
+    newest === undefined
+      ? `To replace it, rerun with --supersedes ${first.number}, which closes it.`
+      : `First reduce them to one: rerun the brief already filed as #${newest.number} with --supersedes ${first.number}, with its own text on stdin, which files nothing and closes #${first.number}. Repeat until one is open, then rerun this command with --supersedes naming it.`;
   throw new DecisionError(
-    `Ticket #${parent} already has an open brief, ${named}, so nothing is filed. To replace it, rerun with --supersedes ${first.number}, which closes it; if several are open, replace or close each with --supersedes.`,
+    `Ticket #${parent} already has an open brief, ${named}, so nothing is filed. ${remedy}`,
   );
 }
 

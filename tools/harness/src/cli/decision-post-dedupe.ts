@@ -10,10 +10,17 @@ import type { CommandContext } from "../runtime/index.js";
 export function dedupePorts(
   context: CommandContext,
   root: string,
+  ledger: Pick<Ledger, "list">,
 ): DedupePorts {
   const gh = (args: string[]) =>
     context.deps.runner.run("gh", args, { cwd: root });
   return {
+    async supersessionRecorded(number, supersedes) {
+      const { events } = await ledger.list({ kind: "decision.superseded" });
+      return events.some(
+        (event) => event.number === number && event.supersedes === supersedes,
+      );
+    },
     async openBriefs() {
       const done = await gh([
         "issue",

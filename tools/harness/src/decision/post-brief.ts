@@ -202,7 +202,12 @@ async function replace(
   if (supersedes === undefined) {
     return;
   }
-  await recordSupersession(ports, filed, supersedes);
+  if (
+    dedupe !== true ||
+    !(await ports.supersessionRecorded(filed.number, supersedes))
+  ) {
+    await recordSupersession(ports, filed, supersedes);
+  }
   if (dedupe === true) {
     await closeSuperseded(ports, sender, filed, supersedes);
   }

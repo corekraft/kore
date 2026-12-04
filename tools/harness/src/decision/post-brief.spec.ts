@@ -95,6 +95,7 @@ function portsFor(env: Readonly<Record<string, string | undefined>> = ENV) {
     filedWithTitle,
     briefRecorded,
     openBriefs: vi.fn(),
+    supersessionRecorded: vi.fn(),
     closeBrief: vi.fn(),
   };
   return {
@@ -106,6 +107,7 @@ function portsFor(env: Readonly<Record<string, string | undefined>> = ENV) {
     filedWithTitle,
     briefRecorded,
     openBriefs: vi.fn(),
+    supersessionRecorded: vi.fn(),
     closeBrief: vi.fn(),
   };
 }

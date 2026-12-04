@@ -53,6 +53,7 @@ const PORTS: BriefPorts = {
   filedWithTitle: vi.fn(),
   briefRecorded: vi.fn(),
   openBriefs: vi.fn(),
+  supersessionRecorded: vi.fn(),
   closeBrief: vi.fn(),
 };
 const POSTED: PostedBrief = {

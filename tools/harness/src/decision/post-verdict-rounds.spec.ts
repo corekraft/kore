@@ -17,11 +17,14 @@ vi.mock("./markers.js", () => ({
   briefDigest: vi.fn(),
   parseWriterMarker: vi.fn(),
 }));
+vi.mock("./post-brief.js", () => ({
+  modelOf: vi.fn(() => "claude-haiku-5-5"),
+}));
 vi.mock("./verdict-once.js", () => ({ postOnce: vi.fn() }));
 vi.mock("./verdict-rerun.js", () => ({ postOrResume: vi.fn() }));
 
 const PORTS = {
-  env: { KORE_MODEL: "claude-haiku-5-5" },
+  env: {},
   brief: () => Promise.resolve("body"),
 } as unknown as VerdictPorts;
 const capRound = vi.fn(() => Promise.resolve());
@@ -56,10 +59,9 @@ describe("postVerdict: the challenger round cap", () => {
     expect(postOnce).not.toHaveBeenCalled();
   });
 
-  it("counts no rounds when the flag is off", async () => {
+  it("posts as before when no round cap is given", async () => {
     await postVerdict(PORTS, "v", OPTIONS);
 
-    expect(capRound).not.toHaveBeenCalled();
     expect(postOnce).toHaveBeenCalled();
   });
 });

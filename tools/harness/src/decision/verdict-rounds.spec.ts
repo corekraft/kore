@@ -54,6 +54,16 @@ describe("refuseThirdRound", () => {
     expect((error as Error).message).toContain("said one-way");
   });
 
+  it("links the verdict that set the route in a mixed round", async () => {
+    const ports = portsFor({
+      10: ["10:a:two-way", "10:b:one-way", "10:b:two-way"],
+    });
+
+    await expect(refuseThirdRound(ports, 10, "c")).rejects.toThrow(
+      `said one-way, at ${url("10:b:one-way")}`,
+    );
+  });
+
   it("counts rounds across the briefs this one supersedes", async () => {
     const ports = portsFor(
       { 8: ["8:a:one-way"], 9: ["9:b:two-way"] },

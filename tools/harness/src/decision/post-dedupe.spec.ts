@@ -84,6 +84,14 @@ describe("refuseDuplicate", () => {
     await expect(refuseDuplicate(ports, 2535, 3253)).rejects.toThrow("#3255");
   });
 
+  it("says how to reduce several open briefs to one", async () => {
+    const ports = portsFor([open(3253, "2535"), open(3255, "2535")]);
+
+    await expect(refuseDuplicate(ports, 2535, undefined)).rejects.toThrow(
+      "rerun the brief already filed as #3255 with --supersedes 3253",
+    );
+  });
+
   it("reads nothing for a brief that unblocks no ticket", async () => {
     const ports = portsFor();
 

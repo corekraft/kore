@@ -86,6 +86,7 @@ function portsFor() {
     filedWithTitle,
     briefRecorded,
     openBriefs: vi.fn(),
+    supersessionRecorded: vi.fn(),
     closeBrief: vi.fn(),
   };
   return { ports, file, record, filedWithTitle, briefRecorded };
