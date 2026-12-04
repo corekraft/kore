@@ -5,7 +5,7 @@ export const triageRunHelp: CommandHelp = {
     "Triages every open needs-triage issue while the local overlay's loop-triage flag is on (ADR 0215). It reads no meaning into prose. An issue whose title or body matches the decision matcher's hard limits goes to ready-for-human. Otherwise an issue with exactly one shape label (or a **Shape:** line) and exactly one product label goes to ready-for-agent. An issue a rejected decision sent back to triage, and any other issue, keeps needs-triage and gets a comment that says why. Numbers on a `Blocked by: #n` line become native blocked-by edges before any label moves. Each issue it changes or leaves gets one comment under the sender line; a rerun posts no comment twice.",
   when: "The kore-agents timer runs it once an hour. Run it by hand after adding the labels a left issue lacked.",
   whenNot:
-    "To triage one issue by judgment: set its labels with gh. To route a decision brief: use decision post.",
+    "To triage one issue by judgment: set its labels with gh. To route a decision of your own: use decision make.",
   flags: {},
   examples: [
     {
@@ -31,5 +31,5 @@ export const triageRunHelp: CommandHelp = {
     detail:
       "Adds blocked-by edges, posts issue comments and changes labels on GitHub. Nothing is read from or written to GitHub when loop-triage is off.",
   },
-  seeAlso: ["decision classify", "flag activate"],
+  seeAlso: ["decision make", "flag activate"],
 };
