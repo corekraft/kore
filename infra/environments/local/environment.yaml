@@ -52,6 +52,7 @@
       "agentgateway-data-plane-scrape-bypass": true,
       "agentgateway-pod-scrape-rules": false,
       "prometheus-disk-alerts": false,
+      "collector-health-alerts": false,
       "role-tokens": true,
       "owner-writer": true,
       "local-image-reuse": true,
