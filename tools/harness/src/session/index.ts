@@ -26,6 +26,7 @@ export { hcMessage, terminalsFor } from "./backend.js";
 export { endOnHc, settleEnded, type EndOutcome } from "./end-on-hc.js";
 export { startLedgerWatch } from "./spawn-hc-watch.js";
 export { readReport, reportPath } from "./report-file.js";
+export { panes } from "./panes.js";
 import { check, checkHelp } from "./check.js";
 import { execCommand } from "./exec.js";
 import { prune } from "./prune.js";

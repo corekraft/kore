@@ -10,6 +10,7 @@ export interface Terminal {
   exitCode?: number;
   labels: Record<string, string>;
   cwd: string;
+  argv?: string[];
 }
 
 export type TerminalErrorKind =
