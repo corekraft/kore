@@ -13,6 +13,12 @@ describe("the judge challenge help record", () => {
     }
   });
 
+  it("says a disagreement blocks only once the guardrail enforces", () => {
+    expect(challengeHelp.flags["verdict"]).toBe(
+      "agree or disagree; disagree fails the loop-challenge item, which keeps the PR unmerged only once judge-loop-challenge is in enforce.",
+    );
+  });
+
   it("gives examples that each run the judge challenge command", () => {
     for (const example of challengeHelp.examples) {
       expect(example.command).toMatch(/^harness judge challenge \d+ /);

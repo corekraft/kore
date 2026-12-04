@@ -74,6 +74,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "harnessFreshness",
     "hasSentBack",
     "hostnameClaims",
+    "localFlagOn",
     "loopSelfChangeOn",
     "modesFrom",
     "parseDeclaration",
@@ -131,6 +132,7 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.readAuthor).toBe(selfChange.readAuthor);
   expect(judge.challengeMarker).toBe(selfChange.challengeMarker);
   expect(judge.selfChangeCheck).toBe(selfChange.selfChangeCheck);
+  expect(judge.localFlagOn).toBe(selfChangeFlag.localFlagOn);
   expect(judge.loopSelfChangeOn).toBe(selfChangeFlag.loopSelfChangeOn);
   expect(judge.LOOP_SELF_CHANGE_FLAG).toBe(
     selfChangeFlag.LOOP_SELF_CHANGE_FLAG,

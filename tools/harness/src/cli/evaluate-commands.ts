@@ -2,10 +2,10 @@ import { evaluateIdea, type Evaluated } from "../evaluate/index.js";
 import { IdeaError, IdeaRepository } from "../idea/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { senderFrom, type Sender } from "../sender/index.js";
+import { goalReader } from "./evaluate-goal.js";
 import { openLedger } from "./ledger-commands.js";
 import { logOutcome } from "./outcome-commands.js";
-import { prepareRevertFor } from "./revert-commands.js";
-import type { RevertResult } from "../revert/index.js";
+import { prepareRevertFor, type RevertResult } from "./revert-commands.js";
 
 const USAGE_ERROR = 2;
 const FAILED = 1;
@@ -124,6 +124,7 @@ async function evaluation(context: CommandContext, input: Parsed) {
     ...(input.changedByPr === undefined
       ? {}
       : { changedByPr: input.changedByPr }),
+    goal: goalReader(context),
   });
   if (done.status === "too-early") {
     const message = `Idea ${done.idea} is inside its measurement window; run \`harness evaluate --idea ${input.ref}\` from ${done.evaluableAt}.`;
@@ -158,7 +159,7 @@ function fail(
 
 const evaluateHelp: CommandHelp = {
   purpose:
-    "Judges a harness idea once its measurement window has passed: compares its hypothesis metric over the window after its merged change with the equal window before it, and records the result through the same path as outcome record. Confirmed needs a move in the expected direction of at least the threshold, refuted the opposite move by at least the threshold, and anything within noise or without history is inconclusive. A model-tier idea is also held against judge send-backs: its tokens per idea falling is confirmed only while send-backs do not rise past the threshold, and refuted when they do.",
+    "Judges a harness idea once its measurement window has passed: compares its hypothesis metric over the window after its merged change with the equal window before it, and records the result through the same path as outcome record. Confirmed needs a move in the expected direction of at least the threshold, refuted the opposite move by at least the threshold, and anything within noise or without history is inconclusive. A model-tier idea is also held against judge send-backs: its tokens per idea falling is confirmed only while send-backs do not rise past the threshold, and refuted when they do. With the loop-self-change flag on in the main checkout's local overlay, the goal is held against the same windows too: product outcomes closed falling, or owner interrupts rising, by at least the threshold records refuted whatever the metric did. A window over 14 days is not held against the goal, and the factory share is not, since it is a snapshot with no history.",
   when: "When a harness idea's window has passed since its change merged, and the idea has no outcome yet.",
   whenNot:
     "Inside the window it refuses and prints when it can run. For an idea that is not a harness idea, or whose change is not merged, nothing is judged: use outcome record with a result you measured.",
@@ -193,7 +194,7 @@ const evaluateHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "inside the measurement window (the message gives when it can run), or refused: not a harness idea, no merged change in the ledger, the environment does not name the sender, or a gh call failed",
+        "inside the measurement window (the message gives when it can run), or refused: not a harness idea, no merged change in the ledger, the environment does not name the sender, a gh call failed, or with loop-self-change on the goal or the flag cannot be read",
     },
     {
       code: 2,
