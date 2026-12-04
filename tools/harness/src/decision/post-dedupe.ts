@@ -54,7 +54,7 @@ export async function refuseDuplicate(
   const remedy =
     newest === undefined
       ? `To replace it, rerun with --supersedes ${first.number}, which closes it.`
-      : `First reduce them to one: rerun the brief already filed as #${newest.number} with --supersedes ${first.number}, with its own text on stdin, which files nothing and closes #${first.number}. Repeat until one is open, then rerun this command with --supersedes naming it.`;
+      : `First reduce them to one: rerun the brief already filed as #${newest.number} with --supersedes ${first.number}, with its text on stdin (the issue body without its first two lines, the sender line and the writer marker), which files nothing and closes #${first.number}. Repeat until one is open, then rerun this command with --supersedes naming it.`;
   throw new DecisionError(
     `Ticket #${parent} already has an open brief, ${named}, so nothing is filed. ${remedy}`,
   );
