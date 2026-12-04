@@ -454,6 +454,7 @@
         "name": "flag-activate-accepts-clearance",
         "kind": "harness",
         "applies": ["local"]
-      }
+      },
+      { "name": "loop-owner-stop", "kind": "harness", "applies": ["local"] }
     ]
 }

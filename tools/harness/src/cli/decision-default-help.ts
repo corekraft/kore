@@ -2,7 +2,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const decisionDefaultHelp: CommandHelp = {
   purpose:
-    "Takes the default on silence for each due two-way decision: an open shape:decision issue whose brief is readable and whose recommendation the owner has not answered within the brief's default date. It reads the open shape:decision issues that carry a readable brief, lists any whose brief is not readable as skipped, and decides each one through the default rule, which also reads the route the two-way check gives. It acts only when decision-default-on-silence and decision-two-way-check are both on in the local overlay. With either off it audits: it posts a sender-lined comment saying what it would default, records decision.defaulted with the audit flag, and closes and relabels nothing. With both on it posts the sender-lined comment naming the default and the issues it unblocks, records decision.defaulted, then closes the decision; a decision whose re-check fails is labelled decision:one-way-wait and gets a comment saying why. It never activates a flag, merges a pull request or dispatches a workflow: a default only closes or labels the decision it is run on.",
+    "Takes the default on silence for each due two-way decision: an open shape:decision issue whose brief is readable and whose recommendation the owner has not answered within the brief's default date. It reads the open shape:decision issues that carry a readable brief, lists any whose brief is not readable as skipped, and decides each one through the default rule, which also reads the route the two-way check gives. It acts only when decision-default-on-silence and decision-two-way-check are both on in the local overlay. With either off it audits: it posts a sender-lined comment saying what it would default, records decision.defaulted with the audit flag, and closes and relabels nothing. With both on it posts the sender-lined comment naming the default and the issues it unblocks, records decision.defaulted, then closes the decision; a decision whose re-check fails is labelled decision:one-way-wait and gets a comment saying why. It never activates a flag, merges a pull request or dispatches a workflow: a default only closes or labels the decision it is run on. With loop-owner-stop on in the local overlay (off by default) it first reads #1923: while the owner's newest untagged hold all there is not followed by an untagged resume, it decides, posts, records and closes nothing, and says so, naming the hold. A comment with a sender line or an hc tag, or by anyone but the owner, neither sets nor lifts the hold.",
   when: "When the owner wants the due two-way decisions defaulted now, or wants the audit of what a default would do before turning decision-default-on-silence on.",
   whenNot:
     "When the owner has a decision to answer: that is decision answer, which closes or labels one on the owner's reply. When the owner only wants the due decisions listed without posting or closing anything: decision inbox writes them into #1923 and posts nothing.",
@@ -26,12 +26,12 @@ export const decisionDefaultHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "every due decision was decided and its steps ran, or, in audit, each one was audited; a skipped decision is not an error",
+        "every due decision was decided and its steps ran, or, in audit, each one was audited; a skipped decision is not an error. Also when the owner's hold all stands: nothing is decided",
     },
     {
       code: 1,
       meaning:
-        "refused or failed: the ledger cannot be opened, a gh read fails, the repository's name or the owner's login cannot be read, the local overlay's decision-default-on-silence or decision-two-way-check flag is malformed, or a decision's step failed. The message says what to fix, and a rerun finishes the decision without posting or recording anything twice.",
+        "refused or failed: the ledger cannot be opened, a gh read fails, the repository's name or the owner's login cannot be read, the local overlay's decision-default-on-silence or decision-two-way-check flag is malformed, loop-owner-stop is on and #1923's comments cannot be read, or a decision's step failed. The message says what to fix, and a rerun finishes the decision without posting or recording anything twice.",
     },
   ],
   effects: {
