@@ -115,6 +115,7 @@ const PUBLIC_NAMES = [
   "editPageOf",
   "heldLines",
   "inboxItemOf",
+  "isRejectNotice",
   "listedDecisionsOf",
   "loopOwnerStopOn",
   "makeDecision",

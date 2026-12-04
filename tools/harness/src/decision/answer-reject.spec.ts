@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { unblockInputOf, unblockOf, type UnblockEdge } from "../queue/index.js";
-import { signedBody } from "../sender/index.js";
+import { readSender, signedBody } from "../sender/index.js";
 import { ANSWER_COMMAND } from "./answer-command.js";
 import { resumeOf } from "./answer-hold.js";
-import { rejectOf } from "./answer-reject.js";
+import { isRejectNotice, rejectOf } from "./answer-reject.js";
 import type { AnswerInput } from "./answer.js";
 import type { DecisionBrief } from "./brief.js";
 
@@ -188,4 +188,19 @@ describe("rejectOf re-reads a reject already answered and refuses what it cannot
       reason: "KORE_ROLE is set but KORE_AGENT is not.",
     });
   });
+});
+
+describe("a reject notice on a dependent", () => {
+  it.each([
+    [ANSWER_COMMAND, NOTICE, true],
+    [ANSWER_COMMAND, `${SENDER}\nSomething else.`, false],
+    ["pr open", NOTICE, false],
+  ])(
+    "from %s is recognised only as the answer command's",
+    (command, body, is) => {
+      vi.mocked(readSender).mockReturnValue({ command });
+
+      expect(isRejectNotice(body)).toBe(is);
+    },
+  );
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { enforce, lintComments } from "../lint-comments.mjs";
+import { scanLineStartComments } from "../rules/line-start-comments.mjs";
 
 function match(file, line, language) {
   return JSON.stringify({ file, language, range: { start: { line } } });
@@ -183,4 +184,11 @@ test("enforce exits 0 when nothing matches", () => {
   const { deps, exemptions } = harness();
   const { exitCode } = lintComments({ files: ["a.ts"], deps, exemptions });
   assert.equal(exitCode, 0);
+});
+
+test("covers a systemd timer by its line-start comments", () => {
+  assert.deepEqual(
+    scanLineStartComments("a/b.timer", "[Timer]\n; one\n# two\n"),
+    { language: "Systemd", lines: [2, 3] },
+  );
 });

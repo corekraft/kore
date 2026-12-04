@@ -64,6 +64,16 @@ export class TickCli extends HarnessCli {
     };
   }
 
+  async loopProofReport(
+    name: string,
+  ): Promise<{ summary: string } | undefined> {
+    const record = JSON.parse(
+      await this.fs.readFile(`${this.sessions}/${name}.json`),
+    ) as { worktree?: { path: string } };
+    const cwd = record.worktree?.path ?? this.checkout;
+    return readReport(this.fs, reportPath(cwd, name));
+  }
+
   async commentIssue(issue: number, body: string): Promise<string | undefined> {
     const done = await this.runner.run(
       "gh",
@@ -238,6 +248,10 @@ export class TickCli extends HarnessCli {
 
   livePanes(): Promise<IdeaPane[]> {
     return this.panesNamed("live-proof-");
+  }
+
+  loopProofPanes(): Promise<IdeaPane[]> {
+    return this.panesNamed("loop-proof-");
   }
 
   private async panesNamed(prefix: string): Promise<IdeaPane[]> {

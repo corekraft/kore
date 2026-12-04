@@ -6,6 +6,9 @@ import type { CommandContext } from "../runtime/index.js";
 import { hostLeaseRefusal, spawnLoadRefusal } from "../session/index.js";
 import { runOnTicks } from "./orchestrate-tick.js";
 
+vi.mock("./orchestrate-tick-loop-proofs.js", () => ({
+  loopProofsFor: vi.fn(),
+}));
 vi.mock("./orchestrate-tick-idea.js", () => ({
   hasOutcomeFlags: vi.fn(),
   runIdea: vi.fn(),
@@ -34,6 +37,10 @@ vi.mock("../orchestrator/index.js", async () => ({
   branchNoticeFlagOn: vi.fn(),
   LiveProofs: vi.fn(),
   liveProofsOn: vi.fn(),
+  LoopLanding: vi.fn(),
+  LoopProofLedger: vi.fn(),
+  LoopProofs: vi.fn(),
+  loopProofsOn: vi.fn(),
   leasedPass: vi.fn(),
   runTicks: vi.fn(),
   tickFlagOn: vi.fn(),

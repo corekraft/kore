@@ -1167,7 +1167,7 @@ first, lowest number on a tie. The JSON form adds `excluded` with each reason, a
 places one issue or names why it is out (`harness queue next --help`). `harness idea sync` adds the `harness`
 label to a harness idea's issue when it creates or edits it, with the flag on, and never
 removes one. The tick takes the items in that order; it starts a plain ticket only with the
-`tick-ticket-queue` flag on (see `orchestrate tick`). A ticket labelled `live-proof` is not worked as a plain ticket: with the `tick-live-proofs` flag on too, the tick starts one `live-proof-<issue>` pane for the first such ticket, one at a time on the host. A held host lease or a running live-proof pane starts none and is reported as held (`live-run`, `live-proof`). The pane records a verification outcome and a comment, and never activates a flag.
+`tick-ticket-queue` flag on (see `orchestrate tick`). A ticket labelled `live-proof` is not worked as a plain ticket: with the `tick-live-proofs` flag on too, the tick starts one `live-proof-<issue>` pane for the first such ticket, one at a time on the host. A held host lease, a running live-proof pane or a running loop-proof pane starts none and is reported as held (`live-run` for the lease, `live-proof` for either pane). The pane records a verification outcome and a comment, and never activates a flag. With the `loop-live-proofs` flag on ([ADR 0215](https://github.com/corekraft/kore/pull/3267)), a pass also starts at most one `loop-proof-<flag>-<date>` pane a UTC day, for the waiting `local` flag run least recently: off, with no recorded live run of any result, waiting on no off flag, and with no open landing pull request or kept landing worktree. The pane only rehearses, checks the host lease right before it prunes, proves the flag from a fresh profile and reports. When it ends, the tick works in a new worktree at the proven commit, on a new branch: it records the outcome, turns the flag on in `local` only after a confirmed one, commits, pushes the branch and opens its pull request, which the judge lands. A failure files one `Live proof failed: <flag>` issue. The pass runs only where the tick runs, so it needs `orchestrator-tick` on.
 
 `orchestrate tick`, scoped to an idea when given (`harness orchestrate tick --help` names the option) ([ADR 0121](../domains/factory/decisions/0121-the-orchestrator-is-a-tick-with-judgment-panes.md))
 is one pass over the queue that advances each approved idea by at most one step,
@@ -1232,8 +1232,8 @@ the idea's live writer pane that says to merge origin/main, never rebase or forc
 with exactly `pinned: no change` as its RESULT line when a live proof is pinned to its head. It is
 recorded as a `session.send` event keyed by the PR head and main's head, so a restart sends nothing
 twice and a changed main head sends again. A PR whose writer pane is not live is reported, not
-messaged, since the tick closes a finished writer before it looks at the PR. The tick never pushes,
-updates or merges a branch.
+messaged, since the tick closes a finished writer before it looks at the PR. For this notice the tick
+never pushes, updates or merges a branch.
 
 A reserved question (ADR 0120, #1058) is the fourth state, `reserved`, and it is read from the
 ledger, never from the issue's labels. The tick checks it on every step of a queued idea: an

@@ -37,6 +37,7 @@ function ports(over: Partial<LiveProofPorts> = {}) {
     spawn: spawnMock,
     close: closeMock,
     provenance: vi.fn().mockResolvedValue(false),
+    loopPanes: vi.fn().mockResolvedValue([]),
     spawnMock,
     closeMock,
     ...over,
@@ -271,5 +272,23 @@ describe("LiveProofs one pane at a time", () => {
 
     expect(started.taken).toHaveBeenCalledTimes(1);
     expect(held.taken).not.toHaveBeenCalled();
+  });
+});
+
+describe("LiveProofs beside a scheduled proof", () => {
+  it("starts no ticket proof while a scheduled proof pane runs", async () => {
+    const p = ports({
+      loopPanes: vi
+        .fn()
+        .mockResolvedValue([
+          { name: "loop-proof-otlp-20261204", state: "running" },
+        ]),
+    });
+    const s = starts();
+
+    const [step] = await new LiveProofs(p).pass([ticket(8, PROOF)], s.starts);
+
+    expect(step).toMatchObject({ step: "held", bound: "live-proof" });
+    expect(p.spawnMock).not.toHaveBeenCalled();
   });
 });
