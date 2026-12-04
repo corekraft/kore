@@ -10,7 +10,11 @@ export interface TwoWayInput {
   readonly comments: readonly string[];
 }
 
-export function twoWayOf(decision: TwoWayInput, twoWayOn: boolean): boolean {
+export function twoWayOf(
+  decision: TwoWayInput,
+  twoWayOn: boolean,
+  charterOn = false,
+): boolean {
   const parsed = parseBrief(decision.body);
   if (!("brief" in parsed)) {
     return false;
@@ -23,13 +27,16 @@ export function twoWayOf(decision: TwoWayInput, twoWayOn: boolean): boolean {
   const routed = decisionRoute(
     {
       brief: parsed,
-      matched: matchedBy(`${question}\n${recommendation}`),
+      matched: matchedBy(`${question}\n${recommendation}`, charterOn),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
       verdicts,
       issue: decision.issue,
       author: parseWriterMarker(decision.body)?.session ?? "",
+      ...(charterOn ? { charterOn } : {}),
     },
     twoWayOn,
   );
-  return routed.route === "two-way";
+  return (
+    routed.route === "two-way" || (charterOn && routed.route === "advisor")
+  );
 }

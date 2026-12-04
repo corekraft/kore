@@ -49,6 +49,7 @@ function counterOf(current: readonly Current[]): Counter {
 export function inboxItemOf(
   decision: OpenDecision,
   twoWayOn: boolean,
+  charterOn = false,
 ): InboxItem | undefined {
   const parsed = parseBrief(decision.body);
   const shown = {
@@ -75,11 +76,12 @@ export function inboxItemOf(
   const routed = decisionRoute(
     {
       brief: parsed,
-      matched: matchedBy(`${question}\n${recommendation}`),
+      matched: matchedBy(`${question}\n${recommendation}`, charterOn),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
       verdicts: current.map((entry) => entry.comment.body),
       issue: decision.issue,
       author: parseWriterMarker(decision.body)?.session ?? "",
+      ...(charterOn ? { charterOn } : {}),
     },
     twoWayOn,
   );

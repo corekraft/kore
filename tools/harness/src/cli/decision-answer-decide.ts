@@ -63,6 +63,7 @@ async function readComments(
 export interface AnswerFlags {
   readonly twoWayOn: boolean;
   readonly readingOn: boolean;
+  readonly charterOn?: boolean;
 }
 
 export async function decideOne(
@@ -84,6 +85,7 @@ export async function decideOne(
       comments: comments.value.map((comment) => comment.body),
     },
     flags.twoWayOn,
+    flags.charterOn,
   );
   return {
     value: decideAnswer({

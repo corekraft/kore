@@ -26,6 +26,7 @@ export interface DecisionInboxInput {
   readonly owner: string;
   readonly now: string;
   readonly twoWayOn: boolean;
+  readonly charterOn?: boolean;
   readonly recheckOn: boolean;
   readonly counterOn: boolean;
   readonly dryRun: boolean;
@@ -78,7 +79,13 @@ async function readBoard(
     return owner;
   }
   const items = decisions.open
-    .map((decision) => inboxItemOf(decision, input.twoWayOn))
+    .map((decision) =>
+      inboxItemOf(
+        decision,
+        input.twoWayOn,
+        ...(input.charterOn === true ? [true] : []),
+      ),
+    )
     .filter((item): item is InboxItem => item !== undefined);
   const view = {
     today: new Date(Date.parse(input.now)).toISOString().slice(0, 10),

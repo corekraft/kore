@@ -34,6 +34,7 @@ describe("classify", () => {
     expect(classify(INPUT)).toEqual({ route: "owner", signal: "matched" });
     expect(matchedBy).toHaveBeenCalledWith(
       "Should the column be named Median or P50?\nRename the column to Median.",
+      false,
     );
   });
 
@@ -76,5 +77,25 @@ describe("classify", () => {
         signal: "unclassifiable",
       });
     }
+  });
+});
+
+describe("classify with the charter matcher on", () => {
+  it("gives the advisor a category only the old reserved list holds", () => {
+    vi.mocked(matchedBy).mockReturnValue(undefined);
+
+    expect(
+      classify({ ...INPUT, category: "flag-activation", charterOn: true }),
+    ).toEqual({ route: "advisor", signal: "agreed" });
+    expect(matchedBy).toHaveBeenLastCalledWith(
+      `${INPUT.question}\n${INPUT.action}`,
+      true,
+    );
+  });
+
+  it("keeps a hard-limit category with the owner", () => {
+    expect(
+      classify({ ...INPUT, category: "destruction", charterOn: true }),
+    ).toEqual({ route: "owner", signal: "reserved-category" });
   });
 });

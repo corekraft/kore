@@ -183,7 +183,7 @@ describe("readDueDecisions builds each rule input and refuses a partial read", (
         skipped: [],
       },
     });
-    expect(matchedBy).toHaveBeenCalledWith("Ship the default?\napprove");
+    expect(matchedBy).toHaveBeenCalledWith("Ship the default?\napprove", false);
   });
 
   it("refuses with the graph's message when the open issues cannot be read", async () => {

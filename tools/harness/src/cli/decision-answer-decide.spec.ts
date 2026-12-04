@@ -66,6 +66,7 @@ describe("decideOne reads the route the decision's body and comments give, with 
     expect(twoWayOf).toHaveBeenCalledWith(
       { issue: 12, body: "a brief", comments: ["the owner's reply"] },
       true,
+      undefined,
     );
   });
 

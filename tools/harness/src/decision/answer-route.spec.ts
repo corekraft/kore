@@ -91,7 +91,10 @@ describe("twoWayOf reads a brief's two-way route through decisionRoute", () => {
 
     twoWayOf({ issue: ISSUE, body: BODY, comments }, true);
 
-    expect(matchedBy).toHaveBeenCalledWith("Which store holds the backups?\nA");
+    expect(matchedBy).toHaveBeenCalledWith(
+      "Which store holds the backups?\nA",
+      false,
+    );
     expect(decisionRoute).toHaveBeenCalledWith(
       {
         brief: READABLE,

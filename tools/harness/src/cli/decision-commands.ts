@@ -4,6 +4,7 @@ import {
   decisionLlmSizeReleaseOn,
   makeDecision,
   type DecisionPorts,
+  decisionCharterMatcherOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import {
@@ -41,6 +42,7 @@ function ports(context: CommandContext, root: string, ledger: Ledger) {
     env: deps.env,
     flagOn: () => decisionFlagOn(deps.fs, root),
     llmSizeReleaseOn: () => decisionLlmSizeReleaseOn(deps.fs, root),
+    charterMatcherOn: () => decisionCharterMatcherOn(deps.fs, root),
     async issue(number) {
       return numberedIssue(deps.runner, root, number);
     },

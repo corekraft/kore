@@ -8,6 +8,7 @@ import {
   TRIAGE_LABEL,
   type AnswerAction,
   type AnswerLabels,
+  decisionCharterMatcherOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import {
@@ -165,6 +166,7 @@ async function answerFlagsOf(context: CommandContext): Promise<AnswerFlags> {
   const root = await context.deps.root();
   return {
     twoWayOn: await decisionTwoWayCheckOn(context.deps.fs, root),
+    charterOn: await decisionCharterMatcherOn(context.deps.fs, root),
     readingOn: await decisionFreeTextReadbackOn(context.deps.fs, root),
   };
 }

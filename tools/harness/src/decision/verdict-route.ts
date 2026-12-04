@@ -9,6 +9,7 @@ export interface VerdictRouteInput {
   readonly issue: number;
   readonly author: string;
   readonly verdicts: readonly string[];
+  readonly charterOn?: boolean;
 }
 
 export function checkVerdictRoute(input: VerdictRouteInput): VerdictDoor {
@@ -16,7 +17,10 @@ export function checkVerdictRoute(input: VerdictRouteInput): VerdictDoor {
   const matched =
     "missing" in brief
       ? undefined
-      : matchedBy(`${brief.brief.question}\n${brief.brief.recommendation}`);
+      : matchedBy(
+          `${brief.brief.question}\n${brief.brief.recommendation}`,
+          input.charterOn,
+        );
   const route = checkRoute({
     brief,
     matched,
@@ -24,6 +28,10 @@ export function checkVerdictRoute(input: VerdictRouteInput): VerdictDoor {
     verdicts: input.verdicts,
     issue: input.issue,
     author: input.author,
+    ...(input.charterOn === true ? { charterOn: true } : {}),
   });
-  return route.route === "two-way" ? "two-way" : "one-way";
+  return route.route === "two-way" ||
+    (input.charterOn === true && route.route === "advisor")
+    ? "two-way"
+    : "one-way";
 }

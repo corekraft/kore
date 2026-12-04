@@ -73,6 +73,7 @@ export async function readDueDecisions(
   repo: string,
   owner: string,
   now: string,
+  charterOn = false,
 ): Promise<Result<DueRead>> {
   const graph = await openGraph(context, repo);
   if ("error" in graph) {
@@ -109,6 +110,7 @@ export async function readDueDecisions(
         owner,
         now,
         graph: graph.value,
+        charterOn,
       }),
     );
   }
@@ -167,6 +169,7 @@ interface DueInput {
   readonly owner: string;
   readonly now: string;
   readonly graph: readonly IssueInput[];
+  readonly charterOn: boolean;
 }
 
 function dueOf({
@@ -176,6 +179,7 @@ function dueOf({
   owner,
   now,
   graph,
+  charterOn,
 }: DueInput): DueDecision {
   const { question, recommendation } = parsed.brief;
   return {
@@ -193,7 +197,8 @@ function dueOf({
           at: comment.at,
           issue: decision.number,
         })),
-      matched: matchedBy(`${question}\n${recommendation}`),
+      matched: matchedBy(`${question}\n${recommendation}`, charterOn),
+      ...(charterOn ? { charterOn } : {}),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
       verdicts: view.comments
         .map((comment) => comment.body)

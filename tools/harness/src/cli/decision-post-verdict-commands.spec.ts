@@ -156,6 +156,7 @@ describe("decision post verdict: what it hands postVerdict", () => {
       {
         env: ENV,
         brief: expect.any(Function),
+        charterOn: expect.any(Function),
         comment: expect.any(Function),
         comments: ROUTE_PORTS.comments,
         recorded: ROUTE_PORTS.recorded,

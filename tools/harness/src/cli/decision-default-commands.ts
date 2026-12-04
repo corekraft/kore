@@ -4,6 +4,7 @@ import {
   defaultDecisions,
   type AuditFlag,
   type DefaultResult,
+  decisionCharterMatcherOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import type { Command, CommandContext, FileSystem } from "../runtime/index.js";
@@ -30,6 +31,7 @@ const AUDIT_REASON: Record<AuditFlag, string> = {
 interface Flags {
   readonly defaultOn: boolean;
   readonly twoWayOn: boolean;
+  readonly charterOn: boolean;
 }
 
 function modeOf({
@@ -106,6 +108,7 @@ async function flagsOf(
     return {
       defaultOn: await decisionDefaultOn(fs, root),
       twoWayOn: await decisionTwoWayCheckOn(fs, root),
+      charterOn: await decisionCharterMatcherOn(fs, root),
     };
   } catch (error) {
     if (error instanceof FlagError) {
@@ -146,6 +149,7 @@ const decisionDefault: Command = {
       repo.value,
       owner,
       deps.clock.now().toISOString(),
+      flags.charterOn,
     );
     if ("error" in read) {
       return fail(context, read.error, FAILED);

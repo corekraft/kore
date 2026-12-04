@@ -50,7 +50,10 @@ describe("checkVerdictRoute: what the matcher reads", () => {
   it("matches the brief's question and recommendation, the text a brief decides on", () => {
     checkVerdictRoute(INPUT);
 
-    expect(matchedBy).toHaveBeenCalledWith("Which store holds the backups?\nA");
+    expect(matchedBy).toHaveBeenCalledWith(
+      "Which store holds the backups?\nA",
+      undefined,
+    );
   });
 
   it("matches nothing when the brief does not parse, and the check then routes it one-way", () => {
@@ -105,4 +108,14 @@ describe("checkVerdictRoute: the door it gives", () => {
       expect(checkVerdictRoute(INPUT)).toBe("one-way");
     },
   );
+});
+
+describe("checkVerdictRoute with the charter matcher on", () => {
+  it("records an advisor-routed brief as a two-way door, never as one-way", () => {
+    vi.mocked(parseBrief).mockReturnValue(PARSED);
+    vi.mocked(checkRoute).mockReturnValue(decided("advisor"));
+
+    expect(checkVerdictRoute({ ...INPUT, charterOn: true })).toBe("two-way");
+    expect(checkVerdictRoute(INPUT)).toBe("one-way");
+  });
 });

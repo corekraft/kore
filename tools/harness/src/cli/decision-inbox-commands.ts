@@ -5,6 +5,7 @@ import {
   heldLines,
   runDecisionInbox,
   type InboxOutcome,
+  decisionCharterMatcherOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { ghJson } from "../ledger/index.js";
@@ -76,6 +77,7 @@ async function inboxFlags(
 ): Promise<
   | {
       readonly twoWayOn: boolean;
+      readonly charterOn: boolean;
       readonly recheckOn: boolean;
       readonly counterOn: boolean;
     }
@@ -84,6 +86,7 @@ async function inboxFlags(
   try {
     return {
       twoWayOn: await decisionTwoWayCheckOn(deps.fs, root),
+      charterOn: await decisionCharterMatcherOn(deps.fs, root),
       recheckOn: await decisionInboxRecheckOn(deps.fs, root),
       counterOn: await decisionInboxCounterOn(deps.fs, root),
     };
@@ -134,13 +137,14 @@ const decisionInbox: Command = {
     if (typeof flags === "string") {
       return fail(context, flags, FAILED);
     }
-    const { twoWayOn, recheckOn, counterOn } = flags;
+    const { twoWayOn, charterOn, recheckOn, counterOn } = flags;
     const outcome = await runDecisionInbox(deps.runner, {
       repo,
       cwd: root,
       owner,
       now: deps.clock.now().toISOString(),
       twoWayOn,
+      ...(charterOn ? { charterOn } : {}),
       recheckOn,
       counterOn,
       dryRun,

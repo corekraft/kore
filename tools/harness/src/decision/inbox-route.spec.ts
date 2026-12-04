@@ -273,7 +273,10 @@ describe("inboxItemOf routes on what the default rule would count", () => {
 
     inboxItemOf(decision(), false);
 
-    expect(matchedBy).toHaveBeenCalledWith("Which store holds the backups?\nA");
+    expect(matchedBy).toHaveBeenCalledWith(
+      "Which store holds the backups?\nA",
+      false,
+    );
     expect(decisionRoute).toHaveBeenCalledWith(
       expect.objectContaining({
         matched: "destruction",

@@ -26,6 +26,7 @@ export interface DefaultInput {
   readonly verdicts: readonly string[];
   readonly author: string;
   readonly twoWayOn: boolean;
+  readonly charterOn?: boolean;
 }
 
 export type DefaultOutcome =
@@ -107,11 +108,7 @@ function verdictsFor(
   };
 }
 
-function recheck(
-  input: DefaultInput,
-  brief: BriefResult,
-  option: string,
-): DefaultOutcome {
+function routeNow(input: DefaultInput, brief: BriefResult) {
   const { current, stale } = verdictsFor(input, briefDigest(input.body));
   const route = decisionRoute(
     {
@@ -121,10 +118,23 @@ function recheck(
       verdicts: current,
       issue: input.issue,
       author: input.author,
+      ...(input.charterOn === true ? { charterOn: true } : {}),
     },
     input.twoWayOn,
   );
-  if (route.route === "two-way") {
+  return { route, current, stale };
+}
+
+function recheck(
+  input: DefaultInput,
+  brief: BriefResult,
+  option: string,
+): DefaultOutcome {
+  const { route, current, stale } = routeNow(input, brief);
+  if (
+    route.route === "two-way" ||
+    (input.charterOn === true && route.route === "advisor")
+  ) {
     return { outcome: "default", option, reasons: route.reasons };
   }
   const changed =
@@ -158,6 +168,14 @@ export function decideDefault(input: DefaultInput): DefaultOutcome {
   }
   const onSilence = brief.brief.default;
   if (onSilence.kind === "none") {
+    if (
+      input.charterOn === true &&
+      routeNow(input, brief).route.route === "advisor"
+    ) {
+      return wait([
+        "the brief touches no hard limit, so the advisor decides it",
+      ]);
+    }
     return oneWay([
       "the brief names no default, so it is a one-way door and never defaults",
     ]);

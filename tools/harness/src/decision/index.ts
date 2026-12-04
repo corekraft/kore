@@ -189,3 +189,7 @@ export {
   type BodyEdit,
   type EditPage,
 } from "./approve-all.js";
+export {
+  CHARTER_MATCHER_FLAG,
+  decisionCharterMatcherOn,
+} from "./charter-matcher-flag.js";
