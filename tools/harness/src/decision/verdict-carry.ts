@@ -1,5 +1,9 @@
 import { parseWriterMarker } from "./markers.js";
-import { latestRound, type RoundPorts } from "./verdict-rounds.js";
+import {
+  hasOwnVerdict,
+  latestRound,
+  type RoundPorts,
+} from "./verdict-rounds.js";
 
 export interface CarryPorts extends RoundPorts {
   readonly body: (issue: number) => Promise<string>;
@@ -18,12 +22,15 @@ export async function carriedRound(
   ports: CarryPorts,
   issue: number,
 ): Promise<Carried | undefined> {
-  if ((await ports.supersededBy(issue)).length === 0) {
+  if (
+    (await ports.supersededBy(issue)).length === 0 ||
+    (await hasOwnVerdict(ports, issue))
+  ) {
     return undefined;
   }
   const round = await latestRound(ports, issue);
   const from = round[0]?.brief;
-  if (from === undefined || from === issue) {
+  if (from === undefined) {
     return undefined;
   }
   const author = parseWriterMarker(await ports.body(from))?.session;

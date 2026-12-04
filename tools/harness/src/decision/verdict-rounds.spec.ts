@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DecisionError } from "./decision.js";
 import { parseVerdict } from "./markers.js";
 import {
+  hasOwnVerdict,
   latestRound,
   refuseThirdRound,
   type RoundPorts,
@@ -137,4 +138,13 @@ describe("the latest round when one brief supersedes two", () => {
       ]);
     },
   );
+});
+
+describe("hasOwnVerdict", () => {
+  it("is true only for a verdict that names the brief itself", async () => {
+    const ports = portsFor({ 10: ["10:a:one-way"], 11: ["10:a:one-way"] });
+
+    await expect(hasOwnVerdict(ports, 10)).resolves.toBe(true);
+    await expect(hasOwnVerdict(ports, 11)).resolves.toBe(false);
+  });
 });

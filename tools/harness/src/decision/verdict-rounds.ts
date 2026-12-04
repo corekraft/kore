@@ -57,6 +57,13 @@ async function givenAlong(ports: RoundPorts, issue: number): Promise<Given[]> {
   return given.toSorted((a, b) => postedOrder(a) - postedOrder(b));
 }
 
+export async function hasOwnVerdict(
+  ports: RoundPorts,
+  issue: number,
+): Promise<boolean> {
+  return (await verdictsOn(ports, issue)).length > 0;
+}
+
 export async function latestRound(
   ports: RoundPorts,
   issue: number,

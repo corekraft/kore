@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseWriterMarker } from "./markers.js";
 import { carriedRound, type CarryPorts } from "./verdict-carry.js";
-import { latestRound } from "./verdict-rounds.js";
+import { hasOwnVerdict, latestRound } from "./verdict-rounds.js";
 
 vi.mock("./markers.js", () => ({ parseWriterMarker: vi.fn() }));
-vi.mock("./verdict-rounds.js", () => ({ latestRound: vi.fn() }));
+vi.mock("./verdict-rounds.js", () => ({
+  hasOwnVerdict: vi.fn(),
+  latestRound: vi.fn(),
+}));
 
 function ports(earlier: number[] = [9]): CarryPorts {
   return {
@@ -37,8 +40,9 @@ describe("carriedRound", () => {
     });
   });
 
-  it("carries nothing when the latest round is the brief's own", async () => {
-    vi.mocked(latestRound).mockResolvedValue([given(10, "in", "own")]);
+  it("carries nothing over a brief's own verdict, even when an earlier brief got a later one", async () => {
+    vi.mocked(hasOwnVerdict).mockResolvedValue(true);
+    vi.mocked(latestRound).mockResolvedValue([given(9, "in", "late")]);
 
     await expect(carriedRound(ports(), 10)).resolves.toBeUndefined();
   });
