@@ -52,6 +52,17 @@ describe("the GitHub reads and writes triage uses", () => {
     );
   });
 
+  it("lists the repository's label names", async () => {
+    const { calls, ports } = fake({
+      stdout: JSON.stringify([{ name: "shape:impl" }]),
+    });
+
+    expect(await ports.repositoryLabels()).toEqual(["shape:impl"]);
+    expect(calls[0]?.args.join(" ")).toBe(
+      "label list --limit 1000 --json name --repo o/r",
+    );
+  });
+
   it("refuses output it cannot read", async () => {
     const { ports } = fake({ stdout: "oops" });
 

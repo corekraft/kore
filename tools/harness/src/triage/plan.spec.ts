@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { blockersIn, planTriage } from "./plan.js";
+import { blockersIn, missingKinds, planTriage } from "./plan.js";
 
 vi.mock("../plan/index.js", () => ({ SHAPES: ["decision", "impl"] }));
 
@@ -119,5 +119,50 @@ describe("the blocked-by edges an issue states", () => {
     expect(
       blockersIn("See #7. This is not blocked by: #8\nBlocked by: none"),
     ).toEqual([]);
+  });
+});
+
+describe("which issues a triage session is asked about", () => {
+  const lacking = (labels: string[], body = "B") => ({
+    number: 5,
+    title: "T",
+    body,
+    labels: ["needs-triage", ...labels],
+  });
+
+  it.each([
+    ["neither label", lacking([]), ["shape", "product"]],
+    ["no product", lacking(["shape:impl"]), ["product"]],
+    ["no shape", lacking(["product-factory"]), ["shape"]],
+    ["a shape on its body line", lacking([], "**Shape:** impl"), ["product"]],
+    ["both", lacking(["shape:impl", "product-factory"]), []],
+    ["two shapes", lacking(["shape:impl", "shape:decision"]), []],
+    ["two products", lacking(["product-cli", "product-factory"]), []],
+    ["a held label", lacking(["needs-info"]), []],
+  ])("names what is missing from an issue with %s", (_name, given, kinds) => {
+    expect(missingKinds(given, undefined, false)).toEqual(kinds);
+  });
+
+  it("asks nothing about a hard limit, an owner's issue or a rejected one", () => {
+    expect(missingKinds(lacking([]), "destruction", false)).toEqual([]);
+    expect(
+      missingKinds(lacking(["ready-for-human"]), undefined, false),
+    ).toEqual([]);
+    expect(missingKinds(lacking([]), undefined, true)).toEqual([]);
+  });
+
+  it("counts proposed labels as present and adds them", () => {
+    const plan = planTriage(lacking([]), undefined, false, [
+      "shape:impl",
+      "product-factory",
+    ]);
+
+    expect(plan.outcome).toBe("ready-for-agent");
+    expect(plan.add).toEqual([
+      "shape:impl",
+      "product-factory",
+      "ready-for-agent",
+    ]);
+    expect(plan.message).toContain("shape:impl and product-factory");
   });
 });

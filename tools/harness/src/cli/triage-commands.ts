@@ -7,6 +7,7 @@ import {
   loopTriageOn,
   repositoryOf,
   runTriage,
+  sessionPorts,
 } from "../triage/index.js";
 import { triageRunHelp } from "./triage-help.js";
 
@@ -28,8 +29,16 @@ async function triageRun(context: CommandContext): Promise<number> {
     deps.stderr(`${sender.error}\n`);
     return FAILED;
   }
+  const github = githubTriagePorts(
+    deps.runner,
+    root,
+    await repositoryOf(deps.runner, root),
+  );
   const results = await runTriage(
-    githubTriagePorts(deps.runner, root, await repositoryOf(deps.runner, root)),
+    {
+      ...github,
+      ...sessionPorts(deps, root, () => github.repositoryLabels()),
+    },
     formatSender(sender),
   );
   if (json) {

@@ -50,16 +50,49 @@ function counted(kind: string, count: number): string[] {
   ];
 }
 
+export type Kind = "shape" | "product";
+
+function labelled(issue: TriageIssue, prefix: string): string[] {
+  return issue.labels.filter((label) => label.startsWith(prefix));
+}
+
+export function missingKinds(
+  issue: TriageIssue,
+  hardLimit: string | undefined,
+  rejected: boolean,
+): Kind[] {
+  const excluded = [...HELD, HUMAN].some((label) =>
+    issue.labels.includes(label),
+  );
+  const shapes =
+    labelled(issue, SHAPE_PREFIX).length ||
+    (shapeFromBody(issue.body) === undefined ? 0 : 1);
+  const products = labelled(issue, PRODUCT_PREFIX).length;
+  if (
+    hardLimit !== undefined ||
+    rejected ||
+    excluded ||
+    shapes > 1 ||
+    products > 1
+  ) {
+    return [];
+  }
+  return [
+    ...(shapes === 0 ? ["shape" as const] : []),
+    ...(products === 0 ? ["product" as const] : []),
+  ];
+}
+
 export function planTriage(
   issue: TriageIssue,
   hardLimit: string | undefined,
   rejected = false,
+  proposed: readonly string[] = [],
 ): TriagePlan {
   const has = (label: string) => issue.labels.includes(label);
-  const shapes = issue.labels.filter((label) => label.startsWith(SHAPE_PREFIX));
-  const products = issue.labels.filter((label) =>
-    label.startsWith(PRODUCT_PREFIX),
-  );
+  const labels = { ...issue, labels: [...issue.labels, ...proposed] };
+  const shapes = labelled(labels, SHAPE_PREFIX);
+  const products = labelled(labels, PRODUCT_PREFIX);
   const fromBody = shapes.length === 0 ? shapeFromBody(issue.body) : undefined;
   const shape = fromBody === undefined ? [] : [fromBody];
 
@@ -97,7 +130,7 @@ export function planTriage(
     };
   }
 
-  const add = [...shape, ...(has(AGENT) ? [] : [AGENT])];
+  const add = [...proposed, ...shape, ...(has(AGENT) ? [] : [AGENT])];
   return {
     outcome: "ready-for-agent",
     add,
