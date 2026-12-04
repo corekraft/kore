@@ -74,7 +74,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   operator alerts from the platform rule files; the owner set the thresholds on
   #1486. #1516 owes the vps live run. Their route is decided (the ADR 0177
   refinement of 2026-12-03, from #3074): they move to Grafana-managed rules.
-  That move is not built yet; #2543 builds it, so until then they reach no
+  That move is not built yet; #3236 builds it, so until then they reach no
   contact point (see Open questions).
 - **Collector health alerts** (capability `collector-health-alerts`). The
   platform rule file holds five rules on the OpenTelemetry Collector's own
@@ -83,7 +83,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   [ADR 0019](../telemetry/decisions/0019-telemetry-pipeline-wiring.md), which put them
   in a plain rule file, by ADR 0114, and by the ADR 0177 refinement of
   2026-12-03 (#3074, option (a)), which moves them to Grafana-managed rules.
-  Like the disk alerts, they reach no contact point until #2543 builds that
+  Like the disk alerts, they reach no contact point until #3236 builds that
   move.
 - **External-dns and certificate alerts** (capabilities
   `external-dns-sync-alert` and `certificate-alerts`). `ExternalDNSSyncErrors`
@@ -266,7 +266,7 @@ from Evidence and activation (#1530), Data protection and recovery (#1665) and
 Names and certificates (#1622, #2067). Capabilities found while drafting this
 charter are filed as requests against this domain:
 
-- #2543: build the move of the platform rule file's five collector rules and two
+- #3236: build the move of the platform rule file's five collector rules and two
   disk rules to Grafana-managed rules. The route is decided (the ADR 0177
   refinement, #3074 option (a)); the move is not built. ADR 0182's live proof is
   still owed.
@@ -278,7 +278,7 @@ charter are filed as requests against this domain:
 None open. The route of Prometheus's alerting rules is decided: the ADR 0177
 refinement of 2026-12-03 (#3074, option (a)) moves the five collector rules and
 the two disk rules to Grafana-managed rules, and Prometheus keeps only recording
-rules. The move is not built; #2543 is that build work. Until it lands, the
+rules. The move is not built; #3236 is that build work. Until it lands, the
 seven rules fire in Prometheus and notify no one, so the disk alerts' "through
 the ADR 0128 path" in #1516 is not met yet.
 

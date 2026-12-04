@@ -80,7 +80,7 @@ above and leaves the rest of this ADR standing.
   replaces "Prometheus keeps the platform rule file only" for the alerts that
   move.
 - **Decided, not built.** This refinement moves no rule and changes no chart.
-  The seven rules stay in Prometheus until the build work under #2543 moves
+  The seven rules stay in Prometheus until the build work under #3236 moves
   them, with a rendered-output test that fails if a rule is dropped. Each flag
   turns on only after a recorded live run.
 - **Why.** Every platform alert then has one owner and one route, Grafana

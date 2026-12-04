@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the route of the five collector and two disk rules is decided and not yet built (#2543), and alerts from events that are not series are #2544's.
+summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the route of the five collector and two disk rules is decided and not yet built (#3236), and alerts from events that are not series are #2544's.
 last-verified: 2026-12-04
 capabilities:
   [
@@ -48,7 +48,7 @@ capabilities:
       flag: none,
       flag-reason: "Older than flags: the platform rule file landed with ADR 0019 (2026-11-08), before ADR 0077 put changes behind flags",
       products: [signals-alerts, telemetry],
-      items: [2543],
+      items: [3236],
       decided-by: [19, 114, 177],
       environments: {},
     },
@@ -154,7 +154,7 @@ free-space series is the source of an activation window's disk floor.
 - **Products:** Signals and alerts itself; Evidence and activation, which reads
   the free-space series; Host and node, whose disk it watches.
 - **Items:** #1516: the vps live run is owed. The route is decided, not built:
-  #2543's build moves the two rules to Grafana-managed rules. Until that move,
+  #3236's build moves the two rules to Grafana-managed rules. Until that move,
   they are Prometheus rules and reach no contact point. The free-space series
   stays a Prometheus recording rule.
 - **Environments:** none activated.
@@ -177,7 +177,7 @@ Prometheus evaluates them today, and they reach no contact point.
   ADR 0077 put changes behind flags.
 - **Products:** Signals and alerts itself; Telemetry, whose collector they
   watch.
-- **Items:** #2543: the build that moves the five rules to Grafana-managed
+- **Items:** #3236: the build that moves the five rules to Grafana-managed
   rules, behind a new flag. The route is decided; the move is not built, so
   they reach no contact point until it lands.
 - **Environments:** none activated; it has no flag.
