@@ -62,7 +62,7 @@ test("a route systemd-resolved refuses names the zone, the address and how to ch
   );
 });
 
-test("the DNS route link name fits the kernel's 15-character interface limit for any environment name", () => {
+test("the nightly DNS route link name fits the kernel's 15-character interface limit", () => {
   const { status, calls } = run(["test:live:a"], [], {
     KORE_NIGHTLY_HOST_OS: "Linux",
   });
