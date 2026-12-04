@@ -1,11 +1,5 @@
-import { isLocalProvider } from "./provider.js";
-import type {
-  Environment,
-  FlagEntry,
-  FlagKind,
-  FlagManifest,
-  Repository,
-} from "./types.js";
+import { committedEnvironment } from "./provider.js";
+import type { FlagEntry, FlagKind, FlagManifest, Repository } from "./types.js";
 
 export const flagManifestPath = "infra/catalog/flags.yaml";
 
@@ -27,12 +21,6 @@ export function requiredFlags(manifest: FlagManifest, name: string): string[] {
 
 export function neverRetires(manifest: FlagManifest, name: string): boolean {
   return flagEntry(manifest, name)?.neverRetire === true;
-}
-
-export function flagEnvironment(
-  environment: Pick<Environment, "name" | "provider">,
-): string {
-  return isLocalProvider(environment) ? "local" : environment.name;
 }
 
 export function appliedFlags(
@@ -210,7 +198,7 @@ function entryErrors(manifest: FlagManifest): string[] {
 function overlayFlagErrors(repository: Repository): string[] {
   const { environment, flags } = repository;
   const env = environment.name;
-  const applied = flagEnvironment(environment);
+  const applied = committedEnvironment(environment);
   return Object.keys(environment.features ?? {}).flatMap((name) => {
     const entry = flagEntry(flags, name);
     if (!entry) {

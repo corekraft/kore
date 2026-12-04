@@ -1,13 +1,13 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment, fakeRepository } from "./config-support.js";
-import { flagEnvironment, flagManifestErrors } from "./flag-manifest.js";
-import { isLocalProvider } from "./provider.js";
+import { flagManifestErrors } from "./flag-manifest.js";
+import { committedEnvironment } from "./provider.js";
 import type { FlagManifest, Repository } from "./types.js";
 
-vi.mock("./provider.js", () => ({ isLocalProvider: vi.fn() }));
+vi.mock("./provider.js", () => ({ committedEnvironment: vi.fn() }));
 
 beforeEach(() => {
-  vi.mocked(isLocalProvider).mockReset().mockReturnValue(true);
+  vi.mocked(committedEnvironment).mockReset().mockReturnValue("local");
 });
 
 const manifest: FlagManifest = {
@@ -42,19 +42,6 @@ function repositoryOf(
   });
 }
 
-test("a k3d overlay reads the flag entries of local whatever its name, asking the provider check of that overlay", () => {
-  const nightly = fakeEnvironment({ name: "nightly" });
-  expect(flagEnvironment(nightly)).toBe("local");
-  expect(vi.mocked(isLocalProvider)).toHaveBeenCalledWith(nightly);
-});
-
-test("an overlay that is not on k3d reads the flag entries of its own name", () => {
-  vi.mocked(isLocalProvider).mockReturnValue(false);
-  expect(
-    flagEnvironment(fakeEnvironment({ name: "vps", provider: "managed" })),
-  ).toBe("vps");
-});
-
 test("the nightly scratch copy of the local overlay validates against the local entries, harness flags included", () => {
   const repository = repositoryOf({
     name: "nightly",
@@ -65,6 +52,9 @@ test("the nightly scratch copy of the local overlay validates against the local 
     },
   });
   expect(flagManifestErrors(repository)).toEqual([]);
+  expect(vi.mocked(committedEnvironment)).toHaveBeenCalledWith(
+    repository.environment,
+  );
 });
 
 test("a k3d overlay under another name is refused a flag local does not apply, naming the overlay and local", () => {

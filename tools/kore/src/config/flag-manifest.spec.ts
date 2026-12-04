@@ -12,12 +12,12 @@ import {
   requiredFlags,
 } from "./flag-manifest.js";
 import type { FlagManifest, Repository } from "./types.js";
-import { isLocalProvider } from "./provider.js";
+import { committedEnvironment } from "./provider.js";
 
-vi.mock("./provider.js", () => ({ isLocalProvider: vi.fn() }));
+vi.mock("./provider.js", () => ({ committedEnvironment: vi.fn() }));
 
 beforeEach(() => {
-  vi.mocked(isLocalProvider).mockReset().mockReturnValue(true);
+  vi.mocked(committedEnvironment).mockReset().mockReturnValue("local");
 });
 
 const manifest: FlagManifest = {
@@ -257,7 +257,7 @@ test("a harness flag is refused in an entry that lists any environment but local
 });
 
 test("a harness flag in the vps overlay is refused, because its entry applies to local only, and the same flag in local is not", () => {
-  vi.mocked(isLocalProvider).mockReturnValue(false);
+  vi.mocked(committedEnvironment).mockReturnValue("vps");
   expect(
     flagManifestErrors(
       repositoryOf({
@@ -269,7 +269,7 @@ test("a harness flag in the vps overlay is refused, because its entry applies to
   ).toEqual([
     "flag tick-self-update is in the vps overlay but its entry applies to local only; add vps to its applies or remove it from the vps overlay (ADR 0148)",
   ]);
-  vi.mocked(isLocalProvider).mockReturnValue(true);
+  vi.mocked(committedEnvironment).mockReturnValue("local");
   expect(
     flagManifestErrors(
       repositoryOf({ name: "local", features: { "tick-self-update": false } }),

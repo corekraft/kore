@@ -4,8 +4,9 @@ import {
   acmeIssuersErrors,
   externalGatewayAcmeIssuersErrors,
 } from "./acme-issuers.js";
-import { appliedFlags, flagEnvironment } from "./flag-manifest.js";
+import { appliedFlags } from "./flag-manifest.js";
 import { featureEnabled } from "./features.js";
+import { committedEnvironment } from "./provider.js";
 import { runTimeDomain } from "./run-time-domain.js";
 import type { Environment, FlagManifest } from "./types.js";
 
@@ -14,10 +15,8 @@ vi.mock("./features.js", () => ({
   acmeIssuersFlag: "acme-issuers",
   externalGatewayFlag: "external-gateway",
 }));
-vi.mock("./flag-manifest.js", () => ({
-  appliedFlags: vi.fn(),
-  flagEnvironment: vi.fn(),
-}));
+vi.mock("./flag-manifest.js", () => ({ appliedFlags: vi.fn() }));
+vi.mock("./provider.js", () => ({ committedEnvironment: vi.fn() }));
 vi.mock("./run-time-domain.js", () => ({
   runTimeDomain: vi.fn(),
   platformDomainVariable: "KORE_PLATFORM_DOMAIN",
@@ -39,7 +38,7 @@ const managed: Environment = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
-  vi.mocked(flagEnvironment).mockImplementation(
+  vi.mocked(committedEnvironment).mockImplementation(
     (environment) => environment.name,
   );
   vi.mocked(runTimeDomain).mockImplementation((environment, env) =>
@@ -99,9 +98,9 @@ test("with external-gateway on where acme-issuers applies and acme-issuers off, 
 test("the check asks the manifest where acme-issuers applies, by the environment the overlay's flags read, rather than a hardcoded environment", () => {
   flagsOn("external-gateway");
   acmeIssuersAppliesOnlyToVps();
-  vi.mocked(flagEnvironment).mockReturnValue("vps");
+  vi.mocked(committedEnvironment).mockReturnValue("vps");
   externalGatewayAcmeIssuersErrors({ ...managed, name: "vps-copy" }, flags);
-  expect(vi.mocked(flagEnvironment)).toHaveBeenCalledWith({
+  expect(vi.mocked(committedEnvironment)).toHaveBeenCalledWith({
     ...managed,
     name: "vps-copy",
   });

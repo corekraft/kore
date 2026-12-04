@@ -15,7 +15,7 @@ export {
   loadServiceRegistrations,
   registeredServiceHelmArgs,
 } from "./service-registrations.js";
-export { isLocalProvider } from "./provider.js";
+export { committedEnvironment, isLocalProvider } from "./provider.js";
 export {
   externalDnsComponent,
   externalDnsSecretVersionArgs,
