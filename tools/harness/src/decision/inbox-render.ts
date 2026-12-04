@@ -38,7 +38,10 @@ export interface InboxInput {
   readonly today: string;
   readonly items: readonly InboxItem[];
   readonly counterOn: boolean;
+  readonly titleCap?: number;
 }
+
+const SHORTER_TITLE_CAPS: readonly number[] = [160, 80, 40];
 
 type OneWay = Extract<InboxItem, { route: "one-way" }>;
 type TwoWay = Extract<InboxItem, { route: "two-way" }>;
@@ -118,18 +121,35 @@ function incompleteLines(
   ];
 }
 
+function shownTitle(item: InboxItem, cap: number | undefined): string {
+  if (cap === undefined || item.title.length <= cap) {
+    return item.title;
+  }
+  return `${item.title.slice(0, cap - 1).trimEnd()}… (full title on #${item.issue})`;
+}
+
+export function shorterInboxOf(input: Omit<InboxInput, "titleCap">): string[] {
+  return SHORTER_TITLE_CAPS.map((titleCap) =>
+    renderInbox({ ...input, titleCap }),
+  );
+}
+
 export function renderInbox(input: InboxInput): string {
   const { today, counterOn } = input;
   if (input.items.length === 0) {
     return EMPTY;
   }
-  const oneWay = input.items
+  const items = input.items.map((item): InboxItem => ({
+    ...item,
+    title: shownTitle(item, input.titleCap),
+  }));
+  const oneWay = items
     .filter((item): item is OneWay => item.route === "one-way")
     .sort((a, b) => b.unblocks - a.unblocks || byOldest(a, b));
-  const twoWay = input.items
+  const twoWay = items
     .filter((item): item is TwoWay => item.route === "two-way")
     .sort((a, b) => byText(a.defaultDate, b.defaultDate) || byOldest(a, b));
-  const incomplete = input.items
+  const incomplete = items
     .filter((item): item is Incomplete => item.route === "incomplete")
     .sort(byOldest);
 
