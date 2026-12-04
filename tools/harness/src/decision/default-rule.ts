@@ -131,7 +131,7 @@ function recheck(
     return { outcome: "default", option, reasons: route.reasons };
   }
   const changed =
-    stale && current.length === 0
+    !input.carried && stale && current.length === 0
       ? ["the brief changed since its verdicts, so they no longer cover it"]
       : [];
   return oneWay([...route.reasons, ...changed]);

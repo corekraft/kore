@@ -75,21 +75,36 @@ export async function latestRound(
     .map(({ brief, session, body }) => ({ brief, session, body }));
 }
 
+function spent(
+  given: readonly Given[],
+  issue: number,
+  digest: string,
+): boolean {
+  const rounds = new Set(given.map((entry) => entry.round));
+  return (
+    rounds.size >= MAX_CHALLENGER_ROUNDS && !rounds.has(`${issue}:${digest}`)
+  );
+}
+
+export async function pastRoundCap(
+  ports: RoundPorts,
+  issue: number,
+  digest: string,
+): Promise<boolean> {
+  return spent(await givenAlong(ports, issue), issue, digest);
+}
+
 export async function refuseThirdRound(
   ports: RoundPorts,
   issue: number,
   digest: string,
 ): Promise<void> {
   const given = await givenAlong(ports, issue);
-  const rounds = new Set(given.map((entry) => entry.round));
   const latest = given.at(-1);
-  if (
-    latest === undefined ||
-    rounds.size < MAX_CHALLENGER_ROUNDS ||
-    rounds.has(`${issue}:${digest}`)
-  ) {
+  if (latest === undefined || !spent(given, issue, digest)) {
     return;
   }
+  const rounds = new Set(given.map((entry) => entry.round));
   const oneWay = given.findLast(
     (entry) =>
       entry.round === latest.round &&
@@ -97,6 +112,6 @@ export async function refuseThirdRound(
   );
   const stands = oneWay ?? latest;
   throw new DecisionError(
-    `Brief #${issue} has had ${rounds.size} challenger rounds, counting the briefs it supersedes, and ${MAX_CHALLENGER_ROUNDS} is the most, so nothing is posted. The latest round said ${oneWay === undefined ? "two-way" : "one-way"}, at ${stands.url}. Do not argue the door type again. This brief text has no verdict of its own, so it routes one-way to the owner; run no further command.`,
+    `Brief #${issue} has had ${rounds.size} challenger rounds, counting the briefs it supersedes, and ${MAX_CHALLENGER_ROUNDS} is the most, so nothing is posted. The latest round said ${oneWay === undefined ? "two-way" : "one-way"}, at ${stands.url}, and that verdict stands: do not argue the door type again. decision inbox, decision default and decision answer route this brief by that round, so run no further command.`,
   );
 }

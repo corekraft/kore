@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { parseWriterMarker } from "./markers.js";
+import { briefDigest, parseWriterMarker } from "./markers.js";
 import { carriedRound, type CarryPorts } from "./verdict-carry.js";
-import { hasOwnVerdict, latestRound } from "./verdict-rounds.js";
+import { hasOwnVerdict, latestRound, pastRoundCap } from "./verdict-rounds.js";
 
-vi.mock("./markers.js", () => ({ parseWriterMarker: vi.fn() }));
+vi.mock("./markers.js", () => ({
+  briefDigest: vi.fn(),
+  parseWriterMarker: vi.fn(),
+}));
 vi.mock("./verdict-rounds.js", () => ({
   hasOwnVerdict: vi.fn(),
   latestRound: vi.fn(),
+  pastRoundCap: vi.fn(),
 }));
 
 function ports(earlier: number[] = [9]): CarryPorts {
@@ -22,6 +26,7 @@ const given = (brief: number, session: string, name: string) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(briefDigest).mockImplementation((body) => `digest of ${body}`);
   vi.mocked(parseWriterMarker).mockImplementation(
     (body) => ({ session: body.split(":")[0] }) as never,
   );
@@ -53,12 +58,26 @@ describe("carriedRound", () => {
     await expect(carriedRound(ports(), 10)).resolves.toBeUndefined();
   });
 
-  it("reads no issue for a brief that supersedes none", async () => {
+  it("carries nothing for a brief under the cap that supersedes none", async () => {
+    await expect(carriedRound(ports([]), 10)).resolves.toBeUndefined();
+    expect(latestRound).not.toHaveBeenCalled();
+  });
+
+  it("carries the latest round over an edited brief's own verdicts once its rounds are spent", async () => {
+    vi.mocked(hasOwnVerdict).mockResolvedValue(true);
+    vi.mocked(pastRoundCap).mockResolvedValue(true);
+    vi.mocked(latestRound).mockResolvedValue([given(10, "in", "last")]);
     const reads = ports([]);
 
-    await expect(carriedRound(reads, 10)).resolves.toBeUndefined();
-    expect(latestRound).not.toHaveBeenCalled();
-    expect(reads.body).not.toHaveBeenCalled();
+    await expect(carriedRound(reads, 10)).resolves.toEqual({
+      from: 10,
+      verdicts: ["last"],
+    });
+    expect(pastRoundCap).toHaveBeenCalledWith(
+      reads,
+      10,
+      "digest of author-of-10:x",
+    );
   });
 
   it("drops a verdict given by the author of the brief it was given on", async () => {

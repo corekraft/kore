@@ -4,6 +4,7 @@ import { parseVerdict } from "./markers.js";
 import {
   hasOwnVerdict,
   latestRound,
+  pastRoundCap,
   refuseThirdRound,
   type RoundPorts,
 } from "./verdict-rounds.js";
@@ -70,18 +71,16 @@ describe("refuseThirdRound", () => {
     );
   });
 
-  it("says the refused text routes one-way to the owner with no further command, never that a verdict stands for it", async () => {
-    const ports = portsFor({ 10: ["10:a:one-way", "10:b:two-way"] });
+  it.each(["two-way", "one-way"])(
+    "says the latest %s verdict stands and routes the brief, with no further command",
+    async (door) => {
+      const ports = portsFor({ 10: ["10:a:one-way:x", `10:b:${door}`] });
 
-    const error = await refuseThirdRound(ports, 10, "c").catch(
-      (thrown: unknown) => thrown,
-    );
-
-    expect((error as Error).message).toContain(
-      "This brief text has no verdict of its own, so it routes one-way to the owner; run no further command",
-    );
-    expect((error as Error).message).not.toContain("stands");
-  });
+      await expect(refuseThirdRound(ports, 10, "c")).rejects.toThrow(
+        `The latest round said ${door}, at ${url(`10:b:${door}`)}, and that verdict stands: do not argue the door type again. decision inbox, decision default and decision answer route this brief by that round, so run no further command.`,
+      );
+    },
+  );
 
   it("counts rounds across the briefs this one supersedes", async () => {
     const ports = portsFor(
@@ -111,6 +110,17 @@ describe("refuseThirdRound", () => {
 
     await expect(refuseThirdRound(ports, 10, "c")).resolves.toBeUndefined();
     expect(ports.comments).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("pastRoundCap", () => {
+  it("is true only for a text with no verdict once two rounds are spent", async () => {
+    const spent = portsFor({ 10: ["10:a:one-way", "10:b:two-way"] });
+    const open = portsFor({ 10: ["10:a:one-way"] });
+
+    await expect(pastRoundCap(spent, 10, "c")).resolves.toBe(true);
+    await expect(pastRoundCap(spent, 10, "b")).resolves.toBe(false);
+    await expect(pastRoundCap(open, 10, "c")).resolves.toBe(false);
   });
 });
 

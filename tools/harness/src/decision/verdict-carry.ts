@@ -1,7 +1,8 @@
-import { parseWriterMarker } from "./markers.js";
+import { briefDigest, parseWriterMarker } from "./markers.js";
 import {
   hasOwnVerdict,
   latestRound,
+  pastRoundCap,
   type RoundPorts,
 } from "./verdict-rounds.js";
 
@@ -22,9 +23,11 @@ export async function carriedRound(
   ports: CarryPorts,
   issue: number,
 ): Promise<Carried | undefined> {
+  const digest = briefDigest(await ports.body(issue));
   if (
-    (await ports.supersededBy(issue)).length === 0 ||
-    (await hasOwnVerdict(ports, issue))
+    !(await pastRoundCap(ports, issue, digest)) &&
+    ((await ports.supersededBy(issue)).length === 0 ||
+      (await hasOwnVerdict(ports, issue)))
   ) {
     return undefined;
   }
