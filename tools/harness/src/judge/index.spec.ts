@@ -19,6 +19,8 @@ import * as reviewRun from "./review-run.js";
 import * as reviewRules from "./review-rules.js";
 import * as reviewVerdict from "./review-verdict.js";
 import * as reviewers from "./reviewers.js";
+import * as selfChange from "./self-change.js";
+import * as selfChangeFlag from "./self-change-flag.js";
 import * as sendBack from "./send-back.js";
 
 vi.mock("./author-check.js");
@@ -38,21 +40,26 @@ vi.mock("./review-post.js");
 vi.mock("./review-run.js");
 vi.mock("./review-verdict.js");
 vi.mock("./reviewers.js");
+vi.mock("./self-change.js");
+vi.mock("./self-change-flag.js");
 vi.mock("./send-back.js");
 
 it("the judge barrel exposes exactly the names its callers import", () => {
   expect(Object.keys(judge).sort()).toEqual([
     "BranchReview",
+    "CHALLENGE_VERDICTS",
     "FULL_JOB",
     "FULL_WORKFLOW",
     "JudgeError",
     "KORE_CLI",
+    "LOOP_SELF_CHANGE_FLAG",
     "MAX_REVIEW_RUNS",
     "PATTERNS",
     "ReviewRun",
     "applyChecklist",
     "auditDeclaration",
     "authorCheck",
+    "challengeMarker",
     "cliBuilt",
     "diffStat",
     "findingsFrom",
@@ -60,6 +67,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "harnessFreshness",
     "hasSentBack",
     "hostnameClaims",
+    "loopSelfChangeOn",
     "modesFrom",
     "parseDeclaration",
     "postReview",
@@ -73,6 +81,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "reviewersFor",
     "ruleLabels",
     "selectDiff",
+    "selfChangeCheck",
     "sendBackBody",
     "summary",
   ]);
@@ -107,4 +116,11 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.diffStat).toBe(diffSelect.diffStat);
   expect(judge.cliBuilt).toBe(hostnameValidate.cliBuilt);
   expect(judge.KORE_CLI).toBe(hostnameValidate.KORE_CLI);
+  expect(judge.CHALLENGE_VERDICTS).toBe(selfChange.CHALLENGE_VERDICTS);
+  expect(judge.challengeMarker).toBe(selfChange.challengeMarker);
+  expect(judge.selfChangeCheck).toBe(selfChange.selfChangeCheck);
+  expect(judge.loopSelfChangeOn).toBe(selfChangeFlag.loopSelfChangeOn);
+  expect(judge.LOOP_SELF_CHANGE_FLAG).toBe(
+    selfChangeFlag.LOOP_SELF_CHANGE_FLAG,
+  );
 });

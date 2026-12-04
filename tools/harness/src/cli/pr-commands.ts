@@ -1,9 +1,9 @@
 import { JudgeError, renderPrBody } from "../judge/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
-import { signedBody } from "../sender/index.js";
 import { failed, repoOf } from "./judge-shared.js";
 import { prCheckCommand } from "./pr-check-command.js";
 import { prChecksRun } from "./pr-checks-command.js";
+import { openedBody } from "./pr-author-marker.js";
 import { readPrBody } from "./pr-open-body.js";
 import { reportOpened } from "./pr-open-report.js";
 
@@ -46,14 +46,6 @@ function number(context: CommandContext, name: string): number | undefined {
   return Number(value);
 }
 
-function signedPrBody(context: CommandContext, body: string): string {
-  const signed = signedBody(context.deps.env, "pr open", body);
-  if ("error" in signed) {
-    throw new JudgeError(signed.error);
-  }
-  return signed.body;
-}
-
 export async function prOpenRun(context: CommandContext): Promise<number> {
   const { deps } = context;
   try {
@@ -73,7 +65,11 @@ export async function prOpenRun(context: CommandContext): Promise<number> {
       ...(expandStep === undefined ? {} : { expandStep }),
       ...(context.options["closes"] === true ? { closes: true } : {}),
     });
-    const body = signedPrBody(context, rendered.body);
+    const body = await openedBody(
+      context,
+      rendered.body,
+      idea === NONE ? undefined : idea,
+    );
     for (const warning of rendered.warnings) {
       deps.stderr(`warning: ${warning}\n`);
     }

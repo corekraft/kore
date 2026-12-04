@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { IdeaError, IdeaRepository } from "../idea/index.js";
+import {
+  loopSelfChangeOn,
+  readPr,
+  selfChangeCheck,
+  type Report,
+} from "../judge/index.js";
+import { bundleMainRoot } from "../runtime/index.js";
+import { contextWith } from "./command-support.js";
+import { guardSelfChange } from "./judge-self-change.js";
+
+vi.mock("../idea/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../idea/index.js")>()),
+  IdeaRepository: vi.fn(),
+}));
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../judge/index.js")>()),
+  loopSelfChangeOn: vi.fn(),
+  readPr: vi.fn(),
+  selfChangeCheck: vi.fn(),
+}));
+vi.mock("../runtime/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../runtime/index.js")>()),
+  bundleMainRoot: vi.fn(),
+}));
+
+const HEAD = "a".repeat(40);
+const TARGET = { root: "/wt", repo: "o/r", reviewers: ["owner"] };
+
+const report = (more: Partial<Report> = {}): Report => ({
+  pr: 7,
+  ok: true,
+  head: HEAD,
+  reviewers: ["owner"],
+  pattern: "feature-flagged",
+  idea: "123",
+  declaration: { ok: true },
+  checks: {} as NonNullable<Report["checks"]>,
+  checklist: [],
+  ...more,
+});
+
+const context = contextWith({ fs: {}, clock: {} }, {}, false);
+const get = vi.fn();
+
+const guard = (given: Report) => guardSelfChange(context, TARGET, given);
+
+beforeEach(() => {
+  vi.mocked(bundleMainRoot).mockResolvedValue("/main");
+  vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
+  vi.mocked(IdeaRepository).mockImplementation(function () {
+    return { get } as unknown as IdeaRepository;
+  });
+  get.mockResolvedValue({ harness: { metric: "m" } });
+  vi.mocked(readPr).mockResolvedValue({ headSha: HEAD } as never);
+  vi.mocked(selfChangeCheck).mockReturnValue({ result: "pass" });
+});
+
+describe("the precheck's self-change gate", () => {
+  it("leaves the report as it is while the flag is off", async () => {
+    vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+    const given = report();
+    expect(await guard(given)).toBe(given);
+    expect(readPr).not.toHaveBeenCalled();
+  });
+
+  it("leaves a PR that names no idea as it is", async () => {
+    const { idea: _idea, ...rest } = report();
+    const given = rest as Report;
+    expect(await guard(given)).toBe(given);
+  });
+
+  it("leaves a PR whose idea is not a harness idea as it is", async () => {
+    get.mockResolvedValue({});
+    const given = report();
+    expect(await guard(given)).toBe(given);
+  });
+
+  it("adds a passing item for a self-change with its verdict", async () => {
+    const done = await guard(report());
+    expect(done.ok).toBe(true);
+    expect(done.checklist).toEqual([
+      {
+        item: "loop-challenge",
+        rule: "judge-loop-challenge",
+        mode: "enforce",
+        result: "pass",
+      },
+    ]);
+  });
+
+  it.each(["missing", "fail"] as const)(
+    "makes the report not ready when the verdict is %s",
+    async (result) => {
+      vi.mocked(selfChangeCheck).mockReturnValue({ result, detail: "why" });
+      const done = await guard(report());
+      expect(done.ok).toBe(false);
+      expect(done.checks).toMatchObject({
+        loopChallenge: { result, detail: "why" },
+      });
+    },
+  );
+
+  it("never makes a report that was not ready ready", async () => {
+    expect((await guard(report({ ok: false }))).ok).toBe(false);
+  });
+
+  it("refuses an idea the main checkout does not hold", async () => {
+    get.mockRejectedValue(new IdeaError('No idea matches "123".'));
+    const done = await guard(report());
+    expect(done.ok).toBe(false);
+    expect(done.checklist?.[0]?.detail).toContain("123");
+  });
+
+  it("refuses to judge a head that moved", async () => {
+    vi.mocked(readPr).mockResolvedValue({ headSha: "b".repeat(40) } as never);
+    await expect(guard(report())).rejects.toThrow("moved");
+  });
+});

@@ -7,6 +7,7 @@ export {
   FULL_WORKFLOW,
   gatherChecks,
   reviewCheck,
+  type Check,
   type PrComment,
   type PrView,
 } from "./checks.js";
@@ -50,3 +51,10 @@ export {
   type PrDiff,
   type PrDiffInput,
 } from "./pr-diff.js";
+export {
+  CHALLENGE_VERDICTS,
+  challengeMarker,
+  selfChangeCheck,
+  type ChallengeVerdict,
+} from "./self-change.js";
+export { LOOP_SELF_CHANGE_FLAG, loopSelfChangeOn } from "./self-change-flag.js";
