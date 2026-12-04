@@ -9,8 +9,9 @@ import type { CommandContext } from "../runtime/index.js";
 import { roundPorts } from "./decision-post-dedupe.js";
 
 type Obj = Record<string, unknown>;
-const obj = (value: unknown): Obj =>
-  typeof value === "object" && value !== null ? (value as Obj) : {};
+const isObj = (value: unknown): value is Obj =>
+  typeof value === "object" && value !== null;
+const obj = (value: unknown): Obj => (isObj(value) ? value : {});
 const text = (value: unknown): string =>
   typeof value === "string" ? value : "";
 
