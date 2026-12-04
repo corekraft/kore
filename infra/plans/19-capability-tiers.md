@@ -1172,7 +1172,7 @@ Each follow-up changes a file or a tool outside this plan.
 
 ## Steps
 
-Next: Tier 1 holds only #2544, and its PR #3241 is already open, so check that PR first with node skills/bin/harness.mjs pr check 3241. No writer starts for the next item until the decider names it.
+Next: #2544, in flight as PR #3241. Land #3241 with harness queue merge. Then run node skills/bin/harness.mjs plan next and take the first free item it names, in strict tier order.
 
 ### Fresh start
 
