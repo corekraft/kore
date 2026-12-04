@@ -5,13 +5,22 @@ export const TICKET_QUEUE_FLAG = "tick-ticket-queue";
 
 const ENVIRONMENT = "local";
 
-export async function ticketQueueOn(
+export const FACTORY_BUDGET_FLAG = "lane-factory-budget";
+
+export const ticketQueueOn = (fs: FileSystem, root: string) =>
+  localFlagOn(fs, root, TICKET_QUEUE_FLAG);
+
+export const factoryBudgetOn = (fs: FileSystem, root: string) =>
+  localFlagOn(fs, root, FACTORY_BUDGET_FLAG);
+
+async function localFlagOn(
   fs: FileSystem,
   root: string,
+  flag: string,
 ): Promise<boolean> {
   if (!(await environments(fs, root)).includes(ENVIRONMENT)) {
     return false;
   }
   const overlay = await readOverlay(fs, root, ENVIRONMENT);
-  return overlay.features[TICKET_QUEUE_FLAG] === true;
+  return overlay.features[flag] === true;
 }

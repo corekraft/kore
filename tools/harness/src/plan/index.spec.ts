@@ -33,6 +33,7 @@ const PUBLIC_NAMES = [
   "RankingError",
   "RankingRecordError",
   "ResumeError",
+  "SHAPES",
   "activePlans",
   "applyReply",
   "askRanking",

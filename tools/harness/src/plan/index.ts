@@ -1,3 +1,4 @@
+export { SHAPES } from "./graph.js";
 export { planActive, readActivePlans, type ActivePlan } from "./active.js";
 export {
   GraphBuildError,

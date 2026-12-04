@@ -110,9 +110,7 @@ describe("the precheck's self-change gate", () => {
       vi.mocked(selfChangeCheck).mockReturnValue({ result, detail: "why" });
       const done = await guard(report());
       expect(done.ok).toBe(false);
-      expect(done.checks).toMatchObject({
-        loopChallenge: { result, detail: "why" },
-      });
+      expect(done.checks?.loopChallenge).toEqual({ result, detail: "why" });
     },
   );
 

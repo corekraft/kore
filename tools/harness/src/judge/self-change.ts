@@ -97,6 +97,6 @@ export function selfChangeCheck(
     ? { result: "pass" }
     : {
         result: "fail",
-        detail: `the challenger ${writer.session} disagrees with head ${head}`,
+        detail: `the challenger ${writer.session} disagrees with head ${head}; read its reason on the PR, push a new head that answers it, then have a challenger run \`harness judge challenge <pr>\` again`,
       };
 }

@@ -92,6 +92,12 @@ describe("a self-change needs a challenger verdict from another model", () => {
     expect(check(comments).result).toBe("fail");
   });
 
+  it("says how to answer a disagreement", () => {
+    expect(check([comment(OTHER, "disagree")]).detail).toContain(
+      "read its reason on the PR, push a new head that answers it, then have a challenger run `harness judge challenge <pr>` again",
+    );
+  });
+
   it("refuses a PR whose body names no author model", () => {
     expect(check([comment(OTHER, "agree")], "unmarked")).toMatchObject({
       result: "fail",
