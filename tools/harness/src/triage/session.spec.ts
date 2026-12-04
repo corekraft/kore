@@ -95,7 +95,7 @@ describe("the first run that asks about an issue", () => {
     run.mockResolvedValue({ code: 1, stdout: "", stderr: "no parent\n" });
 
     await expect(ask()).rejects.toThrow(TriageError);
-    await expect(ask()).rejects.toThrow("no parent");
+    await expect(ask()).rejects.toThrow(/no parent.*rerun triage run/);
   });
 });
 
@@ -178,6 +178,6 @@ describe("a session that cannot give a proposal", () => {
   it("rethrows an error it does not expect", async () => {
     vi.mocked(openSessionTarget).mockRejectedValue(new Error("bug"));
 
-    await expect(ask()).rejects.not.toThrow(TriageError);
+    await expect(ask()).rejects.toThrow("bug");
   });
 });

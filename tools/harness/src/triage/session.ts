@@ -58,7 +58,7 @@ async function start(
   );
   if (done.code !== 0) {
     throw new TriageError(
-      `session spawn failed for ${name}: ${done.stderr.trim() || "no output"}`,
+      `session spawn failed for ${name}: ${done.stderr.trim() || "no output"}. Fix the cause (see harness session spawn --help), then rerun triage run.`,
     );
   }
 }
