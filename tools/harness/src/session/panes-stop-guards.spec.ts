@@ -1,11 +1,28 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { stopPanes } from "./panes-core.js";
+import { causeOf, labelsOf, launchOf } from "./panes-launch.js";
 import {
+  SESSION_ARGV,
   agentPane,
   clock,
   fakeTerminals,
   memoryStore,
 } from "./panes-support.js";
+
+vi.mock("./panes-launch.js", () => ({
+  launchOf: vi.fn(),
+  labelsOf: vi.fn(),
+  causeOf: vi.fn(),
+}));
+
+beforeEach(() => {
+  vi.mocked(launchOf).mockReset();
+  vi.mocked(launchOf).mockReturnValue({ argv: SESSION_ARGV });
+  vi.mocked(labelsOf).mockReset();
+  vi.mocked(labelsOf).mockImplementation((labels) => labels);
+  vi.mocked(causeOf).mockReset();
+  vi.mocked(causeOf).mockImplementation((error) => error.error.message);
+});
 
 describe("stopPanes never kills the terminal it is run from", () => {
   it("keeps the pane this command runs from, names it, and kills the others", async () => {

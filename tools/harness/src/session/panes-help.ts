@@ -16,7 +16,7 @@ export const stopHelp: CommandHelp = {
         "each live agent pane named as stopped and its terminal removed, each pane that has no relaunchable launch named with its reason and manual step, and the stop record written; exit 0. With no live agent pane it prints that none were stopped and writes no record.",
     },
     {
-      command: "harness panes stop --json",
+      command: "harness panes stop --yes --json",
       shows:
         "one object with the stopped panes, each with its terminal and name, the notRelaunchable panes with their cause, and a failed entry when a pane could not be stopped; exit 0 when every pane stopped, 1 otherwise",
     },
