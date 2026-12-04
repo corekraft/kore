@@ -7,7 +7,6 @@ import {
   OWNER,
   printed,
   REPO,
-  ROOT,
 } from "./decision-default-support.js";
 import { readDueDecisions, readOwnerStop } from "./decision-default-reads.js";
 
@@ -58,7 +57,7 @@ describe("decision default under the owner's stop", () => {
 
       expect(await command()?.run(ctx)).toBe(0);
 
-      expect(readOwnerStop).toHaveBeenCalledWith(ctx, ROOT, REPO, OWNER);
+      expect(readOwnerStop).toHaveBeenCalledWith(ctx, REPO, OWNER);
       expect(readDueDecisions).not.toHaveBeenCalled();
       expect(defaultDecisions).not.toHaveBeenCalled();
       expect(printed(deps)).toBe(

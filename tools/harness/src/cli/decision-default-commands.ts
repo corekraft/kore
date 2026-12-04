@@ -131,9 +131,9 @@ function printHeld(
 async function stoppedExit(
   context: CommandContext,
   dryRun: boolean,
-  { root, repo, owner }: { root: string; repo: string; owner: string },
+  { repo, owner }: { repo: string; owner: string },
 ): Promise<number | undefined> {
-  const stop = await readOwnerStop(context, root, repo, owner);
+  const stop = await readOwnerStop(context, repo, owner);
   if ("error" in stop) {
     return fail(context, stop.error, FAILED);
   }
@@ -178,7 +178,6 @@ const decisionDefault: Command = {
       return fail(context, flags.error, FAILED);
     }
     const stopped = await stoppedExit(context, dryRun, {
-      root,
       repo,
       owner,
     });

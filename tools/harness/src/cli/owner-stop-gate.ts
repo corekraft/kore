@@ -1,7 +1,8 @@
 import { loopOwnerStopOn, standingHoldOf } from "../decision/index.js";
 import type { StopComment } from "../decision/index.js";
+import { FlagError } from "../flag/index.js";
 import { ghJson, OWNER_ITEMS_ISSUE } from "../ledger/index.js";
-import type { CommandContext } from "../runtime/index.js";
+import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 
 export type OwnerStop =
   | { readonly stopped: false }
@@ -28,16 +29,25 @@ function commentOf(value: unknown): StopComment {
   };
 }
 
+export async function stopFlagOn({ deps }: CommandContext): Promise<boolean> {
+  const main = await bundleMainRoot(deps);
+  if (main === undefined) {
+    throw new FlagError(
+      "Cannot find the main checkout from the harness bundle's location, so the loop-owner-stop flag cannot be read and nothing changed. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.",
+    );
+  }
+  return await loopOwnerStopOn(deps.fs, main);
+}
+
 export async function ownerStopOf(
-  { deps }: CommandContext,
-  root: string,
+  context: CommandContext,
   repo: string,
   owner: string,
 ): Promise<OwnerStop> {
-  if (!(await loopOwnerStopOn(deps.fs, root))) {
+  if (!(await stopFlagOn(context))) {
     return { stopped: false };
   }
-  const view = await ghJson(deps.runner, "issue view", [
+  const view = await ghJson(context.deps.runner, "issue view", [
     "issue",
     "view",
     String(OWNER_ITEMS_ISSUE),
