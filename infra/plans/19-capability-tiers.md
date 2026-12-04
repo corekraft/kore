@@ -609,7 +609,7 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
   - #1557 (blocked by #1554)
   - #1562 (blocked by #1571, #3167)
   - #1568 (blocked by #1565, #3237)
-  - #1571 (blocked by #2495)
+  - #1571 (blocked by #2495, #3183)
   - #1572 (blocked by #1571)
   - #1573 (blocked by #1572)
   - #1575 (blocked by #1568)
