@@ -87,6 +87,7 @@ describe("the committed inventory", () => {
       "bare-agent-start-hc",
       "bare-glob",
       "evidence-status",
+      "factory-budget",
       "flag-activation",
       "flow-limits",
       "graph-check-whole",

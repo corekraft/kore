@@ -1388,8 +1388,10 @@ With the `lane-factory-budget` flag on in the local overlay (off by default),
 `node skills/bin/harness.mjs queue lanes-ready <lane>` holds the factory share of work
 in flight at the limit the flow scorecard reports (ADR 0215). Work in flight is the
 open issues an open pull request names. While the share is at or over the limit, the
-command drops each `product-factory` ticket from the list, except a `bug` labelled
-`tier:0`, and prints the share, the limit and the refused tickets.
+command refuses each `product-factory` ticket, except a `bug` labelled `tier:0`, and
+prints the share, the limit and the refused tickets. The refusal is in audit (the
+guardrail `factory-budget`): the command names the tickets it would refuse and still
+lists them. Only enforce drops them from the list.
 
 ## Flow ladder
 

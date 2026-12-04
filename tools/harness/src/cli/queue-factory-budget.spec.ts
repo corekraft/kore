@@ -5,6 +5,7 @@ import { factoryBudgetOn, type ReadyItem } from "../queue/index.js";
 import { contextWith } from "./command-support.js";
 import { applyFactoryBudget } from "./queue-factory-apply.js";
 import { factoryBudgetFor, factoryBudgetLine } from "./queue-factory-budget.js";
+import { guardrailModeOf } from "./queue-flow-limits.js";
 import { listRows, repoName } from "./queue-gh.js";
 
 vi.mock("../queue/index.js", async (importOriginal) => ({
@@ -15,6 +16,7 @@ vi.mock("../goal/index.js", () => ({ factoryShare: vi.fn() }));
 vi.mock("../products/index.js", () => ({ linkedIssuesOf: vi.fn() }));
 vi.mock("./queue-factory-apply.js", () => ({ applyFactoryBudget: vi.fn() }));
 vi.mock("./queue-gh.js", () => ({ listRows: vi.fn(), repoName: vi.fn() }));
+vi.mock("./queue-flow-limits.js", () => ({ guardrailModeOf: vi.fn() }));
 
 const issue = (number: number, labels: string[]) => ({
   number,
@@ -49,15 +51,17 @@ const budget = () =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(factoryBudgetOn).mockResolvedValue(true);
+  vi.mocked(guardrailModeOf).mockResolvedValue("enforce");
 });
 
 describe("factoryBudgetFor", () => {
-  it("is nothing with the flag off, and reads no pull request", async () => {
+  it("is nothing with the flag off, and reads no pull request or guardrail", async () => {
     vi.mocked(factoryBudgetOn).mockResolvedValue(false);
 
     expect(await budget()).toBeUndefined();
     expect(listRows).not.toHaveBeenCalled();
     expect(repoName).not.toHaveBeenCalled();
+    expect(guardrailModeOf).not.toHaveBeenCalled();
   });
 
   it("shares out the open issues an open pull request names, then applies the budget to the ready tickets", async () => {
@@ -73,7 +77,7 @@ describe("factoryBudgetFor", () => {
     vi.mocked(factoryShare).mockReturnValue(share);
     vi.mocked(applyFactoryBudget).mockReturnValue(applied);
 
-    expect(await budget()).toEqual({ ...share, ...applied });
+    expect(await budget()).toEqual({ mode: "enforce", ...share, ...applied });
     expect(factoryShare).toHaveBeenCalledWith([ISSUES[1], ISSUES[2]]);
     expect(applyFactoryBudget).toHaveBeenCalledWith(
       [item(1), item(3)],
@@ -81,6 +85,31 @@ describe("factoryBudgetFor", () => {
       share,
     );
   });
+
+  it.each(["audit", "enforce"] as const)(
+    "keeps every ready ticket in audit and drops the refused ones only in enforce (%s)",
+    async (mode) => {
+      vi.mocked(guardrailModeOf).mockResolvedValue(mode);
+      vi.mocked(listRows).mockResolvedValue([]);
+      vi.mocked(factoryShare).mockReturnValue({
+        inFlight: 2,
+        factory: 1,
+        share: 0.5,
+        limit: 0.3,
+      });
+      vi.mocked(applyFactoryBudget).mockReturnValue({
+        kept: [item(3)],
+        refused: [1],
+      });
+
+      expect(await budget()).toMatchObject({
+        mode,
+        kept: mode === "audit" ? [item(1), item(3)] : [item(3)],
+        refused: [1],
+      });
+      expect(guardrailModeOf).toHaveBeenCalledWith(context, "factory-budget");
+    },
+  );
 
   it("refuses when the open pull request read is full, so the share could be wrong", async () => {
     vi.mocked(listRows).mockResolvedValue(
@@ -97,14 +126,23 @@ describe("factoryBudgetFor", () => {
 describe("factoryBudgetLine", () => {
   const share = { inFlight: 5, factory: 2, share: 0.4, limit: 0.3 };
 
-  it("names the share, the limit and each refused ticket", () => {
-    expect(factoryBudgetLine({ ...share, kept: [], refused: [4, 7] })).toBe(
+  const line = (mode: "audit" | "enforce", refused: number[]) =>
+    factoryBudgetLine({ ...share, mode, kept: [], refused });
+
+  it("names the share, the limit and each refused ticket in enforce", () => {
+    expect(line("enforce", [4, 7])).toBe(
       "Factory budget: factory share 40% (2 of 5 in flight), limit 30%. Refused as factory tickets at the limit: #4, #7.",
     );
   });
 
+  it("names what it would refuse in audit, and says they are still listed", () => {
+    expect(line("audit", [4, 7])).toBe(
+      "Factory budget: factory share 40% (2 of 5 in flight), limit 30%. Would refuse as factory tickets at the limit (audit, still listed): #4, #7.",
+    );
+  });
+
   it("names the share and the limit when nothing is refused", () => {
-    expect(factoryBudgetLine({ ...share, kept: [], refused: [] })).toBe(
+    expect(line("enforce", [])).toBe(
       "Factory budget: factory share 40% (2 of 5 in flight), limit 30%. Refused: none.",
     );
   });
@@ -112,6 +150,7 @@ describe("factoryBudgetLine", () => {
   it("says there is no work in flight when there is none", () => {
     expect(
       factoryBudgetLine({
+        mode: "enforce",
         inFlight: 0,
         factory: 0,
         share: null,

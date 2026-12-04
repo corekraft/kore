@@ -1,18 +1,23 @@
 import { factoryShare, type FactoryShare } from "../goal/index.js";
-import type { IssueInput } from "../plan/index.js";
 import { linkedIssuesOf } from "../products/index.js";
 import { factoryBudgetOn, type ReadyItem } from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { applyFactoryBudget, type Budgeted } from "./queue-factory-apply.js";
 import { QueueError } from "./queue-error.js";
+import {
+  guardrailModeOf,
+  type FlowLimitsOutcome,
+} from "./queue-flow-limits.js";
 import { listRows, repoName } from "./queue-gh.js";
 
 const READ_CAP = 200;
+const FACTORY_BUDGET_RULE = "factory-budget";
 
-export type FactoryBudget = FactoryShare & Budgeted<ReadyItem>;
+export type FactoryBudget = FactoryShare &
+  Budgeted<ReadyItem> & { readonly mode: FlowLimitsOutcome["mode"] };
 
 interface BudgetInput {
-  readonly issues: readonly IssueInput[];
+  readonly issues: Parameters<typeof factoryShare>[0];
   readonly ready: readonly ReadyItem[];
 }
 
@@ -24,6 +29,7 @@ export async function factoryBudgetFor(
   if (!(await factoryBudgetOn(context.deps.fs, root))) {
     return undefined;
   }
+  const mode = await guardrailModeOf(context, FACTORY_BUDGET_RULE);
   const pulls = await listRows(
     context,
     await repoName(context, root),
@@ -43,17 +49,25 @@ export async function factoryBudgetFor(
   );
   const share = factoryShare(issues.filter(({ number }) => linked.has(number)));
   const labels = new Map(issues.map((issue) => [issue.number, issue.labels]));
-  return { ...share, ...applyFactoryBudget(ready, labels, share) };
+  const { kept, refused } = applyFactoryBudget(ready, labels, share);
+  return {
+    mode,
+    ...share,
+    kept: mode === "enforce" ? kept : [...ready],
+    refused,
+  };
 }
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
 export function factoryBudgetLine(budget: FactoryBudget): string {
-  const { share, factory, inFlight, limit, refused } = budget;
+  const { mode, share, factory, inFlight, limit, refused } = budget;
   const listed = refused.map((number) => `#${number}`).join(", ");
+  const verb =
+    mode === "enforce"
+      ? "Refused as factory tickets at the limit"
+      : "Would refuse as factory tickets at the limit (audit, still listed)";
   const outcome =
-    refused.length === 0
-      ? "Refused: none."
-      : `Refused as factory tickets at the limit: ${listed}.`;
+    refused.length === 0 ? "Refused: none." : `${verb}: ${listed}.`;
   return `Factory budget: factory share ${share === null ? "none" : percent(share)} (${factory} of ${inFlight} in flight), limit ${percent(limit)}. ${outcome}`;
 }

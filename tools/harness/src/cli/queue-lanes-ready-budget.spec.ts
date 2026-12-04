@@ -86,6 +86,7 @@ beforeEach(() => {
 
 describe("queue lanes-ready: the factory budget", () => {
   const budget: FactoryBudget = {
+    mode: "enforce",
     inFlight: 2,
     factory: 1,
     share: 0.5,
@@ -112,6 +113,20 @@ describe("queue lanes-ready: the factory budget", () => {
     );
   });
 
+  it("still lists a ticket it would refuse in audit, beside the budget line", async () => {
+    vi.mocked(factoryBudgetFor).mockResolvedValue({
+      ...budget,
+      mode: "audit",
+      kept: READY,
+    });
+    const session = run({ operand: "plan18-graph" });
+
+    expect(await session.exit()).toBe(0);
+    expect(session.out()).toBe(
+      "#4 priority 0 unblocks 2 since unknown\nBUDGET LINE\nLIMIT LINE\n",
+    );
+  });
+
   it("carries the share, the limit and the refused tickets under --json", async () => {
     const session = run({ operand: "plan18-graph", json: true });
     await session.exit();
@@ -119,6 +134,7 @@ describe("queue lanes-ready: the factory budget", () => {
     expect(JSON.parse(session.out())).toMatchObject({
       ready: [],
       factoryBudget: {
+        mode: "enforce",
         inFlight: 2,
         factory: 1,
         share: 0.5,
