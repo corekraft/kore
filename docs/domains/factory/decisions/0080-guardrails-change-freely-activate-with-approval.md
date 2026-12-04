@@ -2,7 +2,7 @@
 status: accepted
 summary: Harness ideas, guardrail changes included, are approved automatically when reversible and measurable, but a changed guardrail lands in audit mode and enforcing it needs a person's approval.
 date: 2026-11-11
-last-verified: 2026-12-03
+last-verified: 2026-12-04
 ---
 
 # ADR 0080: Guardrails change automatically and activate with approval
@@ -36,3 +36,11 @@ The loop can make itself cheaper and faster without waiting on a person, and
 it can propose stricter or looser guardrails with evidence. No guardrail
 changes what it blocks until a person agrees. Guard code needs an audit mode
 for each rule it enforces.
+
+## Refinement, 2026-12-04
+
+[ADR 0215](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)
+replaces one sentence of this Decision: "Turning it to enforce needs a
+person's approval." The loop may now move a guardrail from audit to enforce
+when its audit window shows no false positive. Only the owner moves a
+guardrail from enforce to audit, or removes it.
