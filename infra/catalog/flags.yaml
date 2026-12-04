@@ -462,6 +462,7 @@
         "applies": ["local"]
       },
       { "name": "loop-scorecard", "kind": "harness", "applies": ["local"] },
+      { "name": "loop-owner-stop", "kind": "harness", "applies": ["local"] },
       { "name": "lane-factory-budget", "kind": "harness", "applies": ["local"] }
     ]
 }
