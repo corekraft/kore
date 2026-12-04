@@ -9,6 +9,7 @@ import {
 } from "./decision-default-support.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionBriefDedupeOn: vi.fn(),
   decisionDefaultOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
   defaultDecisions: vi.fn(),

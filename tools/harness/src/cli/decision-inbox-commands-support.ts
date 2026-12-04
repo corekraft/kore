@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import {
+  decisionBriefDedupeOn,
   decisionInboxCounterOn,
   decisionInboxRecheckOn,
   decisionTwoWayCheckOn,
@@ -36,6 +37,7 @@ export function arrangeDefaults(): void {
   vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(true);
   vi.mocked(decisionInboxRecheckOn).mockResolvedValue(false);
   vi.mocked(decisionInboxCounterOn).mockResolvedValue(false);
+  vi.mocked(decisionBriefDedupeOn).mockResolvedValue(false);
   vi.mocked(heldLines).mockReturnValue("");
   vi.mocked(runDecisionInbox).mockResolvedValue(ok(true));
 }

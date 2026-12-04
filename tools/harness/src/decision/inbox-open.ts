@@ -5,12 +5,14 @@ import type { IssueComment } from "./inbox-digest.js";
 import { briefRecheck, type HeldBrief } from "./inbox-recheck.js";
 import type { OpenDecision } from "./inbox-route.js";
 import { BRIEF_LABEL } from "./post-brief.js";
+import type { CarriedOf } from "./verdict-carry.js";
 
 export type Read<T> = T | string;
 
 export interface ReadWhere {
   readonly repo: string;
   readonly cwd: string;
+  readonly carriedOf?: CarriedOf | undefined;
 }
 
 export interface OpenBoard {
@@ -125,7 +127,12 @@ export async function openDecisions(
         continue;
       }
     }
+    const carried = await where.carriedOf?.(issue.number);
+    if (carried && "error" in carried) {
+      return carried.error;
+    }
     open.push({
+      ...(carried?.value && { carried: carried.value }),
       issue: issue.number,
       title: read.title,
       opened: issue.createdAt.slice(0, 10),

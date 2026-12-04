@@ -3,11 +3,13 @@ import { matchedBy } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
 import { decisionRoute } from "./two-way-route.js";
+import type { Carried } from "./verdict-carry.js";
 
 export interface TwoWayInput {
   readonly issue: number;
   readonly body: string;
   readonly comments: readonly string[];
+  readonly carried?: Carried | undefined;
 }
 
 export function twoWayOf(decision: TwoWayInput, twoWayOn: boolean): boolean {
@@ -25,9 +27,10 @@ export function twoWayOf(decision: TwoWayInput, twoWayOn: boolean): boolean {
       brief: parsed,
       matched: matchedBy(`${question}\n${recommendation}`),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
-      verdicts,
+      verdicts: decision.carried?.verdicts ?? verdicts,
       issue: decision.issue,
       author: parseWriterMarker(decision.body)?.session ?? "",
+      ...(decision.carried && { carriedFrom: decision.carried.from }),
     },
     twoWayOn,
   );
