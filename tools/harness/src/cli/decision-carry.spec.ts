@@ -74,7 +74,10 @@ describe("carriedOfPort", () => {
       return undefined;
     });
 
-    await expect(port()(10)).resolves.toEqual({ error: "gh failed" });
+    await expect(port()(10)).resolves.toEqual({
+      error:
+        "The supersession chain cannot be read at #9: gh failed Check that issue with gh issue view 9, then rerun the same command.",
+    });
   });
 
   it("rethrows what is not a decision error", async () => {

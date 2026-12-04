@@ -30,7 +30,9 @@ export function carriedOfPort(
       "body,comments",
     ]);
     if (typeof read === "string") {
-      throw new DecisionError(read);
+      throw new DecisionError(
+        `The supersession chain cannot be read at #${issue}: ${read} Check that issue with gh issue view ${issue}, then rerun the same command.`,
+      );
     }
     return obj(read);
   }
