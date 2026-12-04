@@ -114,11 +114,12 @@ describe("refuseThirdRound", () => {
 });
 
 describe("pastRoundCap", () => {
-  it("is true only for a text with no verdict once two rounds are spent", async () => {
+  it("is true only for a text other than the latest round once two rounds are spent", async () => {
     const spent = portsFor({ 10: ["10:a:one-way", "10:b:two-way"] });
     const open = portsFor({ 10: ["10:a:one-way"] });
 
     await expect(pastRoundCap(spent, 10, "c")).resolves.toBe(true);
+    await expect(pastRoundCap(spent, 10, "a")).resolves.toBe(true);
     await expect(pastRoundCap(spent, 10, "b")).resolves.toBe(false);
     await expect(pastRoundCap(open, 10, "c")).resolves.toBe(false);
   });

@@ -11,6 +11,12 @@ vi.mock("./markers.js", () => ({
 vi.mock("./two-way-route.js", () => ({ decisionRoute: vi.fn() }));
 
 const ISSUE = 2263;
+const TESTS = {
+  flagOrNoChange: true,
+  revertable: true,
+  noExternalEffect: true,
+  destroysNothing: true,
+};
 
 function input(overrides: Partial<DefaultInput> = {}): DefaultInput {
   return {
@@ -19,8 +25,18 @@ function input(overrides: Partial<DefaultInput> = {}): DefaultInput {
     postedAt: "2026-11-29T10:00:00.000Z",
     body: "brief body",
     brief: {
-      brief: { default: { kind: "dated", option: "A", date: "2026-11-20" } },
-    } as DefaultInput["brief"],
+      brief: {
+        question: "Which store holds the backups?",
+        category: "architecture",
+        options: ["A", "B"],
+        evidence: ["#2222"],
+        recommendation: "A",
+        tests: TESTS,
+        reversibility: "Behind an off flag.",
+        unblocks: [2264],
+        default: { kind: "dated", option: "A", date: "2026-11-20" },
+      },
+    },
     paused: false,
     comments: [],
     matched: undefined,
@@ -61,8 +77,17 @@ describe("a round carried to a brief", () => {
 
   it("never says its verdicts no longer cover the brief", () => {
     vi.mocked(parseVerdict).mockReturnValue({
-      verdict: { brief: ISSUE, digest: "old" },
-    } as ReturnType<typeof parseVerdict>);
+      writer: { role: "challenger", session: "challenge-2263", model: "m" },
+      verdict: {
+        brief: ISSUE,
+        counterArgument: "The flag still ships the dead path.",
+        escalates: false,
+        outsideProduct: false,
+        digest: "old",
+        door: "two-way",
+        tests: TESTS,
+      },
+    });
     vi.mocked(decisionRoute).mockReturnValue({
       route: "one-way",
       audited: "one-way",

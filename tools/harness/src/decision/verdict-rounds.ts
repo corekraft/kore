@@ -91,7 +91,12 @@ export async function pastRoundCap(
   issue: number,
   digest: string,
 ): Promise<boolean> {
-  return spent(await givenAlong(ports, issue), issue, digest);
+  const given = await givenAlong(ports, issue);
+  const rounds = new Set(given.map((entry) => entry.round));
+  return (
+    rounds.size >= MAX_CHALLENGER_ROUNDS &&
+    given.at(-1)?.round !== `${issue}:${digest}`
+  );
 }
 
 export async function refuseThirdRound(
