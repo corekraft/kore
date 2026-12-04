@@ -45,6 +45,7 @@ import { hcAttended, hcReconcile } from "./orchestrate-tick-hc.js";
 import { installTickJob } from "./orchestrate-tick-install.js";
 import { hasOutcomeFlags, runIdea } from "./orchestrate-tick-idea.js";
 import { liveProofsFor } from "./orchestrate-tick-live.js";
+import { loopProofsFor } from "./orchestrate-tick-loop-proofs.js";
 import { runTickLoop } from "./orchestrate-tick-loop.js";
 
 const FAILED = 1;
@@ -129,7 +130,10 @@ async function build(
   const told = (await branchNoticeFlagOn(deps.fs, root))
     ? new BranchStepNotifier(notifier, branchNotice(deps, cli, main))
     : notifier;
-  const liveProofs = await liveProofsFor(deps, root, cli);
+  const proofPasses = [
+    await liveProofsFor(deps, root, cli),
+    await loopProofsFor(deps, root, main, cli),
+  ];
   const waiting = new WaitingStepNotifier(told, waitingNotice(deps, cli, main));
   const tick = new Tick(
     cli,
@@ -138,8 +142,11 @@ async function build(
     undefined,
     waiting,
   );
-  const ticking =
-    liveProofs === undefined ? tick : tick.withLiveProofs(liveProofs);
+  const ticking = proofPasses.reduce<Tick>(
+    (built, proofs) =>
+      proofs === undefined ? built : built.withLiveProofs(proofs),
+    tick,
+  );
   return {
     tick: reconcilingPass(await hcReconcile(deps, main), ticking),
     lease,

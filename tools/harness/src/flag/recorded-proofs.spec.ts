@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeSection } from "../idea/index.js";
 import { fakeRepository, type FakeIdea } from "./flag-support.js";
-import { recordedProofs } from "./proof.js";
+import { liveRunFlags, recordedProofs } from "./proof.js";
 import { readProofLock, type ProofLock } from "./recorded-lock.js";
 import { chartDifferences, type ReleaseLock } from "./release-lock.js";
 
@@ -213,5 +213,30 @@ describe("recordedProofs reads only the outcomes that match", () => {
       ),
     ]);
     expect((await recordedProofs(repo, ENVIRONMENT, undefined)).size).toBe(1);
+  });
+});
+
+describe("liveRunFlags", () => {
+  it("names every flag with a live run recorded for the environment, whatever its result", async () => {
+    const run = (flag: string, over: Record<string, string> = {}) =>
+      section({
+        Result: "refuted",
+        Kind: "verification",
+        Source: "live-run",
+        Flag: flag,
+        Environment: "local",
+        ...over,
+      });
+    const repo = fakeRepository([
+      idea("0001", run("refuted-one")),
+      idea("0002", run("confirmed-one", { Result: "confirmed" })),
+      idea("0003", run("waived", { Source: "owner-waiver" })),
+      idea("0004", run("elsewhere", { Environment: "vps" })),
+      idea("0005", undefined),
+    ]);
+
+    expect(await liveRunFlags(repo, "local")).toEqual(
+      new Set(["refuted-one", "confirmed-one"]),
+    );
   });
 });

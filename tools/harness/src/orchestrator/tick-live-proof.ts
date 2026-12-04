@@ -45,6 +45,7 @@ export interface LiveProofPorts {
   spawn(launch: Launch): Promise<void>;
   close(name: string): Promise<void>;
   provenance(): Promise<boolean>;
+  loopPanes(): Promise<IdeaPane[]>;
 }
 
 const issueOf = (name: string): number =>
@@ -109,7 +110,8 @@ export class LiveProofs {
     panes: readonly IdeaPane[],
     starts: Starts,
   ): Promise<BoundName | undefined> {
-    if (panes.some((p) => p.state === "running")) {
+    const others = await this.ports.loopPanes();
+    if ([...panes, ...others].some((p) => p.state === "running")) {
       await starts.record(issue, "live-proof");
       return "live-proof";
     }

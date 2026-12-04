@@ -9,7 +9,7 @@ import { provenanceOn } from "./outcome-provenance.js";
 export async function liveProofsFor(
   deps: Pick<CliDeps, "fs">,
   root: string,
-  cli: Pick<TickCli, "livePanes" | "spawn" | "close">,
+  cli: Pick<TickCli, "livePanes" | "loopProofPanes" | "spawn" | "close">,
 ): Promise<LiveProofs | undefined> {
   if (!(await liveProofsOn(deps.fs, root))) {
     return undefined;
@@ -19,5 +19,6 @@ export async function liveProofsFor(
     spawn: (launch) => cli.spawn(launch),
     close: (name) => cli.close(name),
     provenance: () => provenanceOn(deps.fs, root),
+    loopPanes: () => cli.loopProofPanes(),
   });
 }
