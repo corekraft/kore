@@ -45,6 +45,16 @@ describe("Tick with live proofs", () => {
     expect(notify).toHaveBeenCalledWith(STEP);
   });
 
+  it("runs every live-proof pass it is given", async () => {
+    const first = { pass: vi.fn().mockResolvedValue([STEP]) };
+    const second = { pass: vi.fn().mockResolvedValue([STEP]) };
+    const tick = new Tick(ports())
+      .withLiveProofs(first as unknown as LiveProofs)
+      .withLiveProofs(second as unknown as LiveProofs);
+
+    expect(await tick.pass()).toEqual([STEP, STEP]);
+  });
+
   it("starts nothing for a live-proof ticket when live proofs are off", async () => {
     const p = ports();
 
