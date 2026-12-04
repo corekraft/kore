@@ -206,6 +206,29 @@ describe("judge checked precheck with the charter guard on", () => {
   });
 });
 
+describe("judge checked precheck with an unreadable config", () => {
+  it("says to fix the file, and never suggests --reviewer, which cannot help", async () => {
+    vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
+    vi.mocked(modesFrom).mockReturnValue(MODES);
+    vi.mocked(charterGuardOn).mockResolvedValue(true);
+    const c = contextWith(
+      {
+        fs: {
+          readFile: vi.fn().mockResolvedValue("{"),
+          exists: vi.fn().mockResolvedValue(true),
+        },
+      },
+      {},
+      false,
+    );
+    const refused = checkedPrecheck(c, "/work", "o/k", 42, ["bot"]);
+    await expect(refused).rejects.toThrow(
+      "The charter guard reads the owner from this file; fix it, then rerun.",
+    );
+    await expect(refused).rejects.not.toThrow("--reviewer");
+  });
+});
+
 describe("judge audit firings in the ledger", () => {
   it("writes one guard.audit event per failing audit item, labelled with its rule", async () => {
     const ledger = ledgerWith();

@@ -77,19 +77,24 @@ function namesHead(body: string, head: string): boolean {
   return named !== undefined && head.toLowerCase().startsWith(named);
 }
 
-const commentedApproval = ({ view, owner }: CharterRead): boolean =>
-  view.comments.some(
-    ({ author, body }) =>
-      author === owner &&
-      !fromAgent(body) &&
-      APPROVAL.test(body) &&
-      namesHead(body, view.headSha),
-  );
+const commentedAt = ({ view, owner }: CharterRead): string | undefined =>
+  view.comments
+    .filter(
+      ({ author, body }) =>
+        author === owner &&
+        !fromAgent(body) &&
+        APPROVAL.test(body) &&
+        namesHead(body, view.headSha),
+    )
+    .map((comment) => comment.createdAt)
+    .sort()
+    .at(-1);
 
 interface Review {
   readonly author?: { readonly login?: string };
   readonly state?: string;
   readonly body?: string;
+  readonly submittedAt?: string;
   readonly commit?: { readonly oid?: string };
 }
 
@@ -109,14 +114,11 @@ function reviewsIn(stdout: string): readonly Review[] {
   );
 }
 
-async function reviewedApproval({
-  gh,
-  owner,
-  pr,
-  view,
-}: CharterRead): Promise<boolean> {
-  const read = await gh(["pr", "view", String(pr), "--json", "reviews"]);
-  const decisive = reviewsIn(read)
+async function ownerApproved(read: CharterRead): Promise<boolean> {
+  const { gh, owner, pr, view } = read;
+  const decisive = reviewsIn(
+    await gh(["pr", "view", String(pr), "--json", "reviews"]),
+  )
     .filter(
       (r) =>
         r.author?.login === owner &&
@@ -124,18 +126,16 @@ async function reviewedApproval({
         (r.state === "APPROVED" || r.state === "CHANGES_REQUESTED"),
     )
     .at(-1);
-  return (
-    decisive?.state === "APPROVED" && decisive.commit?.oid === view.headSha
-  );
+  const commented = commentedAt(read);
+  if (decisive?.state === "CHANGES_REQUESTED") {
+    return commented !== undefined && commented > (decisive.submittedAt ?? "");
+  }
+  return commented !== undefined || decisive?.commit?.oid === view.headSha;
 }
 
 export async function charterReview(read: CharterRead): Promise<Check> {
   const files = await protectedIn(read);
-  if (
-    files.length === 0 ||
-    commentedApproval(read) ||
-    (await reviewedApproval(read))
-  ) {
+  if (files.length === 0 || (await ownerApproved(read))) {
     return { result: "pass" };
   }
   return {

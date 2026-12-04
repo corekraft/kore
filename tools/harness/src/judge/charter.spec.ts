@@ -40,6 +40,7 @@ const reviews = (
     state: string;
     commit: string;
     body?: string;
+    at?: string;
   }[]
 ) =>
   gh.mockResolvedValue(
@@ -48,6 +49,7 @@ const reviews = (
         author: { login: e.login },
         state: e.state,
         body: e.body ?? "",
+        submittedAt: e.at ?? "2026-12-04T01:00:00Z",
         commit: { oid: e.commit },
       })),
     }),
@@ -174,7 +176,9 @@ describe("the owner's review", () => {
       expect(check.result).toBe("fail");
     },
   );
+});
 
+describe("the owner's review through GitHub", () => {
   it("is an APPROVED review by the owner on the head", async () => {
     reviews({ login: "owner", state: "APPROVED", commit: HEAD });
 
@@ -209,6 +213,28 @@ describe("the owner's review", () => {
 
     expect((await review([file(MATCHER)])).result).toBe("fail");
   });
+
+  it.each([
+    ["2026-12-04T01:00:00Z", "fail"],
+    ["2026-12-03T23:00:00Z", "pass"],
+  ])(
+    "weighs a comment approval against a request for changes made at %s: %s",
+    async (at, result) => {
+      reviews({
+        login: "owner",
+        state: "CHANGES_REQUESTED",
+        commit: HEAD,
+        at,
+      });
+
+      const check = await review(
+        [file(MATCHER)],
+        [comment("approve charter\nhead abc1234")],
+      );
+
+      expect(check.result).toBe(result);
+    },
+  );
 
   it("is refused with a cause when GitHub's reviews cannot be read", async () => {
     gh.mockResolvedValue("nope");

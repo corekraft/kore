@@ -88,19 +88,25 @@ async function charterOwnerOf(
   if (main === undefined || !(await charterGuardOn(deps.fs, main))) {
     return undefined;
   }
-  const config = await harnessConfigOf(context, main);
+  const config = await harnessConfigOf(
+    context,
+    main,
+    "The charter guard reads the owner from this file; fix it, then rerun.",
+  );
   return config?.ownerLogin ?? ownerOf(repo);
 }
 
-async function harnessConfigOf({ deps }: CommandContext, main: string) {
+async function harnessConfigOf(
+  { deps }: CommandContext,
+  main: string,
+  fix: string,
+) {
   const file = join(main, HARNESS_CONFIG);
   const config = (await deps.fs.exists(file))
     ? parseHarnessConfig(await deps.fs.readFile(file), HARNESS_CONFIG)
     : undefined;
   if (config !== undefined && "error" in config) {
-    throw new JudgeError(
-      `${config.error} The judge reads whom to trust from this file; fix it, or pass --reviewer <login>.`,
-    );
+    throw new JudgeError(`${config.error} ${fix}`);
   }
   return config;
 }
@@ -217,7 +223,11 @@ export async function reviewersOf(
       "Cannot find the main checkout from the harness bundle's location, so there is no harness config to read reviewers from. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository, or pass --reviewer <login>.",
     );
   }
-  const config = await harnessConfigOf(context, main);
+  const config = await harnessConfigOf(
+    context,
+    main,
+    "The judge reads whom to trust from this file; fix it, or pass --reviewer <login>.",
+  );
   return reviewersFor({
     configured: config?.reviewerLogins,
     owner: config?.ownerLogin ?? ownerOf(repo),
