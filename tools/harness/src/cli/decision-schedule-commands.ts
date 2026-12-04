@@ -34,16 +34,35 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function runStep(context: CommandContext, step: Step): Promise<number> {
+interface Pass {
+  readonly failed: boolean;
+  readonly thrown: { readonly error: unknown } | undefined;
+}
+
+async function runSteps(context: CommandContext): Promise<Pass> {
+  const { deps } = context;
   const plain: CommandContext = { ...context, options: {}, json: false };
-  try {
-    return await step.command.run(plain);
-  } catch (error) {
-    context.deps.stderr(
-      `decision schedule: ${step.name} threw: ${errorMessage(error)}\n`,
-    );
-    return FAILED;
+  let failed = false;
+  let thrown: { readonly error: unknown } | undefined;
+  for (const step of STEPS) {
+    deps.stdout(`decision schedule: running ${step.name}\n`);
+    try {
+      const code = await step.command.run(plain);
+      if (code !== 0) {
+        failed = true;
+        deps.stderr(
+          `decision schedule: ${step.name} exited ${code}; the next command still runs\n`,
+        );
+      }
+    } catch (error) {
+      failed = true;
+      thrown ??= { error };
+      deps.stderr(
+        `decision schedule: ${step.name} threw: ${errorMessage(error)}; the next command still runs\n`,
+      );
+    }
   }
+  return { failed, thrown };
 }
 
 async function scheduleRun(context: CommandContext): Promise<number> {
@@ -60,16 +79,9 @@ async function scheduleRun(context: CommandContext): Promise<number> {
     }
     throw error;
   }
-  let failed = false;
-  for (const step of STEPS) {
-    deps.stdout(`decision schedule: running ${step.name}\n`);
-    const code = await runStep(context, step);
-    if (code !== 0) {
-      failed = true;
-      deps.stderr(
-        `decision schedule: ${step.name} exited ${code}; the next command still runs\n`,
-      );
-    }
+  const { failed, thrown } = await runSteps(context);
+  if (thrown !== undefined) {
+    throw thrown.error;
   }
   return failed ? FAILED : 0;
 }

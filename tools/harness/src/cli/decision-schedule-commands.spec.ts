@@ -85,14 +85,19 @@ describe("decision schedule", () => {
     answer.run.mockImplementation(async (ctx) => {
       order.push("answer");
       expect(ctx.options).toEqual({});
+      expect(ctx.json).toBe(false);
       return 0;
     });
-    inbox.run.mockImplementation(async () => {
+    inbox.run.mockImplementation(async (ctx) => {
       order.push("inbox");
+      expect(ctx.options).toEqual({});
+      expect(ctx.json).toBe(false);
       return 0;
     });
-    dflt.run.mockImplementation(async () => {
+    dflt.run.mockImplementation(async (ctx) => {
       order.push("default");
+      expect(ctx.options).toEqual({});
+      expect(ctx.json).toBe(false);
       return 0;
     });
 
@@ -126,14 +131,14 @@ describe("decision schedule refusals", () => {
     dflt.run.mockResolvedValue(0);
   });
 
-  it("logs a command that throws as its cause, runs the rest, and exits 1", async () => {
+  it("logs a command that throws as its cause, runs the rest, then rethrows the unexpected error", async () => {
     vi.mocked(decisionScheduleOn).mockResolvedValue(true);
     const deps = makeDeps();
     inbox.run.mockRejectedValue(new Error("gh is not logged in"));
 
-    const code = await schedule().run(contextOf(deps));
-
-    expect(code).toBe(1);
+    await expect(schedule().run(contextOf(deps))).rejects.toThrow(
+      "gh is not logged in",
+    );
     expect(dflt.run).toHaveBeenCalledTimes(1);
     expect(errored(deps)).toContain(
       "decision schedule: decision inbox threw: gh is not logged in",
