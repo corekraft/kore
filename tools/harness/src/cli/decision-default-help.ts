@@ -19,7 +19,7 @@ export const decisionDefaultHelp: CommandHelp = {
     {
       command: "harness decision default --json",
       shows:
-        "one object: dryRun false, mode act or audit with the reason an audit happens, the decisions it defaulted or would default with their reasons, and the decisions it skipped with theirs",
+        "one object: dryRun false, mode act, audit or held with the reason for an audit or the owner's hold, the decisions it defaulted or would default with their reasons, and the decisions it skipped with theirs; both lists are empty when held",
     },
   ],
   exits: [
