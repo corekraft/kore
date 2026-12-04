@@ -12,6 +12,7 @@ export const ITEMS = [
   "pattern-match",
   "guardrail-activation",
   "evidence",
+  "charter-review",
 ] as const;
 export type Item = (typeof ITEMS)[number];
 
@@ -22,12 +23,16 @@ export const ruleOf = (item: Item): string => `judge-${item}`;
 export type Findings = Readonly<
   {
     [
-      I in Exclude<Item, "expand-step" | "guardrail-activation" | "evidence">
+      I in Exclude<
+        Item,
+        "expand-step" | "guardrail-activation" | "evidence" | "charter-review"
+      >
     ]: Check;
   } & {
     "expand-step"?: Check;
     "guardrail-activation"?: Check;
     evidence?: Check;
+    "charter-review"?: Check;
   }
 >;
 
@@ -63,7 +68,7 @@ export function evaluateChecklist(
   };
 }
 
-const AUDIT_WHEN_UNLISTED: readonly Item[] = ["evidence"];
+const AUDIT_WHEN_UNLISTED: readonly Item[] = ["evidence", "charter-review"];
 
 const listed = (inventory: Inventory, item: Item): boolean =>
   inventory.guardrails.some((g) => g.rule === ruleOf(item));
@@ -140,6 +145,9 @@ export function applyChecklist(
       ...(report.evidence === undefined
         ? {}
         : { evidence: evidenceCheck(report.evidence) }),
+      ...(report.charter === undefined
+        ? {}
+        : { "charter-review": report.charter }),
     },
     modes,
   );

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  decisionCharterMatcherOn,
   decisionInboxCounterOn,
   decisionTwoWayCheckOn,
   runDecisionInbox,
@@ -23,6 +24,8 @@ import {
 } from "./decision-two-way-digest-support.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionBriefDedupeOn: vi.fn(),
+  decisionCharterMatcherOn: vi.fn(),
   decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
@@ -159,5 +162,20 @@ describe("decision inbox posts no comment", () => {
 
     expect(ghJson).toHaveBeenCalledTimes(1);
     expect(vi.mocked(ghJson).mock.calls[0]?.[1]).toBe("repo view");
+  });
+});
+
+describe("decision inbox reads the charter matcher flag", () => {
+  it("hands the run charterOn: true while decision-charter-matcher is on", async () => {
+    const { ctx } = context({}, false);
+    vi.mocked(decisionCharterMatcherOn).mockResolvedValue(true);
+
+    await run()?.run(ctx);
+
+    expect(vi.mocked(decisionCharterMatcherOn).mock.calls[0]?.[1]).toBe(ROOT);
+    expect(runDecisionInbox).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ charterOn: true }),
+    );
   });
 });

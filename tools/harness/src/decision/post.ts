@@ -32,6 +32,7 @@ export interface VerdictOptions {
   readonly issue: number;
   readonly outsideProduct: boolean;
   readonly twoWayCheck: boolean;
+  readonly capRound?: (issue: number, digest: string) => Promise<void>;
 }
 
 function challengerOf(env: VerdictPorts["env"]): {
@@ -95,6 +96,7 @@ export async function postVerdict(
     );
   }
   const digest = briefDigest(briefBody);
+  await options.capRound?.(issue, digest);
   const fields = {
     brief: issue,
     counterArgument: input.counterArgument,

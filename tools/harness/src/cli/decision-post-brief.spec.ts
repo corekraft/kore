@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  decisionBriefDedupeOn,
   decisionResearchFirstOn,
   decisionSupersedesOn,
   DecisionError,
@@ -15,6 +16,7 @@ import {
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
+  decisionBriefDedupeOn: vi.fn(() => Promise.resolve(false)),
   BRIEF_LABEL: "shape:decision",
   decisionResearchFirstOn: vi.fn(),
   decisionSupersedesOn: vi.fn(),
@@ -194,6 +196,20 @@ describe("supersessionPorts: the earlier issue's labels through gh, and decision
     expect(await ports.supersede({ number: 2600, supersedes: 2189 })).toEqual({
       ok: false,
       message: "the ledger is full.",
+    });
+  });
+});
+
+describe("briefOptionsOf: decision-brief-dedupe", () => {
+  beforeEach(() => {
+    vi.mocked(decisionResearchFirstOn).mockResolvedValue(false);
+    vi.mocked(decisionBriefDedupeOn).mockResolvedValueOnce(true);
+  });
+
+  it("asks postBrief to dedupe while the flag is on", async () => {
+    expect(await briefOptionsOf(FS, ROOT, {})).toEqual({
+      researchFirst: false,
+      dedupe: true,
     });
   });
 });

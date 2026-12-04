@@ -15,6 +15,8 @@ export interface RouteInput {
   readonly verdicts: readonly string[];
   readonly issue: number;
   readonly author: string;
+  readonly charterOn?: boolean;
+  readonly carriedFrom?: number;
 }
 
 export interface RouteDecision {
@@ -76,10 +78,13 @@ function defaultReasons(onSilence: BriefDefault): string[] {
       ];
 }
 
-function testReasons(tests: DoorTests): string[] {
-  return TESTS.filter((test) => !tests[test]).map(
-    (test) => `the two-way-door test ${test} is unticked`,
-  );
+function testReasons(
+  tests: DoorTests,
+  checked: readonly (keyof DoorTests)[] = TESTS,
+): string[] {
+  return checked
+    .filter((test) => !tests[test])
+    .map((test) => `the two-way-door test ${test} is unticked`);
 }
 
 interface ReadVerdict {
@@ -93,7 +98,7 @@ function countedVerdicts(input: RouteInput): ReadVerdict[] {
     if (
       read === undefined ||
       read.writer.session === input.author ||
-      read.verdict.brief !== input.issue
+      read.verdict.brief !== (input.carriedFrom ?? input.issue)
     ) {
       return [];
     }
@@ -118,6 +123,27 @@ function verdictReasons(input: RouteInput): string[] {
     reasons.push("no outside-product challenger says two-way");
   }
   return reasons;
+}
+
+const EXTERNAL_TESTS = ["noExternalEffect", "destroysNothing"] as const;
+
+function charterRoute(input: RouteInput, tests: DoorTests): RouteDecision {
+  const counted = countedVerdicts(input);
+  const reasons = [
+    ...(input.matched === undefined
+      ? []
+      : [`the matcher names the hard limit ${input.matched}`]),
+    ...testReasons(tests, EXTERNAL_TESTS),
+    ...(counted.some((read) => read.verdict.escalates)
+      ? ["a challenger escalates"]
+      : []),
+    ...(counted.some((read) => read.verdict.door === "one-way")
+      ? ["a challenger says one-way"]
+      : []),
+  ];
+  return reasons.length === 0
+    ? { route: "advisor", reasons: ["the brief touches no hard limit"] }
+    : { route: "one-way", reasons };
 }
 
 export function checkRoute(input: RouteInput): RouteDecision {
@@ -146,6 +172,9 @@ export function checkRoute(input: RouteInput): RouteDecision {
     };
   }
   const { brief } = input.brief;
+  if (input.charterOn === true) {
+    return charterRoute(input, brief.tests);
+  }
   const reasons = [
     ...categoryReasons(brief.category, input.matched, input.reserved),
     ...defaultReasons(brief.default),

@@ -8,6 +8,7 @@ import {
   loopTriageOn,
   repositoryOf,
   runTriage,
+  sessionPorts,
 } from "../triage/index.js";
 import { triageCommands } from "./triage-commands.js";
 
@@ -22,6 +23,7 @@ vi.mock("../triage/index.js", () => ({
   loopTriageOn: vi.fn(),
   repositoryOf: vi.fn(),
   runTriage: vi.fn(),
+  sessionPorts: vi.fn(),
 }));
 vi.mock("./triage-help.js", () => ({ triageRunHelp: {} }));
 
@@ -57,13 +59,23 @@ beforeEach(() => {
   vi.mocked(senderFrom).mockReturnValue({ command: "triage run" });
   vi.mocked(formatSender).mockReturnValue("sender: x");
   vi.mocked(repositoryOf).mockResolvedValue("o/r");
-  vi.mocked(githubTriagePorts).mockReturnValue("ports" as never);
+  vi.mocked(githubTriagePorts).mockReturnValue({
+    repositoryLabels: "labels",
+  } as never);
+  vi.mocked(sessionPorts).mockReturnValue({ proposal: "ask" } as never);
   vi.mocked(runTriage).mockResolvedValue([
     { number: 5, outcome: "left", message: "why" },
   ]);
 });
 
 describe("harness triage run", () => {
+  it("summarises the reader session it starts and the pending outcome", () => {
+    const { summary } = triageCommands["run"]!;
+
+    expect(summary).toContain("reader session");
+    expect(summary).toContain("pending");
+  });
+
   it("reads and writes nothing while loop-triage is off", async () => {
     vi.mocked(loopTriageOn).mockResolvedValue(false);
 
@@ -87,7 +99,15 @@ describe("harness triage run", () => {
 
     expect(senderFrom).toHaveBeenCalledWith({}, "triage run");
     expect(githubTriagePorts).toHaveBeenCalledWith({}, "/repo", "o/r");
-    expect(runTriage).toHaveBeenCalledWith("ports", "sender: x");
+    expect(sessionPorts).toHaveBeenCalledWith(
+      expect.anything(),
+      "/repo",
+      expect.any(Function),
+    );
+    expect(runTriage).toHaveBeenCalledWith(
+      { repositoryLabels: "labels", proposal: "ask" },
+      "sender: x",
+    );
     expect(out).toBe("#5 left: why\n");
   });
 

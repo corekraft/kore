@@ -1,21 +1,27 @@
 import { parseBrief } from "./brief.js";
+import { matchedText } from "./matched-text.js";
 import { matchedBy } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
 import { decisionRoute } from "./two-way-route.js";
+import type { Carried } from "./verdict-carry.js";
 
 export interface TwoWayInput {
   readonly issue: number;
   readonly body: string;
   readonly comments: readonly string[];
+  readonly carried?: Carried | undefined;
 }
 
-export function twoWayOf(decision: TwoWayInput, twoWayOn: boolean): boolean {
+export function twoWayOf(
+  decision: TwoWayInput,
+  twoWayOn: boolean,
+  charterOn = false,
+): boolean {
   const parsed = parseBrief(decision.body);
   if (!("brief" in parsed)) {
     return false;
   }
-  const { question, recommendation } = parsed.brief;
   const digest = briefDigest(decision.body);
   const verdicts = decision.comments.filter(
     (body) => parseVerdict(body)?.verdict.digest === digest,
@@ -23,13 +29,20 @@ export function twoWayOf(decision: TwoWayInput, twoWayOn: boolean): boolean {
   const routed = decisionRoute(
     {
       brief: parsed,
-      matched: matchedBy(`${question}\n${recommendation}`),
+      matched: matchedBy(
+        matchedText(decision.body, parsed.brief, charterOn),
+        charterOn,
+      ),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
-      verdicts,
+      verdicts: decision.carried?.verdicts ?? verdicts,
       issue: decision.issue,
       author: parseWriterMarker(decision.body)?.session ?? "",
+      ...(charterOn ? { charterOn } : {}),
+      ...(decision.carried && { carriedFrom: decision.carried.from }),
     },
     twoWayOn,
   );
-  return routed.route === "two-way";
+  return (
+    routed.route === "two-way" || (charterOn && routed.route === "advisor")
+  );
 }

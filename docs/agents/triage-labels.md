@@ -12,7 +12,7 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 
 ## Scheduled triage
 
-While the `loop-triage` flag is on in `local`, an hourly timer on kore-agents runs `harness triage run` over the open `needs-triage` issues (ADR 0215); `harness triage run --help` states the rules.
+While the `loop-triage` flag is on in `local`, an hourly timer on kore-agents runs `harness triage run` over the open `needs-triage` issues (ADR 0215). An issue that lacks a shape or product label gets one read-only reader session that proposes them, which a later run applies. `harness triage run --help` states the rules.
 
 ## Outcome labels
 

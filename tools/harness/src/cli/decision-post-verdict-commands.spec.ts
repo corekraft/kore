@@ -14,6 +14,7 @@ import { openLedger } from "./ledger-commands.js";
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
+  decisionBriefDedupeOn: vi.fn(() => Promise.resolve(false)),
   postVerdict: vi.fn(),
   recordVerdictRoute: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
@@ -156,6 +157,7 @@ describe("decision post verdict: what it hands postVerdict", () => {
       {
         env: ENV,
         brief: expect.any(Function),
+        charterOn: expect.any(Function),
         comment: expect.any(Function),
         comments: ROUTE_PORTS.comments,
         recorded: ROUTE_PORTS.recorded,

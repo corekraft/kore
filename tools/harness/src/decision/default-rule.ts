@@ -2,6 +2,7 @@ import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import type { BriefResult } from "./brief.js";
 import { briefDigest, parseVerdict } from "./markers.js";
 import { decisionRoute } from "./two-way-route.js";
+import type { Carried } from "./verdict-carry.js";
 
 export const DEFAULT_PERIOD_HOURS = 24;
 
@@ -26,6 +27,8 @@ export interface DefaultInput {
   readonly verdicts: readonly string[];
   readonly author: string;
   readonly twoWayOn: boolean;
+  readonly charterOn?: boolean;
+  readonly carried?: Carried | undefined;
 }
 
 export type DefaultOutcome =
@@ -107,28 +110,38 @@ function verdictsFor(
   };
 }
 
-function recheck(
-  input: DefaultInput,
-  brief: BriefResult,
-  option: string,
-): DefaultOutcome {
+function routeNow(input: DefaultInput, brief: BriefResult) {
   const { current, stale } = verdictsFor(input, briefDigest(input.body));
   const route = decisionRoute(
     {
       brief,
       matched: input.matched,
       reserved: input.reserved,
-      verdicts: current,
+      verdicts: input.carried?.verdicts ?? current,
       issue: input.issue,
       author: input.author,
+      ...(input.charterOn === true ? { charterOn: true } : {}),
+      ...(input.carried && { carriedFrom: input.carried.from }),
     },
     input.twoWayOn,
   );
-  if (route.route === "two-way") {
+  return { route, current, stale };
+}
+
+function recheck(
+  input: DefaultInput,
+  brief: BriefResult,
+  option: string,
+): DefaultOutcome {
+  const { route, current, stale } = routeNow(input, brief);
+  if (
+    route.route === "two-way" ||
+    (input.charterOn === true && route.route === "advisor")
+  ) {
     return { outcome: "default", option, reasons: route.reasons };
   }
   const changed =
-    stale && current.length === 0
+    !input.carried && stale && current.length === 0
       ? ["the brief changed since its verdicts, so they no longer cover it"]
       : [];
   return oneWay([...route.reasons, ...changed]);
@@ -158,6 +171,14 @@ export function decideDefault(input: DefaultInput): DefaultOutcome {
   }
   const onSilence = brief.brief.default;
   if (onSilence.kind === "none") {
+    if (
+      input.charterOn === true &&
+      routeNow(input, brief).route.route === "advisor"
+    ) {
+      return wait([
+        "the brief touches no hard limit, so the advisor decides it",
+      ]);
+    }
     return oneWay([
       "the brief names no default, so it is a one-way door and never defaults",
     ]);

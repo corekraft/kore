@@ -7,6 +7,7 @@ import {
   loopTriageOn,
   repositoryOf,
   runTriage,
+  sessionPorts,
 } from "../triage/index.js";
 import { triageRunHelp } from "./triage-help.js";
 
@@ -28,8 +29,16 @@ async function triageRun(context: CommandContext): Promise<number> {
     deps.stderr(`${sender.error}\n`);
     return FAILED;
   }
+  const github = githubTriagePorts(
+    deps.runner,
+    root,
+    await repositoryOf(deps.runner, root),
+  );
   const results = await runTriage(
-    githubTriagePorts(deps.runner, root, await repositoryOf(deps.runner, root)),
+    {
+      ...github,
+      ...sessionPorts(deps, root, () => github.repositoryLabels()),
+    },
     formatSender(sender),
   );
   if (json) {
@@ -47,7 +56,7 @@ async function triageRun(context: CommandContext): Promise<number> {
 export const triageCommands: Record<string, Command> = {
   run: {
     summary:
-      "label each needs-triage issue ready for an agent or for the owner, or comment why not, while the local overlay's loop-triage flag is on",
+      "label each needs-triage issue ready for an agent or for the owner, or comment why not, while the local overlay's loop-triage flag is on; an issue missing a shape or product label gets a reader session and stays pending, with no comment, until a later run reads its report",
     help: triageRunHelp,
     async run(context) {
       try {

@@ -52,6 +52,11 @@ const PORTS: BriefPorts = {
   supersede: vi.fn(),
   filedWithTitle: vi.fn(),
   briefRecorded: vi.fn(),
+  openBriefs: vi.fn(),
+  supersessionRecorded: vi.fn(),
+  closeBrief: vi.fn(),
+  dependentsOf: vi.fn(),
+  addBlocker: vi.fn(),
 };
 const POSTED: PostedBrief = {
   number: 2600,

@@ -8,6 +8,12 @@ describe("the help of harness triage run", () => {
     expect(triageRunHelp.exits.map((exit) => exit.code)).toEqual([0, 1]);
   });
 
+  it("says only the terminal that created a reader ends it", () => {
+    expect(triageRunHelp.purpose).toContain(
+      "only when the run is in the terminal that created it",
+    );
+  });
+
   it("calls the match a reserved category, which is wider than a hard limit", () => {
     expect(triageRunHelp.purpose).toContain("reserved categories (ADR 0120)");
     expect(triageRunHelp.purpose).not.toContain("hard limit");
