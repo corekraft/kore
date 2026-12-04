@@ -37,7 +37,17 @@ export async function readScan(
   { deps }: CommandContext,
   path: string,
 ): Promise<unknown> {
-  const text = await deps.fs.readFile(resolve(deps.cwd, path));
+  let text: string;
+  try {
+    text = await deps.fs.readFile(resolve(deps.cwd, path));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error;
+    }
+    throw new GuardrailError(
+      `${path} does not exist. Save the output of \`harness hook retro-scan --strict\` there, then rerun.`,
+    );
+  }
   try {
     return JSON.parse(text);
   } catch {

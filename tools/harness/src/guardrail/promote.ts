@@ -46,14 +46,14 @@ const marker = (label: string, loosened: number): string =>
 function body(rule: string, mark: string, evidence: Evidence): string {
   return [
     mark,
-    `### The loop moved guardrail \`${rule}\` from audit to enforce`,
+    `### The loop moves guardrail \`${rule}\` from audit to enforce`,
     "",
     `- Fired: ${evidence.fired}`,
     `- Heeded: ${evidence.heeded}`,
     `- Overridden: ${evidence.overridden}`,
     `- False positives: ${evidence.falsePositives}`,
     "",
-    "ADR 0215 lets the loop do this on a clean audit window. Only the owner moves a guardrail back.",
+    "ADR 0215 lets the loop do this on a clean audit window. It takes effect once the pull request carrying the inventory change merges. Only the owner moves a guardrail back.",
   ].join("\n");
 }
 

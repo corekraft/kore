@@ -93,6 +93,16 @@ describe("the scan report", () => {
     expect(readFile).toHaveBeenCalledWith("/work/scan.json");
   });
 
+  it("is refused by name when it does not exist", async () => {
+    readFile.mockRejectedValue(
+      Object.assign(new Error("gone"), { code: "ENOENT" }),
+    );
+
+    await expect(readScan(context, "scan.json")).rejects.toThrow(
+      "scan.json does not exist",
+    );
+  });
+
   it("is refused when it is not JSON", async () => {
     await expect(readScan(context, "scan.json")).rejects.toThrow("not JSON");
   });
