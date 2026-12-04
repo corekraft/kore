@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { dirname } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RunResult } from "../../src/runtime/index.js";
 import {
@@ -10,6 +12,21 @@ const missing = await hcMissingReason();
 
 function json(result: RunResult): Record<string, unknown> {
   return JSON.parse(result.stdout) as Record<string, unknown>;
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+}
+
+function endIfAlive(pid: number): void {
+  if (alive(pid)) {
+    process.kill(pid, "SIGKILL");
+  }
 }
 
 async function listed(core: ScratchCore, address: string) {
@@ -255,5 +272,38 @@ if (missing !== undefined) {
         await own.dispose();
       }
     });
+  });
+
+  describe("a scratch core's server and files, on its own scratch root", () => {
+    it("kills a server that ignores its stop, and removes the scratch root, when the core is disposed", async () => {
+      const own = await scratchCore();
+      await own.start();
+      const server = json(await own.hc(["server", "status", "--json"]))
+        .pid as number;
+      process.kill(server, "SIGSTOP");
+      const root = dirname(own.dir);
+      try {
+        await expect(own.dispose()).rejects.toThrow();
+        expect(alive(server)).toBe(false);
+        expect(existsSync(root)).toBe(false);
+      } finally {
+        endIfAlive(server);
+      }
+    }, 90_000);
+
+    it("stops a server that a command started again after the core was stopped, when the core is disposed", async () => {
+      const own = await scratchCore();
+      await own.start();
+      await own.stop();
+      await own.hc(["ls", "--json", "--all"]);
+      const server = json(await own.hc(["server", "status", "--json"]))
+        .pid as number;
+      try {
+        await own.dispose();
+        expect(alive(server)).toBe(false);
+      } finally {
+        endIfAlive(server);
+      }
+    }, 90_000);
   });
 }
