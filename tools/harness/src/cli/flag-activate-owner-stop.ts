@@ -1,3 +1,4 @@
+import { loopOwnerStopOn } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { ROLE_VARIABLE } from "../sender/index.js";
@@ -10,6 +11,9 @@ async function refuseUnderOwnerStop(context: CommandContext): Promise<void> {
     return;
   }
   const base = await root(context);
+  if (!(await loopOwnerStopOn(context.deps.fs, base))) {
+    return;
+  }
   const owner = await ownerLogin(context, DEFAULT_REPO);
   if (typeof owner !== "string") {
     throw new FlagError(owner.error);
