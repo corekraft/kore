@@ -12,6 +12,7 @@ import { DIGEST, SINCE, context } from "./decision-two-way-digest-support.js";
 
 vi.mock("../decision/index.js", () => ({
   decisionBriefDedupeOn: vi.fn(),
+  decisionCharterMatcherOn: vi.fn(),
   decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),

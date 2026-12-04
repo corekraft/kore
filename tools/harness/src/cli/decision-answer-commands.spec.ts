@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyAnswer,
+  decisionCharterMatcherOn,
   decisionFreeTextReadbackOn,
   decisionTwoWayCheckOn,
 } from "../decision/index.js";
@@ -255,5 +256,19 @@ describe("decision answer: the two-way flag it hands decideOne (#2259)", () => {
     expect(err()).toBe("the local overlay is malformed\n");
     expect(decideOne).not.toHaveBeenCalled();
     expect(applyAnswer).not.toHaveBeenCalled();
+  });
+});
+
+describe("decision answer reads the charter matcher flag", () => {
+  it("hands decideOne charterOn: true while decision-charter-matcher is on", async () => {
+    vi.mocked(readGraphIssues).mockResolvedValue([issue(12)]);
+    vi.mocked(decisionCharterMatcherOn).mockResolvedValue(true);
+    const { ctx } = harness();
+
+    await run()?.run(ctx);
+
+    expect(vi.mocked(decideOne).mock.calls[0]?.[4]).toMatchObject({
+      charterOn: true,
+    });
   });
 });

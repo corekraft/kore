@@ -3,6 +3,7 @@ import {
   type CarriedOf,
   type DecisionBrief,
   matchedBy,
+  matchedText,
   PAUSED_DECISION_LABEL,
   parseBrief,
   parseVerdict,
@@ -92,7 +93,13 @@ export async function readDueDecisions(
   repo: string,
   owner: string,
   now: string,
-  chains?: Pick<Ledger, "list">,
+  {
+    chains,
+    charterOn = false,
+  }: {
+    readonly chains?: Pick<Ledger, "list"> | undefined;
+    readonly charterOn?: boolean;
+  } = {},
 ): Promise<Result<DueRead>> {
   const carriedOf = chains && carriedOfPort(context, repo, chains);
   const graph = await openGraph(context, repo);
@@ -130,6 +137,7 @@ export async function readDueDecisions(
         owner,
         now,
         graph: graph.value,
+        charterOn,
       }),
       carriedOf,
     );
@@ -208,6 +216,7 @@ interface DueInput {
   readonly owner: string;
   readonly now: string;
   readonly graph: readonly IssueInput[];
+  readonly charterOn: boolean;
 }
 
 function dueOf({
@@ -217,8 +226,8 @@ function dueOf({
   owner,
   now,
   graph,
+  charterOn,
 }: DueInput): DueDecision {
-  const { question, recommendation } = parsed.brief;
   return {
     rule: {
       issue: decision.number,
@@ -234,7 +243,11 @@ function dueOf({
           at: comment.at,
           issue: decision.number,
         })),
-      matched: matchedBy(`${question}\n${recommendation}`),
+      matched: matchedBy(
+        matchedText(decision.body, parsed.brief, charterOn),
+        charterOn,
+      ),
+      ...(charterOn ? { charterOn } : {}),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
       verdicts: view.comments
         .map((comment) => comment.body)

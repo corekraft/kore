@@ -27,6 +27,7 @@ export { decisionInboxRecheckOn } from "./inbox-recheck-flag.js";
 export { heldLines, type HeldBrief } from "./inbox-recheck.js";
 export { decisionFreeTextReadbackOn } from "./free-text-readback-flag.js";
 export { classify } from "./classify.js";
+export { matchedText } from "./matched-text.js";
 export { matchedBy } from "./matcher.js";
 export {
   DEFAULT_PERIOD_HOURS,
@@ -199,6 +200,11 @@ export {
   type BodyEdit,
   type EditPage,
 } from "./approve-all.js";
+export { inboxItemOf } from "./inbox-route.js";
+export {
+  CHARTER_MATCHER_FLAG,
+  decisionCharterMatcherOn,
+} from "./charter-matcher-flag.js";
 export {
   loopOwnerStopOn,
   OWNER_STOP_FLAG,
