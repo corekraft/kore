@@ -1,0 +1,221 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWriterMarker } from "../decision/index.js";
+import {
+  challengeMarker,
+  loopSelfChangeOn,
+  readAuthor,
+  readPr,
+} from "../judge/index.js";
+import { bundleMainRoot } from "../runtime/index.js";
+import { signedBody } from "../sender/index.js";
+import { contextWith } from "./command-support.js";
+import { challengeCommands } from "./judge-challenge-command.js";
+import { failed, prNumber, repoOf } from "./judge-shared.js";
+import { readTextOption } from "./text-option.js";
+
+vi.mock("../decision/index.js");
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../judge/index.js")>()),
+  challengeMarker: vi.fn(),
+  loopSelfChangeOn: vi.fn(),
+  readAuthor: vi.fn(),
+  readPr: vi.fn(),
+}));
+vi.mock("../runtime/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../runtime/index.js")>()),
+  bundleMainRoot: vi.fn(),
+}));
+vi.mock("../sender/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sender/index.js")>()),
+  signedBody: vi.fn(),
+}));
+vi.mock("./judge-shared.js", () => ({
+  failed: vi.fn(),
+  prNumber: vi.fn(),
+  repoOf: vi.fn(),
+}));
+vi.mock("./text-option.js", () => ({ readTextOption: vi.fn() }));
+
+const HEAD = "a".repeat(40);
+const AUTHOR = { session: "w1", model: "claude-haiku-5-5" };
+const ENV = {
+  KORE_ROLE: "challenger",
+  KORE_AGENT: "c1",
+  KORE_MODEL: "claude-sonnet-5-5",
+};
+
+const stderr = vi.fn();
+const stdout = vi.fn();
+const run = vi.fn();
+
+async function challenge(
+  env: Record<string, string> = ENV,
+  options: Record<string, string> = { verdict: "agree", reason: "holds" },
+) {
+  const context = {
+    ...contextWith(
+      { env, stderr, stdout, runner: { run }, fs: {}, cwd: "/wt" },
+      options,
+      false,
+    ),
+    operand: "7",
+  };
+  context.deps.root = () => Promise.resolve("/wt");
+  return challengeCommands["challenge"]!.run(context);
+}
+
+const said = () => stderr.mock.calls.flat().join("");
+
+beforeEach(() => {
+  vi.mocked(bundleMainRoot).mockResolvedValue("/main");
+  vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
+  vi.mocked(repoOf).mockResolvedValue("o/r");
+  vi.mocked(prNumber).mockReturnValue(7);
+  vi.mocked(failed).mockImplementation((_context, error) => {
+    stderr((error as Error).message);
+    return 1;
+  });
+  vi.mocked(readTextOption).mockImplementation((_names, given) =>
+    Promise.resolve(
+      typeof given.inline === "string"
+        ? { text: given.inline }
+        : { error: "A reason is needed." },
+    ),
+  );
+  vi.mocked(readPr).mockResolvedValue({
+    body: "b",
+    headSha: HEAD,
+    comments: [],
+  } as never);
+  vi.mocked(readAuthor).mockReturnValue(AUTHOR);
+  vi.mocked(renderWriterMarker).mockReturnValue("WRITER");
+  vi.mocked(challengeMarker).mockReturnValue("VERDICT");
+  vi.mocked(signedBody).mockImplementation((_env, _command, body) => ({
+    body: `sender\n${body}`,
+  }));
+  run.mockResolvedValue({ code: 0, stdout: "", stderr: "" });
+});
+
+describe("harness judge challenge", () => {
+  it("posts the verdict for the PR's head, naming the challenger's model", async () => {
+    expect(await challenge()).toBe(0);
+    expect(renderWriterMarker).toHaveBeenCalledWith({
+      role: "challenger",
+      session: "c1",
+      model: "claude-sonnet-5-5",
+    });
+    expect(challengeMarker).toHaveBeenCalledWith("agree", HEAD);
+    expect(run).toHaveBeenCalledWith(
+      "gh",
+      [
+        "pr",
+        "comment",
+        "7",
+        "--repo",
+        "o/r",
+        "--body",
+        "sender\nWRITER\nVERDICT\nholds",
+      ],
+      { cwd: "/wt" },
+    );
+  });
+
+  it.each([
+    ["an unknown verdict", { verdict: "maybe", reason: "r" }],
+    ["no reason", { verdict: "agree" }],
+    ["a marker in the reason", { verdict: "agree", reason: "<!-- x -->" }],
+  ])("posts nothing for %s", async (_name, options) => {
+    expect(await challenge(ENV, options as Record<string, string>)).toBe(1);
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("harness judge challenge refuses", () => {
+  it.each([
+    [
+      "the flag is off",
+      () => vi.mocked(loopSelfChangeOn).mockResolvedValue(false),
+      ENV,
+      "loop-self-change",
+    ],
+    [
+      "the session is not a challenger",
+      () => {},
+      { ...ENV, KORE_ROLE: "writer" },
+      "challenger",
+    ],
+    [
+      "no model is recorded",
+      () => {},
+      { ...ENV, KORE_MODEL: "" },
+      "KORE_MODEL",
+    ],
+    [
+      "the model is the author's",
+      () => {},
+      { ...ENV, KORE_MODEL: AUTHOR.model },
+      "another model",
+    ],
+    [
+      "the session is the author's",
+      () => {},
+      { ...ENV, KORE_AGENT: "w1" },
+      "another",
+    ],
+    [
+      "the PR names no author model",
+      () => vi.mocked(readAuthor).mockReturnValue(undefined),
+      ENV,
+      "pr open",
+    ],
+  ])("posts nothing when %s", async (_name, arrange, env, named) => {
+    arrange();
+    expect(await challenge(env)).toBe(1);
+    expect(said()).toContain(named);
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("harness judge challenge reports a failed post", () => {
+  it("names the gh failure when the comment does not post", async () => {
+    run.mockResolvedValue({ code: 1, stdout: "", stderr: "boom" });
+    expect(await challenge()).toBe(1);
+    expect(said()).toContain("boom");
+  });
+});
+
+describe("harness judge challenge reruns", () => {
+  it("posts nothing when its newest comment already gives this verdict", async () => {
+    vi.mocked(readPr).mockResolvedValue({
+      body: "b",
+      headSha: HEAD,
+      comments: [{ body: "WRITER\nVERDICT" }],
+    } as never);
+    expect(await challenge()).toBe(0);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("names a missing main checkout, not the flag", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(undefined);
+    expect(await challenge()).toBe(1);
+    expect(said()).toContain("main checkout");
+  });
+});
+
+describe("harness judge challenge under --json", () => {
+  it("prints one object naming the verdict and head", async () => {
+    const context = {
+      ...contextWith(
+        { env: ENV, stderr, stdout, runner: { run }, fs: {}, cwd: "/wt" },
+        { verdict: "agree", reason: "holds" },
+        true,
+      ),
+      operand: "7",
+    };
+    context.deps.root = () => Promise.resolve("/wt");
+    await challengeCommands["challenge"]!.run(context);
+    expect(stdout).toHaveBeenLastCalledWith(
+      `${JSON.stringify({ pr: 7, verdict: "agree", head: HEAD, posted: true })}\n`,
+    );
+  });
+});

@@ -1,9 +1,9 @@
 import { JudgeError, renderPrBody } from "../judge/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
-import { signedBody } from "../sender/index.js";
 import { failed, repoOf } from "./judge-shared.js";
 import { prCheckCommand } from "./pr-check-command.js";
 import { prChecksRun } from "./pr-checks-command.js";
+import { openedBody } from "./pr-author-marker.js";
 import { readPrBody } from "./pr-open-body.js";
 import { reportOpened } from "./pr-open-report.js";
 
@@ -46,14 +46,6 @@ function number(context: CommandContext, name: string): number | undefined {
   return Number(value);
 }
 
-function signedPrBody(context: CommandContext, body: string): string {
-  const signed = signedBody(context.deps.env, "pr open", body);
-  if ("error" in signed) {
-    throw new JudgeError(signed.error);
-  }
-  return signed.body;
-}
-
 export async function prOpenRun(context: CommandContext): Promise<number> {
   const { deps } = context;
   try {
@@ -73,7 +65,11 @@ export async function prOpenRun(context: CommandContext): Promise<number> {
       ...(expandStep === undefined ? {} : { expandStep }),
       ...(context.options["closes"] === true ? { closes: true } : {}),
     });
-    const body = signedPrBody(context, rendered.body);
+    const body = await openedBody(
+      context,
+      rendered.body,
+      idea === NONE ? undefined : idea,
+    );
     for (const warning of rendered.warnings) {
       deps.stderr(`warning: ${warning}\n`);
     }
@@ -219,7 +215,7 @@ const openHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "opens a PR through gh in the repository, its body led by the sender line; when this pane is a writer, appends one pr.linked ledger event (PR number, session, idea), and a failed link is only a warning on stderr; with the review-at-open flag on in the local overlay, starts `harness review run <pr>` in the background for the new PR (the principles-review pane, not waited for), its output appended to .kore/state/review-at-open-<pr>.log; a missing harness bundle or malformed overlay is a warning on stderr naming `harness review run <pr>` as the fix, but a review that dies after launch is not reported to pr open, so read that log; then runs pr evidence for the PR with its --run commands, writing the Evidence section and the kore/evidence status, where a refusal or a failing command is only a warning on stderr. --dry-run and every refusal change nothing",
+      "opens a PR through gh in the repository, its body led by the sender line; with the loop-self-change flag on in the main checkout, an idea named and a spawned session with a model, the body also carries a loop-change-author marker naming that session and model; when this pane is a writer, appends one pr.linked ledger event (PR number, session, idea), and a failed link is only a warning on stderr; with the review-at-open flag on in the local overlay, starts `harness review run <pr>` in the background for the new PR (the principles-review pane, not waited for), its output appended to .kore/state/review-at-open-<pr>.log; a missing harness bundle or malformed overlay is a warning on stderr naming `harness review run <pr>` as the fix, but a review that dies after launch is not reported to pr open, so read that log; then runs pr evidence for the PR with its --run commands, writing the Evidence section and the kore/evidence status, where a refusal or a failing command is only a warning on stderr. --dry-run and every refusal change nothing",
   },
   seeAlso: ["pr check", "pr checks", "session spawn"],
 };

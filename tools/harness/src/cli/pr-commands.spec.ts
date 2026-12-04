@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderPrBody, type PrBody } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { APPROVAL_REFUSAL } from "../sender/index.js";
 import { failed, repoOf } from "./judge-shared.js";
+import { openedBody } from "./pr-author-marker.js";
 import { prCommands, prOpenRun } from "./pr-commands.js";
 import { reportOpened } from "./pr-open-report.js";
 import { fixture, REQUIRED, refusedWith, URL } from "./pr-open-support.js";
@@ -29,7 +29,15 @@ vi.mock("./judge-shared.js", () => ({
   repoOf: vi.fn<(context: CommandContext) => Promise<string>>(),
 }));
 
+vi.mock("./pr-author-marker.js", () => ({
+  openedBody: vi.fn(),
+}));
+
 beforeEach(() => {
+  vi.mocked(openedBody).mockReset();
+  vi.mocked(openedBody).mockImplementation((_context, body) =>
+    Promise.resolve(`SIGNED\n${body}`),
+  );
   vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
   vi.mocked(renderPrBody).mockReset();
   vi.mocked(renderPrBody).mockReturnValue({
@@ -56,13 +64,13 @@ describe("harness pr open creates the PR through the runner with the rendered bo
         "--title",
         "feat: add pr open",
         "--body",
-        "sender: writer fix-x (pr open)\nRENDERED\n",
+        "SIGNED\nRENDERED\n",
       ],
       { cwd: "/repo" },
     );
   });
 
-  it("writes the sender line first, and keeps the renderer's body and declaration after it", async () => {
+  it("previews the signed body, keeping the renderer's declaration", async () => {
     const f = fixture({ ...REQUIRED, "dry-run": true });
     vi.mocked(renderPrBody).mockReturnValue({
       body: "Summary.\n\nRefs #833\nSafety pattern: no-behaviour-change\n",
@@ -70,7 +78,7 @@ describe("harness pr open creates the PR through the runner with the rendered bo
     });
     expect(await prOpenRun(f.context)).toBe(0);
     expect(f.stdout).toHaveBeenCalledWith(
-      "sender: writer fix-x (pr open)\nSummary.\n\nRefs #833\nSafety pattern: no-behaviour-change\n",
+      "SIGNED\nSummary.\n\nRefs #833\nSafety pattern: no-behaviour-change\n",
     );
     expect(f.run).not.toHaveBeenCalled();
   });
@@ -184,9 +192,7 @@ describe("harness pr open warns and previews", () => {
   it("prints the body and creates nothing under --dry-run", async () => {
     const f = fixture({ ...REQUIRED, "dry-run": true });
     expect(await prOpenRun(f.context)).toBe(0);
-    expect(f.stdout).toHaveBeenCalledWith(
-      "sender: writer fix-x (pr open)\nRENDERED\n",
-    );
+    expect(f.stdout).toHaveBeenCalledWith("SIGNED\nRENDERED\n");
     expect(f.run).not.toHaveBeenCalled();
   });
 });
@@ -241,28 +247,26 @@ describe("harness pr open reports the PR it opened, with its idea, and never blo
   });
 });
 
-describe("harness pr open creates nothing a sender line or approval check refuses", () => {
-  it("creates no PR when the body carries guardrail approval syntax", async () => {
-    const f = fixture(REQUIRED);
-    vi.mocked(renderPrBody).mockReturnValue({
-      body: "Looks right.\napprove judge-checklist:audit>enforce\n\nSafety pattern: no-behaviour-change\n",
-      warnings: [],
-    });
-    expect(await prOpenRun(f.context)).toBe(1);
-    expect(failed).toHaveBeenCalledWith(
-      f.context,
-      refusedWith(APPROVAL_REFUSAL),
-    );
-    expect(f.run).not.toHaveBeenCalled();
+describe("harness pr open signs the body through openedBody", () => {
+  it("hands it the rendered body and the idea, and posts what it returns", async () => {
+    const f = fixture({ ...REQUIRED, idea: "0030" });
+    await prOpenRun(f.context);
+    expect(openedBody).toHaveBeenCalledWith(f.context, "RENDERED\n", "0030");
+    expect(f.run.mock.calls[0]?.[1]).toContain("SIGNED\nRENDERED\n");
   });
 
-  it("creates no PR when the environment cannot name the sender", async () => {
-    const f = fixture(REQUIRED, false, { KORE_ROLE: "writer" });
+  it("hands it no idea for a PR that names none", async () => {
+    const f = fixture({ ...REQUIRED, idea: "none" });
+    await prOpenRun(f.context);
+    expect(openedBody).toHaveBeenCalledWith(f.context, "RENDERED\n", undefined);
+  });
+
+  it("creates no PR when openedBody refuses the body", async () => {
+    const f = fixture(REQUIRED);
+    const refusal = new Error("refused");
+    vi.mocked(openedBody).mockRejectedValue(refusal);
     expect(await prOpenRun(f.context)).toBe(1);
-    expect(failed).toHaveBeenCalledWith(
-      f.context,
-      refusedWith('KORE_ROLE is "writer" but KORE_AGENT is not set'),
-    );
+    expect(failed).toHaveBeenCalledWith(f.context, refusal);
     expect(f.run).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,46 @@
+import type { CommandHelp } from "../runtime/index.js";
+
+export const challengeHelp: CommandHelp = {
+  purpose:
+    "Posts a challenger's verdict on a self-change: a PR whose Idea line names a harness idea. The comment names the challenger's session and model, from the spawn environment, and the PR's current head. While the loop-self-change flag is on in the local overlay, the judge's precheck passes the loop-challenge item only on an agreeing verdict for its head from another session on another model than the author's; a missing or failing item keeps the PR unmerged only once the judge-loop-challenge guardrail is in enforce, and is only listed while it is in audit.",
+  when: "A challenger session runs it after reading the diff of a self-change, and again after each new head.",
+  whenNot:
+    "For a decision brief, use decision post verdict; for a send-back, use judge send-back. The author never runs it.",
+  flags: {
+    verdict: "agree or disagree; disagree keeps the PR from merging.",
+    reason: "The strongest argument for the verdict, in plain text.",
+    "reason-file":
+      "A file holding the reason, for a multi-line one; never pass it beside --reason.",
+  },
+  operand: "The pull request number, a positive whole number.",
+  examples: [
+    {
+      command: 'harness judge challenge 942 --verdict agree --reason "holds"',
+      shows: "the verdict posted on PR 942 for its current head",
+    },
+    {
+      command:
+        "harness judge challenge 942 --verdict disagree --reason-file why.md",
+      shows: "a multi-line reason against the change",
+    },
+  ],
+  exits: [
+    { code: 0, meaning: "the verdict was posted" },
+    {
+      code: 1,
+      meaning:
+        "refused and nothing posted: the flag is off, the session is not a challenger or names no model, the PR names no author model, the model or session is the author's, the verdict or reason is missing, or a gh call failed",
+    },
+    {
+      code: 2,
+      meaning:
+        "a usage error: a flag the command does not declare, a second operand, or a flag with no value",
+    },
+  ],
+  effects: {
+    kind: "mutates",
+    detail:
+      "posts one comment on the pull request, only while loop-self-change is on",
+  },
+  seeAlso: ["judge precheck", "pr open", "idea new"],
+};
