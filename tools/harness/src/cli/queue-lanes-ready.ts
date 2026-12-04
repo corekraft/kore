@@ -184,7 +184,7 @@ async function guarded(
 
 export const lanesReadyCommand = {
   summary:
-    "Lists a lane's ready items: open, in the lane, unassigned, with no open dependency, in bd priority, unblock count, then age order; by computed class, score, unblock count, then age once the repository has a product ranking. Then reports the flow limits, each figure under, at or over its limit, with the unblocking advice at a limit; audit never refuses.",
+    "Lists a lane's ready items: open, in the lane, unassigned, with no open dependency, in bd priority, unblock count, then age order; by computed class, score, unblock count, then age once the repository has a product ranking. Then reports the flow limits, each figure under, at or over its limit, with the unblocking advice at a limit; audit never refuses. With the lane-factory-budget flag on, drops factory tickets while the factory share is at its limit.",
   operand: "lane",
   run: (context: CommandContext) =>
     guarded(context, () => lanesReadyRun(context)),
