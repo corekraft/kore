@@ -9,7 +9,11 @@ export default defineConfig({
       "../../.claude/evals/*.test.mjs",
     ],
     exclude: [...configDefaults.exclude, "integration/**/*-support.ts"],
-    globalSetup: ["tests/build-bundle-setup.ts"],
+    globalSetup: [
+      "tests/build-bundle-setup.ts",
+      "tests/test-run-root-setup.ts",
+    ],
+    setupFiles: ["tests/integration-setup.ts"],
     fileParallelism: false,
     testTimeout: 60_000,
   },
