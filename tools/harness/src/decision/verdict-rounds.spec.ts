@@ -117,3 +117,24 @@ describe("latestRound", () => {
     await expect(latestRound(portsFor({}), 10)).resolves.toEqual([]);
   });
 });
+
+describe("the latest round when one brief supersedes two", () => {
+  const posted: Record<number, { body: string; url: string }[]> = {
+    7: [{ body: "7:a:two-way:x", url: "https://x/7#issuecomment-100" }],
+    8: [{ body: "8:b:one-way:y", url: "https://x/8#issuecomment-200" }],
+  };
+
+  it.each([[[7, 8]], [[8, 7]]])(
+    "is the newest verdict's, whatever order %j was recorded in",
+    async (earlier) => {
+      const ports: RoundPorts = {
+        comments: (issue) => Promise.resolve(posted[issue] ?? []),
+        supersededBy: (issue) => Promise.resolve(issue === 10 ? earlier : []),
+      };
+
+      await expect(latestRound(ports, 10)).resolves.toEqual([
+        { brief: 8, session: "y", body: "8:b:one-way:y" },
+      ]);
+    },
+  );
+});

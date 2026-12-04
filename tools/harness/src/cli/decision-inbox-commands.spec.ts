@@ -1,13 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  decisionBriefDedupeOn,
   decisionInboxCounterOn,
   decisionTwoWayCheckOn,
   runDecisionInbox,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { ghJson } from "../ledger/index.js";
-import { carriedOfPort } from "./decision-carry.js";
 import { decisionInboxCommands } from "./decision-inbox-commands.js";
 import {
   LEDGER,
@@ -37,7 +35,6 @@ vi.mock("./decision-two-way-digest-reads.js", () => ({
   readDigestSource: vi.fn(),
 }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
-vi.mock("./decision-carry.js", () => ({ carriedOfPort: vi.fn() }));
 vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 
 const run = () => decisionInboxCommands["inbox"];
@@ -163,30 +160,5 @@ describe("decision inbox posts no comment", () => {
 
     expect(ghJson).toHaveBeenCalledTimes(1);
     expect(vi.mocked(ghJson).mock.calls[0]?.[1]).toBe("repo view");
-  });
-});
-
-describe("decision inbox with decision-brief-dedupe", () => {
-  it("hands the run a chain reader only with the flag on", async () => {
-    vi.mocked(decisionBriefDedupeOn).mockResolvedValue(true);
-    const reader = vi.fn();
-    vi.mocked(carriedOfPort).mockReturnValue(reader);
-    const { ctx } = context({}, false);
-
-    await run()?.run(ctx);
-
-    expect(carriedOfPort).toHaveBeenCalledWith(ctx, REPO, LEDGER);
-    expect(runDecisionInbox).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ carriedOf: reader }),
-    );
-  });
-
-  it("builds no chain reader with the flag off", async () => {
-    const { ctx } = context({}, false);
-
-    await run()?.run(ctx);
-
-    expect(carriedOfPort).not.toHaveBeenCalled();
   });
 });

@@ -1,13 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyAnswer,
-  decisionBriefDedupeOn,
   decisionFreeTextReadbackOn,
   decisionTwoWayCheckOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { readGraphIssues } from "../plan/index.js";
-import { openLedger } from "./ledger-commands.js";
 import { decideOne, repoName } from "./decision-answer-decide.js";
 import { lineOf } from "./decision-answer-lines.js";
 import {
@@ -31,7 +29,6 @@ vi.mock("./decision-answer-decide.js", async (importOriginal) => ({
   decideOne: vi.fn(),
   repoName: vi.fn(),
 }));
-vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
 }));
@@ -258,46 +255,5 @@ describe("decision answer: the two-way flag it hands decideOne (#2259)", () => {
     expect(err()).toBe("the local overlay is malformed\n");
     expect(decideOne).not.toHaveBeenCalled();
     expect(applyAnswer).not.toHaveBeenCalled();
-  });
-});
-
-describe("decision answer with decision-brief-dedupe", () => {
-  const LEDGER = { list: vi.fn() };
-
-  beforeEach(() => {
-    vi.mocked(decideOne).mockResolvedValue({
-      value: { outcome: "none", reason: "no reply" },
-    });
-  });
-
-  it("decides with the ledger's chains with the flag on", async () => {
-    vi.mocked(decisionBriefDedupeOn).mockResolvedValue(true);
-    vi.mocked(openLedger).mockResolvedValue({ ledger: LEDGER } as never);
-
-    await run()?.run(harness().ctx);
-
-    expect(vi.mocked(decideOne).mock.calls[0]?.[4]).toHaveProperty(
-      "chains",
-      LEDGER,
-    );
-  });
-
-  it("stops when the ledger cannot be opened", async () => {
-    vi.mocked(decisionBriefDedupeOn).mockResolvedValue(true);
-    vi.mocked(openLedger).mockResolvedValue({ error: "no ledger" });
-    const { ctx, err } = harness();
-
-    expect(await run()?.run(ctx)).toBe(1);
-    expect(err()).toContain("no ledger");
-    expect(decideOne).not.toHaveBeenCalled();
-  });
-
-  it("opens no ledger with the flag off", async () => {
-    await run()?.run(harness().ctx);
-
-    expect(openLedger).not.toHaveBeenCalled();
-    expect(vi.mocked(decideOne).mock.calls[0]?.[4]).not.toHaveProperty(
-      "chains",
-    );
   });
 });

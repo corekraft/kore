@@ -45,12 +45,16 @@ async function verdictsOn(ports: RoundPorts, issue: number): Promise<Given[]> {
   });
 }
 
+function postedOrder({ url }: Given): number {
+  return Number(/#issuecomment-(\d+)$/.exec(url)?.[1] ?? 0);
+}
+
 async function givenAlong(ports: RoundPorts, issue: number): Promise<Given[]> {
   const given: Given[] = [];
   for (const brief of await chainOf(ports, issue)) {
     given.push(...(await verdictsOn(ports, brief)));
   }
-  return given;
+  return given.toSorted((a, b) => postedOrder(a) - postedOrder(b));
 }
 
 export async function latestRound(

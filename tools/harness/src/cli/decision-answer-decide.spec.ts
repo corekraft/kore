@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   decideAnswer,
+  decisionBriefDedupeOn,
   parseBrief,
   twoWayOf,
   type AnswerAction,
@@ -10,7 +11,8 @@ import { ghJson } from "../ledger/index.js";
 import type { IssueInput } from "../plan/index.js";
 import { contextWith } from "./command-support.js";
 import { carriedOfPort } from "./decision-carry.js";
-import { decideOne } from "./decision-answer-decide.js";
+import { answerFlagsOf, decideOne } from "./decision-answer-decide.js";
+import { openLedger } from "./ledger-commands.js";
 
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
@@ -236,5 +238,32 @@ describe("decideOne with the ledger's supersession chains", () => {
 
     await expect(decide()).resolves.toEqual({ error: "gh failed" });
     expect(decideAnswer).not.toHaveBeenCalled();
+  });
+});
+
+describe("answerFlagsOf with decision-brief-dedupe", () => {
+  const LEDGER = { list: vi.fn() };
+  const read = () =>
+    answerFlagsOf(
+      contextWith({ fs: {}, root: () => Promise.resolve("/repo") }),
+    );
+
+  it("gives the ledger's chains with the flag on", async () => {
+    vi.mocked(decisionBriefDedupeOn).mockResolvedValue(true);
+    vi.mocked(openLedger).mockResolvedValue({ ledger: LEDGER } as never);
+
+    await expect(read()).resolves.toHaveProperty("chains", LEDGER);
+  });
+
+  it("returns the error when the ledger cannot be opened", async () => {
+    vi.mocked(decisionBriefDedupeOn).mockResolvedValue(true);
+    vi.mocked(openLedger).mockResolvedValue({ error: "no ledger" });
+
+    await expect(read()).resolves.toEqual({ error: "no ledger" });
+  });
+
+  it("opens no ledger with the flag off", async () => {
+    await expect(read()).resolves.not.toHaveProperty("chains");
+    expect(openLedger).not.toHaveBeenCalled();
   });
 });
