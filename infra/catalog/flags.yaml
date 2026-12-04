@@ -461,6 +461,7 @@
         "name": "flag-activate-accepts-clearance",
         "kind": "harness",
         "applies": ["local"]
-      }
+      },
+      { "name": "loop-scorecard", "kind": "harness", "applies": ["local"] }
     ]
 }

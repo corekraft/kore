@@ -105,6 +105,10 @@
             "message": "import from the flow barrel (flow/index.js), not one of its files"
           },
           {
+            "group": ["**/goal/**", "!**/goal/index.js"],
+            "message": "import from the goal barrel (goal/index.js), not one of its files"
+          },
+          {
             "group": ["**/guardrail/**", "!**/guardrail/index.js"],
             "message": "import from the guardrail barrel (guardrail/index.js), not one of its files"
           },
@@ -270,6 +274,10 @@
               {
                 "group": ["**/flow/**", "!**/flow/index.js"],
                 "message": "import from the flow barrel (flow/index.js), not one of its files"
+              },
+              {
+                "group": ["**/goal/**", "!**/goal/index.js"],
+                "message": "import from the goal barrel (goal/index.js), not one of its files"
               },
               {
                 "group": ["**/guardrail/**", "!**/guardrail/index.js"],
