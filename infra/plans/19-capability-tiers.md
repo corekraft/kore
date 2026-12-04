@@ -578,9 +578,9 @@ This plan does not follow one edge. Run route step 1 for that edge.
 
 ### Tier 0 queue
 
-No open issue carries `tier:0` on 2026-12-03.
-Check with `gh issue list --label tier:0 --state open --json number --jq length`.
-The output `0` means tier 0 holds no work. Another output means: take that item first.
+On 2026-12-04, one open issue carries `tier:0`: #3269. Its build merged in PR #3301, and only its live proof is left, so tier 0 holds no build work.
+Check with `gh issue list --label tier:0 --state open --json number --jq '.[].number'`.
+An item other than #3269 in the output means: take that item first.
 
 ### Tier 1 queue
 
