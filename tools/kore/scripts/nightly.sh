@@ -60,9 +60,9 @@ scratch_dir="infra/environments/$environment"
 cluster="kore-$environment"
 context="k3d-$cluster"
 overlay_created=0
-resolved_dir=/etc/systemd/resolved.conf.d
-resolved_drop_in="$resolved_dir/kore-$environment.conf"
-resolved_routed=0
+dns_link="$(printf 'kdns-%s' "$environment" | cut -c1-15)"
+dns_link_address="${KORE_NIGHTLY_DNS_LINK_ADDRESS:-198.18.53.53/32}"
+dns_link_created=0
 work="$(mktemp -d)"
 sampler_pid=""
 
@@ -103,9 +103,9 @@ teardown() {
       echo "the scratch overlay $scratch_dir is kept; remove it by hand once the cluster $cluster is gone: k3d cluster delete $cluster && rm -rf ~/.kore/k3d/$cluster $scratch_dir" >&2
     fi
   fi
-  if [ "$resolved_routed" -eq 1 ]; then
-    "${sudo_cmd[@]}" rm -f "$resolved_drop_in" && "${sudo_cmd[@]}" systemctl restart systemd-resolved ||
-      echo "the resolver drop-in $resolved_drop_in may be kept; remove it by hand: sudo rm -f $resolved_drop_in && sudo systemctl restart systemd-resolved" >&2
+  if [ "$dns_link_created" -eq 1 ]; then
+    "${sudo_cmd[@]}" ip link del "$dns_link" ||
+      echo "the DNS route link $dns_link is kept; remove it by hand: sudo ip link del $dns_link" >&2
   fi
   [ -z "$sampler_pid" ] || kill "$sampler_pid" 2>/dev/null
   sample_memory
@@ -215,11 +215,19 @@ route_platform_zone() {
     failed+=("$step")
     exit 1
   fi
-  resolved_routed=1
-  if ! "${sudo_cmd[@]}" mkdir -p "$resolved_dir" ||
-    ! printf '[Resolve]\nDNS=%s:%s\nDomains=~%s\n' "$nameserver" "$port" "$zone" | "${sudo_cmd[@]}" tee "$resolved_drop_in" >/dev/null ||
-    ! "${sudo_cmd[@]}" systemctl restart systemd-resolved; then
-    echo "FAILED: $step: systemd-resolved did not take the drop-in $resolved_drop_in that sends ~$zone to $nameserver:$port; check that systemd-resolved runs (resolvectl status), that it serves /etc/resolv.conf through its stub, and that sudo runs without a password (sudo -n true), then rerun. kore dns install cannot help here: it writes macOS /etc/resolver files only" >&2
+  "${sudo_cmd[@]}" ip link del "$dns_link" 2>/dev/null || true
+  if ! "${sudo_cmd[@]}" ip link add "$dns_link" type dummy; then
+    echo "FAILED: $step: could not add the dummy link $dns_link; check that sudo runs without a password (sudo -n true) and that ip can add a dummy link (sudo ip link add $dns_link type dummy), then rerun" >&2
+    failed+=("$step")
+    exit 1
+  fi
+  dns_link_created=1
+  if ! "${sudo_cmd[@]}" ip address add "$dns_link_address" dev "$dns_link" ||
+    ! "${sudo_cmd[@]}" ip link set "$dns_link" up ||
+    ! "${sudo_cmd[@]}" resolvectl dns "$dns_link" "$nameserver:$port" ||
+    ! "${sudo_cmd[@]}" resolvectl domain "$dns_link" "~$zone" ||
+    ! "${sudo_cmd[@]}" resolvectl default-route "$dns_link" no; then
+    echo "FAILED: $step: systemd-resolved did not take the route for ~$zone to $nameserver:$port on $dns_link ($dns_link_address); check that systemd-resolved runs (resolvectl status) and serves /etc/resolv.conf through its stub, then rerun. kore dns install cannot help here: it writes macOS /etc/resolver files only" >&2
     failed+=("$step")
     exit 1
   fi
