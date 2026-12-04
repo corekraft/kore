@@ -69,7 +69,18 @@ function runsAndGets(make: Make): void {
       state: "live",
       cwd: dir,
       labels: { role: "writer" },
+      argv: PROGRAM,
     });
+  });
+
+  it("get reports the argv a terminal was started with, live or finished", async () => {
+    const { terminals, finish, dir } = await make();
+    const { id } = ok(
+      await terminals.run({ argv: PROGRAM, name: "beta", cwd: dir }),
+    );
+    expect(ok(await terminals.get(id))).toMatchObject({ argv: PROGRAM });
+    await finish(id, 0);
+    expect(ok(await terminals.get(id))).toMatchObject({ argv: PROGRAM });
   });
 
   it("get of an unknown terminal is not-found", async () => {
@@ -119,7 +130,16 @@ function waitsAndEnds(make: Make): void {
     expectKind(await terminals.wait({ terminal: id }, 0), "timeout");
     await finish(id, 3);
     expect(finishedOf(ok(await terminals.wait({ terminal: id }, 0)))).toEqual({
-      finished: [{ id, state: "finished", exitCode: 3, labels: {}, cwd: dir }],
+      finished: [
+        {
+          id,
+          state: "finished",
+          exitCode: 3,
+          labels: {},
+          cwd: dir,
+          argv: PROGRAM,
+        },
+      ],
     });
   });
 
@@ -129,7 +149,16 @@ function waitsAndEnds(make: Make): void {
     const waiting = terminals.wait({ terminal: id }, 60_000);
     await finish(id, 0);
     expect(finishedOf(ok(await waiting))).toEqual({
-      finished: [{ id, state: "finished", exitCode: 0, labels: {}, cwd: dir }],
+      finished: [
+        {
+          id,
+          state: "finished",
+          exitCode: 0,
+          labels: {},
+          cwd: dir,
+          argv: PROGRAM,
+        },
+      ],
     });
   });
 
