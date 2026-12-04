@@ -69,6 +69,13 @@ beforeEach(() => {
 });
 
 describe("harness triage run", () => {
+  it("summarises the reader session it starts and the pending outcome", () => {
+    const { summary } = triageCommands["run"]!;
+
+    expect(summary).toContain("reader session");
+    expect(summary).toContain("pending");
+  });
+
   it("reads and writes nothing while loop-triage is off", async () => {
     vi.mocked(loopTriageOn).mockResolvedValue(false);
 

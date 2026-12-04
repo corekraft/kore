@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
 import { FakeTerminals, type TerminalError } from "../terminal/index.js";
 import { terminalsFor } from "./backend.js";
-import { killIfLive, settleEnded } from "./end-on-hc.js";
+import { killIfLive, notOurs, settleEnded } from "./end-on-hc.js";
 import { endReported } from "./end-reported.js";
 
 vi.mock("./backend.js", () => ({
@@ -10,6 +10,7 @@ vi.mock("./backend.js", () => ({
   terminalsFor: vi.fn(),
 }));
 vi.mock("./end-on-hc.js", () => ({
+  notOurs: vi.fn(),
   killIfLive: vi.fn(),
   settleEnded: vi.fn(),
 }));
@@ -51,7 +52,7 @@ beforeEach(async () => {
 });
 
 describe("ending the terminal of a session whose report was read", () => {
-  it("kills it, removes it and closes the record, from outside any terminal", async () => {
+  it("kills it, removes it and closes the record, for the terminal that created it", async () => {
     record();
     const remove = vi.spyOn(terminals, "remove");
 
@@ -84,9 +85,35 @@ describe("ending the terminal of a session whose report was read", () => {
     record();
     const remove = vi.spyOn(terminals, "remove");
 
-    expect(await end()).toContain("left alone");
+    const left = await end();
+
+    expect(left).toContain(
+      `Terminal ${id} is labelled kore-session=someone-else`,
+    );
+    expect(left).toContain("hc ls");
+    expect(left).toContain(`delete .kore/state/sessions/${NAME}.json`);
+    expect(left).not.toContain("hc kill");
+    expect(left).not.toContain("hc rm");
     expect(killIfLive).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("leaves a terminal this process did not create, names it and keeps the record open", async () => {
+    record();
+    vi.mocked(notOurs).mockReturnValue(`terminal ${id} was left alone.`);
+    const remove = vi.spyOn(terminals, "remove");
+
+    const left = await end();
+
+    expect(notOurs).toHaveBeenCalledWith(
+      terminals,
+      NAME,
+      expect.objectContaining({ id }),
+    );
+    expect(left).toBe(`terminal ${id} was left alone.`);
+    expect(killIfLive).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(settleEnded).not.toHaveBeenCalled();
   });
 
   it("closes the record of a terminal that is already gone", async () => {
