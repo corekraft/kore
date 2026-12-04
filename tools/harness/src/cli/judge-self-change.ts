@@ -60,18 +60,17 @@ export async function guardSelfChange(
   { root, repo, reviewers }: SelfChangeTarget,
   report: Report,
 ): Promise<Report> {
-  const main = await bundleMainRoot(context.deps);
   const { idea, head, pr } = report;
+  if (idea === undefined || head === undefined) {
+    return report;
+  }
+  const main = await bundleMainRoot(context.deps);
   if (main === undefined) {
     throw new JudgeError(
       "Cannot find the main checkout from the harness bundle's location, so the loop-self-change flag cannot be read. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.",
     );
   }
-  if (
-    idea === undefined ||
-    head === undefined ||
-    !(await loopSelfChangeOn(context.deps.fs, main))
-  ) {
+  if (!(await loopSelfChangeOn(context.deps.fs, main))) {
     return report;
   }
   if (!(await mayChangeTheLoop(context, main, idea))) {
