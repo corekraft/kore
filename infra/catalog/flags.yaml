@@ -55,6 +55,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "collector-health-alerts",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-organization-service-apis",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -407,6 +412,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "decision-schedule", "kind": "harness", "applies": ["local"] },
       {
         "name": "decision-research-first",
         "kind": "harness",

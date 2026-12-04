@@ -15,6 +15,7 @@ import {
 } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
+import { decisionScheduleCommands } from "./decision-schedule-commands.js";
 import { ownerCommands } from "./decision-owner-commands.js";
 import { openLedger } from "./ledger-commands.js";
 
@@ -188,4 +189,5 @@ const make: Command = {
 export const decisionCommands: Record<string, Command> = {
   make,
   ...ownerCommands,
+  ...decisionScheduleCommands,
 };
