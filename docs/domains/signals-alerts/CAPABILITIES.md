@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the two disk rules moved to Grafana-managed rules behind `prometheus-disk-alerts` and the five collector rules have Grafana-managed copies behind `collector-health-alerts` (#3236), with Prometheus still loading the collector rules until Telemetry splits them (#3295), and alerts from events that are not series are decided by #2544 (the event-alert-path capability) and not built.
+summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the two disk rules moved to Grafana-managed rules behind `prometheus-disk-alerts` and the five collector rules have Grafana-managed copies behind `collector-health-alerts` (#3236), with Prometheus still loading the collector rules until Telemetry splits them (#3295), and alerts from events that are not series are decided by #2544 (the event-alert-path capability) and built behind two flags, both off: the verdict route (`window-verdict-alerts`, #3257) and the push route (`event-push-target`, #3259).
 last-verified: 2026-12-04
 capabilities:
   [
@@ -76,10 +76,30 @@ capabilities:
       title: Notify-only alerts from events that are not metric series on the one path,
       status: decided,
       flag: none,
-      flag-reason: "Decided and not built: the flag the build declares for the two routes does not exist yet, so no row can name it",
+      flag-reason: "The umbrella decision for two routes, each with its own row below and its own flag: the verdict route (window-verdict-alerts) and the push route (event-push-target)",
       products: [signals-alerts, evidence-activation, names-certificates],
       items: [2544],
       decided-by: [177, 214],
+      environments: {},
+    },
+    {
+      id: event-verdict-route,
+      title: Notify-only alert from an activation window's verdict ConfigMap,
+      status: decided,
+      flag: window-verdict-alerts,
+      products: [signals-alerts, evidence-activation],
+      items: [3257],
+      decided-by: [177],
+      environments: {},
+    },
+    {
+      id: event-push-route,
+      title: Notify-only alert from an event pushed to the one shared push target,
+      status: decided,
+      flag: event-push-target,
+      products: [signals-alerts, names-certificates],
+      items: [3259],
+      decided-by: [214],
       environments: {},
     },
   ]
@@ -251,15 +271,50 @@ manager or a route.
   route) and
   [ADR 0214](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
   (accepted; it records option A of #3075, the push route).
-- **Flag:** none yet. Both routes sit behind a new flag that the build declares
-  in `infra/catalog/flags.yaml`, off in every overlay. No row can name it until
-  the build declares it.
+- **Flag:** none on this umbrella row. Each route is its own row, with its own
+  flag, in the sections below.
 - **Products:** Signals and alerts itself; Evidence and activation, whose
   activation verdict is the verdict route (#1530); Names and certificates,
   whose domain expiry check is the push route (#1622, #2067) once the endpoint
   is decided.
 - **Items:** #2544, the decision. The in-repository builds are filed as
   follow-ups after the merge, each with `Refs #2544`.
+- **Environments:** none activated.
+
+## event-verdict-route
+
+The verdict route: a verdict ConfigMap named
+`kore-window-verdict-<outcome>-<app>-<flag>-<window>` in `observability` is
+selected while it is younger than fifteen minutes, and a notify-only rule
+notifies on it (ADR 0177, refined 2026-12-04).
+
+- **Decided by** [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  (accepted; its 2026-12-04 refinement records option F of #3078).
+- **Flag:** `window-verdict-alerts`, declared in `infra/catalog/flags.yaml`,
+  off in local, vps and managed-example.
+- **Products:** Signals and alerts itself; Evidence and activation, whose
+  activation verdict is this route (#1530).
+- **Items:** #3257, the build. It refers to the umbrella #2544.
+- **Environments:** none activated.
+
+## event-push-route
+
+The push route: a requester pushes the gauge
+`kore_event_pushed_timestamp_seconds` with an `event` label, whose value is the
+Unix time of the event, to the one shared push target, a pinned Pushgateway
+`kore-event-push-target` in `observability` with a ClusterIP Service only. A
+notify-only rule notifies while a pushed event is younger than fifteen minutes
+(ADR 0214).
+
+- **Decided by** [ADR 0214](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
+  (accepted; it records option A of #3075).
+- **Flag:** `event-push-target`, declared in `infra/catalog/flags.yaml`, off in
+  local, vps and managed-example.
+- **Products:** Signals and alerts itself; Names and certificates, whose domain
+  expiry check is this route (#1622, #2067) once the endpoint is decided.
+- **Items:** #3259, the build. Its Prometheus scrape job is #3260, a request to
+  Telemetry that waits on Telemetry. The flag turns on only after a live proof,
+  which needs that scrape job.
 - **Environments:** none activated.
 
 ## Not yet a capability

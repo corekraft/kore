@@ -12,6 +12,9 @@ owns:
     "infra/observability/config/files/rules/platform.yaml",
     "infra/observability/config/templates/platform-alert-rules.yaml",
     "infra/observability/config/templates/prometheus-disk-rules.yaml",
+    "infra/observability/config/templates/event-push-target.yaml",
+    "infra/environments/managed-example/values/mirror/observability-config.yaml",
+    "infra/environments/vps/values/mirror/observability-config.yaml",
     "infra/environments/vps/values/prometheus-disk-alerts.yaml",
     "tools/kore/src/config/alert-email*",
     "tools/kore/src/config/alert-forwarding*",
@@ -22,6 +25,7 @@ owns:
     "tools/kore/integration/config/platform-alert-rules*",
     "tools/kore/integration/config/prometheus-disk-alerts-flag.spec.ts",
     "tools/kore/integration/config/vps-disk-alert-rules.spec.ts",
+    "tools/kore/integration/config/event-push-target*",
     "tools/*/integration/contracts/signals-alerts/**",
   ]
 ---
@@ -104,10 +108,17 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   (accepted 2026-12-02, #3079). They are built, with no live proof recorded, so
   they are neither proven nor live. They have two rows, since each names one flag.
 - **Notify-only alerts from events that are not series** (capability
-  `event-alert-path`). Decided, not built. A verdict is written as a named
-  ConfigMap that a notify-only rule reads the age of. Any other event is pushed
-  as its timestamp to one shared push target that a notify-only rule reads the
-  age of. Decided by [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  `event-alert-path`). A verdict is written as a named ConfigMap that a
+  notify-only rule reads the age of, built behind `window-verdict-alerts`
+  (#3257). Any other event is pushed as its timestamp to one shared push target
+  that a notify-only rule reads the age of. The push target is a pinned
+  Pushgateway, `kore-event-push-target`, rendered in `observability` behind
+  `event-push-target` (#3259), off in local, vps and managed-example. It has a
+  ClusterIP Service and nothing else reaches it. Its rule
+  `KoreEventPushedNotice` notifies while a pushed event is younger than fifteen
+  minutes. Prometheus reads the target only once Telemetry adds the scrape job,
+  a capability request that waits on Telemetry; until then the rule has no
+  series and stays silent. Decided by [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
   (its 2026-12-04 refinement, option F of #3078) and
   [ADR 0214](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
   (option A of #3075). Neither route adds a contact point, an alert manager or a
@@ -133,8 +144,11 @@ nothing else from this domain:
   other (capability `event-alert-path`). A verdict is written as a named
   ConfigMap, and the rule reads its age (ADR 0177, refined 2026-12-04). Any
   other event is pushed as its timestamp to the one shared push target, and the
-  rule reads its age (ADR 0214). The endpoint of that target is not exposed to
-  a harness outside the cluster until the owner decides it.
+  rule reads its age (ADR 0214). A requester pushes the gauge
+  `kore_event_pushed_timestamp_seconds` with an `event` label, whose value is the
+  Unix time of the event; the rule reads that gauge's age. The endpoint of that
+  target is not exposed to a harness outside the cluster until the owner decides
+  it.
 - It renders only behind the requesting domain's own flag, so with the flag off
   every render is byte-identical
   ([AGENTS.md](../../../AGENTS.md#platform), It just works).
@@ -174,7 +188,11 @@ nothing else from this domain:
 - **The signals themselves.** Signals and alerts does not collect, store or
   retain telemetry, and does not define the evidence series; Telemetry and
   Evidence and activation do. A missing signal comes as a capability request
-  against Telemetry.
+  against Telemetry. The one state this domain keeps is the timestamps a
+  requester pushes to the shared push target (ADR 0214). The target holds them
+  in memory, keeps no history and no series of its own, and a restart forgets
+  them. A pushed timestamp is an event's time, not a signal, so the push target
+  stores no telemetry: its only input is that one timestamp per event.
 
 ## Next to other domains
 
@@ -263,6 +281,12 @@ The `owns:` globs above are the claim; the ownership check reads them.
   `prometheus-disk-rules.yaml` with its vps values. The disk template also
   records the free-space series Evidence and activation reads, because that
   series and the rules share one source and one flag.
+- The shared push target: the template `event-push-target.yaml` in the
+  observability config chart, which renders the Pushgateway Deployment, its
+  ServiceAccount and its ClusterIP Service behind `event-push-target`, and the
+  mirror overlays `observability-config.yaml` for vps and managed-example that
+  point its image at the platform mirror. Its image defaults sit in the
+  template, because the chart's `values.yaml` is Telemetry's.
 - The Service alert group settings and the alert destination:
   `infra/charts/service-observability/Chart.yaml`, `values.yaml` and
   `values.schema.json`, which the Service rules template reads.
@@ -301,6 +325,10 @@ charter are filed as requests against this domain:
 - #2544: decided by ADR 0177 (refined 2026-12-04) and ADR 0214, as the
   `event-alert-path` capability. Its in-repository builds are filed as
   follow-ups after the merge.
+- #3260, filed against Telemetry: the Prometheus scrape job that reads the
+  shared push target while `event-push-target` is on (#3259). Telemetry is
+  dormant, so the request waits, unranked. The flag turns on only after a live
+  proof, and that proof needs the scrape job.
 
 ## Open questions
 

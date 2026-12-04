@@ -1,0 +1,67 @@
+{{- if index (default dict .Values.features) "event-push-target" }}
+{{- $image := default dict (default dict .Values.pushTarget).image }}
+{{- $repository := default "quay.io/prometheus/pushgateway" $image.repository }}
+{{- $tag := default "v1.9.0" $image.tag }}
+{{- $digest := default "sha256:98a458415f8f5afcfd45622d289a0aa67063563bec0f90d598ebc76783571936" $image.digest }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kore-event-push-target
+  namespace: {{ .Release.Namespace }}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kore-event-push-target
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: kore-event-push-target
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: kore-event-push-target}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: kore-event-push-target}
+    spec:
+      serviceAccountName: kore-event-push-target
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: pushgateway
+          image: "{{ $repository }}:{{ $tag }}@{{ $digest }}"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 9091}
+          readinessProbe:
+            httpGet: {path: /-/ready, port: http}
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /-/healthy, port: http}
+            initialDelaySeconds: 3
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kore-event-push-target
+  namespace: {{ .Release.Namespace }}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: kore-event-push-target}
+  ports:
+    - {name: http, port: 9091, targetPort: http}
+{{- end }}

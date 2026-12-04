@@ -39,6 +39,11 @@
 {{- $alerts = append $alerts (dict "uid" "kore-platform-window-verdict" "name" "KoreWindowVerdictNotice" "severity" "warning" "for" "0s" "type" "lt" "params" (list 900) "expr" `label_replace(label_replace(time() - kube_configmap_created{namespace="observability",configmap=~"kore-window-verdict-(refuted|inconclusive)-[a-z0-9.-]+-(dark|flag-proof)"}, "verdict", "$1", "configmap", "kore-window-verdict-(refuted|inconclusive)-.*"), "window", "$1", "configmap", ".*-(dark|flag-proof)")` "summary" $verdictSummary) }}
 {{- $groups = append $groups (dict "name" "kore.platform.window-verdict" "alerts" $alerts) }}
 {{- end }}
+{{- if index $features "event-push-target" }}
+{{- $alerts := list }}
+{{- $alerts = append $alerts (dict "uid" "kore-platform-event-pushed" "name" "KoreEventPushedNotice" "severity" "warning" "for" "0s" "type" "lt" "params" (list 900) "expr" `time() - kore_event_pushed_timestamp_seconds` "summary" "Event {{ $labels.event }} was pushed to the shared push target less than fifteen minutes ago") }}
+{{- $groups = append $groups (dict "name" "kore.platform.event-push" "alerts" $alerts) }}
+{{- end }}
 {{- $grafanaGroups := list }}
 {{- range $groups }}
 {{- $rules := list }}
