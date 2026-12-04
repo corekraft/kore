@@ -55,6 +55,13 @@ function isNoticeOf(body: string, issue: number): boolean {
   );
 }
 
+export function isRejectNotice(body: string): boolean {
+  return (
+    readSender(body)?.command === ANSWER_COMMAND &&
+    bodyOf(body).startsWith("Rejected: #")
+  );
+}
+
 function refs(numbers: readonly number[]): string {
   return numbers.map((number) => `#${number}`).join(", ");
 }

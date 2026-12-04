@@ -66,7 +66,7 @@ interface Change {
 }
 
 export class Tick {
-  private live: LiveProofPass | undefined;
+  private readonly live: LiveProofPass[] = [];
 
   constructor(
     private readonly ports: TickPorts,
@@ -79,7 +79,7 @@ export class Tick {
   ) {}
 
   withLiveProofs(live: LiveProofPass): this {
-    this.live = live;
+    this.live.push(live);
     return this;
   }
 
@@ -93,11 +93,11 @@ export class Tick {
       await this.notifier.notify(step);
       steps.push(step);
     }
-    for (const step of only === undefined
-      ? ((await this.live?.pass(queue, starts)) ?? [])
-      : []) {
-      await this.notifier.notify(step);
-      steps.push(step);
+    for (const live of only === undefined ? this.live : []) {
+      for (const step of await live.pass(queue, starts)) {
+        await this.notifier.notify(step);
+        steps.push(step);
+      }
     }
     if (only !== undefined && ideas.length === 0) {
       steps.push({ idea: only, step: "not-queued" });
