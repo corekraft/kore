@@ -314,7 +314,7 @@ describe.skipIf(!built)(
   },
 );
 
-describe("the copies the claims tests make", () => {
+describe.skipIf(!built)("the copies the claims tests make", () => {
   it("leave no copy in the temp directory once the tests above have run", async () => {
     expect(await readdir(scratch)).toEqual([]);
   });

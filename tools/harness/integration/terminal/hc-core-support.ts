@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -62,10 +62,8 @@ async function environmentUnder(root: string, session: string) {
 }
 
 async function statusPidsOf(hc: ScratchCore["hc"]): Promise<number[]> {
-  const status = await hc(["server", "status", "--json"]).catch(
-    () => undefined,
-  );
-  const parsed = JSON.parse(status?.stdout || "{}") as {
+  const status = await hc(["server", "status", "--json"]);
+  const parsed = JSON.parse(status.stdout || "{}") as {
     pid?: number;
     holder?: { pid?: number } | null;
   };
@@ -74,27 +72,48 @@ async function statusPidsOf(hc: ScratchCore["hc"]): Promise<number[]> {
   );
 }
 
-function isOurs(pid: number, session: string): boolean {
+const GONE_OR_DENIED = new Set(["ENOENT", "ESRCH", "EACCES", "EPERM"]);
+
+function procFile(pid: number, name: string): string | undefined {
   try {
-    return readFileSync("/proc/" + pid + "/environ", "utf8")
-      .split("\0")
-      .includes("HC_SESSION=" + session);
-  } catch {
-    return false;
+    return readFileSync("/proc/" + pid + "/" + name, "utf8");
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "";
+    if (GONE_OR_DENIED.has(code)) {
+      return undefined;
+    }
+    throw error;
   }
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+function isOurs(pid: number, session: string): boolean {
+  if (!existsSync("/proc")) {
+    return alive(pid);
+  }
+  return (
+    procFile(pid, "environ")
+      ?.split("\0")
+      .includes("HC_SESSION=" + session) ?? false
+  );
 }
 
 function isHerdrCore(pid: number): boolean {
-  try {
-    return readFileSync("/proc/" + pid + "/cmdline", "utf8").includes(
-      "herdr-core",
-    );
-  } catch {
-    return false;
-  }
+  return procFile(pid, "cmdline")?.includes("herdr-core") ?? false;
 }
 
 function sessionProcesses(session: string): number[] {
+  if (!existsSync("/proc")) {
+    return [];
+  }
   return readdirSync("/proc")
     .filter((entry) => /^\d+$/.test(entry))
     .map(Number)
