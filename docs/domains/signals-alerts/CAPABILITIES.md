@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the route of the five collector and two disk rules is decided and not yet built (#3236), and alerts from events that are not series are #2544's.
+summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the route of the five collector and two disk rules is decided and not yet built (#3236), and alerts from events that are not series are decided by #2544 (the event-alert-path capability) and not built.
 last-verified: 2026-12-04
 capabilities:
   [
@@ -70,6 +70,17 @@ capabilities:
       products: [signals-alerts, names-certificates],
       items: [1619],
       decided-by: [182],
+      environments: {},
+    },
+    {
+      id: event-alert-path,
+      title: Notify-only alerts from events that are not metric series on the one path,
+      status: decided,
+      flag: none,
+      flag-reason: "Decided and not built: the flag the build declares for the two routes does not exist yet, so no row can name it",
+      products: [signals-alerts, evidence-activation, names-certificates],
+      items: [2544],
+      decided-by: [177, 214],
       environments: {},
     },
   ]
@@ -221,9 +232,32 @@ and expiration series. They render only while `acme-dns01` is on.
   No live proof is recorded, so it is neither proven nor live.
 - **Environments:** none activated.
 
+## event-alert-path
+
+A notify-only alert from an event that is not a metric series, on the one
+path, by two routes and no others. A verdict is written as a named ConfigMap,
+and a notify-only rule reads its age (ADR 0177, refined 2026-12-04). Any other
+event is pushed as its timestamp to one shared push target, and a notify-only
+rule reads its age (ADR 0214). Neither route adds a contact point, an alert
+manager or a route.
+
+- **Decided by** [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  (accepted; its 2026-12-04 refinement records option F of #3078, the verdict
+  route) and
+  [ADR 0214](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
+  (accepted; it records option A of #3075, the push route).
+- **Flag:** none yet. Both routes sit behind a new flag that the build declares
+  in `infra/catalog/flags.yaml`, off in every overlay. No row can name it until
+  the build declares it.
+- **Products:** Signals and alerts itself; Evidence and activation, whose
+  activation verdict is the verdict route (#1530); Names and certificates,
+  whose domain expiry check is the push route (#1622, #2067) once the endpoint
+  is decided.
+- **Items:** #2544, the decision. The in-repository builds are filed as
+  follow-ups after the merge, each with `Refs #2544`.
+- **Environments:** none activated.
+
 ## Not yet a capability
 
-- **An alert raised from an event that is not a series.** #2544 decides how,
-  for #1530 and #1622.
 - **SLO burn-rate alerts** (#1158 to #1162) and the **probe-failure alert**
   (#1245) are paused and have no accepted decision yet.

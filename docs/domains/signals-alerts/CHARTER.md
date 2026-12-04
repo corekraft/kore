@@ -93,6 +93,15 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   [ADR 0182](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
   (accepted 2026-12-02, #3079). They are built, with no live proof recorded, so
   they are neither proven nor live. They have two rows, since each names one flag.
+- **Notify-only alerts from events that are not series** (capability
+  `event-alert-path`). Decided, not built. A verdict is written as a named
+  ConfigMap that a notify-only rule reads the age of. Any other event is pushed
+  as its timestamp to one shared push target that a notify-only rule reads the
+  age of. Decided by [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  (its 2026-12-04 refinement, option F of #3078) and
+  [ADR 0214](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
+  (option A of #3075). Neither route adds a contact point, an alert manager or a
+  route.
 
 ### The alert contract
 
@@ -110,6 +119,12 @@ nothing else from this domain:
   preferred, as the Service rules read the evidence series (ADR 0177). A signal
   that does not exist yet is Telemetry's, or the requesting domain's own
   exporter's.
+- An event that is not a series reaches the path by one of two routes, and no
+  other (capability `event-alert-path`). A verdict is written as a named
+  ConfigMap, and the rule reads its age (ADR 0177, refined 2026-12-04). Any
+  other event is pushed as its timestamp to the one shared push target, and the
+  rule reads its age (ADR 0214). The endpoint of that target is not exposed to
+  a harness outside the cluster until the owner decides it.
 - It renders only behind the requesting domain's own flag, so with the flag off
   every render is byte-identical
   ([AGENTS.md](../../../AGENTS.md#platform), It just works).
@@ -118,12 +133,13 @@ nothing else from this domain:
 
 ## What it does not offer
 
-- **An alert raised from an event that is not a metric series.** Signals and
-  alerts does not offer it today: the path evaluates rules over Prometheus
-  series only, so a harness result (a refuted activation window, #1530) or a
-  read made outside the cluster (the domain expiry check, #1622) has no way
-  onto it. It would come as a filed capability request, and it is filed:
-  #2544.
+- **An alert from an event on any route but the two it offers.** Signals and
+  alerts offers two routes for an event that is not a series (capability
+  `event-alert-path`): a named verdict ConfigMap, and the one shared push
+  target. A third route would come as a filed capability request. The path
+  evaluates rules over Prometheus series and those two routes only, so a
+  harness result (a refuted activation window, #1530) or a read made outside
+  the cluster (the domain expiry check, #1622) reaches it by one of them.
 - **A second contact point, alert manager or route.** Signals and alerts does
   not offer it today. Each would be a second owner of where alerts go, which
   ADR 0128 rejected and ADR 0177 kept
@@ -162,12 +178,14 @@ nothing else from this domain:
 - **Evidence and activation** owns the evidence series (ADR 0174, accepted),
   the activation window and its disk floor. It reads the free-space series this
   domain's disk template records, and it asks this domain for a way to tell the
-  owner when a window fails (#1530, through #2544).
+  owner when a window fails (#1530, through #2544, which decides the verdict
+  route).
 - **Data protection and recovery** puts its backup alerts on the one path by
   following the contract (#1665), from recording rules it owns.
 - **Names and certificates** owns the domain expiry check (#1622) and its
   route to the contact point (#2067). Its exporter design follows the
-  contract; #2544 would offer it a way without one.
+  contract; #2544's push route (ADR 0214) offers it a way without one, once the
+  endpoint is decided.
 - **Mesh and network security** owns the scrape bypass (#2118). This domain
   files a request there only when an alert needs a signal past the mesh
   that Telemetry cannot provide (plan 18's domain map decisions).
@@ -270,12 +288,15 @@ charter are filed as requests against this domain:
   disk rules to Grafana-managed rules. The route is decided (the ADR 0177
   refinement, #3074 option (a)); the move is not built. ADR 0182's live proof is
   still owed.
-- #2544: offer a way to raise a notify-only alert from an event that is not a
-  metric series, on the one path, for #1530 and #1622.
+- #2544: decided by ADR 0177 (refined 2026-12-04) and ADR 0214, as the
+  `event-alert-path` capability. Its in-repository builds are filed as
+  follow-ups after the merge.
 
 ## Open questions
 
-None open. The route of Prometheus's alerting rules is decided: the ADR 0177
+One question is open: how a harness outside the cluster reaches the shared push
+target (ADR 0214). That step is one-way, and the owner decides it when a
+requester needs it. The route of Prometheus's alerting rules is decided: the ADR 0177
 refinement of 2026-12-03 (#3074, option (a)) moves the five collector rules and
 the two disk rules to Grafana-managed rules, and Prometheus keeps only recording
 rules. The move is not built; #3236 is that build work. Until it lands, the
@@ -291,8 +312,10 @@ This domain's ADRs, from
 [ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
 (`accepted`),
 [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
-(`accepted`, refined 2026-12-03) and
+(`accepted`, refined 2026-12-03 and 2026-12-04),
 [ADR 0182](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
+(`accepted`) and
+[ADR 0214](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
 (`accepted`). They move into `decisions/` here with #2428. ADR 0051, whose
 tenant alerting half this domain would build, is Telemetry's; ADR 0019 is
 Telemetry's too.

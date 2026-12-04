@@ -997,4 +997,9 @@
       "home": "app-flags",
       "why": "An app reads its own flag outcomes from the record in git and, at run time, from a file the platform renders beside its flag state.",
     },
+  "0214":
+    {
+      "home": "signals-alerts",
+      "why": "One shared push target takes pushed events for notify-only alerts, with no second contact point.",
+    },
 }

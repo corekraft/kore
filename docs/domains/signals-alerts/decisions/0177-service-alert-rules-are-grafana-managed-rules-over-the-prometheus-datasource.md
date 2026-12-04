@@ -92,3 +92,34 @@ above and leaves the rest of this ADR standing.
   refinement leaves. After the move the platform rule file holds recording
   rules only, so that sentence would need its own refinement; this one does
   not make it.
+
+## Refinements (2026-12-04, the verdict pointer, #3078)
+
+Recorded from the owner's answer on
+[#3078](https://github.com/corekraft/kore/issues/3078), option F, approved on
+2026-12-04. It adds a route for one kind of event and leaves the rest of this
+ADR standing.
+
+- **A verdict is a named ConfigMap.** When an activation window is refuted or
+  inconclusive (#1530), the judge writes a ConfigMap whose name carries the
+  verdict's pointer. The ConfigMap holds that pointer and no store. The harness
+  record stays the record of the verdict.
+- **A notify-only rule reads the ConfigMap's age.** A Grafana-managed rule in
+  the same folder, with the same notify-only labels, fires while the named
+  ConfigMap is young. It reads the age from the creation time that the cluster's
+  state metrics export. The build confirms that series is exported. If it is
+  not, the signal comes as a capability request against Telemetry, the charter's
+  route for a missing signal. Grafana's one root policy routes what fires, and
+  no route or contact point is added.
+- **The notice is best-effort.** The rule fires only in a short window after
+  the ConfigMap is created. A missed scrape or evaluation loses the notice, not
+  the verdict, and the owner is not assured of hearing.
+- **Scope.** This serves #1530's refuted and inconclusive verdicts. It does not
+  serve #1622 or #2067, or any event that is not a verdict. Those are decided in
+  [ADR 0214](0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md).
+- **Decided, not built.** The build adds the route behind a new flag that is
+  off in every overlay, so the chart renders byte-identical to main until a
+  recorded live proof turns it on
+  ([ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+  How long verdict ConfigMaps are kept is not decided. They stay until a later
+  destruction decision.
