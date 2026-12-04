@@ -116,6 +116,7 @@ test("the same status run is fully ready once the controller is back", async () 
       "agentgateway",
       "keycloak-operator",
       "keycloak-provider",
+      "kore-event-push-target",
       "kore-hostname-ownership-templates",
       "kore-policy-sync",
       "kore-hostname-ownership",

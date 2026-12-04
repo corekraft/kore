@@ -52,6 +52,7 @@
       "prometheus-disk-alerts": false,
       "collector-health-alerts": false,
       "window-verdict-alerts": false,
+      "event-push-target": false,
       "platform-organization-service-apis": false,
       "platform-argocd-delivery": false,
       "suborg-tenancy": false,
@@ -135,6 +136,8 @@
         ["infra/environments/vps/values/platform-config.yaml"],
       "kore-local-tls": ["infra/environments/vps/values/platform-config.yaml"],
       "kore-image-policy": ["infra/environments/vps/values/image-policy.yaml"],
+      "kore-event-push-target":
+        ["infra/environments/vps/values/mirror/event-push-target.yaml"],
       "cert-manager":
         ["infra/environments/vps/values/mirror/cert-manager.yaml"],
       "cloudnative-pg":

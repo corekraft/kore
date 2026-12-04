@@ -107,3 +107,18 @@ scaling it to zero, follows the alert through Grafana's rules API and the
 service (`npm run test:live:alert-delivery`, #1118). It reports only the
 contact point's name, never the **Alert address**.
 _Avoid_: Delivery test, alert smoke test
+
+**Shared push target**:
+The one in-cluster Pushgateway, `kore-event-push-target`, that takes the
+timestamp a requester pushes for an event that is not a series, so the
+**Event rule** can read its age (ADR 0214). Its own component, rendered in
+`observability` only under `event-push-target`, with a ClusterIP Service and no route outside the
+cluster. It holds pushed timestamps in memory and keeps no history.
+_Avoid_: Push gateway (unqualified), exporter, event endpoint
+
+**Event rule**:
+The notify-only **Grafana-managed rule** `KoreEventPushedNotice`, which fires
+while a pushed event's timestamp, the gauge `kore_event_pushed_timestamp_seconds`,
+is younger than fifteen minutes (ADR 0214). It names the event by its `event`
+label and reaches the **Contact point** only through the **Root policy**.
+_Avoid_: Push alert, age alert
