@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the decision schedule every hour on kore-agents
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=kore-decision-schedule.service
+
+[Install]
+WantedBy=timers.target
