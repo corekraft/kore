@@ -1,0 +1,211 @@
+import type { Runner } from "../runtime/index.js";
+import { formatSender, senderFrom } from "../sender/index.js";
+import { HarnessCliError } from "./harness-cli.js";
+import { TICK_COMMAND, TICK_ENV } from "./tick-cli.js";
+import type { ProvenProof } from "./tick-loop-report.js";
+
+const HARNESS = "skills/bin/harness.mjs";
+const ENVIRONMENT = "local";
+const ISSUE = "3277";
+const EVIDENCE_RUN = "git diff --stat origin/main...HEAD";
+const PR_NUMBER = /\/pull\/(\d+)/;
+
+export interface Landing {
+  flag: string;
+  day: string;
+  proof: ProvenProof;
+  activate: boolean;
+}
+
+const failureTitle = (flag: string) => `Live proof failed: ${flag}`;
+
+export class LoopLanding {
+  constructor(
+    private readonly runner: Pick<Runner, "run">,
+    private readonly main: string,
+    private readonly env: Record<string, string> = {},
+  ) {}
+
+  async land({ flag, day, proof, activate }: Landing): Promise<void> {
+    const branch = `loop-proof-land-${flag}-${day}`;
+    const tree = `${this.main}/.claude/worktrees/${branch}`;
+    const on = activate && proof.result === "confirmed";
+    await this.run("git", [
+      "worktree",
+      "add",
+      "-b",
+      branch,
+      tree,
+      proof.commit,
+    ]);
+    try {
+      await this.build(tree);
+      await this.record(tree, flag, proof);
+      if (on) {
+        await this.run(
+          "node",
+          [HARNESS, "flag", "activate", flag, "--environment", ENVIRONMENT],
+          tree,
+        );
+      }
+      await this.publish(tree, branch, flag, proof, on);
+    } finally {
+      await this.runner.run("git", ["worktree", "remove", "--force", tree], {
+        cwd: this.main,
+      });
+    }
+  }
+
+  async fileFailure(flag: string, cause: string, run: string): Promise<void> {
+    const title = failureTitle(flag);
+    const sender = senderFrom(TICK_ENV, TICK_COMMAND);
+    if ("error" in sender) {
+      throw new HarnessCliError(sender.error);
+    }
+    const open = await this.run("gh", [
+      "issue",
+      "list",
+      "--state",
+      "open",
+      "--search",
+      `"${title}" in:title`,
+      "--json",
+      "title",
+    ]);
+    const titles = JSON.parse(open) as { title: string }[];
+    if (titles.some((issue) => issue.title === title)) {
+      return;
+    }
+    await this.run("gh", [
+      "issue",
+      "create",
+      "--title",
+      title,
+      "--label",
+      "needs-triage",
+      "--label",
+      "product-factory",
+      "--body",
+      `${formatSender(sender)}\n\nThe scheduled live proof of \`${flag}\` in local failed.\n\nRun: ${run}\n\nCause:\n\n${cause}\n\nRefs #${ISSUE}\n`,
+    ]);
+  }
+
+  private async build(tree: string): Promise<void> {
+    for (const pkg of ["tools/harness", "tools/kore"]) {
+      await this.run(
+        "npm",
+        ["ci", "--prefix", pkg, "--ignore-scripts", "--prefer-offline"],
+        tree,
+      );
+    }
+    await this.run("npm", ["--prefix", "tools/harness", "run", "build"], tree);
+  }
+
+  private async record(
+    tree: string,
+    flag: string,
+    proof: ProvenProof,
+  ): Promise<void> {
+    await this.run(
+      "node",
+      [
+        HARNESS,
+        "outcome",
+        "record",
+        "--idea",
+        proof.idea,
+        "--kind",
+        "verification",
+        "--source",
+        "live-run",
+        "--result",
+        proof.result,
+        "--flag",
+        flag,
+        "--environment",
+        ENVIRONMENT,
+        "--evidence",
+        proof.evidence,
+        "--summary",
+        proof.summary,
+        ...(proof.path === undefined ? [] : ["--path", proof.path]),
+      ],
+      tree,
+    );
+  }
+
+  private async publish(
+    tree: string,
+    branch: string,
+    flag: string,
+    proof: ProvenProof,
+    on: boolean,
+  ): Promise<void> {
+    const title = on
+      ? `chore(flags): turn on ${flag} in local after its live proof`
+      : `docs(ideas): record the ${proof.result} live proof of ${flag}`;
+    await this.run("git", ["add", "-A", "docs", "infra"], tree);
+    await this.run("git", ["commit", "-m", title], tree);
+    await this.run("git", ["push", "-u", "origin", branch], tree);
+    const evidence = ["--run", EVIDENCE_RUN];
+    const opened = await this.run(
+      "node",
+      [
+        HARNESS,
+        "pr",
+        "open",
+        "--title",
+        title,
+        "--pattern",
+        on ? "dark-launched" : "no-behaviour-change",
+        "--issue",
+        ISSUE,
+        "--head",
+        branch,
+        "--body",
+        `The scheduled live proof of \`${flag}\` in local was ${proof.result}. Evidence: ${proof.evidence}`,
+        ...(on ? [] : evidence),
+      ],
+      tree,
+    );
+    if (on) {
+      await this.labelActivation(tree, opened, evidence);
+    }
+  }
+
+  private async labelActivation(
+    tree: string,
+    opened: string,
+    evidence: string[],
+  ): Promise<void> {
+    const pr = PR_NUMBER.exec(opened)?.[1];
+    if (pr === undefined) {
+      throw new HarnessCliError(
+        `\`harness pr open\` printed no pull request URL: ${opened.trim()}. Label the PR shape:activation by hand, then run pr evidence.`,
+      );
+    }
+    await this.run(
+      "gh",
+      ["pr", "edit", pr, "--add-label", "shape:activation"],
+      tree,
+    );
+    await this.run("node", [HARNESS, "pr", "evidence", pr, ...evidence], tree);
+  }
+
+  private async run(
+    command: string,
+    args: string[],
+    cwd: string = this.main,
+  ): Promise<string> {
+    const done = await this.runner.run(command, args, {
+      cwd,
+      env: { ...this.env, ...TICK_ENV },
+    });
+    if (done.code !== 0) {
+      throw new HarnessCliError(
+        `\`${command} ${args.slice(0, 4).join(" ")}\` failed in ${cwd}: ${done.stderr.trim() || `exit ${done.code}`}`,
+      );
+    }
+    return done.stdout;
+  }
+}

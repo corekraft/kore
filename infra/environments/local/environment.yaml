@@ -87,6 +87,7 @@
       "orchestrator-tick": false,
       "behind-main-notice": false,
       "tick-live-proofs": true,
+      "loop-live-proofs": false,
       "tick-ticket-queue": false,
       "tick-self-update": true,
       "shell-aware-zsh-rules": true,

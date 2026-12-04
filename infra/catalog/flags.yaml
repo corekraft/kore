@@ -367,6 +367,7 @@
       { "name": "orchestrator-tick", "kind": "harness", "applies": ["local"] },
       { "name": "behind-main-notice", "kind": "harness", "applies": ["local"] },
       { "name": "tick-live-proofs", "kind": "harness", "applies": ["local"] },
+      { "name": "loop-live-proofs", "kind": "harness", "applies": ["local"] },
       { "name": "tick-ticket-queue", "kind": "harness", "applies": ["local"] },
       {
         "name": "shell-aware-zsh-rules",
