@@ -15,7 +15,10 @@ export const FLOW_LIMITS_RULE = "flow-limits";
 export type FlowLimitsOutcome =
   { mode: Mode; limits: FlowLimits } | { mode: Mode; error: string };
 
-async function modeOfRule({ deps }: CommandContext): Promise<Mode> {
+export async function guardrailModeOf(
+  { deps }: CommandContext,
+  rule: string,
+): Promise<Mode> {
   const inventory = await readInventory(
     (path) => deps.fs.readFile(path),
     await deps.root(),
@@ -25,20 +28,16 @@ async function modeOfRule({ deps }: CommandContext): Promise<Mode> {
     }
     throw cause;
   });
-  if (
-    !inventory.guardrails.some(
-      (guardrail) => guardrail.rule === FLOW_LIMITS_RULE,
-    )
-  ) {
+  if (!inventory.guardrails.some((guardrail) => guardrail.rule === rule)) {
     return "audit";
   }
-  return modeOf(inventory, FLOW_LIMITS_RULE);
+  return modeOf(inventory, rule);
 }
 
 export async function flowLimitsOutcome(
   context: CommandContext,
 ): Promise<FlowLimitsOutcome> {
-  const mode = await modeOfRule(context);
+  const mode = await guardrailModeOf(context, FLOW_LIMITS_RULE);
   const asOf = context.deps.clock.now();
   const reads = await limitReadsOf(context, asOf);
   if ("error" in reads) {
