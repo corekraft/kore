@@ -2,13 +2,11 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const decisionScheduleHelp: CommandHelp = {
   purpose:
-    "Runs the three decision commands in order, each with no flags: decision answer, then decision inbox, then decision default. The hourly timer on kore-agents runs it, so no session has to. It runs only while the local overlay's decision-schedule flag is on. With the flag off it prints that nothing runs and exits 0. With it on, a command that fails (exit 1) or throws is named with its exit code, and its cause is already on stderr; the next command still runs, and the run exits 1 at the end. A rerun finishes the work without posting twice: each command checks what is already on the issue or in the block before it writes.",
+    "Runs the three decision commands in order, each with no flags: decision answer, then decision inbox, then decision default. The hourly timer on kore-agents runs it, so no session has to. It runs only while the local overlay's decision-schedule flag is on. With the flag off it prints that nothing runs and exits 0. With it on, a command that fails (exit 1) or throws is named with its exit code, and its cause is already on stderr; the next command still runs, and the run exits 1 at the end. With --json it prints one object instead of the step lines: flagOn (whether decision-schedule is on), failed (whether any step exited non-zero or threw), and steps, each with name, exitCode (null when the step threw) and error when it threw; the steps still run, and a thrown error is still rethrown after the object is printed. A rerun finishes the work without posting twice: each command checks what is already on the issue or in the block before it writes.",
   when: "The kore-agents timer runs it once an hour. An operator who needs a pass now runs `systemctl start kore-decision-schedule.service` on kore-agents, which systemd serializes with the timer.",
   whenNot:
     "When the owner wants one decision answered or defaulted: neither decision answer nor decision default targets one decision, each acts on every eligible decision, so running either beside the timer can double up. To run a pass now, run systemctl start kore-decision-schedule.service on kore-agents, which systemd serializes with the timer. With decision-schedule off, the run does nothing.",
-  flags: {
-    json: "prints one object instead of the step lines: flagOn (whether decision-schedule is on), failed (whether any step exited non-zero or threw), and steps, each with name, exitCode (null when the step threw) and error when it threw. The steps still run; a thrown error is still rethrown after the object is printed.",
-  },
+  flags: {},
   examples: [
     {
       command: "harness decision schedule",

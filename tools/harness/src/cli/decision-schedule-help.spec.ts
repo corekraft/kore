@@ -26,7 +26,7 @@ describe("decision schedule help", () => {
   });
 
   it("documents --json as one object with flagOn, failed and steps", () => {
-    expect(decisionScheduleHelp.flags["json"]).toMatch(/flagOn/);
-    expect(decisionScheduleHelp.flags["json"]).toMatch(/steps/);
+    expect(decisionScheduleHelp.purpose).toMatch(/--json/);
+    expect(decisionScheduleHelp.purpose).toMatch(/flagOn/);
   });
 });
