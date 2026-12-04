@@ -67,15 +67,18 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   query. Decided by ADRs 0114 and 0177, behind `platform-portal`.
 - **Node disk and volume fill alerts**
   (capability `disk-fill-alerts`). Under `prometheus-disk-alerts`, the vps
-  metrics store loads `KoreVolumeFillHigh` (85 percent) and
+  metrics store records the free-space series `kore:node_filesystem_free_ratio`
+  and `kore:volume_fill_ratio`, which an activation window reads for its disk
+  floor, and Grafana evaluates `KoreVolumeFillHigh` (85 percent) and
   `KoreNodeFilesystemCritical` (90 percent), with the thresholds as chart
-  values, and records the free-space series `kore:node_filesystem_free_ratio`
-  that an activation window reads for its disk floor. Decided by ADR 0114's
+  values. Decided by ADR 0114's
   operator alerts from the platform rule files; the owner set the thresholds on
   #1486. #1516 owes the vps live run. Their route is decided (the ADR 0177
   refinement of 2026-12-03, from #3074): they move to Grafana-managed rules.
-  #3236 built that move: they are Grafana-managed rules, and they reach the
-  contact point once the flag is on and the live run is recorded.
+  #3236 built that move: they are Grafana-managed rules. They reach the contact
+  point only under `platform-portal` with an alert address set, the same gate
+  as every other alert; elsewhere the disk series are recorded and no component
+  evaluates the two alerts. The vps live run is recorded before the flag is on.
 - **Collector health alerts** (capability `collector-health-alerts`). The
   platform rule file holds five rules on the OpenTelemetry Collector's own
   metrics: down, queue near capacity, dropped data, refused data and exporter
@@ -302,8 +305,8 @@ requester needs it. The route of Prometheus's alerting rules is decided: the ADR
 refinement of 2026-12-03 (#3074, option (a)) moves the five collector rules and
 the two disk rules to Grafana-managed rules, and Prometheus keeps only recording
 rules. #3236 built the move. The disk alerts reach the contact point once their
-flag is on and the vps live run (#1516) is recorded, which meets "through the
-ADR 0128 path" there. The collector alerts also stay in Prometheus until #3295
+flag is on, under `platform-portal` with an alert address set, and the vps live
+run (#1516) is recorded; that meets "through the ADR 0128 path" there. The collector alerts also stay in Prometheus until #3295
 lands; Prometheus has alerting disabled, so that copy notifies no one.
 
 ## Decisions

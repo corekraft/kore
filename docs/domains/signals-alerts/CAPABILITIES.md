@@ -150,7 +150,7 @@ series.
 
 Under `prometheus-disk-alerts`, the vps metrics store records
 `kore:node_filesystem_free_ratio` and `kore:volume_fill_ratio` from cAdvisor and
-kubelet volume stats, and loads `KoreVolumeFillHigh` (85 percent) and
+kubelet volume stats. Grafana evaluates `KoreVolumeFillHigh` (85 percent) and
 `KoreNodeFilesystemCritical` (90 percent), with the thresholds as chart values
 (`disk.volumeFillPercent`, `disk.nodeFilesystemCriticalPercent`). The
 free-space series is the source of an activation window's disk floor.
@@ -165,9 +165,10 @@ free-space series is the source of an activation window's disk floor.
 - **Products:** Signals and alerts itself; Evidence and activation, which reads
   the free-space series; Host and node, whose disk it watches.
 - **Items:** #1516: the vps live run is owed. #3236 built the move: the two
-  rules are Grafana-managed rules behind this flag, and they reach the contact
-  point once the flag is on. The free-space series stays a Prometheus recording
-  rule.
+  rules are Grafana-managed rules behind this flag. They reach the contact point
+  only under `platform-portal` with an alert address set, as every alert does;
+  elsewhere no component evaluates them. The free-space series stays a
+  Prometheus recording rule.
 - **Environments:** none activated.
 
 ## collector-health-alerts
