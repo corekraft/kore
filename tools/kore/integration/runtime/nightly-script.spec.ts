@@ -291,3 +291,27 @@ test("a zone that cannot be routed fails the night before any local up, naming t
   expect(calls.some((call) => call.startsWith("kore local up"))).toBe(false);
   expect(calls.at(-1)).toBe("sudo ip link del kore-nightly-dns");
 });
+
+test("a DNS route link left by an earlier run is removed before the new one is added, so a rerun converges", () => {
+  const { status, calls } = run(["test:live:a"], [], {
+    KORE_NIGHTLY_HOST_OS: "Linux",
+  });
+  expect(status).toBe(0);
+  const removed = calls.indexOf("sudo ip link del kore-nightly-dns");
+  expect(removed).toBeGreaterThanOrEqual(0);
+  expect(removed).toBeLessThan(
+    calls.indexOf("sudo ip link add kore-nightly-dns type dummy"),
+  );
+});
+
+test("a route systemd-resolved refuses names the zone, the address and how to check the resolver", () => {
+  const { status, stderr } = run(
+    ["test:live:a"],
+    ["sudo resolvectl domain kore-nightly-dns ~kore.internal"],
+    { KORE_NIGHTLY_HOST_OS: "Linux" },
+  );
+  expect(status).toBe(1);
+  expect(stderr).toMatch(
+    /~kore\.internal to 127\.0\.0\.1:1053 on kore-nightly-dns; check that systemd-resolved runs \(resolvectl status\)/,
+  );
+});

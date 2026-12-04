@@ -214,12 +214,17 @@ route_platform_zone() {
     failed+=("$step")
     exit 1
   fi
-  "${sudo_cmd[@]}" ip link add "$dns_link" type dummy || { failed+=("$step"); exit 1; }
+  "${sudo_cmd[@]}" ip link del "$dns_link" 2>/dev/null || true
+  if ! "${sudo_cmd[@]}" ip link add "$dns_link" type dummy; then
+    echo "FAILED: $step: could not add the dummy link $dns_link; check that sudo runs without a password (sudo -n true) and that ip can add a dummy link (sudo ip link add $dns_link type dummy), then rerun" >&2
+    failed+=("$step")
+    exit 1
+  fi
   dns_link_created=1
   if ! "${sudo_cmd[@]}" ip link set "$dns_link" up ||
     ! "${sudo_cmd[@]}" resolvectl dns "$dns_link" "$nameserver:$port" ||
     ! "${sudo_cmd[@]}" resolvectl domain "$dns_link" "~$zone"; then
-    echo "FAILED: $step: systemd-resolved did not take the route; kore dns install writes macOS /etc/resolver files only" >&2
+    echo "FAILED: $step: systemd-resolved did not take the route for ~$zone to $nameserver:$port on $dns_link; check that systemd-resolved runs (resolvectl status) and serves /etc/resolv.conf through its stub, then rerun. kore dns install cannot help here: it writes macOS /etc/resolver files only" >&2
     failed+=("$step")
     exit 1
   fi
