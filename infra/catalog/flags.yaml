@@ -407,6 +407,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "decision-schedule", "kind": "harness", "applies": ["local"] },
       {
         "name": "decision-research-first",
         "kind": "harness",
