@@ -1149,7 +1149,7 @@ Each follow-up changes a file or a tool outside this plan.
 
 ## Steps
 
-Next: Run item step 1 for #3269, the open tier 0 issue. Tier 0 comes before tier 1, so #3269 goes before #2495, the tier 1 queue item.
+Next: Run item step 1 for #2495, the only tier 1 queue item. Tier 0 has no build work: #3269 built in PR #3301 and waits only for its live proof. Start the writer on the kept branch t2495-chart, under the owner's #3178 answer (option A).
 
 ### Fresh start
 
