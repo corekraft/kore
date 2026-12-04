@@ -274,8 +274,10 @@ this charter lists its own files one by one.
   and its values. The values hold this domain's trace sampling rate and the disk
   alert thresholds, which Signals and alerts owns (issue #1516, ADR 0114).
 - `infra/observability/config/templates/prometheus-rules.yaml`: the ConfigMap that
-  mounts every file in `files/rules/`, so it carries this domain's recording rules
-  and Signals' alert rules. Signals' charter disclaims it, so it has one owner.
+  mounts every file in `files/rules/` and reads `files/flagged-rules/collector-health.yaml`
+  for its `platform.yaml` key (the file while `collector-health-alerts` is off, an
+  empty group list once it is on), so it carries this domain's recording rules and
+  Signals' alert rules. Signals' charter disclaims it, so it has one owner.
 - `infra/observability/config/tests/platform.test.yaml`: the test of the platform
   rule file. Signals and alerts owns the alert rules it checks and their
   thresholds; this domain claims the test file, because no other charter does and

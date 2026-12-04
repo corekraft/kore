@@ -96,8 +96,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `collector-health-alerts`, a flag declared in `infra/catalog/flags.yaml` and
   off in local, vps and managed-example. Grafana loads them only under
   `platform-portal` with an alert address set, the same gate as the disk rules;
-  without either it does not load them. Until #3295 lands, Prometheus keeps its
-  own copies and evaluates them whatever the flag says; Alertmanager is disabled
+  without either it does not load them. Prometheus keeps its own copies and
+  evaluates them only while the flag is off (#3295); Alertmanager is disabled
   in local and vps, so those copies notify no one there.
 - **External-dns and certificate alerts** (capabilities
   `external-dns-sync-alert` and `certificate-alerts`). `ExternalDNSSyncErrors`
@@ -341,9 +341,9 @@ the two disk rules to Grafana-managed rules, and Prometheus keeps only recording
 rules. #3236 built the Grafana side of that move. The disk alerts and the
 collector copies reach a contact point only under `platform-portal` with an
 alert address set; without both, Grafana does not load them and no component
-evaluates them. Until #3295 lands, Prometheus still loads the five collector
-alerts; Alertmanager is disabled in local and vps, so that copy notifies no one
-there.
+evaluates them. Prometheus loads the five collector alerts only while the flag is
+off (#3295); Alertmanager is disabled in local and vps, so that copy notifies no
+one there.
 
 ## Decisions
 

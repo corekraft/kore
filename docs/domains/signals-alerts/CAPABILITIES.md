@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the two disk rules moved to Grafana-managed rules behind `prometheus-disk-alerts` and the five collector rules have Grafana-managed copies behind `collector-health-alerts` (#3236), with Prometheus still loading the collector rules until Telemetry splits them (#3295), and alerts from events that are not series are decided by #2544 (the event-alert-path capability) and built behind two flags, both off: the verdict route (`window-verdict-alerts`, #3257) and the push route (`event-push-target`, #3259).
+summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the two disk rules moved to Grafana-managed rules behind `prometheus-disk-alerts` and the five collector rules have Grafana-managed copies behind `collector-health-alerts` (#3236), with Prometheus loading the collector rules only while the flag is off (#3295), and alerts from events that are not series are decided by #2544 (the event-alert-path capability) and built behind two flags, both off: the verdict route (`window-verdict-alerts`, #3257) and the push route (`event-push-target`, #3259).
 last-verified: 2026-12-04
 capabilities:
   [
@@ -198,7 +198,8 @@ The platform rule file `infra/observability/config/files/flagged-rules/collector
 holds `KoreCollectorDown`, `KoreCollectorQueueNearCapacity`,
 `KoreCollectorDroppedData`, `KoreCollectorRefusingData` and
 `KoreCollectorExporterFailure`, over the OpenTelemetry Collector's own metrics.
-Until #3295 lands, Prometheus evaluates these whatever the flag says. #3236
+Prometheus loads these only while the flag is off (#3295); with the flag on, its
+platform rule key is an empty group list. #3236
 adds Grafana-managed copies behind `collector-health-alerts`. Grafana loads them
 only under `platform-portal` with an alert address set; without either it does
 not load them, so no component evaluates the Grafana copies.
@@ -213,9 +214,8 @@ not load them, so no component evaluates the Grafana copies.
   off in local, vps and managed-example.
 - **Products:** Signals and alerts itself; Telemetry, whose collector they
   watch.
-- **Items:** #3236: built, the Grafana copies behind the flag. Open: #3295, the
-  request to Telemetry to stop Prometheus loading its copies while the flag is
-  on.
+- **Items:** #3236: built, the Grafana copies behind the flag. #3295: the split
+  that stops Prometheus loading its copies while the flag is on.
 - **Environments:** none activated; the flag is off in every environment.
 
 ## external-dns-sync-alert
