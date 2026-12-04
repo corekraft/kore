@@ -584,39 +584,7 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
 
 ### Tier 1 queue
 
-1. #2543 (wave 0): decision: how platform alerts reach the one contact point (ADR 0182 and the Prometheus rule file)
-   - Comment (item step 3):
-     `#3074 recorded option (a) on 2026-12-03. #2543 is build work.`
-   - Task: ADR 0182 is already accepted. Do not decide ADR 0182 again.
-   - Task: add a dated refinement to ADR 0177 that records option (a) of #3074.
-     The file is `docs/domains/signals-alerts/decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md`.
-     Do not use the `docs/decisions/` path that #2543 names.
-   - Option (a): the five collector rules and the two disk rules become
-     Grafana-managed rules. Prometheus keeps only recording rules.
-   - Task: in the ADR 0177 refinement, name #3074 as the separate brief that
-     ADR 0182's Consequences wait for.
-   - Task: add the external-dns and certificate alerts to
-     `docs/domains/signals-alerts/CAPABILITIES.md` with `decided-by: [182]`.
-   - ADR 0193 lets a capability enter the file when the capability is decided.
-     In `CAPABILITIES.md`, change the sentence "They enter this list once a live
-     proof is recorded" so that it agrees with ADR 0193.
-   - Task: close or restate the open question on Prometheus alerting rules in
-     `docs/domains/signals-alerts/CHARTER.md`.
-   - Check: `node skills/bin/harness.mjs capability status --check` exits `0`.
-     If the check fails, the writer reports `blocked`.
-   - Skill `write-adr`. Pattern `no-behaviour-change`. Link with
-     `--closes 2543`.
-   - After the merge, file the follow-up ticket with `gh issue create`.
-   - Title:
-     `Signals: move the collector and disk alert rules to Grafana-managed rules`.
-   - Labels: `shape:impl`, `product-signals-alerts`, `tier:1`,
-     `ready-for-agent`.
-   - Body: `Refs #2543`. The collector rules go behind a new off flag. The disk
-     rules go behind `prometheus-disk-alerts`.
-   - The follow-up is done when
-     `gh issue list --search 'Grafana-managed rules in:title' --json number`
-     prints it.
-2. #2544 (wave 0): decision: raise a notify-only alert from an event that is not a metric series, on the one path
+1. #2544 (wave 0): decision: raise a notify-only alert from an event that is not a metric series, on the one path
    - Comment (item step 3):
      `#3078 (option F) and #3075 (option A) are recorded. #2544 is build work.`
    - Add to the comment: `The pull request records both options.`
@@ -659,7 +627,7 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
   - #1554 (blocked by #1571)
   - #1557 (blocked by #1554)
   - #1562 (blocked by #1571, #3167)
-  - #1568 (blocked by #1565)
+  - #1568 (blocked by #1565, #3237)
   - #1571 (blocked by #2495)
   - #1572 (blocked by #1571)
   - #1573 (blocked by #1572)
@@ -676,7 +644,7 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
   - #1601 (blocked by #1595)
   - #1636 (blocked by #1554, #1586, #2705, #2706, #3170)
   - #2495 (blocked by #3178)
-  - #2499 (body names #1580, #1581 and an `app-delivery` soak; no native edge)
+  - #2499 (blocked by #1580, #1581; the body also names an `app-delivery` soak)
   - #2506 (blocked by #3178)
   - #2705 (blocked by #3109)
   - #2706 (blocked by #3113)
@@ -698,10 +666,9 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
 1. #2725 (wave 0): Capability request (Secrets): OpenBao issues the migration DDL credential on demand, behind its own flag (for #1605)
 2. #1663 (wave 2): Verify a restore every week without a person, with a canary database and a drill-only identity
 3. #1665 (wave 2): Tell the owner when a backup fails or goes missing, notify-only
-4. #2718 (wave 2): Capability request: refuse a rollout that changes a database or OpenBao unless it is restorable, for #1655
-5. #3190 (added 2026-12-03): Delivery loop: schedule the daily stage-ledger
+4. #3190 (added 2026-12-03): Delivery loop: schedule the daily stage-ledger
    copy on kore-agents
-6. #3201 (added 2026-12-03): Data protection: hand the backup job's inputs to
+5. #3201 (added 2026-12-03): Data protection: hand the backup job's inputs to
    platform-config
 
 - Owner items, to the researcher and challenger:
@@ -726,7 +693,7 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
   - #1647 (blocked by #1644)
   - #1649 (blocked by #3192)
   - #1654 (blocked by #3194)
-  - #1655 (blocked by #2718, #3195)
+  - #1655 (blocked by #3195)
   - #1657 (blocked by #3192)
   - #1658 (blocked by #2719, #2720)
   - #1659 (blocked by #2569)
@@ -737,7 +704,7 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
   - #2569 (blocked by #1595)
   - #2716 (blocked by #2715, #3200, #3201)
   - #2720 (blocked by #1649)
-  - #2726 (body names the Secrets ADR that #2725 writes; no native edge)
+  - #2726 (blocked by #3222; the body names the Secrets ADR the DDL credential item writes)
   - #3192 (blocked by #3183)
   - #3194 (blocked by #3199)
   - #3195 (blocked by #3199)
@@ -755,10 +722,6 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
 2. #2702 (wave 0): Host and node: publish the port table and host addresses the vps overlay check reads (for #1632)
 3. #2703 (wave 0): Name serving: vps Gateway node ports match the port table, and external-gateway refuses without host addresses (for #1632)
 4. #2704 (wave 0): Names and certificates: platform-dns on vps refuses before any change without host addresses (for #1632)
-5. #2708 (wave 0): Expose certificate and DNS facts per hostname for the status chain: the names-certificates part of #1646
-6. #2739 (wave 0): carve out platform-config gateway templates for name serving
-7. #2740 (wave 0): carve out hostname tests for name serving
-8. #2741 (wave 0): carve out readiness-gateway for name serving
 
 - Owner items, to the researcher and challenger:
   - #1404: assigned to the owner. See the graph fix below.
@@ -770,12 +733,12 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
   - #1651 (blocked by #1640, #1646, #1648)
   - #1998: PR #2084 merged, and the kore-vps proof is still owed.
 - Blocked builds, join the queue when their blocker closes:
-  - #1626 (blocked by #1546, #1588)
+  - #1626 (blocked by #1546, #1588, #3227)
   - #1632 (blocked by #1628, #2702, #2703, #2704)
   - #1640 (blocked by #1636)
   - #1642 (blocked by #1636)
   - #1645 (blocked by #1628, #1632)
-  - #1646 (blocked by #1636, #1647, #2707, #2708)
+  - #1646 (blocked by #1636, #1647, #2707)
   - #1653 (blocked by #1651, #1658)
   - #1675 (blocked by #1651)
   - #1678 (blocked by #1624)
@@ -794,14 +757,6 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
 ### Tier 4 queue
 
 1. #2700 (wave 0): Host and node: kernel reboot playbook with its window (for #1539)
-2. #2701 (wave 0): Factory delivery loop: stop and restart the delivery tick and agent panes around a host reboot (for #1539)
-3. #2532 (moved from Owner items): Resolve host-node owner actions #1500 and
-   #1542
-   - The lead does #2532 itself, because #2532 changes issues only. Start no
-     writer.
-   - Done when
-     `node skills/bin/harness.mjs plan graph-check --all | grep -cE '^owner-action #(1500|1542):'`
-     prints `0`.
 
 - Live runs, to the live runner:
   - #1238
@@ -811,7 +766,7 @@ The output `0` means tier 0 holds no work. Another output means: take that item 
   - #1559 (blocked by #1554, #1557, #1582)
 - Blocked builds, join the queue when their blocker closes:
   - #1240 (blocked by #1233)
-  - #1539 (blocked by #1538, #2700, #2701)
+  - #1539 (blocked by #1538, #2700)
   - #1582 (blocked by #1554, #1557, #1595)
   - #2944 (blocked by #1238, #1559, #2509)
 - Not agent work:
@@ -878,10 +833,10 @@ A blocked item joins its queue at the recompute after its blocker closes.
   - #1162 (blocked by #1161)
   - #1244 (blocked by #1243)
 - Blocked builds, join the queue when their blocker closes:
-  - #1152 (after #1568, per the 2026-12-02 order; no native edge)
+  - #1152 (blocked by #1568)
   - #1154 (blocked by #1152)
   - #1155 (blocked by #1152)
-  - #1153 (blocked by #1152)
+  - #1153 (blocked by #1152, #1154, #1155)
   - #1156 (blocked by #1153, #1155)
   - #1160 (blocked by #1158)
   - #1161 (blocked by #1158, #1159, #1160)
@@ -1030,11 +985,10 @@ Owner actions (ADR 0191). Run route step 1 to file the owner's part as a
 `shape:decision` brief. Then add a blocked-by edge from each dependent to the
 brief.
 
-- File the owner's part of #1500. Dependents: #1506. #2532 covers #1500. Done:
+- File the owner's part of #1500. Dependents: #1506. Done:
   `node skills/bin/harness.mjs plan graph-check --all | grep -c '^owner-action #1500:'`
   prints `0`.
-- File the owner's part of #1542. Dependents: #1537 and #1597. #2532 covers
-  #1542. Done:
+- File the owner's part of #1542. Dependents: #1537 and #1597. Done:
   `node skills/bin/harness.mjs plan graph-check --all | grep -c '^owner-action #1542:'`
   prints `0`.
 - File the owner's part of #1544. Dependents: #1545. Done:
@@ -1086,9 +1040,6 @@ Decisions.
 - Run route step 1 for #2622, which lacks brief fields. Done:
   `gh issue list --state all --label shape:decision --search '2622 in:body created:>=2026-12-03T20:00:00Z' --json number`
   prints a brief.
-- Run item step 7 for #2543 after the work of #2543 merges. Done:
-  `node skills/bin/harness.mjs plan graph-check --all | grep -c '^decision #2543:'`
-  prints `0`.
 - Run item step 7 for #2544 after the work of #2544 merges. Done:
   `node skills/bin/harness.mjs plan graph-check --all | grep -c '^decision #2544:'`
   prints `0`.
@@ -1221,6 +1172,8 @@ Each follow-up changes a file or a tool outside this plan.
 
 ## Steps
 
+Next: Tier 1 holds only #2544, and its PR #3241 is already open, so check that PR first with node skills/bin/harness.mjs pr check 3241. No writer starts for the next item until the decider names it.
+
 ### Fresh start
 
 Run this step once, after pull request #3185 merges into `main`. The main
@@ -1249,8 +1202,6 @@ Next line.
    context and reads this plan again.
 8. Run `hc get plan19-lead`. Done when: the argv contains
    `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`, and the turn is 0 or 1.
-
-Next: Run item step 1 for #2543, the first item of the tier 1 queue. Tier 0 has no open issue. Then run item steps 2 to 7 as the queue entry of #2543 says.
 
 ### Step 0: Hold and Relabel
 
@@ -1298,7 +1249,7 @@ each ticket on its line is closed or has a recorded live-proof outcome.
 - [x] default-host-certificate (Names and certificates): #2553.
 - [ ] service-default-hostname (Name serving): #2551, then #2705, #1636.
 - [ ] notify-only-alert-path and service-default-alerts (Signals and alerts):
-      #2543, #2544, #2737, #2709, #1105.
+      #2544, #2737, #2709, #1105.
 - [ ] service-secrets and app-repository-plaintext-scan (Secrets): #2879,
       #1599, #1595, #1601, #1527.
 - [ ] signed-in-bff-scales (Golden path): #1841.
@@ -1311,7 +1262,7 @@ workload-autoscaling also score 26 but are already decided in their domains'
 
 - [ ] recovery-objectives (Data protection): the backup source is #2505's
       decision in tier 1, which #2568 follows; then #2534 (closed), #2535,
-      #2715, #2716, #2717, #2718, #2719, #2720, #2722, the backup row #1644 to
+      #2715, #2716, #2717, #2719, #2720, #2722, the backup row #1644 to
       #1672 under spec #1610, #1481, and the activation #2536. Owner items
       #2115, #2533 and #2609 are closed.
 - [ ] openbao-static-seal (Secrets): #2569, #1603, #2624, #2625, #1594, #1605,
@@ -1322,8 +1273,7 @@ workload-autoscaling also score 26 but are already decided in their domains'
 - [ ] Name serving and Names and certificates on vps: #2702 first (it unblocks
       #2703 and #2704), #2714, #1998, #1632, #1634, #1628, #1645, #1648, #1651,
       #1640, #1678, #1622, #1611, #1612, #1623 to #1626, #1653, #1675, #2706 to
-      #2708, #2554, #1194, #1195, #2509, #2739 to #2741, #1482, #1483, #2067,
-      #1404.
+      #2707, #2554, #1194, #1195, #2509, #1482, #1483, #2067, #1404.
 - [ ] The plan 13 gateway flags (ingress-agentgateway,
       gateway-class-change-release, gateway-rollback-order,
       agentgateway-mesh-enrollment) have recorded outcomes. Only the owner
@@ -1331,7 +1281,7 @@ workload-autoscaling also score 26 but are already decided in their domains'
 
 ### Step 5: Tier 4, Host Maintenance, Suborg Sandbox, Hostname Audit (score 2 to 3)
 
-- [ ] host-maintenance (Host and node): #2532, #2700, #2701, #1500, #1506,
+- [ ] host-maintenance (Host and node): #2700, #1500, #1506,
       #1537 to #1539, #1542, #1544, #1545, #1516, #1511.
 - [ ] suborg sandbox (Suborgs, Name serving): #2712, #2713, #1673, #1554,
       #1557, #1559, #1582, #1583, #1238, #2944, #1240.
