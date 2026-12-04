@@ -1,6 +1,7 @@
 import {
   BRIEF_LABEL,
   DecisionError,
+  decisionBriefDedupeOn,
   decisionResearchFirstOn,
   decisionSupersedesOn,
   type BriefOptions,
@@ -9,6 +10,7 @@ import {
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import type { CommandContext, FileSystem } from "../runtime/index.js";
+import { dedupePorts } from "./decision-post-dedupe.js";
 import type { Opened } from "./ledger-commands.js";
 
 type Ledger = Extract<Opened, { ledger: unknown }>["ledger"];
@@ -28,6 +30,7 @@ export function briefPorts(
     env: deps.env,
     ...supersessionPorts(context, root, ledger),
     ...resumePorts(context, root, ledger),
+    ...dedupePorts(context, root),
     async file({ title, body, label }) {
       const done = await deps.runner.run(
         "gh",
@@ -226,7 +229,8 @@ export async function briefOptionsOf(
     ) {
       throw new DecisionError(SUPERSEDES_OFF);
     }
-    return { ...supersedes, researchFirst };
+    const dedupe = await decisionBriefDedupeOn(fs, root);
+    return { ...supersedes, researchFirst, ...(dedupe ? { dedupe } : {}) };
   } catch (error) {
     if (error instanceof FlagError) {
       throw new DecisionError(error.message);

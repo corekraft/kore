@@ -1,0 +1,86 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DecisionError } from "./decision.js";
+import { parseVerdict } from "./markers.js";
+import { refuseThirdRound, type RoundPorts } from "./verdict-rounds.js";
+
+vi.mock("./markers.js", () => ({ parseVerdict: vi.fn() }));
+
+const url = (name: string) => `https://example.com/${name}`;
+
+function portsFor(
+  comments: Record<number, string[]>,
+  earlier: Record<number, number[]> = {},
+): RoundPorts {
+  return {
+    comments: vi.fn((issue: number) =>
+      Promise.resolve(
+        (comments[issue] ?? []).map((body) => ({ body, url: url(body) })),
+      ),
+    ),
+    supersededBy: vi.fn((issue: number) =>
+      Promise.resolve(earlier[issue] ?? []),
+    ),
+  };
+}
+
+beforeEach(() => {
+  vi.mocked(parseVerdict).mockImplementation((body) => {
+    const [brief, digest, door] = body.split(":");
+    return digest === undefined
+      ? undefined
+      : ({
+          verdict: { brief: Number(brief), digest, door },
+        } as unknown as ReturnType<typeof parseVerdict>);
+  });
+});
+
+describe("refuseThirdRound", () => {
+  it("allows the first and the second round", async () => {
+    const ports = portsFor({ 10: ["10:a:one-way", "chat"] });
+
+    await expect(refuseThirdRound(ports, 10, "a")).resolves.toBeUndefined();
+    await expect(refuseThirdRound(ports, 10, "b")).resolves.toBeUndefined();
+  });
+
+  it("refuses a third round on an edited brief, naming the latest verdict that routes it", async () => {
+    const ports = portsFor({ 10: ["10:a:two-way", "10:b:one-way"] });
+
+    const error = await refuseThirdRound(ports, 10, "c").catch(
+      (thrown: unknown) => thrown,
+    );
+
+    expect(error).toBeInstanceOf(DecisionError);
+    expect((error as Error).message).toContain(url("10:b:one-way"));
+    expect((error as Error).message).toContain("said one-way");
+  });
+
+  it("counts rounds across the briefs this one supersedes", async () => {
+    const ports = portsFor(
+      { 8: ["8:a:one-way"], 9: ["9:b:two-way"] },
+      { 10: [9], 9: [8] },
+    );
+
+    await expect(refuseThirdRound(ports, 10, "c")).rejects.toThrow(
+      "said two-way",
+    );
+  });
+
+  it("still lets the second challenger of a counted round give its verdict", async () => {
+    const ports = portsFor({ 10: ["10:a:one-way", "10:b:one-way"] });
+
+    await expect(refuseThirdRound(ports, 10, "b")).resolves.toBeUndefined();
+  });
+
+  it("counts no verdict that names another brief", async () => {
+    const ports = portsFor({ 10: ["7:a:one-way", "7:b:one-way"] });
+
+    await expect(refuseThirdRound(ports, 10, "c")).resolves.toBeUndefined();
+  });
+
+  it("ends on a supersession chain that loops or repeats", async () => {
+    const ports = portsFor({}, { 10: [9, 9], 9: [10] });
+
+    await expect(refuseThirdRound(ports, 10, "c")).resolves.toBeUndefined();
+    expect(ports.comments).toHaveBeenCalledTimes(2);
+  });
+});

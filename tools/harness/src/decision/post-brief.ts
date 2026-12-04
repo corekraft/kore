@@ -16,6 +16,11 @@ import {
 } from "./brief.js";
 import { DecisionError } from "./decision.js";
 import {
+  closeSuperseded,
+  refuseDuplicate,
+  type DedupePorts,
+} from "./post-dedupe.js";
+import {
   briefDigest,
   briefTextOf,
   renderBrief,
@@ -42,7 +47,7 @@ export interface FiledBrief {
   readonly body: string;
 }
 
-export interface BriefPorts extends SupersessionPorts {
+export interface BriefPorts extends SupersessionPorts, DedupePorts {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly file: (issue: {
     title: string;
@@ -65,6 +70,7 @@ export interface BriefPorts extends SupersessionPorts {
 export interface BriefOptions {
   readonly supersedes?: number;
   readonly researchFirst?: boolean;
+  readonly dedupe?: boolean;
 }
 
 export interface PostedBrief {
@@ -154,16 +160,20 @@ export async function postBrief(
   const resumed =
     supersedes === undefined
       ? undefined
-      : await filedAlready(ports, title, text);
+      : await filedAlready(
+          ports,
+          title,
+          text,
+          options.dedupe === true ? supersedes : undefined,
+        );
+  await guardDuplicate(ports, options, resumed, brief.unblocks[0]);
   const filed =
     resumed ??
     (await ports.file({ title, body: rendered, label: BRIEF_LABEL }));
   if (resumed === undefined || !(await ports.briefRecorded(filed.number))) {
     await recordBrief(ports, filed, brief, writer);
   }
-  if (supersedes !== undefined) {
-    await recordSupersession(ports, filed, supersedes);
-  }
+  await replace(ports, sender, filed, options);
   return {
     number: filed.number,
     url: filed.url,
@@ -172,10 +182,37 @@ export async function postBrief(
   };
 }
 
+async function guardDuplicate(
+  ports: BriefPorts,
+  options: BriefOptions,
+  resumed: { number: number } | undefined,
+  parent: number | undefined,
+): Promise<void> {
+  if (options.dedupe === true && resumed === undefined) {
+    await refuseDuplicate(ports, parent, options.supersedes);
+  }
+}
+
+async function replace(
+  ports: BriefPorts,
+  sender: Sender,
+  filed: { number: number; url: string },
+  { supersedes, dedupe }: BriefOptions,
+): Promise<void> {
+  if (supersedes === undefined) {
+    return;
+  }
+  await recordSupersession(ports, filed, supersedes);
+  if (dedupe === true) {
+    await closeSuperseded(ports, sender, filed, supersedes);
+  }
+}
+
 async function filedAlready(
   ports: BriefPorts,
   title: string,
   text: string,
+  replaced: number | undefined,
 ): Promise<{ number: number; url: string } | undefined> {
   const listed = await ports.filedWithTitle(title);
   if ("error" in listed) {
@@ -184,7 +221,9 @@ async function filedAlready(
   const digest = briefDigest(text);
   const match = listed.issues.find(
     (issue) =>
-      issue.title === title && briefDigest(briefTextOf(issue.body)) === digest,
+      issue.number !== replaced &&
+      issue.title === title &&
+      briefDigest(briefTextOf(issue.body)) === digest,
   );
   return match === undefined
     ? undefined

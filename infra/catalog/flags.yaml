@@ -418,6 +418,12 @@
         "applies": ["local"]
       },
       {
+        "name": "decision-brief-dedupe",
+        "kind": "harness",
+        "applies": ["local"],
+        "requires": ["decision-supersedes"]
+      },
+      {
         "name": "session-stuck-start-frees",
         "kind": "harness",
         "applies": ["local"]

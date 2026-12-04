@@ -124,6 +124,7 @@
       "decision-default-on-silence": false,
       "decision-research-first": true,
       "decision-supersedes": true,
+      "decision-brief-dedupe": false,
       "session-stuck-start-frees": false,
       "decision-inbox-recheck": false,
       "decision-inbox-counter": false,

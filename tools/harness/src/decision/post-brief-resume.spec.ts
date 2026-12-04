@@ -85,6 +85,8 @@ function portsFor() {
     supersede: vi.fn(() => Promise.resolve({ ok: true as const })),
     filedWithTitle,
     briefRecorded,
+    openBriefs: vi.fn(),
+    closeBrief: vi.fn(),
   };
   return { ports, file, record, filedWithTitle, briefRecorded };
 }
