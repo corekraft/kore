@@ -129,7 +129,8 @@
       "decision-inbox-counter": false,
       "decision-free-text-readback": false,
       "flag-activate-accepts-clearance": true,
-      "decision-advisor": true
+      "decision-advisor": true,
+      "loop-scorecard": false
     },
   "imageInventory": "audit",
   "exemptionCheck": "audit",

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Command, CommandHelp } from "../runtime/index.js";
 import { flowDomain } from "./flow-domain.js";
 
-const { report, constraint, hooks, ladder } = vi.hoisted(() => {
+const { report, constraint, hooks, ladder, scorecard } = vi.hoisted(() => {
   const HELP: CommandHelp = {
     purpose: "A stub command.",
     when: "In a test.",
@@ -23,6 +23,7 @@ const { report, constraint, hooks, ladder } = vi.hoisted(() => {
     constraint: stub(),
     hooks: stub(),
     ladder: stub(),
+    scorecard: stub(),
   };
 });
 
@@ -30,10 +31,17 @@ vi.mock("./flow-commands.js", () => ({ flowCommands: { report } }));
 vi.mock("./flow-constraint-command.js", () => ({ constraint }));
 vi.mock("./flow-hooks-command.js", () => ({ hooks }));
 vi.mock("./flow-ladder-command.js", () => ({ ladder }));
+vi.mock("./flow-scorecard-command.js", () => ({ scorecard }));
 
 describe("flow domain command map (#2166)", () => {
-  it("offers the flow report, the flow constraint, the flow hooks and the flow ladder under the flow domain", () => {
-    expect(flowDomain).toEqual({ report, constraint, hooks, ladder });
+  it("offers the flow report, the flow constraint, the flow hooks, the flow ladder and the flow scorecard under the flow domain", () => {
+    expect(flowDomain).toEqual({
+      report,
+      constraint,
+      hooks,
+      ladder,
+      scorecard,
+    });
   });
 
   it("keeps each command the same object as the module that defines it", () => {
@@ -41,5 +49,6 @@ describe("flow domain command map (#2166)", () => {
     expect(flowDomain.constraint).toBe(constraint);
     expect(flowDomain.hooks).toBe(hooks);
     expect(flowDomain.ladder).toBe(ladder);
+    expect(flowDomain.scorecard).toBe(scorecard);
   });
 });
