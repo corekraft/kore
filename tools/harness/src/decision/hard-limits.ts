@@ -10,6 +10,7 @@ export const HARD_LIMITS: readonly HardLimit[] = [
       /\b(delet(e|es|ed|ing|ion)|destroy(s|ed|ing)?|destruct\w*|purg\w*|wip(e|es|ed|ing)|prun\w*|eras\w*|tear(ing)? down)\b/i,
       /\bdrop (the )?(table|database|cluster|volume)|force[- ]push|reset --hard|rm -rf/i,
       /\bretain(ed)? data\b|\bdata retention\b/i,
+      /\b(remov\w*|drop\w*|discard\w*|overwrit\w*|reset\w*)\b[^.?!\n]*\b(data|backups?|volumes?|databases?|snapshots?)\b/i,
       /\b(remov\w*|disabl\w*|loosen\w*|weaken\w*|bypass\w*|skip\w*|narrow\w*|drop(s|ping)?)\b[^.?!\n]*\bconsent\b/i,
     ],
   },

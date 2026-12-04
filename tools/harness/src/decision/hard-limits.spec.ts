@@ -5,6 +5,8 @@ const NAMED: ReadonlyArray<readonly [string, string]> = [
   ["destruction", "Should I delete the old cluster profile?"],
   ["destruction", "May the job purge the backups older than a week?"],
   ["destruction", "Is it fine to force-push over the branch?"],
+  ["destruction", "May we remove the old backups?"],
+  ["destruction", "Should the job overwrite the ledger data?"],
   ["destruction", "Can we loosen the gate that protects retained data?"],
   ["destruction", "Should the destroy command skip its consent gate?"],
   ["credentials", "Should we rotate the gh token on kore-agents?"],
