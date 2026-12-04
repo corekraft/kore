@@ -465,6 +465,7 @@
         "name": "loop-merge-charter-guard",
         "kind": "harness",
         "applies": ["local"]
-      }
+      },
+      { "name": "loop-scorecard", "kind": "harness", "applies": ["local"] }
     ]
 }
