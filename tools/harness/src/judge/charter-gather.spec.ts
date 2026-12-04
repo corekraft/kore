@@ -42,6 +42,7 @@ describe("guardCharter", () => {
       api,
       repo: "o/r",
       owner: "owner",
+      pr: 42,
       files,
       view,
     });

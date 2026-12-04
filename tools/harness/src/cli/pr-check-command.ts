@@ -87,7 +87,7 @@ export async function prCheckRun(context: CommandContext): Promise<number> {
 
 const checkHelp: CommandHelp = {
   purpose:
-    "Checks a pull request the way its writer must act on the judge's precheck: prints the failures the writer owns to fix and the pending items the judge waits on, and records one pr.checked event. It also warns, as an audit item that never fails the check, when the head has no kore/evidence status, when the status is on an earlier commit, when its digest does not match the body's Evidence section, or when the section leaves out a part its evidence profile requires, and names the pr evidence rerun.",
+    "Checks a pull request the way its writer must act on the judge's precheck: prints the failures the writer owns to fix and the pending items the judge waits on, and records one pr.checked event. It also warns, as an audit item that never fails the check, when the head has no kore/evidence status, when the status is on an earlier commit, when its digest does not match the body's Evidence section, or when the section leaves out a part its evidence profile requires, and names the pr evidence rerun. With the loop-merge-charter-guard flag on in the local overlay, a change to a charter file that lacks the owner's review is listed as pending as charter-review, with the file and the owner's step.",
   when: "After a push to a PR you opened, once its checks have run, to see which failures are yours to fix.",
   whenNot:
     "When you only need the CI state: use pr checks. This check never sends a change back.",

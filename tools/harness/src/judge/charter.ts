@@ -1,8 +1,9 @@
 import { readSender } from "../sender/index.js";
-import { current, type Check, type PrView } from "./checks.js";
+import type { Check, PrView } from "./checks.js";
 import type { ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
 import type { Api } from "./manifest-source.js";
+import { NAMED_HEAD } from "./review-verdict.js";
 
 const CHARTER_PATHS: readonly RegExp[] = [
   /^docs\/(?:.*\/)?decisions\/0215-[^/]*\.md$/,
@@ -22,6 +23,7 @@ export interface CharterRead {
   readonly gh: (args: string[]) => Promise<string>;
   readonly repo: string;
   readonly owner: string;
+  readonly pr: number;
   readonly files: readonly ChangedFile[];
   readonly view: PrView;
 }
@@ -67,19 +69,27 @@ async function protectedIn(read: CharterRead): Promise<string[]> {
   return [...found];
 }
 
+const fromAgent = (body: string): boolean =>
+  readSender(body) !== undefined || AGENT_TAG.test(body);
+
+function namesHead(body: string, head: string): boolean {
+  const named = NAMED_HEAD.exec(body)?.[1]?.toLowerCase();
+  return named !== undefined && head.toLowerCase().startsWith(named);
+}
+
 const commentedApproval = ({ view, owner }: CharterRead): boolean =>
   view.comments.some(
-    (comment) =>
-      comment.author === owner &&
-      readSender(comment.body) === undefined &&
-      !AGENT_TAG.test(comment.body) &&
-      APPROVAL.test(comment.body) &&
-      current(view, comment),
+    ({ author, body }) =>
+      author === owner &&
+      !fromAgent(body) &&
+      APPROVAL.test(body) &&
+      namesHead(body, view.headSha),
   );
 
 interface Review {
   readonly author?: { readonly login?: string };
   readonly state?: string;
+  readonly body?: string;
   readonly commit?: { readonly oid?: string };
 }
 
@@ -102,12 +112,15 @@ function reviewsIn(stdout: string): readonly Review[] {
 async function reviewedApproval({
   gh,
   owner,
+  pr,
   view,
 }: CharterRead): Promise<boolean> {
-  const decisive = reviewsIn(await gh(["pr", "view", "--json", "reviews"]))
+  const read = await gh(["pr", "view", String(pr), "--json", "reviews"]);
+  const decisive = reviewsIn(read)
     .filter(
       (r) =>
         r.author?.login === owner &&
+        !fromAgent(r.body ?? "") &&
         (r.state === "APPROVED" || r.state === "CHANGES_REQUESTED"),
     )
     .at(-1);
@@ -127,6 +140,6 @@ export async function charterReview(read: CharterRead): Promise<Check> {
   }
   return {
     result: "fail",
-    detail: `${files.join(", ")} is protected by the owner charter (ADR 0215) and needs the owner's review: ${read.owner} approves head ${read.view.headSha.slice(0, 7)} with an APPROVED review, or an untagged comment with the line \`approve charter\``,
+    detail: `${files.join(", ")} is protected by the owner charter (ADR 0215) and needs the owner's review: ${read.owner} approves head ${read.view.headSha.slice(0, 7)} with an APPROVED review, or an untagged comment with the line \`approve charter\` that names \`head ${read.view.headSha.slice(0, 7)}\``,
   };
 }

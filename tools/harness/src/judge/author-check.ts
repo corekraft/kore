@@ -41,7 +41,10 @@ const PENDING = new Set<ItemVerdict["result"]>([
 ]);
 
 export function authorCheck(
-  report: Pick<Report, "pr" | "declaration" | "checklist" | "audits">,
+  report: Pick<
+    Report,
+    "pr" | "declaration" | "checklist" | "audits" | "charter"
+  >,
 ): AuthorCheck {
   if (!report.declaration.ok) {
     const detail = report.declaration.reason;
@@ -66,11 +69,18 @@ export function authorCheck(
       item: i.item,
       ...(i.detail === undefined ? {} : { detail: i.detail }),
     }));
+  const waiting = enforced
+    .filter((i) => PENDING.has(i.result))
+    .map((i) => i.item);
+  const held =
+    report.charter?.result === "fail"
+      ? [`charter-review (${report.charter.detail ?? ""})`]
+      : [];
   return {
     pr: report.pr,
     ok: failures.length === 0,
     failures,
-    pending: enforced.filter((i) => PENDING.has(i.result)).map((i) => i.item),
+    pending: [...waiting, ...held],
     ...(report.audits === undefined ? {} : { audits: report.audits }),
   };
 }

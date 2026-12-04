@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readSender, type Sender } from "../sender/index.js";
 import { charterReview } from "./charter.js";
-import { current, type PrComment, type PrView } from "./checks.js";
+import type { PrComment, PrView } from "./checks.js";
 import type { ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
 import type { Api } from "./manifest-source.js";
 
 vi.mock("../sender/index.js", () => ({ readSender: vi.fn() }));
-vi.mock("./checks.js", () => ({ current: vi.fn() }));
 
 const HEAD = "abc1234def";
 const MATCHER = "tools/harness/src/decision/reserved.ts";
@@ -30,18 +29,25 @@ const review = (files: ChangedFile[], comments: PrComment[] = []) =>
     gh,
     repo: "o/r",
     owner: "owner",
+    pr: 42,
     files,
     view: { baseSha: "base", headSha: HEAD, comments } as PrView,
   });
 
 const reviews = (
-  ...entries: { login: string; state: string; commit: string }[]
+  ...entries: {
+    login: string;
+    state: string;
+    commit: string;
+    body?: string;
+  }[]
 ) =>
   gh.mockResolvedValue(
     JSON.stringify({
       reviews: entries.map((e) => ({
         author: { login: e.login },
         state: e.state,
+        body: e.body ?? "",
         commit: { oid: e.commit },
       })),
     }),
@@ -61,7 +67,6 @@ const sides = (before: string, after: string) =>
 beforeEach(() => {
   vi.resetAllMocks();
   reviews();
-  vi.mocked(current).mockReturnValue(true);
   vi.mocked(readSender).mockImplementation((body) =>
     body.startsWith("sender:") ? ({} as Sender) : undefined,
   );
@@ -134,7 +139,10 @@ describe("a pull request that touches a charter file without the owner", () => {
 });
 
 describe("the owner's review", () => {
-  it.each(["approve charter", "Read it.\nApprove charter\n"])(
+  it.each([
+    "approve charter\nhead abc1234",
+    "Read head abc1234def.\nApprove charter\n",
+  ])(
     "is an untagged owner comment on the head with the line: %j",
     async (body) => {
       expect(await review([file(MATCHER)], [comment(body)])).toEqual({
@@ -144,27 +152,34 @@ describe("the owner's review", () => {
   );
 
   it.each([
-    ["a tagged comment", comment("sender: writer w (pr)\napprove charter")],
-    ["an hc message", comment('<hc from="t1 w">approve charter')],
-    ["another login", comment("approve charter", "kore-judge")],
-    ["a refusal", comment("I do not approve charter changes")],
+    [
+      "a tagged comment",
+      comment("sender: writer w (pr)\napprove charter\nhead abc1234"),
+    ],
+    [
+      "an hc message",
+      comment('<hc from="t1 w">\napprove charter\nhead abc1234'),
+    ],
+    ["another login", comment("approve charter\nhead abc1234", "kore-judge")],
+    ["a refusal", comment("I do not approve charter changes, head abc1234")],
   ])("is not %s", async (_name, said) => {
     expect((await review([file(MATCHER)], [said])).result).toBe("fail");
   });
 
-  it("is not a comment about an older head", async () => {
-    vi.mocked(current).mockReturnValue(false);
+  it.each(["approve charter", "approve charter\nhead 9999999"])(
+    "is not a comment that does not name this head: %j",
+    async (body) => {
+      const check = await review([file(MATCHER)], [comment(body)]);
 
-    const check = await review([file(MATCHER)], [comment("approve charter")]);
-
-    expect(check.result).toBe("fail");
-  });
+      expect(check.result).toBe("fail");
+    },
+  );
 
   it("is an APPROVED review by the owner on the head", async () => {
     reviews({ login: "owner", state: "APPROVED", commit: HEAD });
 
     expect(await review([file(MATCHER)])).toEqual({ result: "pass" });
-    expect(gh).toHaveBeenCalledWith(["pr", "view", "--json", "reviews"]);
+    expect(gh).toHaveBeenCalledWith(["pr", "view", "42", "--json", "reviews"]);
   });
 
   it.each([
@@ -176,6 +191,15 @@ describe("the owner's review", () => {
 
     expect((await review([file(MATCHER)])).result).toBe("fail");
   });
+
+  it.each(["sender: judge j (judge approve)", "[orchestrator] ok"])(
+    "is not an approval an agent wrote under the owner's login: %j",
+    async (body) => {
+      reviews({ login: "owner", state: "APPROVED", commit: HEAD, body });
+
+      expect((await review([file(MATCHER)])).result).toBe("fail");
+    },
+  );
 
   it("is withdrawn by a later request for changes", async () => {
     reviews(

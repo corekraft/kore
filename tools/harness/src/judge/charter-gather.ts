@@ -32,6 +32,7 @@ export async function guardCharter(
     gh: (args) => gh(context, root, repo, args, pr),
     repo,
     owner,
+    pr,
     files: parseDiff(read.text),
     view,
   });

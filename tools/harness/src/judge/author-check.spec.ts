@@ -225,3 +225,21 @@ describe("authorCheck never counts an audit item, which the judge only reports",
     });
   });
 });
+
+describe("authorCheck names a charter change that waits on the owner", () => {
+  it("lists a failing charter review as pending, with its detail", () => {
+    const charter = { result: "fail", detail: "x is protected" } as const;
+
+    expect(authorCheck({ ...report(PASSING), charter })).toMatchObject({
+      ok: true,
+      failures: [],
+      pending: ["charter-review (x is protected)"],
+    });
+  });
+
+  it("lists nothing for a charter review that passes", () => {
+    const charter = { result: "pass" } as const;
+
+    expect(authorCheck({ ...report(PASSING), charter }).pending).toEqual([]);
+  });
+});
