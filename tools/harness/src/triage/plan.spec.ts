@@ -33,7 +33,7 @@ describe("planning one issue's triage", () => {
     expect(plan.add).toEqual(["shape:impl", "ready-for-agent"]);
   });
 
-  it("sends an issue that touches a hard limit to the owner, never to an agent", () => {
+  it("sends an issue in a reserved category to the owner, never to an agent", () => {
     const plan = planTriage(
       issue(["shape:impl", "product-factory", "ready-for-agent"]),
       "destruction",
@@ -42,10 +42,13 @@ describe("planning one issue's triage", () => {
     expect(plan.outcome).toBe("ready-for-human");
     expect(plan.add).toEqual(["ready-for-human"]);
     expect(plan.remove).toEqual(["needs-triage", "ready-for-agent"]);
-    expect(plan.message).toContain("destruction");
+    expect(plan.message).toContain(
+      "matches the reserved category `destruction`",
+    );
+    expect(plan.message).not.toContain("hard limit");
   });
 
-  it("sends a hard-limit issue to the owner even with no shape or product", () => {
+  it("sends a reserved issue to the owner even with no shape or product", () => {
     expect(planTriage(issue([]), "credentials").outcome).toBe(
       "ready-for-human",
     );

@@ -69,6 +69,8 @@ describe("harness triage run", () => {
 
     expect(await run()).toBe(0);
     expect(out).toContain("loop-triage is off");
+    expect(repositoryOf).not.toHaveBeenCalled();
+    expect(githubTriagePorts).not.toHaveBeenCalled();
     expect(runTriage).not.toHaveBeenCalled();
   });
 

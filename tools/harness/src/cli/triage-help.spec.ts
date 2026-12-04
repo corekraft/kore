@@ -7,4 +7,9 @@ describe("the help of harness triage run", () => {
     expect(triageRunHelp.effects.kind).toBe("mutates");
     expect(triageRunHelp.exits.map((exit) => exit.code)).toEqual([0, 1]);
   });
+
+  it("calls the match a reserved category, which is wider than a hard limit", () => {
+    expect(triageRunHelp.purpose).toContain("reserved categories (ADR 0120)");
+    expect(triageRunHelp.purpose).not.toContain("hard limit");
+  });
 });
