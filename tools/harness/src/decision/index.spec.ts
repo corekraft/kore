@@ -108,6 +108,7 @@ const PUBLIC_NAMES = [
   "defaultDecisions",
   "editPageOf",
   "heldLines",
+  "inboxItemOf",
   "listedDecisionsOf",
   "makeDecision",
   "matchedBy",

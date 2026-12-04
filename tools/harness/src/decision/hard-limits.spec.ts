@@ -37,6 +37,17 @@ const NAMED: ReadonlyArray<readonly [string, string]> = [
   ["charter", "Change how the scorecard counts owner interrupts?"],
   ["guardrail-loosening", "Move the guardrail back from enforce to audit?"],
   ["guardrail-loosening", "Should we remove the kubectl-context guardrail?"],
+  ["destruction", "Should we drop the retained claims?"],
+  ["destruction", "Truncate the ledger?"],
+  ["guardrail-loosening", "Switch the admission guardrail to audit mode?"],
+  [
+    "production-activation",
+    "Should the app-delivery flag go live on kore-vps?",
+  ],
+  ["production-activation", "Set the flag to true in the vps overlay?"],
+  ["irreversible-external", "Should we publish v0.45.0?"],
+  ["irreversible-external", "Should we make the repository public?"],
+  ["charter", "Should the owner interrupt count exclude replies?"],
 ];
 
 const OUTSIDE = [

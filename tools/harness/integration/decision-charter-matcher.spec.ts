@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { inboxItemOf } from "../src/decision/inbox-route.js";
+import { inboxItemOf } from "../src/decision/index.js";
 
 const OPEN_BRIEFS = [3139, 3141, 3144, 3145, 3147, 3199] as const;
 

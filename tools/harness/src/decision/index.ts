@@ -189,6 +189,7 @@ export {
   type BodyEdit,
   type EditPage,
 } from "./approve-all.js";
+export { inboxItemOf } from "./inbox-route.js";
 export {
   CHARTER_MATCHER_FLAG,
   decisionCharterMatcherOn,

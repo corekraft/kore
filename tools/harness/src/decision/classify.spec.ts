@@ -7,6 +7,10 @@ vi.mock("./matcher.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./matcher.js")>()),
   matchedBy: vi.fn(),
 }));
+vi.mock("./hard-limits.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./hard-limits.js")>()),
+  hardLimit: vi.fn(),
+}));
 vi.mock("./reserved.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./reserved.js")>()),
   reservedCategory: vi.fn(),

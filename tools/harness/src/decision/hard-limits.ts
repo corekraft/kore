@@ -7,9 +7,9 @@ export const HARD_LIMITS: readonly HardLimit[] = [
   {
     limit: "destruction",
     patterns: [
-      /\b(delet(e|es|ed|ing|ion)|destroy(s|ed|ing)?|destruct\w*|purg\w*|wip(e|es|ed|ing)|prun\w*|eras\w*|tear(ing)? down)\b/i,
+      /\b(delet(e|es|ed|ing|ion)|destroy(s|ed|ing)?|destruct\w*|purg\w*|wip(e|es|ed|ing)|prun\w*|eras\w*|truncat\w*|tear(ing)? down)\b/i,
       /\bdrop (the )?(table|database|cluster|volume)|force[- ]push|reset --hard|rm -rf/i,
-      /\bretain(ed)? data\b|\bdata retention\b/i,
+      /\bretain(ed)? (data|claims?|volumes?)\b|\bdata retention\b/i,
       /\b(remov\w*|drop\w*|discard\w*|overwrit\w*|reset\w*)\b[^.?!\n]*\b(data|backups?|volumes?|databases?|snapshots?)\b/i,
       /\b(remov\w*|disabl\w*|loosen\w*|weaken\w*|bypass\w*|skip\w*|narrow\w*|drop(s|ping)?)\b[^.?!\n]*\bconsent\b/i,
     ],
@@ -37,14 +37,15 @@ export const HARD_LIMITS: readonly HardLimit[] = [
       /\bpublish(es|ing)?\b[^.?!\n]*\b(packages?|releases?|images?|charts?|artifacts?)\b/i,
       /\b(dispatch\w*|cut(s|ting)?)\b[^.?!\n]*\brelease\b|\brelease workflow\b/i,
       /\bsend\w*\b[^.?!\n]*\be-?mails?\b|\be-?mail (the|a|an)\b/i,
+      /\bpublish(es|ing)? v?\d|\bmak(e|es|ing)\b[^.?!\n]*\bpublic\b/i,
       /\btransparency log\b|\brekor\b|\boutside the repository\b|\birreversibl\w*\b/i,
     ],
   },
   {
     limit: "production-activation",
     patterns: [
-      /\b(flag activate|activat(e|es|ing)|enabl(e|es|ing)|turn(s|ing)?\b[^.?!\n]*\bon|switch(es|ing)?\b[^.?!\n]*\bon)\b[^.?!\n]*\b(vps|production|prod)\b/i,
-      /\b(vps|production|prod)\b[^.?!\n]*\b(flag activate|activat(e|es|ing)|enabl(e|es|ing)|turn(s|ing)?\b[^.?!\n]*\bon|switch(es|ing)?\b[^.?!\n]*\bon)\b/i,
+      /\b(flag activate|activat(e|es|ing)|enabl(e|es|ing)|turn(s|ing)?\b[^.?!\n]*\bon|switch(es|ing)?\b[^.?!\n]*\bon|set(s|ting)?\b[^.?!\n]*\bto true|go(es|ing)? live)\b[^.?!\n]*\b(vps|production|prod)\b/i,
+      /\b(vps|production|prod)\b[^.?!\n]*\b(flag activate|activat(e|es|ing)|enabl(e|es|ing)|turn(s|ing)?\b[^.?!\n]*\bon|switch(es|ing)?\b[^.?!\n]*\bon|set(s|ting)?\b[^.?!\n]*\bto true|go(es|ing)? live)\b/i,
     ],
   },
   {
@@ -53,12 +54,14 @@ export const HARD_LIMITS: readonly HardLimit[] = [
       /\bsafety section\b|\b(owner|loop)('s)?[- ]charter\b|\badr[- ]?0215\b|0215-the-delivery-loop/i,
       /\bhard[- ]limits?\b|decision\/hard-limits/i,
       /\bmeasur\w* the goal\b|\bgoal[- ](metric|measur\w*)\b|\bscorecard\b/i,
+      /\bowner[- ]interrupts?\b|\bfactory share\b|\bproduct outcomes closed\b/i,
     ],
   },
   {
     limit: "guardrail-loosening",
     patterns: [
       /\benforce(d)? (back )?to audit\b/i,
+      /\bguardrails?\b[^.?!\n]*\bto audit\b/i,
       /\b(remov\w*|disabl\w*|loosen\w*|weaken\w*|bypass\w*|skip\w*|narrow\w*|drop(s|ping)?)\b[^.?!\n]*\bguardrails?\b/i,
     ],
   },
