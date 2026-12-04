@@ -12,6 +12,9 @@ import { fakeContext, fakeLedger } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("./ledger-commands.js");
+vi.mock("./flag-activate-owner-stop.js", () => ({
+  underOwnerStop: <T>(wrapped: T): T => wrapped,
+}));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   activationProof: vi.fn(),

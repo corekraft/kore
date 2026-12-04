@@ -12,6 +12,7 @@ import { decisionDefaultHelp } from "./decision-default-help.js";
 import { dryRunnerOf, ledgerPortOf } from "./decision-default-ports.js";
 import {
   readDueDecisions,
+  readOwnerStop,
   repoOf,
   type SkippedDecision,
 } from "./decision-default-reads.js";
@@ -118,9 +119,48 @@ async function flagsOf(
   }
 }
 
+function printHeld(
+  { deps, json }: CommandContext,
+  dryRun: boolean,
+  reason: string,
+): void {
+  deps.stdout(
+    json
+      ? `${JSON.stringify({ dryRun, mode: "held", reason, decisions: [], skipped: [] })}\n`
+      : `Held: no decision takes its default. ${reason}\n`,
+  );
+}
+
+async function stoppedExit(
+  context: CommandContext,
+  dryRun: boolean,
+  { repo, owner }: { repo: string; owner: string },
+): Promise<number | undefined> {
+  const stop = await readOwnerStop(context, repo, owner);
+  if ("error" in stop) {
+    return fail(context, stop.error, FAILED);
+  }
+  if (!stop.stopped) {
+    return undefined;
+  }
+  printHeld(context, dryRun, stop.reason);
+  return 0;
+}
+
+async function targetOf(
+  context: CommandContext,
+): Promise<{ repo: string; owner: string } | { error: string }> {
+  const repo = await repoOf(context);
+  if ("error" in repo) {
+    return repo;
+  }
+  const owner = await ownerLogin(context, repo.value);
+  return typeof owner === "string" ? { repo: repo.value, owner } : owner;
+}
+
 const decisionDefault: Command = {
   summary:
-    "take the default on silence for each due two-way shape:decision issue: acts only when decision-default-on-silence and decision-two-way-check are both on, closing each with a sender-lined comment; otherwise it audits and says why; --dry-run decides and prints, writing nothing",
+    "take the default on silence for each due two-way shape:decision issue: acts only when decision-default-on-silence and decision-two-way-check are both on, closing each with a sender-lined comment; otherwise it audits and says why; --dry-run decides and prints, writing nothing; with loop-owner-stop on, a standing owner hold all makes it decide and write nothing",
   options: { "dry-run": "boolean" },
   help: decisionDefaultHelp,
   async run(context) {
@@ -130,23 +170,27 @@ const decisionDefault: Command = {
     if ("error" in opened) {
       return fail(context, opened.error, FAILED);
     }
-    const repo = await repoOf(context);
-    if ("error" in repo) {
-      return fail(context, repo.error, FAILED);
+    const target = await targetOf(context);
+    if ("error" in target) {
+      return fail(context, target.error, FAILED);
     }
-    const owner = await ownerLogin(context, repo.value);
-    if (typeof owner !== "string") {
-      return fail(context, owner.error, FAILED);
-    }
+    const { repo, owner } = target;
     const root = await deps.root();
     const flags = await flagsOf(deps.fs, root);
     if ("error" in flags) {
       return fail(context, flags.error, FAILED);
     }
+    const stopped = await stoppedExit(context, dryRun, {
+      repo,
+      owner,
+    });
+    if (stopped !== undefined) {
+      return stopped;
+    }
     const mode = modeOf(flags);
     const read = await readDueDecisions(
       context,
-      repo.value,
+      repo,
       owner,
       deps.clock.now().toISOString(),
       flags.charterOn,
@@ -157,7 +201,7 @@ const decisionDefault: Command = {
     const results = await defaultDecisions(
       {
         runner: dryRun ? dryRunnerOf(deps.runner) : deps.runner,
-        target: { repo: repo.value, cwd: root },
+        target: { repo, cwd: root },
         ledger: ledgerPortOf(opened.ledger, dryRun),
       },
       mode.acting

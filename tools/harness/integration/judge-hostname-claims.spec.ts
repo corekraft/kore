@@ -74,7 +74,7 @@ async function originOf() {
   const base = git(origin, ["rev-parse", "HEAD"]);
   const withA = commit(
     origin,
-    { [LOGIN]: service("login", ["login.kore.internal"]) },
+    { [LOGIN]: service("login", ["login"]) },
     "a",
   );
   const onto = (name: string, from: string, files: Record<string, string>) => {
@@ -85,19 +85,19 @@ async function originOf() {
     base,
     withA,
     prA: onto("pr-a", base, {
-      [LOGIN]: service("login", ["login.kore.internal"]),
+      [LOGIN]: service("login", ["login"]),
     }),
     prB: onto("pr-b", base, {
-      [PORTAL]: service("portal", ["login.kore.internal"]),
+      [PORTAL]: service("portal", ["login"]),
     }),
     prC: onto("pr-c", base, {
-      [SHOP]: service("shop", ["shop.kore.internal"]),
+      [SHOP]: service("shop", ["shop"]),
     }),
     prCAfter: onto("pr-c-after", withA, {
-      [SHOP]: service("shop", ["shop.kore.internal"]),
+      [SHOP]: service("shop", ["shop"]),
     }),
     prImage: onto("pr-image", withA, {
-      [LOGIN]: service("login", ["login.kore.internal"], "200m"),
+      [LOGIN]: service("login", ["login"], "200m"),
     }),
   };
   git(origin, ["checkout", "-q", "main"]);

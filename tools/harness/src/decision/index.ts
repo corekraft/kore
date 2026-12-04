@@ -196,3 +196,10 @@ export {
   CHARTER_MATCHER_FLAG,
   decisionCharterMatcherOn,
 } from "./charter-matcher-flag.js";
+export {
+  loopOwnerStopOn,
+  OWNER_STOP_FLAG,
+  standingHoldOf,
+  type StandingHold,
+  type StopComment,
+} from "./owner-stop.js";

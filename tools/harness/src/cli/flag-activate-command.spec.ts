@@ -262,3 +262,14 @@ describe("flag activate under an owner waiver", () => {
     expect(unrecorded.write).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("flag activate help on the owner's stop", () => {
+  it("says loop-owner-stop is read from the main checkout, and that a missing one refuses a loop session", () => {
+    expect(activate.help.purpose).toContain(
+      "With loop-owner-stop on in the main checkout's local overlay",
+    );
+    expect(activate.help.exits[1]?.meaning).toContain(
+      "for a loop session, the main checkout cannot be found from the harness bundle's location (with loop-owner-stop on or off)",
+    );
+  });
+});
