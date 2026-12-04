@@ -211,3 +211,18 @@ describe("readDueDecisions builds each rule input and refuses a partial read", (
     });
   });
 });
+
+describe("readDueDecisions with the charter matcher on", () => {
+  it("matches with the flag on and hands the rule charterOn: true", async () => {
+    vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
+    vi.mocked(matchedText).mockReturnValue("the matched text");
+
+    const read = await readDueDecisions(context(), REPO, OWNER, NOW, true);
+
+    expect(matchedText).toHaveBeenCalledWith("B7", BRIEF, true);
+    expect(matchedBy).toHaveBeenCalledWith("the matched text", true);
+    expect(read).toMatchObject({
+      value: { due: [{ rule: { charterOn: true } }] },
+    });
+  });
+});

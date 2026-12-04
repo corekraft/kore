@@ -200,3 +200,15 @@ describe("decideOne hands decideAnswer what the decision and its comments give",
     );
   });
 });
+
+describe("decideOne with the charter matcher on", () => {
+  it("asks twoWayOf for the route with the charter matcher on", async () => {
+    await decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: true,
+      readingOn: false,
+      charterOn: true,
+    });
+
+    expect(twoWayOf).toHaveBeenCalledWith(expect.anything(), true, true);
+  });
+});

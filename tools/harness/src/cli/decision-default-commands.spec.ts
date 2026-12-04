@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  decisionCharterMatcherOn,
   decisionDefaultOn,
   decisionTwoWayCheckOn,
   defaultDecisions,
@@ -137,5 +138,16 @@ describe("a malformed overlay refuses with exit 1 and runs nothing", () => {
     const { ctx } = context();
 
     await expect(command()?.run(ctx)).rejects.toThrow("disk gone");
+  });
+});
+
+describe("decision default reads the charter matcher flag", () => {
+  it("has the due decisions read with the charter matcher on while decision-charter-matcher is on", async () => {
+    vi.mocked(decisionCharterMatcherOn).mockResolvedValue(true);
+    const { ctx } = context();
+
+    await command()?.run(ctx);
+
+    expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]).toBe(true);
   });
 });

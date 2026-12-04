@@ -212,6 +212,12 @@ describe("runDecisionInbox routes the open decisions it reads", () => {
     expect(inboxItemOf).toHaveBeenCalledWith(expect.anything(), false);
   });
 
+  it("hands the charter matcher flag to the route of each brief while it is on", async () => {
+    await runDecisionInbox(runner, input({ charterOn: true }));
+
+    expect(inboxItemOf).toHaveBeenNthCalledWith(1, DECISION_2300, false, true);
+  });
+
   it("passes the counter flag to the renderer as the caller set it, so the counter line shows only when it is on", async () => {
     await runDecisionInbox(runner, input({ counterOn: true }));
 
