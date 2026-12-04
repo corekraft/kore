@@ -124,6 +124,7 @@
       "decision-llm-size-release": true,
       "decision-ask-outside-product": true,
       "decision-default-on-silence": true,
+      "decision-schedule": false,
       "decision-research-first": true,
       "decision-supersedes": true,
       "session-stuck-start-frees": false,
