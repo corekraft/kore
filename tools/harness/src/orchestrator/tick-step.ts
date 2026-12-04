@@ -64,6 +64,7 @@ export interface LoopProofPorts {
   provenance(): Promise<boolean>;
   today(): string;
   runs(): Promise<Map<string, string>>;
+  pending(): Promise<readonly string[]>;
   marked(mark: LoopProofMark, flag: string, day: string): Promise<boolean>;
   mark(mark: LoopProofMark, flag: string, day: string): Promise<void>;
   reportOf(name: string): Promise<{ summary: string } | undefined>;

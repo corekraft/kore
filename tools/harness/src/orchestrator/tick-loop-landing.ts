@@ -8,6 +8,7 @@ const HARNESS = "skills/bin/harness.mjs";
 const ENVIRONMENT = "local";
 const ISSUE = "3277";
 const EVIDENCE_RUN = "git diff --stat origin/main...HEAD";
+const LANDING_BRANCH = /loop-proof-land-(.+)-\d{8}$/;
 const PR_NUMBER = /\/pull\/(\d+)/;
 
 export interface Landing {
@@ -26,18 +27,47 @@ export class LoopLanding {
     private readonly env: Record<string, string> = {},
   ) {}
 
-  async land({ flag, day, proof, activate }: Landing): Promise<void> {
+  async land(landing: Landing): Promise<void> {
+    const { flag, day, proof } = landing;
     const branch = `loop-proof-land-${flag}-${day}`;
     const tree = `${this.main}/.claude/worktrees/${branch}`;
+    await this.step(
+      `No landing worktree was made for ${flag}; remove any stale branch ${branch}, then land the outcome by hand.`,
+      () =>
+        this.run("git", ["worktree", "add", "-b", branch, tree, proof.commit]),
+    );
+    await this.step(
+      `The landing is kept in ${tree} on branch ${branch}. Finish its remaining steps by hand (record the outcome, turn the flag on if confirmed, commit, push, open the pull request), or discard it with \`git worktree remove --force ${tree}\` and \`git branch -D ${branch}\`.`,
+      () => this.finish(tree, branch, landing),
+    );
+    await this.run("git", ["worktree", "remove", "--force", tree]);
+  }
+
+  async pending(): Promise<string[]> {
+    const prs = JSON.parse(
+      await this.run("gh", [
+        "pr",
+        "list",
+        "--state",
+        "open",
+        "--limit",
+        "200",
+        "--json",
+        "headRefName",
+      ]),
+    ) as { headRefName: string }[];
+    const trees = await this.run("git", ["worktree", "list", "--porcelain"]);
+    return [...prs.map((pr) => pr.headRefName), ...trees.split("\n")].flatMap(
+      (name) => LANDING_BRANCH.exec(name)?.[1] ?? [],
+    );
+  }
+
+  private async finish(
+    tree: string,
+    branch: string,
+    { flag, proof, activate }: Landing,
+  ): Promise<void> {
     const on = activate && proof.result === "confirmed";
-    await this.run("git", [
-      "worktree",
-      "add",
-      "-b",
-      branch,
-      tree,
-      proof.commit,
-    ]);
     await this.build(tree);
     await this.record(tree, flag, proof);
     if (on) {
@@ -48,7 +78,20 @@ export class LoopLanding {
       );
     }
     await this.publish(tree, branch, flag, proof, on);
-    await this.run("git", ["worktree", "remove", "--force", tree]);
+  }
+
+  private async step(
+    next: string,
+    action: () => Promise<unknown>,
+  ): Promise<void> {
+    try {
+      await action();
+    } catch (error) {
+      if (!(error instanceof HarnessCliError)) {
+        throw error;
+      }
+      throw new HarnessCliError(`${error.message}\n\n${next}`);
+    }
   }
 
   async fileFailure(flag: string, cause: string, run: string): Promise<void> {
@@ -198,7 +241,7 @@ export class LoopLanding {
     });
     if (done.code !== 0) {
       throw new HarnessCliError(
-        `\`${command} ${args.slice(0, 4).join(" ")}\` failed in ${cwd}: ${done.stderr.trim() || `exit ${done.code}`}. Fix that, then rerun the command there; a landing worktree is kept until its pull request is open.`,
+        `\`${command} ${args.join(" ")}\` failed in ${cwd}: ${done.stderr.trim() || `exit ${done.code}`}`,
       );
     }
     return done.stdout;

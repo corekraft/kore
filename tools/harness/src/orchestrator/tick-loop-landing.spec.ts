@@ -105,10 +105,38 @@ describe("LoopLanding.land", () => {
       line.includes("outcome record") ? { code: 1 } : {},
     );
 
-    await expect(land(landing)).rejects.toThrow(/outcome record.*boom/);
+    await expect(land(landing)).rejects.toThrow(
+      /outcome record.*boom[\s\S]*kept in .*git worktree remove/,
+    );
     expect(lines().join("\n")).not.toContain("flag activate");
     expect(lines().join("\n")).not.toContain("git push");
     expect(lines().join("\n")).not.toContain("worktree remove");
+  });
+});
+
+describe("LoopLanding when no worktree can be made", () => {
+  it("says none was made, and runs nothing more", async () => {
+    const { run, landing } = setup(() => ({ code: 1 }));
+
+    await expect(land(landing)).rejects.toThrow(/No landing worktree was made/);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("LoopLanding.pending", () => {
+  it("names the flags with an open landing PR or a kept landing worktree", async () => {
+    const { landing } = setup((line) =>
+      line.startsWith("gh pr list")
+        ? {
+            stdout: JSON.stringify([
+              { headRefName: "loop-proof-land-otlp-20261203" },
+              { headRefName: "issue-1" },
+            ]),
+          }
+        : { stdout: "branch refs/heads/loop-proof-land-openbao-20261202\n" },
+    );
+
+    expect(await landing.pending()).toEqual(["otlp", "openbao"]);
   });
 });
 

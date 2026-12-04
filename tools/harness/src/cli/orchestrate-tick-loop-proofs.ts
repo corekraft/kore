@@ -80,6 +80,7 @@ export async function loopProofsFor(
     today: () =>
       deps.clock.now().toISOString().slice(0, 10).replaceAll("-", ""),
     runs: () => marks.runs(),
+    pending: () => landing.pending(),
     marked: (mark, flag, day) => marks.marked(mark, flag, day),
     mark: (mark, flag, day) => marks.mark(mark, flag, day),
     reportOf: (name) => cli.loopProofReport(name),

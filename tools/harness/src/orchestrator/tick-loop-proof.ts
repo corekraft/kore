@@ -27,7 +27,7 @@ export function loopProofBrief(flag: string, provenance = false): string {
     `Prove the flag ${flag} live on this host, unattended. This is the scheduled live proof of ADR 0215 for the local environment. You only run the proof and report it: record no outcome, turn no flag on, commit nothing and open no pull request. The tick does those from your report.`,
     `Find the idea whose record names flag ${flag} and environment local (search docs/ideas, or run \`harness idea list\`). Its text says how the flag is proven.`,
     `Rehearse first: \`harness proof rehearse ${flag} --test <the flag's test>\`. Run nothing live unless the rehearsal passes at your head.`,
-    "Then start from a fresh profile: `kore local down --environment local --prune`, then `kore local up`, which takes the host lease. Never pass `--purge-data`; if the prune refuses because data is retained, that refusal is the cause of a failed run.",
+    "Then start from a fresh profile: `kore local down --environment local --prune`, then `kore local up --environment local`, which takes the host lease. Never pass `--purge-data`; if the prune refuses because data is retained, that refusal is the cause of a failed run.",
     "Run the flag's proof. Never dispatch live.yml or the nightly, and never reach kore-vps.",
     "End with `session report` and a summary file that holds one field per line:",
     "result: confirmed, refuted or failed (failed means the proof could not run)",
@@ -81,7 +81,11 @@ export class LoopProofs implements LiveProofPass {
   ): Promise<IdeaStep[]> {
     const runs = await this.ports.runs();
     const today = this.ports.today();
-    const flag = leastRecent(flags, runs);
+    const pending = await this.ports.pending();
+    const flag = leastRecent(
+      flags.filter((f) => !pending.includes(f)),
+      runs,
+    );
     if (flag === undefined) {
       return [];
     }

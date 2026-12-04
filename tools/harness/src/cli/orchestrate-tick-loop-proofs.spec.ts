@@ -127,7 +127,9 @@ describe("loopProofsFor", () => {
 
     expect((await (await ports()).waiting()).production).toBe(true);
   });
+});
 
+describe("loopProofsFor wiring", () => {
   it("sends panes, spawn, close and report to the tick cli and dates a run in UTC", async () => {
     const built = await ports();
 
@@ -149,7 +151,7 @@ describe("loopProofsFor", () => {
     vi.mocked(provenanceOn).mockResolvedValue(true);
     const built = await ports();
     const marks = { runs: vi.fn(), marked: vi.fn(), mark: vi.fn() };
-    const landing = { land: vi.fn(), fileFailure: vi.fn() };
+    const landing = { land: vi.fn(), fileFailure: vi.fn(), pending: vi.fn() };
     Object.assign(
       vi.mocked(LoopProofLedger).mock.instances[0] as object,
       marks,
@@ -158,12 +160,14 @@ describe("loopProofsFor", () => {
     const request = { flag: "f" } as never;
 
     await built.runs();
+    await built.pending();
     await built.marked("landed", "f", "d");
     await built.mark("started", "f", "d");
     await built.land(request);
     await built.fileFailure("f", "c", "r");
 
     expect(marks.runs).toHaveBeenCalled();
+    expect(landing.pending).toHaveBeenCalled();
     expect(marks.marked).toHaveBeenCalledWith("landed", "f", "d");
     expect(marks.mark).toHaveBeenCalledWith("started", "f", "d");
     expect(landing.land).toHaveBeenCalledWith(request);

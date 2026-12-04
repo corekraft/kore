@@ -40,6 +40,7 @@ function ports(over: Partial<LoopProofPorts> = {}) {
     provenance: vi.fn().mockResolvedValue(false),
     today: vi.fn().mockReturnValue("20261204"),
     runs: vi.fn().mockResolvedValue(new Map()),
+    pending: vi.fn().mockResolvedValue([]),
     marked: vi.fn().mockResolvedValue(false),
     mark: vi.fn().mockResolvedValue(undefined),
     reportOf: vi.fn().mockResolvedValue({ summary: "text" }),
@@ -103,6 +104,14 @@ describe("LoopProofs starting a run", () => {
       brief: loopProofBrief("openbao"),
     });
     expect(s.taken).toHaveBeenCalled();
+  });
+
+  it("proves no flag again while its landing is still unmerged", async () => {
+    const p = ports({ pending: vi.fn().mockResolvedValue(["openbao"]) });
+
+    const [step] = await run(p);
+
+    expect(step?.pane).toBe("loop-proof-otlp-20261204");
   });
 
   it("starts no second run on the same day, so no outcome is recorded twice", async () => {
@@ -296,6 +305,7 @@ describe("loopProofBrief", () => {
   it("rehearses first, starts from a fresh profile and keeps retained data", () => {
     expect(brief).toContain("harness proof rehearse openbao");
     expect(brief).toContain("kore local down --environment local --prune");
+    expect(brief).toContain("`kore local up --environment local`");
     expect(brief).toContain("Never pass `--purge-data`");
   });
 
