@@ -19,8 +19,10 @@ export {
 export type { ExclusionReason, FrontierIssue } from "./exclusion.js";
 export { FrontierError, readReadyIssues } from "./ready-search.js";
 export {
+  CRITICAL_ORDER_FLAG,
   FACTORY_BUDGET_FLAG,
   TICKET_QUEUE_FLAG,
+  criticalOrderOn,
   factoryBudgetOn,
   ticketQueueOn,
 } from "./flag.js";

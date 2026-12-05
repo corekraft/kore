@@ -7,11 +7,16 @@ const ENVIRONMENT = "local";
 
 export const FACTORY_BUDGET_FLAG = "lane-factory-budget";
 
+export const CRITICAL_ORDER_FLAG = "lane-critical-path-order";
+
 export const ticketQueueOn = (fs: FileSystem, root: string) =>
   localFlagOn(fs, root, TICKET_QUEUE_FLAG);
 
 export const factoryBudgetOn = (fs: FileSystem, root: string) =>
   localFlagOn(fs, root, FACTORY_BUDGET_FLAG);
+
+export const criticalOrderOn = (fs: FileSystem, root: string) =>
+  localFlagOn(fs, root, CRITICAL_ORDER_FLAG);
 
 async function localFlagOn(
   fs: FileSystem,

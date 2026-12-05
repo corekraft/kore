@@ -1,20 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { factoryShare } from "../goal/index.js";
 import { linkedIssuesOf } from "../products/index.js";
-import { factoryBudgetOn, type ReadyItem } from "../queue/index.js";
+import {
+  criticalOrderOn,
+  factoryBudgetOn,
+  type ReadyItem,
+} from "../queue/index.js";
 import { contextWith } from "./command-support.js";
-import { applyFactoryBudget } from "./queue-factory-apply.js";
-import { factoryBudgetFor, factoryBudgetLine } from "./queue-factory-budget.js";
+import { applyFactoryBudget, criticalFirst } from "./queue-factory-apply.js";
+import {
+  criticalFirstFor,
+  factoryBudgetFor,
+  factoryBudgetLine,
+} from "./queue-factory-budget.js";
 import { guardrailModeOf } from "./queue-flow-limits.js";
 import { listRows, repoName } from "./queue-gh.js";
 
 vi.mock("../queue/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  criticalOrderOn: vi.fn(),
   factoryBudgetOn: vi.fn(),
 }));
 vi.mock("../goal/index.js", () => ({ factoryShare: vi.fn() }));
 vi.mock("../products/index.js", () => ({ linkedIssuesOf: vi.fn() }));
-vi.mock("./queue-factory-apply.js", () => ({ applyFactoryBudget: vi.fn() }));
+vi.mock("./queue-factory-apply.js", () => ({
+  applyFactoryBudget: vi.fn(),
+  criticalFirst: vi.fn(),
+}));
 vi.mock("./queue-gh.js", () => ({ listRows: vi.fn(), repoName: vi.fn() }));
 vi.mock("./queue-flow-limits.js", () => ({ guardrailModeOf: vi.fn() }));
 
@@ -51,6 +63,7 @@ const budget = () =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(factoryBudgetOn).mockResolvedValue(true);
+  vi.mocked(criticalOrderOn).mockResolvedValue(true);
   vi.mocked(guardrailModeOf).mockResolvedValue("enforce");
 });
 
@@ -120,6 +133,50 @@ describe("factoryBudgetFor", () => {
       "gh listed 200 open pull requests, the most this read takes",
     );
     expect(factoryShare).not.toHaveBeenCalled();
+  });
+});
+
+describe("criticalFirstFor", () => {
+  const ready = [item(1), item(3)];
+  const labels = new Map([[1, ["product-factory"]]]);
+  const critical = new Set([3]);
+
+  it("keeps the ready tickets in their order and orders nothing with the flag off", async () => {
+    vi.mocked(factoryBudgetOn).mockResolvedValue(false);
+
+    expect(
+      await criticalFirstFor(context, "/repo", ready, labels, critical),
+    ).toEqual(ready);
+    expect(criticalFirst).not.toHaveBeenCalled();
+  });
+
+  it("keeps main's order with lane-factory-budget on while lane-critical-path-order is off", async () => {
+    vi.mocked(factoryBudgetOn).mockResolvedValue(true);
+    vi.mocked(criticalOrderOn).mockResolvedValue(false);
+
+    expect(
+      await criticalFirstFor(context, "/repo", ready, labels, critical),
+    ).toEqual(ready);
+    expect(criticalFirst).not.toHaveBeenCalled();
+  });
+
+  it("keeps main's order with lane-critical-path-order on while lane-factory-budget is off", async () => {
+    vi.mocked(factoryBudgetOn).mockResolvedValue(false);
+    vi.mocked(criticalOrderOn).mockResolvedValue(true);
+
+    expect(
+      await criticalFirstFor(context, "/repo", ready, labels, critical),
+    ).toEqual(ready);
+    expect(criticalFirst).not.toHaveBeenCalled();
+  });
+
+  it("orders the ready tickets by criticalFirst with both flags on", async () => {
+    vi.mocked(criticalFirst).mockReturnValue([item(3), item(1)]);
+
+    expect(
+      await criticalFirstFor(context, "/repo", ready, labels, critical),
+    ).toEqual([item(3), item(1)]);
+    expect(criticalFirst).toHaveBeenCalledWith(ready, labels, critical);
   });
 });
 
