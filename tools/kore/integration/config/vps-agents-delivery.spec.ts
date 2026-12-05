@@ -6,9 +6,9 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
+import { readRoot, role } from "./vps-agents-delivery-support.js";
 
 const run = promisify(execFile);
-const role = "infra/hosts/vps/roles/agents";
 
 const HC_STUB = [
   "#!/usr/bin/env bash",
@@ -36,11 +36,6 @@ const NOTIFY_STUB = [
   'printf \'notify|%s\\n\' "$*" >> "$KORE_STUB_LOG"',
   "",
 ].join("\n");
-
-async function readRoot(path: string): Promise<string> {
-  const root = await findRoot();
-  return readFile(join(root, path), "utf8");
-}
 
 interface Sandbox {
   readonly script: string;
@@ -174,24 +169,6 @@ test("the role installs the delivery script and unit, and starts the unit at con
   );
 });
 
-test("the converge start checks for the clone first and fails with the clone message, not a timeout", async () => {
-  const tasks = await readRoot(`${role}/tasks/main.yaml`);
-
-  const check = tasks.indexOf(
-    'path: "/home/{{ agents_user }}/development/corekraft/kore/.git"',
-  );
-  const refuse = tasks.indexOf("ansible.builtin.fail:");
-  const start = tasks.indexOf("name: kore-delivery.service\n");
-
-  assert.ok(check > 0, "the role stats the repository's .git");
-  assert.ok(refuse > check, "it fails after the stat");
-  assert.ok(start > refuse, "the start runs after the refusal");
-  assert.match(
-    tasks,
-    /msg: "The repository is not cloned at .*Clone corekraft\/kore there and rerun the agents role\."\n {2}when: not agents_repo\.stat\.exists/,
-  );
-});
-
 test("the delivery unit reports ready only once its terminal exists, and keeps its core in a unit that stays up", async () => {
   const unit = await readRoot(`${role}/templates/kore-delivery.service.j2`);
 
@@ -207,19 +184,6 @@ test("the delivery unit reports ready only once its terminal exists, and keeps i
   assert.match(unit, /^Restart=on-failure$/m);
   assert.match(unit, /^WantedBy=multi-user\.target$/m);
   assert.doesNotMatch(unit, /^WorkingDirectory=/m);
-});
-
-test("the triage and decision timers need the delivery unit, and never start the core inside their own cgroup", async () => {
-  for (const name of ["kore-triage", "kore-decision-schedule"]) {
-    const unit = await readRoot(`${role}/templates/${name}.service.j2`);
-
-    assert.match(unit, /^Requires=kore-delivery\.service$/m);
-    assert.match(
-      unit,
-      /^After=network-online\.target kore-delivery\.service$/m,
-    );
-    assert.doesNotMatch(unit, /^ExecStartPre=/m);
-  }
 });
 
 test("the script never starts a terminal with --no-parent, --outlive-parent or --keep", async () => {

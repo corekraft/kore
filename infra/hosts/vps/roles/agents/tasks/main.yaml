@@ -389,6 +389,7 @@
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
     mode: "0755"
+  when: agents_delivery_enabled
 
 - name: Install the kore-delivery service unit
   ansible.builtin.template:
@@ -397,16 +398,18 @@
     owner: root
     group: root
     mode: "0644"
+  when: agents_delivery_enabled
 
 - name: Look for the kore repository on the agent's host
   ansible.builtin.stat:
     path: "/home/{{ agents_user }}/development/corekraft/kore/.git"
   register: agents_repo
+  when: agents_delivery_enabled
 
 - name: Refuse to start the kore-delivery terminal without the clone
   ansible.builtin.fail:
     msg: "The repository is not cloned at /home/{{ agents_user }}/development/corekraft/kore, so the kore-delivery terminal has no working directory. Clone corekraft/kore there and rerun the agents role."
-  when: not agents_repo.stat.exists
+  when: agents_delivery_enabled and not agents_repo.stat.exists
 
 - name: Start the kore-delivery terminal at converge
   ansible.builtin.systemd_service:
@@ -414,6 +417,7 @@
     daemon_reload: true
     enabled: true
     state: started
+  when: agents_delivery_enabled
 
 - name: Install the decision schedule's service unit
   ansible.builtin.template:
