@@ -67,6 +67,14 @@ describe("history puts archived events back among the live lines by position", (
     );
   });
 
+  it("tells the reader what to keep when an archive does not fit, and does not advise a rerun that cannot fix it", async () => {
+    const failure = order([{ position: 5, item: "A" }], ["x"]);
+    await expect(failure).rejects.toThrow(
+      "Keep every .superseded- and .restored- copy beside the ledger",
+    );
+    await expect(failure).rejects.not.toThrow("rerun");
+  });
+
   it("refuses two archived events at one position", async () => {
     await expect(
       order(

@@ -41,8 +41,8 @@ the live file was not possible without a rule for that.
    not open it. The backup copy reads the full history, archived events
    included.
 4. A run holds an archive lock for its whole length, so two runs cannot
-   overlap. The commit holds the append lock, so an append made while the
-   ledger is replaced is kept, not lost. The written archive is read back from
+   overlap. The commit holds the append lock, so an append by a writer that takes
+   the same lock while the ledger is replaced is kept, not lost. The written archive is read back from
    disk, and it must hold exactly the events being moved, in order, and give
    back the ledger's events in their order, before the ledger is replaced. A
    check that fails stops the run, and the ledger is left unchanged.
@@ -58,6 +58,12 @@ the live file was not possible without a rule for that.
 
 - The stage ledger is no longer strictly append-only: one owning command
   rewrites it. The rule for every other writer is unchanged.
+- A harness bundle built before this change takes no append lock. Such a
+  writer can append an event between the commit's read of the tail and its
+  rename, and that event is then dropped. So every harness checkout that
+  shares the ledger must be built from this change, and no other ledger
+  writer may run while an archive or restore runs. This is an operating
+  condition for the owner, not something the commit detects.
 - An unfiltered read costs about the same as before. A read of a single kind,
   or of a window after the cutoff, is several times faster. A tool-kind read
   is no slower on the measured synthetic ledger.

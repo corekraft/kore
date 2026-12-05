@@ -11,7 +11,7 @@ export type Slot<T> =
 
 const misfit = (position: number) =>
   new ArchiveError(
-    `archive does not fit the ledger: an archived event sits at position ${position}, where the ledger has no line for it, so the archive is damaged or the ledger was edited by hand; do not edit either by hand, and rerun the read once harness ledger restore has settled any interrupted run`,
+    `archive does not fit the ledger: an archived event sits at position ${position}, where the ledger has no line for it, so the archive or the ledger is damaged or was edited by hand; do not edit either by hand. Keep every .superseded- and .restored- copy beside the ledger, and restore the ledger from the stage-ledger backup if the database-backups flag keeps one`,
   );
 
 export async function* history<T>(

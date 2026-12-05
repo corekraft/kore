@@ -71,6 +71,15 @@ describe("appendOnlyWarn", () => {
   });
 });
 
+describe("appendOnlyWarn for a ledger archive", () => {
+  it("names the archive and restore commands as the owners of a ledger archive file", () => {
+    appendOnlyWarn(".kore/state/ledger.archive-2026-11-26.jsonl.gz");
+    const message = vi.mocked(warn).mock.calls[0]?.[1] ?? "";
+    expect(message).toContain("harness ledger archive <date>");
+    expect(message).toContain("harness ledger restore");
+  });
+});
+
 describe("writtenPath", () => {
   it("finds the target of a truncating redirect, and no target for an append", () => {
     const matches = (path: string) => path === LEDGER;

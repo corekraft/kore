@@ -46,7 +46,7 @@ export const archiveHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "moves the tool events older than the cutoff from the ledger into the archive file beside it. Under --dry-run nothing changes. The archive is written, read back from disk and checked against the events it moves before the ledger is replaced; the ledger is replaced only after that check passes. A run for a date that already has an archive keeps the earlier file under a .superseded- name.",
+      "moves the tool events older than the cutoff from the ledger into the archive file beside it. Under --dry-run nothing changes. The archive is written, read back from disk and checked against the events it moves before the ledger is replaced; the ledger is replaced only after that check passes. A run for a date that already has an archive keeps the earlier file under a .superseded- name. Every harness checkout that shares the ledger must be built from this change, and no other ledger writer may run during the run: a writer built before it takes no append lock and can lose an event appended during the commit.",
   },
   seeAlso: ["ledger restore", "ledger list"],
 };

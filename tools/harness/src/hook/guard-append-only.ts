@@ -9,6 +9,7 @@ export const appendOnlyWarn = (path: string): Finding =>
     "append-only",
     `${path} is an append-only record: .claude/evals/history.jsonl is owned by eval.mjs, ` +
       `.kore/state/journal/*.jsonl by kore, .kore/state/ledger.jsonl by the harness ledger tool (\`harness ledger record\`), ` +
+      `its archive files (.kore/state/ledger.archive-<date>.jsonl.gz and their .superseded- and .restored- copies) by \`harness ledger archive <date>\` and \`harness ledger restore\` (ADR 0219), ` +
       `.kore/state/test-pass/ (a recorded test pass that lets the commit hook skip tests) by test-lock.mjs after a real green run, ` +
       `infra/app-outcomes/ (an app flag's activation window) by the platform's window writer (ADR 0174). ` +
       `Instead, append through the owning script (eval.mjs, kore, harness ledger, test-lock.mjs, the platform's window writer); never edit, truncate, move, or remove it by hand.`,
