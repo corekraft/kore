@@ -1,0 +1,68 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Command, CommandHelp } from "../runtime/index.js";
+
+const { ledgerCommands, openLedger, archiveCommands, archiveRecord } =
+  vi.hoisted(() => {
+    const HELP: CommandHelp = {
+      purpose: "A stub command.",
+      when: "In a test.",
+      whenNot: "Outside a test.",
+      flags: {},
+      examples: [{ command: "harness stub", shows: "nothing" }],
+      exits: [{ code: 0, meaning: "always" }],
+      effects: { kind: "read-only", detail: "nothing" },
+      seeAlso: [],
+    };
+    const command: Command = {
+      help: HELP,
+      summary: "x",
+      run: () => Promise.resolve(0),
+    };
+    return {
+      ledgerCommands: { record: command, list: command },
+      openLedger: () => Promise.resolve({ error: "stub" }),
+      archiveCommands: vi.fn(),
+      archiveRecord: { archive: command, restore: command },
+    };
+  });
+
+vi.mock("./ledger-commands.js", () => ({ ledgerCommands, openLedger }));
+vi.mock("./ledger-archive-commands.js", () => ({ archiveCommands }));
+
+async function loadDomain() {
+  vi.resetModules();
+  return import("./ledger-domain.js");
+}
+
+describe("ledgerDomain command map", () => {
+  beforeEach(() => {
+    archiveCommands.mockReturnValue(archiveRecord);
+  });
+
+  it("keeps every ledger command under its own name", async () => {
+    const { ledgerDomain } = await loadDomain();
+    expect(ledgerDomain.record).toBe(ledgerCommands.record);
+    expect(ledgerDomain.list).toBe(ledgerCommands.list);
+  });
+
+  it("adds the archive and restore commands the archive commands module builds", async () => {
+    const { ledgerDomain } = await loadDomain();
+    expect(ledgerDomain.archive).toBe(archiveRecord.archive);
+    expect(ledgerDomain.restore).toBe(archiveRecord.restore);
+  });
+
+  it("builds the archive commands on the ledger's own openLedger", async () => {
+    await loadDomain();
+    expect(archiveCommands).toHaveBeenCalledWith(openLedger);
+  });
+
+  it("exposes only the ledger and archive commands, dropping none of them", async () => {
+    const { ledgerDomain } = await loadDomain();
+    expect(Object.keys(ledgerDomain).sort()).toEqual([
+      "archive",
+      "list",
+      "record",
+      "restore",
+    ]);
+  });
+});
