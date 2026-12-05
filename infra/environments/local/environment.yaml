@@ -146,8 +146,8 @@
       "flag-activate-accepts-clearance": true,
       "loop-owner-stop": true,
       "loop-self-change": true,
-      "decision-advisor": true,
-      "ledger-archive": false
+      "ledger-archive": false,
+      "decision-advisor": true
     },
   "imageInventory": "audit",
   "exemptionCheck": "audit",
