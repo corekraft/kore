@@ -104,6 +104,13 @@ describe("liveProofBrief", () => {
     expect(brief).not.toContain("harness outcome record");
   });
 
+  it("puts each flag's result in the pane's session report, not in a comment through an unnamed command", () => {
+    expect(brief).toContain(
+      "End with `session report` holding each flag's result",
+    );
+    expect(brief).not.toContain("through a harness command");
+  });
+
   it("never tells the pane to run the gated commands the writer guard refuses", () => {
     const instructions = brief
       .split("\n")
