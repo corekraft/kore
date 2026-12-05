@@ -109,8 +109,8 @@ describe("liveProofBrief", () => {
       .split("\n")
       .filter((line) => !line.includes("Never"));
     const commands = instructions.flatMap((line) =>
-      [...line.matchAll(/`((?:harness|kore|node) [^`]+)`/g)].map(
-        ([, command]) => command as string,
+      [...line.matchAll(/`((?:harness|kore|node) [^`]+)`/g)].flatMap(
+        ([, command]) => (command === undefined ? [] : [command]),
       ),
     );
 
