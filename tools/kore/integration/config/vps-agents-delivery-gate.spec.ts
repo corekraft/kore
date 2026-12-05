@@ -15,7 +15,9 @@ test("the converge start checks for the clone first and fails with the clone mes
     'path: "/home/{{ agents_user }}/development/corekraft/kore/.git"',
   );
   const refuse = tasks.indexOf("ansible.builtin.fail:");
-  const start = tasks.indexOf("name: kore-delivery.service\n");
+  const start = tasks.indexOf(
+    "- name: Start the kore-delivery terminal at converge",
+  );
 
   assert.ok(check > 0, "the role stats the repository's .git");
   assert.ok(refuse > check, "it fails after the stat");
@@ -50,10 +52,36 @@ test("every task that changes host behaviour for the delivery parent is gated on
       /kore-delivery|kore repository/.test(block.split("\n")[0] ?? ""),
     );
 
-  assert.equal(delivery.length, 5);
+  assert.equal(delivery.length, 8);
   for (const block of delivery) {
-    assert.match(block, /^ {2}when: agents_delivery_enabled/m);
+    assert.match(block, /^ {2}when: (not )?agents_delivery_enabled/m);
   }
+});
+
+test("a failed start reads the kore-delivery journal and fails with its last lines, not a bare timeout", async () => {
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+
+  assert.match(tasks, /^ {2}block:$/m);
+  assert.match(
+    tasks,
+    /rescue:[\s\S]*argv: \[journalctl, -u, kore-delivery\.service, -n, "20", --no-pager\]/,
+  );
+  assert.match(
+    tasks,
+    /msg: "kore-delivery\.service did not report ready\. Its last journal lines: \{\{ agents_delivery_journal\.stdout \}\}"/,
+  );
+});
+
+test("turning the flag off after it was on stops, disables and removes what the flag installed", async () => {
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+
+  assert.match(tasks, /enabled: false\n {4}state: stopped/);
+  assert.match(tasks, /state: absent/);
+  assert.match(tasks, /- \/etc\/systemd\/system\/kore-delivery\.service/);
+  assert.match(
+    tasks,
+    /- "\/home\/\{\{ agents_user \}\}\/\.local\/bin\/kore-delivery"/,
+  );
 });
 
 test("the flag is declared off in the local overlay, and the role reads it from there", async () => {

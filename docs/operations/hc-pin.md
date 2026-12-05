@@ -94,6 +94,11 @@ live in that unit's cgroup, so a timer session outlives its timer run.
 so a lost terminal comes back within a minute. Neither the script nor the
 units use `--no-parent` or `--outlive-parent`.
 
+All of this applies only while the `kore-delivery-parent` flag is on in
+`infra/environments/local/environment.yaml`. The flag is off by default, and
+a converge with it off renders what main renders. Turning it off after it was
+on stops and disables the unit and removes its script.
+
 ## Related
 
 - [`infra/plans/16-hc-native-sessions.md`](../../infra/plans/16-hc-native-sessions.md) — the plan that adopts hc's model. Step 1 declared the `hc-sessions` flag; Step 6 removed the flag and the herdr path, so hc is the only session path.

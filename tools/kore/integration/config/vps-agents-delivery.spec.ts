@@ -165,7 +165,7 @@ test("the role installs the delivery script and unit, and starts the unit at con
   assert.match(tasks, /dest: \/etc\/systemd\/system\/kore-delivery\.service$/m);
   assert.match(
     tasks,
-    /name: kore-delivery\.service\n {4}daemon_reload: true\n {4}enabled: true\n {4}state: started/,
+    /name: kore-delivery\.service\n {8}daemon_reload: true\n {8}enabled: true\n {8}state: started/,
   );
 });
 
