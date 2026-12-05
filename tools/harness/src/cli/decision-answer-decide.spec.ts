@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   decideAnswer,
   decisionBriefDedupeOn,
+  decisionUnreadableVerdictOn,
   parseBrief,
   twoWayOf,
   type AnswerAction,
@@ -275,6 +276,25 @@ describe("decideOne with the ledger's supersession chains", () => {
 
     await expect(decide()).resolves.toEqual({ error: "gh failed" });
     expect(decideAnswer).not.toHaveBeenCalled();
+  });
+});
+
+describe("answerFlagsOf with the unreadable verdict flag", () => {
+  const read = () =>
+    answerFlagsOf(
+      contextWith({ fs: {}, root: () => Promise.resolve("/repo") }),
+    );
+
+  it("gives unreadableOn with decision-unreadable-verdict on", async () => {
+    vi.mocked(decisionUnreadableVerdictOn).mockResolvedValue(true);
+
+    await expect(read()).resolves.toMatchObject({ unreadableOn: true });
+  });
+
+  it("gives no unreadableOn key with the flag off", async () => {
+    vi.mocked(decisionUnreadableVerdictOn).mockResolvedValue(false);
+
+    await expect(read()).resolves.not.toHaveProperty("unreadableOn");
   });
 });
 
