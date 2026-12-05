@@ -7,9 +7,18 @@ vi.mock("./graph-read-shared.js", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("./graph-read-shared.js")>();
   return {
-    ...actual,
-    record: vi.fn(actual.record),
-    unreadable: vi.fn(actual.unreadable),
+    GraphReadError: actual.GraphReadError,
+    record: vi.fn((value: unknown) =>
+      typeof value === "object" && value !== null && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : undefined,
+    ),
+    unreadable: vi.fn(
+      (what: string) =>
+        new actual.GraphReadError(
+          `gh returned an unreadable answer for ${what}; rerun the command.`,
+        ),
+    ),
   };
 });
 

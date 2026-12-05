@@ -1,107 +1,62 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
-import { send, type Answer } from "./graph-graphql.js";
+import { clean, send, type Answer } from "./graph-graphql.js";
 import { readOpenGraph } from "./graph-open.js";
 import { GraphReadError } from "./graph-read-shared.js";
+import {
+  CREATED,
+  answer,
+  closedIssue,
+  connection,
+  lookupAnswer,
+  openIssue,
+  pageAnswer,
+  range,
+  type Stored,
+} from "./graph-open-answers-support.js";
 
-vi.mock("./graph-graphql.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./graph-graphql.js")>();
-  return { ...actual, send: vi.fn(), clean: vi.fn(actual.clean) };
+vi.mock("./graph-graphql.js", async () => {
+  const { GraphReadError: Failure } = await vi.importActual<
+    typeof import("./graph-read-shared.js")
+  >("./graph-read-shared.js");
+  return {
+    clean: vi.fn(function fakeClean(result: Answer, what: string) {
+      if (result.errors.length > 0) {
+        throw new Failure(`CLEAN ${what}`);
+      }
+      if (result.data === undefined) {
+        throw new Failure(`UNREADABLE ${what}`);
+      }
+      return result.data;
+    }),
+    send: vi.fn(),
+  };
 });
 vi.mock("./graph-read-shared.js", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("./graph-read-shared.js")>();
   return {
-    ...actual,
-    record: vi.fn(actual.record),
-    unreadable: vi.fn(actual.unreadable),
+    GraphReadError: actual.GraphReadError,
+    record: vi.fn((value: unknown) =>
+      typeof value === "object" && value !== null && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : undefined,
+    ),
+    unreadable: vi.fn(
+      (what: string) =>
+        new actual.GraphReadError(
+          `gh returned an unreadable answer for ${what}; rerun the command.`,
+        ),
+    ),
   };
 });
 
 const REPO = "corekraft/kore";
-const CREATED = "2026-11-01T00:00:00Z";
 const UNREADABLE_OPEN =
   "gh returned an unreadable answer for the open issues; rerun the command.";
 const UNREADABLE_BLOCKERS =
   "gh returned an unreadable answer for the issues that block them; rerun the command.";
-
-interface Stored {
-  readonly number: number;
-  readonly state: "OPEN" | "CLOSED";
-  readonly labels?: readonly string[];
-  readonly assignees?: readonly string[];
-  readonly blockedBy?: readonly number[];
-  readonly createdAt?: string | null;
-  readonly raw?: Record<string, unknown>;
-}
-
-const openIssue = (
-  number: number,
-  fields: Omit<Stored, "number" | "state"> = {},
-): Stored => ({ number, state: "OPEN", ...fields });
-const closedIssue = (
-  number: number,
-  fields: Omit<Stored, "number" | "state"> = {},
-): Stored => ({ number, state: "CLOSED", ...fields });
-const range = (from: number, to: number) =>
-  Array.from({ length: to - from + 1 }, (_, i) => from + i);
-const connection = (nodes: unknown[], totalCount = nodes.length) => ({
-  totalCount,
-  nodes,
-});
-
-const nodeOf = (issue: Stored) => ({
-  number: issue.number,
-  state: issue.state,
-  body: `Body of ${issue.number}`,
-  createdAt: issue.createdAt === undefined ? CREATED : issue.createdAt,
-  labels: connection((issue.labels ?? []).map((name) => ({ name }))),
-  assignees: connection((issue.assignees ?? []).map((login) => ({ login }))),
-  blockedBy: connection((issue.blockedBy ?? []).map((number) => ({ number }))),
-  ...issue.raw,
-});
-
-const answer = (data: unknown, errors: unknown[] = []): Answer => ({
-  data: data as Record<string, unknown>,
-  errors,
-});
-
-function pageAnswer(
-  issues: readonly Stored[],
-  cursor: string | undefined,
-): Answer {
-  const listed = issues.filter((issue) => issue.state === "OPEN");
-  const start = cursor === undefined ? 0 : Number(cursor.slice(1));
-  const end = start + 100;
-  return answer({
-    repository: {
-      issues: {
-        totalCount: listed.length,
-        pageInfo: { hasNextPage: end < listed.length, endCursor: `c${end}` },
-        nodes: listed.slice(start, end).map(nodeOf),
-      },
-    },
-  });
-}
-
-function lookupAnswer(issues: readonly Stored[], query: string): Answer {
-  const repository: Record<string, unknown> = {};
-  const errors: unknown[] = [];
-  for (const [, alias = "", number = ""] of query.matchAll(
-    /(i\d+): issue\(number: (\d+)\)/g,
-  )) {
-    const found = issues.find((issue) => issue.number === Number(number));
-    repository[alias] = found === undefined ? null : nodeOf(found);
-    if (found === undefined) {
-      errors.push({
-        type: "NOT_FOUND",
-        path: ["repository", alias],
-        message: "Could not resolve",
-      });
-    }
-  }
-  return answer({ repository }, errors);
-}
+const BLOCKERS = "the issues that block them";
 
 const sendMock = vi.mocked(send);
 const runner = { run: vi.fn() } as unknown as Runner;
@@ -241,21 +196,23 @@ describe("readOpenGraph refuses a partial graph", () => {
     );
   });
 
-  it("reports GitHub's own message for a blocker it refuses, not a missing issue", async () => {
+  it("hands GitHub's error answer to clean for a blocker it refuses, rather than calling it missing", async () => {
+    const refused = answer({ repository: { i0: null } }, [
+      {
+        type: "FORBIDDEN",
+        path: ["repository", "i0"],
+        message: "Resource not accessible",
+      },
+    ]);
     sendMock.mockImplementation(async (_reader, query, variables) =>
       query.includes("issues(states: OPEN")
         ? pageAnswer([openIssue(2, { blockedBy: [5] })], variables["cursor"])
-        : answer({ repository: { i0: null } }, [
-            {
-              type: "FORBIDDEN",
-              path: ["repository", "i0"],
-              message: "Resource not accessible by integration",
-            },
-          ]),
+        : refused,
     );
     await expect(readOpenGraph(runner, REPO)).rejects.toThrow(
-      "gh could not read the issues that block them: Resource not accessible by integration. Check `gh auth status`, then rerun.",
+      `CLEAN ${BLOCKERS}`,
     );
+    expect(clean).toHaveBeenCalledWith(refused, BLOCKERS);
   });
 
   it("refuses a null blocker with no error to say why", async () => {
