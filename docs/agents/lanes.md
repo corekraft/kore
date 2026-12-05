@@ -223,9 +223,14 @@ merge` by hand and never `--admin`.
    1-minute load is below 4.8 (80% of the 6 CPUs, owner rule 2026-11-24), at
    least 8 GB of memory is available (`free -g`), and no live run holds the
    lease.
-   - Take the oldest open `live-proof` ticket. Spawn `H session spawn --role
-writer --worktree --model claude-sonnet-5-5 --idea N --name live-proof-N
---brief "<the brief below>"`.
+   - Take the oldest open `live-proof` ticket whose pane has no report yet. For
+     each candidate run `harness session wait live-proof-N --timeout 1 --json`.
+     Skip the ticket when the output has a `seq`, since its pane has reported,
+     or when the command exits 1 for a pane that is still working, since it
+     already runs. Take it only when no session of that name exists (the command
+     exits 1 and names none) or its pane settled without a `seq`. Then spawn
+     `H session spawn --role writer --worktree --model claude-sonnet-5-5 --idea N
+--name live-proof-N --brief "<the brief below>"`.
    - The brief follows `liveProofBrief` in
      `tools/harness/src/orchestrator/tick-live-proof.ts`:
      - run `kore local up`, then the test task the issue names;
