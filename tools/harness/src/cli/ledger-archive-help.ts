@@ -35,7 +35,7 @@ export const archiveHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the archive is not made, and the ledger is left as it was only if the failure came before the commit started: the ledger-archive flag is off, so the real run is refused with the setting to change in infra/environments/local/environment.yaml; the archive failed its read-back check, a write failed, or another ledger write holds the ledger. A failure once the commit has started, before or after the ledger is replaced, leaves the commit marker ledger.jsonl.committing in place, and reads fail until the run is finished. Rerun harness ledger archive <cutoff> with the same cutoff, or run harness ledger restore to put every archived event back; either finishes the interrupted run first.",
+        "the archive is not made, and the ledger is left as it was only if the failure came before the commit started: the ledger-archive flag is off, so the real run is refused and names harness flag activate ledger-archive --environment local, the owner's command once a verification outcome is recorded or a waiver is given; the archive failed its read-back check, a write failed, or another ledger write holds the ledger. A failure once the commit has started, before or after the ledger is replaced, leaves the commit marker ledger.jsonl.committing in place, and reads fail until the run is finished. Rerun harness ledger archive <cutoff> with the same cutoff, or run harness ledger restore to put every archived event back; either finishes the interrupted run first.",
     },
     {
       code: 2,
@@ -46,7 +46,7 @@ export const archiveHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "moves the tool events older than the cutoff from the ledger into the archive file beside it. A real run is refused unless the ledger-archive flag is true in infra/environments/local/environment.yaml (it ships false); a dry run needs no flag, and under --dry-run nothing changes. The archive is written, read back from disk and checked against the events it moves before the ledger is replaced; the ledger is replaced only after that check passes. A run for a date that already has an archive keeps the earlier file under a .superseded- name. Every harness checkout that shares the ledger must be built from this change, and no other ledger writer may run during the run: a writer built before it takes no append lock and can lose an event appended during the commit.",
+      "moves the tool events older than the cutoff from the ledger into the archive file beside it. A real run is refused unless the ledger-archive flag is on in the local overlay, which ships false and is turned on only by harness flag activate ledger-archive --environment local after a recorded verification outcome or an owner waiver; a dry run needs no flag, and under --dry-run nothing changes. The archive is written, read back from disk and checked against the events it moves before the ledger is replaced; the ledger is replaced only after that check passes. A run for a date that already has an archive keeps the earlier file under a .superseded- name. Every harness checkout that shares the ledger must be built from this change, and no other ledger writer may run during the run: a writer built before it takes no append lock and can lose an event appended during the commit.",
   },
   seeAlso: ["ledger restore", "ledger list"],
 };

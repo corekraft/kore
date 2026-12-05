@@ -16,7 +16,7 @@ import * as help from "./ledger-archive-help.js";
 const NO_DATE =
   "No cutoff date given. Give a date such as 2026-11-26; events older than that day (UTC) are archived.";
 
-const REFUSED = `A real archive run is refused: the ${LEDGER_ARCHIVE_FLAG} flag is off. To turn it on, set "${LEDGER_ARCHIVE_FLAG}": true in infra/environments/local/environment.yaml, then rerun. A dry run (--dry-run) and harness ledger restore work with the flag off.`;
+const REFUSED = `A real archive run is refused: the ${LEDGER_ARCHIVE_FLAG} flag is off. The owner turns it on with \`harness flag activate ${LEDGER_ARCHIVE_FLAG} --environment local\`, once a verification outcome is recorded for the flag or the owner waives it; then rerun. A dry run (--dry-run) and harness ledger restore work with the flag off.`;
 
 type Open = (context: CommandContext) => Promise<Opened>;
 

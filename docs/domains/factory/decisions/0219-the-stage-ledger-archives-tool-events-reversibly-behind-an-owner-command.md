@@ -58,8 +58,11 @@ the live file was not possible without a rule for that.
    overlay `infra/environments/local/environment.yaml` sets it to `false`; no
    overlay turns it on. With the flag off, `harness ledger archive <date>` without
    `--dry-run` refuses before it opens the ledger or takes a lock. It exits 1 and
-   names the flag and the line that turns it on, `"ledger-archive": true` in that
-   overlay. A dry run needs no flag. The flag is read only by that command: no
+   names the flag and the command that turns it on, `harness flag activate
+   ledger-archive --environment local`, which rewrites the overlay entry and
+   records a `flag.activated` event, and only after a recorded verification
+   outcome for the flag or an owner waiver. Editing the overlay by hand is not
+   the route. A dry run needs no flag. The flag is read only by that command: no
    read, no append, and no restore consults it, so turning it off never hides or
    strands an archived event. The flag does not change the ledger's format, so an
    archive made with it on is read and restored whatever it says later.

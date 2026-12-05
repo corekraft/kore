@@ -75,7 +75,7 @@ async function run(
 }
 
 const REFUSAL =
-  'A real archive run is refused: the ledger-archive flag is off. To turn it on, set "ledger-archive": true in infra/environments/local/environment.yaml, then rerun. A dry run (--dry-run) and harness ledger restore work with the flag off.\n';
+  "A real archive run is refused: the ledger-archive flag is off. The owner turns it on with `harness flag activate ledger-archive --environment local`, once a verification outcome is recorded for the flag or the owner waives it; then rerun. A dry run (--dry-run) and harness ledger restore work with the flag off.\n";
 
 beforeEach(() => {
   vi.resetAllMocks();
