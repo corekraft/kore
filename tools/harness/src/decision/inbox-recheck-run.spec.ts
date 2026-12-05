@@ -30,6 +30,7 @@ vi.mock("./inbox-open.js", () => ({
 vi.mock("./inbox-render.js", () => ({
   renderInbox: vi.fn(),
   shorterInboxOf: vi.fn(() => []),
+  numbersInboxOf: vi.fn(() => ""),
 }));
 vi.mock("./inbox-digest.js", () => ({
   OWNER_ISSUE: 1923,
