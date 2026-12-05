@@ -27,11 +27,12 @@ vi.mock("../flag/index.js", () => ({
   readOverlay: vi.fn(),
   withFlagOn: vi.fn(),
 }));
-vi.mock("./offline-render.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./offline-render.js")>()),
+vi.mock("./offline-render.js", () => ({
   fetchLocks: vi.fn(),
+  locksAt: vi.fn(),
   offlineRender: vi.fn(),
   releaseLocks: vi.fn(),
+  RENDER_ENVIRONMENT: "local",
 }));
 vi.mock("./git-checkout.js", () => ({
   checkout: vi.fn(),
@@ -270,6 +271,15 @@ describe("rehearseFlag: the platform locks", () => {
     expect(
       vi.mocked(offlineRender).mock.calls.map(([, input]) => input.locks),
     ).toEqual([LOCKS, LOCKS, LOCKS]);
+  });
+
+  it("gives each render its own checkout's commit, so the render can be compared without it", async () => {
+    const { runner, fs, env } = arrange();
+    await rehearseFlag({ runner, fs, env }, REQUEST);
+
+    expect(
+      vi.mocked(offlineRender).mock.calls.map(([, input]) => input.commit),
+    ).toEqual([HEAD, HEAD, MAIN]);
   });
 
   it("removes the lock directory when the rehearsal is done", async () => {

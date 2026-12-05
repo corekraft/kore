@@ -3,7 +3,7 @@ import { runCommands } from "../evidence/index.js";
 import { readManifest, readOverlay, withFlagOn } from "../flag/index.js";
 import type { FileSystem, Runner, RunResult } from "../runtime/index.js";
 import { checkout, git, gitOut, uncheckout } from "./git-checkout.js";
-import { offlineRender } from "./offline-render.js";
+import { locksAt, offlineRender } from "./offline-render.js";
 import type { RehearseRequest } from "./rehearse.js";
 import { recordVerdict, type Verdict } from "./rehearsal-outcome.js";
 
@@ -93,6 +93,7 @@ export function arrange(options: Options = {}) {
   vi.mocked(checkout).mockResolvedValue(undefined);
   vi.mocked(uncheckout).mockResolvedValue(undefined);
   vi.mocked(recordVerdict).mockResolvedValue(passingVerdict());
+  vi.mocked(locksAt).mockReturnValue(LOCKS);
   vi.mocked(readManifest).mockResolvedValue([
     {
       name: "flag-x",

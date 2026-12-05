@@ -10,6 +10,7 @@ const LOCKS = {
   template:
     "/repo/.kore/rehearsal/locks-fedcba987654/template-images.lock.json",
 };
+const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const OK: RunResult = { stdout: "", stderr: "", code: 0 };
 
 function runnerReturning(...results: RunResult[]) {
@@ -54,7 +55,13 @@ describe("offlineRender", () => {
     const { fs } = filesOf({ [`${OUT}/a.yaml`]: "kind: A\n" });
     await offlineRender(
       { runner, fs },
-      { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
+      {
+        checkout: CHECKOUT,
+        kore: KORE,
+        outDir: OUT,
+        locks: LOCKS,
+        commit: COMMIT,
+      },
     );
 
     expect(run).toHaveBeenNthCalledWith(
@@ -87,10 +94,22 @@ describe("offlineRender", () => {
     });
     const result = await offlineRender(
       { runner, fs },
-      { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
+      {
+        checkout: CHECKOUT,
+        kore: KORE,
+        outDir: OUT,
+        locks: LOCKS,
+        commit: COMMIT,
+      },
     );
 
     expect(result).toEqual({ ok: true, text: "---\nkind: A\n---\nkind: B\n" });
+  });
+});
+
+describe("offlineRender refuses an empty render", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
   it("refuses a render that wrote no chart, so an empty render is never compared as equal", async () => {
@@ -98,7 +117,13 @@ describe("offlineRender", () => {
     const { fs } = filesOf({});
     const result = await offlineRender(
       { runner, fs },
-      { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
+      {
+        checkout: CHECKOUT,
+        kore: KORE,
+        outDir: OUT,
+        locks: LOCKS,
+        commit: COMMIT,
+      },
     );
 
     expect(result).toMatchObject({
@@ -126,7 +151,13 @@ describe("offlineRender when the render fails, cleans up, or cannot be listed", 
     const { fs, readFile } = filesOf({});
     const result = await offlineRender(
       { runner, fs },
-      { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
+      {
+        checkout: CHECKOUT,
+        kore: KORE,
+        outDir: OUT,
+        locks: LOCKS,
+        commit: COMMIT,
+      },
     );
 
     expect(result).toMatchObject({
@@ -144,7 +175,13 @@ describe("offlineRender when the render fails, cleans up, or cannot be listed", 
     const { fs } = filesOf({});
     await offlineRender(
       { runner, fs },
-      { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
+      {
+        checkout: CHECKOUT,
+        kore: KORE,
+        outDir: OUT,
+        locks: LOCKS,
+        commit: COMMIT,
+      },
     );
 
     expect(run).toHaveBeenLastCalledWith("rm", ["-rf", OUT]);
@@ -153,19 +190,37 @@ describe("offlineRender when the render fails, cleans up, or cannot be listed", 
     expect(commands).not.toContain("k3d");
     expect(commands).not.toContain("tofu");
   });
+});
+
+describe("offlineRender reports a missing output as no chart", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it("reports no chart when the output directory does not exist, since the render wrote nothing", async () => {
     const { runner } = runnerReturning(OK, OK);
     const { fs } = filesOf({}, withCode("ENOENT"));
     const result = await offlineRender(
       { runner, fs },
-      { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
+      {
+        checkout: CHECKOUT,
+        kore: KORE,
+        outDir: OUT,
+        locks: LOCKS,
+        commit: COMMIT,
+      },
     );
 
     expect(result).toMatchObject({
       ok: false,
       reason: expect.stringMatching(/wrote no chart/),
     });
+  });
+});
+
+describe("offlineRender raises a read failure it cannot name as no chart", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
   it("raises a read failure that is not a missing directory, rather than reporting it as no chart", async () => {
@@ -176,9 +231,43 @@ describe("offlineRender when the render fails, cleans up, or cannot be listed", 
     await expect(
       offlineRender(
         { runner, fs },
-        { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
+        {
+          checkout: CHECKOUT,
+          kore: KORE,
+          outDir: OUT,
+          locks: LOCKS,
+          commit: COMMIT,
+        },
       ),
     ).rejects.toBe(denied);
     expect(run).toHaveBeenLastCalledWith("rm", ["-rf", OUT]);
+  });
+});
+
+describe("offlineRender compares the render without its checkout's own commit", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("replaces the checkout's own commit with a placeholder, so a head and main that differ only by their commits render alike", async () => {
+    const { runner } = runnerReturning(OK, OK);
+    const { fs } = filesOf({
+      [`${OUT}/a.yaml`]: `targetRevision: "${COMMIT}"\nrevision: "${COMMIT}"\n`,
+    });
+    const result = await offlineRender(
+      { runner, fs },
+      {
+        checkout: CHECKOUT,
+        kore: KORE,
+        outDir: OUT,
+        locks: LOCKS,
+        commit: COMMIT,
+      },
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      text: 'targetRevision: "<checkout-commit>"\nrevision: "<checkout-commit>"\n',
+    });
   });
 });

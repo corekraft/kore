@@ -15,11 +15,12 @@ vi.mock("../flag/index.js", () => ({
   readOverlay: vi.fn(),
   withFlagOn: vi.fn(),
 }));
-vi.mock("./offline-render.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./offline-render.js")>()),
+vi.mock("./offline-render.js", () => ({
   fetchLocks: vi.fn(),
+  locksAt: vi.fn(),
   offlineRender: vi.fn(),
   releaseLocks: vi.fn(),
+  RENDER_ENVIRONMENT: "local",
 }));
 vi.mock("./git-checkout.js", () => ({
   checkout: vi.fn(),

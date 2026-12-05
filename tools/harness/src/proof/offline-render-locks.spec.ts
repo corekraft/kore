@@ -105,8 +105,9 @@ describe("fetchLocks: a lock that cannot be obtained", () => {
     await expect(attempt).rejects.toBeInstanceOf(ProofError);
     await expect(attempt).rejects.toThrow(/platform-charts\.lock\.json/);
     await expect(attempt).rejects.toThrow(
-      `kore local fetch-lock --output ${LOCKS.chart} --commit ${MAIN}`,
+      `kore local fetch-lock --commit ${MAIN}`,
     );
+    await expect(attempt).rejects.toThrow(/fix the cause it names/);
     await expect(attempt).rejects.toThrow(/no charts-main artifact/);
     expect(run).not.toHaveBeenCalledWith(
       "gh",
@@ -126,8 +127,9 @@ describe("fetchLocks: a lock that cannot be obtained", () => {
 
     await expect(attempt).rejects.toThrow(/template-images\.lock\.json/);
     await expect(attempt).rejects.toThrow(
-      `gh release download --pattern template-images.lock.json --dir ${LOCKS.dir}`,
+      "gh release download --pattern template-images.lock.json",
     );
+    await expect(attempt).rejects.toThrow(/fix the cause it names/);
   });
 
   it("refuses a lock the command reports as fetched but that is not on disk", async () => {

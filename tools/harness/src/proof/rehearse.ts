@@ -159,6 +159,7 @@ async function atHead(
         kore,
         outDir: join(stem, `${flag}-off-${short}`),
         locks,
+        commit: head,
       },
     );
     const overlay = await readOverlay(fs, dir, RENDER_ENVIRONMENT).catch(
@@ -172,6 +173,7 @@ async function atHead(
         kore,
         outDir: join(stem, `${flag}-on-${short}`),
         locks,
+        commit: head,
       },
     );
     return { runs, off, on };
@@ -200,6 +202,7 @@ async function atMain(
         kore,
         outDir: join(stem, `${flag}-main-render`),
         locks,
+        commit: main,
       },
     );
   } finally {

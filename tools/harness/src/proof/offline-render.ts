@@ -7,6 +7,7 @@ type ReadsOutput = Pick<FileSystem, "readdir" | "readFile">;
 export const RENDER_ENVIRONMENT = "local";
 export const CHART_LOCK = "platform-charts.lock.json";
 export const TEMPLATE_LOCK = "template-images.lock.json";
+export const COMMIT_PLACEHOLDER = "<checkout-commit>";
 
 export type OfflineRender =
   { ok: true; text: string } | { ok: false; reason: string };
@@ -22,6 +23,7 @@ export interface OfflineRenderInput {
   kore: string;
   outDir: string;
   locks: Pick<RehearsalLocks, "chart" | "template">;
+  commit: string;
 }
 
 export interface LockDeps {
@@ -71,7 +73,7 @@ export async function fetchLocks(
   );
   if (chart.code !== 0 || !(await fs.exists(locks.chart))) {
     throw new ProofError(
-      `The platform chart lock ${CHART_LOCK} of main ${main.slice(0, 12)} cannot be obtained: ${lockReasonOf(chart, CHART_LOCK)}. Fetch it with kore local fetch-lock --output ${locks.chart} --commit ${main}, then rerun the rehearsal.`,
+      `The platform chart lock ${CHART_LOCK} of main ${main.slice(0, 12)} cannot be obtained: ${lockReasonOf(chart, CHART_LOCK)}. It is supplied by kore local fetch-lock --commit ${main}, which reads main's charts-main artifact: fix the cause it names, then rerun the rehearsal, which runs that command itself.`,
     );
   }
   const template = await runner.run(
@@ -81,7 +83,7 @@ export async function fetchLocks(
   );
   if (template.code !== 0 || !(await fs.exists(locks.template))) {
     throw new ProofError(
-      `The platform template lock ${TEMPLATE_LOCK} of the latest release cannot be obtained: ${lockReasonOf(template, TEMPLATE_LOCK)}. Fetch it with gh release download --pattern ${TEMPLATE_LOCK} --dir ${locks.dir}, then rerun the rehearsal.`,
+      `The platform template lock ${TEMPLATE_LOCK} of the latest release cannot be obtained: ${lockReasonOf(template, TEMPLATE_LOCK)}. It is supplied by gh release download --pattern ${TEMPLATE_LOCK} of the latest release: fix the cause it names, then rerun the rehearsal, which runs that command itself.`,
     );
   }
 }
@@ -114,7 +116,7 @@ async function listingOf(fs: ReadsOutput, dir: string): Promise<string[]> {
 
 export async function offlineRender(
   { runner, fs }: { runner: Runner; fs: ReadsOutput },
-  { checkout, kore, outDir, locks }: OfflineRenderInput,
+  { checkout, kore, outDir, locks, commit }: OfflineRenderInput,
 ): Promise<OfflineRender> {
   try {
     const done = await runner.run(
@@ -155,7 +157,7 @@ export async function offlineRender(
       const chart = await fs.readFile(join(outDir, name));
       text += chart.endsWith("\n") ? chart : `${chart}\n`;
     }
-    return { ok: true, text };
+    return { ok: true, text: text.split(commit).join(COMMIT_PLACEHOLDER) };
   } finally {
     await runner.run("rm", ["-rf", outDir]);
   }
