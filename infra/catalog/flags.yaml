@@ -514,6 +514,11 @@
         "name": "lane-critical-path-order",
         "kind": "harness",
         "applies": ["local"]
+      },
+      {
+        "name": "kore-scorecard-timer",
+        "kind": "harness",
+        "applies": ["local"]
       }
     ]
 }
