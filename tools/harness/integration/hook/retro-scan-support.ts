@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { extendSpan, parseTranscript } from "../../src/testing/index.js";
 
 export const repo = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -13,6 +14,12 @@ export const fixture = (name: string) => ({
   text: readFileSync(`${fixtures}${name}.jsonl`, "utf8"),
 });
 export const all = () => ["alpha", "bravo", "charlie"].map(fixture);
+export const sourcesOf = (inputs: readonly { id: string; text: string }[]) =>
+  inputs.map(({ id, text }) => {
+    const session = parseTranscript(id, text);
+    const span = session.events.reduce(extendSpan, { first: null, last: null });
+    return { id, ...span, read: async () => session };
+  });
 export const options = {
   since: "2026-10-31",
   knownSkills: ["handoff", "retro", "test-driven-development", "write-adr"],

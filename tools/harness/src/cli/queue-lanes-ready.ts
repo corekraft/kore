@@ -3,6 +3,7 @@ import {
   GraphReadError,
   RankingError,
   buildWorkGraph,
+  criticalPathOf,
   readGraphIssues,
   readRanking,
   type IssueInput,
@@ -19,6 +20,12 @@ import {
 } from "../queue/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { bdPriorities } from "./queue-bd.js";
+import {
+  criticalFirstFor,
+  factoryBudgetFor,
+  factoryBudgetLine,
+  type FactoryBudget,
+} from "./queue-factory-budget.js";
 import { QueueError } from "./queue-error.js";
 import {
   flowLimitsOutcome,
@@ -31,7 +38,7 @@ const FAILED = 1;
 function laneOperand({ operand }: CommandContext): string {
   if (operand === undefined || operand.trim() === "") {
     throw new QueueError(
-      "Missing lane. Run `harness queue lanes-ready <lane>`, such as `harness queue lanes-ready plan18-graph`.",
+      "Missing lane. Run `harness queue lanes-ready <lane> [--record]`, such as `harness queue lanes-ready plan18-graph`.",
     );
   }
   return operand;
@@ -71,6 +78,19 @@ export function productsOf(graph: WorkGraph): ReadonlyMap<number, string> {
     }
   }
   return products;
+}
+
+const NO_PRODUCT = "none";
+
+function criticalProductsOf(graph: WorkGraph): ReadonlySet<number> {
+  const products = productsOf(graph);
+  const path = criticalPathOf(graph)?.tickets ?? [];
+  return new Set(
+    path.filter((number) => {
+      const product = products.get(number);
+      return product !== undefined && product !== NO_PRODUCT;
+    }),
+  );
 }
 
 export async function rankingOf(
@@ -116,14 +136,21 @@ function jsonLimitsOf(limits: LimitsView) {
     : { mode: limits.mode, ...limits.report };
 }
 
+const UNRECORDED_NOTE =
+  "Factory budget not recorded: this run appended no guard.audit or guard.pass event. Run it with --record to record the audit window's warnings and passes.";
+
+type BudgetView = FactoryBudget & { readonly unrecorded: boolean };
+
 function render(
   lane: string,
   ready: readonly ReadyItem[],
   limits: LimitsView,
+  budget: BudgetView | undefined,
   json: boolean,
 ): string {
   if (json) {
-    return `${JSON.stringify({ lane, ready, flowLimits: jsonLimitsOf(limits) })}\n`;
+    const factoryBudget = budget && { ...budget, kept: undefined };
+    return `${JSON.stringify({ lane, ready, flowLimits: jsonLimitsOf(limits), factoryBudget })}\n`;
   }
   const items =
     ready.length === 0
@@ -132,7 +159,13 @@ function render(
           (item) =>
             `#${item.number} priority ${item.priority} unblocks ${item.unblocks} since ${item.createdAt ?? "unknown"}`,
         );
-  return `${[...items, ...limitLinesOf(limits)].join("\n")}\n`;
+  const budgetLines = budget
+    ? [
+        factoryBudgetLine(budget),
+        ...(budget.unrecorded ? [UNRECORDED_NOTE] : []),
+      ]
+    : [];
+  return `${[...items, ...budgetLines, ...limitLinesOf(limits)].join("\n")}\n`;
 }
 
 async function lanesReadyRun(context: CommandContext): Promise<number> {
@@ -149,8 +182,30 @@ async function lanesReadyRun(context: CommandContext): Promise<number> {
     ranking,
     products: productsOf(graph),
   });
+  const critical = criticalProductsOf(graph);
+  const ordered =
+    ready.length < 2 || critical.size === 0
+      ? ready
+      : await criticalFirstFor(
+          context,
+          root,
+          ready,
+          new Map(issues.map((issue) => [issue.number, issue.labels])),
+          critical,
+        );
+  const record = context.options["record"] === true;
+  const budget = await factoryBudgetFor(context, root, {
+    issues,
+    ready: ordered,
+    record,
+  });
   const limits = limitsViewOf(await flowLimitsOutcome(context));
-  context.deps.stdout(render(lane, ready, limits, context.json));
+  const kept = budget?.kept ?? ordered;
+  const view = budget && {
+    ...budget,
+    unrecorded: budget.mode === "audit" && !record,
+  };
+  context.deps.stdout(render(lane, kept, limits, view, context.json));
   return exitOf(limits);
 }
 
@@ -174,8 +229,9 @@ async function guarded(
 
 export const lanesReadyCommand = {
   summary:
-    "Lists a lane's ready items: open, in the lane, unassigned, with no open dependency, in bd priority, unblock count, then age order; by computed class, score, unblock count, then age once the repository has a product ranking. Then reports the flow limits, each figure under, at or over its limit, with the unblocking advice at a limit; audit never refuses.",
+    "Lists a lane's ready items: open, in the lane, unassigned, with no open dependency, in bd priority, unblock count, then age order; by computed class, score, unblock count, then age once the repository has a product ranking. Then reports the flow limits, each figure under, at or over its limit, with the unblocking advice at a limit; audit never refuses. With the lane-factory-budget and lane-critical-path-order flags on, a ready critical-path product ticket is listed before the factory tickets ahead of it, except a bug labelled tier:0. With lane-factory-budget on, it reports the factory tickets over the factory share limit, which audit keeps listed and only enforce drops. Records the factory budget's audit events only with --record.",
   operand: "lane",
+  options: { record: "boolean" },
   run: (context: CommandContext) =>
     guarded(context, () => lanesReadyRun(context)),
 } satisfies Omit<Command, "help">;

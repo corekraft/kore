@@ -11,6 +11,9 @@ import {
 } from "./decision-default-support.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionBriefDedupeOn: vi.fn(),
+  decisionCharterMatcherOn: vi.fn(),
+  decisionUnreadableVerdictOn: vi.fn(),
   decisionDefaultOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
   defaultDecisions: vi.fn(),
@@ -26,6 +29,7 @@ vi.mock("./decision-default-ports.js", () => ({
 }));
 vi.mock("./decision-default-reads.js", () => ({
   readDueDecisions: vi.fn(),
+  readOwnerStop: vi.fn(() => Promise.resolve({ stopped: false })),
   repoOf: vi.fn(),
 }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));

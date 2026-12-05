@@ -105,6 +105,10 @@
             "message": "import from the flow barrel (flow/index.js), not one of its files"
           },
           {
+            "group": ["**/goal/**", "!**/goal/index.js"],
+            "message": "import from the goal barrel (goal/index.js), not one of its files"
+          },
+          {
             "group": ["**/guardrail/**", "!**/guardrail/index.js"],
             "message": "import from the guardrail barrel (guardrail/index.js), not one of its files"
           },
@@ -197,6 +201,10 @@
             "message": "import from the terminal barrel (terminal/index.js), not one of its files"
           },
           {
+            "group": ["**/triage/**", "!**/triage/index.js"],
+            "message": "import from the triage barrel (triage/index.js), not one of its files"
+          },
+          {
             "group": ["**/testing/**"],
             "message": "production code must not import the testing domain; only specs, fixtures and test support may"
           }
@@ -266,6 +274,10 @@
               {
                 "group": ["**/flow/**", "!**/flow/index.js"],
                 "message": "import from the flow barrel (flow/index.js), not one of its files"
+              },
+              {
+                "group": ["**/goal/**", "!**/goal/index.js"],
+                "message": "import from the goal barrel (goal/index.js), not one of its files"
               },
               {
                 "group": ["**/guardrail/**", "!**/guardrail/index.js"],
@@ -358,6 +370,10 @@
               {
                 "group": ["**/terminal/**", "!**/terminal/index.js"],
                 "message": "import from the terminal barrel (terminal/index.js), not one of its files"
+              },
+              {
+                "group": ["**/triage/**", "!**/triage/index.js"],
+                "message": "import from the triage barrel (triage/index.js), not one of its files"
               },
               {
                 "group": ["**/testing/**", "!**/testing/index.js"],

@@ -95,12 +95,42 @@
     ],
     "audit": [
       {
+        "rule": "factory-budget",
+        "status": "insufficient-evidence",
+        "warnings": 0,
+        "sessions": 0,
+        "heeded": 0,
+        "overridden": 0,
+        "repeated": 0,
+        "unresolved": 0
+      },
+      {
         "rule": "image-digest",
         "status": "not-promotable",
         "warnings": 5,
         "sessions": 2,
         "heeded": 4,
         "overridden": 1,
+        "repeated": 0,
+        "unresolved": 0
+      },
+      {
+        "rule": "judge-charter-review",
+        "status": "insufficient-evidence",
+        "warnings": 0,
+        "sessions": 0,
+        "heeded": 0,
+        "overridden": 0,
+        "repeated": 0,
+        "unresolved": 0
+      },
+      {
+        "rule": "judge-loop-challenge",
+        "status": "insufficient-evidence",
+        "warnings": 0,
+        "sessions": 0,
+        "heeded": 0,
+        "overridden": 0,
         "repeated": 0,
         "unresolved": 0
       },

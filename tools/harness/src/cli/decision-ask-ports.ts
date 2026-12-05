@@ -4,6 +4,7 @@ import {
   decisionFlagOn,
   decisionResearchFirstOn,
   type AskPorts,
+  decisionCharterMatcherOn,
 } from "../decision/index.js";
 import { IdeaRepository, issueTarget, numberedIssue } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
@@ -19,6 +20,7 @@ export function askPorts(
   return {
     env: deps.env,
     flagOn: () => decisionFlagOn(deps.fs, root),
+    charterMatcherOn: () => decisionCharterMatcherOn(deps.fs, root),
     researchFirstOn: () => decisionResearchFirstOn(deps.fs, root),
     outsideProductOn: () => askOutsideProductOn(deps.fs, root),
     read: (target) => readIssue(deps.runner, root, target),

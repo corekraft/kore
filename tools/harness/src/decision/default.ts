@@ -11,7 +11,11 @@ import {
   type DefaultComment,
   type UnblockSummary,
 } from "./default-comment.js";
-import { decideDefault, type DefaultInput } from "./default-rule.js";
+import {
+  decideDefault,
+  type DefaultInput,
+  type DefaultOutcome,
+} from "./default-rule.js";
 
 const COMMAND = "decision default";
 
@@ -43,6 +47,7 @@ export interface DefaultLedger {
     number: number;
     wouldDefault: boolean;
     occurredAt: string;
+    label: string | undefined;
   }) => Promise<{ ok: true } | { ok: false; message: string }>;
 }
 
@@ -95,7 +100,7 @@ async function defaultOne(
     return { issue, action: "none", reasons: outcome.reasons };
   }
   if (outcome.outcome === "one-way") {
-    return handOver(ports, run, decision, outcome.reasons);
+    return handOver(ports, run, decision, outcome);
   }
   return takeDefault(ports, run, decision, outcome.option, outcome.reasons);
 }
@@ -122,24 +127,40 @@ async function takeDefault(
     : { issue, action, reasons, error: failure };
 }
 
+function categoryOf(rule: DueDecision["rule"]): string | undefined {
+  const brief = rule.brief;
+  return brief !== undefined && "brief" in brief
+    ? brief.brief.category
+    : undefined;
+}
+
 const RERUN = "`harness decision default`";
+
+type OneWay = Extract<DefaultOutcome, { readonly outcome: "one-way" }>;
 
 async function handOver(
   ports: DefaultPorts,
   run: DefaultRun,
   decision: DueDecision,
-  reasons: readonly string[],
+  outcome: OneWay,
 ): Promise<DefaultResult> {
   const { issue } = decision.rule;
+  const { reasons } = outcome;
+  const comment: DefaultComment =
+    outcome.unlabelled === true
+      ? { kind: "one-way-unlabelled", reasons }
+      : { kind: "one-way", reasons };
   const failure =
-    (await postComment(ports, run, decision, { kind: "one-way", reasons })) ??
-    (await editLabels(
-      ports.runner,
-      { ...ports.target, rerun: RERUN },
-      issue,
-      [ONE_WAY_WAIT_LABEL],
-      [],
-    ));
+    (await postComment(ports, run, decision, comment)) ??
+    (outcome.unlabelled === true
+      ? undefined
+      : await editLabels(
+          ports.runner,
+          { ...ports.target, rerun: RERUN },
+          issue,
+          [ONE_WAY_WAIT_LABEL],
+          [],
+        ));
   return failure === undefined
     ? { issue, action: "one-way", reasons }
     : { issue, action: "one-way", reasons, error: failure };
@@ -205,6 +226,7 @@ async function recordDefault(
     number: issue,
     wouldDefault,
     occurredAt: now,
+    label: categoryOf(decision.rule),
   });
   if (written.ok) {
     return undefined;

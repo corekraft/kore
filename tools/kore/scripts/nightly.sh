@@ -31,6 +31,10 @@ read -r -a age_keygen_cmd <<<"${KORE_NIGHTLY_AGE_KEYGEN:-mise exec -- age-keygen
 read -r -a sops_cmd <<<"${KORE_NIGHTLY_SOPS:-mise exec -- sops}"
 meminfo="${KORE_NIGHTLY_MEMINFO:-/proc/meminfo}"
 read -r -a suite_cmd <<<"${KORE_NIGHTLY_SUITE_CMD:-mise exec -- npm --prefix tools/kore run --silent}"
+read -r -a gh_cmd <<<"${KORE_NIGHTLY_GH:-gh}"
+read -r -a sudo_cmd <<<"${KORE_NIGHTLY_SUDO:-sudo}"
+read -r -a node_cmd <<<"${KORE_NIGHTLY_NODE:-mise exec -- node}"
+host_os="${KORE_NIGHTLY_HOST_OS:-$(uname -s)}"
 
 run_stage() {
   local name="$1"
@@ -56,6 +60,9 @@ scratch_dir="infra/environments/$environment"
 cluster="kore-$environment"
 context="k3d-$cluster"
 overlay_created=0
+dns_link="$(printf 'kdns-%s' "$environment" | cut -c1-15)"
+dns_link_address="${KORE_NIGHTLY_DNS_LINK_ADDRESS:-198.18.53.53/32}"
+dns_link_created=0
 work="$(mktemp -d)"
 sampler_pid=""
 
@@ -95,6 +102,10 @@ teardown() {
     else
       echo "the scratch overlay $scratch_dir is kept; remove it by hand once the cluster $cluster is gone: k3d cluster delete $cluster && rm -rf ~/.kore/k3d/$cluster $scratch_dir" >&2
     fi
+  fi
+  if [ "$dns_link_created" -eq 1 ]; then
+    "${sudo_cmd[@]}" ip link del "$dns_link" ||
+      echo "the DNS route link $dns_link is kept; remove it by hand: sudo ip link del $dns_link" >&2
   fi
   [ -z "$sampler_pid" ] || kill "$sampler_pid" 2>/dev/null
   sample_memory
@@ -189,8 +200,42 @@ stringData:
   unset manifest
 }
 
+route_platform_zone() {
+  [ "$host_os" = Linux ] || return 0
+  local zone nameserver port
+  read -r zone nameserver port < <("${node_cmd[@]}" -e '
+    const env = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    const udp = (env.k3d?.ports ?? []).find((p) => p.featureFlag === "platform-dns" && p.protocol === "udp");
+    if (udp && env.platform?.domain) console.log(env.platform.domain, udp.hostAddress, udp.hostPort);
+  ' "$scratch_dir/environment.yaml")
+  local step="route the platform DNS zone ${zone:-unknown} to the cluster's DNS on this host"
+  printf '\n== %s\n' "$step" >&2
+  if [ -z "${port:-}" ]; then
+    echo "FAILED: $step: $scratch_dir/environment.yaml names no platform domain or no platform-dns UDP port in k3d.ports" >&2
+    failed+=("$step")
+    exit 1
+  fi
+  "${sudo_cmd[@]}" ip link del "$dns_link" 2>/dev/null || true
+  if ! "${sudo_cmd[@]}" ip link add "$dns_link" type dummy; then
+    echo "FAILED: $step: could not add the dummy link $dns_link; check that sudo runs without a password (sudo -n true) and that ip can add a dummy link (sudo ip link add $dns_link type dummy), then rerun" >&2
+    failed+=("$step")
+    exit 1
+  fi
+  dns_link_created=1
+  if ! "${sudo_cmd[@]}" ip address add "$dns_link_address" dev "$dns_link" ||
+    ! "${sudo_cmd[@]}" ip link set "$dns_link" up ||
+    ! "${sudo_cmd[@]}" resolvectl dns "$dns_link" "$nameserver:$port" ||
+    ! "${sudo_cmd[@]}" resolvectl domain "$dns_link" "~$zone" ||
+    ! "${sudo_cmd[@]}" resolvectl default-route "$dns_link" no; then
+    echo "FAILED: $step: systemd-resolved did not take the route for ~$zone to $nameserver:$port on $dns_link ($dns_link_address); check that systemd-resolved runs (resolvectl status) and serves /etc/resolv.conf through its stub, then rerun. kore dns install cannot help here: it writes macOS /etc/resolver files only" >&2
+    failed+=("$step")
+    exit 1
+  fi
+}
+
 printf '\n== scratch environment %s: overlay, ephemeral age key, generated secrets\n' "$environment" >&2
 create_scratch_overlay
+route_platform_zone
 export KORE_LIVE_ENVIRONMENT="$environment"
 
 sample_memory
@@ -225,10 +270,19 @@ if [ -z "${suites//[[:space:]]/}" ]; then
   exit 1
 fi
 
+chart_lock="$work/platform-charts.lock.json"
+template_lock="$work/template-images.lock.json"
+if ! run_stage "fetch the main chart lock of the checked-out commit" "${kore_cmd[@]}" local fetch-lock --output "$chart_lock" ||
+  ! run_stage "fetch the released template lock" "${gh_cmd[@]}" release download --pattern template-images.lock.json --dir "$work"; then
+  echo "local up needs both locks while platform-argocd-delivery is on: skipping local up and the suites" >&2
+  exit 1
+fi
+locks=(--platform-chart-lock "$chart_lock" --platform-template-lock "$template_lock")
+
 run_stage "clean start: purge any old profile" "${kore_cmd[@]}" local down --environment "$environment" --prune --purge-data
-if run_stage "clean local up" "${kore_cmd[@]}" local up --environment "$environment" &&
+if run_stage "clean local up" "${kore_cmd[@]}" local up --environment "$environment" "${locks[@]}" &&
   run_stage "platform status: every component ready" "${kore_cmd[@]}" platform status --environment "$environment" &&
-  run_stage "second local up converges" "${kore_cmd[@]}" local up --environment "$environment"; then
+  run_stage "second local up converges" "${kore_cmd[@]}" local up --environment "$environment" "${locks[@]}"; then
   while IFS= read -r suite; do
     [ -n "$suite" ] || continue
     run_stage "$suite" "${suite_cmd[@]}" "$suite"

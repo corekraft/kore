@@ -18,7 +18,23 @@ export {
 } from "./frontier.js";
 export type { ExclusionReason, FrontierIssue } from "./exclusion.js";
 export { FrontierError, readReadyIssues } from "./ready-search.js";
-export { TICKET_QUEUE_FLAG, ticketQueueOn } from "./flag.js";
+export {
+  CRITICAL_ORDER_FLAG,
+  FACTORY_BUDGET_FLAG,
+  TICKET_QUEUE_FLAG,
+  criticalOrderOn,
+  factoryBudgetOn,
+  ticketQueueOn,
+} from "./flag.js";
+export {
+  factoryEventKindOf,
+  factoryWindowsOf,
+  recordFactoryVerdicts,
+  type FactoryEventKind,
+  type FactoryOrigin,
+  type FactoryOutcome,
+  type FactoryVerdict,
+} from "./factory-record.js";
 export {
   lanesReady,
   readyOrder,
@@ -59,3 +75,10 @@ export {
   type UnblockInput,
 } from "./unblock.js";
 export { unblockInputOf } from "./unblock-edges.js";
+export { PAUSED_LABEL } from "./labels.js";
+export {
+  applyFactoryBudget,
+  isBudgeted,
+  isFactory,
+  type Budgeted,
+} from "./factory-budget.js";

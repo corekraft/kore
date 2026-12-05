@@ -205,6 +205,33 @@ describe("recordLaunch writes the effort the session ran at", () => {
   });
 });
 
+describe("recordLaunch names the idea the session serves", () => {
+  it("records the idea on the launch, in the form the spawn gave it", async () => {
+    await recordLaunch(
+      deps,
+      { ...LAUNCHED, idea: "#123" },
+      undefined,
+      undefined,
+    );
+
+    expect(ledger.record).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: "session.launch", idea: "#123" }),
+    );
+  });
+
+  it("still appends the launch when the session serves no idea, with no idea key", async () => {
+    await recordLaunch(deps, LAUNCHED, undefined, undefined);
+
+    expect(ledger.record).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        kind: "session.launch",
+        agent: "image-trust-writer",
+      }),
+    );
+    expect(ledger.record.mock.calls[0]?.[0]).not.toHaveProperty("idea");
+  });
+});
+
 describe("recordIdeaLabels records one session.labelled event per label the idea's issue carries", () => {
   const IDEA = "#1004";
   const LABELLED = {

@@ -87,7 +87,9 @@ export const defaultEvent = (
 function unreachedFileSystem(): FileSystem {
   const refuse = () =>
     Promise.reject(
-      new Error("the digest reads the ledger through its list, never the file"),
+      new Error(
+        "the digest reads the ledger through listOfKind, never the file",
+      ),
     );
   return {
     readLines: vi.fn<FileSystem["readLines"]>(),
@@ -114,16 +116,15 @@ export function ledgerWith(events: LedgerEvent[]) {
   };
   const ids: IdSource = { next: () => "id-1" };
   const ledger = new Ledger(unreachedFileSystem(), clock, ids, "ledger.jsonl");
-  const list = vi.spyOn(ledger, "list").mockImplementation((filter) =>
-    Promise.resolve({
-      events: events.filter((event) => event.kind === filter.kind),
-      skipped: 0,
-    }),
-  );
+  const listOfKind = vi
+    .spyOn(ledger, "listOfKind")
+    .mockImplementation((kind) =>
+      Promise.resolve(events.filter((event) => event.kind === kind)),
+    );
   const record = vi
     .spyOn(ledger, "record")
     .mockRejectedValue(new Error("the digest writes nothing to the ledger"));
-  return { ledger, list, record };
+  return { ledger, listOfKind, record };
 }
 
 export function ghPull(

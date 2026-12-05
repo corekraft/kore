@@ -29,3 +29,7 @@ agents_platform_dns_address: 127.0.0.1
 agents_platform_dns_port: 1053
 agents_platform_dns_link: kore-dns
 agents_platform_dns_link_address: "fd4b:6f72:6500::1/128"
+
+agents_local_environment: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/local/environment.yaml') | from_yaml }}"
+agents_delivery_enabled: "{{ agents_local_environment.features['kore-delivery-parent'] | default(false) }}"
+agents_scorecard_enabled: "{{ agents_local_environment.features['kore-scorecard-timer'] | default(false) }}"

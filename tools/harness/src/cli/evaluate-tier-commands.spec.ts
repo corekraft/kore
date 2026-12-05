@@ -12,6 +12,7 @@ vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
   IdeaRepository: vi.fn(),
 }));
+vi.mock("./evaluate-goal.js");
 vi.mock("./ledger-commands.js");
 vi.mock("./outcome-commands.js");
 vi.mock("./revert-commands.js");

@@ -1,7 +1,14 @@
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment, fakeRepository } from "./config-support.js";
 import { flagManifestErrors } from "./flag-manifest.js";
 import type { FlagManifest, Repository } from "./types.js";
+import { committedEnvironment } from "./provider.js";
+
+vi.mock("./provider.js", () => ({ committedEnvironment: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(committedEnvironment).mockReset().mockReturnValue("local");
+});
 
 function repositoryOf(flags: FlagManifest): Repository {
   return fakeRepository({

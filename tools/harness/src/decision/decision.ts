@@ -1,4 +1,5 @@
 import { signedBody } from "../sender/index.js";
+import { hardLimit, namesHardLimit } from "./hard-limits.js";
 import { reservedCategory } from "./reserved.js";
 
 export const DECISION_FLAG = "decision-advisor";
@@ -26,6 +27,7 @@ export interface DecisionPorts {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly flagOn: () => Promise<boolean>;
   readonly llmSizeReleaseOn?: () => Promise<boolean>;
+  readonly charterMatcherOn?: () => Promise<boolean>;
   readonly target: (idea: string) => Promise<DecisionTarget>;
   readonly issue: (number: string) => Promise<IssueTarget>;
   readonly post: (target: IssueTarget, body: string) => Promise<string>;
@@ -87,14 +89,30 @@ function ownerRoute(input: DecisionInput): string {
   return `put the question to the owner with \`harness decision ask --issue ${(input.issue ?? "").trim()}\``;
 }
 
-function refuseReserved(input: DecisionInput, llmSizeRelease: boolean): void {
-  const matched = reservedCategory(input.question, { llmSizeRelease });
+interface Matching {
+  readonly llmSizeRelease: boolean;
+  readonly charterOn: boolean;
+}
+
+function refuseReserved(
+  input: DecisionInput,
+  { llmSizeRelease, charterOn }: Matching,
+): void {
+  const matched = charterOn
+    ? hardLimit(input.question)
+    : reservedCategory(input.question, { llmSizeRelease });
   if (matched !== undefined) {
+    const named = charterOn
+      ? `ADR 0215 hard limit "${matched}", which belongs to the owner.`
+      : `reserved category "${matched}", which belongs to the owner (ADR 0120).`;
     throw new DecisionError(
-      `The question matches the reserved category "${matched}", which belongs to the owner (ADR 0120). Record no decision; ${ownerRoute(input)} instead.`,
+      `The question matches the ${named} Record no decision; ${ownerRoute(input)} instead.`,
     );
   }
-  if (reservedCategory(input.category) !== undefined) {
+  const reserved = charterOn
+    ? namesHardLimit(input.category)
+    : reservedCategory(input.category) !== undefined;
+  if (reserved) {
     throw new DecisionError(
       `The category "${input.category}" is reserved, so a decision cannot be recorded under it. Declare the category the question belongs to, or ${ownerRoute(input)}.`,
     );
@@ -111,7 +129,10 @@ export async function makeDecision(
     );
   }
   checked(input);
-  refuseReserved(input, (await ports.llmSizeReleaseOn?.()) === true);
+  refuseReserved(input, {
+    llmSizeRelease: (await ports.llmSizeReleaseOn?.()) === true,
+    charterOn: (await ports.charterMatcherOn?.()) === true,
+  });
   const target: IssueTarget & { readonly idea?: string } =
     (input.issue ?? "").trim() !== ""
       ? await ports.issue((input.issue ?? "").trim())

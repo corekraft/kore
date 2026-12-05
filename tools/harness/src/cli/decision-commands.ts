@@ -4,6 +4,7 @@ import {
   decisionLlmSizeReleaseOn,
   makeDecision,
   type DecisionPorts,
+  decisionCharterMatcherOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import {
@@ -14,6 +15,7 @@ import {
 } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
+import { decisionScheduleCommands } from "./decision-schedule-commands.js";
 import { ownerCommands } from "./decision-owner-commands.js";
 import { openLedger } from "./ledger-commands.js";
 
@@ -41,6 +43,7 @@ function ports(context: CommandContext, root: string, ledger: Ledger) {
     env: deps.env,
     flagOn: () => decisionFlagOn(deps.fs, root),
     llmSizeReleaseOn: () => decisionLlmSizeReleaseOn(deps.fs, root),
+    charterMatcherOn: () => decisionCharterMatcherOn(deps.fs, root),
     async issue(number) {
       return numberedIssue(deps.runner, root, number);
     },
@@ -86,7 +89,7 @@ const makeHelp: CommandHelp = {
     "Records one advisor decision: posts it as a comment on an idea's issue, or a plain ticket's issue, under the sender line, then appends decision.made with the category. The question and the decision are posted in the comment and never stored in the ledger. Refused with nothing posted or recorded while the decision-advisor flag is off in the local overlay.",
   when: "When the advisor has decided a question a pane raised, and the question is one the advisor may decide, so the decision belongs on its issue.",
   whenNot:
-    "When the question is the owner's: the reserved list of ADR 0120 refuses it. For an idea, put it to the owner with decision ask --idea <idea>. For a plain ticket (--issue), put it to the owner with decision ask --issue <n>. Nothing is posted in those cases.",
+    "When the question is the owner's. With decision-charter-matcher off in the local overlay, the reserved list of ADR 0120 refuses it; with it on, the hard limits of ADR 0215 and secret paths do. For an idea, put it to the owner with decision ask --idea <idea>. For a plain ticket (--issue), put it to the owner with decision ask --issue <n>. Nothing is posted in those cases.",
   flags: {
     idea: "The idea whose issue the decision is posted on, by its number or slug. Give this or --issue, not both.",
     issue:
@@ -186,4 +189,5 @@ const make: Command = {
 export const decisionCommands: Record<string, Command> = {
   make,
   ...ownerCommands,
+  ...decisionScheduleCommands,
 };

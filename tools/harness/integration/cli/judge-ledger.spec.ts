@@ -37,6 +37,8 @@ describe("judge precheck recording and usage", () => {
       "remote",
       "rev-parse",
       "rev-parse",
+      "rev-parse",
+      "rev-parse",
     ]);
   });
 

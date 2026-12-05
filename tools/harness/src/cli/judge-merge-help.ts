@@ -2,7 +2,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const mergeHelp: CommandHelp = {
   purpose:
-    "Squash-merges a PR's head commit on GitHub, but only after it re-runs the precheck and every enforced result passes on that same commit. It is the one merge a judge pane may run, and it refuses a head that moved after the verdict. A failing audit gate is logged and never blocks the merge.",
+    "Squash-merges a PR's head commit on GitHub, but only after it re-runs the precheck and every enforced result passes on that same commit. It is the one merge a judge pane may run, and it refuses a head that moved after the verdict. With the loop-merge-charter-guard flag on in the local overlay and the judge-charter-review rule in enforce, the precheck and the merge both refuse a change to a file the owner charter protects (ADR 0215), naming the file, until the owner approves that head with an APPROVED review or an untagged comment with the line `approve charter` that names `head <sha>`. While the rule is in audit, both only list such a change as audited. A failing audit gate is logged and never blocks the merge.",
   when: "For the judge, as the last step on a passing PR, after judge approve.",
   whenNot:
     "When the precheck does not pass, send the change back with judge send-back. When the PR is behind main the command refuses it and names the next step. Do not run gh pr merge by hand: a role-bound pane is refused it.",
@@ -39,7 +39,7 @@ export const mergeHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "re-runs the precheck and appends its precheck and guard.audit events to the shared ledger, as judge precheck does; then squash-merges the PR on GitHub with the verified head as the match-head-commit, so a head that moved is refused; nothing else changes",
+      "re-runs the precheck and appends its precheck, guard.audit and guard.pass events to the shared ledger, as judge precheck does (the judge-charter-review and judge-loop-challenge results included); then squash-merges the PR on GitHub with the verified head as the match-head-commit, so a head that moved is refused; nothing else changes",
   },
   seeAlso: ["judge precheck", "judge approve", "judge send-back"],
 };

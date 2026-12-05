@@ -581,6 +581,19 @@
           { "configmap/kore-prometheus-disk-rules": "prometheus-disk-alerts" }
       },
       {
+        "name": "kore-event-push-target",
+        "phase": "observability",
+        "namespace": "observability",
+        "kind": "local-chart",
+        "chart": "infra/charts/event-push-target",
+        "version": "local",
+        "featureFlag": "event-push-target",
+        "ownsCRDs": [],
+        "dependencies": ["kore-observability-config"],
+        "timeout": "3m",
+        "readiness": ["deployment/kore-event-push-target"]
+      },
+      {
         "name": "prometheus",
         "phase": "observability",
         "namespace": "observability",
@@ -597,9 +610,14 @@
           ],
         "timeout": "15m",
         "readiness": ["deployment/prometheus-server"],
-        "values": ["infra/environments/common/values/prometheus.yaml"],
+        "values":
+          [
+            "infra/environments/common/values/prometheus.yaml",
+            "infra/environments/common/values/prometheus-collector-health-reload.yaml"
+          ],
         "valuesFlags":
           {
+            "infra/environments/common/values/prometheus-collector-health-reload.yaml": "collector-health-alerts",
             "infra/environments/local/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
             "infra/environments/vps/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
             "infra/environments/vps/values/prometheus-disk-alerts.yaml": "prometheus-disk-alerts"

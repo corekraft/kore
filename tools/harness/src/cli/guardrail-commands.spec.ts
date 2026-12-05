@@ -10,15 +10,19 @@ vi.mock("./guardrail-request-commands.js", () => ({
     activate: { summary: "activate" },
   },
 }));
+vi.mock("./guardrail-promote-commands.js", () => ({
+  promote: { summary: "promote" },
+}));
 vi.mock("./guardrail-replay-commands.js", () => ({
   guardrailReplay: { summary: "replay" },
 }));
 
 describe("guardrail command table", () => {
-  it("keeps every ledger-backed command and adds the replay", () => {
+  it("keeps every ledger-backed command and adds the replay and the promotion", () => {
     expect(guardrailCliCommands).toEqual({
       ...guardrailLedgerCommands,
       replay: guardrailReplay,
+      promote: { summary: "promote" },
     });
   });
 });

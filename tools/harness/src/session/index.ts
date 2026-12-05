@@ -24,20 +24,23 @@ export {
 export { recordsOfTerminal, type TerminalRecords } from "./terminal-record.js";
 export { hcMessage, terminalsFor } from "./backend.js";
 export { endOnHc, settleEnded, type EndOutcome } from "./end-on-hc.js";
+export { endReported } from "./end-reported.js";
 export { startLedgerWatch } from "./spawn-hc-watch.js";
 export { readReport, reportPath } from "./report-file.js";
+export { panes } from "./panes.js";
 import { check, checkHelp } from "./check.js";
 import { execCommand } from "./exec.js";
 import { prune } from "./prune.js";
 import { pruneHelp } from "./prune-help.js";
 import { report, reportHelp } from "./report.js";
 import { send, sendHelp } from "./send.js";
+import type { ShareOf } from "./spawn-factory.js";
 import { spawnHc } from "./spawn-hc.js";
 import { spawnHelp } from "./spawn-help.js";
 import { tier, tierHelp } from "./tier.js";
 import { wait, waitHelp } from "./wait.js";
 
-const spawnCommand: Command = {
+const spawnCommand = (shareOf: ShareOf): Command => ({
   summary:
     "start a Claude session as one hc terminal under the caller's terminal, named, briefed and recorded; collect its result with session wait",
   options: {
@@ -58,8 +61,8 @@ const spawnCommand: Command = {
     group: "string",
   },
   help: spawnHelp,
-  run: spawnHc,
-};
+  run: (context) => spawnHc(context, shareOf),
+});
 
 const waitCommand: Command = {
   summary:
@@ -116,8 +119,8 @@ const tierCommand: Command = {
   run: tier,
 };
 
-export const session: Record<string, Command> = {
-  spawn: spawnCommand,
+export const sessionCommands = (shareOf: ShareOf): Record<string, Command> => ({
+  spawn: spawnCommand(shareOf),
   wait: waitCommand,
   report: reportCommand,
   send: sendCommand,
@@ -125,5 +128,5 @@ export const session: Record<string, Command> = {
   prune: pruneCommand,
   tier: tierCommand,
   exec: execCommand,
-};
+});
 export { resolveTier } from "./agent-definition.js";

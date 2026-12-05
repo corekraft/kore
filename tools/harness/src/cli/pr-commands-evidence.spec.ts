@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
 import { failed, repoOf } from "./judge-shared.js";
+import { openedBody } from "./pr-author-marker.js";
 import { prOpenRun } from "./pr-commands.js";
 import { reportOpened } from "./pr-open-report.js";
 import { fixture, REQUIRED, URL, WRITER_ENV } from "./pr-open-support.js";
@@ -22,7 +23,15 @@ vi.mock("./pr-open-report.js", () => ({
     >(),
 }));
 
+vi.mock("./pr-author-marker.js", () => ({
+  openedBody: vi.fn(),
+}));
+
 beforeEach(() => {
+  vi.mocked(openedBody).mockReset();
+  vi.mocked(openedBody).mockImplementation((_context, body) =>
+    Promise.resolve(`SIGNED\n${body}`),
+  );
   vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
   vi.mocked(failed).mockReset();
   vi.mocked(failed).mockReturnValue(1);

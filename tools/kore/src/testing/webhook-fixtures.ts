@@ -14,6 +14,7 @@ const runsInLocal = [
 const gatedOffReleases = [
   "agentgateway",
   "agentgateway-crds",
+  "kore-event-push-target",
   "external-dns",
   "openbao",
   "metrics-server",

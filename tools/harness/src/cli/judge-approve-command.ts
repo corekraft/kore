@@ -1,6 +1,7 @@
 import { JudgeError, summary, type Report } from "../judge/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
+import { challengeCommands } from "./judge-challenge-command.js";
 import { approveHelp } from "./judge-approve-help.js";
 import {
   FAILED,
@@ -230,4 +231,5 @@ export const approveCommands: Record<string, Command> = {
     help: approveHelp,
     run: runApprove,
   },
+  ...challengeCommands,
 };

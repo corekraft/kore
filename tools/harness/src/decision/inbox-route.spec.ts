@@ -3,6 +3,7 @@ import { ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL } from "./answer-labels.js";
 import type { BriefResult, DecisionBrief, MissingField } from "./brief.js";
 import { parseBrief } from "./brief.js";
 import { inboxItemOf, type OpenDecision } from "./inbox-route.js";
+import { matchedText } from "./matched-text.js";
 import { matchedBy } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
@@ -16,6 +17,7 @@ vi.mock("./markers.js", () => ({
   parseVerdict: vi.fn(),
   parseWriterMarker: vi.fn(),
 }));
+vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
 vi.mock("./matcher.js", () => ({
   matchedBy: vi.fn(),
 }));
@@ -103,6 +105,7 @@ beforeEach(() => {
     model: "claude-haiku-5-5",
   });
   vi.mocked(parseVerdict).mockReturnValue(undefined);
+  vi.mocked(matchedText).mockReturnValue("the matched text");
   vi.mocked(matchedBy).mockReturnValue(undefined);
   vi.mocked(parseBrief).mockReturnValue(brief());
   vi.mocked(decisionRoute).mockReturnValue(routed("one-way"));
@@ -202,6 +205,27 @@ describe("inboxItemOf shows a held or paused decision as waiting on the owner", 
     });
   });
 
+  it("lists a decision labelled paused as one-way with no default date, since its default is not taken", () => {
+    vi.mocked(decisionRoute).mockReturnValue(routed("two-way"));
+
+    expect(
+      inboxItemOf(
+        decision({
+          labels: ["shape:decision", "paused"],
+          unblocks: 2,
+        }),
+        true,
+      ),
+    ).toEqual({
+      route: "one-way",
+      issue: ISSUE,
+      title: TITLE,
+      opened: OPENED,
+      unblocks: 2,
+      counter: NONE,
+    });
+  });
+
   it("lists a decision labelled decision:paused as one-way, since its default waits for the owner's reply", () => {
     vi.mocked(decisionRoute).mockReturnValue(routed("two-way"));
 
@@ -273,7 +297,7 @@ describe("inboxItemOf routes on what the default rule would count", () => {
 
     inboxItemOf(decision(), false);
 
-    expect(matchedBy).toHaveBeenCalledWith("Which store holds the backups?\nA");
+    expect(matchedBy).toHaveBeenCalledWith("the matched text", false);
     expect(decisionRoute).toHaveBeenCalledWith(
       expect.objectContaining({
         matched: "destruction",
@@ -288,5 +312,22 @@ describe("inboxItemOf routes on what the default rule would count", () => {
     inboxItemOf(decision(), false);
 
     expect(decisionRoute).toHaveBeenCalledWith(expect.anything(), false);
+  });
+});
+
+describe("inboxItemOf with a round carried from a superseded brief", () => {
+  it("routes on the carried verdicts and names the brief they were given on", () => {
+    const carried = { from: 9, verdicts: ["carried verdict"] };
+
+    inboxItemOf(decision({ carried }), true);
+
+    expect(decisionRoute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        verdicts: ["carried verdict"],
+        carriedFrom: 9,
+        issue: ISSUE,
+      }),
+      true,
+    );
   });
 });

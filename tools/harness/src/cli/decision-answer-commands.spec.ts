@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyAnswer,
+  decisionCharterMatcherOn,
   decisionFreeTextReadbackOn,
   decisionTwoWayCheckOn,
 } from "../decision/index.js";
@@ -28,6 +29,7 @@ vi.mock("./decision-answer-decide.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./decision-answer-decide.js")>()),
   decideOne: vi.fn(),
   repoName: vi.fn(),
+  scopeOf: vi.fn(),
 }));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
@@ -92,7 +94,7 @@ describe("decision answer: what it reads", () => {
     expect(decideOne).toHaveBeenCalledTimes(1);
     expect(decideOne).toHaveBeenCalledWith(
       expect.anything(),
-      REPO,
+      { repo: REPO, owner: "corekraft-owner" },
       graph,
       issue(12),
       { twoWayOn: false, readingOn: false },
@@ -208,7 +210,7 @@ describe("decision answer: the two-way flag it hands decideOne (#2259)", () => {
 
     expect(decideOne).toHaveBeenCalledWith(
       expect.anything(),
-      REPO,
+      { repo: REPO, owner: "corekraft-owner" },
       expect.anything(),
       expect.objectContaining({ number: 12 }),
       { twoWayOn: true, readingOn: false },
@@ -224,7 +226,7 @@ describe("decision answer: the two-way flag it hands decideOne (#2259)", () => {
     expect(decisionFreeTextReadbackOn).toHaveBeenCalledWith(fs, "/repo");
     expect(decideOne).toHaveBeenCalledWith(
       expect.anything(),
-      REPO,
+      { repo: REPO, owner: "corekraft-owner" },
       expect.anything(),
       expect.objectContaining({ number: 12 }),
       { twoWayOn: false, readingOn: true },
@@ -255,5 +257,19 @@ describe("decision answer: the two-way flag it hands decideOne (#2259)", () => {
     expect(err()).toBe("the local overlay is malformed\n");
     expect(decideOne).not.toHaveBeenCalled();
     expect(applyAnswer).not.toHaveBeenCalled();
+  });
+});
+
+describe("decision answer reads the charter matcher flag", () => {
+  it("hands decideOne charterOn: true while decision-charter-matcher is on", async () => {
+    vi.mocked(readGraphIssues).mockResolvedValue([issue(12)]);
+    vi.mocked(decisionCharterMatcherOn).mockResolvedValue(true);
+    const { ctx } = harness();
+
+    await run()?.run(ctx);
+
+    expect(vi.mocked(decideOne).mock.calls[0]?.[4]).toMatchObject({
+      charterOn: true,
+    });
   });
 });

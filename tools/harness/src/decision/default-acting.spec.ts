@@ -73,6 +73,26 @@ it("checks the route with the flag's own two-way check, as read, when decision-t
   expect(decideDefault).toHaveBeenCalledWith({ ...rule, twoWayOn: false });
 });
 
+it("labels decision.defaulted with the brief's category, as the decision's other events are labelled", async () => {
+  const ledger = ledgerHolding(false);
+
+  await defaultDecisions({ runner: runnerWith(), target, ledger }, acting, [
+    decision({
+      rule: {
+        ...rule,
+        brief: { brief: { category: "product-scope" } } as never,
+      },
+    }),
+  ]);
+
+  expect(ledger.record).toHaveBeenCalledWith({
+    number: 5,
+    wouldDefault: false,
+    occurredAt: rule.now,
+    label: "product-scope",
+  });
+});
+
 it("closes nothing and records nothing when its comment fails, and names the rerun", async () => {
   const runner = runnerWith((args) =>
     args[0] === "issue" && args[1] === "comment"
@@ -188,6 +208,31 @@ it("labels a failed re-check decision:one-way-wait and posts why, without closin
     [ONE_WAY_WAIT_LABEL],
     [],
   );
+  expect(results).toEqual([{ issue: 5, action: "one-way", reasons }]);
+});
+
+it("posts why an unlabelled one-way decision stays open, and sets no wait label", async () => {
+  const reasons = [
+    "a challenger's verdict comment on this brief or one it supersedes cannot be read, so it counts as doubt: remove that comment to clear it",
+  ];
+  vi.mocked(decideDefault).mockReturnValue({
+    outcome: "one-way",
+    reasons,
+    unlabelled: true,
+  });
+
+  const results = await defaultDecisions(
+    { runner: runnerWith(), target, ledger: ledgerHolding(false) },
+    acting,
+    [decision()],
+  );
+
+  expect(renderDefaultComment).toHaveBeenCalledWith({
+    kind: "one-way-unlabelled",
+    reasons,
+  });
+  expect(calls).toEqual([COMMENT]);
+  expect(editLabels).not.toHaveBeenCalled();
   expect(results).toEqual([{ issue: 5, action: "one-way", reasons }]);
 });
 

@@ -69,7 +69,7 @@ export async function proofSlotsRun(context: CommandContext): Promise<number> {
 
 export const proofSlotsCommand: Command = {
   summary:
-    "Prints the kore-vps bring-up order of the rehearsed flags: a flag qualifies only with a passing rehearsal at its current head, flags go in lanes-ready order, and only flags whose chains and rendered objects are disjoint share a bring-up. Read-only.",
+    "Prints the kore-vps bring-up order of the rehearsed flags: a flag qualifies only with a passing rehearsal at its current head, flags go in the lane's priority order, and only flags whose chains and rendered objects are disjoint share a bring-up. Read-only.",
   help: proofSlotsHelp,
   run: proofSlotsRun,
 };

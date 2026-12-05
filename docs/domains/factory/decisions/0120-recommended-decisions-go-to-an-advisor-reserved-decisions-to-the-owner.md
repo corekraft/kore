@@ -2,7 +2,7 @@
 status: accepted
 summary: Refines ADR 0117: a question that carries a recommendation goes to a read-only advisor role that records its decision on the issue, unless it is a reserved decision from a closed, fail-closed list whose entries already belong to the owner; the advisor grants nothing, reserved questions are posted at once and notified in one daily digest, a comment or pane message without a role line is the owner's; by delegation the advisor runs on Opus as ADR 0117's one exception and unattended sessions get their own identities; accepted on the owner's untagged comments on #794.
 date: 2026-11-16
-last-verified: 2026-12-03
+last-verified: 2026-12-04
 ---
 
 # ADR 0120: Recommended decisions go to an advisor, reserved decisions to the owner
@@ -153,6 +153,15 @@ reserved, and `harness flag activate` keeps every platform flag. The owner
 decided this on 2026-11-20, in the answers to the parked questions on
 [#1485](https://github.com/corekraft/kore/issues/1485#issuecomment-7054603903).
 The rule and its scope are in [ADR 0211](../../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md).
+
+## Refinement, 2026-12-04
+
+ADR 0215 replaces three parts of this Decision. The reserved list shrinks to
+the hard limits of the owner charter. The advisor's own definition, tier,
+router, matcher and digest leave the reserved list. The loop changes them as
+measured ideas, kept or reverted by goal-check. The matcher patterns for the
+hard limits stay with the owner, and the loop can only add to them. See
+[ADR 0215](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md).
 
 ## How this was decided
 

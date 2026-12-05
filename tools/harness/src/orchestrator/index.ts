@@ -62,6 +62,13 @@ export {
   LiveProofs,
   liveProofsOn,
 } from "./tick-live-proof.js";
+export {
+  LOOP_PROOFS_FLAG,
+  LoopProofs,
+  loopProofsOn,
+} from "./tick-loop-proof.js";
+export { LoopLanding } from "./tick-loop-landing.js";
+export { LoopProofLedger } from "./tick-loop-ledger.js";
 export { BRANCH_NOTICE_FLAG, branchNoticeFlagOn } from "./tick-branch-flag.js";
 export { branchNoticeBody } from "./tick-branch-notice.js";
 export {

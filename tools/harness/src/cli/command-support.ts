@@ -64,8 +64,16 @@ export function fakeLedger(
       skipped,
     }),
   );
+  const listOfKind = vi.fn<Ledger["listOfKind"]>(() =>
+    Promise.resolve(listed as LedgerEvent[]),
+  );
   const write = vi.fn<(input: { label?: string }) => Promise<RecordResult>>(
     () => Promise.resolve(record),
   );
-  return { ledger: { list, record: write } as unknown as Ledger, write, list };
+  return {
+    ledger: { list, listOfKind, record: write } as unknown as Ledger,
+    write,
+    list,
+    listOfKind,
+  };
 }

@@ -41,6 +41,17 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
     flow: "Run session spawn, then session wait for its name to collect its report; once the report is recorded, end the pane with hc kill and then hc rm on its terminal, and run session prune --apply once its pull request is merged to remove the worktree.",
     seeAlso: ["harness wait"],
   },
+  panes: {
+    purpose:
+      "Stops every live agent pane on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards.",
+    flow: "Run panes stop --yes before the reboot, and panes restart after the host is back. Stop carries an earlier record forward and stops only the panes still live. Restart reruns each recorded launch and names any pane it cannot run.",
+    seeAlso: ["session spawn", "session prune"],
+  },
+  triage: {
+    purpose:
+      "Moves each needs-triage issue to an agent or to the owner, or says why it could not (ADR 0215).",
+    flow: "The kore-agents timer runs triage run once an hour while the loop-triage flag is on; run it by hand after adding the labels a left issue lacked.",
+  },
   skill: {
     purpose:
       "Audits the skills under skills/ against their description and body budgets.",
@@ -114,12 +125,12 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   flow: {
     purpose:
       "Reads the ledger into the stage report: each stage's active and waiting time, toil, work in progress and the metrics ideas measure.",
-    flow: "Run flow report over a window to see where the time goes; it reads the ledger and writes nothing.",
+    flow: "Run flow report over a window to see where the time goes; it reads the ledger and writes nothing. Run flow scorecard --dry-run to read the loop's weekly goal and guard figures; without it, and only with the loop-scorecard flag on, it writes them into the owner-items issue.",
   },
   queue: {
     purpose:
       "The work queue: approved ideas and pending judge send-backs, and the escalation that relaunches a writer on a stronger model.",
-    flow: "Run queue next to list what to work on, oldest first (the whole ticket frontier behind tick-ticket-queue); queue escalate --check to count a PR's send-backs and name the writer model; queue escalate to record the escalation at two send-backs; queue lanes-ready <lane> to list a lane's ready items in priority order, then the flow limits (audit reports, never refuses); queue merge --dry-run to print the merge queue's steps in priority order, and queue merge to bring each approved pull request behind main up to main, until the run lands one or a write fails, landing the first ready one through judge merge.",
+    flow: "Run queue next to list what to work on, oldest first (the whole ticket frontier behind tick-ticket-queue); queue escalate --check to count a PR's send-backs and name the writer model; queue escalate to record the escalation at two send-backs; queue lanes-ready <lane> to list a lane's ready items in priority order, then the flow limits (audit reports, never refuses; behind lane-critical-path-order, with lane-factory-budget on too, the list puts a ready critical-path product ticket before the factory tickets ahead of it, except a bug labelled tier:0; behind lane-factory-budget the list reports factory tickets at the factory share limit, dropping them only when the factory-budget guardrail enforces, and records the audit window's factory-budget events only with --record); queue merge --dry-run to print the merge queue's steps in priority order, and queue merge to bring each approved pull request behind main up to main, until the run lands one or a write fails, landing the first ready one through judge merge.",
   },
   retro: {
     purpose:

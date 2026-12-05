@@ -14,6 +14,7 @@ vi.mock("./commands.js");
 vi.mock("./deny.js");
 vi.mock("./evidence.js");
 vi.mock("./pending.js");
+vi.mock("./promote.js");
 vi.mock("./request.js");
 vi.mock("./inventory.js");
 vi.mock("./read.js");
@@ -25,6 +26,7 @@ describe("the guardrail barrel", () => {
         "GUARDRAIL_KINDS",
         "GuardrailActivate",
         "GuardrailError",
+        "GuardrailPromote",
         "GuardrailRequest",
         "INVENTORY_PATH",
         "MODES",

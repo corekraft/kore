@@ -4,6 +4,7 @@ import type { CommandContext, Runner, RunResult } from "../runtime/index.js";
 import { readDomainDocuments } from "../kb/index.js";
 import { contextWith } from "./command-support.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
+import { runnerWith } from "./flow-ladder-facts-support.js";
 import { readLadder } from "./flow-ladder-facts.js";
 import { closesOf, reopensOf } from "./ladder-reads.js";
 import { openLedger } from "./ledger-commands.js";
@@ -11,9 +12,16 @@ import { openLedger } from "./ledger-commands.js";
 vi.mock("../kb/index.js", () => ({ readDomainDocuments: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./flow-constraint-proofs.js", () => ({ verificationProofs: vi.fn() }));
+vi.mock("./flow-ladder-github.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flow-ladder-github.js")>()),
+  repoOf: vi.fn(async () => "corekraft/kore"),
+  readItems: vi.fn(async () => new Map()),
+  readReverts: vi.fn(async () => []),
+}));
 vi.mock("./ladder-reads.js", () => ({
   reopensOf: vi.fn(),
   closesOf: vi.fn(),
+  activationsOf: vi.fn(() => new Map()),
 }));
 
 const ROOT = "/repo";
@@ -25,24 +33,10 @@ const CLOSED_AT = new Date("2026-12-01T10:00:00.000Z");
 
 const ok = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
 
-function runnerWith(answers: Record<string, RunResult>): Runner {
-  return {
-    run: vi.fn((command: string, args: readonly string[]) => {
-      const key = `${command} ${args.join(" ")}`;
-      return Promise.resolve(
-        answers[key] ?? { code: 1, stdout: "", stderr: `unexpected ${key}` },
-      );
-    }),
-  } as unknown as Runner;
-}
-
 const GITHUB = {
   "git ls-files -z": ok(`${DOCUMENT}\0`),
   "gh repo view --json nameWithOwner": ok(
     JSON.stringify({ nameWithOwner: REPO }),
-  ),
-  [`gh api --method GET repos/${REPO}/issues/${DECISION}`]: ok(
-    JSON.stringify({ labels: [{ name: "shape:decision" }], state: "open" }),
   ),
 };
 

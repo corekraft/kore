@@ -2,7 +2,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const approveHelp: CommandHelp = {
   purpose:
-    "Approves a PR's verified head as the judge pane's own GitHub identity, and only when the precheck passes on that head. It re-runs the precheck first, refuses a head that moved since the verdict and a PR this identity wrote, and posts nothing twice.",
+    "Approves a PR's verified head as the judge pane's own GitHub identity, and only when the precheck passes on that head. It re-runs the precheck first, refuses a head that moved since the verdict and a PR this identity wrote, and posts nothing twice. With the loop-merge-charter-guard flag on in the local overlay, it also refuses a change to a file the owner charter protects (ADR 0215) until the owner has approved that head, once the judge-charter-review rule is in enforce.",
   when: "For the judge, once judge precheck passes on the PR's head and before judge merge.",
   whenNot:
     "When the precheck does not pass: fix what it lists, or return the change with judge send-back. Only the judge pane runs it; the judge's role list names it.",
@@ -43,7 +43,7 @@ export const approveHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "re-runs the precheck and appends its precheck event to the shared ledger, as judge precheck does; then posts one approving review on the PR, signed with the pane's sender line, only when this identity has not approved the verified head; nothing else changes",
+      "re-runs the precheck and appends its precheck, guard.audit and guard.pass events to the shared ledger, as judge precheck does (the judge-charter-review and judge-loop-challenge results included); then posts one approving review on the PR, signed with the pane's sender line, only when this identity has not approved the verified head; nothing else changes",
   },
   seeAlso: ["judge precheck", "judge merge", "judge send-back"],
 };

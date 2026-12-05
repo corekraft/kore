@@ -1,0 +1,5 @@
+apiVersion: v2
+name: kore-event-push-target
+description: The one shared push target for notify-only alerts from events that are not series (ADR 0214), a pinned Pushgateway with a cluster-internal Service
+type: application
+version: 0.1.0

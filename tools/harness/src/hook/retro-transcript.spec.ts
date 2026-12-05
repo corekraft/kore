@@ -4,15 +4,16 @@ import {
   blocksOf,
   briefSessionName,
   callSignature,
+  extendSpan,
   humanText,
   isOrchestratorBrief,
   ownWords,
   parseTranscript,
   phrasesOf,
+  readTranscript,
   readsAsCorrection,
   resultText,
   summarizeError,
-  timestamps,
 } from "./retro-transcript.js";
 
 describe("orchestrator brief tag", () => {
@@ -219,26 +220,37 @@ describe("readsAsCorrection", () => {
   });
 });
 
-describe("timestamps", () => {
-  it("reports the earliest and latest stamps, ignoring events without one", () => {
+describe("readTranscript", () => {
+  async function* lines(...items: string[]) {
+    yield* items;
+  }
+
+  it("parses the lines it is given into the same events and skipped count as parseTranscript", async () => {
+    const text = '{"type":"user"}\n\nnot json\n7\n{"type":"assistant"}\n';
     expect(
-      timestamps({
-        id: "s",
-        skipped: 0,
-        events: [
-          { line: 1, timestamp: "2026-11-03T00:02:00.000Z" },
-          { line: 2 },
-          { line: 3, timestamp: "2026-11-03T00:01:00.000Z" },
-        ],
-      }),
-    ).toEqual({
+      await readTranscript("s", lines(...text.split("\n").slice(0, -1))),
+    ).toEqual(parseTranscript("s", text));
+  });
+});
+
+describe("extendSpan", () => {
+  it("widens the span to the earliest and latest stamps, ignoring events without one", () => {
+    const span = { first: null, last: null };
+    for (const event of [
+      { line: 1, timestamp: "2026-11-03T00:02:00.000Z" },
+      { line: 2 },
+      { line: 3, timestamp: "2026-11-03T00:01:00.000Z" },
+    ]) {
+      extendSpan(span, event);
+    }
+    expect(span).toEqual({
       first: "2026-11-03T00:01:00.000Z",
       last: "2026-11-03T00:02:00.000Z",
     });
   });
 
-  it("reports nulls for a session with no stamps", () => {
-    expect(timestamps({ id: "s", skipped: 0, events: [] })).toEqual({
+  it("leaves a span with no stamps null", () => {
+    expect(extendSpan({ first: null, last: null }, { line: 1 })).toEqual({
       first: null,
       last: null,
     });

@@ -1,51 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import type { FileSystem, RunResult, Runner } from "../runtime/index.js";
+import type { RunResult, Runner } from "../runtime/index.js";
 import {
   defaultDirs,
   readTranscripts,
   repoTranscriptDirs,
 } from "./retro-transcripts.js";
-
-interface Tree {
-  dirs: Record<string, string[]>;
-  heads?: Record<string, string>;
-  files?: Record<string, string>;
-}
+import { fakeFs, port } from "./retro-transcripts-support.js";
 
 const PROJECTS = "/home/.claude/projects";
-const notFound = (path: string) =>
-  Promise.reject(
-    Object.assign(new Error(`ENOENT ${path}`), { code: "ENOENT" }),
-  );
-
-function fakeFs(tree: Tree) {
-  return {
-    readdir: vi.fn<FileSystem["readdir"]>((path) =>
-      tree.dirs[path] ? Promise.resolve(tree.dirs[path]) : notFound(path),
-    ),
-    isDirectory: vi.fn<FileSystem["isDirectory"]>((path) =>
-      Promise.resolve(path in tree.dirs),
-    ),
-    readHead: vi.fn<FileSystem["readHead"]>((path) =>
-      tree.heads?.[path] !== undefined
-        ? Promise.resolve(tree.heads[path])
-        : notFound(path),
-    ),
-    readFile: vi.fn<FileSystem["readFile"]>((path) =>
-      tree.files?.[path] !== undefined
-        ? Promise.resolve(tree.files[path])
-        : notFound(path),
-    ),
-  };
-}
-
-function port(fake: ReturnType<typeof fakeFs>): FileSystem {
-  const used: Pick<
-    FileSystem,
-    "readdir" | "isDirectory" | "readHead" | "readFile"
-  > = fake;
-  return used as FileSystem;
-}
 
 function gitRunner(answers: Record<string, string>, code = 0) {
   const run = vi.fn<Runner["run"]>((_command, args) =>

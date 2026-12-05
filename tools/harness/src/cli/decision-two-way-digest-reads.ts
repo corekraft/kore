@@ -46,16 +46,14 @@ async function readDefaults(
   since: string,
 ): Promise<DigestDefault[] | string> {
   const defaulted = (
-    await ledger.list({
-      kind: "decision.defaulted",
+    await ledger.listOfKind("decision.defaulted", {
       since: `${since}T00:00:00Z`,
     })
-  ).events.filter(
+  ).filter(
     (event): event is LedgerEvent & { number: number } =>
       event.wouldDefault !== true && event.number !== undefined,
   );
-  const overturned = (await ledger.list({ kind: "decision.overturned" }))
-    .events;
+  const overturned = await ledger.listOfKind("decision.overturned");
   const out: DigestDefault[] = [];
   for (const event of defaulted) {
     const issue = await ghJson(context.deps.runner, "issue view", [

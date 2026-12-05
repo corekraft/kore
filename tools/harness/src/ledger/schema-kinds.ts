@@ -27,6 +27,7 @@ export const KINDS = [
   "session.launch",
   "session.labelled",
   "guard.audit",
+  "guard.pass",
   "guard.block",
   "challenge.round",
   "precheck",
@@ -69,6 +70,7 @@ export const KINDS = [
   "pane.stalled",
   "qualifier.warned",
   "tick.bound",
+  "tick.live-proof",
   "tick.started",
   "tick.stopped",
   "tick.plan",
@@ -82,6 +84,8 @@ export const KINDS = [
 export type Kind = (typeof KINDS)[number];
 
 export const NUMBER_KINDS: readonly Kind[] = [
+  "guard.audit",
+  "guard.pass",
   "issue.opened",
   "issue.labelled",
   "issue.unlabelled",
@@ -169,6 +173,7 @@ export const LABEL_KINDS: readonly Kind[] = [
   "flag.activated",
   "flag.retired",
   "guard.audit",
+  "guard.pass",
   "guard.block",
   "challenge.round",
   "precheck",
@@ -181,6 +186,7 @@ export const LABEL_KINDS: readonly Kind[] = [
   "auto-approved",
   "qualifier.warned",
   "tick.bound",
+  "tick.live-proof",
   "ticket.waiting",
   "session.send",
   "guardrail.requested",

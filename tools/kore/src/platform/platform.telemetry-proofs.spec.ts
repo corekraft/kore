@@ -8,12 +8,19 @@ import { platformStatus } from "./status.js";
 
 type Json = Record<string, any>;
 
+let loaded: ReturnType<typeof loadRepository> | undefined;
+
+function localRepository(): ReturnType<typeof loadRepository> {
+  loaded ??= loadRepository("local");
+  return loaded;
+}
+
 const gateway = "infra/observability/collector/values.yaml";
 const backends = ["prometheus", "loki", "tempo", "grafana"];
 const telemetryComponents = ["otel-collector", "otel-agent", ...backends];
 
 async function readText(path: string): Promise<string> {
-  const { root } = await loadRepository("local");
+  const { root } = await localRepository();
   return readFile(join(root, path), "utf8");
 }
 
@@ -34,7 +41,7 @@ test("each signal reaches its own backend through the Collector OTLP receiver", 
   assert.deepEqual(pipelines.logs.exporters, ["otlp_http/loki"]);
   assert.deepEqual(pipelines.traces.exporters, ["otlp_grpc/tempo"]);
   assert.deepEqual(pipelines.metrics.exporters, ["prometheus"]);
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const names = repository.catalog.components.map(({ name }) => name);
   assert.ok(names.includes(backendOf("otlp_http/loki")));
   assert.ok(names.includes(backendOf("otlp_grpc/tempo")));
@@ -93,7 +100,7 @@ test("OPA decision logs keep the trace headers that correlate a decision with it
 
 test("the rule set alerts on a Collector exporter failure so a backend outage is visible", async () => {
   const rules = await readJson(
-    "infra/observability/config/files/rules/platform.yaml",
+    "infra/observability/config/files/flagged-rules/collector-health.yaml",
   );
   const failure = rules.groups
     .flatMap((group: Json) => group.rules)
@@ -154,7 +161,7 @@ async function sourceFiles(directory: string): Promise<string[]> {
 }
 
 test("no application names a storage backend and only standard OTEL variables are set", async () => {
-  const { root } = await loadRepository("local");
+  const { root } = await localRepository();
   const files = (await sourceFiles(join(root, "apps"))).filter(
     (path) => !/\.(test|spec)\.ts$/.test(path) && !path.includes("/testing/"),
   );
@@ -173,7 +180,7 @@ test("no application names a storage backend and only standard OTEL variables ar
 });
 
 test("the endpoint an application receives is the Collector, never a backend port", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const environment = await readText(
     "infra/environments/local/environment.yaml",
   );

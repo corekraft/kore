@@ -15,7 +15,7 @@ export {
   loadServiceRegistrations,
   registeredServiceHelmArgs,
 } from "./service-registrations.js";
-export { isLocalProvider } from "./provider.js";
+export { committedEnvironment, isLocalProvider } from "./provider.js";
 export {
   externalDnsComponent,
   externalDnsSecretVersionArgs,
@@ -116,6 +116,7 @@ export type { ApprovedEntry } from "./approved.js";
 export {
   agentgatewayMeshEnrollmentFlag,
   apiserverReadyFlag,
+  appDeliveryFlag,
   autoscalingFlag,
   componentGatedOff,
   readinessGatedOff,

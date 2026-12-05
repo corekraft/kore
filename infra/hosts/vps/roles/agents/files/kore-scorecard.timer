@@ -1,0 +1,10 @@
+[Unit]
+Description=Write the loop scorecard every Saturday on kore-agents
+
+[Timer]
+OnCalendar=Sat *-*-* 09:00:00
+Persistent=true
+Unit=kore-scorecard.service
+
+[Install]
+WantedBy=timers.target

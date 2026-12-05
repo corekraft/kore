@@ -3,10 +3,13 @@ import { HARNESS_CONFIG, parseHarnessConfig } from "../flow/index.js";
 import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { recordEvidence, withEvidence } from "./judge-evidence.js";
+import { guardSelfChange } from "./judge-self-change.js";
 import { GuardrailError, readInventory } from "../guardrail/index.js";
 import {
   JudgeError,
   applyChecklist,
+  charterGuardOn,
+  guardCharter,
   modesFrom,
   precheck,
   reviewersFor,
@@ -77,6 +80,38 @@ async function activatedBy(
   );
 }
 
+async function charterOwnerOf(
+  context: CommandContext,
+  repo: string,
+): Promise<string | undefined> {
+  const { deps } = context;
+  const main = await bundleMainRoot(deps);
+  if (main === undefined || !(await charterGuardOn(deps.fs, main))) {
+    return undefined;
+  }
+  const config = await harnessConfigOf(
+    context,
+    main,
+    "The charter guard reads the owner from this file; fix it, then rerun.",
+  );
+  return config?.ownerLogin ?? ownerOf(repo);
+}
+
+async function harnessConfigOf(
+  { deps }: CommandContext,
+  main: string,
+  fix: string,
+) {
+  const file = join(main, HARNESS_CONFIG);
+  const config = (await deps.fs.exists(file))
+    ? parseHarnessConfig(await deps.fs.readFile(file), HARNESS_CONFIG)
+    : undefined;
+  if (config !== undefined && "error" in config) {
+    throw new JudgeError(`${config.error} ${fix}`);
+  }
+  return config;
+}
+
 export async function checkedPrecheck(
   context: CommandContext,
   root: string,
@@ -85,13 +120,21 @@ export async function checkedPrecheck(
   reviewers: readonly string[],
 ): Promise<Report> {
   const modes = await checklistModes(context);
+  const owner = await charterOwnerOf(context, repo);
+  const read = await precheck(context, root, repo, pr, reviewers);
   const report = await withEvidence(
     context,
     root,
     repo,
-    await precheck(context, root, repo, pr, reviewers),
+    owner === undefined
+      ? read
+      : await guardCharter(context, { root, repo, owner }, read),
   );
-  return applyChecklist(report, modes, await activatedBy(context, report));
+  return guardSelfChange(
+    context,
+    { root, repo, reviewers },
+    applyChecklist(report, modes, await activatedBy(context, report)),
+  );
 }
 
 async function recordAudits(
@@ -99,7 +142,9 @@ async function recordAudits(
   ledger: Ledger,
   report: Report,
 ): Promise<void> {
-  const failing = report.audited ?? [];
+  const failing = (report.audited ?? []).filter(
+    ({ rule }) => !TRACKED.includes(rule),
+  );
   if (failing.length === 0 || report.head === undefined) {
     return;
   }
@@ -130,6 +175,50 @@ async function recordAudits(
   }
 }
 
+const TRACKED = ["judge-charter-review", "judge-loop-challenge"];
+
+export async function recordTracked(
+  context: CommandContext,
+  ledger: Ledger,
+  report: Report,
+): Promise<void> {
+  const { head, pr, idea } = report;
+  if (head === undefined) {
+    return;
+  }
+  const named = idea !== undefined && /^[\w.:/#@-]{1,128}$/.test(idea);
+  const results = [
+    ...(report.audited ?? [])
+      .filter(({ rule }) => TRACKED.includes(rule))
+      .map(({ rule }) => ({ kind: "guard.audit", rule, tag: "audit" })),
+    ...(report.checklist ?? [])
+      .filter(({ rule, result }) => TRACKED.includes(rule) && result === "pass")
+      .map(({ rule }) => ({ kind: "guard.pass", rule, tag: "pass" })),
+  ];
+  const events = results.length === 0 ? [] : (await ledger.list({})).events;
+  for (const { kind, rule, tag } of results) {
+    const id = `judge.${tag}:${pr}:${head}:${rule}`;
+    const newest = events.findLast((e) => e.number === pr && e.label === rule);
+    if (newest?.id === id) {
+      continue;
+    }
+    const event = await ledger.record({
+      source: "github",
+      kind,
+      occurredAt: context.deps.clock.now().toISOString(),
+      label: rule,
+      id,
+      number: pr,
+      ...(named ? { idea } : {}),
+    });
+    if (!event.ok) {
+      throw new JudgeError(
+        `The check ran, but a ledger event for ${rule} was rejected: ${event.message} Fix the ledger, then rerun the check.`,
+      );
+    }
+  }
+}
+
 export async function record(
   context: CommandContext,
   report: Report,
@@ -137,6 +226,7 @@ export async function record(
   const ledger = await openJudgeLedger(context);
   await recordVerdict(context, ledger, report);
   await recordAudits(context, ledger, report);
+  await recordTracked(context, ledger, report);
   await recordEvidence(context, ledger, report);
 }
 
@@ -185,15 +275,11 @@ export async function reviewersOf(
       "Cannot find the main checkout from the harness bundle's location, so there is no harness config to read reviewers from. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository, or pass --reviewer <login>.",
     );
   }
-  const file = join(main, HARNESS_CONFIG);
-  const config = (await deps.fs.exists(file))
-    ? parseHarnessConfig(await deps.fs.readFile(file), HARNESS_CONFIG)
-    : undefined;
-  if (config !== undefined && "error" in config) {
-    throw new JudgeError(
-      `${config.error} The judge reads whom to trust from this file; fix it, or pass --reviewer <login>.`,
-    );
-  }
+  const config = await harnessConfigOf(
+    context,
+    main,
+    "The judge reads whom to trust from this file; fix it, or pass --reviewer <login>.",
+  );
   return reviewersFor({
     configured: config?.reviewerLogins,
     owner: config?.ownerLogin ?? ownerOf(repo),

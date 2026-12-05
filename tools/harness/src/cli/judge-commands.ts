@@ -46,7 +46,7 @@ async function runPrecheck(context: CommandContext): Promise<number> {
 
 const precheckHelp: CommandHelp = {
   purpose:
-    "Reads a PR's verdict for the judge: its declared safety pattern, the pattern hints from its diff, and its CI, scan, coverage and principles-review results, each checklist item under the mode its rule sets in .claude/guardrails.yaml. It fails when no single valid pattern is declared or a check is not passing. An audit item that fails is listed and logged and never makes the verdict not ready; an enforce item that fails does.",
+    "Reads a PR's verdict for the judge: its declared safety pattern, the pattern hints from its diff, and its CI, scan, coverage and principles-review results, each checklist item under the mode its rule sets in .claude/guardrails.yaml. It fails when no single valid pattern is declared or a check is not passing. An audit item that fails is listed and logged and never makes the verdict not ready; an enforce item that fails does. With the loop-merge-charter-guard flag on in the local overlay, once the judge-charter-review rule is in enforce, a change to a file the owner charter protects (ADR 0215) is not ready until the owner approves that head with an APPROVED review or an untagged comment with the line `approve charter` that names `head <sha>`. While the rule is in audit, the charter-review item only lists such a change as audited. While the loop-self-change flag is on, a PR whose idea is a harness idea also gets the item loop-challenge, which passes on an agreeing judge challenge verdict for its head from another model than its author's; its mode is the judge-loop-challenge row of the inventory, audit today.",
   when: "The judge pane runs it on a PR before approving or merging it, and again after each new push to the head, since a verdict is for one head.",
   whenNot:
     "When you need the change itself, use judge diff; when only the PR body is to be checked, use judge declaration; when you are the writer checking your own gates, use pr check.",
@@ -86,7 +86,7 @@ const precheckHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "reads GitHub and the checkout only, and appends to the shared ledger: one precheck event when the PR's verdict differs from its newest, and one guard.audit event per failing audit item at each head; nothing on GitHub changes",
+      "reads GitHub and the checkout only, and appends to the shared ledger: one precheck event when the PR's verdict differs from its newest, and one guard.audit event per failing audit item at each head; for the judge-charter-review and judge-loop-challenge rules, a guard.audit for each failing result and a guard.pass for each passing one, each only when the result or the head differs from the newest one recorded for that PR and rule, so an unchanged rerun appends nothing; nothing on GitHub changes",
   },
   seeAlso: [
     "judge diff",

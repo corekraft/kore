@@ -12,12 +12,22 @@ export { decisionFlagOn } from "./flag.js";
 export { decisionTwoWayCheckOn } from "./two-way-flag.js";
 export { decisionResearchFirstOn } from "./research-first-flag.js";
 export { decisionSupersedesOn } from "./supersedes-flag.js";
+export { decisionBriefDedupeOn } from "./brief-dedupe-flag.js";
+export { type DedupePorts, type OpenBrief } from "./post-dedupe.js";
+export { refuseThirdRound, type RoundPorts } from "./verdict-rounds.js";
+export {
+  carriedRound,
+  type Carried,
+  type CarriedOf,
+  type CarryPorts,
+} from "./verdict-carry.js";
 export { decisionLlmSizeReleaseOn } from "./llm-size-release-flag.js";
 export { decisionInboxCounterOn } from "./inbox-counter-flag.js";
 export { decisionInboxRecheckOn } from "./inbox-recheck-flag.js";
 export { heldLines, type HeldBrief } from "./inbox-recheck.js";
 export { decisionFreeTextReadbackOn } from "./free-text-readback-flag.js";
 export { classify } from "./classify.js";
+export { matchedText } from "./matched-text.js";
 export { matchedBy } from "./matcher.js";
 export {
   DEFAULT_PERIOD_HOURS,
@@ -27,6 +37,7 @@ export {
   type OwnerComment,
 } from "./default-rule.js";
 export { DEFAULT_FLAG, decisionDefaultOn } from "./default-flag.js";
+export { SCHEDULE_FLAG, decisionScheduleOn } from "./schedule-flag.js";
 export type { AuditFlag } from "./default-comment.js";
 export {
   defaultDecisions,
@@ -40,6 +51,7 @@ export {
 } from "./default.js";
 export {
   checkRoute,
+  unreadableVerdicts,
   type Route,
   type RouteDecision,
   type RouteInput,
@@ -159,7 +171,7 @@ export {
 export { applyAnswer } from "./answer-apply.js";
 export { twoWayOf } from "./answer-route.js";
 export type { AnswerReject } from "./answer-reject.js";
-export { READY_LABEL, TRIAGE_LABEL } from "./answer-reject.js";
+export { READY_LABEL, TRIAGE_LABEL, isRejectNotice } from "./answer-reject.js";
 export type { AnswerLabels } from "./answer-hold.js";
 export type { AnswerSpawn } from "./answer-reading.js";
 export type { ResearcherPort, ResearcherStart } from "./answer-researcher.js";
@@ -189,3 +201,19 @@ export {
   type BodyEdit,
   type EditPage,
 } from "./approve-all.js";
+export { inboxItemOf } from "./inbox-route.js";
+export {
+  CHARTER_MATCHER_FLAG,
+  decisionCharterMatcherOn,
+} from "./charter-matcher-flag.js";
+export {
+  UNREADABLE_VERDICT_FLAG,
+  decisionUnreadableVerdictOn,
+} from "./unreadable-verdict-flag.js";
+export {
+  loopOwnerStopOn,
+  OWNER_STOP_FLAG,
+  standingHoldOf,
+  type StandingHold,
+  type StopComment,
+} from "./owner-stop.js";

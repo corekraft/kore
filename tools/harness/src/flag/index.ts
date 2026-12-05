@@ -25,6 +25,7 @@ export {
   clearanceProof,
   datedProofs,
   findProof,
+  liveRunFlags,
   isWaiverRefusal,
   recordedProofs,
 } from "./proof.js";

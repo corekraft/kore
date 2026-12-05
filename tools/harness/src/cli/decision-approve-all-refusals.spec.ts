@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyAnswer,
-  approveAllsOf,
   bodyAt,
   decideAnswer,
   listedDecisionsOf,
   targetsOf,
 } from "../decision/index.js";
 import { lineOf } from "./decision-answer-lines.js";
-import { readOpenGraph, readOwnerItems } from "./decision-approve-all-reads.js";
+import { approvesOf } from "./decision-approve-all-approves.js";
+import { readOpenGraph } from "./decision-approve-all-reads.js";
 import {
   AT,
   BODY_AT,
@@ -20,7 +20,23 @@ import {
 
 const OLDER = "2026-11-28T04:00:00Z";
 
+describe("decision approve-all refuses when the owner login cannot be read", () => {
+  it("exits 1 with the config's message, reading and approving nothing", async () => {
+    vi.mocked(approvesOf).mockResolvedValue({
+      error: "the harness config is not valid JSON",
+    });
+    const { ctx, err } = harness();
+
+    expect(await run()?.run(ctx)).toBe(1);
+
+    expect(err()).toMatch(/the harness config is not valid JSON/);
+    expect(readOpenGraph).not.toHaveBeenCalled();
+    expect(applyAnswer).not.toHaveBeenCalled();
+  });
+});
+
 vi.mock("../decision/index.js");
+vi.mock("./decision-approve-all-approves.js");
 vi.mock("./decision-approve-all-reads.js");
 vi.mock("./decision-answer-lines.js", () => ({ lineOf: vi.fn() }));
 
@@ -53,7 +69,7 @@ describe("decision approve-all refuses what it cannot read, and names the next s
   });
 
   it("exits 1 with the gh message and the next step when the owner-items issue cannot be read", async () => {
-    vi.mocked(readOwnerItems).mockResolvedValue({
+    vi.mocked(approvesOf).mockResolvedValue({
       error:
         "gh issue view failed for #1923: boom. Check gh auth status, then rerun.",
     });
@@ -132,7 +148,12 @@ describe("decision approve-all's refusal does not fail a rerun", () => {
 
 describe("decision approve-all skips an approve all it cannot read, and approves the rest", () => {
   it("skips an older approve all it cannot read, reports it with the next step, and still approves what the newer one listed", async () => {
-    vi.mocked(approveAllsOf).mockReturnValue([{ at: OLDER }, { at: AT }]);
+    vi.mocked(approvesOf).mockResolvedValue({
+      value: {
+        owner: "corekraft-owner",
+        approves: [{ at: OLDER }, { at: AT }],
+      },
+    });
     vi.mocked(bodyAt).mockImplementation((_edits, at) =>
       at === OLDER ? undefined : BODY_AT,
     );
@@ -158,7 +179,12 @@ describe("decision approve-all skips an approve all it cannot read, and approves
   });
 
   it("exits 1 for the newest approve all when its body cannot be read, after approving the older one it could read", async () => {
-    vi.mocked(approveAllsOf).mockReturnValue([{ at: OLDER }, { at: AT }]);
+    vi.mocked(approvesOf).mockResolvedValue({
+      value: {
+        owner: "corekraft-owner",
+        approves: [{ at: OLDER }, { at: AT }],
+      },
+    });
     vi.mocked(bodyAt).mockImplementation((_edits, at) =>
       at === AT ? undefined : BODY_AT,
     );

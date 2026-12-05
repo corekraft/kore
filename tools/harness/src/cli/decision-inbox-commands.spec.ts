@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  decisionCharterMatcherOn,
   decisionInboxCounterOn,
   decisionTwoWayCheckOn,
+  decisionUnreadableVerdictOn,
   runDecisionInbox,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
@@ -23,6 +25,9 @@ import {
 } from "./decision-two-way-digest-support.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionBriefDedupeOn: vi.fn(),
+  decisionCharterMatcherOn: vi.fn(),
+  decisionUnreadableVerdictOn: vi.fn(),
   decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
@@ -159,5 +164,48 @@ describe("decision inbox posts no comment", () => {
 
     expect(ghJson).toHaveBeenCalledTimes(1);
     expect(vi.mocked(ghJson).mock.calls[0]?.[1]).toBe("repo view");
+  });
+});
+
+describe("decision inbox reads the unreadable verdict flag", () => {
+  it("hands the run unreadableOn: true while decision-unreadable-verdict is on", async () => {
+    const { ctx } = context({}, false);
+    vi.mocked(decisionUnreadableVerdictOn).mockResolvedValue(true);
+
+    await run()?.run(ctx);
+
+    expect(vi.mocked(decisionUnreadableVerdictOn).mock.calls[0]?.[1]).toBe(
+      ROOT,
+    );
+    expect(runDecisionInbox).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ unreadableOn: true }),
+    );
+  });
+
+  it("leaves unreadableOn out of the run while the flag is off", async () => {
+    const { ctx } = context({}, false);
+
+    await run()?.run(ctx);
+
+    expect(runDecisionInbox).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.not.objectContaining({ unreadableOn: expect.anything() }),
+    );
+  });
+});
+
+describe("decision inbox reads the charter matcher flag", () => {
+  it("hands the run charterOn: true while decision-charter-matcher is on", async () => {
+    const { ctx } = context({}, false);
+    vi.mocked(decisionCharterMatcherOn).mockResolvedValue(true);
+
+    await run()?.run(ctx);
+
+    expect(vi.mocked(decisionCharterMatcherOn).mock.calls[0]?.[1]).toBe(ROOT);
+    expect(runDecisionInbox).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ charterOn: true }),
+    );
   });
 });

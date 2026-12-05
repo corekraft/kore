@@ -9,7 +9,7 @@ const NOTHING = { stdout: "", stderr: "", code: 0 };
 
 function fakeLedger(events: unknown[] = []) {
   return {
-    list: vi.fn().mockResolvedValue({ events, skipped: 0 }),
+    listOfKind: vi.fn(async () => [...events]),
     record: vi.fn(),
   };
 }
@@ -28,28 +28,116 @@ describe("the ledger port reads and writes decision.defaulted for one issue", ()
     expect(await port.recorded(7, true)).toBe(true);
     expect(await port.recorded(7, false)).toBe(false);
     expect(await port.recorded(8, true)).toBe(false);
-    expect(ledger.list).toHaveBeenCalledWith({ kind: "decision.defaulted" });
+    expect(ledger.listOfKind).toHaveBeenCalledWith("decision.defaulted");
   });
+});
 
-  it("appends decision.defaulted with the issue, the flag and the rule's time", async () => {
-    const ledger = fakeLedger();
-    ledger.record.mockResolvedValue({ ok: true, event: {} });
+describe("the ledger port reads the defaulted events once per run", () => {
+  it("reads the defaulted events once for every decision a run asks about", async () => {
+    const ledger = fakeLedger([
+      { kind: "decision.defaulted", number: 7, wouldDefault: true },
+    ]);
     const port = ledgerPortOf(ledger as unknown as Ledger, false);
 
-    const written = await port.record({
+    expect(await port.recorded(7, true)).toBe(true);
+    expect(await port.recorded(8, true)).toBe(false);
+    expect(await port.recorded(9, false)).toBe(false);
+
+    expect(ledger.listOfKind).toHaveBeenCalledTimes(1);
+  });
+
+  it("sees a default it recorded itself, so a decision is not defaulted twice in one run", async () => {
+    const ledger = fakeLedger();
+    ledger.record.mockResolvedValue({
+      ok: true,
+      event: { kind: "decision.defaulted", number: 7, wouldDefault: false },
+    });
+    const port = ledgerPortOf(ledger as unknown as Ledger, false);
+
+    expect(await port.recorded(7, false)).toBe(false);
+    await port.record({
       number: 7,
-      wouldDefault: true,
+      wouldDefault: false,
       occurredAt: OCCURRED,
+      label: "product-scope",
     });
 
-    expect(ledger.record).toHaveBeenCalledWith({
-      kind: "decision.defaulted",
+    expect(await port.recorded(7, false)).toBe(true);
+    expect(ledger.listOfKind).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the defaulted events before it writes one, so a default is never counted twice", async () => {
+    const ledger = fakeLedger();
+    const steps: string[] = [];
+    ledger.listOfKind.mockImplementation(async () => {
+      steps.push("read");
+      return [];
+    });
+    ledger.record.mockImplementation(async () => {
+      steps.push("write");
+      return {
+        ok: true,
+        event: { kind: "decision.defaulted", number: 7, wouldDefault: false },
+      };
+    });
+    const port = ledgerPortOf(ledger as unknown as Ledger, false);
+
+    await port.record({
+      number: 7,
+      wouldDefault: false,
+      occurredAt: OCCURRED,
+      label: "product-scope",
+    });
+
+    expect(await port.recorded(7, false)).toBe(true);
+    expect(steps).toEqual(["read", "write"]);
+    expect(ledger.listOfKind).toHaveBeenCalledTimes(1);
+  });
+
+  it("a dry run records nothing, so a later check still finds no default", async () => {
+    const ledger = fakeLedger();
+    const port = ledgerPortOf(ledger as unknown as Ledger, true);
+
+    await port.record({
       number: 7,
       wouldDefault: true,
       occurredAt: OCCURRED,
+      label: "product-scope",
     });
-    expect(written).toEqual({ ok: true });
+
+    expect(await port.recorded(7, true)).toBe(false);
   });
+});
+
+describe("the ledger port records decision.defaulted", () => {
+  it.each([
+    ["a default taken", false],
+    ["an audit of a default", true],
+  ])(
+    "records decision.defaulted with source claude and the brief's category as its label, for %s",
+    async (_label, wouldDefault) => {
+      const ledger = fakeLedger();
+      ledger.record.mockResolvedValue({ ok: true, event: {} });
+      const port = ledgerPortOf(ledger as unknown as Ledger, false);
+
+      const written = await port.record({
+        number: 7,
+        wouldDefault,
+        occurredAt: OCCURRED,
+        label: "product-scope",
+      });
+
+      expect(ledger.record).toHaveBeenCalledWith({
+        kind: "decision.defaulted",
+        source: "claude",
+        number: 7,
+        wouldDefault,
+        occurredAt: OCCURRED,
+        label: "product-scope",
+      });
+      expect(written).toEqual({ ok: true });
+    },
+  );
 
   it("returns the ledger's refusal with its message, so the run names what to fix", async () => {
     const ledger = fakeLedger();
@@ -64,6 +152,7 @@ describe("the ledger port reads and writes decision.defaulted for one issue", ()
       number: 0,
       wouldDefault: false,
       occurredAt: OCCURRED,
+      label: "product-scope",
     });
 
     expect(written).toEqual({
@@ -80,6 +169,7 @@ describe("the ledger port reads and writes decision.defaulted for one issue", ()
       number: 7,
       wouldDefault: true,
       occurredAt: OCCURRED,
+      label: "product-scope",
     });
 
     expect(ledger.record).not.toHaveBeenCalled();

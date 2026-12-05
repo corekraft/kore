@@ -65,6 +65,10 @@ function toTerminal(raw: HcTerminal): Terminal {
     ...(status === undefined ? {} : { status }),
     ...(typeof raw.turn === "number" ? { turn: raw.turn } : {}),
     ...(typeof raw.exit_code === "number" ? { exitCode: raw.exit_code } : {}),
+    ...(Array.isArray(raw.argv) &&
+    raw.argv.every((item) => typeof item === "string")
+      ? { argv: [...raw.argv] }
+      : {}),
   };
 }
 

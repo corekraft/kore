@@ -15,6 +15,12 @@ describe("the decision default help record", () => {
     expect(decisionDefaultHelp.purpose).toMatch(/With either off it audits/);
   });
 
+  it("says either pause label, decision:paused or paused, holds the default", () => {
+    expect(decisionDefaultHelp.purpose).toMatch(
+      /Either label holds the default: a decision labelled decision:paused or paused is not due, so nothing is posted, recorded, closed or relabelled on it/,
+    );
+  });
+
   it("says it never activates a flag, merges a pull request or dispatches a workflow", () => {
     expect(decisionDefaultHelp.purpose).toMatch(
       /never activates a flag, merges a pull request or dispatches a workflow/,
@@ -46,5 +52,14 @@ describe("the decision default help record", () => {
   it("does not say a tick runs it, since no tick calls the command yet", () => {
     expect(decisionDefaultHelp.when).not.toMatch(/tick/);
     expect(decisionDefaultHelp.purpose).not.toMatch(/the tick/);
+  });
+
+  it("says loop-owner-stop is read from the main checkout, and that a missing one exits 1 even with the flag off", () => {
+    expect(decisionDefaultHelp.purpose).toContain(
+      "With loop-owner-stop on in the main checkout's local overlay",
+    );
+    expect(decisionDefaultHelp.exits[1]?.meaning).toContain(
+      "the main checkout cannot be found from the harness bundle's location (with loop-owner-stop on or off)",
+    );
   });
 });

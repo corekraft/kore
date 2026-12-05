@@ -1,13 +1,21 @@
 import {
   decideAnswer,
+  decisionBriefDedupeOn,
+  decisionCharterMatcherOn,
+  decisionFreeTextReadbackOn,
+  decisionTwoWayCheckOn,
+  decisionUnreadableVerdictOn,
   parseBrief,
   twoWayOf,
   type AnswerAction,
   type AnswerComment,
 } from "../decision/index.js";
-import { ghJson } from "../ledger/index.js";
+import { ghJson, type Ledger } from "../ledger/index.js";
 import type { IssueInput } from "../plan/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { carriedOfPort } from "./decision-carry.js";
+import { ownerLogin } from "./poll-helpers.js";
+import { openLedger } from "./ledger-commands.js";
 
 export type Result<T> = { readonly value: T } | { readonly error: string };
 
@@ -56,6 +64,7 @@ async function readComments(
     value: entries(obj(issue)["comments"]).map((comment) => ({
       body: text(comment["body"]),
       at: text(comment["createdAt"]),
+      login: text(obj(comment["author"])["login"]),
     })),
   };
 }
@@ -63,11 +72,47 @@ async function readComments(
 export interface AnswerFlags {
   readonly twoWayOn: boolean;
   readonly readingOn: boolean;
+  readonly charterOn?: boolean;
+  readonly unreadableOn?: boolean;
+  readonly chains?: Pick<Ledger, "listOfKind">;
+}
+
+export async function answerFlagsOf(
+  context: CommandContext,
+): Promise<AnswerFlags | { readonly error: string }> {
+  const { fs } = context.deps;
+  const root = await context.deps.root();
+  const flags = {
+    twoWayOn: await decisionTwoWayCheckOn(fs, root),
+    charterOn: await decisionCharterMatcherOn(fs, root),
+    ...((await decisionUnreadableVerdictOn(fs, root))
+      ? { unreadableOn: true }
+      : {}),
+    readingOn: await decisionFreeTextReadbackOn(fs, root),
+  };
+  if (!(await decisionBriefDedupeOn(fs, root))) {
+    return flags;
+  }
+  const opened = await openLedger(context);
+  return "error" in opened ? opened : { ...flags, chains: opened.ledger };
+}
+
+export interface AnswerScope {
+  readonly repo: string;
+  readonly owner: string;
+}
+
+export async function scopeOf(
+  context: CommandContext,
+  repo: string,
+): Promise<Result<AnswerScope>> {
+  const owner = await ownerLogin(context, repo);
+  return typeof owner === "string" ? { value: { repo, owner } } : owner;
 }
 
 export async function decideOne(
   context: CommandContext,
-  repo: string,
+  { repo, owner }: AnswerScope,
   graph: readonly IssueInput[],
   decision: IssueInput,
   flags: AnswerFlags,
@@ -76,20 +121,35 @@ export async function decideOne(
   if ("error" in comments) {
     return comments;
   }
+  const carried =
+    flags.chains &&
+    (await carriedOfPort(
+      context,
+      repo,
+      flags.chains,
+      flags.unreadableOn === true,
+    )(decision.number));
+  if (carried && "error" in carried) {
+    return carried;
+  }
   const parsed = parseBrief(decision.body);
   const route = twoWayOf(
     {
       issue: decision.number,
       body: decision.body,
       comments: comments.value.map((comment) => comment.body),
+      ...(carried?.value && { carried: carried.value }),
     },
     flags.twoWayOn,
+    flags.charterOn,
+    ...(flags.unreadableOn ? [true] : []),
   );
   return {
     value: decideAnswer({
       issue: decision.number,
       state: decision.state,
       brief: "brief" in parsed ? parsed.brief : undefined,
+      owner,
       comments: comments.value,
       twoWay: route,
       readingRules: flags.readingOn,

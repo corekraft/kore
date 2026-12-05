@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  decisionBriefDedupeOn,
+  decisionCharterMatcherOn,
   decisionDefaultOn,
   decisionTwoWayCheckOn,
+  decisionUnreadableVerdictOn,
   defaultDecisions,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
@@ -13,6 +16,7 @@ import {
   context,
   DUE,
   ENV,
+  LEDGER,
   PORT,
   REPO,
   ROOT,
@@ -21,6 +25,9 @@ import {
 import { readDueDecisions } from "./decision-default-reads.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionBriefDedupeOn: vi.fn(),
+  decisionCharterMatcherOn: vi.fn(),
+  decisionUnreadableVerdictOn: vi.fn(),
   decisionDefaultOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
   defaultDecisions: vi.fn(),
@@ -36,6 +43,7 @@ vi.mock("./decision-default-ports.js", () => ({
 }));
 vi.mock("./decision-default-reads.js", () => ({
   readDueDecisions: vi.fn(),
+  readOwnerStop: vi.fn(() => Promise.resolve({ stopped: false })),
   repoOf: vi.fn(),
 }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
@@ -136,5 +144,59 @@ describe("a malformed overlay refuses with exit 1 and runs nothing", () => {
     const { ctx } = context();
 
     await expect(command()?.run(ctx)).rejects.toThrow("disk gone");
+  });
+});
+
+describe("decision default reads the charter matcher flag", () => {
+  it("has the due decisions read with the charter matcher on while decision-charter-matcher is on", async () => {
+    vi.mocked(decisionCharterMatcherOn).mockResolvedValue(true);
+    const { ctx } = context();
+
+    await command()?.run(ctx);
+
+    expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]?.charterOn).toBe(
+      true,
+    );
+  });
+});
+
+describe("decision default reads the unreadable verdict flag", () => {
+  it("has the due decisions read with the unreadable verdict flag on while decision-unreadable-verdict is on", async () => {
+    vi.mocked(decisionUnreadableVerdictOn).mockResolvedValue(true);
+    const { ctx } = context();
+
+    await command()?.run(ctx);
+
+    expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]?.unreadableOn).toBe(
+      true,
+    );
+  });
+
+  it("hands the due decisions read no unreadable verdict flag while it is off", async () => {
+    const { ctx } = context();
+
+    await command()?.run(ctx);
+
+    expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]).not.toHaveProperty(
+      "unreadableOn",
+    );
+  });
+});
+
+describe("decision default with decision-brief-dedupe", () => {
+  it("reads the due decisions with the ledger's chains with the flag on", async () => {
+    vi.mocked(decisionBriefDedupeOn).mockResolvedValue(true);
+
+    await command()?.run(context().ctx);
+
+    expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]?.chains).toBe(LEDGER);
+  });
+
+  it("hands the read no chains with the flag off", async () => {
+    await command()?.run(context().ctx);
+
+    expect(
+      vi.mocked(readDueDecisions).mock.calls[0]?.[4]?.chains,
+    ).toBeUndefined();
   });
 });
