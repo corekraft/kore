@@ -215,13 +215,24 @@ describe("recordAgreesWith replays a recorded answer only as the owner's latest 
         FREE_LATEST,
       ),
     ).toBe(false);
+    const reading = {
+      issue: ISSUE,
+      owner: OWNER,
+      comments: withReading,
+      readingRules: true,
+      twoWay: true,
+    };
+    expect(recordAgreesWith(reading, ANSWERED, FREE_LATEST)).toBe(true);
     expect(
       recordAgreesWith(
-        { issue: ISSUE, owner: OWNER, comments: withReading },
+        { ...reading, readingRules: false },
         ANSWERED,
         FREE_LATEST,
       ),
-    ).toBe(true);
+    ).toBe(false);
+    expect(
+      recordAgreesWith({ ...reading, twoWay: false }, ANSWERED, FREE_LATEST),
+    ).toBe(false);
   });
 });
 

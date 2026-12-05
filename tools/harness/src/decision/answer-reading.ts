@@ -53,6 +53,8 @@ export function recordAgreesWith(
     readonly issue: number;
     readonly owner: string;
     readonly comments: readonly TimedComment[];
+    readonly readingRules?: boolean;
+    readonly twoWay?: boolean;
   },
   record: { readonly rejected: boolean },
   latest: LatestReply,
@@ -65,6 +67,8 @@ export function recordAgreesWith(
   }
   return (
     latest.reply.kind === "free-text" &&
+    input.readingRules === true &&
+    input.twoWay === true &&
     readingOf(input.issue, input.comments, latest, input.owner) !== undefined
   );
 }
