@@ -90,7 +90,7 @@ export const restoreHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "writes the archived events back into the ledger in their places and renames the archive to a .restored-<time> name. Under --dry-run nothing changes.",
+      "writes the archived events back into the ledger in their places and renames the archive to a .restored-<time> name. Under --dry-run nothing changes. Every harness checkout that shares the ledger must be built from this change, and no other ledger writer may run during the restore: a writer built before it takes no append lock and can lose an event appended during the commit.",
   },
   seeAlso: ["ledger archive", "ledger list"],
 };

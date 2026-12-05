@@ -53,6 +53,15 @@ describe("the archive and restore help records", () => {
     expect(failed?.meaning).toContain("harness ledger restore");
   });
 
+  it("says a restore needs every checkout built from this change, and no other ledger writer running during it", () => {
+    expect(restoreHelp.effects.detail).toContain(
+      "no other ledger writer may run during the restore",
+    );
+    expect(restoreHelp.effects.detail).toContain(
+      "a writer built before it takes no append lock",
+    );
+  });
+
   it("says a failure once the commit has started, before or after the ledger is replaced, leaves the commit marker, and names the command that finishes the run, on restore", () => {
     const failed = restoreHelp.exits.find((exit) => exit.code === 1);
     expect(failed?.meaning).toContain(
