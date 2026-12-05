@@ -82,6 +82,7 @@
       "openbao": false,
       "database-backups": false,
       "openbao-snapshots": false,
+      "dynamic-ddl-credential": false,
       "registry-by-name": true,
       "otlp-route": true,
       "platform-hostname-ownership": false,
