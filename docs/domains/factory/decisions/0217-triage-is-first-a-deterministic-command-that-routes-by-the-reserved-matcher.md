@@ -47,7 +47,7 @@ Rule 8 of ADR 0215 stays the target.
 
 ## Dated note, 2026-12-05
 
-Item 4 is done by #3355 (PR #3361). `harness triage run` routes by the charter
+Item 4 is done by #3355 (PR #3364). `harness triage run` routes by the charter
 matcher while `decision-charter-matcher` is on in the local overlay, and by the
 reserved list while it is off. The status, the Decision and the Consequences
 above are unchanged.
