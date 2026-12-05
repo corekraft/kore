@@ -25,17 +25,21 @@ function fieldOf(value: unknown, key: string): unknown {
     : undefined;
 }
 
-export function evidenceStatusOf(raw: unknown): EvidenceStatusRead | undefined {
-  const sha = fieldOf(raw, "sha");
-  const statuses = fieldOf(raw, "statuses");
-  if (typeof sha !== "string" || !Array.isArray(statuses)) {
+export function evidenceStatusOf(
+  commit: unknown,
+): EvidenceStatusRead | undefined {
+  const sha = fieldOf(commit, "oid");
+  const contexts = fieldOf(fieldOf(commit, "status"), "contexts");
+  if (typeof sha !== "string" || !Array.isArray(contexts)) {
     return undefined;
   }
-  const entry = statuses.find(
-    (status: unknown) => fieldOf(status, "context") === EVIDENCE_STATUS,
+  const entry = contexts.find(
+    (context: unknown) => fieldOf(context, "context") === EVIDENCE_STATUS,
   );
   const state = fieldOf(entry, "state");
-  return typeof state === "string" ? { sha, state } : undefined;
+  return typeof state === "string"
+    ? { sha, state: state.toLowerCase() }
+    : undefined;
 }
 
 const short = (sha: string): string => sha.slice(0, 12);

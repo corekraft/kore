@@ -58,41 +58,36 @@ const responses = [
     result: { stdout: JSON.stringify({ nameWithOwner: "corekraft/kore" }) },
   },
   {
-    match: gh("repos/corekraft/kore/issues/2278"),
+    match: (command: string, args: readonly string[]) =>
+      command === "gh" && args[0] === "api" && args[1] === "graphql",
     result: {
       stdout: JSON.stringify({
-        state: "closed",
-        closed_at: "2026-12-01T10:00:00Z",
-        labels: [{ name: "shape:impl" }],
-        pull_request: {},
-      }),
-    },
-  },
-  {
-    match: gh("repos/corekraft/kore/pulls/2278"),
-    result: {
-      stdout: JSON.stringify({
-        merged_at: "2026-12-01T10:00:00Z",
-        merge_commit_sha: MERGE,
-      }),
-    },
-  },
-  {
-    match: gh("repos/corekraft/kore/issues/2343"),
-    result: {
-      stdout: JSON.stringify({
-        state: "closed",
-        closed_at: "2026-12-02T10:00:00Z",
-        labels: [{ name: "shape:decision" }],
-      }),
-    },
-  },
-  {
-    match: gh("repos/corekraft/kore/issues/2402"),
-    result: {
-      stdout: JSON.stringify({
-        state: "open",
-        labels: [{ name: "shape:live-proof" }],
+        data: {
+          repository: {
+            i0: {
+              __typename: "PullRequest",
+              state: "MERGED",
+              mergedAt: "2026-12-01T10:00:00Z",
+              mergeCommit: { oid: MERGE },
+              labels: { totalCount: 1, nodes: [{ name: "shape:impl" }] },
+            },
+            i1: {
+              __typename: "Issue",
+              state: "CLOSED",
+              closedAt: "2026-12-02T10:00:00Z",
+              labels: { totalCount: 1, nodes: [{ name: "shape:decision" }] },
+            },
+            i2: {
+              __typename: "Issue",
+              state: "OPEN",
+              closedAt: null,
+              labels: {
+                totalCount: 1,
+                nodes: [{ name: "shape:live-proof" }],
+              },
+            },
+          },
+        },
       }),
     },
   },

@@ -1,6 +1,38 @@
 import { expect, it } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
-import { closesOf, reopensOf } from "./ladder-reads.js";
+import { activationsOf, closesOf, reopensOf } from "./ladder-reads.js";
+
+const activation = (label: string, occurredAt: string) =>
+  ({ kind: "flag.activated", label, occurredAt }) as unknown as LedgerEvent;
+
+it("reads each flag.activated label as its flag and environment, with when it landed", () => {
+  expect(
+    activationsOf([
+      activation("kb.health@kore-vps", CLOSED_AT),
+      activation("kb.health@kore-local", REOPENED_AT),
+    ]),
+  ).toEqual(
+    new Map([
+      [
+        "kb.health",
+        [
+          { environment: "kore-vps", at: new Date(CLOSED_AT) },
+          { environment: "kore-local", at: new Date(REOPENED_AT) },
+        ],
+      ],
+    ]),
+  );
+});
+
+it("leaves out an event that is not a flag activation, and a label that names no environment", () => {
+  expect(
+    activationsOf([
+      event("issue.closed", 2343, CLOSED_AT),
+      activation("kb.health", CLOSED_AT),
+      activation("@kore-vps", CLOSED_AT),
+    ]),
+  ).toEqual(new Map());
+});
 
 const LISTED = new Set([2343]);
 const CLOSED_AT = "2026-12-01T10:00:00.000Z";

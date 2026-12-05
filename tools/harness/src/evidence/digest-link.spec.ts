@@ -77,37 +77,35 @@ describe("evidenceLinkOf: the link to a merged change's evidence", () => {
   });
 });
 
-describe("evidenceStatusOf: the kore/evidence status of a commit's combined status", () => {
-  it("returns the commit the status is on and the state of its kore/evidence entry", () => {
+describe("evidenceStatusOf: the kore/evidence status of a commit read through GraphQL", () => {
+  it("returns the commit the status is on and the state of its kore/evidence context, in lower case", () => {
     expect(
       evidenceStatusOf({
-        sha: HEAD,
-        state: "failure",
-        statuses: [
-          { context: "ci/build", state: "failure" },
-          { context: "kore/evidence", state: "success" },
-        ],
+        oid: HEAD,
+        status: {
+          contexts: [
+            { context: "ci/build", state: "FAILURE" },
+            { context: "kore/evidence", state: "SUCCESS" },
+          ],
+        },
       }),
     ).toEqual({ sha: HEAD, state: "success" });
   });
 
-  it("returns undefined when the commit carries no kore/evidence entry", () => {
+  it("returns undefined when the commit carries no kore/evidence context", () => {
     expect(
       evidenceStatusOf({
-        sha: HEAD,
-        state: "success",
-        statuses: [{ context: "ci/build", state: "success" }],
+        oid: HEAD,
+        status: { contexts: [{ context: "ci/build", state: "SUCCESS" }] },
       }),
     ).toBeUndefined();
   });
 
-  it("returns undefined when the response holds no statuses at all", () => {
-    expect(
-      evidenceStatusOf({ sha: HEAD, state: "pending", statuses: [] }),
-    ).toBe(undefined);
+  it("returns undefined when the commit carries no statuses at all", () => {
+    expect(evidenceStatusOf({ oid: HEAD, status: null })).toBe(undefined);
   });
 
-  it("returns undefined for a response that is not an object", () => {
+  it("returns undefined for a value that is not a commit", () => {
     expect(evidenceStatusOf("not a status")).toBeUndefined();
   });
 });
