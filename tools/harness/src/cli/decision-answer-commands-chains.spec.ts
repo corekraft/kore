@@ -15,7 +15,6 @@ import { readGraphIssues } from "../plan/index.js";
 
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
-vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
@@ -25,6 +24,7 @@ vi.mock("./decision-answer-decide.js", async (importOriginal) => ({
   answerFlagsOf: vi.fn(),
   decideOne: vi.fn(),
   repoName: vi.fn(),
+  scopeOf: vi.fn(),
 }));
 vi.mock("./decision-answer-lines.js", () => ({ lineOf: vi.fn() }));
 vi.mock("./decision-answer-spawned.js", () => ({ spawnedOf: vi.fn() }));

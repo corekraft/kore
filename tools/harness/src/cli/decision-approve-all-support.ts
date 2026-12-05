@@ -2,7 +2,6 @@ import { vi } from "vitest";
 import {
   applyAnswer,
   approvedInputOf,
-  approveAllsOf,
   bodyAt,
   decideAnswer,
   listedDecisionsOf,
@@ -24,7 +23,7 @@ import {
   readRepo,
 } from "./decision-approve-all-reads.js";
 import { contextWith } from "./command-support.js";
-import { ownerLogin } from "./poll-helpers.js";
+import { approvesOf } from "./decision-approve-all-approves.js";
 
 export const REPO = "corekraft/kore";
 export const OWNER = "corekraft-owner";
@@ -107,7 +106,9 @@ export const run = () => decisionApproveAllCommands["approve-all"];
 export function setUpApproveAll(): void {
   vi.resetAllMocks();
   vi.mocked(readRepo).mockResolvedValue({ value: REPO });
-  vi.mocked(ownerLogin).mockResolvedValue(OWNER);
+  vi.mocked(approvesOf).mockResolvedValue({
+    value: { owner: OWNER, approves: [{ at: AT }] },
+  });
   vi.mocked(readOwnerItems).mockResolvedValue({
     value: {
       body: OWNER_BODY,
@@ -119,7 +120,6 @@ export function setUpApproveAll(): void {
     value: [decision(2254), decision(2300)],
   });
   vi.mocked(readComments).mockResolvedValue({ value: [] });
-  vi.mocked(approveAllsOf).mockReturnValue([{ at: AT }]);
   vi.mocked(bodyAt).mockReturnValue(BODY_AT);
   vi.mocked(listedDecisionsOf).mockReturnValue([2254]);
   vi.mocked(targetsOf).mockReturnValue({ targets: [2254], skipped: [] });

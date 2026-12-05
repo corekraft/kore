@@ -36,7 +36,7 @@ export const decisionApproveAllHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the newest untagged approve all cannot be read at its time (the edit history does not hold the body as it stood then, or the inbox block was missing then), and the message names the fresh approve all to post; or a gh read or close failed, which stops the run at that point: rerunning finishes the rest without posting anything twice",
+        "the owner's login cannot be read (the harness config is malformed), so nothing is read or approved; or the newest untagged approve all cannot be read at its time (the edit history does not hold the body as it stood then, or the inbox block was missing then), and the message names the fresh approve all to post; or a gh read or close failed, which stops the run at that point: rerunning finishes the rest without posting anything twice",
     },
   ],
   effects: {

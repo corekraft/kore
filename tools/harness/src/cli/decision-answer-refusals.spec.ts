@@ -3,7 +3,7 @@ import { applyAnswer } from "../decision/index.js";
 import { GraphReadError, readGraphIssues } from "../plan/index.js";
 import { decideOne, repoName } from "./decision-answer-decide.js";
 import { lineOf } from "./decision-answer-lines.js";
-import { ownerLogin } from "./poll-helpers.js";
+import { scopeOf } from "./decision-answer-decide.js";
 import {
   REPO,
   close,
@@ -15,7 +15,6 @@ import {
 
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
-vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
@@ -24,6 +23,7 @@ vi.mock("./decision-answer-decide.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./decision-answer-decide.js")>()),
   decideOne: vi.fn(),
   repoName: vi.fn(),
+  scopeOf: vi.fn(),
 }));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
@@ -42,7 +42,7 @@ beforeEach(() => {
 
 describe("decision answer: refusals", () => {
   it("refuses, deciding and closing nothing, when the owner login cannot be read", async () => {
-    vi.mocked(ownerLogin).mockResolvedValue({
+    vi.mocked(scopeOf).mockResolvedValue({
       error: "the harness config is not valid JSON",
     });
     const { ctx, err } = harness();

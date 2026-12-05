@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyAnswer,
   approvedInputOf,
-  approveAllsOf,
   bodyAt,
   decideAnswer,
   listedDecisionsOf,
@@ -10,11 +9,11 @@ import {
   targetsOf,
 } from "../decision/index.js";
 import { lineOf } from "./decision-answer-lines.js";
+import { approvesOf } from "./decision-approve-all-approves.js";
 import {
   readComments,
   readEdits,
   readOpenGraph,
-  readOwnerItems,
   readRepo,
 } from "./decision-approve-all-reads.js";
 import {
@@ -32,7 +31,7 @@ import {
 } from "./decision-approve-all-support.js";
 
 vi.mock("../decision/index.js");
-vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
+vi.mock("./decision-approve-all-approves.js");
 vi.mock("./decision-approve-all-reads.js");
 vi.mock("./decision-answer-lines.js", () => ({ lineOf: vi.fn() }));
 
@@ -63,13 +62,15 @@ describe("decision approve-all reads what it needs and nothing more", () => {
     await run()?.run(ctx);
 
     expect(readRepo).toHaveBeenCalledWith(ctx);
-    expect(readOwnerItems).toHaveBeenCalledWith(ctx, REPO);
+    expect(approvesOf).toHaveBeenCalledWith(ctx, REPO);
     expect(readEdits).toHaveBeenCalledWith(ctx, REPO);
     expect(readOpenGraph).toHaveBeenCalledWith(ctx, REPO);
   });
 
   it("reads no edit history and no decision when the owner-items issue holds no untagged approve all", async () => {
-    vi.mocked(approveAllsOf).mockReturnValue([]);
+    vi.mocked(approvesOf).mockResolvedValue({
+      value: { owner: OWNER, approves: [] },
+    });
     const { ctx, out } = harness();
 
     const code = await run()?.run(ctx);
@@ -132,7 +133,12 @@ describe("decision approve-all resolves each approve all to the inbox as it stoo
 
 describe("decision approve-all closes each decision once per run", () => {
   function twoApproveAlls(): void {
-    vi.mocked(approveAllsOf).mockReturnValue([{ at: OLDER }, { at: AT }]);
+    vi.mocked(approvesOf).mockResolvedValue({
+      value: {
+        owner: OWNER,
+        approves: [{ at: OLDER }, { at: AT }],
+      },
+    });
     vi.mocked(targetsOf).mockImplementation((listed, open) => ({
       targets: listed.filter((issue) => open.has(issue)),
       skipped: listed.filter((issue) => !open.has(issue)),
@@ -241,18 +247,6 @@ describe("decision approve-all closes what it approves, and only that", () => {
 });
 
 describe("decision approve-all counts only the owner login's approve alls and replies", () => {
-  it("asks for the approve alls the owner login wrote, judged against that login", async () => {
-    const comments = [{ body: "approve all", at: AT, login: OWNER }];
-    vi.mocked(readOwnerItems).mockResolvedValue({
-      value: { body: BODY_AT, comments },
-    });
-    const { ctx } = harness();
-
-    await run()?.run(ctx);
-
-    expect(approveAllsOf).toHaveBeenCalledWith(comments, OWNER);
-  });
-
   it("asks whether the owner login replied after the approve all, judged against that login", async () => {
     const comments = [{ body: "hold", at: AT, login: "another-account" }];
     vi.mocked(readComments).mockResolvedValue({ value: comments });
