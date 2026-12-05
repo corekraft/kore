@@ -188,23 +188,27 @@ async function atMain(
   main: string,
   kore: string,
   locks: RehearsalLocks,
-): Promise<OfflineRender> {
+): Promise<{ first: OfflineRender; again: OfflineRender }> {
   const { runner, fs } = deps;
   const { root, flag } = request;
   const stem = join(root, EVIDENCE_DIRECTORY);
   const dir = join(stem, `${flag}-main-${main.slice(0, 12)}`);
   await checkout(deps, root, dir, main, "main");
-  try {
-    return await offlineRender(
+  const renderAs = (name: string): Promise<OfflineRender> =>
+    offlineRender(
       { runner, fs },
       {
         checkout: dir,
         kore,
-        outDir: join(stem, `${flag}-main-render`),
+        outDir: join(stem, `${flag}-${name}`),
         locks,
         commit: main,
       },
     );
+  try {
+    const first = await renderAs("main-render");
+    const again = first.ok ? await renderAs("main-render-again") : first;
+    return { first, again };
   } finally {
     await uncheckout(deps, root, dir);
   }
@@ -226,10 +230,21 @@ export async function rehearseFlag(
         `The flag-off render at head ${head.slice(0, 12)} failed, so it cannot be compared with main: ${off.reason}. Nothing was recorded. Fix the render, then rerun the rehearsal.`,
       );
     }
-    const mainRender = await atMain(deps, request, main, kore, locks);
+    const { first: mainRender, again } = await atMain(
+      deps,
+      request,
+      main,
+      kore,
+      locks,
+    );
     if (!mainRender.ok) {
       throw new ProofError(
         `The render of main ${main.slice(0, 12)} failed, so the flag-off render has nothing to be compared with: ${mainRender.reason}. Nothing was recorded. Fix the render of main, then rerun the rehearsal.`,
+      );
+    }
+    if (!again.ok) {
+      throw new ProofError(
+        `The second render of main ${main.slice(0, 12)} failed, so the two renders of main cannot show which fields vary between renders: ${again.reason}. Nothing was recorded. Fix the render of main, then rerun the rehearsal.`,
       );
     }
 
@@ -239,6 +254,7 @@ export async function rehearseFlag(
       runs,
       off: off.text,
       main: mainRender.text,
+      mainAgain: again.text,
       on,
       at,
     });

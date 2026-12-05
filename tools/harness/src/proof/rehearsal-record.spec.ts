@@ -5,19 +5,30 @@ import {
   buildRehearsalRecord,
   type RehearsalInput,
 } from "./rehearsal-record.js";
+import type { RenderComparison } from "./render-compare.js";
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
+const APP = { kind: "ConfigMap", namespace: "kore", name: "app" };
+const CHECKSUM = "/spec/template/metadata/annotations/checksum~1secret";
 
 const TESTS: Run[] = [
   { command: "npx vitest run src/proof", code: 0, output: "3 passed\n" },
 ];
+
+const IDENTICAL: RenderComparison = {
+  identical: true,
+  mainIdentical: true,
+  differences: [],
+  mainDifferences: [],
+  leftOut: [],
+};
 
 function input(overrides: Partial<RehearsalInput> = {}): RehearsalInput {
   return {
     flag: "registry-revert-keep",
     head: HEAD,
     tests: TESTS,
-    offRender: { identical: true },
+    offRender: IDENTICAL,
     onRenderOk: true,
     at: new Date("2026-11-29T10:00:00.000Z"),
     ...overrides,
@@ -25,14 +36,17 @@ function input(overrides: Partial<RehearsalInput> = {}): RehearsalInput {
 }
 
 describe("buildRehearsalRecord", () => {
-  it("records the flag, the head SHA, the tests and their results, the two render results and the time", () => {
+  it("records the flag, the head SHA, the tests and their results, the render results and the time", () => {
     expect(buildRehearsalRecord(input())).toEqual({
       flag: "registry-revert-keep",
       head: HEAD,
       tests: TESTS,
       offRenderIdentical: true,
+      mainRendersIdentical: true,
       offRenderScope: "charts",
       offRenderNote: expect.stringMatching(/charts only/),
+      offRenderLeftOut: [],
+      offRenderLimit: expect.stringMatching(/not checked/),
       onRenderOk: true,
       recordedAt: "2026-11-29T10:00:00.000Z",
     });
@@ -46,19 +60,58 @@ describe("buildRehearsalRecord", () => {
     expect(record.offRenderNote).toMatch(/skips raw manifest/);
     expect(record.offRenderNote).toMatch(/#2466/);
   });
+});
+
+describe("buildRehearsalRecord: what the comparison leaves out", () => {
+  it("lists every field left out, by its object and path only, so no value reaches the record", () => {
+    const record = buildRehearsalRecord(
+      input({
+        offRender: {
+          ...IDENTICAL,
+          leftOut: [{ object: APP, path: CHECKSUM }],
+        },
+      }),
+    );
+
+    expect(record.offRenderLeftOut).toEqual([{ object: APP, path: CHECKSUM }]);
+  });
+
+  it("states the limit of the comparison: a field left out is not checked, and Secret data is redacted in the renders", () => {
+    const record = buildRehearsalRecord(input());
+
+    expect(record.offRenderLimit).toMatch(/not checked/);
+    expect(record.offRenderLimit).toMatch(/Secret/);
+  });
 
   it("records a flag-off render that differs from main as not identical", () => {
     const record = buildRehearsalRecord(
       input({
         offRender: {
           identical: false,
-          change: "changed",
-          object: { kind: "ConfigMap", namespace: "kore", name: "app" },
+          mainIdentical: true,
+          differences: [{ object: APP, path: null, change: "added" }],
+          mainDifferences: [],
+          leftOut: [],
         },
       }),
     );
 
     expect(record.offRenderIdentical).toBe(false);
+    expect(record.mainRendersIdentical).toBe(true);
+  });
+
+  it("records two renders of main that differ as not identical, so the record shows why nothing could be left out", () => {
+    const record = buildRehearsalRecord(
+      input({
+        offRender: {
+          ...IDENTICAL,
+          mainIdentical: false,
+          mainDifferences: [{ object: APP, path: null, change: "text" }],
+        },
+      }),
+    );
+
+    expect(record.mainRendersIdentical).toBe(false);
   });
 
   it("refuses to build a record with no head SHA, naming what it needs", () => {

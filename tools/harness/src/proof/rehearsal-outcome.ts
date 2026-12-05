@@ -6,7 +6,12 @@ import {
   buildRehearsalRecord,
   type RehearsalRecord,
 } from "./rehearsal-record.js";
-import { compareRenders, type RenderComparison } from "./render-compare.js";
+import {
+  compareRenders,
+  renderVariance,
+  type RenderComparison,
+  type RenderDifference,
+} from "./render-compare.js";
 
 export const EVIDENCE_DIRECTORY = ".kore/rehearsal";
 
@@ -16,6 +21,7 @@ export interface VerdictInput {
   runs: readonly Run[];
   off: string;
   main: string;
+  mainAgain: string;
   on: OfflineRender;
   at: Date;
 }
@@ -28,6 +34,25 @@ export interface Verdict {
   comparison: RenderComparison;
 }
 
+export function describeDifference({
+  object,
+  path,
+  change,
+}: RenderDifference): string {
+  const where =
+    object.namespace === ""
+      ? object.name
+      : `${object.namespace}/${object.name}`;
+  const subject = `${object.kind} ${where}`;
+  if (change === "text") {
+    return `${subject} differs outside its field values`;
+  }
+  if (path === null) {
+    return `${subject} is ${change}`;
+  }
+  return `${subject} at ${path === "" ? "the top level" : path} is ${change}`;
+}
+
 function failuresOf(
   runs: readonly Run[],
   comparison: RenderComparison,
@@ -38,11 +63,14 @@ function failuresOf(
       ? []
       : [`test ${index + 1} failed: ${run.command} exited ${run.code}`],
   );
-  if (!comparison.identical) {
-    const { kind, namespace, name } = comparison.object;
-    const where = namespace === "" ? name : `${namespace}/${name}`;
+  for (const difference of comparison.mainDifferences) {
     failures.push(
-      `flag-off render differs from main: ${kind} ${where} is ${comparison.change}`,
+      `the two renders of main differ: ${describeDifference(difference)}`,
+    );
+  }
+  for (const difference of comparison.differences) {
+    failures.push(
+      `flag-off render differs from main: ${describeDifference(difference)}`,
     );
   }
   if (!on.ok) {
@@ -57,7 +85,8 @@ export async function recordVerdict(
   input: VerdictInput,
 ): Promise<Verdict> {
   const { flag, head, runs, on } = input;
-  const comparison = compareRenders(input.off, input.main);
+  const variance = renderVariance(input.main, input.mainAgain);
+  const comparison = compareRenders(input.off, input.main, variance);
   const record = buildRehearsalRecord({
     flag,
     head,

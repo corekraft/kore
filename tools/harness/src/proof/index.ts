@@ -17,9 +17,11 @@ export {
 } from "./slots.js";
 export {
   compareRenders,
-  type ObjectChange,
+  type DifferenceChange,
+  type FieldRef,
   type ObjectRef,
   type RenderComparison,
+  type RenderDifference,
 } from "./render-compare.js";
 export {
   buildRehearsalRecord,
