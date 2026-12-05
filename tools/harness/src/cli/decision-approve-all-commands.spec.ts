@@ -23,6 +23,7 @@ import {
   BRIEF,
   CLOSE,
   EDITS,
+  OWNER,
   REPO,
   ROOT,
   harness,
@@ -31,6 +32,7 @@ import {
 } from "./decision-approve-all-support.js";
 
 vi.mock("../decision/index.js");
+vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 vi.mock("./decision-approve-all-reads.js");
 vi.mock("./decision-answer-lines.js", () => ({ lineOf: vi.fn() }));
 
@@ -235,5 +237,29 @@ describe("decision approve-all closes what it approves, and only that", () => {
 
     expect(code).toBe(0);
     expect(applyAnswer).not.toHaveBeenCalled();
+  });
+});
+
+describe("decision approve-all counts only the owner login's approve alls and replies", () => {
+  it("asks for the approve alls the owner login wrote, judged against that login", async () => {
+    const comments = [{ body: "approve all", at: AT, login: OWNER }];
+    vi.mocked(readOwnerItems).mockResolvedValue({
+      value: { body: BODY_AT, comments },
+    });
+    const { ctx } = harness();
+
+    await run()?.run(ctx);
+
+    expect(approveAllsOf).toHaveBeenCalledWith(comments, OWNER);
+  });
+
+  it("asks whether the owner login replied after the approve all, judged against that login", async () => {
+    const comments = [{ body: "hold", at: AT, login: "another-account" }];
+    vi.mocked(readComments).mockResolvedValue({ value: comments });
+    const { ctx } = harness();
+
+    await run()?.run(ctx);
+
+    expect(repliedSince).toHaveBeenCalledWith(comments, 2254, AT, OWNER);
   });
 });

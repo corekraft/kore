@@ -98,7 +98,7 @@ const LETTERS: Record<string, string> = {
 };
 
 function owner(body: string, at: string): AnswerComment {
-  return { body, at };
+  return { body, at, login: "corekraft-owner" };
 }
 
 function reading(text: string, at: string): AnswerComment {
@@ -119,6 +119,7 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
     issue: DECISION,
     state: "open",
     brief: BRIEF,
+    owner: "corekraft-owner",
     comments: [owner(FREE_TEXT, T1)],
     graph: [],
     env: {},

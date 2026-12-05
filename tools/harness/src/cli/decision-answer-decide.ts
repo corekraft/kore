@@ -13,6 +13,7 @@ import { ghJson, type Ledger } from "../ledger/index.js";
 import type { IssueInput } from "../plan/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { carriedOfPort } from "./decision-carry.js";
+import { ownerLogin } from "./poll-helpers.js";
 import { openLedger } from "./ledger-commands.js";
 
 export type Result<T> = { readonly value: T } | { readonly error: string };
@@ -62,6 +63,7 @@ async function readComments(
     value: entries(obj(issue)["comments"]).map((comment) => ({
       body: text(comment["body"]),
       at: text(comment["createdAt"]),
+      login: text(obj(comment["author"])["login"]),
     })),
   };
 }
@@ -90,9 +92,22 @@ export async function answerFlagsOf(
   return "error" in opened ? opened : { ...flags, chains: opened.ledger };
 }
 
-export async function decideOne(
+export interface AnswerScope {
+  readonly repo: string;
+  readonly owner: string;
+}
+
+export async function scopeOf(
   context: CommandContext,
   repo: string,
+): Promise<Result<AnswerScope>> {
+  const owner = await ownerLogin(context, repo);
+  return typeof owner === "string" ? { value: { repo, owner } } : owner;
+}
+
+export async function decideOne(
+  context: CommandContext,
+  { repo, owner }: AnswerScope,
   graph: readonly IssueInput[],
   decision: IssueInput,
   flags: AnswerFlags,
@@ -123,6 +138,7 @@ export async function decideOne(
       issue: decision.number,
       state: decision.state,
       brief: "brief" in parsed ? parsed.brief : undefined,
+      owner,
       comments: comments.value,
       twoWay: route,
       readingRules: flags.readingOn,

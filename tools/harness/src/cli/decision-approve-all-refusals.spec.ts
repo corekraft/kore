@@ -17,10 +17,27 @@ import {
   run,
   setUpApproveAll,
 } from "./decision-approve-all-support.js";
+import { ownerLogin } from "./poll-helpers.js";
 
 const OLDER = "2026-11-28T04:00:00Z";
 
+describe("decision approve-all refuses when the owner login cannot be read", () => {
+  it("exits 1 with the config's message, reading and approving nothing", async () => {
+    vi.mocked(ownerLogin).mockResolvedValue({
+      error: "the harness config is not valid JSON",
+    });
+    const { ctx, err } = harness();
+
+    expect(await run()?.run(ctx)).toBe(1);
+
+    expect(err()).toMatch(/the harness config is not valid JSON/);
+    expect(readOwnerItems).not.toHaveBeenCalled();
+    expect(applyAnswer).not.toHaveBeenCalled();
+  });
+});
+
 vi.mock("../decision/index.js");
+vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 vi.mock("./decision-approve-all-reads.js");
 vi.mock("./decision-answer-lines.js", () => ({ lineOf: vi.fn() }));
 

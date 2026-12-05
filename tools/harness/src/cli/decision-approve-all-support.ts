@@ -24,8 +24,10 @@ import {
   readRepo,
 } from "./decision-approve-all-reads.js";
 import { contextWith } from "./command-support.js";
+import { ownerLogin } from "./poll-helpers.js";
 
 export const REPO = "corekraft/kore";
+export const OWNER = "corekraft-owner";
 export const ROOT = "/repo";
 export const URL =
   "https://github.com/corekraft/kore/issues/2254#issuecomment-1";
@@ -105,8 +107,12 @@ export const run = () => decisionApproveAllCommands["approve-all"];
 export function setUpApproveAll(): void {
   vi.resetAllMocks();
   vi.mocked(readRepo).mockResolvedValue({ value: REPO });
+  vi.mocked(ownerLogin).mockResolvedValue(OWNER);
   vi.mocked(readOwnerItems).mockResolvedValue({
-    value: { body: OWNER_BODY, comments: [{ body: "approve all", at: AT }] },
+    value: {
+      body: OWNER_BODY,
+      comments: [{ body: "approve all", at: AT, login: OWNER }],
+    },
   });
   vi.mocked(readEdits).mockResolvedValue({ value: EDITS });
   vi.mocked(readOpenGraph).mockResolvedValue({

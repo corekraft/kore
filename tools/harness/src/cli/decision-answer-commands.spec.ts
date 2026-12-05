@@ -21,6 +21,7 @@ import {
 
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
+vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
@@ -93,7 +94,7 @@ describe("decision answer: what it reads", () => {
     expect(decideOne).toHaveBeenCalledTimes(1);
     expect(decideOne).toHaveBeenCalledWith(
       expect.anything(),
-      REPO,
+      { repo: REPO, owner: "corekraft-owner" },
       graph,
       issue(12),
       { twoWayOn: false, readingOn: false },
@@ -209,7 +210,7 @@ describe("decision answer: the two-way flag it hands decideOne (#2259)", () => {
 
     expect(decideOne).toHaveBeenCalledWith(
       expect.anything(),
-      REPO,
+      { repo: REPO, owner: "corekraft-owner" },
       expect.anything(),
       expect.objectContaining({ number: 12 }),
       { twoWayOn: true, readingOn: false },
@@ -225,7 +226,7 @@ describe("decision answer: the two-way flag it hands decideOne (#2259)", () => {
     expect(decisionFreeTextReadbackOn).toHaveBeenCalledWith(fs, "/repo");
     expect(decideOne).toHaveBeenCalledWith(
       expect.anything(),
-      REPO,
+      { repo: REPO, owner: "corekraft-owner" },
       expect.anything(),
       expect.objectContaining({ number: 12 }),
       { twoWayOn: false, readingOn: true },

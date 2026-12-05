@@ -45,9 +45,10 @@ describe("spawnOf names the researcher for a reply and quotes that reply in its 
     const spawn = spawnOf(
       {
         issue: 2300,
+        owner: "corekraft-owner",
         comments: [
-          { body: "an older comment", at: T1 },
-          { body: "maybe, check the flag", at: T2 },
+          { body: "an older comment", at: T1, login: "corekraft-owner" },
+          { body: "maybe, check the flag", at: T2, login: "corekraft-owner" },
         ],
       },
       Date.parse(T2),
@@ -74,7 +75,13 @@ describe("spawnOf names the researcher for a reply and quotes that reply in its 
     vi.mocked(researcherBriefOf).mockReturnValue("BRIEF TEXT");
 
     spawnOf(
-      { issue: 2300, comments: [{ body: "maybe, check the flag", at: T1 }] },
+      {
+        issue: 2300,
+        owner: "corekraft-owner",
+        comments: [
+          { body: "maybe, check the flag", at: T1, login: "corekraft-owner" },
+        ],
+      },
       Date.parse(T2),
       BRIEF,
     );
@@ -84,7 +91,13 @@ describe("spawnOf names the researcher for a reply and quotes that reply in its 
 
   it("carries no resume, since a spawn on a decision that is not paused has none to lift", () => {
     const spawn = spawnOf(
-      { issue: 2300, comments: [{ body: "maybe, check the flag", at: T1 }] },
+      {
+        issue: 2300,
+        owner: "corekraft-owner",
+        comments: [
+          { body: "maybe, check the flag", at: T1, login: "corekraft-owner" },
+        ],
+      },
       Date.parse(T1),
       BRIEF,
     );

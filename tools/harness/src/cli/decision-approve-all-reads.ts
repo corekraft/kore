@@ -15,6 +15,8 @@ const isObj = (value: unknown): value is Obj =>
   typeof value === "object" && value !== null;
 const text = (value: unknown): string =>
   typeof value === "string" ? value : "";
+const loginOf = (comment: Obj): string =>
+  isObj(comment["author"]) ? text(comment["author"]["login"]) : "";
 const entries = (value: unknown): Obj[] =>
   Array.isArray(value) ? value.map((item) => (isObj(item) ? item : {})) : [];
 
@@ -68,6 +70,7 @@ export async function readOwnerItems(
       comments: entries(issue["comments"]).map((comment) => ({
         body: text(comment["body"]),
         at: text(comment["createdAt"]),
+        login: loginOf(comment),
       })),
     },
   };
@@ -160,6 +163,7 @@ export async function readComments(
       (comment) => ({
         body: text(comment["body"]),
         at: text(comment["createdAt"]),
+        login: loginOf(comment),
       }),
     ),
   };

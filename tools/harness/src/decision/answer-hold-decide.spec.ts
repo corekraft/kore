@@ -26,9 +26,7 @@ import type { DecisionBrief } from "./brief.js";
 import { READING_COMMAND } from "./post.js";
 
 vi.mock("./option-name.js");
-vi.mock("../ledger/index.js", () => ({
-  classifyDecisionReply: vi.fn(),
-}));
+vi.mock("../ledger/index.js", () => ({ classifyDecisionReply: vi.fn() }));
 vi.mock("../queue/index.js", () => ({
   unblockInputOf: vi.fn(),
   unblockOf: vi.fn(),
@@ -91,7 +89,7 @@ const REPLIES: Record<string, DecisionReply> = {
 };
 
 function owner(body: string, at: string): AnswerComment {
-  return { body, at };
+  return { body, at, login: "corekraft-owner" };
 }
 
 function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
@@ -99,6 +97,7 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
     issue: DECISION,
     state: "open",
     brief: BRIEF,
+    owner: "corekraft-owner",
     comments: [owner("approve", T1)],
     graph: [],
     env: {},

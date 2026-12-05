@@ -5,6 +5,7 @@ import {
   labelOf,
   namedOptionOf,
   readingOf,
+  recordAgreesWith,
   type LatestReply,
   type TimedComment,
 } from "./answer-reading.js";
@@ -22,6 +23,8 @@ vi.mock("./post.js", () => ({
 }));
 
 const ISSUE = 2300;
+const OWNER = "corekraft-owner";
+const OTHER = "another-account";
 const T1 = "2026-11-29T10:00:00.000Z";
 const T2 = "2026-11-29T11:00:00.000Z";
 const T3 = "2026-11-29T12:00:00.000Z";
@@ -61,11 +64,11 @@ beforeEach(() => {
 describe("readingOf returns the reading a session posted after the owner's latest free-text reply", () => {
   it("returns the reading posted after the owner's free-text reply, with its time", () => {
     const comments: TimedComment[] = [
-      { body: FREE, at: T1 },
-      { body: READING_TAGGED, at: T2 },
+      { body: FREE, at: T1, login: OWNER },
+      { body: READING_TAGGED, at: T2, login: OWNER },
     ];
 
-    expect(readingOf(ISSUE, comments, FREE_LATEST)).toEqual({
+    expect(readingOf(ISSUE, comments, FREE_LATEST, OWNER)).toEqual({
       body: READING_TAGGED,
       at: Date.parse(T2),
     });
@@ -73,12 +76,12 @@ describe("readingOf returns the reading a session posted after the owner's lates
 
   it("returns the newest of several readings posted after the owner's free-text reply", () => {
     const comments: TimedComment[] = [
-      { body: FREE, at: T1 },
-      { body: READING_TAGGED, at: T2 },
-      { body: OTHER_READING_TAGGED, at: T3 },
+      { body: FREE, at: T1, login: OWNER },
+      { body: READING_TAGGED, at: T2, login: OWNER },
+      { body: OTHER_READING_TAGGED, at: T3, login: OWNER },
     ];
 
-    expect(readingOf(ISSUE, comments, FREE_LATEST)).toEqual({
+    expect(readingOf(ISSUE, comments, FREE_LATEST, OWNER)).toEqual({
       body: OTHER_READING_TAGGED,
       at: Date.parse(T3),
     });
@@ -86,51 +89,62 @@ describe("readingOf returns the reading a session posted after the owner's lates
 
   it("returns nothing for a reading posted before the owner's free-text reply, so an old reading never counts", () => {
     const comments: TimedComment[] = [
-      { body: READING_TAGGED, at: T0 },
-      { body: FREE, at: T1 },
+      { body: READING_TAGGED, at: T0, login: OWNER },
+      { body: FREE, at: T1, login: OWNER },
     ];
 
-    expect(readingOf(ISSUE, comments, FREE_LATEST)).toBeUndefined();
+    expect(readingOf(ISSUE, comments, FREE_LATEST, OWNER)).toBeUndefined();
   });
 
   it("returns nothing when the issue has no owner free-text reply, so a reading alone is never acted on", () => {
-    const comments: TimedComment[] = [{ body: READING_TAGGED, at: T2 }];
+    const comments: TimedComment[] = [
+      { body: READING_TAGGED, at: T2, login: OWNER },
+    ];
 
-    expect(readingOf(ISSUE, comments, FREE_LATEST)).toBeUndefined();
+    expect(readingOf(ISSUE, comments, FREE_LATEST, OWNER)).toBeUndefined();
+  });
+
+  it("returns nothing when the free-text reply was written by another login", () => {
+    const comments: TimedComment[] = [
+      { body: FREE, at: T1, login: OTHER },
+      { body: READING_TAGGED, at: T2, login: OWNER },
+    ];
+
+    expect(readingOf(ISSUE, comments, FREE_LATEST, OWNER)).toBeUndefined();
   });
 
   it("ignores a comment that is not from the reading command, even when it comes after the free-text reply", () => {
     const comments: TimedComment[] = [
-      { body: FREE, at: T1 },
-      { body: DECISION_ANSWER_TAGGED, at: T2 },
+      { body: FREE, at: T1, login: OWNER },
+      { body: DECISION_ANSWER_TAGGED, at: T2, login: OWNER },
     ];
 
-    expect(readingOf(ISSUE, comments, FREE_LATEST)).toBeUndefined();
+    expect(readingOf(ISSUE, comments, FREE_LATEST, OWNER)).toBeUndefined();
   });
 
   it("never counts a tagged comment as the owner's free-text reply, so a tagged free-text line gives no reading", () => {
     const comments: TimedComment[] = [
-      { body: TAGGED_FREE, at: T1 },
-      { body: READING_TAGGED, at: T2 },
+      { body: TAGGED_FREE, at: T1, login: OWNER },
+      { body: READING_TAGGED, at: T2, login: OWNER },
     ];
 
-    expect(readingOf(ISSUE, comments, FREE_LATEST)).toBeUndefined();
+    expect(readingOf(ISSUE, comments, FREE_LATEST, OWNER)).toBeUndefined();
   });
 });
 
 describe("readingOf weighs the owner's latest approve against the reading", () => {
   it("returns a reading that comes before the owner's approve, since that approve acts on the reading", () => {
     const comments: TimedComment[] = [
-      { body: FREE, at: T1 },
-      { body: READING_TAGGED, at: T2 },
-      { body: APPROVE, at: T3 },
+      { body: FREE, at: T1, login: OWNER },
+      { body: READING_TAGGED, at: T2, login: OWNER },
+      { body: APPROVE, at: T3, login: OWNER },
     ];
     const approveLatest: LatestReply = {
       reply: { kind: "approve" },
       at: Date.parse(T3),
     };
 
-    expect(readingOf(ISSUE, comments, approveLatest)).toEqual({
+    expect(readingOf(ISSUE, comments, approveLatest, OWNER)).toEqual({
       body: READING_TAGGED,
       at: Date.parse(T2),
     });
@@ -138,16 +152,76 @@ describe("readingOf weighs the owner's latest approve against the reading", () =
 
   it("returns nothing for a reading posted after the owner's approve, since that approve answered the question first", () => {
     const comments: TimedComment[] = [
-      { body: FREE, at: T1 },
-      { body: APPROVE, at: T2 },
-      { body: READING_TAGGED, at: T3 },
+      { body: FREE, at: T1, login: OWNER },
+      { body: APPROVE, at: T2, login: OWNER },
+      { body: READING_TAGGED, at: T3, login: OWNER },
     ];
     const approveLatest: LatestReply = {
       reply: { kind: "approve" },
       at: Date.parse(T2),
     };
 
-    expect(readingOf(ISSUE, comments, approveLatest)).toBeUndefined();
+    expect(readingOf(ISSUE, comments, approveLatest, OWNER)).toBeUndefined();
+  });
+});
+
+describe("recordAgreesWith replays a recorded answer only as the owner's latest reply decides", () => {
+  const APPROVE_LATEST: LatestReply = {
+    reply: { kind: "approve" },
+    at: Date.parse(T1),
+  };
+  const REJECT_LATEST: LatestReply = {
+    reply: { kind: "reject" },
+    at: Date.parse(T1),
+  };
+  const HOLD_LATEST: LatestReply = {
+    reply: { kind: "hold" },
+    at: Date.parse(T1),
+  };
+  const ANSWERED = { rejected: false };
+  const REJECTED = { rejected: true };
+
+  it("a recorded rejection agrees only with an owner reject", () => {
+    const input = { issue: ISSUE, owner: OWNER, comments: [] };
+
+    expect(recordAgreesWith(input, REJECTED, REJECT_LATEST)).toBe(true);
+    expect(recordAgreesWith(input, REJECTED, APPROVE_LATEST)).toBe(false);
+  });
+
+  it("a recorded answer agrees with an owner approve or option, never with a hold", () => {
+    const input = { issue: ISSUE, owner: OWNER, comments: [] };
+
+    expect(recordAgreesWith(input, ANSWERED, APPROVE_LATEST)).toBe(true);
+    expect(
+      recordAgreesWith(input, ANSWERED, {
+        reply: { kind: "option", option: "B" },
+        at: Date.parse(T1),
+      }),
+    ).toBe(true);
+    expect(recordAgreesWith(input, ANSWERED, HOLD_LATEST)).toBe(false);
+  });
+
+  it("a recorded answer after a free-text reply agrees only once the owner's reading is there", () => {
+    const freeOnly = [{ body: FREE, at: T1, login: OWNER }];
+    const withReading = [
+      ...freeOnly,
+      { body: READING_TAGGED, at: T2, login: OWNER },
+    ];
+
+    expect(
+      recordAgreesWith(
+        { issue: ISSUE, owner: OWNER, comments: freeOnly },
+        ANSWERED,
+        FREE_LATEST,
+      ),
+    ).toBe(false);
+    expect(
+      recordAgreesWith(
+        { issue: ISSUE, owner: OWNER, comments: withReading },
+        ANSWERED,
+        FREE_LATEST,
+      ),
+    ).toBe(true);
   });
 });
 

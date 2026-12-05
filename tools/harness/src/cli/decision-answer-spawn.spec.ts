@@ -18,6 +18,7 @@ import {
 
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
+vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
@@ -120,7 +121,7 @@ describe("decision answer's reading rules follow decision-free-text-readback, no
 
     expect(decideOne).toHaveBeenCalledWith(
       ctx,
-      REPO,
+      { repo: REPO, owner: "corekraft-owner" },
       [issue(12)],
       expect.objectContaining({ number: 12 }),
       { twoWayOn: true, readingOn: false },
@@ -141,7 +142,7 @@ describe("decision answer's reading rules follow decision-free-text-readback, no
 
     expect(decideOne).toHaveBeenCalledWith(
       ctx,
-      REPO,
+      { repo: REPO, owner: "corekraft-owner" },
       [issue(12)],
       expect.objectContaining({ number: 12 }),
       { twoWayOn: true, readingOn: true },

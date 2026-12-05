@@ -14,6 +14,7 @@ import {
 
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
+vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),

@@ -83,7 +83,7 @@ const REPLIES: Record<string, DecisionReply> = {
 };
 
 function owner(body: string, at: string): AnswerComment {
-  return { body, at };
+  return { body, at, login: "corekraft-owner" };
 }
 
 function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
@@ -91,6 +91,7 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
     issue: DECISION,
     state: "open",
     brief: BRIEF,
+    owner: "corekraft-owner",
     comments: [owner(FREE, T1)],
     graph: [],
     env: {},
