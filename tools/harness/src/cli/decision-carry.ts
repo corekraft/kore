@@ -18,7 +18,7 @@ const text = (value: unknown): string =>
 export function carriedOfPort(
   context: CommandContext,
   repo: string,
-  ledger: Pick<Ledger, "list">,
+  ledger: Pick<Ledger, "listOfKind">,
 ): CarriedOf {
   async function view(issue: number): Promise<Obj> {
     const read = await ghJson(context.deps.runner, "issue view", [

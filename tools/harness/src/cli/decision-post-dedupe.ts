@@ -55,7 +55,7 @@ function linkPorts(gh: Gh): Pick<DedupePorts, "dependentsOf" | "addBlocker"> {
 export function dedupePorts(
   context: CommandContext,
   root: string,
-  ledger: Pick<Ledger, "list">,
+  ledger: Pick<Ledger, "listOfKind">,
 ): DedupePorts {
   const gh = (args: string[]) =>
     context.deps.runner.run("gh", args, { cwd: root });
@@ -132,7 +132,7 @@ function isOpenBrief(value: unknown): value is OpenBrief {
 }
 
 export function roundPorts(
-  ledger: Pick<Ledger, "list">,
+  ledger: Pick<Ledger, "listOfKind">,
   comments: RoundPorts["comments"],
 ): RoundPorts {
   return {
