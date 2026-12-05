@@ -1007,6 +1007,16 @@
       "home": "platform",
       "why": "The owner keeps a charter of hard limits and one goal, and the delivery loop decides, merges and improves itself inside it (AGENTS.md rules for every domain).",
     },
+  "0216":
+    {
+      "home": "factory",
+      "why": "A decision brief still reaches the owner when its tests or a challenger leave the door in doubt: the factory's routing of a brief (ADR 0215 rule 1).",
+    },
+  "0217":
+    {
+      "home": "factory",
+      "why": "Triage of needs-triage issues is the factory's: a deterministic command that routes by the decision matcher (ADR 0215 rule 8).",
+    },
   "0218":
     {
       "home": "secrets",

@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: With decision-charter-matcher on, a question that names no hard limit still goes to the owner when its brief leaves the external-effect or destroys-nothing test unticked, or a challenger escalates it or calls it one-way; this refines ADR 0215's routing rule and fails closed.
 date: 2026-12-04
-last-verified: 2026-12-04
+last-verified: 2026-12-05
 ---
 
 # ADR 0216: A brief still reaches the owner when its tests or a challenger leave the door in doubt
