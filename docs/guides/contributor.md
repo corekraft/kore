@@ -1250,7 +1250,11 @@ guardrail inventory, `.claude/guardrails.yaml`, as the rule `judge-<item>` of ki
 report not ready, so the change goes back. A failing `audit` item is listed in the
 report (`audited` in the JSON form, an `audit:` line in the text) and never makes it
 not ready; each audit firing writes one `guard.audit` ledger event labelled with
-the rule, once per item and head. An unreadable inventory or a mode other than
+the rule, once per item and head. `judge-charter-review` and `judge-loop-challenge`
+also write a `guard.audit` for each failing result and a `guard.pass` for each
+passing one, each only when the result or the head differs from the newest one
+recorded for that PR and rule, so a flip stays in order; `harness pr check` writes
+them only with `--record`. An unreadable inventory or a mode other than
 `audit` or `enforce` is refused with the fix named. Moving an item to `enforce`
 needs a person's approval (ADR 0080).
 
@@ -1258,7 +1262,8 @@ needs a person's approval (ADR 0080).
 tool's gates and read the same modes. A failing `enforce` gate blocks the merge;
 a failing `audit` gate never does: the merge goes ahead, lists the gate (an
 `audit:` line, or `audited` in the JSON form) and the precheck's ledger write records
-its one `guard.audit` event. An unreadable inventory or an unknown mode refuses
+its `guard.audit` event, and for the two tracked rules their `guard.audit` or
+`guard.pass` events. An unreadable inventory or an unknown mode refuses
 the merge before anything is read or merged.
 
 `harness judge precheck` also refuses to run when its harness bundle is behind
