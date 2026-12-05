@@ -3,6 +3,7 @@ import {
   GraphReadError,
   RankingError,
   buildWorkGraph,
+  criticalPathOf,
   readGraphIssues,
   readRanking,
   type IssueInput,
@@ -20,6 +21,7 @@ import {
 import type { Command, CommandContext } from "../runtime/index.js";
 import { bdPriorities } from "./queue-bd.js";
 import {
+  criticalFirstFor,
   factoryBudgetFor,
   factoryBudgetLine,
   type FactoryBudget,
@@ -76,6 +78,19 @@ export function productsOf(graph: WorkGraph): ReadonlyMap<number, string> {
     }
   }
   return products;
+}
+
+const NO_PRODUCT = "none";
+
+function criticalProductsOf(graph: WorkGraph): ReadonlySet<number> {
+  const products = productsOf(graph);
+  const path = criticalPathOf(graph)?.tickets ?? [];
+  return new Set(
+    path.filter((number) => {
+      const product = products.get(number);
+      return product !== undefined && product !== NO_PRODUCT;
+    }),
+  );
 }
 
 export async function rankingOf(
@@ -157,9 +172,23 @@ async function lanesReadyRun(context: CommandContext): Promise<number> {
     ranking,
     products: productsOf(graph),
   });
-  const budget = await factoryBudgetFor(context, root, { issues, ready });
+  const critical = criticalProductsOf(graph);
+  const ordered =
+    ready.length < 2 || critical.size === 0
+      ? ready
+      : await criticalFirstFor(
+          context,
+          root,
+          ready,
+          new Map(issues.map((issue) => [issue.number, issue.labels])),
+          critical,
+        );
+  const budget = await factoryBudgetFor(context, root, {
+    issues,
+    ready: ordered,
+  });
   const limits = limitsViewOf(await flowLimitsOutcome(context));
-  const kept = budget?.kept ?? ready;
+  const kept = budget?.kept ?? ordered;
   context.deps.stdout(render(lane, kept, limits, budget, context.json));
   return exitOf(limits);
 }
@@ -184,7 +213,7 @@ async function guarded(
 
 export const lanesReadyCommand = {
   summary:
-    "Lists a lane's ready items: open, in the lane, unassigned, with no open dependency, in bd priority, unblock count, then age order; by computed class, score, unblock count, then age once the repository has a product ranking. Then reports the flow limits, each figure under, at or over its limit, with the unblocking advice at a limit; audit never refuses. With the lane-factory-budget flag on, reports the factory tickets over the factory share limit; audit keeps them listed, and only enforce drops them.",
+    "Lists a lane's ready items: open, in the lane, unassigned, with no open dependency, in bd priority, unblock count, then age order; by computed class, score, unblock count, then age once the repository has a product ranking. Then reports the flow limits, each figure under, at or over its limit, with the unblocking advice at a limit; audit never refuses. With the lane-factory-budget and lane-critical-path-order flags on, a ready critical-path product ticket is listed before the factory tickets ahead of it, except a bug labelled tier:0. With lane-factory-budget on, it reports the factory tickets over the factory share limit, which audit keeps listed and only enforce drops.",
   operand: "lane",
   run: (context: CommandContext) =>
     guarded(context, () => lanesReadyRun(context)),

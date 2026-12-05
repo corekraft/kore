@@ -13,6 +13,7 @@ vi.mock("./queue.js", () => ({
 describe("the queue barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
     expect(Object.keys(barrel).sort()).toEqual([
+      "CRITICAL_ORDER_FLAG",
       "ESCALATION_MODEL",
       "ESCALATION_THRESHOLD",
       "FACTORY_BUDGET_FLAG",
@@ -23,6 +24,7 @@ describe("the queue barrel", () => {
       "buildFrontier",
       "buildQueue",
       "countSendBacks",
+      "criticalOrderOn",
       "factoryBudgetOn",
       "flowLimitLines",
       "flowLimitRows",
