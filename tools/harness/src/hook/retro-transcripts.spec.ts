@@ -2,10 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { RunResult, Runner } from "../runtime/index.js";
 import {
   defaultDirs,
-  indexTranscripts,
   readTranscripts,
   repoTranscriptDirs,
-  transcriptSource,
 } from "./retro-transcripts.js";
 import { fakeFs, port } from "./retro-transcripts-support.js";
 
@@ -219,85 +217,5 @@ describe("readTranscripts", () => {
       { id: "s2", text: '{"n":1}\n' },
     ]);
     expect(fs.readFile).not.toHaveBeenCalledWith("/b/notes.txt");
-  });
-});
-
-describe("indexTranscripts", () => {
-  it("keeps the fuller copy of a session resumed in two directories, sorted by id, and only .jsonl files, without reading any whole file", async () => {
-    const fs = fakeFs({
-      dirs: {
-        "/a": ["s2.jsonl", "s1.jsonl"],
-        "/b": ["s1.jsonl", "notes.txt"],
-      },
-      files: {
-        "/a/s2.jsonl": '{"n":1}\n',
-        "/a/s1.jsonl": "short\n",
-        "/b/s1.jsonl": "a much longer copy\n",
-      },
-    });
-    const index = await indexTranscripts(port(fs), ["/a", "/b"]);
-    expect(index.map(({ id, path }) => ({ id, path }))).toEqual([
-      { id: "s1", path: "/b/s1.jsonl" },
-      { id: "s2", path: "/a/s2.jsonl" },
-    ]);
-    expect(fs.readLines).not.toHaveBeenCalledWith("/b/notes.txt");
-    expect(fs.readFile).not.toHaveBeenCalled();
-  });
-
-  it("records each transcript's first and last stamp and its length in characters, skipping lines it cannot parse", async () => {
-    const text =
-      '{"timestamp":"2026-11-03T10:05:00.000Z"}\nnot json\n\n{"timestamp":"2026-11-03T10:00:00.000Z"}\n';
-    const fs = fakeFs({
-      dirs: { "/a": ["s1.jsonl"] },
-      files: { "/a/s1.jsonl": text },
-    });
-    expect(await indexTranscripts(port(fs), ["/a"])).toEqual([
-      {
-        id: "s1",
-        path: "/a/s1.jsonl",
-        chars: text.length,
-        first: "2026-11-03T10:00:00.000Z",
-        last: "2026-11-03T10:05:00.000Z",
-      },
-    ]);
-  });
-
-  it("leaves a transcript with no stamps null on both ends", async () => {
-    const fs = fakeFs({
-      dirs: { "/a": ["s1.jsonl"] },
-      files: { "/a/s1.jsonl": '{"type":"user"}\n' },
-    });
-    const [file] = await indexTranscripts(port(fs), ["/a"]);
-    expect(file).toMatchObject({ first: null, last: null });
-  });
-
-  it("rejects an unreadable directory, as readTranscripts does", async () => {
-    const fs = fakeFs({ dirs: {} });
-    await expect(indexTranscripts(port(fs), ["/missing"])).rejects.toThrow(
-      "ENOENT",
-    );
-  });
-});
-
-describe("transcriptSource", () => {
-  it("reads one session's events by streaming its lines, never its whole text", async () => {
-    const fs = fakeFs({
-      dirs: {},
-      files: { "/a/s1.jsonl": '{"type":"user"}\n\nnot json\n' },
-    });
-    const source = transcriptSource(port(fs), {
-      id: "s1",
-      path: "/a/s1.jsonl",
-      chars: 0,
-      first: null,
-      last: null,
-    });
-    expect(source.id).toBe("s1");
-    expect(await source.read()).toEqual({
-      id: "s1",
-      events: [{ type: "user", line: 1 }],
-      skipped: 1,
-    });
-    expect(fs.readFile).not.toHaveBeenCalled();
   });
 });

@@ -14,6 +14,41 @@ vi.mock("./retro-transcript.js", () => ({
   parseTranscript: vi.fn(),
 }));
 vi.mock("./retro-session.js", () => ({ SessionAnalysis: vi.fn() }));
+vi.mock("./retro-marker.js", () => ({
+  windowStart: vi.fn((since?: string) =>
+    since === undefined ? 0 : Date.parse(since),
+  ),
+}));
+vi.mock("./retro-bare.js", () => ({
+  BareTally: vi.fn(function () {
+    return {
+      add: vi.fn(),
+      report: vi.fn(() => ({ perSession: {}, perRole: {} })),
+    };
+  }),
+}));
+vi.mock("./retro-main-tally.js", () => ({
+  MainSessionTally: vi.fn(function () {
+    return {
+      add: vi.fn(),
+      report: vi.fn(() => ({
+        sessions: 0,
+        pollMinutes: 0,
+        paneReads: 0,
+        signedSends: 0,
+        rawSends: 0,
+      })),
+    };
+  }),
+}));
+vi.mock("./retro-locations.js", () => ({
+  RuleLocations: vi.fn(function () {
+    return { add: vi.fn(), sorted: vi.fn(() => ({})) };
+  }),
+}));
+vi.mock("../guardrail/index.js", () => ({
+  classifyAudit: vi.fn(() => "insufficient-evidence"),
+}));
 
 beforeEach(wireSessions);
 
