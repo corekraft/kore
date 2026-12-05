@@ -3,6 +3,7 @@ import {
   decisionCharterMatcherOn,
   decisionInboxCounterOn,
   decisionTwoWayCheckOn,
+  decisionUnreadableVerdictOn,
   runDecisionInbox,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
@@ -163,6 +164,34 @@ describe("decision inbox posts no comment", () => {
 
     expect(ghJson).toHaveBeenCalledTimes(1);
     expect(vi.mocked(ghJson).mock.calls[0]?.[1]).toBe("repo view");
+  });
+});
+
+describe("decision inbox reads the unreadable verdict flag", () => {
+  it("hands the run unreadableOn: true while decision-unreadable-verdict is on", async () => {
+    const { ctx } = context({}, false);
+    vi.mocked(decisionUnreadableVerdictOn).mockResolvedValue(true);
+
+    await run()?.run(ctx);
+
+    expect(vi.mocked(decisionUnreadableVerdictOn).mock.calls[0]?.[1]).toBe(
+      ROOT,
+    );
+    expect(runDecisionInbox).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ unreadableOn: true }),
+    );
+  });
+
+  it("leaves unreadableOn out of the run while the flag is off", async () => {
+    const { ctx } = context({}, false);
+
+    await run()?.run(ctx);
+
+    expect(runDecisionInbox).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.not.objectContaining({ unreadableOn: expect.anything() }),
+    );
   });
 });
 

@@ -218,6 +218,29 @@ describe("decideOne with the charter matcher on", () => {
   });
 });
 
+describe("decideOne with the unreadable verdict flag", () => {
+  it("asks twoWayOf for the route with the unreadable verdict flag on, after the charter flag", async () => {
+    await decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: true,
+      readingOn: false,
+      charterOn: false,
+      unreadableOn: true,
+    });
+
+    expect(twoWayOf).toHaveBeenCalledWith(expect.anything(), true, false, true);
+  });
+
+  it("keeps main's call while the unreadable verdict flag is off", async () => {
+    await decideOne(context(), REPO, [DECISION], DECISION, {
+      twoWayOn: true,
+      readingOn: false,
+      charterOn: true,
+    });
+
+    expect(twoWayOf).toHaveBeenCalledWith(expect.anything(), true, true);
+  });
+});
+
 describe("decideOne with the ledger's supersession chains", () => {
   const LEDGER = { listOfKind: vi.fn() };
   const carriedOf = vi.fn();

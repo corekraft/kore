@@ -6,6 +6,7 @@ import {
   parseVerdict,
   parseWriterMarker,
   RESERVED_CATEGORIES,
+  unreadableVerdicts,
 } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
 import {
@@ -24,6 +25,7 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
   parseBrief: vi.fn(),
   parseVerdict: vi.fn(),
   parseWriterMarker: vi.fn(),
+  unreadableVerdicts: vi.fn(),
 }));
 vi.mock("../ledger/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ledger/index.js")>()),
@@ -88,6 +90,7 @@ beforeEach(() => {
     body === "VERDICT" ? ({ verdict: {} } as never) : undefined,
   );
   vi.mocked(parseWriterMarker).mockReturnValue({ session: "pane-7" } as never);
+  vi.mocked(unreadableVerdicts).mockReturnValue([]);
   vi.mocked(matchedText).mockReturnValue("the matched text");
   vi.mocked(matchedBy).mockReturnValue("secret-path");
   vi.mocked(ghJson).mockImplementation(
@@ -235,6 +238,9 @@ describe("readDueDecisions with the charter matcher on", () => {
 describe("readDueDecisions keeps a challenger verdict comment that cannot be read", () => {
   it("keeps the unreadable verdict among the rule's verdicts, and drops a comment with no verdict marker", async () => {
     const unreadable = '<!-- decision-verdict {"brief":7,"door":"maybe"} -->';
+    vi.mocked(unreadableVerdicts).mockImplementation((bodies) =>
+      bodies.filter((body) => body === unreadable),
+    );
     vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
     vi.mocked(ghJson).mockResolvedValue({
       createdAt: "2026-11-25T08:00:00Z",
@@ -256,6 +262,24 @@ describe("readDueDecisions keeps a challenger verdict comment that cannot be rea
 
     expect(read).toMatchObject({
       value: { due: [{ rule: { verdicts: [unreadable] } }] },
+    });
+  });
+});
+
+describe("readDueDecisions with the unreadable verdict flag on", () => {
+  it("hands the rule unreadableOn: true while the flag is on, and nothing while it is off", async () => {
+    vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
+
+    const on = await readDueDecisions(context(), REPO, OWNER, NOW, {
+      unreadableOn: true,
+    });
+    const off = await readDueDecisions(context(), REPO, OWNER, NOW);
+
+    expect(on).toMatchObject({
+      value: { due: [{ rule: { unreadableOn: true } }] },
+    });
+    expect(off).not.toMatchObject({
+      value: { due: [{ rule: { unreadableOn: true } }] },
     });
   });
 });

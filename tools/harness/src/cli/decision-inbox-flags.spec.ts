@@ -3,6 +3,7 @@ import {
   decisionBriefDedupeOn,
   decisionCharterMatcherOn,
   decisionTwoWayCheckOn,
+  decisionUnreadableVerdictOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { contextWith } from "./command-support.js";
@@ -50,6 +51,12 @@ describe("inboxFlags", () => {
     vi.mocked(decisionCharterMatcherOn).mockResolvedValue(true);
 
     await expect(read()).resolves.toMatchObject({ charterOn: true });
+  });
+
+  it("gives unreadableOn with decision-unreadable-verdict on", async () => {
+    vi.mocked(decisionUnreadableVerdictOn).mockResolvedValue(true);
+
+    await expect(read()).resolves.toMatchObject({ unreadableOn: true });
   });
 
   it("gives none with the flag off", async () => {
