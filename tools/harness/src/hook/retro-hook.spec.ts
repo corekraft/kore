@@ -31,6 +31,8 @@ vi.mock("../runtime/index.js", () => ({
   CommandError: class extends Error {},
 }));
 vi.mock("./io.js", () => ({ hookCommand: vi.fn() }));
+vi.mock("./retro-transcript.js", () => ({ parseTranscript: vi.fn() }));
+vi.mock("./retro-session.js", () => ({ SessionAnalysis: vi.fn() }));
 vi.mock("../plan/index.js", () => ({ readPlans: vi.fn() }));
 vi.mock("../guardrail/index.js", () => ({
   auditRuleNames: vi.fn(),
