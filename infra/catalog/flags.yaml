@@ -524,6 +524,7 @@
         "name": "kore-scorecard-timer",
         "kind": "harness",
         "applies": ["local"]
-      }
+      },
+      { "name": "ledger-archive", "kind": "harness", "applies": ["local"] }
     ]
 }

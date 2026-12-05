@@ -60,7 +60,7 @@ the plans and ADRs record why. Find them through
 - **Destruction requires consent, data destruction requires more.** Confirm
   destructive operations; retained data needs a second opt-in. Preserve these
   gates. Eval history, operation journals and the stage ledger are append-only: write
-  them through their owning script, never by hand. _Enforced: `destructive`, deny
+  them through their owning script, never by hand. The stage ledger's `ledger archive` and `ledger restore` commands are the one exception, moving archived tool events; a real archive run needs the `ledger-archive` flag on ([ADR 0219](docs/domains/factory/decisions/0219-the-stage-ledger-archives-tool-events-reversibly-behind-an-owner-command.md)). _Enforced: `destructive`, deny
   rules. Audited: `append-only`._
 - **Idempotent and resumable.** Reconciliation reruns safely and recovers from
   partial failure. Mutations are serialized per environment.
