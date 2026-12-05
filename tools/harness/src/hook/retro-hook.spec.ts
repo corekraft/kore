@@ -19,13 +19,20 @@ import {
   scan,
 } from "./retro-scan.js";
 import { agentSection, sessionRoles, skillNames } from "./retro-agents.js";
-import { defaultDirs, readTranscripts } from "./retro-transcripts.js";
+import {
+  defaultDirs,
+  indexTranscripts,
+  transcriptSource,
+} from "./retro-transcripts.js";
+import { EXTRA, SCANNED } from "./retro-scan-support.js";
 import "./retro-hook.js";
 
 vi.mock("../runtime/index.js", () => ({
   CommandError: class extends Error {},
 }));
 vi.mock("./io.js", () => ({ hookCommand: vi.fn() }));
+vi.mock("./retro-transcript.js", () => ({ parseTranscript: vi.fn() }));
+vi.mock("./retro-session.js", () => ({ SessionAnalysis: vi.fn() }));
 vi.mock("../plan/index.js", () => ({ readPlans: vi.fn() }));
 vi.mock("../guardrail/index.js", () => ({
   auditRuleNames: vi.fn(),
@@ -34,7 +41,8 @@ vi.mock("../guardrail/index.js", () => ({
 }));
 vi.mock("./retro-transcripts.js", () => ({
   defaultDirs: vi.fn(),
-  readTranscripts: vi.fn(),
+  indexTranscripts: vi.fn(),
+  transcriptSource: vi.fn(),
 }));
 vi.mock("./retro-agents.js", () => ({
   agentSection: vi.fn(),
@@ -64,44 +72,6 @@ const handler = registeredHandler();
 const USAGE =
   "Usage: harness hook retro-scan [--dir <transcripts>] [--since YYYY-MM-DD|YYYY-MM-DDTHH:MM:SSZ] [--evidence]\n--since keeps sessions active at or after local midnight of that date, or at or after that UTC instant, like the session-start count.\n--evidence adds guardEvidence (the session, transcript line and excerpt of each guard block) and overriddenEvidence (the same, with the command excerpt and the unquoted glob the guard named, for each overridden audit warning), capped per rule. The default report leaves them out. The report also counts bareCommands: the bare gh comments and bare pane sends (send-text, send-keys) each role session made with Bash, per session and per role, the role read from the ledger's launch of its name. The main session, whose first message is no spawn brief, is left out. The report also has mainSession: the main session's foreground poll minutes, pane-result reads, and signed and raw sends. With the main-session-figures flag on in the local overlay, a scan of the repository's own transcripts (not --dir) records one retro.main-session ledger event. The report also lists the agents with no launch in the ledger or in-process Agent call (agents; pane launches under launched, in-process Agent calls counted per agent under inProcess) and a ready command for each finding (proposals): an idea for an unused skill or agent, needing 14 days of ledger or 100 sessions (retro in .claude/harness.json sets each), and a guardrail request for a promotable audit rule. The scan runs none of them.";
 const NO_SKILLS = "No skills/ directory found; skills.unused will be empty.\n";
-
-const SCANNED: ReturnType<typeof scan> = {
-  sessions: { count: 0, first: null, last: null, list: [] },
-  skippedLines: 0,
-  guards: {},
-  failures: [],
-  skills: { perSession: {}, unused: [] },
-  subagents: {},
-  bareCommands: { perSession: {}, perRole: {} },
-  mainSession: {
-    sessions: 0,
-    pollMinutes: 0,
-    paneReads: 0,
-    signedSends: 0,
-    rawSends: 0,
-  },
-  corrections: [],
-  rules: { promotable: [], audit: [] },
-};
-
-const EXTRA = {
-  agents: {
-    known: ["refiner"],
-    launched: [],
-    inProcess: {},
-    unused: ["refiner"],
-  },
-  proposals: {
-    history: {
-      minDays: 14,
-      minSessions: 100,
-      days: 3,
-      sessions: 0,
-      sufficient: false,
-    },
-    items: [],
-  },
-};
 
 const notFound = () =>
   Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" }));
@@ -143,14 +113,29 @@ function run(options: Record<string, string | boolean> = {}, fs = fakeFs()) {
   });
 }
 
+const FILE = {
+  id: "s",
+  path: "/t/s.jsonl",
+  chars: 0,
+  first: null,
+  last: null,
+};
+const SOURCE = {
+  id: "s",
+  first: null,
+  last: null,
+  read: async () => ({ id: "s", events: [], skipped: 0 }),
+};
+
 beforeEach(() => {
   vi.mocked(markerInstant).mockReturnValue(0);
   vi.mocked(defaultDirs).mockResolvedValue(["/t"]);
-  vi.mocked(readTranscripts).mockResolvedValue([{ id: "s", text: "" }]);
+  vi.mocked(indexTranscripts).mockResolvedValue([FILE]);
+  vi.mocked(transcriptSource).mockReturnValue(SOURCE);
   vi.mocked(readPlans).mockResolvedValue({});
   vi.mocked(lastRetrospective).mockReturnValue("2026-11-12");
   vi.mocked(auditRuleNames).mockReturnValue(["bare-glob"]);
-  vi.mocked(scan).mockReturnValue(SCANNED);
+  vi.mocked(scan).mockResolvedValue(SCANNED);
   vi.mocked(skillNames).mockResolvedValue(undefined);
   vi.mocked(agentSection).mockResolvedValue(EXTRA);
   vi.mocked(sessionRoles).mockResolvedValue({});
@@ -199,7 +184,7 @@ describe("retro-scan command: registration and input", () => {
 
 describe("retro-scan command: transcripts", () => {
   it("reports that no transcripts were found for the repository, with the usage", async () => {
-    vi.mocked(readTranscripts).mockResolvedValue([]);
+    vi.mocked(indexTranscripts).mockResolvedValue([]);
     expect(await run()).toEqual({
       code: 2,
       stderr: `No transcripts found for this repository or its worktrees. Pass --dir <transcripts>.\n${USAGE}\n`,
@@ -207,7 +192,7 @@ describe("retro-scan command: transcripts", () => {
   });
 
   it("names the directories it could not read", async () => {
-    vi.mocked(readTranscripts).mockRejectedValue(new Error("EACCES"));
+    vi.mocked(indexTranscripts).mockRejectedValue(new Error("EACCES"));
     expect(await run({ dir: "/t" })).toEqual({
       code: 2,
       stderr: `Cannot read transcripts in /t. Pass --dir <transcripts>.\n${USAGE}\n`,
@@ -217,9 +202,16 @@ describe("retro-scan command: transcripts", () => {
   it("reads the given --dir, and looks for neither the repository's sessions nor its plans", async () => {
     const fs = fakeFs();
     await run({ dir: "/t" }, fs);
-    expect(vi.mocked(readTranscripts)).toHaveBeenCalledWith(port(fs), ["/t"]);
+    expect(vi.mocked(indexTranscripts)).toHaveBeenCalledWith(port(fs), ["/t"]);
     expect(vi.mocked(defaultDirs)).not.toHaveBeenCalled();
     expect(vi.mocked(readPlans)).not.toHaveBeenCalled();
+  });
+});
+
+describe("retro-scan command: its memory", () => {
+  it("reports the process's peak resident memory in MiB, so a scan's footprint is on record", async () => {
+    const result = await run();
+    expect(JSON.parse(result?.stdout ?? "{}").peakRssMb).toBeGreaterThan(0);
   });
 });
 
@@ -236,8 +228,11 @@ describe("retro-scan command: the roles of bare sends", () => {
 
 describe("retro-scan command: the window", () => {
   it("takes the window from the latest Last retrospective: marker, and prints the report", async () => {
+    vi.spyOn(process, "resourceUsage").mockReturnValueOnce({
+      maxRSS: 102_400,
+    } as NodeJS.ResourceUsage);
     const result = await run();
-    expect(vi.mocked(scan)).toHaveBeenCalledWith([{ id: "s", text: "" }], {
+    expect(vi.mocked(scan)).toHaveBeenCalledWith([SOURCE], {
       since: "2026-11-12",
       knownSkills: [],
       auditRules: ["bare-glob"],
@@ -245,7 +240,7 @@ describe("retro-scan command: the window", () => {
       roles: {},
     });
     expect(result).toEqual({
-      stdout: `${JSON.stringify({ since: "2026-11-12", ...SCANNED, ...EXTRA }, null, 2)}\n`,
+      stdout: `${JSON.stringify({ since: "2026-11-12", ...SCANNED, ...EXTRA, peakRssMb: 100 }, null, 2)}\n`,
       stderr: NO_SKILLS,
     });
   });

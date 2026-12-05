@@ -1,5 +1,6 @@
 import { vi } from "vitest";
-import { parseTranscript, timestamps } from "./retro-transcript.js";
+import type { SessionSource, scan } from "./retro-scan.js";
+import { parseTranscript } from "./retro-transcript.js";
 
 import { SessionAnalysis, type Warning } from "./retro-session.js";
 
@@ -69,11 +70,54 @@ export function wireSessions(): void {
     events: [],
     skipped: sessions.get(id)?.skipped ?? 0,
   }));
-  vi.mocked(timestamps).mockImplementation((session) => ({
-    first: sessions.get(session.id)?.first ?? null,
-    last: sessions.get(session.id)?.last ?? null,
-  }));
   vi.mocked(SessionAnalysis).mockImplementation(function (session) {
     return analysisOf(sessions.get(session.id)?.analysis);
   });
+}
+
+export const SCANNED: Awaited<ReturnType<typeof scan>> = {
+  sessions: { count: 0, first: null, last: null, list: [] },
+  skippedLines: 0,
+  guards: {},
+  failures: [],
+  skills: { perSession: {}, unused: [] },
+  subagents: {},
+  bareCommands: { perSession: {}, perRole: {} },
+  mainSession: {
+    sessions: 0,
+    pollMinutes: 0,
+    paneReads: 0,
+    signedSends: 0,
+    rawSends: 0,
+  },
+  corrections: [],
+  rules: { promotable: [], audit: [] },
+};
+
+export const EXTRA = {
+  agents: {
+    known: ["refiner"],
+    launched: [],
+    inProcess: {},
+    unused: ["refiner"],
+  },
+  proposals: {
+    history: {
+      minDays: 14,
+      minSessions: 100,
+      days: 3,
+      sessions: 0,
+      sufficient: false,
+    },
+    items: [],
+  },
+};
+
+export function sourcesOf(ids: string[]): SessionSource[] {
+  return ids.map((id) => ({
+    id,
+    first: sessions.get(id)?.first ?? null,
+    last: sessions.get(id)?.last ?? null,
+    read: async () => parseTranscript(id, ""),
+  }));
 }

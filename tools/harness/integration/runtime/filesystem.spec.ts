@@ -22,6 +22,16 @@ function temp(): string {
 }
 
 describe("nodeFileSystem", () => {
+  it("yields each newline-ended line of a file, keeping U+2028 and U+2029 inside their line", async () => {
+    const file = join(temp(), "events.jsonl");
+    writeFileSync(file, '{"a":"x y"}\r\n{"b":"p q"}\n{"c":3}');
+    const lines: string[] = [];
+    for await (const line of nodeFileSystem.readLines(file)) {
+      lines.push(line);
+    }
+    expect(lines).toEqual(['{"a":"x y"}', '{"b":"p q"}', '{"c":3}']);
+  });
+
   it("reads only the first bytes of a file", async () => {
     const file = join(temp(), "big.txt");
     writeFileSync(file, "abcdefghij");

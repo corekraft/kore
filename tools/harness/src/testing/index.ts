@@ -41,10 +41,13 @@ export {
 export { release as releaseWorkflow } from "../hook/workflow-permissions-support.js";
 export {
   defaultDirs,
+  indexTranscripts,
   readTranscripts,
   repoTranscriptDirs,
+  transcriptSource,
 } from "../hook/retro-transcripts.js";
 export {
+  extendSpan,
   lastRetrospective,
   parseTranscript,
   scan,
