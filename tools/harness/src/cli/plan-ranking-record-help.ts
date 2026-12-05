@@ -1,8 +1,8 @@
+import { MARKER_AUTHORS_HELP } from "../marker-author/index.js";
 import type { CommandHelp } from "../runtime/index.js";
 
 export const rankingRecordHelp: CommandHelp = {
-  purpose:
-    "Reads the owner's reply to the ranking item that plan ranking-ask posted on the owner-items issue (#1923), and writes the ranking file from it, through the schema check. The reply is the owner's newest untagged comment after the item, before the next tagged comment. approve keeps the pre-filled values; lines of the form - <name>: value <N>, normal|urgent set the entries they name. The file is written only from that untagged reply: silence, a tagged reply or an agent's reply writes nothing.",
+  purpose: `Reads the owner's reply to the ranking item that plan ranking-ask posted on the owner-items issue (#1923), and writes the ranking file from it, through the schema check. The reply is the owner's newest untagged comment after the item, before the next tagged comment. approve keeps the pre-filled values; lines of the form - <name>: value <N>, normal|urgent set the entries they name. The file is written only from that untagged reply: silence, a tagged reply or an agent's reply writes nothing. ${MARKER_AUTHORS_HELP}`,
   when: "After the owner has answered the ranking item with approve, or with value lines, and the ranking file the item was posted from is the one to record.",
   whenNot:
     "Not before the owner has replied: with no reply the command writes nothing and says so. Not to change the ranking item: the command never edits it, and posts at most one refusal comment per invalid reply.",

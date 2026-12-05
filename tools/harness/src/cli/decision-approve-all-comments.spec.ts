@@ -1,3 +1,6 @@
+vi.mock("./authored-comments.js", () => ({
+  authoredCommentsOf: vi.fn(() => Promise.resolve({ value: undefined })),
+}));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ghJson } from "../ledger/index.js";
 import { contextWith } from "./command-support.js";

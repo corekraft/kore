@@ -11,6 +11,7 @@ import { carriedOfPort } from "./decision-carry.js";
 import { inboxFlags } from "./decision-inbox-flags.js";
 
 vi.mock("../decision/index.js", () => ({
+  markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
   decisionBriefDedupeOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
   decisionUnreadableVerdictOn: vi.fn(),
@@ -45,6 +46,7 @@ describe("inboxFlags", () => {
       WHERE.repo,
       LEDGER,
       false,
+      undefined,
     );
   });
 

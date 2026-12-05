@@ -7,6 +7,7 @@ import {
   type IssueInput,
 } from "../plan/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { authoredCommentsOf } from "./authored-comments.js";
 
 export type Result<T> = { readonly value: T } | { readonly error: string };
 
@@ -146,6 +147,19 @@ export async function readComments(
   repo: string,
   number: number,
 ): Promise<Result<AnswerComment[]>> {
+  const authored = await authoredCommentsOf(context, repo, number);
+  if ("error" in authored) {
+    return authored;
+  }
+  if (authored.value !== undefined) {
+    return {
+      value: authored.value.map(({ body, createdAt, login }) => ({
+        body,
+        at: createdAt,
+        login,
+      })),
+    };
+  }
   const issue = await ghJson(context.deps.runner, "issue view", [
     "issue",
     "view",

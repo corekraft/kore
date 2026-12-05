@@ -1,11 +1,32 @@
 import {
   DecisionError,
+  markerAuthorsOn,
   type IssueComment,
   type RoutePorts,
 } from "../decision/index.js";
 import { numberedIssue } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import {
+  trustedIssueComments,
+  type AuthorTrust,
+} from "./marker-author-reads.js";
+import { markerTrustOf } from "./poll-helpers.js";
+
+async function trustedCommentsOf(
+  context: CommandContext,
+  repo: string,
+  issue: number,
+  trust: AuthorTrust,
+): Promise<IssueComment[]> {
+  const read = await trustedIssueComments(context, repo, issue, trust);
+  if ("error" in read) {
+    throw new DecisionError(
+      `gh could not read the comments on issue #${issue}, so its verdicts cannot be read: ${read.error} Check the issue on GitHub.`,
+    );
+  }
+  return read.value.map(({ body, url }) => ({ body, url }));
+}
 
 export function routePorts(
   context: CommandContext,
@@ -20,6 +41,16 @@ export function routePorts(
         root,
         String(issue),
       );
+      const trust = await markerTrustOf(
+        context,
+        (await markerAuthorsOn(deps.fs, root)) === true,
+      );
+      if ("error" in trust) {
+        throw new DecisionError(trust.error);
+      }
+      if (trust.value !== undefined) {
+        return trustedCommentsOf(context, repo, issue, trust.value);
+      }
       const done = await deps.runner.run(
         "gh",
         ["issue", "view", number, "--repo", repo, "--json", "comments"],

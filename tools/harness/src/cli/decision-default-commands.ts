@@ -7,9 +7,10 @@ import {
   type DefaultResult,
   decisionCharterMatcherOn,
   decisionUnreadableVerdictOn,
+  markerAuthorsOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
-import type { Command, CommandContext, FileSystem } from "../runtime/index.js";
+import type { Command, CommandContext } from "../runtime/index.js";
 import { decisionDefaultHelp } from "./decision-default-help.js";
 import { dryRunnerOf, ledgerPortOf } from "./decision-default-ports.js";
 import {
@@ -19,7 +20,7 @@ import {
   type SkippedDecision,
 } from "./decision-default-reads.js";
 import { openLedger } from "./ledger-commands.js";
-import { ownerLogin } from "./poll-helpers.js";
+import { markerTrustOf, ownerLogin } from "./poll-helpers.js";
 
 const FAILED = 1;
 const DRY_RUN = "Dry run: nothing written.\n";
@@ -37,6 +38,7 @@ interface Flags {
   readonly charterOn: boolean;
   readonly unreadableOn?: boolean;
   readonly dedupeOn: boolean;
+  readonly trust?: { readonly owner: string };
 }
 
 function modeOf({
@@ -106,10 +108,18 @@ function printRun(
 }
 
 async function flagsOf(
-  fs: FileSystem,
+  context: CommandContext,
   root: string,
 ): Promise<Flags | { readonly error: string }> {
+  const { fs } = context.deps;
   try {
+    const trust = await markerTrustOf(
+      context,
+      (await markerAuthorsOn(fs, root)) === true,
+    );
+    if ("error" in trust) {
+      return trust;
+    }
     return {
       defaultOn: await decisionDefaultOn(fs, root),
       twoWayOn: await decisionTwoWayCheckOn(fs, root),
@@ -118,6 +128,7 @@ async function flagsOf(
         ? { unreadableOn: true }
         : {}),
       dedupeOn: await decisionBriefDedupeOn(fs, root),
+      ...(trust.value === undefined ? {} : { trust: trust.value }),
     };
   } catch (error) {
     if (error instanceof FlagError) {
@@ -184,7 +195,7 @@ const decisionDefault: Command = {
     }
     const { repo, owner } = target;
     const root = await deps.root();
-    const flags = await flagsOf(deps.fs, root);
+    const flags = await flagsOf(context, root);
     if ("error" in flags) {
       return fail(context, flags.error, FAILED);
     }
@@ -205,6 +216,7 @@ const decisionDefault: Command = {
         chains: flags.dedupeOn ? opened.ledger : undefined,
         charterOn: flags.charterOn,
         ...(flags.unreadableOn ? { unreadableOn: true } : {}),
+        ...(flags.trust === undefined ? {} : { trust: flags.trust }),
       },
     );
     if ("error" in read) {
