@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   decideAnswer,
   decisionBriefDedupeOn,
+  decisionUnreadableVerdictOn,
   parseBrief,
   twoWayOf,
   type AnswerAction,
@@ -242,6 +243,29 @@ describe("decideOne with the charter matcher on", () => {
   });
 });
 
+describe("decideOne with the unreadable verdict flag", () => {
+  it("asks twoWayOf for the route with the unreadable verdict flag on, after the charter flag", async () => {
+    await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      twoWayOn: true,
+      readingOn: false,
+      charterOn: false,
+      unreadableOn: true,
+    });
+
+    expect(twoWayOf).toHaveBeenCalledWith(expect.anything(), true, false, true);
+  });
+
+  it("keeps main's call while the unreadable verdict flag is off", async () => {
+    await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      twoWayOn: true,
+      readingOn: false,
+      charterOn: true,
+    });
+
+    expect(twoWayOf).toHaveBeenCalledWith(expect.anything(), true, true);
+  });
+});
+
 describe("decideOne with the ledger's supersession chains", () => {
   const LEDGER = { listOfKind: vi.fn() };
   const carriedOf = vi.fn();
@@ -276,6 +300,25 @@ describe("decideOne with the ledger's supersession chains", () => {
 
     await expect(decide()).resolves.toEqual({ error: "gh failed" });
     expect(decideAnswer).not.toHaveBeenCalled();
+  });
+});
+
+describe("answerFlagsOf with the unreadable verdict flag", () => {
+  const read = () =>
+    answerFlagsOf(
+      contextWith({ fs: {}, root: () => Promise.resolve("/repo") }),
+    );
+
+  it("gives unreadableOn with decision-unreadable-verdict on", async () => {
+    vi.mocked(decisionUnreadableVerdictOn).mockResolvedValue(true);
+
+    await expect(read()).resolves.toMatchObject({ unreadableOn: true });
+  });
+
+  it("gives no unreadableOn key with the flag off", async () => {
+    vi.mocked(decisionUnreadableVerdictOn).mockResolvedValue(false);
+
+    await expect(read()).resolves.not.toHaveProperty("unreadableOn");
   });
 });
 
