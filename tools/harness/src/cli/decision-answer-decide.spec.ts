@@ -219,7 +219,7 @@ describe("decideOne with the charter matcher on", () => {
 });
 
 describe("decideOne with the ledger's supersession chains", () => {
-  const LEDGER = { list: vi.fn() };
+  const LEDGER = { listOfKind: vi.fn() };
   const carriedOf = vi.fn();
   const decide = () =>
     decideOne(context(), REPO, [DECISION], DECISION, {
@@ -256,7 +256,7 @@ describe("decideOne with the ledger's supersession chains", () => {
 });
 
 describe("answerFlagsOf with decision-brief-dedupe", () => {
-  const LEDGER = { list: vi.fn() };
+  const LEDGER = { listOfKind: vi.fn() };
   const read = () =>
     answerFlagsOf(
       contextWith({ fs: {}, root: () => Promise.resolve("/repo") }),

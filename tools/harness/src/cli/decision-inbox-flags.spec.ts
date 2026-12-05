@@ -23,7 +23,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
 vi.mock("./decision-carry.js", () => ({ carriedOfPort: vi.fn() }));
 
 const WHERE = { repo: "corekraft/kore", root: "/repo" };
-const LEDGER = { list: vi.fn() };
+const LEDGER = { listOfKind: vi.fn() };
 const read = () =>
   inboxFlags(contextWith({ fs: {} }, {}, false), WHERE, LEDGER);
 

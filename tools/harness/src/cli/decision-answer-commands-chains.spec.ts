@@ -27,7 +27,11 @@ vi.mock("./decision-answer-decide.js", () => ({
 vi.mock("./decision-answer-lines.js", () => ({ lineOf: vi.fn() }));
 vi.mock("./decision-answer-spawned.js", () => ({ spawnedOf: vi.fn() }));
 
-const FLAGS = { twoWayOn: true, readingOn: false, chains: { list: vi.fn() } };
+const FLAGS = {
+  twoWayOn: true,
+  readingOn: false,
+  chains: { listOfKind: vi.fn() },
+};
 
 beforeEach(() => {
   setUpDecisions();

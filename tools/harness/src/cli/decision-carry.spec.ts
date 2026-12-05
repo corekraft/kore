@@ -13,7 +13,7 @@ vi.mock("../ledger/index.js", () => ({ ghJson: vi.fn() }));
 vi.mock("./decision-post-dedupe.js", () => ({ roundPorts: vi.fn() }));
 
 const REPO = "corekraft/kore";
-const LEDGER = { list: vi.fn() };
+const LEDGER = { listOfKind: vi.fn() };
 const SUPERSEDED = vi.fn();
 
 function port() {

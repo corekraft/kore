@@ -87,13 +87,39 @@ export class Ledger {
     }
     return { events, skipped };
   }
+
+  async listOfKind(
+    kind: Kind,
+    filter: Omit<ListFilter, "kind"> = {},
+  ): Promise<LedgerEvent[]> {
+    const events: LedgerEvent[] = [];
+    try {
+      for await (const line of this.fs.readLines(this.path)) {
+        const event = line === "" ? undefined : parseLine(line, kind);
+        if (event !== undefined && matches(event, filter)) {
+          events.push(event);
+        }
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw error;
+      }
+    }
+    return events;
+  }
 }
 
-function parseLine(line: string): LedgerEvent | undefined {
+function parseLine(line: string, kind?: Kind): LedgerEvent | undefined {
   let value: unknown;
   try {
     value = JSON.parse(line);
   } catch {
+    return undefined;
+  }
+  if (
+    kind !== undefined &&
+    (value as { kind?: unknown } | null)?.kind !== kind
+  ) {
     return undefined;
   }
   const parsed = parseEvent(value, "stored");
