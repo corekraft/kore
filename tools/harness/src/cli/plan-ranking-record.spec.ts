@@ -12,7 +12,12 @@ import {
 import { CommandError } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { contextWith } from "./command-support.js";
-import { ownerIssueOf, rankingOf, succeeded } from "./plan-ranking-ask.js";
+import {
+  authoredCommentsOf,
+  ownerIssueOf,
+  rankingOf,
+  succeeded,
+} from "./plan-ranking-ask.js";
 import { ownerLogin } from "./poll-helpers.js";
 import { rankingRecordCommand } from "./plan-ranking-record.js";
 
@@ -209,6 +214,44 @@ describe("plan ranking-record: silence, a skipped reply and a missing item write
 
     expect(ownerReplyTo).toHaveBeenCalledWith(ITEM, [ITEM], OWNER);
     expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it("reads the comments through the authors' read when it gives them, so an untrusted item is never read", async () => {
+    const runner = runnerWith([ITEM]);
+    const { context } = contextFor(runner);
+    vi.mocked(authoredCommentsOf).mockResolvedValueOnce({
+      value: [
+        {
+          id: 7,
+          body: "trusted",
+          login: OWNER,
+          createdAt: "t",
+          url: "u",
+          author: null,
+        },
+      ],
+    } as never);
+
+    await rankingRecordCommand.run(context);
+
+    expect(ownerReplyTo).toHaveBeenCalledWith(
+      expect.anything(),
+      [{ id: 7, login: OWNER, body: "trusted" }],
+      OWNER,
+    );
+  });
+
+  it("refuses, naming the issue, when the authors' read cannot read the comments", async () => {
+    const runner = runnerWith([ITEM]);
+    const { context } = contextFor(runner);
+    vi.mocked(authoredCommentsOf).mockResolvedValueOnce({
+      error: "the comments carry no author field",
+    });
+
+    await expect(rankingRecordCommand.run(context)).rejects.toThrow(
+      "the comments carry no author field",
+    );
+    expect(ownerReplyTo).not.toHaveBeenCalled();
   });
 });
 

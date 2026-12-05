@@ -69,13 +69,20 @@ function issueOf(
   };
 }
 
-function titleOf(stdout: string): string {
+function titleOf(stdout: string): string | undefined {
   try {
     const parsed: unknown = JSON.parse(stdout);
-    return isObj(parsed) ? text(parsed["title"]) : "";
+    if (!isObj(parsed) || typeof parsed["title"] !== "string") {
+      return undefined;
+    }
+    return parsed["title"];
   } catch {
-    return "";
+    return undefined;
   }
+}
+
+function unreadableTitle(issue: number): string {
+  return `gh returned output for issue #${issue} that the decision inbox cannot read as its title and comments; rerun the decision inbox, and if it repeats, check the issue with gh issue view ${issue}.`;
 }
 
 async function readAuthored(
@@ -92,10 +99,12 @@ async function readAuthored(
   if (done.code !== 0) {
     return `gh issue view failed for issue #${issue}: ${done.stderr.trim()}. Check gh auth status and the issue number, then rerun the decision inbox.`;
   }
+  const title = titleOf(done.stdout);
+  if (title === undefined) {
+    return unreadableTitle(issue);
+  }
   const comments = await authored(issue);
-  return typeof comments === "string"
-    ? comments
-    : { title: titleOf(done.stdout), comments };
+  return typeof comments === "string" ? comments : { title, comments };
 }
 
 export async function readIssue(

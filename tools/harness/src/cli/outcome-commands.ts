@@ -9,7 +9,7 @@ import {
 import type { Ledger } from "../ledger/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { senderFrom } from "../sender/index.js";
-import { authoredCommentsOf } from "./marker-author-reads.js";
+import { authoredCommentsOf } from "./authored-comments.js";
 import { openLedger } from "./ledger-commands.js";
 import { provenancePorts } from "./outcome-provenance.js";
 

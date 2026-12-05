@@ -1,6 +1,4 @@
-import { markerAuthorsOn } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
-import { markerTrustOf } from "./poll-helpers.js";
 import {
   authorOf,
   authorShapeError,
@@ -47,7 +45,12 @@ export async function issueCommentsRead(
   if (typeof pages === "string") {
     return { error: pages };
   }
-  const rows = pagesRows(Array.isArray(pages) ? pages : []);
+  if (!Array.isArray(pages)) {
+    return {
+      error: `gh api printed no list of pages for the comments on #${issue}, so no comment's author can be checked. Check gh auth status, then rerun.`,
+    };
+  }
+  const rows = pagesRows(pages);
   const shape = authorShapeError(rows);
   if (shape !== undefined) {
     return {
@@ -68,26 +71,6 @@ export async function issueCommentsRead(
       };
     }),
   };
-}
-
-export async function authoredCommentsOf(
-  context: CommandContext,
-  repo: string,
-  issue: number,
-): Promise<Result<readonly MarkerComment[] | undefined>> {
-  const { fs } = context.deps;
-  const root = await context.deps.root();
-  const trust = await markerTrustOf(
-    context,
-    (await markerAuthorsOn(fs, root)) === true,
-  );
-  if ("error" in trust) {
-    return trust;
-  }
-  if (trust.value === undefined) {
-    return { value: undefined };
-  }
-  return trustedIssueComments(context, repo, issue, trust.value);
 }
 
 export async function trustedIssueComments(

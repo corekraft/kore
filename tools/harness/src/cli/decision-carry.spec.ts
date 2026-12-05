@@ -10,9 +10,9 @@ vi.mock("../decision/index.js", () => ({
   DecisionError: class extends Error {},
   carriedRound: vi.fn(),
 }));
-vi.mock("../ledger/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ledger/index.js")>()),
-  ghJson: vi.fn(),
+vi.mock("../ledger/index.js", () => ({ ghJson: vi.fn() }));
+vi.mock("./marker-author-reads.js", () => ({
+  trustedIssueComments: vi.fn(),
 }));
 vi.mock("./decision-post-dedupe.js", () => ({ roundPorts: vi.fn() }));
 

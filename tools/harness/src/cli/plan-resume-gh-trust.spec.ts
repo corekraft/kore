@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { contextWith } from "./command-support.js";
 import { trustedResumePortsOf } from "./plan-resume-gh.js";
-import { authoredCommentsOf } from "./marker-author-reads.js";
+import { authoredCommentsOf } from "./authored-comments.js";
 
-vi.mock("./marker-author-reads.js", () => ({
+vi.mock("./authored-comments.js", () => ({
   authoredCommentsOf: vi.fn(),
 }));
 

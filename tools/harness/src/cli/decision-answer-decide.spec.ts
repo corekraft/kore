@@ -19,8 +19,8 @@ vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("./decision-carry.js", () => ({ carriedOfPort: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
-vi.mock("./poll-helpers.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./poll-helpers.js")>()),
+vi.mock("./poll-helpers.js", () => ({
+  markerTrustOf: vi.fn(() => Promise.resolve({ value: undefined })),
 }));
 
 const REPO = "corekraft/kore";

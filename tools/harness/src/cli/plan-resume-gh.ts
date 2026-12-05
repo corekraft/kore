@@ -4,7 +4,7 @@ import {
   type CommandContext,
 } from "../runtime/index.js";
 import type { ResumeComment, ResumePorts } from "../plan/index.js";
-import { authoredCommentsOf } from "./marker-author-reads.js";
+import { authoredCommentsOf } from "./authored-comments.js";
 import { succeeded } from "./plan-ranking-ask.js";
 
 function parseComment(line: string): ResumeComment | undefined {

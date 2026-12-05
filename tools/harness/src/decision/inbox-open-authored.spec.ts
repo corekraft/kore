@@ -65,6 +65,16 @@ describe("readIssue with the authors' read", () => {
     expect(authored).not.toHaveBeenCalled();
   });
 
+  it("refuses, and reads no comments, when gh's title output cannot be read", async () => {
+    const runner = runnerReplying("not json");
+    const authored = vi.fn(() => Promise.resolve([COMMENT]));
+
+    await expect(readIssue(runner, { ...WHERE, authored }, 7)).resolves.toMatch(
+      /cannot read as its title and comments/,
+    );
+    expect(authored).not.toHaveBeenCalled();
+  });
+
   it("reads the title and the comments in one gh call without an authors' read, as before", async () => {
     const runner = runnerReplying(
       JSON.stringify({ title: "Ship it", comments: [] }),
