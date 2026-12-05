@@ -1,114 +1,237 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProofError } from "./error.js";
+import { compareFields, type FieldReport, type Fielded } from "./fields.js";
 import { splitObjects, type RenderObject } from "./objects.js";
-import { compareRenders } from "./render-compare.js";
+import { compareRenders, renderVariance } from "./render-compare.js";
+import { parseDocument, type ScalarNode } from "./yaml-tree.js";
 
-vi.mock("./objects.js", () => ({
-  splitObjects: vi.fn(),
-}));
+vi.mock("./objects.js", () => ({ splitObjects: vi.fn() }));
+vi.mock("./yaml-tree.js", () => ({ parseDocument: vi.fn() }));
+vi.mock("./fields.js", () => ({ compareFields: vi.fn(), EVERY: "every" }));
 
 const OFF = "flag-off render";
 const MAIN = "main render";
+const AGAIN = "main render again";
+const APP = { kind: "ConfigMap", namespace: "kore", name: "app" };
+const WEB = { kind: "Service", namespace: "kore", name: "web" };
+const CHECKSUM = "/spec/checksum~1secret";
+const NONE: FieldReport = {
+  structure: [],
+  differing: [],
+  leftOut: [],
+  textDiffers: false,
+};
 
-function object(kind: string, name: string, text: string): RenderObject {
+const RENDERS = new Map<string, RenderObject[]>();
+const REPORTS = new Map<string, FieldReport>();
+
+function object(name: string, text: string, kind = APP.kind): RenderObject {
   return { kind, namespace: "kore", name, text };
 }
 
-const APP_ONE = object("ConfigMap", "app", "app one");
-const APP_TWO = object("ConfigMap", "app", "app two");
-const CACHE_ONE = object("ConfigMap", "cache", "cache one");
-const CACHE_TWO = object("ConfigMap", "cache", "cache two");
-const WEB = object("Service", "web", "web service");
-
-function rendersHold(off: RenderObject[], main: RenderObject[]): void {
-  vi.mocked(splitObjects).mockImplementation((render) => {
-    if (render === OFF) {
-      return off;
-    }
-    if (render === MAIN) {
-      return main;
-    }
-    throw new Error(`The spec parsed an unexpected render: ${render}`);
-  });
+function rendered(render: string, objects: RenderObject[]): void {
+  RENDERS.set(render, objects);
 }
 
-describe("compareRenders", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+function reportFor(
+  left: string,
+  right: string,
+  report: Partial<FieldReport>,
+): void {
+  REPORTS.set(`${left}|${right}`, { ...NONE, ...report });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  RENDERS.clear();
+  REPORTS.clear();
+  vi.mocked(splitObjects).mockImplementation((render) => {
+    const objects = RENDERS.get(render);
+    if (objects === undefined) {
+      throw new Error(`The spec split an unexpected render: ${render}`);
+    }
+    return objects;
   });
-
-  it("reports identical when the flag-off render matches main byte for byte", () => {
-    expect(compareRenders(MAIN, MAIN)).toEqual({ identical: true });
+  vi.mocked(parseDocument).mockImplementation((text) => {
+    if (text.includes("unreadable")) {
+      throw new ProofError(
+        "line 1 uses an anchor, which the rehearsal cannot compare. Nothing was recorded.",
+      );
+    }
+    const node: ScalarNode = {
+      kind: "scalar",
+      raw: text,
+      span: { start: 0, end: 0 },
+    };
+    return node;
   });
+  vi.mocked(compareFields).mockImplementation(
+    (left: Fielded, right: Fielded) =>
+      REPORTS.get(`${left.text}|${right.text}`) ?? NONE,
+  );
+});
 
-  it("names the changed object by kind, namespace and name", () => {
-    rendersHold([APP_TWO, WEB], [APP_ONE, WEB]);
+describe("renderVariance: what two renders of main vary in", () => {
+  it("reports no difference and derives no field from two renders that agree", () => {
+    rendered(MAIN, [object("app", "main app")]);
+    rendered(AGAIN, [object("app", "main app")]);
 
-    expect(compareRenders(OFF, MAIN)).toEqual({
-      identical: false,
-      change: "changed",
-      object: { kind: "ConfigMap", namespace: "kore", name: "app" },
+    expect(renderVariance(MAIN, AGAIN)).toEqual({
+      differences: [],
+      fields: [],
     });
   });
 
-  it("names an object that main renders and the flag-off render lacks as missing", () => {
-    rendersHold([APP_ONE], [APP_ONE, WEB]);
+  it("derives each field the two renders vary in, by object and path, as a field to leave out", () => {
+    rendered(MAIN, [object("app", "main app")]);
+    rendered(AGAIN, [object("app", "again app")]);
+    reportFor("main app", "again app", { leftOut: [CHECKSUM] });
 
-    expect(compareRenders(OFF, MAIN)).toEqual({
-      identical: false,
-      change: "missing",
-      object: { kind: "Service", namespace: "kore", name: "web" },
+    expect(renderVariance(MAIN, AGAIN)).toEqual({
+      differences: [],
+      fields: [{ key: expect.any(String), object: APP, path: CHECKSUM }],
     });
   });
 
-  it("names an object the flag-off render adds beyond main as added", () => {
-    rendersHold([APP_ONE, WEB], [APP_ONE]);
+  it("reports an object only the first render has as added, and one only the second has as missing", () => {
+    rendered(MAIN, [
+      object("app", "main app"),
+      object("web", "main web", WEB.kind),
+    ]);
+    rendered(AGAIN, [object("app", "main app")]);
 
-    expect(compareRenders(OFF, MAIN)).toEqual({
-      identical: false,
-      change: "added",
-      object: { kind: "Service", namespace: "kore", name: "web" },
-    });
+    expect(renderVariance(MAIN, AGAIN).differences).toEqual([
+      { object: WEB, path: null, change: "added" },
+    ]);
   });
 
-  it("names the first object out of order when the same objects come in another order", () => {
-    rendersHold([WEB, APP_ONE], [APP_ONE, WEB]);
-
-    expect(compareRenders(OFF, MAIN)).toEqual({
-      identical: false,
-      change: "moved",
-      object: { kind: "Service", namespace: "kore", name: "web" },
+  it("reports a structural difference between the two renders as a difference, not as a field to leave out", () => {
+    rendered(MAIN, [object("app", "main app")]);
+    rendered(AGAIN, [object("app", "again app")]);
+    reportFor("main app", "again app", {
+      structure: [{ path: "/spec/args", change: "resized" }],
     });
+
+    const variance = renderVariance(MAIN, AGAIN);
+
+    expect(variance.differences).toEqual([
+      { object: APP, path: "/spec/args", change: "resized" },
+    ]);
+    expect(variance.fields).toEqual([]);
   });
 
-  it("names the first changed object when several differ, in the flag-off render's order", () => {
-    rendersHold([APP_TWO, CACHE_TWO], [APP_ONE, CACHE_ONE]);
+  it("reports text outside every field value that differs between the two renders as a text difference", () => {
+    rendered(MAIN, [object("app", "main app")]);
+    rendered(AGAIN, [object("app", "again app")]);
+    reportFor("main app", "again app", { textDiffers: true });
 
-    expect(compareRenders(OFF, MAIN)).toMatchObject({
-      change: "changed",
-      object: { name: "app" },
-    });
+    expect(renderVariance(MAIN, AGAIN).differences).toEqual([
+      { object: APP, path: null, change: "text" },
+    ]);
   });
 
-  it("reports a bug in the comparison, as a plain error with both renders to report, when the renders differ but no object does", () => {
-    rendersHold([APP_ONE], [APP_ONE]);
+  it("names the object whose YAML it cannot read, with the reason, and fails", () => {
+    rendered(MAIN, [object("app", "unreadable app")]);
+    rendered(AGAIN, [object("app", "main app")]);
 
-    const error = thrownBy(() => compareRenders(OFF, MAIN));
-
-    expect(error).toBeInstanceOf(Error);
-    expect(error).not.toBeInstanceOf(ProofError);
-    expect((error as Error).message).toMatch(
-      /bug in compareRenders or splitObjects/,
+    expect(() => renderVariance(MAIN, AGAIN)).toThrow(ProofError);
+    expect(() => renderVariance(MAIN, AGAIN)).toThrow(
+      /ConfigMap kore\/app cannot be compared: line 1 uses an anchor/,
     );
-    expect((error as Error).message).toMatch(/Report it with both renders/);
   });
 });
 
-function thrownBy(run: () => unknown): unknown {
-  try {
-    run();
-  } catch (error) {
-    return error;
-  }
-  return undefined;
-}
+describe("compareRenders: the flag-off render against main", () => {
+  it("leaves out a field the two main renders vary in, and lists it by object and path", () => {
+    rendered(MAIN, [object("app", "main app")]);
+    rendered(AGAIN, [object("app", "again app")]);
+    reportFor("main app", "again app", { leftOut: [CHECKSUM] });
+    rendered(OFF, [object("app", "off app")]);
+    reportFor("off app", "main app", { leftOut: [CHECKSUM] });
+
+    const comparison = compareRenders(OFF, MAIN, renderVariance(MAIN, AGAIN));
+
+    expect(comparison).toMatchObject({
+      identical: true,
+      mainIdentical: true,
+      differences: [],
+      leftOut: [{ object: APP, path: CHECKSUM }],
+    });
+  });
+
+  it("reports a flag-off field that differs and that the main renders did not vary in, as changed", () => {
+    rendered(MAIN, [object("app", "main app")]);
+    rendered(AGAIN, [object("app", "main app")]);
+    rendered(OFF, [object("app", "off app")]);
+    reportFor("off app", "main app", { differing: ["/spec/replicas"] });
+
+    const comparison = compareRenders(OFF, MAIN, renderVariance(MAIN, AGAIN));
+
+    expect(comparison.identical).toBe(false);
+    expect(comparison.differences).toEqual([
+      { object: APP, path: "/spec/replicas", change: "changed" },
+    ]);
+    expect(comparison.leftOut).toEqual([]);
+  });
+
+  it("reports a structural difference in the flag-off render as a difference, even at a field it leaves out", () => {
+    rendered(MAIN, [object("app", "main app")]);
+    rendered(AGAIN, [object("app", "again app")]);
+    reportFor("main app", "again app", { leftOut: [CHECKSUM] });
+    rendered(OFF, [object("app", "off app")]);
+    reportFor("off app", "main app", {
+      structure: [{ path: "/spec/extra", change: "added" }],
+      leftOut: [CHECKSUM],
+    });
+
+    const comparison = compareRenders(OFF, MAIN, renderVariance(MAIN, AGAIN));
+
+    expect(comparison.identical).toBe(false);
+    expect(comparison.differences).toEqual([
+      { object: APP, path: "/spec/extra", change: "added" },
+    ]);
+  });
+});
+
+describe("compareRenders: the rest of the flag-off comparison", () => {
+  it("reports an object only the flag-off render has as added", () => {
+    rendered(MAIN, [object("app", "main app")]);
+    rendered(AGAIN, [object("app", "main app")]);
+    rendered(OFF, [
+      object("app", "main app"),
+      object("web", "off web", WEB.kind),
+    ]);
+
+    expect(
+      compareRenders(OFF, MAIN, renderVariance(MAIN, AGAIN)).differences,
+    ).toEqual([{ object: WEB, path: null, change: "added" }]);
+  });
+
+  it("reports text that differs outside the field values as a text difference", () => {
+    rendered(MAIN, [object("app", "main app")]);
+    rendered(AGAIN, [object("app", "main app")]);
+    rendered(OFF, [object("app", "off app")]);
+    reportFor("off app", "main app", { textDiffers: true });
+
+    expect(
+      compareRenders(OFF, MAIN, renderVariance(MAIN, AGAIN)).differences,
+    ).toEqual([{ object: APP, path: null, change: "text" }]);
+  });
+
+  it("keeps a difference between the two main renders apart from the flag-off comparison, and marks main not identical", () => {
+    rendered(MAIN, [object("app", "main app")]);
+    rendered(AGAIN, [object("app", "again app")]);
+    reportFor("main app", "again app", {
+      structure: [{ path: "/spec/args", change: "resized" }],
+    });
+    rendered(OFF, [object("app", "main app")]);
+
+    const comparison = compareRenders(OFF, MAIN, renderVariance(MAIN, AGAIN));
+
+    expect(comparison.identical).toBe(true);
+    expect(comparison.mainIdentical).toBe(false);
+    expect(comparison.mainDifferences).toEqual([
+      { object: APP, path: "/spec/args", change: "resized" },
+    ]);
+  });
+});

@@ -969,10 +969,13 @@ grounding, is the graph grilling record.
   labelling pass backfills their shapes. Switching that pass to fail is a
   guardrail mode change.
 - **`proof rehearse <flag>`** runs the flag's unit and integration tests at the
-  head commit and renders it off (byte-identical to main) and on, writing
-  Step 7 evidence. No kore-vps slot without a passing rehearsal at the same
-  head. Flags share a bring-up only if their chains share no file and no edge
-  and their rendered objects (kind, namespace, name) are disjoint.
+  head commit and renders it off and on, writing Step 7 evidence. The flag-off
+  render matches main's except for the field values two renders of main vary
+  in, which are left out and not checked ([ADR 0194](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md),
+  refinement of 2026-12-05, recording advisor decision proof-comparison-design).
+  No kore-vps slot without a passing rehearsal at the same head. Flags share a
+  bring-up only if their chains share no file and no edge and their rendered
+  objects (kind, namespace, name) are disjoint.
 - **Resume state** is one `## Resume` comment per issue, written by a harness
   command, holding the main commit it was checked against. A brief prepared
   ahead is re-checked against main when it enters the inbox. Work prepared
