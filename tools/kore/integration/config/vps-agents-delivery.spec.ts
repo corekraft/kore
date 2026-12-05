@@ -97,9 +97,24 @@ async function sandbox(
 }
 
 interface Outcome {
-  readonly code: number;
+  readonly code: number | null;
   readonly stderr: string;
   readonly calls: readonly string[];
+}
+
+interface Failure {
+  readonly code?: number | null;
+  readonly signal?: string | null;
+  readonly stderr: string;
+}
+
+function isFailure(error: unknown): error is Failure {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "stderr" in error &&
+    typeof error.stderr === "string"
+  );
 }
 
 async function calls(log: string): Promise<string[]> {
@@ -118,10 +133,12 @@ async function runDelivery(
     await run("bash", [box.script], { env: box.env });
     return { code: 0, stderr: "", calls: await calls(box.log) };
   } catch (error) {
-    const failed = error as { code: number; stderr: string };
+    if (!isFailure(error)) {
+      throw error;
+    }
     return {
-      code: failed.code,
-      stderr: failed.stderr,
+      code: error.code ?? null,
+      stderr: error.stderr,
       calls: await calls(box.log),
     };
   }
@@ -154,6 +171,24 @@ test("the role installs the delivery script and unit, and starts the unit at con
   assert.match(
     tasks,
     /name: kore-delivery\.service\n {4}daemon_reload: true\n {4}enabled: true\n {4}state: started/,
+  );
+});
+
+test("the converge start checks for the clone first and fails with the clone message, not a timeout", async () => {
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+
+  const check = tasks.indexOf(
+    'path: "/home/{{ agents_user }}/development/corekraft/kore/.git"',
+  );
+  const refuse = tasks.indexOf("ansible.builtin.fail:");
+  const start = tasks.indexOf("name: kore-delivery.service\n");
+
+  assert.ok(check > 0, "the role stats the repository's .git");
+  assert.ok(refuse > check, "it fails after the stat");
+  assert.ok(start > refuse, "the start runs after the refusal");
+  assert.match(
+    tasks,
+    /msg: "The repository is not cloned at .*Clone corekraft\/kore there and rerun the agents role\."\n {2}when: not agents_repo\.stat\.exists/,
   );
 });
 
@@ -242,16 +277,19 @@ test("refuses, naming both terminals, when two are live, and starts none", async
 
 test("watch retries a failed ensure, starts the terminal on the next pass, and reports ready only then", async () => {
   const box = await sandbox(NONE_LIVE, { failFirstLs: true });
-  let stopped: { signal: string | null; stderr: string } | undefined;
-  try {
-    await run("bash", [box.script, "watch"], { env: box.env });
-  } catch (error) {
-    stopped = error as { signal: string | null; stderr: string };
+  const stopped: unknown = await run("bash", [box.script, "watch"], {
+    env: box.env,
+  }).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  if (!isFailure(stopped)) {
+    throw new Error("watch exited on its own, not by the test's SIGTERM");
   }
 
-  assert.equal(stopped?.signal, "SIGTERM");
+  assert.equal(stopped.signal, "SIGTERM");
   assert.match(
-    stopped?.stderr ?? "",
+    stopped.stderr,
     /could not ensure the delivery terminal; retrying in 60 s/,
   );
   const lines = (await calls(box.log)).map((line) =>
