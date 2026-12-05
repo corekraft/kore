@@ -229,17 +229,19 @@ writer --worktree --model claude-sonnet-5-5 --idea N --name live-proof-N
    - The brief follows `liveProofBrief` in
      `tools/harness/src/orchestrator/tick-live-proof.ts`:
      - run `kore local up`, then the test task the issue names;
-     - record a verification outcome through `harness outcome record` for each
-       flag the ticket proves, with `--path <flagged path>` while proof-provenance
-       is on in the local overlay;
-     - comment the result through a harness command;
+     - comment each flag's result on the issue through a harness command (its
+       idea, confirmed or refuted, commit, evidence, summary, and the flagged
+       path while proof-provenance is on in the local overlay); record no
+       outcome, since a writer pane is refused that record;
      - never run `harness flag activate`; reach `kore-vps` only when the ticket
        is a kore-vps proof, and then only with the commands its issue names.
    - **Every live run on the host goes through you, t4's included (owner rule
      2026-11-24).** t4 asks for a slot with hc send; reply "go" or "hold" and fit
      it into the one-at-a-time queue.
-   - Once the result is recorded, close the issue if the run passed and nothing
-     else is owed. Remove `live-proof` either way.
+   - The outcome is not recorded automatically yet, so the pane's comment is the
+     result for now. Close the issue only once its outcome is recorded by whoever
+     records it, if the run passed and nothing else is owed. Remove `live-proof`
+     either way.
 5. **Owner needs.** Write only inside the `lanes-status` block of #1923. Its
    markers are added by #2245. Anything the coordinator finds that needs the owner
    is filed as a `shape:decision` brief from the form, not listed in the block.
