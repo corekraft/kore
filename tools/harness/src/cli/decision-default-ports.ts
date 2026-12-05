@@ -18,7 +18,11 @@ export function ledgerPortOf(ledger: Ledger, dryRun: boolean): DefaultLedger {
       if (dryRun) {
         return { ok: true };
       }
-      const written = await ledger.record({ kind: DEFAULTED, ...event });
+      const written = await ledger.record({
+        kind: DEFAULTED,
+        source: "claude",
+        ...event,
+      });
       return written.ok
         ? { ok: true }
         : { ok: false, message: written.message };

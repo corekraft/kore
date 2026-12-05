@@ -1,8 +1,16 @@
 import { factoryShare, type FactoryShare } from "../goal/index.js";
 import { linkedIssuesOf } from "../products/index.js";
-import { factoryBudgetOn, type ReadyItem } from "../queue/index.js";
+import {
+  criticalOrderOn,
+  factoryBudgetOn,
+  type ReadyItem,
+} from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { applyFactoryBudget, type Budgeted } from "./queue-factory-apply.js";
+import {
+  applyFactoryBudget,
+  criticalFirst,
+  type Budgeted,
+} from "./queue-factory-apply.js";
 import { QueueError } from "./queue-error.js";
 import {
   guardrailModeOf,
@@ -56,6 +64,19 @@ export async function factoryBudgetFor(
     kept: mode === "enforce" ? kept : [...ready],
     refused,
   };
+}
+
+export async function criticalFirstFor(
+  context: CommandContext,
+  root: string,
+  ready: readonly ReadyItem[],
+  labels: ReadonlyMap<number, readonly string[]>,
+  critical: ReadonlySet<number>,
+): Promise<ReadyItem[]> {
+  const { fs } = context.deps;
+  const on =
+    (await factoryBudgetOn(fs, root)) && (await criticalOrderOn(fs, root));
+  return on ? criticalFirst(ready, labels, critical) : [...ready];
 }
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;

@@ -19,8 +19,10 @@ export {
 export type { ExclusionReason, FrontierIssue } from "./exclusion.js";
 export { FrontierError, readReadyIssues } from "./ready-search.js";
 export {
+  CRITICAL_ORDER_FLAG,
   FACTORY_BUDGET_FLAG,
   TICKET_QUEUE_FLAG,
+  criticalOrderOn,
   factoryBudgetOn,
   ticketQueueOn,
 } from "./flag.js";
@@ -64,3 +66,4 @@ export {
   type UnblockInput,
 } from "./unblock.js";
 export { unblockInputOf } from "./unblock-edges.js";
+export { PAUSED_LABEL } from "./labels.js";

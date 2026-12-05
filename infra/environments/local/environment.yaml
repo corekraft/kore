@@ -42,6 +42,7 @@
     {
       "loop-scorecard": true,
       "lane-factory-budget": true,
+      "lane-critical-path-order": false,
       "app-repository-plaintext-scan": false,
       "proof-provenance": true,
       "agentgateway-mesh-enrollment": true,
@@ -59,6 +60,7 @@
       "role-tokens": true,
       "loop-triage": true,
       "kore-delivery-parent": false,
+      "kore-scorecard-timer": false,
       "owner-writer": true,
       "local-image-reuse": true,
       "registry-tag-pruning": false,

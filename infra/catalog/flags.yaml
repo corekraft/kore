@@ -505,6 +505,20 @@
       { "name": "loop-scorecard", "kind": "harness", "applies": ["local"] },
       { "name": "loop-owner-stop", "kind": "harness", "applies": ["local"] },
       { "name": "loop-self-change", "kind": "harness", "applies": ["local"] },
-      { "name": "lane-factory-budget", "kind": "harness", "applies": ["local"] }
+      {
+        "name": "lane-factory-budget",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "lane-critical-path-order",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "kore-scorecard-timer",
+        "kind": "harness",
+        "applies": ["local"]
+      }
     ]
 }
