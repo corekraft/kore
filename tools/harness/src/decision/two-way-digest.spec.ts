@@ -15,6 +15,7 @@ import {
   OWNER,
   REPO,
   SINCE,
+  answerStatuses,
   defaulted,
   pull,
 } from "./two-way-digest-support.js";
@@ -60,7 +61,7 @@ beforeEach(() => {
     expandStep: undefined,
   });
   vi.mocked(readSender).mockReturnValue(undefined);
-  statusRead.mockResolvedValue({ code: 0, stdout: "{}", stderr: "" });
+  statusRead.mockImplementation(async (_command, args) => answerStatuses(args));
   vi.mocked(evidenceStatusOf).mockReturnValue({ sha: HEAD, state: "success" });
   vi.mocked(evidenceLinkOf).mockReturnValue({
     link: "https://github.com/corekraft/kore/pull/2362#evidence",

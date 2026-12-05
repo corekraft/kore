@@ -15,7 +15,11 @@ vi.mock("./ladder-adrs.js", async (importOriginal) => ({
 vi.mock("../kb/index.js", () => ({ readDomainDocuments: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./flow-constraint-proofs.js", () => ({ verificationProofs: vi.fn() }));
-vi.mock("./ladder-reads.js", () => ({ reopensOf: vi.fn(), closesOf: vi.fn() }));
+vi.mock("./ladder-reads.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./ladder-reads.js")>()),
+  reopensOf: vi.fn(),
+  closesOf: vi.fn(),
+}));
 
 const ROOT = "/repo";
 const DOCUMENT = "docs/domains/knowledge/CAPABILITIES.md";

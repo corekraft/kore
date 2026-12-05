@@ -1,15 +1,26 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { readDomainDocuments, type Capability } from "../kb/index.js";
-import type { CommandContext, Runner, RunResult } from "../runtime/index.js";
+import type { CommandContext, Runner } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
+import {
+  DONE_AT,
+  MERGE,
+  failed,
+  ok,
+  runnerWith,
+} from "./flow-ladder-facts-support.js";
 import { readLadder } from "./flow-ladder-facts.js";
 import { openLedger } from "./ledger-commands.js";
 
 vi.mock("../kb/index.js", () => ({ readDomainDocuments: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./flow-constraint-proofs.js", () => ({ verificationProofs: vi.fn() }));
-vi.mock("./ladder-reads.js", () => ({ reopensOf: vi.fn(), closesOf: vi.fn() }));
+vi.mock("./ladder-reads.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./ladder-reads.js")>()),
+  reopensOf: vi.fn(),
+  closesOf: vi.fn(),
+}));
 vi.mock("./ladder-adrs.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./ladder-adrs.js")>()),
   decidedByAdrs: vi.fn(async () => new Map()),
@@ -17,70 +28,13 @@ vi.mock("./ladder-adrs.js", async (importOriginal) => ({
 
 const ROOT = "/repo";
 const DOCUMENT = "docs/domains/knowledge/CAPABILITIES.md";
-const MERGE = "1111111111111111111111111111111111111111";
 const SHA = "3333333333333333333333333333333333333333";
 const REVERT_AT = "2026-12-05T09:00:00.000Z";
-const DONE_AT = "2026-12-01T10:00:00.000Z";
-
-const ok = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
-const failed = (stderr: string): RunResult => ({ code: 1, stdout: "", stderr });
-
-function runnerWith(answers: Record<string, RunResult>): Runner {
-  return {
-    run: vi.fn((command: string, args: readonly string[]) => {
-      const key = `${command} ${args.join(" ")}`;
-      return Promise.resolve(answers[key] ?? failed(`unexpected call ${key}`));
-    }),
-  } as unknown as Runner;
-}
-
-const issue = (fields: Record<string, unknown>) =>
-  JSON.stringify({ labels: [], state: "open", ...fields });
-const label = (name: string) => ({ name });
 
 const GITHUB = {
   "git ls-files -z": ok(`${DOCUMENT}\0`),
   "gh repo view --json nameWithOwner": ok(
     JSON.stringify({ nameWithOwner: "corekraft/kore" }),
-  ),
-  "gh api --method GET repos/corekraft/kore/issues/2278": ok(
-    issue({
-      labels: [label("shape:impl")],
-      state: "closed",
-      closed_at: DONE_AT,
-      pull_request: {},
-    }),
-  ),
-  "gh api --method GET repos/corekraft/kore/pulls/2278": ok(
-    JSON.stringify({ merged_at: DONE_AT, merge_commit_sha: MERGE }),
-  ),
-  "gh api --method GET repos/corekraft/kore/issues/2343": ok(
-    issue({
-      labels: [label("shape:decision")],
-      state: "closed",
-      closed_at: DONE_AT,
-    }),
-  ),
-  "gh api --method GET repos/corekraft/kore/issues/2400": ok(
-    issue({ labels: [label("shape:decision")], state: "open" }),
-  ),
-  "gh api --method GET repos/corekraft/kore/issues/2401": ok(
-    issue({
-      labels: [label("shape:contract")],
-      state: "closed",
-      closed_at: DONE_AT,
-      pull_request: {},
-    }),
-  ),
-  "gh api --method GET repos/corekraft/kore/pulls/2401": ok(
-    JSON.stringify({ merged_at: null, merge_commit_sha: null }),
-  ),
-  "gh api --method GET repos/corekraft/kore/issues/2402": ok(
-    issue({
-      labels: [label("shape:live-proof")],
-      state: "closed",
-      closed_at: DONE_AT,
-    }),
   ),
 };
 
@@ -306,17 +260,17 @@ it("returns the proofs' error without reading GitHub", async () => {
   expect(run).not.toHaveBeenCalled();
 });
 
-it("names the item and the fix when gh cannot read a listed issue", async () => {
+it("names the first listed item of the batch and gh's reason when gh cannot read the listed items", async () => {
   const runner = runnerWith({
     ...GITHUB,
-    "gh api --method GET repos/corekraft/kore/issues/2343": failed("HTTP 500"),
+    "gh api graphql": failed("HTTP 500"),
   });
 
   const read = await readLadder(contextOf(runner));
 
   expect(read).toEqual({
     error:
-      "gh could not read issue #2343: HTTP 500. Check `gh auth status`, then rerun.",
+      "gh the listed items starting at #2278 failed: HTTP 500. Is gh installed and logged in (gh auth status)?",
   });
 });
 

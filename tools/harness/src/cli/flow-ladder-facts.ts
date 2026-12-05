@@ -1,7 +1,6 @@
 import type {
   EnvironmentRecord,
   ItemFacts,
-  LadderRole,
   ProofStart,
   Reopen,
   Revert,
@@ -12,11 +11,21 @@ import {
   type Finding,
   type TreeDeps,
 } from "../kb/index.js";
-import type { LedgerEvent } from "../ledger/index.js";
-import type { CommandContext, Runner } from "../runtime/index.js";
+import type { CommandContext } from "../runtime/index.js";
 import { verificationProofs } from "./flow-constraint-proofs.js";
+import {
+  LadderReadError,
+  readItems,
+  readReverts,
+  repoOf,
+} from "./flow-ladder-github.js";
 import { ADR_FILE, decidedByAdrs } from "./ladder-adrs.js";
-import { closesOf, reopensOf } from "./ladder-reads.js";
+import {
+  activationsOf,
+  addRecord,
+  closesOf,
+  reopensOf,
+} from "./ladder-reads.js";
 import { openLedger } from "./ledger-commands.js";
 
 export interface LadderRead {
@@ -32,36 +41,8 @@ export interface LadderRead {
   skipped: number;
 }
 
-class LadderReadError extends Error {}
-
-const ROLE_LABELS = new Map<string, LadderRole>([
-  ["shape:decision", "decision"],
-  ["shape:contract", "contract"],
-  ["shape:impl", "implementation"],
-]);
-
 const DOCUMENTS =
   /^docs\/domains\/(context-map\.md|[^/]+\/(CHARTER|CAPABILITIES)\.md)$/;
-
-const REVERTED = /This reverts commit ([0-9a-f]{40})\b/;
-
-const unreadable = (what: string) =>
-  new LadderReadError(
-    `gh returned an unreadable answer for ${what}; rerun the command.`,
-  );
-
-const recordOf = (value: unknown): Record<string, unknown> | undefined =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value))
-    : undefined;
-
-const textOf = (value: unknown): string | undefined =>
-  typeof value === "string" ? value : undefined;
-
-const dateOf = (value: unknown): Date | undefined => {
-  const text = textOf(value);
-  return text === undefined ? undefined : new Date(text);
-};
 
 async function treeOf(
   context: CommandContext,
@@ -94,165 +75,6 @@ async function treeOf(
     }
   }
   return { files: () => files, read: (path) => texts.get(path) ?? null };
-}
-
-async function repoOf(runner: Runner, root: string): Promise<string> {
-  const view = await runner.run(
-    "gh",
-    ["repo", "view", "--json", "nameWithOwner"],
-    {
-      cwd: root,
-    },
-  );
-  if (view.code !== 0) {
-    throw new LadderReadError(
-      `gh could not tell which repository this is: ${view.stderr.trim() || "no output"}. Check \`gh auth status\` and run it inside the repository, then rerun.`,
-    );
-  }
-  const name = textOf(recordOf(parse(view.stdout))?.["nameWithOwner"]);
-  if (name === undefined || name === "") {
-    throw unreadable("the repository name");
-  }
-  return name;
-}
-
-function parse(text: string): unknown {
-  try {
-    const value: unknown = JSON.parse(text);
-    return value;
-  } catch {
-    return undefined;
-  }
-}
-
-async function ghJson(
-  runner: Runner,
-  root: string,
-  endpoint: string,
-  what: string,
-): Promise<Record<string, unknown>> {
-  const done = await runner.run("gh", ["api", "--method", "GET", endpoint], {
-    cwd: root,
-  });
-  if (done.code !== 0) {
-    throw new LadderReadError(
-      `gh could not read ${what}: ${done.stderr.trim() || "no output"}. Check \`gh auth status\`, then rerun.`,
-    );
-  }
-  const object = recordOf(parse(done.stdout));
-  if (object === undefined) {
-    throw unreadable(what);
-  }
-  return object;
-}
-
-function roleOf(labels: unknown): LadderRole | undefined {
-  const names = Array.isArray(labels)
-    ? labels.map((label: unknown) => textOf(recordOf(label)?.["name"]))
-    : [];
-  for (const [label, role] of ROLE_LABELS) {
-    if (names.includes(label)) {
-      return role;
-    }
-  }
-  return undefined;
-}
-
-async function itemOf(
-  runner: Runner,
-  root: string,
-  repo: string,
-  number: number,
-): Promise<ItemFacts> {
-  const issue = await ghJson(
-    runner,
-    root,
-    `repos/${repo}/issues/${number}`,
-    `issue #${number}`,
-  );
-  const role = roleOf(issue["labels"]);
-  if (issue["pull_request"] === undefined) {
-    return {
-      role,
-      doneAt:
-        issue["state"] === "closed" ? dateOf(issue["closed_at"]) : undefined,
-    };
-  }
-  const pull = await ghJson(
-    runner,
-    root,
-    `repos/${repo}/pulls/${number}`,
-    `pull request #${number}`,
-  );
-  const mergeCommit = textOf(pull["merge_commit_sha"]);
-  return {
-    role,
-    doneAt: dateOf(pull["merged_at"]),
-    ...(mergeCommit === undefined ? {} : { mergeCommit }),
-  };
-}
-
-async function itemsOf(
-  runner: Runner,
-  root: string,
-  repo: string,
-  numbers: readonly number[],
-): Promise<Map<number, ItemFacts>> {
-  const items = new Map<number, ItemFacts>();
-  for (const number of numbers) {
-    items.set(number, await itemOf(runner, root, repo, number));
-  }
-  return items;
-}
-
-async function revertsOf(
-  runner: Runner,
-  root: string,
-  repo: string,
-  events: readonly LedgerEvent[],
-): Promise<Revert[]> {
-  const reverts: Revert[] = [];
-  for (const event of events) {
-    const sha = event.id.slice(event.id.lastIndexOf(":") + 1);
-    const commit = await ghJson(
-      runner,
-      root,
-      `repos/${repo}/commits/${sha}`,
-      `commit ${sha}`,
-    );
-    const message = textOf(recordOf(commit["commit"])?.["message"]);
-    const reverted =
-      message === undefined ? undefined : REVERTED.exec(message)?.[1];
-    if (reverted !== undefined) {
-      reverts.push({ reverted, at: new Date(event.occurredAt) });
-    }
-  }
-  return reverts;
-}
-
-function addRecord(
-  records: Map<string, EnvironmentRecord[]>,
-  flag: string,
-  record: EnvironmentRecord,
-): void {
-  records.set(flag, [...(records.get(flag) ?? []), record]);
-}
-
-function activationsOf(
-  events: readonly LedgerEvent[],
-): Map<string, EnvironmentRecord[]> {
-  const records = new Map<string, EnvironmentRecord[]>();
-  for (const event of events) {
-    const label = event.label;
-    const at = label?.indexOf("@") ?? -1;
-    if (event.kind === "flag.activated" && label !== undefined && at > 0) {
-      addRecord(records, label.slice(0, at), {
-        environment: label.slice(at + 1),
-        at: new Date(event.occurredAt),
-      });
-    }
-  }
-  return records;
 }
 
 function proofsOf(
@@ -289,9 +111,9 @@ export async function readLadder(
     const numbers = [
       ...new Set(documents.capabilities.flatMap((item) => item.items)),
     ].sort((a, b) => a - b);
-    const items = await itemsOf(deps.runner, root, repo, numbers);
+    const items = await readItems(deps.runner, repo, numbers);
     const { events, skipped } = await opened.ledger.list({});
-    const reverts = await revertsOf(
+    const reverts = await readReverts(
       deps.runner,
       root,
       repo,
