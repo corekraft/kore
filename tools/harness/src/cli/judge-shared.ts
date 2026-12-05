@@ -142,7 +142,9 @@ async function recordAudits(
   ledger: Ledger,
   report: Report,
 ): Promise<void> {
-  const failing = (report.audited ?? []).filter(({ rule }) => !tracked(rule));
+  const failing = (report.audited ?? []).filter(
+    ({ rule }) => !TRACKED.includes(rule),
+  );
   if (failing.length === 0 || report.head === undefined) {
     return;
   }
@@ -173,8 +175,7 @@ async function recordAudits(
   }
 }
 
-const tracked = (rule: string): boolean =>
-  ["judge-charter-review", "judge-loop-challenge"].includes(rule);
+const TRACKED = ["judge-charter-review", "judge-loop-challenge"];
 
 export async function recordTracked(
   context: CommandContext,
@@ -188,19 +189,25 @@ export async function recordTracked(
   const named = idea !== undefined && /^[\w.:/#@-]{1,128}$/.test(idea);
   const results = [
     ...(report.audited ?? [])
-      .filter(({ rule }) => tracked(rule))
+      .filter(({ rule }) => TRACKED.includes(rule))
       .map(({ rule }) => ({ kind: "guard.audit", rule, tag: "audit" })),
     ...(report.checklist ?? [])
-      .filter(({ rule, result }) => tracked(rule) && result === "pass")
+      .filter(({ rule, result }) => TRACKED.includes(rule) && result === "pass")
       .map(({ rule }) => ({ kind: "guard.pass", rule, tag: "pass" })),
   ];
+  const events = results.length === 0 ? [] : (await ledger.list({})).events;
   for (const { kind, rule, tag } of results) {
+    const id = `judge.${tag}:${pr}:${head}:${rule}`;
+    const newest = events.findLast((e) => e.number === pr && e.label === rule);
+    if (newest?.id === id) {
+      continue;
+    }
     const event = await ledger.record({
       source: "github",
       kind,
       occurredAt: context.deps.clock.now().toISOString(),
       label: rule,
-      id: `judge.${tag}:${pr}:${head}:${rule}`,
+      id,
       number: pr,
       ...(named ? { idea } : {}),
     });

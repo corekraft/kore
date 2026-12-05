@@ -104,19 +104,52 @@ describe("recordTracked writes the pass for a tracked rule that was evaluated an
 });
 
 describe("recordTracked writes every evaluation, so a flip stays in order", () => {
-  it("writes the pass again on a rerun at the same head, since each run is an evaluation", async () => {
+  it("writes nothing on a rerun at the same head when the newest result is that same pass", async () => {
     const written = await run(
       [
         {
           kind: "guard.pass",
           id: "judge.pass:42:abc1234:judge-charter-review",
           label: "judge-charter-review",
+          number: 42,
+        },
+      ],
+      reportOf({ checklist: [CHARTER_PASS] }),
+    );
+
+    expect(written).toEqual([]);
+  });
+
+  it("writes a pass again when the newest result for the rule is a fail at the same head", async () => {
+    const written = await run(
+      [
+        {
+          kind: "guard.audit",
+          id: "judge.audit:42:abc1234:judge-charter-review",
+          label: "judge-charter-review",
+          number: 42,
         },
       ],
       reportOf({ checklist: [CHARTER_PASS] }),
     );
 
     expect(written).toHaveLength(1);
+  });
+
+  it("writes nothing on a rerun when the newest result is the same fail at the same head", async () => {
+    const written = await run(
+      [
+        {
+          kind: "guard.audit",
+          id: "judge.audit:42:abc1234:judge-charter-review",
+          label: "judge-charter-review",
+          number: 42,
+        },
+      ],
+      reportOf({ checklist: [CHARTER], audited: [CHARTER] }),
+    );
+
+    expect(written).toEqual([]);
   });
 
   it("writes a fail after a pass at the same head, in the order the runs happened", async () => {

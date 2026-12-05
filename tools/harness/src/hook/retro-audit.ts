@@ -37,6 +37,6 @@ export async function auditWindow(
   return windowFigures(
     events,
     windowStart(since),
-    ghPrReader(deps.runner, root),
+    ghPrReader(deps.runner, root, (line) => deps.stderr(`${line}\n`)),
   );
 }

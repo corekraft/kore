@@ -1,8 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import { fakeLedger } from "./command-support.js";
 import type { FactoryBudget } from "./queue-factory-budget.js";
-import { recordFactoryBudget } from "./queue-factory-apply.js";
+import {
+  recordFactoryBudget,
+  recordFactoryBudgetFor,
+} from "./queue-factory-apply.js";
+import { openLedger } from "./ledger-commands.js";
+import { QueueError } from "./queue-error.js";
+import type { CommandContext } from "../runtime/index.js";
+
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 
 const AT = "2026-01-02T03:04:05.000Z";
 
@@ -167,5 +175,43 @@ describe("recordFactoryBudget records nothing outside audit", () => {
     );
 
     expect(written).toEqual([]);
+  });
+});
+
+describe("recordFactoryBudgetFor records through the main checkout's ledger", () => {
+  const context = {
+    deps: { clock: { now: () => new Date(AT) } },
+  } as unknown as CommandContext;
+
+  it("refuses with the ledger's own error, and records nothing, when the ledger cannot be opened", async () => {
+    vi.mocked(openLedger).mockResolvedValue({ error: "no main checkout" });
+
+    const recorded = recordFactoryBudgetFor(
+      context,
+      { mode: "audit", refused: [11] },
+      READY,
+    );
+
+    await expect(recorded).rejects.toBeInstanceOf(QueueError);
+    await expect(recorded).rejects.toThrow("no main checkout");
+  });
+
+  it("writes the audit records through the ledger it opened, stamped at the clock's time", async () => {
+    const fake = fakeLedger([WRITER]);
+    vi.mocked(openLedger).mockResolvedValue({ ledger: fake.ledger });
+
+    await recordFactoryBudgetFor(
+      context,
+      { mode: "audit", refused: [11] },
+      READY,
+    );
+
+    expect(fake.write.mock.calls.map((call) => call[0])).toContainEqual(
+      expect.objectContaining({
+        kind: "guard.audit",
+        number: 11,
+        occurredAt: AT,
+      }),
+    );
   });
 });

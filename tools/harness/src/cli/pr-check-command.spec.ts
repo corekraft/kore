@@ -284,13 +284,3 @@ it("records the tracked rules from the same report, through the ledger the check
     report(undefined),
   );
 });
-
-it("records the tracked rules from the same report, through the ledger the check opened", async () => {
-  const f = arrange({ view: FAILING() });
-  await prCheckRun(f.context);
-  expect(recordTracked).toHaveBeenCalledWith(
-    f.context,
-    expect.anything(),
-    report(undefined),
-  );
-});

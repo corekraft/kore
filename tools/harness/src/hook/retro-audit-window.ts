@@ -261,32 +261,46 @@ export async function windowFigures(
 }
 
 function parsePrState(stdout: string): PrState | undefined {
+  let view: Record<string, unknown>;
   try {
-    const view = JSON.parse(stdout) as Record<string, unknown>;
-    if (typeof view["state"] !== "string") {
+    view = JSON.parse(stdout) as Record<string, unknown>;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
       return undefined;
     }
-    return {
-      state: view["state"],
-      ...(typeof view["mergedAt"] === "string"
-        ? { mergedAt: view["mergedAt"] }
-        : {}),
-      ...(typeof view["headRefOid"] === "string"
-        ? { headRefOid: view["headRefOid"] }
-        : {}),
-    };
-  } catch {
+    throw error;
+  }
+  if (typeof view["state"] !== "string") {
     return undefined;
   }
+  return {
+    state: view["state"],
+    ...(typeof view["mergedAt"] === "string"
+      ? { mergedAt: view["mergedAt"] }
+      : {}),
+    ...(typeof view["headRefOid"] === "string"
+      ? { headRefOid: view["headRefOid"] }
+      : {}),
+  };
 }
 
-export function ghPrReader(runner: Runner, cwd: string): ReadPr {
+export function ghPrReader(
+  runner: Runner,
+  cwd: string,
+  note: (line: string) => void,
+): ReadPr {
   return async (pr) => {
     const done = await runner.run(
       "gh",
       ["pr", "view", String(pr), "--json", "state,mergedAt,headRefOid"],
       { cwd },
     );
-    return done.code === 0 ? parsePrState(done.stdout) : undefined;
+    const state = done.code === 0 ? parsePrState(done.stdout) : undefined;
+    if (state === undefined) {
+      note(
+        `gh pr view ${pr} gave no pull request state (${done.code === 0 ? "unreadable output" : done.stderr.trim()}); its warning counts as unresolved, never heeded. Check gh auth status and the PR number, then rerun the scan.`,
+      );
+    }
+    return state;
   };
 }

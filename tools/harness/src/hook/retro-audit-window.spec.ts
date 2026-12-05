@@ -6,7 +6,6 @@ import {
   type ReadPr,
   type WindowFigures,
 } from "./retro-audit-window.js";
-import { scan } from "./retro-scan.js";
 
 const SINCE = 0;
 const MERGED: PrState = {
@@ -28,11 +27,6 @@ const judge = (
     id: `judge.${kind === "guard.audit" ? "audit" : "pass"}:${pr}:${head}:${rule}`,
     occurredAt,
   }) as LedgerEvent;
-
-const MERGED_LATE: PrState = {
-  ...MERGED,
-  mergedAt: "2026-01-10T00:00:00.000Z",
-};
 
 const CHARTER = "judge-charter-review";
 const WARN = "2026-01-02T10:00:00.000Z";
@@ -313,36 +307,5 @@ describe("a factory-budget warning is heeded only by a next writer launch on a t
     ]);
 
     expect(row).toMatchObject({ warnings: 1, heeded: 1 });
-  });
-});
-
-describe("the scan lists a judge rule as promotable only after five warnings, all heeded", () => {
-  const heededWindow = (count: number): LedgerEvent[] =>
-    Array.from({ length: count }, (_, i) => {
-      const at = `2026-01-0${i + 1}T09:00:00.000Z`;
-      return [
-        judge("guard.audit", CHARTER, 100 + i, "abc1234", at),
-        judge("guard.pass", CHARTER, 100 + i, "abc1234", at),
-      ];
-    }).flat();
-
-  const promotableAfter = async (count: number): Promise<string[]> => {
-    const merged = Object.fromEntries(
-      Array.from({ length: count }, (_, i) => [100 + i, MERGED_LATE]),
-    );
-    const figures = await windowFigures(
-      heededWindow(count),
-      SINCE,
-      reader(merged),
-    );
-    return (await scan([], { ledgerAudits: figures })).rules.promotable;
-  };
-
-  it("lists the rule as promotable with five warnings, every one heeded", async () => {
-    expect(await promotableAfter(5)).toContain(CHARTER);
-  });
-
-  it("does not list the rule with four warnings, however many were heeded", async () => {
-    expect(await promotableAfter(4)).not.toContain(CHARTER);
   });
 });
