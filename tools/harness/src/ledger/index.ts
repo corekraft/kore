@@ -10,6 +10,7 @@ export {
   pages as ghPages,
   pagesUpTo as ghPagesUpTo,
 } from "./github-gh.js";
+export { repositoryGraphql, type Raw as GraphqlRaw } from "./github-graphql.js";
 export { BudgetSpent, underReserve } from "./github-rate.js";
 export { pollEvery, type PollLoop, type PollStep } from "./poll-loop.js";
 export { readSharedPollStamp, writePollStamp } from "./poll-stamp.js";

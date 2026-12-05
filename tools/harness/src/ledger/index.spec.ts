@@ -64,6 +64,7 @@ describe("the ledger barrel", () => {
       "pollGithub",
       "pollSignals",
       "readSharedPollStamp",
+      "repositoryGraphql",
       "restoreArchive",
       "underReserve",
       "writePollStamp",
