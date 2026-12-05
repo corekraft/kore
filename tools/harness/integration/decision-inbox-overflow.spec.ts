@@ -1,32 +1,49 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readGraphIssues } from "../plan/index.js";
-import type { Runner, RunResult } from "../runtime/index.js";
-import { digestOf, graph, input, SINCE } from "./inbox-support.js";
-import { digestWindowStart, windowDigest } from "./inbox-digest.js";
-import { openDecisions, readIssue } from "./inbox-open.js";
-import { inboxItemOf } from "./inbox-route.js";
-import type { OpenDecision } from "./inbox-route.js";
-import { runDecisionInbox } from "./inbox.js";
-import type { InboxOutcome } from "./inbox.js";
+import {
+  runDecisionInbox,
+  type DecisionInboxInput,
+} from "../src/decision/index.js";
+import type { Runner, RunResult } from "../src/runtime/index.js";
 
-vi.mock("../plan/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../plan/index.js")>()),
-  readGraphIssues: vi.fn(),
+interface Decision {
+  readonly issue: number;
+  readonly title: string;
+  readonly opened: string;
+  readonly unblocks: number;
+}
+
+const reads = vi.hoisted(() => ({ open: [] as Decision[] }));
+
+vi.mock("../src/plan/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/plan/index.js")>()),
+  readGraphIssues: async () => [],
 }));
-vi.mock("./inbox-open.js", () => ({
-  openDecisions: vi.fn(),
-  readIssue: vi.fn(),
+
+vi.mock("../src/decision/inbox-open.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/decision/inbox-open.js")>()),
+  openDecisions: async () => ({ open: reads.open, held: [] }),
+  readIssue: async () => ({ title: "Owner items", comments: [] }),
 }));
-vi.mock("./inbox-recheck.js", () => ({
-  mainHeadOf: vi.fn(),
+vi.mock("../src/decision/inbox-route.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/decision/inbox-route.js")>()),
+  inboxItemOf: (decision: Decision) => ({
+    route: "one-way",
+    issue: decision.issue,
+    title: decision.title,
+    opened: decision.opened,
+    unblocks: decision.unblocks,
+    counter: { kind: "none" },
+  }),
 }));
-vi.mock("./inbox-digest.js", () => ({
-  OWNER_ISSUE: 1923,
-  digestWindowStart: vi.fn(),
-  windowDigest: vi.fn(),
-}));
-vi.mock("./inbox-route.js", () => ({
-  inboxItemOf: vi.fn(),
+vi.mock("../src/decision/inbox-digest.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/decision/inbox-digest.js")>()),
+  digestWindowStart: () => "2026-11-10",
+  windowDigest: async () => ({
+    text: "",
+    folded: "<details></details>",
+    shorter: [],
+    model: {},
+  }),
 }));
 
 const WORDY = `Which store holds the backups, and who restores them when it is down? ${"x".repeat(950)}`;
@@ -55,14 +72,11 @@ function blockedBody(owner: string): string {
   return `${owner}\n<!-- two-way-digest:start -->\n<!-- two-way-digest:end -->\n<!-- decision-inbox:start -->\n<!-- decision-inbox:end -->\n`;
 }
 
-function decisionsOf(count: number, title: string): OpenDecision[] {
+function decisionsOf(count: number, title: string): Decision[] {
   return Array.from({ length: count }, (_, index) => ({
     issue: 2300 + index,
     title,
     opened: "2026-11-20",
-    labels: ["shape:decision"],
-    body: "BRIEF",
-    comments: [],
     unblocks: 1,
   }));
 }
@@ -73,42 +87,34 @@ function numbersIn(body: string): Set<number> {
   );
 }
 
-function arrange(decisions: readonly OpenDecision[], owner: string): void {
+function arrange(decisions: readonly Decision[], owner: string): void {
   stored = blockedBody(owner);
   edits = 0;
   run.mockClear();
-  vi.mocked(readGraphIssues).mockResolvedValue(graph());
-  vi.mocked(openDecisions).mockResolvedValue({
-    open: [...decisions],
-    held: [],
-  });
-  vi.mocked(readIssue).mockResolvedValue({
-    title: "Owner items",
-    comments: [],
-  });
-  vi.mocked(inboxItemOf).mockImplementation((decision) => ({
-    route: "one-way",
-    issue: decision.issue,
-    title: decision.title,
-    opened: decision.opened,
-    unblocks: decision.unblocks,
-    counter: { kind: "none" },
-  }));
-  vi.mocked(digestWindowStart).mockReturnValue(SINCE);
-  vi.mocked(windowDigest).mockResolvedValue(digestOf(""));
+  reads.open = [...decisions];
 }
 
-async function runInbox(): Promise<InboxOutcome> {
-  return runDecisionInbox(runner, input());
+function inputOf(): DecisionInboxInput {
+  return {
+    repo: "corekraft/kore",
+    cwd: "/repo",
+    owner: "corekraft-owner",
+    now: "2026-11-30T12:00:00.000Z",
+    twoWayOn: false,
+    recheckOn: false,
+    counterOn: false,
+    dryRun: false,
+    readDigest: async () => ({
+      defaults: [],
+      pulls: [],
+      reverted: new Set<number>(),
+      falls: [],
+    }),
+  };
 }
 
 beforeEach(() => {
-  vi.mocked(readGraphIssues).mockReset();
-  vi.mocked(openDecisions).mockReset();
-  vi.mocked(readIssue).mockReset();
-  vi.mocked(inboxItemOf).mockReset();
-  vi.mocked(digestWindowStart).mockReset();
-  vi.mocked(windowDigest).mockReset();
+  reads.open = [];
 });
 
 describe("runDecisionInbox writes every open decision when the unowned text leaves too little room for the rows", () => {
@@ -116,7 +122,7 @@ describe("runDecisionInbox writes every open decision when the unowned text leav
     const decisions = decisionsOf(DECISION_COUNT, WORDY);
     arrange(decisions, LONG_OWNER_TEXT);
 
-    const outcome = await runInbox();
+    const outcome = await runDecisionInbox(runner, inputOf());
 
     expect(outcome).toMatchObject({ ok: true, run: { written: true } });
     expect(edits).toBe(1);
@@ -129,10 +135,9 @@ describe("runDecisionInbox writes every open decision when the unowned text leav
   });
 
   it("keeps the full rows, with their titles, counts and ages, when the body has room to spare", async () => {
-    const decisions = decisionsOf(2, WORDY);
-    arrange(decisions, OWNER_TEXT);
+    arrange(decisionsOf(2, WORDY), OWNER_TEXT);
 
-    const outcome = await runInbox();
+    const outcome = await runDecisionInbox(runner, inputOf());
 
     expect(outcome).toMatchObject({ ok: true, run: { written: true } });
     expect(stored).toContain(
@@ -144,7 +149,7 @@ describe("runDecisionInbox writes every open decision when the unowned text leav
   it("refuses with nothing written when even the numbers leave the body over the limit", async () => {
     arrange(decisionsOf(DECISION_COUNT, WORDY), "o".repeat(65_500));
 
-    const outcome = await runInbox();
+    const outcome = await runDecisionInbox(runner, inputOf());
 
     expect(outcome.ok).toBe(false);
     expect(edits).toBe(0);

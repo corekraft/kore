@@ -39,6 +39,8 @@ export function bodyAt(
   return latest?.diff ?? undefined;
 }
 
+const NUMBERS_LINE = /^#\d+(, #\d+)*$/;
+
 export function listedDecisionsOf(body: string): number[] | undefined {
   const start = `<!-- ${INBOX_BLOCK}:start -->`;
   const end = `<!-- ${INBOX_BLOCK}:end -->`;
@@ -49,9 +51,13 @@ export function listedDecisionsOf(body: string): number[] | undefined {
   }
   const numbers: number[] = [];
   for (const line of body.slice(from + start.length, to).split("\n")) {
-    const match = /^- #(\d+) /.exec(line);
-    if (match?.[1] !== undefined) {
-      numbers.push(Number(match[1]));
+    const row = /^- #(\d+) /.exec(line)?.[1];
+    if (row !== undefined) {
+      numbers.push(Number(row));
+    } else if (NUMBERS_LINE.test(line)) {
+      for (const ref of line.matchAll(/#(\d+)/g)) {
+        numbers.push(Number(ref[1]));
+      }
     }
   }
   return [...new Set(numbers)];
