@@ -18,7 +18,11 @@ export type DefaultComment =
       readonly option: string;
       readonly unblock: UnblockSummary;
     }
-  | { readonly kind: "one-way"; readonly reasons: readonly string[] };
+  | {
+      readonly kind: "one-way";
+      readonly reasons: readonly string[];
+      readonly unlabelled?: true;
+    };
 
 const LEAD: Record<DefaultComment["kind"], string> = {
   "would-default": "Would default: ",
@@ -57,7 +61,11 @@ export function renderDefaultComment(comment: DefaultComment): string {
   if (comment.kind === "defaulted") {
     return `${LEAD[comment.kind]}option ${comment.option}, the recommendation on silence, after the silence period and a passing re-check against main. The decision is closed.\n${unblocks("It transitively unblocks", comment.unblock)}`;
   }
-  return `${LEAD[comment.kind]}the re-check failed, so the decision stays open for the owner with decision:one-way-wait.\n${comment.reasons.map((reason) => `- ${reason}`).join("\n")}`;
+  const reasons = comment.reasons.map((reason) => `- ${reason}`).join("\n");
+  if (comment.unlabelled === true) {
+    return `${LEAD[comment.kind]}the re-check failed, so the decision stays open for the owner, with no decision:one-way-wait label: it takes its default once the reasons below no longer hold.\n${reasons}`;
+  }
+  return `${LEAD[comment.kind]}the re-check failed, so the decision stays open for the owner with decision:one-way-wait.\n${reasons}`;
 }
 
 export function isPostedDefault(

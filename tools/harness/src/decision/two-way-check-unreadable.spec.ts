@@ -128,3 +128,48 @@ describe("checkRoute with a challenger verdict comment that cannot be read", () 
     expect(withFlag).toEqual(withoutFlag);
   });
 });
+
+const FORMS: readonly [string, string][] = [
+  ["indented", `  ${UNREADABLE}`],
+  ["quoted", `> ${UNREADABLE}`],
+  ["byte-order-marked", `\uFEFF${UNREADABLE}`],
+  [
+    "without a space after the comment opener",
+    UNREADABLE.replace("<!-- ", "<!--"),
+  ],
+];
+
+describe("checkRoute reads the verdict marker at the start of a line, in any of its forms", () => {
+  it.each(FORMS)("counts a %s verdict marker as doubt", (_form, body) => {
+    expect(
+      checkRoute(input({ comments: [body], unreadableOn: true })).route,
+    ).toBe("one-way");
+  });
+
+  it("does not count the marker named in the middle of a sentence", () => {
+    const note = `Note: the marker is <!-- decision-verdict in prose here.`;
+
+    expect(
+      checkRoute(input({ comments: [note], unreadableOn: true })).route,
+    ).toBe("advisor");
+  });
+});
+
+describe("checkRoute counts an unreadable verdict carried from the briefs a brief supersedes", () => {
+  it("routes one-way on the carried doubt when the unreadable verdict flag is on", () => {
+    const decision = checkRoute(
+      input({ carriedUnreadable: [UNREADABLE], unreadableOn: true }),
+    );
+
+    expect(decision.route).toBe("one-way");
+    expect(decision.reasons).toEqual([
+      "a challenger's verdict comment cannot be read, so it counts as doubt",
+    ]);
+  });
+
+  it("ignores the carried doubt when the unreadable verdict flag is off", () => {
+    expect(checkRoute(input({ carriedUnreadable: [UNREADABLE] })).route).toBe(
+      "advisor",
+    );
+  });
+});

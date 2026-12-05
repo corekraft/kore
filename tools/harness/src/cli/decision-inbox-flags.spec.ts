@@ -44,6 +44,7 @@ describe("inboxFlags", () => {
       expect.anything(),
       WHERE.repo,
       LEDGER,
+      false,
     );
   });
 

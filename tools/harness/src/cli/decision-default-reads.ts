@@ -105,7 +105,8 @@ export async function readDueDecisions(
     readonly unreadableOn?: boolean;
   } = {},
 ): Promise<Result<DueRead>> {
-  const carriedOf = chains && carriedOfPort(context, repo, chains);
+  const carriedOf =
+    chains && carriedOfPort(context, repo, chains, unreadableOn);
   const graph = await openGraph(context, repo);
   if ("error" in graph) {
     return graph;

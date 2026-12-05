@@ -84,4 +84,50 @@ describe("decideDefault passes a challenger verdict comment that cannot be read 
       "one-way",
     );
   });
+
+  it("hands the unreadable verdicts of the briefs it supersedes to the router as carried doubt", () => {
+    decideDefault(
+      input({
+        unreadableOn: true,
+        carried: { from: 3300, verdicts: [], unreadable: [UNREADABLE] },
+      }),
+    );
+
+    expect(decisionRoute).toHaveBeenCalledWith(
+      expect.objectContaining({ carriedUnreadable: [UNREADABLE] }),
+      true,
+    );
+  });
+});
+
+const DOUBT =
+  "a challenger's verdict comment cannot be read, so it counts as doubt";
+const HARD = "the matcher names destruction, which is reserved";
+
+describe("decideDefault leaves no wait label on a brief whose only doubt is an unreadable verdict", () => {
+  it("is one-way and unlabelled, so removing the comment returns the brief to its default", () => {
+    vi.mocked(decisionRoute).mockImplementation((route) =>
+      route.unreadableOn === true
+        ? { route: "one-way", audited: "one-way", reasons: [DOUBT] }
+        : { route: "advisor", audited: "advisor", reasons: [] },
+    );
+
+    expect(decideDefault(input({ unreadableOn: true }))).toEqual({
+      outcome: "one-way",
+      reasons: [DOUBT],
+      unlabelled: true,
+    });
+  });
+
+  it("keeps the wait label when a hard limit routes the brief one-way as well", () => {
+    vi.mocked(decisionRoute).mockReturnValue({
+      route: "one-way",
+      audited: "one-way",
+      reasons: [HARD, DOUBT],
+    });
+
+    expect(
+      decideDefault(input({ unreadableOn: true, matched: "destruction" })),
+    ).toEqual({ outcome: "one-way", reasons: [HARD, DOUBT] });
+  });
 });

@@ -39,17 +39,24 @@ export type DefaultOutcome =
       readonly reasons: readonly string[];
     }
   | { readonly outcome: "wait"; readonly reasons: readonly string[] }
-  | { readonly outcome: "one-way"; readonly reasons: readonly string[] };
+  | {
+      readonly outcome: "one-way";
+      readonly reasons: readonly string[];
+      readonly unlabelled?: true;
+    };
 
 const wait = (reasons: readonly string[]): DefaultOutcome => ({
   outcome: "wait",
   reasons,
 });
 
-const oneWay = (reasons: readonly string[]): DefaultOutcome => ({
-  outcome: "one-way",
-  reasons,
-});
+const oneWay = (
+  reasons: readonly string[],
+  unlabelled = false,
+): DefaultOutcome =>
+  unlabelled
+    ? { outcome: "one-way", reasons, unlabelled: true }
+    : { outcome: "one-way", reasons };
 
 function replyName(reply: DecisionReply): string {
   switch (reply.kind) {
@@ -111,7 +118,11 @@ function verdictsFor(
   };
 }
 
-function routeNow(input: DefaultInput, brief: BriefResult) {
+function routeNow(
+  input: DefaultInput,
+  brief: BriefResult,
+  unreadableOn = input.unreadableOn === true,
+) {
   const { current, stale } = verdictsFor(input, briefDigest(input.body));
   const route = decisionRoute(
     {
@@ -122,8 +133,12 @@ function routeNow(input: DefaultInput, brief: BriefResult) {
       issue: input.issue,
       author: input.author,
       ...(input.charterOn === true ? { charterOn: true } : {}),
-      ...(input.unreadableOn === true
-        ? { unreadableOn: true, comments: input.verdicts }
+      ...(unreadableOn
+        ? {
+            unreadableOn: true,
+            comments: input.verdicts,
+            carriedUnreadable: input.carried?.unreadable ?? [],
+          }
         : {}),
       ...(input.carried && { carriedFrom: input.carried.from }),
     },
@@ -148,7 +163,10 @@ function recheck(
     !input.carried && stale && current.length === 0
       ? ["the brief changed since its verdicts, so they no longer cover it"]
       : [];
-  return oneWay([...route.reasons, ...changed]);
+  const doubtAlone =
+    input.unreadableOn === true &&
+    routeNow(input, brief, false).route.route !== "one-way";
+  return oneWay([...route.reasons, ...changed], doubtAlone);
 }
 
 export function decideDefault(input: DefaultInput): DefaultOutcome {

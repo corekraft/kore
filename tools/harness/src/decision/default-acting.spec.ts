@@ -211,6 +211,32 @@ it("labels a failed re-check decision:one-way-wait and posts why, without closin
   expect(results).toEqual([{ issue: 5, action: "one-way", reasons }]);
 });
 
+it("posts why an unlabelled one-way decision stays open, and sets no wait label", async () => {
+  const reasons = [
+    "a challenger's verdict comment cannot be read, so it counts as doubt",
+  ];
+  vi.mocked(decideDefault).mockReturnValue({
+    outcome: "one-way",
+    reasons,
+    unlabelled: true,
+  });
+
+  const results = await defaultDecisions(
+    { runner: runnerWith(), target, ledger: ledgerHolding(false) },
+    acting,
+    [decision()],
+  );
+
+  expect(renderDefaultComment).toHaveBeenCalledWith({
+    kind: "one-way",
+    reasons,
+    unlabelled: true,
+  });
+  expect(calls).toEqual([COMMENT]);
+  expect(editLabels).not.toHaveBeenCalled();
+  expect(results).toEqual([{ issue: 5, action: "one-way", reasons }]);
+});
+
 it("posts nothing new on a rerun of a failed re-check, and still sets its label", async () => {
   vi.mocked(decideDefault).mockReturnValue({
     outcome: "one-way",

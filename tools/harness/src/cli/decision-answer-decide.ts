@@ -108,7 +108,12 @@ export async function decideOne(
   }
   const carried =
     flags.chains &&
-    (await carriedOfPort(context, repo, flags.chains)(decision.number));
+    (await carriedOfPort(
+      context,
+      repo,
+      flags.chains,
+      flags.unreadableOn === true,
+    )(decision.number));
   if (carried && "error" in carried) {
     return carried;
   }

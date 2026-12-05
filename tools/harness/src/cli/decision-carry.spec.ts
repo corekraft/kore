@@ -42,7 +42,20 @@ describe("carriedOfPort", () => {
     vi.mocked(carriedRound).mockResolvedValue(carried);
 
     await expect(port()(10)).resolves.toEqual({ value: carried });
-    expect(carriedRound).toHaveBeenCalledWith(expect.anything(), 10);
+    expect(carriedRound).toHaveBeenCalledWith(expect.anything(), 10, false);
+  });
+
+  it("tells carriedRound the unreadable verdict flag is on, so it carries the doubt", async () => {
+    vi.mocked(carriedRound).mockResolvedValue(undefined);
+
+    await carriedOfPort(
+      contextWith({ runner: {} }, {}, false),
+      REPO,
+      LEDGER,
+      true,
+    )(10);
+
+    expect(carriedRound).toHaveBeenCalledWith(expect.anything(), 10, true);
   });
 
   it("reads an issue's comments and body from its repository", async () => {

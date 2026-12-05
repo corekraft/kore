@@ -39,7 +39,13 @@ export function twoWayOf(
       issue: decision.issue,
       author: parseWriterMarker(decision.body)?.session ?? "",
       ...(charterOn ? { charterOn } : {}),
-      ...(unreadableOn ? { unreadableOn, comments: decision.comments } : {}),
+      ...(unreadableOn
+        ? {
+            unreadableOn,
+            comments: decision.comments,
+            carriedUnreadable: decision.carried?.unreadable ?? [],
+          }
+        : {}),
       ...(decision.carried && { carriedFrom: decision.carried.from }),
     },
     twoWayOn,

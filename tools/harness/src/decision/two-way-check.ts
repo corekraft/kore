@@ -18,10 +18,11 @@ export interface RouteInput {
   readonly charterOn?: boolean;
   readonly unreadableOn?: boolean;
   readonly comments?: readonly string[];
+  readonly carriedUnreadable?: readonly string[];
   readonly carriedFrom?: number;
 }
 
-const VERDICT_MARKER = /^<!-- decision-verdict /m;
+const VERDICT_MARKER = /^[\s>\uFEFF]*<!--\s*decision-verdict\b/m;
 
 export function unreadableVerdicts(bodies: readonly string[]): string[] {
   return bodies.filter(
@@ -151,7 +152,10 @@ function charterRoute(input: RouteInput, tests: DoorTests): RouteDecision {
       ? ["a challenger says one-way"]
       : []),
     ...(input.unreadableOn === true &&
-    unreadableVerdicts(input.comments ?? []).length > 0
+    unreadableVerdicts([
+      ...(input.comments ?? []),
+      ...(input.carriedUnreadable ?? []),
+    ]).length > 0
       ? ["a challenger's verdict comment cannot be read, so it counts as doubt"]
       : []),
   ];

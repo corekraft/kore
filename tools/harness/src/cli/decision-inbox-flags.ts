@@ -28,16 +28,15 @@ export async function inboxFlags(
 ): Promise<InboxFlags | string> {
   const { fs } = context.deps;
   try {
+    const unreadableOn = (await decisionUnreadableVerdictOn(fs, root)) === true;
     return {
       twoWayOn: await decisionTwoWayCheckOn(fs, root),
       charterOn: await decisionCharterMatcherOn(fs, root),
-      ...((await decisionUnreadableVerdictOn(fs, root))
-        ? { unreadableOn: true }
-        : {}),
+      ...(unreadableOn ? { unreadableOn: true } : {}),
       recheckOn: await decisionInboxRecheckOn(fs, root),
       counterOn: await decisionInboxCounterOn(fs, root),
       carriedOf: (await decisionBriefDedupeOn(fs, root))
-        ? carriedOfPort(context, repo, ledger)
+        ? carriedOfPort(context, repo, ledger, unreadableOn)
         : undefined,
     };
   } catch (error) {

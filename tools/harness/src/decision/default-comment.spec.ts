@@ -67,6 +67,22 @@ describe("renderDefaultComment", () => {
   });
 });
 
+describe("renderDefaultComment for an unlabelled one-way decision", () => {
+  it("says it stays open with no wait label, and takes its default once the reasons stop holding", () => {
+    expect(
+      renderDefaultComment({
+        kind: "one-way",
+        reasons: [
+          "a challenger's verdict comment cannot be read, so it counts as doubt",
+        ],
+        unlabelled: true,
+      }),
+    ).toBe(
+      "Not defaulted: the re-check failed, so the decision stays open for the owner, with no decision:one-way-wait label: it takes its default once the reasons below no longer hold.\n- a challenger's verdict comment cannot be read, so it counts as doubt",
+    );
+  });
+});
+
 describe("isPostedDefault", () => {
   it("finds a would-default comment by a line that starts with its phrase, under any sender line", () => {
     const posted = [

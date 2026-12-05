@@ -68,6 +68,25 @@ describe("twoWayOf passes a challenger verdict comment that cannot be read to th
     expect(passed).not.toHaveProperty("unreadableOn");
   });
 
+  it("hands the unreadable verdicts of the briefs it supersedes to the router as carried doubt", () => {
+    twoWayOf(
+      {
+        issue: 3359,
+        body: "a brief",
+        comments: [PROSE],
+        carried: { from: 3300, verdicts: [], unreadable: [UNREADABLE] },
+      },
+      true,
+      true,
+      true,
+    );
+
+    expect(decisionRoute).toHaveBeenCalledWith(
+      expect.objectContaining({ carriedUnreadable: [UNREADABLE] }),
+      true,
+    );
+  });
+
   it("answers two-way when the router routes the brief two-way", () => {
     vi.mocked(decisionRoute).mockReturnValue({
       route: "two-way",

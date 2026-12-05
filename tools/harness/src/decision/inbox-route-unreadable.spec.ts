@@ -119,4 +119,20 @@ describe("inboxItemOf passes a challenger verdict comment that cannot be read to
     expect(passed?.verdicts).toEqual(["a readable round verdict"]);
     expect(passed?.comments).toEqual([UNREADABLE]);
   });
+
+  it("hands the unreadable verdicts of the briefs it supersedes to the router as carried doubt", () => {
+    const carried = { from: 3300, verdicts: [], unreadable: [UNREADABLE] };
+    inboxItemOf({ ...decision([]), carried }, true, true, true);
+
+    const passed = vi.mocked(decisionRoute).mock.calls[0]?.[0];
+    expect(passed?.carriedUnreadable).toEqual([UNREADABLE]);
+  });
+
+  it("hands no carried doubt to the router when the unreadable verdict flag is off", () => {
+    const carried = { from: 3300, verdicts: [], unreadable: [UNREADABLE] };
+    inboxItemOf({ ...decision([]), carried }, true, true);
+
+    const passed = vi.mocked(decisionRoute).mock.calls[0]?.[0];
+    expect(passed).not.toHaveProperty("carriedUnreadable");
+  });
 });

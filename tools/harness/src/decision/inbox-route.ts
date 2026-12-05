@@ -67,6 +67,16 @@ function currentOf(decision: OpenDecision, digest: string): Current[] {
   return current;
 }
 
+function unreadableInputOf(decision: OpenDecision, unreadableOn: boolean) {
+  return unreadableOn
+    ? {
+        unreadableOn,
+        comments: decision.comments.map((comment) => comment.body),
+        carriedUnreadable: decision.carried?.unreadable ?? [],
+      }
+    : {};
+}
+
 export function inboxItemOf(
   decision: OpenDecision,
   twoWayOn: boolean,
@@ -97,12 +107,7 @@ export function inboxItemOf(
       issue: decision.issue,
       author: parseWriterMarker(decision.body)?.session ?? "",
       ...(charterOn ? { charterOn } : {}),
-      ...(unreadableOn
-        ? {
-            unreadableOn,
-            comments: decision.comments.map((comment) => comment.body),
-          }
-        : {}),
+      ...unreadableInputOf(decision, unreadableOn),
       ...(decision.carried && { carriedFrom: decision.carried.from }),
     },
     twoWayOn,

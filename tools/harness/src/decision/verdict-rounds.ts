@@ -1,5 +1,6 @@
 import { DecisionError } from "./decision.js";
 import { parseVerdict, type Verdict } from "./markers.js";
+import { unreadableVerdicts } from "./two-way-check.js";
 import type { IssueComment } from "./verdict-ports.js";
 
 export const MAX_CHALLENGER_ROUNDS = 2;
@@ -62,6 +63,31 @@ export async function hasOwnVerdict(
   issue: number,
 ): Promise<boolean> {
   return (await verdictsOn(ports, issue)).length > 0;
+}
+
+export async function currentVerdicts(
+  ports: RoundPorts,
+  issue: number,
+  digest: string,
+): Promise<string[]> {
+  return (await verdictsOn(ports, issue))
+    .filter((given) => given.round === `${issue}:${digest}`)
+    .map((given) => given.body);
+}
+
+export async function unreadableAlong(
+  ports: RoundPorts,
+  issue: number,
+): Promise<string[]> {
+  const earlier = (await chainOf(ports, issue)).filter(
+    (brief) => brief !== issue,
+  );
+  const bodies: string[] = [];
+  for (const brief of earlier) {
+    const comments = await ports.comments(brief);
+    bodies.push(...unreadableVerdicts(comments.map(({ body }) => body)));
+  }
+  return bodies;
 }
 
 export async function latestRound(
