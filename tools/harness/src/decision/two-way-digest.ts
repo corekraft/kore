@@ -4,6 +4,7 @@ import {
   type EvidenceStatusRead,
 } from "../evidence/index.js";
 import { parseDeclaration } from "../judge/index.js";
+import { repositoryGraphql, type GraphqlRaw as Raw } from "../ledger/index.js";
 import type { Runner } from "../runtime/index.js";
 import { readSender } from "../sender/index.js";
 import type { DigestFall, DigestItem } from "./two-way-digest-render.js";
@@ -88,25 +89,80 @@ function patternOf(body: string): string {
 
 const short = (sha: string): string => sha.slice(0, 12);
 
-async function statusOn(
+const STATUS_BATCH = 50;
+const SHA = /^[0-9a-f]{40}$/;
+
+const commandOf = (input: TwoWayDigestInput): string =>
+  `harness decision two-way-digest --since ${input.since}`;
+
+function statusSelection(batch: readonly DigestPull[]): string {
+  return batch
+    .map(
+      (pull, k) =>
+        `c${k}: object(oid: "${pull.head}") { ... on Commit { oid status { contexts { context state } } } }`,
+    )
+    .join("\n    ");
+}
+
+async function batchOf(
+  input: TwoWayDigestInput,
+  batch: readonly DigestPull[],
+): Promise<Raw | string> {
+  const invalid = batch.find((pull) => !SHA.test(pull.head));
+  if (invalid !== undefined) {
+    return `PR #${invalid.number}'s merged head ${short(invalid.head)} is not a 40-character commit id, so its kore/evidence status cannot be read. Check the head with gh pr view ${invalid.number} --json headRefOid, then rerun ${commandOf(input)}.`;
+  }
+  const [first] = batch;
+  const read = await repositoryGraphql(
+    input.runner,
+    `the kore/evidence statuses starting at PR #${first?.number ?? 0}`,
+    input.repo,
+    statusSelection(batch),
+  );
+  return typeof read === "string" ? `${read} Rerun ${commandOf(input)}.` : read;
+}
+
+function oidOf(commit: unknown): unknown {
+  return typeof commit === "object" && commit !== null && "oid" in commit
+    ? commit.oid
+    : undefined;
+}
+
+function statusOf(
   input: TwoWayDigestInput,
   pull: DigestPull,
-): Promise<EvidenceStatusRead | undefined | string> {
-  const done = await input.runner.run("gh", [
-    "api",
-    `repos/${input.repo}/commits/${pull.head}/status`,
-  ]);
-  const command = `harness decision two-way-digest --since ${input.since}`;
-  if (done.code !== 0) {
-    return `gh api could not read the kore/evidence status on ${short(pull.head)} for PR #${pull.number}: ${done.stderr.trim()}. Check gh auth status, then rerun ${command}.`;
+  commit: unknown,
+): EvidenceStatusRead | undefined | string {
+  const at = `${short(pull.head)} for PR #${pull.number}`;
+  if (commit === null) {
+    return `the kore/evidence status on ${at} cannot be read: its commit is not in ${input.repo}. Rerun ${commandOf(input)}.`;
   }
-  let raw: unknown;
-  try {
-    raw = JSON.parse(done.stdout);
-  } catch {
-    return `gh returned an unreadable kore/evidence status on ${short(pull.head)} for PR #${pull.number}. Rerun ${command}.`;
+  if (oidOf(commit) !== pull.head) {
+    return `gh returned an unreadable kore/evidence status on ${at}. Rerun ${commandOf(input)}.`;
   }
-  return evidenceStatusOf(raw);
+  return evidenceStatusOf(commit);
+}
+
+async function statusesOf(
+  input: TwoWayDigestInput,
+  pulls: readonly DigestPull[],
+): Promise<Map<number, EvidenceStatusRead | undefined> | string> {
+  const statuses = new Map<number, EvidenceStatusRead | undefined>();
+  for (let start = 0; start < pulls.length; start += STATUS_BATCH) {
+    const batch = pulls.slice(start, start + STATUS_BATCH);
+    const read = await batchOf(input, batch);
+    if (typeof read === "string") {
+      return read;
+    }
+    for (const [k, pull] of batch.entries()) {
+      const status = statusOf(input, pull, read[`c${k}`]);
+      if (typeof status === "string") {
+        return status;
+      }
+      statuses.set(pull.number, status);
+    }
+  }
+  return statuses;
 }
 
 export async function twoWayDigestItems(
@@ -130,17 +186,17 @@ export async function twoWayDigestItems(
     (pull) =>
       Date.parse(pull.mergedAt) >= start && !ownerApproved(pull, input.owner),
   );
+  const statuses = await statusesOf(input, unasked);
+  if (typeof statuses === "string") {
+    return statuses;
+  }
   for (const pull of unasked) {
-    const status = await statusOn(input, pull);
-    if (typeof status === "string") {
-      return status;
-    }
     const evidence = evidenceLinkOf({
       repo: input.repo,
       number: pull.number,
       head: pull.head,
       body: pull.body,
-      status,
+      status: statuses.get(pull.number),
     });
     merged.push({
       kind: "unasked-merge",

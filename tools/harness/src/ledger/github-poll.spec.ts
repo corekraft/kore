@@ -306,7 +306,7 @@ describe("pollGithub: a gh call that fails", () => {
     expect(await poll()).toEqual({
       ok: false,
       message:
-        "gh issue list hit the GitHub rate limit. Retry after 2026-02-01T00:00:00.000Z; poll again then (gh api rate_limit shows the reset time).",
+        "gh issue list hit the GitHub rate limit. Retry after 2026-02-01T00:00:00.000Z; rerun the command then (gh api rate_limit shows the reset time).",
     });
   });
 
