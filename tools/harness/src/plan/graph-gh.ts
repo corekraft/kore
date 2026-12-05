@@ -1,12 +1,14 @@
 import type { Runner, RunResult } from "../runtime/index.js";
 import type { IssueInput, IssueState } from "./graph.js";
+import { readOpenGraph } from "./graph-open.js";
+import { GraphReadError, record, unreadable } from "./graph-read-shared.js";
+
+export { GraphReadError } from "./graph-read-shared.js";
 
 export type GraphSelection =
   | { readonly kind: "feature"; readonly parent: number }
   | { readonly kind: "label"; readonly label: string }
   | { readonly kind: "open" };
-
-export class GraphReadError extends Error {}
 
 const PAGE_SIZE = 100;
 
@@ -24,21 +26,14 @@ interface Reader {
   readonly repo: string;
 }
 
-const record = (value: unknown): Record<string, unknown> | undefined =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-
-const unreadable = (what: string) =>
-  new GraphReadError(
-    `gh returned an unreadable answer for ${what}; rerun the command.`,
-  );
-
 export async function readGraphIssues(
   runner: Runner,
   repo: string,
   selection: GraphSelection,
 ): Promise<IssueInput[]> {
+  if (selection.kind === "open") {
+    return readOpenGraph(runner, repo);
+  }
   const reader: Reader = { runner, repo };
   const found = new Map<number, RestIssue>();
   for (const issue of await selectedIssues(reader, selection)) {
@@ -72,7 +67,7 @@ export async function readGraphIssues(
 
 async function selectedIssues(
   reader: Reader,
-  selection: GraphSelection,
+  selection: Exclude<GraphSelection, { readonly kind: "open" }>,
 ): Promise<RestIssue[]> {
   const { repo } = reader;
   if (selection.kind === "feature") {
@@ -85,14 +80,8 @@ async function selectedIssues(
     );
     return [parent, ...subs.map((item) => issueOf(item, "the sub-issues"))];
   }
-  const endpoint =
-    selection.kind === "label"
-      ? `repos/${repo}/issues?state=open&labels=${encodeURIComponent(selection.label)}`
-      : `repos/${repo}/issues?state=open`;
-  const what =
-    selection.kind === "label"
-      ? `the issues labelled ${selection.label}`
-      : "the open issues";
+  const endpoint = `repos/${repo}/issues?state=open&labels=${encodeURIComponent(selection.label)}`;
+  const what = `the issues labelled ${selection.label}`;
   const listed = await listAll(reader, endpoint, what);
   return listed
     .filter((item) => record(item)?.["pull_request"] === undefined)
