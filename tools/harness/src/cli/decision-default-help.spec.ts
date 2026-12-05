@@ -15,6 +15,12 @@ describe("the decision default help record", () => {
     expect(decisionDefaultHelp.purpose).toMatch(/With either off it audits/);
   });
 
+  it("says either pause label, decision:paused or paused, holds the default", () => {
+    expect(decisionDefaultHelp.purpose).toMatch(
+      /Either label holds the default: a decision labelled decision:paused or paused is not due, so nothing is posted, recorded, closed or relabelled on it/,
+    );
+  });
+
   it("says it never activates a flag, merges a pull request or dispatches a workflow", () => {
     expect(decisionDefaultHelp.purpose).toMatch(
       /never activates a flag, merges a pull request or dispatches a workflow/,

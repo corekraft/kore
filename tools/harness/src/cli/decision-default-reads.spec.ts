@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  defaultDecisions,
   matchedBy,
   matchedText,
   parseBrief,
@@ -230,6 +231,78 @@ describe("readDueDecisions with the charter matcher on", () => {
       value: { due: [{ rule: { charterOn: true } }] },
     });
   });
+});
+
+describe("readDueDecisions holds a decision under either pause label", () => {
+  it.each([
+    ["the plain paused label", "paused"],
+    ["the decision:paused label", "decision:paused"],
+  ])("marks a decision carrying %s as paused", async (_label, label) => {
+    vi.mocked(readGraphIssues).mockResolvedValue([
+      decision(7, { labels: ["shape:decision", label] }),
+    ]);
+
+    expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toMatchObject({
+      value: { due: [{ rule: { paused: true } }] },
+    });
+  });
+
+  it("marks a decision with neither label as not paused", async () => {
+    vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
+
+    expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toMatchObject({
+      value: { due: [{ rule: { paused: false } }] },
+    });
+  });
+
+  it.each<[string, Parameters<typeof defaultDecisions>[1]]>([
+    ["a real run", { defaultOn: true, twoWayOn: true, env: {} }],
+    [
+      "an audit run",
+      {
+        defaultOn: false,
+        twoWayOn: true,
+        off: "decision-default-on-silence",
+        env: {},
+      },
+    ],
+  ])(
+    "defaults nothing, records nothing and closes nothing on a plain paused decision whose default is already posted, in %s",
+    async (_label, run) => {
+      vi.mocked(readGraphIssues).mockResolvedValue([
+        decision(7, { labels: ["shape:decision", "paused"] }),
+      ]);
+      vi.mocked(ghJson).mockResolvedValue({
+        createdAt: "2026-11-25T08:00:00Z",
+        comments: [
+          {
+            author: { login: "some-pane" },
+            body: "Defaulted: option approve, the recommendation on silence, after the silence period and a passing re-check against main. The decision is closed.",
+            createdAt: "2026-11-26T09:00:00Z",
+          },
+        ],
+      });
+      const read = await readDueDecisions(context(), REPO, OWNER, NOW);
+      if (!("value" in read)) {
+        throw new Error("expected the reads to succeed");
+      }
+      const runner = { run: vi.fn() };
+      const ledger = { recorded: vi.fn(async () => false), record: vi.fn() };
+
+      const results = await defaultDecisions(
+        { runner, target: { repo: REPO, cwd: "/repo" }, ledger } as never,
+        run,
+        read.value.due,
+      );
+
+      expect(results).toEqual([
+        { issue: 7, action: "none", reasons: ["the decision is paused"] },
+      ]);
+      expect(runner.run).not.toHaveBeenCalled();
+      expect(ledger.recorded).not.toHaveBeenCalled();
+      expect(ledger.record).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("readDueDecisions with the ledger's supersession chains", () => {

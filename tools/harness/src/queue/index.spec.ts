@@ -17,6 +17,7 @@ describe("the queue barrel", () => {
       "ESCALATION_THRESHOLD",
       "FACTORY_BUDGET_FLAG",
       "FrontierError",
+      "PAUSED_LABEL",
       "TICKET_QUEUE_FLAG",
       "UNBLOCKING_ADVICE",
       "buildFrontier",
