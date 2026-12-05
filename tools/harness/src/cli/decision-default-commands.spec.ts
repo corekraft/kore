@@ -4,6 +4,7 @@ import {
   decisionCharterMatcherOn,
   decisionDefaultOn,
   decisionTwoWayCheckOn,
+  decisionUnreadableVerdictOn,
   defaultDecisions,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
@@ -26,6 +27,7 @@ import { readDueDecisions } from "./decision-default-reads.js";
 vi.mock("../decision/index.js", () => ({
   decisionBriefDedupeOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
+  decisionUnreadableVerdictOn: vi.fn(),
   decisionDefaultOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
   defaultDecisions: vi.fn(),
@@ -154,6 +156,29 @@ describe("decision default reads the charter matcher flag", () => {
 
     expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]?.charterOn).toBe(
       true,
+    );
+  });
+});
+
+describe("decision default reads the unreadable verdict flag", () => {
+  it("has the due decisions read with the unreadable verdict flag on while decision-unreadable-verdict is on", async () => {
+    vi.mocked(decisionUnreadableVerdictOn).mockResolvedValue(true);
+    const { ctx } = context();
+
+    await command()?.run(ctx);
+
+    expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]?.unreadableOn).toBe(
+      true,
+    );
+  });
+
+  it("hands the due decisions read no unreadable verdict flag while it is off", async () => {
+    const { ctx } = context();
+
+    await command()?.run(ctx);
+
+    expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]).not.toHaveProperty(
+      "unreadableOn",
     );
   });
 });

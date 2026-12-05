@@ -1,8 +1,10 @@
 import { briefDigest, parseWriterMarker } from "./markers.js";
 import {
+  currentVerdicts,
   hasOwnVerdict,
   latestRound,
   pastRoundCap,
+  unreadableAlong,
   type RoundPorts,
 } from "./verdict-rounds.js";
 
@@ -13,6 +15,7 @@ export interface CarryPorts extends RoundPorts {
 export interface Carried {
   readonly from: number;
   readonly verdicts: readonly string[];
+  readonly unreadable?: readonly string[];
 }
 
 export type CarriedOf = (
@@ -22,19 +25,29 @@ export type CarriedOf = (
 export async function carriedRound(
   ports: CarryPorts,
   issue: number,
+  unreadableOn = false,
 ): Promise<Carried | undefined> {
   const digest = briefDigest(await ports.body(issue));
-  if (
+  const unreadable = unreadableOn ? await unreadableAlong(ports, issue) : [];
+  const ownRound =
     !(await pastRoundCap(ports, issue, digest)) &&
     ((await ports.supersededBy(issue)).length === 0 ||
-      (await hasOwnVerdict(ports, issue)))
-  ) {
-    return undefined;
+      (await hasOwnVerdict(ports, issue)));
+  if (ownRound) {
+    return unreadable.length === 0
+      ? undefined
+      : {
+          from: issue,
+          verdicts: await currentVerdicts(ports, issue, digest),
+          unreadable,
+        };
   }
   const round = await latestRound(ports, issue);
   const from = round[0]?.brief;
   if (from === undefined) {
-    return undefined;
+    return unreadable.length === 0
+      ? undefined
+      : { from: issue, verdicts: [], unreadable };
   }
   const author = parseWriterMarker(await ports.body(from))?.session;
   return {
@@ -42,5 +55,6 @@ export async function carriedRound(
     verdicts: round
       .filter((given) => given.session !== author)
       .map((given) => given.body),
+    ...(unreadable.length > 0 && { unreadable }),
   };
 }

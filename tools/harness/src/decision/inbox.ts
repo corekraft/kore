@@ -37,11 +37,21 @@ export interface DecisionInboxInput {
   readonly now: string;
   readonly twoWayOn: boolean;
   readonly charterOn?: boolean;
+  readonly unreadableOn?: boolean;
   readonly recheckOn: boolean;
   readonly counterOn: boolean;
   readonly dryRun: boolean;
   readonly carriedOf?: ReadWhere["carriedOf"];
   readonly readDigest: (since: string) => Promise<DigestSource | string>;
+}
+
+function routeFlagsOf(
+  input: DecisionInboxInput,
+): [] | [true] | [boolean, true] {
+  if (input.unreadableOn === true) {
+    return [input.charterOn === true, true];
+  }
+  return input.charterOn === true ? [true] : [];
 }
 
 export interface InboxRun {
@@ -91,11 +101,7 @@ async function readBoard(
   }
   const items = decisions.open
     .map((decision) =>
-      inboxItemOf(
-        decision,
-        input.twoWayOn,
-        ...(input.charterOn === true ? [true] : []),
-      ),
+      inboxItemOf(decision, input.twoWayOn, ...routeFlagsOf(input)),
     )
     .filter((item): item is InboxItem => item !== undefined);
   const view = {
