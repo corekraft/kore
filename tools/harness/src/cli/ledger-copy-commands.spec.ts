@@ -1,194 +1,146 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cliBuilt } from "../judge/index.js";
-import type { CliDeps, CommandContext } from "../runtime/index.js";
-import { MemoryFileSystem } from "../testing/index.js";
+import { FlagError, readOverlay } from "../flag/index.js";
+import { copyStageLedger } from "../ledger/index.js";
+import { CommandError, mainRoot, type CliDeps } from "../runtime/index.js";
+import { koreLedgerCopy } from "./ledger-copy-kore.js";
 import { ledgerCopyCommand } from "./ledger-copy-commands.js";
 
-vi.mock("../judge/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../judge/index.js")>()),
-  cliBuilt: vi.fn(),
+vi.mock("../flag/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flag/index.js")>()),
+  readOverlay: vi.fn(),
+}));
+vi.mock("../ledger/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ledger/index.js")>()),
+  copyStageLedger: vi.fn(),
+}));
+vi.mock("./ledger-copy-kore.js", () => ({ koreLedgerCopy: vi.fn() }));
+vi.mock("../runtime/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../runtime/index.js")>()),
+  mainRoot: vi.fn(),
 }));
 
-const ROOT = "/repo";
-const OVERLAY = "/repo/infra/environments/vps/environment.yaml";
-const LOCAL_OVERLAY = "/repo/infra/environments/local/environment.yaml";
-const LEDGER = "/repo/.kore/state/ledger.jsonl";
-const LEDGER_TEXT = '{"kind":"platform.rolled-out"}\n';
-const KORE_CLI = "/repo/tools/kore/dist/src/cli/cli.js";
-const REASON_OFF =
-  "database-backups is off in vps; the stage ledger copy runs only where that flag is on, so nothing was read or copied";
-const SKIP_OFF = `stage ledger copy skipped: ${REASON_OFF}`;
-const TARGET = JSON.stringify({
-  features: { "database-backups": true },
-  backup: { target: { kind: "interim" } },
-});
-const OFF = JSON.stringify({
-  features: { "database-backups": false },
-  backup: { target: { kind: "interim" } },
-});
-const NO_TARGET = JSON.stringify({ features: { "database-backups": true } });
+const MAIN = "/repo";
+const OVERLAY = { environment: "vps", text: "{}", features: {} };
+const COPY = { copy: vi.fn() };
 
-interface Harness {
-  fs: MemoryFileSystem;
-  runner: { run: ReturnType<typeof vi.fn> };
-  out: string[];
-  err: string[];
-  deps: CliDeps;
-}
-
-function setUp(
-  overlay: string | undefined,
-  options: { ledger?: boolean; code?: number; stderr?: string } = {},
-): Harness {
-  const fs = new MemoryFileSystem();
-  if (overlay !== undefined) {
-    fs.files.set(OVERLAY, overlay);
-  }
-  if (options.ledger !== false) {
-    fs.files.set(LEDGER, LEDGER_TEXT);
-  }
-  const runner = {
-    run: vi.fn(() =>
-      Promise.resolve({
-        stdout: "",
-        stderr: options.stderr ?? "",
-        code: options.code ?? 0,
-      }),
-    ),
-  };
+function harness() {
   const out: string[] = [];
   const err: string[] = [];
+  const fs = { marker: "fs" };
+  const runner = { marker: "runner" };
   const deps = {
-    root: () => Promise.resolve(ROOT),
+    root: () => Promise.resolve("/repo/.claude/worktrees/lane"),
     runner,
     fs,
     env: {},
-    cwd: ROOT,
+    cwd: MAIN,
     stdin: () => Promise.resolve(""),
     stdout: (text: string) => out.push(text),
     stderr: (text: string) => err.push(text),
   } as unknown as CliDeps;
-  return { fs, runner, out, err, deps };
+  return { deps, fs, runner, out, err };
 }
 
-function contextOf(deps: CliDeps, json = false): CommandContext {
-  return { json, options: {}, deps };
+function run(deps: CliDeps, json = false) {
+  return ledgerCopyCommand.run({ json, options: {}, deps });
 }
 
 beforeEach(() => {
-  vi.mocked(cliBuilt).mockResolvedValue(true);
+  vi.mocked(mainRoot).mockResolvedValue(MAIN);
+  vi.mocked(readOverlay).mockResolvedValue(OVERLAY as never);
+  vi.mocked(koreLedgerCopy).mockReturnValue(COPY);
+  vi.mocked(copyStageLedger).mockResolvedValue({ status: "copied" });
 });
 
-describe("harness ledger copy skips with the named reason while database-backups is off in vps", () => {
-  it("prints the skip, exits 0, and runs no kore command and reads no ledger", async () => {
-    const h = setUp(OFF);
-    const readFile = vi.spyOn(h.fs, "readFile");
+describe("harness ledger copy wires the vps overlay, the main checkout and kore's copy together", () => {
+  it("reads the vps overlay and copies from the main checkout, not the worktree", async () => {
+    const h = harness();
 
-    const code = await ledgerCopyCommand.run(contextOf(h.deps));
-
-    expect(code).toBe(0);
-    expect(h.out.join("")).toBe(`${SKIP_OFF}\n`);
-    expect(h.runner.run).not.toHaveBeenCalled();
-    expect(readFile).not.toHaveBeenCalledWith(LEDGER);
+    expect(await run(h.deps)).toBe(0);
+    expect(readOverlay).toHaveBeenCalledWith(h.fs, MAIN, "vps");
+    expect(koreLedgerCopy).toHaveBeenCalledWith(h.runner, MAIN, "vps");
+    expect(copyStageLedger).toHaveBeenCalledWith(OVERLAY, h.fs, MAIN, COPY);
   });
 
-  it("reads the vps overlay and never the local one", async () => {
-    const h = setUp(OFF);
-    h.fs.files.set(LOCAL_OVERLAY, TARGET);
-    const readFile = vi.spyOn(h.fs, "readFile");
-
-    await ledgerCopyCommand.run(contextOf(h.deps));
-
-    expect(readFile).toHaveBeenCalledWith(OVERLAY);
-    expect(readFile).not.toHaveBeenCalledWith(LOCAL_OVERLAY);
-  });
-
-  it("names the skip as a JSON object with the environment and a status", async () => {
-    const h = setUp(OFF);
-
-    const code = await ledgerCopyCommand.run(contextOf(h.deps, true));
-
-    expect(code).toBe(0);
-    expect(JSON.parse(h.out.join(""))).toEqual({
-      environment: "vps",
+  it("prints the named skip the copy returns, and exits 0", async () => {
+    vi.mocked(copyStageLedger).mockResolvedValue({
       status: "skipped",
-      message: REASON_OFF,
+      message: "database-backups is off in vps",
     });
-  });
+    const h = harness();
 
-  it("names a missing backup target as the skip, and copies nothing", async () => {
-    const h = setUp(NO_TARGET);
-
-    const code = await ledgerCopyCommand.run(contextOf(h.deps));
-
-    expect(code).toBe(0);
-    expect(h.out.join("")).toContain(
-      "backup.target is not declared in vps; declare it in the overlay",
+    expect(await run(h.deps)).toBe(0);
+    expect(h.out.join("")).toBe(
+      "stage ledger copy skipped: database-backups is off in vps\n",
     );
-    expect(h.runner.run).not.toHaveBeenCalled();
-  });
-});
-
-describe("harness ledger copy runs kore's backup ledger-copy once a day while database-backups is on in vps", () => {
-  it("hands the ledger to the kore CLI on stdin, names vps, and prints the copy", async () => {
-    const h = setUp(TARGET);
-
-    const code = await ledgerCopyCommand.run(contextOf(h.deps));
-
-    expect(code).toBe(0);
-    expect(h.runner.run).toHaveBeenCalledTimes(1);
-    expect(h.runner.run).toHaveBeenCalledWith(
-      "node",
-      [KORE_CLI, "backup", "ledger-copy", "--environment", "vps"],
-      { cwd: ROOT, input: LEDGER_TEXT },
-    );
-    expect(h.out.join("")).toBe("stage ledger copied to vps\n");
   });
 
-  it("prints the copy as a JSON object with the environment and a copied status", async () => {
-    const h = setUp(TARGET);
+  it("prints the copy as a line, or as one JSON object with the environment", async () => {
+    const plain = harness();
+    await run(plain.deps);
+    expect(plain.out.join("")).toBe("stage ledger copied to vps\n");
 
-    await ledgerCopyCommand.run(contextOf(h.deps, true));
-
-    expect(JSON.parse(h.out.join(""))).toEqual({
+    const json = harness();
+    await run(json.deps, true);
+    expect(JSON.parse(json.out.join(""))).toEqual({
       environment: "vps",
       status: "copied",
     });
   });
 
-  it("refuses with the build command while kore is not built, and runs nothing", async () => {
-    vi.mocked(cliBuilt).mockResolvedValue(false);
-    const h = setUp(TARGET);
-
-    const code = await ledgerCopyCommand.run(contextOf(h.deps));
-
-    expect(code).toBe(1);
-    expect(h.err.join("")).toContain("npm --prefix tools/kore run build");
-    expect(h.runner.run).not.toHaveBeenCalled();
-  });
-
-  it("names the kore command and its stderr when kore exits non-zero, and exits 1", async () => {
-    const h = setUp(TARGET, {
-      code: 1,
-      stderr: "backup: no such environment\n",
+  it("prints the skip as JSON with its message", async () => {
+    vi.mocked(copyStageLedger).mockResolvedValue({
+      status: "skipped",
+      message: "database-backups is off in vps",
     });
+    const h = harness();
 
-    const code = await ledgerCopyCommand.run(contextOf(h.deps));
+    expect(await run(h.deps, true)).toBe(0);
+    expect(JSON.parse(h.out.join(""))).toEqual({
+      environment: "vps",
+      status: "skipped",
+      message: "database-backups is off in vps",
+    });
+  });
+});
 
-    expect(code).toBe(1);
-    expect(h.err.join("")).toContain(
-      "kore backup ledger-copy --environment vps exited 1: backup: no such environment",
-    );
-    expect(h.out.join("")).not.toContain("copied");
+describe("harness ledger copy refuses with an actionable message, and exits 1", () => {
+  it("refuses when the main checkout cannot be found, and reads nothing", async () => {
+    vi.mocked(mainRoot).mockResolvedValue(undefined);
+    const h = harness();
+
+    expect(await run(h.deps)).toBe(1);
+    expect(h.err.join("")).toContain("Cannot find the main checkout root");
+    expect(readOverlay).not.toHaveBeenCalled();
+    expect(copyStageLedger).not.toHaveBeenCalled();
   });
 
-  it("exits 1 naming the missing ledger, and runs no kore command", async () => {
-    const h = setUp(TARGET, { ledger: false });
+  it("names a flag error from the overlay as the failure", async () => {
+    vi.mocked(readOverlay).mockRejectedValue(
+      new FlagError('No environment "vps" has an overlay'),
+    );
+    const h = harness();
 
-    const code = await ledgerCopyCommand.run(contextOf(h.deps));
+    expect(await run(h.deps)).toBe(1);
+    expect(h.err.join("")).toContain('No environment "vps" has an overlay');
+  });
 
-    expect(code).toBe(1);
-    expect(h.err.join("")).toContain(`no stage ledger at ${LEDGER}`);
-    expect(h.runner.run).not.toHaveBeenCalled();
+  it("names a command error from the copy as the failure, as JSON when asked", async () => {
+    vi.mocked(copyStageLedger).mockRejectedValue(
+      new CommandError("kore is not built in /repo"),
+    );
+    const h = harness();
+
+    expect(await run(h.deps, true)).toBe(1);
+    expect(h.err.join("")).toContain(
+      JSON.stringify({ error: "kore is not built in /repo" }),
+    );
+  });
+
+  it("rethrows an error that is not expected, so it is not hidden", async () => {
+    vi.mocked(copyStageLedger).mockRejectedValue(new Error("disk on fire"));
+    const h = harness();
+
+    await expect(run(h.deps)).rejects.toThrow("disk on fire");
   });
 });

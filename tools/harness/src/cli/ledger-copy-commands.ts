@@ -2,6 +2,7 @@ import { copyStageLedger } from "../ledger/index.js";
 import { FlagError, readOverlay } from "../flag/index.js";
 import {
   CommandError,
+  mainRoot,
   type Command,
   type CommandContext,
   type CommandHelp,
@@ -10,6 +11,8 @@ import { koreLedgerCopy } from "./ledger-copy-kore.js";
 
 const FAILED = 1;
 const ENVIRONMENT = "vps";
+const NO_ROOT =
+  "Cannot find the main checkout root for the stage ledger. Run inside the repository, or set KORE_ROOT to its root.";
 
 const ledgerCopyHelp: CommandHelp = {
   purpose:
@@ -59,7 +62,10 @@ function failure(context: CommandContext, message: string): number {
 
 async function ledgerCopyRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
-  const root = await deps.root();
+  const root = await mainRoot(deps);
+  if (root === undefined) {
+    return failure(context, NO_ROOT);
+  }
   try {
     const overlay = await readOverlay(deps.fs, root, ENVIRONMENT);
     const outcome = await copyStageLedger(
