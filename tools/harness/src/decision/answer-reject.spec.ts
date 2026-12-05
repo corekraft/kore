@@ -70,6 +70,7 @@ function input(): AnswerInput {
     issue: DECISION,
     state: "open",
     brief: BRIEF,
+    owner: "corekraft-owner",
     comments: [],
     graph: [],
     env: {},

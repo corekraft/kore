@@ -15,6 +15,7 @@ import { readGraphIssues, type IssueInput } from "../plan/index.js";
 import type { FileSystem } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { decisionAnswerCommands } from "./decision-answer-commands.js";
+import { scopeOf } from "./decision-answer-decide.js";
 
 export const REPO = "corekraft/kore";
 export const URL = "https://github.com/corekraft/kore/issues/12#issuecomment-1";
@@ -106,6 +107,9 @@ export function setUpDecisions(): void {
   vi.mocked(decisionTwoWayCheckOn).mockResolvedValue(false);
   vi.mocked(decisionFreeTextReadbackOn).mockResolvedValue(false);
   vi.mocked(twoWayOf).mockReturnValue(false);
+  vi.mocked(scopeOf).mockResolvedValue({
+    value: { repo: REPO, owner: "corekraft-owner" },
+  });
   stubReads();
 }
 

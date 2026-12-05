@@ -3,6 +3,7 @@ import { applyAnswer } from "../decision/index.js";
 import { GraphReadError, readGraphIssues } from "../plan/index.js";
 import { decideOne, repoName } from "./decision-answer-decide.js";
 import { lineOf } from "./decision-answer-lines.js";
+import { scopeOf } from "./decision-answer-decide.js";
 import {
   REPO,
   close,
@@ -22,6 +23,7 @@ vi.mock("./decision-answer-decide.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./decision-answer-decide.js")>()),
   decideOne: vi.fn(),
   repoName: vi.fn(),
+  scopeOf: vi.fn(),
 }));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
@@ -39,6 +41,19 @@ beforeEach(() => {
 });
 
 describe("decision answer: refusals", () => {
+  it("refuses, deciding and closing nothing, when the owner login cannot be read", async () => {
+    vi.mocked(scopeOf).mockResolvedValue({
+      error: "the harness config is not valid JSON",
+    });
+    const { ctx, err } = harness();
+
+    expect(await run()?.run(ctx)).toBe(1);
+
+    expect(decideOne).not.toHaveBeenCalled();
+    expect(applyAnswer).not.toHaveBeenCalled();
+    expect(err()).toMatch(/the harness config is not valid JSON/);
+  });
+
   it("refuses a reply the brief does not answer: it closes nothing, prints its line on stderr, and exits 1", async () => {
     const reason =
       "The reply names option C, which is not one of #12's options (A, B): reply with one of them.";

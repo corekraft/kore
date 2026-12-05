@@ -20,6 +20,7 @@ vi.mock("./decision-answer-decide.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./decision-answer-decide.js")>()),
   decideOne: vi.fn(),
   repoName: vi.fn(),
+  scopeOf: vi.fn(),
 }));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),

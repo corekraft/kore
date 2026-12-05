@@ -26,6 +26,7 @@ vi.mock("./decision-answer-decide.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./decision-answer-decide.js")>()),
   decideOne: vi.fn(),
   repoName: vi.fn(),
+  scopeOf: vi.fn(),
 }));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
@@ -120,7 +121,7 @@ describe("decision answer's reading rules follow decision-free-text-readback, no
 
     expect(decideOne).toHaveBeenCalledWith(
       ctx,
-      REPO,
+      { repo: REPO, owner: "corekraft-owner" },
       [issue(12)],
       expect.objectContaining({ number: 12 }),
       { twoWayOn: true, readingOn: false },
@@ -141,7 +142,7 @@ describe("decision answer's reading rules follow decision-free-text-readback, no
 
     expect(decideOne).toHaveBeenCalledWith(
       ctx,
-      REPO,
+      { repo: REPO, owner: "corekraft-owner" },
       [issue(12)],
       expect.objectContaining({ number: 12 }),
       { twoWayOn: true, readingOn: true },

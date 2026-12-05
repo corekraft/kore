@@ -1,6 +1,7 @@
 import { classifyDecisionReply, OWNER_ITEMS_ISSUE } from "../ledger/index.js";
 import type { AnswerComment, AnswerInput } from "./answer.js";
 import { INBOX_BLOCK } from "./inbox.js";
+import { authoredByOwner } from "./owner-reply.js";
 
 export interface BodyEdit {
   readonly editedAt: string;
@@ -65,9 +66,13 @@ export function listedDecisionsOf(body: string): number[] | undefined {
 
 export function approveAllsOf(
   comments: readonly AnswerComment[],
+  owner: string,
 ): ApproveAll[] {
   const found: ApproveAll[] = [];
   for (const comment of comments) {
+    if (!authoredByOwner(comment.login, owner)) {
+      continue;
+    }
     const reply = classifyDecisionReply(
       comment.body,
       OWNER_ITEMS_ISSUE,
@@ -95,10 +100,12 @@ export function repliedSince(
   comments: readonly AnswerComment[],
   issue: number,
   at: string,
+  owner: string,
 ): boolean {
   const when = Date.parse(at);
   return comments.some(
     (comment) =>
+      authoredByOwner(comment.login, owner) &&
       classifyDecisionReply(comment.body, issue, comment.at) !== undefined &&
       Date.parse(comment.at) > when,
   );
@@ -107,7 +114,10 @@ export function repliedSince(
 export function approvedInputOf(input: AnswerInput, at: string): AnswerInput {
   return {
     ...input,
-    comments: [...input.comments, { body: APPROVE_REPLY, at }],
+    comments: [
+      ...input.comments,
+      { body: APPROVE_REPLY, at, login: input.owner },
+    ],
   };
 }
 

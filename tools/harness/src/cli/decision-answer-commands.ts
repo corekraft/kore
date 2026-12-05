@@ -18,7 +18,9 @@ import {
   answerFlagsOf,
   decideOne,
   repoName,
+  scopeOf,
   type AnswerFlags,
+  type AnswerScope,
   type Result,
 } from "./decision-answer-decide.js";
 import { decisionAnswerHelp } from "./decision-answer-help.js";
@@ -162,7 +164,7 @@ async function act(
 
 async function answerAll(
   context: CommandContext,
-  repo: string,
+  scope: AnswerScope,
   graph: readonly IssueInput[],
   dryRun: boolean,
   flags: AnswerFlags,
@@ -170,7 +172,7 @@ async function answerAll(
   const reports: Reported[] = [];
   let skipped = 0;
   for (const decision of decisionsOf(graph)) {
-    const action = await decideOne(context, repo, graph, decision, flags);
+    const action = await decideOne(context, scope, graph, decision, flags);
     if ("error" in action) {
       return action;
     }
@@ -180,7 +182,7 @@ async function answerAll(
     }
     const report = await act(
       context,
-      repo,
+      scope.repo,
       dryRun,
       decision.number,
       action.value,
@@ -228,6 +230,10 @@ const answer: Command = {
     if ("error" in repo) {
       return fail(context, repo.error, FAILED);
     }
+    const scope = await scopeOf(context, repo.value);
+    if ("error" in scope) {
+      return fail(context, scope.error, FAILED);
+    }
     const graph = await openGraph(context, repo.value);
     if ("error" in graph) {
       return fail(context, graph.error, FAILED);
@@ -246,7 +252,7 @@ const answer: Command = {
     }
     const answered = await answerAll(
       context,
-      repo.value,
+      scope.value,
       graph.value,
       dryRun,
       flags,

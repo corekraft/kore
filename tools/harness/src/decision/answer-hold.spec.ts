@@ -29,11 +29,14 @@ const HOLD_MESSAGE_ADDED =
   "#2300 gets decision:one-way-wait: it is a one-way wait and will not take its default, and it waits for the owner's reply.";
 const PAUSE_LIFTED = " Its pause is lifted: decision:paused is removed.";
 
+const OWNER = "corekraft-owner";
+
 function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
   return {
     issue: DECISION,
     state: "open",
     brief: undefined,
+    owner: OWNER,
     comments: [],
     graph: [],
     env: {},
@@ -95,7 +98,7 @@ describe("holdOf makes an open decision a one-way wait with a signed comment tha
 
 describe("holdOf adds nothing a rerun already has on the decision", () => {
   it("a hold already recorded and labelled posts nothing and adds nothing, so a rerun changes nothing", () => {
-    const recorded = { body: `${SENDER}\n${HOLD_TEXT}`, at: T2 };
+    const recorded = { body: `${SENDER}\n${HOLD_TEXT}`, at: T2, login: OWNER };
 
     expect(
       holdOf(
@@ -113,7 +116,7 @@ describe("holdOf adds nothing a rerun already has on the decision", () => {
   });
 
   it("a hold already recorded but missing its label adds only the label and posts nothing new", () => {
-    const recorded = { body: `${SENDER}\n${HOLD_TEXT}`, at: T2 };
+    const recorded = { body: `${SENDER}\n${HOLD_TEXT}`, at: T2, login: OWNER };
 
     expect(
       holdOf(
@@ -132,7 +135,7 @@ describe("holdOf adds nothing a rerun already has on the decision", () => {
   });
 
   it("a hold newer than the recorded hold comment posts a fresh comment, since the owner has held again", () => {
-    const older = { body: `${SENDER}\n${HOLD_TEXT}`, at: T0 };
+    const older = { body: `${SENDER}\n${HOLD_TEXT}`, at: T0, login: OWNER };
 
     expect(
       holdOf(

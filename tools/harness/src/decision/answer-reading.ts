@@ -3,12 +3,14 @@ import { readSender } from "../sender/index.js";
 import { READING_COMMAND } from "./post.js";
 import type { DecisionBrief } from "./brief.js";
 import { researcherBriefOf, researcherNameOf } from "./answer-researcher.js";
+import { authoredByOwner } from "./owner-reply.js";
 
 export { optionNameOf, optionNamed } from "./option-name.js";
 
 export interface TimedComment {
   readonly body: string;
   readonly at: string;
+  readonly login: string;
 }
 
 export interface ReadingAt {
@@ -21,12 +23,66 @@ export interface LatestReply {
   readonly at: number;
 }
 
+export function latestReply(input: {
+  readonly issue: number;
+  readonly owner: string;
+  readonly comments: readonly TimedComment[];
+}): LatestReply | undefined {
+  let latest: LatestReply | undefined;
+  for (const comment of input.comments) {
+    if (!authoredByOwner(comment.login, input.owner)) {
+      continue;
+    }
+    if (readSender(comment.body) !== undefined) {
+      continue;
+    }
+    const reply = classifyDecisionReply(comment.body, input.issue, comment.at);
+    if (reply === undefined) {
+      continue;
+    }
+    const at = Date.parse(comment.at);
+    if (latest === undefined || at >= latest.at) {
+      latest = { reply, at };
+    }
+  }
+  return latest;
+}
+
+export function recordAgreesWith(
+  input: {
+    readonly issue: number;
+    readonly owner: string;
+    readonly comments: readonly TimedComment[];
+    readonly readingRules?: boolean;
+    readonly twoWay?: boolean;
+  },
+  record: { readonly rejected: boolean },
+  latest: LatestReply,
+): boolean {
+  if (record.rejected) {
+    return latest.reply.kind === "reject";
+  }
+  if (latest.reply.kind === "approve" || latest.reply.kind === "option") {
+    return true;
+  }
+  return (
+    latest.reply.kind === "free-text" &&
+    input.readingRules === true &&
+    input.twoWay === true &&
+    readingOf(input.issue, input.comments, latest, input.owner) !== undefined
+  );
+}
+
 function latestFreeTextAt(
   issue: number,
   comments: readonly TimedComment[],
+  owner: string,
 ): number | undefined {
   let latest: number | undefined;
   for (const comment of comments) {
+    if (!authoredByOwner(comment.login, owner)) {
+      continue;
+    }
     if (readSender(comment.body) !== undefined) {
       continue;
     }
@@ -48,8 +104,9 @@ export function readingOf(
   issue: number,
   comments: readonly TimedComment[],
   latest: LatestReply,
+  owner: string,
 ): ReadingAt | undefined {
-  const freeAt = latestFreeTextAt(issue, comments);
+  const freeAt = latestFreeTextAt(issue, comments, owner);
   if (freeAt === undefined) {
     return undefined;
   }
@@ -104,13 +161,21 @@ export interface AnswerSpawn {
 }
 
 export function spawnOf(
-  input: { readonly issue: number; readonly comments: readonly TimedComment[] },
+  input: {
+    readonly issue: number;
+    readonly owner: string;
+    readonly comments: readonly TimedComment[];
+  },
   at: number,
   brief: DecisionBrief,
 ): AnswerSpawn {
   const { issue } = input;
   const reply =
-    input.comments.find((comment) => Date.parse(comment.at) === at)?.body ?? "";
+    input.comments.find(
+      (comment) =>
+        Date.parse(comment.at) === at &&
+        authoredByOwner(comment.login, input.owner),
+    )?.body ?? "";
   return {
     outcome: "spawn",
     issue,
