@@ -39,7 +39,7 @@ vi.mock("./queue-merge.js", () => ({
 const records: [string, CommandHelp, string[]][] = [
   ["next", nextHelp, ["explain", "ledger"]],
   ["escalate", escalateHelp, ["check", "ledger"]],
-  ["lanes-ready", lanesReadyHelp, []],
+  ["lanes-ready", lanesReadyHelp, ["record"]],
   ["merge", queueMergeHelp, ["dry-run"]],
 ];
 
@@ -78,14 +78,12 @@ describe("the queue help records", () => {
     expect(nextHelp.operand).toBeUndefined();
   });
 
-  it("gives every record examples and exit codes, and marks only escalate, merge and lanes-ready as mutating", () => {
+  it("gives every record examples and exit codes, and marks only escalate and merge as mutating, lanes-ready read-only by default", () => {
     for (const [name, help] of records) {
       expect(help.examples.length).toBeGreaterThan(0);
       expect(help.exits.length).toBeGreaterThan(0);
       expect(help.effects.kind).toBe(
-        ["escalate", "merge", "lanes-ready"].includes(name)
-          ? "mutates"
-          : "read-only",
+        ["escalate", "merge"].includes(name) ? "mutates" : "read-only",
       );
     }
   });

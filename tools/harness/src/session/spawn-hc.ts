@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import type { CommandContext } from "../runtime/index.js";
 import { fail, FAILED } from "./output.js";
-import { admit } from "./spawn-hc-admit.js";
+import { admitAndRecord } from "./spawn-hc-admit-record.js";
 import { startSession } from "./spawn-hc-start.js";
 import { startLedgerWatch } from "./spawn-hc-watch.js";
 import { productBriefFor } from "./spawn-product.js";
@@ -9,7 +9,7 @@ import { recordHostSample } from "./spawn-sample.js";
 
 export async function spawnHc(context: CommandContext): Promise<number> {
   const { json, deps } = context;
-  const admitted = await admit(context);
+  const admitted = await admitAndRecord(context);
   if ("error" in admitted) {
     return fail(deps, json, admitted.code, admitted.error);
   }

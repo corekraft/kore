@@ -4,6 +4,11 @@ import { scan } from "./retro-scan.js";
 
 vi.mock("../guardrail/index.js", () => ({ classifyAudit: vi.fn() }));
 vi.mock("./retro-marker.js", () => ({ windowStart: vi.fn(() => 0) }));
+vi.mock("./retro-locations.js", () => ({
+  RuleLocations: vi.fn(function () {
+    return { add: vi.fn(), sorted: vi.fn(() => ({})) };
+  }),
+}));
 vi.mock("./retro-bare.js", () => ({
   BareTally: vi.fn(function () {
     return {

@@ -81,7 +81,9 @@ export async function prCheckRun(context: CommandContext): Promise<number> {
     const view = audits.length === 0 ? judged : { ...judged, audits };
     const ledger = await openJudgeLedger(context);
     await recordChecked(context, ledger, report.idea, view);
-    await recordTracked(context, ledger, report);
+    if (context.options["record"] === true) {
+      await recordTracked(context, ledger, report);
+    }
     deps.stdout(json ? `${JSON.stringify(view)}\n` : render(view));
     return view.ok ? 0 : FAILED;
   } catch (error) {
@@ -95,7 +97,10 @@ const checkHelp: CommandHelp = {
   when: "After a push to a PR you opened, once its checks have run, to see which failures are yours to fix.",
   whenNot:
     "When you only need the CI state: use pr checks. This check never sends a change back.",
-  flags: {},
+  flags: {
+    record:
+      "Also appends a guard.audit or guard.pass for each judge-charter-review and judge-loop-challenge result this check reads, the records the audit window counts. Without it the check appends only its pr.checked event.",
+  },
   operand: "The pull request number, such as 746.",
   examples: [
     {
@@ -124,7 +129,7 @@ const checkHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "appends one pr.checked event to the shared ledger naming the failure categories, or none, and a guard.audit or guard.pass for each judge-charter-review and judge-loop-challenge result it checked; it never records a send-back and changes nothing on the PR",
+      "appends one pr.checked event to the shared ledger naming the failure categories, or none; with --record, also a guard.audit or guard.pass for each judge-charter-review and judge-loop-challenge result it checked. It never records a send-back and changes nothing on the PR",
   },
   seeAlso: ["pr checks", "pr open", "judge precheck"],
 };
@@ -133,6 +138,7 @@ export const prCheckCommand: Command = {
   summary:
     "Shows the failures a pull request's writer must fix, and what the judge still waits on.",
   operand: "pr",
+  options: { record: "boolean" },
   help: checkHelp,
   run: prCheckRun,
 };

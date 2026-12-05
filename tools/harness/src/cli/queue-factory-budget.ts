@@ -28,12 +28,13 @@ export type FactoryBudget = FactoryShare &
 interface BudgetInput {
   readonly issues: Parameters<typeof factoryShare>[0];
   readonly ready: readonly ReadyItem[];
+  readonly record: boolean;
 }
 
 export async function factoryBudgetFor(
   context: CommandContext,
   root: string,
-  { issues, ready }: BudgetInput,
+  { issues, ready, record }: BudgetInput,
 ): Promise<FactoryBudget | undefined> {
   if (!(await factoryBudgetOn(context.deps.fs, root))) {
     return undefined;
@@ -65,7 +66,9 @@ export async function factoryBudgetFor(
     kept: mode === "enforce" ? kept : [...ready],
     refused,
   };
-  await recordFactoryBudgetFor(context, budget, ready);
+  if (record) {
+    await recordFactoryBudgetFor(context, budget, ready);
+  }
   return budget;
 }
 

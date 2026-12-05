@@ -6,6 +6,10 @@ export const JUDGE_RULES: readonly string[] = [
   "judge-loop-challenge",
 ];
 export const FACTORY_RULE = "factory-budget";
+const UNREADABLE_PREFIX = "factory-budget-unreadable:";
+
+const isUnreadable = (id: string | undefined): boolean =>
+  id !== undefined && id.startsWith(UNREADABLE_PREFIX);
 
 export interface PrState {
   state: string;
@@ -30,6 +34,7 @@ interface Result {
   number: number;
   head?: string;
   pass: boolean;
+  unreadable?: boolean;
   at: number;
   order: number;
 }
@@ -38,6 +43,7 @@ interface Warning {
   rule: string;
   number: number;
   at: number;
+  unreadable?: boolean;
 }
 
 interface Launch {
@@ -169,6 +175,7 @@ function factoryResults(events: readonly LedgerEvent[]): Result[] {
             rule: FACTORY_RULE,
             number: e.number,
             pass: e.kind === "guard.pass",
+            unreadable: isUnreadable(e.id),
             at: Date.parse(e.occurredAt),
             order,
           },
@@ -194,6 +201,9 @@ function factoryOutcome(
   launches: readonly Launch[],
   results: readonly Result[],
 ): Outcome {
+  if (warning.unreadable === true) {
+    return "unresolved";
+  }
   for (const launch of launches.filter((l) => l.at > warning.at)) {
     const ticket = ticketOf(launch.idea);
     if (ticket === undefined) {
@@ -203,7 +213,7 @@ function factoryOutcome(
       .filter((r) => r.number === ticket && r.at < launch.at)
       .sort(byTime)
       .at(-1);
-    if (newest === undefined) {
+    if (newest === undefined || newest.unreadable === true) {
       return "unresolved";
     }
     if (newest.pass) {
@@ -239,7 +249,12 @@ function factoryFigures(
     const at = Date.parse(e.occurredAt);
     const seen = first.get(e.id);
     if (seen === undefined || at < seen.at) {
-      first.set(e.id, { rule: FACTORY_RULE, number: e.number, at });
+      first.set(e.id, {
+        rule: FACTORY_RULE,
+        number: e.number,
+        at,
+        unreadable: isUnreadable(e.id),
+      });
     }
   }
   for (const warning of [...first.values()].filter((w) => w.at >= since)) {
