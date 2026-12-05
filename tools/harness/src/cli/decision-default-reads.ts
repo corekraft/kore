@@ -18,6 +18,7 @@ import {
   readGraphIssues,
   type IssueInput,
 } from "../plan/index.js";
+import { PAUSED_LABEL } from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { carriedOfPort } from "./decision-carry.js";
 import { ownerStopOf, type OwnerStop } from "./owner-stop-gate.js";
@@ -235,7 +236,9 @@ function dueOf({
       postedAt: view.createdAt,
       body: decision.body,
       brief: parsed,
-      paused: decision.labels.includes(PAUSED_DECISION_LABEL),
+      paused:
+        decision.labels.includes(PAUSED_DECISION_LABEL) ||
+        decision.labels.includes(PAUSED_LABEL),
       comments: view.comments
         .filter((comment) => comment.login === owner)
         .map((comment) => ({

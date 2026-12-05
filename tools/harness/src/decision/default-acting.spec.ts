@@ -73,6 +73,26 @@ it("checks the route with the flag's own two-way check, as read, when decision-t
   expect(decideDefault).toHaveBeenCalledWith({ ...rule, twoWayOn: false });
 });
 
+it("labels decision.defaulted with the brief's category, as the decision's other events are labelled", async () => {
+  const ledger = ledgerHolding(false);
+
+  await defaultDecisions({ runner: runnerWith(), target, ledger }, acting, [
+    decision({
+      rule: {
+        ...rule,
+        brief: { brief: { category: "product-scope" } } as never,
+      },
+    }),
+  ]);
+
+  expect(ledger.record).toHaveBeenCalledWith({
+    number: 5,
+    wouldDefault: false,
+    occurredAt: rule.now,
+    label: "product-scope",
+  });
+});
+
 it("closes nothing and records nothing when its comment fails, and names the rerun", async () => {
   const runner = runnerWith((args) =>
     args[0] === "issue" && args[1] === "comment"

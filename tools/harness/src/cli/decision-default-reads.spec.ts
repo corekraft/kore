@@ -232,6 +232,29 @@ describe("readDueDecisions with the charter matcher on", () => {
   });
 });
 
+describe("readDueDecisions holds a decision under either pause label", () => {
+  it.each([
+    ["the plain paused label", "paused"],
+    ["the decision:paused label", "decision:paused"],
+  ])("marks a decision carrying %s as paused", async (_label, label) => {
+    vi.mocked(readGraphIssues).mockResolvedValue([
+      decision(7, { labels: ["shape:decision", label] }),
+    ]);
+
+    expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toMatchObject({
+      value: { due: [{ rule: { paused: true } }] },
+    });
+  });
+
+  it("marks a decision with neither label as not paused", async () => {
+    vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
+
+    expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toMatchObject({
+      value: { due: [{ rule: { paused: false } }] },
+    });
+  });
+});
+
 describe("readDueDecisions with the ledger's supersession chains", () => {
   const LEDGER = { list: vi.fn() };
   const carriedOf = vi.fn();

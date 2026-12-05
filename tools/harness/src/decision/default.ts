@@ -43,6 +43,7 @@ export interface DefaultLedger {
     number: number;
     wouldDefault: boolean;
     occurredAt: string;
+    label: string | undefined;
   }) => Promise<{ ok: true } | { ok: false; message: string }>;
 }
 
@@ -120,6 +121,13 @@ async function takeDefault(
   return failure === undefined
     ? { issue, action, reasons }
     : { issue, action, reasons, error: failure };
+}
+
+function categoryOf(rule: DueDecision["rule"]): string | undefined {
+  const brief = rule.brief;
+  return brief !== undefined && "brief" in brief
+    ? brief.brief.category
+    : undefined;
 }
 
 const RERUN = "`harness decision default`";
@@ -205,6 +213,7 @@ async function recordDefault(
     number: issue,
     wouldDefault,
     occurredAt: now,
+    label: categoryOf(decision.rule),
   });
   if (written.ok) {
     return undefined;

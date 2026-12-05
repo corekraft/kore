@@ -31,25 +31,34 @@ describe("the ledger port reads and writes decision.defaulted for one issue", ()
     expect(ledger.list).toHaveBeenCalledWith({ kind: "decision.defaulted" });
   });
 
-  it("appends decision.defaulted with the issue, the flag and the rule's time", async () => {
-    const ledger = fakeLedger();
-    ledger.record.mockResolvedValue({ ok: true, event: {} });
-    const port = ledgerPortOf(ledger as unknown as Ledger, false);
+  it.each([
+    ["a default taken", false],
+    ["an audit of a default", true],
+  ])(
+    "records decision.defaulted with source claude and the brief's category as its label, for %s",
+    async (_label, wouldDefault) => {
+      const ledger = fakeLedger();
+      ledger.record.mockResolvedValue({ ok: true, event: {} });
+      const port = ledgerPortOf(ledger as unknown as Ledger, false);
 
-    const written = await port.record({
-      number: 7,
-      wouldDefault: true,
-      occurredAt: OCCURRED,
-    });
+      const written = await port.record({
+        number: 7,
+        wouldDefault,
+        occurredAt: OCCURRED,
+        label: "product-scope",
+      });
 
-    expect(ledger.record).toHaveBeenCalledWith({
-      kind: "decision.defaulted",
-      number: 7,
-      wouldDefault: true,
-      occurredAt: OCCURRED,
-    });
-    expect(written).toEqual({ ok: true });
-  });
+      expect(ledger.record).toHaveBeenCalledWith({
+        kind: "decision.defaulted",
+        source: "claude",
+        number: 7,
+        wouldDefault,
+        occurredAt: OCCURRED,
+        label: "product-scope",
+      });
+      expect(written).toEqual({ ok: true });
+    },
+  );
 
   it("returns the ledger's refusal with its message, so the run names what to fix", async () => {
     const ledger = fakeLedger();
@@ -64,6 +73,7 @@ describe("the ledger port reads and writes decision.defaulted for one issue", ()
       number: 0,
       wouldDefault: false,
       occurredAt: OCCURRED,
+      label: "product-scope",
     });
 
     expect(written).toEqual({
@@ -80,6 +90,7 @@ describe("the ledger port reads and writes decision.defaulted for one issue", ()
       number: 7,
       wouldDefault: true,
       occurredAt: OCCURRED,
+      label: "product-scope",
     });
 
     expect(ledger.record).not.toHaveBeenCalled();

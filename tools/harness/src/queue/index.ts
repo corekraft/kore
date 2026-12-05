@@ -64,3 +64,4 @@ export {
   type UnblockInput,
 } from "./unblock.js";
 export { unblockInputOf } from "./unblock-edges.js";
+export { PAUSED_LABEL } from "./labels.js";
