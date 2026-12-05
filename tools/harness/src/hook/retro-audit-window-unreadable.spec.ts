@@ -68,10 +68,10 @@ describe("an unreadable factory-budget verdict is never heeded, never an overrid
     ]);
 
     expect(row).toMatchObject({
-      warnings: 2,
+      warnings: 1,
       heeded: 0,
       overridden: 0,
-      unresolved: 2,
+      unresolved: 1,
     });
   });
 
@@ -98,6 +98,6 @@ describe("an unreadable factory-budget verdict is never heeded, never an overrid
       launch("#11", L1),
     ]);
 
-    expect(row).toMatchObject({ heeded: 0, overridden: 0, unresolved: 2 });
+    expect(row).toMatchObject({ heeded: 0, overridden: 0, unresolved: 1 });
   });
 });

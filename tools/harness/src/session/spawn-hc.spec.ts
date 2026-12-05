@@ -57,11 +57,13 @@ beforeEach(() => {
   vi.mocked(fail).mockImplementation((_deps, _json, code) => code);
 });
 
+const shareOf = vi.fn();
+
 describe("spawnHc refuses what admission refuses, and starts nothing", () => {
   it("returns the admission's refusal through fail, and starts no session or watch", async () => {
     vi.mocked(admit).mockResolvedValue({ error: "no parent", code: FAILED });
 
-    await expect(spawnHc(contextOf(deps))).resolves.toBe(FAILED);
+    await expect(spawnHc(contextOf(deps), shareOf)).resolves.toBe(FAILED);
 
     expect(fail).toHaveBeenCalledExactlyOnceWith(
       deps,
@@ -78,7 +80,7 @@ describe("spawnHc refuses what admission refuses, and starts nothing", () => {
       error: "hc did not start image-trust-reader: no.",
     });
 
-    await expect(spawnHc(contextOf(deps))).resolves.toBe(FAILED);
+    await expect(spawnHc(contextOf(deps), shareOf)).resolves.toBe(FAILED);
 
     expect(fail).toHaveBeenCalledExactlyOnceWith(
       deps,
@@ -101,7 +103,7 @@ describe("spawnHc hands the on-demand product brief to startSession", () => {
   it("looks up the product with the role, the idea and the main checkout, after admission", async () => {
     admitted.requested.idea = "#338";
 
-    await spawnHc(contextOf(deps));
+    await spawnHc(contextOf(deps), shareOf);
 
     expect(productBriefFor).toHaveBeenCalledExactlyOnceWith(
       deps,
@@ -114,7 +116,7 @@ describe("spawnHc hands the on-demand product brief to startSession", () => {
   it("passes the product the lookup returns to startSession as its third argument", async () => {
     vi.mocked(productBriefFor).mockResolvedValue(PRODUCT);
 
-    await spawnHc(contextOf(deps));
+    await spawnHc(contextOf(deps), shareOf);
 
     expect(startSession).toHaveBeenCalledExactlyOnceWith(
       deps,
@@ -126,7 +128,7 @@ describe("spawnHc hands the on-demand product brief to startSession", () => {
   it("passes no product to startSession when the lookup returns none", async () => {
     vi.mocked(productBriefFor).mockResolvedValue(undefined);
 
-    await spawnHc(contextOf(deps));
+    await spawnHc(contextOf(deps), shareOf);
 
     expect(startSession).toHaveBeenCalledExactlyOnceWith(
       deps,
@@ -139,7 +141,7 @@ describe("spawnHc hands the on-demand product brief to startSession", () => {
   it("looks up no product for a spawn admission refuses", async () => {
     vi.mocked(admit).mockResolvedValue({ error: "no parent", code: FAILED });
 
-    await spawnHc(contextOf(deps));
+    await spawnHc(contextOf(deps), shareOf);
 
     expect(productBriefFor).not.toHaveBeenCalled();
   });
@@ -147,7 +149,7 @@ describe("spawnHc hands the on-demand product brief to startSession", () => {
 
 describe("spawnHc takes one host sample for the session it started", () => {
   it("samples the host for the started terminal, after the session starts and before the ledger watch", async () => {
-    await spawnHc(contextOf(deps));
+    await spawnHc(contextOf(deps), shareOf);
 
     expect(recordHostSample).toHaveBeenCalledExactlyOnceWith(
       deps,
@@ -164,7 +166,7 @@ describe("spawnHc takes one host sample for the session it started", () => {
 
 describe("spawnHc starts the ledger watch after the session, under its parent", () => {
   it("starts the watch with the bundle, the main checkout and the parent, then prints and exits 0", async () => {
-    await expect(spawnHc(contextOf(deps))).resolves.toBe(0);
+    await expect(spawnHc(contextOf(deps), shareOf)).resolves.toBe(0);
 
     expect(startLedgerWatch).toHaveBeenCalledExactlyOnceWith(
       deps,
@@ -181,7 +183,7 @@ describe("spawnHc starts the ledger watch after the session, under its parent", 
   });
 
   it("prints a JSON object for a --json caller", async () => {
-    await spawnHc(contextOf(deps, { json: true }));
+    await spawnHc(contextOf(deps, { json: true }), shareOf);
 
     expect(deps.stdout).toHaveBeenCalledExactlyOnceWith(
       '{"name":"image-trust-reader","terminal":"t2","model":"claude-sonnet-5-5","role":"reader","effort":"high"}\n',
@@ -200,7 +202,7 @@ describe("spawnHc prints the verified model for a checked role", () => {
   });
 
   it("prints model verified on its own line after the spawned line", async () => {
-    await expect(spawnHc(contextOf(deps))).resolves.toBe(0);
+    await expect(spawnHc(contextOf(deps), shareOf)).resolves.toBe(0);
 
     expect(deps.stdout).toHaveBeenCalledExactlyOnceWith(
       "Spawned image-trust-reader (claude-sonnet-5-5) on hc terminal t2; collect its result with `session wait image-trust-reader`.\nmodel verified: claude-sonnet-5-5\n",
@@ -208,7 +210,7 @@ describe("spawnHc prints the verified model for a checked role", () => {
   });
 
   it("adds the verified model as modelVerified in the JSON object", async () => {
-    await spawnHc(contextOf(deps, { json: true }));
+    await spawnHc(contextOf(deps, { json: true }), shareOf);
 
     expect(deps.stdout).toHaveBeenCalledExactlyOnceWith(
       '{"name":"image-trust-reader","terminal":"t2","model":"claude-sonnet-5-5","role":"challenger","effort":"high","modelVerified":"claude-sonnet-5-5"}\n',

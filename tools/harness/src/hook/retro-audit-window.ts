@@ -1,15 +1,11 @@
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Runner } from "../runtime/index.js";
+import { factoryFigures } from "./retro-audit-factory.js";
 
 export const JUDGE_RULES: readonly string[] = [
   "judge-charter-review",
   "judge-loop-challenge",
 ];
-export const FACTORY_RULE = "factory-budget";
-const UNREADABLE_PREFIX = "factory-budget-unreadable:";
-
-const isUnreadable = (id: string | undefined): boolean =>
-  id !== undefined && id.startsWith(UNREADABLE_PREFIX);
 
 export interface PrState {
   state: string;
@@ -34,7 +30,6 @@ interface Result {
   number: number;
   head?: string;
   pass: boolean;
-  unreadable?: boolean;
   at: number;
   order: number;
 }
@@ -43,16 +38,9 @@ interface Warning {
   rule: string;
   number: number;
   at: number;
-  unreadable?: boolean;
-}
-
-interface Launch {
-  at: number;
-  idea: string | undefined;
 }
 
 const JUDGE_ID = /^judge\.(audit|pass):(\d+):([^:]+):(.+)$/;
-const TICKET = /^#?(\d+)$/;
 
 const empty = (rule: string): WindowFigures => ({
   rule,
@@ -163,105 +151,6 @@ function judgeOutcome(
   return newest?.pass === true && newest.head === state.headRefOid
     ? "heeded"
     : "overridden";
-}
-
-function factoryResults(events: readonly LedgerEvent[]): Result[] {
-  return events.flatMap((e, order): Result[] =>
-    (e.kind === "guard.audit" || e.kind === "guard.pass") &&
-    e.label === FACTORY_RULE &&
-    e.number !== undefined
-      ? [
-          {
-            rule: FACTORY_RULE,
-            number: e.number,
-            pass: e.kind === "guard.pass",
-            unreadable: isUnreadable(e.id),
-            at: Date.parse(e.occurredAt),
-            order,
-          },
-        ]
-      : [],
-  );
-}
-
-function writerLaunches(events: readonly LedgerEvent[]): Launch[] {
-  return events
-    .map((e, order) => ({ e, order }))
-    .filter(({ e }) => e.kind === "session.launch" && e.role === "writer")
-    .map(({ e, order }) => ({
-      at: Date.parse(e.occurredAt),
-      idea: e.idea,
-      order,
-    }))
-    .sort(byTime);
-}
-
-function factoryOutcome(
-  warning: Warning,
-  launches: readonly Launch[],
-  results: readonly Result[],
-): Outcome {
-  if (warning.unreadable === true) {
-    return "unresolved";
-  }
-  for (const launch of launches.filter((l) => l.at > warning.at)) {
-    const ticket = ticketOf(launch.idea);
-    if (ticket === undefined) {
-      return "unresolved";
-    }
-    const newest = results
-      .filter((r) => r.number === ticket && r.at < launch.at)
-      .sort(byTime)
-      .at(-1);
-    if (newest === undefined || newest.unreadable === true) {
-      return "unresolved";
-    }
-    if (newest.pass) {
-      return "heeded";
-    }
-    return ticket === warning.number ? "overridden" : "unresolved";
-  }
-  return "unresolved";
-}
-
-const ticketOf = (idea: string | undefined): number | undefined => {
-  const match = idea === undefined ? null : TICKET.exec(idea);
-  return match === null ? undefined : Number(match[1]);
-};
-
-function factoryFigures(
-  events: readonly LedgerEvent[],
-  since: number,
-): WindowFigures {
-  const row = empty(FACTORY_RULE);
-  const launches = writerLaunches(events);
-  const results = factoryResults(events);
-  const first = new Map<string, Warning>();
-  for (const e of events) {
-    if (
-      e.kind !== "guard.audit" ||
-      e.label !== FACTORY_RULE ||
-      e.number === undefined ||
-      e.id === undefined
-    ) {
-      continue;
-    }
-    const at = Date.parse(e.occurredAt);
-    const seen = first.get(e.id);
-    if (seen === undefined || at < seen.at) {
-      first.set(e.id, {
-        rule: FACTORY_RULE,
-        number: e.number,
-        at,
-        unreadable: isUnreadable(e.id),
-      });
-    }
-  }
-  for (const warning of [...first.values()].filter((w) => w.at >= since)) {
-    row.warnings += 1;
-    row[factoryOutcome(warning, launches, results)] += 1;
-  }
-  return row;
 }
 
 export async function windowFigures(

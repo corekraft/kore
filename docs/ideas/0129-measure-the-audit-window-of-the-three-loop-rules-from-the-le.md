@@ -14,4 +14,4 @@ issue: 3388
 parent: #3268
 ---
 
-# Idea 0128: Measure the audit window of the three loop rules from the ledger
+# Idea 0129: Measure the audit window of the three loop rules from the ledger

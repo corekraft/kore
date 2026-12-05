@@ -1,9 +1,12 @@
 import type { CommandContext } from "../runtime/index.js";
-import { recordFactoryTicket } from "./spawn-factory.js";
+import { recordFactoryTicket, type ShareOf } from "./spawn-factory.js";
 import { admit } from "./spawn-hc-admit.js";
+
+export type { ShareOf } from "./spawn-factory.js";
 
 export async function admitAndRecord(
   context: CommandContext,
+  shareOf: ShareOf,
 ): Promise<Awaited<ReturnType<typeof admit>>> {
   const admitted = await admit(context);
   if (!("error" in admitted)) {
@@ -12,6 +15,7 @@ export async function admitAndRecord(
       admitted.reserved.main,
       admitted.requested.values.role,
       admitted.requested.idea,
+      shareOf,
     );
   }
   return admitted;

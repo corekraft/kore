@@ -19,16 +19,19 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
+const shareOf = vi.fn();
+
 describe("admitAndRecord records the launched ticket only after every admission check passed", () => {
   it("records the writer's ticket for an admitted launch, and hands back the admission", async () => {
     vi.mocked(admit).mockResolvedValue(ADMITTED as never);
 
-    expect(await admitAndRecord(context)).toBe(ADMITTED);
+    expect(await admitAndRecord(context, shareOf)).toBe(ADMITTED);
     expect(recordFactoryTicket).toHaveBeenCalledWith(
       deps,
       "/main",
       "writer",
       "#4",
+      shareOf,
     );
   });
 
@@ -36,7 +39,7 @@ describe("admitAndRecord records the launched ticket only after every admission 
     const refusal = { error: "a writer needs --worktree", code: 2 };
     vi.mocked(admit).mockResolvedValue(refusal);
 
-    expect(await admitAndRecord(context)).toBe(refusal);
+    expect(await admitAndRecord(context, shareOf)).toBe(refusal);
     expect(recordFactoryTicket).not.toHaveBeenCalled();
   });
 });

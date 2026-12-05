@@ -1,13 +1,8 @@
 import { matchedBy, parseBrief } from "../decision/index.js";
 import { OWNER_ITEMS_ISSUE, type LedgerEvent } from "../ledger/index.js";
-import {
-  factoryShare,
-  FACTORY_LABEL,
-  type FactoryShare,
-  type Labelled,
-} from "../queue/index.js";
 
-export { factoryShare, type FactoryShare, type Labelled };
+export const FACTORY_LABEL = "product-factory";
+export const FACTORY_LIMIT = 0.3;
 
 const NO_PRODUCT_LABEL = "product-none";
 const PRODUCT_PREFIX = "product-";
@@ -16,6 +11,11 @@ const OUTCOME_PREFIX = "outcome:";
 export interface GoalWindow {
   readonly from: string;
   readonly to: string;
+}
+
+export interface Labelled {
+  readonly number: number;
+  readonly labels: readonly string[];
 }
 
 export interface ClosedIssue extends Labelled {
@@ -34,6 +34,13 @@ export interface GoalFacts {
   readonly mergedLinks: ReadonlySet<number>;
   readonly events: readonly LedgerEvent[];
   readonly inFlight: readonly Labelled[];
+}
+
+export interface FactoryShare {
+  readonly inFlight: number;
+  readonly factory: number;
+  readonly share: number | null;
+  readonly limit: number;
 }
 
 export interface GoalNumbers {
@@ -114,6 +121,18 @@ export function ownerInterrupts(
       .map((e) => e.number),
   ]);
   return issues.size + inWindow.filter((e) => e.kind === "owner.asked").length;
+}
+
+export function factoryShare(inFlight: readonly Labelled[]): FactoryShare {
+  const factory = inFlight.filter((issue) =>
+    issue.labels.includes(FACTORY_LABEL),
+  ).length;
+  return {
+    inFlight: inFlight.length,
+    factory,
+    share: inFlight.length === 0 ? null : factory / inFlight.length,
+    limit: FACTORY_LIMIT,
+  };
 }
 
 export function goalNumbers(facts: GoalFacts, window: GoalWindow): GoalNumbers {

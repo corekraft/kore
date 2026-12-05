@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { applyFactoryBudget, isBudgeted, isFactory } from "./factory-budget.js";
-import type { FactoryShare } from "./factory-share.js";
 
 const FACTORY = "product-factory";
 
-const share = (factory: number, inFlight: number): FactoryShare => ({
-  inFlight,
-  factory,
+const share = (factory: number, inFlight: number) => ({
   share: inFlight === 0 ? null : factory / inFlight,
   limit: 0.3,
 });

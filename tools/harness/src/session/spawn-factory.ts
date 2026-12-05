@@ -5,10 +5,8 @@ import { linkedIssuesOf } from "../products/index.js";
 import {
   applyFactoryBudget,
   factoryBudgetOn,
-  factoryShare,
   recordFactoryVerdicts,
   type FactoryOutcome,
-  type Labelled,
 } from "../queue/index.js";
 import type { CliDeps } from "../runtime/index.js";
 
@@ -16,6 +14,18 @@ const RULE = "factory-budget";
 const PR_CAP = 200;
 const ISSUE_CAP = 1000;
 const TICKET = /^#([1-9]\d{0,8})$/;
+
+interface Labelled {
+  readonly number: number;
+  readonly labels: readonly string[];
+}
+
+export interface ShareReading {
+  readonly share: number | null;
+  readonly limit: number;
+}
+
+export type ShareOf = (inFlight: readonly Labelled[]) => ShareReading;
 
 type Deps = Pick<CliDeps, "fs" | "runner" | "clock" | "ids" | "stderr">;
 
@@ -146,6 +156,7 @@ async function verdictOf(
   deps: Deps,
   main: string,
   ticket: number,
+  shareOf: ShareOf,
 ): Promise<FactoryOutcome | undefined> {
   if (!(await factoryBudgetOn(deps.fs, main))) {
     return undefined;
@@ -165,7 +176,7 @@ async function verdictOf(
   const linked = new Set(
     (await openPullBodies(deps, main)).flatMap((body) => linkedIssuesOf(body)),
   );
-  const share = factoryShare(issues.filter(({ number }) => linked.has(number)));
+  const share = shareOf(issues.filter(({ number }) => linked.has(number)));
   const { refused } = applyFactoryBudget(
     [{ number: ticket }],
     new Map([[ticket, labels]]),
@@ -200,9 +211,10 @@ async function outcomeOf(
   deps: Deps,
   main: string,
   ticket: number,
+  shareOf: ShareOf,
 ): Promise<FactoryOutcome | undefined> {
   try {
-    return await verdictOf(deps, main, ticket);
+    return await verdictOf(deps, main, ticket, shareOf);
   } catch (error) {
     if (!isExpectedReadFailure(error)) {
       throw error;
@@ -227,12 +239,13 @@ export async function recordFactoryTicket(
   main: string,
   role: string,
   idea: string | undefined,
+  shareOf: ShareOf,
 ): Promise<void> {
   const ticket = ticketOf(role, idea);
   if (ticket === undefined) {
     return;
   }
-  const outcome = await outcomeOf(deps, main, ticket);
+  const outcome = await outcomeOf(deps, main, ticket, shareOf);
   if (outcome === undefined) {
     return;
   }
@@ -248,6 +261,7 @@ export async function recordFactoryTicket(
       ledger,
       deps.clock.now().toISOString(),
       [{ ticket, outcome }],
+      "spawn",
     );
     if (rejected !== undefined) {
       deps.stderr(

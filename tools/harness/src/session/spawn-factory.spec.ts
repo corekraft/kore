@@ -4,16 +4,14 @@ import { linkedIssuesOf } from "../products/index.js";
 import {
   applyFactoryBudget,
   factoryBudgetOn,
-  factoryShare,
   recordFactoryVerdicts,
 } from "../queue/index.js";
 import { fakeDeps, type FakeDeps } from "./deps-support.js";
-import { recordFactoryTicket } from "./spawn-factory.js";
+import { recordFactoryTicket, type ShareOf } from "./spawn-factory.js";
 
 vi.mock("../queue/index.js", () => ({
   applyFactoryBudget: vi.fn(),
   factoryBudgetOn: vi.fn(),
-  factoryShare: vi.fn(),
   recordFactoryVerdicts: vi.fn(),
 }));
 vi.mock("../guardrail/index.js", () => ({
@@ -32,6 +30,7 @@ const ISSUES = [
   { number: 9, labels: [{ name: "product-other" }] },
 ];
 const SHARE = { inFlight: 2, factory: 1, share: 0.5, limit: 0.3 };
+const shareOf = vi.fn<ShareOf>();
 
 const ok = (stdout: string) => ({ code: 0, stdout, stderr: "" });
 
@@ -57,7 +56,7 @@ beforeEach(() => {
   } as never);
   vi.mocked(modeOf).mockReturnValue("audit");
   vi.mocked(linkedIssuesOf).mockReturnValue([]);
-  vi.mocked(factoryShare).mockReturnValue(SHARE);
+  shareOf.mockReturnValue(SHARE);
   vi.mocked(applyFactoryBudget).mockReturnValue({ kept: [], refused: [] });
   vi.mocked(recordFactoryVerdicts).mockResolvedValue(undefined);
   gh("[]");
@@ -65,14 +64,14 @@ beforeEach(() => {
 
 describe("recordFactoryTicket records nothing for a launch it does not evaluate", () => {
   it("skips a writer launched with no idea, and reads nothing", async () => {
-    await recordFactoryTicket(deps, "/repo", "writer", undefined);
+    await recordFactoryTicket(deps, "/repo", "writer", undefined, shareOf);
 
     expect(factoryBudgetOn).not.toHaveBeenCalled();
     expect(recordFactoryVerdicts).not.toHaveBeenCalled();
   });
 
   it("skips a role that is not a writer, even with an idea", async () => {
-    await recordFactoryTicket(deps, "/repo", "judge", "#4");
+    await recordFactoryTicket(deps, "/repo", "judge", "#4", shareOf);
 
     expect(factoryBudgetOn).not.toHaveBeenCalled();
     expect(recordFactoryVerdicts).not.toHaveBeenCalled();
@@ -81,7 +80,7 @@ describe("recordFactoryTicket records nothing for a launch it does not evaluate"
   it("skips the launch while the lane-factory-budget flag is off, and reads no pull request", async () => {
     vi.mocked(factoryBudgetOn).mockResolvedValue(false);
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(recordFactoryVerdicts).not.toHaveBeenCalled();
     expect(deps.runner.run).not.toHaveBeenCalled();
@@ -90,13 +89,13 @@ describe("recordFactoryTicket records nothing for a launch it does not evaluate"
   it("skips the launch in enforce, which records nothing", async () => {
     vi.mocked(modeOf).mockReturnValue("enforce");
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(recordFactoryVerdicts).not.toHaveBeenCalled();
   });
 
   it("skips an idea number that is not an open issue, such as a parent or epic", async () => {
-    await recordFactoryTicket(deps, "/repo", "writer", "#77");
+    await recordFactoryTicket(deps, "/repo", "writer", "#77", shareOf);
 
     expect(recordFactoryVerdicts).not.toHaveBeenCalled();
   });
@@ -104,12 +103,13 @@ describe("recordFactoryTicket records nothing for a launch it does not evaluate"
 
 describe("recordFactoryTicket records the launched ticket's verdict before the launch", () => {
   it("appends a pass for a ticket the budget keeps, and says nothing", async () => {
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(recordFactoryVerdicts).toHaveBeenCalledWith(
       expect.anything(),
       "2026-01-02T03:04:05.000Z",
       [{ ticket: 4, outcome: "kept" }],
+      "spawn",
     );
     expect(deps.stderr).not.toHaveBeenCalled();
   });
@@ -117,12 +117,13 @@ describe("recordFactoryTicket records the launched ticket's verdict before the l
   it("appends a warning for a ticket the budget would refuse, and prints it", async () => {
     vi.mocked(applyFactoryBudget).mockReturnValue({ kept: [], refused: [4] });
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(recordFactoryVerdicts).toHaveBeenCalledWith(
       expect.anything(),
       "2026-01-02T03:04:05.000Z",
       [{ ticket: 4, outcome: "refused" }],
+      "spawn",
     );
     expect(deps.stderr).toHaveBeenCalledWith(
       expect.stringContaining(
@@ -135,9 +136,9 @@ describe("recordFactoryTicket records the launched ticket's verdict before the l
     gh('[{"number":30,"body":"Refs #9"}]');
     vi.mocked(linkedIssuesOf).mockReturnValue([9]);
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
-    expect(factoryShare).toHaveBeenCalledWith([
+    expect(shareOf).toHaveBeenCalledWith([
       { number: 9, labels: ["product-other"] },
     ]);
     expect(applyFactoryBudget).toHaveBeenCalledWith(
@@ -159,12 +160,13 @@ describe("recordFactoryTicket records an unreadable verdict when the read fails,
         ),
     );
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(recordFactoryVerdicts).toHaveBeenCalledWith(
       expect.anything(),
       "2026-01-02T03:04:05.000Z",
       [{ ticket: 4, outcome: "unreadable" }],
+      "spawn",
     );
     expect(deps.stderr).toHaveBeenCalledWith(
       expect.stringContaining("could not be read"),
@@ -178,24 +180,26 @@ describe("recordFactoryTicket records an unreadable verdict when the read fails,
       ),
     );
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(recordFactoryVerdicts).toHaveBeenCalledWith(
       expect.anything(),
       expect.any(String),
       [{ ticket: 4, outcome: "unreadable" }],
+      "spawn",
     );
   });
 
   it("appends an unreadable verdict when the issue list is not JSON", async () => {
     gh("[]", "not json");
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(recordFactoryVerdicts).toHaveBeenCalledWith(
       expect.anything(),
       expect.any(String),
       [{ ticket: 4, outcome: "unreadable" }],
+      "spawn",
     );
   });
 });
@@ -205,7 +209,7 @@ describe("recordFactoryTicket never stops the launch", () => {
     vi.mocked(recordFactoryVerdicts).mockResolvedValue("label too long");
 
     await expect(
-      recordFactoryTicket(deps, "/repo", "writer", "#4"),
+      recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf),
     ).resolves.toBeUndefined();
     expect(deps.stderr).toHaveBeenCalledWith(
       expect.stringContaining("label too long"),
@@ -216,7 +220,7 @@ describe("recordFactoryTicket never stops the launch", () => {
     vi.mocked(recordFactoryVerdicts).mockRejectedValue(errno("ENOSPC"));
 
     await expect(
-      recordFactoryTicket(deps, "/repo", "writer", "#4"),
+      recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf),
     ).resolves.toBeUndefined();
     expect(warnings(deps)).toContain("ENOSPC");
     expect(warnings(deps)).toContain(
@@ -227,7 +231,7 @@ describe("recordFactoryTicket never stops the launch", () => {
   it("names the fix when the ledger rejects the event, and never a rerun of session spawn", async () => {
     vi.mocked(recordFactoryVerdicts).mockResolvedValue("label too long");
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(warnings(deps)).toContain("label too long");
     expect(warnings(deps)).toContain(
@@ -240,7 +244,7 @@ describe("recordFactoryTicket never stops the launch", () => {
     vi.mocked(recordFactoryVerdicts).mockRejectedValue(new TypeError("boom"));
 
     await expect(
-      recordFactoryTicket(deps, "/repo", "writer", "#4"),
+      recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf),
     ).rejects.toThrow(TypeError);
   });
 });
@@ -256,7 +260,7 @@ describe("recordFactoryTicket names a fix that fits the cause, never a rerun of 
         ),
     );
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(warnings(deps)).toContain("gh auth status");
     expect(warnings(deps)).toContain(
@@ -272,7 +276,7 @@ describe("recordFactoryTicket names a fix that fits the cause, never a rerun of 
       ),
     );
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(warnings(deps)).toContain("open pull requests");
     expect(warnings(deps)).toContain(
@@ -285,7 +289,7 @@ describe("recordFactoryTicket names a fix that fits the cause, never a rerun of 
   it("points output that is not JSON at the gh command to run by hand, never at gh auth status", async () => {
     gh("[]", "not json");
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(warnings(deps)).toContain("not a JSON list");
     expect(warnings(deps)).toContain("by hand");
@@ -296,7 +300,7 @@ describe("recordFactoryTicket names a fix that fits the cause, never a rerun of 
   it("points a refused factory ticket at the share that would clear it, never at a rerun", async () => {
     vi.mocked(applyFactoryBudget).mockReturnValue({ kept: [], refused: [4] });
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(warnings(deps)).toContain("harness queue lanes-ready <lane>");
     expect(warnings(deps)).not.toContain("session spawn");
@@ -308,7 +312,7 @@ describe("recordFactoryTicket rethrows what it does not expect, and records an e
     vi.mocked(readInventory).mockRejectedValue(new TypeError("cannot read"));
 
     await expect(
-      recordFactoryTicket(deps, "/repo", "writer", "#4"),
+      recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf),
     ).rejects.toThrow(TypeError);
     expect(recordFactoryVerdicts).not.toHaveBeenCalled();
   });
@@ -318,12 +322,13 @@ describe("recordFactoryTicket rethrows what it does not expect, and records an e
       new GuardrailError("inventory is missing"),
     );
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(recordFactoryVerdicts).toHaveBeenCalledWith(
       expect.anything(),
       expect.any(String),
       [{ ticket: 4, outcome: "unreadable" }],
+      "spawn",
     );
     expect(applyFactoryBudget).not.toHaveBeenCalled();
     expect(warnings(deps)).toContain("guardrail inventory");
@@ -332,12 +337,13 @@ describe("recordFactoryTicket rethrows what it does not expect, and records an e
   it("records unreadable, never refused, when the inventory cannot be read from disk", async () => {
     vi.mocked(readInventory).mockRejectedValue(errno("EACCES"));
 
-    await recordFactoryTicket(deps, "/repo", "writer", "#4");
+    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(recordFactoryVerdicts).toHaveBeenCalledWith(
       expect.anything(),
       expect.any(String),
       [{ ticket: 4, outcome: "unreadable" }],
+      "spawn",
     );
     expect(warnings(deps)).not.toContain("session spawn");
   });

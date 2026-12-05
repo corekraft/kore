@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { matchedBy, parseBrief } from "../decision/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
-import { factoryShare } from "../queue/index.js";
 import {
+  factoryShare,
   goalNumbers,
   hardLimitQuestions,
   loopIdeas,
@@ -13,10 +13,6 @@ import {
 } from "./goal-metrics.js";
 
 vi.mock("../ledger/index.js", () => ({ OWNER_ITEMS_ISSUE: 1923 }));
-vi.mock("../queue/index.js", () => ({
-  FACTORY_LABEL: "product-factory",
-  factoryShare: vi.fn(),
-}));
 vi.mock("../decision/index.js", () => ({
   matchedBy: vi.fn(),
   parseBrief: vi.fn(),
@@ -126,6 +122,27 @@ describe("owner interrupts", () => {
   });
 });
 
+describe("factory share of work in flight", () => {
+  it("is the part of the issues in flight that carry product-factory, against a 30 percent limit", () => {
+    const share = factoryShare([
+      { number: 1, labels: ["product-factory"] },
+      { number: 2, labels: ["product-cli"] },
+      { number: 3, labels: [] },
+      { number: 4, labels: ["product-secrets"] },
+    ]);
+    expect(share).toEqual({
+      inFlight: 4,
+      factory: 1,
+      share: 0.25,
+      limit: 0.3,
+    });
+  });
+
+  it("has no share when nothing is in flight", () => {
+    expect(factoryShare([]).share).toBeNull();
+  });
+});
+
 describe("loop ideas kept and reverted", () => {
   it("keeps a confirmed harness idea and reverts a reverted one, in the window only", () => {
     const events = [
@@ -192,12 +209,6 @@ describe("the one function goal-check and the scorecard read", () => {
       decisions: [],
       inFlight: [{ number: 5, labels: ["product-factory"] }],
     };
-    vi.mocked(factoryShare).mockReturnValue({
-      inFlight: 1,
-      factory: 1,
-      share: 1,
-      limit: 0.3,
-    });
     expect(goalNumbers(facts, WINDOW)).toEqual({
       productOutcomes: 1,
       ownerInterrupts: 1,

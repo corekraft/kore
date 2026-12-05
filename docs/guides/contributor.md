@@ -1405,7 +1405,9 @@ says in its output that nothing was recorded. A lead that chooses work runs it w
 record flag. A writer's own `session spawn --idea` records its ticket's verdict before
 the launch, with no flag, so a launch that overrides a refusal is counted even when the
 lead's listing ran without `--record`. A launch with no idea, or an idea that is not an
-open issue (a parent or epic), has no verdict and is not counted.
+open issue (a parent or epic), has no verdict and is not counted. The audit window counts
+one warning per writer window, however many tickets that window refused, and a refusal
+first written by a spawn is never heeded: its own launch overrides it, or it is unresolved.
 
 The `lane-critical-path-order` flag (off by default in the local overlay) also orders
 the list, in audit and enforce alike, but only while `lane-factory-budget` is on too.

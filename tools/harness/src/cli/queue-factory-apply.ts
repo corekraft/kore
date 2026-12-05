@@ -58,7 +58,12 @@ export async function recordFactoryBudget(
       .filter(({ number }) => !budget.refused.includes(number))
       .map(({ number }) => ({ ticket: number, outcome: "kept" as const })),
   ];
-  const rejected = await recordFactoryVerdicts(ledger, occurredAt, verdicts);
+  const rejected = await recordFactoryVerdicts(
+    ledger,
+    occurredAt,
+    verdicts,
+    "queue",
+  );
   if (rejected !== undefined) {
     throw new QueueError(
       `The factory budget was read, but its ledger event was rejected: ${rejected} Fix the ledger, then rerun \`harness queue lanes-ready\`.`,

@@ -47,8 +47,8 @@ const WRITER: Partial<LedgerEvent> = {
   occurredAt: "2026-01-02T02:00:00.000Z",
 };
 
-describe("recordFactoryBudget warns once per refused ticket in each window", () => {
-  it("writes a guard.audit labelled factory-budget with the refused ticket, in the window of the latest writer launch", async () => {
+describe("recordFactoryBudget names each refusal by its ticket, and writes it again only in a new window", () => {
+  it("writes a queue guard.audit labelled factory-budget with the refused ticket", async () => {
     const written = await run([WRITER], budget({ refused: [11] }));
 
     expect(written).toContainEqual({
@@ -57,15 +57,15 @@ describe("recordFactoryBudget warns once per refused ticket in each window", () 
       occurredAt: AT,
       label: "factory-budget",
       number: 11,
-      id: "factory-budget:11:launch-1",
+      id: "factory-budget:11",
     });
   });
 
-  it("uses the start window when no writer has launched yet", async () => {
+  it("writes the same ticket id when no writer has launched yet", async () => {
     const written = await run([], budget({ refused: [11] }));
 
     expect(written).toContainEqual(
-      expect.objectContaining({ id: "factory-budget:11:start" }),
+      expect.objectContaining({ id: "factory-budget:11" }),
     );
   });
 
@@ -77,7 +77,7 @@ describe("recordFactoryBudget warns once per refused ticket in each window", () 
           kind: "guard.audit",
           label: "factory-budget",
           number: 11,
-          id: "factory-budget:11:launch-1",
+          id: "factory-budget:11",
         },
       ],
       budget({ refused: [11] }),
@@ -95,7 +95,7 @@ describe("recordFactoryBudget warns once per refused ticket in each window", () 
           kind: "guard.audit",
           label: "factory-budget",
           number: 11,
-          id: "factory-budget:11:launch-1",
+          id: "factory-budget:11",
         },
         { ...WRITER, id: "launch-2", occurredAt: "2026-01-02T02:30:00.000Z" },
       ],
@@ -104,7 +104,7 @@ describe("recordFactoryBudget warns once per refused ticket in each window", () 
     );
 
     expect(written).toContainEqual(
-      expect.objectContaining({ id: "factory-budget:11:launch-2" }),
+      expect.objectContaining({ id: "factory-budget:11" }),
     );
   });
 
@@ -115,7 +115,7 @@ describe("recordFactoryBudget warns once per refused ticket in each window", () 
     );
 
     expect(written).toContainEqual(
-      expect.objectContaining({ id: "factory-budget:11:start" }),
+      expect.objectContaining({ id: "factory-budget:11" }),
     );
   });
 });
@@ -155,7 +155,7 @@ describe("recordFactoryBudget writes the pass for each ready ticket it did not r
           kind: "guard.audit",
           label: "factory-budget",
           number: 12,
-          id: "factory-budget:12:start",
+          id: "factory-budget:12",
         },
       ],
       budget({ refused: [] }),

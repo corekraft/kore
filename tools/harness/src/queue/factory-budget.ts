@@ -1,4 +1,4 @@
-import { FACTORY_LABEL, type FactoryShare } from "./factory-share.js";
+const FACTORY_LABEL = "product-factory";
 
 const URGENT_LABELS = ["bug", "tier:0"];
 
@@ -19,7 +19,7 @@ export const isBudgeted = (labels: readonly string[]): boolean =>
 export function applyFactoryBudget<T extends { readonly number: number }>(
   ready: readonly T[],
   labels: ReadonlyMap<number, readonly string[]>,
-  { share, limit }: FactoryShare,
+  { share, limit }: { readonly share: number | null; readonly limit: number },
 ): Budgeted<T> {
   const atLimit = share !== null && share >= limit;
   const refuses = ({ number }: T) =>
