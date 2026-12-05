@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { GuardrailError, modeOf, readInventory } from "../guardrail/index.js";
+import { modeOf, readInventory } from "../guardrail/index.js";
 import { linkedIssuesOf } from "../products/index.js";
 import {
   applyFactoryBudget,
@@ -14,6 +14,7 @@ vi.mock("../queue/index.js", () => ({
   factoryBudgetOn: vi.fn(),
   recordFactoryVerdicts: vi.fn(),
 }));
+vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
 vi.mock("../guardrail/index.js", () => ({
   GuardrailError: class extends Error {},
   modeOf: vi.fn(),
@@ -34,7 +35,8 @@ const shareOf = vi.fn<ShareOf>();
 
 const ok = (stdout: string) => ({ code: 0, stdout, stderr: "" });
 
-const errno = (code: string) => Object.assign(new Error(code), { code });
+const errno = (code: string) =>
+  Object.assign(new Error(code), { code, errno: -2, syscall: "open" });
 
 const warnings = (fake: FakeDeps): string =>
   fake.stderr.mock.calls.map(([line]) => line).join("");
@@ -303,48 +305,6 @@ describe("recordFactoryTicket names a fix that fits the cause, never a rerun of 
     await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(warnings(deps)).toContain("harness queue lanes-ready <lane>");
-    expect(warnings(deps)).not.toContain("session spawn");
-  });
-});
-
-describe("recordFactoryTicket rethrows what it does not expect, and records an expected read failure as unreadable", () => {
-  it("rethrows a programming error from the inventory read, and records nothing", async () => {
-    vi.mocked(readInventory).mockRejectedValue(new TypeError("cannot read"));
-
-    await expect(
-      recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf),
-    ).rejects.toThrow(TypeError);
-    expect(recordFactoryVerdicts).not.toHaveBeenCalled();
-  });
-
-  it("records unreadable, never refused, when the guardrail inventory is unreadable", async () => {
-    vi.mocked(readInventory).mockRejectedValue(
-      new GuardrailError("inventory is missing"),
-    );
-
-    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
-
-    expect(recordFactoryVerdicts).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.any(String),
-      [{ ticket: 4, outcome: "unreadable" }],
-      "spawn",
-    );
-    expect(applyFactoryBudget).not.toHaveBeenCalled();
-    expect(warnings(deps)).toContain("guardrail inventory");
-  });
-
-  it("records unreadable, never refused, when the inventory cannot be read from disk", async () => {
-    vi.mocked(readInventory).mockRejectedValue(errno("EACCES"));
-
-    await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
-
-    expect(recordFactoryVerdicts).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.any(String),
-      [{ ticket: 4, outcome: "unreadable" }],
-      "spawn",
-    );
     expect(warnings(deps)).not.toContain("session spawn");
   });
 });

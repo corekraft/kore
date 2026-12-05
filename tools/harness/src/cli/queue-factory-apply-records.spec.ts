@@ -214,4 +214,23 @@ describe("recordFactoryBudgetFor records through the main checkout's ledger", ()
       }),
     );
   });
+
+  it("names a rerun that writes the rejected event, with --record, when the ledger rejects it", async () => {
+    const fake = fakeLedger([WRITER], {
+      ok: false,
+      field: "label",
+      message: "label too long",
+    });
+    vi.mocked(openLedger).mockResolvedValue({ ledger: fake.ledger });
+
+    const recorded = recordFactoryBudgetFor(
+      context,
+      { mode: "audit", refused: [11] },
+      READY,
+    );
+
+    await expect(recorded).rejects.toThrow(
+      "rerun `harness queue lanes-ready <lane> --record`",
+    );
+  });
 });

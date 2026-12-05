@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
+import { FlagError } from "../flag/index.js";
 import { GuardrailError, modeOf, readInventory } from "../guardrail/index.js";
 import { linkedIssuesOf } from "../products/index.js";
 import {
@@ -187,12 +188,14 @@ async function verdictOf(
 
 const isFileError = (error: unknown): error is Error =>
   error instanceof Error &&
-  typeof (error as NodeJS.ErrnoException).code === "string";
+  typeof (error as NodeJS.ErrnoException).code === "string" &&
+  typeof (error as NodeJS.ErrnoException).errno === "number";
 
 function isExpectedReadFailure(error: unknown): error is Error {
   return (
     error instanceof FactoryReadError ||
     error instanceof GuardrailError ||
+    error instanceof FlagError ||
     isFileError(error)
   );
 }
@@ -203,6 +206,9 @@ function readFixOf(error: Error): string {
   }
   if (error instanceof GuardrailError) {
     return `Fix the guardrail inventory the error names, ${RECORD_AGAIN}`;
+  }
+  if (error instanceof FlagError) {
+    return `Fix the local flag overlay the error names, ${RECORD_AGAIN}`;
   }
   return `Fix the file or permission the error names, ${RECORD_AGAIN}`;
 }

@@ -66,7 +66,7 @@ export async function recordFactoryBudget(
   );
   if (rejected !== undefined) {
     throw new QueueError(
-      `The factory budget was read, but its ledger event was rejected: ${rejected} Fix the ledger, then rerun \`harness queue lanes-ready\`.`,
+      `The factory budget was read, but its ledger event was rejected: ${rejected} Fix the ledger, then rerun \`harness queue lanes-ready <lane> --record\`.`,
     );
   }
 }
