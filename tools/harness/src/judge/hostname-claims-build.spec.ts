@@ -89,7 +89,7 @@ const treesRunner = (
     async (
       command: string,
       args: readonly string[],
-      options?: { cwd?: string },
+      options?: { cwd?: string; env?: Record<string, string> },
     ) => {
       if (command !== "git") {
         return failed(`unexpected ${command}`);
@@ -164,8 +164,7 @@ describe("koreSourcesRefusal refuses a judge checkout whose kore sources are not
     try {
       const runner = treesRunner({}, {});
       await koreSourcesRefusal(runner, ROOT, SCRATCH, MAIN);
-      for (const call of runner.run.mock.calls) {
-        const options = call[2] as { env?: Record<string, string> } | undefined;
+      for (const [, , options] of runner.run.mock.calls) {
         expect(options?.env).toBeDefined();
         expect(Object.keys(options?.env ?? {})).not.toContain("GIT_DIR");
       }
