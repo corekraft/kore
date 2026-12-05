@@ -80,10 +80,17 @@ export function productsOf(graph: WorkGraph): ReadonlyMap<number, string> {
   return products;
 }
 
+const NO_PRODUCT = "none";
+
 function criticalProductsOf(graph: WorkGraph): ReadonlySet<number> {
   const products = productsOf(graph);
   const path = criticalPathOf(graph)?.tickets ?? [];
-  return new Set(path.filter((number) => products.has(number)));
+  return new Set(
+    path.filter((number) => {
+      const product = products.get(number);
+      return product !== undefined && product !== NO_PRODUCT;
+    }),
+  );
 }
 
 export async function rankingOf(

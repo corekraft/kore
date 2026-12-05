@@ -193,6 +193,14 @@ const GRAPH: WorkGraph = {
   nodes: new Map(GRAPH_ISSUES.map((issue) => [issue.number, graphNode(issue)])),
   edges: [{ blocker: 6, blocked: 7, kind: "needed-to-build", hotFile: false }],
 };
+const graphWith = (issues: IssueInput[]): WorkGraph => ({
+  nodes: new Map(issues.map((issue) => [issue.number, graphNode(issue)])),
+  edges: [],
+});
+const NONE_PRODUCT: IssueInput = {
+  ...CRITICAL_PRODUCT,
+  labels: ["product-none"],
+};
 const item = (number: number): ReadyItem => ({
   number,
   priority: 2,
@@ -238,6 +246,31 @@ describe("queue lanes-ready: the critical-path order", () => {
     expect(session.out()).toBe(
       "#6 priority 2 unblocks 0 since unknown\nLIMIT LINE\n",
     );
+  });
+
+  it("does not count a product-none ticket on the critical path as a product", async () => {
+    vi.mocked(buildWorkGraph).mockReturnValue(
+      graphWith([FACTORY_TICKET, NONE_PRODUCT, DEPENDENT_PRODUCT]),
+    );
+    await run({ operand: "plan18-graph" }).exit();
+
+    expect(criticalFirstFor).toHaveBeenCalledWith(
+      expect.anything(),
+      "/repo",
+      [item(5), item(6)],
+      expect.anything(),
+      new Set([7]),
+    );
+  });
+
+  it("does not order when the only critical-path ticket has no product", async () => {
+    vi.mocked(buildWorkGraph).mockReturnValue(
+      graphWith([FACTORY_TICKET, NONE_PRODUCT]),
+    );
+    vi.mocked(criticalPathOf).mockReturnValue({ tickets: [6], proofTail: 0 });
+    await run({ operand: "plan18-graph" }).exit();
+
+    expect(criticalFirstFor).not.toHaveBeenCalled();
   });
 
   it("does not order when the graph has no critical-path product ticket", async () => {
