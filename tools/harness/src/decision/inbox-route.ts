@@ -52,21 +52,7 @@ function counterOf(current: readonly Current[]): Counter {
   };
 }
 
-export function inboxItemOf(
-  decision: OpenDecision,
-  twoWayOn: boolean,
-  charterOn = false,
-): InboxItem | undefined {
-  const parsed = parseBrief(decision.body);
-  const shown = {
-    issue: decision.issue,
-    title: decision.title,
-    opened: decision.opened,
-  };
-  if ("missing" in parsed) {
-    return { route: "incomplete", ...shown, missing: parsed.missing };
-  }
-  const digest = briefDigest(decision.body);
+function currentOf(decision: OpenDecision, digest: string): Current[] {
   const current: Current[] = [];
   for (const comment of decision.comments) {
     const parsedVerdict = parseVerdict(comment.body);
@@ -78,6 +64,35 @@ export function inboxItemOf(
       });
     }
   }
+  return current;
+}
+
+function unreadableInputOf(decision: OpenDecision, unreadableOn: boolean) {
+  return unreadableOn
+    ? {
+        unreadableOn,
+        comments: decision.comments.map((comment) => comment.body),
+        carriedUnreadable: decision.carried?.unreadable ?? [],
+      }
+    : {};
+}
+
+export function inboxItemOf(
+  decision: OpenDecision,
+  twoWayOn: boolean,
+  charterOn = false,
+  unreadableOn = false,
+): InboxItem | undefined {
+  const parsed = parseBrief(decision.body);
+  const shown = {
+    issue: decision.issue,
+    title: decision.title,
+    opened: decision.opened,
+  };
+  if ("missing" in parsed) {
+    return { route: "incomplete", ...shown, missing: parsed.missing };
+  }
+  const current = currentOf(decision, briefDigest(decision.body));
   const routed = decisionRoute(
     {
       brief: parsed,
@@ -92,6 +107,7 @@ export function inboxItemOf(
       issue: decision.issue,
       author: parseWriterMarker(decision.body)?.session ?? "",
       ...(charterOn ? { charterOn } : {}),
+      ...unreadableInputOf(decision, unreadableOn),
       ...(decision.carried && { carriedFrom: decision.carried.from }),
     },
     twoWayOn,

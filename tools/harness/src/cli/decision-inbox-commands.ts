@@ -106,7 +106,14 @@ const decisionInbox: Command = {
     if (typeof flags === "string") {
       return fail(context, flags, FAILED);
     }
-    const { twoWayOn, charterOn, recheckOn, counterOn, carriedOf } = flags;
+    const {
+      twoWayOn,
+      charterOn,
+      unreadableOn,
+      recheckOn,
+      counterOn,
+      carriedOf,
+    } = flags;
     const outcome = await runDecisionInbox(deps.runner, {
       repo,
       cwd: root,
@@ -114,6 +121,7 @@ const decisionInbox: Command = {
       now: deps.clock.now().toISOString(),
       twoWayOn,
       ...(charterOn ? { charterOn } : {}),
+      ...(unreadableOn ? { unreadableOn } : {}),
       recheckOn,
       counterOn,
       dryRun,

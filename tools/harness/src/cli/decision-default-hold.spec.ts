@@ -13,6 +13,7 @@ import { readDueDecisions, readOwnerStop } from "./decision-default-reads.js";
 vi.mock("../decision/index.js", () => ({
   decisionBriefDedupeOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
+  decisionUnreadableVerdictOn: vi.fn(),
   decisionDefaultOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
   defaultDecisions: vi.fn(),

@@ -19,6 +19,7 @@ export function carriedOfPort(
   context: CommandContext,
   repo: string,
   ledger: Pick<Ledger, "listOfKind">,
+  unreadableOn = false,
 ): CarriedOf {
   async function view(issue: number): Promise<Obj> {
     const read = await ghJson(context.deps.runner, "issue view", [
@@ -51,7 +52,7 @@ export function carriedOfPort(
   };
   return async (issue) => {
     try {
-      return { value: await carriedRound(ports, issue) };
+      return { value: await carriedRound(ports, issue, unreadableOn) };
     } catch (error) {
       if (error instanceof DecisionError) {
         return { error: error.message };
