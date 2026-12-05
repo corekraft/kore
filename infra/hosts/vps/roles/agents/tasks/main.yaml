@@ -350,6 +350,96 @@
   loop_control:
     label: "{{ item.item }}"
 
+- name: Look for the kore-delivery unit on the agent's host
+  ansible.builtin.stat:
+    path: /etc/systemd/system/kore-delivery.service
+  register: agents_delivery_unit
+  when: not agents_delivery_enabled
+
+- name: Look for the kore-delivery script on the agent's host
+  ansible.builtin.stat:
+    path: "/home/{{ agents_user }}/.local/bin/kore-delivery"
+  register: agents_delivery_script
+  when: not agents_delivery_enabled
+
+- name: Stop and disable the kore-delivery unit once its flag is off
+  ansible.builtin.systemd_service:
+    name: kore-delivery.service
+    enabled: false
+    state: stopped
+    daemon_reload: true
+  when: not agents_delivery_enabled and agents_delivery_unit.stat.exists
+
+- name: End the kore-delivery terminal the role created, once its flag is off
+  ansible.builtin.command:
+    argv: ["/home/{{ agents_user }}/.local/bin/kore-delivery", stop]
+  become: true
+  become_user: "{{ agents_user }}"
+  environment:
+    HOME: "/home/{{ agents_user }}"
+    PATH: "/home/{{ agents_user }}/.local/bin:/home/{{ agents_user }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin"
+  register: agents_delivery_stop
+  changed_when: agents_delivery_stop.stdout | length > 0
+  when: not agents_delivery_enabled and (agents_delivery_unit.stat.exists or agents_delivery_script.stat.exists)
+
+- name: Remove the kore-delivery unit and script once their flag is off
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/kore-delivery.service
+    - "/home/{{ agents_user }}/.local/bin/kore-delivery"
+  when: not agents_delivery_enabled
+
+- name: Install the kore-delivery script
+  ansible.builtin.copy:
+    src: kore-delivery
+    dest: "/home/{{ agents_user }}/.local/bin/kore-delivery"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
+  when: agents_delivery_enabled
+
+- name: Install the kore-delivery service unit
+  ansible.builtin.template:
+    src: kore-delivery.service.j2
+    dest: /etc/systemd/system/kore-delivery.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: agents_delivery_enabled
+
+- name: Look for the kore repository on the agent's host
+  ansible.builtin.stat:
+    path: "/home/{{ agents_user }}/development/corekraft/kore/.git"
+  register: agents_repo
+  when: agents_delivery_enabled
+
+- name: Refuse to start the kore-delivery terminal without the clone
+  ansible.builtin.fail:
+    msg: "The repository is not cloned at /home/{{ agents_user }}/development/corekraft/kore, so the kore-delivery terminal has no working directory. Clone corekraft/kore there and rerun the agents role."
+  when: agents_delivery_enabled and not agents_repo.stat.exists
+
+- name: Start the kore-delivery terminal at converge
+  when: agents_delivery_enabled
+  block:
+    - name: Start the kore-delivery service
+      ansible.builtin.systemd_service:
+        name: kore-delivery.service
+        daemon_reload: true
+        enabled: true
+        state: started
+  rescue:
+    - name: Read the kore-delivery journal
+      ansible.builtin.command:
+        argv: [journalctl, -u, kore-delivery.service, -n, "20", --no-pager]
+      register: agents_delivery_journal
+      changed_when: false
+
+    - name: Fail with the kore-delivery journal
+      ansible.builtin.fail:
+        msg: "kore-delivery.service did not report ready. Its last journal lines: {{ agents_delivery_journal.stdout }}"
+
 - name: Create the agent's lanes directory
   ansible.builtin.file:
     path: "/home/{{ agents_user }}/lanes"

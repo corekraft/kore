@@ -1,7 +1,12 @@
 [Unit]
 Description=Run harness triage run on kore-agents
 Wants=network-online.target
+{% if agents_delivery_enabled %}
+After=network-online.target kore-delivery.service
+Requires=kore-delivery.service
+{% else %}
 After=network-online.target
+{% endif %}
 
 [Service]
 Type=oneshot

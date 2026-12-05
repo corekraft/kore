@@ -81,6 +81,30 @@ hc send kore-agents/<id> "<text>"
 - Sessions on kore-agents never use this relay. Their own messages go through
   `harness session send`, which is for sessions the caller may reach.
 
+## The delivery parent on kore-agents
+
+A systemd timer run has no terminal of its own, so the sessions it starts need
+a parent. The agents role starts `kore-delivery.service` at converge and at boot. The
+service reports ready only once its terminal exists. It runs
+`~/.local/bin/kore-delivery watch`, which every 60 seconds starts
+a parentless plain shell labelled `kore-delivery=1`, in the repository, when
+none is live, and refuses with the ids when two are. The core and the terminal
+live in that unit's cgroup, so a timer session outlives its timer run.
+`kore-triage.service` and `kore-decision-schedule.service` require the unit,
+so a lost terminal comes back within a minute. Neither the script nor the
+units use `--no-parent` or `--outlive-parent`.
+
+All of this applies only while the `kore-delivery-parent` flag is on in
+`infra/environments/local/environment.yaml`. The flag is off by default, and
+a converge with it off renders what main renders. Turning it off after it was
+on stops and disables the unit, ends the kore-delivery terminal the role
+created, and removes the script. The role ends only a terminal labelled
+`kore-delivery-owner=agents-role`, which the script adds when it starts one;
+a terminal without that label is left alone. Ending that terminal ends every
+session it parents, since a child ends with its parent: those sessions' work
+survives in their worktrees, and any still without a report is recorded as
+blocked, not finished.
+
 ## Related
 
 - [`infra/plans/16-hc-native-sessions.md`](../../infra/plans/16-hc-native-sessions.md) — the plan that adopts hc's model. Step 1 declared the `hc-sessions` flag; Step 6 removed the flag and the herdr path, so hc is the only session path.
