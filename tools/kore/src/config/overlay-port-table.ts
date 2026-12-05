@@ -31,11 +31,6 @@ const nodePortSettings: NodePortSetting[] = [
     path: ["gateway", "service", "nodePort"],
     service: "kore-gateway",
   },
-  {
-    component: "kore-platform-dns",
-    path: ["service", "nodePort"],
-    service: "platform-dns",
-  },
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {

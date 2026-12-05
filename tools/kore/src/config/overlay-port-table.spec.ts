@@ -13,12 +13,10 @@ vi.mock("./overlay-files.js", () => ({ loadJSON: vi.fn() }));
 const tablePath = "/repo/infra/hosts/vps/port-table.yaml";
 const gatewayValues =
   "/repo/infra/environments/vps/values/platform-config.yaml";
-const dnsValues = "/repo/infra/environments/vps/values/platform-dns.yaml";
 
 const publish = [
   { service: "kore-gateway-external", nodePort: 30080 },
   { service: "kore-gateway", nodePort: 30443 },
-  { service: "platform-dns", nodePort: 31053 },
 ];
 
 let files: Record<string, unknown> = {};
@@ -43,9 +41,6 @@ const vpsRepository = (
         "kore-platform-config": [
           "infra/environments/vps/values/platform-config.yaml",
         ],
-        "kore-platform-dns": [
-          "infra/environments/vps/values/platform-dns.yaml",
-        ],
       },
     }),
   });
@@ -64,12 +59,11 @@ test("with host-published-ports not declared in the environment, the port table 
   expect(loadJSON).not.toHaveBeenCalled();
 });
 
-test("a vps overlay whose Gateway and platform-DNS node ports the table publishes is accepted", async () => {
+test("a vps overlay whose Gateway node ports the table publishes is accepted", async () => {
   files[gatewayValues] = {
     externalGateway: { service: { nodePort: 30080 } },
     gateway: { service: { nodePort: 30443 } },
   };
-  files[dnsValues] = { service: { nodePort: 31053 } };
   expect(await hostPortTableErrors(vpsRepository())).toEqual([]);
 });
 
@@ -84,13 +78,6 @@ test("a node port published for another Gateway's service is refused, since a po
   files[gatewayValues] = { gateway: { service: { nodePort: 30080 } } };
   expect(await hostPortTableErrors(vpsRepository())).toEqual([
     "kore-platform-config: gateway.service.nodePort 30080 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
-  ]);
-});
-
-test("a platform-DNS node port the table does not publish is refused, naming platform-dns", async () => {
-  files[dnsValues] = { service: { nodePort: 30053 } };
-  expect(await hostPortTableErrors(vpsRepository())).toEqual([
-    "kore-platform-dns: service.nodePort 30053 in infra/environments/vps/values/platform-dns.yaml is not published for platform-dns in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
   ]);
 });
 
