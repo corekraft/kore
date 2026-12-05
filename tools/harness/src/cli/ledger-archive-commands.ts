@@ -1,4 +1,5 @@
 import {
+  ArchiveError,
   archiveTools,
   parseCutoff,
   restoreArchive,
@@ -84,6 +85,9 @@ function archiveCommand(open: Open): Command {
         );
         return 0;
       } catch (error) {
+        if (!(error instanceof ArchiveError)) {
+          throw error;
+        }
         return reject(context, failure(error), "archive", 1);
       }
     },
@@ -116,6 +120,9 @@ function restoreCommand(open: Open): Command {
         );
         return 0;
       } catch (error) {
+        if (!(error instanceof ArchiveError)) {
+          throw error;
+        }
         return reject(context, failure(error), "restore", 1);
       }
     },

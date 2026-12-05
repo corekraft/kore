@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { ArchiveFiles } from "../runtime/index.js";
-import { MemoryArchiveFiles } from "../testing/index.js";
-import { archiveTools, restoreArchive } from "./ledger-archive.js";
+import type { ArchiveFiles } from "../../src/runtime/index.js";
+import { MemoryArchiveFiles } from "../../src/testing/index.js";
+import { archiveTools, restoreArchive } from "../../src/ledger/index.js";
 import {
   ARCHIVE_11_26,
   LEDGER,
@@ -73,8 +73,9 @@ describe("a restore interrupted at any step never shows an event twice", () => {
     await expect(
       restoreArchive(depsOf(fs, stopped), LEDGER, { dryRun: false }),
     ).rejects.toThrow("power cut");
-    const ids = (await ledgerOf(fs, files).list({})).events.map((e) => e.id);
-    expect(new Set(ids).size).toBe(ids.length);
+    await expect(ledgerOf(fs, files).list({})).rejects.toThrow(
+      "is still there",
+    );
     await restoreArchive(depsOf(fs, files), LEDGER, { dryRun: false });
     expect(await ledgerOf(fs, files).list({})).toEqual(before);
   });
@@ -95,7 +96,9 @@ describe("a restore interrupted at any step never shows an event twice", () => {
     await expect(
       restoreArchive(depsOf(fs, stopped), LEDGER, { dryRun: false }),
     ).rejects.toThrow("power cut");
-    expect(await ledgerOf(fs, files).list({})).toEqual(before);
+    await expect(ledgerOf(fs, files).list({})).rejects.toThrow(
+      "is still there",
+    );
     await restoreArchive(depsOf(fs, files), LEDGER, { dryRun: false });
     expect(await ledgerOf(fs, files).list({})).toEqual(before);
     expect(keysStarting(fs, `${ARCHIVE_11_26}.restored-`)).toHaveLength(1);

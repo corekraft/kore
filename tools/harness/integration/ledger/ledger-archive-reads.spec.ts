@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { MemoryArchiveFiles, MemoryFileSystem } from "../testing/index.js";
-import { fakeClock, fakeIds } from "./ledger-support.js";
-import { encodeEntry } from "./archive-format.js";
-import { Ledger, type ListFilter } from "./ledger.js";
+import {
+  MemoryArchiveFiles,
+  MemoryFileSystem,
+} from "../../src/testing/index.js";
+import { fakeClock, fakeIds } from "./ledger-archive-support.js";
+import {
+  Ledger,
+  encodeEntry,
+  type ListFilter,
+} from "../../src/ledger/index.js";
 
 const LEDGER = "/repo/.kore/state/ledger.jsonl";
 const ARCHIVE = "/repo/.kore/state/ledger.archive-2026-11-26.jsonl.gz";

@@ -43,7 +43,13 @@ export {
   type ArchiveReport,
   type RestoreReport,
 } from "./ledger-archive.js";
-export { archiveName, parseCutoff } from "./archive-format.js";
+export {
+  archiveName,
+  decodeEntry,
+  encodeEntry,
+  parseCutoff,
+} from "./archive-format.js";
+export { ArchiveError } from "./archive-error.js";
 export {
   formatCharts,
   parseCharts,

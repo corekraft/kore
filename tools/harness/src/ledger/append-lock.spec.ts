@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { MemoryArchiveFiles, MemoryFileSystem } from "../testing/index.js";
-import { fakeClock, fakeIds } from "./ledger-support.js";
-import { Ledger } from "./ledger.js";
-import { withAppendLock } from "./append-lock.js";
+import { MemoryFileSystem } from "../testing/index.js";
+import { fakeClock } from "./ledger-support.js";
+import { withAppendLock, withArchiveLock } from "./append-lock.js";
 
 const LEDGER = "/repo/.kore/state/ledger.jsonl";
 const LOCK = `${LEDGER}.appending`;
+const ARCHIVING = `${LEDGER}.archiving`;
 const NOW = "2026-12-05T10:00:00.000Z";
 
 function clockReleasing(fs: MemoryFileSystem, at = NOW) {
@@ -20,9 +20,8 @@ function clockReleasing(fs: MemoryFileSystem, at = NOW) {
 describe("withAppendLock holds the ledger for one write and then releases it", () => {
   it("has the lock file while the write runs and none after", async () => {
     const fs = new MemoryFileSystem();
-    const clock = fakeClock(NOW);
     let during: boolean | undefined;
-    await withAppendLock(fs, clock, LEDGER, async () => {
+    await withAppendLock(fs, fakeClock(NOW), LEDGER, async () => {
       during = fs.files.has(LOCK);
     });
     expect(during).toBe(true);
@@ -50,6 +49,15 @@ describe("withAppendLock holds the ledger for one write and then releases it", (
     expect(ran).toBe(true);
   });
 
+  it("does not take over a lock whose content is not yet a time, since its holder may still be writing it", async () => {
+    const fs = new MemoryFileSystem();
+    fs.files.set(LOCK, "");
+    await expect(
+      withAppendLock(fs, fakeClock(NOW), LEDGER, async () => undefined),
+    ).rejects.toThrow(`held by another write at ${LOCK}`);
+    expect(fs.files.get(LOCK)).toBe("");
+  });
+
   it("gives up with a message that says what to do when a fresh lock never clears", async () => {
     const fs = new MemoryFileSystem();
     fs.files.set(LOCK, NOW);
@@ -60,28 +68,21 @@ describe("withAppendLock holds the ledger for one write and then releases it", (
   });
 });
 
-describe("Ledger.record keeps an append that arrives while an archive commits", () => {
-  it("appends the event once the archive lets go of the ledger", async () => {
+describe("withArchiveLock keeps two archive or restore runs from overlapping", () => {
+  it("refuses to start while another run holds the archive lock, and leaves that lock alone", async () => {
     const fs = new MemoryFileSystem();
-    fs.files.set(LOCK, NOW);
-    fs.files.set(LEDGER, "");
-    const ledger = new Ledger(
-      fs,
-      clockReleasing(fs),
-      fakeIds("kept"),
-      LEDGER,
-      new MemoryArchiveFiles(fs.files),
-    );
-    const result = await ledger.record({
-      source: "claude",
-      kind: "session.start",
-      occurredAt: "2026-12-05T09:59:00.000Z",
-      session: "s1",
-    });
-    if (!result.ok) {
-      throw new Error(result.message);
-    }
-    expect(fs.files.get(LEDGER)).toBe(`${JSON.stringify(result.event)}\n`);
-    expect(fs.files.has(LOCK)).toBe(false);
+    fs.files.set(ARCHIVING, "2026-12-05T09:55:00.000Z");
+    await expect(
+      withArchiveLock(fs, fakeClock(NOW), LEDGER, async () => undefined),
+    ).rejects.toThrow(`held by another write at ${ARCHIVING}`);
+    expect(fs.files.get(ARCHIVING)).toBe("2026-12-05T09:55:00.000Z");
+  });
+
+  it("does not take over an archive lock for a run that is still working", async () => {
+    const fs = new MemoryFileSystem();
+    fs.files.set(ARCHIVING, "2026-12-05T09:50:00.000Z");
+    await expect(
+      withArchiveLock(fs, fakeClock(NOW), LEDGER, async () => undefined),
+    ).rejects.toThrow(`held by another write at ${ARCHIVING}`);
   });
 });

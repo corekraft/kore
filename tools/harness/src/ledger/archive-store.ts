@@ -1,11 +1,12 @@
 import { dirname } from "node:path";
-import type { ArchiveFiles, FileSystem } from "../runtime/index.js";
+import type { ArchiveFiles, Clock, FileSystem } from "../runtime/index.js";
 import {
   archiveDate,
   archiveName,
   decodeEntry,
   type ArchiveEntry,
 } from "./archive-format.js";
+import { ArchiveError } from "./archive-error.js";
 import { history, type Placed, type Slot } from "./history.js";
 
 export interface Located {
@@ -45,11 +46,35 @@ export async function latestArchive(
 export function decodeArchiveLine(path: string, text: string): ArchiveEntry {
   const entry = decodeEntry(text);
   if (entry === undefined) {
-    throw new Error(
-      `archive ${path} holds a line that is not an archived event`,
+    throw new ArchiveError(
+      `archive ${path} holds a line that is not an archived event, so it is damaged; do not edit it by hand, and report it with the copy that holds the ledger's backup`,
     );
   }
   return entry;
+}
+
+const COMMIT_ATTEMPTS = 50;
+const COMMIT_RETRY_MS = 20;
+
+export function committingPath(ledgerPath: string): string {
+  return `${ledgerPath}.committing`;
+}
+
+export async function waitForCommit(
+  fs: FileSystem,
+  clock: Clock,
+  ledgerPath: string,
+): Promise<void> {
+  const marker = committingPath(ledgerPath);
+  for (let attempt = 0; attempt < COMMIT_ATTEMPTS; attempt += 1) {
+    if (!(await fs.exists(marker))) {
+      return;
+    }
+    await clock.sleep(COMMIT_RETRY_MS);
+  }
+  throw new ArchiveError(
+    `the stage ledger is in the middle of an archive or restore, or one was interrupted (${marker} is still there); finish it with harness ledger restore, or harness ledger archive <date>, then rerun this read`,
+  );
 }
 
 export async function readArchive(

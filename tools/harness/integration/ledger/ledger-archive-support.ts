@@ -1,12 +1,25 @@
-import type { ArchiveFiles } from "../runtime/index.js";
-import { MemoryArchiveFiles, MemoryFileSystem } from "../testing/index.js";
-import { archiveName } from "./archive-format.js";
-import { fakeClock, fakeIds } from "./ledger-support.js";
-import { Ledger } from "./ledger.js";
+import type { ArchiveFiles } from "../../src/runtime/index.js";
+import {
+  MemoryArchiveFiles,
+  MemoryFileSystem,
+} from "../../src/testing/index.js";
+import { Ledger, archiveName } from "../../src/ledger/index.js";
 
+export const NOW = "2026-12-05T10:00:00.000Z";
 export const LEDGER = "/repo/.kore/state/ledger.jsonl";
 export const ARCHIVE_11_26 = archiveName(LEDGER, "2026-11-26");
 export const ARCHIVE_12_01 = archiveName(LEDGER, "2026-12-01");
+
+export function fakeClock() {
+  return {
+    now: () => new Date(NOW),
+    sleep: () => Promise.resolve(),
+  };
+}
+
+export function fakeIds() {
+  return { next: () => "gen" };
+}
 
 export function stored(
   id: string,

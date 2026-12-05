@@ -16,6 +16,7 @@ describe("the ledger barrel", () => {
   it("exposes the domain's public names, and no file's internals", () => {
     expect(Object.keys(barrel).sort()).toEqual([
       "APPROVED_MARKER",
+      "ArchiveError",
       "BudgetSpent",
       "COMMAND_OWNED_KINDS",
       "DECISION_ROUTE_SIGNALS",
@@ -36,6 +37,8 @@ describe("the ledger barrel", () => {
       "archiveTools",
       "classifyDecisionReply",
       "decisionOverturnEvents",
+      "decodeEntry",
+      "encodeEntry",
       "firstIdeaStateChange",
       "followTerminals",
       "formatCharts",

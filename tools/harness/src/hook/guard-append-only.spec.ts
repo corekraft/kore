@@ -34,6 +34,13 @@ describe("isAppendOnly", () => {
   it("does not match a record with a suffix, or an ordinary file", () => {
     expect(isAppendOnly(`${HISTORY}.bak`)).toBe(false);
     expect(isAppendOnly("docs/ledger.jsonl")).toBe(false);
+    for (const archived of [
+      ".kore/state/ledger.archive-2026-11-26.jsonl.gz",
+      ".kore/state/ledger.archive-2026-11-26.jsonl.gz.superseded-2026-12-05T08-00-00-000Z",
+      ".kore/state/ledger.archive-2026-11-26.jsonl.gz.restored-2026-12-05T08-00-00-000Z",
+    ]) {
+      expect(isAppendOnly(archived)).toBe(true);
+    }
   });
 
   it("matches each platform app flag window record and any copy beside it, so a hand edit is caught", () => {

@@ -1,7 +1,7 @@
 import { warn, type Finding } from "./guard-verdict.js";
 
 const APPEND_ONLY =
-  /(^|[/\s>'"=])(\.claude\/evals\/history\.jsonl|\.kore\/state\/journal\/[^/\s'"]*\.jsonl|\.kore\/state\/ledger\.jsonl|\.kore\/state\/test-pass\/[^\s'"]+|infra\/app-outcomes\/[^\s'"]+)$/;
+  /(^|[/\s>'"=])(\.claude\/evals\/history\.jsonl|\.kore\/state\/journal\/[^/\s'"]*\.jsonl|\.kore\/state\/ledger\.jsonl|\.kore\/state\/ledger\.archive-[^\s'"]*|\.kore\/state\/test-pass\/[^\s'"]+|infra\/app-outcomes\/[^\s'"]+)$/;
 export const isAppendOnly = (path: string): boolean => APPEND_ONLY.test(path);
 
 export const appendOnlyWarn = (path: string): Finding =>

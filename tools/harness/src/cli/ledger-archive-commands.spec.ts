@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ArchiveError,
   archiveTools,
   restoreArchive,
   type ArchiveReport,
@@ -116,7 +117,7 @@ describe("ledger archive reports what it did, or would do", () => {
 
   it("exits 1 with the message when the archive cannot be made", async () => {
     vi.mocked(archiveTools).mockRejectedValue(
-      new Error(
+      new ArchiveError(
         "the archive would not give back the ledger's events in order; nothing was changed",
       ),
     );

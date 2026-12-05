@@ -1,3 +1,5 @@
+import { ArchiveError } from "./archive-error.js";
+
 export interface Placed<T> {
   readonly position: number;
   readonly item: T;
@@ -8,8 +10,8 @@ export type Slot<T> =
   | { readonly from: "live"; readonly position: number; readonly line: string };
 
 const misfit = (position: number) =>
-  new Error(
-    `archive does not fit the ledger: an archived event sits at position ${position}, where the ledger has no line for it`,
+  new ArchiveError(
+    `archive does not fit the ledger: an archived event sits at position ${position}, where the ledger has no line for it, so the archive is damaged or the ledger was edited by hand; do not edit either by hand, and rerun the read once harness ledger restore has settled any interrupted run`,
   );
 
 export async function* history<T>(

@@ -13,8 +13,10 @@ import {
 import {
   decodeArchiveLine,
   latestArchive,
+  waitForCommit,
   type Located,
 } from "./archive-store.js";
+import { ArchiveError } from "./archive-error.js";
 import { withAppendLock } from "./append-lock.js";
 import { history, type Placed } from "./history.js";
 import { parseStoredLine } from "./stored-line.js";
@@ -79,20 +81,32 @@ export class Ledger {
   }
 
   async *stream(filter: ListFilter): AsyncIterable<LedgerLine> {
+    await waitForCommit(this.fs, this.clock, this.path);
     const archive = await this.archiveFor(filter);
     const archived = archive === undefined ? none() : this.archived(archive);
-    for await (const slot of history(archived, this.live())) {
-      if (slot.from === "live") {
-        const line = lineOf(slot.line, filter);
-        if (line !== undefined) {
-          yield line;
-        }
-      } else if (mayMatch(slot.item, filter)) {
-        const line = lineOf(slot.item.line, filter);
-        if (line !== undefined) {
-          yield line;
+    try {
+      for await (const slot of history(archived, this.live())) {
+        if (slot.from === "live") {
+          const line = lineOf(slot.line, filter);
+          if (line !== undefined) {
+            yield line;
+          }
+        } else if (mayMatch(slot.item, filter)) {
+          const line = lineOf(slot.item.line, filter);
+          if (line !== undefined) {
+            yield line;
+          }
         }
       }
+    } catch (error) {
+      if (
+        archive !== undefined &&
+        error instanceof ArchiveError &&
+        !error.message.includes(archive.path)
+      ) {
+        throw new ArchiveError(`${archive.path}: ${error.message}`);
+      }
+      throw error;
     }
   }
 

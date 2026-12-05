@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { ArchiveFiles } from "../runtime/index.js";
-import { MemoryArchiveFiles } from "../testing/index.js";
-import { decodeEntry } from "./archive-format.js";
-import { archiveTools } from "./ledger-archive.js";
+import type { ArchiveFiles } from "../../src/runtime/index.js";
+import { MemoryArchiveFiles } from "../../src/testing/index.js";
+import { archiveTools, decodeEntry } from "../../src/ledger/index.js";
 import {
   ARCHIVE_11_26,
   ARCHIVE_12_01,
@@ -179,8 +178,9 @@ describe("an interrupted run is finished or abandoned by the next run", () => {
         dryRun: false,
       }),
     ).rejects.toThrow("power cut");
-    const shown = (await ledgerOf(fs, files).list({})).events.map((e) => e.id);
-    expect(new Set(shown).size).toBe(shown.length);
+    await expect(ledgerOf(fs, files).list({})).rejects.toThrow(
+      "is still there",
+    );
     await archiveTools(depsOf(fs, files), LEDGER, CUTOFF, { dryRun: false });
     expect(await ledgerOf(fs, files).list({})).toEqual(before);
     expect(fs.files.has(ARCHIVE_11_26)).toBe(true);
@@ -201,9 +201,24 @@ describe("an interrupted run is finished or abandoned by the next run", () => {
         dryRun: false,
       }),
     ).rejects.toThrow("power cut");
-    expect(await ledgerOf(fs, files).list({})).toEqual(before);
+    await expect(ledgerOf(fs, files).list({})).rejects.toThrow(
+      "is still there",
+    );
     await archiveTools(depsOf(fs, files), LEDGER, CUTOFF, { dryRun: false });
     expect(await ledgerOf(fs, files).list({})).toEqual(before);
     expect(fs.files.has(`${LEDGER}.next`)).toBe(false);
+    expect(fs.files.has(`${LEDGER}.committing`)).toBe(false);
+  });
+
+  it("refuses a second archive run while one holds the archive lock, and changes nothing", async () => {
+    const fs = fixtureFs();
+    const before = await ledgerOf(fs).list({});
+    fs.files.set(`${LEDGER}.archiving`, "2026-12-05T09:59:00.000Z");
+    const files: ArchiveFiles = new MemoryArchiveFiles(fs.files);
+    await expect(
+      archiveTools(depsOf(fs, files), LEDGER, CUTOFF, { dryRun: false }),
+    ).rejects.toThrow(`held by another write at ${LEDGER}.archiving`);
+    expect(fs.files.has(ARCHIVE_11_26)).toBe(false);
+    expect(await ledgerOf(fs, files).list({})).toEqual(before);
   });
 });
