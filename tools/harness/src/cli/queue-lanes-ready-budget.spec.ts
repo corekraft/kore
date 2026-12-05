@@ -3,9 +3,12 @@ import {
   buildWorkGraph,
   readGraphIssues,
   readRanking,
+  type GraphNode,
   type IssueInput,
+  type WorkGraph,
 } from "../plan/index.js";
 import {
+  factoryBudgetOn,
   flowLimitLines,
   flowLimitRows,
   lanesReady,
@@ -30,13 +33,15 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
 vi.mock("../queue/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   lanesReady: vi.fn(),
+  factoryBudgetOn: vi.fn(),
   flowLimitRows: vi.fn(),
   flowLimitLines: vi.fn(),
 }));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
 vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
 vi.mock("./queue-flow-limits.js", () => ({ flowLimitsOutcome: vi.fn() }));
-vi.mock("./queue-factory-budget.js", () => ({
+vi.mock("./queue-factory-budget.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   factoryBudgetFor: vi.fn(),
   factoryBudgetLine: vi.fn(),
 }));
@@ -72,6 +77,7 @@ beforeEach(() => {
   vi.mocked(bdPriorities).mockResolvedValue(new Map());
   vi.mocked(readRanking).mockResolvedValue(null);
   vi.mocked(lanesReady).mockReturnValue(READY);
+  vi.mocked(factoryBudgetOn).mockResolvedValue(false);
   vi.mocked(flowLimitRows).mockReturnValue({
     rows: [],
     laneCount: 0,
@@ -143,5 +149,94 @@ describe("queue lanes-ready: the factory budget", () => {
       },
     });
     expect(JSON.parse(session.out()).factoryBudget).not.toHaveProperty("kept");
+  });
+});
+
+const FACTORY_TICKET: IssueInput = {
+  number: 5,
+  state: "open",
+  labels: ["product-factory"],
+  body: "",
+  blockedBy: [],
+};
+const CRITICAL_PRODUCT: IssueInput = {
+  number: 6,
+  state: "open",
+  labels: ["product-ship-an-app"],
+  body: "",
+  blockedBy: [],
+};
+const DEPENDENT_PRODUCT: IssueInput = {
+  number: 7,
+  state: "open",
+  labels: ["product-ship-an-app"],
+  body: "",
+  blockedBy: [6],
+};
+const GRAPH_ISSUES = [FACTORY_TICKET, CRITICAL_PRODUCT, DEPENDENT_PRODUCT];
+
+const graphNode = (issue: IssueInput): GraphNode => ({
+  number: issue.number,
+  state: issue.state,
+  shape: undefined,
+  product: issue.labels
+    .find((label) => label.startsWith("product-"))
+    ?.slice("product-".length),
+  files: [],
+  ownerAction: false,
+  spec: false,
+});
+const GRAPH: WorkGraph = {
+  nodes: new Map(GRAPH_ISSUES.map((issue) => [issue.number, graphNode(issue)])),
+  edges: [{ blocker: 6, blocked: 7, kind: "needed-to-build", hotFile: false }],
+};
+const item = (number: number): ReadyItem => ({
+  number,
+  priority: 2,
+  unblocks: 0,
+  class: "standard",
+  score: 0,
+});
+
+describe("queue lanes-ready: critical-path product tickets first", () => {
+  beforeEach(() => {
+    vi.mocked(readGraphIssues).mockResolvedValue(GRAPH_ISSUES);
+    vi.mocked(buildWorkGraph).mockReturnValue(GRAPH);
+    vi.mocked(lanesReady).mockReturnValue([item(5), item(6)]);
+  });
+
+  it("lists a critical-path product ticket ahead of a factory ticket behind lane-factory-budget", async () => {
+    vi.mocked(factoryBudgetOn).mockResolvedValue(true);
+    const session = run({ operand: "plan18-graph" });
+
+    expect(await session.exit()).toBe(0);
+    expect(session.out()).toBe(
+      "#6 priority 2 unblocks 0 since unknown\n#5 priority 2 unblocks 0 since unknown\nLIMIT LINE\n",
+    );
+  });
+
+  it("keeps the lanesReady order with the flag off", async () => {
+    vi.mocked(factoryBudgetOn).mockResolvedValue(false);
+    const session = run({ operand: "plan18-graph" });
+
+    expect(await session.exit()).toBe(0);
+    expect(session.out()).toBe(
+      "#5 priority 2 unblocks 0 since unknown\n#6 priority 2 unblocks 0 since unknown\nLIMIT LINE\n",
+    );
+  });
+
+  it("does not push a bug with tier:0 behind the critical-path product ticket", async () => {
+    vi.mocked(readGraphIssues).mockResolvedValue([
+      { ...FACTORY_TICKET, labels: ["product-factory", "bug", "tier:0"] },
+      CRITICAL_PRODUCT,
+      DEPENDENT_PRODUCT,
+    ]);
+    vi.mocked(factoryBudgetOn).mockResolvedValue(true);
+    const session = run({ operand: "plan18-graph" });
+
+    await session.exit();
+    expect(session.out()).toBe(
+      "#5 priority 2 unblocks 0 since unknown\n#6 priority 2 unblocks 0 since unknown\nLIMIT LINE\n",
+    );
   });
 });

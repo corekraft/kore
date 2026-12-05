@@ -3,6 +3,7 @@ import {
   GraphReadError,
   RankingError,
   buildWorkGraph,
+  criticalPathOf,
   readGraphIssues,
   readRanking,
   type IssueInput,
@@ -20,6 +21,7 @@ import {
 import type { Command, CommandContext } from "../runtime/index.js";
 import { bdPriorities } from "./queue-bd.js";
 import {
+  criticalFirstFor,
   factoryBudgetFor,
   factoryBudgetLine,
   type FactoryBudget,
@@ -76,6 +78,12 @@ export function productsOf(graph: WorkGraph): ReadonlyMap<number, string> {
     }
   }
   return products;
+}
+
+function criticalProductsOf(graph: WorkGraph): ReadonlySet<number> {
+  const products = productsOf(graph);
+  const path = criticalPathOf(graph)?.tickets ?? [];
+  return new Set(path.filter((number) => products.has(number)));
 }
 
 export async function rankingOf(
@@ -157,9 +165,23 @@ async function lanesReadyRun(context: CommandContext): Promise<number> {
     ranking,
     products: productsOf(graph),
   });
-  const budget = await factoryBudgetFor(context, root, { issues, ready });
+  const critical = criticalProductsOf(graph);
+  const ordered =
+    ready.length < 2 || critical.size === 0
+      ? ready
+      : await criticalFirstFor(
+          context,
+          root,
+          ready,
+          new Map(issues.map((issue) => [issue.number, issue.labels])),
+          critical,
+        );
+  const budget = await factoryBudgetFor(context, root, {
+    issues,
+    ready: ordered,
+  });
   const limits = limitsViewOf(await flowLimitsOutcome(context));
-  const kept = budget?.kept ?? ready;
+  const kept = budget?.kept ?? ordered;
   context.deps.stdout(render(lane, kept, limits, budget, context.json));
   return exitOf(limits);
 }
