@@ -1,3 +1,4 @@
+import { decisionCharterMatcherOn } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { formatSender, senderFrom } from "../sender/index.js";
@@ -34,12 +35,14 @@ async function triageRun(context: CommandContext): Promise<number> {
     root,
     await repositoryOf(deps.runner, root),
   );
+  const charterOn = await decisionCharterMatcherOn(deps.fs, root);
   const results = await runTriage(
     {
       ...github,
       ...sessionPorts(deps, root, () => github.repositoryLabels()),
     },
     formatSender(sender),
+    { charterOn },
   );
   if (json) {
     deps.stdout(`${JSON.stringify({ issues: results })}\n`);

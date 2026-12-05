@@ -76,8 +76,14 @@ describe("one triage run", () => {
 
     await runTriage(ports(), "sender: x");
 
-    expect(matchedBy).toHaveBeenCalledWith("T\nB");
-    expect(planTriage).toHaveBeenCalledWith(ISSUE, "destruction", false, []);
+    expect(matchedBy).toHaveBeenCalledWith("T\nB", false);
+    expect(planTriage).toHaveBeenCalledWith(
+      ISSUE,
+      "destruction",
+      false,
+      [],
+      false,
+    );
   });
 
   it("tells the plan when a comment is a reject notice", async () => {
@@ -86,7 +92,7 @@ describe("one triage run", () => {
       "sender: x",
     );
 
-    expect(planTriage).toHaveBeenCalledWith(ISSUE, undefined, true, []);
+    expect(planTriage).toHaveBeenCalledWith(ISSUE, undefined, true, [], false);
   });
 
   it("comments with the sender line first, then moves the labels", async () => {
@@ -278,5 +284,55 @@ describe("one triage run: an issue that lacks a label", () => {
 
     expect(results[0]?.outcome).toBe("pending");
     expect(calls).toEqual(["link 5 9"]);
+  });
+});
+
+describe("one triage run routed by the charter matcher", () => {
+  beforeEach(() => {
+    vi.mocked(matchedBy).mockImplementation((_text, charterOn) =>
+      charterOn === true ? "credentials" : "architecture",
+    );
+  });
+
+  it("routes by the hard limits and secret paths when the charter matcher is on", async () => {
+    await runTriage(ports(), "sender: x", { charterOn: true });
+
+    expect(matchedBy).toHaveBeenCalledWith("T\nB", true);
+    expect(planTriage).toHaveBeenCalledWith(
+      ISSUE,
+      "credentials",
+      false,
+      [],
+      true,
+    );
+  });
+
+  it("routes by the reserved list when the charter matcher is off", async () => {
+    await runTriage(ports(), "sender: x", { charterOn: false });
+
+    expect(matchedBy).toHaveBeenCalledWith("T\nB", false);
+    expect(planTriage).toHaveBeenCalledWith(
+      ISSUE,
+      "architecture",
+      false,
+      [],
+      false,
+    );
+  });
+
+  it("routes by the reserved list when no options are given, as main does", async () => {
+    await runTriage(ports(), "sender: x");
+
+    expect(matchedBy).toHaveBeenCalledWith("T\nB", false);
+  });
+
+  it("does not send an issue to the owner for a reserved match the charter matcher does not name", async () => {
+    vi.mocked(matchedBy).mockImplementation((_text, charterOn) =>
+      charterOn === true ? undefined : "architecture",
+    );
+
+    await runTriage(ports(), "sender: x", { charterOn: true });
+
+    expect(planTriage).toHaveBeenCalledWith(ISSUE, undefined, false, [], true);
   });
 });

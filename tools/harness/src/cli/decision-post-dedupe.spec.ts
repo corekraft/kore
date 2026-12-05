@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { dedupePorts, roundPorts } from "./decision-post-dedupe.js";
+import { supersessionEvents } from "./decision-supersessions.js";
+
+vi.mock("./decision-supersessions.js", () => ({ supersessionEvents: vi.fn() }));
 
 function setup(...results: { code: number; stdout: string }[]) {
   const run = vi.fn((_command: string, _args: readonly string[]) =>
@@ -164,24 +167,24 @@ describe("dependency links", () => {
 });
 
 describe("roundPorts", () => {
-  it("reads from the ledger the briefs a brief supersedes", async () => {
-    const { ledger, list } = fakeLedger();
-    list.mockResolvedValue({
-      events: [
-        { number: 10, supersedes: 9 },
-        { number: 11, supersedes: 7 },
-      ],
-      skipped: 0,
-    } as unknown as Awaited<ReturnType<typeof list>>);
+  it("lists the briefs a brief supersedes, from the superseded events of its ledger", async () => {
+    const { ledger } = fakeLedger();
+    vi.mocked(supersessionEvents).mockResolvedValue([
+      { number: 10, supersedes: 9 },
+      { number: 11, supersedes: 7 },
+    ] as never);
 
     expect(await roundPorts(ledger, vi.fn()).supersededBy(10)).toEqual([9]);
-    expect(list).toHaveBeenCalledWith({ kind: "decision.superseded" });
+    expect(supersessionEvents).toHaveBeenCalledWith(ledger);
   });
 });
 
 describe("supersessionRecorded", () => {
   it("is true only for the same brief and earlier brief pair", async () => {
-    const { ledger } = fakeLedger([{ number: 10, supersedes: 9 }]);
+    const { ledger } = fakeLedger();
+    vi.mocked(supersessionEvents).mockResolvedValue([
+      { number: 10, supersedes: 9 },
+    ] as never);
     const { context } = setup({ code: 0, stdout: "" });
     const ports = dedupePorts(context, "/repo", ledger);
 
