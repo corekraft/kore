@@ -14,6 +14,7 @@ import { exists } from "./files.js";
 import { providerFlagErrors } from "./provider-flag-errors.js";
 import { flagManifestErrors } from "./flag-manifest.js";
 import { overlayErrors, overlayWarnings } from "./overlay-errors.js";
+import { hostPortTableErrors } from "./overlay-port-table.js";
 
 vi.mock("node:path");
 vi.mock("./alert-email.js");
@@ -22,6 +23,7 @@ vi.mock("./features.js");
 vi.mock("./files.js");
 vi.mock("./provider-flag-errors.js");
 vi.mock("./flag-manifest.js", () => ({ flagManifestErrors: vi.fn() }));
+vi.mock("./overlay-port-table.js", () => ({ hostPortTableErrors: vi.fn() }));
 
 let absent = new Set<string>();
 
@@ -35,6 +37,7 @@ beforeEach(() => {
   vi.mocked(providerFlagErrors).mockReturnValue([]);
   vi.mocked(flagManifestErrors).mockReturnValue([]);
   vi.mocked(backupTargetErrors).mockReturnValue([]);
+  vi.mocked(hostPortTableErrors).mockResolvedValue([]);
 });
 
 const repository = (
@@ -246,6 +249,17 @@ test("a flag a provider refuses is an overlay error, read from the environment",
     "environment local turns on in-cluster-ca, which creates the cluster's own root CA",
   ]);
   expect(providerFlagErrors).toHaveBeenCalledWith(environment);
+});
+
+test("the host port table's errors are overlay errors, reported with the rest", async () => {
+  vi.mocked(hostPortTableErrors).mockResolvedValue([
+    "kore-platform-config: externalGateway.service.nodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
+  ]);
+  const repo = repository([]);
+  expect(await overlayErrors(repo)).toEqual([
+    "kore-platform-config: externalGateway.service.nodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
+  ]);
+  expect(hostPortTableErrors).toHaveBeenCalledWith(repo);
 });
 
 test("the flag manifest's errors for the overlay's flags are overlay errors, reported with the rest", async () => {
