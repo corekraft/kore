@@ -24,7 +24,10 @@ vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("./decision-two-way-digest-reads.js");
 vi.mock("./ledger-commands.js");
-vi.mock("./poll-helpers.js");
+vi.mock("./poll-helpers.js", () => ({
+  markerTrustOf: vi.fn(() => Promise.resolve({ value: undefined })),
+  ownerLogin: vi.fn(),
+}));
 
 const LEDGER = { list: vi.fn() };
 const ROOT = "/repo";

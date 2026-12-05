@@ -9,6 +9,9 @@ vi.mock("../flag/index.js", () => ({
   FlagError: class extends Error {},
 }));
 vi.mock("../ledger/index.js", () => ({}));
+vi.mock("./marker-author-reads.js", () => ({
+  trustedIssueComments: vi.fn(),
+}));
 vi.mock("../plan/index.js", () => ({}));
 vi.mock("./owner-stop-gate.js", () => ({ ownerStopOf: vi.fn() }));
 

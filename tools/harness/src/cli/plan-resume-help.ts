@@ -1,8 +1,8 @@
+import { MARKER_AUTHORS_HELP } from "../marker-author/index.js";
 import type { CommandHelp } from "../runtime/index.js";
 
 export const resumeHelp: CommandHelp = {
-  purpose:
-    "Writes or reads the one `## Resume` comment per issue, the resume state of work prepared ahead (plan 18, #2231). write takes the state on stdin and posts it with its sender line from the spawn environment and the main commit it was checked against: the comment is created, or the one there is updated in place. read prints that comment and reports re-check needed when main has moved on from the commit it was checked against.",
+  purpose: `Writes or reads the one \`## Resume\` comment per issue, the resume state of work prepared ahead (plan 18, #2231). write takes the state on stdin and posts it with its sender line from the spawn environment and the main commit it was checked against: the comment is created, or the one there is updated in place. read prints that comment and reports re-check needed when main has moved on from the commit it was checked against. ${MARKER_AUTHORS_HELP}`,
   when: "When a lane parks work it prepared ahead, to leave its resume state on the issue for a stateless session that returns later (write); when that session starts, to read what was prepared and whether it must be re-checked against main before it is acted on (read).",
   whenNot:
     "Not to open a pull request for prepared work: it opens none. Not to write the state by hand on GitHub: a comment without its sender line and its main commit is not a Resume comment. Not from the main session: write needs the spawn environment to sign the sender line.",

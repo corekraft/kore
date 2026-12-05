@@ -22,7 +22,7 @@ function domainOf(pattern) {
   if (pattern.group?.length !== 2) {
     return undefined;
   }
-  const match = /^\*\*\/([a-z]+)\/\*\*$/.exec(pattern.group[0]);
+  const match = /^\*\*\/([a-z]+(?:-[a-z]+)*)\/\*\*$/.exec(pattern.group[0]);
   return match?.[1];
 }
 

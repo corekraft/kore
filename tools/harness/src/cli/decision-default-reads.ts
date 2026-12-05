@@ -21,7 +21,11 @@ import {
 } from "../plan/index.js";
 import { PAUSED_LABEL } from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { carriedOfPort } from "./decision-carry.js";
+import {
+  authoredIssueView,
+  carriedOfPort,
+  type AuthoredView,
+} from "./decision-carry.js";
 import { ownerStopOf, type OwnerStop } from "./owner-stop-gate.js";
 
 type Result<T> = { readonly value: T } | { readonly error: string };
@@ -99,14 +103,16 @@ export async function readDueDecisions(
     chains,
     charterOn = false,
     unreadableOn = false,
+    trust,
   }: {
     readonly chains?: Pick<Ledger, "listOfKind"> | undefined;
     readonly charterOn?: boolean;
     readonly unreadableOn?: boolean;
+    readonly trust?: { readonly owner: string } | undefined;
   } = {},
 ): Promise<Result<DueRead>> {
   const carriedOf =
-    chains && carriedOfPort(context, repo, chains, unreadableOn);
+    chains && carriedOfPort(context, repo, chains, unreadableOn, trust);
   const graph = await openGraph(context, repo);
   if ("error" in graph) {
     return graph;
@@ -130,7 +136,7 @@ export async function readDueDecisions(
       });
       continue;
     }
-    const view = await readView(context, repo, decision.number);
+    const view = await readView(context, repo, decision.number, trust);
     if ("error" in view) {
       return view;
     }
@@ -186,11 +192,33 @@ async function openGraph(
   }
 }
 
+function viewOf(authored: AuthoredView): View {
+  return {
+    createdAt: text(authored["createdAt"]),
+    comments: authored.comments.map((comment) => ({
+      login: comment.login,
+      body: comment.body,
+      at: comment.createdAt,
+    })),
+  };
+}
+
 async function readView(
   context: CommandContext,
   repo: string,
   number: number,
+  trust: { readonly owner: string } | undefined,
 ): Promise<Result<View>> {
+  if (trust !== undefined) {
+    const authored = await authoredIssueView(
+      context,
+      repo,
+      number,
+      "createdAt",
+      trust,
+    );
+    return "error" in authored ? authored : { value: viewOf(authored.value) };
+  }
   const view = await ghJson(context.deps.runner, "issue view", [
     "issue",
     "view",

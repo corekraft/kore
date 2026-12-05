@@ -6,10 +6,14 @@ import { carriedOfPort } from "./decision-carry.js";
 import { roundPorts } from "./decision-post-dedupe.js";
 
 vi.mock("../decision/index.js", () => ({
+  markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
   DecisionError: class extends Error {},
   carriedRound: vi.fn(),
 }));
 vi.mock("../ledger/index.js", () => ({ ghJson: vi.fn() }));
+vi.mock("./marker-author-reads.js", () => ({
+  trustedIssueComments: vi.fn(),
+}));
 vi.mock("./decision-post-dedupe.js", () => ({ roundPorts: vi.fn() }));
 
 const REPO = "corekraft/kore";

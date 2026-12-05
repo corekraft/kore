@@ -17,12 +17,17 @@ import {
 import {
   CommandError,
   type Command,
-  type CommandContext,
   type CliDeps,
+  type CommandContext,
 } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { ownerLogin } from "./poll-helpers.js";
-import { ownerIssueOf, rankingOf, succeeded } from "./plan-ranking-ask.js";
+import {
+  authoredCommentsOf,
+  ownerIssueOf,
+  rankingOf,
+  succeeded,
+} from "./plan-ranking-ask.js";
 import { rankingRecordHelp } from "./plan-ranking-record-help.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -54,12 +59,19 @@ function parseComment(line: string): RecordedComment | undefined {
 }
 
 async function commentsOf(
-  deps: CliDeps,
+  context: CommandContext,
   root: string,
   number: string,
   repo: string,
 ): Promise<RecordedComment[]> {
-  const done = await deps.runner.run(
+  const authored = await authoredCommentsOf(context, repo, Number(number));
+  if ("error" in authored) {
+    throw new CommandError(authored.error);
+  }
+  if (authored.value !== undefined) {
+    return authored.value.map(({ id, login, body }) => ({ id, login, body }));
+  }
+  const done = await context.deps.runner.run(
     "gh",
     [
       "api",
@@ -225,7 +237,7 @@ export const rankingRecordCommand: Command = {
     if (typeof owner !== "string") {
       throw new CommandError(owner.error);
     }
-    const comments = await commentsOf(deps, root, issue.number, issue.repo);
+    const comments = await commentsOf(context, root, issue.number, issue.repo);
     const found = replyOf(comments, owner, file);
     if ("reason" in found) {
       report(context, { action: "none", reason: found.reason });

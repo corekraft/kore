@@ -42,6 +42,7 @@ export interface DecisionInboxInput {
   readonly counterOn: boolean;
   readonly dryRun: boolean;
   readonly carriedOf?: ReadWhere["carriedOf"];
+  readonly authored?: ReadWhere["authored"];
   readonly readDigest: (since: string) => Promise<DigestSource | string>;
 }
 

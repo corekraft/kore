@@ -113,6 +113,7 @@ const decisionInbox: Command = {
       recheckOn,
       counterOn,
       carriedOf,
+      authored,
     } = flags;
     const outcome = await runDecisionInbox(deps.runner, {
       repo,
@@ -126,6 +127,7 @@ const decisionInbox: Command = {
       counterOn,
       dryRun,
       ...(carriedOf && { carriedOf }),
+      ...(authored === undefined ? {} : { authored }),
       readDigest: (since) =>
         readDigestSource(context, ledger, repo, since, LIMIT_HINT),
     });

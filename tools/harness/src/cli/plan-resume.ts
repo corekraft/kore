@@ -13,7 +13,7 @@ import {
   type CommandContext,
 } from "../runtime/index.js";
 import type { Sender } from "../sender/index.js";
-import { resumePortsOf } from "./plan-resume-gh.js";
+import { trustedResumePortsOf } from "./plan-resume-gh.js";
 import { resumeHelp } from "./plan-resume-help.js";
 
 const USAGE = "`harness plan resume write --issue <n>`";
@@ -101,7 +101,7 @@ async function writeCommand(context: CommandContext, issue: string) {
     throw new CommandError(missing);
   }
   const target = await issueOf(context, issue);
-  const ports = resumePortsOf(deps, await deps.root(), target);
+  const ports = trustedResumePortsOf(context, await deps.root(), target);
   const state = await deps.stdin();
   const written = await refused(() => writeResume(ports, state));
   const text = json
@@ -113,7 +113,7 @@ async function writeCommand(context: CommandContext, issue: string) {
 async function readCommand(context: CommandContext, issue: string) {
   const { deps, json } = context;
   const target = await issueOf(context, issue);
-  const ports = resumePortsOf(deps, await deps.root(), target);
+  const ports = trustedResumePortsOf(context, await deps.root(), target);
   const found = await refused(() => readResume(ports));
   deps.stdout(
     json
