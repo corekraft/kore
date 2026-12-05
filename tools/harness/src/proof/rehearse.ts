@@ -19,9 +19,13 @@ import {
 } from "./git-checkout.js";
 import { ProofError } from "./error.js";
 import {
+  fetchLocks,
+  locksAt,
   offlineRender,
+  releaseLocks,
   RENDER_ENVIRONMENT,
   type OfflineRender,
+  type RehearsalLocks,
 } from "./offline-render.js";
 import {
   EVIDENCE_DIRECTORY,
@@ -138,6 +142,7 @@ async function atHead(
   request: RehearseRequest,
   head: string,
   kore: string,
+  locks: RehearsalLocks,
 ): Promise<{ runs: Run[]; off: OfflineRender; on: OfflineRender }> {
   const { runner, fs } = deps;
   const { root, flag, tests } = request;
@@ -149,7 +154,12 @@ async function atHead(
     const runs = await runCommands(runner, dir, tests);
     const off = await offlineRender(
       { runner, fs },
-      { checkout: dir, kore, outDir: join(stem, `${flag}-off-${short}`) },
+      {
+        checkout: dir,
+        kore,
+        outDir: join(stem, `${flag}-off-${short}`),
+        locks,
+      },
     );
     const overlay = await readOverlay(fs, dir, RENDER_ENVIRONMENT).catch(
       asProofError,
@@ -157,7 +167,12 @@ async function atHead(
     await fs.writeFile(join(dir, overlay.path), flagOn(overlay, flag));
     const on = await offlineRender(
       { runner, fs },
-      { checkout: dir, kore, outDir: join(stem, `${flag}-on-${short}`) },
+      {
+        checkout: dir,
+        kore,
+        outDir: join(stem, `${flag}-on-${short}`),
+        locks,
+      },
     );
     return { runs, off, on };
   } finally {
@@ -170,6 +185,7 @@ async function atMain(
   request: RehearseRequest,
   main: string,
   kore: string,
+  locks: RehearsalLocks,
 ): Promise<OfflineRender> {
   const { runner, fs } = deps;
   const { root, flag } = request;
@@ -179,7 +195,12 @@ async function atMain(
   try {
     return await offlineRender(
       { runner, fs },
-      { checkout: dir, kore, outDir: join(stem, `${flag}-main-render`) },
+      {
+        checkout: dir,
+        kore,
+        outDir: join(stem, `${flag}-main-render`),
+        locks,
+      },
     );
   } finally {
     await uncheckout(deps, root, dir);
@@ -190,30 +211,36 @@ export async function rehearseFlag(
   deps: RehearseDeps,
   request: RehearseRequest,
 ): Promise<RehearseResult> {
-  const { fs } = deps;
+  const { runner, fs } = deps;
   const { flag, root, at } = request;
   const { head, main, kore } = await preflight(deps, request);
-  const { runs, off, on } = await atHead(deps, request, head, kore);
-  if (!off.ok) {
-    throw new ProofError(
-      `The flag-off render at head ${head.slice(0, 12)} failed, so it cannot be compared with main: ${off.reason}. Nothing was recorded. Fix the render, then rerun the rehearsal.`,
-    );
-  }
-  const mainRender = await atMain(deps, request, main, kore);
-  if (!mainRender.ok) {
-    throw new ProofError(
-      `The render of main ${main.slice(0, 12)} failed, so the flag-off render has nothing to be compared with: ${mainRender.reason}. Nothing was recorded. Fix the render of main, then rerun the rehearsal.`,
-    );
-  }
+  const locks = locksAt(join(root, EVIDENCE_DIRECTORY), main);
+  try {
+    await fetchLocks({ runner, fs }, { root, kore, main, locks });
+    const { runs, off, on } = await atHead(deps, request, head, kore, locks);
+    if (!off.ok) {
+      throw new ProofError(
+        `The flag-off render at head ${head.slice(0, 12)} failed, so it cannot be compared with main: ${off.reason}. Nothing was recorded. Fix the render, then rerun the rehearsal.`,
+      );
+    }
+    const mainRender = await atMain(deps, request, main, kore, locks);
+    if (!mainRender.ok) {
+      throw new ProofError(
+        `The render of main ${main.slice(0, 12)} failed, so the flag-off render has nothing to be compared with: ${mainRender.reason}. Nothing was recorded. Fix the render of main, then rerun the rehearsal.`,
+      );
+    }
 
-  const verdict = await recordVerdict(fs, root, {
-    flag,
-    head,
-    runs,
-    off: off.text,
-    main: mainRender.text,
-    on,
-    at,
-  });
-  return { ...verdict, onRender: on };
+    const verdict = await recordVerdict(fs, root, {
+      flag,
+      head,
+      runs,
+      off: off.text,
+      main: mainRender.text,
+      on,
+      at,
+    });
+    return { ...verdict, onRender: on };
+  } finally {
+    await releaseLocks({ runner }, locks);
+  }
 }

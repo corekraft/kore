@@ -13,6 +13,14 @@ describe("proof rehearse's help record", () => {
     expect(proofRehearseHelp.purpose).toMatch(/charts only/);
   });
 
+  it("says where the two platform locks come from, and that a lock it cannot obtain refuses the rehearsal", () => {
+    expect(proofRehearseHelp.purpose).toMatch(/kore local fetch-lock/);
+    expect(proofRehearseHelp.purpose).toMatch(
+      /template-images\.lock\.json.*gh release download/,
+    );
+    expect(proofRehearseHelp.exits[1]?.meaning).toMatch(/lock/);
+  });
+
   it("requires --test, and says that with none it runs nothing", () => {
     expect(proofRehearseHelp.flags["test"]).toMatch(/Required/);
     expect(proofRehearseHelp.flags["test"]).toMatch(/runs nothing/);

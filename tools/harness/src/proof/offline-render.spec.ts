@@ -5,6 +5,11 @@ import { offlineRender } from "./offline-render.js";
 const KORE = "/repo/tools/kore/dist/src/cli/cli.js";
 const CHECKOUT = "/repo/.kore/rehearsal/flag-head-0123456789ab";
 const OUT = "/repo/.kore/rehearsal/flag-on-0123456789ab";
+const LOCKS = {
+  chart: "/repo/.kore/rehearsal/locks-fedcba987654/platform-charts.lock.json",
+  template:
+    "/repo/.kore/rehearsal/locks-fedcba987654/template-images.lock.json",
+};
 const OK: RunResult = { stdout: "", stderr: "", code: 0 };
 
 function runnerReturning(...results: RunResult[]) {
@@ -49,7 +54,7 @@ describe("offlineRender", () => {
     const { fs } = filesOf({ [`${OUT}/a.yaml`]: "kind: A\n" });
     await offlineRender(
       { runner, fs },
-      { checkout: CHECKOUT, kore: KORE, outDir: OUT },
+      { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
     );
 
     expect(run).toHaveBeenNthCalledWith(
@@ -64,6 +69,10 @@ describe("offlineRender", () => {
         "local",
         "--output",
         OUT,
+        "--platform-chart-lock",
+        LOCKS.chart,
+        "--platform-template-lock",
+        LOCKS.template,
       ],
       { cwd: CHECKOUT },
     );
@@ -78,7 +87,7 @@ describe("offlineRender", () => {
     });
     const result = await offlineRender(
       { runner, fs },
-      { checkout: CHECKOUT, kore: KORE, outDir: OUT },
+      { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
     );
 
     expect(result).toEqual({ ok: true, text: "---\nkind: A\n---\nkind: B\n" });
@@ -89,7 +98,7 @@ describe("offlineRender", () => {
     const { fs } = filesOf({});
     const result = await offlineRender(
       { runner, fs },
-      { checkout: CHECKOUT, kore: KORE, outDir: OUT },
+      { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
     );
 
     expect(result).toMatchObject({
@@ -117,7 +126,7 @@ describe("offlineRender when the render fails, cleans up, or cannot be listed", 
     const { fs, readFile } = filesOf({});
     const result = await offlineRender(
       { runner, fs },
-      { checkout: CHECKOUT, kore: KORE, outDir: OUT },
+      { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
     );
 
     expect(result).toMatchObject({
@@ -135,7 +144,7 @@ describe("offlineRender when the render fails, cleans up, or cannot be listed", 
     const { fs } = filesOf({});
     await offlineRender(
       { runner, fs },
-      { checkout: CHECKOUT, kore: KORE, outDir: OUT },
+      { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
     );
 
     expect(run).toHaveBeenLastCalledWith("rm", ["-rf", OUT]);
@@ -150,7 +159,7 @@ describe("offlineRender when the render fails, cleans up, or cannot be listed", 
     const { fs } = filesOf({}, withCode("ENOENT"));
     const result = await offlineRender(
       { runner, fs },
-      { checkout: CHECKOUT, kore: KORE, outDir: OUT },
+      { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
     );
 
     expect(result).toMatchObject({
@@ -167,7 +176,7 @@ describe("offlineRender when the render fails, cleans up, or cannot be listed", 
     await expect(
       offlineRender(
         { runner, fs },
-        { checkout: CHECKOUT, kore: KORE, outDir: OUT },
+        { checkout: CHECKOUT, kore: KORE, outDir: OUT, locks: LOCKS },
       ),
     ).rejects.toBe(denied);
     expect(run).toHaveBeenLastCalledWith("rm", ["-rf", OUT]);

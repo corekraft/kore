@@ -1,17 +1,96 @@
 import { join } from "node:path";
-import type { FileSystem, Runner } from "../runtime/index.js";
+import { ProofError } from "./error.js";
+import type { FileSystem, Runner, RunResult } from "../runtime/index.js";
 
 type ReadsOutput = Pick<FileSystem, "readdir" | "readFile">;
 
 export const RENDER_ENVIRONMENT = "local";
+export const CHART_LOCK = "platform-charts.lock.json";
+export const TEMPLATE_LOCK = "template-images.lock.json";
 
 export type OfflineRender =
   { ok: true; text: string } | { ok: false; reason: string };
+
+export interface RehearsalLocks {
+  dir: string;
+  chart: string;
+  template: string;
+}
 
 export interface OfflineRenderInput {
   checkout: string;
   kore: string;
   outDir: string;
+  locks: Pick<RehearsalLocks, "chart" | "template">;
+}
+
+export interface LockDeps {
+  runner: Runner;
+  fs: Pick<FileSystem, "exists">;
+}
+
+export interface LockRequest {
+  root: string;
+  kore: string;
+  main: string;
+  locks: RehearsalLocks;
+}
+
+export function locksAt(stem: string, main: string): RehearsalLocks {
+  const dir = join(stem, `locks-${main.slice(0, 12)}`);
+  return {
+    dir,
+    chart: join(dir, CHART_LOCK),
+    template: join(dir, TEMPLATE_LOCK),
+  };
+}
+
+function lockReasonOf(done: RunResult, lock: string): string {
+  if (done.code === 0) {
+    return `it reported success but wrote no ${lock}`;
+  }
+  const text = `${done.stderr}\n${done.stdout}`
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .slice(0, 4)
+    .join(" ");
+  return text === "" ? `it exited ${done.code} with no output` : text;
+}
+
+export async function fetchLocks(
+  { runner, fs }: LockDeps,
+  { root, kore, main, locks }: LockRequest,
+): Promise<void> {
+  await runner.run("rm", ["-rf", locks.dir]);
+  await runner.run("mkdir", ["-p", locks.dir]);
+  const chart = await runner.run(
+    "node",
+    [kore, "local", "fetch-lock", "--output", locks.chart, "--commit", main],
+    { cwd: root },
+  );
+  if (chart.code !== 0 || !(await fs.exists(locks.chart))) {
+    throw new ProofError(
+      `The platform chart lock ${CHART_LOCK} of main ${main.slice(0, 12)} cannot be obtained: ${lockReasonOf(chart, CHART_LOCK)}. Fetch it with kore local fetch-lock --output ${locks.chart} --commit ${main}, then rerun the rehearsal.`,
+    );
+  }
+  const template = await runner.run(
+    "gh",
+    ["release", "download", "--pattern", TEMPLATE_LOCK, "--dir", locks.dir],
+    { cwd: root },
+  );
+  if (template.code !== 0 || !(await fs.exists(locks.template))) {
+    throw new ProofError(
+      `The platform template lock ${TEMPLATE_LOCK} of the latest release cannot be obtained: ${lockReasonOf(template, TEMPLATE_LOCK)}. Fetch it with gh release download --pattern ${TEMPLATE_LOCK} --dir ${locks.dir}, then rerun the rehearsal.`,
+    );
+  }
+}
+
+export async function releaseLocks(
+  { runner }: { runner: Runner },
+  locks: RehearsalLocks,
+): Promise<void> {
+  await runner.run("rm", ["-rf", locks.dir]);
 }
 
 function reasonOf(code: number, output: string): string {
@@ -35,7 +114,7 @@ async function listingOf(fs: ReadsOutput, dir: string): Promise<string[]> {
 
 export async function offlineRender(
   { runner, fs }: { runner: Runner; fs: ReadsOutput },
-  { checkout, kore, outDir }: OfflineRenderInput,
+  { checkout, kore, outDir, locks }: OfflineRenderInput,
 ): Promise<OfflineRender> {
   try {
     const done = await runner.run(
@@ -49,6 +128,10 @@ export async function offlineRender(
         RENDER_ENVIRONMENT,
         "--output",
         outDir,
+        "--platform-chart-lock",
+        locks.chart,
+        "--platform-template-lock",
+        locks.template,
       ],
       { cwd: checkout },
     );
