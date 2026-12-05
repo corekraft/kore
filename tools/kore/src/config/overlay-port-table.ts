@@ -84,7 +84,7 @@ export async function hostPortTableErrors(
   const tablePath = join(root, hostPortTablePath);
   if (!(await exists(tablePath))) {
     return [
-      `${hostPortTablePath} does not exist; host-published-ports needs the host's port table`,
+      `${hostPortTablePath} does not exist; host-published-ports needs the host's port table. Restore ${hostPortTablePath}, or set host-published-ports to false in the vps overlay`,
     ];
   }
   const { publish = [] } = await loadJSON<PortTable>(tablePath);

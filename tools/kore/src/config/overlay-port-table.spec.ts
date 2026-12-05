@@ -105,6 +105,6 @@ test("a port table that does not exist is refused by name, since the flag needs 
   delete files[tablePath];
   files[gatewayValues] = { externalGateway: { service: { nodePort: 30080 } } };
   expect(await hostPortTableErrors(vpsRepository())).toEqual([
-    "infra/hosts/vps/port-table.yaml does not exist; host-published-ports needs the host's port table",
+    "infra/hosts/vps/port-table.yaml does not exist; host-published-ports needs the host's port table. Restore infra/hosts/vps/port-table.yaml, or set host-published-ports to false in the vps overlay",
   ]);
 });
