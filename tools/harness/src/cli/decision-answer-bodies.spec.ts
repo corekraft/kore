@@ -6,8 +6,18 @@ import {
   type MarkerComment,
 } from "./marker-author-reads.js";
 
-vi.mock("../decision/index.js");
-vi.mock("../ledger/index.js");
+vi.mock("../decision/index.js", () => ({
+  decideAnswer: vi.fn(),
+  decisionBriefDedupeOn: vi.fn(),
+  decisionCharterMatcherOn: vi.fn(),
+  decisionFreeTextReadbackOn: vi.fn(),
+  decisionTwoWayCheckOn: vi.fn(),
+  decisionUnreadableVerdictOn: vi.fn(),
+  markerAuthorsOn: vi.fn(),
+  parseBrief: vi.fn(),
+  twoWayOf: vi.fn(),
+}));
+vi.mock("../ledger/index.js", () => ({ ghJson: vi.fn() }));
 vi.mock("./decision-carry.js", () => ({ carriedOfPort: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./marker-author-reads.js", () => ({

@@ -3,10 +3,10 @@ import { CommandError } from "../runtime/index.js";
 import { succeeded } from "./plan-ranking-ask.js";
 import { resumePortsOf } from "./plan-resume-gh.js";
 
-vi.mock("./plan-ranking-ask.js", () => ({
+vi.mock("./authored-comments.js", () => ({
   authoredCommentsOf: vi.fn(() => Promise.resolve({ value: undefined })),
-  succeeded: vi.fn(),
 }));
+vi.mock("./plan-ranking-ask.js", () => ({ succeeded: vi.fn() }));
 
 const ROOT = "/repo";
 const ISSUE = { number: "2231", repo: "corekraft/kore" };

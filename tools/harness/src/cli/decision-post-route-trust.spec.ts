@@ -6,13 +6,9 @@ import { routePorts } from "./decision-post-route.js";
 import { trustedIssueComments } from "./marker-author-reads.js";
 import { markerTrustOf } from "./poll-helpers.js";
 
-vi.mock("../idea/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../idea/index.js")>()),
-  numberedIssue: vi.fn(),
-}));
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  DecisionError: (await importOriginal<typeof import("../decision/index.js")>())
-    .DecisionError,
+vi.mock("../idea/index.js", () => ({ numberedIssue: vi.fn() }));
+vi.mock("../decision/index.js", () => ({
+  DecisionError: class extends Error {},
   markerAuthorsOn: vi.fn(),
 }));
 vi.mock("./marker-author-reads.js", () => ({

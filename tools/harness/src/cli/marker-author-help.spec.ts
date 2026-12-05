@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { approveCommand } from "./approve-commands.js";
 import { decisionAnswerHelp } from "./decision-answer-help.js";
 import { decisionApproveAllHelp } from "./decision-approve-all-help.js";
@@ -32,6 +32,26 @@ const AFFECTED: ReadonlyArray<readonly [string, { readonly purpose: string }]> =
       guardrailLedgerCommands["request"]?.help ?? { purpose: "" },
     ],
   ];
+
+vi.mock("../approve/index.js", () => ({}));
+vi.mock("../decision/index.js", () => ({}));
+vi.mock("../flag/index.js", () => ({}));
+vi.mock("../flow/index.js", () => ({}));
+vi.mock("../idea/index.js", () => ({}));
+vi.mock("../judge/index.js", () => ({}));
+vi.mock("../ledger/index.js", () => ({}));
+vi.mock("../outcome/index.js", () => ({}));
+vi.mock("../sender/index.js", () => ({}));
+vi.mock("./approve-gh.js", async () => ({
+  MARKER_AUTHORS_HELP: (await import("../marker-author/index.js"))
+    .MARKER_AUTHORS_HELP,
+}));
+vi.mock("./judge-shared.js", () => ({}));
+vi.mock("./ledger-commands.js", () => ({}));
+vi.mock("./marker-author-reads.js", () => ({}));
+vi.mock("./outcome-provenance.js", () => ({}));
+vi.mock("./poll-helpers.js", () => ({}));
+vi.mock("./flow-commands.js", () => ({}));
 
 describe.each(AFFECTED)(
   "the %s help names marker-known-authors and its refusals",

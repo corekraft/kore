@@ -3,14 +3,16 @@ import { numberedIssue } from "../idea/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { routePorts } from "./decision-post-route.js";
 
-vi.mock("../idea/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../idea/index.js")>()),
-  numberedIssue: vi.fn(),
-}));
-vi.mock("../decision/index.js", async (importOriginal) => ({
+vi.mock("../idea/index.js", () => ({ numberedIssue: vi.fn() }));
+vi.mock("../decision/index.js", () => ({
   markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
-  DecisionError: (await importOriginal<typeof import("../decision/index.js")>())
-    .DecisionError,
+  DecisionError: class extends Error {},
+}));
+vi.mock("./marker-author-reads.js", () => ({
+  trustedIssueComments: vi.fn(),
+}));
+vi.mock("./poll-helpers.js", () => ({
+  markerTrustOf: vi.fn(() => Promise.resolve({ value: undefined })),
 }));
 
 const ROOT = "/repo";
