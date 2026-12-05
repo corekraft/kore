@@ -1250,7 +1250,11 @@ guardrail inventory, `.claude/guardrails.yaml`, as the rule `judge-<item>` of ki
 report not ready, so the change goes back. A failing `audit` item is listed in the
 report (`audited` in the JSON form, an `audit:` line in the text) and never makes it
 not ready; each audit firing writes one `guard.audit` ledger event labelled with
-the rule, once per item and head. An unreadable inventory or a mode other than
+the rule, once per item and head. `judge-charter-review` and `judge-loop-challenge`
+also write a `guard.audit` for each failing result and a `guard.pass` for each
+passing one, each only when the result or the head differs from the newest one
+recorded for that PR and rule, so a flip stays in order; `harness pr check` writes
+them only with `--record`. An unreadable inventory or a mode other than
 `audit` or `enforce` is refused with the fix named. Moving an item to `enforce`
 needs a person's approval (ADR 0080).
 
@@ -1258,7 +1262,8 @@ needs a person's approval (ADR 0080).
 tool's gates and read the same modes. A failing `enforce` gate blocks the merge;
 a failing `audit` gate never does: the merge goes ahead, lists the gate (an
 `audit:` line, or `audited` in the JSON form) and the precheck's ledger write records
-its one `guard.audit` event. An unreadable inventory or an unknown mode refuses
+its `guard.audit` event, and for the two tracked rules their `guard.audit` or
+`guard.pass` events. An unreadable inventory or an unknown mode refuses
 the merge before anything is read or merged.
 
 `harness judge precheck` also refuses to run when its harness bundle is behind
@@ -1396,6 +1401,18 @@ command refuses each `product-factory` ticket, except a `bug` labelled `tier:0`,
 prints the share, the limit and the refused tickets. The refusal is in audit (the
 guardrail `factory-budget`): the command names the tickets it would refuse and still
 lists them. Only enforce drops them from the list.
+
+The listing is read-only by default. In audit it appends the factory-budget events the
+audit window reads (one `guard.audit` per refused ticket and writer window, and a
+`guard.pass` per kept ticket) only when it runs with the record flag, which
+`node skills/bin/harness.mjs queue lanes-ready --help` describes. Without that flag it
+says in its output that nothing was recorded. A lead that chooses work runs it with the
+record flag. A writer's own `session spawn --idea` records its ticket's verdict before
+the launch, with no flag, so a launch that overrides a refusal is counted even when the
+lead's listing ran without `--record`. A launch with no idea, or an idea that is not an
+open issue (a parent or epic), has no verdict and is not counted. The audit window counts
+one warning per writer window, however many tickets that window refused, and a refusal
+first written by a spawn is never heeded: its own launch overrides it, or it is unresolved.
 
 The `lane-critical-path-order` flag (off by default in the local overlay) also orders
 the list, in audit and enforce alike, but only while `lane-factory-budget` is on too.

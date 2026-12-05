@@ -41,7 +41,10 @@ describe("hook retro-scan", () => {
     expect(report.since).toBeNull();
     expect(report.skills.unused).toEqual(["alpha-skill"]);
     expect(report.rules.audit.map((r) => r.rule)).toEqual([
+      "factory-budget",
       "image-digest",
+      "judge-charter-review",
+      "judge-loop-challenge",
       "sample-audit",
       "unquoted-glob",
     ]);

@@ -116,6 +116,7 @@ describe("queue lanes-ready: the factory budget", () => {
     expect(factoryBudgetFor).toHaveBeenCalledWith(expect.anything(), "/repo", {
       issues: ISSUES,
       ready: READY,
+      record: false,
     });
     expect(session.out()).toBe(
       "No ready items in lane plan18-graph.\nBUDGET LINE\nLIMIT LINE\n",
@@ -132,7 +133,7 @@ describe("queue lanes-ready: the factory budget", () => {
 
     expect(await session.exit()).toBe(0);
     expect(session.out()).toBe(
-      "#4 priority 0 unblocks 2 since unknown\nBUDGET LINE\nLIMIT LINE\n",
+      "#4 priority 0 unblocks 2 since unknown\nBUDGET LINE\nFactory budget not recorded: this run appended no guard.audit or guard.pass event. Run it with --record to record the audit window's warnings and passes.\nLIMIT LINE\n",
     );
   });
 

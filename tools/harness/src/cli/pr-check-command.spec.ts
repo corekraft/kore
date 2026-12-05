@@ -7,6 +7,7 @@ import {
   checkedPrecheck,
   failed,
   openJudgeLedger,
+  recordTracked,
   repoOf,
   reviewersOf,
 } from "./judge-shared.js";
@@ -22,6 +23,7 @@ vi.mock("./judge-shared.js", () => ({
   failed: vi.fn<(context: CommandContext, error: unknown) => number>(),
   openJudgeLedger: vi.fn<(context: CommandContext) => Promise<unknown>>(),
   prNumber: (operand: string | undefined) => Number(operand),
+  recordTracked: vi.fn<(...args: unknown[]) => Promise<void>>(),
   repoOf: vi.fn<(context: CommandContext) => Promise<string>>(),
   reviewersOf:
     vi.fn<(context: CommandContext, repo: string) => Promise<string[]>>(),
@@ -43,9 +45,16 @@ interface Setup {
   json?: boolean;
   ledgerOk?: boolean;
   idea?: string;
+  withRecord?: boolean;
 }
 
-function arrange({ view, json = false, ledgerOk = true, idea }: Setup) {
+function arrange({
+  view,
+  json = false,
+  ledgerOk = true,
+  idea,
+  withRecord = false,
+}: Setup) {
   const stdout = vi.fn<(text: string) => void>();
   const stderr = vi.fn<(text: string) => void>();
   const record = vi.fn<(event: unknown) => Promise<unknown>>();
@@ -61,7 +70,7 @@ function arrange({ view, json = false, ledgerOk = true, idea }: Setup) {
   vi.mocked(failed).mockReturnValue(1);
   const context = {
     operand: "12",
-    options: {},
+    options: withRecord ? { record: true } : {},
     json,
     deps: {
       root: () => Promise.resolve("/repo"),
@@ -235,6 +244,32 @@ describe("harness pr check records one pr.checked event with the failure categor
   });
 });
 
+describe("harness pr check records the tracked guard results only with --record", () => {
+  it("appends no judge-charter-review or judge-loop-challenge record on a plain run", async () => {
+    const f = arrange({ view: FAILING(), idea: "0010" });
+    await prCheckRun(f.context);
+    expect(recordTracked).not.toHaveBeenCalled();
+  });
+
+  it("appends the tracked guard results it checked when run with --record", async () => {
+    const f = arrange({ view: FAILING(), idea: "0010", withRecord: true });
+    await prCheckRun(f.context);
+    expect(recordTracked).toHaveBeenCalledWith(
+      f.context,
+      expect.objectContaining({ record: f.record }),
+      report("0010"),
+    );
+  });
+
+  it("still records its pr.checked event on a plain run, as it always has", async () => {
+    const f = arrange({ view: FAILING() });
+    await prCheckRun(f.context);
+    expect(f.record).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "pr.checked" }),
+    );
+  });
+});
+
 describe("harness pr check records nothing when the judge's report cannot be read", () => {
   it("passes the unreadable PR through the shared failure path, appending no event", async () => {
     const f = arrange({ view: FAILING() });
@@ -258,11 +293,11 @@ describe("harness pr check records nothing when the judge's report cannot be rea
 });
 
 describe("harness pr check is declared as a mutating command on a pr operand", () => {
-  it("says it appends one event, takes a pr operand and no options beyond --json", () => {
+  it("says it appends one event, takes a pr operand and only the --record option beyond --json", () => {
     expect(prCheckCommand.help?.effects.kind).toBe("mutates");
     expect(prCheckCommand.help?.effects.detail).toContain("pr.checked");
     expect(prCheckCommand.operand).toBe("pr");
-    expect(prCheckCommand.options ?? {}).toEqual({});
+    expect(prCheckCommand.options).toEqual({ record: "boolean" });
   });
 });
 
@@ -271,4 +306,14 @@ it("hands the judge's own report to the classifier, so the writer reads what the
   await prCheckRun(f.context);
   expect(authorCheck).toHaveBeenCalledWith(report(undefined));
   expect(openJudgeLedger).toHaveBeenCalledTimes(1);
+});
+
+it("records the tracked rules from the same report, through the ledger the check opened, when run with --record", async () => {
+  const f = arrange({ view: FAILING(), withRecord: true });
+  await prCheckRun(f.context);
+  expect(recordTracked).toHaveBeenCalledWith(
+    f.context,
+    expect.anything(),
+    report(undefined),
+  );
 });

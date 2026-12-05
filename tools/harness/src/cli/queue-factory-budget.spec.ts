@@ -7,7 +7,11 @@ import {
   type ReadyItem,
 } from "../queue/index.js";
 import { contextWith } from "./command-support.js";
-import { applyFactoryBudget, criticalFirst } from "./queue-factory-apply.js";
+import {
+  applyFactoryBudget,
+  criticalFirst,
+  recordFactoryBudgetFor,
+} from "./queue-factory-apply.js";
 import {
   criticalFirstFor,
   factoryBudgetFor,
@@ -26,6 +30,7 @@ vi.mock("../products/index.js", () => ({ linkedIssuesOf: vi.fn() }));
 vi.mock("./queue-factory-apply.js", () => ({
   applyFactoryBudget: vi.fn(),
   criticalFirst: vi.fn(),
+  recordFactoryBudgetFor: vi.fn(),
 }));
 vi.mock("./queue-gh.js", () => ({ listRows: vi.fn(), repoName: vi.fn() }));
 vi.mock("./queue-flow-limits.js", () => ({ guardrailModeOf: vi.fn() }));
@@ -54,10 +59,11 @@ const item = (number: number): ReadyItem => ({
 
 const context = contextWith({}, {}, false, "lane");
 
-const budget = () =>
+const budget = (record = false) =>
   factoryBudgetFor(context, "/repo", {
     issues: ISSUES,
     ready: [item(1), item(3)],
+    record,
   });
 
 beforeEach(() => {
@@ -133,6 +139,43 @@ describe("factoryBudgetFor", () => {
       "gh listed 200 open pull requests, the most this read takes",
     );
     expect(factoryShare).not.toHaveBeenCalled();
+  });
+});
+
+describe("factoryBudgetFor records the budget it read only with --record", () => {
+  const auditRead = () => {
+    vi.mocked(factoryBudgetOn).mockResolvedValue(true);
+    vi.mocked(guardrailModeOf).mockResolvedValue("audit");
+    vi.mocked(listRows).mockResolvedValue([]);
+    vi.mocked(factoryShare).mockReturnValue({
+      inFlight: 0,
+      factory: 0,
+      share: null,
+      limit: 0.3,
+    });
+    vi.mocked(applyFactoryBudget).mockReturnValue({
+      kept: [item(1), item(3)],
+      refused: [],
+    });
+  };
+
+  it("hands the budget and the ready tickets to the recorder when run with --record, so the audit window counts them", async () => {
+    auditRead();
+
+    await budget(true);
+
+    expect(recordFactoryBudgetFor).toHaveBeenCalledWith(
+      context,
+      expect.objectContaining({ mode: "audit", refused: [] }),
+      [item(1), item(3)],
+    );
+  });
+
+  it("reads the budget without recording it on a plain run", async () => {
+    auditRead();
+
+    expect(await budget()).toMatchObject({ mode: "audit", refused: [] });
+    expect(recordFactoryBudgetFor).not.toHaveBeenCalled();
   });
 });
 

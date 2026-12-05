@@ -453,6 +453,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0126-loop-live-proofs-works-in-local-owner-waiver.md`](ideas/0126-loop-live-proofs-works-in-local-owner-waiver.md) — loop-live-proofs works in local (owner waiver)
 - [`docs/ideas/0127-loop-self-change-works-in-local-owner-waiver.md`](ideas/0127-loop-self-change-works-in-local-owner-waiver.md) — loop-self-change works in local (owner waiver)
 - [`docs/ideas/0128-an-unreadable-challenger-verdict-comment-counts-as-doubt-beh.md`](ideas/0128-an-unreadable-challenger-verdict-comment-counts-as-doubt-beh.md) — an unreadable challenger verdict comment counts as doubt behind decision-unreadable-verdict
+- [`docs/ideas/0129-measure-the-audit-window-of-the-three-loop-rules-from-the-le.md`](ideas/0129-measure-the-audit-window-of-the-three-loop-rules-from-the-le.md) — Measure the audit window of judge-charter-review, judge-loop-challenge and factory-budget from the ledger and GitHub, and record the ticket on each writer launch
 
 ## Operations and Guides
 
