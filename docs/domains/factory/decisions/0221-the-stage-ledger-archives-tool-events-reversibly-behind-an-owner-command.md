@@ -5,7 +5,7 @@ date: 2026-12-05
 last-verified: 2026-12-05
 ---
 
-# ADR 0219: The stage ledger archives tool events reversibly, behind an owner command
+# ADR 0221: The stage ledger archives tool events reversibly, behind an owner command
 
 Source: [issue #3375](https://github.com/corekraft/kore/issues/3375)
 
