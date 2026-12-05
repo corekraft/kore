@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { contextWith } from "./command-support.js";
-import { trustedResumePortsOf } from "./plan-resume-gh.js";
 import { authoredCommentsOf } from "./authored-comments.js";
+import { trustedResumePortsOf } from "./plan-resume-gh.js";
+import { succeeded } from "./plan-ranking-ask.js";
 
 vi.mock("./authored-comments.js", () => ({
   authoredCommentsOf: vi.fn(),
+}));
+vi.mock("./plan-ranking-ask.js", () => ({
+  succeeded: vi.fn(),
 }));
 
 const ROOT = "/repo";
@@ -53,6 +57,7 @@ describe("trustedResumePortsOf comments with marker-known-authors on", () => {
 describe("trustedResumePortsOf comments with marker-known-authors off", () => {
   it("reads the comments through gh, as the plain ports do", async () => {
     vi.mocked(authoredCommentsOf).mockResolvedValue({ value: undefined });
+    vi.mocked(succeeded).mockImplementation((done) => done.stdout);
     const ctx = context(JSON.stringify({ id: 4, body: "Resume" }));
 
     await expect(

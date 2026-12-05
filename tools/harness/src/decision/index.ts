@@ -167,6 +167,7 @@ export {
   type AnswerComment,
   type AnswerInput,
   type AnswerTarget,
+  type TrustedBodies,
   type ApplyResult,
 } from "./answer.js";
 export { applyAnswer } from "./answer-apply.js";

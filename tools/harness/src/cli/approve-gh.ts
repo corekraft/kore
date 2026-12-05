@@ -5,6 +5,8 @@ import { trustedIssueComments } from "./marker-author-reads.js";
 import { repoOf } from "./judge-shared.js";
 import { markerTrustOf } from "./poll-helpers.js";
 
+export { MARKER_AUTHORS_HELP } from "../marker-author/index.js";
+
 const APPROVED = "ready-for-agent";
 
 export interface IssueIo {

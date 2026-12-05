@@ -10,8 +10,8 @@ import {
 import { ghJson } from "../ledger/index.js";
 import { readGraphIssues, type IssueInput } from "../plan/index.js";
 import { contextWith } from "./command-support.js";
+import { authoredIssueView } from "./decision-carry.js";
 import { readDueDecisions } from "./decision-default-reads.js";
-import { trustedIssueComments } from "./marker-author-reads.js";
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
@@ -30,8 +30,9 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../plan/index.js")>()),
   readGraphIssues: vi.fn(),
 }));
-vi.mock("./marker-author-reads.js", () => ({
-  trustedIssueComments: vi.fn(),
+vi.mock("./decision-carry.js", () => ({
+  authoredIssueView: vi.fn(),
+  carriedOfPort: vi.fn(),
 }));
 
 const REPO = "corekraft/kore";
@@ -74,12 +75,15 @@ beforeEach(() => {
 });
 
 describe("readDueDecisions with marker-known-authors on", () => {
-  it("hands the rule the comments the trusted read keeps, so only those are verdicts or posted", async () => {
-    vi.mocked(trustedIssueComments).mockResolvedValue({
-      value: [
-        authored("approve", OWNER, "User"),
-        authored("VERDICT", "kore-judge[bot]", "Bot"),
-      ],
+  it("hands the rule the comments the authored view keeps, so only those are verdicts or posted", async () => {
+    vi.mocked(authoredIssueView).mockResolvedValue({
+      value: {
+        createdAt: "2026-11-25T08:00:00Z",
+        comments: [
+          authored("approve", OWNER, "User"),
+          authored("VERDICT", "kore-judge[bot]", "Bot"),
+        ],
+      } as never,
     });
 
     const read = await readDueDecisions(context(), REPO, OWNER, NOW, {
@@ -101,30 +105,25 @@ describe("readDueDecisions with marker-known-authors on", () => {
     });
   });
 
-  it("reads the issue's createdAt through gh issue view, and its comments through the trusted read", async () => {
-    vi.mocked(trustedIssueComments).mockResolvedValue({ value: [] });
+  it("reads the issue through the authored view with its createdAt field, and no gh issue view", async () => {
+    vi.mocked(authoredIssueView).mockResolvedValue({
+      value: { createdAt: "2026-11-25T08:00:00Z", comments: [] } as never,
+    });
 
     await readDueDecisions(context(), REPO, OWNER, NOW, { trust: TRUST });
 
-    expect(ghJson).toHaveBeenCalledWith(expect.anything(), "issue view", [
-      "issue",
-      "view",
-      "7",
-      "--repo",
-      REPO,
-      "--json",
-      "createdAt",
-    ]);
-    expect(trustedIssueComments).toHaveBeenCalledWith(
+    expect(authoredIssueView).toHaveBeenCalledWith(
       expect.anything(),
       REPO,
       7,
+      "createdAt",
       TRUST,
     );
+    expect(ghJson).not.toHaveBeenCalled();
   });
 
-  it("refuses with the trusted read's error when the comments cannot be read", async () => {
-    vi.mocked(trustedIssueComments).mockResolvedValue({
+  it("refuses with the authored view's error when the comments cannot be read", async () => {
+    vi.mocked(authoredIssueView).mockResolvedValue({
       error: "the comments carry no author field",
     });
 
@@ -158,7 +157,7 @@ describe("readDueDecisions with marker-known-authors off", () => {
       "--json",
       "createdAt,comments",
     ]);
-    expect(trustedIssueComments).not.toHaveBeenCalled();
+    expect(authoredIssueView).not.toHaveBeenCalled();
     expect(read).toMatchObject({
       value: { due: [{ rule: { verdicts: ["VERDICT"] } }] },
     });

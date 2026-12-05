@@ -1,4 +1,4 @@
-export { KNOWN_APP_LOGINS } from "./known-accounts.js";
+export { KNOWN_APP_LOGINS, MARKER_AUTHORS_HELP } from "./known-accounts.js";
 export { markerAuthorsOn, MARKER_AUTHORS_FLAG } from "./flag.js";
 export { authorOf, authorShapeError } from "./read.js";
 export {

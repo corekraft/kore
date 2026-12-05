@@ -171,15 +171,12 @@ function dependentOf(stdout: string): Dependent | undefined {
   };
 }
 
-async function noticeDependent(
+async function stateOf(
   runner: Runner,
   target: AnswerTarget,
-  action: AnswerReject,
   dependent: number,
-): Promise<string | undefined> {
+): Promise<{ readonly value: Dependent } | { readonly error: string }> {
   const number = String(dependent);
-  const rerun =
-    "Nothing is closed; rerun the answer, which posts nothing twice.";
   const read = await runner.run(
     "gh",
     [
@@ -189,17 +186,42 @@ async function noticeDependent(
       "--repo",
       target.repo,
       "--json",
-      "comments,labels",
+      target.trustedBodies === undefined ? "comments,labels" : "labels",
     ],
     { cwd: target.cwd },
   );
   if (read.code !== 0) {
-    return `gh issue view failed for #${number}: ${read.stderr.trim()}. ${rerun}`;
+    return {
+      error: `gh issue view failed for #${number}: ${read.stderr.trim()}.`,
+    };
   }
   const state = dependentOf(read.stdout);
   if (state === undefined) {
-    return `gh issue view printed no JSON for #${number}. ${rerun}`;
+    return { error: `gh issue view printed no JSON for #${number}.` };
   }
+  if (target.trustedBodies === undefined) {
+    return { value: state };
+  }
+  const trusted = await target.trustedBodies(dependent);
+  return "error" in trusted
+    ? trusted
+    : { value: { comments: trusted.value, labels: state.labels } };
+}
+
+async function noticeDependent(
+  runner: Runner,
+  target: AnswerTarget,
+  action: AnswerReject,
+  dependent: number,
+): Promise<string | undefined> {
+  const number = String(dependent);
+  const rerun =
+    "Nothing is closed; rerun the answer, which posts nothing twice.";
+  const read = await stateOf(runner, target, dependent);
+  if ("error" in read) {
+    return `${read.error} ${rerun}`;
+  }
+  const state = read.value;
   if (!state.comments.some((body) => isNoticeOf(body, action.issue))) {
     const posted = await runner.run(
       "gh",

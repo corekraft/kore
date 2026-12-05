@@ -6,6 +6,8 @@ import {
 } from "./marker-author-reads.js";
 import { markerTrustOf } from "./poll-helpers.js";
 
+export { MARKER_AUTHORS_HELP } from "../marker-author/index.js";
+
 type Result<T> = { readonly value: T } | { readonly error: string };
 
 export async function authoredCommentsOf(

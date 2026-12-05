@@ -10,6 +10,7 @@ import {
   twoWayOf,
   type AnswerAction,
   type AnswerComment,
+  type TrustedBodies,
 } from "../decision/index.js";
 import { ghJson, type Ledger } from "../ledger/index.js";
 import type { IssueInput } from "../plan/index.js";
@@ -122,6 +123,22 @@ export async function answerFlagsOf(
   }
   const opened = await openLedger(context);
   return "error" in opened ? opened : { ...flags, chains: opened.ledger };
+}
+
+export function trustedBodiesPort(
+  context: CommandContext,
+  repo: string,
+  trust: AuthorTrust | undefined,
+): ((issue: number) => Promise<TrustedBodies>) | undefined {
+  if (trust === undefined) {
+    return undefined;
+  }
+  return async (issue) => {
+    const read = await trustedIssueComments(context, repo, issue, trust);
+    return "error" in read
+      ? read
+      : { value: read.value.map((comment) => comment.body) };
+  };
 }
 
 export interface AnswerScope {
