@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: Refines ADR 0188: live proofs run on kore-vps away from the agents' load, rehearsed locally first (never live), two or three flags per bring-up, with proof slots and activation going first to the top-ranked cross-domain products.
 date: 2026-11-28
-last-verified: 2026-12-01
+last-verified: 2026-12-05
 ---
 
 # ADR 0194: Live proofs run on kore-vps, top cross-domain products first
@@ -67,3 +67,40 @@ them; plan 19 runs one building agent and one runner, and the runner takes one
 live run at a time. The rest of this decision holds: a passing local rehearsal
 at the same head comes first, and each run records its own outcome. Once #1404
 lands, live runs move to kore-vps as decided above.
+
+## Refinement, 2026-12-05: the flag-off comparison leaves out the fields two renders of main vary in
+
+The rehearsal compares the flag-off render with main's render. The upstream
+grafana chart generates a random admin password, so the `checksum/secret`
+annotation on the Deployment `observability/grafana` differs between two
+renders of one commit, and an exact comparison could never pass. The advisor
+decided this on #3318 (proof-comparison-design,
+[comment](https://github.com/corekraft/kore/issues/3318#issuecomment-7431464075),
+2026-12-05). It replaces the earlier plan wording that the flag-off render is
+byte-identical to main.
+
+The rehearsal renders main twice, from one checkout and with the same locks.
+The flag-off comparison leaves out only the leaf values that differ between
+those two renders, at the same path of the same object in both renders and in
+the flag-off render. The set is derived on every run, and nothing is
+hard-coded. An added, missing or moved object, an added or missing key, a
+moved key or a changed list length is never left out, and fails the
+rehearsal. The output and the evidence record name each left-out field by
+object and field path, never by value.
+
+Why: a fixed list of fields would hide any change at those paths, and an
+exemption derived from the renders themselves covers only values that one
+commit renders differently from one run to the next. Every other difference
+stays a failure.
+
+Limit: a field left out is not checked. A change to its value between the
+flag-off render and main does not show in this comparison. The renders redact
+Secret data, so a change to a Secret's data does not show either. The
+checksum is random on every render, so an exact comparison could not show a
+change in it either.
+
+A passing rehearsal therefore means every field except the left-out ones
+matched main. The proof slot reader counts a record only when its two renders
+of main agreed in structure and text. Charts only, as before (#2466): the
+contract profile of `pr evidence`, which also compares offline renders, is not
+covered by this refinement.
