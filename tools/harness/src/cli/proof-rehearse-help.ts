@@ -23,7 +23,7 @@ export const proofRehearseHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "every part passed: each --test exited 0, the flag-off render is identical to main's, and the flag-on render completed. The evidence record is written.",
+        "every part passed: each --test exited 0, the flag-off render is identical to main's apart from the fields left out, the two renders of main agree apart from the fields they vary in, and the flag-on render completed. The evidence record is written.",
     },
     {
       code: 1,

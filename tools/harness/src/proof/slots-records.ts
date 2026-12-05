@@ -54,6 +54,7 @@ export function summaryOf(value: unknown, path: string): RehearsalSummary {
     codes.length > 0 &&
     codes.every((code) => code === 0) &&
     value["offRenderIdentical"] &&
+    value["mainRendersIdentical"] === true &&
     value["onRenderOk"];
   return { flag: value["flag"], head: value["head"], passed };
 }

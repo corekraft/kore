@@ -58,8 +58,10 @@ _Avoid_: Staleness check, cache
 
 **Proof rehearsal**:
 The local run of a flag's tests and renders at the head commit that must pass
-before the flag takes a **Proof slot**: its flag-off render matches main's and
-its flag-on render completes. It never runs anything live.
+before the flag takes a **Proof slot**: its flag-off render matches main's, but for the field values that two
+renders of main vary in (those are left out and not checked), the two renders
+of main agree otherwise, and its flag-on render completes. It never runs
+anything live.
 _Avoid_: Dry run, shadow migration
 
 **Proof slot**:
