@@ -18,6 +18,8 @@ import {
 } from "../runtime/index.js";
 import { rankingAskHelp } from "./plan-ranking-ask-help.js";
 
+export { authoredCommentsOf } from "./marker-author-reads.js";
+
 function ghFailure(what: string, stderr: string): string {
   return `${what}: ${stderr.trim()}. Check \`gh auth status\`, then rerun the same command.`;
 }

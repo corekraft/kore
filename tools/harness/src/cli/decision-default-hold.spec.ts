@@ -35,8 +35,8 @@ vi.mock("./decision-default-reads.js", () => ({
 }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./poll-helpers.js", () => ({
-  ownerLogin: vi.fn(),
   markerTrustOf: vi.fn(() => Promise.resolve({ value: undefined })),
+  ownerLogin: vi.fn(),
 }));
 
 const REASON = "The owner's hold all on #1923 stands.";

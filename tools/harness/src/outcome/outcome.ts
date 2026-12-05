@@ -31,6 +31,10 @@ export interface Context {
   clock: Clock;
   root: string;
   sender: Sender;
+  authored?: (
+    repo: string,
+    issue: number,
+  ) => Promise<readonly string[] | undefined>;
 }
 
 async function finish(
@@ -50,12 +54,18 @@ async function finish(
     section,
     ...(followUp === undefined ? [] : [`Follow-up idea: ${followUp}`]),
   ].join("\n\n");
-  const published = await publishOutcome(ctx.runner, ctx.root, target, {
-    idea: record.number,
-    result,
-    marker: markerFor(record),
-    comment: `${formatSender(ctx.sender)}\n${comment}\n`,
-  });
+  const published = await publishOutcome(
+    ctx.runner,
+    ctx.root,
+    target,
+    {
+      idea: record.number,
+      result,
+      marker: markerFor(record),
+      comment: `${formatSender(ctx.sender)}\n${comment}\n`,
+    },
+    ...(ctx.authored === undefined ? [] : [ctx.authored]),
+  );
   return {
     idea: record.number,
     result,

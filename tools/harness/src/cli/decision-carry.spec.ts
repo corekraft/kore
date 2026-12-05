@@ -6,6 +6,7 @@ import { carriedOfPort } from "./decision-carry.js";
 import { roundPorts } from "./decision-post-dedupe.js";
 
 vi.mock("../decision/index.js", () => ({
+  markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
   DecisionError: class extends Error {},
   carriedRound: vi.fn(),
 }));

@@ -52,6 +52,7 @@ function authored(body: string, login: string, type: string) {
   return {
     body,
     createdAt: "2026-11-26T09:00:00Z",
+    id: 1,
     url: "https://github.com/corekraft/kore/issues/7#issuecomment-1",
     login,
     author: { login, type },

@@ -9,7 +9,7 @@ import {
 } from "../plan/index.js";
 import { CommandError } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
-import { resumePortsOf } from "./plan-resume-gh.js";
+import { trustedResumePortsOf } from "./plan-resume-gh.js";
 import { resumeCommand } from "./plan-resume.js";
 
 vi.mock("../idea/index.js", async (importOriginal) => ({
@@ -23,7 +23,7 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   spawnEnvError: vi.fn(),
 }));
 vi.mock("./plan-resume-gh.js", () => ({
-  resumePortsOf: vi.fn(),
+  trustedResumePortsOf: vi.fn(),
 }));
 
 const ROOT = "/repo";
@@ -73,7 +73,7 @@ function runWith(
 
 beforeEach(() => {
   vi.mocked(numberedIssue).mockResolvedValue({ number: "2231", repo: REPO });
-  vi.mocked(resumePortsOf).mockReturnValue(PORTS);
+  vi.mocked(trustedResumePortsOf).mockReturnValue(PORTS);
   vi.mocked(spawnEnvError).mockReturnValue(undefined);
 });
 

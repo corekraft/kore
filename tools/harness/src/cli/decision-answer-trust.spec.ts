@@ -45,6 +45,7 @@ function comment(
   return {
     body,
     createdAt: "2026-12-01T00:00:00Z",
+    id: 1,
     url: "https://github.com/corekraft/kore/issues/12#issuecomment-1",
     login,
     author: type === null ? null : { login, type },

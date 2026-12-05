@@ -29,6 +29,7 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   rankingText: vi.fn(),
 }));
 vi.mock("./plan-ranking-ask.js", () => ({
+  authoredCommentsOf: vi.fn(() => Promise.resolve({ value: undefined })),
   ownerIssueOf: vi.fn(),
   rankingOf: vi.fn(),
   succeeded: vi.fn((done: { stdout: string }) => done.stdout),

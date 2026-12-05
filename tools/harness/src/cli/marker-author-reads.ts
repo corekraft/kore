@@ -1,4 +1,6 @@
+import { markerAuthorsOn } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
+import { markerTrustOf } from "./poll-helpers.js";
 import {
   authorOf,
   authorShapeError,
@@ -19,6 +21,7 @@ const text = (value: unknown): string =>
   typeof value === "string" ? value : "";
 
 export interface MarkerComment {
+  readonly id: number;
   readonly body: string;
   readonly createdAt: string;
   readonly url: string;
@@ -56,6 +59,7 @@ export async function issueCommentsRead(
       const found = isObj(row) ? row : {};
       const author = authorOf(found["user"]);
       return {
+        id: typeof found["id"] === "number" ? found["id"] : 0,
         body: text(found["body"]),
         createdAt: text(found["created_at"]),
         url: text(found["html_url"]),
@@ -64,6 +68,26 @@ export async function issueCommentsRead(
       };
     }),
   };
+}
+
+export async function authoredCommentsOf(
+  context: CommandContext,
+  repo: string,
+  issue: number,
+): Promise<Result<readonly MarkerComment[] | undefined>> {
+  const { fs } = context.deps;
+  const root = await context.deps.root();
+  const trust = await markerTrustOf(
+    context,
+    (await markerAuthorsOn(fs, root)) === true,
+  );
+  if ("error" in trust) {
+    return trust;
+  }
+  if (trust.value === undefined) {
+    return { value: undefined };
+  }
+  return trustedIssueComments(context, repo, issue, trust.value);
 }
 
 export async function trustedIssueComments(

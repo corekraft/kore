@@ -9,8 +9,21 @@ import {
 import type { Ledger } from "../ledger/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { senderFrom } from "../sender/index.js";
+import { authoredCommentsOf } from "./marker-author-reads.js";
 import { openLedger } from "./ledger-commands.js";
 import { provenancePorts } from "./outcome-provenance.js";
+
+async function authoredBodies(
+  context: CommandContext,
+  repo: string,
+  issue: number,
+): Promise<string[] | undefined> {
+  const read = await authoredCommentsOf(context, repo, issue);
+  if ("error" in read) {
+    throw new IdeaError(read.error);
+  }
+  return read.value?.map((comment) => comment.body);
+}
 
 const FAILED = 1;
 
@@ -94,6 +107,8 @@ async function conclusion(context: CommandContext) {
     clock: deps.clock,
     root,
     sender,
+    authored: (repo: string, issue: number) =>
+      authoredBodies(context, repo, issue),
   };
   const outcome = parseOutcome({
     kind: text(context.options, "kind"),

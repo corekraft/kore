@@ -7,6 +7,7 @@ import { roundPorts } from "./decision-post-dedupe.js";
 import { trustedIssueComments } from "./marker-author-reads.js";
 
 vi.mock("../decision/index.js", () => ({
+  markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
   DecisionError: class extends Error {},
   carriedRound: vi.fn(),
 }));
@@ -22,6 +23,7 @@ const LEDGER = { listOfKind: vi.fn() };
 const CONTEXT = contextWith({ runner: { run: vi.fn() } }, {}, false);
 
 const authored = (body: string, url: string) => ({
+  id: 1,
   body,
   url,
   createdAt: "t",

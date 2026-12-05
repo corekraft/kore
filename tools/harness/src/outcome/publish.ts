@@ -65,11 +65,17 @@ function missingLabel(
     : undefined;
 }
 
+type AuthoredBodies = (
+  repo: string,
+  issue: number,
+) => Promise<readonly string[] | undefined>;
+
 export async function publishOutcome(
   runner: Runner,
   root: string,
   target: Target,
   outcome: { idea: string; result: Result; marker: string; comment: string },
+  authored?: AuthoredBodies,
 ): Promise<Published> {
   const gh = async (
     args: string[],
@@ -118,7 +124,9 @@ export async function publishOutcome(
     );
     published.labelled = true;
   }
-  if (!view.comments.some((body) => body.includes(outcome.marker))) {
+  const bodies =
+    (await authored?.(target.repo, Number(target.number))) ?? view.comments;
+  if (!bodies.some((body) => body.includes(outcome.marker))) {
     await gh(
       ["issue", "comment", target.number, ...at, "--body-file", "-"],
       outcome.comment,

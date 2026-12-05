@@ -53,6 +53,7 @@ describe("routePorts comments with marker-known-authors on", () => {
       value: [
         {
           body: "VERDICT",
+          id: 1,
           url: "u1",
           createdAt: "t",
           login: "kore-judge[bot]",

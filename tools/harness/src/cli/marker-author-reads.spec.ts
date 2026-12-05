@@ -24,6 +24,7 @@ describe("issueCommentsRead", () => {
     vi.mocked(ghJson).mockResolvedValue([
       [
         {
+          id: 1,
           body: "one",
           created_at: "2026-12-01T00:00:00Z",
           html_url: "https://github.com/corekraft/kore/issues/9#issuecomment-1",
@@ -32,6 +33,7 @@ describe("issueCommentsRead", () => {
       ],
       [
         {
+          id: 2,
           body: "two",
           created_at: "2026-12-02T00:00:00Z",
           html_url: "https://github.com/corekraft/kore/issues/9#issuecomment-2",
@@ -49,6 +51,7 @@ describe("issueCommentsRead", () => {
     expect(read).toEqual({
       value: [
         {
+          id: 1,
           body: "one",
           createdAt: "2026-12-01T00:00:00Z",
           url: "https://github.com/corekraft/kore/issues/9#issuecomment-1",
@@ -56,6 +59,7 @@ describe("issueCommentsRead", () => {
           author: { login: "junners", type: "User" },
         },
         {
+          id: 2,
           body: "two",
           createdAt: "2026-12-02T00:00:00Z",
           url: "https://github.com/corekraft/kore/issues/9#issuecomment-2",
@@ -65,7 +69,9 @@ describe("issueCommentsRead", () => {
       ],
     });
   });
+});
 
+describe("issueCommentsRead authors", () => {
   it("reads a null user as no author, so the comment is ignored later", async () => {
     vi.mocked(ghJson).mockResolvedValue([
       [

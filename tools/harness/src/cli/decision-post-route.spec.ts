@@ -8,9 +8,9 @@ vi.mock("../idea/index.js", async (importOriginal) => ({
   numberedIssue: vi.fn(),
 }));
 vi.mock("../decision/index.js", async (importOriginal) => ({
+  markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
   DecisionError: (await importOriginal<typeof import("../decision/index.js")>())
     .DecisionError,
-  markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
 }));
 
 const ROOT = "/repo";

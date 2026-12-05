@@ -1,6 +1,9 @@
 import { ApproveError } from "../approve/index.js";
+import { markerAuthorsOn } from "../decision/index.js";
 import type { CommandContext, Runner } from "../runtime/index.js";
+import { trustedIssueComments } from "./marker-author-reads.js";
 import { repoOf } from "./judge-shared.js";
+import { markerTrustOf } from "./poll-helpers.js";
 
 const APPROVED = "ready-for-agent";
 
@@ -51,9 +54,34 @@ export function ghIssueIo(runner: Runner, repo: string, cwd: string): IssueIo {
 }
 
 export async function openIssueIo(context: CommandContext): Promise<IssueIo> {
-  return ghIssueIo(
-    context.deps.runner,
-    await repoOf(context),
-    await context.deps.root(),
-  );
+  const repo = await repoOf(context);
+  const root = await context.deps.root();
+  const io = ghIssueIo(context.deps.runner, repo, root);
+  return {
+    ...io,
+    async comments(issue) {
+      const trust = await markerTrustOf(
+        context,
+        (await markerAuthorsOn(context.deps.fs, root)) === true,
+      );
+      if ("error" in trust) {
+        throw new ApproveError(trust.error);
+      }
+      if (trust.value === undefined) {
+        return io.comments(issue);
+      }
+      const read = await trustedIssueComments(
+        context,
+        repo,
+        issue,
+        trust.value,
+      );
+      if ("error" in read) {
+        throw new ApproveError(
+          `gh could not read the comments on issue #${issue}, so the approval dedupe cannot tell what is already posted: ${read.error} Check the issue on GitHub, then rerun \`harness approve\`.`,
+        );
+      }
+      return read.value.map((comment) => comment.body);
+    },
+  };
 }
