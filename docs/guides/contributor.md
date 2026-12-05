@@ -1399,10 +1399,10 @@ lists them. Only enforce drops them from the list.
 
 The listing is read-only by default. In audit it appends the factory-budget events the
 audit window reads (one `guard.audit` per refused ticket and writer window, and a
-`guard.pass` per kept ticket) only when it runs with `--record`:
-`node skills/bin/harness.mjs queue lanes-ready <lane> --record`. Without `--record` it
-says in its output that nothing was recorded. A lead that chooses work runs it with
-`--record`. A writer's own `session spawn --idea` records its ticket's verdict before
+`guard.pass` per kept ticket) only when it runs with the record flag, which
+`node skills/bin/harness.mjs queue lanes-ready --help` describes. Without that flag it
+says in its output that nothing was recorded. A lead that chooses work runs it with the
+record flag. A writer's own `session spawn --idea` records its ticket's verdict before
 the launch, with no flag, so a launch that overrides a refusal is counted even when the
 lead's listing ran without `--record`. A launch with no idea, or an idea that is not an
 open issue (a parent or epic), has no verdict and is not counted.
