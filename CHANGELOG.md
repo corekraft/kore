@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.49.0](https://github.com/corekraft/kore/compare/v0.48.0...v0.49.0) (2026-12-05)
+
+
+### Features
+
+* **agents:** gate the kore-delivery parent terminal behind kore-delivery-parent ([#3371](https://github.com/corekraft/kore/issues/3371)) ([8f96bdb](https://github.com/corekraft/kore/commit/8f96bdb21e12131bc35c817e1bbd1241035937ff))
+* **harness:** pass the platform locks to the proof rehearsal's offline renders ([#3344](https://github.com/corekraft/kore/issues/3344)) ([b6a0e54](https://github.com/corekraft/kore/commit/b6a0e544cf2e5f43d7ffd8ef50f51479fbd3a199))
+* **secrets:** declare dynamic-ddl-credential off and record ADR 0218 as proposed ([#3349](https://github.com/corekraft/kore/issues/3349)) ([76ced13](https://github.com/corekraft/kore/commit/76ced1366752ed5785a6e3736f77cbacfd0fba97))
+* **telemetry:** stop prometheus loading the collector health rules while collector-health-alerts is on ([#3338](https://github.com/corekraft/kore/issues/3338)) ([bcef38e](https://github.com/corekraft/kore/commit/bcef38e7795f522206442537339a94e1a528e945))
+
+
+### Bug fixes
+
+* **harness:** fail the hostname claim check closed on a stale kore build ([#3343](https://github.com/corekraft/kore/issues/3343)) ([db34418](https://github.com/corekraft/kore/commit/db34418625daef2d61fcc21bf81560ca284d3cae))
+* **harness:** have the live-proof pane prove and report, never record an outcome ([#3365](https://github.com/corekraft/kore/issues/3365)) ([9b87645](https://github.com/corekraft/kore/commit/9b8764516c85540be6c87111ff8e9f1b377ed7a4))
+* **harness:** read the decision ledger's supersessions once per run ([#3367](https://github.com/corekraft/kore/issues/3367)) ([e6ea11c](https://github.com/corekraft/kore/commit/e6ea11c200e2ec3166c9f8c9c2e272ee9d17a8bb))
+* **harness:** write the decision inbox as numbers when the rows cannot fit ([#3354](https://github.com/corekraft/kore/issues/3354)) ([8005eed](https://github.com/corekraft/kore/commit/8005eed567362431f9a05d7282eaa99ef4b1d551))
+* **test:** remove the temp folders and servers test runs leave behind ([#3342](https://github.com/corekraft/kore/issues/3342)) ([fe785b7](https://github.com/corekraft/kore/commit/fe785b713dbe94ccc01c061f7940faa336c765b5))
+* **triage:** route by the charter matcher when decision-charter-matcher is on ([#3364](https://github.com/corekraft/kore/issues/3364)) ([f75b08d](https://github.com/corekraft/kore/commit/f75b08d429b1b7c1a0c153789d3a17554289826a))
+
+
+### Documentation
+
+* **adr:** accept adrs 0216 and 0217, with the advisor's dated note on 0217 ([#3370](https://github.com/corekraft/kore/issues/3370)) ([c97b9f6](https://github.com/corekraft/kore/commit/c97b9f65bd099ac0f82517e9ad971569070a120a)), closes [#3268](https://github.com/corekraft/kore/issues/3268)
+
 ## [0.48.0](https://github.com/corekraft/kore/compare/v0.47.0...v0.48.0) (2026-12-04)
 
 
