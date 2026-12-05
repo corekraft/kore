@@ -99,6 +99,26 @@ describe("listedDecisionsOf reads the decision numbers the inbox block lists", (
     expect(listedDecisionsOf(body)).toEqual([2254, 2261]);
   });
 
+  it("lists every number in a numbers-only inbox, the form the inbox writes when its rows cannot fit", () => {
+    const body = bodyWith([
+      "Decision inbox as of 2026-11-29: one-way 2, two-way 1, incomplete 1",
+      "One-way, by unblock count:",
+      "#2300, #2301",
+      "Two-way, by default date:",
+      "#2302",
+      "Incomplete briefs, listed so they can be fixed:",
+      "#2303",
+    ]);
+
+    expect(listedDecisionsOf(body)).toEqual([2300, 2301, 2302, 2303]);
+  });
+
+  it("lists the numbers of a numbers-only inbox whose body has CRLF line endings, as after a web edit", () => {
+    const body = `intro\r\n${START}\r\nOne-way, by unblock count:\r\n#2300, #2301\r\n${END}\r\ntrailer`;
+
+    expect(listedDecisionsOf(body)).toEqual([2300, 2301]);
+  });
+
   it("ignores the detail lines under an incomplete brief and any line outside the block", () => {
     const body = `- #9999 outside the block\n${START}\n- #2300 Incomplete one; opened 2026-11-20; age 9 days\n  - question: the brief has no question\n${END}`;
 

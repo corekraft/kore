@@ -4,7 +4,12 @@ import {
   type IssueInput,
 } from "../plan/index.js";
 import type { Runner } from "../runtime/index.js";
-import { renderInbox, shorterInboxOf, type InboxItem } from "./inbox-render.js";
+import {
+  numbersInboxOf,
+  renderInbox,
+  shorterInboxOf,
+  type InboxItem,
+} from "./inbox-render.js";
 import {
   digestWindowStart,
   OWNER_ISSUE,
@@ -101,7 +106,7 @@ async function readBoard(
   return {
     since: digestWindowStart(owner.comments, input.owner, input.now),
     inbox: renderInbox(view),
-    shorter: shorterInboxOf(view),
+    shorter: [...shorterInboxOf(view), numbersInboxOf(view)],
     held: decisions.held,
   };
 }
