@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.50.0](https://github.com/corekraft/kore/compare/v0.49.0...v0.50.0) (2026-12-05)
+
+
+### Features
+
+* **agents:** run flow scorecard weekly on kore-agents behind kore-scorecard-timer ([#3382](https://github.com/corekraft/kore/issues/3382)) ([d976190](https://github.com/corekraft/kore/commit/d976190b964a1b6d1d9bb0b82043f645e4a0f4a1))
+* **decision:** count an unreadable challenger verdict as doubt behind decision-unreadable-verdict ([#3391](https://github.com/corekraft/kore/issues/3391)) ([b5cf7ba](https://github.com/corekraft/kore/commit/b5cf7ba6bbc664cff51de539ffcb887cb6d59918))
+* **harness:** gate the critical-path lane order behind lane-critical-path-order ([#3380](https://github.com/corekraft/kore/issues/3380)) ([b516016](https://github.com/corekraft/kore/commit/b5160167abb4da6645d36bd5c9a68054b5e09c97))
+* **harness:** measure the audit window of the three loop rules ([#3394](https://github.com/corekraft/kore/issues/3394)) ([badc40d](https://github.com/corekraft/kore/commit/badc40ded7a7d592b30b0e9627c5fe5609a422dd))
+
+
+### Bug fixes
+
+* **harness:** hold a plain paused decision in the inbox, as decision:paused is held ([#3385](https://github.com/corekraft/kore/issues/3385)) ([a5bdbd6](https://github.com/corekraft/kore/commit/a5bdbd6bd447e1d263009815769de52c01e3e6de)), closes [#3378](https://github.com/corekraft/kore/issues/3378)
+* **harness:** record decision defaults with a source and label, and hold plain paused ([#3379](https://github.com/corekraft/kore/issues/3379)) ([c840338](https://github.com/corekraft/kore/commit/c840338523e8d4d28cae4f8e64ff35695424d490))
+
+
+### Performance
+
+* **harness:** batch the decision digest statuses and ladder items through GraphQL ([#3390](https://github.com/corekraft/kore/issues/3390)) ([988e38e](https://github.com/corekraft/kore/commit/988e38ec93d7cd24b3399cb985c4209c2b1cfbeb))
+* **harness:** batch the open-issue graph read through paged GraphQL ([#3386](https://github.com/corekraft/kore/issues/3386)) ([e78c351](https://github.com/corekraft/kore/commit/e78c351a0b931fe80d5a19bad31f23dd4c66ff13))
+* **harness:** read one ledger kind without validating the rest ([#3383](https://github.com/corekraft/kore/issues/3383)) ([43fb301](https://github.com/corekraft/kore/commit/43fb3015f6ae647a469ada8771c6be20283f4dd2))
+* **harness:** stream retro-scan transcripts instead of loading them whole ([#3387](https://github.com/corekraft/kore/issues/3387)) ([f6ac03c](https://github.com/corekraft/kore/commit/f6ac03cd11f076d9b70345717176136b3db55ece))
+
 ## [0.49.0](https://github.com/corekraft/kore/compare/v0.48.0...v0.49.0) (2026-12-05)
 
 
