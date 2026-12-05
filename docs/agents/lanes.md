@@ -223,23 +223,30 @@ merge` by hand and never `--admin`.
    1-minute load is below 4.8 (80% of the 6 CPUs, owner rule 2026-11-24), at
    least 8 GB of memory is available (`free -g`), and no live run holds the
    lease.
-   - Take the oldest open `live-proof` ticket. Spawn `H session spawn --role
-writer --worktree --model claude-sonnet-5-5 --idea N --name live-proof-N
---brief "<the brief below>"`.
+   - Take the oldest open `live-proof` ticket for which the main checkout holds
+     no session record `.kore/state/sessions/live-proof-N.json`. A ticket with a
+     record has had its run or is running; run it again only by hand, when you
+     decide to. Then spawn
+     `H session spawn --role writer --worktree --model claude-sonnet-5-5 --idea N
+--name live-proof-N --brief "<the brief below>"`.
    - The brief follows `liveProofBrief` in
      `tools/harness/src/orchestrator/tick-live-proof.ts`:
      - run `kore local up`, then the test task the issue names;
-     - record a verification outcome through `harness outcome record` for each
-       flag the ticket proves, with `--path <flagged path>` while proof-provenance
-       is on in the local overlay;
-     - comment the result through a harness command;
+     - end with `session report` holding each flag's result (its idea, confirmed
+       or refuted, commit, evidence, summary, and the flagged path while
+       proof-provenance is on in the local overlay); record no outcome, since a
+       writer pane is refused that record;
      - never run `harness flag activate`; reach `kore-vps` only when the ticket
        is a kore-vps proof, and then only with the commands its issue names.
    - **Every live run on the host goes through you, t4's included (owner rule
      2026-11-24).** t4 asks for a slot with hc send; reply "go" or "hold" and fit
      it into the one-at-a-time queue.
-   - Once the result is recorded, close the issue if the run passed and nothing
-     else is owed. Remove `live-proof` either way.
+   - The outcome is not recorded automatically yet, so the pane's session report
+     is the result for now. Keep `live-proof` on the ticket until its outcome is
+     recorded and the issue is closed, so `tick-ticket-queue` never picks the
+     ticket up as a plain one. Close the issue only once the outcome is recorded
+     by whoever records it, if the run passed and nothing else is owed; then
+     remove `live-proof`.
 5. **Owner needs.** Write only inside the `lanes-status` block of #1923. Its
    markers are added by #2245. Anything the coordinator finds that needs the owner
    is filed as a `shape:decision` brief from the form, not listed in the block.

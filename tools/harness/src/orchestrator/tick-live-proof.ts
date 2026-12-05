@@ -28,13 +28,17 @@ export function liveProofName(issue: number): string {
 }
 
 export function liveProofBrief(issue: number, provenance = false): string {
-  const path = provenance ? " --path <flagged path>" : "";
+  const path = provenance
+    ? ", and the flagged path the run exercised (`path: <flagged path>`)"
+    : "";
   return [
     `Run the live proof that issue #${issue} names, on the delivery host. Read the issue first.`,
     "Take the host lease the way a live run does (`kore local up` takes it), run `kore local up` on the configured local context, then the test task the issue names.",
-    `A ticket has no idea of its own. For each flag the ticket proves, find the idea whose record names that flag and environment (search docs/ideas, or run \`harness idea list\`), then record the result with the full command: \`harness outcome record --idea <that idea> --kind verification --source live-run --result confirmed|refuted --flag <name> --environment local --evidence <the run's log or ledger reference> --summary <one line>${path}\`.`,
-    "If no idea names the flag, record nothing: comment the gap on the ticket with `harness decision ask`, which labels it needs-info, and end blocked.",
-    "Also comment the result on the issue through a harness command, which writes the sender line. Never run `harness flag activate`.",
+    "A ticket has no idea of its own. For each flag the ticket proves, find the idea whose record names that flag and environment (search docs/ideas, or run `harness idea list`).",
+    "Record no outcome and turn no flag on: a writer pane is refused both. The outcome is not recorded automatically yet, so your session report is the result, and you only prove and report.",
+    "If no idea names the flag, comment the gap on the ticket with `harness decision ask`, which labels it needs-info, and end blocked.",
+    `End with \`session report\` holding each flag's result: its idea, its result (confirmed or refuted), the commit you proved, the evidence (the run's log or ledger reference) and one line of summary${path}.`,
+    "Never run `harness flag activate`.",
     "On a missing prerequisite, run `harness decision ask` to comment the blocker and its clearing command (it labels the issue needs-info), then end blocked.",
     "Never dispatch live.yml or the nightly, and never reach kore-vps.",
   ].join("\n");

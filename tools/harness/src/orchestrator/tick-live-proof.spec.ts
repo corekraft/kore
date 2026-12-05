@@ -95,33 +95,54 @@ describe("liveProofBrief", () => {
     expect(brief).toContain("kore local up");
   });
 
-  it("carries the full outcome record command, found through the idea that names the flag", () => {
+  it("finds the idea that names each flag, through docs/ideas", () => {
     expect(brief).toContain("docs/ideas");
+  });
+
+  it("has the pane report each flag's result and never record it, since a writer pane is refused that record", () => {
+    expect(brief).toContain("Record no outcome");
+    expect(brief).not.toContain("harness outcome record");
+  });
+
+  it("puts each flag's result in the pane's session report, not in a comment through an unnamed command", () => {
     expect(brief).toContain(
-      "`harness outcome record --idea <that idea> --kind verification --source live-run --result confirmed|refuted --flag <name> --environment local --evidence <the run's log or ledger reference> --summary <one line>`",
+      "End with `session report` holding each flag's result",
     );
+    expect(brief).not.toContain("through a harness command");
   });
 
-  it("adds --path with the flagged path while proof-provenance is on, so the record is not refused", () => {
-    expect(liveProofBrief(1419, true)).toContain(
-      "--summary <one line> --path <flagged path>`",
+  it("never tells the pane to run the gated commands the writer guard refuses", () => {
+    const instructions = brief
+      .split("\n")
+      .filter((line) => !line.includes("Never"));
+    const commands = instructions.flatMap((line) =>
+      [...line.matchAll(/`((?:harness|kore|node) [^`]+)`/g)].flatMap(
+        ([, command]) => (command === undefined ? [] : [command]),
+      ),
     );
+
+    expect(commands).toContain("harness decision ask");
+    expect(
+      commands.filter((c) => /outcome record|flag activate/.test(c)),
+    ).toEqual([]);
   });
 
-  it("leaves --path out while proof-provenance is off", () => {
-    expect(liveProofBrief(1419, false)).not.toContain("--path");
+  it("asks the report to name the flagged path while proof-provenance is on", () => {
+    expect(liveProofBrief(1419, true)).toContain("path: <flagged path>");
+  });
+
+  it("leaves the path out of the report while proof-provenance is off", () => {
+    expect(liveProofBrief(1419, false)).not.toContain("path:");
     expect(liveProofBrief(1419)).toBe(liveProofBrief(1419, false));
   });
 
   it("records nothing when no idea names the flag, and ends blocked with the gap commented", () => {
     expect(brief).toContain(
-      "If no idea names the flag, record nothing: comment the gap on the ticket with `harness decision ask`, which labels it needs-info, and end blocked.",
+      "If no idea names the flag, comment the gap on the ticket with `harness decision ask`, which labels it needs-info, and end blocked.",
     );
   });
 
-  it("records through verification, never an activation, and blocks with a comment", () => {
-    expect(brief).toContain("harness outcome record");
-    expect(brief).toContain("--kind verification --source live-run");
+  it("turns no flag on, and blocks with a comment", () => {
     expect(brief).toContain("Never run `harness flag activate`");
     expect(brief).toContain("harness decision ask");
     expect(brief).toContain("end blocked");
@@ -162,7 +183,7 @@ describe("LiveProofs", () => {
     });
   });
 
-  it("gives the writer the brief with --path while proof-provenance is on", async () => {
+  it("gives the writer the brief with the flagged path while proof-provenance is on", async () => {
     const p = ports({
       provenance: vi.fn().mockResolvedValue(true),
     });
@@ -173,7 +194,7 @@ describe("LiveProofs", () => {
     expect(p.spawnMock).toHaveBeenCalledWith(
       expect.objectContaining({ brief: liveProofBrief(8, true) }),
     );
-    expect(liveProofBrief(8, true)).toContain("--path <flagged path>");
+    expect(liveProofBrief(8, true)).toContain("path: <flagged path>");
   });
 
   it("does nothing when no ticket is labelled live-proof", async () => {
