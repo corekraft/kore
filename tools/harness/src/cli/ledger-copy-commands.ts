@@ -49,7 +49,7 @@ const ledgerCopyHelp: CommandHelp = {
     detail:
       "only with database-backups on in vps and a backup target declared: kore backup ledger-copy writes an encrypted copy of the stage ledger to that target. Otherwise nothing is read or written.",
   },
-  seeAlso: ["ledger", "flag"],
+  seeAlso: ["ledger list", "flag activate"],
 };
 
 function failure(context: CommandContext, message: string): number {
