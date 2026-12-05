@@ -6,7 +6,7 @@ import { fetchLocks, locksAt, releaseLocks } from "./offline-render.js";
 const ROOT = "/repo";
 const KORE = "/repo/tools/kore/dist/src/cli/cli.js";
 const MAIN = "fedcba9876543210fedcba9876543210fedcba98";
-const LOCKS = locksAt("/repo/.kore/rehearsal", MAIN);
+const LOCKS = locksAt("/repo/.kore/rehearsal", "flag-x", MAIN);
 const OK: RunResult = { stdout: "", stderr: "", code: 0 };
 
 function failed(stderr: string): RunResult {
@@ -33,13 +33,19 @@ function arrange(
 }
 
 describe("locksAt", () => {
-  it("names one directory for a main commit, with the chart and template locks inside it", () => {
-    expect(LOCKS.dir).toBe("/repo/.kore/rehearsal/locks-fedcba987654");
+  it("names one directory for a flag and a main commit, with the chart and template locks inside it", () => {
+    expect(LOCKS.dir).toBe("/repo/.kore/rehearsal/flag-x-locks-fedcba987654");
     expect(LOCKS.chart).toBe(
-      "/repo/.kore/rehearsal/locks-fedcba987654/platform-charts.lock.json",
+      "/repo/.kore/rehearsal/flag-x-locks-fedcba987654/platform-charts.lock.json",
     );
     expect(LOCKS.template).toBe(
-      "/repo/.kore/rehearsal/locks-fedcba987654/template-images.lock.json",
+      "/repo/.kore/rehearsal/flag-x-locks-fedcba987654/template-images.lock.json",
+    );
+  });
+
+  it("names a different directory for each flag, so two rehearsals in one checkout never remove each other's locks", () => {
+    expect(locksAt("/repo/.kore/rehearsal", "flag-a", MAIN).dir).not.toBe(
+      locksAt("/repo/.kore/rehearsal", "flag-b", MAIN).dir,
     );
   });
 });

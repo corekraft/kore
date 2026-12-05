@@ -38,8 +38,12 @@ export interface LockRequest {
   locks: RehearsalLocks;
 }
 
-export function locksAt(stem: string, main: string): RehearsalLocks {
-  const dir = join(stem, `locks-${main.slice(0, 12)}`);
+export function locksAt(
+  stem: string,
+  flag: string,
+  main: string,
+): RehearsalLocks {
+  const dir = join(stem, `${flag}-locks-${main.slice(0, 12)}`);
   return {
     dir,
     chart: join(dir, CHART_LOCK),

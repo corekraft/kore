@@ -217,7 +217,7 @@ export async function rehearseFlag(
   const { runner, fs } = deps;
   const { flag, root, at } = request;
   const { head, main, kore } = await preflight(deps, request);
-  const locks = locksAt(join(root, EVIDENCE_DIRECTORY), main);
+  const locks = locksAt(join(root, EVIDENCE_DIRECTORY), flag, main);
   try {
     await fetchLocks({ runner, fs }, { root, kore, main, locks });
     const { runs, off, on } = await atHead(deps, request, head, kore, locks);

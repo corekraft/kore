@@ -15,9 +15,9 @@ export const MAIN_DIR = `${ROOT}/.kore/rehearsal/flag-x-main-fedcba987654`;
 export const RECORD = `${ROOT}/.kore/rehearsal/flag-x-0123456789ab.json`;
 export const KORE = `${ROOT}/tools/kore/dist/src/cli/cli.js`;
 export const LOCKS = {
-  dir: `${ROOT}/.kore/rehearsal/locks-fedcba987654`,
-  chart: `${ROOT}/.kore/rehearsal/locks-fedcba987654/platform-charts.lock.json`,
-  template: `${ROOT}/.kore/rehearsal/locks-fedcba987654/template-images.lock.json`,
+  dir: `${ROOT}/.kore/rehearsal/flag-x-locks-fedcba987654`,
+  chart: `${ROOT}/.kore/rehearsal/flag-x-locks-fedcba987654/platform-charts.lock.json`,
+  template: `${ROOT}/.kore/rehearsal/flag-x-locks-fedcba987654/template-images.lock.json`,
 };
 export const OVERLAY = "infra/environments/local/environment.yaml";
 export const REQUEST: RehearseRequest = {
