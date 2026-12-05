@@ -76,7 +76,7 @@ describe("decideDefault passes a challenger verdict comment that cannot be read 
       route: "one-way",
       audited: "one-way",
       reasons: [
-        "a challenger's verdict comment cannot be read, so it counts as doubt",
+        "a challenger's verdict comment on this brief or one it supersedes cannot be read, so it counts as doubt: remove that comment to clear it",
       ],
     });
 
@@ -101,7 +101,7 @@ describe("decideDefault passes a challenger verdict comment that cannot be read 
 });
 
 const DOUBT =
-  "a challenger's verdict comment cannot be read, so it counts as doubt";
+  "a challenger's verdict comment on this brief or one it supersedes cannot be read, so it counts as doubt: remove that comment to clear it";
 const HARD = "the matcher names destruction, which is reserved";
 
 describe("decideDefault leaves no wait label on a brief whose only doubt is an unreadable verdict", () => {
@@ -152,5 +152,51 @@ describe("decideDefault leaves no wait label on a brief whose only doubt is an u
       reasons: [DOUBT],
       unlabelled: true,
     });
+  });
+});
+
+describe("decideDefault keeps the stale-verdict reason for a brief's own round carrying a doubt", () => {
+  const STALE = "stale verdict";
+  const CHANGED =
+    "the brief changed since its verdicts, so they no longer cover it";
+
+  beforeEach(() => {
+    vi.mocked(parseVerdict).mockImplementation((body) =>
+      body === STALE
+        ? ({
+            writer: { role: "challenger", session: "challenge", model: "m" },
+            verdict: { brief: 3359, digest: "0".repeat(64), door: "one-way" },
+          } as never)
+        : undefined,
+    );
+    vi.mocked(decisionRoute).mockImplementation((route) =>
+      route.unreadableOn === true
+        ? { route: "one-way", audited: "one-way", reasons: [DOUBT] }
+        : { route: "advisor", audited: "advisor", reasons: [] },
+    );
+  });
+
+  it("says the brief changed when its own round carries the doubt", () => {
+    const outcome = decideDefault(
+      input({
+        unreadableOn: true,
+        verdicts: [STALE],
+        carried: { from: 3359, verdicts: [], unreadable: [UNREADABLE] },
+      }),
+    );
+
+    expect(outcome.reasons).toContain(CHANGED);
+  });
+
+  it("still leaves the changed reason out for a round carried from an earlier brief", () => {
+    const outcome = decideDefault(
+      input({
+        unreadableOn: true,
+        verdicts: [STALE],
+        carried: { from: 3300, verdicts: [], unreadable: [UNREADABLE] },
+      }),
+    );
+
+    expect(outcome.reasons).not.toContain(CHANGED);
   });
 });

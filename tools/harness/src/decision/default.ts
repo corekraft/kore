@@ -148,7 +148,7 @@ async function handOver(
   const { reasons } = outcome;
   const comment: DefaultComment =
     outcome.unlabelled === true
-      ? { kind: "one-way", reasons, unlabelled: true }
+      ? { kind: "one-way-unlabelled", reasons }
       : { kind: "one-way", reasons };
   const failure =
     (await postComment(ports, run, decision, comment)) ??

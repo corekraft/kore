@@ -156,7 +156,9 @@ function charterRoute(input: RouteInput, tests: DoorTests): RouteDecision {
       ...(input.comments ?? []),
       ...(input.carriedUnreadable ?? []),
     ]).length > 0
-      ? ["a challenger's verdict comment cannot be read, so it counts as doubt"]
+      ? [
+          "a challenger's verdict comment on this brief or one it supersedes cannot be read, so it counts as doubt: remove that comment to clear it",
+        ]
       : []),
   ];
   return reasons.length === 0

@@ -70,7 +70,7 @@ describe("checkRoute with a challenger verdict comment that cannot be read", () 
 
     expect(decision.route).toBe("one-way");
     expect(decision.reasons).toEqual([
-      "a challenger's verdict comment cannot be read, so it counts as doubt",
+      "a challenger's verdict comment on this brief or one it supersedes cannot be read, so it counts as doubt: remove that comment to clear it",
     ]);
   });
 
@@ -163,7 +163,7 @@ describe("checkRoute counts an unreadable verdict carried from the briefs a brie
 
     expect(decision.route).toBe("one-way");
     expect(decision.reasons).toEqual([
-      "a challenger's verdict comment cannot be read, so it counts as doubt",
+      "a challenger's verdict comment on this brief or one it supersedes cannot be read, so it counts as doubt: remove that comment to clear it",
     ]);
   });
 

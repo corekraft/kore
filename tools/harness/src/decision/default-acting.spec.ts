@@ -213,7 +213,7 @@ it("labels a failed re-check decision:one-way-wait and posts why, without closin
 
 it("posts why an unlabelled one-way decision stays open, and sets no wait label", async () => {
   const reasons = [
-    "a challenger's verdict comment cannot be read, so it counts as doubt",
+    "a challenger's verdict comment on this brief or one it supersedes cannot be read, so it counts as doubt: remove that comment to clear it",
   ];
   vi.mocked(decideDefault).mockReturnValue({
     outcome: "one-way",
@@ -228,9 +228,8 @@ it("posts why an unlabelled one-way decision stays open, and sets no wait label"
   );
 
   expect(renderDefaultComment).toHaveBeenCalledWith({
-    kind: "one-way",
+    kind: "one-way-unlabelled",
     reasons,
-    unlabelled: true,
   });
   expect(calls).toEqual([COMMENT]);
   expect(editLabels).not.toHaveBeenCalled();

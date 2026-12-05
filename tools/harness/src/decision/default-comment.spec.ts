@@ -71,15 +71,25 @@ describe("renderDefaultComment for an unlabelled one-way decision", () => {
   it("says it stays open with no wait label, and takes its default once the reasons stop holding", () => {
     expect(
       renderDefaultComment({
-        kind: "one-way",
+        kind: "one-way-unlabelled",
         reasons: [
-          "a challenger's verdict comment cannot be read, so it counts as doubt",
+          "a challenger's verdict comment on this brief or one it supersedes cannot be read, so it counts as doubt: remove that comment to clear it",
         ],
-        unlabelled: true,
       }),
     ).toBe(
-      "Not defaulted: the re-check failed, so the decision stays open for the owner, with no decision:one-way-wait label: it takes its default once the reasons below no longer hold.\n- a challenger's verdict comment cannot be read, so it counts as doubt",
+      "Not defaulted, unlabelled: the re-check failed, so the decision stays open for the owner, with no decision:one-way-wait label: it takes its default once the reasons below no longer hold.\n- a challenger's verdict comment on this brief or one it supersedes cannot be read, so it counts as doubt: remove that comment to clear it",
     );
+  });
+});
+
+describe("isPostedDefault tells an unlabelled one-way comment from a labelled one", () => {
+  it("does not count an unlabelled comment as the labelled one, so a later labelled hand-over is still posted", () => {
+    const posted = [
+      renderDefaultComment({ kind: "one-way-unlabelled", reasons: ["doubt"] }),
+    ];
+
+    expect(isPostedDefault(posted, "one-way")).toBe(false);
+    expect(isPostedDefault(posted, "one-way-unlabelled")).toBe(true);
   });
 });
 

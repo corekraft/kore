@@ -160,10 +160,20 @@ function recheck(
     return { outcome: "default", option, reasons: route.reasons };
   }
   const changed =
-    !input.carried && stale && current.length === 0
+    !inheritsRound(input) && stale && current.length === 0
       ? ["the brief changed since its verdicts, so they no longer cover it"]
       : [];
   return oneWay([...route.reasons, ...changed], doubtAlone(input, brief));
+}
+
+function inheritsRound(input: DefaultInput): boolean {
+  return (
+    input.carried !== undefined &&
+    !(
+      input.carried.from === input.issue &&
+      input.carried.unreadable !== undefined
+    )
+  );
 }
 
 function doubtAlone(input: DefaultInput, brief: BriefResult): boolean {
