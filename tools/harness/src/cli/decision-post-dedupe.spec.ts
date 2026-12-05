@@ -177,6 +177,18 @@ describe("roundPorts", () => {
     expect(await roundPorts(ledger, vi.fn()).supersededBy(10)).toEqual([9]);
     expect(list).toHaveBeenCalledWith({ kind: "decision.superseded" });
   });
+
+  it("reads the ledger once for every brief asked about, across ports built on it", async () => {
+    const { ledger, list } = fakeLedger([
+      { number: 10, supersedes: 9 },
+      { number: 9, supersedes: 8 },
+    ]);
+
+    expect(await roundPorts(ledger, vi.fn()).supersededBy(10)).toEqual([9]);
+    expect(await roundPorts(ledger, vi.fn()).supersededBy(9)).toEqual([8]);
+    expect(await roundPorts(ledger, vi.fn()).supersededBy(8)).toEqual([]);
+    expect(list).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("supersessionRecorded", () => {

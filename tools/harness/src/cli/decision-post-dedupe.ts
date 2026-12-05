@@ -6,6 +6,7 @@ import {
 } from "../decision/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { supersessionEvents } from "./decision-supersessions.js";
 
 type Gh = (
   args: string[],
@@ -60,7 +61,7 @@ export function dedupePorts(
     context.deps.runner.run("gh", args, { cwd: root });
   return {
     async supersessionRecorded(number, supersedes) {
-      const { events } = await ledger.list({ kind: "decision.superseded" });
+      const events = await supersessionEvents(ledger);
       return events.some(
         (event) => event.number === number && event.supersedes === supersedes,
       );
@@ -137,7 +138,7 @@ export function roundPorts(
   return {
     comments,
     async supersededBy(issue) {
-      const { events } = await ledger.list({ kind: "decision.superseded" });
+      const events = await supersessionEvents(ledger);
       return events.flatMap((event) =>
         event.number === issue && typeof event.supersedes === "number"
           ? [event.supersedes]
