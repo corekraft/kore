@@ -103,9 +103,10 @@ async function triageOne(
   ports: TriagePorts,
   issue: TriageIssue,
   sender: string,
+  charterOn: boolean,
 ): Promise<TriageResult> {
   const comments = await ports.comments(issue.number);
-  const reserved = matchedBy(`${issue.title}\n${issue.body}`);
+  const reserved = matchedBy(`${issue.title}\n${issue.body}`, charterOn);
   const rejected = comments.some(isRejectNotice);
   const kinds = missingKinds(issue, reserved, rejected);
   const answer = kinds.length === 0 ? undefined : await ports.proposal(issue);
@@ -119,7 +120,7 @@ async function triageOne(
   }
   const plan =
     answer === undefined
-      ? planTriage(issue, reserved, rejected, [])
+      ? planTriage(issue, reserved, rejected, [], charterOn)
       : await planAsked(ports, issue, kinds, answer);
   const message = `${plan.message}${edges}`;
   await say(ports, issue.number, sender, message);
@@ -154,14 +155,19 @@ async function failed(
   return { number: issue, outcome: "failed", message };
 }
 
+export interface TriageOptions {
+  readonly charterOn: boolean;
+}
+
 export async function runTriage(
   ports: TriagePorts,
   sender: string,
+  options: TriageOptions = { charterOn: false },
 ): Promise<TriageResult[]> {
   const results: TriageResult[] = [];
   for (const issue of await ports.issues()) {
     try {
-      results.push(await triageOne(ports, issue, sender));
+      results.push(await triageOne(ports, issue, sender, options.charterOn));
     } catch (error) {
       results.push(await failed(ports, issue.number, sender, error));
     }

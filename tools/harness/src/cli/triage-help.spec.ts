@@ -14,8 +14,9 @@ describe("the help of harness triage run", () => {
     );
   });
 
-  it("calls the match a reserved category, which is wider than a hard limit", () => {
-    expect(triageRunHelp.purpose).toContain("reserved categories (ADR 0120)");
-    expect(triageRunHelp.purpose).not.toContain("hard limit");
+  it("names the reserved list with the charter matcher off, and the hard limits and secret paths with it on", () => {
+    expect(triageRunHelp.purpose).toContain(
+      "With decision-charter-matcher off in the local overlay, an issue whose title or body matches one of the decision matcher's reserved categories (ADR 0120) goes to ready-for-human; with it on, a hard limit (ADR 0215) or a secret path does.",
+    );
   });
 });
