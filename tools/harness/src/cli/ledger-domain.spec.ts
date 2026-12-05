@@ -1,13 +1,26 @@
-import { describe, expect, it } from "vitest";
-import { ledgerCommands } from "./ledger-commands.js";
-import { ledgerCopyCommand } from "./ledger-copy-commands.js";
+import { describe, expect, it, vi } from "vitest";
 import { ledgerDomain } from "./ledger-domain.js";
 
-describe("the ledger domain offers the copy beside its existing commands", () => {
-  it("adds copy and keeps every command the ledger already had", () => {
-    expect(ledgerDomain["copy"]).toBe(ledgerCopyCommand);
-    for (const [name, command] of Object.entries(ledgerCommands)) {
-      expect(ledgerDomain[name]).toBe(command);
-    }
+const { ledgerCommands, copyCommand } = vi.hoisted(() => ({
+  ledgerCommands: {
+    record: { marker: "record" },
+    list: { marker: "list" },
+  },
+  copyCommand: { marker: "copy" },
+}));
+
+vi.mock("./ledger-commands.js", () => ({ ledgerCommands }));
+vi.mock("./ledger-copy-commands.js", () => ({
+  ledgerCopyCommand: copyCommand,
+}));
+
+describe("the ledger domain offers the copy beside the ledger's own commands", () => {
+  it("adds copy and keeps every command the ledger already had, unchanged", () => {
+    expect(ledgerDomain).toEqual({
+      record: ledgerCommands.record,
+      list: ledgerCommands.list,
+      copy: copyCommand,
+    });
+    expect(ledgerDomain["copy"]).toBe(copyCommand);
   });
 });
