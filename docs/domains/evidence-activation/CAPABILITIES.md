@@ -168,10 +168,11 @@ activate` accepts a clearance) and #2233 (the first proof through the
 ## vps-proof-slots
 
 `harness proof rehearse` runs a flag's tests at its head commit, checks that
-its flag-off render matches main's, but for the field values that two renders of
-main vary in (those are left out and not checked), and that its flag-on render
-completes, and writes the rehearsal record. `harness proof slots` orders the rehearsed flags
-for kore-vps bring-ups, two or three independent flags per bring-up.
+its flag-off render matches main's, leaving out the field values that two
+renders of main vary in (those are left out and not checked), and that its
+flag-on render completes, and writes the rehearsal record. `harness proof slots`
+orders the rehearsed flags for kore-vps bring-ups, two or three independent
+flags per bring-up.
 
 - **Decided by** ADR 0194, accepted.
 - **Flag:** none, a read-only check and ordering that runs nothing live.

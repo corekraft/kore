@@ -76,31 +76,24 @@ annotation on the Deployment `observability/grafana` differs between two
 renders of one commit, and an exact comparison could never pass. The advisor
 decided this on #3318 (proof-comparison-design,
 [comment](https://github.com/corekraft/kore/issues/3318#issuecomment-7431464075),
-2026-12-05). It replaces the earlier plan wording that the flag-off render is
-byte-identical to main.
+2026-12-05): the flag-off comparison leaves out the exact fields that differ
+between two renders of main.
 
 The rehearsal renders main twice, from one checkout and with the same locks.
-The flag-off comparison leaves out only the leaf values that differ between
-those two renders, at the same path of the same object in both renders and in
-the flag-off render. The set is derived on every run, and nothing is
-hard-coded. An added, missing or moved object, an added or missing key, a
-moved key or a changed list length is never left out, and fails the
-rehearsal. The output and the evidence record name each left-out field by
-object and field path, never by value.
-
-Why: a fixed list of fields would hide any change at those paths, and an
-exemption derived from the renders themselves covers only values that one
-commit renders differently from one run to the next. Every other difference
-stays a failure.
+The flag-off comparison leaves out only the exact fields that differ between
+those two renders of main: a leaf value present at the same path of the same
+object in both renders of main and in the flag-off render. The set is derived
+again on each rehearsal, never cached or kept as an allow list. An added,
+missing or moved object, an added or missing key, or a changed list length is
+never left out: between the two renders of main or against the flag-off render,
+it fails the rehearsal. The output and the evidence record name each left-out
+field by object and field path, never by value.
 
 Limit: a field left out is not checked. A change to its value between the
-flag-off render and main does not show in this comparison. The renders redact
-Secret data, so a change to a Secret's data does not show either. The
-checksum is random on every render, so an exact comparison could not show a
-change in it either.
+flag-off render and main does not show in this comparison. The compared files
+have Secret data redacted, so a change to the grafana Secret's values would not
+show while `checksum/secret` is left out. That checksum is random on every
+render today, so an exact comparison could not detect such a change now either.
 
-A passing rehearsal therefore means every field except the left-out ones
-matched main. The proof slot reader counts a record only when its two renders
-of main agreed in structure and text. Charts only, as before (#2466): the
-contract profile of `pr evidence`, which also compares offline renders, is not
-covered by this refinement.
+The contract profile of `pr evidence`, which also compares offline renders, is
+not covered by this refinement.
