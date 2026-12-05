@@ -35,7 +35,7 @@ export const archiveHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the archive is not made, and the ledger is left as it was only if the failure came before it was replaced: the archive failed its read-back check, a write failed, or another ledger write holds the ledger. A failure after the ledger is replaced leaves the commit marker ledger.jsonl.committing in place, and reads fail until the run is finished. Rerun harness ledger archive <cutoff> with the same cutoff, or run harness ledger restore to put every archived event back; either finishes the interrupted run first.",
+        "the archive is not made, and the ledger is left as it was only if the failure came before the commit started: the archive failed its read-back check, a write failed, or another ledger write holds the ledger. A failure once the commit has started, before or after the ledger is replaced, leaves the commit marker ledger.jsonl.committing in place, and reads fail until the run is finished. Rerun harness ledger archive <cutoff> with the same cutoff, or run harness ledger restore to put every archived event back; either finishes the interrupted run first.",
     },
     {
       code: 2,
@@ -84,7 +84,7 @@ export const restoreHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the events are not put back, and the ledger is left as it was only if the failure came before it was replaced: a write failed, or another ledger write holds the ledger. A failure after the ledger is replaced leaves the commit marker ledger.jsonl.committing in place, and reads fail until the run is finished. Rerun harness ledger restore: it finishes the interrupted run first, and the ledger then holds every archived event.",
+        "the events are not put back, and the ledger is left as it was only if the failure came before the commit started: a write failed, or another ledger write holds the ledger. A failure once the commit has started, before or after the ledger is replaced, leaves the commit marker ledger.jsonl.committing in place, and reads fail until the run is finished. Rerun harness ledger restore: it finishes the interrupted run first, and the ledger then holds every archived event.",
     },
   ],
   effects: {

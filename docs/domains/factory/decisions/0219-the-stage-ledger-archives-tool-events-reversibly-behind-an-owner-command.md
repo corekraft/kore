@@ -73,6 +73,7 @@ the live file was not possible without a rule for that.
   a `.superseded-` or `.restored-` name are the only copies while that runs.
 - The dry run checks the moved events in memory. The commit reads the written
   archive back from disk and checks it, so a discrepancy stops the run before
-  the ledger is changed. A failure after the ledger is replaced is not "left as
-  it was": the marker stays, reads fail closed, and a rerun of
+  the ledger is changed. A failure once the commit has started, before or after
+  the ledger is replaced, is not "left as it was": the marker stays, reads fail
+  closed, and a rerun of
   `harness ledger archive <cutoff>` or `harness ledger restore` finishes the run.
