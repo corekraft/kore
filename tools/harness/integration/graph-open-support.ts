@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Runner, RunResult } from "../runtime/index.js";
+import type { Runner, RunResult } from "../src/runtime/index.js";
 
 export const REPO = "corekraft/kore";
 export const OPEN = { kind: "open" } as const;

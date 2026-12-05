@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { GraphReadError, readGraphIssues } from "./graph-gh.js";
+import { readOpenGraph } from "./graph-open.js";
+
+vi.mock("./graph-open.js", () => ({ readOpenGraph: vi.fn() }));
 
 const REPO = "corekraft/kore";
 const BASE = `repos/${REPO}`;
@@ -207,6 +210,16 @@ describe("readGraphIssues blocked-by closure", () => {
       blockedByEndpoint(1),
       blockedByEndpoint(2),
     ]);
+  });
+});
+
+describe("readGraphIssues open selection", () => {
+  it("hands the whole open read to the GraphQL reader, and makes no REST call itself", async () => {
+    const { run, runner } = fakeGh({});
+    vi.mocked(readOpenGraph).mockResolvedValueOnce([]);
+    expect(await readGraphIssues(runner, REPO, { kind: "open" })).toEqual([]);
+    expect(readOpenGraph).toHaveBeenCalledWith(runner, REPO);
+    expect(run).not.toHaveBeenCalled();
   });
 });
 

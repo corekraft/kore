@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GraphReadError, readGraphIssues } from "./graph-gh.js";
+import { GraphReadError, readGraphIssues } from "../src/plan/index.js";
 import {
   OPEN,
   REPO,

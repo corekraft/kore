@@ -1,6 +1,6 @@
 import type { Runner } from "../runtime/index.js";
 import type { IssueInput, IssueState } from "./graph.js";
-import { send, clean, type Reader } from "./graph-graphql.js";
+import { clean, send, type Answer, type Reader } from "./graph-graphql.js";
 import { GraphReadError, record, unreadable } from "./graph-read-shared.js";
 
 interface Cap {
@@ -133,7 +133,7 @@ async function lookup(
   const answer = await send(reader, lookupQuery(numbers), {}, BLOCKERS_WHAT);
   const repository = record(answer.data?.["repository"]);
   for (const [k, number] of numbers.entries()) {
-    if (repository?.[`i${k}`] === null) {
+    if (repository?.[`i${k}`] === null && notFoundAt(answer, `i${k}`)) {
       throw new GraphReadError(
         `Issue #${number} was not found in ${reader.repo}. Check the issue number and the repository, then read the graph again.`,
       );
@@ -146,6 +146,20 @@ async function lookup(
       throw unreadable(BLOCKERS_WHAT);
     }
     return issue;
+  });
+}
+
+function notFoundAt(answer: Answer, alias: string): boolean {
+  return answer.errors.some((error) => {
+    const fields = record(error);
+    const path = fields?.["path"];
+    return (
+      fields?.["type"] === "NOT_FOUND" &&
+      Array.isArray(path) &&
+      path.length === 2 &&
+      path[0] === "repository" &&
+      path[1] === alias
+    );
   });
 }
 
