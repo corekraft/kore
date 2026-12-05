@@ -4,6 +4,7 @@ import {
   archiveDate,
   archiveName,
   decodeEntry,
+  encodeEntry,
   type ArchiveEntry,
 } from "./archive-format.js";
 import { ArchiveError } from "./archive-error.js";
@@ -130,6 +131,17 @@ export async function generationOf(
 
 const READ_ATTEMPTS = 50;
 
+async function overlapped(
+  fs: FileSystem,
+  ledgerPath: string,
+  before: string,
+): Promise<boolean> {
+  return (
+    (await generationOf(fs, ledgerPath)) !== before ||
+    (await fs.exists(committingPath(ledgerPath)))
+  );
+}
+
 export async function stableRead<T>(
   fs: FileSystem,
   clock: Clock,
@@ -139,9 +151,17 @@ export async function stableRead<T>(
   for (let attempt = 0; attempt < READ_ATTEMPTS; attempt += 1) {
     await waitForCommit(fs, clock, ledgerPath);
     const before = await generationOf(fs, ledgerPath);
-    const value = await read();
-    const after = await generationOf(fs, ledgerPath);
-    if (before === after && !(await fs.exists(committingPath(ledgerPath)))) {
+    let value: T;
+    try {
+      value = await read();
+    } catch (error) {
+      if (!(await overlapped(fs, ledgerPath, before))) {
+        throw error;
+      }
+      await clock.sleep(COMMIT_RETRY_MS);
+      continue;
+    }
+    if (!(await overlapped(fs, ledgerPath, before))) {
       return value;
     }
     await clock.sleep(COMMIT_RETRY_MS);
@@ -149,6 +169,33 @@ export async function stableRead<T>(
   throw new ArchiveError(
     `the stage ledger changed on every attempt to read it, because archive or restore commits kept landing; rerun the read, and if it repeats, finish any interrupted run with harness ledger restore`,
   );
+}
+
+export async function readBack(
+  files: ArchiveFiles,
+  path: string,
+  expected: readonly ArchiveEntry[],
+): Promise<ArchiveEntry[]> {
+  let written: ArchiveEntry[];
+  try {
+    written = await readArchive(files, path);
+  } catch (error) {
+    throw new ArchiveError(
+      `the archive written to ${path} could not be read back from disk (${(error as Error).message}), so nothing was changed; rerun the archive, and if it repeats, report it`,
+    );
+  }
+  const same =
+    written.length === expected.length &&
+    written.every(
+      (entry, i) =>
+        encodeEntry(entry) === encodeEntry(expected[i] as ArchiveEntry),
+    );
+  if (!same) {
+    throw new ArchiveError(
+      `the archive written to ${path} does not hold the events being moved when read back from disk, so nothing was changed; rerun the archive, and if it repeats, report it`,
+    );
+  }
+  return written;
 }
 
 export function linesOf(text: string): string[] {

@@ -33,6 +33,18 @@ export async function supersede(
   }
 }
 
+export async function replaceArchive(
+  deps: ArchiveDeps,
+  archive: string,
+  from: string,
+  stamp: string,
+): Promise<void> {
+  if (await deps.fs.exists(archive)) {
+    await deps.files.rename(archive, `${archive}.superseded-${stamp}`);
+  }
+  await deps.files.rename(from, archive);
+}
+
 async function suffixed(
   deps: ArchiveDeps,
   ledgerPath: string,
@@ -76,12 +88,12 @@ export async function finishPending(
       await deps.files.rename(path, `${path}.abandoned-${stamp}`);
     }
     for (const { path, date } of restoring) {
-      await deps.files.rename(path, archiveName(ledgerPath, date));
+      await replaceArchive(deps, archiveName(ledgerPath, date), path, stamp);
     }
     await deps.files.rename(liveNext, `${liveNext}.abandoned-${stamp}`);
   } else {
     for (const { path, date } of pendingNext) {
-      await deps.files.rename(path, archiveName(ledgerPath, date));
+      await replaceArchive(deps, archiveName(ledgerPath, date), path, stamp);
     }
     for (const { path, date } of restoring) {
       await deps.files.rename(

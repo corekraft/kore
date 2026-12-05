@@ -31,9 +31,13 @@ describe("isAppendOnly", () => {
     );
   });
 
-  it("does not match a record with a suffix, or an ordinary file", () => {
+  it("does not match a suffixed copy of an append-only record, or an ordinary file", () => {
     expect(isAppendOnly(`${HISTORY}.bak`)).toBe(false);
     expect(isAppendOnly("docs/ledger.jsonl")).toBe(false);
+    expect(isAppendOnly(".kore/state/ledger.jsonl.bak")).toBe(false);
+  });
+
+  it("matches each ledger archive, and a copy of one kept under a superseded or restored name", () => {
     for (const archived of [
       ".kore/state/ledger.archive-2026-11-26.jsonl.gz",
       ".kore/state/ledger.archive-2026-11-26.jsonl.gz.superseded-2026-12-05T08-00-00-000Z",

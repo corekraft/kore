@@ -94,3 +94,11 @@ export function ledgerOf(
 ): Ledger {
   return new Ledger(fs, fakeClock(), fakeIds(), LEDGER, files);
 }
+
+export const LATE = stored("g", "tool.start", "2026-11-10T00:00:00.000Z");
+
+export async function* asLines(
+  lines: readonly string[],
+): AsyncIterable<string> {
+  yield* lines;
+}

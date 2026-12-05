@@ -12,6 +12,7 @@ import {
   type ArchiveEntry,
 } from "./archive-format.js";
 import {
+  replaceArchive,
   settle,
   stampOf,
   supersede,
@@ -23,6 +24,7 @@ import {
   generationPath,
   historyLines,
   latestArchive,
+  readBack,
   snapshot,
   stableRead,
   type Snapshot,
@@ -217,12 +219,14 @@ async function archiveLocked(
     archiveNext,
     asAsync(entries.map((entry) => encodeEntry(entry))),
   );
+  await verified(snap, await readBack(deps.files, archiveNext, entries), kept);
+  const stamp = stampOf(deps.clock);
   await commitLedger(
     deps,
     ledgerPath,
     snap,
     async () => undefined,
-    () => deps.files.rename(archiveNext, archive),
+    () => replaceArchive(deps, archive, archiveNext, stamp),
   );
   await supersede(deps, ledgerPath, date, stampOf(deps.clock));
   return report;

@@ -27,7 +27,11 @@ the live file was not possible without a rule for that.
    The date is required; there is no default and no time of day.
    `harness ledger restore` puts every archived event back in its place.
    Nothing is deleted: a replaced file is renamed, and a restored archive is
-   kept under a `.restored-<time>` name.
+   kept under a `.restored-<time>` name. A run for a date that already has an
+   archive writes the new archive, which holds every event of the earlier one,
+   and renames the earlier file to a `.superseded-<time>` name. No run
+   overwrites or shortens an archive file, in any order of cutoffs, repeated
+   runs or restores.
 2. Each archived line records its position in the full history. A reader
    places the archived events back among the live lines by that position, so
    every read returns the same events in the same order as before the archive.
@@ -38,8 +42,10 @@ the live file was not possible without a rule for that.
    included.
 4. A run holds an archive lock for its whole length, so two runs cannot
    overlap. The commit holds the append lock, so an append made while the
-   ledger is replaced is kept, not lost. The archive is checked against the
-   ledger before the ledger is replaced.
+   ledger is replaced is kept, not lost. The written archive is read back from
+   disk, and it must hold exactly the events being moved, in order, and give
+   back the ledger's events in their order, before the ledger is replaced. A
+   check that fails stops the run, and the ledger is left unchanged.
 5. The commit writes a marker, `ledger.jsonl.committing`, for the time between
    the first rename and the last. A read that finds the marker waits briefly,
    then fails with a message that names the recovery step. Every archive or
@@ -59,5 +65,8 @@ the live file was not possible without a rule for that.
   where readers wait, and a crash inside it fails the reads closed until the
   next archive or restore run. The archive, the marker and the copy kept under
   a `.superseded-` or `.restored-` name are the only copies while that runs.
-- The dry run and the commit verify the archive against the ledger, so a
-  discrepancy stops the run before the ledger is changed.
+- The dry run checks the moved events in memory. The commit reads the written
+  archive back from disk and checks it, so a discrepancy stops the run before
+  the ledger is changed. A failure after the ledger is replaced is not "left as
+  it was": the marker stays, reads fail closed, and a rerun of
+  `harness ledger archive <cutoff>` or `harness ledger restore` finishes the run.

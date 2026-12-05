@@ -35,6 +35,37 @@ describe("stableRead returns a read only when no commit landed during it", () =>
     expect(calls).toBe(2);
   });
 
+  it("reads again when a read that straddles a commit throws", async () => {
+    const fs = new MemoryFileSystem();
+    fs.files.set(generationPath(LEDGER), "g1");
+    let calls = 0;
+    const value = await stableRead(fs, fakeClock(), LEDGER, async () => {
+      calls += 1;
+      if (calls === 1) {
+        fs.files.set(generationPath(LEDGER), "g2");
+        throw Object.assign(new Error(`ENOENT: ${LEDGER}.archive`), {
+          code: "ENOENT",
+        });
+      }
+      return "settled";
+    });
+    expect(value).toBe("settled");
+    expect(calls).toBe(2);
+  });
+
+  it("rethrows a read error that no commit overlapped, without a second read", async () => {
+    const fs = new MemoryFileSystem();
+    fs.files.set(generationPath(LEDGER), "g1");
+    let calls = 0;
+    await expect(
+      stableRead(fs, fakeClock(), LEDGER, async () => {
+        calls += 1;
+        throw new Error("the disk is unreadable");
+      }),
+    ).rejects.toThrow("the disk is unreadable");
+    expect(calls).toBe(1);
+  });
+
   it("gives up with a message when commits keep landing during every read", async () => {
     const fs = new MemoryFileSystem();
     fs.files.set(generationPath(LEDGER), "g0");

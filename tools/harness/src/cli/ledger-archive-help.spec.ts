@@ -42,4 +42,23 @@ describe("the archive and restore help records", () => {
   it("says how an archived event is restored, on archive", () => {
     expect(archiveHelp.seeAlso).toContain("ledger restore");
   });
+
+  it("says a failure after the ledger is replaced leaves the commit marker, and names the command that finishes the run", () => {
+    const failed = archiveHelp.exits.find((exit) => exit.code === 1);
+    expect(failed?.meaning).toContain(
+      "the ledger is left as it was only if the failure came before it was replaced",
+    );
+    expect(failed?.meaning).toContain("ledger.jsonl.committing");
+    expect(failed?.meaning).toContain("harness ledger archive <cutoff>");
+    expect(failed?.meaning).toContain("harness ledger restore");
+  });
+
+  it("says a failure after the ledger is replaced leaves the commit marker, and names the command that finishes the run, on restore", () => {
+    const failed = restoreHelp.exits.find((exit) => exit.code === 1);
+    expect(failed?.meaning).toContain(
+      "the ledger is left as it was only if the failure came before it was replaced",
+    );
+    expect(failed?.meaning).toContain("ledger.jsonl.committing");
+    expect(failed?.meaning).toContain("harness ledger restore");
+  });
 });
