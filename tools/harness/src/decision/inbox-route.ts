@@ -1,4 +1,8 @@
-import { ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL } from "./answer-labels.js";
+import {
+  ONE_WAY_WAIT_LABEL,
+  PAUSED_DECISION_LABEL,
+  PAUSED_LABEL,
+} from "./answer-labels.js";
 import { parseBrief } from "./brief.js";
 import type { Counter, InboxItem } from "./inbox-render.js";
 import { matchedText } from "./matched-text.js";
@@ -98,7 +102,8 @@ export function inboxItemOf(
   const counter = counterOf(current);
   const held =
     decision.labels.includes(ONE_WAY_WAIT_LABEL) ||
-    decision.labels.includes(PAUSED_DECISION_LABEL);
+    decision.labels.includes(PAUSED_DECISION_LABEL) ||
+    decision.labels.includes(PAUSED_LABEL);
   const onSilence = parsed.brief.default;
   if (routed.route === "one-way" || held || onSilence.kind !== "dated") {
     return {
