@@ -4,10 +4,16 @@ import type { RunResult } from "../runtime/index.js";
 import type { ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
 import {
+  koreBuildRefusal,
+  koreSourcesRefusal,
+} from "./hostname-claims-build.js";
+import {
   cliBuilt,
   KORE_CLI,
   validateRefusals,
 } from "./hostname-claims-validate.js";
+
+vi.mock("./hostname-claims-build.js");
 
 vi.mock("node:fs/promises", () => ({
   access: vi.fn(),
@@ -58,6 +64,8 @@ function runnerFor(answers: Answers) {
 }
 
 beforeEach(() => {
+  vi.mocked(koreBuildRefusal).mockResolvedValue(undefined);
+  vi.mocked(koreSourcesRefusal).mockResolvedValue(undefined);
   vi.mocked(mkdtemp).mockResolvedValue(SCRATCH);
   vi.mocked(readdir).mockResolvedValue([
     { name: "local", isDirectory: () => true },
@@ -168,6 +176,56 @@ describe("validateRefusals builds the merge in a scratch checkout", () => {
     expect(rm).toHaveBeenCalledWith(
       `${SCRATCH}/infra/environments/local/services/old.json`,
       { force: true },
+    );
+  });
+});
+
+describe("validateRefusals refuses to judge on a stale kore build", () => {
+  it("refuses, with the build's own message, without fetching main or running kore", async () => {
+    vi.mocked(koreBuildRefusal).mockResolvedValue("the kore CLI is stale");
+    const run = runnerFor({ merged: { local: failed("error: a claim\n") } });
+    const refusals = await validateRefusals({
+      runner: { run },
+      root: ROOT,
+      mainSha: MAIN,
+      headSha: HEAD,
+      files: [change(B)],
+    });
+    expect(refusals).toEqual(["the kore CLI is stale"]);
+    expect(koreBuildRefusal).toHaveBeenCalledWith({ run }, ROOT, KORE_CLI);
+    expect(run).not.toHaveBeenCalledWith(
+      GIT,
+      expect.arrayContaining(["fetch"]),
+      expect.anything(),
+    );
+    expect(run).not.toHaveBeenCalledWith(
+      "node",
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it("refuses, without validating, when the judge's kore sources are not main's", async () => {
+    vi.mocked(koreSourcesRefusal).mockResolvedValue("the kore sources differ");
+    const run = runnerFor({});
+    const refusals = await validateRefusals({
+      runner: { run },
+      root: ROOT,
+      mainSha: MAIN,
+      headSha: HEAD,
+      files: [change(B)],
+    });
+    expect(refusals).toEqual(["the kore sources differ"]);
+    expect(koreSourcesRefusal).toHaveBeenCalledWith(
+      { run },
+      ROOT,
+      SCRATCH,
+      MAIN,
+    );
+    expect(run).not.toHaveBeenCalledWith(
+      "node",
+      expect.anything(),
+      expect.anything(),
     );
   });
 });

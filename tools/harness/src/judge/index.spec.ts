@@ -74,6 +74,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "harnessFreshness",
     "hasSentBack",
     "hostnameClaims",
+    "koreBuildRefusal",
     "localFlagOn",
     "loopSelfChangeOn",
     "modesFrom",

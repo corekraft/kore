@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { hostnameClaims, type ChangedFile } from "../src/judge/index.js";
 import { ProcessRunner } from "../src/runtime/index.js";
 import { cleanGitEnv } from "../src/testing/index.js";
+import { assertBuildCurrent } from "./judge-hostname-claims-support.js";
 
 const REPO = "corekraft/kore";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -182,6 +183,7 @@ beforeAll(async () => {
   savedTmpdir = process.env.TMPDIR;
   scratch = await mkdtemp(join(tmpdir(), `claims-scratch-${process.pid}-`));
   process.env.TMPDIR = scratch;
+  await assertBuildCurrent(repoRoot);
 });
 
 afterEach(async () => {

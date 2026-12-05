@@ -20,6 +20,7 @@ export {
   type HostnameClaimCheck,
   type HostnameClaimReport,
 } from "./hostname-claims.js";
+export { koreBuildRefusal } from "./hostname-claims-build.js";
 export { cliBuilt, KORE_CLI } from "./hostname-claims-validate.js";
 export type { ChangedFile } from "./diff.js";
 export type { AuditFinding } from "./file-length.js";
