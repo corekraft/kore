@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readOverlay } from "../flag/index.js";
-import { MemoryFileSystem } from "../testing/index.js";
+import { MemoryArchiveFiles, MemoryFileSystem } from "../testing/index.js";
+import { archiveName, encodeEntry } from "./archive-format.js";
 import { copyStageLedger, type LedgerCopy } from "./stage-ledger-copy.js";
 
 vi.mock("../flag/index.js", () => ({
@@ -95,6 +96,28 @@ describe("copyStageLedger skips with a named message while the backup target is 
       message: expect.stringContaining("backup.target is not declared in vps"),
     });
     expect(copy.copy).not.toHaveBeenCalled();
+  });
+});
+
+describe("copyStageLedger copies the whole history, archived events included", () => {
+  it("hands the copy the archived events back in their places", async () => {
+    vi.mocked(readOverlay).mockResolvedValue(
+      overlay({ "database-backups": true }, TARGET_TEXT),
+    );
+    const fs = new MemoryFileSystem();
+    fs.files.set(LEDGER, '{"kind":"platform.rolled-out"}\n');
+    const files = new MemoryArchiveFiles(fs.files);
+    fs.files.set(
+      archiveName(LEDGER, "2026-11-26"),
+      `${encodeEntry({ g: 0, kind: "tool.start", occurredAt: "2026-11-02T00:00:00.000Z", line: '{"kind":"tool.start"}' })}\n`,
+    );
+
+    expect(await copyStageLedger(fs, ROOT, "vps", copy, files)).toEqual({
+      status: "copied",
+    });
+    expect(copy.copy).toHaveBeenCalledWith(
+      '{"kind":"tool.start"}\n{"kind":"platform.rolled-out"}\n',
+    );
   });
 });
 

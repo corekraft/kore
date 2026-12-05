@@ -1,0 +1,124 @@
+import { dirname } from "node:path";
+import type { ArchiveFiles, FileSystem } from "../runtime/index.js";
+import {
+  archiveDate,
+  archiveName,
+  decodeEntry,
+  type ArchiveEntry,
+} from "./archive-format.js";
+import { history, type Placed, type Slot } from "./history.js";
+
+export interface Located {
+  readonly path: string;
+  readonly date: string;
+}
+
+export async function* asAsync<T>(items: readonly T[]): AsyncIterable<T> {
+  yield* items;
+}
+
+export async function listing(fs: FileSystem, dir: string): Promise<string[]> {
+  try {
+    return await fs.readdir(dir);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+}
+
+export async function latestArchive(
+  fs: FileSystem,
+  ledgerPath: string,
+): Promise<Located | undefined> {
+  const dates = (await listing(fs, dirname(ledgerPath)))
+    .map((name) => archiveDate(ledgerPath, name))
+    .filter((date): date is string => date !== undefined)
+    .sort();
+  const date = dates.at(-1);
+  return date === undefined
+    ? undefined
+    : { path: archiveName(ledgerPath, date), date };
+}
+
+export function decodeArchiveLine(path: string, text: string): ArchiveEntry {
+  const entry = decodeEntry(text);
+  if (entry === undefined) {
+    throw new Error(
+      `archive ${path} holds a line that is not an archived event`,
+    );
+  }
+  return entry;
+}
+
+export async function readArchive(
+  files: ArchiveFiles,
+  path: string,
+): Promise<ArchiveEntry[]> {
+  const entries: ArchiveEntry[] = [];
+  for await (const text of files.gunzipLines(path)) {
+    entries.push(decodeArchiveLine(path, text));
+  }
+  return entries;
+}
+
+export async function readLedgerText(
+  fs: FileSystem,
+  ledgerPath: string,
+): Promise<string> {
+  try {
+    return await fs.readFile(ledgerPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return "";
+    }
+    throw error;
+  }
+}
+
+export interface Snapshot {
+  readonly bytes: number;
+  readonly lines: readonly string[];
+  readonly archive: Located | undefined;
+  readonly entries: readonly ArchiveEntry[];
+  readonly slots: readonly Slot<ArchiveEntry>[];
+}
+
+export function linesOf(text: string): string[] {
+  return text.split("\n").filter((line) => line !== "");
+}
+
+export async function snapshot(
+  fs: FileSystem,
+  files: ArchiveFiles,
+  ledgerPath: string,
+): Promise<Snapshot> {
+  const text = await readLedgerText(fs, ledgerPath);
+  const complete = text.slice(0, text.lastIndexOf("\n") + 1);
+  const archive = await latestArchive(fs, ledgerPath);
+  const entries =
+    archive === undefined ? [] : await readArchive(files, archive.path);
+  const lines = linesOf(complete);
+  const placed: Placed<ArchiveEntry>[] = entries.map((entry) => ({
+    position: entry.g,
+    item: entry,
+  }));
+  const slots: Slot<ArchiveEntry>[] = [];
+  for await (const slot of history(asAsync(placed), asAsync(lines))) {
+    slots.push(slot);
+  }
+  return {
+    bytes: Buffer.byteLength(complete),
+    lines,
+    archive,
+    entries,
+    slots,
+  };
+}
+
+export function historyLines(slots: readonly Slot<ArchiveEntry>[]): string[] {
+  return slots.map((slot) =>
+    slot.from === "archive" ? slot.item.line : slot.line,
+  );
+}

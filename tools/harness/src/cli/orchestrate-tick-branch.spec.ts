@@ -64,6 +64,7 @@ vi.mock("../runtime/index.js", () => ({
   ProcessLineStream: vi.fn(),
   hostLocksDirectory: vi.fn(),
   mainRoot: vi.fn(),
+  nodeArchiveFiles: {},
 }));
 
 function setup() {

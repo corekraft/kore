@@ -123,6 +123,7 @@ const EXPORTS = [
   "HELP_STILL_REFUSED",
   "MemoryFs",
   "MemoryFileSystem",
+  "MemoryArchiveFiles",
   "MANIFEST",
   "NEW",
   "OVERLAY",

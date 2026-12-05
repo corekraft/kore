@@ -64,6 +64,7 @@ vi.mock("../runtime/index.js", () => ({
   ProcessLineStream: vi.fn(),
   hostLocksDirectory: vi.fn(),
   mainRoot: vi.fn(),
+  nodeArchiveFiles: {},
 }));
 
 const NOW = new Date("2026-11-16T12:00:00.000Z");

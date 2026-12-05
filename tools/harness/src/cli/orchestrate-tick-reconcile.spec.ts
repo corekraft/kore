@@ -58,6 +58,7 @@ vi.mock("../orchestrator/index.js", async () => ({
 vi.mock("../runtime/index.js", () => ({
   hostLocksDirectory: vi.fn(),
   mainRoot: vi.fn(),
+  nodeArchiveFiles: {},
 }));
 
 type Reconcile = Awaited<ReturnType<typeof hcReconcile>>;

@@ -1,0 +1,168 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  archiveTools,
+  restoreArchive,
+  type ArchiveReport,
+  type RestoreReport,
+} from "../ledger/index.js";
+import { fakes } from "./ledger-command-support.js";
+import { contextWith } from "./command-support.js";
+import { ledgerDomain as ledgerCommands } from "./ledger-domain.js";
+
+vi.mock("../ledger/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ledger/index.js")>()),
+  archiveTools: vi.fn(),
+  restoreArchive: vi.fn(),
+}));
+
+const LEDGER = "/main/.kore/state/ledger.jsonl";
+const ARCHIVE = "/main/.kore/state/ledger.archive-2026-11-26.jsonl.gz";
+const NO_DATE =
+  "No cutoff date given. Give a date such as 2026-11-26; events older than that day (UTC) are archived.\n";
+
+const ARCHIVED: ArchiveReport = {
+  cutoff: "2026-11-26",
+  dryRun: false,
+  archive: ARCHIVE,
+  moved: 2,
+  movedBytes: 400,
+  remaining: 5,
+  ledgerBytesBefore: 1000,
+  ledgerBytes: 600,
+  archived: 2,
+  archiveBytes: 120,
+};
+
+const RESTORED: RestoreReport = {
+  dryRun: false,
+  archive: ARCHIVE,
+  restored: 2,
+  ledgerBytesBefore: 600,
+  ledgerBytes: 1000,
+};
+
+async function run(
+  name: "archive" | "restore",
+  options: Record<string, string | boolean>,
+  operand: string | undefined,
+  json = false,
+) {
+  const deps = fakes();
+  const context = contextWith(
+    deps,
+    { ledger: LEDGER, ...options },
+    json,
+    operand,
+  );
+  return { code: await ledgerCommands[name]?.run(context), deps };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(archiveTools).mockResolvedValue(ARCHIVED);
+  vi.mocked(restoreArchive).mockResolvedValue(RESTORED);
+});
+
+describe("ledger archive refuses to run without a cutoff date", () => {
+  it("names the date to give and archives nothing when no date is given", async () => {
+    const { code, deps } = await run("archive", {}, undefined);
+    expect(code).toBe(2);
+    expect(deps.stderr).toHaveBeenCalledWith(NO_DATE);
+    expect(archiveTools).not.toHaveBeenCalled();
+  });
+
+  it("refuses a time of day, since the cutoff is always the start of a day", async () => {
+    const { code, deps } = await run("archive", {}, "2026-11-26T00:00:00Z");
+    expect(code).toBe(2);
+    expect(deps.stderr).toHaveBeenCalledWith(
+      'Invalid cutoff "2026-11-26T00:00:00Z". Give a date such as 2026-11-26; events older than that day (UTC) are archived.\n',
+    );
+    expect(archiveTools).not.toHaveBeenCalled();
+  });
+});
+
+describe("ledger archive reports what it did, or would do", () => {
+  it("says what a dry run would move and that nothing was written", async () => {
+    vi.mocked(archiveTools).mockResolvedValue({ ...ARCHIVED, dryRun: true });
+    const { code, deps } = await run(
+      "archive",
+      { "dry-run": true },
+      "2026-11-26",
+    );
+    expect(code).toBe(0);
+    expect(archiveTools).toHaveBeenCalledWith(
+      expect.objectContaining({ fs: deps.fs }),
+      LEDGER,
+      "2026-11-26",
+      { dryRun: true },
+    );
+    expect(deps.stdout).toHaveBeenCalledWith(
+      `dry run: would archive 2 tool event(s) older than 2026-11-26, 400 bytes, into ${ARCHIVE}; the ledger would go from 1000 to 600 bytes and the archive would be 120 bytes. Nothing was written.\n`,
+    );
+  });
+
+  it("says what was archived and how to restore it", async () => {
+    const { code, deps } = await run("archive", {}, "2026-11-26");
+    expect(code).toBe(0);
+    expect(deps.stdout).toHaveBeenCalledWith(
+      `archived 2 tool event(s) older than 2026-11-26, 400 bytes, into ${ARCHIVE}; the ledger went from 1000 to 600 bytes and the archive is 120 bytes. Restore them with: harness ledger restore\n`,
+    );
+  });
+
+  it("prints the report as JSON under --json", async () => {
+    const { deps } = await run("archive", {}, "2026-11-26", true);
+    expect(deps.stdout).toHaveBeenCalledWith(`${JSON.stringify(ARCHIVED)}\n`);
+  });
+
+  it("exits 1 with the message when the archive cannot be made", async () => {
+    vi.mocked(archiveTools).mockRejectedValue(
+      new Error(
+        "the archive would not give back the ledger's events in order; nothing was changed",
+      ),
+    );
+    const { code, deps } = await run("archive", {}, "2026-11-26");
+    expect(code).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(
+      "the archive would not give back the ledger's events in order; nothing was changed\n",
+    );
+  });
+});
+
+describe("ledger restore reports what it did, or would do", () => {
+  it("says what a dry run would put back and that nothing was written", async () => {
+    vi.mocked(restoreArchive).mockResolvedValue({ ...RESTORED, dryRun: true });
+    const { code, deps } = await run("restore", { "dry-run": true }, undefined);
+    expect(code).toBe(0);
+    expect(restoreArchive).toHaveBeenCalledWith(
+      expect.objectContaining({ fs: deps.fs }),
+      LEDGER,
+      { dryRun: true },
+    );
+    expect(deps.stdout).toHaveBeenCalledWith(
+      `dry run: would restore 2 archived event(s) from ${ARCHIVE} into the ledger, which would go from 600 to 1000 bytes. Nothing was written.\n`,
+    );
+  });
+
+  it("says the archive is kept under a restored name", async () => {
+    const { code, deps } = await run("restore", {}, undefined);
+    expect(code).toBe(0);
+    expect(deps.stdout).toHaveBeenCalledWith(
+      `restored 2 archived event(s) from ${ARCHIVE} into the ledger, which is now 1000 bytes; the archive is kept beside it under a .restored-<time> name\n`,
+    );
+  });
+
+  it("says there is nothing to restore when nothing is archived", async () => {
+    vi.mocked(restoreArchive).mockResolvedValue({
+      dryRun: false,
+      archive: undefined,
+      restored: 0,
+      ledgerBytesBefore: 1000,
+      ledgerBytes: 1000,
+    });
+    const { code, deps } = await run("restore", {}, undefined);
+    expect(code).toBe(0);
+    expect(deps.stdout).toHaveBeenCalledWith(
+      "nothing is archived, so there is nothing to restore.\n",
+    );
+  });
+});

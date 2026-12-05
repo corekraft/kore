@@ -36,6 +36,15 @@ export {
   type RecordResult,
 } from "./ledger.js";
 export {
+  archiveTools,
+  historyText,
+  restoreArchive,
+  type ArchiveDeps,
+  type ArchiveReport,
+  type RestoreReport,
+} from "./ledger-archive.js";
+export { archiveName, parseCutoff } from "./archive-format.js";
+export {
   formatCharts,
   parseCharts,
   COMMAND_OWNED_KINDS,

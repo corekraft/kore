@@ -28,7 +28,7 @@ export function fakeFileSystem(): FakeFileSystem {
     createFile: vi.fn<FileSystem["createFile"]>(),
     appendFile: vi.fn<FileSystem["appendFile"]>(),
     exists: vi.fn<FileSystem["exists"]>(),
-    readdir: vi.fn<FileSystem["readdir"]>(),
+    readdir: vi.fn<FileSystem["readdir"]>(() => Promise.resolve([])),
     remove: vi.fn<FileSystem["remove"]>(),
     readlink: vi.fn<FileSystem["readlink"]>(),
     mtimeMs: vi.fn<FileSystem["mtimeMs"]>(),
