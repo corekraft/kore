@@ -205,6 +205,27 @@ describe("inboxItemOf shows a held or paused decision as waiting on the owner", 
     });
   });
 
+  it("lists a decision labelled paused as one-way with no default date, since its default is not taken", () => {
+    vi.mocked(decisionRoute).mockReturnValue(routed("two-way"));
+
+    expect(
+      inboxItemOf(
+        decision({
+          labels: ["shape:decision", "paused"],
+          unblocks: 2,
+        }),
+        true,
+      ),
+    ).toEqual({
+      route: "one-way",
+      issue: ISSUE,
+      title: TITLE,
+      opened: OPENED,
+      unblocks: 2,
+      counter: NONE,
+    });
+  });
+
   it("lists a decision labelled decision:paused as one-way, since its default waits for the owner's reply", () => {
     vi.mocked(decisionRoute).mockReturnValue(routed("two-way"));
 
