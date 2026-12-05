@@ -1,5 +1,4 @@
-import { readOverlay } from "../flag/index.js";
-import type { FileSystem } from "../runtime/index.js";
+import { CommandError, type FileSystem } from "../runtime/index.js";
 import { DEFAULT_LEDGER } from "./ledger.js";
 
 export const BACKUP_FLAG = "database-backups";
@@ -10,6 +9,12 @@ export interface LedgerCopy {
 
 export type StageLedgerCopy =
   { status: "copied" } | { status: "skipped"; message: string };
+
+export interface OverlayView {
+  readonly environment: string;
+  readonly text: string;
+  readonly features: Readonly<Record<string, boolean>>;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -27,7 +32,7 @@ async function readLedger(fs: FileSystem, root: string): Promise<string> {
     return await fs.readFile(path);
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      throw new Error(
+      throw new CommandError(
         `no stage ledger at ${path}; the delivery loop writes it as it runs, so run the loop once, then rerun the copy`,
       );
     }
@@ -36,12 +41,12 @@ async function readLedger(fs: FileSystem, root: string): Promise<string> {
 }
 
 export async function copyStageLedger(
+  overlay: OverlayView,
   fs: FileSystem,
   root: string,
-  environment: string,
   copy: LedgerCopy,
 ): Promise<StageLedgerCopy> {
-  const overlay = await readOverlay(fs, root, environment);
+  const { environment } = overlay;
   if (overlay.features[BACKUP_FLAG] !== true) {
     return {
       status: "skipped",

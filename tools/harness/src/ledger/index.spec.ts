@@ -33,6 +33,7 @@ describe("the ledger barrel", () => {
       "SEND_BACK_CATEGORIES",
       "SOURCES",
       "classifyDecisionReply",
+      "copyStageLedger",
       "decisionOverturnEvents",
       "firstIdeaStateChange",
       "followTerminals",

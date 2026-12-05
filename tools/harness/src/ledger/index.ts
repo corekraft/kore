@@ -17,6 +17,11 @@ export { readSharedPollStamp, writePollStamp } from "./poll-stamp.js";
 export { followTerminals, type FollowEnd } from "./terminal-follow.js";
 export { lastReadings, planTerminals } from "./terminal-watch.js";
 export { hasOpenBackground } from "./background.js";
+export {
+  copyStageLedger,
+  type LedgerCopy,
+  type StageLedgerCopy,
+} from "./stage-ledger-copy.js";
 export { hasOpenQuestion } from "./open-question.js";
 export {
   OWNER_ITEMS_ISSUE,
