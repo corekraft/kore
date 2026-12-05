@@ -58,6 +58,7 @@
       "event-push-target": false,
       "role-tokens": true,
       "loop-triage": true,
+      "kore-delivery-parent": false,
       "owner-writer": true,
       "local-image-reuse": true,
       "registry-tag-pruning": false,
