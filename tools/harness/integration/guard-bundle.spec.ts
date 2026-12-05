@@ -60,19 +60,20 @@ it("cli: malformed input fails open", () => {
   assert.equal(result.status, 0);
 });
 
-const best = (xs: number[]) => Math.min(...xs);
+const median = (xs: number[]) =>
+  [...xs].sort((x, y) => x - y)[Math.floor(xs.length / 2)] as number;
 const elapsed = (fn: () => void): number => {
   const start = performance.now();
   fn();
   return performance.now() - start;
 };
 
-const timeInTurns = (fns: (() => void)[], rounds = 15): number[] => {
+const timeInTurns = (fns: (() => void)[], rounds = 9): number[] => {
   const samples = fns.map((): number[] => []);
   for (let round = 0; round < rounds; round++) {
     fns.forEach((fn, i) => samples[i]?.push(elapsed(fn)));
   }
-  return samples.map(best);
+  return samples.map(median);
 };
 
 const project = mkdtempSync(join(tmpdir(), "guard-timing-"));
@@ -108,7 +109,7 @@ it("cli: the guard adds at most 150 ms to the bare node startup, recording its e
   ] as const) {
     assert.ok(
       ms <= baseline + 150,
-      `${path}: guard best ${ms.toFixed(0)} ms exceeds node baseline ${baseline.toFixed(0)} ms + 150 ms`,
+      `${path}: guard median ${ms.toFixed(0)} ms exceeds node baseline ${baseline.toFixed(0)} ms + 150 ms`,
     );
   }
 }, 30_000);
