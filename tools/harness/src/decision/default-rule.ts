@@ -28,6 +28,7 @@ export interface DefaultInput {
   readonly author: string;
   readonly twoWayOn: boolean;
   readonly charterOn?: boolean;
+  readonly unreadableOn?: boolean;
   readonly carried?: Carried | undefined;
 }
 
@@ -38,17 +39,24 @@ export type DefaultOutcome =
       readonly reasons: readonly string[];
     }
   | { readonly outcome: "wait"; readonly reasons: readonly string[] }
-  | { readonly outcome: "one-way"; readonly reasons: readonly string[] };
+  | {
+      readonly outcome: "one-way";
+      readonly reasons: readonly string[];
+      readonly unlabelled?: true;
+    };
 
 const wait = (reasons: readonly string[]): DefaultOutcome => ({
   outcome: "wait",
   reasons,
 });
 
-const oneWay = (reasons: readonly string[]): DefaultOutcome => ({
-  outcome: "one-way",
-  reasons,
-});
+const oneWay = (
+  reasons: readonly string[],
+  unlabelled = false,
+): DefaultOutcome =>
+  unlabelled
+    ? { outcome: "one-way", reasons, unlabelled: true }
+    : { outcome: "one-way", reasons };
 
 function replyName(reply: DecisionReply): string {
   switch (reply.kind) {
@@ -110,7 +118,11 @@ function verdictsFor(
   };
 }
 
-function routeNow(input: DefaultInput, brief: BriefResult) {
+function routeNow(
+  input: DefaultInput,
+  brief: BriefResult,
+  unreadableOn = input.unreadableOn === true,
+) {
   const { current, stale } = verdictsFor(input, briefDigest(input.body));
   const route = decisionRoute(
     {
@@ -121,6 +133,13 @@ function routeNow(input: DefaultInput, brief: BriefResult) {
       issue: input.issue,
       author: input.author,
       ...(input.charterOn === true ? { charterOn: true } : {}),
+      ...(unreadableOn
+        ? {
+            unreadableOn: true,
+            comments: input.verdicts,
+            carriedUnreadable: input.carried?.unreadable ?? [],
+          }
+        : {}),
       ...(input.carried && { carriedFrom: input.carried.from }),
     },
     input.twoWayOn,
@@ -141,10 +160,44 @@ function recheck(
     return { outcome: "default", option, reasons: route.reasons };
   }
   const changed =
-    !input.carried && stale && current.length === 0
+    !inheritsRound(input) && stale && current.length === 0
       ? ["the brief changed since its verdicts, so they no longer cover it"]
       : [];
-  return oneWay([...route.reasons, ...changed]);
+  return oneWay([...route.reasons, ...changed], doubtAlone(input, brief));
+}
+
+function inheritsRound(input: DefaultInput): boolean {
+  return (
+    input.carried !== undefined &&
+    !(
+      input.carried.from === input.issue &&
+      input.carried.unreadable !== undefined
+    )
+  );
+}
+
+function doubtAlone(input: DefaultInput, brief: BriefResult): boolean {
+  return (
+    input.unreadableOn === true &&
+    routeNow(input, brief, false).route.route !== "one-way"
+  );
+}
+
+function noDefault(input: DefaultInput, brief: BriefResult): DefaultOutcome {
+  if (input.charterOn === true) {
+    const { route } = routeNow(input, brief);
+    if (route.route === "advisor") {
+      return wait([
+        "the brief touches no hard limit, so the advisor decides it",
+      ]);
+    }
+    if (doubtAlone(input, brief)) {
+      return oneWay(route.reasons, true);
+    }
+  }
+  return oneWay([
+    "the brief names no default, so it is a one-way door and never defaults",
+  ]);
 }
 
 export function decideDefault(input: DefaultInput): DefaultOutcome {
@@ -171,17 +224,7 @@ export function decideDefault(input: DefaultInput): DefaultOutcome {
   }
   const onSilence = brief.brief.default;
   if (onSilence.kind === "none") {
-    if (
-      input.charterOn === true &&
-      routeNow(input, brief).route.route === "advisor"
-    ) {
-      return wait([
-        "the brief touches no hard limit, so the advisor decides it",
-      ]);
-    }
-    return oneWay([
-      "the brief names no default, so it is a one-way door and never defaults",
-    ]);
+    return noDefault(input, brief);
   }
   const due = dueAt(onSilence.date, input.postedAt);
   const now = Date.parse(input.now);

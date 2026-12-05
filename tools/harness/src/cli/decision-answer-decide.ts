@@ -4,6 +4,7 @@ import {
   decisionCharterMatcherOn,
   decisionFreeTextReadbackOn,
   decisionTwoWayCheckOn,
+  decisionUnreadableVerdictOn,
   parseBrief,
   twoWayOf,
   type AnswerAction,
@@ -13,6 +14,7 @@ import { ghJson, type Ledger } from "../ledger/index.js";
 import type { IssueInput } from "../plan/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { carriedOfPort } from "./decision-carry.js";
+import { ownerLogin } from "./poll-helpers.js";
 import { openLedger } from "./ledger-commands.js";
 
 export type Result<T> = { readonly value: T } | { readonly error: string };
@@ -62,6 +64,7 @@ async function readComments(
     value: entries(obj(issue)["comments"]).map((comment) => ({
       body: text(comment["body"]),
       at: text(comment["createdAt"]),
+      login: text(obj(comment["author"])["login"]),
     })),
   };
 }
@@ -70,6 +73,7 @@ export interface AnswerFlags {
   readonly twoWayOn: boolean;
   readonly readingOn: boolean;
   readonly charterOn?: boolean;
+  readonly unreadableOn?: boolean;
   readonly chains?: Pick<Ledger, "listOfKind">;
 }
 
@@ -81,6 +85,9 @@ export async function answerFlagsOf(
   const flags = {
     twoWayOn: await decisionTwoWayCheckOn(fs, root),
     charterOn: await decisionCharterMatcherOn(fs, root),
+    ...((await decisionUnreadableVerdictOn(fs, root))
+      ? { unreadableOn: true }
+      : {}),
     readingOn: await decisionFreeTextReadbackOn(fs, root),
   };
   if (!(await decisionBriefDedupeOn(fs, root))) {
@@ -90,9 +97,22 @@ export async function answerFlagsOf(
   return "error" in opened ? opened : { ...flags, chains: opened.ledger };
 }
 
-export async function decideOne(
+export interface AnswerScope {
+  readonly repo: string;
+  readonly owner: string;
+}
+
+export async function scopeOf(
   context: CommandContext,
   repo: string,
+): Promise<Result<AnswerScope>> {
+  const owner = await ownerLogin(context, repo);
+  return typeof owner === "string" ? { value: { repo, owner } } : owner;
+}
+
+export async function decideOne(
+  context: CommandContext,
+  { repo, owner }: AnswerScope,
   graph: readonly IssueInput[],
   decision: IssueInput,
   flags: AnswerFlags,
@@ -103,7 +123,12 @@ export async function decideOne(
   }
   const carried =
     flags.chains &&
-    (await carriedOfPort(context, repo, flags.chains)(decision.number));
+    (await carriedOfPort(
+      context,
+      repo,
+      flags.chains,
+      flags.unreadableOn === true,
+    )(decision.number));
   if (carried && "error" in carried) {
     return carried;
   }
@@ -117,12 +142,14 @@ export async function decideOne(
     },
     flags.twoWayOn,
     flags.charterOn,
+    ...(flags.unreadableOn ? [true] : []),
   );
   return {
     value: decideAnswer({
       issue: decision.number,
       state: decision.state,
       brief: "brief" in parsed ? parsed.brief : undefined,
+      owner,
       comments: comments.value,
       twoWay: route,
       readingRules: flags.readingOn,

@@ -13,6 +13,7 @@ import {
 vi.mock("../decision/index.js", () => ({
   decisionBriefDedupeOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
+  decisionUnreadableVerdictOn: vi.fn(),
   decisionDefaultOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
   defaultDecisions: vi.fn(),

@@ -50,12 +50,13 @@ export async function applyAnswer(
   );
   if (closed.code !== 0) {
     const cause = closed.stderr.trim();
+    const rerun = target.rerun ?? "the answer";
     return {
       ok: false,
       error:
         commentUrl === undefined
-          ? `gh issue close failed for #${number}: ${cause}. Check \`gh auth status\`, then rerun.`
-          : `The answer was posted on #${number}, but gh issue close failed: ${cause}. Rerun the answer: it closes the issue and posts nothing new.`,
+          ? `gh issue close failed for #${number}: ${cause}. Check \`gh auth status\`, then rerun ${rerun}.`
+          : `The answer was posted on #${number}, but gh issue close failed: ${cause}. Rerun ${rerun}: it closes the issue and posts nothing new.`,
     };
   }
   return { ok: true, commentUrl };

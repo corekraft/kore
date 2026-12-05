@@ -1,4 +1,4 @@
-import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
+import type { DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import { readSender, signedBody } from "../sender/index.js";
 import { ANSWER_COMMAND } from "./answer-command.js";
@@ -20,8 +20,10 @@ import {
   labelOf,
   namedOptionOf,
   optionNameOf,
+  latestReply,
   optionNamed,
   readingOf,
+  recordAgreesWith,
   REPLY_LABELS,
   spawnOf,
   type AnswerSpawn,
@@ -33,6 +35,7 @@ export { ANSWER_COMMAND } from "./answer-command.js";
 export interface AnswerComment {
   readonly body: string;
   readonly at: string;
+  readonly login: string;
 }
 
 type GraphIssues = Parameters<typeof unblockInputOf>[0];
@@ -41,6 +44,7 @@ export interface AnswerInput {
   readonly issue: number;
   readonly state: "open" | "closed";
   readonly brief: DecisionBrief | undefined;
+  readonly owner: string;
   readonly comments: readonly AnswerComment[];
   readonly twoWay?: boolean;
   readonly readingRules?: boolean;
@@ -74,6 +78,7 @@ export type AnswerAction =
 export interface AnswerTarget {
   readonly repo: string;
   readonly cwd: string;
+  readonly rerun?: string;
 }
 
 export type ApplyResult =
@@ -100,27 +105,6 @@ function unblockLine(dependents: readonly number[]): string {
 
 function readyLine(ready: readonly number[]): string {
   return `Directly ready: ${ready.length === 0 ? "none" : refs(ready)}.`;
-}
-
-function latestReply(
-  input: AnswerInput,
-): { readonly reply: DecisionReply; readonly at: number } | undefined {
-  let latest:
-    { readonly reply: DecisionReply; readonly at: number } | undefined;
-  for (const comment of input.comments) {
-    if (readSender(comment.body) !== undefined) {
-      continue;
-    }
-    const reply = classifyDecisionReply(comment.body, input.issue, comment.at);
-    if (reply === undefined) {
-      continue;
-    }
-    const at = Date.parse(comment.at);
-    if (latest === undefined || at >= latest.at) {
-      latest = { reply, at };
-    }
-  }
-  return latest;
 }
 
 const ANSWERED_OPENER = "Answered: ";
@@ -150,14 +134,23 @@ function answeredOf(
   return latest;
 }
 
+function unmatchedOf(issue: number): AnswerAction {
+  return refused(
+    `The answer recorded on #${issue} matches no owner reply on #${issue}, so nothing is closed and no older reply is acted on: rerun \`harness decision approve-all\` to close a decision it recorded, or post an owner reply on #${issue} to answer it afresh.`,
+  );
+}
+
 function postedActionOf(
   input: AnswerInput,
   brief: DecisionBrief,
-  latest: { readonly at: number } | undefined,
+  latest: LatestReply | undefined,
 ): AnswerAction | undefined {
   const posted = answeredOf(input.comments);
   if (posted === undefined || (latest !== undefined && posted.at < latest.at)) {
     return undefined;
+  }
+  if (latest === undefined || !recordAgreesWith(input, posted, latest)) {
+    return unmatchedOf(input.issue);
   }
   if (posted.rejected) {
     return rejectOf(input, brief, true);
@@ -244,7 +237,7 @@ function readingActionOf(
   if (input.readingRules !== true) {
     return undefined;
   }
-  const reading = readingOf(input.issue, input.comments, latest);
+  const reading = readingOf(input.issue, input.comments, latest, input.owner);
   if (reading === undefined) {
     return by === "free-text"
       ? { ...spawnOf(input, latest.at, brief), ...resumeOf(input) }

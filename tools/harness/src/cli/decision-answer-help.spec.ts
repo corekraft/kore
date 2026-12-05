@@ -14,6 +14,13 @@ describe("the decision answer help record", () => {
     expect(decisionAnswerHelp.purpose).toMatch(/posts nothing twice/);
   });
 
+  it("says a recorded answer the owner's latest reply does not agree with is refused, closing nothing, and is never answered afresh", () => {
+    expect(decisionAnswerHelp.purpose).toMatch(
+      /otherwise nothing is replayed: the recorded answer is refused, nothing closes, and the refusal names decision approve-all or a new owner reply/,
+    );
+    expect(decisionAnswerHelp.purpose).not.toMatch(/answered afresh/);
+  });
+
   it("says an approve closes on the option a reading on the issue names, not always on the recommendation", () => {
     expect(decisionAnswerHelp.purpose).toMatch(
       /An approve closes the decision on its recommendation, or, when a reading on the issue names an option, on that option/,

@@ -6,6 +6,7 @@ import {
   type AuditFlag,
   type DefaultResult,
   decisionCharterMatcherOn,
+  decisionUnreadableVerdictOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import type { Command, CommandContext, FileSystem } from "../runtime/index.js";
@@ -34,6 +35,7 @@ interface Flags {
   readonly defaultOn: boolean;
   readonly twoWayOn: boolean;
   readonly charterOn: boolean;
+  readonly unreadableOn?: boolean;
   readonly dedupeOn: boolean;
 }
 
@@ -112,6 +114,9 @@ async function flagsOf(
       defaultOn: await decisionDefaultOn(fs, root),
       twoWayOn: await decisionTwoWayCheckOn(fs, root),
       charterOn: await decisionCharterMatcherOn(fs, root),
+      ...((await decisionUnreadableVerdictOn(fs, root))
+        ? { unreadableOn: true }
+        : {}),
       dedupeOn: await decisionBriefDedupeOn(fs, root),
     };
   } catch (error) {
@@ -199,6 +204,7 @@ const decisionDefault: Command = {
       {
         chains: flags.dedupeOn ? opened.ledger : undefined,
         charterOn: flags.charterOn,
+        ...(flags.unreadableOn ? { unreadableOn: true } : {}),
       },
     );
     if ("error" in read) {

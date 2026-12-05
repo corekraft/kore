@@ -250,7 +250,7 @@ describe("queue lanes-ready failures", () => {
     const session = run();
     expect(await session.exit()).toBe(1);
     expect(session.err()).toBe(
-      "Missing lane. Run `harness queue lanes-ready <lane>`, such as `harness queue lanes-ready plan18-graph`.\n",
+      "Missing lane. Run `harness queue lanes-ready <lane> [--record]`, such as `harness queue lanes-ready plan18-graph`.\n",
     );
     expect(readGraphIssues).not.toHaveBeenCalled();
   });

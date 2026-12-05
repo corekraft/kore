@@ -209,7 +209,7 @@ const RULES: readonly Rule[] = [
     check: (v) => Number.isSafeInteger(v) && (v as number) >= 1,
     hint: "must be a positive integer",
     kinds: NUMBER_KINDS,
-    omittableOn: ["decision.made", "decision.routed"],
+    omittableOn: ["decision.made", "decision.routed", "guard.audit"],
     omittableWhen: isBranchReview,
   },
   {

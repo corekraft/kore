@@ -29,6 +29,7 @@ vi.mock("./decision-answer-decide.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./decision-answer-decide.js")>()),
   decideOne: vi.fn(),
   repoName: vi.fn(),
+  scopeOf: vi.fn(),
 }));
 vi.mock("./decision-answer-lines.js", () => ({
   lineOf: vi.fn(),
@@ -93,7 +94,7 @@ describe("decision answer: what it reads", () => {
     expect(decideOne).toHaveBeenCalledTimes(1);
     expect(decideOne).toHaveBeenCalledWith(
       expect.anything(),
-      REPO,
+      { repo: REPO, owner: "corekraft-owner" },
       graph,
       issue(12),
       { twoWayOn: false, readingOn: false },
@@ -209,7 +210,7 @@ describe("decision answer: the two-way flag it hands decideOne (#2259)", () => {
 
     expect(decideOne).toHaveBeenCalledWith(
       expect.anything(),
-      REPO,
+      { repo: REPO, owner: "corekraft-owner" },
       expect.anything(),
       expect.objectContaining({ number: 12 }),
       { twoWayOn: true, readingOn: false },
@@ -225,7 +226,7 @@ describe("decision answer: the two-way flag it hands decideOne (#2259)", () => {
     expect(decisionFreeTextReadbackOn).toHaveBeenCalledWith(fs, "/repo");
     expect(decideOne).toHaveBeenCalledWith(
       expect.anything(),
-      REPO,
+      { repo: REPO, owner: "corekraft-owner" },
       expect.anything(),
       expect.objectContaining({ number: 12 }),
       { twoWayOn: false, readingOn: true },

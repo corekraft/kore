@@ -27,7 +27,7 @@ export const recordHelp: CommandHelp = {
     label:
       "A label of 1 to 100 characters with no control characters; required on the kinds that carry one, such as decision.made, where it is the decision's category.",
     number:
-      "A positive whole number, the issue or pull request the event is about; required on the kinds that carry one, such as pr.merged, and optional on decision.made and decision.routed.",
+      "A positive whole number, the issue or pull request the event is about; required on the kinds that carry one, such as pr.merged and guard.pass, and optional on decision.made, decision.routed and guard.audit.",
     tokens:
       "A positive whole number of the session's cumulative tokens; required on token.usage and allowed only there.",
     role: "The role a session was launched as, as a name of the same form; required on session.launch and spawn.unstamped.",

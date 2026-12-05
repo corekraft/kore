@@ -51,6 +51,7 @@ export {
 } from "./default.js";
 export {
   checkRoute,
+  unreadableVerdicts,
   type Route,
   type RouteDecision,
   type RouteInput,
@@ -205,6 +206,10 @@ export {
   CHARTER_MATCHER_FLAG,
   decisionCharterMatcherOn,
 } from "./charter-matcher-flag.js";
+export {
+  UNREADABLE_VERDICT_FLAG,
+  decisionUnreadableVerdictOn,
+} from "./unreadable-verdict-flag.js";
 export {
   loopOwnerStopOn,
   OWNER_STOP_FLAG,

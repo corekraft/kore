@@ -1,14 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  CommandError,
-  type CliDeps,
-  type FileSystem,
-} from "../runtime/index.js";
-import {
-  auditRuleNames,
-  GuardrailError,
-  readInventory,
-} from "../guardrail/index.js";
+import type { CliDeps, FileSystem } from "../runtime/index.js";
 import { readPlans } from "../plan/index.js";
 import { hookCommand } from "./io.js";
 import {
@@ -25,20 +16,21 @@ import {
   transcriptSource,
 } from "./retro-transcripts.js";
 import { EXTRA, SCANNED } from "./retro-scan-support.js";
+import { auditRules, auditWindow } from "./retro-audit.js";
 import "./retro-hook.js";
 
 vi.mock("../runtime/index.js", () => ({
   CommandError: class extends Error {},
+  mainRoot: () => Promise.resolve(undefined),
 }));
 vi.mock("./io.js", () => ({ hookCommand: vi.fn() }));
+vi.mock("./retro-audit.js", () => ({
+  auditRules: vi.fn(),
+  auditWindow: vi.fn(),
+}));
 vi.mock("./retro-transcript.js", () => ({ parseTranscript: vi.fn() }));
 vi.mock("./retro-session.js", () => ({ SessionAnalysis: vi.fn() }));
 vi.mock("../plan/index.js", () => ({ readPlans: vi.fn() }));
-vi.mock("../guardrail/index.js", () => ({
-  auditRuleNames: vi.fn(),
-  GuardrailError: class extends Error {},
-  readInventory: vi.fn(),
-}));
 vi.mock("./retro-transcripts.js", () => ({
   defaultDirs: vi.fn(),
   indexTranscripts: vi.fn(),
@@ -56,6 +48,16 @@ vi.mock("./retro-scan.js", () => ({
   recordScanFigures: vi.fn(),
   scan: vi.fn(),
 }));
+
+const WINDOW = [
+  {
+    rule: "factory-budget",
+    warnings: 1,
+    heeded: 1,
+    overridden: 0,
+    unresolved: 0,
+  },
+];
 
 type Handler = Parameters<typeof hookCommand>[2];
 
@@ -134,7 +136,8 @@ beforeEach(() => {
   vi.mocked(transcriptSource).mockReturnValue(SOURCE);
   vi.mocked(readPlans).mockResolvedValue({});
   vi.mocked(lastRetrospective).mockReturnValue("2026-11-12");
-  vi.mocked(auditRuleNames).mockReturnValue(["bare-glob"]);
+  vi.mocked(auditRules).mockResolvedValue(["bare-glob"]);
+  vi.mocked(auditWindow).mockResolvedValue(WINDOW);
   vi.mocked(scan).mockResolvedValue(SCANNED);
   vi.mocked(skillNames).mockResolvedValue(undefined);
   vi.mocked(agentSection).mockResolvedValue(EXTRA);
@@ -237,6 +240,7 @@ describe("retro-scan command: the window", () => {
       knownSkills: [],
       auditRules: ["bare-glob"],
       evidence: false,
+      ledgerAudits: WINDOW,
       roles: {},
     });
     expect(result).toEqual({
@@ -285,6 +289,7 @@ describe("retro-scan command: skills, audit rules and evidence", () => {
       knownSkills: ["tdd"],
       auditRules: ["bare-glob"],
       evidence: false,
+      ledgerAudits: WINDOW,
       roles: {},
     });
     expect(result.stderr).toBe("");
@@ -300,29 +305,5 @@ describe("retro-scan command: skills, audit rules and evidence", () => {
   it("passes the evidence flag through to the scan", async () => {
     await run({ dir: "/t", evidence: true });
     expect(vi.mocked(scan).mock.calls[0]?.[1]?.evidence).toBe(true);
-  });
-
-  it("turns a guardrail inventory error into a command error with its fix", async () => {
-    vi.mocked(readInventory).mockRejectedValue(
-      new GuardrailError("fix the inventory"),
-    );
-    await expect(run({ dir: "/t" })).rejects.toThrow(
-      new CommandError("fix the inventory"),
-    );
-  });
-
-  it("rethrows an inventory fault that is not a guardrail error", async () => {
-    vi.mocked(readInventory).mockRejectedValue(new Error("boom"));
-    await expect(run({ dir: "/t" })).rejects.toThrow(new Error("boom"));
-  });
-});
-
-describe("retro-scan command: reads through the file system", () => {
-  it("reads the guardrail inventory through the host's file system", async () => {
-    const fs = fakeFs();
-    await run({ dir: "/t" }, fs);
-    const reader = vi.mocked(readInventory).mock.calls[0]?.[0];
-    await reader?.("/repo/.claude/guardrails.json");
-    expect(fs.readFile).toHaveBeenCalledWith("/repo/.claude/guardrails.json");
   });
 });

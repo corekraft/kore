@@ -10,6 +10,7 @@ import {
   parseWriterMarker,
   RESERVED_CATEGORIES,
   type DueDecision,
+  unreadableVerdicts,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { ghJson, type Ledger } from "../ledger/index.js";
@@ -97,12 +98,15 @@ export async function readDueDecisions(
   {
     chains,
     charterOn = false,
+    unreadableOn = false,
   }: {
     readonly chains?: Pick<Ledger, "listOfKind"> | undefined;
     readonly charterOn?: boolean;
+    readonly unreadableOn?: boolean;
   } = {},
 ): Promise<Result<DueRead>> {
-  const carriedOf = chains && carriedOfPort(context, repo, chains);
+  const carriedOf =
+    chains && carriedOfPort(context, repo, chains, unreadableOn);
   const graph = await openGraph(context, repo);
   if ("error" in graph) {
     return graph;
@@ -139,6 +143,7 @@ export async function readDueDecisions(
         now,
         graph: graph.value,
         charterOn,
+        unreadableOn,
       }),
       carriedOf,
     );
@@ -218,6 +223,7 @@ interface DueInput {
   readonly now: string;
   readonly graph: readonly IssueInput[];
   readonly charterOn: boolean;
+  readonly unreadableOn: boolean;
 }
 
 function dueOf({
@@ -228,6 +234,7 @@ function dueOf({
   now,
   graph,
   charterOn,
+  unreadableOn,
 }: DueInput): DueDecision {
   return {
     rule: {
@@ -251,10 +258,15 @@ function dueOf({
         charterOn,
       ),
       ...(charterOn ? { charterOn } : {}),
+      ...(unreadableOn ? { unreadableOn } : {}),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
       verdicts: view.comments
         .map((comment) => comment.body)
-        .filter((body) => parseVerdict(body) !== undefined),
+        .filter(
+          (body) =>
+            parseVerdict(body) !== undefined ||
+            unreadableVerdicts([body]).length > 0,
+        ),
       author: parseWriterMarker(decision.body)?.session ?? "",
     },
     posted: view.comments.map((comment) => comment.body),
