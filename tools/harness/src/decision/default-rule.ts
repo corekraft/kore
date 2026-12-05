@@ -163,10 +163,31 @@ function recheck(
     !input.carried && stale && current.length === 0
       ? ["the brief changed since its verdicts, so they no longer cover it"]
       : [];
-  const doubtAlone =
+  return oneWay([...route.reasons, ...changed], doubtAlone(input, brief));
+}
+
+function doubtAlone(input: DefaultInput, brief: BriefResult): boolean {
+  return (
     input.unreadableOn === true &&
-    routeNow(input, brief, false).route.route !== "one-way";
-  return oneWay([...route.reasons, ...changed], doubtAlone);
+    routeNow(input, brief, false).route.route !== "one-way"
+  );
+}
+
+function noDefault(input: DefaultInput, brief: BriefResult): DefaultOutcome {
+  if (input.charterOn === true) {
+    const { route } = routeNow(input, brief);
+    if (route.route === "advisor") {
+      return wait([
+        "the brief touches no hard limit, so the advisor decides it",
+      ]);
+    }
+    if (doubtAlone(input, brief)) {
+      return oneWay(route.reasons, true);
+    }
+  }
+  return oneWay([
+    "the brief names no default, so it is a one-way door and never defaults",
+  ]);
 }
 
 export function decideDefault(input: DefaultInput): DefaultOutcome {
@@ -193,17 +214,7 @@ export function decideDefault(input: DefaultInput): DefaultOutcome {
   }
   const onSilence = brief.brief.default;
   if (onSilence.kind === "none") {
-    if (
-      input.charterOn === true &&
-      routeNow(input, brief).route.route === "advisor"
-    ) {
-      return wait([
-        "the brief touches no hard limit, so the advisor decides it",
-      ]);
-    }
-    return oneWay([
-      "the brief names no default, so it is a one-way door and never defaults",
-    ]);
+    return noDefault(input, brief);
   }
   const due = dueAt(onSilence.date, input.postedAt);
   const now = Date.parse(input.now);

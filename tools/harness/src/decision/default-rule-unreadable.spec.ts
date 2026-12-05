@@ -130,4 +130,27 @@ describe("decideDefault leaves no wait label on a brief whose only doubt is an u
       decideDefault(input({ unreadableOn: true, matched: "destruction" })),
     ).toEqual({ outcome: "one-way", reasons: [HARD, DOUBT] });
   });
+
+  it("is unlabelled, with the doubt as its reason, for a brief with no default whose only doubt is an unreadable verdict", () => {
+    vi.mocked(decisionRoute).mockImplementation((route) =>
+      route.unreadableOn === true
+        ? { route: "one-way", audited: "one-way", reasons: [DOUBT] }
+        : { route: "advisor", audited: "advisor", reasons: [] },
+    );
+    const noDefault = input({
+      unreadableOn: true,
+      brief: {
+        brief: {
+          ...briefFixture({ question: "Which first?", recommendation: "A" }),
+          default: { kind: "none" },
+        },
+      },
+    });
+
+    expect(decideDefault(noDefault)).toEqual({
+      outcome: "one-way",
+      reasons: [DOUBT],
+      unlabelled: true,
+    });
+  });
 });
