@@ -8,6 +8,13 @@ describe("the help of harness triage run", () => {
     expect(triageRunHelp.exits.map((exit) => exit.code)).toEqual([0, 1]);
   });
 
+  it("says a reader session skips an issue the routing above matched, under either matcher", () => {
+    expect(triageRunHelp.purpose).toContain(
+      "is neither held, rejected nor matched as above",
+    );
+    expect(triageRunHelp.purpose).not.toContain("in a reserved category");
+  });
+
   it("says only the terminal that created a reader ends it", () => {
     expect(triageRunHelp.purpose).toContain(
       "only when the run is in the terminal that created it",
