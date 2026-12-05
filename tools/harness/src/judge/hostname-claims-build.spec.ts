@@ -8,6 +8,16 @@ import {
 } from "./hostname-claims-build.js";
 import { JudgeError } from "./errors.js";
 
+vi.mock("../testing/index.js", () => ({
+  cleanGitEnv: () =>
+    Object.fromEntries(
+      Object.entries(process.env).filter(
+        (entry): entry is [string, string] =>
+          entry[1] !== undefined && !entry[0].startsWith("GIT_"),
+      ),
+    ),
+}));
+
 const ROOT = "/judge";
 const SCRATCH = "/scratch/kore-claims-1";
 const CLI = "tools/kore/dist/src/cli/cli.js";
