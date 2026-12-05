@@ -60,6 +60,11 @@ test("the role installs the scorecard units and runs the timer only while its fl
     tasks,
     /name: kore-scorecard\.timer\n {4}daemon_reload: true\n {4}enabled: true\n {4}state: started/,
   );
+  for (const block of scorecardBlocks(tasks).filter((block) =>
+    /^(Install the scorecard|Run the scorecard timer)/.test(block),
+  )) {
+    assert.match(block, /^ {2}when: agents_scorecard_enabled$/m);
+  }
 });
 
 test("with the flag off, the role stops, disables and removes the scorecard units only if they exist", async () => {
@@ -72,6 +77,14 @@ test("with the flag off, the role stops, disables and removes the scorecard unit
   assert.ok(
     off.some((block) => /enabled: false\n {4}state: stopped/.test(block)),
     "the off branch stops and disables the timer",
+  );
+  assert.ok(
+    off.some((block) =>
+      /^ {2}when: not agents_scorecard_enabled and agents_scorecard_timer\.stat\.exists$/m.test(
+        block,
+      ),
+    ),
+    "the stop is guarded on the unit existing",
   );
   assert.ok(
     off.some(
