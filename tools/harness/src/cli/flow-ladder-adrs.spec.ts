@@ -25,6 +25,7 @@ vi.mock("./ladder-reads.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./ladder-reads.js")>()),
   reopensOf: vi.fn(),
   closesOf: vi.fn(),
+  activationsOf: vi.fn(() => new Map()),
 }));
 
 const ROOT = "/repo";

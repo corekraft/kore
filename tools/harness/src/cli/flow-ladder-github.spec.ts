@@ -124,7 +124,7 @@ describe("readItems: an answer that leaves an item out, or runs past its labels"
     );
 
     await expect(readItems(runnerWith({}), REPO, [2278])).rejects.toThrow(
-      "#2278 has more than 100 labels, or its labels cannot be read, so its shape label cannot be read; rerun the command.",
+      "#2278 has 101 labels, more than the 100 the harness reads, so its shape label cannot be read: cut #2278 to 100 labels or fewer, then rerun the command.",
     );
   });
 });

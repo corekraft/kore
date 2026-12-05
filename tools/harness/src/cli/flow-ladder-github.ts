@@ -103,13 +103,18 @@ function itemOf(value: unknown, number: number, repo: string): ItemFacts {
   const connection = recordOf(fields["labels"]);
   const nodes = connection?.["nodes"];
   const total = connection?.["totalCount"];
+  if (typeof total === "number" && total > LABELS) {
+    throw new LadderReadError(
+      `#${number} has ${total} labels, more than the ${LABELS} the harness reads, so its shape label cannot be read: cut #${number} to ${LABELS} labels or fewer, then rerun the command.`,
+    );
+  }
   if (
     !Array.isArray(nodes) ||
     typeof total !== "number" ||
     total > nodes.length
   ) {
     throw new LadderReadError(
-      `#${number} has more than ${LABELS} labels, or its labels cannot be read, so its shape label cannot be read; rerun the command.`,
+      `gh returned labels for #${number} that the harness cannot read; rerun the command, and if it repeats, check gh auth status.`,
     );
   }
   const role = roleOf(nodes);
