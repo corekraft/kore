@@ -11,6 +11,7 @@ import {
 import { FlagError } from "../flag/index.js";
 import type { CommandContext, FileSystem } from "../runtime/index.js";
 import { dedupePorts } from "./decision-post-dedupe.js";
+import { forgetSupersessions } from "./decision-supersessions.js";
 import type { Opened } from "./ledger-commands.js";
 
 type Ledger = Extract<Opened, { ledger: unknown }>["ledger"];
@@ -112,9 +113,11 @@ export function supersessionPorts(
         number: event.number,
         supersedes: event.supersedes,
       });
-      return written.ok
-        ? { ok: true }
-        : { ok: false, message: written.message };
+      if (!written.ok) {
+        return { ok: false, message: written.message };
+      }
+      forgetSupersessions(ledger);
+      return { ok: true };
     },
   };
 }
