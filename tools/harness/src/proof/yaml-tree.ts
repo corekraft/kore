@@ -1,4 +1,4 @@
-import { FlowScanner } from "./yaml-flow-support.js";
+import { FlowScanner } from "./yaml-flow-scanner.js";
 import {
   FLOW_INDICATORS,
   isBlank,
@@ -6,7 +6,7 @@ import {
   type Parsed,
   unquote,
   UNREAD,
-} from "./yaml-scan-support.js";
+} from "./yaml-scanner.js";
 
 export interface Span {
   start: number;

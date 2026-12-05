@@ -45,7 +45,7 @@ export class Scanner {
   protected fail(at: number, what: string): never {
     const line = this.text.slice(0, at).split("\n").length;
     throw new ProofError(
-      `line ${line} ${what}, which the rehearsal cannot compare. Nothing was recorded: the flag-off comparison reads block and flow YAML only.`,
+      `line ${line} ${what}, counted within this object, which the rehearsal cannot compare. Nothing was recorded. Rewrite that value in the chart template as plain block or flow YAML, or extend the reader in tools/harness/src/proof, then rerun the rehearsal.`,
     );
   }
 

@@ -5,7 +5,7 @@ import {
   unquote,
   UNREAD,
   type Parsed,
-} from "./yaml-scan-support.js";
+} from "./yaml-scanner.js";
 import type { MapEntry, MapNode, SeqNode, YamlNode } from "./yaml-tree.js";
 
 export class FlowScanner extends Scanner {
