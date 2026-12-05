@@ -32,6 +32,9 @@ const ISSUES = [
 ];
 const SHARE = { inFlight: 2, factory: 1, share: 0.5, limit: 0.3 };
 const shareOf = vi.fn<ShareOf>();
+const UNRESOLVED = "stays unresolved, and a later record cannot repair it";
+const UNRECORDED = "stays unrecorded, and a later record cannot repair it";
+const NEXT_SPAWN = "the next spawn of a writer records its own verdict.";
 
 const ok = (stdout: string) => ({ code: 0, stdout, stderr: "" });
 
@@ -225,9 +228,8 @@ describe("recordFactoryTicket never stops the launch", () => {
       recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf),
     ).resolves.toBeUndefined();
     expect(warnings(deps)).toContain("ENOSPC");
-    expect(warnings(deps)).toContain(
-      "harness queue lanes-ready <lane> --record",
-    );
+    expect(warnings(deps)).toContain(UNRECORDED);
+    expect(warnings(deps)).toContain(NEXT_SPAWN);
   });
 
   it("names the fix when the ledger rejects the event, and never a rerun of session spawn", async () => {
@@ -236,9 +238,8 @@ describe("recordFactoryTicket never stops the launch", () => {
     await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(warnings(deps)).toContain("label too long");
-    expect(warnings(deps)).toContain(
-      "harness queue lanes-ready <lane> --record",
-    );
+    expect(warnings(deps)).toContain(UNRECORDED);
+    expect(warnings(deps)).toContain(NEXT_SPAWN);
     expect(warnings(deps)).not.toContain("session spawn");
   });
 
@@ -252,7 +253,7 @@ describe("recordFactoryTicket never stops the launch", () => {
 });
 
 describe("recordFactoryTicket names a fix that fits the cause, never a rerun of session spawn", () => {
-  it("points a failed gh read at its auth and network, and at recording the verdict again", async () => {
+  it("points a failed gh read at its auth and network, and says this launch's verdict stays unresolved", async () => {
     deps.runner.run.mockImplementation(
       (_cmd: string, args: readonly string[]) =>
         Promise.resolve(
@@ -265,9 +266,8 @@ describe("recordFactoryTicket names a fix that fits the cause, never a rerun of 
     await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(warnings(deps)).toContain("gh auth status");
-    expect(warnings(deps)).toContain(
-      "harness queue lanes-ready <lane> --record",
-    );
+    expect(warnings(deps)).toContain(UNRESOLVED);
+    expect(warnings(deps)).toContain(NEXT_SPAWN);
     expect(warnings(deps)).not.toContain("session spawn");
   });
 
@@ -281,9 +281,8 @@ describe("recordFactoryTicket names a fix that fits the cause, never a rerun of 
     await recordFactoryTicket(deps, "/repo", "writer", "#4", shareOf);
 
     expect(warnings(deps)).toContain("open pull requests");
-    expect(warnings(deps)).toContain(
-      "harness queue lanes-ready <lane> --record",
-    );
+    expect(warnings(deps)).toContain(UNRESOLVED);
+    expect(warnings(deps)).toContain(NEXT_SPAWN);
     expect(warnings(deps)).not.toContain("gh auth status");
     expect(warnings(deps)).not.toContain("session spawn");
   });

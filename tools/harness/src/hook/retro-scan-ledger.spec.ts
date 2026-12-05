@@ -32,6 +32,8 @@ vi.mock("./retro-main-tally.js", () => ({
   }),
 }));
 
+vi.mock("./retro-session.js", () => ({ SessionAnalysis: vi.fn() }));
+
 const RULE = "judge-charter-review";
 
 function figures(warnings: number, heeded: number) {

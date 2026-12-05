@@ -78,12 +78,14 @@ describe("the queue help records", () => {
     expect(nextHelp.operand).toBeUndefined();
   });
 
-  it("gives every record examples and exit codes, and marks only escalate and merge as mutating, lanes-ready read-only by default", () => {
+  it("gives every record examples and exit codes, and marks escalate, lanes-ready and merge as mutating, since lanes-ready --record appends", () => {
     for (const [name, help] of records) {
       expect(help.examples.length).toBeGreaterThan(0);
       expect(help.exits.length).toBeGreaterThan(0);
       expect(help.effects.kind).toBe(
-        ["escalate", "merge"].includes(name) ? "mutates" : "read-only",
+        ["escalate", "lanes-ready", "merge"].includes(name)
+          ? "mutates"
+          : "read-only",
       );
     }
   });

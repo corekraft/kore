@@ -148,7 +148,7 @@ const retroScanHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "reads the transcripts and the ledger, and with a GitHub read per pull request that a judge warning names, runs gh pr view for the rules.audit rows of the judge and factory-budget rules. A scan of the repository's own transcripts appends one retro.main-session ledger event to the main checkout's ledger, and only when the main-session-figures flag is on in the local overlay; a refused event fails the scan",
+      "reads the transcripts and the ledger. For each pull request that a judge warning names, it runs gh pr view once, to tell whether the warning was heeded; the factory-budget rule reads the ledger only, and runs no gh. A scan of the repository's own transcripts appends one retro.main-session ledger event to the main checkout's ledger, and only when the main-session-figures flag is on in the local overlay; a refused event fails the scan",
   },
   seeAlso: ["retro due", "retro record", "guardrail request"],
 };

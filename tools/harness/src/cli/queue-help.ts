@@ -142,7 +142,7 @@ export const lanesReadyHelp: CommandHelp = {
     },
   ],
   effects: {
-    kind: "read-only",
+    kind: "mutates",
     detail:
       "reads GitHub's open issues and their blocked-by links, and bd's items, and with lane-factory-budget on the open pull requests; writes nothing unless --record is given, and then, with lane-factory-budget on in audit, appends guard.audit and guard.pass events labelled factory-budget to the shared ledger and nothing else",
   },

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { criticalFirst } from "./queue-factory-apply.js";
 
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("../queue/index.js", () => ({
   isFactory: (labels: readonly string[]) => labels.includes("product-factory"),
   isBudgeted: (labels: readonly string[]) =>

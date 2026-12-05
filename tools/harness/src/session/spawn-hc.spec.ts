@@ -7,7 +7,8 @@ import {
   fakeRegistry,
   type FakeDeps,
 } from "./deps-support.js";
-import { admit, type Admitted } from "./spawn-hc-admit.js";
+import type { Admitted } from "./spawn-hc-admit.js";
+import { admitAndRecord } from "./spawn-hc-admit-record.js";
 import { spawnHc } from "./spawn-hc.js";
 import { startSession } from "./spawn-hc-start.js";
 import { startLedgerWatch } from "./spawn-hc-watch.js";
@@ -16,7 +17,7 @@ import { recordHostSample } from "./spawn-sample.js";
 import { FAILED, fail } from "./output.js";
 import type { ProductBrief } from "./brief.js";
 
-vi.mock("./spawn-hc-admit.js");
+vi.mock("./spawn-hc-admit-record.js");
 vi.mock("./spawn-hc-start.js");
 vi.mock("./spawn-hc-watch.js");
 vi.mock("./spawn-product.js");
@@ -52,7 +53,7 @@ beforeEach(() => {
       main: "/main",
     },
   };
-  vi.mocked(admit).mockResolvedValue(admitted);
+  vi.mocked(admitAndRecord).mockResolvedValue(admitted);
   vi.mocked(startSession).mockResolvedValue({ terminal: "t2" });
   vi.mocked(fail).mockImplementation((_deps, _json, code) => code);
 });
@@ -61,7 +62,10 @@ const shareOf = vi.fn();
 
 describe("spawnHc refuses what admission refuses, and starts nothing", () => {
   it("returns the admission's refusal through fail, and starts no session or watch", async () => {
-    vi.mocked(admit).mockResolvedValue({ error: "no parent", code: FAILED });
+    vi.mocked(admitAndRecord).mockResolvedValue({
+      error: "no parent",
+      code: FAILED,
+    });
 
     await expect(spawnHc(contextOf(deps), shareOf)).resolves.toBe(FAILED);
 
@@ -90,6 +94,17 @@ describe("spawnHc refuses what admission refuses, and starts nothing", () => {
     );
     expect(startLedgerWatch).not.toHaveBeenCalled();
     expect(recordHostSample).not.toHaveBeenCalled();
+  });
+});
+
+describe("spawnHc admits the launch with the share it was given, so the ticket is recorded with it", () => {
+  it("passes its context and share to admitAndRecord, which admits the launch and records its ticket", async () => {
+    await spawnHc(contextOf(deps), shareOf);
+
+    expect(admitAndRecord).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      shareOf,
+    );
   });
 });
 
@@ -139,7 +154,10 @@ describe("spawnHc hands the on-demand product brief to startSession", () => {
   });
 
   it("looks up no product for a spawn admission refuses", async () => {
-    vi.mocked(admit).mockResolvedValue({ error: "no parent", code: FAILED });
+    vi.mocked(admitAndRecord).mockResolvedValue({
+      error: "no parent",
+      code: FAILED,
+    });
 
     await spawnHc(contextOf(deps), shareOf);
 

@@ -1,11 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
+import { factoryFigures } from "./retro-audit-factory.js";
 import {
   windowFigures,
   type PrState,
   type ReadPr,
   type WindowFigures,
 } from "./retro-audit-window.js";
+
+vi.mock("./retro-audit-factory.js", () => ({
+  factoryFigures: vi.fn(() => ({
+    rule: "factory-budget",
+    warnings: 0,
+    heeded: 0,
+    overridden: 0,
+    unresolved: 0,
+  })),
+}));
 
 const SINCE = 0;
 const MERGED: PrState = {
@@ -176,5 +187,22 @@ describe("a judge warning that cannot be read is never heeded, and counts once",
     );
 
     expect(judgeRow(figures)).toMatchObject({ warnings: 0 });
+  });
+});
+
+describe("windowFigures lists the factory-budget row last, from the factory figures", () => {
+  it("hands the factory figures the same ledger events and window start, and returns their row", async () => {
+    const events = [judge("guard.audit", CHARTER, 42, "abc1234", WARN)];
+
+    const figures = await windowFigures(events, SINCE, reader({}));
+
+    expect(factoryFigures).toHaveBeenCalledWith(events, SINCE);
+    expect(figures.at(-1)).toEqual({
+      rule: "factory-budget",
+      warnings: 0,
+      heeded: 0,
+      overridden: 0,
+      unresolved: 0,
+    });
   });
 });

@@ -194,3 +194,27 @@ describe("recordFactoryVerdicts reports a rejected ledger event and stops", () =
     expect(record).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("recordFactoryVerdicts opens a new window only at a writer's launch", () => {
+  it("writes nothing again when only a researcher's launch came after the refusal, since no writer opened a window", async () => {
+    const researcher = {
+      kind: "session.launch",
+      role: "researcher",
+      id: "launch-8",
+    } as LedgerEvent;
+    const { ledger, record } = ledgerWith([
+      writer("launch-7"),
+      audit(4, "factory-budget:4"),
+      researcher,
+    ]);
+
+    await recordFactoryVerdicts(
+      ledger,
+      NOW,
+      [{ ticket: 4, outcome: "refused" }],
+      "queue",
+    );
+
+    expect(record).not.toHaveBeenCalled();
+  });
+});
