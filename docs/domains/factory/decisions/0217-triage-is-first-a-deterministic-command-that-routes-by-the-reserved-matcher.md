@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The first triage step behind loop-triage is a deterministic command that infers no shape or product label and sends an issue to the owner on any reserved category of the decision matcher, which is wider than a hard limit; this refines ADR 0215's triage rule until a session proposes labels and the charter matcher is wired in.
 date: 2026-12-04
-last-verified: 2026-12-04
+last-verified: 2026-12-05
 ---
 
 # ADR 0217: Triage is first a deterministic command that routes by the reserved matcher
@@ -44,6 +44,10 @@ Rule 8 of ADR 0215 stays the target.
   hard limit. Keep the flag off until then.
 - A hard limit that no reserved pattern covers can pass to `ready-for-agent`
   until item 4.
+
+## Advisor's note, 2026-12-05
+
+Dated note, 2026-12-05: #3303 has merged, but item 4 is not done: harness triage run still routes by the reserved matcher. loop-triage is on in local since #3353, under the owner waiver on #3268, although Consequences says to keep it off until item 4. Both effects named there are therefore possible now: an issue that touches no hard limit can reach the owner, and a hard limit that no reserved pattern covers can pass to ready-for-agent. The second is an open defect, not an accepted trade-off. #3355 does item 4.
 
 ## Dated note, 2026-12-05
 
