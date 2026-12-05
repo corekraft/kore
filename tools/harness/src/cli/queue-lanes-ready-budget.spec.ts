@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildWorkGraph,
+  criticalPathOf,
   readGraphIssues,
   readRanking,
   type GraphNode,
@@ -8,7 +9,6 @@ import {
   type WorkGraph,
 } from "../plan/index.js";
 import {
-  factoryBudgetOn,
   flowLimitLines,
   flowLimitRows,
   lanesReady,
@@ -17,6 +17,7 @@ import {
 import { contextWith } from "./command-support.js";
 import { bdPriorities } from "./queue-bd.js";
 import {
+  criticalFirstFor,
   factoryBudgetFor,
   factoryBudgetLine,
   type FactoryBudget,
@@ -28,20 +29,20 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   readGraphIssues: vi.fn(),
   buildWorkGraph: vi.fn(),
+  criticalPathOf: vi.fn(),
   readRanking: vi.fn(),
 }));
 vi.mock("../queue/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   lanesReady: vi.fn(),
-  factoryBudgetOn: vi.fn(),
   flowLimitRows: vi.fn(),
   flowLimitLines: vi.fn(),
 }));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
 vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
 vi.mock("./queue-flow-limits.js", () => ({ flowLimitsOutcome: vi.fn() }));
-vi.mock("./queue-factory-budget.js", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
+vi.mock("./queue-factory-budget.js", () => ({
+  criticalFirstFor: vi.fn(),
   factoryBudgetFor: vi.fn(),
   factoryBudgetLine: vi.fn(),
 }));
@@ -77,7 +78,9 @@ beforeEach(() => {
   vi.mocked(bdPriorities).mockResolvedValue(new Map());
   vi.mocked(readRanking).mockResolvedValue(null);
   vi.mocked(lanesReady).mockReturnValue(READY);
-  vi.mocked(factoryBudgetOn).mockResolvedValue(false);
+  vi.mocked(criticalFirstFor).mockImplementation(async (_c, _r, ready) => [
+    ...ready,
+  ]);
   vi.mocked(flowLimitRows).mockReturnValue({
     rows: [],
     laneCount: 0,
@@ -198,43 +201,51 @@ const item = (number: number): ReadyItem => ({
   score: 0,
 });
 
-describe("queue lanes-ready: critical-path product tickets first", () => {
+describe("queue lanes-ready: the critical-path order", () => {
   beforeEach(() => {
     vi.mocked(readGraphIssues).mockResolvedValue(GRAPH_ISSUES);
     vi.mocked(buildWorkGraph).mockReturnValue(GRAPH);
+    vi.mocked(criticalPathOf).mockReturnValue({
+      tickets: [6, 7],
+      proofTail: 0,
+    });
     vi.mocked(lanesReady).mockReturnValue([item(5), item(6)]);
   });
 
-  it("lists a critical-path product ticket ahead of a factory ticket behind lane-factory-budget", async () => {
-    vi.mocked(factoryBudgetOn).mockResolvedValue(true);
+  it("hands the ready tickets, their labels and the critical product tickets to the ordering, and lists what it returns", async () => {
+    vi.mocked(criticalFirstFor).mockResolvedValue([item(6), item(5)]);
     const session = run({ operand: "plan18-graph" });
 
     expect(await session.exit()).toBe(0);
+    expect(criticalFirstFor).toHaveBeenCalledWith(
+      expect.anything(),
+      "/repo",
+      [item(5), item(6)],
+      new Map(GRAPH_ISSUES.map(({ number, labels }) => [number, labels])),
+      new Set([6, 7]),
+    );
     expect(session.out()).toBe(
       "#6 priority 2 unblocks 0 since unknown\n#5 priority 2 unblocks 0 since unknown\nLIMIT LINE\n",
     );
   });
 
-  it("keeps the lanesReady order with the flag off", async () => {
-    vi.mocked(factoryBudgetOn).mockResolvedValue(false);
-    const session = run({ operand: "plan18-graph" });
-
-    expect(await session.exit()).toBe(0);
-    expect(session.out()).toBe(
-      "#5 priority 2 unblocks 0 since unknown\n#6 priority 2 unblocks 0 since unknown\nLIMIT LINE\n",
-    );
-  });
-
-  it("does not push a bug with tier:0 behind the critical-path product ticket", async () => {
-    vi.mocked(readGraphIssues).mockResolvedValue([
-      { ...FACTORY_TICKET, labels: ["product-factory", "bug", "tier:0"] },
-      CRITICAL_PRODUCT,
-      DEPENDENT_PRODUCT,
-    ]);
-    vi.mocked(factoryBudgetOn).mockResolvedValue(true);
+  it("does not order a lane with fewer than two ready tickets", async () => {
+    vi.mocked(lanesReady).mockReturnValue([item(6)]);
     const session = run({ operand: "plan18-graph" });
 
     await session.exit();
+    expect(criticalFirstFor).not.toHaveBeenCalled();
+    expect(session.out()).toBe(
+      "#6 priority 2 unblocks 0 since unknown\nLIMIT LINE\n",
+    );
+  });
+
+  it("does not order when the graph has no critical-path product ticket", async () => {
+    vi.mocked(criticalPathOf).mockReturnValue(undefined);
+    const session = run({ operand: "plan18-graph" });
+
+    await session.exit();
+    expect(criticalFirstFor).not.toHaveBeenCalled();
     expect(session.out()).toBe(
       "#5 priority 2 unblocks 0 since unknown\n#6 priority 2 unblocks 0 since unknown\nLIMIT LINE\n",
     );
