@@ -80,7 +80,7 @@ export const spawnHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "writes the session record in the main checkout before the terminal starts, starts one hc terminal and the ledger watch, records the launch, and creates a worktree when asked. A researcher or challenger's pane is held and its brief sent with hc send after the model check; a stopped pane's record is closed as blocked. It appends ledger events: session.launch, a session.labelled per issue label for a writer with --idea, spawn.unstamped when a writer, judge or principles-review names no idea or any role gives --no-idea, and a host-sample. With --worktree it creates a git worktree and branch under .claude/worktrees. The role's token is made inside the terminal by session exec, from the identity store, never on argv or disk.",
+      "writes the session record in the main checkout before the terminal starts, starts one hc terminal and the ledger watch, records the launch with the idea it serves, and creates a worktree when asked. A researcher or challenger's pane is held and its brief sent with hc send after the model check; a stopped pane's record is closed as blocked. It appends ledger events: session.launch, a session.labelled per issue label for a writer with --idea, spawn.unstamped when a writer, judge or principles-review names no idea or any role gives --no-idea, and a host-sample. With --worktree it creates a git worktree and branch under .claude/worktrees. The role's token is made inside the terminal by session exec, from the identity store, never on argv or disk.",
   },
   seeAlso: ["session wait", "session tier", "session check", "session prune"],
 };

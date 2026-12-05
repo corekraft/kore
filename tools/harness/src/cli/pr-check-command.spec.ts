@@ -7,6 +7,7 @@ import {
   checkedPrecheck,
   failed,
   openJudgeLedger,
+  recordTracked,
   repoOf,
   reviewersOf,
 } from "./judge-shared.js";
@@ -22,6 +23,7 @@ vi.mock("./judge-shared.js", () => ({
   failed: vi.fn<(context: CommandContext, error: unknown) => number>(),
   openJudgeLedger: vi.fn<(context: CommandContext) => Promise<unknown>>(),
   prNumber: (operand: string | undefined) => Number(operand),
+  recordTracked: vi.fn<(...args: unknown[]) => Promise<void>>(),
   repoOf: vi.fn<(context: CommandContext) => Promise<string>>(),
   reviewersOf:
     vi.fn<(context: CommandContext, repo: string) => Promise<string[]>>(),
@@ -271,4 +273,24 @@ it("hands the judge's own report to the classifier, so the writer reads what the
   await prCheckRun(f.context);
   expect(authorCheck).toHaveBeenCalledWith(report(undefined));
   expect(openJudgeLedger).toHaveBeenCalledTimes(1);
+});
+
+it("records the tracked rules from the same report, through the ledger the check opened", async () => {
+  const f = arrange({ view: FAILING() });
+  await prCheckRun(f.context);
+  expect(recordTracked).toHaveBeenCalledWith(
+    f.context,
+    expect.anything(),
+    report(undefined),
+  );
+});
+
+it("records the tracked rules from the same report, through the ledger the check opened", async () => {
+  const f = arrange({ view: FAILING() });
+  await prCheckRun(f.context);
+  expect(recordTracked).toHaveBeenCalledWith(
+    f.context,
+    expect.anything(),
+    report(undefined),
+  );
 });

@@ -29,6 +29,7 @@ import "./retro-hook.js";
 
 vi.mock("../runtime/index.js", () => ({
   CommandError: class extends Error {},
+  mainRoot: () => Promise.resolve(undefined),
 }));
 vi.mock("./io.js", () => ({ hookCommand: vi.fn() }));
 vi.mock("./retro-transcript.js", () => ({ parseTranscript: vi.fn() }));
@@ -237,6 +238,7 @@ describe("retro-scan command: the window", () => {
       knownSkills: [],
       auditRules: ["bare-glob"],
       evidence: false,
+      ledgerAudits: expect.any(Array),
       roles: {},
     });
     expect(result).toEqual({
@@ -285,6 +287,7 @@ describe("retro-scan command: skills, audit rules and evidence", () => {
       knownSkills: ["tdd"],
       auditRules: ["bare-glob"],
       evidence: false,
+      ledgerAudits: expect.any(Array),
       roles: {},
     });
     expect(result.stderr).toBe("");

@@ -1,16 +1,8 @@
 import { homedir } from "node:os";
-import {
-  CommandError,
-  type CliDeps,
-  type CommandHelp,
-} from "../runtime/index.js";
-import {
-  GuardrailError,
-  auditRuleNames,
-  readInventory,
-} from "../guardrail/index.js";
+import type { CliDeps, CommandHelp } from "../runtime/index.js";
 import { readPlans } from "../plan/index.js";
 import { hookCommand, type HookResult } from "./io.js";
+import { auditRules, auditWindow } from "./retro-audit.js";
 import {
   lastRetrospective,
   MarkerError,
@@ -60,19 +52,6 @@ async function transcripts(
   }
 }
 
-async function auditRules(deps: CliDeps, root: string): Promise<string[]> {
-  try {
-    return auditRuleNames(
-      await readInventory((p) => deps.fs.readFile(p), root),
-    );
-  } catch (error) {
-    if (error instanceof GuardrailError) {
-      throw new CommandError(error.message);
-    }
-    throw error;
-  }
-}
-
 async function report(
   deps: CliDeps,
   { dir, since, evidence }: Args,
@@ -99,6 +78,7 @@ async function report(
     stderr += "No skills/ directory found; skills.unused will be empty.\n";
   }
   const audit = await auditRules(deps, root);
+  const ledgerAudits = await auditWindow(deps, root, effective);
   if (effective === undefined && !dir) {
     stderr +=
       "No `Last retrospective:` date found; scanning all sessions. Pass --since to narrow.\n";
@@ -107,6 +87,7 @@ async function report(
     since: effective,
     knownSkills: skills ?? [],
     auditRules: audit,
+    ledgerAudits,
     evidence,
     roles: await sessionRoles(deps),
   });
@@ -167,7 +148,7 @@ const retroScanHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "reads the transcripts and the ledger. A scan of the repository's own transcripts appends one retro.main-session ledger event to the main checkout's ledger, and only when the main-session-figures flag is on in the local overlay; a refused event fails the scan",
+      "reads the transcripts and the ledger, and with a GitHub read per pull request that a judge warning names, runs gh pr view for the rules.audit rows of the judge and factory-budget rules. A scan of the repository's own transcripts appends one retro.main-session ledger event to the main checkout's ledger, and only when the main-session-figures flag is on in the local overlay; a refused event fails the scan",
   },
   seeAlso: ["retro due", "retro record", "guardrail request"],
 };

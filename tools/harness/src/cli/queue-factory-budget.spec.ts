@@ -7,7 +7,11 @@ import {
   type ReadyItem,
 } from "../queue/index.js";
 import { contextWith } from "./command-support.js";
-import { applyFactoryBudget, criticalFirst } from "./queue-factory-apply.js";
+import {
+  applyFactoryBudget,
+  criticalFirst,
+  recordFactoryBudgetFor,
+} from "./queue-factory-apply.js";
 import {
   criticalFirstFor,
   factoryBudgetFor,
@@ -26,6 +30,7 @@ vi.mock("../products/index.js", () => ({ linkedIssuesOf: vi.fn() }));
 vi.mock("./queue-factory-apply.js", () => ({
   applyFactoryBudget: vi.fn(),
   criticalFirst: vi.fn(),
+  recordFactoryBudgetFor: vi.fn(),
 }));
 vi.mock("./queue-gh.js", () => ({ listRows: vi.fn(), repoName: vi.fn() }));
 vi.mock("./queue-flow-limits.js", () => ({ guardrailModeOf: vi.fn() }));
@@ -133,6 +138,32 @@ describe("factoryBudgetFor", () => {
       "gh listed 200 open pull requests, the most this read takes",
     );
     expect(factoryShare).not.toHaveBeenCalled();
+  });
+});
+
+describe("factoryBudgetFor records the budget it read", () => {
+  it("hands the budget and the ready tickets to the recorder, so the audit window counts them", async () => {
+    vi.mocked(factoryBudgetOn).mockResolvedValue(true);
+    vi.mocked(guardrailModeOf).mockResolvedValue("audit");
+    vi.mocked(listRows).mockResolvedValue([]);
+    vi.mocked(factoryShare).mockReturnValue({
+      inFlight: 0,
+      factory: 0,
+      share: null,
+      limit: 0.3,
+    });
+    vi.mocked(applyFactoryBudget).mockReturnValue({
+      kept: [item(1), item(3)],
+      refused: [],
+    });
+
+    await budget();
+
+    expect(recordFactoryBudgetFor).toHaveBeenCalledWith(
+      context,
+      expect.objectContaining({ mode: "audit", refused: [] }),
+      [item(1), item(3)],
+    );
   });
 });
 

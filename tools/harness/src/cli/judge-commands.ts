@@ -86,7 +86,7 @@ const precheckHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "reads GitHub and the checkout only, and appends to the shared ledger: one precheck event when the PR's verdict differs from its newest, and one guard.audit event per failing audit item at each head; nothing on GitHub changes",
+      "reads GitHub and the checkout only, and appends to the shared ledger: one precheck event when the PR's verdict differs from its newest, and one guard.audit event per failing audit item at each head; for the judge-charter-review and judge-loop-challenge rules, a guard.audit for each failing result and a guard.pass for each passing one, at each run; nothing on GitHub changes",
   },
   seeAlso: [
     "judge diff",

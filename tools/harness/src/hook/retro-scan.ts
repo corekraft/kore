@@ -33,8 +33,17 @@ export interface ScanOptions {
   since?: string | undefined;
   knownSkills?: readonly string[];
   auditRules?: readonly string[];
+  ledgerAudits?: readonly AuditFigures[];
   evidence?: boolean;
   roles?: Readonly<Record<string, string>>;
+}
+
+interface AuditFigures {
+  rule: string;
+  warnings: number;
+  heeded: number;
+  overridden: number;
+  unresolved: number;
 }
 
 interface Evidence {
@@ -85,6 +94,18 @@ class Tally {
   ) {
     this.ruleStats = new Map(audit.map((rule) => [rule, emptyStats()]));
     this.bare = new BareTally(roles);
+  }
+
+  addFigures(figures: readonly AuditFigures[]): void {
+    for (const figure of figures) {
+      const stats = this.ruleStats.get(figure.rule) ?? emptyStats();
+      stats.warnings += figure.warnings;
+      stats.sessions += figure.warnings;
+      stats.heeded += figure.heeded;
+      stats.overridden += figure.overridden;
+      stats.unresolved += figure.unresolved;
+      this.ruleStats.set(figure.rule, stats);
+    }
   }
 
   add(id: string, found: SessionAnalysis): void {
@@ -238,6 +259,7 @@ export async function scan(
     since,
     knownSkills = [],
     auditRules: audit = [],
+    ledgerAudits = [],
     evidence = false,
     roles = {},
   }: ScanOptions = {},
@@ -248,6 +270,7 @@ export async function scan(
     )
     .sort((a, b) => (a.first ?? "").localeCompare(b.first ?? ""));
   const tally = new Tally(audit, knownSkills, roles);
+  tally.addFigures(ledgerAudits);
   let skippedLines = 0;
   for (const source of included) {
     const session = await source.read();

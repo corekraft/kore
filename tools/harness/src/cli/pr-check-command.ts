@@ -1,4 +1,5 @@
 import { authorCheck, JudgeError, type AuthorCheck } from "../judge/index.js";
+import type { Ledger } from "../ledger/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import {
   checkedPrecheck,
@@ -6,6 +7,7 @@ import {
   failed,
   openJudgeLedger,
   prNumber,
+  recordTracked,
   repoOf,
   reviewersOf,
 } from "./judge-shared.js";
@@ -41,10 +43,10 @@ function render(view: AuthorCheck): string {
 
 async function recordChecked(
   context: CommandContext,
+  ledger: Ledger,
   idea: string | undefined,
   view: AuthorCheck,
 ): Promise<void> {
-  const ledger = await openJudgeLedger(context);
   const categories = [...new Set(view.failures.map((f) => f.category))];
   const event = await ledger.record({
     source: "github",
@@ -77,7 +79,9 @@ export async function prCheckRun(context: CommandContext): Promise<number> {
     const judged = authorCheck(report);
     const audits = [...(judged.audits ?? []), ...(report.evidence ?? [])];
     const view = audits.length === 0 ? judged : { ...judged, audits };
-    await recordChecked(context, report.idea, view);
+    const ledger = await openJudgeLedger(context);
+    await recordChecked(context, ledger, report.idea, view);
+    await recordTracked(context, ledger, report);
     deps.stdout(json ? `${JSON.stringify(view)}\n` : render(view));
     return view.ok ? 0 : FAILED;
   } catch (error) {
@@ -120,7 +124,7 @@ const checkHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "appends one pr.checked event to the shared ledger naming the failure categories, or none; it never records a send-back and changes nothing on the PR",
+      "appends one pr.checked event to the shared ledger naming the failure categories, or none, and a guard.audit or guard.pass for each judge-charter-review and judge-loop-challenge result it checked; it never records a send-back and changes nothing on the PR",
   },
   seeAlso: ["pr checks", "pr open", "judge precheck"],
 };

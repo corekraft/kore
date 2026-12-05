@@ -142,7 +142,7 @@ async function recordAudits(
   ledger: Ledger,
   report: Report,
 ): Promise<void> {
-  const failing = report.audited ?? [];
+  const failing = (report.audited ?? []).filter(({ rule }) => !tracked(rule));
   if (failing.length === 0 || report.head === undefined) {
     return;
   }
@@ -173,6 +173,45 @@ async function recordAudits(
   }
 }
 
+const tracked = (rule: string): boolean =>
+  ["judge-charter-review", "judge-loop-challenge"].includes(rule);
+
+export async function recordTracked(
+  context: CommandContext,
+  ledger: Ledger,
+  report: Report,
+): Promise<void> {
+  const { head, pr, idea } = report;
+  if (head === undefined) {
+    return;
+  }
+  const named = idea !== undefined && /^[\w.:/#@-]{1,128}$/.test(idea);
+  const results = [
+    ...(report.audited ?? [])
+      .filter(({ rule }) => tracked(rule))
+      .map(({ rule }) => ({ kind: "guard.audit", rule, tag: "audit" })),
+    ...(report.checklist ?? [])
+      .filter(({ rule, result }) => tracked(rule) && result === "pass")
+      .map(({ rule }) => ({ kind: "guard.pass", rule, tag: "pass" })),
+  ];
+  for (const { kind, rule, tag } of results) {
+    const event = await ledger.record({
+      source: "github",
+      kind,
+      occurredAt: context.deps.clock.now().toISOString(),
+      label: rule,
+      id: `judge.${tag}:${pr}:${head}:${rule}`,
+      number: pr,
+      ...(named ? { idea } : {}),
+    });
+    if (!event.ok) {
+      throw new JudgeError(
+        `The check ran, but a ledger event for ${rule} was rejected: ${event.message} Fix the ledger, then rerun the check.`,
+      );
+    }
+  }
+}
+
 export async function record(
   context: CommandContext,
   report: Report,
@@ -180,6 +219,7 @@ export async function record(
   const ledger = await openJudgeLedger(context);
   await recordVerdict(context, ledger, report);
   await recordAudits(context, ledger, report);
+  await recordTracked(context, ledger, report);
   await recordEvidence(context, ledger, report);
 }
 

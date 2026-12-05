@@ -9,6 +9,7 @@ import type { CommandContext } from "../runtime/index.js";
 import {
   applyFactoryBudget,
   criticalFirst,
+  recordFactoryBudgetFor,
   type Budgeted,
 } from "./queue-factory-apply.js";
 import { QueueError } from "./queue-error.js";
@@ -58,12 +59,14 @@ export async function factoryBudgetFor(
   const share = factoryShare(issues.filter(({ number }) => linked.has(number)));
   const labels = new Map(issues.map((issue) => [issue.number, issue.labels]));
   const { kept, refused } = applyFactoryBudget(ready, labels, share);
-  return {
+  const budget: FactoryBudget = {
     mode,
     ...share,
     kept: mode === "enforce" ? kept : [...ready],
     refused,
   };
+  await recordFactoryBudgetFor(context, budget, ready);
+  return budget;
 }
 
 export async function criticalFirstFor(
