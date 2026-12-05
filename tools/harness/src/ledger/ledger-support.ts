@@ -6,6 +6,9 @@ import type {
   RunResult,
   Runner,
 } from "../runtime/index.js";
+import { stableRead } from "./archive-store.js";
+import { withAppendLock } from "./append-lock.js";
+import { history } from "./history.js";
 import type { Ledger, RecordResult } from "./ledger.js";
 import type { EventInput, LedgerEvent } from "./schema.js";
 
@@ -91,4 +94,28 @@ export const failed = (code: number, stderr: string): RunResult => ({
 
 export function withCode(code: string, message = code): Error {
   return Object.assign(new Error(message), { code });
+}
+
+export function passStableRead(): void {
+  vi.mocked(stableRead).mockImplementation((_fs, _clock, _path, read) =>
+    read(),
+  );
+}
+
+export function passAppendLock(): void {
+  vi.mocked(withAppendLock).mockImplementation((_fs, _clock, _path, body) =>
+    body(),
+  );
+}
+
+export function historyOfLiveLines(): void {
+  vi.mocked(history).mockImplementation(async function* (_archived, live) {
+    let position = 0;
+    for await (const line of live) {
+      if (line !== "") {
+        yield { from: "live", position, line };
+        position += 1;
+      }
+    }
+  });
 }

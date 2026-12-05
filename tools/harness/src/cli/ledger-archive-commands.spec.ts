@@ -5,17 +5,23 @@ import {
   parseCutoff,
   restoreArchive,
   type ArchiveReport,
+  type Ledger,
   type RestoreReport,
 } from "../ledger/index.js";
+import type { CommandContext } from "../runtime/index.js";
 import { fakes } from "./ledger-command-support.js";
 import { contextWith } from "./command-support.js";
-import { ledgerDomain as ledgerCommands } from "./ledger-domain.js";
+import { archiveCommands } from "./ledger-archive-commands.js";
+import type { Opened } from "./ledger-commands.js";
 
 vi.mock("../ledger/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ledger/index.js")>()),
   archiveTools: vi.fn(),
   restoreArchive: vi.fn(),
   parseCutoff: vi.fn(),
+}));
+vi.mock("../runtime/index.js", () => ({
+  nodeArchiveFiles: {},
 }));
 
 const TIME_OF_DAY_MESSAGE =
@@ -25,6 +31,7 @@ const LEDGER = "/main/.kore/state/ledger.jsonl";
 const ARCHIVE = "/main/.kore/state/ledger.archive-2026-11-26.jsonl.gz";
 const NO_DATE =
   "No cutoff date given. Give a date such as 2026-11-26; events older than that day (UTC) are archived.\n";
+const NO_LEDGER = "no ledger root is known; run the command from a checkout\n";
 
 const ARCHIVED: ArchiveReport = {
   cutoff: "2026-11-26",
@@ -47,6 +54,10 @@ const RESTORED: RestoreReport = {
   ledgerBytes: 1000,
 };
 
+const OPENED: Opened = { ledger: { path: LEDGER } as Ledger };
+const open = vi.fn<(context: CommandContext) => Promise<Opened>>();
+const commands = archiveCommands(open);
+
 async function run(
   name: "archive" | "restore",
   options: Record<string, string | boolean>,
@@ -54,17 +65,13 @@ async function run(
   json = false,
 ) {
   const deps = fakes();
-  const context = contextWith(
-    deps,
-    { ledger: LEDGER, ...options },
-    json,
-    operand,
-  );
-  return { code: await ledgerCommands[name]?.run(context), deps };
+  const context = contextWith(deps, options, json, operand);
+  return { code: await commands[name]?.run(context), deps };
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
+  open.mockResolvedValue(OPENED);
   vi.mocked(parseCutoff).mockImplementation((text: string) =>
     text === "2026-11-26"
       ? { ok: true, date: text }
@@ -88,6 +95,24 @@ describe("ledger archive refuses to run without a cutoff date", () => {
     expect(parseCutoff).toHaveBeenCalledWith("2026-11-26T00:00:00Z");
     expect(deps.stderr).toHaveBeenCalledWith(`${TIME_OF_DAY_MESSAGE}\n`);
     expect(archiveTools).not.toHaveBeenCalled();
+  });
+});
+
+describe("ledger archive and restore name the ledger they cannot open, and change nothing", () => {
+  it("exits 1 with the ledger problem and archives nothing", async () => {
+    open.mockResolvedValue({ error: NO_LEDGER.trimEnd() });
+    const { code, deps } = await run("archive", {}, "2026-11-26");
+    expect(code).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(NO_LEDGER);
+    expect(archiveTools).not.toHaveBeenCalled();
+  });
+
+  it("exits 1 with the ledger problem and restores nothing", async () => {
+    open.mockResolvedValue({ error: NO_LEDGER.trimEnd() });
+    const { code, deps } = await run("restore", {}, undefined);
+    expect(code).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(NO_LEDGER);
+    expect(restoreArchive).not.toHaveBeenCalled();
   });
 });
 

@@ -1,16 +1,30 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseEvent, type EventInput } from "./schema.js";
+import { withAppendLock } from "./append-lock.js";
+import { parseEvent, type EventInput, type LedgerEvent } from "./schema.js";
+import { parseStoredLine } from "./stored-line.js";
 import {
   PATH,
   NOW,
   fakeClock,
   fakeFileSystem,
   fakeIds,
+  historyOfLiveLines,
+  passAppendLock,
+  passStableRead,
   withCode,
 } from "./ledger-support.js";
 import { Ledger, type ListFilter } from "./ledger.js";
 
+vi.mock("../runtime/index.js", () => ({ nodeArchiveFiles: {} }));
+vi.mock("./append-lock.js");
+vi.mock("./archive-format.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./archive-format.js")>()),
+  cutoffMs: vi.fn(),
+}));
+vi.mock("./archive-store.js");
+vi.mock("./history.js");
 vi.mock("./schema.js");
+vi.mock("./stored-line.js");
 
 const start: EventInput = {
   source: "claude",
@@ -23,8 +37,17 @@ function setup() {
   const fs = fakeFileSystem();
   const clock = fakeClock();
   const ids = fakeIds();
+  passAppendLock();
+  passStableRead();
+  historyOfLiveLines();
   const ledger = new Ledger(fs, clock, ids, PATH);
   return { fs, clock, ids, ledger };
+}
+
+function acceptAsStored() {
+  vi.mocked(parseStoredLine).mockImplementation(
+    (line) => JSON.parse(line) as LedgerEvent,
+  );
 }
 
 describe("Ledger.record", () => {
@@ -42,6 +65,18 @@ describe("Ledger.record", () => {
         `${JSON.stringify({ ...start, schema: 1, id: "id-1", recordedAt: NOW })}\n`,
       ],
     ]);
+  });
+
+  it("appends under the append lock for the ledger path", async () => {
+    const { fs, clock, ledger } = setup();
+    vi.mocked(parseEvent).mockReturnValue({ ok: true, event: start });
+    await ledger.record(start);
+    expect(withAppendLock).toHaveBeenCalledWith(
+      fs,
+      clock,
+      PATH,
+      expect.any(Function),
+    );
   });
 
   it("validates the input as an input event, before anything is appended", async () => {
@@ -84,14 +119,6 @@ describe("Ledger.record", () => {
   });
 });
 
-const stored = (id: string, extra: Record<string, unknown> = {}) => ({
-  source: "claude",
-  kind: "session.start",
-  occurredAt: start.occurredAt,
-  id,
-  ...extra,
-});
-
 function fileOf(fs: ReturnType<typeof fakeFileSystem>, text: string) {
   fs.readLines.mockImplementation(async function* () {
     yield* text.split("\n");
@@ -108,10 +135,7 @@ describe("Ledger.list", () => {
   it("returns every stored event in file order, with no skipped lines", async () => {
     const { fs, ledger } = setup();
     fileOf(fs, '{"id":"e1"}\n{"id":"e2"}\n');
-    vi.mocked(parseEvent).mockImplementation((value) => ({
-      ok: true,
-      event: value as never,
-    }));
+    acceptAsStored();
     expect(await ledger.list({})).toEqual({
       events: [{ id: "e1" }, { id: "e2" }],
       skipped: 0,
@@ -120,13 +144,14 @@ describe("Ledger.list", () => {
     expect(fs.readFile).not.toHaveBeenCalledWith(PATH);
   });
 
-  it("validates each stored line as a stored event", async () => {
+  it("parses each stored line with the stored-line parser, in file order", async () => {
     const { fs, ledger } = setup();
-    fileOf(fs, '{"id":"e1"}\n');
-    vi.mocked(parseEvent).mockReturnValue({ ok: true, event: start as never });
+    fileOf(fs, '{"id":"e1"}\n{"id":"e2"}\n');
+    acceptAsStored();
     await ledger.list({});
-    expect(vi.mocked(parseEvent).mock.calls).toEqual([
-      [{ id: "e1" }, "stored"],
+    expect(vi.mocked(parseStoredLine).mock.calls).toEqual([
+      ['{"id":"e1"}'],
+      ['{"id":"e2"}'],
     ]);
   });
 
@@ -142,110 +167,49 @@ describe("Ledger.list", () => {
     await expect(ledger.list({})).rejects.toThrow("EACCES");
   });
 
-  it("counts a line that is not JSON, or not a stored event, as skipped", async () => {
+  it("counts a line the stored-line parser refuses as skipped, and keeps the rest", async () => {
     const { fs, ledger } = setup();
     fileOf(fs, 'not json\n{"id":"bad"}\n{"id":"e1"}\n');
-    vi.mocked(parseEvent).mockImplementation((value) =>
-      (value as { id: string }).id === "e1"
-        ? { ok: true, event: value as never }
-        : { ok: false, field: "id", message: "bad" },
+    vi.mocked(parseStoredLine).mockImplementation((line) =>
+      line === '{"id":"e1"}' ? (JSON.parse(line) as LedgerEvent) : undefined,
     );
     expect(await ledger.list({})).toEqual({
       events: [{ id: "e1" }],
       skipped: 2,
     });
   });
-
-  it("does not count blank lines as skipped", async () => {
-    const { fs, ledger } = setup();
-    fileOf(fs, '\n{"id":"e1"}\n\n');
-    vi.mocked(parseEvent).mockReturnValue({
-      ok: true,
-      event: { id: "e1" } as never,
-    });
-    expect(await ledger.list({})).toEqual({
-      events: [{ id: "e1" }],
-      skipped: 0,
-    });
-  });
-});
-
-describe("Ledger.list across a kind added later", () => {
-  it("skips an issue.unlabelled line that a reader predating the kind refuses, and keeps the rest", async () => {
-    const { fs, ledger } = setup();
-    fileOf(fs, '{"id":"u1","kind":"issue.unlabelled"}\n{"id":"e1"}\n');
-    vi.mocked(parseEvent).mockImplementation((value) =>
-      (value as { kind?: string }).kind === "issue.unlabelled"
-        ? { ok: false, field: "kind", message: "unknown kind" }
-        : { ok: true, event: value as never },
-    );
-    expect(await ledger.list({})).toEqual({
-      events: [{ id: "e1" }],
-      skipped: 1,
-    });
-  });
-});
-
-describe("Ledger.list across a readiness kind added later", () => {
-  it("skips an issue.ready line that a reader predating the kind refuses, and keeps the rest", async () => {
-    const { fs, ledger } = setup();
-    fileOf(fs, '{"id":"r1","kind":"issue.ready"}\n{"id":"e1"}\n');
-    vi.mocked(parseEvent).mockImplementation((value) =>
-      (value as { kind?: string }).kind === "issue.ready"
-        ? { ok: false, field: "kind", message: "unknown kind" }
-        : { ok: true, event: value as never },
-    );
-    expect(await ledger.list({})).toEqual({
-      events: [{ id: "e1" }],
-      skipped: 1,
-    });
-  });
-});
-
-describe("Ledger.list across the judge-evidence kinds added later", () => {
-  it.each(["evidence.would-refuse", "evidence.would-pass-missing"])(
-    "skips a %s line that a reader predating the kind refuses, and keeps the rest",
-    async (kind) => {
-      const { fs, ledger } = setup();
-      fileOf(fs, `{"id":"w1","kind":"${kind}"}\n{"id":"e1"}\n`);
-      vi.mocked(parseEvent).mockImplementation((value) =>
-        (value as { kind?: string }).kind === kind
-          ? { ok: false, field: "kind", message: "unknown kind" }
-          : { ok: true, event: value as never },
-      );
-      expect(await ledger.list({})).toEqual({
-        events: [{ id: "e1" }],
-        skipped: 1,
-      });
-    },
-  );
 });
 
 describe("Ledger.list filters", () => {
   const events = [
-    stored("e1", { session: "s1" }),
-    stored("e2", {
+    {
+      id: "e1",
+      source: "claude",
+      kind: "session.start",
+      occurredAt: "2026-01-02T03:00:00.000Z",
+      session: "s1",
+    },
+    {
+      id: "e2",
       source: "herdr",
       kind: "pane.spawned",
       occurredAt: "2026-01-02T04:00:00.000Z",
       pane: "w3:p1",
       idea: "0042-loop",
-    }),
-    stored("e3", {
+    },
+    {
+      id: "e3",
       source: "github",
       kind: "pr.opened",
       occurredAt: "2026-01-02T05:00:00.000Z",
       idea: "0042-loop",
-    }),
+    },
   ];
 
   async function listed(filter: ListFilter) {
     const { fs, ledger } = setup();
     fileOf(fs, events.map((e) => JSON.stringify(e)).join("\n"));
-    vi.mocked(parseEvent).mockImplementation((value) => ({
-      ok: true,
-      event: value as never,
-    }));
+    acceptAsStored();
     return (await ledger.list(filter)).events.map((e) => e.id);
   }
 

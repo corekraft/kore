@@ -97,3 +97,33 @@ describe("the backup copy's history includes the archived events", () => {
     expect(ids.slice(0, 6)).toEqual(whole.events.map((e) => e.id));
   });
 });
+
+describe("the backup copy's history reads a ledger with no archive as the file itself", () => {
+  it("returns the ledger text unchanged, not-JSON lines included", async () => {
+    const fs = fixtureFs();
+    expect(await historyText(fs, filesOf(fs), LEDGER)).toBe(
+      fs.files.get(LEDGER),
+    );
+  });
+
+  it("rethrows a missing ledger as ENOENT, so the copy can name it", async () => {
+    const fs = fixtureFs();
+    fs.files.delete(LEDGER);
+    await expect(historyText(fs, filesOf(fs), LEDGER)).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+  });
+
+  it("rethrows a read failure that is not a missing file", async () => {
+    const fs = fixtureFs();
+    fs.readFile = () =>
+      Promise.reject(
+        Object.assign(new Error("EACCES: permission denied"), {
+          code: "EACCES",
+        }),
+      );
+    await expect(historyText(fs, filesOf(fs), LEDGER)).rejects.toThrow(
+      "EACCES: permission denied",
+    );
+  });
+});
