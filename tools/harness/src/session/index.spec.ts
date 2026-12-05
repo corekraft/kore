@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
 import { resolveTier } from "./agent-definition.js";
 import { check, checkHelp } from "./check.js";
-import { resolveTier as exported, session } from "./index.js";
+import { resolveTier as exported, sessionCommands } from "./index.js";
 import { prune } from "./prune.js";
 import { pruneHelp } from "./prune-help.js";
 import { report, reportHelp } from "./report.js";
@@ -42,6 +42,9 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+const shareOf = vi.fn();
+const session = sessionCommands(shareOf);
+
 describe("the session domain's command set", () => {
   it("exposes spawn, wait, report, send, check, prune, tier and exec, and no other command", () => {
     expect(Object.keys(session).sort()).toEqual([
@@ -60,8 +63,14 @@ describe("the session domain's command set", () => {
     expect(exported).toBe(resolveTier);
   });
 
+  it("runs spawn through spawnHc, with the share it was built with", async () => {
+    const context = {} as CommandContext;
+    vi.mocked(spawnHc).mockResolvedValue(7);
+    expect(await session["spawn"]?.run(context)).toBe(7);
+    expect(spawnHc).toHaveBeenCalledWith(context, shareOf);
+  });
+
   it.each([
-    ["spawn", spawnHc],
     ["wait", wait],
     ["report", report],
     ["send", send],

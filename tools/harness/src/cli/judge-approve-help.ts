@@ -43,7 +43,7 @@ export const approveHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "re-runs the precheck and appends its precheck event to the shared ledger, as judge precheck does; then posts one approving review on the PR, signed with the pane's sender line, only when this identity has not approved the verified head; nothing else changes",
+      "re-runs the precheck and appends its precheck, guard.audit and guard.pass events to the shared ledger, as judge precheck does (the judge-charter-review and judge-loop-challenge results included); then posts one approving review on the PR, signed with the pane's sender line, only when this identity has not approved the verified head; nothing else changes",
   },
   seeAlso: ["judge precheck", "judge merge", "judge send-back"],
 };

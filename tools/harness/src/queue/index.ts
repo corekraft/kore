@@ -27,6 +27,15 @@ export {
   ticketQueueOn,
 } from "./flag.js";
 export {
+  factoryEventKindOf,
+  factoryWindowsOf,
+  recordFactoryVerdicts,
+  type FactoryEventKind,
+  type FactoryOrigin,
+  type FactoryOutcome,
+  type FactoryVerdict,
+} from "./factory-record.js";
+export {
   lanesReady,
   readyOrder,
   itemsOf,
@@ -67,3 +76,9 @@ export {
 } from "./unblock.js";
 export { unblockInputOf } from "./unblock-edges.js";
 export { PAUSED_LABEL } from "./labels.js";
+export {
+  applyFactoryBudget,
+  isBudgeted,
+  isFactory,
+  type Budgeted,
+} from "./factory-budget.js";

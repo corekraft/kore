@@ -38,6 +38,7 @@ export async function recordLaunch(
       role: record.role,
       tier: record.model,
       ...(record.effort === undefined ? {} : { effort: record.effort }),
+      ...(record.idea === undefined ? {} : { idea: record.idea }),
       ...(stage === undefined ? {} : { stage }),
       ...tier,
     });
