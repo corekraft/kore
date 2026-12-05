@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
-import { modeOf, readInventory } from "../guardrail/index.js";
+import { GuardrailError, modeOf, readInventory } from "../guardrail/index.js";
 import { linkedIssuesOf } from "../products/index.js";
 import {
   applyFactoryBudget,
@@ -19,12 +19,47 @@ const TICKET = /^#([1-9]\d{0,8})$/;
 
 type Deps = Pick<CliDeps, "fs" | "runner" | "clock" | "ids" | "stderr">;
 
+const RECORD_AGAIN =
+  "then run `harness queue lanes-ready <lane> --record` to record the verdict again.";
+
+class FactoryReadError extends Error {
+  readonly fix: string;
+
+  constructor(message: string, fix: string) {
+    super(message);
+    this.fix = fix;
+  }
+}
+
 function ticketOf(role: string, idea: string | undefined): number | undefined {
   if (role !== "writer" || idea === undefined) {
     return undefined;
   }
   const match = TICKET.exec(idea);
   return match === null ? undefined : Number(match[1]);
+}
+
+function listOf(stdout: string, command: string, what: string): unknown[] {
+  let rows: unknown;
+  try {
+    rows = JSON.parse(stdout);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw unlistable(command, what);
+    }
+    throw error;
+  }
+  if (!Array.isArray(rows)) {
+    throw unlistable(command, what);
+  }
+  return rows;
+}
+
+function unlistable(command: string, what: string): FactoryReadError {
+  return new FactoryReadError(
+    `gh ${command} printed output that is not a JSON list of ${what}`,
+    `Run \`gh ${command}\` by hand to see what it prints, fix the cause, ${RECORD_AGAIN}`,
+  );
 }
 
 async function ghRows(
@@ -34,19 +69,19 @@ async function ghRows(
   cap: number,
   what: string,
 ): Promise<Record<string, unknown>[]> {
+  const command = args.slice(0, 2).join(" ");
   const done = await deps.runner.run("gh", [...args], { cwd: main });
   if (done.code !== 0) {
-    throw new Error(
-      `gh ${args.slice(0, 2).join(" ")} failed: ${done.stderr.trim() || "no output"}`,
+    throw new FactoryReadError(
+      `gh ${command} failed: ${done.stderr.trim() || "no output"}`,
+      `Check gh auth status and the network, ${RECORD_AGAIN}`,
     );
   }
-  const rows: unknown = JSON.parse(done.stdout);
-  if (!Array.isArray(rows)) {
-    throw new Error(`gh returned unreadable ${what}`);
-  }
+  const rows = listOf(done.stdout, command, what);
   if (rows.length >= cap) {
-    throw new Error(
+    throw new FactoryReadError(
       `gh listed ${cap} ${what}, the most this read takes, so the factory share could be wrong`,
+      `Close or merge ${what} until fewer than ${cap} are open, ${RECORD_AGAIN}`,
     );
   }
   return rows.filter(
@@ -139,6 +174,28 @@ async function verdictOf(
   return refused.length === 0 ? "kept" : "refused";
 }
 
+const isFileError = (error: unknown): error is Error =>
+  error instanceof Error &&
+  typeof (error as NodeJS.ErrnoException).code === "string";
+
+function isExpectedReadFailure(error: unknown): error is Error {
+  return (
+    error instanceof FactoryReadError ||
+    error instanceof GuardrailError ||
+    isFileError(error)
+  );
+}
+
+function readFixOf(error: Error): string {
+  if (error instanceof FactoryReadError) {
+    return error.fix;
+  }
+  if (error instanceof GuardrailError) {
+    return `Fix the guardrail inventory the error names, ${RECORD_AGAIN}`;
+  }
+  return `Fix the file or permission the error names, ${RECORD_AGAIN}`;
+}
+
 async function outcomeOf(
   deps: Deps,
   main: string,
@@ -147,9 +204,11 @@ async function outcomeOf(
   try {
     return await verdictOf(deps, main, ticket);
   } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error);
+    if (!isExpectedReadFailure(error)) {
+      throw error;
+    }
     deps.stderr(
-      `Warning: the factory budget for #${ticket} could not be read (${cause}). It is recorded as unresolved in the audit window, and the session still starts. Check gh auth status, then rerun session spawn.\n`,
+      `Warning: the factory budget for #${ticket} could not be read (${error.message}). It is recorded as unresolved in the audit window, and the session still starts. ${readFixOf(error)}\n`,
     );
     return "unreadable";
   }
@@ -158,7 +217,7 @@ async function outcomeOf(
 function warn(deps: Deps, outcome: FactoryOutcome, ticket: number): void {
   if (outcome === "refused") {
     deps.stderr(
-      `Warning: #${ticket} is a factory ticket over the factory share limit (the factory-budget guardrail, in audit). The session starts anyway and is recorded as an override.\n`,
+      `Warning: #${ticket} is a factory ticket over the factory share limit (the factory-budget guardrail, in audit). The session starts anyway and is recorded as an override. Take a ticket that is not a factory ticket, or wait until the share falls under the limit; \`harness queue lanes-ready <lane>\` prints the share and the limit.\n`,
     );
   }
 }
@@ -192,13 +251,15 @@ export async function recordFactoryTicket(
     );
     if (rejected !== undefined) {
       deps.stderr(
-        `Warning: the factory budget for #${ticket} was read, but its ledger event was rejected: ${rejected} The session still starts.\n`,
+        `Warning: the factory budget for #${ticket} was read, but its ledger event was rejected: ${rejected} The session still starts. Fix the cause the ledger names, ${RECORD_AGAIN}\n`,
       );
     }
   } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error);
+    if (!isFileError(error)) {
+      throw error;
+    }
     deps.stderr(
-      `Warning: the factory budget for #${ticket} could not be appended to the ledger (${cause}). The session still starts.\n`,
+      `Warning: the factory budget for #${ticket} could not be appended to the ledger (${error.message}). The session still starts. Fix the file the error names, ${RECORD_AGAIN}\n`,
     );
   }
 }

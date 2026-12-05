@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { criticalFirst } from "./queue-factory-apply.js";
+
+vi.mock("../queue/index.js", () => ({
+  isFactory: (labels: readonly string[]) => labels.includes("product-factory"),
+  isBudgeted: (labels: readonly string[]) =>
+    labels.includes("product-factory") &&
+    !(labels.includes("bug") && labels.includes("tier:0")),
+}));
 
 const FACTORY = "product-factory";
 
