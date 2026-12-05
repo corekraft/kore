@@ -169,3 +169,34 @@ describe("which issues a triage session is asked about", () => {
     expect(plan.message).toContain("shape:impl and product-factory");
   });
 });
+
+describe("planning a reserved issue under the charter matcher", () => {
+  it("names the hard limit that matched, not the reserved category", () => {
+    const plan = planTriage(
+      issue(["shape:impl", "product-factory"]),
+      "destruction",
+      false,
+      [],
+      true,
+    );
+
+    expect(plan.outcome).toBe("ready-for-human");
+    expect(plan.message).toContain("matches the hard limit `destruction`");
+    expect(plan.message).not.toContain("reserved");
+  });
+
+  it("names a secret path as a secret path", () => {
+    const plan = planTriage(issue([]), "secret-path", false, [], true);
+
+    expect(plan.outcome).toBe("ready-for-human");
+    expect(plan.message).toContain("names a secret path");
+  });
+
+  it("keeps the reserved wording when the charter matcher is off", () => {
+    const plan = planTriage(issue([]), "secret-path", false, [], false);
+
+    expect(plan.message).toContain(
+      "matches the reserved category `secret-path`",
+    );
+  });
+});

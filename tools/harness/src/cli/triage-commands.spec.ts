@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { decisionCharterMatcherOn } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { formatSender, senderFrom } from "../sender/index.js";
@@ -26,6 +27,9 @@ vi.mock("../triage/index.js", () => ({
   sessionPorts: vi.fn(),
 }));
 vi.mock("./triage-help.js", () => ({ triageRunHelp: {} }));
+vi.mock("../decision/index.js", () => ({
+  decisionCharterMatcherOn: vi.fn(),
+}));
 
 let out: string;
 let err: string;
@@ -56,6 +60,7 @@ beforeEach(() => {
   err = "";
   vi.clearAllMocks();
   vi.mocked(loopTriageOn).mockResolvedValue(true);
+  vi.mocked(decisionCharterMatcherOn).mockResolvedValue(false);
   vi.mocked(senderFrom).mockReturnValue({ command: "triage run" });
   vi.mocked(formatSender).mockReturnValue("sender: x");
   vi.mocked(repositoryOf).mockResolvedValue("o/r");
@@ -103,10 +108,6 @@ describe("harness triage run", () => {
       expect.anything(),
       "/repo",
       expect.any(Function),
-    );
-    expect(runTriage).toHaveBeenCalledWith(
-      { repositoryLabels: "labels", proposal: "ask" },
-      "sender: x",
     );
     expect(out).toBe("#5 left: why\n");
   });
@@ -157,5 +158,28 @@ describe("harness triage run", () => {
     vi.mocked(runTriage).mockRejectedValue(new Error("bug"));
 
     await expect(run()).rejects.toThrow("bug");
+  });
+});
+
+describe("harness triage run under decision-charter-matcher", () => {
+  it("routes by the charter matcher when the local overlay turns it on", async () => {
+    vi.mocked(decisionCharterMatcherOn).mockResolvedValue(true);
+
+    expect(await run()).toBe(0);
+
+    expect(decisionCharterMatcherOn).toHaveBeenCalledWith({}, "/repo");
+    expect(runTriage).toHaveBeenCalledWith(expect.anything(), "sender: x", {
+      charterOn: true,
+    });
+  });
+
+  it("routes by the reserved list when the overlay leaves it off", async () => {
+    expect(await run()).toBe(0);
+
+    expect(runTriage).toHaveBeenCalledWith(
+      { repositoryLabels: "labels", proposal: "ask" },
+      "sender: x",
+      { charterOn: false },
+    );
   });
 });

@@ -5,6 +5,7 @@ export const NEEDS_TRIAGE = "needs-triage";
 const AGENT = "ready-for-agent";
 const HUMAN = "ready-for-human";
 const HELD = ["needs-info", "wontfix"];
+const SECRET_PATH = "secret-path";
 const SHAPE_PREFIX = "shape:";
 const PRODUCT_PREFIX = "product-";
 const SHAPE_LINE = /^\*\*Shape:\*\*[ \t]*`?(?:shape:)?([a-z-]+)`?[ \t.]*$/m;
@@ -83,11 +84,21 @@ export function missingKinds(
   ];
 }
 
+function matchPhrase(rule: string, charterOn: boolean): string {
+  if (!charterOn) {
+    return `matches the reserved category \`${rule}\``;
+  }
+  return rule === SECRET_PATH
+    ? "names a secret path"
+    : `matches the hard limit \`${rule}\``;
+}
+
 export function planTriage(
   issue: TriageIssue,
   reserved: string | undefined,
   rejected = false,
   proposed: readonly string[] = [],
+  charterOn = false,
 ): TriagePlan {
   const has = (label: string) => issue.labels.includes(label);
   const labels = { ...issue, labels: [...issue.labels, ...proposed] };
@@ -102,7 +113,7 @@ export function planTriage(
     const why =
       reserved === undefined
         ? `it is already labelled ${HUMAN}`
-        : `its title or body matches the reserved category \`${reserved}\``;
+        : `its title or body ${matchPhrase(reserved, charterOn)}`;
     return {
       outcome: "ready-for-human",
       add,
