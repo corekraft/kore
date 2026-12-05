@@ -1,3 +1,7 @@
+import { PAUSED_LABEL } from "../queue/index.js";
+
+export { PAUSED_LABEL };
+
 export const ONE_WAY_WAIT_LABEL = "decision:one-way-wait";
 
 export const PAUSED_DECISION_LABEL = "decision:paused";
