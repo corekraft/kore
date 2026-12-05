@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const FIXED = "7.1.0";
+const FIXED = "7.1.1";
 const EXACT = /^\d+\.\d+\.\d+$/;
 const CARET = /^\^\d+\.\d+\.\d+$/;
 
@@ -25,7 +25,7 @@ function atLeast(version, floor) {
   return true;
 }
 
-test("cross-spawn is pinned to an exact version at or past the GHSA-ghv9-86vm-4v8m fix", () => {
+test("cross-spawn is pinned to an exact version at or past the GHSA-w3gc-668g-rf8f fix", () => {
   const pin = manifest.overrides?.["cross-spawn"];
   assert.ok(pin !== undefined, "package.json overrides must pin cross-spawn");
   assert.match(
