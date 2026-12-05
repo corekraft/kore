@@ -38,7 +38,7 @@ const FAILED = 1;
 function laneOperand({ operand }: CommandContext): string {
   if (operand === undefined || operand.trim() === "") {
     throw new QueueError(
-      "Missing lane. Run `harness queue lanes-ready <lane>`, such as `harness queue lanes-ready plan18-graph`.",
+      "Missing lane. Run `harness queue lanes-ready <lane> [--record]`, such as `harness queue lanes-ready plan18-graph`.",
     );
   }
   return operand;

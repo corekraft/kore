@@ -12,7 +12,7 @@ import {
   reviewersOf,
 } from "./judge-shared.js";
 
-const USAGE = "Run `harness pr check <pr> [--json]`.";
+const USAGE = "Run `harness pr check <pr> [--json] [--record]`.";
 
 const IDEA = /^[\w.:/#@-]{1,128}$/;
 
