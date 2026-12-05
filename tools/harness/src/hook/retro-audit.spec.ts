@@ -1,149 +1,105 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { LedgerEvent } from "../ledger/index.js";
-import type { CliDeps } from "../runtime/index.js";
-import { auditRules, auditWindow } from "./retro-audit.js";
 import {
-  readInventory,
   GuardrailError,
   auditRuleNames,
+  readInventory,
 } from "../guardrail/index.js";
-import { ghPrReader } from "./retro-audit-window.js";
+import type { CliDeps } from "../runtime/index.js";
+import { auditRules, auditWindow } from "./retro-audit.js";
+import { ghPrReader, windowFigures } from "./retro-audit-window.js";
 import { ledgerEvents } from "./retro-ledger.js";
+import { windowStart } from "./retro-marker.js";
 
 vi.mock("./retro-ledger.js", () => ({ ledgerEvents: vi.fn() }));
+vi.mock("./retro-marker.js", () => ({ windowStart: vi.fn() }));
+vi.mock("./retro-audit-window.js", () => ({
+  ghPrReader: vi.fn(),
+  windowFigures: vi.fn(),
+}));
 vi.mock("../guardrail/index.js", () => ({
   auditRuleNames: vi.fn(),
   GuardrailError: class extends Error {},
   readInventory: vi.fn(),
 }));
 
-const WARN = "2026-01-02T10:00:00.000Z";
+const EVENT = { kind: "guard.audit", id: "judge.audit:42:abc:x" };
+const ROWS = [
+  {
+    rule: "factory-budget",
+    warnings: 1,
+    heeded: 1,
+    overridden: 0,
+    unresolved: 0,
+  },
+];
+const RUNNER = { run: vi.fn() };
 
-const warning = (pr: number): LedgerEvent =>
-  ({
-    kind: "guard.audit",
-    label: "judge-charter-review",
-    id: `judge.audit:${pr}:abc1234:judge-charter-review`,
-    occurredAt: WARN,
-  }) as LedgerEvent;
-
-function depsWith(run: ReturnType<typeof vi.fn>, stderr = vi.fn()) {
+function depsWith(stderr = vi.fn()) {
   return {
-    runner: { run },
+    runner: RUNNER,
     stderr,
-  } as unknown as CliDeps & { stderr: typeof stderr };
+    fs: { readFile: vi.fn() },
+  } as unknown as CliDeps;
 }
 
-const MERGED_JSON = JSON.stringify({
-  state: "MERGED",
-  mergedAt: "2026-01-03T00:00:00.000Z",
-  headRefOid: "abc1234",
-});
-
 beforeEach(() => {
-  vi.mocked(ledgerEvents).mockResolvedValue([]);
+  vi.resetAllMocks();
+  vi.mocked(ledgerEvents).mockResolvedValue([EVENT] as never);
+  vi.mocked(windowStart).mockReturnValue(123);
+  vi.mocked(windowFigures).mockResolvedValue(ROWS);
+  vi.mocked(ghPrReader).mockReturnValue(vi.fn());
 });
 
-describe("ghPrReader reads a pull request's merge state through gh", () => {
-  it("returns the state, merge time and head the gh view printed", async () => {
-    const run = vi
-      .fn()
-      .mockResolvedValue({ code: 0, stdout: MERGED_JSON, stderr: "" });
-    const note = vi.fn();
+describe("auditWindow computes the audit window's figures from the ledger", () => {
+  it("counts the ledger's events from the window's start", async () => {
+    await auditWindow(depsWith(), "/repo", "2026-11-01");
 
-    const state = await ghPrReader(
-      depsWith(run).runner as never,
-      "/repo",
-      note,
-    )(42);
-
-    expect(state).toEqual({
-      state: "MERGED",
-      mergedAt: "2026-01-03T00:00:00.000Z",
-      headRefOid: "abc1234",
-    });
-    expect(note).not.toHaveBeenCalled();
-  });
-
-  it("names the PR and the gh error, and returns no state, when the read fails", async () => {
-    const run = vi
-      .fn()
-      .mockResolvedValue({ code: 1, stdout: "", stderr: "HTTP 401" });
-    const note = vi.fn();
-
-    const state = await ghPrReader(
-      depsWith(run).runner as never,
-      "/repo",
-      note,
-    )(42);
-
-    expect(state).toBeUndefined();
-    expect(note).toHaveBeenCalledWith(expect.stringContaining("gh pr view 42"));
-    expect(note).toHaveBeenCalledWith(expect.stringContaining("HTTP 401"));
-  });
-
-  it("returns no state, and says the output was unreadable, when gh printed no JSON", async () => {
-    const run = vi
-      .fn()
-      .mockResolvedValue({ code: 0, stdout: "not json", stderr: "" });
-    const note = vi.fn();
-
-    const state = await ghPrReader(
-      depsWith(run).runner as never,
-      "/repo",
-      note,
-    )(42);
-
-    expect(state).toBeUndefined();
-    expect(note).toHaveBeenCalledWith(
-      expect.stringContaining("unreadable output"),
+    expect(windowStart).toHaveBeenCalledWith("2026-11-01");
+    expect(windowFigures).toHaveBeenCalledWith(
+      [EVENT],
+      123,
+      expect.any(Function),
     );
   });
-});
 
-describe("auditWindow counts a warning whose GitHub read failed as unresolved, and says so", () => {
-  it("reports the failed read on stderr and the warning as unresolved, never heeded", async () => {
-    vi.mocked(ledgerEvents).mockResolvedValue([warning(42)]);
-    const run = vi
-      .fn()
-      .mockResolvedValue({ code: 1, stdout: "", stderr: "rate limit" });
+  it("counts no events when the ledger is not there", async () => {
+    vi.mocked(ledgerEvents).mockResolvedValue(undefined);
+
+    await auditWindow(depsWith(), "/repo", undefined);
+
+    expect(windowFigures).toHaveBeenCalledWith([], 123, expect.any(Function));
+  });
+
+  it("returns the figures the window computed", async () => {
+    expect(await auditWindow(depsWith(), "/repo", undefined)).toEqual(ROWS);
+  });
+
+  it("reads GitHub with the harness runner in the repository root, and sends its notes to stderr", async () => {
     const stderr = vi.fn();
 
-    const figures = await auditWindow(
-      depsWith(run, stderr),
+    await auditWindow(depsWith(stderr), "/repo", undefined);
+
+    expect(ghPrReader).toHaveBeenCalledWith(
+      RUNNER,
       "/repo",
-      undefined,
+      expect.any(Function),
     );
-
-    const row = figures.find((f) => f.rule === "judge-charter-review");
-    expect(row).toMatchObject({ warnings: 1, heeded: 0, unresolved: 1 });
-    expect(stderr).toHaveBeenCalledWith(
-      expect.stringContaining("gh pr view 42"),
-    );
-  });
-
-  it("reads no pull request, and prints nothing, when the window holds no judge warning", async () => {
-    const run = vi.fn();
-    const stderr = vi.fn();
-
-    await auditWindow(depsWith(run, stderr), "/repo", undefined);
-
-    expect(run).not.toHaveBeenCalled();
-    expect(stderr).not.toHaveBeenCalled();
+    const note = vi.mocked(ghPrReader).mock.calls[0]?.[2];
+    note?.("gh pr view 42 failed");
+    expect(stderr).toHaveBeenCalledWith("gh pr view 42 failed\n");
   });
 });
 
 describe("auditRules reads the audit-mode rules from the guardrail inventory", () => {
   it("lists the audit-mode rules the inventory names", async () => {
     vi.mocked(auditRuleNames).mockReturnValue(["bare-glob"]);
-    const deps = { fs: { readFile: vi.fn() } } as unknown as CliDeps;
 
-    expect(await auditRules(deps, "/repo")).toEqual(["bare-glob"]);
+    expect(await auditRules(depsWith(), "/repo")).toEqual(["bare-glob"]);
   });
 
   it("reads the inventory through the host's file system", async () => {
-    const readFile = vi.fn(() => Promise.resolve(""));
-    const deps = { fs: { readFile } } as unknown as CliDeps;
+    const readFile = vi.fn();
+    const deps = { ...depsWith(), fs: { readFile } } as unknown as CliDeps;
     await auditRules(deps, "/repo");
     const reader = vi.mocked(readInventory).mock.calls[0]?.[0];
     await reader?.("/repo/.claude/guardrails.json");
@@ -154,17 +110,15 @@ describe("auditRules reads the audit-mode rules from the guardrail inventory", (
     vi.mocked(readInventory).mockRejectedValue(
       new GuardrailError("fix the inventory"),
     );
-    const deps = { fs: { readFile: vi.fn() } } as unknown as CliDeps;
 
-    await expect(auditRules(deps, "/repo")).rejects.toThrow(
+    await expect(auditRules(depsWith(), "/repo")).rejects.toThrow(
       "fix the inventory",
     );
   });
 
   it("rethrows an inventory fault that is not a guardrail error", async () => {
     vi.mocked(readInventory).mockRejectedValue(new Error("boom"));
-    const deps = { fs: { readFile: vi.fn() } } as unknown as CliDeps;
 
-    await expect(auditRules(deps, "/repo")).rejects.toThrow("boom");
+    await expect(auditRules(depsWith(), "/repo")).rejects.toThrow("boom");
   });
 });
