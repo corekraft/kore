@@ -17,9 +17,14 @@ import {
   markerInstant,
   recordScanFigures,
   scan,
+  type SessionSource,
 } from "./retro-scan.js";
 import { agentSection, sessionRoles, skillNames } from "./retro-agents.js";
-import { defaultDirs, readTranscripts } from "./retro-transcripts.js";
+import {
+  defaultDirs,
+  indexTranscripts,
+  transcriptSource,
+} from "./retro-transcripts.js";
 
 const USAGE =
   "Usage: harness hook retro-scan [--dir <transcripts>] [--since YYYY-MM-DD|YYYY-MM-DDTHH:MM:SSZ] [--evidence]\n--since keeps sessions active at or after local midnight of that date, or at or after that UTC instant, like the session-start count.\n--evidence adds guardEvidence (the session, transcript line and excerpt of each guard block) and overriddenEvidence (the same, with the command excerpt and the unquoted glob the guard named, for each overridden audit warning), capped per rule. The default report leaves them out. The report also counts bareCommands: the bare gh comments and bare pane sends (send-text, send-keys) each role session made with Bash, per session and per role, the role read from the ledger's launch of its name. The main session, whose first message is no spawn brief, is left out. The report also has mainSession: the main session's foreground poll minutes, pane-result reads, and signed and raw sends. With the main-session-figures flag on in the local overlay, a scan of the repository's own transcripts (not --dir) records one retro.main-session ledger event. The report also lists the agents with no launch in the ledger or in-process Agent call (agents; pane launches under launched, in-process Agent calls counted per agent under inProcess) and a ready command for each finding (proposals): an idea for an unused skill or agent, needing 14 days of ledger or 100 sessions (retro in .claude/harness.json sets each), and a guardrail request for a promotable audit rule. The scan runs none of them.";
@@ -34,7 +39,7 @@ async function transcripts(
   deps: CliDeps,
   root: string,
   dir: string | undefined,
-): Promise<{ inputs: Awaited<ReturnType<typeof readTranscripts>> } | string> {
+): Promise<{ sources: SessionSource[] } | string> {
   let dirs: string[] = [];
   try {
     dirs = dir
@@ -45,11 +50,11 @@ async function transcripts(
           root,
           deps.env["HOME"] ?? homedir(),
         );
-    const inputs = await readTranscripts(deps.fs, dirs);
-    if (!dir && inputs.length === 0) {
+    const files = await indexTranscripts(deps.fs, dirs);
+    if (!dir && files.length === 0) {
       return `No transcripts found for this repository or its worktrees. Pass --dir <transcripts>.\n${USAGE}\n`;
     }
-    return { inputs };
+    return { sources: files.map((file) => transcriptSource(deps.fs, file)) };
   } catch {
     return `Cannot read transcripts in ${dirs.join(", ") || "any project directory"}. Pass --dir <transcripts>.\n${USAGE}\n`;
   }
@@ -98,7 +103,7 @@ async function report(
     stderr +=
       "No `Last retrospective:` date found; scanning all sessions. Pass --since to narrow.\n";
   }
-  const result = scan(found.inputs, {
+  const result = await scan(found.sources, {
     since: effective,
     knownSkills: skills ?? [],
     auditRules: audit,
@@ -112,13 +117,14 @@ async function report(
     since: effective ?? null,
     ...result,
     ...(await agentSection(deps, root, effective, result)),
+    peakRssMb: Math.round(process.resourceUsage().maxRSS / 1024),
   };
   return { stdout: `${JSON.stringify(body, null, 2)}\n`, stderr };
 }
 
 const retroScanHelp: CommandHelp = {
   purpose:
-    "Scans the session transcripts and prints a JSON report: guard blocks and warnings per rule, failed tools, skills loaded, repeated corrections, unused skills and agents, bare pane sends, and a ready command for each finding. It runs none of those commands; the retro skill reads the report and decides.",
+    "Scans the session transcripts and prints a JSON report: guard blocks and warnings per rule, failed tools, skills loaded, repeated corrections, unused skills and agents, bare pane sends, and a ready command for each finding. It streams each transcript line by line, and its report ends with peakRssMb, the scan's peak resident memory in MiB. It runs none of those commands; the retro skill reads the report and decides.",
   when: "The retro skill runs it first, with --strict, to count the sessions since the plan's Last retrospective date or since --since, before it proposes any change.",
   whenNot:
     "To count one repository's ledger events over a window, use harness flow report; to act on a finding, run the command the report names, such as harness guardrail request.",

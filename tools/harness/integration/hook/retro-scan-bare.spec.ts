@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scan } from "../../src/testing/index.js";
-import { human } from "./retro-scan-support.js";
+import { human, sourcesOf } from "./retro-scan-support.js";
 
 const bashCall = (stamp: string, id: string, command: string): string =>
   JSON.stringify({
@@ -18,23 +18,24 @@ const brief = (name: string): string =>
     `Implement #836.\n\nYou are ${name}; your session name is ${name}.\n\nWhen you finish, broadcast.`,
   );
 
+const scanOne = (id: string, text: string, roles: Record<string, string>) =>
+  scan(sourcesOf([{ id, text }]), { roles });
+
 describe("retro scan bare sends", () => {
-  it("counts a role session's bare comment and pane send, and its role from the ledger", () => {
+  it("counts a role session's bare comment and pane send, and its role from the ledger", async () => {
     const writer = [
       brief("w1"),
       bashCall("01", "a", "gh pr comment 9 --body done"),
       bashCall("02", "b", "herdr pane send-text w2:p1 hello"),
     ].join("\n");
-    const { bareCommands } = scan([{ id: "writer", text: writer }], {
-      roles: { w1: "writer" },
-    });
+    const { bareCommands } = await scanOne("writer", writer, { w1: "writer" });
     expect(bareCommands).toEqual({
       perSession: { writer: { role: "writer", gh: 1, herdr: 1 } },
       perRole: { writer: { sessions: 1, gh: 1, herdr: 1 } },
     });
   });
 
-  it("does not count the harness's own posts, reads of comments, or other gh and herdr commands", () => {
+  it("does not count the harness's own posts, reads of comments, or other gh and herdr commands", async () => {
     const writer = [
       brief("w1"),
       bashCall("01", "a", "node skills/bin/harness.mjs pr open --body x"),
@@ -42,13 +43,11 @@ describe("retro scan bare sends", () => {
       bashCall("03", "c", "gh pr view 9 --json state"),
       bashCall("04", "d", "herdr pane read w2:p1"),
     ].join("\n");
-    const { bareCommands } = scan([{ id: "writer", text: writer }], {
-      roles: { w1: "writer" },
-    });
+    const { bareCommands } = await scanOne("writer", writer, { w1: "writer" });
     expect(bareCommands).toEqual({ perSession: {}, perRole: {} });
   });
 
-  it("counts a comment API write as a bare GitHub post", () => {
+  it("counts a comment API write as a bare GitHub post", async () => {
     const fixer = [
       brief("f1"),
       bashCall(
@@ -57,34 +56,28 @@ describe("retro scan bare sends", () => {
         "gh api -X POST repos/o/r/issues/9/comments -f body=x",
       ),
     ].join("\n");
-    const { bareCommands } = scan([{ id: "fixer", text: fixer }], {
-      roles: { f1: "fixer" },
-    });
+    const { bareCommands } = await scanOne("fixer", fixer, { f1: "fixer" });
     expect(bareCommands.perRole).toEqual({
       fixer: { sessions: 1, gh: 1, herdr: 0 },
     });
   });
 
-  it("leaves out the main session, whose first typed message is no spawn brief", () => {
+  it("leaves out the main session, whose first typed message is no spawn brief", async () => {
     const main = [
       human("00", "Please check the report before the next merge"),
       bashCall("01", "a", "gh issue comment 836 --body hi"),
       bashCall("02", "b", "herdr pane send-text w1:p1 hi"),
     ].join("\n");
-    const { bareCommands } = scan([{ id: "main", text: main }], {
-      roles: { w1: "writer" },
-    });
+    const { bareCommands } = await scanOne("main", main, { w1: "writer" });
     expect(bareCommands).toEqual({ perSession: {}, perRole: {} });
   });
 
-  it("counts a role session whose launch the ledger does not hold as an unknown role", () => {
+  it("counts a role session whose launch the ledger does not hold as an unknown role", async () => {
     const writer = [
       brief("w9"),
       bashCall("01", "a", "gh pr comment 9 --body x"),
     ].join("\n");
-    const { bareCommands } = scan([{ id: "writer", text: writer }], {
-      roles: { w1: "writer" },
-    });
+    const { bareCommands } = await scanOne("writer", writer, { w1: "writer" });
     expect(bareCommands.perRole).toEqual({
       unknown: { sessions: 1, gh: 1, herdr: 0 },
     });

@@ -1,6 +1,12 @@
 import { basename, join, sep } from "node:path";
 import type { FileSystem, Runner } from "../runtime/index.js";
-import type { SessionText } from "./retro-scan.js";
+import type { SessionSource, SessionText } from "./retro-scan.js";
+import {
+  extendSpan,
+  parseLine,
+  readTranscript,
+  type Span,
+} from "./retro-transcript.js";
 
 const PROBE_BYTES = 256 * 1024;
 const DEFAULT_BRANCHES = new Set(["main", "master", "HEAD"]);
@@ -117,6 +123,65 @@ export async function defaultDirs(
     worktrees: worktrees.length > 0 ? worktrees : [main],
     branches,
   });
+}
+
+export interface TranscriptFile extends Span {
+  id: string;
+  path: string;
+  chars: number;
+}
+
+async function indexFile(
+  fs: FileSystem,
+  path: string,
+  id: string,
+): Promise<TranscriptFile> {
+  const span: Span = { first: null, last: null };
+  let chars = 0;
+  let line = 0;
+  for await (const raw of fs.readLines(path)) {
+    chars += raw.length + 1;
+    line++;
+    const parsed = parseLine(raw, line);
+    if (parsed !== "skipped" && parsed !== null) {
+      extendSpan(span, parsed);
+    }
+  }
+  return { id, path, chars, ...span };
+}
+
+export async function indexTranscripts(
+  fs: FileSystem,
+  dirs: readonly string[],
+): Promise<TranscriptFile[]> {
+  const byId = new Map<string, TranscriptFile>();
+  for (const dir of dirs) {
+    for (const name of (await fs.readdir(dir)).filter((n) =>
+      n.endsWith(".jsonl"),
+    )) {
+      const file = await indexFile(
+        fs,
+        join(dir, name),
+        basename(name, ".jsonl"),
+      );
+      if (file.chars >= (byId.get(file.id)?.chars ?? -1)) {
+        byId.set(file.id, file);
+      }
+    }
+  }
+  return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+export function transcriptSource(
+  fs: FileSystem,
+  file: TranscriptFile,
+): SessionSource {
+  return {
+    id: file.id,
+    first: file.first,
+    last: file.last,
+    read: () => readTranscript(file.id, fs.readLines(file.path)),
+  };
 }
 
 export async function readTranscripts(
