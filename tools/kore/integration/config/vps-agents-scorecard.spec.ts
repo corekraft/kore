@@ -36,8 +36,20 @@ async function guardExit(today: string): Promise<number> {
     });
     return 0;
   } catch (error) {
-    return (error as { code: number }).code;
+    return exitCode(error);
   }
+}
+
+function exitCode(error: unknown): number {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "number"
+  ) {
+    return error.code;
+  }
+  throw error;
 }
 
 test("the role installs the scorecard units and runs the timer only while its flag is on", async () => {
@@ -60,10 +72,12 @@ test("the role installs the scorecard units and runs the timer only while its fl
     tasks,
     /name: kore-scorecard\.timer\n {4}daemon_reload: true\n {4}enabled: true\n {4}state: started/,
   );
-  for (const block of scorecardBlocks(tasks).filter((block) =>
-    /^(Install the scorecard|Run the scorecard timer)/.test(block),
-  )) {
-    assert.match(block, /^ {2}when: agents_scorecard_enabled$/m);
+  const starts = scorecardBlocks(tasks).filter((candidate) =>
+    /^(Install the scorecard|Run the scorecard timer)/.test(candidate),
+  );
+  assert.equal(starts.length, 3);
+  for (const start of starts) {
+    assert.match(start, /^ {2}when: agents_scorecard_enabled$/m);
   }
 });
 
