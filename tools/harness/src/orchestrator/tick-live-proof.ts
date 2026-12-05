@@ -35,7 +35,7 @@ export function liveProofBrief(issue: number, provenance = false): string {
     `Run the live proof that issue #${issue} names, on the delivery host. Read the issue first.`,
     "Take the host lease the way a live run does (`kore local up` takes it), run `kore local up` on the configured local context, then the test task the issue names.",
     "A ticket has no idea of its own. For each flag the ticket proves, find the idea whose record names that flag and environment (search docs/ideas, or run `harness idea list`).",
-    "Record no outcome and turn no flag on: a writer pane is refused both. The tick records the outcome in its own worktree from your report (decision on #3277), so you only prove and report.",
+    "Record no outcome and turn no flag on: a writer pane is refused both. The outcome is not recorded automatically yet, so your comment on the issue is the result, and you only prove and report.",
     "If no idea names the flag, comment the gap on the ticket with `harness decision ask`, which labels it needs-info, and end blocked.",
     `Also comment each flag's result on the issue through a harness command, which writes the sender line: its idea, its result (confirmed or refuted), the commit you proved, the evidence (the run's log or ledger reference) and one line of summary${path}.`,
     "Never run `harness flag activate`.",
