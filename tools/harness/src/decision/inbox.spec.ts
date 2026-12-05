@@ -4,7 +4,7 @@ import type { Runner } from "../runtime/index.js";
 import { digestWindowStart, windowDigest } from "./inbox-digest.js";
 import { openDecisions, readIssue, type Commented } from "./inbox-open.js";
 import { inboxItemOf } from "./inbox-route.js";
-import { renderInbox, shorterInboxOf } from "./inbox-render.js";
+import { numbersInboxOf, renderInbox, shorterInboxOf } from "./inbox-render.js";
 import { runDecisionInbox } from "./inbox.js";
 import { writeIssueBlocks } from "./issue-blocks-write.js";
 import {
@@ -36,6 +36,7 @@ vi.mock("./inbox-recheck.js", () => ({
 vi.mock("./inbox-render.js", () => ({
   renderInbox: vi.fn(),
   shorterInboxOf: vi.fn(),
+  numbersInboxOf: vi.fn(),
 }));
 vi.mock("./inbox-digest.js", () => ({
   OWNER_ISSUE: 1923,
@@ -95,6 +96,7 @@ function arrangeOutput(): void {
   vi.mocked(renderInbox).mockReturnValue("INBOX TEXT");
   vi.mocked(shorterInboxOf).mockReset();
   vi.mocked(shorterInboxOf).mockReturnValue([]);
+  vi.mocked(numbersInboxOf).mockReturnValue("NUMBERS");
   vi.mocked(writeIssueBlocks).mockReset();
   vi.mocked(writeIssueBlocks).mockResolvedValue({ ok: true, body: "written" });
 }
@@ -107,7 +109,7 @@ beforeEach(() => {
 });
 
 describe("runDecisionInbox hands the inbox's shorter texts to the block writer", () => {
-  it("hands the inbox block its shorter texts, so an oversized body can shorten the rows after the digest", async () => {
+  it("hands the inbox block its shorter texts, then the numbers-only text last, so an oversized body can shorten the rows after the digest", async () => {
     vi.mocked(shorterInboxOf).mockReturnValue(["ROWS ONE", "ROWS TWO"]);
 
     await runDecisionInbox(runner, input());
@@ -120,7 +122,7 @@ describe("runDecisionInbox hands the inbox's shorter texts to the block writer",
         {
           name: "decision-inbox",
           content: "INBOX TEXT",
-          shorter: ["ROWS ONE", "ROWS TWO"],
+          shorter: ["ROWS ONE", "ROWS TWO", "NUMBERS"],
         },
       ],
     );
@@ -141,7 +143,7 @@ describe("runDecisionInbox writes the inbox and the folded digest through the bl
           content: "<details>DIGEST TEXT</details>",
           shorter: [],
         },
-        { name: "decision-inbox", content: "INBOX TEXT", shorter: [] },
+        { name: "decision-inbox", content: "INBOX TEXT", shorter: ["NUMBERS"] },
       ],
     );
     expect(outcome).toEqual({
@@ -172,7 +174,7 @@ describe("runDecisionInbox writes the inbox and the folded digest through the bl
           content: "<details>DIGEST TEXT</details>",
           shorter: ["SHORT ONE", "SHORT TWO"],
         },
-        { name: "decision-inbox", content: "INBOX TEXT", shorter: [] },
+        { name: "decision-inbox", content: "INBOX TEXT", shorter: ["NUMBERS"] },
       ],
     );
   });
