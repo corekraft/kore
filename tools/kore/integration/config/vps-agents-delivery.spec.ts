@@ -31,6 +31,7 @@ interface Outcome {
 async function runDelivery(
   listing: string,
   env: Readonly<Record<string, string>> = {},
+  cloned = true,
 ): Promise<Outcome> {
   const script = join(await findRoot(), role, "files", "kore-delivery");
   const dir = await mkdtemp(join(tmpdir(), "kore-delivery-"));
@@ -39,6 +40,11 @@ async function runDelivery(
   const log = join(dir, "hc.log");
   await mkdir(home);
   await mkdir(bin);
+  if (cloned) {
+    await mkdir(join(home, "development", "corekraft", "kore"), {
+      recursive: true,
+    });
+  }
   await writeFile(join(bin, "hc"), STUB);
   await chmod(join(bin, "hc"), 0o755);
   const childEnv = {
@@ -98,20 +104,22 @@ test("the role installs the delivery script and unit, and starts the unit at con
   );
 });
 
-test("the delivery unit runs the script at boot and stays active, so its terminal is the parent of the timer sessions", async () => {
+test("the delivery unit keeps the terminal and its core in a unit that stays up, so a timer's session outlives the timer run", async () => {
   const unit = await readRoot(`${role}/templates/kore-delivery.service.j2`);
 
-  assert.match(unit, /^Type=oneshot$/m);
-  assert.match(unit, /^RemainAfterExit=yes$/m);
+  assert.match(unit, /^Type=simple$/m);
   assert.match(unit, /^User=\{\{ agents_user \}\}$/m);
   assert.match(
     unit,
-    /^ExecStart=\/home\/\{\{ agents_user \}\}\/\.local\/bin\/kore-delivery$/m,
+    /^ExecStart=\/home\/\{\{ agents_user \}\}\/\.local\/bin\/kore-delivery watch$/m,
   );
+  assert.match(unit, /^KillMode=process$/m);
+  assert.match(unit, /^Restart=on-failure$/m);
   assert.match(unit, /^WantedBy=multi-user\.target$/m);
+  assert.doesNotMatch(unit, /^WorkingDirectory=/m);
 });
 
-test("the triage and decision timers need the delivery terminal, and ensure it again before each run", async () => {
+test("the triage and decision timers need the delivery unit, and never start the core inside their own cgroup", async () => {
   for (const name of ["kore-triage", "kore-decision-schedule"]) {
     const unit = await readRoot(`${role}/templates/${name}.service.j2`);
 
@@ -120,10 +128,7 @@ test("the triage and decision timers need the delivery terminal, and ensure it a
       unit,
       /^After=network-online\.target kore-delivery\.service$/m,
     );
-    assert.match(
-      unit,
-      /^ExecStartPre=\/home\/\{\{ agents_user \}\}\/\.local\/bin\/kore-delivery$/m,
-    );
+    assert.doesNotMatch(unit, /^ExecStartPre=/m);
   }
 });
 
@@ -132,6 +137,14 @@ test("the script never starts a terminal with --no-parent or --outlive-parent, t
 
   assert.doesNotMatch(script, /--no-parent|--outlive-parent/);
   assert.doesNotMatch(script, /--keep/);
+});
+
+test("the script's lock never passes to hc, and its wait is bounded with a message", async () => {
+  const script = await readRoot(`${role}/files/kore-delivery`);
+
+  assert.match(script, /hc ls .* 9>&-\)/);
+  assert.match(script, /hc run .* 9>&-$/m);
+  assert.match(script, /flock -w 120 9 \|\| \{/);
 });
 
 test("keeps the one live delivery terminal and starts no second", async () => {
@@ -150,6 +163,14 @@ test("starts a parentless delivery shell labelled kore-delivery=1 when none is l
     outcome.calls[1] ?? "",
     /^unset\|run --bg --name kore-delivery --label kore-delivery=1 --cwd \S+\/development\/corekraft\/kore bash$/,
   );
+});
+
+test("refuses with the clone step, and starts nothing, when the repository is not on the host", async () => {
+  const outcome = await runDelivery(NONE_LIVE, {}, false);
+
+  assert.notEqual(outcome.code, 0);
+  assert.match(outcome.stderr, /is not cloned.*Clone the repository/);
+  assert.equal(outcome.calls.length, 1);
 });
 
 test("refuses, naming both terminals, when two are live, and starts none", async () => {

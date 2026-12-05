@@ -1,17 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
 unset HC_TERMINAL_ID
+repo="$HOME/development/corekraft/kore"
+if [ "${1-}" = watch ]; then
+  while true; do
+    "$0" || echo "kore-delivery: could not ensure the delivery terminal; retrying in 60 s" >&2
+    sleep 60
+  done
+fi
 lock="$HOME/.local/state/kore-delivery.lock"
 mkdir -p "$(dirname "$lock")"
 exec 9>"$lock"
-flock 9
-listing="$(hc ls --label kore-delivery=1 --json)"
+flock -w 120 9 || {
+  echo "kore-delivery: $lock is still held after 120 s; find its holder with lsof $lock" >&2
+  exit 1
+}
+listing="$(hc ls --label kore-delivery=1 --json 9>&-)"
 live="$(printf '%s' "$listing" | jq -r '[.terminals[] | select(.state == "live") | .address] | join(", ")')"
 count="$(printf '%s' "$listing" | jq '[.terminals[] | select(.state == "live")] | length')"
-if [ "$count" = 0 ]; then
-  exec hc run --bg --name kore-delivery --label kore-delivery=1 --cwd "$HOME/development/corekraft/kore" bash
-fi
 if [ "$count" -gt 1 ]; then
   echo "kore-delivery: $count live terminals are labelled kore-delivery=1 ($live), so sessions have no one parent. Label all but one kore-delivery=0 with hc label <id> kore-delivery=0, then rerun." >&2
   exit 1
+fi
+if [ "$count" = 0 ]; then
+  if [ ! -d "$repo" ]; then
+    echo "kore-delivery: $repo is not cloned, so the delivery terminal has no working directory. Clone the repository there and rerun the agents role." >&2
+    exit 1
+  fi
+  hc run --bg --name kore-delivery --label kore-delivery=1 --cwd "$repo" bash 9>&-
 fi

@@ -84,14 +84,14 @@ hc send kore-agents/<id> "<text>"
 ## The delivery parent on kore-agents
 
 A systemd timer run has no terminal of its own, so the sessions it starts need
-a parent. The agents role starts `kore-delivery.service` at converge and at
-boot. It is a oneshot that stays active and runs `~/.local/bin/kore-delivery`:
-a parentless plain shell labelled `kore-delivery=1`, in the repository. The
-script starts one only when none is live, and refuses with the ids when two
-are. `kore-triage.service` and `kore-decision-schedule.service` require the
-unit and run the script before each run, so a lost terminal comes back on the
-next run. Neither the script nor the units use `--no-parent` or
-`--outlive-parent`.
+a parent. The agents role starts `kore-delivery.service` at converge and at boot. The
+service runs `~/.local/bin/kore-delivery watch`, which every 60 seconds starts
+a parentless plain shell labelled `kore-delivery=1`, in the repository, when
+none is live, and refuses with the ids when two are. The core and the terminal
+live in that unit's cgroup, so a timer session outlives its timer run.
+`kore-triage.service` and `kore-decision-schedule.service` require the unit,
+so a lost terminal comes back within a minute. Neither the script nor the
+units use `--no-parent` or `--outlive-parent`.
 
 ## Related
 
