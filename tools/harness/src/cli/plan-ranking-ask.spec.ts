@@ -1,3 +1,6 @@
+vi.mock("./authored-comments.js", () => ({
+  authoredCommentsOf: vi.fn(() => Promise.resolve({ value: undefined })),
+}));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IdeaError, numberedIssue } from "../idea/index.js";
 import {
