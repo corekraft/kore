@@ -57,33 +57,21 @@ export const ITEMS: Record<number, Record<string, unknown>> = {
 
 const ITEM_ALIAS = /i(\d+): issueOrPullRequest\(number: (\d+)\)/g;
 
-export function answerItems(
-  args: readonly string[],
-  items: Record<number, unknown>,
-): RunResult {
-  const query = args.find((arg) => arg.startsWith("query=")) ?? "";
+export function itemsRepository(
+  selection: string,
+  items: Record<number, unknown> = ITEMS,
+): Record<string, unknown> {
   const repository: Record<string, unknown> = {};
-  for (const [, index, number] of query.matchAll(ITEM_ALIAS)) {
+  for (const [, index, number] of selection.matchAll(ITEM_ALIAS)) {
     repository[`i${index}`] = items[Number(number)] ?? null;
   }
-  return ok(JSON.stringify({ data: { repository } }));
+  return repository;
 }
 
-export function runnerWith(
-  answers: Record<string, RunResult>,
-  items: Record<number, unknown> = ITEMS,
-  calls: string[] = [],
-): Runner {
+export function runnerWith(answers: Record<string, RunResult>): Runner {
   return {
     run: vi.fn((command: string, args: readonly string[]) => {
-      if (command === "gh" && args[0] === "api" && args[1] === "graphql") {
-        calls.push("graphql");
-        return Promise.resolve(
-          answers["gh api graphql"] ?? answerItems(args, items),
-        );
-      }
       const key = `${command} ${args.join(" ")}`;
-      calls.push(key);
       return Promise.resolve(answers[key] ?? failed(`unexpected call ${key}`));
     }),
   } as unknown as Runner;

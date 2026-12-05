@@ -19,6 +19,9 @@ const messageOf = (error: unknown): string => {
   return typeof message === "string" ? message : "an unnamed error";
 };
 
+const isNotFound = (error: unknown): boolean =>
+  recordOf(error)?.["type"] === "NOT_FOUND";
+
 const isRateLimit = (error: unknown): boolean =>
   recordOf(error)?.["type"] === "RATE_LIMITED" ||
   RATE_LIMITED.test(messageOf(error));
@@ -65,6 +68,10 @@ export async function repositoryGraphql(
   const errors: unknown[] = Array.isArray(raw) ? raw : [];
   if (errors.some(isRateLimit)) {
     return rateLimited({ runner, refresh: noop }, what);
+  }
+  if (errors.some(isNotFound)) {
+    const messages = errors.map(messageOf).join("; ");
+    return `gh ${what} could not find what it lists: ${messages} Check the number and the repository, then rerun.`;
   }
   if (errors.length > 0) {
     const messages = errors.map(messageOf).join("; ");

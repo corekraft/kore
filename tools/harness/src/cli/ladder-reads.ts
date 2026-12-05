@@ -1,7 +1,7 @@
 import type { EnvironmentRecord, Reopen } from "../flow/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
 
-export function addRecord(
+function addRecord(
   records: Map<string, EnvironmentRecord[]>,
   flag: string,
   record: EnvironmentRecord,

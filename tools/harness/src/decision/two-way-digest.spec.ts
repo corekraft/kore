@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { evidenceLinkOf, evidenceStatusOf } from "../evidence/index.js";
 import { parseDeclaration } from "../judge/index.js";
+import { repositoryGraphql } from "../ledger/index.js";
 import type { Runner } from "../runtime/index.js";
 import { readSender } from "../sender/index.js";
 import type { DigestItem } from "./two-way-digest-render.js";
@@ -15,17 +16,21 @@ import {
   OWNER,
   REPO,
   SINCE,
-  answerStatuses,
   defaulted,
   pull,
+  statusesAnswer,
 } from "./two-way-digest-support.js";
 
 vi.mock("../evidence/index.js");
 vi.mock("../judge/index.js");
 vi.mock("../sender/index.js");
+vi.mock("../ledger/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ledger/index.js")>()),
+  repositoryGraphql: vi.fn(),
+}));
 
-const statusRead = vi.fn<Runner["run"]>();
-const runner: Runner = { run: statusRead };
+const statusRead = vi.mocked(repositoryGraphql);
+const runner: Runner = { run: vi.fn() };
 
 function gather(
   input: Pick<
@@ -61,7 +66,9 @@ beforeEach(() => {
     expandStep: undefined,
   });
   vi.mocked(readSender).mockReturnValue(undefined);
-  statusRead.mockImplementation(async (_command, args) => answerStatuses(args));
+  statusRead.mockImplementation(async (_runner, _what, _repo, selection) =>
+    statusesAnswer(selection),
+  );
   vi.mocked(evidenceStatusOf).mockReturnValue({ sha: HEAD, state: "success" });
   vi.mocked(evidenceLinkOf).mockReturnValue({
     link: "https://github.com/corekraft/kore/pull/2362#evidence",

@@ -111,3 +111,24 @@ describe("repositoryGraphql: GraphQL errors and unreadable answers", () => {
     },
   );
 });
+
+describe("repositoryGraphql: an item that is not found", () => {
+  it("names the item GitHub could not resolve, and says to check the number and the repository", async () => {
+    const runner = fakeRunner();
+    runner.run.mockResolvedValue(
+      answered(
+        '{"data":{"repository":{"i0":null}},"errors":[{"type":"NOT_FOUND","message":"Could not resolve to an issue or pull request with the number of 9999."}]}',
+      ),
+    );
+    expect(
+      await repositoryGraphql(
+        runner,
+        "the listed items starting at #9999",
+        "corekraft/kore",
+        SELECTION,
+      ),
+    ).toBe(
+      "gh the listed items starting at #9999 could not find what it lists: Could not resolve to an issue or pull request with the number of 9999. Check the number and the repository, then rerun.",
+    );
+  });
+});

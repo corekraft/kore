@@ -12,10 +12,16 @@ import { openLedger } from "./ledger-commands.js";
 vi.mock("../kb/index.js", () => ({ readDomainDocuments: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./flow-constraint-proofs.js", () => ({ verificationProofs: vi.fn() }));
-vi.mock("./ladder-reads.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./ladder-reads.js")>()),
+vi.mock("./flow-ladder-github.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flow-ladder-github.js")>()),
+  repoOf: vi.fn(async () => "corekraft/kore"),
+  readItems: vi.fn(async () => new Map()),
+  readReverts: vi.fn(async () => []),
+}));
+vi.mock("./ladder-reads.js", () => ({
   reopensOf: vi.fn(),
   closesOf: vi.fn(),
+  activationsOf: vi.fn(() => new Map()),
 }));
 
 const ROOT = "/repo";
@@ -32,15 +38,6 @@ const GITHUB = {
   "gh repo view --json nameWithOwner": ok(
     JSON.stringify({ nameWithOwner: REPO }),
   ),
-};
-
-const ITEMS = {
-  [DECISION]: {
-    __typename: "Issue",
-    state: "OPEN",
-    closedAt: null,
-    labels: { totalCount: 1, nodes: [{ name: "shape:decision" }] },
-  },
 };
 
 const capability = (): Capability => ({
@@ -86,7 +83,7 @@ it("reads the ledger's reopens and first closes of the listed items through the 
     ledger: { list: vi.fn().mockResolvedValue({ events, skipped: 0 }) },
   } as unknown as Awaited<ReturnType<typeof openLedger>>);
 
-  const read = await readLadder(contextOf(runnerWith(GITHUB, ITEMS)));
+  const read = await readLadder(contextOf(runnerWith(GITHUB)));
 
   expect(reopensOf).toHaveBeenCalledWith(events, new Set([DECISION]));
   expect(closesOf).toHaveBeenCalledWith(events, new Set([DECISION]));

@@ -20,12 +20,7 @@ import {
   repoOf,
 } from "./flow-ladder-github.js";
 import { ADR_FILE, decidedByAdrs } from "./ladder-adrs.js";
-import {
-  activationsOf,
-  addRecord,
-  closesOf,
-  reopensOf,
-} from "./ladder-reads.js";
+import { activationsOf, closesOf, reopensOf } from "./ladder-reads.js";
 import { openLedger } from "./ledger-commands.js";
 
 export interface LadderRead {
@@ -82,10 +77,10 @@ function proofsOf(
 ): Map<string, EnvironmentRecord[]> {
   const records = new Map<string, EnvironmentRecord[]>();
   for (const proof of proofs) {
-    addRecord(records, proof.flag, {
-      environment: proof.environment,
-      at: proof.at,
-    });
+    records.set(proof.flag, [
+      ...(records.get(proof.flag) ?? []),
+      { environment: proof.environment, at: proof.at },
+    ]);
   }
   return records;
 }

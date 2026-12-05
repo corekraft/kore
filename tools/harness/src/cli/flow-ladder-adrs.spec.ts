@@ -12,6 +12,12 @@ vi.mock("./ladder-adrs.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./ladder-adrs.js")>()),
   decidedByAdrs: vi.fn(),
 }));
+vi.mock("./flow-ladder-github.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flow-ladder-github.js")>()),
+  repoOf: vi.fn(async () => "corekraft/kore"),
+  readItems: vi.fn(async () => new Map()),
+  readReverts: vi.fn(async () => []),
+}));
 vi.mock("../kb/index.js", () => ({ readDomainDocuments: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./flow-constraint-proofs.js", () => ({ verificationProofs: vi.fn() }));
