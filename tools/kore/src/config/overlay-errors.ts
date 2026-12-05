@@ -5,6 +5,7 @@ import { componentGatedOff } from "./features.js";
 import { exists } from "./files.js";
 import { flagManifestErrors } from "./flag-manifest.js";
 import { k3sPinErrors } from "./k3s-pin.js";
+import { hostPortTableErrors } from "./overlay-port-table.js";
 import { providerFlagErrors } from "./provider-flag-errors.js";
 import { suborgServiceRangeErrors } from "./platform-cluster-resolution.js";
 import type { Component, Environment, Repository } from "./types.js";
@@ -153,6 +154,7 @@ export async function overlayErrors(repository: Repository): Promise<string[]> {
     ...gatedDependencyErrors(environment, components),
     ...unknownOverlayErrors(environment, names),
     ...(await componentSourceErrors(repository, manifests)),
+    ...(await hostPortTableErrors(repository)),
     ...(
       await Promise.all(
         components.map((component) =>
