@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileSystem } from "../runtime/index.js";
 import type { QueueItem } from "../queue/index.js";
 import { ticketQueueOn } from "../queue/index.js";
+import { checkProtected } from "../hook/index.js";
 import { localFlagOn } from "./local-flag.js";
 import type { BoundName } from "./tick-bounds.js";
 import {
@@ -95,33 +96,47 @@ describe("liveProofBrief", () => {
     expect(brief).toContain("kore local up");
   });
 
-  it("carries the full outcome record command, found through the idea that names the flag", () => {
+  it("finds the idea that names each flag, through docs/ideas", () => {
     expect(brief).toContain("docs/ideas");
-    expect(brief).toContain(
-      "`harness outcome record --idea <that idea> --kind verification --source live-run --result confirmed|refuted --flag <name> --environment local --evidence <the run's log or ledger reference> --summary <one line>`",
-    );
   });
 
-  it("adds --path with the flagged path while proof-provenance is on, so the record is not refused", () => {
-    expect(liveProofBrief(1419, true)).toContain(
-      "--summary <one line> --path <flagged path>`",
-    );
+  it("has the pane report each flag's result and never record it, since a writer pane is refused that record", () => {
+    expect(brief).toContain("Record no outcome");
+    expect(brief).not.toContain("harness outcome record");
   });
 
-  it("leaves --path out while proof-provenance is off", () => {
-    expect(liveProofBrief(1419, false)).not.toContain("--path");
+  it("never tells the pane to run a command the writer guard refuses", () => {
+    const instructions = brief
+      .split("\n")
+      .filter((line) => !line.includes("Never"));
+    const commands = instructions.flatMap((line) =>
+      [...line.matchAll(/`((?:harness|kore|node) [^`]+)`/g)].map(
+        ([, command]) => command as string,
+      ),
+    );
+
+    expect(commands).toContain("harness decision ask");
+    for (const command of commands) {
+      expect(checkProtected("writer", "Bash", { command }, "/repo")).toBeNull();
+    }
+  });
+
+  it("asks the report to name the flagged path while proof-provenance is on", () => {
+    expect(liveProofBrief(1419, true)).toContain("path: <flagged path>");
+  });
+
+  it("leaves the path out of the report while proof-provenance is off", () => {
+    expect(liveProofBrief(1419, false)).not.toContain("path:");
     expect(liveProofBrief(1419)).toBe(liveProofBrief(1419, false));
   });
 
   it("records nothing when no idea names the flag, and ends blocked with the gap commented", () => {
     expect(brief).toContain(
-      "If no idea names the flag, record nothing: comment the gap on the ticket with `harness decision ask`, which labels it needs-info, and end blocked.",
+      "If no idea names the flag, comment the gap on the ticket with `harness decision ask`, which labels it needs-info, and end blocked.",
     );
   });
 
-  it("records through verification, never an activation, and blocks with a comment", () => {
-    expect(brief).toContain("harness outcome record");
-    expect(brief).toContain("--kind verification --source live-run");
+  it("turns no flag on, and blocks with a comment", () => {
     expect(brief).toContain("Never run `harness flag activate`");
     expect(brief).toContain("harness decision ask");
     expect(brief).toContain("end blocked");
@@ -162,7 +177,7 @@ describe("LiveProofs", () => {
     });
   });
 
-  it("gives the writer the brief with --path while proof-provenance is on", async () => {
+  it("gives the writer the brief with the flagged path while proof-provenance is on", async () => {
     const p = ports({
       provenance: vi.fn().mockResolvedValue(true),
     });
@@ -173,7 +188,7 @@ describe("LiveProofs", () => {
     expect(p.spawnMock).toHaveBeenCalledWith(
       expect.objectContaining({ brief: liveProofBrief(8, true) }),
     );
-    expect(liveProofBrief(8, true)).toContain("--path <flagged path>");
+    expect(liveProofBrief(8, true)).toContain("path: <flagged path>");
   });
 
   it("does nothing when no ticket is labelled live-proof", async () => {
