@@ -70,7 +70,7 @@ export interface AnswerFlags {
   readonly twoWayOn: boolean;
   readonly readingOn: boolean;
   readonly charterOn?: boolean;
-  readonly chains?: Pick<Ledger, "list">;
+  readonly chains?: Pick<Ledger, "listOfKind">;
 }
 
 export async function answerFlagsOf(

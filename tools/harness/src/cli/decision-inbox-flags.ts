@@ -22,7 +22,7 @@ export interface InboxFlags {
 export async function inboxFlags(
   context: CommandContext,
   { repo, root }: { readonly repo: string; readonly root: string },
-  ledger: Pick<Ledger, "list">,
+  ledger: Pick<Ledger, "listOfKind">,
 ): Promise<InboxFlags | string> {
   const { fs } = context.deps;
   try {

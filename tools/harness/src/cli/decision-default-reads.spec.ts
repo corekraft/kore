@@ -256,7 +256,7 @@ describe("readDueDecisions holds a decision under either pause label", () => {
 });
 
 describe("readDueDecisions with the ledger's supersession chains", () => {
-  const LEDGER = { list: vi.fn() };
+  const LEDGER = { listOfKind: vi.fn() };
   const carriedOf = vi.fn();
   const read = (chains?: typeof LEDGER) =>
     readDueDecisions(context(), REPO, OWNER, NOW, { chains });

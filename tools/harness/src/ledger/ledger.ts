@@ -159,6 +159,31 @@ export class Ledger {
     }
     return latest;
   }
+
+  async listOfKind(
+    kind: Kind,
+    filter: Omit<ListFilter, "kind"> = {},
+  ): Promise<LedgerEvent[]> {
+    if (ARCHIVED_KINDS.includes(kind)) {
+      return (await this.list({ ...filter, kind })).events;
+    }
+    return stableRead(this.fs, this.clock, this.path, async () => {
+      const events: LedgerEvent[] = [];
+      try {
+        for await (const line of this.fs.readLines(this.path)) {
+          const event = parseKindLine(line, kind);
+          if (event !== undefined && matches(event, filter)) {
+            events.push(event);
+          }
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+          throw error;
+        }
+      }
+      return events;
+    });
+  }
 }
 
 async function* none(): AsyncIterable<Placed<ArchiveEntry>> {}
@@ -178,6 +203,23 @@ function mayMatch(entry: ArchiveEntry, filter: ListFilter): boolean {
     (filter.since === undefined || at >= Date.parse(filter.since)) &&
     (filter.until === undefined || at < Date.parse(filter.until))
   );
+}
+
+function parseKindLine(line: string, kind: Kind): LedgerEvent | undefined {
+  if (line === "") {
+    return undefined;
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(line);
+  } catch {
+    return undefined;
+  }
+  if ((value as { kind?: unknown } | null)?.kind !== kind) {
+    return undefined;
+  }
+  const parsed = parseEvent(value, "stored");
+  return parsed.ok ? (parsed.event as LedgerEvent) : undefined;
 }
 
 function matches(event: LedgerEvent, filter: ListFilter): boolean {

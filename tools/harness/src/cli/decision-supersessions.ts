@@ -1,6 +1,6 @@
 import type { Ledger, LedgerEvent } from "../ledger/index.js";
 
-type Reader = Pick<Ledger, "list">;
+type Reader = Pick<Ledger, "listOfKind">;
 
 const reads = new WeakMap<Reader, Promise<readonly LedgerEvent[]>>();
 
@@ -12,9 +12,9 @@ export function supersessionEvents(
     return known;
   }
   const read: Promise<readonly LedgerEvent[]> = ledger
-    .list({ kind: "decision.superseded" })
+    .listOfKind("decision.superseded")
     .then(
-      ({ events }) => events,
+      (events) => events,
       (error: unknown) => {
         if (reads.get(ledger) === read) {
           reads.delete(ledger);

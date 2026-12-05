@@ -16,13 +16,13 @@ function contextReadingEmptyIssues(): Context {
 }
 
 function ledgerWith(events: unknown[]) {
-  const list = vi.fn(async (_filter: unknown) => ({ events, skipped: 0 }));
-  return { list, ledger: { list } as unknown as Ledger };
+  const listOfKind = vi.fn(async (_kind: string) => events);
+  return { listOfKind, ledger: { listOfKind } as unknown as Ledger };
 }
 
 describe("the carried round, for several decisions and a chain, reads the superseded events once", () => {
   it("answers each decision as before and reads the ledger's superseded events once for the run", async () => {
-    const { list, ledger } = ledgerWith([
+    const { listOfKind, ledger } = ledgerWith([
       { number: 10, supersedes: 9 },
       { number: 9, supersedes: 8 },
     ]);
@@ -35,7 +35,7 @@ describe("the carried round, for several decisions and a chain, reads the supers
     }
 
     expect(answers).toEqual(decisions.map(() => ({ value: undefined })));
-    expect(list).toHaveBeenCalledTimes(1);
-    expect(list).toHaveBeenCalledWith({ kind: "decision.superseded" });
+    expect(listOfKind).toHaveBeenCalledTimes(1);
+    expect(listOfKind).toHaveBeenCalledWith("decision.superseded");
   });
 });

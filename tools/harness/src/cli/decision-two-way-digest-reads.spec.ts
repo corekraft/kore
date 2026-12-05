@@ -10,8 +10,8 @@ vi.mock("../ledger/index.js");
 vi.mock("../flow/index.js");
 vi.mock("./decision-two-way-digest-falls.js");
 
-const list = vi.fn();
-const LEDGER = { list } as unknown as Ledger;
+const listOfKind = vi.fn();
+const LEDGER = { listOfKind } as unknown as Ledger;
 const HINT = "Read a later window with decision two-way-digest --since <day>.";
 
 const MERGED = {
@@ -47,7 +47,7 @@ const PULL = {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(list).mockResolvedValue({ events: [] } as never);
+  vi.mocked(listOfKind).mockResolvedValue([] as never);
   vi.mocked(ghJson).mockResolvedValue({
     title: "Decision: which store holds the backups?",
     labels: [{ name: "product-factory" }],
@@ -60,22 +60,24 @@ beforeEach(() => {
 
 describe("readDigestSource", () => {
   it("hands back the defaults, the merged pull requests, the reverted numbers and the falls of the window", async () => {
-    vi.mocked(list)
-      .mockResolvedValueOnce({
-        events: [
-          {
-            kind: "decision.defaulted",
-            number: 2264,
-            occurredAt: "2026-11-24T09:00:00Z",
-          },
-        ],
-      } as never)
-      .mockResolvedValueOnce({ events: [] } as never);
+    vi.mocked(listOfKind)
+      .mockResolvedValueOnce([
+        {
+          kind: "decision.defaulted",
+          number: 2264,
+          occurredAt: "2026-11-24T09:00:00Z",
+        },
+      ] as never)
+      .mockResolvedValueOnce([] as never);
     vi.mocked(revertedChanges).mockReturnValue([{ number: 2362 }] as never);
     const { ctx } = context({ since: SINCE });
 
     const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
 
+    expect(listOfKind).toHaveBeenCalledWith("decision.defaulted", {
+      since: `${SINCE}T00:00:00Z`,
+    });
+    expect(listOfKind).toHaveBeenCalledWith("decision.overturned");
     expect(source).toEqual({
       defaults: [DEFAULTED],
       pulls: [PULL],

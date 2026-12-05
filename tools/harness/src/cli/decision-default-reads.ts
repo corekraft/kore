@@ -98,7 +98,7 @@ export async function readDueDecisions(
     chains,
     charterOn = false,
   }: {
-    readonly chains?: Pick<Ledger, "list"> | undefined;
+    readonly chains?: Pick<Ledger, "listOfKind"> | undefined;
     readonly charterOn?: boolean;
   } = {},
 ): Promise<Result<DueRead>> {
