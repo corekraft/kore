@@ -24,12 +24,17 @@ export class BudgetSpent extends Error {
   }
 }
 
-async function resetTime(gh: RateGh): Promise<string | undefined> {
+export type RateResource = "core" | "graphql";
+
+async function resetTime(
+  gh: RateGh,
+  resource: RateResource,
+): Promise<string | undefined> {
   const found = await gh.runner.run("gh", ["api", "rate_limit"]);
   try {
     const parsed = JSON.parse(found.stdout) as unknown;
-    const core = record(record(record(parsed)["resources"])["core"]);
-    const reset = core["reset"];
+    const quota = record(record(record(parsed)["resources"])[resource]);
+    const reset = quota["reset"];
     return typeof reset === "number" && Number.isFinite(reset)
       ? new Date(reset * 1000).toISOString()
       : undefined;
@@ -43,11 +48,16 @@ const record = (value: unknown): Record<string, unknown> =>
     ? (value as Record<string, unknown>)
     : {};
 
-export async function rateLimited(gh: RateGh, what: string): Promise<string> {
-  const reset = await resetTime(gh);
+export async function rateLimited(
+  gh: RateGh,
+  what: string,
+  resource: RateResource = "core",
+): Promise<string> {
+  const reset = await resetTime(gh, resource);
   const retry =
     reset === undefined ? "Retry in a few minutes" : `Retry after ${reset}`;
-  return `gh ${what} hit the GitHub rate limit. ${retry}; poll again then (gh api rate_limit shows the reset time).`;
+  const quota = resource === "graphql" ? "GraphQL " : "";
+  return `gh ${what} hit the GitHub ${quota}rate limit. ${retry}; rerun the command then (gh api rate_limit shows the reset time).`;
 }
 
 export async function underReserve(

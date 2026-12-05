@@ -41,7 +41,7 @@ async function failure(
 ): Promise<string> {
   const text = `${found.stderr}${found.stdout}`.trim();
   if (RATE_LIMITED.test(text)) {
-    return rateLimited({ runner, refresh: noop }, what);
+    return rateLimited({ runner, refresh: noop }, what, "graphql");
   }
   return `gh ${what} failed: ${text === "" ? `exit code ${found.code}` : text}. Is gh installed and logged in (gh auth status)?`;
 }
@@ -67,7 +67,7 @@ export async function repositoryGraphql(
   const raw = body?.["errors"];
   const errors: unknown[] = Array.isArray(raw) ? raw : [];
   if (errors.some(isRateLimit)) {
-    return rateLimited({ runner, refresh: noop }, what);
+    return rateLimited({ runner, refresh: noop }, what, "graphql");
   }
   if (errors.some(isNotFound)) {
     const messages = errors.map(messageOf).join("; ");

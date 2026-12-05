@@ -173,6 +173,15 @@ describe("twoWayDigestItems: a status read that fails", () => {
     );
   });
 
+  it("refuses a merged head that is not a 40-character commit id before any read, saying the head is not one and how to check it", async () => {
+    const result = await gather([pull({ head: "abc123" })]);
+    expect(result).toBe(
+      `PR #2362's merged head abc123 is not a 40-character commit id, so its kore/evidence status cannot be read. Check the head with gh pr view 2362 --json headRefOid, then rerun ${COMMAND}.`,
+    );
+    expect(statusRead).not.toHaveBeenCalled();
+    expect(evidenceLinkOf).not.toHaveBeenCalled();
+  });
+
   it("refuses, naming the merge, when the commit it answers with is not its merged head", async () => {
     statusRead.mockResolvedValue({ c0: commitOf(SECOND) });
     const result = await gather([pull()]);

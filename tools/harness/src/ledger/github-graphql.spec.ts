@@ -70,6 +70,36 @@ describe("repositoryGraphql: one read-only query against the repository", () => 
   });
 });
 
+describe("repositoryGraphql: the quota a rate limit names", () => {
+  it("names the GraphQL quota when a RATE_LIMITED error comes back, since that is the quota the query spends", async () => {
+    const runner = fakeRunner();
+    runner.run.mockResolvedValue(
+      answered('{"errors":[{"type":"RATE_LIMITED","message":"slow down"}]}'),
+    );
+    await repositoryGraphql(runner, "the commits", "corekraft/kore", SELECTION);
+    expect(rateLimited).toHaveBeenCalledWith(
+      { runner, refresh: expect.any(Function) },
+      "the commits",
+      "graphql",
+    );
+  });
+
+  it("names the GraphQL quota when gh reports a rate limit in its text", async () => {
+    const runner = fakeRunner();
+    runner.run.mockResolvedValue({
+      code: 1,
+      stdout: "",
+      stderr: "gh: API rate limit exceeded (HTTP 403)",
+    });
+    await repositoryGraphql(runner, "the commits", "corekraft/kore", SELECTION);
+    expect(rateLimited).toHaveBeenCalledWith(
+      { runner, refresh: expect.any(Function) },
+      "the commits",
+      "graphql",
+    );
+  });
+});
+
 describe("repositoryGraphql: GraphQL errors and unreadable answers", () => {
   it("refuses GraphQL errors, naming each message, rather than returning a partial answer", async () => {
     const runner = fakeRunner();

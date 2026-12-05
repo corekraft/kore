@@ -23,20 +23,54 @@ describe("rateLimited", () => {
       "issue list",
     );
     expect(message).toBe(
-      "gh issue list hit the GitHub rate limit. Retry after 2026-02-01T00:00:00.000Z; poll again then (gh api rate_limit shows the reset time).",
+      "gh issue list hit the GitHub rate limit. Retry after 2026-02-01T00:00:00.000Z; rerun the command then (gh api rate_limit shows the reset time).",
     );
   });
 
   it("says to retry in a few minutes when gh cannot say when the limit resets", async () => {
     const message = await rateLimited(gh("{}"), "pr list");
     expect(message).toBe(
-      "gh pr list hit the GitHub rate limit. Retry in a few minutes; poll again then (gh api rate_limit shows the reset time).",
+      "gh pr list hit the GitHub rate limit. Retry in a few minutes; rerun the command then (gh api rate_limit shows the reset time).",
     );
   });
 
   it("says to retry in a few minutes when gh prints no JSON for the rate limit", async () => {
     const message = await rateLimited(gh("not json"), "api graphql");
     expect(message).toContain("Retry in a few minutes");
+  });
+
+  it("names the GraphQL quota's reset time, not the core quota's, when the GraphQL quota is the one hit", async () => {
+    const message = await rateLimited(
+      gh(
+        '{"resources":{"core":{"reset":1769904000},"graphql":{"reset":1769907600}}}',
+      ),
+      "the commits",
+      "graphql",
+    );
+    expect(message).toBe(
+      "gh the commits hit the GitHub GraphQL rate limit. Retry after 2026-02-01T01:00:00.000Z; rerun the command then (gh api rate_limit shows the reset time).",
+    );
+  });
+
+  it("says to rerun the command, not to poll again, so a command that does not poll is not told to", async () => {
+    const message = await rateLimited(
+      gh('{"resources":{"graphql":{"reset":1769907600}}}'),
+      "the commits",
+      "graphql",
+    );
+    expect(message).toContain("rerun the command");
+    expect(message).not.toContain("poll");
+  });
+
+  it("says to retry in a few minutes when the GraphQL quota has no reset time", async () => {
+    const message = await rateLimited(
+      gh('{"resources":{"core":{"reset":1769904000}}}'),
+      "the commits",
+      "graphql",
+    );
+    expect(message).toBe(
+      "gh the commits hit the GitHub GraphQL rate limit. Retry in a few minutes; rerun the command then (gh api rate_limit shows the reset time).",
+    );
   });
 });
 

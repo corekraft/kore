@@ -110,7 +110,7 @@ async function batchOf(
 ): Promise<Raw | string> {
   const invalid = batch.find((pull) => !SHA.test(pull.head));
   if (invalid !== undefined) {
-    return `gh returned an unreadable kore/evidence status on ${short(invalid.head)} for PR #${invalid.number}. Rerun ${commandOf(input)}.`;
+    return `PR #${invalid.number}'s merged head ${short(invalid.head)} is not a 40-character commit id, so its kore/evidence status cannot be read. Check the head with gh pr view ${invalid.number} --json headRefOid, then rerun ${commandOf(input)}.`;
   }
   const [first] = batch;
   const read = await repositoryGraphql(
