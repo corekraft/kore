@@ -71,6 +71,7 @@
       "openbao": false,
       "database-backups": false,
       "openbao-snapshots": false,
+      "dynamic-ddl-credential": false,
       "registry-by-name": false,
       "registry-tailnet-forward": false,
       "image-copy": false,

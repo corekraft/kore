@@ -150,6 +150,7 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "openbao",
     "database-backups",
     "openbao-snapshots",
+    "dynamic-ddl-credential",
     "registry-revert-keep",
     "platform-dns",
     "in-cluster-ca",

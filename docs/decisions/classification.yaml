@@ -1007,4 +1007,9 @@
       "home": "platform",
       "why": "The owner keeps a charter of hard limits and one goal, and the delivery loop decides, merges and improves itself inside it (AGENTS.md rules for every domain).",
     },
+  "0218":
+    {
+      "home": "secrets",
+      "why": "The migration's DDL credential is a secret Secrets issues from OpenBao, and its flag and request path are Secrets' (ADR 0167).",
+    },
 }

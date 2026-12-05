@@ -103,7 +103,8 @@
       "pvc-ownership-admission": false,
       "openbao": false,
       "database-backups": false,
-      "openbao-snapshots": false
+      "openbao-snapshots": false,
+      "dynamic-ddl-credential": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
