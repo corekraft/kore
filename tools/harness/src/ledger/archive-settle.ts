@@ -1,7 +1,12 @@
 import { dirname, join } from "node:path";
 import type { ArchiveFiles, Clock, FileSystem } from "../runtime/index.js";
 import { archiveDate, archiveName } from "./archive-format.js";
-import { committingPath, listing, waitForCommit } from "./archive-store.js";
+import {
+  committingPath,
+  latestArchive,
+  listing,
+  waitForCommit,
+} from "./archive-store.js";
 
 export interface ArchiveDeps {
   readonly fs: FileSystem;
@@ -67,17 +72,16 @@ export async function finishPending(
   const pendingNext = await suffixed(deps, ledgerPath, ".next");
   const restoring = await suffixed(deps, ledgerPath, ".restoring");
   if (await deps.fs.exists(liveNext)) {
-    await deps.files.rename(liveNext, `${liveNext}.abandoned-${stamp}`);
     for (const { path } of pendingNext) {
       await deps.files.rename(path, `${path}.abandoned-${stamp}`);
     }
     for (const { path, date } of restoring) {
       await deps.files.rename(path, archiveName(ledgerPath, date));
     }
+    await deps.files.rename(liveNext, `${liveNext}.abandoned-${stamp}`);
   } else {
     for (const { path, date } of pendingNext) {
       await deps.files.rename(path, archiveName(ledgerPath, date));
-      await supersede(deps, ledgerPath, date, stamp);
     }
     for (const { path, date } of restoring) {
       await deps.files.rename(
@@ -85,6 +89,10 @@ export async function finishPending(
         `${archiveName(ledgerPath, date)}.restored-${stamp}`,
       );
     }
+  }
+  const latest = await latestArchive(deps.fs, ledgerPath);
+  if (latest !== undefined) {
+    await supersede(deps, ledgerPath, latest.date, stamp);
   }
   await deps.fs.remove(committingPath(ledgerPath));
 }

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ArchiveError,
   archiveTools,
+  parseCutoff,
   restoreArchive,
   type ArchiveReport,
   type RestoreReport,
@@ -14,7 +15,11 @@ vi.mock("../ledger/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ledger/index.js")>()),
   archiveTools: vi.fn(),
   restoreArchive: vi.fn(),
+  parseCutoff: vi.fn(),
 }));
+
+const TIME_OF_DAY_MESSAGE =
+  'Invalid cutoff "2026-11-26T00:00:00Z". Give a date such as 2026-11-26; events older than that day (UTC) are archived.';
 
 const LEDGER = "/main/.kore/state/ledger.jsonl";
 const ARCHIVE = "/main/.kore/state/ledger.archive-2026-11-26.jsonl.gz";
@@ -60,6 +65,11 @@ async function run(
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(parseCutoff).mockImplementation((text: string) =>
+    text === "2026-11-26"
+      ? { ok: true, date: text }
+      : { ok: false, message: TIME_OF_DAY_MESSAGE },
+  );
   vi.mocked(archiveTools).mockResolvedValue(ARCHIVED);
   vi.mocked(restoreArchive).mockResolvedValue(RESTORED);
 });
@@ -75,9 +85,8 @@ describe("ledger archive refuses to run without a cutoff date", () => {
   it("refuses a time of day, since the cutoff is always the start of a day", async () => {
     const { code, deps } = await run("archive", {}, "2026-11-26T00:00:00Z");
     expect(code).toBe(2);
-    expect(deps.stderr).toHaveBeenCalledWith(
-      'Invalid cutoff "2026-11-26T00:00:00Z". Give a date such as 2026-11-26; events older than that day (UTC) are archived.\n',
-    );
+    expect(parseCutoff).toHaveBeenCalledWith("2026-11-26T00:00:00Z");
+    expect(deps.stderr).toHaveBeenCalledWith(`${TIME_OF_DAY_MESSAGE}\n`);
     expect(archiveTools).not.toHaveBeenCalled();
   });
 });

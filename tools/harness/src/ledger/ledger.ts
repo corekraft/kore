@@ -13,7 +13,7 @@ import {
 import {
   decodeArchiveLine,
   latestArchive,
-  waitForCommit,
+  stableRead,
   type Located,
 } from "./archive-store.js";
 import { ArchiveError } from "./archive-error.js";
@@ -81,7 +81,6 @@ export class Ledger {
   }
 
   async *stream(filter: ListFilter): AsyncIterable<LedgerLine> {
-    await waitForCommit(this.fs, this.clock, this.path);
     const archive = await this.archiveFor(filter);
     const archived = archive === undefined ? none() : this.archived(archive);
     try {
@@ -111,16 +110,18 @@ export class Ledger {
   }
 
   async list(filter: ListFilter): Promise<ListResult> {
-    const events: LedgerEvent[] = [];
-    let skipped = 0;
-    for await (const line of this.stream(filter)) {
-      if ("skipped" in line) {
-        skipped += 1;
-      } else {
-        events.push(line.event);
+    return stableRead(this.fs, this.clock, this.path, async () => {
+      const events: LedgerEvent[] = [];
+      let skipped = 0;
+      for await (const line of this.stream(filter)) {
+        if ("skipped" in line) {
+          skipped += 1;
+        } else {
+          events.push(line.event);
+        }
       }
-    }
-    return { events, skipped };
+      return { events, skipped };
+    });
   }
 
   private async *live(): AsyncIterable<string> {

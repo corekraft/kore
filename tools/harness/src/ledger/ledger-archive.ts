@@ -20,10 +20,11 @@ import {
 import {
   asAsync,
   committingPath,
+  generationPath,
   historyLines,
   latestArchive,
   snapshot,
-  waitForCommit,
+  stableRead,
   type Snapshot,
 } from "./archive-store.js";
 import { ArchiveError } from "./archive-error.js";
@@ -55,6 +56,9 @@ export interface RestoreReport {
 }
 
 const bytes = (text: string) => Buffer.byteLength(text);
+
+const generationToken = (clock: Clock) =>
+  `${clock.now().toISOString()}#${Math.random().toString(36).slice(2)}`;
 
 const joinLines = (lines: readonly string[]) =>
   lines.map((line) => `${line}\n`).join("");
@@ -143,6 +147,10 @@ async function commitLedger(
       committingPath(ledgerPath),
       deps.clock.now().toISOString(),
     );
+    await deps.fs.writeFile(
+      generationPath(ledgerPath),
+      generationToken(deps.clock),
+    );
     await before();
     const tail = await deps.fs.readFrom(ledgerPath, snap.bytes);
     if (tail !== "") {
@@ -150,6 +158,10 @@ async function commitLedger(
     }
     await deps.files.rename(liveNext, ledgerPath);
     await after();
+    await deps.fs.writeFile(
+      generationPath(ledgerPath),
+      generationToken(deps.clock),
+    );
     await deps.fs.remove(committingPath(ledgerPath));
   });
 }
@@ -264,9 +276,12 @@ export async function historyText(
   ledgerPath: string,
   clock: Clock = systemClock,
 ): Promise<string> {
-  await waitForCommit(fs, clock, ledgerPath);
-  if ((await latestArchive(fs, ledgerPath)) === undefined) {
-    return fs.readFile(ledgerPath);
-  }
-  return joinLines(historyLines((await snapshot(fs, files, ledgerPath)).slots));
+  return stableRead(fs, clock, ledgerPath, async () => {
+    if ((await latestArchive(fs, ledgerPath)) === undefined) {
+      return fs.readFile(ledgerPath);
+    }
+    return joinLines(
+      historyLines((await snapshot(fs, files, ledgerPath)).slots),
+    );
+  });
 }

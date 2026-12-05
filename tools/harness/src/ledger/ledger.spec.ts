@@ -117,7 +117,7 @@ describe("Ledger.list", () => {
       skipped: 0,
     });
     expect(fs.readLines.mock.calls).toEqual([[PATH]]);
-    expect(fs.readFile).not.toHaveBeenCalled();
+    expect(fs.readFile).not.toHaveBeenCalledWith(PATH);
   });
 
   it("validates each stored line as a stored event", async () => {

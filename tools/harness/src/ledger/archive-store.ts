@@ -110,6 +110,47 @@ export interface Snapshot {
   readonly slots: readonly Slot<ArchiveEntry>[];
 }
 
+export function generationPath(ledgerPath: string): string {
+  return `${ledgerPath}.generation`;
+}
+
+export async function generationOf(
+  fs: FileSystem,
+  ledgerPath: string,
+): Promise<string> {
+  try {
+    return await fs.readFile(generationPath(ledgerPath));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return "";
+    }
+    throw error;
+  }
+}
+
+const READ_ATTEMPTS = 50;
+
+export async function stableRead<T>(
+  fs: FileSystem,
+  clock: Clock,
+  ledgerPath: string,
+  read: () => Promise<T>,
+): Promise<T> {
+  for (let attempt = 0; attempt < READ_ATTEMPTS; attempt += 1) {
+    await waitForCommit(fs, clock, ledgerPath);
+    const before = await generationOf(fs, ledgerPath);
+    const value = await read();
+    const after = await generationOf(fs, ledgerPath);
+    if (before === after && !(await fs.exists(committingPath(ledgerPath)))) {
+      return value;
+    }
+    await clock.sleep(COMMIT_RETRY_MS);
+  }
+  throw new ArchiveError(
+    `the stage ledger changed on every attempt to read it, because archive or restore commits kept landing; rerun the read, and if it repeats, finish any interrupted run with harness ledger restore`,
+  );
+}
+
 export function linesOf(text: string): string[] {
   return text.split("\n").filter((line) => line !== "");
 }
