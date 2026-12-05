@@ -2,7 +2,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const proofRehearseHelp: CommandHelp = {
   purpose:
-    "Rehearses one flag at the head commit, locally: runs the tests named with --test in a checkout of the head; renders the head with the flag off and compares that render with main's, object by object; renders the head with the flag on; then writes the rehearsal's evidence record under .kore/rehearsal, tied to the head SHA. The render is kore's cluster-free offline render, which renders charts with helm template and skips raw manifest components, so the comparison covers charts only; the record and the output say so.",
+    "Rehearses one flag at the head commit, locally: runs the tests named with --test in a checkout of the head; renders the head with the flag off and compares that render with main's, object by object; renders the head with the flag on; then writes the rehearsal's evidence record under .kore/rehearsal, tied to the head SHA. The render is kore's cluster-free offline render, which renders charts with helm template and skips raw manifest components, so the comparison covers charts only; the record and the output say so. Every render takes the two platform locks the install takes, so the delivery values compose: the platform chart lock is main's, fetched with kore local fetch-lock --commit <main> from its charts-main artifact, and the template lock is the latest release's template-images.lock.json, fetched with gh release download. A lock that cannot be obtained refuses the rehearsal before anything runs, and the refusal names the lock and the command that supplies it.",
   when: "When a flag is ready to be proven live, before its slot on kore-vps: a passing rehearsal at the same head commit is the condition for that slot.",
   whenNot:
     "When the flag applies to no local environment (its applies list leaves out local, so the command refuses), when a --test reaches a cluster such as kubectl, helm or kore local, or when the work is not committed: the rehearsal runs at the head commit only and never on a cluster.",
@@ -28,13 +28,13 @@ export const proofRehearseHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused before anything ran (no --test, a test that reaches a cluster or the guard would block, a flag the manifest does not declare or that applies to no local environment, a flag not written false in local's overlay, uncommitted changes, a kore that is not built, or no origin/main), or a part failed: a test exited non-zero, the flag-off render differs from main, or the flag-on render failed. A failed part is named, and the record is written when every part ran.",
+        "refused before anything ran (no --test, a test that reaches a cluster or the guard would block, a flag the manifest does not declare or that applies to no local environment, a flag not written false in local's overlay, uncommitted changes, a kore that is not built, no origin/main, or a platform lock that cannot be obtained), or a part failed: a test exited non-zero, the flag-off render differs from main, or the flag-on render failed. A failed part is named, and the record is written when every part ran.",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "creates detached checkouts of the head and of origin/main under .kore/rehearsal, removes them again, runs the tests and the offline renders there, and writes one evidence record under .kore/rehearsal; it never changes a tracked file, never runs kubectl, helm install, k3d or tofu, and never touches a cluster",
+      "creates detached checkouts of the head and of origin/main under .kore/rehearsal, removes them again, runs the tests and the offline renders there, and writes one evidence record under .kore/rehearsal; it fetches the two platform locks read-only, with kore local fetch-lock and gh release download, into a directory under .kore/rehearsal that it removes again; it never changes a tracked file, never runs kubectl, helm install, k3d or tofu, and never touches a cluster",
   },
   seeAlso: ["pr evidence", "flag audit"],
 };

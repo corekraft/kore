@@ -3,10 +3,10 @@ import { runCommands } from "../evidence/index.js";
 import { readManifest } from "../flag/index.js";
 import { checkout, uncheckout } from "./git-checkout.js";
 import { ProofError } from "./error.js";
-import { offlineRender } from "./offline-render.js";
+import { fetchLocks, offlineRender, releaseLocks } from "./offline-render.js";
 import { rehearseFlag } from "./rehearse.js";
 import { recordVerdict } from "./rehearsal-outcome.js";
-import { arrange, HEAD_DIR, REQUEST, ROOT } from "./rehearse-support.js";
+import { arrange, HEAD_DIR, LOCKS, REQUEST, ROOT } from "./rehearse-support.js";
 
 vi.mock("../evidence/index.js", () => ({ runCommands: vi.fn() }));
 vi.mock("../flag/index.js", () => ({
@@ -16,7 +16,10 @@ vi.mock("../flag/index.js", () => ({
   withFlagOn: vi.fn(),
 }));
 vi.mock("./offline-render.js", () => ({
+  fetchLocks: vi.fn(),
+  locksAt: vi.fn(),
   offlineRender: vi.fn(),
+  releaseLocks: vi.fn(),
   RENDER_ENVIRONMENT: "local",
 }));
 vi.mock("./git-checkout.js", () => ({
@@ -133,5 +136,29 @@ describe("rehearseFlag: a failed checkout or test", () => {
       HEAD_DIR,
     );
     expect(recordVerdict).not.toHaveBeenCalled();
+  });
+});
+
+describe("rehearseFlag: a lock that cannot be obtained", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("refuses before any checkout, test or render, names the lock, and removes the lock directory", async () => {
+    const { runner, fs, env } = arrange();
+    vi.mocked(fetchLocks).mockRejectedValueOnce(
+      new ProofError(
+        "The platform chart lock platform-charts.lock.json cannot be obtained",
+      ),
+    );
+
+    await expect(rehearseFlag({ runner, fs, env }, REQUEST)).rejects.toThrow(
+      /platform-charts\.lock\.json cannot be obtained/,
+    );
+    expect(checkout).not.toHaveBeenCalled();
+    expect(runCommands).not.toHaveBeenCalled();
+    expect(offlineRender).not.toHaveBeenCalled();
+    expect(recordVerdict).not.toHaveBeenCalled();
+    expect(releaseLocks).toHaveBeenCalledWith({ runner }, LOCKS);
   });
 });
