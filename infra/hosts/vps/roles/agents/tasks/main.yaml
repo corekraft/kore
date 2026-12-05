@@ -517,3 +517,52 @@
     daemon_reload: true
     enabled: true
     state: started
+
+- name: Look for the scorecard timer on the agent's host
+  ansible.builtin.stat:
+    path: /etc/systemd/system/kore-scorecard.timer
+  register: agents_scorecard_timer
+  when: not agents_scorecard_enabled
+
+- name: Stop and disable the scorecard timer once its flag is off
+  ansible.builtin.systemd_service:
+    name: kore-scorecard.timer
+    enabled: false
+    state: stopped
+    daemon_reload: true
+  when: not agents_scorecard_enabled and agents_scorecard_timer.stat.exists
+
+- name: Remove the scorecard units once their flag is off
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/kore-scorecard.timer
+    - /etc/systemd/system/kore-scorecard.service
+  when: not agents_scorecard_enabled
+
+- name: Install the scorecard service unit
+  ansible.builtin.template:
+    src: kore-scorecard.service.j2
+    dest: /etc/systemd/system/kore-scorecard.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: agents_scorecard_enabled
+
+- name: Install the scorecard timer unit
+  ansible.builtin.copy:
+    src: kore-scorecard.timer
+    dest: /etc/systemd/system/kore-scorecard.timer
+    owner: root
+    group: root
+    mode: "0644"
+  when: agents_scorecard_enabled
+
+- name: Run the scorecard timer weekly
+  ansible.builtin.systemd_service:
+    name: kore-scorecard.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: agents_scorecard_enabled
