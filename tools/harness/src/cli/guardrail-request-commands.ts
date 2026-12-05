@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import {
   GuardrailError,
   GuardrailRequest,
@@ -14,6 +13,11 @@ import { IdeaError, IdeaRepository } from "../idea/index.js";
 import { JudgeError } from "../judge/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { activate } from "./guardrail-activate-commands.js";
+import {
+  ghPorts,
+  MARKER_AUTHORS_HELP,
+  readScan,
+} from "./guardrail-request-ports.js";
 import { repoOf } from "./judge-shared.js";
 import { openLedger } from "./ledger-commands.js";
 
@@ -36,57 +40,6 @@ function fail({ json, deps }: CommandContext, message: string, code: number) {
     `${json ? `${JSON.stringify({ error: message })}\n` : ""}${message}\n`,
   );
   return code;
-}
-
-function ghFailure(
-  verb: string,
-  issue: string,
-  stderr: string,
-): GuardrailError {
-  return new GuardrailError(
-    `gh issue ${verb} failed for issue #${issue}: ${stderr.trim()}. Check \`gh auth status\` and the issue number, then rerun the same command.`,
-  );
-}
-
-function ghPorts({ deps }: CommandContext, root: string, repo: string) {
-  return {
-    async comments(issue: string): Promise<string[]> {
-      const done = await deps.runner.run(
-        "gh",
-        ["issue", "view", issue, "--repo", repo, "--json", "comments"],
-        { cwd: root },
-      );
-      if (done.code !== 0) {
-        throw ghFailure("view", issue, done.stderr);
-      }
-      const parsed = JSON.parse(done.stdout) as {
-        comments?: { body?: string }[];
-      };
-      return (parsed.comments ?? []).map((c) => c.body ?? "");
-    },
-    async comment(issue: string, body: string): Promise<string> {
-      const done = await deps.runner.run(
-        "gh",
-        ["issue", "comment", issue, "--repo", repo, "--body", body],
-        { cwd: root },
-      );
-      if (done.code !== 0) {
-        throw ghFailure("comment", issue, done.stderr);
-      }
-      return done.stdout.trim();
-    },
-  };
-}
-
-async function readScan(context: CommandContext, path: string) {
-  const text = await context.deps.fs.readFile(resolve(context.deps.cwd, path));
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    throw new GuardrailError(
-      `${path} is not JSON. Pass the output of \`harness hook retro-scan --strict\`.`,
-    );
-  }
 }
 
 function usage(context: CommandContext) {
@@ -161,8 +114,7 @@ async function requestMode(context: CommandContext): Promise<number> {
 }
 
 const requestHelp: CommandHelp = {
-  purpose:
-    "Asks a person to approve changing a guardrail's mode: posts one comment on the idea's issue with the idea link and four figures from a retro-scan report (fired, heeded, overridden and false positives), and records a guardrail.requested ledger event. It never changes a mode; guardrail activate applies the change after the approval. --json gives rule, from, to, idea, issue, evidence, posted, recorded and commentUrl.",
+  purpose: `Asks a person to approve changing a guardrail's mode: posts one comment on the idea's issue with the idea link and four figures from a retro-scan report (fired, heeded, overridden and false positives), and records a guardrail.requested ledger event. It never changes a mode; guardrail activate applies the change after the approval. --json gives rule, from, to, idea, issue, evidence, posted, recorded and commentUrl. ${MARKER_AUTHORS_HELP}`,
   when: "When a guardrail should move between audit and enforce, or be removed, and the idea has an issue to ask on; run it with the retro-scan report of the rule's warnings and blocks. Tightening, loosening and removal are requested the same way.",
   whenNot:
     "When you only want to see the modes or the waiting requests: use guardrail status. When the owner has already approved the change on the issue: run guardrail activate. A rerun of a request already posted posts nothing, so there is no need to repeat it.",

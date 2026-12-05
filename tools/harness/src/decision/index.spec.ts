@@ -125,6 +125,7 @@ const PUBLIC_NAMES = [
   "listedDecisionsOf",
   "loopOwnerStopOn",
   "makeDecision",
+  "markerAuthorsOn",
   "matchedBy",
   "matchedText",
   "openOwnerQuestions",

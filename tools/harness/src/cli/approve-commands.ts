@@ -15,7 +15,7 @@ import {
 import { IdeaError, IdeaRepository, type IdeaRecord } from "../idea/index.js";
 import { JudgeError } from "../judge/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
-import { openIssueIo } from "./approve-gh.js";
+import { MARKER_AUTHORS_HELP, openIssueIo } from "./approve-gh.js";
 import { loadCost } from "./flow-commands.js";
 import { openLedger } from "./ledger-commands.js";
 
@@ -78,8 +78,7 @@ async function approverFor(context: CommandContext): Promise<Approver> {
 }
 
 const approveHelp: CommandHelp = {
-  purpose:
-    "Applies ready-for-agent to a harness idea whose change is reversible and whose hypothesis metric has enough history in the flow report, and otherwise leaves the idea for a person and says why. It warns, and never refuses, when the idea's primary metric is a guard metric or another open idea's primary (ADR 0119). It is off until the automatic-approval flag is on in the local overlay: with the flag off it writes nothing.",
+  purpose: `Applies ready-for-agent to a harness idea whose change is reversible and whose hypothesis metric has enough history in the flow report, and otherwise leaves the idea for a person and says why. It warns, and never refuses, when the idea's primary metric is a guard metric or another open idea's primary (ADR 0119). It is off until the automatic-approval flag is on in the local overlay: with the flag off it writes nothing. ${MARKER_AUTHORS_HELP}`,
   when: "When an idea is ready to be taken by an agent and its verdict is wanted. Nothing runs it unprompted.",
   whenNot:
     "When you want a person's approval: an agent's label is never a person's approval. When the idea has no issue, run idea sync first.",

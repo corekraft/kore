@@ -141,6 +141,10 @@
             "message": "import from the ledger barrel (ledger/index.js), not one of its files"
           },
           {
+            "group": ["**/marker-author/**", "!**/marker-author/index.js"],
+            "message": "import from the marker-author barrel (marker-author/index.js), not one of its files"
+          },
+          {
             "group": ["**/outcome/**", "!**/outcome/index.js"],
             "message": "import from the outcome barrel (outcome/index.js), not one of its files"
           },
@@ -310,6 +314,10 @@
               {
                 "group": ["**/ledger/**", "!**/ledger/index.js"],
                 "message": "import from the ledger barrel (ledger/index.js), not one of its files"
+              },
+              {
+                "group": ["**/marker-author/**", "!**/marker-author/index.js"],
+                "message": "import from the marker-author barrel (marker-author/index.js), not one of its files"
               },
               {
                 "group": ["**/outcome/**", "!**/outcome/index.js"],

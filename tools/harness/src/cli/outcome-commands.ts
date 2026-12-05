@@ -9,8 +9,24 @@ import {
 import type { Ledger } from "../ledger/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { senderFrom } from "../sender/index.js";
+import {
+  MARKER_AUTHORS_HELP,
+  authoredCommentsOf,
+} from "./authored-comments.js";
 import { openLedger } from "./ledger-commands.js";
 import { provenancePorts } from "./outcome-provenance.js";
+
+async function authoredBodies(
+  context: CommandContext,
+  repo: string,
+  issue: number,
+): Promise<string[] | undefined> {
+  const read = await authoredCommentsOf(context, repo, issue);
+  if ("error" in read) {
+    throw new IdeaError(read.error);
+  }
+  return read.value?.map((comment) => comment.body);
+}
 
 const FAILED = 1;
 
@@ -94,6 +110,8 @@ async function conclusion(context: CommandContext) {
     clock: deps.clock,
     root,
     sender,
+    authored: (repo: string, issue: number) =>
+      authoredBodies(context, repo, issue),
   };
   const outcome = parseOutcome({
     kind: text(context.options, "kind"),
@@ -128,8 +146,7 @@ async function conclusion(context: CommandContext) {
 }
 
 const recordHelp: CommandHelp = {
-  purpose:
-    "Records an idea's measured outcome: writes it into the idea's Outcome section, publishes it to the idea's issue as one comment with one outcome label, closes the issue, and logs the outcome to the ledger. A refuted or inconclusive result also opens a follow-up idea.",
+  purpose: `Records an idea's measured outcome: writes it into the idea's Outcome section, publishes it to the idea's issue as one comment with one outcome label, closes the issue, and logs the outcome to the ledger. A refuted or inconclusive result also opens a follow-up idea. ${MARKER_AUTHORS_HELP}`,
   when: "When an idea has a measured result and no outcome yet: a live run, a journal entry, an eval record, a comparison, or an owner waiver. Also when an earlier run stopped partway, because a gh call or the ledger write failed: rerun it with the same flags.",
   whenNot:
     "For a harness idea whose measurement window has passed: evaluate measures it and records the outcome itself. An outcome is recorded once, and rerunning the command on a recorded idea never changes the result.",

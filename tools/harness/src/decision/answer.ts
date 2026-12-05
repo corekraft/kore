@@ -75,10 +75,14 @@ export type AnswerAction =
   | RejectRefusal
   | { readonly outcome: "refused"; readonly reason: string };
 
+export type TrustedBodies =
+  { readonly value: readonly string[] } | { readonly error: string };
+
 export interface AnswerTarget {
   readonly repo: string;
   readonly cwd: string;
   readonly rerun?: string;
+  readonly trustedBodies?: (issue: number) => Promise<TrustedBodies>;
 }
 
 export type ApplyResult =

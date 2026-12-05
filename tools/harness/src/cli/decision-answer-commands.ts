@@ -19,6 +19,7 @@ import {
   decideOne,
   repoName,
   scopeOf,
+  trustedBodiesPort,
   type AnswerFlags,
   type AnswerScope,
   type Result,
@@ -32,6 +33,11 @@ import {
 } from "./decision-answer-lines.js";
 
 const FAILED = 1;
+
+interface ActScope {
+  readonly repo: string;
+  readonly trustedBodies: ReturnType<typeof trustedBodiesPort>;
+}
 
 function fail({ json, deps }: CommandContext, message: string, code: number) {
   deps.stderr(
@@ -108,7 +114,7 @@ async function labelled(
 
 async function act(
   context: CommandContext,
-  repo: string,
+  { repo, trustedBodies }: ActScope,
   dryRun: boolean,
   issue: number,
   action: Exclude<AnswerAction, { outcome: "none" }>,
@@ -147,7 +153,11 @@ async function act(
   }
   const done = await applyAnswer(
     context.deps.runner,
-    { repo, cwd: await context.deps.root() },
+    {
+      repo,
+      cwd: await context.deps.root(),
+      ...(trustedBodies === undefined ? {} : { trustedBodies }),
+    },
     action,
   );
   if (!done.ok) {
@@ -171,6 +181,7 @@ async function answerAll(
 ): Promise<Result<{ reports: Reported[]; skipped: number }>> {
   const reports: Reported[] = [];
   let skipped = 0;
+  const trustedBodies = trustedBodiesPort(context, scope.repo, flags.trust);
   for (const decision of decisionsOf(graph)) {
     const action = await decideOne(context, scope, graph, decision, flags);
     if ("error" in action) {
@@ -182,7 +193,7 @@ async function answerAll(
     }
     const report = await act(
       context,
-      scope.repo,
+      { repo: scope.repo, trustedBodies },
       dryRun,
       decision.number,
       action.value,
