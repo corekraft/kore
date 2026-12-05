@@ -213,7 +213,7 @@ async function guarded(
 
 export const lanesReadyCommand = {
   summary:
-    "Lists a lane's ready items: open, in the lane, unassigned, with no open dependency, in bd priority, unblock count, then age order; by computed class, score, unblock count, then age once the repository has a product ranking. Then reports the flow limits, each figure under, at or over its limit, with the unblocking advice at a limit; audit never refuses. With the lane-factory-budget flag on, a ready critical-path product ticket is listed before the factory tickets ahead of it, except a bug labelled tier:0; and it reports the factory tickets over the factory share limit, which audit keeps listed and only enforce drops.",
+    "Lists a lane's ready items: open, in the lane, unassigned, with no open dependency, in bd priority, unblock count, then age order; by computed class, score, unblock count, then age once the repository has a product ranking. Then reports the flow limits, each figure under, at or over its limit, with the unblocking advice at a limit; audit never refuses. With the lane-factory-budget and lane-critical-path-order flags on, a ready critical-path product ticket is listed before the factory tickets ahead of it, except a bug labelled tier:0; and it reports the factory tickets over the factory share limit, which audit keeps listed and only enforce drops.",
   operand: "lane",
   run: (context: CommandContext) =>
     guarded(context, () => lanesReadyRun(context)),

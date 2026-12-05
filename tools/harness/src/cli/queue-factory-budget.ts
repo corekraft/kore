@@ -1,6 +1,10 @@
 import { factoryShare, type FactoryShare } from "../goal/index.js";
 import { linkedIssuesOf } from "../products/index.js";
-import { factoryBudgetOn, type ReadyItem } from "../queue/index.js";
+import {
+  criticalOrderOn,
+  factoryBudgetOn,
+  type ReadyItem,
+} from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import {
   applyFactoryBudget,
@@ -69,9 +73,10 @@ export async function criticalFirstFor(
   labels: ReadonlyMap<number, readonly string[]>,
   critical: ReadonlySet<number>,
 ): Promise<ReadyItem[]> {
-  return (await factoryBudgetOn(context.deps.fs, root))
-    ? criticalFirst(ready, labels, critical)
-    : [...ready];
+  const { fs } = context.deps;
+  const on =
+    (await factoryBudgetOn(fs, root)) && (await criticalOrderOn(fs, root));
+  return on ? criticalFirst(ready, labels, critical) : [...ready];
 }
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;

@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { environments, readOverlay } from "../flag/index.js";
 import type { FileSystem } from "../runtime/index.js";
 import {
+  CRITICAL_ORDER_FLAG,
   FACTORY_BUDGET_FLAG,
   TICKET_QUEUE_FLAG,
+  criticalOrderOn,
   factoryBudgetOn,
   ticketQueueOn,
 } from "./flag.js";
@@ -73,4 +75,33 @@ describe("factoryBudgetOn", () => {
       expect(await factoryBudgetOn(fs, "/repo")).toBe(set);
     },
   );
+});
+
+describe("criticalOrderOn", () => {
+  it("names the lane-critical-path-order flag", () => {
+    expect(CRITICAL_ORDER_FLAG).toBe("lane-critical-path-order");
+  });
+
+  it.each([true, false])(
+    "is what the local overlay says about lane-critical-path-order when it sets it to %s",
+    async (set) => {
+      vi.mocked(environments).mockResolvedValue(["local"]);
+      vi.mocked(readOverlay).mockResolvedValue({
+        name: "local",
+        features: { "lane-critical-path-order": set },
+      } as never);
+
+      expect(await criticalOrderOn(fs, "/repo")).toBe(set);
+    },
+  );
+
+  it("is off when the local overlay does not name the flag at all", async () => {
+    vi.mocked(environments).mockResolvedValue(["local"]);
+    vi.mocked(readOverlay).mockResolvedValue({
+      name: "local",
+      features: { "lane-factory-budget": true },
+    } as never);
+
+    expect(await criticalOrderOn(fs, "/repo")).toBe(false);
+  });
 });

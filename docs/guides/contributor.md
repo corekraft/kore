@@ -1397,11 +1397,12 @@ prints the share, the limit and the refused tickets. The refusal is in audit (th
 guardrail `factory-budget`): the command names the tickets it would refuse and still
 lists them. Only enforce drops them from the list.
 
-The same flag also orders the list, in audit and enforce alike. A ready product ticket
-on the critical path (as `plan graph-check --all` computes it) is listed before each
-factory ticket listed ahead of it, which moves behind it. A `bug` labelled `tier:0`
-keeps its place, so the critical ticket never pushes it back. With the flag off, the
-list keeps the order it had before.
+The `lane-critical-path-order` flag (off by default in the local overlay) also orders
+the list, in audit and enforce alike, but only while `lane-factory-budget` is on too.
+A ready product ticket on the critical path (as `plan graph-check --all` computes it)
+is listed before each factory ticket listed ahead of it, which moves behind it. A `bug`
+labelled `tier:0` keeps its place, so the critical ticket never pushes it back. With
+either flag off, the list keeps the order it had before.
 
 ## Flow ladder
 
