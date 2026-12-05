@@ -93,7 +93,7 @@ describe("inboxItemOf passes a challenger verdict comment that cannot be read to
     expect(passed).not.toHaveProperty("unreadableOn");
   });
 
-  it("hands no unreadable body to the router for a comment with no verdict marker", () => {
+  it("hands every comment body to the router, leaving the verdict marker check to it", () => {
     inboxItemOf(
       decision([comment(PROSE, "2026-12-05T10:00:00Z")]),
       true,
