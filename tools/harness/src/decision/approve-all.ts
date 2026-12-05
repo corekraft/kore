@@ -50,7 +50,7 @@ export function listedDecisionsOf(body: string): number[] | undefined {
     return undefined;
   }
   const numbers: number[] = [];
-  for (const line of body.slice(from + start.length, to).split("\n")) {
+  for (const line of body.slice(from + start.length, to).split(/\r?\n/)) {
     const row = /^- #(\d+) /.exec(line)?.[1];
     if (row !== undefined) {
       numbers.push(Number(row));
