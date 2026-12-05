@@ -2,6 +2,25 @@ import { describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { readGraphIssues } from "./graph-gh.js";
 
+vi.mock("./graph-read-shared.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("./graph-read-shared.js")>();
+  return {
+    GraphReadError: actual.GraphReadError,
+    record: vi.fn((value: unknown) =>
+      typeof value === "object" && value !== null && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : undefined,
+    ),
+    unreadable: vi.fn(
+      (what: string) =>
+        new actual.GraphReadError(
+          `gh returned an unreadable answer for ${what}; rerun the command.`,
+        ),
+    ),
+  };
+});
+
 const REPO = "corekraft/kore";
 const LABEL = "shape:impl";
 const LISTED = `repos/${REPO}/issues?state=open&labels=shape%3Aimpl&per_page=100&page=1`;

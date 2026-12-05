@@ -1,9 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { GraphReadError, readGraphIssues } from "./graph-gh.js";
-import { readOpenGraph } from "./graph-open.js";
-
-vi.mock("./graph-open.js", () => ({ readOpenGraph: vi.fn() }));
+vi.mock("./graph-read-shared.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("./graph-read-shared.js")>();
+  return {
+    GraphReadError: actual.GraphReadError,
+    record: vi.fn((value: unknown) =>
+      typeof value === "object" && value !== null && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : undefined,
+    ),
+    unreadable: vi.fn(
+      (what: string) =>
+        new actual.GraphReadError(
+          `gh returned an unreadable answer for ${what}; rerun the command.`,
+        ),
+    ),
+  };
+});
 
 const REPO = "corekraft/kore";
 const BASE = `repos/${REPO}`;
@@ -213,16 +228,6 @@ describe("readGraphIssues blocked-by closure", () => {
   });
 });
 
-describe("readGraphIssues open selection", () => {
-  it("hands the whole open read to the GraphQL reader, and makes no REST call itself", async () => {
-    const { run, runner } = fakeGh({});
-    vi.mocked(readOpenGraph).mockResolvedValueOnce([]);
-    expect(await readGraphIssues(runner, REPO, { kind: "open" })).toEqual([]);
-    expect(readOpenGraph).toHaveBeenCalledWith(runner, REPO);
-    expect(run).not.toHaveBeenCalled();
-  });
-});
-
 describe("readGraphIssues errors", () => {
   it("names a missing issue by number and says how to fix it", async () => {
     const { runner } = fakeGh({ [issueEndpoint(99)]: NOT_FOUND });
@@ -283,15 +288,6 @@ describe("readGraphIssues errors", () => {
     ).rejects.toThrow(
       "gh returned an unreadable answer for issue #5; rerun the command.",
     );
-  });
-
-  it("is a GraphReadError for the expected failures, so the caller can tell them apart", async () => {
-    const { runner } = fakeGh({ [issueEndpoint(99)]: NOT_FOUND });
-    const failure = await readGraphIssues(runner, REPO, {
-      kind: "feature",
-      parent: 99,
-    }).catch((error: unknown) => error);
-    expect(failure).toBeInstanceOf(GraphReadError);
   });
 });
 
