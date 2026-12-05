@@ -10,8 +10,9 @@ vi.mock("../decision/index.js", () => ({
   decisionCharterMatcherOn: vi.fn(() => Promise.resolve(false)),
   markerAuthorsOn: vi.fn(),
 }));
-vi.mock("../triage/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../triage/index.js")>()),
+vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
+vi.mock("../triage/index.js", () => ({
+  TriageError: class extends Error {},
   githubTriagePorts: vi.fn(),
   loopTriageOn: vi.fn(() => Promise.resolve(true)),
   repositoryOf: vi.fn(() => Promise.resolve("corekraft/kore")),
