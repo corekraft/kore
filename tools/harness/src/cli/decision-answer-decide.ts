@@ -1,6 +1,7 @@
 import {
   decideAnswer,
   decisionBriefDedupeOn,
+  markerAuthorsOn,
   decisionCharterMatcherOn,
   decisionFreeTextReadbackOn,
   decisionTwoWayCheckOn,
@@ -14,7 +15,11 @@ import { ghJson, type Ledger } from "../ledger/index.js";
 import type { IssueInput } from "../plan/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { carriedOfPort } from "./decision-carry.js";
-import { ownerLogin } from "./poll-helpers.js";
+import {
+  trustedIssueComments,
+  type AuthorTrust,
+} from "./marker-author-reads.js";
+import { markerTrustOf, ownerLogin } from "./poll-helpers.js";
 import { openLedger } from "./ledger-commands.js";
 
 export type Result<T> = { readonly value: T } | { readonly error: string };
@@ -47,7 +52,20 @@ async function readComments(
   context: CommandContext,
   repo: string,
   number: number,
+  trust: AuthorTrust | undefined,
 ): Promise<Result<AnswerComment[]>> {
+  if (trust !== undefined) {
+    const read = await trustedIssueComments(context, repo, number, trust);
+    return "error" in read
+      ? read
+      : {
+          value: read.value.map(({ body, createdAt, login }) => ({
+            body,
+            at: createdAt,
+            login,
+          })),
+        };
+  }
   const issue = await ghJson(context.deps.runner, "issue view", [
     "issue",
     "view",
@@ -75,6 +93,7 @@ export interface AnswerFlags {
   readonly charterOn?: boolean;
   readonly unreadableOn?: boolean;
   readonly chains?: Pick<Ledger, "listOfKind">;
+  readonly trust?: AuthorTrust;
 }
 
 export async function answerFlagsOf(
@@ -82,6 +101,13 @@ export async function answerFlagsOf(
 ): Promise<AnswerFlags | { readonly error: string }> {
   const { fs } = context.deps;
   const root = await context.deps.root();
+  const trust = await markerTrustOf(
+    context,
+    (await markerAuthorsOn(fs, root)) === true,
+  );
+  if ("error" in trust) {
+    return trust;
+  }
   const flags = {
     twoWayOn: await decisionTwoWayCheckOn(fs, root),
     charterOn: await decisionCharterMatcherOn(fs, root),
@@ -89,6 +115,7 @@ export async function answerFlagsOf(
       ? { unreadableOn: true }
       : {}),
     readingOn: await decisionFreeTextReadbackOn(fs, root),
+    ...(trust.value === undefined ? {} : { trust: trust.value }),
   };
   if (!(await decisionBriefDedupeOn(fs, root))) {
     return flags;
@@ -117,7 +144,12 @@ export async function decideOne(
   decision: IssueInput,
   flags: AnswerFlags,
 ): Promise<Result<AnswerAction>> {
-  const comments = await readComments(context, repo, decision.number);
+  const comments = await readComments(
+    context,
+    repo,
+    decision.number,
+    flags.trust,
+  );
   if ("error" in comments) {
     return comments;
   }
@@ -128,6 +160,7 @@ export async function decideOne(
       repo,
       flags.chains,
       flags.unreadableOn === true,
+      ...(flags.trust === undefined ? [] : [flags.trust]),
     )(decision.number));
   if (carried && "error" in carried) {
     return carried;

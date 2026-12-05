@@ -17,6 +17,7 @@ import { dryRunnerOf, ledgerPortOf } from "./decision-default-ports.js";
 
 vi.mock("../decision/index.js", () => ({
   decisionBriefDedupeOn: vi.fn(),
+  markerAuthorsOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
   decisionUnreadableVerdictOn: vi.fn(),
   decisionDefaultOn: vi.fn(),
@@ -38,7 +39,10 @@ vi.mock("./decision-default-reads.js", () => ({
   repoOf: vi.fn(),
 }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
-vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({
+  ownerLogin: vi.fn(),
+  markerTrustOf: vi.fn(() => Promise.resolve({ value: undefined })),
+}));
 
 beforeEach(() => {
   vi.resetAllMocks();

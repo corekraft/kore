@@ -6,6 +6,7 @@ import {
   decisionTwoWayCheckOn,
   decisionUnreadableVerdictOn,
   defaultDecisions,
+  markerAuthorsOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import {
@@ -23,9 +24,11 @@ import {
   RUNNER,
 } from "./decision-default-support.js";
 import { readDueDecisions } from "./decision-default-reads.js";
+import { markerTrustOf } from "./poll-helpers.js";
 
 vi.mock("../decision/index.js", () => ({
   decisionBriefDedupeOn: vi.fn(),
+  markerAuthorsOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
   decisionUnreadableVerdictOn: vi.fn(),
   decisionDefaultOn: vi.fn(),
@@ -47,7 +50,10 @@ vi.mock("./decision-default-reads.js", () => ({
   repoOf: vi.fn(),
 }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
-vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({
+  ownerLogin: vi.fn(),
+  markerTrustOf: vi.fn(() => Promise.resolve({ value: undefined })),
+}));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -157,6 +163,20 @@ describe("decision default reads the charter matcher flag", () => {
     expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]?.charterOn).toBe(
       true,
     );
+  });
+});
+
+describe("decision default reads the marker-known-authors trust", () => {
+  it("has the due decisions read with the configured owner as the trusted author while marker-known-authors is on", async () => {
+    vi.mocked(markerAuthorsOn).mockResolvedValue(true);
+    vi.mocked(markerTrustOf).mockResolvedValue({ value: { owner: "junners" } });
+    const { ctx } = context();
+
+    await command()?.run(ctx);
+
+    expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]?.trust).toEqual({
+      owner: "junners",
+    });
   });
 });
 

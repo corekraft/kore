@@ -38,6 +38,7 @@ export {
 } from "./default-rule.js";
 export { DEFAULT_FLAG, decisionDefaultOn } from "./default-flag.js";
 export { SCHEDULE_FLAG, decisionScheduleOn } from "./schedule-flag.js";
+export { markerAuthorsOn } from "../marker-author/index.js";
 export type { AuditFlag } from "./default-comment.js";
 export {
   defaultDecisions,
