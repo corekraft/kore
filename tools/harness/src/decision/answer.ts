@@ -78,6 +78,7 @@ export type AnswerAction =
 export interface AnswerTarget {
   readonly repo: string;
   readonly cwd: string;
+  readonly rerun?: string;
 }
 
 export type ApplyResult =
@@ -133,19 +134,23 @@ function answeredOf(
   return latest;
 }
 
+function unmatchedOf(issue: number): AnswerAction {
+  return refused(
+    `The answer recorded on #${issue} matches no owner reply on #${issue}, so nothing is closed and no older reply is acted on: rerun \`harness decision approve-all\` to close a decision it recorded, or post an owner reply on #${issue} to answer it afresh.`,
+  );
+}
+
 function postedActionOf(
   input: AnswerInput,
   brief: DecisionBrief,
   latest: LatestReply | undefined,
 ): AnswerAction | undefined {
   const posted = answeredOf(input.comments);
-  if (
-    posted === undefined ||
-    latest === undefined ||
-    posted.at < latest.at ||
-    !recordAgreesWith(input, posted, latest)
-  ) {
+  if (posted === undefined || (latest !== undefined && posted.at < latest.at)) {
     return undefined;
+  }
+  if (latest === undefined || !recordAgreesWith(input, posted, latest)) {
+    return unmatchedOf(input.issue);
   }
   if (posted.rejected) {
     return rejectOf(input, brief, true);

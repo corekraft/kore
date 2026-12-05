@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
+import type { DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import { readSender, signedBody } from "../sender/index.js";
 import {
@@ -10,16 +10,18 @@ import {
 } from "./answer.js";
 import { isRejectAnswer, rejectOf } from "./answer-reject.js";
 import { resumeOf } from "./answer-hold.js";
-import { optionNameOf, optionNamed } from "./answer-reading.js";
+import { latestReply, optionNameOf, optionNamed } from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
 vi.mock("./option-name.js");
-vi.mock("../ledger/index.js", () => ({ classifyDecisionReply: vi.fn() }));
 vi.mock("./answer-reading.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./answer-reading.js")>()),
+  labelOf: vi.fn(),
+  latestReply: vi.fn(),
   namedOptionOf: vi.fn(),
   optionNameOf: vi.fn(),
   optionNamed: vi.fn(),
   readingOf: vi.fn(),
+  recordAgreesWith: vi.fn(),
   spawnOf: vi.fn(),
 }));
 vi.mock("./answer-researcher.js");
@@ -69,18 +71,6 @@ const BRIEF: DecisionBrief = {
   default: { kind: "none" },
 };
 
-const REPLIES: Record<string, DecisionReply> = {
-  approve: { kind: "approve" },
-  reject: { kind: "reject" },
-  hold: { kind: "hold" },
-  "option B": { kind: "option", option: "B" },
-  "option b": { kind: "option", option: "b" },
-  "option C": { kind: "option", option: "C" },
-  "approve all": { kind: "approve-all", at: T1 },
-  "is it safe?": { kind: "question" },
-  "maybe, check the flag": { kind: "free-text" },
-};
-
 function owner(body: string, at: string): AnswerComment {
   return { body, at, login: "corekraft-owner" };
 }
@@ -98,6 +88,10 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
   };
 }
 
+function latestIs(reply: DecisionReply, at: string): void {
+  vi.mocked(latestReply).mockReturnValue({ reply, at: Date.parse(at) });
+}
+
 const LABELS: Record<string, string> = {
   "A: the object store, costs more": "A",
   "B: the local disk, costs less": "B",
@@ -105,6 +99,7 @@ const LABELS: Record<string, string> = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  latestIs({ kind: "approve" }, T1);
   vi.mocked(optionNameOf).mockImplementation((option) => LABELS[option] ?? "");
   vi.mocked(optionNamed).mockImplementation((options, name) =>
     options.find((option) => LABELS[option] === name.toUpperCase()),
@@ -113,9 +108,6 @@ beforeEach(() => {
     const match = /^sender: [^\n(]*\(([^)\n]+)\)/.exec(body);
     return match === null ? undefined : { command: match[1] ?? "" };
   });
-  vi.mocked(classifyDecisionReply).mockImplementation(
-    (body) => REPLIES[body.trim()],
-  );
   vi.mocked(signedBody).mockImplementation((_env, command, body) => ({
     body: `sender: the main session (${command})\n${body}`,
   }));
@@ -144,6 +136,8 @@ describe("decideAnswer closes the decision on approve or option X", () => {
   });
 
   it("option B closes the decision naming B and its text", () => {
+    latestIs({ kind: "option", option: "B" }, T1);
+
     const action = decideAnswer(input({ comments: [owner("option B", T1)] }));
 
     expect(action).toMatchObject({
@@ -153,6 +147,8 @@ describe("decideAnswer closes the decision on approve or option X", () => {
   });
 
   it("an option letter in any case closes on the brief's own letter", () => {
+    latestIs({ kind: "option", option: "b" }, T1);
+
     const action = decideAnswer(input({ comments: [owner("option b", T1)] }));
 
     expect(action).toMatchObject({
@@ -181,11 +177,13 @@ describe("decideAnswer closes the decision on approve or option X", () => {
 });
 
 describe("decideAnswer reports the other reply classes as not handled yet", () => {
-  it.each([
-    ["maybe, check the flag", "free-text"],
-    ["approve all", "approve-all"],
-  ])("a %s reply is not handled yet and closes nothing", (body, label) => {
-    const action = decideAnswer(input({ comments: [owner(body, T1)] }));
+  it.each<[DecisionReply, string]>([
+    [{ kind: "free-text" }, "free-text"],
+    [{ kind: "approve-all", at: T1 }, "approve-all"],
+  ])("a %j reply is not handled yet and closes nothing", (reply, label) => {
+    latestIs(reply, T1);
+
+    const action = decideAnswer(input());
 
     expect(action).toEqual({
       outcome: "not-handled",
@@ -196,23 +194,9 @@ describe("decideAnswer reports the other reply classes as not handled yet", () =
 });
 
 describe("decideAnswer yields nothing for a comment it must not act on", () => {
-  it("a tagged comment with approval syntax yields nothing and is never read as a reply", () => {
-    const tagged = `${SENDER.replace("decision answer", "decision make")}\napprove flag: on`;
-
-    const action = decideAnswer(input({ comments: [owner(tagged, T1)] }));
-
-    expect(action).toEqual({
-      outcome: "none",
-      reason: "no owner reply on #2300 yet, so nothing is answered",
-    });
-    expect(classifyDecisionReply).not.toHaveBeenCalledWith(
-      tagged,
-      DECISION,
-      T1,
-    );
-  });
-
   it("no owner reply yields nothing and closes nothing", () => {
+    vi.mocked(latestReply).mockReturnValue(undefined);
+
     const action = decideAnswer(input({ comments: [] }));
 
     expect(action).toEqual({
@@ -241,28 +225,10 @@ describe("decideAnswer yields nothing for a comment it must not act on", () => {
   });
 });
 
-describe("decideAnswer is idempotent and refuses what it cannot sign", () => {
-  it("an already-posted answer posts nothing new and only closes the issue still open", () => {
-    const posted = owner(
-      `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.`,
-      T2,
-    );
-
-    const action = decideAnswer(
-      input({ comments: [owner("approve", T1), posted] }),
-    );
-
-    expect(action).toEqual({
-      outcome: "close",
-      issue: DECISION,
-      comment: undefined,
-      dependents: [],
-      ready: [],
-    });
-    expect(signedBody).not.toHaveBeenCalled();
-  });
-
+describe("decideAnswer refuses what it cannot sign or name", () => {
   it("an option the brief does not name is refused, naming the options it has", () => {
+    latestIs({ kind: "option", option: "C" }, T1);
+
     const action = decideAnswer(input({ comments: [owner("option C", T1)] }));
 
     expect(action).toEqual({
@@ -288,6 +254,7 @@ describe("decideAnswer is idempotent and refuses what it cannot sign", () => {
 
 describe("decideAnswer does not read a reject's notice on a dependent as an answer", () => {
   it("a dependent decision carrying only the notice of a rejected decision is not closed: with no owner reply it is left open", () => {
+    vi.mocked(latestReply).mockReturnValue(undefined);
     const notice = owner(
       `${SENDER}\nRejected: #2300 (Which store holds the backups?) closed as not planned, so this issue is affected, not unblocked. It is sent to triage so the researcher re-plans it.`,
       T2,
@@ -304,28 +271,9 @@ describe("decideAnswer does not read a reject's notice on a dependent as an answ
   });
 });
 
-describe("decideAnswer reads a posted answer against the owner's latest reply", () => {
-  it("an answer newer than the latest owner reply closes without a new comment, even after an earlier reject", () => {
-    const posted = owner(
-      `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.`,
-      T3,
-    );
-
-    const action = decideAnswer(
-      input({ comments: [owner("reject", T1), owner("approve", T2), posted] }),
-    );
-
-    expect(action).toEqual({
-      outcome: "close",
-      issue: DECISION,
-      comment: undefined,
-      dependents: [],
-      ready: [],
-    });
-    expect(signedBody).not.toHaveBeenCalled();
-  });
-
+describe("decideAnswer answers a reopened decision with a later reply", () => {
   it("a reopened decision with a later option reply is answered again with a new comment", () => {
+    latestIs({ kind: "option", option: "B" }, T3);
     const posted = owner(
       `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.`,
       T2,

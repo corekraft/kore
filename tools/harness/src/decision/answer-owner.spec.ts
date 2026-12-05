@@ -1,19 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
+import type { DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import { readSender, signedBody } from "../sender/index.js";
 import { decideAnswer, type AnswerInput } from "./answer.js";
 import type { DecisionBrief } from "./brief.js";
-import { isRejectAnswer, rejectOf } from "./answer-reject.js";
-import { resumeOf } from "./answer-hold.js";
+import { isRejectAnswer } from "./answer-reject.js";
+import { holdOf, resumeOf } from "./answer-hold.js";
+import { latestReply, recordAgreesWith } from "./answer-reading.js";
 
-vi.mock("../ledger/index.js", () => ({ classifyDecisionReply: vi.fn() }));
 vi.mock("./answer-reading.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./answer-reading.js")>()),
+  labelOf: vi.fn(),
+  latestReply: vi.fn(),
   namedOptionOf: vi.fn(),
   optionNameOf: vi.fn(),
   optionNamed: vi.fn(),
   readingOf: vi.fn(),
+  recordAgreesWith: vi.fn(),
   spawnOf: vi.fn(),
 }));
 vi.mock("./answer-reject.js", () => ({
@@ -41,6 +44,10 @@ const OWNER = "corekraft-owner";
 const OTHER = "another-account";
 const T1 = "2026-11-29T10:00:00.000Z";
 const T2 = "2026-11-29T11:00:00.000Z";
+const T3 = "2026-11-29T12:00:00.000Z";
+
+const UNMATCHED =
+  "The answer recorded on #2300 matches no owner reply on #2300, so nothing is closed and no older reply is acted on: rerun `harness decision approve-all` to close a decision it recorded, or post an owner reply on #2300 to answer it afresh.";
 
 const BRIEF: DecisionBrief = {
   question: "Which store holds the backups?",
@@ -64,12 +71,6 @@ const RECORDED_APPROVE =
 const RECORDED_REJECT =
   "sender: the main session (decision answer)\nRejected: the decision closes as not planned.";
 
-const REPLIES: Record<string, DecisionReply> = {
-  approve: { kind: "approve" },
-  reject: { kind: "reject" },
-  hold: { kind: "hold" },
-};
-
 function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
   return {
     issue: DECISION,
@@ -83,11 +84,12 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
   };
 }
 
+function latestIs(reply: DecisionReply, at: string): void {
+  vi.mocked(latestReply).mockReturnValue({ reply, at: Date.parse(at) });
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(classifyDecisionReply).mockImplementation(
-    (body) => REPLIES[body.trim()],
-  );
   vi.mocked(isRejectAnswer).mockImplementation((body) =>
     body.includes("Rejected: the decision closes as not planned."),
   );
@@ -109,50 +111,57 @@ beforeEach(() => {
   vi.mocked(resumeOf).mockReturnValue({});
 });
 
-describe("decideAnswer acts only on replies the owner login wrote", () => {
-  it("an approve written by another login closes nothing", () => {
+describe("decideAnswer leaves a recorded answer that no owner reply matches untouched", () => {
+  it("a recorded answer with no owner reply behind it is refused, naming the approve all", () => {
+    vi.mocked(latestReply).mockReturnValue(undefined);
+
     const action = decideAnswer(
-      input({ comments: [{ body: "approve", at: T1, login: OTHER }] }),
+      input({ comments: [{ body: RECORDED_APPROVE, at: T2, login: OTHER }] }),
     );
 
-    expect(action).toEqual({
-      outcome: "none",
-      reason: "no owner reply on #2300 yet, so nothing is answered",
-    });
+    expect(action).toEqual({ outcome: "refused", reason: UNMATCHED });
   });
 
-  it("an approve whose author could not be read closes nothing", () => {
+  it("a recorded answer newer than an owner hold is refused, and no hold is posted over it", () => {
+    latestIs({ kind: "hold" }, T1);
+    vi.mocked(recordAgreesWith).mockReturnValue(false);
+
     const action = decideAnswer(
-      input({ comments: [{ body: "approve", at: T1, login: "" }] }),
+      input({ comments: [{ body: RECORDED_APPROVE, at: T2, login: OTHER }] }),
     );
 
-    expect(action.outcome).toBe("none");
+    expect(action).toEqual({ outcome: "refused", reason: UNMATCHED });
+    expect(holdOf).not.toHaveBeenCalled();
   });
 
-  it("a hold written by another login does not put the decision on hold", () => {
+  it("a recorded rejection newer than the owner's approve is refused, and the approve is not acted on", () => {
+    latestIs({ kind: "approve" }, T1);
+    vi.mocked(recordAgreesWith).mockReturnValue(false);
+
     const action = decideAnswer(
-      input({ comments: [{ body: "hold", at: T1, login: OTHER }] }),
+      input({ comments: [{ body: RECORDED_REJECT, at: T2, login: OTHER }] }),
     );
 
-    expect(action.outcome).toBe("none");
+    expect(action).toEqual({ outcome: "refused", reason: UNMATCHED });
   });
 
-  it("a reject written by another login does not reject the decision", () => {
+  it("a recorded answer the owner's latest reply agrees with closes with no new comment", () => {
+    latestIs({ kind: "approve" }, T1);
+    vi.mocked(recordAgreesWith).mockReturnValue(true);
+
     const action = decideAnswer(
-      input({ comments: [{ body: "reject", at: T1, login: OTHER }] }),
+      input({ comments: [{ body: RECORDED_APPROVE, at: T2, login: OTHER }] }),
     );
 
-    expect(action.outcome).toBe("none");
+    expect(action).toMatchObject({ outcome: "close", comment: undefined });
   });
 
-  it("the owner's approve still answers the decision when another login replies after it", () => {
+  it("an owner reply newer than the recorded answer is acted on, not the record", () => {
+    latestIs({ kind: "approve" }, T2);
+    vi.mocked(recordAgreesWith).mockReturnValue(false);
+
     const action = decideAnswer(
-      input({
-        comments: [
-          { body: "approve", at: T1, login: OWNER },
-          { body: "reject", at: T2, login: OTHER },
-        ],
-      }),
+      input({ comments: [{ body: RECORDED_APPROVE, at: T1, login: OTHER }] }),
     );
 
     expect(action).toMatchObject({
@@ -162,50 +171,61 @@ describe("decideAnswer acts only on replies the owner login wrote", () => {
   });
 });
 
-describe("decideAnswer replays a recorded answer only where an owner reply stands behind it", () => {
-  it("a recorded answer with no owner reply behind it is not replayed", () => {
-    const action = decideAnswer(
-      input({
-        comments: [{ body: RECORDED_APPROVE, at: T1, login: OTHER }],
-      }),
-    );
+describe("decideAnswer posts nothing new over a recorded answer the owner's reply agrees with", () => {
+  it("an already-posted answer posts nothing new and only closes the issue still open", () => {
+    latestIs({ kind: "approve" }, T1);
+    vi.mocked(recordAgreesWith).mockReturnValue(true);
 
-    expect(action).toEqual({
-      outcome: "none",
-      reason: "no owner reply on #2300 yet, so nothing is answered",
-    });
-  });
-
-  it("a recorded rejection is not replayed over an owner approve", () => {
-    vi.mocked(rejectOf).mockReturnValue({
-      outcome: "refused",
-      reason: "rejected",
-    });
     const action = decideAnswer(
       input({
         comments: [
           { body: "approve", at: T1, login: OWNER },
-          { body: RECORDED_REJECT, at: T2, login: OTHER },
+          { body: RECORDED_APPROVE, at: T2, login: OWNER },
+        ],
+      }),
+    );
+
+    expect(action).toEqual({
+      outcome: "close",
+      issue: DECISION,
+      comment: undefined,
+      dependents: [],
+      ready: [],
+    });
+    expect(signedBody).not.toHaveBeenCalled();
+  });
+
+  it("an answer newer than the owner's latest reply closes without a new comment, even after an earlier reject", () => {
+    latestIs({ kind: "approve" }, T2);
+    vi.mocked(recordAgreesWith).mockReturnValue(true);
+
+    const action = decideAnswer(
+      input({
+        comments: [
+          { body: "reject", at: T1, login: OWNER },
+          { body: "approve", at: T2, login: OWNER },
+          { body: RECORDED_APPROVE, at: T3, login: OWNER },
         ],
       }),
     );
 
     expect(action).toMatchObject({
       outcome: "close",
-      comment: expect.stringContaining("Answered: approve"),
+      comment: undefined,
     });
+    expect(signedBody).not.toHaveBeenCalled();
   });
+});
 
-  it("a recorded approve is not replayed over an owner hold", () => {
-    const action = decideAnswer(
-      input({
-        comments: [
-          { body: "hold", at: T1, login: OWNER },
-          { body: RECORDED_APPROVE, at: T2, login: OTHER },
-        ],
-      }),
-    );
+describe("decideAnswer with no recorded answer and no owner reply", () => {
+  it("yields nothing and closes nothing", () => {
+    vi.mocked(latestReply).mockReturnValue(undefined);
 
-    expect(action?.outcome).not.toBe("close");
+    const action = decideAnswer(input({ comments: [] }));
+
+    expect(action).toEqual({
+      outcome: "none",
+      reason: "no owner reply on #2300 yet, so nothing is answered",
+    });
   });
 });

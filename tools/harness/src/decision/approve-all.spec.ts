@@ -8,6 +8,7 @@ import {
 } from "./approve-all.js";
 
 vi.mock("./inbox.js", () => ({ INBOX_BLOCK: "decision-inbox" }));
+vi.mock("./owner-reply.js", () => ({ authoredByOwner: vi.fn() }));
 
 const START = "<!-- decision-inbox:start -->";
 const END = "<!-- decision-inbox:end -->";

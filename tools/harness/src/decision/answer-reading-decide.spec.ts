@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
+import type { DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import { readSender, signedBody } from "../sender/index.js";
 import { ANSWER_COMMAND } from "./answer-command.js";
@@ -12,19 +12,18 @@ import {
 import { isRejectAnswer } from "./answer-reject.js";
 import {
   labelOf,
+  latestReply,
   namedOptionOf,
   optionNameOf,
   optionNamed,
   readingOf,
+  recordAgreesWith,
   type ReadingAt,
 } from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
 import { READING_COMMAND } from "./post.js";
 
 vi.mock("./option-name.js");
-vi.mock("../ledger/index.js", () => ({
-  classifyDecisionReply: vi.fn(),
-}));
 vi.mock("../queue/index.js", () => ({
   unblockInputOf: vi.fn(),
   unblockOf: vi.fn(),
@@ -47,10 +46,12 @@ vi.mock("./answer-hold.js", () => ({
 vi.mock("./answer-reading.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./answer-reading.js")>()),
   labelOf: vi.fn(),
+  latestReply: vi.fn(),
   namedOptionOf: vi.fn(),
   optionNameOf: vi.fn(),
   optionNamed: vi.fn(),
   readingOf: vi.fn(),
+  recordAgreesWith: vi.fn(),
   spawnOf: vi.fn(() => ({ outcome: "spawn", issue: 2300 })),
 }));
 vi.mock("./answer-researcher.js");
@@ -85,11 +86,6 @@ const BRIEF: DecisionBrief = {
   reversibility: "Behind an off flag.",
   unblocks: [2301],
   default: { kind: "none" },
-};
-
-const REPLIES: Record<string, DecisionReply> = {
-  approve: { kind: "approve" },
-  [FREE_TEXT]: { kind: "free-text" },
 };
 
 const LETTERS: Record<string, string> = {
@@ -129,15 +125,17 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
   };
 }
 
+function latestIs(reply: DecisionReply, at: string): void {
+  vi.mocked(latestReply).mockReturnValue({ reply, at: Date.parse(at) });
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  latestIs({ kind: "free-text" }, T1);
   vi.mocked(readSender).mockImplementation((body) => {
     const match = /^sender: [^\n(]*\(([^)\n]+)\)/.exec(body);
     return match === null ? undefined : { command: match[1] ?? "" };
   });
-  vi.mocked(classifyDecisionReply).mockImplementation(
-    (body) => REPLIES[body.trim()],
-  );
   vi.mocked(signedBody).mockImplementation((_env, command, body) => ({
     body: `sender: the main session (${command})\n${body}`,
   }));
@@ -174,6 +172,7 @@ describe("decideAnswer closes a two-way decision on the option its reading names
 
   it("a rerun after the reading's answer is posted closes with no new comment", () => {
     readingNames(READ_AS_B, T2, "B");
+    vi.mocked(recordAgreesWith).mockReturnValue(true);
 
     const action = decideAnswer(
       input({
@@ -250,6 +249,7 @@ describe("decideAnswer waits on a one-way decision's reading for an untagged app
   });
 
   it("an untagged approve after the reading closes the one-way decision on the option the reading names", () => {
+    latestIs({ kind: "approve" }, T3);
     readingNames(READ_AS_B, T2, "B");
 
     const action = decideAnswer(
@@ -275,6 +275,7 @@ describe("decideAnswer waits on a one-way decision's reading for an untagged app
 
 describe("decideAnswer falls back when no reading qualifies (#2259)", () => {
   it("an approve posted before the reading closes on the recommendation, not on the reading", () => {
+    latestIs({ kind: "approve" }, T2);
     vi.mocked(readingOf).mockReturnValue(undefined);
 
     const action = decideAnswer(
@@ -297,6 +298,7 @@ describe("decideAnswer falls back when no reading qualifies (#2259)", () => {
   });
 
   it("a reading posted before the latest free-text reply is never acted on, and the free text starts one researcher to read it back", () => {
+    latestIs({ kind: "free-text" }, T2);
     vi.mocked(readingOf).mockReturnValue(undefined);
 
     const action = decideAnswer(
@@ -307,6 +309,7 @@ describe("decideAnswer falls back when no reading qualifies (#2259)", () => {
   });
 
   it("a reading with no owner reply before it yields nothing", () => {
+    vi.mocked(latestReply).mockReturnValue(undefined);
     const action = decideAnswer(input({ comments: [reading(READ_AS_B, T1)] }));
 
     expect(action).toEqual({

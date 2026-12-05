@@ -1,16 +1,24 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { classifyDecisionReply } from "../ledger/index.js";
 import type { AnswerComment, AnswerInput } from "./answer.js";
 import { approvedInputOf, approveAllsOf, repliedSince } from "./approve-all.js";
+import { authoredByOwner } from "./owner-reply.js";
 
 vi.mock("../ledger/index.js", () => ({
   classifyDecisionReply: vi.fn(),
   OWNER_ITEMS_ISSUE: 1923,
 }));
 vi.mock("./inbox.js", () => ({ INBOX_BLOCK: "decision-inbox" }));
+vi.mock("./owner-reply.js", () => ({ authoredByOwner: vi.fn() }));
 
 const OWNER = "corekraft-owner";
 const OTHER = "another-account";
+
+beforeEach(() => {
+  vi.mocked(authoredByOwner).mockImplementation(
+    (login, owner) => login === owner,
+  );
+});
 
 describe("approveAllsOf finds the owner's untagged approve all replies", () => {
   it("returns each untagged approve all with its time, oldest first", () => {

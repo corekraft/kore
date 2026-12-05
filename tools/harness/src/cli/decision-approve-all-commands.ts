@@ -28,6 +28,7 @@ import {
 import { approvesOf } from "./decision-approve-all-approves.js";
 
 const FAILED = 1;
+const APPROVE_ALL_RERUN = "`harness decision approve-all`";
 
 interface Board {
   readonly edits: readonly BodyEdit[];
@@ -80,7 +81,11 @@ async function close(
   }
   const done = await applyAnswer(
     session.context.deps.runner,
-    { repo: session.repo, cwd: await session.context.deps.root() },
+    {
+      repo: session.repo,
+      cwd: await session.context.deps.root(),
+      rerun: APPROVE_ALL_RERUN,
+    },
     action,
   );
   if (!done.ok) {

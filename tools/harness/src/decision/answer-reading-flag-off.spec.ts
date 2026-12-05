@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
+import type { DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import { readSender, signedBody } from "../sender/index.js";
 import { ANSWER_COMMAND } from "./answer-command.js";
@@ -12,6 +12,7 @@ import {
 import { isRejectAnswer } from "./answer-reject.js";
 import {
   labelOf,
+  latestReply,
   namedOptionOf,
   readingOf,
   spawnOf,
@@ -21,9 +22,6 @@ import type { DecisionBrief } from "./brief.js";
 import { READING_COMMAND } from "./post.js";
 
 vi.mock("./option-name.js");
-vi.mock("../ledger/index.js", () => ({
-  classifyDecisionReply: vi.fn(),
-}));
 vi.mock("../queue/index.js", () => ({
   unblockInputOf: vi.fn(),
   unblockOf: vi.fn(),
@@ -46,10 +44,12 @@ vi.mock("./answer-hold.js", () => ({
 vi.mock("./answer-reading.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./answer-reading.js")>()),
   labelOf: vi.fn(),
+  latestReply: vi.fn(),
   namedOptionOf: vi.fn(),
   optionNameOf: vi.fn(),
   optionNamed: vi.fn(),
   readingOf: vi.fn(),
+  recordAgreesWith: vi.fn(),
   spawnOf: vi.fn(),
 }));
 vi.mock("./post.js", () => ({
@@ -86,11 +86,6 @@ const BRIEF: DecisionBrief = {
   default: { kind: "none" },
 };
 
-const REPLIES: Record<string, DecisionReply> = {
-  approve: { kind: "approve" },
-  [FREE_TEXT]: { kind: "free-text" },
-};
-
 function owner(body: string, at: string): AnswerComment {
   return { body, at, login: "corekraft-owner" };
 }
@@ -123,15 +118,17 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
   };
 }
 
+function latestIs(reply: DecisionReply, at: string): void {
+  vi.mocked(latestReply).mockReturnValue({ reply, at: Date.parse(at) });
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  latestIs({ kind: "free-text" }, T1);
   vi.mocked(readSender).mockImplementation((body) => {
     const match = /^sender: [^\n(]*\(([^)\n]+)\)/.exec(body);
     return match === null ? undefined : { command: match[1] ?? "" };
   });
-  vi.mocked(classifyDecisionReply).mockImplementation(
-    (body) => REPLIES[body.trim()],
-  );
   vi.mocked(signedBody).mockImplementation((_env, command, body) => ({
     body: `sender: the main session (${command})\n${body}`,
   }));
@@ -147,6 +144,7 @@ beforeEach(() => {
 
 describe("decideAnswer with decision-free-text-readback off, and decision-two-way-check on, closes an approve on the recommendation (#2259)", () => {
   it("an approve after a reading closes on the recommendation, not on the option the reading names", () => {
+    latestIs({ kind: "approve" }, T3);
     readingNamesB(T2);
 
     const action = decideAnswer(
@@ -169,6 +167,7 @@ describe("decideAnswer with decision-free-text-readback off, and decision-two-wa
   });
 
   it("an approve closes on the recommendation even on a two-way decision, since the flag alone turns the reading rules on", () => {
+    latestIs({ kind: "approve" }, T3);
     readingNamesB(T2);
 
     const action = decideAnswer(

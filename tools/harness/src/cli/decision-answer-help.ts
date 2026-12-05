@@ -36,7 +36,7 @@ export const decisionAnswerHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "a reply is refused (an option the brief does not have, a reading that names no option or one the brief does not have, or an environment that cannot sign the comment), the owner's login cannot be read, the local overlay's decision-two-way-check flag is malformed, or its decision-free-text-readback flag is malformed (the run stops before anything is closed or labelled), or a gh read, comment, label or close fails, or a researcher session cannot be spawned; a refusal closes nothing, and the other decisions are still answered; a failed step stops the run before the close, and rerunning finishes the rest without posting anything twice",
+        "a reply is refused (an option the brief does not have, a reading that names no option or one the brief does not have, or an environment that cannot sign the comment), a recorded answer that no owner reply matches is refused naming decision approve-all, the owner's login cannot be read,the local overlay's decision-two-way-check flag is malformed, or its decision-free-text-readback flag is malformed (the run stops before anything is closed or labelled), or a gh read, comment, label or close fails, or a researcher session cannot be spawned; a refusal closes nothing, and the other decisions are still answered; a failed step stops the run before the close, and rerunning finishes the rest without posting anything twice",
     },
   ],
   effects: {

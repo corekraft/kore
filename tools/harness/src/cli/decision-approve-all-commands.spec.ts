@@ -182,7 +182,7 @@ describe("decision approve-all closes what it approves, and only that", () => {
 
     expect(applyAnswer).toHaveBeenCalledWith(
       runner,
-      { repo: REPO, cwd: ROOT },
+      { repo: REPO, cwd: ROOT, rerun: "`harness decision approve-all`" },
       CLOSE,
     );
   });

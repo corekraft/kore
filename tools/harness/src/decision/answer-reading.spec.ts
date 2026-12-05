@@ -9,6 +9,7 @@ import {
   type LatestReply,
   type TimedComment,
 } from "./answer-reading.js";
+import { authoredByOwner } from "./owner-reply.js";
 import { READING_COMMAND } from "./post.js";
 
 vi.mock("./option-name.js");
@@ -20,6 +21,9 @@ vi.mock("../sender/index.js", () => ({
 }));
 vi.mock("./post.js", () => ({
   READING_COMMAND: "decision post reading",
+}));
+vi.mock("./owner-reply.js", () => ({
+  authoredByOwner: vi.fn(),
 }));
 
 const ISSUE = 2300;
@@ -59,6 +63,9 @@ beforeEach(() => {
     const match = /^sender: [^\n(]*\(([^)\n]+)\)/.exec(body);
     return match === null ? undefined : { command: match[1] ?? "" };
   });
+  vi.mocked(authoredByOwner).mockImplementation(
+    (login, owner) => login === owner,
+  );
 });
 
 describe("readingOf returns the reading a session posted after the owner's latest free-text reply", () => {

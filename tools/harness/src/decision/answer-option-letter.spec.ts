@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
+import type { DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import { readSender, signedBody } from "../sender/index.js";
 import {
@@ -12,6 +12,7 @@ import { isRejectAnswer } from "./answer-reject.js";
 import { resumeOf } from "./answer-hold.js";
 import {
   labelOf,
+  latestReply,
   namedOptionOf,
   optionNameOf,
   optionNamed,
@@ -20,16 +21,15 @@ import {
 import type { DecisionBrief } from "./brief.js";
 
 vi.mock("./option-name.js");
-vi.mock("../ledger/index.js", () => ({
-  classifyDecisionReply: vi.fn(),
-}));
 vi.mock("./answer-reading.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./answer-reading.js")>()),
   labelOf: vi.fn(),
+  latestReply: vi.fn(),
   namedOptionOf: vi.fn(),
   optionNameOf: vi.fn(),
   optionNamed: vi.fn(),
   readingOf: vi.fn(),
+  recordAgreesWith: vi.fn(),
   spawnOf: vi.fn(),
 }));
 vi.mock("./answer-researcher.js");
@@ -91,14 +91,6 @@ const BRIEF: DecisionBrief = {
   default: { kind: "none" },
 };
 
-const REPLIES: Record<string, DecisionReply> = {
-  approve: { kind: "approve" },
-  "option a": { kind: "option", option: "a" },
-  "option b": { kind: "option", option: "b" },
-  "option e": { kind: "option", option: "e" },
-  "option z": { kind: "option", option: "z" },
-};
-
 const LETTERS = ["a", "b", "c", "d", "e"];
 
 function owner(body: string, at: string): AnswerComment {
@@ -118,16 +110,18 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
   };
 }
 
+function latestIs(reply: DecisionReply, at: string): void {
+  vi.mocked(latestReply).mockReturnValue({ reply, at: Date.parse(at) });
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  latestIs({ kind: "approve" }, T1);
   vi.mocked(labelOf).mockImplementation((option) => option);
   vi.mocked(readSender).mockImplementation((body) => {
     const match = /^sender: [^\n(]*\(([^)\n]+)\)/.exec(body);
     return match === null ? undefined : { command: match[1] ?? "" };
   });
-  vi.mocked(classifyDecisionReply).mockImplementation(
-    (body) => REPLIES[body.trim()],
-  );
   vi.mocked(signedBody).mockImplementation((_env, command, body) => ({
     body: `sender: the main session (${command})\n${body}`,
   }));
@@ -142,6 +136,7 @@ beforeEach(() => {
 
 describe("decideAnswer asks the option reader for the option a reply names (#2846)", () => {
   it("option b asks for the brief's options named b, and closes on the option it finds, named by its letter", () => {
+    latestIs({ kind: "option", option: "b" }, T1);
     vi.mocked(optionNamed).mockReturnValue(OPTIONS_2763[1]);
     vi.mocked(optionNameOf).mockReturnValue("b");
 
@@ -160,6 +155,7 @@ describe("decideAnswer asks the option reader for the option a reply names (#284
   });
 
   it("option e closes on the option the reader finds for e in #2770's bullets", () => {
+    latestIs({ kind: "option", option: "e" }, T1);
     vi.mocked(optionNamed).mockReturnValue(OPTIONS_2770[0]);
     vi.mocked(optionNameOf).mockReturnValue("e");
 
@@ -177,6 +173,7 @@ describe("decideAnswer asks the option reader for the option a reply names (#284
   });
 
   it("an option the reader does not find is refused, and the refusal lists the options by letter", () => {
+    latestIs({ kind: "option", option: "z" }, T1);
     vi.mocked(optionNamed).mockReturnValue(undefined);
     vi.mocked(optionNameOf).mockImplementation(
       (option) => LETTERS[OPTIONS_2763.indexOf(option)] ?? option,

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
+import type { DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import { readSender, signedBody } from "../sender/index.js";
 import {
@@ -13,11 +13,20 @@ import {
   rejectOf,
   type AnswerReject,
 } from "./answer-reject.js";
+import { latestReply, recordAgreesWith } from "./answer-reading.js";
 import type { DecisionBrief } from "./brief.js";
 
 vi.mock("./option-name.js");
-vi.mock("../ledger/index.js", () => ({
-  classifyDecisionReply: vi.fn(),
+vi.mock("./answer-reading.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./answer-reading.js")>()),
+  labelOf: vi.fn(),
+  latestReply: vi.fn(),
+  namedOptionOf: vi.fn(),
+  optionNameOf: vi.fn(),
+  optionNamed: vi.fn(),
+  readingOf: vi.fn(),
+  recordAgreesWith: vi.fn(),
+  spawnOf: vi.fn(),
 }));
 vi.mock("../queue/index.js", () => ({
   unblockInputOf: vi.fn(),
@@ -72,11 +81,6 @@ const REJECT_ACTION: AnswerReject = {
   notice: `${SENDER}\nRejected: #2300 (Which store holds the backups?) closed as not planned, so this issue is affected, not unblocked. It is sent to triage so the researcher re-plans it.`,
 };
 
-const REPLIES: Record<string, DecisionReply> = {
-  approve: { kind: "approve" },
-  reject: { kind: "reject" },
-};
-
 function owner(body: string, at: string): AnswerComment {
   return { body, at, login: "corekraft-owner" };
 }
@@ -94,15 +98,17 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
   };
 }
 
+function latestIs(reply: DecisionReply, at: string): void {
+  vi.mocked(latestReply).mockReturnValue({ reply, at: Date.parse(at) });
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  latestIs({ kind: "approve" }, T1);
   vi.mocked(readSender).mockImplementation((body) => {
     const match = /^sender: [^\n(]*\(([^)\n]+)\)/.exec(body);
     return match === null ? undefined : { command: match[1] ?? "" };
   });
-  vi.mocked(classifyDecisionReply).mockImplementation(
-    (body) => REPLIES[body.trim()],
-  );
   vi.mocked(signedBody).mockImplementation((_env, command, body) => ({
     body: `sender: the main session (${command})\n${body}`,
   }));
@@ -119,6 +125,8 @@ beforeEach(() => {
 
 describe("decideAnswer answers a reject through rejectOf, from the owner's latest reply", () => {
   it("the latest owner reply decides, so an earlier approve does not close over a later reject, which is answered as not planned", () => {
+    latestIs({ kind: "reject" }, T2);
+
     const action = decideAnswer(
       input({ comments: [owner("approve", T1), owner("reject", T2)] }),
     );
@@ -132,6 +140,7 @@ describe("decideAnswer answers a reject through rejectOf, from the owner's lates
   });
 
   it("a reject after an approve on a reopened decision is answered as not planned", () => {
+    latestIs({ kind: "reject" }, T3);
     const posted = owner(
       `${SENDER}\nAnswered: approve, so the decision closes on its recommendation, A.`,
       T2,
@@ -150,6 +159,8 @@ describe("decideAnswer answers a reject through rejectOf, from the owner's lates
   });
 
   it("a posted reject with no newer owner reply is re-read for its notices, not answered afresh", () => {
+    latestIs({ kind: "reject" }, T1);
+    vi.mocked(recordAgreesWith).mockReturnValue(true);
     const posted = owner(
       `${REJECTED}\nAffected, not unblocked: none.\nSent to triage: none.`,
       T2,
@@ -168,6 +179,7 @@ describe("decideAnswer answers a reject through rejectOf, from the owner's lates
   });
 
   it("an approve after a posted reject closes on the recommendation, not as not planned, and sends nothing to triage", () => {
+    latestIs({ kind: "approve" }, T3);
     const posted = owner(`${REJECTED}\nAffected, not unblocked: none.`, T2);
 
     const action = decideAnswer(
