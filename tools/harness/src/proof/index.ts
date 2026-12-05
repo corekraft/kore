@@ -1,5 +1,12 @@
 export { ProofError } from "./error.js";
 export {
+  parseDocument,
+  type MapNode,
+  type ScalarNode,
+  type SeqNode,
+  type YamlNode,
+} from "./yaml-tree.js";
+export {
   slotCandidates,
   type OpenPull,
   type SlotInputs,

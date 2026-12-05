@@ -3,6 +3,7 @@ import {
   FLOW_INDICATORS,
   isBlank,
   isInline,
+  Scanner,
   type Parsed,
   unquote,
   UNREAD,
@@ -36,36 +37,38 @@ export interface SeqNode {
 
 export type YamlNode = ScalarNode | MapNode | SeqNode;
 
-interface Key {
-  key: string;
-  colon: number;
-}
+type Key = { key: string; colon: number };
 
-class Reader extends FlowScanner {
+export class Reader {
+  constructor(
+    private readonly scan: Omit<Scanner, "lineStart">,
+    private readonly flow: Pick<FlowScanner, "flowNode">,
+  ) {}
+
   document(): YamlNode {
-    let at = this.skipTrivia(0);
-    if (this.markerAt(at)) {
-      if (!this.text.startsWith("---", at)) {
-        this.fail(at, "has a document end marker");
+    let at = this.scan.skipTrivia(0);
+    if (this.scan.markerAt(at)) {
+      if (!this.scan.text.startsWith("---", at)) {
+        this.scan.fail(at, "has a document end marker");
       }
-      at = this.skipTrivia(this.nextLine(at));
-      if (this.markerAt(at)) {
-        this.fail(at, "has a document marker inside one object");
+      at = this.scan.skipTrivia(this.scan.nextLine(at));
+      if (this.scan.markerAt(at)) {
+        this.scan.fail(at, "has a document marker inside one object");
       }
     }
-    if (at >= this.text.length) {
-      return this.emptyAt(this.text.length).node;
+    if (at >= this.scan.text.length) {
+      return this.scan.emptyAt(this.scan.text.length).node;
     }
     const parsed = this.blockAt(at, -1);
-    const rest = this.skipTrivia(this.nextLine(parsed.end));
-    if (rest < this.text.length) {
-      this.fail(rest, "has content after the document's value");
+    const rest = this.scan.skipTrivia(this.scan.nextLine(parsed.end));
+    if (rest < this.scan.text.length) {
+      this.scan.fail(rest, "has content after the document's value");
     }
     return parsed.node;
   }
 
   private blockAt(at: number, parent: number): Parsed<YamlNode> {
-    if (this.isSeqItem(at)) {
+    if (this.scan.isSeqItem(at)) {
       return this.sequence(at);
     }
     if (this.keyAt(at) !== undefined) {
@@ -75,13 +78,13 @@ class Reader extends FlowScanner {
   }
 
   private keyAt(at: number): Key | undefined {
-    const c = this.charAt(at);
-    if (c === "?" && isBlank(this.charAt(at + 1))) {
-      this.fail(at, "uses a complex key");
+    const c = this.scan.charAt(at);
+    if (c === "?" && isBlank(this.scan.charAt(at + 1))) {
+      this.scan.fail(at, "uses a complex key");
     }
     const reason = UNREAD.get(c);
     if (reason !== undefined) {
-      this.fail(at, `uses ${reason}`);
+      this.scan.fail(at, `uses ${reason}`);
     }
     if (c === '"' || c === "'") {
       return this.quotedKeyAt(at);
@@ -93,23 +96,26 @@ class Reader extends FlowScanner {
   }
 
   private quotedKeyAt(at: number): Key | undefined {
-    const end = this.quotedEnd(at);
-    const colon = this.skipInline(end);
-    if (this.charAt(colon) === ":" && isBlank(this.charAt(colon + 1))) {
-      return { key: unquote(this.text.slice(at, end)), colon: colon + 1 };
+    const end = this.scan.quotedEnd(at);
+    const colon = this.scan.skipInline(end);
+    if (
+      this.scan.charAt(colon) === ":" &&
+      isBlank(this.scan.charAt(colon + 1))
+    ) {
+      return { key: unquote(this.scan.text.slice(at, end)), colon: colon + 1 };
     }
     return undefined;
   }
 
   private plainKeyAt(at: number): Key | undefined {
-    const limit = this.lineEnd(at);
+    const limit = this.scan.lineEnd(at);
     for (let i = at; i < limit; i++) {
-      const ch = this.charAt(i);
-      if (ch === "#" && i > at && isInline(this.charAt(i - 1))) {
+      const ch = this.scan.charAt(i);
+      if (ch === "#" && i > at && isInline(this.scan.charAt(i - 1))) {
         return undefined;
       }
-      if (ch === ":" && isBlank(this.charAt(i + 1))) {
-        const key = this.text.slice(at, i).trim();
+      if (ch === ":" && isBlank(this.scan.charAt(i + 1))) {
+        const key = this.scan.text.slice(at, i).trim();
         return key === "" ? undefined : { key, colon: i + 1 };
       }
     }
@@ -117,20 +123,20 @@ class Reader extends FlowScanner {
   }
 
   private mapping(first: number): Parsed<MapNode> {
-    const column = this.column(first);
+    const column = this.scan.column(first);
     const entries: MapEntry[] = [];
     let at = first;
     let end = first;
     for (;;) {
       const key = this.keyAt(at);
       if (key === undefined) {
-        this.fail(
+        this.scan.fail(
           at,
           "has a line that is not a key and value inside a mapping",
         );
       }
       if (entries.some((entry) => entry.key === key.key)) {
-        this.fail(at, "repeats a key");
+        this.scan.fail(at, "repeats a key");
       }
       const value = this.valueAt(key.colon, column, true);
       entries.push({ key: key.key, value: value.node });
@@ -145,24 +151,24 @@ class Reader extends FlowScanner {
   }
 
   private nextSiblingAt(end: number, column: number): number | undefined {
-    const next = this.skipTrivia(this.nextLine(end));
-    if (next >= this.text.length) {
+    const next = this.scan.skipTrivia(this.scan.nextLine(end));
+    if (next >= this.scan.text.length) {
       return undefined;
     }
-    if (this.markerAt(next)) {
-      this.fail(next, "has a document marker inside one object");
+    if (this.scan.markerAt(next)) {
+      this.scan.fail(next, "has a document marker inside one object");
     }
-    if (this.column(next) > column) {
-      this.fail(next, "has an indented line that belongs to no key");
+    if (this.scan.column(next) > column) {
+      this.scan.fail(next, "has an indented line that belongs to no key");
     }
-    if (this.column(next) < column || this.isSeqItem(next)) {
+    if (this.scan.column(next) < column || this.scan.isSeqItem(next)) {
       return undefined;
     }
     return next;
   }
 
   private sequence(first: number): Parsed<SeqNode> {
-    const column = this.column(first);
+    const column = this.scan.column(first);
     const items: YamlNode[] = [];
     let at = first;
     let end = first;
@@ -180,30 +186,30 @@ class Reader extends FlowScanner {
   }
 
   private itemAt(at: number, column: number): Parsed<YamlNode> {
-    const body = this.skipInline(at + 1);
-    if (body < this.lineEnd(at) && this.charAt(body) !== "#") {
+    const body = this.scan.skipInline(at + 1);
+    if (body < this.scan.lineEnd(at) && this.scan.charAt(body) !== "#") {
       return this.blockAt(body, column);
     }
-    const next = this.skipTrivia(this.nextLine(at));
+    const next = this.scan.skipTrivia(this.scan.nextLine(at));
     if (
-      next < this.text.length &&
-      !this.markerAt(next) &&
-      this.column(next) > column
+      next < this.scan.text.length &&
+      !this.scan.markerAt(next) &&
+      this.scan.column(next) > column
     ) {
       return this.blockAt(next, column);
     }
-    return this.emptyAt(body);
+    return this.scan.emptyAt(body);
   }
 
   private nextItemAt(end: number, column: number): number | undefined {
-    const next = this.skipTrivia(this.nextLine(end));
-    if (next >= this.text.length) {
+    const next = this.scan.skipTrivia(this.scan.nextLine(end));
+    if (next >= this.scan.text.length) {
       return undefined;
     }
-    if (this.markerAt(next)) {
-      this.fail(next, "has a document marker inside one object");
+    if (this.scan.markerAt(next)) {
+      this.scan.fail(next, "has a document marker inside one object");
     }
-    if (this.column(next) !== column || !this.isSeqItem(next)) {
+    if (this.scan.column(next) !== column || !this.scan.isSeqItem(next)) {
       return undefined;
     }
     return next;
@@ -214,38 +220,38 @@ class Reader extends FlowScanner {
     parent: number,
     allowSeq: boolean,
   ): Parsed<YamlNode> {
-    const start = this.skipInline(from);
-    if (start >= this.lineEnd(start) || this.charAt(start) === "#") {
+    const start = this.scan.skipInline(from);
+    if (start >= this.scan.lineEnd(start) || this.scan.charAt(start) === "#") {
       return this.valueOnFollowingLines(start, parent, allowSeq);
     }
-    const c = this.charAt(start);
+    const c = this.scan.charAt(start);
     if (c === "|" || c === ">") {
       return this.blockScalar(start, parent);
     }
     if (c === "[" || c === "{") {
-      const flow = this.flowNode(start);
+      const flow = this.flow.flowNode(start);
       this.endOfLine(flow.end);
       return flow;
     }
     if (c === '"' || c === "'") {
-      const end = this.quotedEnd(start);
+      const end = this.scan.quotedEnd(start);
       this.endOfLine(end);
-      return this.scalarBetween(start, end);
+      return this.scan.scalarBetween(start, end);
     }
     return this.plainValueAt(start, parent);
   }
 
   private plainValueAt(start: number, parent: number): Parsed<YamlNode> {
-    const c = this.charAt(start);
+    const c = this.scan.charAt(start);
     const reason = UNREAD.get(c);
     if (reason !== undefined) {
-      this.fail(start, `uses ${reason}`);
+      this.scan.fail(start, `uses ${reason}`);
     }
-    if (c === "?" && isBlank(this.charAt(start + 1))) {
-      this.fail(start, "uses a complex key");
+    if (c === "?" && isBlank(this.scan.charAt(start + 1))) {
+      this.scan.fail(start, "uses a complex key");
     }
     if (FLOW_INDICATORS.includes(c)) {
-      this.fail(start, "uses a flow indicator outside a flow collection");
+      this.scan.fail(start, "uses a flow indicator outside a flow collection");
     }
     return this.plainAt(start, parent);
   }
@@ -255,64 +261,65 @@ class Reader extends FlowScanner {
     parent: number,
     allowSeq: boolean,
   ): Parsed<YamlNode> {
-    const next = this.skipTrivia(this.nextLine(start));
-    if (next < this.text.length && !this.markerAt(next)) {
-      const nextColumn = this.column(next);
+    const next = this.scan.skipTrivia(this.scan.nextLine(start));
+    if (next < this.scan.text.length && !this.scan.markerAt(next)) {
+      const nextColumn = this.scan.column(next);
       if (nextColumn > parent) {
         return this.blockAt(next, parent);
       }
-      if (allowSeq && nextColumn === parent && this.isSeqItem(next)) {
+      if (allowSeq && nextColumn === parent && this.scan.isSeqItem(next)) {
         return this.sequence(next);
       }
     }
-    return this.emptyAt(start);
+    return this.scan.emptyAt(start);
   }
 
   private endOfLine(end: number): void {
-    const at = this.skipInline(end);
-    const ch = this.charAt(at);
+    const at = this.scan.skipInline(end);
+    const ch = this.scan.charAt(at);
     if (!isBlank(ch) && ch !== "#") {
-      this.fail(at, "has text after a value on the same line");
+      this.scan.fail(at, "has text after a value on the same line");
     }
   }
 
   private blockScalar(start: number, parent: number): Parsed<YamlNode> {
-    let end = this.lineEnd(start);
-    let line = this.nextLine(start);
-    while (line < this.text.length) {
-      const lineEnd = this.lineEnd(line);
-      const first = this.skipInline(line);
+    let end = this.scan.lineEnd(start);
+    let line = this.scan.nextLine(start);
+    while (line < this.scan.text.length) {
+      const lineEnd = this.scan.lineEnd(line);
+      const first = this.scan.skipInline(line);
       if (first < lineEnd) {
-        if (this.column(first) <= parent) {
+        if (this.scan.column(first) <= parent) {
           break;
         }
         end = lineEnd;
       }
-      line = this.nextLine(line);
+      line = this.scan.nextLine(line);
     }
-    return this.scalarBetween(start, end);
+    return this.scan.scalarBetween(start, end);
   }
 
   private plainAt(start: number, parent: number): Parsed<YamlNode> {
-    let end = this.plainEndOnLine(start);
-    let line = this.nextLine(start);
-    while (line < this.text.length) {
-      const first = this.skipInline(line);
+    let end = this.scan.plainEndOnLine(start);
+    let line = this.scan.nextLine(start);
+    while (line < this.scan.text.length) {
+      const first = this.scan.skipInline(line);
       if (
-        first >= this.lineEnd(line) ||
-        this.charAt(first) === "#" ||
-        this.markerAt(first) ||
-        this.column(first) <= parent
+        first >= this.scan.lineEnd(line) ||
+        this.scan.charAt(first) === "#" ||
+        this.scan.markerAt(first) ||
+        this.scan.column(first) <= parent
       ) {
         break;
       }
-      end = this.plainEndOnLine(first);
-      line = this.nextLine(first);
+      end = this.scan.plainEndOnLine(first);
+      line = this.scan.nextLine(first);
     }
-    return this.scalarBetween(start, end);
+    return this.scan.scalarBetween(start, end);
   }
 }
 
 export function parseDocument(text: string): YamlNode {
-  return new Reader(text).document();
+  const scan = new Scanner(text);
+  return new Reader(scan, new FlowScanner(scan)).document();
 }
