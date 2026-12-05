@@ -4,12 +4,18 @@ import {
   failure,
   human,
   options,
+  sourcesOf,
   toolTurn,
   twoSessions,
 } from "./retro-scan-support.js";
 
+const scanText = (
+  inputs: readonly { id: string; text: string }[],
+  scanOptions: Parameters<typeof scan>[1] = options,
+) => scan(sourcesOf(inputs), scanOptions);
+
 describe("retro scan failure grouping", () => {
-  it("groups a command failure by the first error-looking line after its exit code, else by the exit code alone", () => {
+  it("groups a command failure by the first error-looking line after its exit code, else by the exit code alone", async () => {
     const text = [
       ...failure(
         "x1",
@@ -19,7 +25,7 @@ describe("retro scan failure grouping", () => {
       ...failure("x3", "Exit code 2\nM .claude/evals/eval.mjs\n──────"),
       ...failure("x4", "Exit code 1\nzsh: command not found: foo"),
     ].join("\n");
-    const { failures } = scan([{ id: "s", text }], options);
+    const { failures } = await scanText([{ id: "s", text }]);
     expect(failures.map((item) => item.error).sort()).toEqual([
       "Exit code 1: fatal: not a git repository",
       "Exit code 1: npm error missing script: build",
@@ -28,7 +34,7 @@ describe("retro scan failure grouping", () => {
     ]);
   });
 
-  it("does not take stdout that only resembles an error as the failure summary", () => {
+  it("does not take stdout that only resembles an error as the failure summary", async () => {
     const text = [
       ...failure("y1", "Exit code 1\nname: add-command"),
       ...failure(
@@ -43,14 +49,14 @@ describe("retro scan failure grouping", () => {
       ...failure("y5", "Exit code 1\nexport const failure = 1;"),
       ...failure("y6", "Exit code 1\n| error | count |"),
     ].join("\n");
-    expect(scan([{ id: "s", text }], options).failures).toEqual([
+    expect((await scanText([{ id: "s", text }])).failures).toEqual([
       { tool: "Bash", error: "Exit code 1", count: 6 },
     ]);
   });
 });
 
 describe("retro scan corrections", () => {
-  it("merges several repeated phrases from the same messages into one correction", () => {
+  it("merges several repeated phrases from the same messages into one correction", async () => {
     const text = JSON.stringify({
       type: "user",
       timestamp: "2026-11-03T00:00:00.000Z",
@@ -59,39 +65,35 @@ describe("retro scan corrections", () => {
         content: "Never touch the shared stash. Always ask before you push.",
       },
     });
-    const { corrections } = scan(
-      [
-        { id: "p", text },
-        { id: "q", text },
-      ],
-      options,
-    );
+    const { corrections } = await scanText([
+      { id: "p", text },
+      { id: "q", text },
+    ]);
     expect(corrections).toHaveLength(1);
     expect(corrections[0]?.sessions).toBe(2);
     expect(corrections[0]?.evidence).toHaveLength(2);
   });
 
-  it("does not call a repeated neutral prompt a correction", () => {
+  it("does not call a repeated neutral prompt a correction", async () => {
     const sessions = twoSessions(() =>
       human("01", "Quote verbatim any session start hook additional context"),
     );
-    expect(scan(sessions, options).corrections).toEqual([]);
+    expect((await scanText(sessions)).corrections).toEqual([]);
   });
 
-  it("calls a repeated phrase a correction when it has a correction word, matched as a whole word", () => {
-    const corrections = (text: string) =>
-      scan(
-        twoSessions(() => human("01", text)),
-        options,
-      ).corrections;
+  it("calls a repeated phrase a correction when it has a correction word, matched as a whole word", async () => {
+    const corrections = async (text: string) =>
+      (await scanText(twoSessions(() => human("01", text)))).corrections;
     expect(
-      corrections("Stop editing the widget manifests directly"),
+      await corrections("Stop editing the widget manifests directly"),
     ).toHaveLength(1);
     expect(
-      corrections("Please don't edit the widget manifests directly"),
+      await corrections("Please don't edit the widget manifests directly"),
     ).toHaveLength(1);
     expect(
-      corrections("Another nobody knows nothing about widget manifests today"),
+      await corrections(
+        "Another nobody knows nothing about widget manifests today",
+      ),
     ).toEqual([]);
   });
 });
@@ -111,41 +113,44 @@ describe("retro scan orchestrator briefs", () => {
       "session-name line and no tag",
       `${brief}\n\nYou are retro-writer; your session name is retro-writer.`,
     ],
-  ])("does not count a message with a %s as a correction", (_name, text) => {
-    const sessions = twoSessions(() => human("01", text));
-    expect(scan(sessions, options).corrections).toEqual([]);
-  });
+  ])(
+    "does not count a message with a %s as a correction",
+    async (_name, text) => {
+      const sessions = twoSessions(() => human("01", text));
+      expect((await scanText(sessions)).corrections).toEqual([]);
+    },
+  );
 
-  it("still counts a person's correction that only mentions the orchestrator", () => {
+  it("still counts a person's correction that only mentions the orchestrator", async () => {
     const sessions = twoSessions(() =>
       human("01", `Stop letting the orchestrator ${brief}`),
     );
-    expect(scan(sessions, options).corrections).not.toEqual([]);
+    expect((await scanText(sessions)).corrections).not.toEqual([]);
   });
 });
 
 describe("retro scan corrections after failures", () => {
-  it("ignores a correction word inside pasted content", () => {
+  it("ignores a correction word inside pasted content", async () => {
     const sessions = twoSessions(() =>
       human(
         "01",
         '<pasted_content id="z">Never do that.</pasted_content> summarize widget manifests for review',
       ),
     );
-    expect(scan(sessions, options).corrections).toEqual([]);
+    expect((await scanText(sessions)).corrections).toEqual([]);
   });
 
-  it("calls a repeated neutral phrase right after a failed tool call a correction", () => {
+  it("calls a repeated neutral phrase right after a failed tool call a correction", async () => {
     const sessions = twoSessions((id) =>
       [
         toolTurn("01", `${id}1`, true),
         human("02", "Summarize the widget manifests for review"),
       ].join("\n"),
     );
-    expect(scan(sessions, options).corrections).toHaveLength(1);
+    expect((await scanText(sessions)).corrections).toHaveLength(1);
   });
 
-  it("does not let a failure before an earlier human message taint a later neutral message", () => {
+  it("does not let a failure before an earlier human message taint a later neutral message", async () => {
     const sessions = twoSessions((id) =>
       [
         toolTurn("01", `${id}1`, true),
@@ -154,6 +159,6 @@ describe("retro scan corrections after failures", () => {
         human("04", "Summarize the widget manifests for review"),
       ].join("\n"),
     );
-    expect(scan(sessions, options).corrections).toEqual([]);
+    expect((await scanText(sessions)).corrections).toEqual([]);
   });
 });

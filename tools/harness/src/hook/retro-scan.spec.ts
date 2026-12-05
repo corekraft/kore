@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { lastRetrospective, scan, windowStart } from "./retro-scan.js";
-import { add, at, warning, wireSessions } from "./retro-scan-support.js";
+import {
+  add,
+  at,
+  sourcesOf,
+  warning,
+  wireSessions,
+} from "./retro-scan-support.js";
 
 const locations = vi.hoisted(() => ({ add: vi.fn(), sorted: vi.fn() }));
 
 vi.mock("./retro-transcript.js", () => ({
   parseTranscript: vi.fn(),
-  timestamps: vi.fn(),
 }));
 vi.mock("./retro-session.js", () => ({ SessionAnalysis: vi.fn() }));
 vi.mock("./retro-locations.js", () => ({
@@ -78,20 +83,18 @@ describe("lastRetrospective: which marker wins", () => {
 });
 
 const scanOf = (ids: string[], options?: Parameters<typeof scan>[1]) =>
-  scan(
-    ids.map((id) => ({ id, text: "" })),
-    options,
-  );
+  scan(sourcesOf(ids), options);
 
 beforeEach(wireSessions);
 
 describe("scan: which sessions it keeps", () => {
-  it("keeps the sessions still active in the window, in order of their first stamp", () => {
+  it("keeps the sessions still active in the window, in order of their first stamp", async () => {
     add("a", {}, [at("10:00:00"), at("10:05:00")]);
     add("b", {}, [at("09:00:00"), at("10:30:00")]);
     add("c", {}, ["2026-11-02T08:00:00.000Z", "2026-11-02T09:00:00.000Z"]);
     expect(
-      scanOf(["a", "b", "c"], { since: "2026-11-03T10:00:00Z" }).sessions,
+      (await scanOf(["a", "b", "c"], { since: "2026-11-03T10:00:00Z" }))
+        .sessions,
     ).toEqual({
       count: 2,
       first: at("09:00:00"),
@@ -103,10 +106,10 @@ describe("scan: which sessions it keeps", () => {
     });
   });
 
-  it("sums the skipped lines and leaves evidence out of the default report", () => {
+  it("sums the skipped lines and leaves evidence out of the default report", async () => {
     add("a", {}, undefined, 2);
     add("b", {}, undefined, 3);
-    const report = scanOf(["a", "b"]);
+    const report = await scanOf(["a", "b"]);
     expect(report.skippedLines).toBe(5);
     expect(Object.keys(report)).toEqual([
       "sessions",
@@ -124,7 +127,7 @@ describe("scan: which sessions it keeps", () => {
 });
 
 describe("scan: guards and guard-block evidence", () => {
-  it("adds blocks and warnings per rule across sessions, sorted by rule name", () => {
+  it("adds blocks and warnings per rule across sessions, sorted by rule name", async () => {
     add("a", {
       guards: {
         "role-worktree": { blocks: 1, warnings: 0 },
@@ -132,19 +135,19 @@ describe("scan: guards and guard-block evidence", () => {
       },
     });
     add("b", { guards: { "role-worktree": { blocks: 2, warnings: 1 } } });
-    expect(scanOf(["a", "b"]).guards).toEqual({
+    expect((await scanOf(["a", "b"])).guards).toEqual({
       "bare-glob": { blocks: 0, warnings: 2 },
       "role-worktree": { blocks: 3, warnings: 1 },
     });
   });
 
-  it("records each block's location and reports what the locations hold", () => {
+  it("records each block's location and reports what the locations hold", async () => {
     const held = { "role-worktree": [{ session: "a", line: 4, excerpt: "x" }] };
     locations.sorted.mockReturnValue(held);
     add("a", {
       guardBlocks: [{ rule: "role-worktree", line: 4, excerpt: "x" }],
     });
-    const report = scanOf(["a"], { evidence: true });
+    const report = await scanOf(["a"], { evidence: true });
     expect(locations.add).toHaveBeenCalledWith("role-worktree", {
       session: "a",
       line: 4,
@@ -157,9 +160,9 @@ describe("scan: guards and guard-block evidence", () => {
 describe("scan: warning outcomes and the audit", () => {
   const five = [1, 2, 3, 4, 5].map((line) => warning("bare-glob", line));
 
-  it("marks a rule promotable when five or more warnings were all heeded", () => {
+  it("marks a rule promotable when five or more warnings were all heeded", async () => {
     add("a", { warnings: five });
-    expect(scanOf(["a"], { auditRules: ["bare-glob"] }).rules).toEqual({
+    expect((await scanOf(["a"], { auditRules: ["bare-glob"] })).rules).toEqual({
       promotable: ["bare-glob"],
       audit: [
         {
@@ -176,7 +179,7 @@ describe("scan: warning outcomes and the audit", () => {
     });
   });
 
-  it("marks a rule not promotable when one warning was not heeded, and insufficient below five", () => {
+  it("marks a rule not promotable when one warning was not heeded, and insufficient below five", async () => {
     add("a", {
       warnings: five,
       outcome: (w) => (w.line === 5 ? "repeated" : "heeded"),
@@ -184,9 +187,11 @@ describe("scan: warning outcomes and the audit", () => {
     add("b", {
       warnings: [1, 2, 3, 4].map((line) => warning("unquoted-glob", line)),
     });
-    const { audit, promotable } = scanOf(["a", "b"], {
-      auditRules: ["bare-glob", "unquoted-glob"],
-    }).rules;
+    const { audit, promotable } = (
+      await scanOf(["a", "b"], {
+        auditRules: ["bare-glob", "unquoted-glob"],
+      })
+    ).rules;
     expect(promotable).toEqual([]);
     expect(audit.map(({ rule, status }) => [rule, status])).toEqual([
       ["bare-glob", "not-promotable"],
@@ -194,7 +199,7 @@ describe("scan: warning outcomes and the audit", () => {
     ]);
   });
 
-  it("reports only an overridden audit warning as evidence, and ignores a rule outside the audit", () => {
+  it("reports only an overridden audit warning as evidence, and ignores a rule outside the audit", async () => {
     add("a", {
       warnings: [
         warning("bare-glob", 7, "skills/*/SKILL.md"),
@@ -203,7 +208,7 @@ describe("scan: warning outcomes and the audit", () => {
       ],
       outcome: (w) => (w.line === 7 ? "overridden" : "heeded"),
     });
-    scanOf(["a"], { evidence: true, auditRules: ["bare-glob"] });
+    await scanOf(["a"], { evidence: true, auditRules: ["bare-glob"] });
     expect(locations.add.mock.calls).toEqual([
       [
         "bare-glob",
@@ -212,28 +217,30 @@ describe("scan: warning outcomes and the audit", () => {
     ]);
   });
 
-  it("counts every overridden warning in the audit, past the 20 locations kept per rule", () => {
+  it("counts every overridden warning in the audit, past the 20 locations kept per rule", async () => {
     const overridden = (n: number) =>
       Array.from({ length: n }, (_, i) => warning("bare-glob", i + 1));
     add("a", { warnings: overridden(15), outcome: () => "overridden" });
     add("b", { warnings: overridden(10), outcome: () => "overridden" });
-    const { audit } = scanOf(["a", "b"], {
-      evidence: true,
-      auditRules: ["bare-glob"],
-    }).rules;
+    const { audit } = (
+      await scanOf(["a", "b"], {
+        evidence: true,
+        auditRules: ["bare-glob"],
+      })
+    ).rules;
     expect(audit[0]).toMatchObject({ rule: "bare-glob", overridden: 25 });
   });
 });
 
 describe("scan: failures, skills and corrections", () => {
-  it("groups failures by tool and error, most frequent first, and keeps ten", () => {
+  it("groups failures by tool and error, most frequent first, and keeps ten", async () => {
     const distinct = Array.from({ length: 12 }, (_, i) => ({
       tool: `t${i}`,
       error: "e",
     }));
     const repeated = { tool: "Bash", error: "x" };
     add("a", { failures: [...distinct, repeated, repeated, repeated] });
-    const failures = scanOf(["a"]).failures;
+    const failures = (await scanOf(["a"])).failures;
     expect(failures).toHaveLength(10);
     expect(failures[0]).toEqual({ ...repeated, count: 3 });
     expect(failures.slice(1, 3)).toEqual([
@@ -242,17 +249,17 @@ describe("scan: failures, skills and corrections", () => {
     ]);
   });
 
-  it("lists the known skills a session used, and the known ones no session used", () => {
+  it("lists the known skills a session used, and the known ones no session used", async () => {
     add("a", { skills: new Set(["tdd"]), slashCommands: ["retro", "nope"] });
-    expect(scanOf(["a"], { knownSkills: ["handoff", "retro"] }).skills).toEqual(
-      {
-        perSession: { a: ["retro", "tdd"] },
-        unused: ["handoff"],
-      },
-    );
+    expect(
+      (await scanOf(["a"], { knownSkills: ["handoff", "retro"] })).skills,
+    ).toEqual({
+      perSession: { a: ["retro", "tdd"] },
+      unused: ["handoff"],
+    });
   });
 
-  it("merges a correction two sessions share, drops a phrase one session says, and orders groups", () => {
+  it("merges a correction two sessions share, drops a phrase one session says, and orders groups", async () => {
     const first = "never edit the widget manifests";
     const second = "stop editing the widget manifests";
     const other = "run the retro again";
@@ -272,7 +279,7 @@ describe("scan: failures, skills and corrections", () => {
         { phrase: other, line: 5 },
       ],
     });
-    expect(scanOf(["a", "b"]).corrections).toEqual([
+    expect((await scanOf(["a", "b"])).corrections).toEqual([
       {
         id: "aaf0d1b8",
         sessions: 2,
@@ -294,10 +301,10 @@ describe("scan: failures, skills and corrections", () => {
 });
 
 describe("scan: in-process agent launches", () => {
-  it("counts them across sessions, sorted by agent", () => {
+  it("counts them across sessions, sorted by agent", async () => {
     add("a", { subagents: ["writer", "principles-review"] });
     add("b", { subagents: ["principles-review"] });
-    expect(scanOf(["a", "b"]).subagents).toEqual({
+    expect((await scanOf(["a", "b"])).subagents).toEqual({
       "principles-review": 2,
       writer: 1,
     });

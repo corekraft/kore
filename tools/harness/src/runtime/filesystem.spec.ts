@@ -11,7 +11,6 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
-import { createInterface } from "node:readline";
 import { dirname } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { nodeFileSystem } from "./filesystem.js";
@@ -26,43 +25,58 @@ import {
 vi.mock("node:fs");
 vi.mock("node:fs/promises");
 vi.mock("node:path");
-vi.mock("node:readline");
 
-function linesOf(lines: string[]) {
+function chunksOf(chunks: string[]) {
   return {
+    destroy: vi.fn(),
     async *[Symbol.asyncIterator]() {
-      yield* lines;
+      yield* chunks;
     },
   };
 }
 
-function fakeReadStream() {
-  return { destroy: vi.fn() };
+async function linesFrom(path: string): Promise<string[]> {
+  const lines: string[] = [];
+  for await (const line of nodeFileSystem.readLines(path)) {
+    lines.push(line);
+  }
+  return lines;
 }
 
 describe("nodeFileSystem.readLines", () => {
-  it("reads the file as UTF-8 through readline, yielding each line in order", async () => {
-    const input = fakeReadStream();
+  it("reads the file as UTF-8 and yields each line in order, across chunk boundaries", async () => {
+    const input = chunksOf(['{"id":"e1"}\n{"id"', ':"e2"}\n']);
     vi.mocked(createReadStream).mockReturnValue(input as never);
-    vi.mocked(createInterface).mockReturnValue(
-      linesOf(['{"id":"e1"}', '{"id":"e2"}']) as never,
-    );
-    const lines: string[] = [];
-    for await (const line of nodeFileSystem.readLines("/r/ledger.jsonl")) {
-      lines.push(line);
-    }
-    expect(lines).toEqual(['{"id":"e1"}', '{"id":"e2"}']);
+    expect(await linesFrom("/r/ledger.jsonl")).toEqual([
+      '{"id":"e1"}',
+      '{"id":"e2"}',
+    ]);
     expect(vi.mocked(createReadStream).mock.calls).toEqual([
       ["/r/ledger.jsonl", { encoding: "utf8" }],
     ]);
-    expect(vi.mocked(createInterface).mock.calls).toEqual([
-      [{ input, crlfDelay: Infinity }],
-    ]);
+  });
+
+  it("breaks lines only at a newline, so a line or paragraph separator inside a line stays in it", async () => {
+    vi.mocked(createReadStream).mockReturnValue(
+      chunksOf(['{"a":"x y z"}\n{"b":2}\n']) as never,
+    );
+    expect(await linesFrom("/r/t.jsonl")).toEqual(['{"a":"x y z"}', '{"b":2}']);
+  });
+
+  it("drops a carriage return before a newline, and yields a last line with no newline", async () => {
+    vi.mocked(createReadStream).mockReturnValue(
+      chunksOf(["one\r\ntwo\r\nthree"]) as never,
+    );
+    expect(await linesFrom("/r/t.txt")).toEqual(["one", "two", "three"]);
+  });
+
+  it("yields no lines for an empty file", async () => {
+    vi.mocked(createReadStream).mockReturnValue(chunksOf([]) as never);
+    expect(await linesFrom("/r/empty.jsonl")).toEqual([]);
   });
 
   it("opens nothing until the first line is asked for", async () => {
-    vi.mocked(createReadStream).mockReturnValue(fakeReadStream() as never);
-    vi.mocked(createInterface).mockReturnValue(linesOf(["one"]) as never);
+    vi.mocked(createReadStream).mockReturnValue(chunksOf(["one\n"]) as never);
     const iterator = nodeFileSystem
       .readLines("/r/ledger.jsonl")
       [Symbol.asyncIterator]();
@@ -72,8 +86,8 @@ describe("nodeFileSystem.readLines", () => {
   });
 
   it("rejects the first read with the reader's error, so a missing file is not an empty read", async () => {
-    vi.mocked(createReadStream).mockReturnValue(fakeReadStream() as never);
-    vi.mocked(createInterface).mockReturnValue({
+    vi.mocked(createReadStream).mockReturnValue({
+      destroy: vi.fn(),
       [Symbol.asyncIterator]: () => ({
         next: () => Promise.reject(errnoError("ENOENT")),
       }),
@@ -85,11 +99,8 @@ describe("nodeFileSystem.readLines", () => {
   });
 
   it("closes the file when the caller stops before the last line", async () => {
-    const input = fakeReadStream();
+    const input = chunksOf(["one\ntwo\n"]);
     vi.mocked(createReadStream).mockReturnValue(input as never);
-    vi.mocked(createInterface).mockReturnValue(
-      linesOf(["one", "two"]) as never,
-    );
     for await (const line of nodeFileSystem.readLines("/r/ledger.jsonl")) {
       expect(line).toBe("one");
       break;
