@@ -13,7 +13,11 @@ import {
   supersedesOf,
   supersessionPorts,
 } from "./decision-post-brief.js";
-import { supersessionEvents } from "./decision-supersessions.js";
+import { forgetSupersessions } from "./decision-supersessions.js";
+
+vi.mock("./decision-supersessions.js", () => ({
+  forgetSupersessions: vi.fn(),
+}));
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
@@ -186,25 +190,41 @@ describe("supersessionPorts: the earlier issue's labels through gh, and decision
       supersedes: 2189,
     });
   });
+});
 
-  it("makes a supersession recorded in this run visible to the next read of the same ledger", async () => {
-    const { ledger, list } = fakeLedger([]);
+describe("supersessionPorts: the cached supersessions after a supersede", () => {
+  it("forgets the cached supersessions of its ledger once decision.superseded is recorded", async () => {
+    const { ledger } = fakeLedger([]);
     const command = contextWith({
       clock: { now: () => new Date("2026-11-30T10:00:00Z") },
     });
-    const superseded = { number: 2600, supersedes: 2189 };
 
-    expect(await supersessionEvents(ledger)).toEqual([]);
     expect(
-      await supersessionPorts(command, ROOT, ledger).supersede(superseded),
+      await supersessionPorts(command, ROOT, ledger).supersede({
+        number: 2600,
+        supersedes: 2189,
+      }),
     ).toEqual({ ok: true });
-    list.mockResolvedValueOnce({
-      events: [superseded],
-      skipped: 0,
-    } as unknown as Awaited<ReturnType<typeof list>>);
+    expect(forgetSupersessions).toHaveBeenCalledWith(ledger);
+  });
 
-    expect(await supersessionEvents(ledger)).toEqual([superseded]);
-    expect(list).toHaveBeenCalledTimes(2);
+  it("keeps the cached supersessions when the ledger refuses the event", async () => {
+    const { ledger } = fakeLedger([], {
+      ok: false,
+      field: "supersedes",
+      message: "the ledger is full.",
+    });
+    const command = contextWith({
+      clock: { now: () => new Date("2026-11-30T10:00:00Z") },
+    });
+
+    expect(
+      await supersessionPorts(command, ROOT, ledger).supersede({
+        number: 2600,
+        supersedes: 2189,
+      }),
+    ).toEqual({ ok: false, message: "the ledger is full." });
+    expect(forgetSupersessions).not.toHaveBeenCalled();
   });
 
   it("returns the ledger's refusal as its message, so the brief says the event was not recorded", async () => {
