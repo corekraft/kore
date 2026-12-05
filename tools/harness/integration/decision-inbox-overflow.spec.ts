@@ -28,20 +28,38 @@ function ok(stdout: string): RunResult {
   return { stdout, stderr: "", code: 0 };
 }
 
-function listingOf(endpoint: string): RunResult {
-  const page = Number(/[?&]page=(\d+)/.exec(endpoint)?.[1]);
-  return ok(JSON.stringify(page === 1 ? decisions : []));
+function openPageOf(listed: readonly Listed[]) {
+  return {
+    totalCount: listed.length,
+    pageInfo: { hasNextPage: false, endCursor: null },
+    nodes: listed.map((decision) => ({
+      number: decision.number,
+      state: "OPEN",
+      body: decision.body,
+      createdAt: decision.created_at,
+      labels: { totalCount: decision.labels.length, nodes: decision.labels },
+      assignees: { totalCount: 0, nodes: [] },
+      blockedBy: { totalCount: 0, nodes: [] },
+    })),
+  };
+}
+
+function graphqlAnswer(args: readonly string[]): RunResult {
+  const query = args.find((arg) => arg.startsWith("query=")) ?? "";
+  if (query.includes("issues(states: OPEN")) {
+    const data = { repository: { issues: openPageOf(decisions) } };
+    return ok(JSON.stringify({ data }));
+  }
+  return {
+    stdout: "",
+    stderr: `unexpected graphql query: ${query.slice(0, 80)}`,
+    code: 1,
+  };
 }
 
 function answer(args: readonly string[], input?: string): RunResult {
-  if (args[0] === "api") {
-    const endpoint = args.at(-1) ?? "";
-    if (endpoint.startsWith(`repos/${REPO}/issues?state=open`)) {
-      return listingOf(endpoint);
-    }
-    if (endpoint.includes("/dependencies/blocked_by")) {
-      return ok("[]");
-    }
+  if (args[0] === "api" && args[1] === "graphql") {
+    return graphqlAnswer(args);
   }
   if (args[1] === "view") {
     const number = Number(args[2]);
