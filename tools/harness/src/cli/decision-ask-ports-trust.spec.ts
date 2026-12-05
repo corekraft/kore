@@ -5,6 +5,9 @@ import { askPorts } from "./decision-ask-ports.js";
 import { readIssue } from "./decision-ask-read.js";
 import { authoredCommentsOf } from "./authored-comments.js";
 
+vi.mock("../decision/index.js", () => ({
+  DecisionError: class extends Error {},
+}));
 vi.mock("./decision-ask-read.js", () => ({ readIssue: vi.fn() }));
 vi.mock("./authored-comments.js", () => ({ authoredCommentsOf: vi.fn() }));
 vi.mock("../idea/index.js", () => ({

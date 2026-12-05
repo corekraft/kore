@@ -24,10 +24,7 @@ vi.mock("../decision/index.js", () => ({
   decisionTwoWayCheckOn: vi.fn(),
   defaultDecisions: vi.fn(),
 }));
-vi.mock("../flag/index.js", async (importOriginal) => ({
-  FlagError: (await importOriginal<typeof import("../flag/index.js")>())
-    .FlagError,
-}));
+vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
 vi.mock("./decision-default-help.js", () => ({ decisionDefaultHelp: {} }));
 vi.mock("./decision-default-ports.js", () => ({
   dryRunnerOf: vi.fn(),

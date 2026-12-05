@@ -47,13 +47,40 @@ function passed(): RehearseResult {
       head: "0123456789abcdef0123456789abcdef01234567",
       tests: [{ command: TEST, code: 0, output: "ok\n" }],
       offRenderIdentical: true,
+      mainRendersIdentical: true,
       offRenderScope: "charts",
       offRenderNote: "The flag-off render comparison covers charts only.",
+      offRenderLeftOut: [],
+      offRenderLimit: "A field left out is not checked.",
       onRenderOk: true,
       recordedAt: AT.toISOString(),
     },
-    comparison: { identical: true },
+    comparison: {
+      identical: true,
+      mainIdentical: true,
+      differences: [],
+      mainDifferences: [],
+      leftOut: [],
+    },
     onRender: { ok: true, text: "" },
+  };
+}
+
+const APP = { kind: "ConfigMap", namespace: "kore", name: "grafana" };
+const CHECKSUM = "/spec/template/metadata/annotations/checksum~1secret";
+
+function leavingOut(): RehearseResult {
+  const result = passed();
+  return {
+    ...result,
+    comparison: {
+      ...result.comparison,
+      leftOut: [{ object: APP, path: CHECKSUM }],
+    },
+    record: {
+      ...result.record,
+      offRenderLeftOut: [{ object: APP, path: CHECKSUM }],
+    },
   };
 }
 
@@ -156,5 +183,34 @@ describe("harness proof rehearse: what it prints", () => {
     await expect(proofRehearseRun(contextOf([TEST]).context)).rejects.toThrow(
       TypeError,
     );
+  });
+});
+
+describe("harness proof rehearse: the fields it leaves out", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(refusalsOf).mockResolvedValue([]);
+  });
+
+  it("names each field left out by its object and path, and states the limit of the comparison", async () => {
+    vi.mocked(rehearseFlag).mockResolvedValue(leavingOut());
+    const { context, stdout } = contextOf([TEST]);
+
+    expect(await proofRehearseRun(context)).toBe(0);
+    const text = stdout.mock.calls.map(([line]) => line).join("");
+    expect(text).toMatch(/left out.*ConfigMap kore\/grafana/);
+    expect(text).toContain(CHECKSUM);
+    expect(text).toMatch(/A field left out is not checked/);
+  });
+
+  it("prints the fields left out, by object and path, under --json", async () => {
+    vi.mocked(rehearseFlag).mockResolvedValue(leavingOut());
+    const { context, stdout } = contextOf([TEST], true);
+    await proofRehearseRun(context);
+
+    const printed = JSON.parse(stdout.mock.calls[0]?.[0] ?? "{}");
+    expect(printed.offRender.leftOut).toEqual([
+      { object: APP, path: CHECKSUM },
+    ]);
   });
 });
