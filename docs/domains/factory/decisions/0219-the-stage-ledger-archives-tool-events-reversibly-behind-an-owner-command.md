@@ -53,11 +53,32 @@ the live file was not possible without a rule for that.
    the marker. An interrupted run never shows an event twice.
 6. The append-only guard names the archive files as append-only too, so that a
    hand `rm` or `mv` of the only copy of archived events is refused.
+7. The one real archive run is behind the `ledger-archive` harness flag. The
+   flag is declared in `infra/catalog/flags.yaml` for `local` only, and the local
+   overlay `infra/environments/local/environment.yaml` sets it to `false`; no
+   overlay turns it on. With the flag off, `harness ledger archive <date>` without
+   `--dry-run` refuses before it opens the ledger or takes a lock. It exits 1 and
+   names the flag and the line that turns it on, `"ledger-archive": true` in that
+   overlay. A dry run needs no flag. The flag is read only by that command: no
+   read, no append, and no restore consults it, so turning it off never hides or
+   strands an archived event. The flag does not change the ledger's format, so an
+   archive made with it on is read and restored whatever it says later.
 
 ## Consequences
 
 - The stage ledger is no longer strictly append-only: one owning command
   rewrites it. The rule for every other writer is unchanged.
+- With the flag off and no archive file, an append still takes the append
+  lock, and a read still lists the directory for an archive. This is the one
+  place the flag does not give main's behaviour exactly. A writer cannot know
+  an archive run is possible without taking the lock, and a writer that skipped
+  it could lose an event in a run the owner starts later. The appended bytes and
+  the events read are the same as on main; the only difference is the
+  `ledger.jsonl.appending` file that exists for the length of one append.
+- A dry run takes the archive lock for its length, as a real run does, so its
+  report is taken while no other archive or restore runs. It writes no archive
+  and changes no ledger byte; its one write is the lock file it creates and
+  removes.
 - A harness bundle built before this change takes no append lock. Such a
   writer can append an event between the commit's read of the tail and its
   rename, and that event is then dropped. So every harness checkout that

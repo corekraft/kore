@@ -1,33 +1,40 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Command, CommandHelp } from "../runtime/index.js";
 
-const { ledgerCommands, openLedger, archiveCommands, archiveRecord } =
-  vi.hoisted(() => {
-    const HELP: CommandHelp = {
-      purpose: "A stub command.",
-      when: "In a test.",
-      whenNot: "Outside a test.",
-      flags: {},
-      examples: [{ command: "harness stub", shows: "nothing" }],
-      exits: [{ code: 0, meaning: "always" }],
-      effects: { kind: "read-only", detail: "nothing" },
-      seeAlso: [],
-    };
-    const command: Command = {
-      help: HELP,
-      summary: "x",
-      run: () => Promise.resolve(0),
-    };
-    return {
-      ledgerCommands: { record: command, list: command },
-      openLedger: () => Promise.resolve({ error: "stub" }),
-      archiveCommands: vi.fn(),
-      archiveRecord: { archive: command, restore: command },
-    };
-  });
+const {
+  ledgerCommands,
+  openLedger,
+  archiveCommands,
+  archiveRecord,
+  archiveFlagOn,
+} = vi.hoisted(() => {
+  const HELP: CommandHelp = {
+    purpose: "A stub command.",
+    when: "In a test.",
+    whenNot: "Outside a test.",
+    flags: {},
+    examples: [{ command: "harness stub", shows: "nothing" }],
+    exits: [{ code: 0, meaning: "always" }],
+    effects: { kind: "read-only", detail: "nothing" },
+    seeAlso: [],
+  };
+  const command: Command = {
+    help: HELP,
+    summary: "x",
+    run: () => Promise.resolve(0),
+  };
+  return {
+    ledgerCommands: { record: command, list: command },
+    openLedger: () => Promise.resolve({ error: "stub" }),
+    archiveCommands: vi.fn(),
+    archiveRecord: { archive: command, restore: command },
+    archiveFlagOn: () => Promise.resolve(false),
+  };
+});
 
 vi.mock("./ledger-commands.js", () => ({ ledgerCommands, openLedger }));
 vi.mock("./ledger-archive-commands.js", () => ({ archiveCommands }));
+vi.mock("./ledger-archive-flag.js", () => ({ archiveFlagOn }));
 
 async function loadDomain() {
   vi.resetModules();
@@ -51,9 +58,9 @@ describe("ledgerDomain command map", () => {
     expect(ledgerDomain.restore).toBe(archiveRecord.restore);
   });
 
-  it("builds the archive commands on the ledger's own openLedger", async () => {
+  it("builds the archive commands on the ledger's own openLedger and the ledger-archive flag reader", async () => {
     await loadDomain();
-    expect(archiveCommands).toHaveBeenCalledWith(openLedger);
+    expect(archiveCommands).toHaveBeenCalledWith(openLedger, archiveFlagOn);
   });
 
   it("exposes only the ledger and archive commands, dropping none of them", async () => {

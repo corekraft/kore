@@ -10,7 +10,7 @@ export const archiveHelp: CommandHelp = {
     "The cutoff date as YYYY-MM-DD. Events older than the start of that day (UTC) move to the archive. Required: there is no default cutoff, and a time of day is refused.",
   flags: {
     "dry-run":
-      "Reports the events and bytes the archive would move, and the sizes before and after, and writes nothing.",
+      "Reports the events and bytes the archive would move, and the sizes before and after, and writes nothing. It needs no ledger-archive flag.",
     ledger:
       "The ledger file to archive, resolved from the working directory. Default: the shared ledger under the main checkout root (.kore/state/ledger.jsonl), where KORE_ROOT overrides the root.",
   },
@@ -35,7 +35,7 @@ export const archiveHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the archive is not made, and the ledger is left as it was only if the failure came before the commit started: the archive failed its read-back check, a write failed, or another ledger write holds the ledger. A failure once the commit has started, before or after the ledger is replaced, leaves the commit marker ledger.jsonl.committing in place, and reads fail until the run is finished. Rerun harness ledger archive <cutoff> with the same cutoff, or run harness ledger restore to put every archived event back; either finishes the interrupted run first.",
+        "the archive is not made, and the ledger is left as it was only if the failure came before the commit started: the ledger-archive flag is off, so the real run is refused with the setting to change in infra/environments/local/environment.yaml; the archive failed its read-back check, a write failed, or another ledger write holds the ledger. A failure once the commit has started, before or after the ledger is replaced, leaves the commit marker ledger.jsonl.committing in place, and reads fail until the run is finished. Rerun harness ledger archive <cutoff> with the same cutoff, or run harness ledger restore to put every archived event back; either finishes the interrupted run first.",
     },
     {
       code: 2,
@@ -46,7 +46,7 @@ export const archiveHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "moves the tool events older than the cutoff from the ledger into the archive file beside it. Under --dry-run nothing changes. The archive is written, read back from disk and checked against the events it moves before the ledger is replaced; the ledger is replaced only after that check passes. A run for a date that already has an archive keeps the earlier file under a .superseded- name. Every harness checkout that shares the ledger must be built from this change, and no other ledger writer may run during the run: a writer built before it takes no append lock and can lose an event appended during the commit.",
+      "moves the tool events older than the cutoff from the ledger into the archive file beside it. A real run is refused unless the ledger-archive flag is true in infra/environments/local/environment.yaml (it ships false); a dry run needs no flag, and under --dry-run nothing changes. The archive is written, read back from disk and checked against the events it moves before the ledger is replaced; the ledger is replaced only after that check passes. A run for a date that already has an archive keeps the earlier file under a .superseded- name. Every harness checkout that shares the ledger must be built from this change, and no other ledger writer may run during the run: a writer built before it takes no append lock and can lose an event appended during the commit.",
   },
   seeAlso: ["ledger restore", "ledger list"],
 };

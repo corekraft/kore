@@ -1,3 +1,4 @@
+import { FlagError } from "../flag/index.js";
 import {
   ArchiveError,
   archiveTools,
@@ -8,13 +9,32 @@ import {
 } from "../ledger/index.js";
 import { nodeArchiveFiles } from "../runtime/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
+import { LEDGER_ARCHIVE_FLAG } from "./ledger-archive-flag.js";
 import type { Opened } from "./ledger-commands.js";
 import * as help from "./ledger-archive-help.js";
 
 const NO_DATE =
   "No cutoff date given. Give a date such as 2026-11-26; events older than that day (UTC) are archived.";
 
+const REFUSED = `A real archive run is refused: the ${LEDGER_ARCHIVE_FLAG} flag is off. To turn it on, set "${LEDGER_ARCHIVE_FLAG}": true in infra/environments/local/environment.yaml, then rerun. A dry run (--dry-run) and harness ledger restore work with the flag off.`;
+
 type Open = (context: CommandContext) => Promise<Opened>;
+
+export type ArchiveFlag = (context: CommandContext) => Promise<boolean>;
+
+async function refusal(
+  context: CommandContext,
+  archiveOn: ArchiveFlag,
+): Promise<string | undefined> {
+  try {
+    return (await archiveOn(context)) ? undefined : REFUSED;
+  } catch (error) {
+    if (error instanceof FlagError) {
+      return error.message;
+    }
+    throw error;
+  }
+}
 
 function reject(
   context: CommandContext,
@@ -49,7 +69,7 @@ function restoreLine(report: RestoreReport): string {
     : `restored ${report.restored} archived event(s) from ${report.archive} into the ledger, which is now ${report.ledgerBytes} bytes; the archive is kept beside it under a .restored-<time> name\n`;
 }
 
-function archiveCommand(open: Open): Command {
+function archiveCommand(open: Open, archiveOn: ArchiveFlag): Command {
   return {
     summary:
       "move tool events older than a cutoff date into a compressed archive beside the stage ledger; nothing is deleted",
@@ -65,6 +85,11 @@ function archiveCommand(open: Open): Command {
       if (!cutoff.ok) {
         return reject(context, cutoff.message, "date", 2);
       }
+      const dryRun = context.options["dry-run"] === true;
+      const refused = dryRun ? undefined : await refusal(context, archiveOn);
+      if (refused !== undefined) {
+        return reject(context, refused, "archive", 1);
+      }
       const opened = await open(context);
       if ("error" in opened) {
         return reject(context, opened.error, "ledger", 1);
@@ -78,7 +103,7 @@ function archiveCommand(open: Open): Command {
           },
           opened.ledger.path,
           cutoff.date,
-          { dryRun: context.options["dry-run"] === true },
+          { dryRun },
         );
         context.deps.stdout(
           context.json ? `${JSON.stringify(report)}\n` : archiveLine(report),
@@ -129,6 +154,12 @@ function restoreCommand(open: Open): Command {
   };
 }
 
-export function archiveCommands(open: Open): Record<string, Command> {
-  return { archive: archiveCommand(open), restore: restoreCommand(open) };
+export function archiveCommands(
+  open: Open,
+  archiveOn: ArchiveFlag,
+): Record<string, Command> {
+  return {
+    archive: archiveCommand(open, archiveOn),
+    restore: restoreCommand(open),
+  };
 }

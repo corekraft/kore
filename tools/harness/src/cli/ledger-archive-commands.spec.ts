@@ -8,10 +8,14 @@ import {
   type Ledger,
   type RestoreReport,
 } from "../ledger/index.js";
+import { FlagError } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { fakes } from "./ledger-command-support.js";
 import { contextWith } from "./command-support.js";
-import { archiveCommands } from "./ledger-archive-commands.js";
+import {
+  archiveCommands,
+  type ArchiveFlag,
+} from "./ledger-archive-commands.js";
 import type { Opened } from "./ledger-commands.js";
 
 vi.mock("../ledger/index.js", async (importOriginal) => ({
@@ -56,7 +60,8 @@ const RESTORED: RestoreReport = {
 
 const OPENED: Opened = { ledger: { path: LEDGER } as Ledger };
 const open = vi.fn<(context: CommandContext) => Promise<Opened>>();
-const commands = archiveCommands(open);
+const archiveOn = vi.fn<ArchiveFlag>();
+const commands = archiveCommands(open, archiveOn);
 
 async function run(
   name: "archive" | "restore",
@@ -69,8 +74,12 @@ async function run(
   return { code: await commands[name]?.run(context), deps };
 }
 
+const REFUSAL =
+  'A real archive run is refused: the ledger-archive flag is off. To turn it on, set "ledger-archive": true in infra/environments/local/environment.yaml, then rerun. A dry run (--dry-run) and harness ledger restore work with the flag off.\n';
+
 beforeEach(() => {
   vi.resetAllMocks();
+  archiveOn.mockResolvedValue(true);
   open.mockResolvedValue(OPENED);
   vi.mocked(parseCutoff).mockImplementation((text: string) =>
     text === "2026-11-26"
@@ -199,5 +208,62 @@ describe("ledger restore reports what it did, or would do", () => {
     expect(deps.stdout).toHaveBeenCalledWith(
       "nothing is archived, so there is nothing to restore.\n",
     );
+  });
+});
+
+describe("ledger archive runs for real only with the ledger-archive flag on", () => {
+  it("refuses a real run with the flag off, says how to turn it on, and archives nothing", async () => {
+    archiveOn.mockResolvedValue(false);
+    const { code, deps } = await run("archive", {}, "2026-11-26");
+    expect(code).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(REFUSAL);
+    expect(archiveTools).not.toHaveBeenCalled();
+  });
+
+  it("runs a real run with the flag on", async () => {
+    archiveOn.mockResolvedValue(true);
+    const { code } = await run("archive", {}, "2026-11-26");
+    expect(code).toBe(0);
+    expect(archiveTools).toHaveBeenCalledWith(
+      expect.anything(),
+      LEDGER,
+      "2026-11-26",
+      { dryRun: false },
+    );
+  });
+
+  it("runs a dry run with the flag off, and does not ask for the flag", async () => {
+    archiveOn.mockResolvedValue(false);
+    const { code } = await run("archive", { "dry-run": true }, "2026-11-26");
+    expect(code).toBe(0);
+    expect(archiveTools).toHaveBeenCalledWith(
+      expect.anything(),
+      LEDGER,
+      "2026-11-26",
+      { dryRun: true },
+    );
+    expect(archiveOn).not.toHaveBeenCalled();
+  });
+
+  it("restores with the flag off, and does not ask for the flag", async () => {
+    archiveOn.mockResolvedValue(false);
+    const { code } = await run("restore", {}, undefined);
+    expect(code).toBe(0);
+    expect(restoreArchive).toHaveBeenCalled();
+    expect(archiveOn).not.toHaveBeenCalled();
+  });
+
+  it("refuses a real run, with the reason, when the flag cannot be read", async () => {
+    archiveOn.mockRejectedValue(
+      new FlagError(
+        "infra/environments/local/environment.yaml is not a JSON object; environment overlays stay JSON-compatible YAML. Fix the syntax, then rerun.",
+      ),
+    );
+    const { code, deps } = await run("archive", {}, "2026-11-26");
+    expect(code).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith(
+      "infra/environments/local/environment.yaml is not a JSON object; environment overlays stay JSON-compatible YAML. Fix the syntax, then rerun.\n",
+    );
+    expect(archiveTools).not.toHaveBeenCalled();
   });
 });
