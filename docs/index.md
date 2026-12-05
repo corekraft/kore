@@ -451,6 +451,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0125-loop-triage-works-in-local-owner-waiver.md`](ideas/0125-loop-triage-works-in-local-owner-waiver.md) — loop-triage works in local (owner waiver)
 - [`docs/ideas/0126-loop-live-proofs-works-in-local-owner-waiver.md`](ideas/0126-loop-live-proofs-works-in-local-owner-waiver.md) — loop-live-proofs works in local (owner waiver)
 - [`docs/ideas/0127-loop-self-change-works-in-local-owner-waiver.md`](ideas/0127-loop-self-change-works-in-local-owner-waiver.md) — loop-self-change works in local (owner waiver)
+- [`docs/ideas/0128-an-unreadable-challenger-verdict-comment-counts-as-doubt-beh.md`](ideas/0128-an-unreadable-challenger-verdict-comment-counts-as-doubt-beh.md) — an unreadable challenger verdict comment counts as doubt behind decision-unreadable-verdict
 
 ## Operations and Guides
 

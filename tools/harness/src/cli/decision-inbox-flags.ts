@@ -4,6 +4,7 @@ import {
   decisionInboxCounterOn,
   decisionInboxRecheckOn,
   decisionTwoWayCheckOn,
+  decisionUnreadableVerdictOn,
   type CarriedOf,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
@@ -14,6 +15,7 @@ import { carriedOfPort } from "./decision-carry.js";
 export interface InboxFlags {
   readonly twoWayOn: boolean;
   readonly charterOn: boolean;
+  readonly unreadableOn?: boolean;
   readonly recheckOn: boolean;
   readonly counterOn: boolean;
   readonly carriedOf: CarriedOf | undefined;
@@ -29,6 +31,9 @@ export async function inboxFlags(
     return {
       twoWayOn: await decisionTwoWayCheckOn(fs, root),
       charterOn: await decisionCharterMatcherOn(fs, root),
+      ...((await decisionUnreadableVerdictOn(fs, root))
+        ? { unreadableOn: true }
+        : {}),
       recheckOn: await decisionInboxRecheckOn(fs, root),
       counterOn: await decisionInboxCounterOn(fs, root),
       carriedOf: (await decisionBriefDedupeOn(fs, root))

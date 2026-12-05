@@ -90,6 +90,7 @@ const PUBLIC_NAMES = [
   "RESERVED_CATEGORIES",
   "SCHEDULE_FLAG",
   "TRIAGE_LABEL",
+  "UNREADABLE_VERDICT_FLAG",
   "applyAnswer",
   "approveAllsOf",
   "approvedInputOf",
@@ -115,6 +116,7 @@ const PUBLIC_NAMES = [
   "decisionScheduleOn",
   "decisionSupersedesOn",
   "decisionTwoWayCheckOn",
+  "decisionUnreadableVerdictOn",
   "defaultDecisions",
   "editPageOf",
   "heldLines",
@@ -150,6 +152,7 @@ const PUBLIC_NAMES = [
   "twoWayDigestFalls",
   "twoWayDigestItems",
   "twoWayOf",
+  "unreadableVerdicts",
   "writeIssueBlocks",
 ];
 

@@ -232,6 +232,34 @@ describe("readDueDecisions with the charter matcher on", () => {
   });
 });
 
+describe("readDueDecisions keeps a challenger verdict comment that cannot be read", () => {
+  it("keeps the unreadable verdict among the rule's verdicts, and drops a comment with no verdict marker", async () => {
+    const unreadable = '<!-- decision-verdict {"brief":7,"door":"maybe"} -->';
+    vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
+    vi.mocked(ghJson).mockResolvedValue({
+      createdAt: "2026-11-25T08:00:00Z",
+      comments: [
+        {
+          author: { login: "some-pane" },
+          body: unreadable,
+          createdAt: "2026-11-28T09:00:00Z",
+        },
+        {
+          author: { login: "some-pane" },
+          body: "a note",
+          createdAt: "2026-11-27T09:00:00Z",
+        },
+      ],
+    } as never);
+
+    const read = await readDueDecisions(context(), REPO, OWNER, NOW);
+
+    expect(read).toMatchObject({
+      value: { due: [{ rule: { verdicts: [unreadable] } }] },
+    });
+  });
+});
+
 describe("readDueDecisions holds a decision under either pause label", () => {
   it.each([
     ["the plain paused label", "paused"],

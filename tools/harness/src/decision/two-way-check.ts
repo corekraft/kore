@@ -16,7 +16,17 @@ export interface RouteInput {
   readonly issue: number;
   readonly author: string;
   readonly charterOn?: boolean;
+  readonly unreadableOn?: boolean;
+  readonly comments?: readonly string[];
   readonly carriedFrom?: number;
+}
+
+const VERDICT_MARKER = /^<!-- decision-verdict /m;
+
+export function unreadableVerdicts(bodies: readonly string[]): string[] {
+  return bodies.filter(
+    (body) => VERDICT_MARKER.test(body) && parseVerdict(body) === undefined,
+  );
 }
 
 export interface RouteDecision {
@@ -139,6 +149,10 @@ function charterRoute(input: RouteInput, tests: DoorTests): RouteDecision {
       : []),
     ...(counted.some((read) => read.verdict.door === "one-way")
       ? ["a challenger says one-way"]
+      : []),
+    ...(input.unreadableOn === true &&
+    unreadableVerdicts(input.comments ?? []).length > 0
+      ? ["a challenger's verdict comment cannot be read, so it counts as doubt"]
       : []),
   ];
   return reasons.length === 0

@@ -138,6 +138,7 @@
       "decision-research-first": true,
       "decision-supersedes": true,
       "decision-charter-matcher": true,
+      "decision-unreadable-verdict": false,
       "decision-brief-dedupe": true,
       "session-stuck-start-frees": false,
       "decision-inbox-recheck": true,

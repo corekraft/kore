@@ -17,6 +17,7 @@ export function twoWayOf(
   decision: TwoWayInput,
   twoWayOn: boolean,
   charterOn = false,
+  unreadableOn = false,
 ): boolean {
   const parsed = parseBrief(decision.body);
   if (!("brief" in parsed)) {
@@ -38,6 +39,7 @@ export function twoWayOf(
       issue: decision.issue,
       author: parseWriterMarker(decision.body)?.session ?? "",
       ...(charterOn ? { charterOn } : {}),
+      ...(unreadableOn ? { unreadableOn, comments: decision.comments } : {}),
       ...(decision.carried && { carriedFrom: decision.carried.from }),
     },
     twoWayOn,

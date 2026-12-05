@@ -4,6 +4,7 @@ import {
   decisionCharterMatcherOn,
   decisionFreeTextReadbackOn,
   decisionTwoWayCheckOn,
+  decisionUnreadableVerdictOn,
   parseBrief,
   twoWayOf,
   type AnswerAction,
@@ -70,6 +71,7 @@ export interface AnswerFlags {
   readonly twoWayOn: boolean;
   readonly readingOn: boolean;
   readonly charterOn?: boolean;
+  readonly unreadableOn?: boolean;
   readonly chains?: Pick<Ledger, "listOfKind">;
 }
 
@@ -81,6 +83,9 @@ export async function answerFlagsOf(
   const flags = {
     twoWayOn: await decisionTwoWayCheckOn(fs, root),
     charterOn: await decisionCharterMatcherOn(fs, root),
+    ...((await decisionUnreadableVerdictOn(fs, root))
+      ? { unreadableOn: true }
+      : {}),
     readingOn: await decisionFreeTextReadbackOn(fs, root),
   };
   if (!(await decisionBriefDedupeOn(fs, root))) {
@@ -117,6 +122,7 @@ export async function decideOne(
     },
     flags.twoWayOn,
     flags.charterOn,
+    ...(flags.unreadableOn ? [true] : []),
   );
   return {
     value: decideAnswer({

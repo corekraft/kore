@@ -28,6 +28,7 @@ export interface DefaultInput {
   readonly author: string;
   readonly twoWayOn: boolean;
   readonly charterOn?: boolean;
+  readonly unreadableOn?: boolean;
   readonly carried?: Carried | undefined;
 }
 
@@ -121,6 +122,9 @@ function routeNow(input: DefaultInput, brief: BriefResult) {
       issue: input.issue,
       author: input.author,
       ...(input.charterOn === true ? { charterOn: true } : {}),
+      ...(input.unreadableOn === true
+        ? { unreadableOn: true, comments: input.verdicts }
+        : {}),
       ...(input.carried && { carriedFrom: input.carried.from }),
     },
     input.twoWayOn,
