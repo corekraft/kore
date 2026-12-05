@@ -1,0 +1,16 @@
+[Unit]
+Description=Start the kore-delivery parent terminal on kore-agents
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User={{ agents_user }}
+WorkingDirectory=/home/{{ agents_user }}/development/corekraft/kore
+Environment=HOME=/home/{{ agents_user }}
+Environment=PATH=/home/{{ agents_user }}/.local/bin:/home/{{ agents_user }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/{{ agents_user }}/.local/bin/kore-delivery
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+unset HC_TERMINAL_ID
+lock="$HOME/.local/state/kore-delivery.lock"
+mkdir -p "$(dirname "$lock")"
+exec 9>"$lock"
+flock 9
+listing="$(hc ls --label kore-delivery=1 --json)"
+live="$(printf '%s' "$listing" | jq -r '[.terminals[] | select(.state == "live") | .address] | join(", ")')"
+count="$(printf '%s' "$listing" | jq '[.terminals[] | select(.state == "live")] | length')"
+if [ "$count" = 0 ]; then
+  exec hc run --bg --name kore-delivery --label kore-delivery=1 --cwd "$HOME/development/corekraft/kore" bash
+fi
+if [ "$count" -gt 1 ]; then
+  echo "kore-delivery: $count live terminals are labelled kore-delivery=1 ($live), so sessions have no one parent. Label all but one kore-delivery=0 with hc label <id> kore-delivery=0, then rerun." >&2
+  exit 1
+fi

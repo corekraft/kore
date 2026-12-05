@@ -382,6 +382,29 @@
     group: "{{ agents_user }}"
     mode: "0755"
 
+- name: Install the kore-delivery script
+  ansible.builtin.copy:
+    src: kore-delivery
+    dest: "/home/{{ agents_user }}/.local/bin/kore-delivery"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
+
+- name: Install the kore-delivery service unit
+  ansible.builtin.template:
+    src: kore-delivery.service.j2
+    dest: /etc/systemd/system/kore-delivery.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Start the kore-delivery terminal at converge
+  ansible.builtin.systemd_service:
+    name: kore-delivery.service
+    daemon_reload: true
+    enabled: true
+    state: started
+
 - name: Install the decision schedule's service unit
   ansible.builtin.template:
     src: kore-decision-schedule.service.j2

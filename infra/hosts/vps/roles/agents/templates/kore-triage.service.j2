@@ -1,7 +1,8 @@
 [Unit]
 Description=Run harness triage run on kore-agents
 Wants=network-online.target
-After=network-online.target
+After=network-online.target kore-delivery.service
+Requires=kore-delivery.service
 
 [Service]
 Type=oneshot
@@ -12,4 +13,5 @@ Environment=HOME=/home/{{ agents_user }}
 Environment=PATH=/home/{{ agents_user }}/.local/bin:/home/{{ agents_user }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
 Environment=KORE_ROLE=triage
 Environment=KORE_AGENT=triage-timer
+ExecStartPre=/home/{{ agents_user }}/.local/bin/kore-delivery
 ExecStart=/usr/bin/env node skills/bin/harness.mjs triage run
