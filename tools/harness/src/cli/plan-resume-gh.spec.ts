@@ -4,6 +4,7 @@ import { succeeded } from "./plan-ranking-ask.js";
 import { resumePortsOf } from "./plan-resume-gh.js";
 
 vi.mock("./plan-ranking-ask.js", () => ({
+  authoredCommentsOf: vi.fn(() => Promise.resolve({ value: undefined })),
   succeeded: vi.fn(),
 }));
 

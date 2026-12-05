@@ -28,6 +28,7 @@ vi.mock("../triage/index.js", () => ({
 }));
 vi.mock("./triage-help.js", () => ({ triageRunHelp: {} }));
 vi.mock("../decision/index.js", () => ({
+  markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
   decisionCharterMatcherOn: vi.fn(),
 }));
 

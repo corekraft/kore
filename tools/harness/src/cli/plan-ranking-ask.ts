@@ -18,6 +18,10 @@ import {
 } from "../runtime/index.js";
 import { rankingAskHelp } from "./plan-ranking-ask-help.js";
 
+import { authoredCommentsOf } from "./authored-comments.js";
+
+export { authoredCommentsOf };
+
 function ghFailure(what: string, stderr: string): string {
   return `${what}: ${stderr.trim()}. Check \`gh auth status\`, then rerun the same command.`;
 }
@@ -49,10 +53,11 @@ function idsOf(stdout: string): number[] {
 }
 
 function portsOf(
-  deps: CliDeps,
+  context: CommandContext,
   root: string,
   issue: { number: string; repo: string },
 ): RankingAskPorts {
+  const { deps } = context;
   const gh = (args: readonly string[], input?: string) =>
     deps.runner.run("gh", args, {
       cwd: root,
@@ -62,6 +67,15 @@ function portsOf(
   return {
     env: deps.env,
     async existing() {
+      const authored = await authoredCommentsOf(context, repo, Number(number));
+      if ("error" in authored) {
+        throw new IdeaError(authored.error);
+      }
+      if (authored.value !== undefined) {
+        return authored.value
+          .filter((comment) => comment.body.includes(RANKING_ITEM_MARKER))
+          .map((comment) => comment.id);
+      }
       const done = await gh([
         "api",
         `repos/${repo}/issues/${number}/comments`,
@@ -170,7 +184,7 @@ export const rankingAskCommand: Command = {
     const root = await deps.root();
     const issue = await ownerIssueOf(deps, root);
     try {
-      const asked = await askRanking(portsOf(deps, root, issue), ranking);
+      const asked = await askRanking(portsOf(context, root, issue), ranking);
       report(context, asked);
       return 0;
     } catch (error) {

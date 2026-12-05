@@ -5,12 +5,18 @@ import {
   decisionInboxRecheckOn,
   decisionTwoWayCheckOn,
   decisionUnreadableVerdictOn,
+  markerAuthorsOn,
   type CarriedOf,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { carriedOfPort } from "./decision-carry.js";
+import {
+  trustedIssueComments,
+  type AuthorTrust,
+} from "./marker-author-reads.js";
+import { markerTrustOf } from "./poll-helpers.js";
 
 export interface InboxFlags {
   readonly twoWayOn: boolean;
@@ -19,6 +25,25 @@ export interface InboxFlags {
   readonly recheckOn: boolean;
   readonly counterOn: boolean;
   readonly carriedOf: CarriedOf | undefined;
+  readonly authored?: ReturnType<typeof authoredReaderOf>;
+}
+
+function authoredReaderOf(
+  context: CommandContext,
+  repo: string,
+  trust: AuthorTrust,
+) {
+  return async (issue: number) => {
+    const read = await trustedIssueComments(context, repo, issue, trust);
+    return "error" in read
+      ? read.error
+      : read.value.map(({ id, login, body, createdAt }) => ({
+          id,
+          login,
+          body,
+          at: createdAt,
+        }));
+  };
 }
 
 export async function inboxFlags(
@@ -28,6 +53,13 @@ export async function inboxFlags(
 ): Promise<InboxFlags | string> {
   const { fs } = context.deps;
   try {
+    const trust = await markerTrustOf(
+      context,
+      (await markerAuthorsOn(fs, root)) === true,
+    );
+    if ("error" in trust) {
+      return trust.error;
+    }
     const unreadableOn = (await decisionUnreadableVerdictOn(fs, root)) === true;
     return {
       twoWayOn: await decisionTwoWayCheckOn(fs, root),
@@ -36,8 +68,11 @@ export async function inboxFlags(
       recheckOn: await decisionInboxRecheckOn(fs, root),
       counterOn: await decisionInboxCounterOn(fs, root),
       carriedOf: (await decisionBriefDedupeOn(fs, root))
-        ? carriedOfPort(context, repo, ledger, unreadableOn)
+        ? carriedOfPort(context, repo, ledger, unreadableOn, trust.value)
         : undefined,
+      ...(trust.value === undefined
+        ? {}
+        : { authored: authoredReaderOf(context, repo, trust.value) }),
     };
   } catch (error) {
     if (error instanceof FlagError) {

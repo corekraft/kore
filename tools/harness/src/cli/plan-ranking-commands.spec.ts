@@ -5,7 +5,10 @@ const fakes = vi.hoisted(() => ({
   record: { name: "ranking-record" },
 }));
 
-vi.mock("./plan-ranking-ask.js", () => ({ rankingAskCommand: fakes.ask }));
+vi.mock("./plan-ranking-ask.js", () => ({
+  authoredCommentsOf: vi.fn(() => Promise.resolve({ value: undefined })),
+  rankingAskCommand: fakes.ask,
+}));
 vi.mock("./plan-ranking-record.js", () => ({
   rankingRecordCommand: fakes.record,
 }));
