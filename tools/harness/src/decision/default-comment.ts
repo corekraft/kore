@@ -64,7 +64,7 @@ export function renderDefaultComment(comment: DefaultComment): string {
   }
   const reasons = comment.reasons.map((reason) => `- ${reason}`).join("\n");
   if (comment.kind === "one-way-unlabelled") {
-    return `${LEAD[comment.kind]}the re-check failed, so the decision stays open for the owner, with no decision:one-way-wait label: it takes its default once the reasons below no longer hold.\n${reasons}`;
+    return `${LEAD[comment.kind]}the re-check failed, so the decision stays open for the owner, with no decision:one-way-wait label: it returns to its default, or to the advisor when the brief names none, once the reasons below no longer hold.\n${reasons}`;
   }
   return `${LEAD[comment.kind]}the re-check failed, so the decision stays open for the owner with decision:one-way-wait.\n${reasons}`;
 }

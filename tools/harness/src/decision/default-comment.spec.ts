@@ -77,7 +77,7 @@ describe("renderDefaultComment for an unlabelled one-way decision", () => {
         ],
       }),
     ).toBe(
-      "Not defaulted, unlabelled: the re-check failed, so the decision stays open for the owner, with no decision:one-way-wait label: it takes its default once the reasons below no longer hold.\n- a challenger's verdict comment on this brief or one it supersedes cannot be read, so it counts as doubt: remove that comment to clear it",
+      "Not defaulted, unlabelled: the re-check failed, so the decision stays open for the owner, with no decision:one-way-wait label: it returns to its default, or to the advisor when the brief names none, once the reasons below no longer hold.\n- a challenger's verdict comment on this brief or one it supersedes cannot be read, so it counts as doubt: remove that comment to clear it",
     );
   });
 });
