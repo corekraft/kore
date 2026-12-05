@@ -6,6 +6,7 @@ import { decisionDefaultHelp } from "./decision-default-help.js";
 import { decisionInboxHelp } from "./decision-inbox-help.js";
 import { askHelp } from "./decision-help.js";
 import { postHelp } from "./decision-post-help.js";
+import { guardrailLedgerCommands } from "./guardrail-request-commands.js";
 import { outcomeCommands } from "./outcome-commands.js";
 import { resumeHelp } from "./plan-resume-help.js";
 import { rankingAskHelp } from "./plan-ranking-ask-help.js";
@@ -26,6 +27,10 @@ const AFFECTED: ReadonlyArray<readonly [string, { readonly purpose: string }]> =
     ["plan resume", resumeHelp],
     ["plan ranking ask", rankingAskHelp],
     ["plan ranking record", rankingRecordHelp],
+    [
+      "guardrail request",
+      guardrailLedgerCommands["request"]?.help ?? { purpose: "" },
+    ],
   ];
 
 describe.each(AFFECTED)(
