@@ -11,9 +11,9 @@ hypothesis-direction: down
 hypothesis-window: 14d
 guard-metric: metrics.tokensPerIdea
 issue: 3359
-parent: 3268
+parent: #3268
 ---
 
 # Idea 0128: an unreadable challenger verdict comment counts as doubt behind decision-unreadable-verdict
 
-No existing metric can show this change working. The hypothesis metric named above counts send-back events, and this route writes none. The effect is read from the decision default comments and the inbox, as the measurement field states. The metric is kept only because the idea format requires one.
+No existing metric can show this change working. The hypothesis metric named above counts send-back events, and this route writes none. The effect is read from the decision default comments and the inbox, as the measurement field states. The metric is kept only because the idea format requires one. This idea makes no keep or revert call from it: since rework.sendBacksPerIdea cannot show the change, no outcome is decided from it.
