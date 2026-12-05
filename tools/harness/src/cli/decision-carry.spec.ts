@@ -85,4 +85,14 @@ describe("carriedOfPort", () => {
 
     await expect(port()(10)).rejects.toThrow("boom");
   });
+
+  it("builds every decision's round ports on the same ledger, so their superseded reads share one cache", async () => {
+    vi.mocked(carriedRound).mockResolvedValue(undefined);
+
+    await port()(10);
+    await port()(11);
+
+    expect(roundPorts).toHaveBeenNthCalledWith(1, LEDGER, expect.any(Function));
+    expect(roundPorts).toHaveBeenNthCalledWith(2, LEDGER, expect.any(Function));
+  });
 });

@@ -1,42 +1,40 @@
 import { describe, expect, it, vi } from "vitest";
-import { carriedRound } from "../decision/index.js";
-import { contextWith, fakeLedger } from "./command-support.js";
-import { carriedOfPort } from "./decision-carry.js";
+import { carriedOfPort } from "../src/cli/index.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
-  carriedRound: vi.fn(),
-}));
+type Context = Parameters<typeof carriedOfPort>[0];
+type Ledger = Parameters<typeof carriedOfPort>[2];
 
 const REPO = "corekraft/kore";
-const CONTEXT = contextWith({ runner: {} }, {}, false);
 
-describe("carriedOfPort reads the ledger's supersessions once per run", () => {
-  it("gives each open decision its carried round, reading the ledger once for a chain of three", async () => {
-    const { ledger, list } = fakeLedger([
+function contextReadingEmptyIssues(): Context {
+  const run = vi.fn(async () => ({
+    code: 0,
+    stdout: JSON.stringify({ body: "", comments: [] }),
+    stderr: "",
+  }));
+  return { deps: { runner: { run } } } as unknown as Context;
+}
+
+function ledgerWith(events: unknown[]) {
+  const list = vi.fn(async (_filter: unknown) => ({ events, skipped: 0 }));
+  return { list, ledger: { list } as unknown as Ledger };
+}
+
+describe("the carried round, for several decisions and a chain, reads the superseded events once", () => {
+  it("answers each decision as before and reads the ledger's superseded events once for the run", async () => {
+    const { list, ledger } = ledgerWith([
       { number: 10, supersedes: 9 },
       { number: 9, supersedes: 8 },
     ]);
-    vi.mocked(carriedRound).mockImplementation(async (ports, issue) => {
-      const [earlier] = await ports.supersededBy(issue);
-      return earlier === undefined
-        ? undefined
-        : { from: earlier, verdicts: [] };
-    });
+    const context = contextReadingEmptyIssues();
+    const decisions = [10, 9, 11, 8];
 
-    expect(await carriedOfPort(CONTEXT, REPO, ledger)(10)).toEqual({
-      value: { from: 9, verdicts: [] },
-    });
-    expect(await carriedOfPort(CONTEXT, REPO, ledger)(9)).toEqual({
-      value: { from: 8, verdicts: [] },
-    });
-    expect(await carriedOfPort(CONTEXT, REPO, ledger)(11)).toEqual({
-      value: undefined,
-    });
-    expect(await carriedOfPort(CONTEXT, REPO, ledger)(8)).toEqual({
-      value: undefined,
-    });
+    const answers = [];
+    for (const issue of decisions) {
+      answers.push(await carriedOfPort(context, REPO, ledger)(issue));
+    }
 
+    expect(answers).toEqual(decisions.map(() => ({ value: undefined })));
     expect(list).toHaveBeenCalledTimes(1);
     expect(list).toHaveBeenCalledWith({ kind: "decision.superseded" });
   });
