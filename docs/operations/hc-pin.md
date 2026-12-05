@@ -97,7 +97,13 @@ units use `--no-parent` or `--outlive-parent`.
 All of this applies only while the `kore-delivery-parent` flag is on in
 `infra/environments/local/environment.yaml`. The flag is off by default, and
 a converge with it off renders what main renders. Turning it off after it was
-on stops and disables the unit and removes its script.
+on stops and disables the unit, ends the kore-delivery terminal the role
+created, and removes the script. The role ends only a terminal labelled
+`kore-delivery-owner=agents-role`, which the script adds when it starts one;
+a terminal without that label is left alone. Ending that terminal ends every
+session it parents, since a child ends with its parent: those sessions' work
+survives in their worktrees, and any still without a report is recorded as
+blocked, not finished.
 
 ## Related
 

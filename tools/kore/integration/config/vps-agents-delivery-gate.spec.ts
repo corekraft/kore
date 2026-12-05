@@ -52,7 +52,7 @@ test("every task that changes host behaviour for the delivery parent is gated on
       /kore-delivery|kore repository/.test(block.split("\n")[0] ?? ""),
     );
 
-  assert.equal(delivery.length, 8);
+  assert.equal(delivery.length, 10);
   for (const block of delivery) {
     assert.match(block, /^ {2}when: (not )?agents_delivery_enabled/m);
   }
@@ -82,6 +82,35 @@ test("turning the flag off after it was on stops, disables and removes what the 
     tasks,
     /- "\/home\/\{\{ agents_user \}\}\/\.local\/bin\/kore-delivery"/,
   );
+});
+
+test("turning the flag off ends the terminal the role created, as the agents user, before it removes the script", async () => {
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+  const script = await readRoot(`${role}/files/kore-delivery`);
+  const stopUnit = tasks.indexOf(
+    "- name: Stop and disable the kore-delivery unit",
+  );
+  const endTerminal = tasks.indexOf(
+    "- name: End the kore-delivery terminal the role created",
+  );
+  const removeFiles = tasks.indexOf(
+    "- name: Remove the kore-delivery unit and script",
+  );
+
+  assert.ok(stopUnit >= 0 && endTerminal > stopUnit, "the unit stops first");
+  assert.ok(removeFiles > endTerminal, "the files go after the terminal ends");
+  const endBlock = tasks.slice(endTerminal, removeFiles);
+  assert.match(
+    endBlock,
+    /argv: \["\/home\/\{\{ agents_user \}\}\/\.local\/bin\/kore-delivery", stop\]/,
+  );
+  assert.match(endBlock, /become_user: "\{\{ agents_user \}\}"/);
+  assert.match(
+    endBlock,
+    /when: not agents_delivery_enabled and \(agents_delivery_unit\.stat\.exists or agents_delivery_script\.stat\.exists\)/,
+  );
+  assert.match(script, /--label kore-delivery-owner=agents-role/);
+  assert.match(script, /hc kill "\$id"/);
 });
 
 test("the flag is declared off in the local overlay, and the role reads it from there", async () => {

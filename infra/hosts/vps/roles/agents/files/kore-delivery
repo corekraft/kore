@@ -2,6 +2,15 @@
 set -euo pipefail
 unset HC_TERMINAL_ID
 repo="$HOME/development/corekraft/kore"
+if [ "${1-}" = stop ]; then
+  hc ls --label kore-delivery=1 --label kore-delivery-owner=agents-role --json \
+    | jq -r '.terminals[] | select(.state == "live") | .address' \
+    | while read -r id; do
+      hc kill "$id"
+      echo "$id"
+    done
+  exit 0
+fi
 if [ "${1-}" = watch ]; then
   ready=0
   while true; do
@@ -35,5 +44,5 @@ if [ "$count" = 0 ]; then
     echo "kore-delivery: $repo is not cloned, so the delivery terminal has no working directory. Clone the repository there and rerun the agents role." >&2
     exit 1
   fi
-  hc run --bg --name kore-delivery --label kore-delivery=1 --cwd "$repo" bash 9>&-
+  hc run --bg --name kore-delivery --label kore-delivery=1 --label kore-delivery-owner=agents-role --cwd "$repo" bash 9>&-
 fi

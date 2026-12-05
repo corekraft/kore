@@ -207,6 +207,27 @@ test("keeps the one live delivery terminal and starts no second", async () => {
   assert.deepEqual(outcome.calls, ["unset|ls --label kore-delivery=1 --json"]);
 });
 
+test("stop ends only the live terminals that carry the role's owner label, and names each one it ends", async () => {
+  const box = await sandbox(ONE_LIVE);
+  const { stdout } = await run("bash", [box.script, "stop"], { env: box.env });
+
+  assert.equal(stdout, "t1\n");
+  assert.deepEqual(await calls(box.log), [
+    "unset|ls --label kore-delivery=1 --label kore-delivery-owner=agents-role --json",
+    "unset|kill t1",
+  ]);
+});
+
+test("stop with no owned terminal live ends nothing", async () => {
+  const box = await sandbox(NONE_LIVE);
+  const { stdout } = await run("bash", [box.script, "stop"], { env: box.env });
+
+  assert.equal(stdout, "");
+  assert.deepEqual(await calls(box.log), [
+    "unset|ls --label kore-delivery=1 --label kore-delivery-owner=agents-role --json",
+  ]);
+});
+
 test("starts a parentless delivery shell labelled kore-delivery=1 when none is live", async () => {
   const outcome = await runDelivery(NONE_LIVE, {
     env: { HC_TERMINAL_ID: "t9" },
@@ -216,7 +237,7 @@ test("starts a parentless delivery shell labelled kore-delivery=1 when none is l
   assert.equal(outcome.calls.length, 2);
   assert.match(
     outcome.calls[1] ?? "",
-    /^unset\|run --bg --name kore-delivery --label kore-delivery=1 --cwd \S+\/development\/corekraft\/kore bash$/,
+    /^unset\|run --bg --name kore-delivery --label kore-delivery=1 --label kore-delivery-owner=agents-role --cwd \S+\/development\/corekraft\/kore bash$/,
   );
 });
 
@@ -263,7 +284,7 @@ test("watch retries a failed ensure, starts the terminal on the next pass, and r
     "unset|ls --label kore-delivery=1 --json",
     "sleep|60",
     "unset|ls --label kore-delivery=1 --json",
-    "unset|run --bg --name kore-delivery --label kore-delivery=1 --cwd REPO bash",
+    "unset|run --bg --name kore-delivery --label kore-delivery=1 --label kore-delivery-owner=agents-role --cwd REPO bash",
     "notify|--ready",
     "sleep|60",
   ]);

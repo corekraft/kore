@@ -356,6 +356,12 @@
   register: agents_delivery_unit
   when: not agents_delivery_enabled
 
+- name: Look for the kore-delivery script on the agent's host
+  ansible.builtin.stat:
+    path: "/home/{{ agents_user }}/.local/bin/kore-delivery"
+  register: agents_delivery_script
+  when: not agents_delivery_enabled
+
 - name: Stop and disable the kore-delivery unit once its flag is off
   ansible.builtin.systemd_service:
     name: kore-delivery.service
@@ -363,6 +369,18 @@
     state: stopped
     daemon_reload: true
   when: not agents_delivery_enabled and agents_delivery_unit.stat.exists
+
+- name: End the kore-delivery terminal the role created, once its flag is off
+  ansible.builtin.command:
+    argv: ["/home/{{ agents_user }}/.local/bin/kore-delivery", stop]
+  become: true
+  become_user: "{{ agents_user }}"
+  environment:
+    HOME: "/home/{{ agents_user }}"
+    PATH: "/home/{{ agents_user }}/.local/bin:/home/{{ agents_user }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin"
+  register: agents_delivery_stop
+  changed_when: agents_delivery_stop.stdout | length > 0
+  when: not agents_delivery_enabled and (agents_delivery_unit.stat.exists or agents_delivery_script.stat.exists)
 
 - name: Remove the kore-delivery unit and script once their flag is off
   ansible.builtin.file:
