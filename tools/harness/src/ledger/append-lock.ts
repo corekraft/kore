@@ -27,9 +27,27 @@ async function ageOf(
   }
   const taken = Date.parse(text);
   if (Number.isNaN(taken)) {
-    return "fresh";
+    return ageOfFile(fs, clock, path, staleMs);
   }
   return clock.now().getTime() - taken > staleMs ? "stale" : "fresh";
+}
+
+async function ageOfFile(
+  fs: FileSystem,
+  clock: Clock,
+  path: string,
+  staleMs: number,
+): Promise<Age> {
+  let modified: number;
+  try {
+    modified = await fs.mtimeMs(path);
+  } catch (error) {
+    if (codeOf(error) === "ENOENT") {
+      return "missing";
+    }
+    throw error;
+  }
+  return clock.now().getTime() - modified > staleMs ? "stale" : "fresh";
 }
 
 async function takeOver(

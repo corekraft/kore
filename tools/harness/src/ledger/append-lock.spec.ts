@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { withAppendLock, withArchiveLock } from "./append-lock.js";
+import { describe, expect, it, vi } from "vitest";
+import {
+  APPEND_LOCK_STALE_MS,
+  withAppendLock,
+  withArchiveLock,
+} from "./append-lock.js";
 import { fakeClock, fakeFileSystem, withCode } from "./ledger-support.js";
 
 const LEDGER = "/repo/.kore/state/ledger.jsonl";
@@ -82,6 +86,38 @@ describe("withAppendLock holds the ledger for one write and then releases it", (
       withAppendLock(fs, fakeClock(NOW), LEDGER, async () => undefined),
     ).rejects.toThrow(`held by another write at ${LOCK}`);
     expect(files.get(LOCK)).toBe(NOW);
+  });
+});
+
+describe("a lock whose content holds no time is judged by the age of its file", () => {
+  it("takes over an empty lock left by a writer that died before it wrote the time", async () => {
+    const { fs, files } = lockFiles({ [LOCK]: "" });
+    vi.mocked(fs.mtimeMs).mockResolvedValue(
+      Date.parse(NOW) - APPEND_LOCK_STALE_MS - 1,
+    );
+    let ran = false;
+    await withAppendLock(fs, fakeClock(NOW), LEDGER, async () => {
+      ran = true;
+    });
+    expect(ran).toBe(true);
+    expect(files.has(LOCK)).toBe(false);
+  });
+
+  it("waits on an empty lock that was just created, and runs once it is released", async () => {
+    const { fs, files } = lockFiles({ [LOCK]: "" });
+    vi.mocked(fs.mtimeMs).mockResolvedValue(Date.parse(NOW));
+    const clock = {
+      now: () => new Date(NOW),
+      sleep: vi.fn(async () => {
+        files.delete(LOCK);
+      }),
+    };
+    let ran = false;
+    await withAppendLock(fs, clock, LEDGER, async () => {
+      ran = true;
+    });
+    expect(clock.sleep).toHaveBeenCalled();
+    expect(ran).toBe(true);
   });
 });
 

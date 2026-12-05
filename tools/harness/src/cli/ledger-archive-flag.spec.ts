@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { environments, readOverlay, type Overlay } from "../flag/index.js";
 import type { FileSystem } from "../runtime/index.js";
 import { fakeContext } from "./command-support.js";
+import { root } from "./flag-command-helpers.js";
 import {
   LEDGER_ARCHIVE_FLAG,
   archiveFlagOn,
@@ -12,6 +13,7 @@ vi.mock("../flag/index.js", () => ({
   environments: vi.fn(),
   readOverlay: vi.fn(),
 }));
+vi.mock("./flag-command-helpers.js", () => ({ root: vi.fn() }));
 
 const fs = {} as FileSystem;
 
@@ -68,9 +70,11 @@ describe("archiveFlagOn", () => {
     vi.mocked(readOverlay).mockResolvedValue(
       overlay({ [LEDGER_ARCHIVE_FLAG]: true }),
     );
+    vi.mocked(root).mockResolvedValue("/repo");
     const { context, deps } = fakeContext();
 
     expect(await archiveFlagOn(context)).toBe(true);
+    expect(root).toHaveBeenCalledWith(context);
     expect(readOverlay).toHaveBeenCalledWith(deps.fs, "/repo", "local");
   });
 });
