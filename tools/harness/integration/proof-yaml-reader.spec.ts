@@ -45,13 +45,16 @@ function valueOf(text: string): YamlNode {
   return entry(parseDocument(`key: ${text}\n`), "key");
 }
 
-function thrownBy(run: () => unknown): unknown {
+function thrownBy(run: () => unknown): Error {
   try {
     run();
   } catch (error) {
-    return error;
+    if (error instanceof Error) {
+      return error;
+    }
+    throw error;
   }
-  return undefined;
+  throw new Error("expected the reader to throw, and it returned a value");
 }
 
 describe("the yaml reader, run for real: scalars and their spans", () => {
@@ -258,12 +261,12 @@ describe("the yaml reader, run for real: refuses YAML it does not read, naming t
     const error = thrownBy(() => parseDocument(text));
 
     expect(error).toBeInstanceOf(ProofError);
-    expect((error as Error).message).toMatch(message);
+    expect(error.message).toMatch(message);
   });
 
   it("does not echo the text it refuses, so a secret in it never reaches the output", () => {
     const error = thrownBy(() => parseDocument("a: &hunter2 1\n"));
 
-    expect((error as Error).message).not.toMatch(/hunter2/);
+    expect(error.message).not.toMatch(/hunter2/);
   });
 });

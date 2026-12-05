@@ -3,7 +3,7 @@ import { ProofError } from "./error.js";
 import { compareFields, type FieldReport, type Fielded } from "./fields.js";
 import { splitObjects, type RenderObject } from "./objects.js";
 import { compareRenders, renderVariance } from "./render-compare.js";
-import { parseDocument, type YamlNode } from "./yaml-tree.js";
+import { parseDocument, type ScalarNode } from "./yaml-tree.js";
 
 vi.mock("./objects.js", () => ({ splitObjects: vi.fn() }));
 vi.mock("./yaml-tree.js", () => ({ parseDocument: vi.fn() }));
@@ -58,11 +58,12 @@ beforeEach(() => {
         "line 1 uses an anchor, which the rehearsal cannot compare. Nothing was recorded.",
       );
     }
-    return {
+    const node: ScalarNode = {
       kind: "scalar",
       raw: text,
       span: { start: 0, end: 0 },
-    } as YamlNode;
+    };
+    return node;
   });
   vi.mocked(compareFields).mockImplementation(
     (left: Fielded, right: Fielded) =>

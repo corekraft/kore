@@ -44,11 +44,18 @@ function flowOf(text: string): {
   return { scan, read: () => new FlowScanner(source).flowNode(0).node };
 }
 
+function scalarRawOf(node: YamlNode): string {
+  if (node.kind !== "scalar") {
+    throw new Error(`expected a scalar, got ${node.kind}`);
+  }
+  return node.raw;
+}
+
 function rawsOf(node: YamlNode): string[] {
   if (node.kind !== "seq") {
     throw new Error(`expected a sequence, got ${node.kind}`);
   }
-  return node.items.map((item) => (item as ScalarNode).raw);
+  return node.items.map(scalarRawOf);
 }
 
 beforeEach(() => {
@@ -83,7 +90,7 @@ describe("FlowScanner reads a flow collection through the scanner it is composed
     if (map.kind !== "map") {
       throw new Error(`expected a mapping, got ${map.kind}`);
     }
-    expect((map.entries[0]!.value as ScalarNode).raw).toBe("");
+    expect(scalarRawOf(map.entries[0]!.value)).toBe("");
   });
 
   it("skips comments and line breaks between items", () => {
