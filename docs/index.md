@@ -441,6 +441,16 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0115-decision-inbox-counter-works-in-local-owner-waiver.md`](ideas/0115-decision-inbox-counter-works-in-local-owner-waiver.md) — decision-inbox-counter works in local (owner waiver)
 - [`docs/ideas/0116-decision-free-text-readback-works-in-local-owner-waiver.md`](ideas/0116-decision-free-text-readback-works-in-local-owner-waiver.md) — decision-free-text-readback works in local (owner waiver)
 - [`docs/ideas/0117-decision-llm-size-release-works-in-local-owner-waiver.md`](ideas/0117-decision-llm-size-release-works-in-local-owner-waiver.md) — decision-llm-size-release works in local (owner waiver)
+- [`docs/ideas/0118-decision-schedule-works-in-local-owner-waiver.md`](ideas/0118-decision-schedule-works-in-local-owner-waiver.md) — decision-schedule works in local (owner waiver)
+- [`docs/ideas/0119-loop-scorecard-works-in-local-owner-waiver.md`](ideas/0119-loop-scorecard-works-in-local-owner-waiver.md) — loop-scorecard works in local (owner waiver)
+- [`docs/ideas/0120-loop-owner-stop-works-in-local-owner-waiver.md`](ideas/0120-loop-owner-stop-works-in-local-owner-waiver.md) — loop-owner-stop works in local (owner waiver)
+- [`docs/ideas/0121-decision-charter-matcher-works-in-local-owner-waiver.md`](ideas/0121-decision-charter-matcher-works-in-local-owner-waiver.md) — decision-charter-matcher works in local (owner waiver)
+- [`docs/ideas/0122-decision-brief-dedupe-works-in-local-owner-waiver.md`](ideas/0122-decision-brief-dedupe-works-in-local-owner-waiver.md) — decision-brief-dedupe works in local (owner waiver)
+- [`docs/ideas/0123-lane-factory-budget-works-in-local-owner-waiver.md`](ideas/0123-lane-factory-budget-works-in-local-owner-waiver.md) — lane-factory-budget works in local (owner waiver)
+- [`docs/ideas/0124-loop-merge-charter-guard-works-in-local-owner-waiver.md`](ideas/0124-loop-merge-charter-guard-works-in-local-owner-waiver.md) — loop-merge-charter-guard works in local (owner waiver)
+- [`docs/ideas/0125-loop-triage-works-in-local-owner-waiver.md`](ideas/0125-loop-triage-works-in-local-owner-waiver.md) — loop-triage works in local (owner waiver)
+- [`docs/ideas/0126-loop-live-proofs-works-in-local-owner-waiver.md`](ideas/0126-loop-live-proofs-works-in-local-owner-waiver.md) — loop-live-proofs works in local (owner waiver)
+- [`docs/ideas/0127-loop-self-change-works-in-local-owner-waiver.md`](ideas/0127-loop-self-change-works-in-local-owner-waiver.md) — loop-self-change works in local (owner waiver)
 
 ## Operations and Guides
 
