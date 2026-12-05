@@ -85,7 +85,8 @@ hc send kore-agents/<id> "<text>"
 
 A systemd timer run has no terminal of its own, so the sessions it starts need
 a parent. The agents role starts `kore-delivery.service` at converge and at boot. The
-service runs `~/.local/bin/kore-delivery watch`, which every 60 seconds starts
+service reports ready only once its terminal exists. It runs
+`~/.local/bin/kore-delivery watch`, which every 60 seconds starts
 a parentless plain shell labelled `kore-delivery=1`, in the repository, when
 none is live, and refuses with the ids when two are. The core and the terminal
 live in that unit's cgroup, so a timer session outlives its timer run.

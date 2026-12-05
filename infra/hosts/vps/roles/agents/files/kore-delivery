@@ -3,8 +3,16 @@ set -euo pipefail
 unset HC_TERMINAL_ID
 repo="$HOME/development/corekraft/kore"
 if [ "${1-}" = watch ]; then
+  ready=0
   while true; do
-    "$0" || echo "kore-delivery: could not ensure the delivery terminal; retrying in 60 s" >&2
+    if "$0"; then
+      if [ "$ready" = 0 ]; then
+        systemd-notify --ready
+        ready=1
+      fi
+    else
+      echo "kore-delivery: could not ensure the delivery terminal; retrying in 60 s" >&2
+    fi
     sleep 60
   done
 fi

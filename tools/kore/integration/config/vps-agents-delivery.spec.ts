@@ -10,10 +10,30 @@ import { findRoot } from "../../src/config/index.js";
 const run = promisify(execFile);
 const role = "infra/hosts/vps/roles/agents";
 
-const STUB = [
+const HC_STUB = [
   "#!/usr/bin/env bash",
   'printf \'%s|%s\\n\' "${HC_TERMINAL_ID-unset}" "$*" >> "$KORE_STUB_LOG"',
-  'if [ "$1" = ls ]; then printf \'%s\' "$KORE_STUB_LISTING"; fi',
+  'if [ "$1" = ls ]; then',
+  '  if [ -e "$KORE_STUB_FAIL_LS" ]; then',
+  '    rm -f "$KORE_STUB_FAIL_LS"',
+  '    echo "hc: the core is not reachable" >&2',
+  "    exit 1",
+  "  fi",
+  "  printf '%s' \"$KORE_STUB_LISTING\"",
+  "fi",
+  "",
+].join("\n");
+
+const SLEEP_STUB = [
+  "#!/usr/bin/env bash",
+  'printf \'sleep|%s\\n\' "$*" >> "$KORE_STUB_LOG"',
+  'if [ "$(grep -c \'^sleep|\' "$KORE_STUB_LOG")" -ge 2 ]; then kill -TERM "$PPID"; fi',
+  "",
+].join("\n");
+
+const NOTIFY_STUB = [
+  "#!/usr/bin/env bash",
+  'printf \'notify|%s\\n\' "$*" >> "$KORE_STUB_LOG"',
   "",
 ].join("\n");
 
@@ -22,49 +42,64 @@ async function readRoot(path: string): Promise<string> {
   return readFile(join(root, path), "utf8");
 }
 
-interface Outcome {
-  readonly code: number;
-  readonly stderr: string;
-  readonly calls: readonly string[];
+interface Sandbox {
+  readonly script: string;
+  readonly repo: string;
+  readonly log: string;
+  readonly env: Readonly<Record<string, string>>;
 }
 
-async function runDelivery(
+async function sandbox(
   listing: string,
-  env: Readonly<Record<string, string>> = {},
-  cloned = true,
-): Promise<Outcome> {
-  const script = join(await findRoot(), role, "files", "kore-delivery");
+  options: {
+    cloned?: boolean;
+    failFirstLs?: boolean;
+    env?: Readonly<Record<string, string>>;
+  } = {},
+): Promise<Sandbox> {
+  const root = await findRoot();
   const dir = await mkdtemp(join(tmpdir(), "kore-delivery-"));
   const home = join(dir, "home");
   const bin = join(dir, "bin");
   const log = join(dir, "hc.log");
-  await mkdir(home);
-  await mkdir(bin);
-  if (cloned) {
-    await mkdir(join(home, "development", "corekraft", "kore"), {
-      recursive: true,
-    });
+  const failLs = join(dir, "fail-ls");
+  const repo = join(home, "development", "corekraft", "kore");
+  await mkdir(bin, { recursive: true });
+  if (options.cloned ?? true) {
+    await mkdir(repo, { recursive: true });
+  } else {
+    await mkdir(home, { recursive: true });
   }
-  await writeFile(join(bin, "hc"), STUB);
-  await chmod(join(bin, "hc"), 0o755);
-  const childEnv = {
-    PATH: `${bin}:${process.env["PATH"] ?? ""}`,
-    HOME: home,
-    KORE_STUB_LOG: log,
-    KORE_STUB_LISTING: listing,
-    ...env,
+  for (const [name, body] of [
+    ["hc", HC_STUB],
+    ["sleep", SLEEP_STUB],
+    ["systemd-notify", NOTIFY_STUB],
+  ] as const) {
+    await writeFile(join(bin, name), body);
+    await chmod(join(bin, name), 0o755);
+  }
+  if (options.failFirstLs ?? false) {
+    await writeFile(failLs, "");
+  }
+  return {
+    script: join(root, role, "files", "kore-delivery"),
+    repo,
+    log,
+    env: {
+      PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+      HOME: home,
+      KORE_STUB_LOG: log,
+      KORE_STUB_LISTING: listing,
+      KORE_STUB_FAIL_LS: failLs,
+      ...options.env,
+    },
   };
-  try {
-    await run("bash", [script], { env: childEnv });
-    return { code: 0, stderr: "", calls: await calls(log) };
-  } catch (error) {
-    const failed = error as { code: number; stderr: string };
-    return {
-      code: failed.code,
-      stderr: failed.stderr,
-      calls: await calls(log),
-    };
-  }
+}
+
+interface Outcome {
+  readonly code: number;
+  readonly stderr: string;
+  readonly calls: readonly string[];
 }
 
 async function calls(log: string): Promise<string[]> {
@@ -72,6 +107,24 @@ async function calls(log: string): Promise<string[]> {
     (text) => text.split("\n").filter((line) => line !== ""),
     () => [],
   );
+}
+
+async function runDelivery(
+  listing: string,
+  options: { cloned?: boolean; env?: Readonly<Record<string, string>> } = {},
+): Promise<Outcome> {
+  const box = await sandbox(listing, options);
+  try {
+    await run("bash", [box.script], { env: box.env });
+    return { code: 0, stderr: "", calls: await calls(box.log) };
+  } catch (error) {
+    const failed = error as { code: number; stderr: string };
+    return {
+      code: failed.code,
+      stderr: failed.stderr,
+      calls: await calls(box.log),
+    };
+  }
 }
 
 const ONE_LIVE = JSON.stringify({
@@ -104,10 +157,12 @@ test("the role installs the delivery script and unit, and starts the unit at con
   );
 });
 
-test("the delivery unit keeps the terminal and its core in a unit that stays up, so a timer's session outlives the timer run", async () => {
+test("the delivery unit reports ready only once its terminal exists, and keeps its core in a unit that stays up", async () => {
   const unit = await readRoot(`${role}/templates/kore-delivery.service.j2`);
 
-  assert.match(unit, /^Type=simple$/m);
+  assert.match(unit, /^Type=notify$/m);
+  assert.match(unit, /^NotifyAccess=all$/m);
+  assert.match(unit, /^TimeoutStartSec=\d+$/m);
   assert.match(unit, /^User=\{\{ agents_user \}\}$/m);
   assert.match(
     unit,
@@ -132,11 +187,10 @@ test("the triage and decision timers need the delivery unit, and never start the
   }
 });
 
-test("the script never starts a terminal with --no-parent or --outlive-parent, the flags a session must not use", async () => {
+test("the script never starts a terminal with --no-parent, --outlive-parent or --keep", async () => {
   const script = await readRoot(`${role}/files/kore-delivery`);
 
-  assert.doesNotMatch(script, /--no-parent|--outlive-parent/);
-  assert.doesNotMatch(script, /--keep/);
+  assert.doesNotMatch(script, /--no-parent|--outlive-parent|--keep/);
 });
 
 test("the script's lock never passes to hc, and its wait is bounded with a message", async () => {
@@ -155,7 +209,9 @@ test("keeps the one live delivery terminal and starts no second", async () => {
 });
 
 test("starts a parentless delivery shell labelled kore-delivery=1 when none is live", async () => {
-  const outcome = await runDelivery(NONE_LIVE, { HC_TERMINAL_ID: "t9" });
+  const outcome = await runDelivery(NONE_LIVE, {
+    env: { HC_TERMINAL_ID: "t9" },
+  });
 
   assert.equal(outcome.code, 0);
   assert.equal(outcome.calls.length, 2);
@@ -166,7 +222,7 @@ test("starts a parentless delivery shell labelled kore-delivery=1 when none is l
 });
 
 test("refuses with the clone step, and starts nothing, when the repository is not on the host", async () => {
-  const outcome = await runDelivery(NONE_LIVE, {}, false);
+  const outcome = await runDelivery(NONE_LIVE, { cloned: false });
 
   assert.notEqual(outcome.code, 0);
   assert.match(outcome.stderr, /is not cloned.*Clone the repository/);
@@ -182,4 +238,31 @@ test("refuses, naming both terminals, when two are live, and starts none", async
     /2 live terminals are labelled kore-delivery=1 \(t1, t2\)/,
   );
   assert.equal(outcome.calls.length, 1);
+});
+
+test("watch retries a failed ensure, starts the terminal on the next pass, and reports ready only then", async () => {
+  const box = await sandbox(NONE_LIVE, { failFirstLs: true });
+  let stopped: { signal: string | null; stderr: string } | undefined;
+  try {
+    await run("bash", [box.script, "watch"], { env: box.env });
+  } catch (error) {
+    stopped = error as { signal: string | null; stderr: string };
+  }
+
+  assert.equal(stopped?.signal, "SIGTERM");
+  assert.match(
+    stopped?.stderr ?? "",
+    /could not ensure the delivery terminal; retrying in 60 s/,
+  );
+  const lines = (await calls(box.log)).map((line) =>
+    line.replace(/--cwd \S+/, "--cwd REPO"),
+  );
+  assert.deepEqual(lines, [
+    "unset|ls --label kore-delivery=1 --json",
+    "sleep|60",
+    "unset|ls --label kore-delivery=1 --json",
+    "unset|run --bg --name kore-delivery --label kore-delivery=1 --cwd REPO bash",
+    "notify|--ready",
+    "sleep|60",
+  ]);
 });
