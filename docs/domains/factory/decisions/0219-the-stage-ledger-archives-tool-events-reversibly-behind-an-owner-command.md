@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: The stage ledger's tool.start and tool.end events older than a cutoff day move to a gzip archive beside the ledger, through one owning command, reversibly; every reader still gets the same events in the same order, and an interrupted move fails closed until the next run finishes it. This is the one exception to the append-only rule for the stage ledger.
 date: 2026-12-05
 last-verified: 2026-12-05
@@ -59,7 +59,7 @@ the live file was not possible without a rule for that.
    overlay turns it on. With the flag off, `harness ledger archive <date>` without
    `--dry-run` refuses before it opens the ledger or takes a lock. It exits 1 and
    names the flag and the command that turns it on, `harness flag activate
-   ledger-archive --environment local`, which rewrites the overlay entry and
+ledger-archive --environment local`, which rewrites the overlay entry and
    records a `flag.activated` event, and only after a recorded verification
    outcome for the flag or an owner waiver. Editing the overlay by hand is not
    the route. A dry run needs no flag. The flag is read only by that command: no
