@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: Refines ADR 0188: live proofs run on kore-vps away from the agents' load, rehearsed locally first (never live), two or three flags per bring-up, with proof slots and activation going first to the top-ranked cross-domain products.
 date: 2026-11-28
-last-verified: 2026-12-01
+last-verified: 2026-12-05
 ---
 
 # ADR 0194: Live proofs run on kore-vps, top cross-domain products first
@@ -67,3 +67,33 @@ them; plan 19 runs one building agent and one runner, and the runner takes one
 live run at a time. The rest of this decision holds: a passing local rehearsal
 at the same head comes first, and each run records its own outcome. Once #1404
 lands, live runs move to kore-vps as decided above.
+
+## Refinement, 2026-12-05: the flag-off comparison leaves out the fields two renders of main vary in
+
+The rehearsal compares the flag-off render with main's render. The upstream
+grafana chart generates a random admin password, so the `checksum/secret`
+annotation on the Deployment `observability/grafana` differs between two
+renders of one commit, and an exact comparison could never pass. The advisor
+decided this on #3318 (proof-comparison-design,
+[comment](https://github.com/corekraft/kore/issues/3318#issuecomment-7431464075),
+2026-12-05): the flag-off comparison leaves out the exact fields that differ
+between two renders of main.
+
+The rehearsal renders main twice, from one checkout and with the same locks.
+The flag-off comparison leaves out only the exact fields that differ between
+those two renders of main: a leaf value present at the same path of the same
+object in both renders of main and in the flag-off render. The set is derived
+again on each rehearsal, never cached or kept as an allow list. An added,
+missing or moved object, an added or missing key, or a changed list length is
+never left out: between the two renders of main or against the flag-off render,
+it fails the rehearsal. The output and the evidence record name each left-out
+field by object and field path, never by value.
+
+Limit: a field left out is not checked. A change to its value between the
+flag-off render and main does not show in this comparison. The compared files
+have Secret data redacted, so a change to the grafana Secret's values would not
+show while `checksum/secret` is left out. That checksum is random on every
+render today, so an exact comparison could not detect such a change now either.
+
+The contract profile of `pr evidence`, which also compares offline renders, is
+not covered by this refinement.

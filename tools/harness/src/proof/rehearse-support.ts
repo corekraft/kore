@@ -40,14 +40,23 @@ export function passingVerdict(): Verdict {
     passed: true,
     failures: [],
     path: RECORD,
-    comparison: { identical: true },
+    comparison: {
+      identical: true,
+      mainIdentical: true,
+      differences: [],
+      mainDifferences: [],
+      leftOut: [],
+    },
     record: {
       flag: "flag-x",
       head: HEAD,
       tests: [],
       offRenderIdentical: true,
+      mainRendersIdentical: true,
       offRenderScope: "charts",
       offRenderNote: "The flag-off render comparison covers charts only.",
+      offRenderLeftOut: [],
+      offRenderLimit: "A field left out is not checked.",
       onRenderOk: true,
       recordedAt: REQUEST.at.toISOString(),
     },
@@ -118,6 +127,7 @@ export function arrange(options: Options = {}) {
   vi.mocked(offlineRender)
     .mockResolvedValueOnce({ ok: true, text: "OFF\n" })
     .mockResolvedValueOnce({ ok: true, text: "ON\n" })
-    .mockResolvedValueOnce({ ok: true, text: "MAIN\n" });
+    .mockResolvedValueOnce({ ok: true, text: "MAIN\n" })
+    .mockResolvedValueOnce({ ok: true, text: "MAIN AGAIN\n" });
   return { runner, fs, exists, writeFile, env: ENV };
 }

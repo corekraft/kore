@@ -9,6 +9,7 @@ describe("the proof barrel exposes the render comparison, the rehearsal record a
       "buildRehearsalRecord",
       "chainOf",
       "compareRenders",
+      "parseDocument",
       "planSlots",
       "readRehearsals",
       "rehearseFlag",
