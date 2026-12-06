@@ -48,11 +48,12 @@ describe("the judge merge help record", () => {
 });
 
 describe("the judge send-back help record", () => {
-  it("describes the reason, its file and the category flags, and no other", () => {
+  it("describes the reason, its file, the category and the repository flags, and no other", () => {
     expect(Object.keys(sendBackHelp.flags)).toEqual([
       "reason",
       "reason-file",
       "category",
+      "repo",
     ]);
   });
 

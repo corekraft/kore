@@ -63,6 +63,7 @@ export const sendBackHelp: CommandHelp = {
       "A file to read the reason from, by path; giving it together with --reason is refused.",
     category:
       "The category the send-back counts under, one of: declaration, pattern-mismatch, failed-check, conflict, missing-proof, rule-break, scope, wrong-statement, other.",
+    repo: "The owner/name of the repository whose PR is sent back, such as corekraft/undercurrent; without it, the main checkout's origin repository is named. For another repository (app mode) the reason is posted on that PR and no send-back event is recorded.",
   },
   operand: "The pull request number, a positive whole number.",
   examples: [
@@ -76,6 +77,12 @@ export const sendBackHelp: CommandHelp = {
       command:
         "harness judge send-back 942 --reason-file reason.md --category failed-check",
       shows: "the same, with the reason read from reason.md",
+    },
+    {
+      command:
+        'harness judge send-back 5 --reason "The full run is red." --category failed-check --repo corekraft/undercurrent',
+      shows:
+        "PR 5 of corekraft/undercurrent sent back: the reason is posted on that PR, and no send-back event is recorded",
     },
   ],
   exits: [
@@ -97,7 +104,7 @@ export const sendBackHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "posts one comment on the PR with the reason, signed with the pane's sender line, unless the same reason is already on that head; then appends one send-back event to the shared ledger, unless the newest send-back on the PR already has this reason and category; nothing is merged or approved",
+      "posts one comment on the PR with the reason, signed with the pane's sender line, unless the same reason is already on that head; then appends one send-back event to the shared ledger, unless the newest send-back on the PR already has this reason and category or --repo names another repository (app mode), where no event is appended; nothing is merged or approved",
   },
   seeAlso: ["judge precheck", "judge merge", "queue escalate"],
 };

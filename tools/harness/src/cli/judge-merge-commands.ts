@@ -177,13 +177,22 @@ function labelFor(reason: string, head: string): string {
   return `${line.length <= room ? line : `${line.slice(0, room - 1)}…`}${tail}`;
 }
 
+interface SentBack {
+  pr: number;
+  label: string;
+  category: SendBackCategory;
+}
+
 async function recordSendBack(
   context: CommandContext,
   ledger: Awaited<ReturnType<typeof openJudgeLedger>>,
-  pr: number,
-  label: string,
-  category: SendBackCategory,
+  sent: SentBack,
+  app: boolean,
 ): Promise<void> {
+  if (app) {
+    return;
+  }
+  const { pr, label, category } = sent;
   const logged = await ledger.list({ kind: "send-back" });
   const newest = logged.events.filter((e) => e.number === pr).at(-1);
   if (newest?.label === label && newest?.category === category) {
@@ -237,6 +246,7 @@ async function runSendBack(context: CommandContext): Promise<number> {
     const category = categoryOf(context.options["category"]);
     const root = await deps.root();
     const repo = await repoOf(context);
+    const app = await appModeOf(context);
     const ledger = await openJudgeLedger(context);
     const view = await readPr(context, root, repo, pr);
     if (!hasSentBack(view, reason)) {
@@ -262,9 +272,8 @@ async function runSendBack(context: CommandContext): Promise<number> {
     await recordSendBack(
       context,
       ledger,
-      pr,
-      labelFor(reason, view.headSha),
-      category,
+      { pr, label: labelFor(reason, view.headSha), category },
+      app,
     );
     deps.stdout(`PR #${pr}: sent back with the reason on the queue\n`);
     return 0;
@@ -287,7 +296,12 @@ export const mergeCommands: Record<string, Command> = {
     summary:
       "post the reason on a PR for its writer and record a send-back event",
     operand: "pr",
-    options: { reason: "string", "reason-file": "string", category: "string" },
+    options: {
+      reason: "string",
+      "reason-file": "string",
+      category: "string",
+      ...REPOSITORY_OPTIONS,
+    },
     help: sendBackHelp,
     run: runSendBack,
   },
