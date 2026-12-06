@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
+import { hostAddressProblems } from "./preflight-host-addresses.js";
 import { hostProblems } from "./preflight-host.js";
 import { kubeProblems } from "./preflight-kube.js";
 import { lockProblems } from "./preflight-locks.js";
@@ -11,6 +12,7 @@ import { sopsProblems } from "./preflight-sops.js";
 import { platformPreflight } from "./preflight.js";
 
 vi.mock("./preflight-host.js");
+vi.mock("./preflight-host-addresses.js");
 vi.mock("./preflight-kube.js");
 vi.mock("./preflight-locks.js");
 vi.mock("./preflight-message.js");
@@ -29,6 +31,7 @@ beforeEach(() => {
   vi.mocked(lockProblems).mockResolvedValue([]);
   vi.mocked(kubeProblems).mockResolvedValue([]);
   vi.mocked(hostProblems).mockResolvedValue([]);
+  vi.mocked(hostAddressProblems).mockResolvedValue([]);
   vi.mocked(renderMissing).mockReturnValue("RENDERED");
 });
 
@@ -43,6 +46,7 @@ test("an environment other than vps runs no preflight check, so its platform up 
   expect(lockProblems).not.toHaveBeenCalled();
   expect(kubeProblems).not.toHaveBeenCalled();
   expect(hostProblems).not.toHaveBeenCalled();
+  expect(hostAddressProblems).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();
 });
 
@@ -84,4 +88,16 @@ test("the locks checked are the two the run was given, and the cluster and host 
   expect(lockProblems).toHaveBeenCalledWith(locks);
   expect(kubeProblems).toHaveBeenCalledWith(vps, runner);
   expect(hostProblems).toHaveBeenCalledWith(vps, runner);
+  expect(hostAddressProblems).toHaveBeenCalledWith(vps, runner);
+});
+
+test("a vps run whose host-address ConfigMap is missing is refused with that prerequisite named with the others, before any change", async () => {
+  vi.mocked(hostAddressProblems).mockResolvedValue([missing("host addresses")]);
+  const { runner } = fakeRunner();
+  await expect(platformPreflight(vps, runner, locks)).rejects.toThrow(
+    "RENDERED",
+  );
+  expect(renderMissing).toHaveBeenCalledWith("vps", [
+    missing("host addresses"),
+  ]);
 });
