@@ -4,7 +4,6 @@ import {
   type Repository,
 } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
-import { databaseBackupsFlag } from "./backup-records.js";
 import { RETAIN_SELECTOR } from "./export-cluster.js";
 
 interface ClusterList {
@@ -86,9 +85,9 @@ export async function backedUpDatabases(
   runner: Runner,
 ): Promise<string[]> {
   const environment = repository.environment;
-  if (!featureEnabled(environment, databaseBackupsFlag)) {
+  if (!featureEnabled(environment, "database-backups")) {
     throw new Error(
-      `${databaseBackupsFlag} is off in ${environment.name}, so the list of backed-up databases refuses; the flag turns on only through harness flag activate, after its live-run outcome is recorded (ADR 0155)`,
+      `database-backups is off in ${environment.name}, so the list of backed-up databases refuses; the flag turns on only through harness flag activate, after its live-run outcome is recorded (ADR 0155)`,
     );
   }
   const backedUp = new Set(backupFactNames(repository));
