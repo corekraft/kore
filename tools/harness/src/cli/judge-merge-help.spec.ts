@@ -25,6 +25,20 @@ describe("the judge merge help record", () => {
     );
   });
 
+  it("never points an app pull request at judge send-back, which takes no --repo", () => {
+    const sentences = [mergeHelp.when, mergeHelp.whenNot]
+      .flatMap((text) => text.split(/(?<=\.)\s+/))
+      .filter((sentence) => sentence.includes("judge send-back"));
+    expect(sentences.length).toBeGreaterThan(0);
+    for (const sentence of sentences) {
+      expect(sentence).toContain("origin");
+    }
+    expect(mergeHelp.whenNot).toContain(
+      "fix what is reported in that repository",
+    );
+    expect(mergeHelp.whenNot).toContain("rerun judge merge with --repo");
+  });
+
   it("gives only examples that run the merge command itself", () => {
     const others = mergeHelp.examples
       .map((example) => example.command)

@@ -128,6 +128,28 @@ describe("harness judge merge --repo merges a named repository in app mode", () 
   });
 });
 
+describe("harness judge merge --repo prints the unverified items of an app merge", () => {
+  beforeEach(() => {
+    vi.mocked(repoOf).mockResolvedValue(UNDERCURRENT);
+    vi.mocked(appModeOf).mockResolvedValue(true);
+  });
+
+  it("prints each unverified item on its own line in the text output, and still merges", async () => {
+    const { context, stdout } = contextOf({
+      repo: UNDERCURRENT,
+      reviewer: "bot",
+    });
+    vi.mocked(checkedPrecheck).mockResolvedValue(
+      reportOf({ unverified: ["the full run is not green for abc1234"] }),
+    );
+
+    expect(await mergeCommands.merge?.run(context)).toBe(0);
+    expect(stdout).toHaveBeenCalledWith(
+      "PR #42: squash-merged at abc1234\nunverified: the full run is not green for abc1234; did not block the merge\n",
+    );
+  });
+});
+
 describe("harness judge merge --repo names the repository in its refusal hints", () => {
   it("tells the judge to fix the named repository and rerun with --repo, and never to send back", async () => {
     vi.mocked(repoOf).mockResolvedValue(UNDERCURRENT);
