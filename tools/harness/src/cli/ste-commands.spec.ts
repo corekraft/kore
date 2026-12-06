@@ -27,10 +27,11 @@ function setup({
   made.deps.cwd = "/repo/docs";
   made.deps.stdin = () => Promise.resolve(stdin);
   made.deps.fs = {
+    ...made.deps.fs,
     exists: vi.fn((path: string) => Promise.resolve(path in files)),
     isDirectory: vi.fn(() => Promise.resolve(false)),
     readFile: vi.fn((path: string) => Promise.resolve(files[path] ?? "")),
-  } as never;
+  };
   return made;
 }
 
