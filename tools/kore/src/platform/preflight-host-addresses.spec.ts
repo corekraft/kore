@@ -1,7 +1,14 @@
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
+import { reasonOf } from "./preflight-message.js";
 import { hostAddressProblems } from "./preflight-host-addresses.js";
+
+vi.mock("./preflight-message.js");
+
+beforeEach(() => {
+  vi.mocked(reasonOf).mockReturnValue("REASON");
+});
 
 const vps = (features: Record<string, boolean> | undefined) =>
   fakeRepository({
@@ -72,19 +79,21 @@ test("the read is a get of that one ConfigMap by name in kore-system, in the env
   );
 });
 
-test("a read that does not succeed is named as a prerequisite with its reason, and the address in that reason is never printed", async () => {
+test("a read that does not succeed is named as a prerequisite with the reason the message helper gives for it", async () => {
+  const error = new Error("dial tcp 100.101.102.103:6443: connection refused");
   const runner: Runner = {
     run: async () => {
-      throw new Error("dial tcp 100.101.102.103:6443: connection refused");
+      throw error;
     },
   };
   const problems = await hostAddressProblems(
     vps({ "external-gateway": true }),
     runner,
   );
+  expect(reasonOf).toHaveBeenCalledWith(error);
   expect(problems).toHaveLength(1);
   const [problem] = problems;
   expect(problem?.problem).toContain("did not succeed");
   expect(problem?.problem).toContain("kore-host-addresses");
-  expect(problem?.problem).not.toContain("100.101.102.103");
+  expect(problem?.problem).toContain("REASON");
 });
