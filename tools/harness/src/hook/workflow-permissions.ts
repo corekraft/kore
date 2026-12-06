@@ -1,5 +1,9 @@
 import { join } from "node:path";
 import { CommandError, type FileSystem } from "../runtime/index.js";
+import { localFlagOn } from "./guard-local-flag.js";
+import { onValueProblems } from "./workflow-permissions-on.js";
+
+export const UNREADABLE_ON_FLAG = "workflow-permissions-unreadable-on";
 
 const RELEASE = "release.yaml";
 const SIGNING_SCOPES = ["id-token", "packages"];
@@ -165,7 +169,7 @@ function appImagesSigningProblems(
   file: string,
   name: string,
   signing: string[],
-  on: string[],
+  on: string[] | null,
 ): string[] {
   if (signing.length === 0) {
     return [];
@@ -175,6 +179,9 @@ function appImagesSigningProblems(
       (scope) =>
         `${file}: job ${name} requests ${scope}: write; only the ${APP_IMAGES.job} job of ${file} may sign or push, so drop it`,
     );
+  }
+  if (on === null) {
+    return [];
   }
   if (on.length === 1 && on[0] === APP_IMAGES.trigger) {
     return [];
@@ -188,7 +195,7 @@ function jobProblems(
   file: string,
   name: string,
   job: unknown,
-  on: string[],
+  on: string[] | null,
 ): string[] {
   if (file === ISSUE_JOB.file && name === ISSUE_JOB.name && isMap(job)) {
     return issueJobProblems(file, job);
@@ -230,7 +237,11 @@ function jobProblems(
   return problems;
 }
 
-function fileProblems(file: string, text: string): string[] {
+function fileProblems(
+  file: string,
+  text: string,
+  readableOn: boolean,
+): string[] {
   const workflow = parseWorkflow(text);
   const problems: string[] = [];
   const top = writeScopes(workflow["permissions"]);
@@ -239,12 +250,17 @@ function fileProblems(file: string, text: string): string[] {
       `${file}: top-level permissions must be present and read-only; add \`permissions: {}\` or \`contents: read\``,
     );
   }
-  const on = triggers(workflow["on"] ?? workflow["true"]);
+  const onProblems = readableOn ? onValueProblems(file, text) : [];
+  problems.push(...onProblems);
+  const on =
+    onProblems.length === 0
+      ? triggers(workflow["on"] ?? workflow["true"])
+      : null;
   const jobs = isMap(workflow["jobs"]) ? workflow["jobs"] : {};
   for (const [name, job] of Object.entries(jobs)) {
     problems.push(...jobProblems(file, name, job, on));
   }
-  if (file === RELEASE) {
+  if (file === RELEASE && on !== null) {
     for (const trigger of on.filter((t) => PR_TRIGGERS.includes(t))) {
       problems.push(
         `${file}: must not run on ${trigger}; a pull request could mint a trusted signature, so remove the trigger`,
@@ -254,9 +270,12 @@ function fileProblems(file: string, text: string): string[] {
   return problems;
 }
 
-export function permissionProblems(files: Record<string, string>): string[] {
+export function permissionProblems(
+  files: Record<string, string>,
+  readableOn = false,
+): string[] {
   return Object.entries(files).flatMap(([file, text]) =>
-    fileProblems(file, text),
+    fileProblems(file, text, readableOn),
   );
 }
 
@@ -280,5 +299,6 @@ export async function workflowProblems(
   for (const entry of entries.filter((f) => /\.ya?ml$/.test(f)).sort()) {
     files[entry] = await fs.readFile(join(dir, entry));
   }
-  return permissionProblems(files);
+  const readableOn = await localFlagOn(fs, root, UNREADABLE_ON_FLAG);
+  return permissionProblems(files, readableOn);
 }

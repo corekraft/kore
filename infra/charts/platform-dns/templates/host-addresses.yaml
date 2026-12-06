@@ -1,0 +1,8 @@
+{{- $features := .Values.features | default dict }}
+{{- if and (index $features "platform-dns") (index $features "platform-dns-host-address") .Values.hostAddress.required }}
+{{- $command := required "hostAddress.command must name the host run that writes the host-address ConfigMap, while hostAddress.required is true" .Values.hostAddress.command }}
+{{- $found := lookup "v1" "ConfigMap" .Values.hostAddress.namespace .Values.hostAddress.configMap | default dict }}
+{{- if not $found.metadata }}
+{{- fail (printf "platform-dns on this environment needs the %s ConfigMap in namespace %s, which the host publishes and nothing has written yet; run `%s` to publish the host's addresses, then run kore platform up again" .Values.hostAddress.configMap .Values.hostAddress.namespace $command) }}
+{{- end }}
+{{- end }}

@@ -123,3 +123,31 @@ ADR standing.
   ([ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
   How long verdict ConfigMaps are kept is not decided. They stay until a later
   destruction decision.
+
+## Refinements (2026-12-06, the window token, #3485)
+
+Recorded from the advisor's decision on #3258 under ADR 0222 rule 2. It changes
+the name of a verdict ConfigMap that the 2026-12-04 refinement fixed, and leaves
+the rest of this ADR standing.
+
+- **A verdict's name carries its window.** The name is
+  `kore-window-verdict-<outcome>-<app>-<flag>-<token>-<window>`. The token is
+  the window's start stamp, taken from the outcome record's file name
+  `infra/app-outcomes/<environment>/<flag>/<start>_<end>.json` in lowercase, for
+  example `20261123t100000000z`. It holds only lowercase letters and digits.
+- **Why.** Without the token, a repeat verdict of the same kind has the same
+  name. The cluster then updates the object in place and keeps its first
+  creation time, so the notice never sees the repeat.
+- **Same window, same outcome.** A window judged again to the same outcome keeps
+  its name. It is not a new verdict and gives no new notice. A different outcome
+  for the same window, or another window of the same kind, has a different name
+  and gives a notice.
+- **The rule keeps its regex.** Its name pattern already admits the token, and
+  it still selects a ConfigMap named without one, so a verdict written before
+  this refinement still notifies.
+- **Who writes the name.** ADR 0226 decides the writer's name function. The
+  writer takes the window's start stamp as its input. PR #3477 builds it and is
+  not merged yet. The two changes do not wait on each other.
+- **Decided, not built.** The flag `window-verdict-alerts` stays off in every
+  overlay, so the chart renders byte-identical to main until a recorded live
+  proof turns it on.

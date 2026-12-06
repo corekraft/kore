@@ -62,6 +62,7 @@
       "release-recovery-argocd-refusal": false,
       "database-routes": false,
       "platform-dns": false,
+      "platform-dns-host-address": false,
       "drift-listing-mappings": false,
       "platform-shared-gateway": false,
       "service-listener-sets": false,
