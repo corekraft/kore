@@ -15,8 +15,10 @@ the plans and ADRs record why. Find them through
   clearance of local proof (when the clearance path is enabled), or an owner
   waiver ([ADR 0188](docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
   Inside the owner's charter, the loop runs it itself after a confirmed
-  outcome, never in a production environment
-  ([ADR 0215](docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)). The one exception is a
+  outcome, in a production environment too once the advisor or a challenged
+  brief decides it
+  ([ADR 0215](docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md),
+  [ADR 0222](docs/decisions/0222-the-owner-keeps-only-money.md)). The one exception is a
   platform-owned app flag, which the platform turns on itself under a controlled
   rollout (a feature flag or a dark launch) once the criteria its manifest
   pre-registered hold and an outcome is recorded
@@ -46,8 +48,10 @@ the plans and ADRs record why. Find them through
   ([ADR 0168](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
   _Enforced: `secret-path`, `sops-plaintext`._
 - **Audit before enforce.** New policies start in audit mode. The loop may
-  move a guardrail to enforce. Only the owner moves one back
-  ([ADR 0215](docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)).
+  move a guardrail to enforce. It moves one back only when the advisor or a
+  challenged brief decides it
+  ([ADR 0215](docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md),
+  [ADR 0222](docs/decisions/0222-the-owner-keeps-only-money.md)).
 - **Fail closed.** Admission stays closed until every prerequisite proves
   ready. A step isn't done until its readiness checks pass.
 
