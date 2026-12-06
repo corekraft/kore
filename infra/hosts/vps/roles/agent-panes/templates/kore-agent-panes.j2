@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+{% if not agent_panes_kernel_reboot_in_window | bool %}
+echo "kore-agent-panes: kernel-reboot-in-window is off in infra/environments/vps/environment.yaml, so no agent pane is stopped or restarted. Turn the flag on only after its activation is recorded." >&2
+exit 1
+{% endif %}
 case "${1-}" in
   stop | restart) ;;
   *)

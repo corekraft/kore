@@ -10,13 +10,23 @@ import { findRoot } from "../../src/config/index.js";
 const HOST_DIR = "infra/hosts/vps";
 const ROLE_DIR = `${HOST_DIR}/roles/agent-panes`;
 const TASKS = `${ROLE_DIR}/tasks/main.yaml`;
-const WRAPPER = `${ROLE_DIR}/files/kore-agent-panes`;
+const DEFAULTS = `${ROLE_DIR}/defaults/main.yaml`;
+const WRAPPER = `${ROLE_DIR}/templates/kore-agent-panes.j2`;
 
 const run = promisify(execFile);
 
 async function readRoot(path: string): Promise<string> {
   const root = await findRoot();
   return readFile(join(root, path), "utf8");
+}
+
+const FLAG_GATE =
+  /\{% if not agent_panes_kernel_reboot_in_window \| bool %\}\n([\s\S]*?)\{% endif %\}\n/;
+
+function renderWrapper(template: string, flagOn: boolean): string {
+  return template.replace(FLAG_GATE, (_block, off: string) =>
+    flagOn ? "" : off,
+  );
 }
 
 const INCUS_STUB = [
@@ -40,15 +50,19 @@ const SLEEP_STUB = [
 ].join("\n");
 
 interface Sandbox {
+  readonly script: string;
   readonly log: string;
   readonly env: Readonly<Record<string, string>>;
 }
 
-async function sandbox(probeFailures: number): Promise<Sandbox> {
+async function sandbox(probeFailures: number, flagOn = true): Promise<Sandbox> {
+  const root = await findRoot();
+  const template = await readFile(join(root, WRAPPER), "utf8");
   const dir = await mkdtemp(join(tmpdir(), "kore-agent-panes-"));
   const bin = join(dir, "bin");
   const log = join(dir, "calls.log");
   const probe = join(dir, "probe");
+  const script = join(dir, "kore-agent-panes");
   await mkdir(bin, { recursive: true });
   for (const [name, body] of [
     ["incus", INCUS_STUB],
@@ -57,8 +71,10 @@ async function sandbox(probeFailures: number): Promise<Sandbox> {
     await writeFile(join(bin, name), body);
     await chmod(join(bin, name), 0o755);
   }
+  await writeFile(script, renderWrapper(template, flagOn));
   await writeFile(probe, String(probeFailures));
   return {
+    script,
     log,
     env: {
       PATH: `${bin}:${process.env["PATH"] ?? ""}`,
@@ -74,23 +90,30 @@ interface Outcome {
   readonly calls: readonly (readonly string[])[];
 }
 
+function failureOf(error: unknown): { code: number; stderr: string } {
+  if (typeof error !== "object" || error === null) {
+    return { code: 1, stderr: "" };
+  }
+  const code =
+    "code" in error && typeof error.code === "number" ? error.code : 1;
+  const stderr =
+    "stderr" in error && typeof error.stderr === "string" ? error.stderr : "";
+  return { code, stderr };
+}
+
 async function invoke(box: Sandbox, args: readonly string[]): Promise<Outcome> {
-  const root = await findRoot();
   let code = 0;
   let stderr = "";
   try {
-    await run("bash", [join(root, WRAPPER), ...args], {
+    await run("bash", [box.script, ...args], {
       env: { ...process.env, ...box.env },
     });
   } catch (error) {
-    const failure = error as { code?: number; stderr?: string };
-    code = failure.code ?? 1;
-    stderr = failure.stderr ?? "";
+    ({ code, stderr } = failureOf(error));
   }
   const raw = await readFile(box.log, "utf8").catch(() => "");
-  const tokens = raw.split("\0");
   const calls: string[][] = [];
-  for (const token of tokens) {
+  for (const token of raw.split("\0")) {
     if (token === "CALL") {
       calls.push([]);
     } else if (token === "SLEEP") {
@@ -119,20 +142,28 @@ test("the host configuration converges kore-vps with the agent-panes role, after
   );
 });
 
-test("the role installs the wrapper at the path the reboot playbook calls, root-owned and executable", async () => {
+test("the role installs the wrapper, rendered with the flag read from the vps overlay, at the path the reboot playbook calls, root-owned and executable", async () => {
   const tasks = await readRoot(TASKS);
   assert.equal(
     tasks,
     [
       "- name: Install the agent pane interface the kernel reboot playbook calls",
-      "  ansible.builtin.copy:",
-      "    src: kore-agent-panes",
+      "  ansible.builtin.template:",
+      "    src: kore-agent-panes.j2",
       "    dest: /usr/local/bin/kore-agent-panes",
       "    owner: root",
       "    group: root",
       '    mode: "0755"',
       "",
     ].join("\n"),
+  );
+});
+
+test("the role reads kernel-reboot-in-window from the vps overlay, the flag the reboot playbook reads", async () => {
+  const defaults = await readRoot(DEFAULTS);
+  assert.match(
+    defaults,
+    /^agent_panes_kernel_reboot_in_window: >-\n {2}\{\{ \(lookup\('ansible\.builtin\.file', playbook_dir ~ '\/\.\.\/\.\.\/environments\/vps\/environment\.yaml'\)\n {2}\| from_yaml\)\.features\['kernel-reboot-in-window'\] \| default\(false\) \}\}\n$/m,
   );
 });
 
@@ -199,6 +230,14 @@ test("a verb other than stop or restart exits 2 and calls neither incus nor the 
   const outcome = await invoke(box, ["rm", "-rf", "/"]);
   assert.equal(outcome.code, 2);
   assert.match(outcome.stderr, /usage: kore-agent-panes stop --yes/);
+  assert.deepEqual(outcome.calls, []);
+});
+
+test("with kernel-reboot-in-window off, the installed wrapper refuses every verb, names the flag, and calls neither incus nor the harness", async () => {
+  const box = await sandbox(0, false);
+  const outcome = await invoke(box, ["stop", "--yes"]);
+  assert.equal(outcome.code, 1);
+  assert.match(outcome.stderr, /kernel-reboot-in-window is off/);
   assert.deepEqual(outcome.calls, []);
 });
 

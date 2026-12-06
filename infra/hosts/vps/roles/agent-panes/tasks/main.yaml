@@ -1,6 +1,6 @@
 - name: Install the agent pane interface the kernel reboot playbook calls
-  ansible.builtin.copy:
-    src: kore-agent-panes
+  ansible.builtin.template:
+    src: kore-agent-panes.j2
     dest: /usr/local/bin/kore-agent-panes
     owner: root
     group: root
