@@ -1,0 +1,65 @@
+import { join } from "node:path";
+import { backedUpDatabases, restorable } from "../cluster/index.js";
+import { featureEnabled, type Repository } from "../config/index.js";
+import type { Runner } from "../runtime/index.js";
+import { platformPreflight, type PreflightLocks } from "./preflight.js";
+import {
+  guardRollout,
+  readReleaseFiles,
+  type OnDemandBackup,
+} from "./rollout-backup-gate.js";
+
+export interface PlatformUpGatedInput {
+  repository: Repository;
+  runner: Runner;
+  locks: PreflightLocks;
+  up: () => Promise<void>;
+}
+
+function releasePaths(repository: Repository, chartLock: string | undefined) {
+  return {
+    platformChartsLock: chartLock,
+    catalogVersions: join(repository.root, "infra/catalog/versions.yaml"),
+    openbaoValues: join(
+      repository.root,
+      "infra/environments/common/values/openbao.yaml",
+    ),
+    openbaoMirrorValues: join(
+      repository.root,
+      "infra/environments/vps/values/mirror/openbao.yaml",
+    ),
+    k3sDefaults: join(
+      repository.root,
+      "infra/hosts/vps/roles/k3s/defaults/main.yaml",
+    ),
+  };
+}
+
+async function takeOnDemandBackup(subject: string): Promise<OnDemandBackup> {
+  return {
+    ok: false,
+    reason: `the on-demand backup of ${subject} is not built yet: it is built by #1649, so the rollout refuses until then`,
+  };
+}
+
+export async function platformUpGated(
+  input: PlatformUpGatedInput,
+): Promise<void> {
+  const { repository, runner, locks, up } = input;
+  await platformPreflight(repository, runner, locks);
+  if (!featureEnabled(repository.environment, "database-backups")) {
+    await up();
+    return;
+  }
+  await guardRollout(
+    {
+      environment: repository.environment,
+      before: undefined,
+      after: await readReleaseFiles(releasePaths(repository, locks.chartLock)),
+      databases: await backedUpDatabases(repository, runner),
+      restorable,
+      takeOnDemandBackup,
+    },
+    up,
+  );
+}
