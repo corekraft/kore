@@ -49,9 +49,11 @@ describe("judge repoOf names the repository a command reads", () => {
   it("returns the origin repository when no flag is given", async () => {
     const { context, run } = contextOf(absent);
     expect(await repoOf(context)).toBe("corekraft/kore");
-    expect(run).toHaveBeenCalledWith("git", ["remote", "get-url", "origin"], {
-      cwd: MAIN,
-    });
+    expect(run.mock.calls).toContainEqual([
+      "git",
+      ["remote", "get-url", "origin"],
+      { cwd: MAIN },
+    ]);
   });
 
   it("refuses a flag the helper rejects, with the helper's message", async () => {
