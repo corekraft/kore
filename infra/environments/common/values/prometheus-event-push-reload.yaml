@@ -1,0 +1,26 @@
+{
+  "serverFiles":
+    {
+      "prometheus.yml":
+        {
+          "scrape_config_files":
+            ["/etc/kore/rules/event-push-target-scrape.yaml"]
+        }
+    },
+  "configmapReload":
+    {
+      "prometheus":
+        {
+          "extraConfigmapMounts":
+            [
+              {
+                "name": "kore-prometheus-rules",
+                "mountPath": "/etc/kore/rules",
+                "configMap": "kore-prometheus-rules",
+                "readOnly": true
+              }
+            ],
+          "extraVolumeDirs": ["/etc/kore/rules"]
+        }
+    }
+}
