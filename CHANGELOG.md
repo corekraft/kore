@@ -1,5 +1,59 @@
 # Changelog
 
+## [0.50.0](https://github.com/corekraft/kore/compare/v0.49.0...v0.50.0) (2026-12-06)
+
+
+### Features
+
+* **agents:** run flow scorecard weekly on kore-agents behind kore-scorecard-timer ([#3382](https://github.com/corekraft/kore/issues/3382)) ([d976190](https://github.com/corekraft/kore/commit/d976190b964a1b6d1d9bb0b82043f645e4a0f4a1))
+* **backup:** add the restorable rule and its unit and integration specs ([#3432](https://github.com/corekraft/kore/issues/3432)) ([bdcf4c0](https://github.com/corekraft/kore/commit/bdcf4c02f253afa060d2ceb0c2ea6c655e901132))
+* **catalog-engine:** load the event push scrape job and reload prometheus behind event-push-target ([#3441](https://github.com/corekraft/kore/issues/3441)) ([a72d30a](https://github.com/corekraft/kore/commit/a72d30a7abbf683f46a65bcbec749bbe91cdb362)), closes [#3423](https://github.com/corekraft/kore/issues/3423) [#3440](https://github.com/corekraft/kore/issues/3440)
+* **cli:** refuse a vps node port the host port table does not publish ([#3213](https://github.com/corekraft/kore/issues/3213)) ([e030a4e](https://github.com/corekraft/kore/commit/e030a4e117c09fb8df4766119e4371eaea46be73))
+* **data-services:** leave the DDL password out while dynamic-ddl-credential is on ([#3429](https://github.com/corekraft/kore/issues/3429)) ([60d9420](https://github.com/corekraft/kore/commit/60d9420eb54cbeea1ddbc86edf3619322691a7da))
+* **decision:** count an unreadable challenger verdict as doubt behind decision-unreadable-verdict ([#3391](https://github.com/corekraft/kore/issues/3391)) ([b5cf7ba](https://github.com/corekraft/kore/commit/b5cf7ba6bbc664cff51de539ffcb887cb6d59918))
+* **decision:** keep only money with the owner (ADR 0222) ([#3444](https://github.com/corekraft/kore/issues/3444)) ([9d10785](https://github.com/corekraft/kore/commit/9d107858bae2b0e0c0df9fca24b55fadba721ad7))
+* **flag:** write a window verdict ConfigMap through a client behind its flag ([#3448](https://github.com/corekraft/kore/issues/3448)) ([ae40e35](https://github.com/corekraft/kore/commit/ae40e35ac10b39fad5c0f5acee44552713f9bfa1))
+* **harness:** archive old stage-ledger tool events reversibly ([#3375](https://github.com/corekraft/kore/issues/3375)) ([#3384](https://github.com/corekraft/kore/issues/3384)) ([928eb36](https://github.com/corekraft/kore/commit/928eb36def2edc49104578fab2a24c8f955bf63e))
+* **harness:** declare safety pattern none for a fix no pattern fits ([#3463](https://github.com/corekraft/kore/issues/3463)) ([e95b63e](https://github.com/corekraft/kore/commit/e95b63e72866552e0744a0cbb010d26dc79132eb))
+* **harness:** gate the critical-path lane order behind lane-critical-path-order ([#3380](https://github.com/corekraft/kore/issues/3380)) ([b516016](https://github.com/corekraft/kore/commit/b5160167abb4da6645d36bd5c9a68054b5e09c97))
+* **harness:** leave out the fields two renders of main vary in from the flag-off rehearsal ([#3405](https://github.com/corekraft/kore/issues/3405)) ([56d4000](https://github.com/corekraft/kore/commit/56d4000864d9cecbd37cea5aca1ae88f3e7892e5))
+* **harness:** measure the audit window of the three loop rules ([#3394](https://github.com/corekraft/kore/issues/3394)) ([badc40d](https://github.com/corekraft/kore/commit/badc40ded7a7d592b30b0e9627c5fe5609a422dd))
+* **harness:** read markers from known accounts ([#3399](https://github.com/corekraft/kore/issues/3399)) ([78ade17](https://github.com/corekraft/kore/commit/78ade17bbeed11144bd92900926b2d71499c1669))
+* **hosts:** set the vps maintenance window to every Sunday 03:00 UTC, confirmed ([#3430](https://github.com/corekraft/kore/issues/3430)) ([663c87f](https://github.com/corekraft/kore/commit/663c87f2b930ddf7dcfc0724861011b5648e9a8e))
+* **platform:** call the destroy backup gate before the teardown ([#3435](https://github.com/corekraft/kore/issues/3435)) ([7067c3e](https://github.com/corekraft/kore/commit/7067c3e4366fe8e65451d9c396409548909ce9d9))
+* **platform:** call the recover backup gate before platform up touches the cluster ([#3447](https://github.com/corekraft/kore/issues/3447)) ([df28a21](https://github.com/corekraft/kore/commit/df28a214134acab6967e449394207b6857463d9f))
+* **platform:** hand the backup job's inputs to platform-config ([#3434](https://github.com/corekraft/kore/issues/3434)) ([44e96d9](https://github.com/corekraft/kore/commit/44e96d9b7facf3620956685b619ef8849aa0eff0))
+* **secrets:** stub the backup copy contract behind database-backups ([#3466](https://github.com/corekraft/kore/issues/3466)) ([05cd37f](https://github.com/corekraft/kore/commit/05cd37f4c9701cbf944deca4af8593aeadb1ea87)), closes [#3200](https://github.com/corekraft/kore/issues/3200)
+* **telemetry:** render the push target scrape job behind event-push-target ([#3426](https://github.com/corekraft/kore/issues/3426)) ([6a4d11c](https://github.com/corekraft/kore/commit/6a4d11cc02e116c299b8e5aba8110fd227570878))
+
+
+### Bug fixes
+
+* **backstage:** bump cross-spawn and minimatch past their advisory fixes ([#3401](https://github.com/corekraft/kore/issues/3401)) ([770c434](https://github.com/corekraft/kore/commit/770c4349bb10eb2d9393db5838149bce798a49f7)), closes [#3400](https://github.com/corekraft/kore/issues/3400)
+* **harness:** hold a plain paused decision in the inbox, as decision:paused is held ([#3385](https://github.com/corekraft/kore/issues/3385)) ([a5bdbd6](https://github.com/corekraft/kore/commit/a5bdbd6bd447e1d263009815769de52c01e3e6de)), closes [#3378](https://github.com/corekraft/kore/issues/3378)
+* **harness:** record decision defaults with a source and label, and hold plain paused ([#3379](https://github.com/corekraft/kore/issues/3379)) ([c840338](https://github.com/corekraft/kore/commit/c840338523e8d4d28cae4f8e64ff35695424d490))
+
+
+### Performance
+
+* **harness:** batch the decision digest statuses and ladder items through GraphQL ([#3390](https://github.com/corekraft/kore/issues/3390)) ([988e38e](https://github.com/corekraft/kore/commit/988e38ec93d7cd24b3399cb985c4209c2b1cfbeb))
+* **harness:** batch the open-issue graph read through paged GraphQL ([#3386](https://github.com/corekraft/kore/issues/3386)) ([e78c351](https://github.com/corekraft/kore/commit/e78c351a0b931fe80d5a19bad31f23dd4c66ff13))
+* **harness:** read one ledger kind without validating the rest ([#3383](https://github.com/corekraft/kore/issues/3383)) ([43fb301](https://github.com/corekraft/kore/commit/43fb3015f6ae647a469ada8771c6be20283f4dd2))
+* **harness:** stream retro-scan transcripts instead of loading them whole ([#3387](https://github.com/corekraft/kore/issues/3387)) ([f6ac03c](https://github.com/corekraft/kore/commit/f6ac03cd11f076d9b70345717176136b3db55ece))
+
+
+### Refactoring
+
+* **harness:** rename RoundPorts.supersededBy to supersededBriefs ([#3417](https://github.com/corekraft/kore/issues/3417)) ([4882d04](https://github.com/corekraft/kore/commit/4882d048c97414b1cff94ddb863862dc65afaeb0))
+
+
+### Documentation
+
+* **adr:** accept adrs 0219 and 0220 with the advisor's dated notes ([#3420](https://github.com/corekraft/kore/issues/3420)) ([a8aff3e](https://github.com/corekraft/kore/commit/a8aff3e7b5c087ada7615ee8f2c57887077af9df)), closes [#3268](https://github.com/corekraft/kore/issues/3268)
+* **adr:** give every owner decision a self-contained page (ADR 0223) ([#3460](https://github.com/corekraft/kore/issues/3460)) ([3328f14](https://github.com/corekraft/kore/commit/3328f14c5d3571d89d3cbeb062ab48fd5732f416))
+* **plans:** run plan 19 items in parallel and let the griller run on agent hosts ([#3421](https://github.com/corekraft/kore/issues/3421)) ([8d7fa66](https://github.com/corekraft/kore/commit/8d7fa663f923e976dcc68d3b669e140d7df3dcec))
+* **secrets:** record the migration DDL credential contract ([#3222](https://github.com/corekraft/kore/issues/3222)) ([#3428](https://github.com/corekraft/kore/issues/3428)) ([6d9420e](https://github.com/corekraft/kore/commit/6d9420ef33afdc2cfeccce6b3c258a5dfdfc7a77))
+
 ## [0.49.0](https://github.com/corekraft/kore/compare/v0.48.0...v0.49.0) (2026-12-05)
 
 
