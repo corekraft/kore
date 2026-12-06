@@ -11,6 +11,8 @@ const APP = "hello-app";
 const FLAG = "proof-provenance";
 const RECORD =
   "infra/app-outcomes/local/hello-app/proof-provenance/window.json";
+const START = "2026-11-23T10:00:00.000Z";
+const TOKEN = "20261123t100000000z";
 
 const ON = { "window-verdict-alerts": true };
 const OFF = { "window-verdict-alerts": false };
@@ -19,7 +21,7 @@ const contractOutcomes = ["refuted", "inconclusive"] as const;
 const contractWindows = ["dark", "flag-proof"] as const;
 
 const verdictConfigMapName = (outcome: string, window: string): string =>
-  `kore-window-verdict-${outcome}-${APP}-${FLAG}-${window}`;
+  `kore-window-verdict-${outcome}-${APP}-${FLAG}-${TOKEN}-${window}`;
 
 const manifestPath = (outcome: string, window: string): string =>
   `infra/window-verdicts/local/${verdictConfigMapName(outcome, window)}.yaml`;
@@ -33,6 +35,7 @@ const input = (
   app: APP,
   flag: FLAG,
   window,
+  start: START,
   record: RECORD,
 });
 

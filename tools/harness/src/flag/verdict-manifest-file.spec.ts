@@ -14,7 +14,9 @@ import {
 
 vi.mock("./verdict-configmap.js");
 
-const NAME = "kore-window-verdict-refuted-hello-app-proof-provenance-dark";
+const START = "2026-11-23T10:00:00.000Z";
+const NAME =
+  "kore-window-verdict-refuted-hello-app-proof-provenance-20261123t100000000z-dark";
 const RECORD =
   "infra/app-outcomes/local/hello-app/proof-provenance/window.json";
 const PATH = `${VERDICT_MANIFEST_DIR}/local/${NAME}.yaml`;
@@ -29,6 +31,7 @@ const INPUT = {
   app: "hello-app",
   flag: "proof-provenance",
   window: "dark",
+  start: START,
   record: RECORD,
 } as const satisfies VerdictConfigMapInput & { environment: string };
 
@@ -70,6 +73,18 @@ describe("writeVerdictManifest writes the verdict's manifest file while window-v
     expect(write).toHaveBeenCalledTimes(1);
     expect(write).toHaveBeenCalledWith(PATH, CONTENT);
     expect(result).toEqual({ written: true, path: PATH, replaced: false });
+  });
+
+  it("names the file by the window start, so a new window of the same kind is a new file", async () => {
+    const { store } = fakeStore();
+    await writeVerdictManifest({ features: ON, store }, INPUT);
+    expect(vi.mocked(verdictConfigMapName)).toHaveBeenCalledWith(
+      "refuted",
+      "hello-app",
+      "proof-provenance",
+      "dark",
+      START,
+    );
   });
 
   it("writes one manifest file for an inconclusive verdict", async () => {

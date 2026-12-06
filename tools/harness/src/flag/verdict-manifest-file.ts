@@ -52,6 +52,7 @@ export async function writeVerdictManifest(
     input.app,
     input.flag,
     input.window,
+    input.start,
   );
   const path = verdictManifestPath(input.environment, name);
   const existing = await writer.store.read(path);
