@@ -5,6 +5,8 @@ import { CLOCK, reportOf, ROOT } from "./judge-command-support.js";
 import { mergeCommands } from "./judge-merge-commands.js";
 import {
   checkedPrecheck,
+  failed,
+  prNumber,
   record,
   repoOf,
   reviewersOf,
@@ -18,6 +20,8 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),
   checkedPrecheck: vi.fn(),
+  failed: vi.fn(),
+  prNumber: vi.fn(),
   record: vi.fn(),
   repoOf: vi.fn(),
   reviewersOf: vi.fn(),
@@ -52,6 +56,8 @@ function contextOf(options: Record<string, string>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prNumber).mockReturnValue(42);
+  vi.mocked(failed).mockReturnValue(1);
   vi.mocked(reviewersOf).mockResolvedValue(["bot"]);
 });
 
@@ -118,6 +124,37 @@ describe("harness judge merge --repo merges a named repository in app mode", () 
       expect.stringContaining(
         "PR #42 was not merged: the precheck did not pass.",
       ),
+    );
+  });
+});
+
+describe("harness judge merge --repo names the repository in its refusal hints", () => {
+  it("tells the judge to fix the named repository and rerun with --repo, and never to send back", async () => {
+    vi.mocked(repoOf).mockResolvedValue(UNDERCURRENT);
+    vi.mocked(appModeOf).mockResolvedValue(true);
+    const { context, stderr } = contextOf({
+      repo: UNDERCURRENT,
+      reviewer: "bot",
+    });
+    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf({ ok: false }));
+
+    await mergeCommands.merge?.run(context);
+    const said = stderr.mock.calls.join("");
+    expect(said).toContain(
+      `Fix what it reports in ${UNDERCURRENT}, then rerun \`harness judge merge 42 --repo ${UNDERCURRENT}\`.`,
+    );
+    expect(said).not.toContain("send-back");
+  });
+
+  it("keeps the send-back hint for a platform refusal", async () => {
+    vi.mocked(repoOf).mockResolvedValue(KORE);
+    vi.mocked(appModeOf).mockResolvedValue(false);
+    const { context, stderr } = contextOf({});
+    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf({ ok: false }));
+
+    await mergeCommands.merge?.run(context);
+    expect(stderr.mock.calls.join("")).toContain(
+      "harness judge send-back 42 --reason <why> --category <category>",
     );
   });
 });

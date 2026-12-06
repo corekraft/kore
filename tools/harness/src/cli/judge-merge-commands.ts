@@ -90,6 +90,13 @@ async function mergeStateOf(
   }
 }
 
+function refusalOf(pr: number, app: boolean, repo: string): string {
+  if (app) {
+    return `PR #${pr} was not merged: the precheck did not pass. Fix what it reports in ${repo}, then rerun \`harness judge merge ${pr} --repo ${repo}\`.`;
+  }
+  return `PR #${pr} was not merged: the precheck did not pass. Fix what it reports, or send the change back with \`harness judge send-back ${pr} --reason <why> --category <category>\`.`;
+}
+
 function repoHint(app: boolean, repo: string): string {
   return app ? ` --repo ${repo}` : "";
 }
@@ -118,9 +125,7 @@ async function runMerge(context: CommandContext): Promise<number> {
           ? `${JSON.stringify({ ...report, merged: false })}\n`
           : summary(report),
       );
-      deps.stderr(
-        `PR #${pr} was not merged: the precheck did not pass. Fix what it reports, or send the change back with \`harness judge send-back ${pr} --reason <why> --category <category>\`.\n`,
-      );
+      deps.stderr(`${refusalOf(pr, app, repo)}\n`);
       return FAILED;
     }
     const done = await deps.runner.run(

@@ -115,3 +115,15 @@ describe("judge merge --repo gates a named repository on its full run", () => {
     }
   });
 });
+
+describe("judge merge --repo names the named repository when its precheck refuses", () => {
+  it("says to fix what it reports in that repository and rerun with --repo, never with send-back", async () => {
+    const h = scenario({ body: "no pattern here" });
+    expect(await merge(h)).toBe(1);
+    expect(merges(h)).toEqual([]);
+    expect(h.err()).toContain(
+      `Fix what it reports in ${UNDERCURRENT}, then rerun \`harness judge merge 42 --repo ${UNDERCURRENT}\`.`,
+    );
+    expect(h.err()).not.toContain("send-back");
+  });
+});

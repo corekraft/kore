@@ -21,7 +21,7 @@ export const mergeHelp: CommandHelp = {
     {
       command: "harness judge merge 942 --json",
       shows:
-        "the same result as one JSON object: pr, merged, head and any audited items",
+        "the same result as one JSON object: pr, merged, head, and any audited or unverified items",
     },
     {
       command: "harness judge merge 5 --repo corekraft/undercurrent",
