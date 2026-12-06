@@ -6,6 +6,7 @@ import {
   type AuditFlag,
   type DefaultResult,
   decisionCharterMatcherOn,
+  decisionDoubtToAdvisorOn,
   decisionNoDefaultAdvisorOn,
   decisionUnreadableVerdictOn,
   markerAuthorsOn,
@@ -39,6 +40,7 @@ interface Flags {
   readonly charterOn: boolean;
   readonly unreadableOn?: boolean;
   readonly noDefaultAdvisorOn?: boolean;
+  readonly doubtOn?: boolean;
   readonly dedupeOn: boolean;
   readonly trust?: { readonly owner: string };
 }
@@ -109,6 +111,16 @@ function printRun(
   }
 }
 
+function advisorRouteFlagsOf(flags: Flags): {
+  readonly noDefaultAdvisorOn?: true;
+  readonly doubtOn?: true;
+} {
+  return {
+    ...(flags.noDefaultAdvisorOn === true ? { noDefaultAdvisorOn: true } : {}),
+    ...(flags.doubtOn === true ? { doubtOn: true } : {}),
+  };
+}
+
 async function flagsOf(
   context: CommandContext,
   root: string,
@@ -132,6 +144,7 @@ async function flagsOf(
       ...((await decisionNoDefaultAdvisorOn(fs, root))
         ? { noDefaultAdvisorOn: true }
         : {}),
+      ...((await decisionDoubtToAdvisorOn(fs, root)) ? { doubtOn: true } : {}),
       dedupeOn: await decisionBriefDedupeOn(fs, root),
       ...(trust.value === undefined ? {} : { trust: trust.value }),
     };
@@ -242,9 +255,7 @@ const decisionDefault: Command = {
               twoWayOn: flags.twoWayOn,
               env: deps.env,
             }),
-        ...(flags.noDefaultAdvisorOn === true
-          ? { noDefaultAdvisorOn: true }
-          : {}),
+        ...advisorRouteFlagsOf(flags),
       },
       read.value.due,
     );

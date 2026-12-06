@@ -100,8 +100,8 @@ test("the vps gateway takes its certificate from the internal CA that local uses
     join(root, "infra/environments/vps/values/platform-config.yaml"),
     "utf8",
   );
-  assert.match(config, /^issuer: \{ name: kore-local-ca \}$/m);
-  assert.match(config, /certificateSecret: kore-local-tls/);
+  assert.match(config, /"issuer": \{\s*"name": "kore-local-ca"\s*\}/);
+  assert.match(config, /"certificateSecret": "kore-local-tls"/);
   assert.doesNotMatch(config, /managed-cluster-issuer/);
 });
 
