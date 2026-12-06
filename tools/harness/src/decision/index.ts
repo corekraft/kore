@@ -24,6 +24,7 @@ export {
 export { decisionLlmSizeReleaseOn } from "./llm-size-release-flag.js";
 export { decisionInboxCounterOn } from "./inbox-counter-flag.js";
 export { decisionInboxRecheckOn } from "./inbox-recheck-flag.js";
+export { decisionNoDefaultAdvisorOn } from "./no-default-advisor-flag.js";
 export { heldLines, type HeldBrief } from "./inbox-recheck.js";
 export { decisionFreeTextReadbackOn } from "./free-text-readback-flag.js";
 export { classify } from "./classify.js";

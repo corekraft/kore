@@ -9,11 +9,14 @@ const read = (file: string) =>
 const researcher = read("researcher.md");
 const challenger = read("challenger.md");
 
-const postStep = (prompt: string, number: number) =>
-  prompt.split("\n").find((line) => line.startsWith(`${number}. `)) ?? "";
+const postStep = (prompt: string, command: string) =>
+  prompt.split("\n").find((line) => line.includes(command)) ?? "";
 
 describe("the researcher prompt posts its brief through decision post brief", () => {
-  const step = postStep(researcher, 10);
+  const step = postStep(
+    researcher,
+    "node skills/bin/harness.mjs decision post brief",
+  );
 
   it("names the brief command, with the brief on stdin through a quoted heredoc", () => {
     expect(step).toContain("node skills/bin/harness.mjs decision post brief");
@@ -58,7 +61,10 @@ describe("the researcher prompt posts its brief through decision post brief", ()
 });
 
 describe("the challenger prompt posts its verdict through decision post verdict", () => {
-  const step = postStep(challenger, 6);
+  const step = postStep(
+    challenger,
+    "node skills/bin/harness.mjs decision post verdict",
+  );
 
   it("names the verdict command with --issue <n>, and the verdict on stdin through a quoted heredoc", () => {
     expect(step).toContain(
