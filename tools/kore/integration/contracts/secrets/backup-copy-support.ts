@@ -131,27 +131,30 @@ function yamlDocuments(text: string): Document[] {
     .map((line): Document => JSON.parse(line));
 }
 
-function identity(document: Document): string {
-  const metadata = (document.metadata ?? {}) as {
-    name?: string;
-    namespace?: string;
-  };
-  return [document.kind, metadata.namespace ?? "", metadata.name ?? ""].join(
-    "/",
-  );
-}
-
-function copyDocumentsOf(text: string, expected: readonly Document[]) {
-  const keys = new Set(expected.map(identity));
-  return yamlDocuments(text).filter((document) => keys.has(identity(document)));
+function copyTemplateText(text: string): string {
+  let fromCopyTemplate = false;
+  const lines: string[] = [];
+  for (const line of text.split("\n")) {
+    const source = /^# Source: (.*)$/.exec(line);
+    if (source !== null) {
+      fromCopyTemplate = source[1]!.endsWith("templates/backup-copy.yaml");
+    } else if (fromCopyTemplate) {
+      lines.push(line);
+    }
+  }
+  return lines.join("\n");
 }
 
 export function assertCopyDocuments(
   text: string,
   expected: readonly Document[],
 ): void {
-  const rendered = copyDocumentsOf(text, expected);
-  assert.equal(rendered.length, expected.length, "one copy per document");
+  const rendered = yamlDocuments(copyTemplateText(text));
+  assert.equal(
+    rendered.length,
+    expected.length,
+    "every document rendered from backup-copy.yaml is one the stub returns, and each is rendered once",
+  );
   const kinds = [...new Set(expected.map((document) => document.kind))];
   for (const kind of kinds) {
     assert.deepEqual(
