@@ -198,7 +198,7 @@ test("with registry-tailnet-forward off when the copy reads it, nothing is copie
 
   await expect(
     copyAndVerifyCandidate(repository, runner, candidate),
-  ).rejects.toThrow(/registry-tailnet-forward/);
+  ).rejects.toThrow(/registry-tailnet-forward.*harness flag activate/);
 
   expect(calls(run).some((line) => line.startsWith("crane copy"))).toBe(false);
   expect(calls(run).some((line) => line.startsWith("cosign"))).toBe(false);

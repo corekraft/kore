@@ -90,7 +90,7 @@ async function copyOntoForward(
   const { environment } = repository;
   if (!featureEnabled(environment, registryTailnetForwardFlag)) {
     throw new Error(
-      `registry-tailnet-forward is off in environment ${environment.name}, so nothing was copied to ${forwardAddress}; the flag is read again at the copy, after the forward started`,
+      `registry-tailnet-forward is off in environment ${environment.name}, so nothing was copied to ${forwardAddress}; the flag turned off after the forward started. To fix: turn it on with harness flag activate, then rerun the copy`,
     );
   }
   const credential = await loadRegistryCredential(repository, runner, "push");
@@ -224,7 +224,7 @@ async function copyArtifacts(
   }
   if (outcomes.every((outcome) => outcome === "absent")) {
     failures.push(
-      `none of ${tags.join(", ")} exists at ${candidate.source}, so the image has no signature or attestation to verify on the forward`,
+      `none of ${tags.join(", ")} exists at ${candidate.source}, so the image has no signature or attestation to verify on the forward. To fix: check that the image was signed and pushed at ${candidate.source}, then rerun the copy`,
     );
   }
   return outcomes.includes("copied");
@@ -254,7 +254,9 @@ async function copyArtifact(
     if (unknownManifestPattern.test(error.result.stderr)) {
       return "absent";
     }
-    failures.push(`copy ${tagged.tag} from ${tagged.source}: ${error.message}`);
+    failures.push(
+      `copy ${tagged.tag} from ${tagged.source}: ${error.message}. To fix: check the registry at ${tagged.source} and the forward, then rerun the copy`,
+    );
     return "failed";
   }
 }
