@@ -4,8 +4,7 @@ all:
       ansible_user: debian
       ansible_become: true
       k3s_maintenance_window:
-        confirmed: false
-        day_of_month: [1, 7]
+        confirmed: true
         weekday: sunday
         hour_utc: 3
     kore-agents:
