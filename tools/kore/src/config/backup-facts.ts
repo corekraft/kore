@@ -1,3 +1,4 @@
+import { type DatabaseEntry, backedUpDatabases } from "./database-backup.js";
 import { serviceHasData } from "./service-data.js";
 import type { BackupFacts } from "./types.js";
 
@@ -6,13 +7,37 @@ export interface ServiceFactRecord {
   manifest: unknown;
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isDatabaseEntry = (entry: unknown): entry is DatabaseEntry =>
+  isRecord(entry) && typeof entry.name === "string";
+
+function backedUpDatabaseNames(manifest: unknown): string[] | undefined {
+  if (!isRecord(manifest) || !isRecord(manifest.spec)) {
+    return undefined;
+  }
+  const databases = manifest.spec.databases;
+  const entries = Array.isArray(databases)
+    ? databases.filter(isDatabaseEntry)
+    : [];
+  return backedUpDatabases({ databases: entries }).map(
+    (database) => database.name,
+  );
+}
+
 export function backupFacts(
   targetKind: BackupFacts["targetKind"],
   records: readonly ServiceFactRecord[],
 ): BackupFacts {
   const services: BackupFacts["services"] = {};
   for (const record of records) {
-    services[record.name] = { hasData: serviceHasData(record.manifest) };
+    const hasData = serviceHasData(record.manifest);
+    const databases = backedUpDatabaseNames(record.manifest);
+    services[record.name] =
+      databases === undefined
+        ? { hasData }
+        : { hasData, backedUpDatabases: databases };
   }
   return { targetKind, services };
 }
