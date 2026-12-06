@@ -21,6 +21,7 @@ owns:
     "tools/kore/src/platform/readiness-openbao*",
     "tools/kore/src/platform/preflight-sops*",
     "tools/kore/src/platform/external-dns-token*",
+    "tools/kore/src/config/dynamic-ddl-credential-args*",
     "tools/kore/src/platform/reconcile-token-version.spec.ts",
     "tools/kore/integration/app-secret-version.spec.ts",
     "tools/kore/integration/app/app-secret-version.spec.ts",

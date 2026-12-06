@@ -120,7 +120,7 @@ async function fullFactsOf(
   return {
     readyExceptCoverage:
       checks.ci.result === "pass" &&
-      checks.scan.result === "pass" &&
+      checks.scan?.result === "pass" &&
       checks.principlesReview.result === "pass" &&
       evidence === head &&
       checks.coverage.result === "missing",
