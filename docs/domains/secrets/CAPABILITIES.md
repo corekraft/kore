@@ -407,7 +407,8 @@ ADR comes first; that ADR is 0218, proposed on 2026-12-05.
 - **Products:** Secrets itself; Database change safety, which owns the role
   split it follows.
 - **Items:** #1605, still open. Its ADR is 0218, still proposed. The migration
-  and the composition are not yet changed, and the contract is #3222.
+  and the composition are not yet changed. The contract is #3222's, written
+  in [the migration DDL credential contract](contracts/migration-ddl-credential.md).
 - **Environments:** none activated.
 
 ## app-repository-plaintext-scan
