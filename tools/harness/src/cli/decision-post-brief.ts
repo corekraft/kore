@@ -10,9 +10,11 @@ import {
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import type { CommandContext, FileSystem } from "../runtime/index.js";
+import { checkSte } from "../ste/index.js";
 import { dedupePorts } from "./decision-post-dedupe.js";
 import { forgetSupersessions } from "./decision-supersessions.js";
 import type { Opened } from "./ledger-commands.js";
+import { steReport } from "./ste-commands.js";
 
 type Ledger = Extract<Opened, { ledger: unknown }>["ledger"];
 
@@ -20,6 +22,17 @@ const ISSUE_URL = /\/issues\/(\d+)\s*$/;
 
 const SUPERSEDES_OFF =
   "--supersedes names the decision this brief replaces, but the decision-supersedes flag is off in the local overlay, so nothing is filed. Drop --supersedes, or have decision-supersedes activated with harness flag activate, then rerun the same command.";
+
+export async function auditedBrief({ deps }: CommandContext): Promise<string> {
+  const brief = await deps.stdin();
+  const findings = checkSte(brief);
+  if (findings.length > 0) {
+    deps.stderr(
+      `ASD-STE100 audit (ADR 0225), not blocking: rewrite the brief in Simplified Technical English and check it with harness ste check before the next one.\n${steReport("brief", findings)}`,
+    );
+  }
+  return brief;
+}
 
 export function briefPorts(
   context: CommandContext,
