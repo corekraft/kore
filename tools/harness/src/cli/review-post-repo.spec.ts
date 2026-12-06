@@ -94,7 +94,11 @@ beforeEach(() => {
 
 describe("harness review post --repo reads the target only when the flag is given", () => {
   it("names the target from the context when --repo is given", async () => {
-    vi.mocked(targetOf).mockResolvedValue({ repo: APP, mode: "app" });
+    vi.mocked(targetOf).mockResolvedValue({
+      repo: APP,
+      mode: "app",
+      origin: KORE,
+    });
     const f = fixture({ repo: APP, none: true });
     expect(await reviewPostRun(f.context, f.load)).toBe(0);
     expect(targetOf).toHaveBeenCalledExactlyOnceWith(f.context);
@@ -109,7 +113,11 @@ describe("harness review post --repo reads the target only when the flag is give
 
 describe("harness review post --repo posts to an app pull request's own repository", () => {
   beforeEach(() => {
-    vi.mocked(targetOf).mockResolvedValue({ repo: APP, mode: "app" });
+    vi.mocked(targetOf).mockResolvedValue({
+      repo: APP,
+      mode: "app",
+      origin: KORE,
+    });
   });
 
   it("writes no ledger event for an app repository", async () => {
@@ -161,7 +169,11 @@ describe("harness review post without --repo, or with the kore origin named, is 
   });
 
   it("records the verdict and prints the head line when --repo names the kore origin", async () => {
-    vi.mocked(targetOf).mockResolvedValue({ repo: KORE, mode: "platform" });
+    vi.mocked(targetOf).mockResolvedValue({
+      repo: KORE,
+      mode: "platform",
+      origin: KORE,
+    });
     const f = fixture({ repo: KORE, none: true });
     expect(await reviewPostRun(f.context, f.load)).toBe(0);
     expect(f.io.record).toHaveBeenCalledExactlyOnceWith(5, HEAD, 0, []);
