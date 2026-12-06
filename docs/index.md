@@ -461,6 +461,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0129-measure-the-audit-window-of-the-three-loop-rules-from-the-le.md`](ideas/0129-measure-the-audit-window-of-the-three-loop-rules-from-the-le.md) — Measure the audit window of judge-charter-review, judge-loop-challenge and factory-budget from the ledger and GitHub, and record the ticket on each writer launch
 - [`docs/ideas/0130-read-markers-from-known-accounts.md`](ideas/0130-read-markers-from-known-accounts.md) — read markers from known accounts behind marker-known-authors
 - [`docs/ideas/0131-declare-none-for-a-fix-no-safety-pattern-fits-judged-by-its.md`](ideas/0131-declare-none-for-a-fix-no-safety-pattern-fits-judged-by-its.md) — Declare none for a fix no safety pattern fits, judged by its test
+- [`docs/ideas/0132-ledger-archive-works-in-local-owner-waiver.md`](ideas/0132-ledger-archive-works-in-local-owner-waiver.md) — ledger-archive works in local (owner waiver)
 
 ## Operations and Guides
 
