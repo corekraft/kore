@@ -14,6 +14,7 @@ import { provesAtBase } from "./proof-at-base.js";
 
 export { frictionOf, type Friction } from "./declaration-audit.js";
 export type { Declaration, Hints, Pattern };
+export { parseDeclaration };
 
 export async function declarationOf(
   deps: CliDeps,
