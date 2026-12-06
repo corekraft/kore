@@ -30,6 +30,18 @@ import { writeIssueBlocks } from "./issue-blocks-write.js";
 export const INBOX_BLOCK = "decision-inbox";
 export const DIGEST_BLOCK = "two-way-digest";
 
+function routeFlagsOf(
+  input: DecisionInboxInput,
+): [] | [true] | [boolean, true] | [boolean, boolean, true] {
+  if (input.noDefaultAdvisorOn === true) {
+    return [input.charterOn === true, input.unreadableOn === true, true];
+  }
+  if (input.unreadableOn === true) {
+    return [input.charterOn === true, true];
+  }
+  return input.charterOn === true ? [true] : [];
+}
+
 export interface DecisionInboxInput {
   readonly repo: string;
   readonly cwd: string;
@@ -38,21 +50,13 @@ export interface DecisionInboxInput {
   readonly twoWayOn: boolean;
   readonly charterOn?: boolean;
   readonly unreadableOn?: boolean;
+  readonly noDefaultAdvisorOn?: boolean;
   readonly recheckOn: boolean;
   readonly counterOn: boolean;
   readonly dryRun: boolean;
   readonly carriedOf?: ReadWhere["carriedOf"];
   readonly authored?: ReadWhere["authored"];
   readonly readDigest: (since: string) => Promise<DigestSource | string>;
-}
-
-function routeFlagsOf(
-  input: DecisionInboxInput,
-): [] | [true] | [boolean, true] {
-  if (input.unreadableOn === true) {
-    return [input.charterOn === true, true];
-  }
-  return input.charterOn === true ? [true] : [];
 }
 
 export interface InboxRun {
