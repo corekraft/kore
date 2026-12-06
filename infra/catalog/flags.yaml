@@ -400,6 +400,11 @@
       { "name": "gated-help-exempt", "kind": "harness", "applies": ["local"] },
       { "name": "judge-pattern-none", "kind": "harness", "applies": ["local"] },
       {
+        "name": "workflow-permissions-unreadable-on",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "main-session-figures",
         "kind": "harness",
         "applies": ["local"]
