@@ -135,7 +135,7 @@ test("the gate asks the cluster's restorable rule for each database, and its sta
   expect(options.restorable).toBe(restorable);
   await expect(options.takeOnDemandBackup("app")).resolves.toEqual({
     ok: false,
-    reason: expect.stringContaining("#1649"),
+    reason: expect.stringMatching(/#1649.*database-backups off/),
   });
 });
 

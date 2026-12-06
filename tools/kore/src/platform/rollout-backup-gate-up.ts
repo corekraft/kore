@@ -38,7 +38,7 @@ function releasePaths(repository: Repository, chartLock: string | undefined) {
 async function takeOnDemandBackup(subject: string): Promise<OnDemandBackup> {
   return {
     ok: false,
-    reason: `the on-demand backup of ${subject} is not built yet: it is built by #1649, so the rollout refuses until then`,
+    reason: `the on-demand backup of ${subject} is not built yet: it is built by #1649, so a rollout that changes a pinned component refuses until then; turn database-backups off in the environment overlay, or wait for #1649`,
   };
 }
 

@@ -15,7 +15,7 @@ vi.mock("./output.js");
 
 const repository = fakeRepository();
 
-test("platform up gives the gate both locks it was given, and the gate runs its preflight before any lock is composed or applied", async () => {
+test("platform up hands the gate both locks it was given, and composes and applies only inside the callback the gate runs", async () => {
   flags({
     "platform-chart-lock": "c.json",
     "platform-template-lock": "t.json",
@@ -43,7 +43,7 @@ test("platform up gives the gate both locks it was given, and the gate runs its 
   );
 });
 
-test("a refused preflight stops platform up before any lock is composed, so the refusal reaches the operator and nothing is applied", async () => {
+test("a refusal from the gate stops platform up before any lock is composed, so the refusal reaches the operator and nothing is applied", async () => {
   vi.mocked(platformUpGated).mockRejectedValueOnce(
     new Error("kore platform up --environment vps stopped before any change"),
   );
