@@ -87,6 +87,9 @@ function chartDeliveryArgs(
     ...(delivery.databaseRoleSplit === true
       ? ["--set", "databaseRoleSplit=true"]
       : []),
+    ...(delivery.databaseBackups === true
+      ? ["--set", "databaseBackups=true"]
+      : []),
     ...(delivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),

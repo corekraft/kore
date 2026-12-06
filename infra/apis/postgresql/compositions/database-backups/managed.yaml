@@ -1,0 +1,5 @@
+    - name: app_backup
+      ensure: present
+      login: true
+      inRoles: [pg_read_all_data]
+      passwordSecret: {name: {{ .observed.composite.resource.metadata.name }}-backup}
