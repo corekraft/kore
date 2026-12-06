@@ -146,8 +146,10 @@ export {
   suborgDeliveryProjectFlag,
 } from "./features.js";
 export {
+  backupCopyNamespace,
   chartDeliveryValues,
   chartRepositoryUrls,
+  databaseBackupsDeliveryArgs,
   databaseRoutesDeliveryArgs,
 } from "./chart-delivery.js";
 export type { ChartDeliveryValues } from "./chart-delivery.js";

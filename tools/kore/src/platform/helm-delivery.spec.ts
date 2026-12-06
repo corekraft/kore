@@ -21,6 +21,7 @@ vi.mock("../config/index.js", () => ({
   dashboardSidecarHelmArgs: vi.fn(),
   prometheusPortalHelmArgs: vi.fn(),
   keycloakOperatorProbeHelmArgs: vi.fn(),
+  databaseBackupsDeliveryArgs: vi.fn(() => []),
   databaseRoutesDeliveryArgs: vi.fn(() => []),
   expandVersions: vi.fn(),
   featureHelmArgs: vi.fn(),
