@@ -22,7 +22,7 @@ function errorText(error: unknown): string {
 
 function unreadable(context: string, detail: string): Error {
   return new Error(
-    `could not read the retained databases in ${context}: ${detail}. Check the cluster with kubectl before rolling out.`,
+    `could not read the retained databases in ${context}: ${detail}. Check the cluster with kubectl before rolling out. On a first install, turn database-backups off in the environment overlay and rerun platform up.`,
   );
 }
 
@@ -96,7 +96,7 @@ export async function backedUpDatabases(
   for (const name of platformOwnedDatabases) {
     if (!retained.includes(name)) {
       throw new Error(
-        `platform-owned database ${name} is not in the retained databases of ${context}, so the rollout gate would not back it up: check that its claim exists with retentionPolicy: Retain (ADR 0155)`,
+        `platform-owned database ${name} is not in the retained databases of ${context}, so the rollout gate would not back it up: check that its claim exists with retentionPolicy: Retain (ADR 0155). On a first install, turn database-backups off in the environment overlay and rerun platform up.`,
       );
     }
   }
