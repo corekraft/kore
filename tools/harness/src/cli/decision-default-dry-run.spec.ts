@@ -16,6 +16,7 @@ import {
 import { dryRunnerOf, ledgerPortOf } from "./decision-default-ports.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionNoDefaultAdvisorOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),
   markerAuthorsOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
