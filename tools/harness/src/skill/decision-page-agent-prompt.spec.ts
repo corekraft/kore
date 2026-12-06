@@ -1,0 +1,54 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const ROOT = join(import.meta.dirname, "../../../..");
+const prompt = readFileSync(
+  join(ROOT, ".claude/agents/decision-page.md"),
+  "utf8",
+);
+
+describe("the decision-page prompt checks and publishes through the page command", () => {
+  it("names the check and publish commands with --issue and --file", () => {
+    expect(prompt).toContain(
+      "node skills/bin/harness.mjs decision page check --issue <n> --file",
+    );
+    expect(prompt).toContain(
+      "node skills/bin/harness.mjs decision page publish --issue <n> --file",
+    );
+  });
+
+  it("says a rerun is safe, since an unchanged page writes nothing", () => {
+    expect(prompt).toMatch(/unchanged page writes nothing/);
+  });
+
+  it("asks for every section ADR 0223 rule 3 names, in the reference order", () => {
+    const order = [
+      "In one line:",
+      "Intent",
+      "svg",
+      "recommended",
+      "How to answer",
+      "Evidence",
+    ].map((part) => prompt.indexOf(part));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("points at the reference page on owner-pages", () => {
+    expect(prompt).toContain("decisions/3280.html");
+    expect(prompt).toContain("owner-pages");
+  });
+
+  it("refuses to merge, answer a decision or edit a file other than its page", () => {
+    expect(prompt).toMatch(/Refuse anything outside this job/);
+    expect(prompt).toMatch(/merging/);
+    expect(prompt).toMatch(/answering or recording a decision/);
+    expect(prompt).toMatch(/editing a file other than your page/);
+  });
+
+  it("keeps the model and effort the brief sets", () => {
+    expect(prompt).toMatch(/^model: claude-haiku-5-5$/m);
+    expect(prompt).toMatch(/^effort: high$/m);
+  });
+});
