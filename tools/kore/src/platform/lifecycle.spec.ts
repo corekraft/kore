@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { clusterDestroy, clusterStop } from "../cluster/index.js";
+import { clusterDestroy, clusterStop, refuseGate } from "../cluster/index.js";
 import { stopRegistryForward } from "../images/index.js";
 import type { ProcessControl } from "../runtime/index.js";
 import { platformDestroy, platformStop } from "./lifecycle.js";
@@ -11,6 +11,9 @@ vi.mock("../images/index.js");
 const processes: ProcessControl = {};
 const local = fakeRepository();
 const managed = fakeRepository({ provider: "managed" });
+const withBackups = fakeRepository({
+  features: { "database-backups": true },
+});
 
 test("platform stop ends the registry forward before stopping the cluster", async () => {
   const { runner } = fakeRunner();
@@ -49,6 +52,32 @@ test("platform destroy ends the registry forward before destroying the cluster",
   expect(
     vi.mocked(stopRegistryForward).mock.invocationCallOrder[0],
   ).toBeLessThan(vi.mocked(clusterDestroy).mock.invocationCallOrder[0]!);
+});
+
+test("platform destroy with database-backups on asks the destroy gate first, so a refusal stops it before the registry forward or the cluster is touched", async () => {
+  const refusal = new Error(
+    "kore platform destroy is not built yet: it is gated by the flag database-backups",
+  );
+  vi.mocked(refuseGate).mockImplementationOnce(() => {
+    throw refusal;
+  });
+  const { runner } = fakeRunner();
+  await expect(
+    platformDestroy(withBackups, runner, { yes: true, purgeData: false }),
+  ).rejects.toBe(refusal);
+  expect(refuseGate).toHaveBeenCalledWith("destroy");
+  expect(stopRegistryForward).not.toHaveBeenCalled();
+  expect(clusterDestroy).not.toHaveBeenCalled();
+});
+
+test("platform destroy with database-backups off never asks the destroy gate", async () => {
+  const { runner } = fakeRunner();
+  await platformDestroy(local, runner, { yes: true, purgeData: false });
+  expect(refuseGate).not.toHaveBeenCalled();
+  expect(clusterDestroy).toHaveBeenCalledWith(local, runner, {
+    yes: true,
+    purgeData: false,
+  });
 });
 
 test("platform destroy on a managed environment destroys the cluster and no registry forward", async () => {
