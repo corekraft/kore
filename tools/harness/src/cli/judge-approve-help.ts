@@ -9,6 +9,7 @@ export const approveHelp: CommandHelp = {
   flags: {
     reviewer:
       "A login, or several separated by commas, whose principles-review verdicts count; it replaces the reviewerLogins of .claude/harness.json, and without it those logins, else the repository owner's, are used.",
+    repo: "The owner/name of the repository whose PR is approved, such as corekraft/undercurrent; without it, the main checkout's origin repository is used. A repository other than origin runs the precheck in app mode and appends nothing to the ledger.",
   },
   operand: "The pull request number, a positive whole number.",
   examples: [
@@ -21,6 +22,11 @@ export const approveHelp: CommandHelp = {
       command: "harness judge approve 942 --json",
       shows:
         "the same result as one JSON object: pr, approved, head and already",
+    },
+    {
+      command: "harness judge approve 5 --repo corekraft/undercurrent",
+      shows:
+        "PR 5 of corekraft/undercurrent approved at its verified head, in app mode",
     },
   ],
   exits: [
@@ -43,7 +49,7 @@ export const approveHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "re-runs the precheck and appends its precheck, guard.audit and guard.pass events to the shared ledger, as judge precheck does (the judge-charter-review and judge-loop-challenge results included); then posts one approving review on the PR, signed with the pane's sender line, only when this identity has not approved the verified head; nothing else changes",
+      "re-runs the precheck and appends its precheck, guard.audit and guard.pass events to the shared ledger, as judge precheck does (the judge-charter-review and judge-loop-challenge results included), and nothing at all with --repo naming another repository; then posts one approving review on the PR, signed with the pane's sender line, only when this identity has not approved the verified head; nothing else changes",
   },
   seeAlso: ["judge precheck", "judge merge", "judge send-back"],
 };

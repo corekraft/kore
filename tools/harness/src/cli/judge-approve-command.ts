@@ -1,5 +1,9 @@
 import { JudgeError, summary, type Report } from "../judge/index.js";
-import type { Command, CommandContext } from "../runtime/index.js";
+import {
+  REPOSITORY_OPTIONS,
+  type Command,
+  type CommandContext,
+} from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { challengeCommands } from "./judge-challenge-command.js";
 import { approveHelp } from "./judge-approve-help.js";
@@ -11,10 +15,11 @@ import {
   repoOf,
   reviewersOf,
   checkedPrecheck,
+  targetOf,
 } from "./judge-shared.js";
 
 const APPROVE_USAGE =
-  "Run `harness judge approve <pr> [--json] [--reviewer <login>[,<login>]]`.";
+  "Run `harness judge approve <pr> [--json] [--reviewer <login>[,<login>]] [--repo <owner/name>]`.";
 
 interface Standing {
   author: string;
@@ -183,21 +188,34 @@ async function approveReview(
   );
 }
 
+async function repositoryOf(
+  context: CommandContext,
+): Promise<{ repo: string; app: boolean }> {
+  if (context.options["repo"] === undefined) {
+    return { repo: await repoOf(context), app: false };
+  }
+  const target = await targetOf(context);
+  return { repo: target.repo, app: target.mode === "app" };
+}
+
+const appFlag = (app: boolean): [true] | [] => (app ? [true] : []);
+
 async function runApprove(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {
     const pr = prNumber(context.operand, APPROVE_USAGE);
     const body = senderLineOf(context);
     const root = await deps.root();
-    const repo = await repoOf(context);
+    const { repo, app } = await repositoryOf(context);
     const report = await checkedPrecheck(
       context,
       root,
       repo,
       pr,
       await reviewersOf(context, repo),
+      ...appFlag(app),
     );
-    await record(context, report);
+    await record(context, report, ...appFlag(app));
     const verified = report.head;
     if (!report.ok || verified === undefined || verified === "") {
       return refuseUnverified(context, report);
@@ -227,7 +245,7 @@ export const approveCommands: Record<string, Command> = {
     summary:
       "approve a PR's verified head as this pane's identity, if the precheck passes",
     operand: "pr",
-    options: { reviewer: "string" },
+    options: { reviewer: "string", ...REPOSITORY_OPTIONS },
     help: approveHelp,
     run: runApprove,
   },
