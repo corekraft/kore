@@ -53,6 +53,7 @@ function validateState(
   }
   const declared = new Set(manifest.flags.map((flag) => flag.name));
   const prefix = `${manifest.service}.`;
+  const states: Record<string, boolean> = {};
   for (const [name, state] of Object.entries(flags)) {
     if (!name.startsWith(prefix)) {
       failures.push(
@@ -63,14 +64,16 @@ function validateState(
         `flag ${name} is not declared in flags.yaml; declare it in the app's manifest before its state is set`,
       );
     }
-    if (typeof state !== "boolean") {
+    if (typeof state === "boolean") {
+      states[name] = state;
+    } else {
       failures.push(`flag ${name}: the state must be true or false`);
     }
   }
   if (failures.length > 0) {
     return { failures };
   }
-  return { failures, state: { flags: flags as Record<string, boolean> } };
+  return { failures, state: { flags: states } };
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

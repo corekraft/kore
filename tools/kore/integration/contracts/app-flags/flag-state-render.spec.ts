@@ -58,7 +58,12 @@ const flagsJson = (configMap: string) => {
   if (!match) {
     throw new Error(`no flags.json key in ConfigMap:\n${configMap}`);
   }
-  return JSON.parse(JSON.parse(match[1]!) as string) as unknown;
+  const quoted: unknown = JSON.parse(match[1]!);
+  if (typeof quoted !== "string") {
+    throw new Error(`flags.json is not a quoted string:\n${configMap}`);
+  }
+  const flags: unknown = JSON.parse(quoted);
+  return flags;
 };
 
 const stateText = (flags: Record<string, boolean>) => JSON.stringify({ flags });
