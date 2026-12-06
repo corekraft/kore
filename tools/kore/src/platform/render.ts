@@ -38,6 +38,35 @@ async function validateManifest(
 
 export interface RenderOptions {
   offline?: boolean;
+  throwawayAdminPassword?: string;
+}
+
+const throwawayAdminChart = "grafana";
+
+function throwawayValues(
+  component: Component,
+  password: string | undefined,
+): string | undefined {
+  if (password === undefined || component.name !== throwawayAdminChart) {
+    return undefined;
+  }
+  return `adminPassword: ${JSON.stringify(password)}\n`;
+}
+
+function validateThrowawayPassword(options: RenderOptions): void {
+  if (options.throwawayAdminPassword === undefined) {
+    return;
+  }
+  if (!options.offline) {
+    throw new Error(
+      "a throwaway admin password needs an offline render, so it never reaches a cluster",
+    );
+  }
+  if (options.throwawayAdminPassword === "") {
+    throw new Error(
+      "the throwaway admin password is empty: pass one value on stdin, or pass none",
+    );
+  }
 }
 
 async function renderChart(
@@ -45,18 +74,21 @@ async function renderChart(
   runner: Runner,
   component: Component,
   target: string | undefined,
+  password: string | undefined,
 ): Promise<string> {
+  const values = throwawayValues(component, password);
   const result = await runner.run(
     "helm",
     withAbsoluteChart(
       repository,
       component,
-      helmTemplateArgs(repository, component),
+      helmTemplateArgs(repository, component, values !== undefined),
     ),
     {
       capture: true,
       cwd: repository.root,
       ...envOption(helmEnv(repository, component)),
+      ...(values === undefined ? {} : { input: values }),
     },
   );
   if (target) {
@@ -88,6 +120,7 @@ export async function platformRender(
   outputDirectory?: string,
   options: RenderOptions = {},
 ): Promise<void> {
+  validateThrowawayPassword(options);
   const target = outputDirectory
     ? absolute(repository, outputDirectory)
     : undefined;
@@ -101,7 +134,13 @@ export async function platformRender(
         await validateManifest(composed, runner, component);
       }
     } else {
-      const rendered = await renderChart(composed, runner, component, target);
+      const rendered = await renderChart(
+        composed,
+        runner,
+        component,
+        target,
+        options.throwawayAdminPassword,
+      );
       if (!options.offline) {
         await validateRendered(runner, rendered);
       }
