@@ -33,5 +33,6 @@ backupJobs:
     weeklyRestoreDrillCronJob: kore-backup-weekly-restore-drill,
     freshnessConfigMap: kore-backup-freshness,
     lastSuccessTimestampMetric: "kore:backup_last_success_timestamp_seconds",
-    lastSuccessSizeMetric: "kore:backup_last_success_size_bytes"
+    lastSuccessSizeMetric: "kore:backup_last_success_size_bytes",
+    resources: { cpu: 250m, memory: 384Mi }
   }

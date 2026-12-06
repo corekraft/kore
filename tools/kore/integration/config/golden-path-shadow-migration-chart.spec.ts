@@ -170,6 +170,23 @@ test("with the backup hook on too, the backup hook runs before the shadow hook, 
   expect(syncWave(shadowJob(docs))).toBeLessThan(syncWave(migrateJob(docs)));
 });
 
+test("the backup, shadow and migration hooks together render as their golden fixture, so the backup hook is ordered before both the shadow and the migration hooks", async () => {
+  const root = await findRoot();
+  const docs = await render(...both, ...migrationOn, ...backupOn, ...shadowOn);
+  const golden = withoutSourceHeaders(
+    await readFile(
+      join(
+        root,
+        "tools/kore/integration/config/fixtures/golden-path-workload-release-backup-and-shadow-hook.golden.yaml",
+      ),
+      "utf8",
+    ),
+  );
+  expect(withoutSourceHeaders(docs.join("\n---\n")).trimEnd()).toBe(
+    golden.trimEnd(),
+  );
+});
+
 test("the shadow Job has a finite backoff, a deadline, its own ServiceAccount and the hardened security context", async () => {
   const docs = await render(
     ...both,
