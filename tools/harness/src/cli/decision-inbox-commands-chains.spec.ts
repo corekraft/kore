@@ -7,6 +7,7 @@ import { context } from "./decision-two-way-digest-support.js";
 
 vi.mock("../decision/index.js", () => ({
   decisionNoDefaultAdvisorOn: vi.fn(),
+  decisionDoubtToAdvisorOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),
   decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),

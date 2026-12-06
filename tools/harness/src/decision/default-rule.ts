@@ -6,7 +6,7 @@ import {
   advisorTakesNoDefault,
   NO_DEFAULT_ADVISOR_REASON,
 } from "./no-default-advisor.js";
-import { decisionRoute } from "./two-way-route.js";
+import { decisionRoute, type DoubtGate } from "./two-way-route.js";
 import type { Carried } from "./verdict-carry.js";
 
 export const DEFAULT_PERIOD_HOURS = 24;
@@ -35,6 +35,7 @@ export interface DefaultInput {
   readonly charterOn?: boolean;
   readonly unreadableOn?: boolean;
   readonly noDefaultAdvisorOn?: boolean;
+  readonly doubtOn?: boolean;
   readonly oneWayWait?: boolean;
   readonly carried?: Carried | undefined;
 }
@@ -47,6 +48,11 @@ export type DefaultOutcome =
     }
   | { readonly outcome: "wait"; readonly reasons: readonly string[] }
   | { readonly outcome: "advisor"; readonly reasons: readonly string[] }
+  | {
+      readonly outcome: "advisor-challenger";
+      readonly reasons: readonly string[];
+      readonly avoidModels: readonly string[];
+    }
   | {
       readonly outcome: "one-way";
       readonly reasons: readonly string[];
@@ -130,6 +136,7 @@ function routeNow(
   input: DefaultInput,
   brief: BriefResult,
   unreadableOn = input.unreadableOn === true,
+  doubt?: DoubtGate,
 ) {
   const { current, stale } = verdictsFor(input, briefDigest(input.body));
   const route = decisionRoute(
@@ -151,8 +158,30 @@ function routeNow(
       ...(input.carried && { carriedFrom: input.carried.from }),
     },
     input.twoWayOn,
+    ...(doubt === undefined ? [] : [undefined, doubt]),
   );
   return { route, current, stale };
+}
+
+function doubtChallenger(
+  input: DefaultInput,
+  brief: { readonly brief: DecisionBrief },
+): DefaultOutcome | undefined {
+  if (input.doubtOn !== true || input.oneWayWait === true) {
+    return undefined;
+  }
+  const gate = {
+    on: true,
+    text: matchedText(input.body, brief.brief, true),
+  };
+  const { route } = routeNow(input, brief, undefined, gate);
+  return route.challenger === undefined
+    ? undefined
+    : {
+        outcome: "advisor-challenger",
+        reasons: route.reasons,
+        avoidModels: route.challenger.avoidModels,
+      };
 }
 
 function recheck(
@@ -242,6 +271,10 @@ export function decideDefault(input: DefaultInput): DefaultOutcome {
           `the brief is unreadable: ${missing.field}, ${missing.reason}`,
       ),
     );
+  }
+  const doubted = doubtChallenger(input, brief);
+  if (doubted !== undefined) {
+    return doubted;
   }
   const onSilence = brief.brief.default;
   if (onSilence.kind === "none") {

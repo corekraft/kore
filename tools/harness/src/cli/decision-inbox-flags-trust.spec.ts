@@ -16,6 +16,7 @@ import { markerTrustOf } from "./poll-helpers.js";
 
 vi.mock("../decision/index.js", () => ({
   decisionNoDefaultAdvisorOn: vi.fn(),
+  decisionDoubtToAdvisorOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
   decisionInboxCounterOn: vi.fn(),
