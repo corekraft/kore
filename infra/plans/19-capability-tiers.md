@@ -59,6 +59,10 @@ is an absolute token count. This value overrides `/autocompact`, `--autocompact`
   writer, researcher, challenger, advisor and judge with `session spawn`.
 - This plan overrides product-lead rule 6. Do not run `judge merge`. Only the
   judge runs `judge merge` (`judge.md`, rule 3).
+- This plan overrides the open pull request cap of product-lead rule 2. The
+  lead has no cap on open pull requests; "How to Run One Item" limits
+  concurrency by host load and the file rule. The load rule of product-lead
+  rule 2 still applies.
 - Each other product-lead rule applies.
 
 ## The Rules
@@ -233,6 +237,9 @@ you start the next. Return to item steps 5 to 7 for an item when its writer
 reports. Only the host load in item step 2 and the file rule below limit how
 many writers run.
 
+- An item with a running writer is not free, even before its writer opens a
+  pull request. Check `hc ls` for a terminal named `issue-<n>-*` before you
+  start one.
 - File rule: start no writer for an item whose change touches a file that a
   running writer or an open pull request of yours also changes. When you
   cannot tell from the issue, start it; a conflict is resolved by the later
