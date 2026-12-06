@@ -1,10 +1,15 @@
-import { ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL } from "./answer-labels.js";
+import {
+  ONE_WAY_WAIT_LABEL,
+  PAUSED_DECISION_LABEL,
+  PAUSED_LABEL,
+} from "./answer-labels.js";
 import { parseBrief } from "./brief.js";
 import type { Counter, InboxItem } from "./inbox-render.js";
+import { matchedText } from "./matched-text.js";
 import { matchedBy } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
-import { decisionRoute } from "./two-way-route.js";
+import { decisionRoute, type Carried } from "./two-way-route.js";
 
 export interface CommentRef {
   readonly body: string;
@@ -20,6 +25,7 @@ export interface OpenDecision {
   readonly body: string;
   readonly comments: readonly CommentRef[];
   readonly unblocks: number;
+  readonly carried?: Carried | undefined;
 }
 
 interface Current {
@@ -46,20 +52,7 @@ function counterOf(current: readonly Current[]): Counter {
   };
 }
 
-export function inboxItemOf(
-  decision: OpenDecision,
-  twoWayOn: boolean,
-): InboxItem | undefined {
-  const parsed = parseBrief(decision.body);
-  const shown = {
-    issue: decision.issue,
-    title: decision.title,
-    opened: decision.opened,
-  };
-  if ("missing" in parsed) {
-    return { route: "incomplete", ...shown, missing: parsed.missing };
-  }
-  const digest = briefDigest(decision.body);
+function currentOf(decision: OpenDecision, digest: string): Current[] {
   const current: Current[] = [];
   for (const comment of decision.comments) {
     const parsedVerdict = parseVerdict(comment.body);
@@ -71,15 +64,51 @@ export function inboxItemOf(
       });
     }
   }
-  const { question, recommendation } = parsed.brief;
+  return current;
+}
+
+function unreadableInputOf(decision: OpenDecision, unreadableOn: boolean) {
+  return unreadableOn
+    ? {
+        unreadableOn,
+        comments: decision.comments.map((comment) => comment.body),
+        carriedUnreadable: decision.carried?.unreadable ?? [],
+      }
+    : {};
+}
+
+export function inboxItemOf(
+  decision: OpenDecision,
+  twoWayOn: boolean,
+  charterOn = false,
+  unreadableOn = false,
+): InboxItem | undefined {
+  const parsed = parseBrief(decision.body);
+  const shown = {
+    issue: decision.issue,
+    title: decision.title,
+    opened: decision.opened,
+  };
+  if ("missing" in parsed) {
+    return { route: "incomplete", ...shown, missing: parsed.missing };
+  }
+  const current = currentOf(decision, briefDigest(decision.body));
   const routed = decisionRoute(
     {
       brief: parsed,
-      matched: matchedBy(`${question}\n${recommendation}`),
+      matched: matchedBy(
+        matchedText(decision.body, parsed.brief, charterOn),
+        charterOn,
+      ),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
-      verdicts: current.map((entry) => entry.comment.body),
+      verdicts:
+        decision.carried?.verdicts ??
+        current.map((entry) => entry.comment.body),
       issue: decision.issue,
       author: parseWriterMarker(decision.body)?.session ?? "",
+      ...(charterOn ? { charterOn } : {}),
+      ...unreadableInputOf(decision, unreadableOn),
+      ...(decision.carried && { carriedFrom: decision.carried.from }),
     },
     twoWayOn,
   );
@@ -89,7 +118,8 @@ export function inboxItemOf(
   const counter = counterOf(current);
   const held =
     decision.labels.includes(ONE_WAY_WAIT_LABEL) ||
-    decision.labels.includes(PAUSED_DECISION_LABEL);
+    decision.labels.includes(PAUSED_DECISION_LABEL) ||
+    decision.labels.includes(PAUSED_LABEL);
   const onSilence = parsed.brief.default;
   if (routed.route === "one-way" || held || onSilence.kind !== "dated") {
     return {

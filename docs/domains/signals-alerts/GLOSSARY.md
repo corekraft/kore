@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The terms Signals and alerts uses in its own sense, from the notify-only alert and the one alert path to the contact point, the alert contract and the rules that run on it; shared terms link to the context map.
-last-verified: 2026-11-29
+last-verified: 2026-12-04
 ---
 
 # Signals and alerts glossary
@@ -50,7 +50,9 @@ _Avoid_: Alert destination, owner email
 An alert rule that Grafana evaluates over the Prometheus datasource, loaded by
 the **Alerting sidecar** from a ConfigMap labelled `grafana_alert: "1"`. Only
 these rules reach the **Contact point** (ADR 0177). Not a Prometheus
-alerting rule, which Prometheus evaluates and which has no route today.
+alerting rule, which Prometheus evaluates and which has no route. The collector
+and disk alerts are decided to become this kind of rule (ADR 0177 refinement,
+2026-12-03); that move is not built yet.
 _Avoid_: Prometheus rule, PrometheusRule
 
 **Alerting sidecar**:
@@ -79,13 +81,16 @@ _Avoid_: App alert, SLO alert
 **Platform alert**:
 An alert about the platform itself rather than a service: the collector
 health, disk fill, external-dns and certificate alerts. Only those rendered as
-**Grafana-managed rules** reach the **Contact point** today (#2543).
+**Grafana-managed rules** reach the **Contact point**. The external-dns and
+certificate alerts are rendered that way; the collector and disk alerts are
+decided to move there (ADR 0177 refinement, #3074) and are not yet moved (#3236).
 _Avoid_: Operator alert, infrastructure alert
 
 **Platform rule file**:
-`infra/observability/config/files/rules/platform.yaml`, the Prometheus rule
+`infra/observability/config/files/flagged-rules/collector-health.yaml`, the Prometheus rule
 file holding the collector health alerts (ADR 0019). Prometheus evaluates it,
-so its alerts reach no **Contact point** until #2543 decides their route.
+so its alerts reach no **Contact point** until #3236 builds their move to
+**Grafana-managed rules** (decided by the ADR 0177 refinement of 2026-12-03).
 _Avoid_: Platform rules chart
 
 **Free-space series**:
@@ -102,3 +107,18 @@ scaling it to zero, follows the alert through Grafana's rules API and the
 service (`npm run test:live:alert-delivery`, #1118). It reports only the
 contact point's name, never the **Alert address**.
 _Avoid_: Delivery test, alert smoke test
+
+**Shared push target**:
+The one in-cluster Pushgateway, `kore-event-push-target`, that takes the
+timestamp a requester pushes for an event that is not a series, so the
+**Event rule** can read its age (ADR 0214). Its own component, rendered in
+`observability` only under `event-push-target`, with a ClusterIP Service and no route outside the
+cluster. It holds pushed timestamps in memory and keeps no history.
+_Avoid_: Push gateway (unqualified), exporter, event endpoint
+
+**Event rule**:
+The notify-only **Grafana-managed rule** `KoreEventPushedNotice`, which fires
+while a pushed event's timestamp, the gauge `kore_event_pushed_timestamp_seconds`,
+is younger than fifteen minutes (ADR 0214). It names the event by its `event`
+label and reaches the **Contact point** only through the **Root policy**.
+_Avoid_: Push alert, age alert

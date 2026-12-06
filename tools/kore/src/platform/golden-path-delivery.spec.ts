@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
+  committedEnvironment,
   gatewayClassName,
   helmInstalledComponents,
   keycloakHostname,
@@ -49,6 +50,7 @@ beforeEach(() => {
   vi.mocked(helmInstalledComponents).mockReturnValue([
     fakeComponent({ name: "kore-golden-path-delivery" }),
   ]);
+  vi.mocked(committedEnvironment).mockReturnValue(repository.environment.name);
   vi.mocked(gatewayClassName).mockReturnValue("agentgateway");
   vi.mocked(keycloakHostname).mockReturnValue("keycloak.kore.internal");
   vi.mocked(platformPlan).mockReturnValue({

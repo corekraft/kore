@@ -9,6 +9,10 @@ import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
 vi.mock("../decision/index.js", () => ({
+  markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
+  decisionBriefDedupeOn: vi.fn(),
+  decisionCharterMatcherOn: vi.fn(),
+  decisionUnreadableVerdictOn: vi.fn(),
   decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
@@ -20,7 +24,10 @@ vi.mock("./decision-two-way-digest-reads.js", () => ({
   readDigestSource: vi.fn(),
 }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
-vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({
+  ownerLogin: vi.fn(),
+  markerTrustOf: vi.fn(() => Promise.resolve({ value: undefined })),
+}));
 
 const run = () => decisionInboxCommands["inbox"];
 

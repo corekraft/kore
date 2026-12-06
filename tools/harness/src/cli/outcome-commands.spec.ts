@@ -1,16 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { IdeaError, IdeaRepository } from "../idea/index.js";
+import { IdeaRepository } from "../idea/index.js";
 import {
-  labelFor,
   parseOutcome,
   proofProvenance,
   recordOutcome,
-  type Concluded,
 } from "../outcome/index.js";
-import type { LedgerEvent, RecordResult } from "../ledger/index.js";
-import { contextWith, fakeLedger } from "./command-support.js";
+import { contextWith } from "./command-support.js";
 import { openLedger } from "./ledger-commands.js";
 import { outcomeCommands } from "./outcome-commands.js";
+import {
+  CONCLUDED,
+  RECORD_FLAGS,
+  ROOT,
+  STORED,
+  context,
+  fakeDeps,
+  parsedOutcome,
+  resetOutcomeDefaults,
+  withLedger,
+} from "./outcome-commands-support.js";
 import { provenancePorts } from "./outcome-provenance.js";
 
 vi.mock("../idea/index.js", () => ({
@@ -27,82 +35,12 @@ vi.mock("../outcome/index.js", () => ({
 }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./outcome-provenance.js", () => ({ provenancePorts: vi.fn() }));
+vi.mock("./authored-comments.js", () => ({
+  MARKER_AUTHORS_HELP: "help text",
+  authoredCommentsOf: vi.fn(),
+}));
 
-const ROOT = "/repo";
-const CONCLUDED: Concluded = {
-  idea: "0001",
-  result: "confirmed",
-  issue: "https://github.com/corekraft/kore/issues/300",
-  published: { commented: true, labelled: true, closed: true },
-};
-
-function parsedOutcome(): ReturnType<typeof parseOutcome> {
-  return {
-    kind: "experiment",
-    source: "comparison",
-    result: "confirmed",
-    evidence: "kore local up p50 41s before, 29s after",
-    summary: "Up time fell from 41s to 29s.",
-  };
-}
-
-function fakeDeps() {
-  return {
-    root: vi.fn(() => Promise.resolve(ROOT)),
-    runner: { run: vi.fn() },
-    clock: {
-      now: vi.fn(() => new Date("2026-11-14T08:30:00Z")),
-      sleep: vi.fn(() => Promise.resolve()),
-    },
-    fs: {},
-    stdout: vi.fn<(text: string) => void>(),
-    stderr: vi.fn<(text: string) => void>(),
-    env: { KORE_ROLE: "orchestrator", KORE_AGENT: "queue-x" },
-  };
-}
-
-function context(options: Record<string, string | boolean>, json = false) {
-  const deps = fakeDeps();
-  return { ctx: contextWith(deps, options, json), deps };
-}
-
-function withLedger(
-  listed: Partial<LedgerEvent>[] = [],
-  record: RecordResult = { ok: true, event: STORED },
-) {
-  const ledger = fakeLedger(listed, record);
-  vi.mocked(openLedger).mockResolvedValue({ ledger: ledger.ledger });
-  return ledger;
-}
-
-const RECORD_FLAGS = {
-  idea: "1",
-  kind: "experiment",
-  source: "comparison",
-  evidence: "kore local up p50 41s before, 29s after",
-  result: "confirmed",
-  summary: "Up time fell from 41s to 29s.",
-};
-
-const STORED: LedgerEvent = {
-  schema: 1,
-  id: "e1",
-  recordedAt: "2026-11-14T08:30:00.000Z",
-  source: "github",
-  kind: "outcome",
-  occurredAt: "2026-11-14T08:30:00.000Z",
-  idea: "0001",
-  label: "outcome:confirmed",
-  number: 300,
-};
-
-beforeEach(() => {
-  withLedger();
-  vi.mocked(labelFor).mockImplementation((r) => `outcome:${r}`);
-  vi.mocked(parseOutcome).mockReturnValue(parsedOutcome());
-  vi.mocked(proofProvenance).mockResolvedValue(undefined);
-  vi.mocked(recordOutcome).mockResolvedValue(CONCLUDED);
-});
+beforeEach(resetOutcomeDefaults);
 
 describe("outcome record", () => {
   it("parses the flags, records the outcome, and reports the issue it closed", async () => {
@@ -230,64 +168,6 @@ describe("outcome record output and ledger", () => {
       "The outcome was published, but its ledger event was rejected: disk full. Fix the ledger, then rerun `harness outcome record --idea 0001` with the same flags to record the event.\n",
     );
     expect(deps.stdout).not.toHaveBeenCalled();
-  });
-});
-
-describe("outcome record refusals", () => {
-  it("refuses a missing --idea before any repository or ledger work", async () => {
-    const { ctx, deps } = context({ ...RECORD_FLAGS, idea: "  " });
-    expect(await outcomeCommands.record?.run(ctx)).toBe(1);
-    expect(deps.stderr).toHaveBeenCalledWith(
-      "Missing --idea; run `harness outcome record --idea <number or slug>`, or `harness idea list` to see the ideas.\n",
-    );
-    expect(recordOutcome).not.toHaveBeenCalled();
-  });
-
-  it("prints the error as JSON as well when --json is set", async () => {
-    const { ctx, deps } = context({ ...RECORD_FLAGS, idea: "" }, true);
-    expect(await outcomeCommands.record?.run(ctx)).toBe(1);
-    const message =
-      "Missing --idea; run `harness outcome record --idea <number or slug>`, or `harness idea list` to see the ideas.";
-    expect(deps.stderr).toHaveBeenCalledWith(
-      `${JSON.stringify({ error: message })}\n${message}\n`,
-    );
-  });
-
-  it("fails before any write when the ledger cannot be opened", async () => {
-    const { ctx, deps } = context(RECORD_FLAGS);
-    vi.mocked(openLedger).mockResolvedValue({ error: "no ledger here" });
-    expect(await outcomeCommands.record?.run(ctx)).toBe(1);
-    expect(deps.stderr).toHaveBeenCalledWith("no ledger here\n");
-    expect(recordOutcome).not.toHaveBeenCalled();
-  });
-
-  it("names the failure to find the repository root, and writes nothing", async () => {
-    const { ctx, deps } = context(RECORD_FLAGS);
-    deps.root.mockRejectedValue(new Error("no repository above /tmp"));
-    expect(await outcomeCommands.record?.run(ctx)).toBe(1);
-    expect(deps.stderr).toHaveBeenCalledWith("no repository above /tmp\n");
-    expect(recordOutcome).not.toHaveBeenCalled();
-  });
-
-  it("rethrows an error that is not an IdeaError", async () => {
-    const { ctx } = context(RECORD_FLAGS);
-    vi.mocked(parseOutcome).mockImplementation(() => {
-      throw new TypeError("bug");
-    });
-    await expect(outcomeCommands.record?.run(ctx)).rejects.toThrow(
-      new TypeError("bug"),
-    );
-  });
-
-  it("reports a parse refusal as an IdeaError message and exit 1", async () => {
-    const { ctx, deps } = context(RECORD_FLAGS);
-    vi.mocked(parseOutcome).mockImplementation(() => {
-      throw new IdeaError("Missing --kind; pass one of experiment.");
-    });
-    expect(await outcomeCommands.record?.run(ctx)).toBe(1);
-    expect(deps.stderr).toHaveBeenCalledWith(
-      "Missing --kind; pass one of experiment.\n",
-    );
   });
 });
 

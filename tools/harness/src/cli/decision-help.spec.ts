@@ -125,3 +125,11 @@ describe("the ask record's research-first text", () => {
     );
   });
 });
+
+describe("the ask record under decision-charter-matcher", () => {
+  it("says which questions are the owner's with the flag off and with it on", () => {
+    expect(help.askHelp.when).toContain(
+      "With decision-charter-matcher off in the local overlay, reserved means the ADR 0120 reserved list; with it on, a hard limit of ADR 0215 or a secret path.",
+    );
+  });
+});

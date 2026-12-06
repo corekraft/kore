@@ -1,5 +1,7 @@
 import { expect, it, vi } from "vitest";
 import * as authorCheckUnit from "./author-check.js";
+import * as charterFlag from "./charter-flag.js";
+import * as charterGather from "./charter-gather.js";
 import * as checklist from "./checklist.js";
 import * as checks from "./checks.js";
 import * as declarationAudit from "./declaration-audit.js";
@@ -19,9 +21,13 @@ import * as reviewRun from "./review-run.js";
 import * as reviewRules from "./review-rules.js";
 import * as reviewVerdict from "./review-verdict.js";
 import * as reviewers from "./reviewers.js";
+import * as selfChange from "./self-change.js";
+import * as selfChangeFlag from "./self-change-flag.js";
 import * as sendBack from "./send-back.js";
 
 vi.mock("./author-check.js");
+vi.mock("./charter-flag.js");
+vi.mock("./charter-gather.js");
 vi.mock("./checklist.js");
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
@@ -38,32 +44,48 @@ vi.mock("./review-post.js");
 vi.mock("./review-run.js");
 vi.mock("./review-verdict.js");
 vi.mock("./reviewers.js");
+vi.mock("./self-change.js");
+vi.mock("./self-change-flag.js");
 vi.mock("./send-back.js");
 
 it("the judge barrel exposes exactly the names its callers import", () => {
   expect(Object.keys(judge).sort()).toEqual([
     "BranchReview",
+    "CHALLENGE_VERDICTS",
     "FULL_JOB",
     "FULL_WORKFLOW",
     "JudgeError",
     "KORE_CLI",
+    "LOOP_SELF_CHANGE_FLAG",
     "MAX_REVIEW_RUNS",
+    "NONE",
     "PATTERNS",
+    "PATTERN_NONE_FLAG",
     "ReviewRun",
     "applyChecklist",
     "auditDeclaration",
     "authorCheck",
+    "authorMarker",
+    "challengeMarker",
+    "charterGuardOn",
     "cliBuilt",
     "diffStat",
     "findingsFrom",
+    "frictionOf",
     "gatherChecks",
+    "guardCharter",
     "harnessFreshness",
     "hasSentBack",
     "hostnameClaims",
+    "koreBuildRefusal",
+    "localFlagOn",
+    "loopSelfChangeOn",
     "modesFrom",
     "parseDeclaration",
+    "patternNoneOn",
     "postReview",
     "precheck",
+    "readAuthor",
     "readPr",
     "readPrDiff",
     "renderPrBody",
@@ -73,6 +95,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "reviewersFor",
     "ruleLabels",
     "selectDiff",
+    "selfChangeCheck",
     "sendBackBody",
     "summary",
   ]);
@@ -106,5 +129,17 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.selectDiff).toBe(diffSelect.selectDiff);
   expect(judge.diffStat).toBe(diffSelect.diffStat);
   expect(judge.cliBuilt).toBe(hostnameValidate.cliBuilt);
+  expect(judge.charterGuardOn).toBe(charterFlag.charterGuardOn);
+  expect(judge.guardCharter).toBe(charterGather.guardCharter);
   expect(judge.KORE_CLI).toBe(hostnameValidate.KORE_CLI);
+  expect(judge.CHALLENGE_VERDICTS).toBe(selfChange.CHALLENGE_VERDICTS);
+  expect(judge.authorMarker).toBe(selfChange.authorMarker);
+  expect(judge.readAuthor).toBe(selfChange.readAuthor);
+  expect(judge.challengeMarker).toBe(selfChange.challengeMarker);
+  expect(judge.selfChangeCheck).toBe(selfChange.selfChangeCheck);
+  expect(judge.localFlagOn).toBe(selfChangeFlag.localFlagOn);
+  expect(judge.loopSelfChangeOn).toBe(selfChangeFlag.loopSelfChangeOn);
+  expect(judge.LOOP_SELF_CHANGE_FLAG).toBe(
+    selfChangeFlag.LOOP_SELF_CHANGE_FLAG,
+  );
 });

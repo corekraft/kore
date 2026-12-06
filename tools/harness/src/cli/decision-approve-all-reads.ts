@@ -7,6 +7,7 @@ import {
   type IssueInput,
 } from "../plan/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { authoredCommentsOf } from "./authored-comments.js";
 
 export type Result<T> = { readonly value: T } | { readonly error: string };
 
@@ -15,6 +16,8 @@ const isObj = (value: unknown): value is Obj =>
   typeof value === "object" && value !== null;
 const text = (value: unknown): string =>
   typeof value === "string" ? value : "";
+const loginOf = (comment: Obj): string =>
+  isObj(comment["author"]) ? text(comment["author"]["login"]) : "";
 const entries = (value: unknown): Obj[] =>
   Array.isArray(value) ? value.map((item) => (isObj(item) ? item : {})) : [];
 
@@ -68,6 +71,7 @@ export async function readOwnerItems(
       comments: entries(issue["comments"]).map((comment) => ({
         body: text(comment["body"]),
         at: text(comment["createdAt"]),
+        login: loginOf(comment),
       })),
     },
   };
@@ -143,6 +147,19 @@ export async function readComments(
   repo: string,
   number: number,
 ): Promise<Result<AnswerComment[]>> {
+  const authored = await authoredCommentsOf(context, repo, number);
+  if ("error" in authored) {
+    return authored;
+  }
+  if (authored.value !== undefined) {
+    return {
+      value: authored.value.map(({ body, createdAt, login }) => ({
+        body,
+        at: createdAt,
+        login,
+      })),
+    };
+  }
   const issue = await ghJson(context.deps.runner, "issue view", [
     "issue",
     "view",
@@ -160,6 +177,7 @@ export async function readComments(
       (comment) => ({
         body: text(comment["body"]),
         at: text(comment["createdAt"]),
+        login: loginOf(comment),
       }),
     ),
   };

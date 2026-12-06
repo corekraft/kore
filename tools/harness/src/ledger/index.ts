@@ -10,6 +10,7 @@ export {
   pages as ghPages,
   pagesUpTo as ghPagesUpTo,
 } from "./github-gh.js";
+export { repositoryGraphql, type Raw as GraphqlRaw } from "./github-graphql.js";
 export { BudgetSpent, underReserve } from "./github-rate.js";
 export { pollEvery, type PollLoop, type PollStep } from "./poll-loop.js";
 export { readSharedPollStamp, writePollStamp } from "./poll-stamp.js";
@@ -35,6 +36,21 @@ export {
   type ListResult,
   type RecordResult,
 } from "./ledger.js";
+export {
+  archiveTools,
+  historyText,
+  restoreArchive,
+  type ArchiveDeps,
+  type ArchiveReport,
+  type RestoreReport,
+} from "./ledger-archive.js";
+export {
+  archiveName,
+  decodeEntry,
+  encodeEntry,
+  parseCutoff,
+} from "./archive-format.js";
+export { ArchiveError } from "./archive-error.js";
 export {
   formatCharts,
   parseCharts,

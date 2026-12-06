@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reservedCategory } from "./reserved.js";
+import { hardLimit } from "./hard-limits.js";
 import { ADVISOR_FILES, matchedBy, SECRET_PATH_RULE } from "./matcher.js";
 
 vi.mock("./reserved.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./reserved.js")>()),
   reservedCategory: vi.fn(),
 }));
+
+vi.mock("./hard-limits.js", () => ({ hardLimit: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(reservedCategory).mockReturnValue(undefined);
@@ -48,5 +51,24 @@ describe("matchedBy", () => {
     expect(
       matchedBy("Record the decision in the idea's issue as written"),
     ).toBeUndefined();
+  });
+});
+
+describe("matchedBy with the charter matcher on", () => {
+  it("asks the hard limits and no longer the reserved list", () => {
+    vi.mocked(reservedCategory).mockReturnValue("flag-activation");
+    vi.mocked(hardLimit).mockReturnValue(undefined);
+
+    expect(matchedBy("Which proof comes first?", true)).toBeUndefined();
+
+    vi.mocked(hardLimit).mockReturnValue("destruction");
+
+    expect(matchedBy("Delete it?", true)).toBe("destruction");
+  });
+
+  it("releases the advisor's own files, which are no hard limit", () => {
+    vi.mocked(hardLimit).mockReturnValue(undefined);
+
+    expect(matchedBy("Edit .claude/agents/advisor.md?", true)).toBeUndefined();
   });
 });

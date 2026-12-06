@@ -14,6 +14,7 @@ export {
   harness as ledgerHarness,
 } from "./ledger-support.js";
 export { MemoryFileSystem as RootedMemoryFileSystem } from "./filesystem-support.js";
+export { MemoryArchiveFiles } from "./archive-files-support.js";
 export {
   MANIFEST,
   OVERLAY,
@@ -40,10 +41,13 @@ export {
 export { release as releaseWorkflow } from "../hook/workflow-permissions-support.js";
 export {
   defaultDirs,
+  indexTranscripts,
   readTranscripts,
   repoTranscriptDirs,
+  transcriptSource,
 } from "../hook/retro-transcripts.js";
 export {
+  extendSpan,
   lastRetrospective,
   parseTranscript,
   scan,

@@ -1,6 +1,7 @@
 import { DecisionError, postBrief } from "../decision/index.js";
 import type { Command } from "../runtime/index.js";
 import {
+  auditedBrief,
   briefOptionsOf,
   briefPorts,
   supersedesOf,
@@ -55,7 +56,7 @@ const post: Command = {
       const root = await deps.root();
       const filed = await postBrief(
         briefPorts(context, root, opened.ledger),
-        await deps.stdin(),
+        await auditedBrief(context),
         await briefOptionsOf(deps.fs, root, supersedes.options),
       );
       deps.stdout(

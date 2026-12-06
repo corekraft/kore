@@ -28,9 +28,9 @@ describe("the decision two-way-digest help record", () => {
     }
   });
 
-  it("says every merge without the owner's approval gets one status read, whether or not it has a link", () => {
+  it("says the status of every merge without the owner's approval is read in batches of 50 merged heads, whether or not it has a link", () => {
     expect(twoWayDigestHelp.purpose).toContain(
-      "Each merge the owner did not approve has one read-only status read on its merged head, whether or not it has a link.",
+      "Each merge the owner did not approve has its kore/evidence status read on its merged head, whether or not it has a link, in batches of 50 merged heads through one read-only gh api graphql query per batch.",
     );
     expect(twoWayDigestHelp.purpose).not.toContain(
       "A merge with no link has one status read",
@@ -65,5 +65,25 @@ describe("the decision two-way-digest help record", () => {
     const refused = twoWayDigestHelp.exits.find((exit) => exit.code === 1);
     expect(refused?.meaning).toMatch(/commits on main/);
     expect(refused?.meaning).toMatch(/pass a later --since/);
+  });
+});
+
+describe("the decision two-way-digest help record: batched status reads", () => {
+  it("says a refused status read names the first pull request of its batch, not the merge it was reading", () => {
+    expect(twoWayDigestHelp.purpose).toContain(
+      "A refused read stops the digest and names the first pull request of its batch.",
+    );
+    expect(twoWayDigestHelp.purpose).not.toContain(
+      "A refused read stops the digest and names the pull request.",
+    );
+  });
+
+  it("says the effects read the statuses in batches of 50 through one GraphQL query each, not one gh api call per merge", () => {
+    expect(twoWayDigestHelp.effects.detail).toContain(
+      "in batches of 50 merged heads, through one read-only gh api graphql query per batch",
+    );
+    expect(twoWayDigestHelp.effects.detail).not.toContain(
+      "one read-only gh api call each",
+    );
   });
 });

@@ -105,6 +105,10 @@
             "message": "import from the flow barrel (flow/index.js), not one of its files"
           },
           {
+            "group": ["**/goal/**", "!**/goal/index.js"],
+            "message": "import from the goal barrel (goal/index.js), not one of its files"
+          },
+          {
             "group": ["**/guardrail/**", "!**/guardrail/index.js"],
             "message": "import from the guardrail barrel (guardrail/index.js), not one of its files"
           },
@@ -135,6 +139,10 @@
           {
             "group": ["**/ledger/**", "!**/ledger/index.js"],
             "message": "import from the ledger barrel (ledger/index.js), not one of its files"
+          },
+          {
+            "group": ["**/marker-author/**", "!**/marker-author/index.js"],
+            "message": "import from the marker-author barrel (marker-author/index.js), not one of its files"
           },
           {
             "group": ["**/outcome/**", "!**/outcome/index.js"],
@@ -195,6 +203,10 @@
           {
             "group": ["**/terminal/**", "!**/terminal/index.js"],
             "message": "import from the terminal barrel (terminal/index.js), not one of its files"
+          },
+          {
+            "group": ["**/triage/**", "!**/triage/index.js"],
+            "message": "import from the triage barrel (triage/index.js), not one of its files"
           },
           {
             "group": ["**/testing/**"],
@@ -268,6 +280,10 @@
                 "message": "import from the flow barrel (flow/index.js), not one of its files"
               },
               {
+                "group": ["**/goal/**", "!**/goal/index.js"],
+                "message": "import from the goal barrel (goal/index.js), not one of its files"
+              },
+              {
                 "group": ["**/guardrail/**", "!**/guardrail/index.js"],
                 "message": "import from the guardrail barrel (guardrail/index.js), not one of its files"
               },
@@ -298,6 +314,10 @@
               {
                 "group": ["**/ledger/**", "!**/ledger/index.js"],
                 "message": "import from the ledger barrel (ledger/index.js), not one of its files"
+              },
+              {
+                "group": ["**/marker-author/**", "!**/marker-author/index.js"],
+                "message": "import from the marker-author barrel (marker-author/index.js), not one of its files"
               },
               {
                 "group": ["**/outcome/**", "!**/outcome/index.js"],
@@ -358,6 +378,10 @@
               {
                 "group": ["**/terminal/**", "!**/terminal/index.js"],
                 "message": "import from the terminal barrel (terminal/index.js), not one of its files"
+              },
+              {
+                "group": ["**/triage/**", "!**/triage/index.js"],
+                "message": "import from the triage barrel (triage/index.js), not one of its files"
               },
               {
                 "group": ["**/testing/**", "!**/testing/index.js"],

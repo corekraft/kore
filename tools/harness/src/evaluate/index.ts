@@ -4,3 +4,4 @@ export {
   type Evaluated,
   type EvaluateInput,
 } from "./evaluate.js";
+export { type GoalFigures, type GoalPair, type ReadGoal } from "./goal.js";

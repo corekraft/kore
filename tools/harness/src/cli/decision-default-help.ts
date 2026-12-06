@@ -1,8 +1,8 @@
+import { MARKER_AUTHORS_HELP } from "../marker-author/index.js";
 import type { CommandHelp } from "../runtime/index.js";
 
 export const decisionDefaultHelp: CommandHelp = {
-  purpose:
-    "Takes the default on silence for each due two-way decision: an open shape:decision issue whose brief is readable and whose recommendation the owner has not answered within the brief's default date. It reads the open shape:decision issues that carry a readable brief, lists any whose brief is not readable as skipped, and decides each one through the default rule, which also reads the route the two-way check gives. It acts only when decision-default-on-silence and decision-two-way-check are both on in the local overlay. With either off it audits: it posts a sender-lined comment saying what it would default, records decision.defaulted with the audit flag, and closes and relabels nothing. With both on it posts the sender-lined comment naming the default and the issues it unblocks, records decision.defaulted, then closes the decision; a decision whose re-check fails is labelled decision:one-way-wait and gets a comment saying why. It never activates a flag, merges a pull request or dispatches a workflow: a default only closes or labels the decision it is run on.",
+  purpose: `Takes the default on silence for each due two-way decision: an open shape:decision issue whose brief is readable and whose recommendation the owner has not answered within the brief's default date. It reads the open shape:decision issues that carry a readable brief, lists any whose brief is not readable as skipped, and decides each one through the default rule, which also reads the route the two-way check gives. Either label holds the default: a decision labelled decision:paused or paused is not due, so nothing is posted, recorded, closed or relabelled on it. It acts only when decision-default-on-silence and decision-two-way-check are both on in the local overlay. With either off it audits: it posts a sender-lined comment saying what it would default, records decision.defaulted with the audit flag, and closes and relabels nothing. With both on it posts the sender-lined comment naming the default and the issues it unblocks, records decision.defaulted, then closes the decision; a decision whose re-check fails is labelled decision:one-way-wait and gets a comment saying why, except one whose only reason is an unreadable challenger verdict comment (ADR 0219, with decision-unreadable-verdict on): that one gets the comment and no label, so removing the comment returns it to its default. It never activates a flag, merges a pull request or dispatches a workflow: a default only closes or labels the decision it is run on. With loop-owner-stop on in the main checkout's local overlay (off by default) it first reads #1923: while the owner's newest untagged hold all there is not followed by an untagged resume, it decides, posts, records and closes nothing, and says so, naming the hold. A comment with a sender line or an hc tag, or by anyone but the owner, neither sets nor lifts the hold. With decision-brief-dedupe on in the local overlay (off by default), a brief with no verdict of its own, or whose text is not that of the latest round once two challenger rounds are spent, is routed by the latest challenger round, counted across the briefs it supersedes. With the local overlay's decision-unreadable-verdict flag on (off by default, ADR 0219), a challenger verdict comment that carries the verdict marker but cannot be read counts as doubt, and routes its brief to the owner while decision-charter-matcher is on, so the brief takes no default; carried over a supersession chain under decision-brief-dedupe, that doubt reaches the superseding brief too. ${MARKER_AUTHORS_HELP}`,
   when: "When the owner wants the due two-way decisions defaulted now, or wants the audit of what a default would do before turning decision-default-on-silence on.",
   whenNot:
     "When the owner has a decision to answer: that is decision answer, which closes or labels one on the owner's reply. When the owner only wants the due decisions listed without posting or closing anything: decision inbox writes them into #1923 and posts nothing.",
@@ -19,25 +19,25 @@ export const decisionDefaultHelp: CommandHelp = {
     {
       command: "harness decision default --json",
       shows:
-        "one object: dryRun false, mode act or audit with the reason an audit happens, the decisions it defaulted or would default with their reasons, and the decisions it skipped with theirs",
+        "one object: dryRun false, mode act, audit or held with the reason for an audit or the owner's hold, the decisions it defaulted or would default with their reasons, and the decisions it skipped with theirs; both lists are empty when held",
     },
   ],
   exits: [
     {
       code: 0,
       meaning:
-        "every due decision was decided and its steps ran, or, in audit, each one was audited; a skipped decision is not an error",
+        "every due decision was decided and its steps ran, or, in audit, each one was audited; a skipped decision is not an error. Also when the owner's hold all stands: nothing is decided",
     },
     {
       code: 1,
       meaning:
-        "refused or failed: the ledger cannot be opened, a gh read fails, the repository's name or the owner's login cannot be read, the local overlay's decision-default-on-silence or decision-two-way-check flag is malformed, or a decision's step failed. The message says what to fix, and a rerun finishes the decision without posting or recording anything twice.",
+        "refused or failed: the ledger cannot be opened, a gh read fails, the repository's name or the owner's login cannot be read, the local overlay's decision-default-on-silence or decision-two-way-check flag is malformed, loop-owner-stop is on and #1923's comments cannot be read, the main checkout cannot be found from the harness bundle's location (with loop-owner-stop on or off), or a decision's step failed. The message says what to fix, and a rerun finishes the decision without posting or recording anything twice.",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "posts one sender-lined comment on each decision it defaults or would default, records decision.defaulted in the ledger, closes each decision it acts on, and labels a decision decision:one-way-wait when its re-check fails. Only issue comments, issue closes and label edits reach GitHub; no flag, pull request or workflow is touched. Under --dry-run it reads the same and writes nothing.",
+      "posts one sender-lined comment on each decision it defaults or would default, records decision.defaulted in the ledger, closes each decision it acts on, and labels a decision decision:one-way-wait when its re-check fails, except a re-check that fails only on an unreadable verdict comment (ADR 0219), which posts its comment and sets no label. Only issue comments, issue closes and label edits reach GitHub; no flag, pull request or workflow is touched. Under --dry-run it reads the same and writes nothing.",
   },
   seeAlso: ["decision answer", "decision inbox", "decision two-way-digest"],
 };

@@ -5,6 +5,10 @@ import { join } from "node:path";
 import type { Runner } from "../runtime/index.js";
 import type { ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
+import {
+  koreBuildRefusal,
+  koreSourcesRefusal,
+} from "./hostname-claims-build.js";
 
 export const KORE_CLI = "tools/kore/dist/src/cli/cli.js";
 
@@ -121,30 +125,42 @@ const pathsOf = (files: readonly ChangedFile[]) => ({
   ]),
 });
 
-export async function validateRefusals(run: ClaimRun): Promise<string[]> {
-  const { runner, root, mainSha, headSha, files } = run;
-  const cli = join(root, KORE_CLI);
+async function checkOutMain(
+  runner: Runner,
+  root: string,
+  scratch: string,
+  mainSha: string,
+): Promise<string | undefined> {
   const origin = (
     await git(runner, root, ["remote", "get-url", "origin"])
   ).trim();
+  await git(runner, scratch, ["init", "--quiet"]);
+  await git(runner, scratch, ["remote", "add", "origin", origin]);
+  await git(runner, scratch, [
+    "fetch",
+    "--quiet",
+    "--depth",
+    "1",
+    "origin",
+    mainSha,
+  ]);
+  await git(runner, scratch, ["checkout", "--quiet", "--detach", "FETCH_HEAD"]);
+  return koreSourcesRefusal(runner, root, scratch, mainSha);
+}
+
+export async function validateRefusals(run: ClaimRun): Promise<string[]> {
+  const { runner, root, mainSha, headSha, files } = run;
+  const cli = join(root, KORE_CLI);
+  const stale = await koreBuildRefusal(runner, root, KORE_CLI);
+  if (stale !== undefined) {
+    return [stale];
+  }
   const scratch = await mkdtemp(join(tmpdir(), "kore-claims-"));
   try {
-    await git(runner, scratch, ["init", "--quiet"]);
-    await git(runner, scratch, ["remote", "add", "origin", origin]);
-    await git(runner, scratch, [
-      "fetch",
-      "--quiet",
-      "--depth",
-      "1",
-      "origin",
-      mainSha,
-    ]);
-    await git(runner, scratch, [
-      "checkout",
-      "--quiet",
-      "--detach",
-      "FETCH_HEAD",
-    ]);
+    const unlike = await checkOutMain(runner, root, scratch, mainSha);
+    if (unlike !== undefined) {
+      return [unlike];
+    }
     const before = await validateAll(
       runner,
       scratch,

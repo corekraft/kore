@@ -48,6 +48,9 @@
       "agentgateway-data-plane-scrape-bypass": false,
       "agentgateway-pod-scrape-rules": false,
       "prometheus-disk-alerts": false,
+      "collector-health-alerts": false,
+      "window-verdict-alerts": false,
+      "event-push-target": false,
       "platform-organization-service-apis": false,
       "platform-argocd-delivery": false,
       "suborg-tenancy": false,
@@ -68,6 +71,7 @@
       "openbao": false,
       "database-backups": false,
       "openbao-snapshots": false,
+      "dynamic-ddl-credential": false,
       "registry-by-name": false,
       "registry-tailnet-forward": false,
       "image-copy": false,
@@ -120,6 +124,10 @@
         ["infra/environments/managed-example/values/platform-config.yaml"],
       "kore-image-policy":
         ["infra/environments/managed-example/values/image-policy.yaml"],
+      "kore-event-push-target":
+        [
+          "infra/environments/managed-example/values/mirror/event-push-target.yaml"
+        ],
       "cert-manager":
         ["infra/environments/managed-example/values/mirror/cert-manager.yaml"],
       "cloudnative-pg":

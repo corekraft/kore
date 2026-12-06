@@ -1,6 +1,6 @@
 {
   "rule_files": [
-    "../files/rules/platform.yaml"
+    "../files/flagged-rules/collector-health.yaml"
   ],
   "evaluation_interval": "1m",
   "tests": [

@@ -1,5 +1,10 @@
-import { CommandError, type CliDeps } from "../runtime/index.js";
+import {
+  CommandError,
+  type CliDeps,
+  type CommandContext,
+} from "../runtime/index.js";
 import type { ResumeComment, ResumePorts } from "../plan/index.js";
+import { authoredCommentsOf } from "./authored-comments.js";
 import { succeeded } from "./plan-ranking-ask.js";
 
 function parseComment(line: string): ResumeComment | undefined {
@@ -35,6 +40,30 @@ function commentsOf(stdout: string, number: string): ResumeComment[] {
       }
       return parsed;
     });
+}
+
+export function trustedResumePortsOf(
+  context: CommandContext,
+  root: string,
+  issue: { number: string; repo: string },
+): ResumePorts {
+  const legacy = resumePortsOf(context.deps, root, issue);
+  return {
+    ...legacy,
+    async comments() {
+      const authored = await authoredCommentsOf(
+        context,
+        issue.repo,
+        Number(issue.number),
+      );
+      if ("error" in authored) {
+        throw new CommandError(authored.error);
+      }
+      return authored.value === undefined
+        ? legacy.comments()
+        : authored.value.map(({ id, body }) => ({ id, body }));
+    },
+  };
 }
 
 export function resumePortsOf(

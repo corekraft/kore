@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   matchedBy,
+  matchedText,
   parseBrief,
   parseVerdict,
   parseWriterMarker,
   RESERVED_CATEGORIES,
+  unreadableVerdicts,
 } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
 import {
@@ -15,21 +17,33 @@ import {
 import { contextWith } from "./command-support.js";
 import { readDueDecisions, repoOf } from "./decision-default-reads.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
+vi.mock("../decision/index.js", () => ({
+  BRIEF_LABEL: "shape:decision",
+  PAUSED_DECISION_LABEL: "decision:paused",
+  RESERVED_CATEGORIES: [
+    { category: "destruction" },
+    { category: "credentials" },
+  ],
   matchedBy: vi.fn(),
+  matchedText: vi.fn(),
   parseBrief: vi.fn(),
   parseVerdict: vi.fn(),
   parseWriterMarker: vi.fn(),
+  unreadableVerdicts: vi.fn(),
 }));
-vi.mock("../ledger/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ledger/index.js")>()),
-  ghJson: vi.fn(),
-}));
-vi.mock("../plan/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../plan/index.js")>()),
+vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
+vi.mock("../ledger/index.js", () => ({ ghJson: vi.fn() }));
+vi.mock("../plan/index.js", () => ({
+  GraphReadError: class extends Error {},
   readGraphIssues: vi.fn(),
 }));
+vi.mock("../queue/index.js", () => ({ PAUSED_LABEL: "paused" }));
+
+vi.mock("./decision-carry.js", () => ({
+  authoredIssueView: vi.fn(),
+  carriedOfPort: vi.fn(),
+}));
+vi.mock("./owner-stop-gate.js", () => ({ ownerStopOf: vi.fn() }));
 
 const REPO = "corekraft/kore";
 const OWNER = "corekraft-owner";
@@ -83,6 +97,8 @@ beforeEach(() => {
     body === "VERDICT" ? ({ verdict: {} } as never) : undefined,
   );
   vi.mocked(parseWriterMarker).mockReturnValue({ session: "pane-7" } as never);
+  vi.mocked(unreadableVerdicts).mockReturnValue([]);
+  vi.mocked(matchedText).mockReturnValue("the matched text");
   vi.mocked(matchedBy).mockReturnValue("secret-path");
   vi.mocked(ghJson).mockImplementation(
     async (_runner, _label, args) => VIEWS[args[2] ?? ""] as never,
@@ -183,7 +199,7 @@ describe("readDueDecisions builds each rule input and refuses a partial read", (
         skipped: [],
       },
     });
-    expect(matchedBy).toHaveBeenCalledWith("Ship the default?\napprove");
+    expect(matchedBy).toHaveBeenCalledWith("the matched text", false);
   });
 
   it("refuses with the graph's message when the open issues cannot be read", async () => {
@@ -205,6 +221,29 @@ describe("readDueDecisions builds each rule input and refuses a partial read", (
 
     expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toEqual({
       error: "gh issue view failed for #7",
+    });
+  });
+});
+
+describe("readDueDecisions holds a decision under either pause label", () => {
+  it.each([
+    ["the plain paused label", "paused"],
+    ["the decision:paused label", "decision:paused"],
+  ])("marks a decision carrying %s as paused", async (_label, label) => {
+    vi.mocked(readGraphIssues).mockResolvedValue([
+      decision(7, { labels: ["shape:decision", label] }),
+    ]);
+
+    expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toMatchObject({
+      value: { due: [{ rule: { paused: true } }] },
+    });
+  });
+
+  it("marks a decision with neither label as not paused", async () => {
+    vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
+
+    expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toMatchObject({
+      value: { due: [{ rule: { paused: false } }] },
     });
   });
 });

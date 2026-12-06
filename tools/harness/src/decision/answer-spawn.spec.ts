@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
+import type { DecisionReply } from "../ledger/index.js";
 import { unblockInputOf, unblockOf } from "../queue/index.js";
 import { readSender, signedBody } from "../sender/index.js";
 import {
@@ -7,14 +7,11 @@ import {
   type AnswerComment,
   type AnswerInput,
 } from "./answer.js";
-import { labelOf, readingOf, spawnOf } from "./answer-reading.js";
+import { labelOf, latestReply, readingOf, spawnOf } from "./answer-reading.js";
 import { liftOf, resumeOf } from "./answer-hold.js";
 import type { DecisionBrief } from "./brief.js";
 
 vi.mock("./option-name.js");
-vi.mock("../ledger/index.js", () => ({
-  classifyDecisionReply: vi.fn(),
-}));
 vi.mock("../queue/index.js", () => ({
   unblockInputOf: vi.fn(),
   unblockOf: vi.fn(),
@@ -26,10 +23,12 @@ vi.mock("../sender/index.js", () => ({
 vi.mock("./answer-reading.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./answer-reading.js")>()),
   labelOf: vi.fn(),
+  latestReply: vi.fn(),
   namedOptionOf: vi.fn(),
   optionNameOf: vi.fn(),
   optionNamed: vi.fn(),
   readingOf: vi.fn(),
+  recordAgreesWith: vi.fn(),
   spawnOf: vi.fn(),
 }));
 vi.mock("./answer-hold.js", () => ({
@@ -78,12 +77,8 @@ const BRIEF: DecisionBrief = {
   default: { kind: "none" },
 };
 
-const REPLIES: Record<string, DecisionReply> = {
-  [FREE]: { kind: "free-text" },
-};
-
 function owner(body: string, at: string): AnswerComment {
-  return { body, at };
+  return { body, at, login: "corekraft-owner" };
 }
 
 function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
@@ -91,6 +86,7 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
     issue: DECISION,
     state: "open",
     brief: BRIEF,
+    owner: "corekraft-owner",
     comments: [owner(FREE, T1)],
     graph: [],
     env: {},
@@ -98,13 +94,15 @@ function input(overrides: Partial<AnswerInput> = {}): AnswerInput {
   };
 }
 
+function latestIs(reply: DecisionReply, at: string): void {
+  vi.mocked(latestReply).mockReturnValue({ reply, at: Date.parse(at) });
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  latestIs({ kind: "free-text" }, T1);
   vi.mocked(labelOf).mockImplementation((option) => option.split(":")[0] ?? "");
   vi.mocked(readSender).mockReturnValue(undefined);
-  vi.mocked(classifyDecisionReply).mockImplementation(
-    (body) => REPLIES[body.trim()],
-  );
   vi.mocked(readingOf).mockReturnValue(undefined);
   vi.mocked(spawnOf).mockReturnValue(SPAWN);
   vi.mocked(unblockInputOf).mockReturnValue({ edges: [], open: new Set() });

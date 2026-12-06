@@ -13,6 +13,28 @@ describe("proof rehearse's help record", () => {
     expect(proofRehearseHelp.purpose).toMatch(/charts only/);
   });
 
+  it("says which fields the flag-off comparison leaves out, and that a field left out is not checked", () => {
+    expect(proofRehearseHelp.purpose).toMatch(/renders main twice/);
+    expect(proofRehearseHelp.purpose).toMatch(/leaves out/);
+    expect(proofRehearseHelp.purpose).toMatch(/object and field path/);
+    expect(proofRehearseHelp.purpose).toMatch(
+      /A field left out is not checked/,
+    );
+  });
+
+  it("says that a structural difference, such as an added key or a changed list length, still fails", () => {
+    expect(proofRehearseHelp.purpose).toMatch(/added key/);
+    expect(proofRehearseHelp.purpose).toMatch(/changed list length/);
+  });
+
+  it("says where the two platform locks come from, and that a lock it cannot obtain refuses the rehearsal", () => {
+    expect(proofRehearseHelp.purpose).toMatch(/kore local fetch-lock/);
+    expect(proofRehearseHelp.purpose).toMatch(
+      /template-images\.lock\.json.*gh release download/,
+    );
+    expect(proofRehearseHelp.exits[1]?.meaning).toMatch(/lock/);
+  });
+
   it("requires --test, and says that with none it runs nothing", () => {
     expect(proofRehearseHelp.flags["test"]).toMatch(/Required/);
     expect(proofRehearseHelp.flags["test"]).toMatch(/runs nothing/);

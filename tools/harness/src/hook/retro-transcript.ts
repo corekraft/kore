@@ -34,24 +34,50 @@ export interface Transcript {
   skipped: number;
 }
 
+export function parseLine(
+  raw: string,
+  line: number,
+): TranscriptEvent | "skipped" | null {
+  if (raw.trim() === "") {
+    return null;
+  }
+  try {
+    const value = JSON.parse(raw) as unknown;
+    if (value === null || typeof value !== "object") {
+      throw new Error("not an object");
+    }
+    return { ...value, line };
+  } catch {
+    return "skipped";
+  }
+}
+
+function take(session: Transcript, raw: string, line: number): void {
+  const parsed = parseLine(raw, line);
+  if (parsed === "skipped") {
+    session.skipped++;
+  } else if (parsed !== null) {
+    session.events.push(parsed);
+  }
+}
+
 export function parseTranscript(id: string, text: string): Transcript {
-  const events: TranscriptEvent[] = [];
-  let skipped = 0;
-  text.split("\n").forEach((raw, index) => {
-    if (raw.trim() === "") {
-      return;
-    }
-    try {
-      const value = JSON.parse(raw) as unknown;
-      if (value === null || typeof value !== "object") {
-        throw new Error("not an object");
-      }
-      events.push({ ...value, line: index + 1 });
-    } catch {
-      skipped++;
-    }
-  });
-  return { id, events, skipped };
+  const session: Transcript = { id, events: [], skipped: 0 };
+  text.split("\n").forEach((raw, index) => take(session, raw, index + 1));
+  return session;
+}
+
+export async function readTranscript(
+  id: string,
+  lines: AsyncIterable<string>,
+): Promise<Transcript> {
+  const session: Transcript = { id, events: [], skipped: 0 };
+  let line = 0;
+  for await (const raw of lines) {
+    line++;
+    take(session, raw, line);
+  }
+  return session;
 }
 
 const ERROR_WORDS =
@@ -173,13 +199,20 @@ export const phrasesOf = (text: string): string[] =>
     )
     .filter((phrase) => phrase.split(" ").length >= MIN_CORRECTION_WORDS);
 
-export function timestamps(session: Transcript): {
+export interface Span {
   first: string | null;
   last: string | null;
-} {
-  const stamps = session.events
-    .map((event) => event.timestamp)
-    .filter((stamp): stamp is string => Boolean(stamp))
-    .sort();
-  return { first: stamps[0] ?? null, last: stamps.at(-1) ?? null };
+}
+
+export function extendSpan(span: Span, event: TranscriptEvent): Span {
+  const stamp = event.timestamp;
+  if (stamp) {
+    if (span.first === null || stamp < span.first) {
+      span.first = stamp;
+    }
+    if (span.last === null || stamp > span.last) {
+      span.last = stamp;
+    }
+  }
+  return span;
 }

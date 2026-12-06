@@ -5,3 +5,9 @@ export function isLocalProvider(
 ): boolean {
   return environment.provider === "k3d";
 }
+
+export function committedEnvironment(
+  environment: Pick<Environment, "name" | "provider">,
+): string {
+  return isLocalProvider(environment) ? "local" : environment.name;
+}

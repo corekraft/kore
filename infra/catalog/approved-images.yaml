@@ -606,6 +606,18 @@
           }
       },
       {
+        "image": "quay.io/prometheus/pushgateway:v1.9.0@sha256:98a458415f8f5afcfd45622d289a0aa67063563bec0f90d598ebc76783571936",
+        "name": "pushgateway",
+        "component": "kore-event-push-target",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "crane digest quay.io/prometheus/pushgateway:v1.9.0 resolves to this index digest, the same digest as docker.io/prom/pushgateway:v1.9.0. No cosign signature published (cosign verify: no signatures found). The shared push target that the event-push-target flag renders.",
+            "checked": "2026-12-04",
+            "provenance": { "signed": false }
+          }
+      },
+      {
         "image": "docker.io/grafana/tempo:2.9.0@sha256:65a5789759435f1ef696f1953258b9bbdb18eb571d5ce711ff812d2e128288a4",
         "name": "tempo",
         "component": "tempo",

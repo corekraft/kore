@@ -16,8 +16,12 @@ import { ownerIssueOf, rankingOf, succeeded } from "./plan-ranking-ask.js";
 import { ownerLogin } from "./poll-helpers.js";
 import { rankingRecordCommand } from "./plan-ranking-record.js";
 
-vi.mock("../plan/index.js", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
+vi.mock("../ledger/index.js", () => ({ OWNER_ITEMS_ISSUE: 1923 }));
+vi.mock("../plan/index.js", () => ({
+  RANKING_PATH: "docs/domains/ranking.yaml",
+  RANKING_RECORD_COMMAND: "plan ranking-record",
+  RankingError: class extends Error {},
+  RankingRecordError: class extends Error {},
   applyReply: vi.fn(),
   findRankingItem: vi.fn(),
   ownerReplyTo: vi.fn(),
@@ -28,19 +32,15 @@ vi.mock("../plan/index.js", async (importOriginal) => ({
   refusalMarkerOf: vi.fn((id: number) => `<!-- refusal:${id} -->`),
   rankingText: vi.fn(),
 }));
+vi.mock("./plan-ranking-record-help.js", () => ({ rankingRecordHelp: {} }));
 vi.mock("./plan-ranking-ask.js", () => ({
+  authoredCommentsOf: vi.fn(() => Promise.resolve({ value: undefined })),
   ownerIssueOf: vi.fn(),
   rankingOf: vi.fn(),
   succeeded: vi.fn((done: { stdout: string }) => done.stdout),
 }));
-vi.mock("../sender/index.js", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  signedBody: vi.fn(),
-}));
-vi.mock("./poll-helpers.js", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  ownerLogin: vi.fn(),
-}));
+vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 
 const ROOT = "/repo";
 const REPO = "corekraft/kore";

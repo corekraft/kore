@@ -55,6 +55,21 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "collector-health-alerts",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "window-verdict-alerts",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "event-push-target",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-organization-service-apis",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -297,6 +312,14 @@
         "reason": "The OpenBao snapshot job is a vps job, beside the OpenBao that holds application secrets there (ADR 0155)."
       },
       {
+        "name": "dynamic-ddl-credential",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["openbao", "database-role-split"],
+        "notApplicable": ["local", "managed-example"],
+        "reason": "The migration DDL credential is issued by OpenBao, which holds application secrets on vps only (ADR 0218, ADR 0167)."
+      },
+      {
         "name": "registry-tag-pruning",
         "kind": "feature",
         "applies": ["local"]
@@ -340,6 +363,11 @@
       },
       { "name": "k3s-upgrade-window", "kind": "feature", "applies": ["vps"] },
       {
+        "name": "kernel-reboot-in-window",
+        "kind": "feature",
+        "applies": ["vps"]
+      },
+      {
         "name": "registry-tailnet-forward",
         "kind": "environment",
         "applies": ["vps", "managed-example"],
@@ -362,6 +390,7 @@
       { "name": "orchestrator-tick", "kind": "harness", "applies": ["local"] },
       { "name": "behind-main-notice", "kind": "harness", "applies": ["local"] },
       { "name": "tick-live-proofs", "kind": "harness", "applies": ["local"] },
+      { "name": "loop-live-proofs", "kind": "harness", "applies": ["local"] },
       { "name": "tick-ticket-queue", "kind": "harness", "applies": ["local"] },
       {
         "name": "shell-aware-zsh-rules",
@@ -369,6 +398,7 @@
         "applies": ["local"]
       },
       { "name": "gated-help-exempt", "kind": "harness", "applies": ["local"] },
+      { "name": "judge-pattern-none", "kind": "harness", "applies": ["local"] },
       {
         "name": "main-session-figures",
         "kind": "harness",
@@ -402,6 +432,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "decision-schedule", "kind": "harness", "applies": ["local"] },
       {
         "name": "decision-research-first",
         "kind": "harness",
@@ -411,6 +442,27 @@
         "name": "decision-supersedes",
         "kind": "harness",
         "applies": ["local"]
+      },
+      {
+        "name": "decision-charter-matcher",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-unreadable-verdict",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "marker-known-authors",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-brief-dedupe",
+        "kind": "harness",
+        "applies": ["local"],
+        "requires": ["decision-supersedes"]
       },
       {
         "name": "session-stuck-start-frees",
@@ -432,6 +484,12 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "loop-triage", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "kore-delivery-parent",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "role-tokens", "kind": "harness", "applies": ["local"] },
       { "name": "owner-writer", "kind": "harness", "applies": ["local"] },
       { "name": "tick-self-update", "kind": "harness", "applies": ["local"] },
@@ -449,6 +507,30 @@
         "name": "flag-activate-accepts-clearance",
         "kind": "harness",
         "applies": ["local"]
-      }
+      },
+      {
+        "name": "loop-merge-charter-guard",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "loop-scorecard", "kind": "harness", "applies": ["local"] },
+      { "name": "loop-owner-stop", "kind": "harness", "applies": ["local"] },
+      { "name": "loop-self-change", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "lane-factory-budget",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "lane-critical-path-order",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "kore-scorecard-timer",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "ledger-archive", "kind": "harness", "applies": ["local"] }
     ]
 }

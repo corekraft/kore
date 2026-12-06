@@ -74,7 +74,9 @@ describe("judge checklist audit mode", () => {
       (g) =>
         g.rule.startsWith("judge-") &&
         g.rule !== "judge-guardrail-activation" &&
-        g.rule !== "judge-evidence",
+        g.rule !== "judge-evidence" &&
+        g.rule !== "judge-loop-challenge" &&
+        g.rule !== "judge-charter-review",
     );
     expect(items.map((g) => g.rule)).toEqual([
       "judge-ci",

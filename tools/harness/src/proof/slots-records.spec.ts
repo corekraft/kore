@@ -12,6 +12,7 @@ function record(overrides: Record<string, unknown> = {}): string {
     head: HEAD,
     tests: [{ command: "npx vitest run src/proof", code: 0, output: "ok\n" }],
     offRenderIdentical: true,
+    mainRendersIdentical: true,
     offRenderScope: "charts",
     offRenderNote: "charts only",
     onRenderOk: true,
@@ -60,6 +61,19 @@ describe("summaryOf: whether a rehearsal record passed", () => {
       summaryOf(JSON.parse(record({ offRenderIdentical: false })), "a.json")
         .passed,
     ).toBe(false);
+  });
+
+  it("fails when the two renders of main differed, even though the flag-off render matched the first", () => {
+    expect(
+      summaryOf(JSON.parse(record({ mainRendersIdentical: false })), "a.json")
+        .passed,
+    ).toBe(false);
+  });
+
+  it("fails a record that predates the main-renders field, so it cannot pass unverified", () => {
+    const older = JSON.parse(record());
+    delete older.mainRendersIdentical;
+    expect(summaryOf(older, "a.json").passed).toBe(false);
   });
 
   it("fails when the flag-on render did not complete", () => {

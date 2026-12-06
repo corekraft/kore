@@ -20,11 +20,31 @@ import {
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
-vi.mock("../decision/index.js");
-vi.mock("../ledger/index.js");
-vi.mock("./decision-two-way-digest-reads.js");
-vi.mock("./ledger-commands.js");
-vi.mock("./poll-helpers.js");
+vi.mock("../decision/index.js", () => ({
+  decisionBriefDedupeOn: vi.fn(),
+  decisionCharterMatcherOn: vi.fn(),
+  decisionInboxCounterOn: vi.fn(),
+  decisionInboxRecheckOn: vi.fn(),
+  decisionTwoWayCheckOn: vi.fn(),
+  decisionUnreadableVerdictOn: vi.fn(),
+  heldLines: vi.fn(),
+  markerAuthorsOn: vi.fn(),
+  runDecisionInbox: vi.fn(),
+}));
+vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
+vi.mock("../ledger/index.js", () => ({ ghJson: vi.fn() }));
+vi.mock("./decision-carry.js", () => ({ carriedOfPort: vi.fn() }));
+vi.mock("./decision-two-way-digest-reads.js", () => ({
+  readDigestSource: vi.fn(),
+}));
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./marker-author-reads.js", () => ({
+  trustedIssueComments: vi.fn(),
+}));
+vi.mock("./poll-helpers.js", () => ({
+  markerTrustOf: vi.fn(() => Promise.resolve({ value: undefined })),
+  ownerLogin: vi.fn(),
+}));
 
 const LEDGER = { list: vi.fn() };
 const ROOT = "/repo";

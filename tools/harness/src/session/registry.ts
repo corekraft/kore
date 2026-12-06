@@ -200,6 +200,14 @@ export class SessionRegistry {
     return undefined;
   }
 
+  async rebind(name: string, terminal: string): Promise<void> {
+    const record = await this.read(name);
+    if (record === undefined || record.closedAt !== undefined) {
+      return;
+    }
+    await this.write({ ...record, terminal });
+  }
+
   async write(record: SessionRecord): Promise<void> {
     await this.fs.writeFile(
       this.file(record.name),

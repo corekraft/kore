@@ -1,12 +1,23 @@
 import { describe, expect, it } from "vitest";
+import { nodeFileSystem } from "../../src/runtime/index.js";
 import {
+  indexTranscripts,
   lastRetrospective,
   parseTranscript,
   scan,
   summarizeError,
+  transcriptSource,
   windowStart,
 } from "../../src/testing/index.js";
-import { all, fixture, options } from "./retro-scan-support.js";
+import {
+  all,
+  fixture,
+  fixtures,
+  options,
+  sourcesOf,
+} from "./retro-scan-support.js";
+
+const scanAll = () => scan(sourcesOf(all()), options);
 
 describe("retro scan report", () => {
   it("skips and counts a malformed transcript line instead of failing", () => {
@@ -15,8 +26,8 @@ describe("retro scan report", () => {
     expect(session.events.length).toBeGreaterThan(30);
   });
 
-  it("leaves out sessions before the since date, with first and last timestamps", () => {
-    const result = scan(all(), options);
+  it("leaves out sessions before the since date, with first and last timestamps", async () => {
+    const result = await scanAll();
     expect(result.sessions.list.map((session) => session.id)).toEqual([
       "alpha",
       "bravo",
@@ -27,8 +38,8 @@ describe("retro scan report", () => {
     expect(result.skippedLines).toBe(1);
   });
 
-  it("counts guard warnings and blocks per rule, ignoring guard text inside file contents", () => {
-    expect(scan(all(), options).guards).toEqual({
+  it("counts guard warnings and blocks per rule, ignoring guard text inside file contents", async () => {
+    expect((await scanAll()).guards).toEqual({
       "image-digest": { blocks: 0, warnings: 5 },
       "kubectl-context": { blocks: 1, warnings: 0 },
       "sample-audit": { blocks: 0, warnings: 2 },
@@ -36,8 +47,8 @@ describe("retro scan report", () => {
     });
   });
 
-  it("groups failed tool calls by tool and normalized error, excluding guard blocks", () => {
-    expect(scan(all(), options).failures).toEqual([
+  it("groups failed tool calls by tool and normalized error, excluding guard blocks", async () => {
+    expect((await scanAll()).failures).toEqual([
       { tool: "Edit", error: "String to replace not found in file.", count: 2 },
       {
         tool: "Bash",
@@ -46,10 +57,19 @@ describe("retro scan report", () => {
       },
     ]);
   });
+
+  it("streams the same report from the transcript files on disk as from their text", async () => {
+    const files = await indexTranscripts(nodeFileSystem, [fixtures]);
+    const streamed = await scan(
+      files.map((file) => transcriptSource(nodeFileSystem, file)),
+      options,
+    );
+    expect(streamed).toEqual(await scanAll());
+  });
 });
 
 describe("retro scan failures and skills", () => {
-  it("caps failures at the top ten", () => {
+  it("caps failures at the top ten", async () => {
     const lines: string[] = [];
     for (let n = 0; n < 12; n++) {
       const stamp = "2026-11-03T00:00:00.000Z";
@@ -79,25 +99,26 @@ describe("retro scan failures and skills", () => {
         }),
       );
     }
-    const { failures } = scan(
-      [{ id: "many", text: lines.join("\n") }],
+    const { failures } = await scan(
+      sourcesOf([{ id: "many", text: lines.join("\n") }]),
       options,
     );
     expect(failures).toHaveLength(10);
   });
 
-  it("counts Skill calls and skill slash commands, not built-in commands", () => {
-    expect(scan(all(), options).skills.perSession).toEqual({
+  it("counts Skill calls and skill slash commands, not built-in commands", async () => {
+    expect((await scanAll()).skills.perSession).toEqual({
       alpha: ["retro", "test-driven-development"],
       bravo: ["handoff"],
     });
   });
 
-  it("reports skills that no scanned session loaded as unused", () => {
-    expect(scan(all(), options).skills.unused).toEqual(["write-adr"]);
-    expect(scan(all(), { ...options, since: undefined }).skills.unused).toEqual(
-      [],
-    );
+  it("reports skills that no scanned session loaded as unused", async () => {
+    expect((await scanAll()).skills.unused).toEqual(["write-adr"]);
+    expect(
+      (await scan(sourcesOf(all()), { ...options, since: undefined })).skills
+        .unused,
+    ).toEqual([]);
   });
 });
 
@@ -118,30 +139,30 @@ describe("retro scan in-process subagent launches", () => {
       },
     });
 
-  it("counts Agent calls per agent definition across sessions", () => {
+  it("counts Agent calls per agent definition across sessions", async () => {
     const text = [
       agentCall("a", "principles-review"),
       agentCall("b", "principles-review"),
       agentCall("c", "writer"),
     ].join("\n");
-    const report = scan(
-      [
+    const report = await scan(
+      sourcesOf([
         { id: "x", text },
         { id: "y", text: agentCall("d", "principles-review") },
-      ],
+      ]),
       options,
     );
     expect(report.subagents).toEqual({ "principles-review": 3, writer: 1 });
   });
 
-  it("reports no subagents when no session called an Agent", () => {
-    expect(scan(all(), options).subagents).toEqual({});
+  it("reports no subagents when no session called an Agent", async () => {
+    expect((await scanAll()).subagents).toEqual({});
   });
 });
 
 describe("retro scan corrections and windows", () => {
-  it("reports a phrase repeated in two sessions by location, without its text", () => {
-    const { corrections } = scan(all(), options);
+  it("reports a phrase repeated in two sessions by location, without its text", async () => {
+    const { corrections } = await scanAll();
     expect(corrections).toHaveLength(1);
     expect(corrections[0]?.sessions).toBe(2);
     expect(corrections[0]?.evidence.map((item) => item.session)).toEqual([
@@ -154,28 +175,34 @@ describe("retro scan corrections and windows", () => {
     expect(JSON.stringify(corrections)).not.toMatch(/push|remote/);
   });
 
-  it("does not take pasted content or compaction summaries as the user's own words", () => {
-    const { corrections } = scan(all(), { ...options, since: undefined });
+  it("does not take pasted content or compaction summaries as the user's own words", async () => {
+    const { corrections } = await scan(sourcesOf(all()), {
+      ...options,
+      since: undefined,
+    });
     expect(corrections).toHaveLength(1);
   });
 
-  it("keeps a session from the day of the last retrospective, so none falls in a gap", () => {
-    const result = scan(all(), { ...options, since: "2026-11-01" });
+  it("keeps a session from the day of the last retrospective, so none falls in a gap", async () => {
+    const result = await scan(sourcesOf(all()), {
+      ...options,
+      since: "2026-11-01",
+    });
     expect(result.sessions.list.map((session) => session.id)).toEqual([
       "alpha",
       "bravo",
     ]);
   });
 
-  it("leaves out a session that ended just before local midnight of the marker day", () => {
+  it("leaves out a session that ended just before local midnight of the marker day", async () => {
     const stamp = new Date("2026-11-01T00:00:00").getTime();
     const at = (ms: number) =>
       JSON.stringify({ type: "user", timestamp: new Date(ms).toISOString() });
-    const result = scan(
-      [
+    const result = await scan(
+      sourcesOf([
         { id: "before", text: at(stamp - 1) },
         { id: "on", text: at(stamp) },
-      ],
+      ]),
       { since: "2026-11-01" },
     );
     expect(result.sessions.list.map((s) => s.id)).toEqual(["on"]);
@@ -200,8 +227,8 @@ describe("retro scan window markers", () => {
 });
 
 describe("retro scan audit rules", () => {
-  it("calls a rule promotable when five or more warnings were all heeded", () => {
-    const { rules } = scan(all(), options);
+  it("calls a rule promotable when five or more warnings were all heeded", async () => {
+    const { rules } = await scanAll();
     expect(rules.promotable).toEqual(["unquoted-glob"]);
     expect(rules.audit.find((rule) => rule.rule === "unquoted-glob")).toEqual({
       rule: "unquoted-glob",
@@ -215,8 +242,8 @@ describe("retro scan audit rules", () => {
     });
   });
 
-  it("does not call a rule the user overrode once promotable", () => {
-    const rule = scan(all(), options).rules.audit.find(
+  it("does not call a rule the user overrode once promotable", async () => {
+    const rule = (await scanAll()).rules.audit.find(
       (entry) => entry.rule === "image-digest",
     );
     expect(rule).toMatchObject({
@@ -227,8 +254,8 @@ describe("retro scan audit rules", () => {
     });
   });
 
-  it("calls fewer than five warnings insufficient evidence, even if repeated", () => {
-    const rule = scan(all(), options).rules.audit.find(
+  it("calls fewer than five warnings insufficient evidence, even if repeated", async () => {
+    const rule = (await scanAll()).rules.audit.find(
       (entry) => entry.rule === "sample-audit",
     );
     expect(rule).toMatchObject({
@@ -238,8 +265,8 @@ describe("retro scan audit rules", () => {
     });
   });
 
-  it("still lists a rule with no warnings as insufficient evidence", () => {
-    const { rules } = scan([fixture("charlie")], {
+  it("still lists a rule with no warnings as insufficient evidence", async () => {
+    const { rules } = await scan(sourcesOf([fixture("charlie")]), {
       ...options,
       since: undefined,
     });

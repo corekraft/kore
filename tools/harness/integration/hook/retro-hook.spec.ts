@@ -6,16 +6,25 @@ import { removeTemps, repoRoot, retro, temp } from "./retro-hook-support.js";
 
 afterEach(removeTemps);
 
+const withoutPeak = (out: string) => {
+  const report = JSON.parse(out) as Record<string, unknown>;
+  expect(report.peakRssMb).toBeGreaterThan(0);
+  delete report.peakRssMb;
+  return `${JSON.stringify(report, null, 2)}\n`;
+};
+
 describe("hook retro-scan", () => {
-  it("prints exactly the report the .mjs printed on the fixtures, with and without --since", async () => {
+  it("prints exactly the report the .mjs printed on the fixtures, with and without --since, and the scan's peak memory", async () => {
     const root = repoRoot();
     const expected = (name: string) =>
       readFileSync(`${fixtures}${name}`, "utf8");
-    expect((await retro(root, ["--dir", fixtures])).out).toBe(
+    expect(withoutPeak((await retro(root, ["--dir", fixtures])).out)).toBe(
       expected("expected-all.json"),
     );
     expect(
-      (await retro(root, ["--dir", fixtures, "--since", "2026-11-01"])).out,
+      withoutPeak(
+        (await retro(root, ["--dir", fixtures, "--since", "2026-11-01"])).out,
+      ),
     ).toBe(expected("expected-since.json"));
   });
 
@@ -32,7 +41,10 @@ describe("hook retro-scan", () => {
     expect(report.since).toBeNull();
     expect(report.skills.unused).toEqual(["alpha-skill"]);
     expect(report.rules.audit.map((r) => r.rule)).toEqual([
+      "factory-budget",
       "image-digest",
+      "judge-charter-review",
+      "judge-loop-challenge",
       "sample-audit",
       "unquoted-glob",
     ]);

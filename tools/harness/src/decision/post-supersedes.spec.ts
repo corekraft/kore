@@ -9,6 +9,7 @@ import { parseBrief, type DecisionBrief } from "./brief.js";
 import { DecisionError } from "./decision.js";
 import { briefDigest, briefTextOf, renderBrief } from "./markers.js";
 import { BRIEF_LABEL, postBrief, type BriefPorts } from "./post-brief.js";
+import { closeSuperseded, refuseDuplicate } from "./post-dedupe.js";
 import { checkSuperseded, recordSupersession } from "./post-supersession.js";
 
 vi.mock("../sender/index.js", async (importOriginal) => ({
@@ -27,6 +28,10 @@ vi.mock("./markers.js", async (importOriginal) => ({
   briefDigest: vi.fn(),
   briefTextOf: vi.fn(),
   renderBrief: vi.fn(),
+}));
+vi.mock("./post-dedupe.js", () => ({
+  refuseDuplicate: vi.fn(),
+  closeSuperseded: vi.fn(),
 }));
 vi.mock("./post-supersession.js", () => ({
   checkSuperseded: vi.fn(),
@@ -88,6 +93,11 @@ function portsFor() {
     supersede,
     filedWithTitle,
     briefRecorded,
+    openBriefs: vi.fn(),
+    supersessionRecorded: vi.fn(() => Promise.resolve(false)),
+    closeBrief: vi.fn(),
+    dependentsOf: vi.fn(),
+    addBlocker: vi.fn(),
   };
   return { ports, file, record };
 }
@@ -164,5 +174,114 @@ describe("postBrief: a brief that names the decision it supersedes", () => {
       "the brief was filed, but not its supersession.",
     );
     expect(file).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("postBrief: decision-brief-dedupe", () => {
+  const DEDUPE = { dedupe: true, supersedes: 2189 };
+
+  it("checks for an open brief on the first unblocked ticket before filing", async () => {
+    const { ports, file } = portsFor();
+
+    await postBrief(ports, BODY, DEDUPE);
+
+    expect(refuseDuplicate).toHaveBeenCalledWith(ports, 101, 2189);
+    expect(vi.mocked(refuseDuplicate).mock.invocationCallOrder[0]).toBeLessThan(
+      file.mock.invocationCallOrder[0] ?? Number.NaN,
+    );
+  });
+
+  it("files nothing when the duplicate check refuses", async () => {
+    const { ports, file } = portsFor();
+    vi.mocked(refuseDuplicate).mockRejectedValueOnce(
+      new DecisionError("open brief #3253"),
+    );
+
+    await expect(postBrief(ports, BODY, { dedupe: true })).rejects.toThrow(
+      "#3253",
+    );
+    expect(file).not.toHaveBeenCalled();
+  });
+
+  it("closes the earlier brief after its supersession is recorded", async () => {
+    const { ports } = portsFor();
+
+    await postBrief(ports, BODY, DEDUPE);
+
+    expect(closeSuperseded).toHaveBeenCalledWith(
+      ports,
+      SENDER,
+      { number: 2600, url: ISSUE_URL },
+      2189,
+    );
+    expect(
+      vi.mocked(closeSuperseded).mock.invocationCallOrder[0],
+    ).toBeGreaterThan(
+      vi.mocked(recordSupersession).mock.invocationCallOrder[0] ?? Number.NaN,
+    );
+  });
+});
+
+describe("postBrief: decision-brief-dedupe and a brief already filed", () => {
+  const DEDUPE = { dedupe: true, supersedes: 2189 };
+
+  it("closes the earlier brief for a newer one already filed, without a duplicate check", async () => {
+    const { ports, file } = portsFor();
+    vi.mocked(ports.filedWithTitle).mockResolvedValueOnce({
+      issues: [
+        {
+          number: 2600,
+          url: ISSUE_URL,
+          title: "Decision: Which store holds the backups?",
+          body: BODY,
+        },
+      ],
+    });
+
+    await postBrief(ports, BODY, DEDUPE);
+
+    expect(file).not.toHaveBeenCalled();
+    expect(refuseDuplicate).not.toHaveBeenCalled();
+    expect(closeSuperseded).toHaveBeenCalled();
+  });
+
+  it("records no second decision.superseded on a rerun, and still closes", async () => {
+    const { ports } = portsFor();
+    vi.mocked(ports.supersessionRecorded).mockResolvedValueOnce(true);
+    vi.mocked(recordSupersession).mockClear();
+
+    await postBrief(ports, BODY, DEDUPE);
+
+    expect(ports.supersessionRecorded).toHaveBeenCalledWith(2600, 2189);
+    expect(recordSupersession).not.toHaveBeenCalled();
+    expect(closeSuperseded).toHaveBeenCalled();
+  });
+
+  it("never takes the superseded brief itself as the newer one already filed", async () => {
+    const { ports, file } = portsFor();
+    vi.mocked(ports.filedWithTitle).mockResolvedValueOnce({
+      issues: [
+        {
+          number: 2189,
+          url: ISSUE_URL,
+          title: "Decision: Which store holds the backups?",
+          body: BODY,
+        },
+      ],
+    });
+
+    await postBrief(ports, BODY, DEDUPE);
+
+    expect(file).toHaveBeenCalled();
+  });
+
+  it("with the flag off, checks for no duplicate and closes nothing", async () => {
+    const { ports } = portsFor();
+
+    await postBrief(ports, BODY, { supersedes: 2189 });
+    await postBrief(ports, BODY);
+
+    expect(refuseDuplicate).not.toHaveBeenCalled();
+    expect(closeSuperseded).not.toHaveBeenCalled();
   });
 });

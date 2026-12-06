@@ -1,0 +1,4 @@
+{
+  "pushTarget":
+    { "image": { "repository": "ghcr.io/corekraft/kore/mirror/pushgateway" } }
+}

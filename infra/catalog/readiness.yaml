@@ -199,6 +199,12 @@
         "step": 11,
         "capability": "endpoint",
         "components": ["kore-otlp-route"]
+      },
+      {
+        "name": "event-push-target",
+        "step": 11,
+        "capability": "endpoint",
+        "components": ["kore-event-push-target"]
       }
     ]
 }

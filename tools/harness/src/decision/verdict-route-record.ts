@@ -9,6 +9,7 @@ import {
 import { checkVerdictRoute } from "./verdict-route.js";
 
 export interface RoutePorts {
+  readonly charterOn?: () => Promise<boolean>;
   readonly brief: (issue: number) => Promise<string>;
   readonly comments: (issue: number) => Promise<readonly IssueComment[]>;
   readonly recorded: RecordedPort;
@@ -80,7 +81,9 @@ async function checkedDoor(
     );
   }
   const comments = await ports.comments(issue);
+  const charterOn = (await ports.charterOn?.()) === true;
   return checkVerdictRoute({
+    ...(charterOn ? { charterOn } : {}),
     briefBody,
     issue,
     author: author.session,

@@ -13,3 +13,14 @@ data:
   targetKind: {{ $facts.targetKind | quote }}
   services.json: {{ toJson ($facts.services | default dict) | quote }}
 {{- end }}
+{{- if index (.Values.features | default dict) "database-backups" }}
+{{- $_ := required "backupJobs.namespace must be set in the platform-config values while database-backups is on, for example kore-backup, or turn database-backups off (ADR 0155)" .Values.backupJobs.namespace }}
+{{- $_ := required "backupJobs.dailyCronJob must be set in the platform-config values while database-backups is on, for example kore-backup-daily, or turn database-backups off (ADR 0155)" .Values.backupJobs.dailyCronJob }}
+{{- $_ := required "backupJobs.weeklyRestoreDrillCronJob must be set in the platform-config values while database-backups is on, for example kore-backup-weekly-restore-drill, or turn database-backups off (ADR 0155)" .Values.backupJobs.weeklyRestoreDrillCronJob }}
+{{- $_ := required "backupJobs.freshnessConfigMap must be set in the platform-config values while database-backups is on, for example kore-backup-freshness, or turn database-backups off (ADR 0155)" .Values.backupJobs.freshnessConfigMap }}
+{{- $_ := required "backupJobs.lastSuccessTimestampMetric must be set in the platform-config values while database-backups is on, for example kore:backup_last_success_timestamp_seconds, or turn database-backups off (ADR 0155)" .Values.backupJobs.lastSuccessTimestampMetric }}
+{{- $_ := required "backupJobs.lastSuccessSizeMetric must be set in the platform-config values while database-backups is on, for example kore:backup_last_success_size_bytes, or turn database-backups off (ADR 0155)" .Values.backupJobs.lastSuccessSizeMetric }}
+{{- end }}
+{{- if index (.Values.features | default dict) "openbao-snapshots" }}
+{{- $_ := required "backupJobs.openbaoSnapshotCronJob must be set in the platform-config values while openbao-snapshots is on, for example kore-backup-openbao-snapshot, or turn openbao-snapshots off (ADR 0155)" .Values.backupJobs.openbaoSnapshotCronJob }}
+{{- end }}

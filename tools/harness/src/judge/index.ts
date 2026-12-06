@@ -1,4 +1,12 @@
-export { PATTERNS, parseDeclaration, type Pattern } from "./declaration.js";
+export {
+  NONE,
+  PATTERNS,
+  parseDeclaration,
+  type Pattern,
+} from "./declaration.js";
+export { PATTERN_NONE_FLAG, patternNoneOn } from "./pattern-none-flag.js";
+export { charterGuardOn } from "./charter-flag.js";
+export { guardCharter } from "./charter-gather.js";
 export { applyChecklist, modesFrom, type ItemModes } from "./checklist.js";
 export type { ItemVerdict } from "./checks.js";
 export { JudgeError } from "./errors.js";
@@ -7,16 +15,23 @@ export {
   FULL_WORKFLOW,
   gatherChecks,
   reviewCheck,
+  type Check,
   type PrComment,
   type PrView,
 } from "./checks.js";
-export { auditDeclaration, type Audit } from "./declaration-audit.js";
+export {
+  auditDeclaration,
+  frictionOf,
+  type Audit,
+  type Friction,
+} from "./declaration-audit.js";
 export { harnessFreshness, type Freshness } from "./freshness.js";
 export {
   hostnameClaims,
   type HostnameClaimCheck,
   type HostnameClaimReport,
 } from "./hostname-claims.js";
+export { koreBuildRefusal } from "./hostname-claims-build.js";
 export { cliBuilt, KORE_CLI } from "./hostname-claims-validate.js";
 export type { ChangedFile } from "./diff.js";
 export type { AuditFinding } from "./file-length.js";
@@ -50,3 +65,16 @@ export {
   type PrDiff,
   type PrDiffInput,
 } from "./pr-diff.js";
+export {
+  CHALLENGE_VERDICTS,
+  authorMarker,
+  challengeMarker,
+  readAuthor,
+  selfChangeCheck,
+  type ChallengeVerdict,
+} from "./self-change.js";
+export {
+  LOOP_SELF_CHANGE_FLAG,
+  localFlagOn,
+  loopSelfChangeOn,
+} from "./self-change-flag.js";

@@ -15,6 +15,7 @@ export default defineConfig({
     ),
     mockReset: true,
     restoreMocks: true,
+    globalSetup: ["src/test-global-support.ts"],
     setupFiles: ["src/test-setup-support.ts"],
     include: ["src/**/*.spec.ts"],
     exclude: ["**/*.live.spec.ts", "dist/**"],

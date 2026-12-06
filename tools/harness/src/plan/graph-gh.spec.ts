@@ -1,6 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { GraphReadError, readGraphIssues } from "./graph-gh.js";
+vi.mock("./graph-read-shared.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("./graph-read-shared.js")>();
+  return {
+    GraphReadError: actual.GraphReadError,
+    record: vi.fn((value: unknown) =>
+      typeof value === "object" && value !== null && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : undefined,
+    ),
+    unreadable: vi.fn(
+      (what: string) =>
+        new actual.GraphReadError(
+          `gh returned an unreadable answer for ${what}; rerun the command.`,
+        ),
+    ),
+  };
+});
 
 const REPO = "corekraft/kore";
 const BASE = `repos/${REPO}`;
@@ -11,7 +29,6 @@ const subIssuesEndpoint = (parent: number, page = 1) =>
   `${BASE}/issues/${parent}/sub_issues?${PAGE}${page}`;
 const blockedByEndpoint = (number: number, page = 1) =>
   `${BASE}/issues/${number}/dependencies/blocked_by?${PAGE}${page}`;
-const openEndpoint = (page = 1) => `${BASE}/issues?state=open&${PAGE}${page}`;
 const labelEndpoint = (name: string, page = 1) =>
   `${BASE}/issues?state=open&labels=${encodeURIComponent(name)}&${PAGE}${page}`;
 
@@ -135,20 +152,6 @@ describe("readGraphIssues label and whole graph", () => {
     ]);
   });
 
-  it("lists every open issue, page by page, and stops at the first short page", async () => {
-    const first = range(1, 100).map((n) => rest(n));
-    const { run, runner } = fakeGh({
-      [openEndpoint(1)]: ok(first),
-      [openEndpoint(2)]: ok([rest(101)]),
-    });
-    const issues = await readGraphIssues(runner, REPO, { kind: "open" });
-    expect(issues.map((issue) => issue.number)).toEqual(range(1, 101));
-    const listed = run.mock.calls
-      .map(([, args]) => args[3])
-      .filter((endpoint) => endpoint?.startsWith(`${BASE}/issues?`));
-    expect(listed).toEqual([openEndpoint(1), openEndpoint(2)]);
-  });
-
   it("follows a full page of blocked-by links to the next page", async () => {
     const blockers = range(2, 101);
     const { runner } = fakeGh({
@@ -252,12 +255,12 @@ describe("readGraphIssues errors", () => {
 
   it("says the API rate limit is used up, and how to wait it out", async () => {
     const { runner } = fakeGh({
-      [openEndpoint(1)]: failed(
+      [labelEndpoint("shape:impl")]: failed(
         "gh: API rate limit exceeded for user ID 1. (HTTP 403)",
       ),
     });
     await expect(
-      readGraphIssues(runner, REPO, { kind: "open" }),
+      readGraphIssues(runner, REPO, { kind: "label", label: "shape:impl" }),
     ).rejects.toThrow(
       "GitHub's API rate limit is used up, so the graph cannot be read yet. Wait for it to reset (`gh api rate_limit` shows when), then rerun.",
     );
@@ -285,15 +288,6 @@ describe("readGraphIssues errors", () => {
     ).rejects.toThrow(
       "gh returned an unreadable answer for issue #5; rerun the command.",
     );
-  });
-
-  it("is a GraphReadError for the expected failures, so the caller can tell them apart", async () => {
-    const { runner } = fakeGh({ [issueEndpoint(99)]: NOT_FOUND });
-    const failure = await readGraphIssues(runner, REPO, {
-      kind: "feature",
-      parent: 99,
-    }).catch((error: unknown) => error);
-    expect(failure).toBeInstanceOf(GraphReadError);
   });
 });
 

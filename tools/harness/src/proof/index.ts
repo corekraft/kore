@@ -1,5 +1,12 @@
 export { ProofError } from "./error.js";
 export {
+  parseDocument,
+  type MapNode,
+  type ScalarNode,
+  type SeqNode,
+  type YamlNode,
+} from "./yaml-tree.js";
+export {
   slotCandidates,
   type OpenPull,
   type SlotInputs,
@@ -17,9 +24,11 @@ export {
 } from "./slots.js";
 export {
   compareRenders,
-  type ObjectChange,
+  type DifferenceChange,
+  type FieldRef,
   type ObjectRef,
   type RenderComparison,
+  type RenderDifference,
 } from "./render-compare.js";
 export {
   buildRehearsalRecord,

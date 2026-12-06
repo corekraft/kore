@@ -37,12 +37,15 @@ function fakeCli() {
   const livePanes = vi.fn().mockResolvedValue([]);
   const spawn = vi.fn().mockResolvedValue(undefined);
   const close = vi.fn().mockResolvedValue(undefined);
-  const cli: Pick<TickCli, "livePanes" | "spawn" | "close"> = {
-    livePanes,
-    spawn,
-    close,
-  };
-  return { cli, livePanes, spawn, close };
+  const loopProofPanes = vi.fn().mockResolvedValue([]);
+  const cli: Pick<TickCli, "livePanes" | "loopProofPanes" | "spawn" | "close"> =
+    {
+      livePanes,
+      loopProofPanes,
+      spawn,
+      close,
+    };
+  return { cli, livePanes, loopProofPanes, spawn, close };
 }
 
 describe("liveProofsFor while tick-live-proofs is off", () => {
@@ -58,7 +61,7 @@ describe("liveProofsFor while tick-live-proofs is off", () => {
 describe("liveProofsFor while tick-live-proofs is on", () => {
   it("builds one live-proof pass whose panes, spawn and close go to the tick cli", async () => {
     vi.mocked(liveProofsOn).mockResolvedValue(true);
-    const { cli, livePanes, spawn, close } = fakeCli();
+    const { cli, livePanes, loopProofPanes, spawn, close } = fakeCli();
 
     const pass = await liveProofsFor(DEPS, ROOT, cli);
     expect(pass).toBe(vi.mocked(LiveProofs).mock.instances[0]);
@@ -72,6 +75,8 @@ describe("liveProofsFor while tick-live-proofs is on", () => {
       brief: "",
     });
     await ports?.close("live-proof-8");
+    await ports?.loopPanes();
+    expect(loopProofPanes).toHaveBeenCalledTimes(1);
     expect(livePanes).toHaveBeenCalledTimes(1);
     expect(spawn).toHaveBeenCalledTimes(1);
     expect(close).toHaveBeenCalledWith("live-proof-8");

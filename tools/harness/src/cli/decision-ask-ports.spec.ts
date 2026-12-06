@@ -1,3 +1,6 @@
+vi.mock("./authored-comments.js", () => ({
+  authoredCommentsOf: vi.fn(() => Promise.resolve({ value: undefined })),
+}));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   askOutsideProductOn,
@@ -10,19 +13,19 @@ import { contextWith, fakeLedger } from "./command-support.js";
 import { askPorts } from "./decision-ask-ports.js";
 import { readIssue } from "./decision-ask-read.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
+vi.mock("../decision/index.js", () => ({
   askOutsideProductOn: vi.fn(),
+  DecisionError: class extends Error {},
+  decisionCharterMatcherOn: vi.fn(),
   decisionFlagOn: vi.fn(),
   decisionResearchFirstOn: vi.fn(),
 }));
-vi.mock("../idea/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../idea/index.js")>()),
+vi.mock("../idea/index.js", () => ({
   IdeaRepository: vi.fn(),
   issueTarget: vi.fn(),
   numberedIssue: vi.fn(),
 }));
-vi.mock("./decision-ask-read.js");
+vi.mock("./decision-ask-read.js", () => ({ readIssue: vi.fn() }));
 
 const ROOT = "/repo";
 const FS = {};

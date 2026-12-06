@@ -38,7 +38,10 @@ export interface InboxInput {
   readonly today: string;
   readonly items: readonly InboxItem[];
   readonly counterOn: boolean;
+  readonly titleCap?: number;
 }
+
+const SHORTER_TITLE_CAPS: readonly number[] = [160, 80, 40];
 
 type OneWay = Extract<InboxItem, { route: "one-way" }>;
 type TwoWay = Extract<InboxItem, { route: "two-way" }>;
@@ -118,40 +121,100 @@ function incompleteLines(
   ];
 }
 
+function shownTitle(item: InboxItem, cap: number | undefined): string {
+  if (cap === undefined || item.title.length <= cap) {
+    return item.title;
+  }
+  const cut = `${item.title.slice(0, cap - 1).trimEnd()}… (full title on #${item.issue})`;
+  return cut.length < item.title.length ? cut : item.title;
+}
+
+export function shorterInboxOf(input: Omit<InboxInput, "titleCap">): string[] {
+  return SHORTER_TITLE_CAPS.map((titleCap) =>
+    renderInbox({ ...input, titleCap }),
+  );
+}
+
+interface Groups {
+  readonly oneWay: readonly OneWay[];
+  readonly twoWay: readonly TwoWay[];
+  readonly incomplete: readonly Incomplete[];
+}
+
+function groupsOf(items: readonly InboxItem[]): Groups {
+  return {
+    oneWay: items
+      .filter((item): item is OneWay => item.route === "one-way")
+      .sort((a, b) => b.unblocks - a.unblocks || byOldest(a, b)),
+    twoWay: items
+      .filter((item): item is TwoWay => item.route === "two-way")
+      .sort((a, b) => byText(a.defaultDate, b.defaultDate) || byOldest(a, b)),
+    incomplete: items
+      .filter((item): item is Incomplete => item.route === "incomplete")
+      .sort(byOldest),
+  };
+}
+
+function headerOf(today: string, groups: Groups): string {
+  return `Decision inbox as of ${today}: one-way ${groups.oneWay.length}, two-way ${groups.twoWay.length}, incomplete ${groups.incomplete.length}`;
+}
+
 export function renderInbox(input: InboxInput): string {
   const { today, counterOn } = input;
   if (input.items.length === 0) {
     return EMPTY;
   }
-  const oneWay = input.items
-    .filter((item): item is OneWay => item.route === "one-way")
-    .sort((a, b) => b.unblocks - a.unblocks || byOldest(a, b));
-  const twoWay = input.items
-    .filter((item): item is TwoWay => item.route === "two-way")
-    .sort((a, b) => byText(a.defaultDate, b.defaultDate) || byOldest(a, b));
-  const incomplete = input.items
-    .filter((item): item is Incomplete => item.route === "incomplete")
-    .sort(byOldest);
+  const items = input.items.map((item): InboxItem => ({
+    ...item,
+    title: shownTitle(item, input.titleCap),
+  }));
+  const groups = groupsOf(items);
 
-  const lines = [
-    `Decision inbox as of ${today}: one-way ${oneWay.length}, two-way ${twoWay.length}, incomplete ${incomplete.length}`,
-  ];
-  if (oneWay.length > 0) {
+  const lines = [headerOf(today, groups)];
+  if (groups.oneWay.length > 0) {
     lines.push(
       "One-way, by unblock count:",
-      ...oneWay.flatMap((item) => oneWayLines(item, today, counterOn)),
+      ...groups.oneWay.flatMap((item) => oneWayLines(item, today, counterOn)),
     );
   }
-  if (twoWay.length > 0) {
+  if (groups.twoWay.length > 0) {
     lines.push(
       "Two-way, by default date:",
-      ...twoWay.flatMap((item) => twoWayLines(item, today, counterOn)),
+      ...groups.twoWay.flatMap((item) => twoWayLines(item, today, counterOn)),
     );
   }
-  if (incomplete.length > 0) {
+  if (groups.incomplete.length > 0) {
     lines.push(
       "Incomplete briefs, listed so they can be fixed:",
-      ...incomplete.flatMap((item) => incompleteLines(item, today, counterOn)),
+      ...groups.incomplete.flatMap((item) =>
+        incompleteLines(item, today, counterOn),
+      ),
+    );
+  }
+  return lines.join("\n");
+}
+
+function numbersLine(rows: readonly { readonly issue: number }[]): string {
+  return rows.map((row) => `#${row.issue}`).join(", ");
+}
+
+export function numbersInboxOf(input: Omit<InboxInput, "titleCap">): string {
+  if (input.items.length === 0) {
+    return EMPTY;
+  }
+  const groups = groupsOf(input.items);
+
+  const lines = [headerOf(input.today, groups)];
+  if (groups.oneWay.length > 0) {
+    lines.push("One-way, by unblock count:", numbersLine(groups.oneWay));
+  }
+  if (groups.twoWay.length > 0) {
+    lines.push("Two-way, by default date:", numbersLine(groups.twoWay));
+  }
+  if (groups.incomplete.length > 0) {
+    lines.push(
+      "Incomplete briefs, listed so they can be fixed:",
+      numbersLine(groups.incomplete),
     );
   }
   return lines.join("\n");

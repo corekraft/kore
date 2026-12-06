@@ -99,6 +99,29 @@ describe("loosening and removing", () => {
   });
 });
 
+describe("loosening during self-change", () => {
+  it("keeps a move from enforce to audit with the owner, even on a challenger's agreement", async () => {
+    const f = fake(
+      enforced,
+      (label) => [
+        { author: "claude", createdAt: REQUEST_AT, body: requestBody(label) },
+        {
+          author: "junners",
+          createdAt: "2999-01-01T00:00:00Z",
+          body: "sender: challenger c1 (judge challenge)\n<!-- loop-challenge verdict=agree head=x -->\nholds",
+        },
+      ],
+      "audit",
+    );
+    const result = await f.activate.activate({
+      rule: "no-verify",
+      to: "audit",
+    });
+    expect(result.activated).toBe(false);
+    expect(f.writeInventory).not.toHaveBeenCalled();
+  });
+});
+
 describe("a command that cannot be run", () => {
   const target = GUARDRAILS["guard"] as Guardrail;
 

@@ -1,0 +1,20 @@
+[Unit]
+Description=Run harness triage run on kore-agents
+Wants=network-online.target
+{% if agents_delivery_enabled %}
+After=network-online.target kore-delivery.service
+Requires=kore-delivery.service
+{% else %}
+After=network-online.target
+{% endif %}
+
+[Service]
+Type=oneshot
+TimeoutStartSec=50min
+User={{ agents_user }}
+WorkingDirectory=/home/{{ agents_user }}/development/corekraft/kore
+Environment=HOME=/home/{{ agents_user }}
+Environment=PATH=/home/{{ agents_user }}/.local/bin:/home/{{ agents_user }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+Environment=KORE_ROLE=triage
+Environment=KORE_AGENT=triage-timer
+ExecStart=/usr/bin/env node skills/bin/harness.mjs triage run

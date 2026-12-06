@@ -19,9 +19,13 @@ import {
 } from "./git-checkout.js";
 import { ProofError } from "./error.js";
 import {
+  fetchLocks,
+  locksAt,
   offlineRender,
+  releaseLocks,
   RENDER_ENVIRONMENT,
   type OfflineRender,
+  type RehearsalLocks,
 } from "./offline-render.js";
 import {
   EVIDENCE_DIRECTORY,
@@ -138,6 +142,7 @@ async function atHead(
   request: RehearseRequest,
   head: string,
   kore: string,
+  locks: RehearsalLocks,
 ): Promise<{ runs: Run[]; off: OfflineRender; on: OfflineRender }> {
   const { runner, fs } = deps;
   const { root, flag, tests } = request;
@@ -149,7 +154,13 @@ async function atHead(
     const runs = await runCommands(runner, dir, tests);
     const off = await offlineRender(
       { runner, fs },
-      { checkout: dir, kore, outDir: join(stem, `${flag}-off-${short}`) },
+      {
+        checkout: dir,
+        kore,
+        outDir: join(stem, `${flag}-off-${short}`),
+        locks,
+        commit: head,
+      },
     );
     const overlay = await readOverlay(fs, dir, RENDER_ENVIRONMENT).catch(
       asProofError,
@@ -157,7 +168,13 @@ async function atHead(
     await fs.writeFile(join(dir, overlay.path), flagOn(overlay, flag));
     const on = await offlineRender(
       { runner, fs },
-      { checkout: dir, kore, outDir: join(stem, `${flag}-on-${short}`) },
+      {
+        checkout: dir,
+        kore,
+        outDir: join(stem, `${flag}-on-${short}`),
+        locks,
+        commit: head,
+      },
     );
     return { runs, off, on };
   } finally {
@@ -170,17 +187,28 @@ async function atMain(
   request: RehearseRequest,
   main: string,
   kore: string,
-): Promise<OfflineRender> {
+  locks: RehearsalLocks,
+): Promise<{ first: OfflineRender; again: OfflineRender }> {
   const { runner, fs } = deps;
   const { root, flag } = request;
   const stem = join(root, EVIDENCE_DIRECTORY);
   const dir = join(stem, `${flag}-main-${main.slice(0, 12)}`);
   await checkout(deps, root, dir, main, "main");
-  try {
-    return await offlineRender(
+  const renderAs = (name: string): Promise<OfflineRender> =>
+    offlineRender(
       { runner, fs },
-      { checkout: dir, kore, outDir: join(stem, `${flag}-main-render`) },
+      {
+        checkout: dir,
+        kore,
+        outDir: join(stem, `${flag}-${name}`),
+        locks,
+        commit: main,
+      },
     );
+  try {
+    const first = await renderAs("main-render");
+    const again = first.ok ? await renderAs("main-render-again") : first;
+    return { first, again };
   } finally {
     await uncheckout(deps, root, dir);
   }
@@ -190,30 +218,48 @@ export async function rehearseFlag(
   deps: RehearseDeps,
   request: RehearseRequest,
 ): Promise<RehearseResult> {
-  const { fs } = deps;
+  const { runner, fs } = deps;
   const { flag, root, at } = request;
   const { head, main, kore } = await preflight(deps, request);
-  const { runs, off, on } = await atHead(deps, request, head, kore);
-  if (!off.ok) {
-    throw new ProofError(
-      `The flag-off render at head ${head.slice(0, 12)} failed, so it cannot be compared with main: ${off.reason}. Nothing was recorded. Fix the render, then rerun the rehearsal.`,
+  const locks = locksAt(join(root, EVIDENCE_DIRECTORY), flag, main);
+  try {
+    await fetchLocks({ runner, fs }, { root, kore, main, locks });
+    const { runs, off, on } = await atHead(deps, request, head, kore, locks);
+    if (!off.ok) {
+      throw new ProofError(
+        `The flag-off render at head ${head.slice(0, 12)} failed, so it cannot be compared with main: ${off.reason}. Nothing was recorded. Fix the render, then rerun the rehearsal.`,
+      );
+    }
+    const { first: mainRender, again } = await atMain(
+      deps,
+      request,
+      main,
+      kore,
+      locks,
     );
-  }
-  const mainRender = await atMain(deps, request, main, kore);
-  if (!mainRender.ok) {
-    throw new ProofError(
-      `The render of main ${main.slice(0, 12)} failed, so the flag-off render has nothing to be compared with: ${mainRender.reason}. Nothing was recorded. Fix the render of main, then rerun the rehearsal.`,
-    );
-  }
+    if (!mainRender.ok) {
+      throw new ProofError(
+        `The render of main ${main.slice(0, 12)} failed, so the flag-off render has nothing to be compared with: ${mainRender.reason}. Nothing was recorded. Fix the render of main, then rerun the rehearsal.`,
+      );
+    }
+    if (!again.ok) {
+      throw new ProofError(
+        `The second render of main ${main.slice(0, 12)} failed, so the two renders of main cannot show which fields vary between renders: ${again.reason}. Nothing was recorded. Fix the render of main, then rerun the rehearsal.`,
+      );
+    }
 
-  const verdict = await recordVerdict(fs, root, {
-    flag,
-    head,
-    runs,
-    off: off.text,
-    main: mainRender.text,
-    on,
-    at,
-  });
-  return { ...verdict, onRender: on };
+    const verdict = await recordVerdict(fs, root, {
+      flag,
+      head,
+      runs,
+      off: off.text,
+      main: mainRender.text,
+      mainAgain: again.text,
+      on,
+      at,
+    });
+    return { ...verdict, onRender: on };
+  } finally {
+    await releaseLocks({ runner }, locks);
+  }
 }

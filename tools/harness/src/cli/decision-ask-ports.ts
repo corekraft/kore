@@ -4,11 +4,36 @@ import {
   decisionFlagOn,
   decisionResearchFirstOn,
   type AskPorts,
+  type IssueRead,
+  decisionCharterMatcherOn,
 } from "../decision/index.js";
 import { IdeaRepository, issueTarget, numberedIssue } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { authoredCommentsOf } from "./authored-comments.js";
 import { readIssue } from "./decision-ask-read.js";
+
+async function readBrief(
+  context: CommandContext,
+  root: string,
+  target: { readonly number: string; readonly repo: string },
+): Promise<IssueRead> {
+  const read = await readIssue(context.deps.runner, root, target);
+  const authored = await authoredCommentsOf(
+    context,
+    target.repo,
+    Number(target.number),
+  );
+  if ("error" in authored) {
+    throw new DecisionError(authored.error);
+  }
+  return authored.value === undefined
+    ? read
+    : {
+        body: read.body,
+        comments: authored.value.map(({ url, body }) => ({ url, body })),
+      };
+}
 
 export function askPorts(
   context: CommandContext,
@@ -19,9 +44,10 @@ export function askPorts(
   return {
     env: deps.env,
     flagOn: () => decisionFlagOn(deps.fs, root),
+    charterMatcherOn: () => decisionCharterMatcherOn(deps.fs, root),
     researchFirstOn: () => decisionResearchFirstOn(deps.fs, root),
     outsideProductOn: () => askOutsideProductOn(deps.fs, root),
-    read: (target) => readIssue(deps.runner, root, target),
+    read: (target) => readBrief(context, root, target),
     async target(ref) {
       const record = await new IdeaRepository(deps.fs, deps.clock, root).get(
         ref,

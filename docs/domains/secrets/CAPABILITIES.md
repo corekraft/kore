@@ -398,15 +398,17 @@ No value passes through a file, an argument or a log.
 OpenBao's database engine issues the migration credential on demand, for
 minutes, so no long-lived DDL password sits in an application namespace. It
 comes after the DDL and DML role split has soaked, and ADR 0167 says its own
-ADR comes first; that ADR is not written yet.
+ADR comes first; that ADR is 0218, proposed on 2026-12-05.
 
 - **Decided by**
   [ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
   (accepted on #2588, 2026-11-30).
-- **Flag:** `dynamic-ddl-credential` (new, not yet declared).
+- **Flag:** `dynamic-ddl-credential`, declared false in every overlay by #2725.
 - **Products:** Secrets itself; Database change safety, which owns the role
   split it follows.
-- **Items:** #1605, still open. Its own ADR is open too. Nothing is built yet.
+- **Items:** #1605, still open. Its ADR is 0218, still proposed. The migration
+  and the composition are not yet changed. The contract is #3222's, written
+  in [the migration DDL credential contract](contracts/migration-ddl-credential.md).
 - **Environments:** none activated.
 
 ## app-repository-plaintext-scan

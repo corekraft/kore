@@ -18,7 +18,6 @@ export const KNOWN_GUARD_RULES: readonly string[] = [
   "kubectl-context",
   "no-verify",
   "role-no-merge",
-  "role-read-only",
   "role-worktree",
   "secret-path",
   "sops-plaintext",

@@ -11,10 +11,12 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
-import { createInterface } from "node:readline";
 import { dirname } from "node:path";
 
 const GLOB_EXCLUDE = ["**/node_modules", "**/.git"];
+
+const withoutCarriageReturn = (line: string): string =>
+  line.endsWith("\r") ? line.slice(0, -1) : line;
 
 export interface FileSystem {
   readFile(path: string): Promise<string>;
@@ -38,7 +40,17 @@ export const nodeFileSystem: FileSystem = {
   async *readLines(path) {
     const input = createReadStream(path, { encoding: "utf8" });
     try {
-      yield* createInterface({ input, crlfDelay: Infinity });
+      let rest = "";
+      for await (const chunk of input) {
+        const parts = `${rest}${chunk}`.split("\n");
+        rest = parts.pop() ?? "";
+        for (const part of parts) {
+          yield withoutCarriageReturn(part);
+        }
+      }
+      if (rest !== "") {
+        yield withoutCarriageReturn(rest);
+      }
     } finally {
       input.destroy();
     }

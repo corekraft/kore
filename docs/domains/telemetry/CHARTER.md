@@ -157,7 +157,9 @@ refused here: they stay filed.
 - **Signals and alerts** owns the alert rules and the one notify-only alert path
   (ADRs 0114, 0128, 0177, 0182). It reads this domain's signals. It owns
   `infra/observability/config/templates/platform-alert-rules.yaml`,
-  `prometheus-disk-rules.yaml`, `files/rules/platform.yaml` and
+  `prometheus-disk-rules.yaml`, `files/flagged-rules/collector-health.yaml` (which
+  `prometheus-rules.yaml` renders as the `platform.yaml` key only while
+  `collector-health-alerts` is off, and as an empty group list once it is on) and
   `infra/charts/service-observability/templates/rules.yaml`, and this domain owns
   none of them. This domain claims the chart's `Chart.yaml`, `values.yaml`,
   `templates/prometheus-rules.yaml` and `tests/platform.test.yaml` (see Owned
@@ -272,8 +274,10 @@ this charter lists its own files one by one.
   and its values. The values hold this domain's trace sampling rate and the disk
   alert thresholds, which Signals and alerts owns (issue #1516, ADR 0114).
 - `infra/observability/config/templates/prometheus-rules.yaml`: the ConfigMap that
-  mounts every file in `files/rules/`, so it carries this domain's recording rules
-  and Signals' alert rules. Signals' charter disclaims it, so it has one owner.
+  mounts every file in `files/rules/` and reads `files/flagged-rules/collector-health.yaml`
+  for its `platform.yaml` key (the file while `collector-health-alerts` is off, an
+  empty group list once it is on), so it carries this domain's recording rules and
+  Signals' alert rules. Signals' charter disclaims it, so it has one owner.
 - `infra/observability/config/tests/platform.test.yaml`: the test of the platform
   rule file. Signals and alerts owns the alert rules it checks and their
   thresholds; this domain claims the test file, because no other charter does and
@@ -291,7 +295,7 @@ this charter lists its own files one by one.
 
 - Not claimed, each named by the file:
   - `infra/observability/config/templates/platform-alert-rules.yaml`,
-    `prometheus-disk-rules.yaml` and `files/rules/platform.yaml`: Signals and
+    `prometheus-disk-rules.yaml` and `files/flagged-rules/collector-health.yaml`: Signals and
     alerts'.
   - `infra/charts/service-observability/templates/rules.yaml`: Signals and
     alerts'.

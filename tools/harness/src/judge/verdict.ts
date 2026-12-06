@@ -12,7 +12,33 @@ export interface Assessment {
   unverified: string[];
 }
 
+const listed = (hints: Hints, key: string): string[] =>
+  (hints[key] as string[] | undefined) ?? [];
+
+function noneMismatch(hints: Hints): string | undefined {
+  const flags = listed(hints, "flagsOutsideLocal");
+  const charter = listed(hints, "charterPaths");
+  const external = listed(hints, "externalPaths");
+  const failed = [
+    flags.length > 0
+      ? `the diff turns on ${flags.join(", ")}, which is an activation: a flag on outside local needs a recorded outcome`
+      : undefined,
+    charter.length > 0
+      ? `the diff changes the owner charter (ADR 0222 rule 5): ${charter.join(", ")}`
+      : undefined,
+    hints["clusterFacing"] === true ? "the diff is cluster-facing" : undefined,
+    hints["testChanged"] === true && hints["provenAtBase"] === true
+      ? undefined
+      : "the diff carries no test change that fails at the merge base",
+    external.length > 0
+      ? `the diff acts outside the repository or cannot be reverted by git revert: ${external.join(", ")}`
+      : undefined,
+  ].filter((reason): reason is string => reason !== undefined);
+  return failed.length === 0 ? undefined : `none, but ${failed.join("; ")}`;
+}
+
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
+  none: noneMismatch,
   "no-behaviour-change": (h) =>
     h["noBehaviouralDiff"] === true
       ? undefined
@@ -42,6 +68,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
 };
 
 const UNVERIFIED: Record<Pattern, string[]> = {
+  none: ["no safety pattern declared; revertable fix proven by its test"],
   "no-behaviour-change": ["behaviour equivalence not verified"],
   "feature-flagged": ["gating not verified"],
   "dark-launched": ["gating not verified"],

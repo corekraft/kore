@@ -1,21 +1,32 @@
 import {
   BRIEF_LABEL,
+  type CarriedOf,
   type DecisionBrief,
   matchedBy,
+  matchedText,
   PAUSED_DECISION_LABEL,
   parseBrief,
   parseVerdict,
   parseWriterMarker,
   RESERVED_CATEGORIES,
   type DueDecision,
+  unreadableVerdicts,
 } from "../decision/index.js";
-import { ghJson } from "../ledger/index.js";
+import { FlagError } from "../flag/index.js";
+import { ghJson, type Ledger } from "../ledger/index.js";
 import {
   GraphReadError,
   readGraphIssues,
   type IssueInput,
 } from "../plan/index.js";
+import { PAUSED_LABEL } from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import {
+  authoredIssueView,
+  carriedOfPort,
+  type AuthoredView,
+} from "./decision-carry.js";
+import { ownerStopOf, type OwnerStop } from "./owner-stop-gate.js";
 
 type Result<T> = { readonly value: T } | { readonly error: string };
 
@@ -68,12 +79,40 @@ export async function repoOf(context: CommandContext): Promise<Result<string>> {
     : { value: name };
 }
 
+export async function readOwnerStop(
+  context: CommandContext,
+  repo: string,
+  owner: string,
+): Promise<OwnerStop> {
+  try {
+    return await ownerStopOf(context, repo, owner);
+  } catch (error) {
+    if (error instanceof FlagError) {
+      return { error: error.message };
+    }
+    throw error;
+  }
+}
+
 export async function readDueDecisions(
   context: CommandContext,
   repo: string,
   owner: string,
   now: string,
+  {
+    chains,
+    charterOn = false,
+    unreadableOn = false,
+    trust,
+  }: {
+    readonly chains?: Pick<Ledger, "listOfKind"> | undefined;
+    readonly charterOn?: boolean;
+    readonly unreadableOn?: boolean;
+    readonly trust?: { readonly owner: string } | undefined;
+  } = {},
 ): Promise<Result<DueRead>> {
+  const carriedOf =
+    chains && carriedOfPort(context, repo, chains, unreadableOn, trust);
   const graph = await openGraph(context, repo);
   if ("error" in graph) {
     return graph;
@@ -97,11 +136,11 @@ export async function readDueDecisions(
       });
       continue;
     }
-    const view = await readView(context, repo, decision.number);
+    const view = await readView(context, repo, decision.number, trust);
     if ("error" in view) {
       return view;
     }
-    due.push(
+    const read = await carryInto(
       dueOf({
         decision,
         parsed,
@@ -109,10 +148,32 @@ export async function readDueDecisions(
         owner,
         now,
         graph: graph.value,
+        charterOn,
+        unreadableOn,
       }),
+      carriedOf,
     );
+    if ("error" in read) {
+      return read;
+    }
+    due.push(read.value);
   }
   return { value: { due, skipped } };
+}
+
+async function carryInto(
+  due: DueDecision,
+  carriedOf: CarriedOf | undefined,
+): Promise<Result<DueDecision>> {
+  const carried = await carriedOf?.(due.rule.issue);
+  if (carried && "error" in carried) {
+    return carried;
+  }
+  return {
+    value: carried?.value
+      ? { ...due, rule: { ...due.rule, carried: carried.value } }
+      : due,
+  };
 }
 
 async function openGraph(
@@ -131,11 +192,33 @@ async function openGraph(
   }
 }
 
+function viewOf(authored: AuthoredView): View {
+  return {
+    createdAt: text(authored["createdAt"]),
+    comments: authored.comments.map((comment) => ({
+      login: comment.login,
+      body: comment.body,
+      at: comment.createdAt,
+    })),
+  };
+}
+
 async function readView(
   context: CommandContext,
   repo: string,
   number: number,
+  trust: { readonly owner: string } | undefined,
 ): Promise<Result<View>> {
+  if (trust !== undefined) {
+    const authored = await authoredIssueView(
+      context,
+      repo,
+      number,
+      "createdAt",
+      trust,
+    );
+    return "error" in authored ? authored : { value: viewOf(authored.value) };
+  }
   const view = await ghJson(context.deps.runner, "issue view", [
     "issue",
     "view",
@@ -167,6 +250,8 @@ interface DueInput {
   readonly owner: string;
   readonly now: string;
   readonly graph: readonly IssueInput[];
+  readonly charterOn: boolean;
+  readonly unreadableOn: boolean;
 }
 
 function dueOf({
@@ -176,8 +261,9 @@ function dueOf({
   owner,
   now,
   graph,
+  charterOn,
+  unreadableOn,
 }: DueInput): DueDecision {
-  const { question, recommendation } = parsed.brief;
   return {
     rule: {
       issue: decision.number,
@@ -185,7 +271,9 @@ function dueOf({
       postedAt: view.createdAt,
       body: decision.body,
       brief: parsed,
-      paused: decision.labels.includes(PAUSED_DECISION_LABEL),
+      paused:
+        decision.labels.includes(PAUSED_DECISION_LABEL) ||
+        decision.labels.includes(PAUSED_LABEL),
       comments: view.comments
         .filter((comment) => comment.login === owner)
         .map((comment) => ({
@@ -193,11 +281,20 @@ function dueOf({
           at: comment.at,
           issue: decision.number,
         })),
-      matched: matchedBy(`${question}\n${recommendation}`),
+      matched: matchedBy(
+        matchedText(decision.body, parsed.brief, charterOn),
+        charterOn,
+      ),
+      ...(charterOn ? { charterOn } : {}),
+      ...(unreadableOn ? { unreadableOn } : {}),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
       verdicts: view.comments
         .map((comment) => comment.body)
-        .filter((body) => parseVerdict(body) !== undefined),
+        .filter(
+          (body) =>
+            parseVerdict(body) !== undefined ||
+            unreadableVerdicts([body]).length > 0,
+        ),
       author: parseWriterMarker(decision.body)?.session ?? "",
     },
     posted: view.comments.map((comment) => comment.body),

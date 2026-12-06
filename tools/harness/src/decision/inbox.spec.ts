@@ -4,7 +4,7 @@ import type { Runner } from "../runtime/index.js";
 import { digestWindowStart, windowDigest } from "./inbox-digest.js";
 import { openDecisions, readIssue, type Commented } from "./inbox-open.js";
 import { inboxItemOf } from "./inbox-route.js";
-import { renderInbox } from "./inbox-render.js";
+import { numbersInboxOf, renderInbox, shorterInboxOf } from "./inbox-render.js";
 import { runDecisionInbox } from "./inbox.js";
 import { writeIssueBlocks } from "./issue-blocks-write.js";
 import {
@@ -35,6 +35,8 @@ vi.mock("./inbox-recheck.js", () => ({
 }));
 vi.mock("./inbox-render.js", () => ({
   renderInbox: vi.fn(),
+  shorterInboxOf: vi.fn(),
+  numbersInboxOf: vi.fn(),
 }));
 vi.mock("./inbox-digest.js", () => ({
   OWNER_ISSUE: 1923,
@@ -92,6 +94,9 @@ function arrangeRouting(): void {
 function arrangeOutput(): void {
   vi.mocked(renderInbox).mockReset();
   vi.mocked(renderInbox).mockReturnValue("INBOX TEXT");
+  vi.mocked(shorterInboxOf).mockReset();
+  vi.mocked(shorterInboxOf).mockReturnValue([]);
+  vi.mocked(numbersInboxOf).mockReturnValue("NUMBERS");
   vi.mocked(writeIssueBlocks).mockReset();
   vi.mocked(writeIssueBlocks).mockResolvedValue({ ok: true, body: "written" });
 }
@@ -103,6 +108,27 @@ beforeEach(() => {
   arrangeOutput();
 });
 
+describe("runDecisionInbox hands the inbox's shorter texts to the block writer", () => {
+  it("hands the inbox block its shorter texts, then the numbers-only text last, so an oversized body can shorten the rows after the digest", async () => {
+    vi.mocked(shorterInboxOf).mockReturnValue(["ROWS ONE", "ROWS TWO"]);
+
+    await runDecisionInbox(runner, input());
+
+    expect(writeIssueBlocks).toHaveBeenCalledWith(
+      runner,
+      { repo: REPO, issue: 1923, cwd: CWD },
+      [
+        expect.objectContaining({ name: "two-way-digest" }),
+        {
+          name: "decision-inbox",
+          content: "INBOX TEXT",
+          shorter: ["ROWS ONE", "ROWS TWO", "NUMBERS"],
+        },
+      ],
+    );
+  });
+});
+
 describe("runDecisionInbox writes the inbox and the folded digest through the block writer", () => {
   it("writes both blocks to the owner-items issue, with the inbox text and the folded digest", async () => {
     const outcome = await runDecisionInbox(runner, input());
@@ -112,12 +138,12 @@ describe("runDecisionInbox writes the inbox and the folded digest through the bl
       runner,
       { repo: REPO, issue: 1923, cwd: CWD },
       [
-        { name: "decision-inbox", content: "INBOX TEXT" },
         {
           name: "two-way-digest",
           content: "<details>DIGEST TEXT</details>",
           shorter: [],
         },
+        { name: "decision-inbox", content: "INBOX TEXT", shorter: ["NUMBERS"] },
       ],
     );
     expect(outcome).toEqual({
@@ -132,7 +158,7 @@ describe("runDecisionInbox writes the inbox and the folded digest through the bl
     });
   });
 
-  it("hands the digest's shorter texts to the block writer with the digest block, so an oversized body can shorten the digest", async () => {
+  it("hands the digest's shorter texts to the block writer with the digest block first, so an oversized body shortens the digest before the rows", async () => {
     vi.mocked(windowDigest).mockResolvedValue(
       digestOf("DIGEST TEXT", ["SHORT ONE", "SHORT TWO"]),
     );
@@ -143,12 +169,12 @@ describe("runDecisionInbox writes the inbox and the folded digest through the bl
       runner,
       { repo: REPO, issue: 1923, cwd: CWD },
       [
-        { name: "decision-inbox", content: "INBOX TEXT" },
         {
           name: "two-way-digest",
           content: "<details>DIGEST TEXT</details>",
           shorter: ["SHORT ONE", "SHORT TWO"],
         },
+        { name: "decision-inbox", content: "INBOX TEXT", shorter: ["NUMBERS"] },
       ],
     );
   });
@@ -186,6 +212,12 @@ describe("runDecisionInbox routes the open decisions it reads", () => {
     await runDecisionInbox(runner, input({ twoWayOn: false }));
 
     expect(inboxItemOf).toHaveBeenCalledWith(expect.anything(), false);
+  });
+
+  it("hands the charter matcher flag to the route of each brief while it is on", async () => {
+    await runDecisionInbox(runner, input({ charterOn: true }));
+
+    expect(inboxItemOf).toHaveBeenNthCalledWith(1, DECISION_2300, false, true);
   });
 
   it("passes the counter flag to the renderer as the caller set it, so the counter line shows only when it is on", async () => {

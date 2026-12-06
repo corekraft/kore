@@ -3,7 +3,7 @@ import { runCommands } from "../evidence/index.js";
 import { readManifest, readOverlay, withFlagOn } from "../flag/index.js";
 import type { FileSystem, Runner, RunResult } from "../runtime/index.js";
 import { checkout, git, gitOut, uncheckout } from "./git-checkout.js";
-import { offlineRender } from "./offline-render.js";
+import { locksAt, offlineRender } from "./offline-render.js";
 import type { RehearseRequest } from "./rehearse.js";
 import { recordVerdict, type Verdict } from "./rehearsal-outcome.js";
 
@@ -14,6 +14,11 @@ export const HEAD_DIR = `${ROOT}/.kore/rehearsal/flag-x-head-0123456789ab`;
 export const MAIN_DIR = `${ROOT}/.kore/rehearsal/flag-x-main-fedcba987654`;
 export const RECORD = `${ROOT}/.kore/rehearsal/flag-x-0123456789ab.json`;
 export const KORE = `${ROOT}/tools/kore/dist/src/cli/cli.js`;
+export const LOCKS = {
+  dir: `${ROOT}/.kore/rehearsal/flag-x-locks-fedcba987654`,
+  chart: `${ROOT}/.kore/rehearsal/flag-x-locks-fedcba987654/platform-charts.lock.json`,
+  template: `${ROOT}/.kore/rehearsal/flag-x-locks-fedcba987654/template-images.lock.json`,
+};
 export const OVERLAY = "infra/environments/local/environment.yaml";
 export const REQUEST: RehearseRequest = {
   flag: "flag-x",
@@ -35,14 +40,23 @@ export function passingVerdict(): Verdict {
     passed: true,
     failures: [],
     path: RECORD,
-    comparison: { identical: true },
+    comparison: {
+      identical: true,
+      mainIdentical: true,
+      differences: [],
+      mainDifferences: [],
+      leftOut: [],
+    },
     record: {
       flag: "flag-x",
       head: HEAD,
       tests: [],
       offRenderIdentical: true,
+      mainRendersIdentical: true,
       offRenderScope: "charts",
       offRenderNote: "The flag-off render comparison covers charts only.",
+      offRenderLeftOut: [],
+      offRenderLimit: "A field left out is not checked.",
       onRenderOk: true,
       recordedAt: REQUEST.at.toISOString(),
     },
@@ -88,6 +102,7 @@ export function arrange(options: Options = {}) {
   vi.mocked(checkout).mockResolvedValue(undefined);
   vi.mocked(uncheckout).mockResolvedValue(undefined);
   vi.mocked(recordVerdict).mockResolvedValue(passingVerdict());
+  vi.mocked(locksAt).mockReturnValue(LOCKS);
   vi.mocked(readManifest).mockResolvedValue([
     {
       name: "flag-x",
@@ -112,6 +127,7 @@ export function arrange(options: Options = {}) {
   vi.mocked(offlineRender)
     .mockResolvedValueOnce({ ok: true, text: "OFF\n" })
     .mockResolvedValueOnce({ ok: true, text: "ON\n" })
-    .mockResolvedValueOnce({ ok: true, text: "MAIN\n" });
+    .mockResolvedValueOnce({ ok: true, text: "MAIN\n" })
+    .mockResolvedValueOnce({ ok: true, text: "MAIN AGAIN\n" });
   return { runner, fs, exists, writeFile, env: ENV };
 }

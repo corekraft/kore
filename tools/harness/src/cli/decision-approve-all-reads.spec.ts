@@ -1,10 +1,12 @@
+vi.mock("./authored-comments.js", () => ({
+  authoredCommentsOf: vi.fn(() => Promise.resolve({ value: undefined })),
+}));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { editPageOf } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
 import { GraphReadError, readGraphIssues } from "../plan/index.js";
 import { contextWith } from "./command-support.js";
 import {
-  readComments,
   readEdits,
   readOpenGraph,
   readOwnerItems,
@@ -87,7 +89,13 @@ describe("readOwnerItems reads the owner-items issue's body and comments through
   it("reads #1923 with its body and comments, and maps each comment's body and time", async () => {
     vi.mocked(ghJson).mockResolvedValue({
       body: "the inbox",
-      comments: [{ body: "approve all", createdAt: "2026-11-29T04:00:00Z" }],
+      comments: [
+        {
+          body: "approve all",
+          createdAt: "2026-11-29T04:00:00Z",
+          author: { login: "corekraft-owner" },
+        },
+      ],
     });
     const { ctx, runner } = harness();
 
@@ -105,7 +113,13 @@ describe("readOwnerItems reads the owner-items issue's body and comments through
     expect(result).toEqual({
       value: {
         body: "the inbox",
-        comments: [{ body: "approve all", at: "2026-11-29T04:00:00Z" }],
+        comments: [
+          {
+            body: "approve all",
+            at: "2026-11-29T04:00:00Z",
+            login: "corekraft-owner",
+          },
+        ],
       },
     });
   });
@@ -285,38 +299,5 @@ describe("readOpenGraph reads every open issue through graph's reader, in ascend
     const { ctx } = harness();
 
     await expect(readOpenGraph(ctx, REPO)).rejects.toThrow(TypeError);
-  });
-});
-
-describe("readComments reads one decision's comments through gh", () => {
-  it("maps each comment's body and time from the decision's own issue view", async () => {
-    vi.mocked(ghJson).mockResolvedValue({
-      comments: [{ body: "hold", createdAt: "2026-11-29T05:00:00Z" }],
-    });
-    const { ctx, runner } = harness();
-
-    const result = await readComments(ctx, REPO, 2254);
-
-    expect(ghJson).toHaveBeenCalledWith(runner, "issue view", [
-      "issue",
-      "view",
-      "2254",
-      "--repo",
-      REPO,
-      "--json",
-      "comments",
-    ]);
-    expect(result).toEqual({
-      value: [{ body: "hold", at: "2026-11-29T05:00:00Z" }],
-    });
-  });
-
-  it("returns gh's message when the decision's read fails", async () => {
-    vi.mocked(ghJson).mockResolvedValue("gh issue view failed for #2254");
-    const { ctx } = harness();
-
-    expect(await readComments(ctx, REPO, 2254)).toEqual({
-      error: "gh issue view failed for #2254",
-    });
   });
 });

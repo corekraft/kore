@@ -174,3 +174,52 @@ describe("Ledger.list malformed lines", () => {
     await expect(ledger.list({})).rejects.toThrow("EACCES");
   });
 });
+
+describe("Ledger.list skips a kind this reader does not know", () => {
+  it("skips a line of an unknown kind, and keeps every other event in order", async () => {
+    const { fs, ledger } = await seeded();
+    const unknown = JSON.stringify({
+      schema: 1,
+      id: "future",
+      source: "claude",
+      kind: "future.not-yet-a-kind",
+      occurredAt: "2026-01-02T07:00:00.000Z",
+      recordedAt: RECORDED,
+      session: "s1",
+    });
+    fs.files.set(PATH, `${fs.files.get(PATH) ?? ""}${unknown}\n`);
+    const result = await ledger.list({});
+    expect(ids(result.events)).toEqual(["e1", "e2", "e3", "e4"]);
+    expect(result.skipped).toBe(1);
+  });
+});
+
+describe("Ledger.listOfKind", () => {
+  it("returns the same events, in the same order, as list for the same kind and filter", async () => {
+    const { ledger } = await seeded();
+    const filter = { idea: "0042-loop" };
+    const { events } = await ledger.list({ kind: "pr.opened", ...filter });
+    expect(ids(events)).toEqual(["e3"]);
+    expect(await ledger.listOfKind("pr.opened", filter)).toEqual(events);
+  });
+
+  it("drops a line that is not JSON, and a line of the kind that fails validation", async () => {
+    const { fs, ledger } = await seeded();
+    fs.files.set(
+      PATH,
+      `${fs.files.get(PATH) ?? ""}not json\n{"kind":"session.start"}\n`,
+    );
+    expect(ids(await ledger.listOfKind("session.start"))).toEqual(["e1"]);
+  });
+
+  it("returns nothing, without error, when the ledger does not exist", async () => {
+    const { ledger } = setup();
+    expect(await ledger.listOfKind("session.start")).toEqual([]);
+  });
+
+  it("rethrows a read error other than a missing file", async () => {
+    const { fs, ledger } = setup();
+    fs.readFile = () => Promise.reject(new Error("EACCES"));
+    await expect(ledger.listOfKind("session.start")).rejects.toThrow("EACCES");
+  });
+});

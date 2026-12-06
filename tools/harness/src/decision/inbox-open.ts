@@ -5,12 +5,16 @@ import type { IssueComment } from "./inbox-digest.js";
 import { briefRecheck, type HeldBrief } from "./inbox-recheck.js";
 import type { OpenDecision } from "./inbox-route.js";
 import { BRIEF_LABEL } from "./post-brief.js";
+import type { CarriedOf } from "./verdict-carry.js";
 
 export type Read<T> = T | string;
 
 export interface ReadWhere {
   readonly repo: string;
   readonly cwd: string;
+  readonly carriedOf?: CarriedOf | undefined;
+  readonly authored?:
+    ((issue: number) => Promise<Read<Commented[]>>) | undefined;
 }
 
 export interface OpenBoard {
@@ -65,11 +69,52 @@ function issueOf(
   };
 }
 
+function titleOf(stdout: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(stdout);
+    if (!isObj(parsed) || typeof parsed["title"] !== "string") {
+      return undefined;
+    }
+    return parsed["title"];
+  } catch {
+    return undefined;
+  }
+}
+
+function unreadableTitle(issue: number): string {
+  return `gh returned output for issue #${issue} that the decision inbox cannot read as its title and comments; rerun the decision inbox, and if it repeats, check the issue with gh issue view ${issue}.`;
+}
+
+async function readAuthored(
+  runner: Runner,
+  where: ReadWhere,
+  authored: (issue: number) => Promise<Read<Commented[]>>,
+  issue: number,
+): Promise<Read<{ title: string; comments: Commented[] }>> {
+  const done = await runner.run(
+    "gh",
+    ["issue", "view", String(issue), "--repo", where.repo, "--json", "title"],
+    { cwd: where.cwd },
+  );
+  if (done.code !== 0) {
+    return `gh issue view failed for issue #${issue}: ${done.stderr.trim()}. Check gh auth status and the issue number, then rerun the decision inbox.`;
+  }
+  const title = titleOf(done.stdout);
+  if (title === undefined) {
+    return unreadableTitle(issue);
+  }
+  const comments = await authored(issue);
+  return typeof comments === "string" ? comments : { title, comments };
+}
+
 export async function readIssue(
   runner: Runner,
   where: ReadWhere,
   issue: number,
 ): Promise<Read<{ title: string; comments: Commented[] }>> {
+  if (where.authored !== undefined) {
+    return readAuthored(runner, where, where.authored, issue);
+  }
   const done = await runner.run(
     "gh",
     [
@@ -125,7 +170,12 @@ export async function openDecisions(
         continue;
       }
     }
+    const carried = await where.carriedOf?.(issue.number);
+    if (carried && "error" in carried) {
+      return carried.error;
+    }
     open.push({
+      ...(carried?.value && { carried: carried.value }),
       issue: issue.number,
       title: read.title,
       opened: issue.createdAt.slice(0, 10),

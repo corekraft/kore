@@ -21,6 +21,9 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
   postBrief: vi.fn(),
 }));
 vi.mock("./decision-post-brief.js", () => ({
+  auditedBrief: vi.fn((called: { deps: { stdin(): Promise<string> } }) =>
+    called.deps.stdin(),
+  ),
   briefOptionsOf: vi.fn((_fs: unknown, _root: unknown, options: unknown) =>
     Promise.resolve(options),
   ),
@@ -52,6 +55,11 @@ const PORTS: BriefPorts = {
   supersede: vi.fn(),
   filedWithTitle: vi.fn(),
   briefRecorded: vi.fn(),
+  openBriefs: vi.fn(),
+  supersessionRecorded: vi.fn(),
+  closeBrief: vi.fn(),
+  dependentsOf: vi.fn(),
+  addBlocker: vi.fn(),
 };
 const POSTED: PostedBrief = {
   number: 2600,

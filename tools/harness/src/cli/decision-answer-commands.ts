@@ -1,8 +1,6 @@
 import {
   applyAnswer,
   BRIEF_LABEL,
-  decisionFreeTextReadbackOn,
-  decisionTwoWayCheckOn,
   PAUSED_DECISION_LABEL,
   READY_LABEL,
   TRIAGE_LABEL,
@@ -17,9 +15,13 @@ import {
 } from "../plan/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import {
+  answerFlagsOf,
   decideOne,
   repoName,
+  scopeOf,
+  trustedBodiesPort,
   type AnswerFlags,
+  type AnswerScope,
   type Result,
 } from "./decision-answer-decide.js";
 import { decisionAnswerHelp } from "./decision-answer-help.js";
@@ -31,6 +33,11 @@ import {
 } from "./decision-answer-lines.js";
 
 const FAILED = 1;
+
+interface ActScope {
+  readonly repo: string;
+  readonly trustedBodies: ReturnType<typeof trustedBodiesPort>;
+}
 
 function fail({ json, deps }: CommandContext, message: string, code: number) {
   deps.stderr(
@@ -107,7 +114,7 @@ async function labelled(
 
 async function act(
   context: CommandContext,
-  repo: string,
+  { repo, trustedBodies }: ActScope,
   dryRun: boolean,
   issue: number,
   action: Exclude<AnswerAction, { outcome: "none" }>,
@@ -146,7 +153,11 @@ async function act(
   }
   const done = await applyAnswer(
     context.deps.runner,
-    { repo, cwd: await context.deps.root() },
+    {
+      repo,
+      cwd: await context.deps.root(),
+      ...(trustedBodies === undefined ? {} : { trustedBodies }),
+    },
     action,
   );
   if (!done.ok) {
@@ -161,25 +172,18 @@ async function act(
   };
 }
 
-async function answerFlagsOf(context: CommandContext): Promise<AnswerFlags> {
-  const root = await context.deps.root();
-  return {
-    twoWayOn: await decisionTwoWayCheckOn(context.deps.fs, root),
-    readingOn: await decisionFreeTextReadbackOn(context.deps.fs, root),
-  };
-}
-
 async function answerAll(
   context: CommandContext,
-  repo: string,
+  scope: AnswerScope,
   graph: readonly IssueInput[],
   dryRun: boolean,
   flags: AnswerFlags,
 ): Promise<Result<{ reports: Reported[]; skipped: number }>> {
   const reports: Reported[] = [];
   let skipped = 0;
+  const trustedBodies = trustedBodiesPort(context, scope.repo, flags.trust);
   for (const decision of decisionsOf(graph)) {
-    const action = await decideOne(context, repo, graph, decision, flags);
+    const action = await decideOne(context, scope, graph, decision, flags);
     if ("error" in action) {
       return action;
     }
@@ -189,7 +193,7 @@ async function answerAll(
     }
     const report = await act(
       context,
-      repo,
+      { repo: scope.repo, trustedBodies },
       dryRun,
       decision.number,
       action.value,
@@ -237,11 +241,15 @@ const answer: Command = {
     if ("error" in repo) {
       return fail(context, repo.error, FAILED);
     }
+    const scope = await scopeOf(context, repo.value);
+    if ("error" in scope) {
+      return fail(context, scope.error, FAILED);
+    }
     const graph = await openGraph(context, repo.value);
     if ("error" in graph) {
       return fail(context, graph.error, FAILED);
     }
-    let flags: AnswerFlags;
+    let flags: Awaited<ReturnType<typeof answerFlagsOf>>;
     try {
       flags = await answerFlagsOf(context);
     } catch (error) {
@@ -250,9 +258,12 @@ const answer: Command = {
       }
       throw error;
     }
+    if ("error" in flags) {
+      return fail(context, flags.error, FAILED);
+    }
     const answered = await answerAll(
       context,
-      repo.value,
+      scope.value,
       graph.value,
       dryRun,
       flags,

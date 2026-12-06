@@ -4,10 +4,25 @@ metadata:
   name: kore-prometheus-rules
   namespace: {{ .Release.Namespace }}
 data:
+{{- if index (.Values.features | default dict) "collector-health-alerts" }}
+  platform.yaml: "groups: []\n"
+{{- else }}
+  platform.yaml: |
+{{ .Files.Get "files/flagged-rules/collector-health.yaml" | trimSuffix "\n" | indent 4 }}
+{{- end }}
 {{ (.Files.Glob "files/rules/*.yaml").AsConfig | indent 2 }}
 {{- if index (.Values.features | default dict) "agentgateway-pod-scrape-rules" }}
   agentgateway-data-plane.yaml: |
 {{ .Files.Get "files/flagged-rules/agentgateway-data-plane.yaml" | indent 4 }}
 {{- else }}
   agentgateway-data-plane.yaml: "groups: []\n"
+{{- end }}
+{{- if index (.Values.features | default dict) "event-push-target" }}
+  event-push-target-scrape.yaml: |
+    scrape_configs:
+      - job_name: kore-event-push-target
+        honor_labels: true
+        scrape_interval: 30s
+        static_configs:
+          - targets: ["kore-event-push-target.observability.svc:9091"]
 {{- end }}

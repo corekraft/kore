@@ -1,7 +1,6 @@
 import {
   applyAnswer,
   approvedInputOf,
-  approveAllsOf,
   bodyAt,
   BRIEF_LABEL,
   decideAnswer,
@@ -23,12 +22,13 @@ import {
   readComments,
   readEdits,
   readOpenGraph,
-  readOwnerItems,
   readRepo,
   type Result,
 } from "./decision-approve-all-reads.js";
+import { approvesOf } from "./decision-approve-all-approves.js";
 
 const FAILED = 1;
+const APPROVE_ALL_RERUN = "`harness decision approve-all`";
 
 interface Board {
   readonly edits: readonly BodyEdit[];
@@ -39,6 +39,7 @@ interface Board {
 interface Session {
   readonly context: CommandContext;
   readonly repo: string;
+  readonly owner: string;
   readonly dryRun: boolean;
   readonly board: Board;
   readonly open: Set<number>;
@@ -80,7 +81,11 @@ async function close(
   }
   const done = await applyAnswer(
     session.context.deps.runner,
-    { repo: session.repo, cwd: await session.context.deps.root() },
+    {
+      repo: session.repo,
+      cwd: await session.context.deps.root(),
+      rerun: APPROVE_ALL_RERUN,
+    },
     action,
   );
   if (!done.ok) {
@@ -136,7 +141,7 @@ async function approveOne(
   if ("error" in comments) {
     return comments;
   }
-  if (repliedSince(comments.value, decision.number, at)) {
+  if (repliedSince(comments.value, decision.number, at, session.owner)) {
     return {
       value: {
         issue: decision.number,
@@ -152,6 +157,7 @@ async function approveOne(
         issue: decision.number,
         state: "open",
         brief: "brief" in parsed ? parsed.brief : undefined,
+        owner: session.owner,
         comments: comments.value,
         graph: session.board.graph,
         env: session.context.deps.env,
@@ -257,11 +263,11 @@ const approveAll: Command = {
     if ("error" in repo) {
       return fail(context, repo.error, FAILED);
     }
-    const owner = await readOwnerItems(context, repo.value);
-    if ("error" in owner) {
-      return fail(context, owner.error, FAILED);
+    const found = await approvesOf(context, repo.value);
+    if ("error" in found) {
+      return fail(context, found.error, FAILED);
     }
-    const approves = approveAllsOf(owner.value.comments);
+    const { owner, approves } = found.value;
     if (approves.length === 0) {
       printApprovals(context, dryRun, []);
       return 0;
@@ -273,6 +279,7 @@ const approveAll: Command = {
     const session: Session = {
       context,
       repo: repo.value,
+      owner,
       dryRun,
       board: board.value,
       open: new Set(board.value.decisions.map((decision) => decision.number)),

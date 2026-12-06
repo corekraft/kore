@@ -25,3 +25,13 @@ externalGateway:
   service: { nodePort: null }
 issuer: { name: kore-local-ca }
 secrets: { sourceNamespace: kore-secret-source, storeName: platform-secrets }
+backupJobs:
+  {
+    namespace: kore-backup,
+    dailyCronJob: kore-backup-daily,
+    openbaoSnapshotCronJob: kore-backup-openbao-snapshot,
+    weeklyRestoreDrillCronJob: kore-backup-weekly-restore-drill,
+    freshnessConfigMap: kore-backup-freshness,
+    lastSuccessTimestampMetric: "kore:backup_last_success_timestamp_seconds",
+    lastSuccessSizeMetric: "kore:backup_last_success_size_bytes"
+  }

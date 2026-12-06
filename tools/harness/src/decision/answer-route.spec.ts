@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseBrief, type BriefResult } from "./brief.js";
+import { matchedText } from "./matched-text.js";
 import { matchedBy } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { decisionRoute, type GatedRoute } from "./two-way-route.js";
@@ -8,6 +9,7 @@ import { twoWayOf } from "./answer-route.js";
 vi.mock("./brief.js", () => ({
   parseBrief: vi.fn(),
 }));
+vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
 vi.mock("./matcher.js", () => ({
   matchedBy: vi.fn(),
 }));
@@ -45,6 +47,7 @@ const ONE_WAY: GatedRoute = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(parseBrief).mockReturnValue(READABLE);
+  vi.mocked(matchedText).mockReturnValue("the matched text");
   vi.mocked(matchedBy).mockReturnValue("product-scope");
   vi.mocked(briefDigest).mockReturnValue("digest-now");
   vi.mocked(parseWriterMarker).mockReturnValue({
@@ -91,7 +94,7 @@ describe("twoWayOf reads a brief's two-way route through decisionRoute", () => {
 
     twoWayOf({ issue: ISSUE, body: BODY, comments }, true);
 
-    expect(matchedBy).toHaveBeenCalledWith("Which store holds the backups?\nA");
+    expect(matchedBy).toHaveBeenCalledWith("the matched text", false);
     expect(decisionRoute).toHaveBeenCalledWith(
       {
         brief: READABLE,
@@ -119,5 +122,22 @@ describe("twoWayOf reads a brief's two-way route through decisionRoute", () => {
     twoWayOf({ issue: ISSUE, body: BODY, comments: [] }, false);
 
     expect(decisionRoute).toHaveBeenCalledWith(expect.anything(), false);
+  });
+});
+
+describe("twoWayOf with a round carried from a superseded brief", () => {
+  it("routes on the carried verdicts and names the brief they were given on", () => {
+    const carried = { from: 9, verdicts: ["carried verdict"] };
+
+    twoWayOf({ issue: ISSUE, body: BODY, comments: [], carried }, true);
+
+    expect(decisionRoute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        verdicts: ["carried verdict"],
+        carriedFrom: 9,
+        issue: ISSUE,
+      }),
+      true,
+    );
   });
 });

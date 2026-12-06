@@ -26,6 +26,7 @@ vi.mock("./judge-shared.js", () => ({
   failed: vi.fn<(context: CommandContext, error: unknown) => number>(),
   openJudgeLedger: vi.fn<(context: CommandContext) => Promise<unknown>>(),
   prNumber: (operand: string | undefined) => Number(operand),
+  recordTracked: vi.fn<(...args: unknown[]) => Promise<void>>(),
   repoOf: vi.fn<(context: CommandContext) => Promise<string>>(),
   reviewersOf:
     vi.fn<(context: CommandContext, repo: string) => Promise<string[]>>(),

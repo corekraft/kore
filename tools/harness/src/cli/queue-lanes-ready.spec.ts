@@ -41,6 +41,7 @@ vi.mock("../queue/index.js", async (importOriginal) => ({
 }));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
 vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
+vi.mock("./queue-factory-budget.js", () => ({ factoryBudgetFor: vi.fn() }));
 vi.mock("./queue-flow-limits.js", () => ({ flowLimitsOutcome: vi.fn() }));
 
 const ISSUES: IssueInput[] = [
@@ -249,7 +250,7 @@ describe("queue lanes-ready failures", () => {
     const session = run();
     expect(await session.exit()).toBe(1);
     expect(session.err()).toBe(
-      "Missing lane. Run `harness queue lanes-ready <lane>`, such as `harness queue lanes-ready plan18-graph`.\n",
+      "Missing lane. Run `harness queue lanes-ready <lane> [--record]`, such as `harness queue lanes-ready plan18-graph`.\n",
     );
     expect(readGraphIssues).not.toHaveBeenCalled();
   });

@@ -1,13 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { hostnameClaims, type ChangedFile } from "../src/judge/index.js";
 import { ProcessRunner } from "../src/runtime/index.js";
 import { cleanGitEnv } from "../src/testing/index.js";
+import { assertBuildCurrent } from "./judge-hostname-claims-support.js";
 
 const REPO = "corekraft/kore";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -60,8 +61,16 @@ function commit(dir: string, files: Record<string, string>, message: string) {
   return git(dir, ["rev-parse", "HEAD"]);
 }
 
+const copies: string[] = [];
+
+async function copyDir(prefix: string) {
+  const dir = await mkdtemp(join(tmpdir(), prefix));
+  copies.push(dir);
+  return dir;
+}
+
 async function originOf() {
-  const origin = await mkdtemp(join(tmpdir(), "claims-origin-"));
+  const origin = await copyDir("claims-origin-");
   const tracked = git(repoRoot, ["ls-files"]).split("\n").filter(Boolean);
   for (const path of tracked) {
     await mkdir(dirname(join(origin, path)), { recursive: true });
@@ -72,11 +81,7 @@ async function originOf() {
   git(origin, ["add", "-A"]);
   git(origin, ["commit", "-q", "-m", "base"]);
   const base = git(origin, ["rev-parse", "HEAD"]);
-  const withA = commit(
-    origin,
-    { [LOGIN]: service("login", ["login.kore.internal"]) },
-    "a",
-  );
+  const withA = commit(origin, { [LOGIN]: service("login", ["login"]) }, "a");
   const onto = (name: string, from: string, files: Record<string, string>) => {
     git(origin, ["checkout", "-q", "-b", name, from]);
     return commit(origin, files, name);
@@ -85,19 +90,19 @@ async function originOf() {
     base,
     withA,
     prA: onto("pr-a", base, {
-      [LOGIN]: service("login", ["login.kore.internal"]),
+      [LOGIN]: service("login", ["login"]),
     }),
     prB: onto("pr-b", base, {
-      [PORTAL]: service("portal", ["login.kore.internal"]),
+      [PORTAL]: service("portal", ["login"]),
     }),
     prC: onto("pr-c", base, {
-      [SHOP]: service("shop", ["shop.kore.internal"]),
+      [SHOP]: service("shop", ["shop"]),
     }),
     prCAfter: onto("pr-c-after", withA, {
-      [SHOP]: service("shop", ["shop.kore.internal"]),
+      [SHOP]: service("shop", ["shop"]),
     }),
     prImage: onto("pr-image", withA, {
-      [LOGIN]: service("login", ["login.kore.internal"], "200m"),
+      [LOGIN]: service("login", ["login"], "200m"),
     }),
   };
   git(origin, ["checkout", "-q", "main"]);
@@ -110,7 +115,7 @@ async function judgeOf(origin: string) {
     { "infra/environments/local/notes.txt": "later\n" },
     "later",
   );
-  const judge = await mkdtemp(join(tmpdir(), "claims-judge-"));
+  const judge = await copyDir("claims-judge-");
   git(judge, ["clone", "-q", `file://${origin}`, "."]);
   await cp(join(repoRoot, "tools/kore/dist"), join(judge, "tools/kore/dist"), {
     recursive: true,
@@ -150,6 +155,51 @@ function apiOver(origin: string) {
     }
   };
 }
+
+let scratch = "";
+let savedTmpdir: string | undefined;
+
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+}
+
+async function sweepStaleScratch(): Promise<void> {
+  const dir = tmpdir();
+  for (const name of await readdir(dir)) {
+    const match = /^claims-scratch-(\d+)-/.exec(name);
+    if (match !== null && !processAlive(Number(match[1]))) {
+      await rm(join(dir, name), { recursive: true, force: true });
+    }
+  }
+}
+
+beforeAll(async () => {
+  await sweepStaleScratch();
+  savedTmpdir = process.env.TMPDIR;
+  scratch = await mkdtemp(join(tmpdir(), `claims-scratch-${process.pid}-`));
+  process.env.TMPDIR = scratch;
+  await assertBuildCurrent(repoRoot);
+});
+
+afterEach(async () => {
+  await Promise.all(
+    copies.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
+  );
+});
+
+afterAll(async () => {
+  if (savedTmpdir === undefined) {
+    delete process.env.TMPDIR;
+  } else {
+    process.env.TMPDIR = savedTmpdir;
+  }
+  await rm(scratch, { recursive: true, force: true });
+});
 
 const changed = (path: string): ChangedFile => ({
   path,
@@ -265,3 +315,9 @@ describe.skipIf(!built)(
     }, 120_000);
   },
 );
+
+describe.skipIf(!built)("the copies the claims tests make", () => {
+  it("leave no copy in the temp directory once the tests above have run", async () => {
+    expect(await readdir(scratch)).toEqual([]);
+  });
+});

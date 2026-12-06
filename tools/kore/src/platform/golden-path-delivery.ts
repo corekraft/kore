@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import {
+  appDeliveryFlag,
   autoscalingFlag,
+  committedEnvironment,
   gatewayClassName,
   helmInstalledComponents,
   keycloakHostname,
@@ -68,7 +70,7 @@ function previewValues(
 }
 
 function appDeliveryValues(repository: Repository): { appDelivery?: true } {
-  return repository.environment.features?.["app-delivery"] === true
+  return repository.environment.features?.[appDeliveryFlag] === true
     ? { appDelivery: true }
     : {};
 }
@@ -146,7 +148,7 @@ export async function composeGoldenPathDelivery(
     goldenPathDelivery: {
       repoURL,
       revision: await git(repository, runner, ["rev-parse", "HEAD"]),
-      environment: repository.environment.name,
+      environment: committedEnvironment(repository.environment),
       templateImages: templates,
       ingress: {
         platformDomain: platformPlan(repository.environment).domain,

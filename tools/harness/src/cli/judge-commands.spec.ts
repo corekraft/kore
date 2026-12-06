@@ -22,6 +22,7 @@ vi.mock("../judge/index.js");
 vi.mock("./judge-freshness.js");
 vi.mock("./judge-declaration-command.js", () => ({
   declarationCommands: { declaration: { summary: "declaration" } },
+  recordDeclaration: vi.fn(),
 }));
 vi.mock("./judge-diff-command.js", () => ({
   diffCommands: { diff: { summary: "diff" } },

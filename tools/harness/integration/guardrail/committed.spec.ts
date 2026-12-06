@@ -69,13 +69,11 @@ describe("the committed inventory", () => {
       ...source.matchAll(/\b(?:block|warn)\(\s*"([a-z0-9-]+)"/g),
     ].map((m) => m[1] ?? "");
     const byName = (a: string, b: string) => a.localeCompare(b);
-    const ROW_AWAITING_REMOVAL = ["role-read-only"];
     const coded = inventory.guardrails.filter(
       (g) =>
         g.deny === undefined &&
         g.kind !== "ruleset" &&
         g.kind !== "checklist" &&
-        !ROW_AWAITING_REMOVAL.includes(g.rule) &&
         g.owner.startsWith("tools/harness/src/hook/"),
     );
     expect(coded.map((g) => g.rule).sort(byName)).toEqual(
@@ -89,6 +87,7 @@ describe("the committed inventory", () => {
       "bare-agent-start-hc",
       "bare-glob",
       "evidence-status",
+      "factory-budget",
       "flag-activation",
       "flow-limits",
       "graph-check-whole",
@@ -96,8 +95,10 @@ describe("the committed inventory", () => {
       "idea-issue-close",
       "idea-outcome",
       "image-digest",
+      "judge-charter-review",
       "judge-evidence",
       "judge-guardrail-activation",
+      "judge-loop-challenge",
       "platform-domain-leak",
       "role-hc-raw",
       "writer-token-budget",

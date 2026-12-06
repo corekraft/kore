@@ -64,3 +64,16 @@ export type {
   EvidenceSeries,
   EvidenceWindow,
 } from "./evidence-reader.js";
+export {
+  guardRollout,
+  openbaoSnapshotSubject,
+  readReleaseFiles,
+  RolloutBackupRefusedError,
+} from "./rollout-backup-gate.js";
+export type {
+  OnDemandBackup,
+  RestorableCheck,
+  RolloutBackupOptions,
+  RolloutBackupOutcome,
+} from "./rollout-backup-gate.js";
+export type { ReleaseFiles } from "./rollout-backup-gate-pins.js";

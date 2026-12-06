@@ -27,7 +27,7 @@ export const recordHelp: CommandHelp = {
     label:
       "A label of 1 to 100 characters with no control characters; required on the kinds that carry one, such as decision.made, where it is the decision's category.",
     number:
-      "A positive whole number, the issue or pull request the event is about; required on the kinds that carry one, such as pr.merged, and optional on decision.made and decision.routed.",
+      "A positive whole number, the issue or pull request the event is about; required on the kinds that carry one, such as pr.merged and guard.pass, and optional on decision.made, decision.routed and guard.audit.",
     tokens:
       "A positive whole number of the session's cumulative tokens; required on token.usage and allowed only there.",
     role: "The role a session was launched as, as a name of the same form; required on session.launch and spawn.unstamped.",
@@ -66,7 +66,7 @@ export const recordHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "appends one line to the ledger file. The ledger is append-only and is written only through this command, never by hand; nothing else changes.",
+      "appends one line to the ledger file. The ledger is append-only and is written only through this command, never by hand, except that ledger archive and ledger restore move archived tool events (ADR 0221); nothing else changes.",
   },
   seeAlso: ["ledger list", "ledger poll-github"],
 };
@@ -174,7 +174,7 @@ export const pollGithubHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "reads issues, pull requests, workflow runs, commits and the owner's events through gh, and appends the new events to the ledger, which is append-only and written only here. It holds a lock file beside the ledger while it runs. After each poll under --every that succeeds it writes the time it finished to a freshness stamp beside the ledger (ledger.jsonl.polled), which a session start reads under the poll-schedule flag; a one-shot poll writes no stamp (#2459). A pass that spends its share of the request budget keeps where the next poll resumes in a cursor file beside the ledger (ledger.jsonl.cursor), removed once every pass has caught up (#2517). It writes nothing on GitHub.",
+      "reads issues, pull requests, workflow runs, commits and the owner's events through gh, and appends the new events to the ledger, which is append-only and written only here, except that ledger archive and ledger restore move archived tool events (ADR 0221). It holds a lock file beside the ledger while it runs. After each poll under --every that succeeds it writes the time it finished to a freshness stamp beside the ledger (ledger.jsonl.polled), which a session start reads under the poll-schedule flag; a one-shot poll writes no stamp (#2459). A pass that spends its share of the request budget keeps where the next poll resumes in a cursor file beside the ledger (ledger.jsonl.cursor), removed once every pass has caught up (#2517). It writes nothing on GitHub.",
   },
   seeAlso: ["ledger list", "harness wait"],
 };
@@ -211,7 +211,7 @@ export const watchHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "appends terminal events to the ledger, which is append-only. It starts no terminal and sends nothing to one.",
+      "appends terminal events to the ledger, which is append-only, except that ledger archive and ledger restore move archived tool events (ADR 0221). It starts no terminal and sends nothing to one.",
   },
   seeAlso: ["ledger list", "session wait"],
 };

@@ -9,21 +9,41 @@ import {
   type GuardCounts,
   type Outcome,
 } from "./retro-session.js";
-import { parseTranscript, timestamps } from "./retro-transcript.js";
+import type { Transcript } from "./retro-transcript.js";
 
-export { parseTranscript, summarizeError } from "./retro-transcript.js";
+export {
+  extendSpan,
+  parseTranscript,
+  summarizeError,
+} from "./retro-transcript.js";
 
 export interface SessionText {
   id: string;
   text: string;
 }
 
+export interface SessionSource {
+  id: string;
+  first: string | null;
+  last: string | null;
+  read(): Promise<Transcript>;
+}
+
 export interface ScanOptions {
   since?: string | undefined;
   knownSkills?: readonly string[];
   auditRules?: readonly string[];
+  ledgerAudits?: readonly AuditFigures[];
   evidence?: boolean;
   roles?: Readonly<Record<string, string>>;
+}
+
+interface AuditFigures {
+  rule: string;
+  warnings: number;
+  heeded: number;
+  overridden: number;
+  unresolved: number;
 }
 
 interface Evidence {
@@ -74,6 +94,18 @@ class Tally {
   ) {
     this.ruleStats = new Map(audit.map((rule) => [rule, emptyStats()]));
     this.bare = new BareTally(roles);
+  }
+
+  addFigures(figures: readonly AuditFigures[]): void {
+    for (const figure of figures) {
+      const stats = this.ruleStats.get(figure.rule) ?? emptyStats();
+      stats.warnings += figure.warnings;
+      stats.sessions += figure.warnings;
+      stats.heeded += figure.heeded;
+      stats.overridden += figure.overridden;
+      stats.unresolved += figure.unresolved;
+      this.ruleStats.set(figure.rule, stats);
+    }
   }
 
   add(id: string, found: SessionAnalysis): void {
@@ -221,26 +253,29 @@ class Tally {
   }
 }
 
-export function scan(
-  inputs: readonly SessionText[],
+export async function scan(
+  sources: readonly SessionSource[],
   {
     since,
     knownSkills = [],
     auditRules: audit = [],
+    ledgerAudits = [],
     evidence = false,
     roles = {},
   }: ScanOptions = {},
 ) {
-  const included = inputs
-    .map(({ id, text }) => parseTranscript(id, text))
-    .map((session) => ({ session, ...timestamps(session) }))
+  const included = sources
     .filter(
       ({ last }) => last !== null && Date.parse(last) >= windowStart(since),
     )
     .sort((a, b) => (a.first ?? "").localeCompare(b.first ?? ""));
   const tally = new Tally(audit, knownSkills, roles);
-  for (const { session } of included) {
-    tally.add(session.id, new SessionAnalysis(session));
+  tally.addFigures(ledgerAudits);
+  let skippedLines = 0;
+  for (const source of included) {
+    const session = await source.read();
+    skippedLines += session.skipped;
+    tally.add(source.id, new SessionAnalysis(session));
   }
   const firsts = included.flatMap((item) => item.first ?? []).sort();
   const lasts = included.flatMap((item) => item.last ?? []).sort();
@@ -249,13 +284,9 @@ export function scan(
       count: included.length,
       first: firsts[0] ?? null,
       last: lasts.at(-1) ?? null,
-      list: included.map(({ session, first, last }) => ({
-        id: session.id,
-        first,
-        last,
-      })),
+      list: included.map(({ id, first, last }) => ({ id, first, last })),
     },
-    skippedLines: included.reduce((sum, item) => sum + item.session.skipped, 0),
+    skippedLines,
     guards: tally.sortedGuards(),
     ...(evidence
       ? {

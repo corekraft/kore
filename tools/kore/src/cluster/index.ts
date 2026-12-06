@@ -18,9 +18,25 @@ export type {
   TargetRestoreResult,
 } from "./restore-target.js";
 export { hasVerifiedExport, newestVerifiedExport } from "./export-manifest.js";
+export { refuseGate } from "./backup-gates.js";
 export { backupObject, backupStamp } from "./backup-layout.js";
 export { buildBackupManifest } from "./backup-manifest.js";
 export { decryptBackup } from "./backup-restore.js";
+export { recordRestoreDrill } from "./backup-drill-record.js";
+export type {
+  DrillRecordOutcome,
+  RestoreDrill,
+  RestoreDrillInputs,
+} from "./backup-drill-record.js";
+export { restorableBackup } from "./backup-restorable.js";
+export type { RestorableInputs } from "./backup-restorable.js";
+export type {
+  DrillEvidence,
+  DrillEvidenceReader,
+  DrillEvidenceRecord,
+  DrillResult,
+  DrillSource,
+} from "./backup-evidence.js";
 export type { BackupManifest } from "./backup-manifest.js";
 export type { BackupObject, BackupTarget } from "./backup-layout.js";
 export { credentialFromDocument } from "./backup-credentials.js";
@@ -32,3 +48,10 @@ export type { PruneOptions, PruneReport } from "./backup-prune.js";
 export { s3ObjectAdmin } from "./backup-s3-admin.js";
 export type { ObjectAdmin } from "./backup-s3-admin.js";
 export type { S3Credentials, S3Target } from "./backup-s3.js";
+export { ObjectExistsError, s3ObjectStore } from "./backup-s3.js";
+export { encryptDump } from "./backup-tools.js";
+export { stageLedgerCopy } from "./backup-ledger.js";
+export type {
+  StageLedgerCopyOptions,
+  StageLedgerCopyPort,
+} from "./backup-ledger.js";

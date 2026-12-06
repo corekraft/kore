@@ -12,6 +12,18 @@ const ENVIRONMENT = "local";
 const NO_TEST =
   "harness proof rehearse needs at least one --test, the command that runs the flag's tests at the head. Pass --test '<command>' once per test, then rerun.";
 
+function whereOf(object: {
+  kind: string;
+  namespace: string;
+  name: string;
+}): string {
+  const named =
+    object.namespace === ""
+      ? object.name
+      : `${object.namespace}/${object.name}`;
+  return `${object.kind} ${named}`;
+}
+
 function textOf(flag: string, result: RehearseResult): string {
   const { record, comparison, onRender, failures, passed, path } = result;
   const tests = record.tests.map(
@@ -24,12 +36,19 @@ function textOf(flag: string, result: RehearseResult): string {
   const verdict = passed
     ? "Rehearsal passed."
     : `Rehearsal failed: ${failures.join("; ")}.`;
+  const leftOut = comparison.leftOut.map(
+    ({ object, path: field }) =>
+      `  left out: ${whereOf(object)}, field ${field}\n`,
+  );
   return [
     `Rehearsal of ${flag} at head ${record.head.slice(0, 12)} (environment ${ENVIRONMENT}):`,
     ...tests,
     `  flag-off render: ${off} (charts only)`,
+    `  fields left out of the flag-off comparison: ${comparison.leftOut.length}`,
+    ...leftOut,
     `  flag-on render: ${on}`,
     record.offRenderNote,
+    record.offRenderLimit,
     `Evidence record: ${path}`,
     verdict,
     "",
@@ -50,11 +69,13 @@ function jsonOf(flag: string, result: RehearseResult): string {
     })),
     offRender: {
       identical: comparison.identical,
+      mainIdentical: comparison.mainIdentical,
       scope: record.offRenderScope,
       note: record.offRenderNote,
-      ...(comparison.identical
-        ? {}
-        : { change: comparison.change, object: comparison.object }),
+      limit: record.offRenderLimit,
+      leftOut: comparison.leftOut,
+      differences: comparison.differences,
+      mainDifferences: comparison.mainDifferences,
     },
     onRender: onRender.ok
       ? { ok: true }
