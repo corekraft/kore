@@ -112,14 +112,24 @@ async function harnessConfigOf(
   return config;
 }
 
-export async function checkedPrecheck(
+type CheckedArgs = [
   context: CommandContext,
   root: string,
   repo: string,
   pr: number,
   reviewers: readonly string[],
-): Promise<Report> {
+  app?: boolean,
+];
+
+export async function checkedPrecheck(...args: CheckedArgs): Promise<Report> {
+  const [context, root, repo, pr, reviewers, app = false] = args;
   const modes = await checklistModes(context);
+  if (app) {
+    const read = await precheck(context, root, repo, pr, reviewers, {
+      app: true,
+    });
+    return applyChecklist(read, modes, await activatedBy(context, read));
+  }
   const owner = await charterOwnerOf(context, repo);
   const read = await precheck(context, root, repo, pr, reviewers);
   const report = await withEvidence(
@@ -222,7 +232,11 @@ export async function recordTracked(
 export async function record(
   context: CommandContext,
   report: Report,
+  app = false,
 ): Promise<void> {
+  if (app) {
+    return;
+  }
   const ledger = await openJudgeLedger(context);
   await recordVerdict(context, ledger, report);
   await recordAudits(context, ledger, report);
