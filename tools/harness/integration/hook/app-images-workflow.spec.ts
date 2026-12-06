@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanGitEnv } from "../../src/testing/index.js";
@@ -202,5 +202,45 @@ describe("the app-images workflow says what it could not read from the registry,
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(`${REF}:1.2.3_0123456789ab`);
     expect(result.stderr).toContain("packages: write");
+  });
+});
+
+describe("the app-images workflow signs nothing when an eval fails", () => {
+  it("exits non-zero and names the image when kore eval refuses it, and runs no cosign", async () => {
+    const result = runStep(
+      await text(),
+      "Evaluate each image; a failing eval stops the run before any signature",
+      {
+        env: (root) => ({
+          OUT: join(root, "out"),
+          REGISTRY: "ghcr.io",
+          SHA,
+          BASE: NO_COMMIT,
+          APP: join(root, "app"),
+          KORE: join(root, "kore.js"),
+        }),
+        stubs: {
+          docker: `echo "manifest unknown" >&2; exit 1`,
+          mise: `echo mise >> "$(dirname "$0")/../calls"; echo "eval refused api" >&2; exit 1`,
+          cosign: `echo cosign >> "$(dirname "$0")/../calls"`,
+        },
+        setup: (root) => {
+          mkdirSync(join(root, "out"));
+          writeFileSync(
+            join(root, "out", "plan.json"),
+            JSON.stringify({ version: "1.2.3", migrations: false, images: [] }),
+          );
+          writeFileSync(
+            join(root, "out", "candidates.ndjson"),
+            `${JSON.stringify({ name: "api", ref: REF, digest: DIGEST, carriesPlan: false })}\n`,
+          );
+        },
+      },
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(
+      "api: kore eval failed, so nothing is signed",
+    );
+    expect(readFileSync(join(result.root, "calls"), "utf8")).toBe("mise\n");
   });
 });

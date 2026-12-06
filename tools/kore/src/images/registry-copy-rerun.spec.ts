@@ -12,6 +12,7 @@ import {
   destination,
   signatureTag,
   attestationTag,
+  referrersTag,
   runnerFor,
   calls,
   client,
@@ -49,7 +50,7 @@ test("crane trusts the private registry CA on every call it makes against the fo
   await copyAndVerifyCandidate(repository, runner, candidate);
 
   const crane = run.mock.calls.filter(([command]) => command === "crane");
-  expect(crane).toHaveLength(4);
+  expect(crane).toHaveLength(5);
   for (const [, , options] of crane) {
     expect(options?.env).toMatchObject({
       SSL_CERT_FILE: client.caFile,
@@ -58,41 +59,31 @@ test("crane trusts the private registry CA on every call it makes against the fo
   }
 });
 
-test("a second copy of a digest the registry already holds copies nothing and still verifies it", async () => {
+test("a second copy of a digest the registry already holds copies no image, re-copies its artifact tags and still verifies it", async () => {
   const { runner, run } = runnerFor({ present: true });
 
   const verdict = await copyAndVerifyCandidate(repository, runner, candidate);
 
-  expect(verdict).toEqual({ deployable: true, copied: false });
-  expect(run.mock.calls.filter(([, args]) => args[0] === "copy")).toHaveLength(
-    0,
-  );
+  expect(verdict).toEqual({ deployable: true, copied: true });
+  expect(calls(run).filter((line) => line.startsWith("crane copy"))).toEqual([
+    `crane copy ${candidate.source}:${signatureTag} ${destination}:${signatureTag}`,
+    `crane copy ${candidate.source}:${attestationTag} ${destination}:${attestationTag}`,
+    `crane copy ${candidate.source}:${referrersTag} ${destination}:${referrersTag}`,
+  ]);
   expect(calls(run).filter((line) => line.startsWith("cosign"))).toHaveLength(
     4,
   );
 });
 
-test("a rerun after a partial failure copies only the missing signature and attestation tags, not the image", async () => {
-  const { runner, run } = runnerFor({ present: true, tags: [signatureTag] });
-
-  const verdict = await copyAndVerifyCandidate(repository, runner, candidate);
-
-  expect(verdict).toEqual({ deployable: true, copied: true });
-  expect(calls(run).filter((line) => line.startsWith("crane"))).toEqual([
-    `crane digest ${destination}@${digest}`,
-    `crane ls ${destination}`,
-    `crane copy ${candidate.source}:${attestationTag} ${destination}:${attestationTag}`,
-  ]);
-});
-
-test("a rerun after the run died right after the image copy copies both tags", async () => {
-  const { runner, run } = runnerFor({ present: true, tags: [] });
+test("a rerun after a partial failure copies every artifact tag again, so an incomplete copy completes", async () => {
+  const { runner, run } = runnerFor({ present: true });
 
   await copyAndVerifyCandidate(repository, runner, candidate);
 
   expect(calls(run).filter((line) => line.startsWith("crane copy"))).toEqual([
     `crane copy ${candidate.source}:${signatureTag} ${destination}:${signatureTag}`,
     `crane copy ${candidate.source}:${attestationTag} ${destination}:${attestationTag}`,
+    `crane copy ${candidate.source}:${referrersTag} ${destination}:${referrersTag}`,
   ]);
 });
 
