@@ -55,9 +55,14 @@ vi.mock("../orchestrator/index.js", async () => ({
   tickFlagOn: vi.fn(),
   reconcilingPass: vi.fn(),
 }));
+vi.mock("../ledger/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ledger/index.js")>()),
+  Ledger: vi.fn(),
+}));
 vi.mock("../runtime/index.js", () => ({
   hostLocksDirectory: vi.fn(),
   mainRoot: vi.fn(),
+  nodeArchiveFiles: {},
 }));
 
 type Reconcile = Awaited<ReturnType<typeof hcReconcile>>;
