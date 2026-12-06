@@ -250,8 +250,8 @@ the status command writes its rung.
   datastore snapshot, restarting k3s in place and never draining, unless the
   run names the override the playbook prints. ADR 0151. Flag
   `k3s-upgrade-window`. Products: host-node, host-maintenance. Items: #1500
-  (built by PR #2136; the window is unconfirmed and the kore-vps check-mode
-  run is owed).
+  (built by PR #2136; the window is every Sunday at 03:00 UTC, confirmed on
+  #2594; the kore-vps check-mode run is owed).
 - **`kernel-reboot-in-window`**: unattended-upgrades keeps installing and
   never reboots. When a kernel update leaves `/var/run/reboot-required`, a
   playbook run in the window stops the delivery tick and the agent panes,
