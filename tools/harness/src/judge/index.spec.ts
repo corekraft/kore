@@ -72,6 +72,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "diffStat",
     "findingsFrom",
     "frictionOf",
+    "gatherAppChecks",
     "gatherChecks",
     "guardCharter",
     "harnessFreshness",

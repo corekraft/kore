@@ -5,9 +5,12 @@ import {
 } from "../queue/index.js";
 import {
   FULL_WORKFLOW,
+  gatherAppChecks,
   gatherChecks,
   JudgeError,
   readPr,
+  type AppChecks,
+  type PrView,
 } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { reviewersOf } from "./judge-shared.js";
@@ -25,6 +28,12 @@ const EVIDENCE_CONTEXT = "kore/evidence";
 const REFERENCE = /Refs #(\d+)/;
 const PULL_FIELDS = "number,headRefOid,mergeStateStatus,body,reviews";
 
+export type ReadMode =
+  | { readonly app: false; readonly platform?: string }
+  | { readonly app: true; readonly platform: string };
+
+const PLATFORM: ReadMode = { app: false };
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -32,8 +41,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const recordOf = (value: unknown): Record<string, unknown> =>
   isRecord(value) ? value : {};
 
-function referencedIssue(body: unknown): number | undefined {
-  const match = REFERENCE.exec(typeof body === "string" ? body : "");
+const APP_REFERENCE = /Refs ([\w.-]+\/[\w.-]+)#(\d+)/g;
+
+function appIssue(text: string, platform: string): number | undefined {
+  for (const match of text.matchAll(APP_REFERENCE)) {
+    if (match[1]?.toLowerCase() === platform.toLowerCase()) {
+      return Number(match[2]);
+    }
+  }
+  return undefined;
+}
+
+function referencedIssue(body: unknown, mode: ReadMode): number | undefined {
+  const text = typeof body === "string" ? body : "";
+  if (mode.app) {
+    return appIssue(text, mode.platform);
+  }
+  const match = REFERENCE.exec(text);
   return match === null ? undefined : Number(match[1]);
 }
 
@@ -46,6 +70,7 @@ interface ReadScope {
   readonly context: CommandContext;
   readonly repo: string;
   readonly root: string;
+  readonly mode: ReadMode;
 }
 
 function parsedStatus(text: string, head: string): unknown {
@@ -88,19 +113,35 @@ const NO_FULL_FACTS: FullFacts = {
   fullRunInFlight: false,
 };
 
+type Checks = AppChecks["checks"];
+
+async function checksOf(
+  { context, root, mode }: ReadScope,
+  target: { repo: string; pr: number },
+  view: PrView,
+  reviewers: string[],
+): Promise<Checks> {
+  const { runner } = context.deps;
+  if (mode.app) {
+    const app = await gatherAppChecks(runner, root, target, view, reviewers);
+    return app.checks;
+  }
+  return gatherChecks(runner, root, target, view, reviewers);
+}
+
 async function fullFactsOf(
   scope: ReadScope,
   reviewers: Reviewers,
   pr: number,
   head: string,
 ): Promise<FullFacts> {
-  const { context, repo, root } = scope;
+  const { context, repo, root, mode } = scope;
   const view = await judgeRead(() => readPr(context, root, repo, pr));
   const trusted = await judgeRead(reviewers);
   const checks = await judgeRead(() =>
-    gatherChecks(context.deps.runner, root, { repo, pr }, view, trusted),
+    checksOf(scope, { repo, pr }, view, trusted),
   );
-  const evidence = await evidenceAt(scope, head);
+  const evidence = mode.app ? head : await evidenceAt(scope, head);
   const runs = await listRows(
     context,
     repo,
@@ -120,7 +161,7 @@ async function fullFactsOf(
   return {
     readyExceptCoverage:
       checks.ci.result === "pass" &&
-      checks.scan?.result === "pass" &&
+      (mode.app || checks.scan?.result === "pass") &&
       checks.principlesReview.result === "pass" &&
       evidence === head &&
       checks.coverage.result === "missing",
@@ -130,7 +171,7 @@ async function fullFactsOf(
   };
 }
 
-async function judgeRead<T>(read: () => Promise<T>): Promise<T> {
+export async function judgeRead<T>(read: () => Promise<T>): Promise<T> {
   try {
     return await read();
   } catch (error) {
@@ -139,6 +180,18 @@ async function judgeRead<T>(read: () => Promise<T>): Promise<T> {
     }
     throw error;
   }
+}
+
+async function evidenceHeadOf(
+  scope: ReadScope,
+  head: string,
+  approved: boolean,
+  behindMain: boolean,
+): Promise<string | undefined> {
+  if (scope.mode.app) {
+    return approved ? head : undefined;
+  }
+  return approved && !behindMain ? evidenceAt(scope, head) : undefined;
 }
 
 async function queuedOf(
@@ -156,9 +209,8 @@ async function queuedOf(
     head,
     approved,
     behindMain,
-    evidenceHead:
-      approved && !behindMain ? await evidenceAt(scope, head) : undefined,
-    issue: referencedIssue(row["body"]),
+    evidenceHead: await evidenceHeadOf(scope, head, approved, behindMain),
+    issue: referencedIssue(row["body"], scope.mode),
     ...(approved
       ? NO_FULL_FACTS
       : await fullFactsOf(scope, reviewers, number, head)),
@@ -179,8 +231,9 @@ export async function readMergeQueue(
   context: CommandContext,
   root: string,
   repo: string,
+  mode: ReadMode = PLATFORM,
 ): Promise<MergeQueueInput> {
-  const issues = await openIssues(context, root);
+  const issues = await openIssues(context, root, mode.platform);
   const graph = graphOf(issues);
   const ranking = await rankingOf(context);
   const priorities = itemsOf({
@@ -197,7 +250,7 @@ export async function readMergeQueue(
     ["pr", "list", "--state", "open", "--json", PULL_FIELDS],
     "PR list",
   );
-  const scope = { context, repo, root };
+  const scope = { context, repo, root, mode };
   let trusted: Promise<string[]> | undefined;
   const reviewers: Reviewers = () => {
     trusted ??= reviewersOf(context, repo);
