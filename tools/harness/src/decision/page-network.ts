@@ -49,10 +49,6 @@ const REFUSED_ATTRIBUTES = new Set([
   "cite",
   "profile",
   "icon",
-  "to",
-  "from",
-  "values",
-  "by",
 ]);
 const REFUSED_ELEMENTS = new Map<string, string>([
   ["script", "runs a script"],
