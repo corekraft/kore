@@ -3,8 +3,8 @@ import { SEND_BACK_CATEGORIES } from "../ledger/index.js";
 import { mergeHelp, sendBackHelp } from "./judge-merge-help.js";
 
 describe("the judge merge help record", () => {
-  it("describes its one flag in one line, and no other", () => {
-    expect(Object.keys(mergeHelp.flags)).toEqual(["reviewer"]);
+  it("describes its reviewer and repo flags in one line each, and no other", () => {
+    expect(Object.keys(mergeHelp.flags)).toEqual(["reviewer", "repo"]);
     const multiLine = Object.entries(mergeHelp.flags)
       .filter(([, text]) => text.trim() === "" || text.includes("\n"))
       .map(([name]) => name);
@@ -23,6 +23,20 @@ describe("the judge merge help record", () => {
     expect(mergeHelp.purpose).toContain(
       "A failing audit gate is logged and never blocks the merge.",
     );
+  });
+
+  it("never points an app pull request at judge send-back, which takes no --repo", () => {
+    const sentences = [mergeHelp.when, mergeHelp.whenNot]
+      .flatMap((text) => text.split(/(?<=\.)\s+/))
+      .filter((sentence) => sentence.includes("judge send-back"));
+    expect(sentences.length).toBeGreaterThan(0);
+    for (const sentence of sentences) {
+      expect(sentence).toContain("origin");
+    }
+    expect(mergeHelp.whenNot).toContain(
+      "fix what is reported in that repository",
+    );
+    expect(mergeHelp.whenNot).toContain("rerun judge merge with --repo");
   });
 
   it("gives only examples that run the merge command itself", () => {
