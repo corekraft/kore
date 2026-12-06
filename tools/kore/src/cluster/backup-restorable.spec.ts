@@ -1,7 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
+import { featureEnabled } from "../config/index.js";
 import type { DrillEvidence, DrillEvidenceRecord } from "./backup-evidence.js";
 import { restorableBackup } from "./backup-restorable.js";
 import type { FreshnessRecord } from "./backup-records.js";
+
+vi.mock("../config/index.js", () => ({
+  featureEnabled: vi.fn(),
+}));
 
 const NOW = new Date("2026-12-06T12:00:00.000Z");
 
@@ -115,12 +120,10 @@ function evidenceOf(drills: readonly DrillEvidenceRecord[]): DrillEvidence {
 }
 
 function inputsFor(overrides: CaseOverrides) {
+  vi.mocked(featureEnabled).mockReturnValue(overrides.flagOff !== true);
   return {
     now: NOW,
-    environment: {
-      name: "app-env",
-      features: { "database-backups": overrides.flagOff !== true },
-    },
+    environment: { name: "app-env", features: {} },
     freshness: "freshness" in overrides ? overrides.freshness : FRESHNESS,
     manifest:
       "manifest" in overrides
@@ -146,6 +149,15 @@ describe("the restorable rule answers restorable only when all three hold", () =
       });
     },
   );
+
+  test("the rule reads the database-backups flag of the environment through featureEnabled", async () => {
+    const inputs = inputsFor({});
+    await restorableBackup("app", inputs);
+    expect(featureEnabled).toHaveBeenCalledWith(
+      inputs.environment,
+      "database-backups",
+    );
+  });
 
   test("a freshness record for another database does not make this database restorable", async () => {
     const verdict = await restorableBackup("billing", inputsFor({}));
