@@ -38,7 +38,7 @@ spec:
       parameters:
         - name: "gateway.hostname"
           value: {{ $.Values.platformDomain | quote }}
-      {{- else if and (eq $name "kore-postgresql-api") (or $.Values.databaseRoutes $.Values.serviceClassInstances $.Values.databaseRoleSplit) }}{{- /* With databaseRoleSplit on, the composition declares the DDL and DML roles beside the app role (ADR 0171); the comment below is unchanged so the render without it stays byte-identical. */}}
+      {{- else if and (eq $name "kore-postgresql-api") (or $.Values.databaseRoutes $.Values.serviceClassInstances $.Values.databaseRoleSplit $.Values.dynamicDdlCredential) }}{{- /* With databaseRoleSplit on, the composition declares the DDL and DML roles beside the app role (ADR 0171); the comment below is unchanged so the render without it stays byte-identical. */}}
       parameters:
         {{- if $.Values.databaseRoutes }}
         - name: "databaseRoutes"
@@ -58,6 +58,10 @@ spec:
         {{- end }}
         {{- if $.Values.databaseRoleSplit }}
         - name: "databaseRoleSplit"
+          value: "true"
+        {{- end }}
+        {{- if $.Values.dynamicDdlCredential }}
+        - name: "dynamicDdlCredential"
           value: "true"
         {{- end }}
       {{- end }}

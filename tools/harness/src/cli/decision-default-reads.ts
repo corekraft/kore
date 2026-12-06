@@ -4,6 +4,7 @@ import {
   type DecisionBrief,
   matchedBy,
   matchedText,
+  ONE_WAY_WAIT_LABEL,
   PAUSED_DECISION_LABEL,
   parseBrief,
   parseVerdict,
@@ -287,6 +288,9 @@ function dueOf({
       ),
       ...(charterOn ? { charterOn } : {}),
       ...(unreadableOn ? { unreadableOn } : {}),
+      ...(decision.labels.includes(ONE_WAY_WAIT_LABEL)
+        ? { oneWayWait: true }
+        : {}),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),
       verdicts: view.comments
         .map((comment) => comment.body)
