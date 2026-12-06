@@ -2,7 +2,7 @@
 status: accepted
 summary: With decision-charter-matcher on, a question that names no hard limit still goes to the owner when its brief leaves the external-effect or destroys-nothing test unticked, or a challenger escalates it or calls it one-way; this refines ADR 0215's routing rule and fails closed.
 date: 2026-12-04
-last-verified: 2026-12-05
+last-verified: 2026-12-06
 ---
 
 # ADR 0216: A brief still reaches the owner when its tests or a challenger leave the door in doubt
@@ -50,3 +50,7 @@ revert cannot undo.
 - A question with no brief has no tests and no verdicts, so only the matcher
   routes it.
 - With the flag off, routing is unchanged.
+
+## Dated note, 2026-12-06
+
+While `decision-doubt-to-advisor` is on, the three conditions above, and the unreadable verdict of ADR 0219, send a brief that the owner does not keep to the advisor and a second challenger on a different model, not to the owner. The owner keeps the brief under the keep rule of [ADR 0227](../../../decisions/0227-a-doubted-brief-the-owner-does-not-keep-goes-to-the-advisor-and-a-second-challenger.md). The flag is off until the loop activates it after a recorded outcome.

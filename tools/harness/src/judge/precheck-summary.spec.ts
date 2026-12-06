@@ -98,6 +98,31 @@ describe("summary of a PR the precheck read in full", () => {
   });
 });
 
+describe("summary of a report with no scan check", () => {
+  it("prints no scan line and still prints the other checks", () => {
+    const report: Report = {
+      pr: 9,
+      ok: true,
+      reviewers: [],
+      pattern: undefined,
+      idea: undefined,
+      declaration: { ok: true },
+      checks: {
+        ci: { result: "pass" },
+        coverage: { result: "pass" },
+        principlesReview: { result: "pass" },
+      },
+      hints: {},
+      clusterFacing: false,
+      unverified: [],
+    };
+    const lines = summary(report).split("\n");
+    expect(lines.some((line) => line.startsWith("scan:"))).toBe(false);
+    expect(lines).toContain("ci: pass");
+    expect(lines).toContain("coverage: pass");
+  });
+});
+
 describe("summary of a report with an audit item that failed", () => {
   it("names the item as reported and not sent back, so the report never reads as a send-back", () => {
     const report: Report = {
