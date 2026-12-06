@@ -245,11 +245,12 @@ test("the agent panes are stopped before the reboot and restarted after it, and 
     refuse,
     /^ {4}that:\n {6}- kernel_reboot_agent_panes\.stat\.exists$/m,
   );
-  assert.match(refuse, /Factory delivery loop/);
-  assert.match(refuse, /issue 1539/);
+  assert.match(refuse, /agent-panes/);
+  assert.match(refuse, /mise run vps-apply/);
+  assert.doesNotMatch(refuse, /Factory delivery loop/);
   assert.match(
     taskNamed(tasks, STEP.stop),
-    /^ {2}ansible\.builtin\.command:\n {4}argv:\n {6}- "\{\{ kore_agent_panes_command \}\}"\n {6}- stop$/m,
+    /^ {2}ansible\.builtin\.command:\n {4}argv:\n {6}- "\{\{ kore_agent_panes_command \}\}"\n {6}- stop\n {6}- --yes$/m,
   );
   assert.match(
     taskNamed(tasks, STEP.restart),

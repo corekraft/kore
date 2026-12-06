@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+case "${1-}" in
+  stop | restart) ;;
+  *)
+    echo "kore-agent-panes: usage: kore-agent-panes stop --yes | kore-agent-panes restart" >&2
+    exit 2
+    ;;
+esac
+exec incus exec kore-agents -- runuser -u agent -- env -u HC_TERMINAL_ID HOME=/home/agent PATH=/home/agent/.local/bin:/home/agent/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin bash -c 'cd "$HOME/development/corekraft/kore" && exec node skills/bin/harness.mjs panes "$@"' kore-agent-panes "$@"

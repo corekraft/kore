@@ -1,0 +1,7 @@
+- name: Install the agent pane interface the kernel reboot playbook calls
+  ansible.builtin.copy:
+    src: kore-agent-panes
+    dest: /usr/local/bin/kore-agent-panes
+    owner: root
+    group: root
+    mode: "0755"

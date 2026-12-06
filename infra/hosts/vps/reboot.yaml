@@ -116,10 +116,10 @@
         that:
           - kernel_reboot_agent_panes.stat.exists
         fail_msg: >-
-          {{ kore_agent_panes_command }} is not installed. Factory delivery loop has
-          not delivered the agent pane stop and restart interface (the request is
-          filed on issue 1539), so the agent panes cannot be stopped before the
-          reboot and this run changes nothing.
+          {{ kore_agent_panes_command }} is not installed. The agent-panes role in
+          infra/hosts/vps installs it on kore-vps: run mise run vps-apply, then run
+          this playbook again. Until then the agent panes cannot be stopped before
+          the reboot, so this run changes nothing.
         quiet: true
       when: not ansible_check_mode
 
@@ -138,6 +138,7 @@
         argv:
           - "{{ kore_agent_panes_command }}"
           - stop
+          - --yes
       changed_when: true
       when: not ansible_check_mode and not (kernel_reboot_resuming | bool)
 

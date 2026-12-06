@@ -149,9 +149,10 @@ and the UTC weekday and hour match `k3s_maintenance_window` in
 override, `-e kernel_reboot_outside_window_override=true`, which is printed when
 used. It never bypasses the flag or the reboot-required check.
 
-Before the reboot it stops the agent panes with `kore-agent-panes stop`, and after
-it restarts them with `kore-agent-panes restart`. That interface is not delivered
-yet, so the run refuses before any change until it is installed. Success is
+Before the reboot it stops the agent panes with `kore-agent-panes stop --yes`, and after
+it restarts them with `kore-agent-panes restart`. The `agent-panes` role installs that
+wrapper on kore-vps, and it runs `harness panes` as the agent inside the kore-agents VM
+through incus. Until `mise run vps-apply` has installed it, the run refuses before any change. Success is
 reported only after the node and every release are Ready, by the node read and
 `kore platform status --environment vps --json`. Check mode lists the steps and
 changes nothing. Run it with `ansible-playbook --check --diff reboot.yaml` to see
