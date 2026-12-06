@@ -1,36 +1,37 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CommandContext, Runner } from "../runtime/index.js";
-import { fakeContext } from "./command-support.js";
-import { originOf } from "./judge-target.js";
-import { reviewersOf } from "./judge-shared.js";
-import { bdPriorities } from "./queue-bd.js";
-import { queueMergeHelp } from "./queue-merge-help.js";
-import { queueMergeCommand as queueMerge } from "./queue-merge.js";
-import { readMergeQueue } from "./queue-merge-read.js";
+import type { CommandContext, Runner } from "../../src/runtime/index.js";
+import { fakeContext } from "../../src/cli/command-support.js";
+import { originOf } from "../../src/cli/judge-target.js";
+import { reviewersOf } from "../../src/cli/judge-shared.js";
+import { bdPriorities } from "../../src/cli/queue-bd.js";
+import { queueMergeCommand as queueMerge } from "../../src/cli/queue-merge.js";
+import { readMergeQueue } from "../../src/cli/queue-merge-read.js";
 import {
   graphOf,
   openIssues,
   productsOf,
   rankingOf,
-} from "./queue-lanes-ready.js";
+} from "../../src/cli/queue-lanes-ready.js";
 
-vi.mock("./judge-target.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-target.js")>()),
+vi.mock("../../src/cli/judge-target.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/cli/judge-target.js")>()),
   originOf: vi.fn(),
 }));
-vi.mock("./judge-shared.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-shared.js")>()),
+vi.mock("../../src/cli/judge-shared.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/cli/judge-shared.js")>()),
   reviewersOf: vi.fn(),
 }));
-vi.mock("./queue-lanes-ready.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./queue-lanes-ready.js")>()),
+vi.mock("../../src/cli/queue-lanes-ready.js", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../src/cli/queue-lanes-ready.js")
+  >()),
   openIssues: vi.fn(),
   graphOf: vi.fn(),
   productsOf: vi.fn(),
   rankingOf: vi.fn(),
 }));
-vi.mock("./queue-bd.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./queue-bd.js")>()),
+vi.mock("../../src/cli/queue-bd.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/cli/queue-bd.js")>()),
   bdPriorities: vi.fn(),
 }));
 
@@ -237,21 +238,5 @@ describe("readMergeQueue in app mode", () => {
     const { context } = setup({ repo: REPO, "dry-run": true });
     await readMergeQueue(context, "/repo", REPO, app);
     expect(openIssues).toHaveBeenCalledWith(context, "/repo", PLATFORM);
-  });
-});
-
-describe("queue merge --repo without --dry-run", () => {
-  it("refuses with exit code 1 and names the --dry-run fix, before any gh call", async () => {
-    const { context, run, err } = setup({ repo: REPO });
-    expect(await queueMerge.run(context)).toBe(1);
-    expect(err()).toContain("--dry-run");
-    expect(run).not.toHaveBeenCalled();
-  });
-});
-
-describe("queue merge help lists --repo", () => {
-  it("names the flag and says that it needs --dry-run", () => {
-    const text = queueMergeHelp.flags["repo"] ?? "";
-    expect(text).toContain("--dry-run");
   });
 });

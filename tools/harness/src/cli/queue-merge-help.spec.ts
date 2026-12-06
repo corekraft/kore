@@ -8,6 +8,10 @@ describe("the queue merge help record", () => {
     expect(queueMergeHelp.flags["repo"]).not.toMatch(/[\r\n]/);
   });
 
+  it("says the repo flag needs --dry-run", () => {
+    expect(queueMergeHelp.flags["repo"]).toContain("--dry-run");
+  });
+
   it("says the land goes through judge merge, and never through gh pr merge", () => {
     expect(queueMergeHelp.purpose).toContain("judge merge");
     expect(queueMergeHelp.effects.detail).toContain("judge merge");
