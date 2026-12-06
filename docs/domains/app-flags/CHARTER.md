@@ -7,6 +7,7 @@ owns:
     "docs/domains/app-flags/**",
     "tools/kore/src/delivery/flags-manifest*",
     "tools/kore/src/delivery/flag-expiry*",
+    "tools/kore/src/delivery/flag-state*",
     "tools/*/integration/contracts/app-flags/**",
   ]
 ---
