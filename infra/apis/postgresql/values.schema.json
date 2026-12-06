@@ -15,6 +15,10 @@
       "description": "Whether the composition declares a DDL and a DML role beside the app role (database-role-split, ADR 0171). kore sets it only while the flag is on; off renders the composition as before.",
       "type": "boolean"
     },
+    "dynamicDdlCredential": {
+      "description": "Whether the composition leaves the DDL role without a generated password, because OpenBao issues the migration credential on demand (dynamic-ddl-credential, ADR 0218). Used only with databaseRoleSplit; kore passes it only while the flag is on (wiring requested in #3425), and off renders the role split as before.",
+      "type": "boolean"
+    },
     "databaseRoles": {
       "description": "The rotation period of each role's generated password (ADR 0171), used only with databaseRoleSplit.",
       "type": "object",
