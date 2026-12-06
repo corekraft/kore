@@ -11,6 +11,8 @@ import {
 import { readDueDecisions, readOwnerStop } from "./decision-default-reads.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionNoDefaultAdvisorOn: vi.fn(),
+  decisionDoubtToAdvisorOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),
   markerAuthorsOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),

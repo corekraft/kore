@@ -24,6 +24,7 @@ export interface ChartDeliveryValues {
   databaseRoutes?: true;
   serviceClassInstances?: true;
   databaseRoleSplit?: true;
+  dynamicDdlCredential?: true;
   inClusterCa?: true;
   workloadDefaults?: true;
   pvcOwnership?: true;
@@ -33,6 +34,7 @@ export interface ChartDeliveryValues {
   gatewayNamespace?: string;
 }
 
+const dynamicDdlCredentialFlag = "dynamic-ddl-credential";
 const imagePolicy = "kore-image-policy";
 const digestPattern = /^sha256:[0-9a-f]{64}$/;
 const chartPattern = /^[^@:\s/]+(:[0-9]+)?(\/[^@:\s/]+)+$/;
@@ -122,6 +124,9 @@ export function chartDeliveryValues(
       : {}),
     ...(featureEnabled(repository.environment, databaseRoleSplitFlag)
       ? { databaseRoleSplit: true as const }
+      : {}),
+    ...(featureEnabled(repository.environment, dynamicDdlCredentialFlag)
+      ? { dynamicDdlCredential: true as const }
       : {}),
     ...(featureEnabled(repository.environment, inClusterCaFlag)
       ? { inClusterCa: true as const }

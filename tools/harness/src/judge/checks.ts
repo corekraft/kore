@@ -37,7 +37,7 @@ export interface ItemVerdict extends Check {
 
 export interface Checks {
   ci: Check;
-  scan: Check;
+  scan?: Check;
   coverage: Check;
   principlesReview: Check;
   expandStep?: Check;
