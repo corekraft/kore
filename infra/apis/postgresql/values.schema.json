@@ -20,7 +20,7 @@
       "type": "boolean"
     },
     "databaseBackups": {
-      "description": "Whether the composition declares a backup role, with pg_read_all_data and no write, beside the claim's other roles, and generates its password Secret (database-backups, ADR 0155). Every cluster gets it, the backup job selects what it dumps. Kore does not pass the value yet: that wiring is requested in #3566. Off renders the composition as before.",
+      "description": "Whether the composition declares a backup role, with pg_read_all_data and no write, beside the claim's other roles, and generates its password Secret (database-backups, ADR 0155). Every cluster gets it, the backup job selects what it dumps. Kore passes the value while the database-backups flag is on, and off renders the composition as before.",
       "type": "boolean"
     },
     "databaseRoles": {
