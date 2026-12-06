@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
 import { findRoot } from "../../../src/config/index.js";
@@ -13,8 +13,19 @@ const verdictConfigMapName = (
   outcome: string,
   app: string,
   flag: string,
+  token: string,
   window: string,
-): string => `kore-window-verdict-${outcome}-${app}-${flag}-${window}`;
+): string => `kore-window-verdict-${outcome}-${app}-${flag}-${token}-${window}`;
+
+function windowToken(recordPath: string): string {
+  const file = basename(recordPath);
+  return file.slice(0, file.indexOf("_")).toLowerCase();
+}
+
+const darkRecord =
+  "infra/app-outcomes/local/proof-provenance/20261123T100000000Z_20261123T110000000Z.json";
+const otherDarkRecord =
+  "infra/app-outcomes/local/proof-provenance/20261124T100000000Z_20261124T110000000Z.json";
 
 const contractOutcomes = ["refuted", "inconclusive"];
 const contractWindows = ["dark", "flag-proof"];
@@ -71,6 +82,24 @@ function renderedNamePattern(expression: string): RegExp {
   return new RegExp(`^(?:${selector[1]})$`);
 }
 
+test("the window token is the outcome record's start stamp in lowercase, and holds only lowercase letters and digits", () => {
+  assert.equal(windowToken(darkRecord), "20261123t100000000z");
+  assert.match(windowToken(darkRecord), /^[a-z0-9]+$/);
+});
+
+test("a refuted dark verdict is named with its window token before its window kind", () => {
+  assert.equal(
+    verdictConfigMapName(
+      "refuted",
+      "hello-app",
+      "proof-provenance",
+      windowToken(darkRecord),
+      "dark",
+    ),
+    "kore-window-verdict-refuted-hello-app-proof-provenance-20261123t100000000z-dark",
+  );
+});
+
 test("the rule's name pattern selects every verdict ConfigMap the writer names for a refuted or inconclusive outcome in a dark or flag-proof window", async () => {
   const pattern = renderedNamePattern(
     verdictExpression(await renderVerdictRule()),
@@ -81,11 +110,43 @@ test("the rule's name pattern selects every verdict ConfigMap the writer names f
         outcome,
         "hello-app",
         "proof-provenance",
+        windowToken(darkRecord),
         window,
       );
       assert.match(name, pattern, `${name} is selected`);
     }
   }
+});
+
+test("two windows of one kind give two names, and the rule's name pattern selects both", async () => {
+  const pattern = renderedNamePattern(
+    verdictExpression(await renderVerdictRule()),
+  );
+  const first = verdictConfigMapName(
+    "refuted",
+    "hello-app",
+    "proof-provenance",
+    windowToken(darkRecord),
+    "dark",
+  );
+  const second = verdictConfigMapName(
+    "refuted",
+    "hello-app",
+    "proof-provenance",
+    windowToken(otherDarkRecord),
+    "dark",
+  );
+  assert.notEqual(first, second, "two dark windows are two verdicts");
+  assert.match(first, pattern, `${first} is selected`);
+  assert.match(second, pattern, `${second} is selected`);
+});
+
+test("the rule's name pattern still selects a verdict ConfigMap named without a token", async () => {
+  const pattern = renderedNamePattern(
+    verdictExpression(await renderVerdictRule()),
+  );
+  const legacy = "kore-window-verdict-refuted-hello-app-proof-provenance-dark";
+  assert.match(legacy, pattern, `${legacy} is selected`);
 });
 
 test("the rule's name pattern does not select a confirmed verdict, another outcome, or another window", async () => {
@@ -97,6 +158,7 @@ test("the rule's name pattern does not select a confirmed verdict, another outco
       outcome,
       "hello-app",
       "proof-provenance",
+      windowToken(darkRecord),
       "dark",
     );
     assert.doesNotMatch(name, pattern, `${name} is not selected`);
@@ -106,6 +168,7 @@ test("the rule's name pattern does not select a confirmed verdict, another outco
       "refuted",
       "hello-app",
       "proof-provenance",
+      windowToken(darkRecord),
       window,
     );
     assert.doesNotMatch(name, pattern, `${name} is not selected`);

@@ -284,12 +284,14 @@ manager or a route.
 ## event-verdict-route
 
 The verdict route: a verdict ConfigMap named
-`kore-window-verdict-<outcome>-<app>-<flag>-<window>` in `observability` is
-selected while it is younger than fifteen minutes, and a notify-only rule
-notifies on it (ADR 0177, refined 2026-12-04).
+`kore-window-verdict-<outcome>-<app>-<flag>-<token>-<window>` in `observability`
+is selected while it is younger than fifteen minutes, and a notify-only rule
+notifies on it (ADR 0177, refined 2026-12-04 and 2026-12-06). The token is the
+window's start stamp in lowercase, so each window of one kind has its own name.
 
 - **Decided by** [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
-  (accepted; its 2026-12-04 refinement records option F of #3078).
+  (accepted; its 2026-12-04 refinement records option F of #3078, and its
+  2026-12-06 refinement adds the window token of #3485).
 - **Flag:** `window-verdict-alerts`, declared in `infra/catalog/flags.yaml`,
   off in local, vps and managed-example.
 - **Products:** Signals and alerts itself; Evidence and activation, whose
