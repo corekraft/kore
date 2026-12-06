@@ -1,7 +1,9 @@
 import type { Component, Repository } from "../config/index.js";
+import { backupJobInputs } from "./backup-job-inputs.js";
 
 const factsComponent = "kore-platform-config";
 const factsKey = "backupFacts";
+const jobKey = "backupJob";
 
 function takesFacts(repository: Repository, component: Component): boolean {
   return (
@@ -16,7 +18,10 @@ export function backupFactsValueText(
   if (!takesFacts(repository, component)) {
     return undefined;
   }
-  return JSON.stringify({ [factsKey]: repository.backupFacts });
+  return JSON.stringify({
+    [factsKey]: repository.backupFacts,
+    [jobKey]: backupJobInputs(repository),
+  });
 }
 
 export function backupFactsHelmArgs(
@@ -29,5 +34,7 @@ export function backupFactsHelmArgs(
   return [
     "--set-json",
     `${factsKey}=${JSON.stringify(repository.backupFacts)}`,
+    "--set-json",
+    `${jobKey}=${JSON.stringify(backupJobInputs(repository))}`,
   ];
 }
