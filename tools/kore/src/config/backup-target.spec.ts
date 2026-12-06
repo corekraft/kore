@@ -162,11 +162,9 @@ test("a backup flag on without a declared target is refused, naming each flag", 
   ]);
 });
 
-test("a backup flag on with a declared target reports nothing for the flag", () => {
+test("a backup flag on with a declared target and complete job inputs reports nothing for the flag", () => {
   expect(
-    backupTargetErrors(
-      vpsRepository(declaration, { "database-backups": true }),
-    ),
+    backupTargetErrors(jobRepository([RECIPIENT, `age1${"r".repeat(58)}`])),
   ).toEqual([]);
 });
 
@@ -196,4 +194,60 @@ test("a declared target whose .sops.yaml recipient is not an age key is refused,
   ).toEqual([
     '"age1short" in .sops.yaml is not a valid age recipient for vps (expected age1 followed by 58 characters); set the public recipient printed by age-keygen',
   ]);
+});
+
+const digestImage = `ghcr.io/corekraft/kore/kore-backup@sha256:${"a".repeat(64)}`;
+const approvedImages = {
+  images: [
+    {
+      name: "kore-backup",
+      image: digestImage,
+      component: "kore-postgresql-api",
+    },
+  ],
+} as unknown as Repository["approved"];
+
+function jobRepository(
+  recipients: string[] | undefined,
+  images: Repository["approved"] = approvedImages,
+): Repository {
+  return {
+    ...vpsRepository(declaration, { "database-backups": true }),
+    sopsRecipients: recipients,
+    approved: images,
+  };
+}
+
+test("with database-backups on, validate refuses a single recipient by name, since the job needs the vps and the recovery recipient", () => {
+  const errors = backupTargetErrors(jobRepository([RECIPIENT]));
+  expect(errors.join("\n")).toContain("two public age recipients");
+  expect(errors.join("\n")).toContain("recovery recipient");
+});
+
+test("with database-backups on, validate refuses two identical recipients by name, since the recovery recipient must differ from the vps one", () => {
+  const errors = backupTargetErrors(jobRepository([RECIPIENT, RECIPIENT]));
+  expect(errors.join("\n")).toContain("list the same recipient twice");
+});
+
+test("with database-backups on, validate refuses a kore-backup image that is not pinned by digest, by name", () => {
+  const errors = backupTargetErrors(
+    jobRepository([RECIPIENT, `age1${"r".repeat(58)}`], {
+      images: [
+        {
+          name: "kore-backup",
+          image: "ghcr.io/corekraft/kore/kore-backup:v0.26.0",
+          component: "kore-postgresql-api",
+        },
+      ],
+    } as unknown as Repository["approved"]),
+  );
+  expect(errors.join("\n")).toContain("kore-backup");
+  expect(errors.join("\n")).toContain("pinned by digest");
+});
+
+test("with database-backups off, one recipient and no approved kore-backup image are not refused by the job's rule", () => {
+  const repository = vpsRepository(declaration, {}, [RECIPIENT]);
+  expect(
+    backupTargetErrors({ ...repository, approved: { images: [] } as never }),
+  ).toEqual([]);
 });
