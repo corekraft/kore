@@ -1,5 +1,9 @@
 import { JudgeError, summary, type Report } from "../judge/index.js";
-import type { Command, CommandContext } from "../runtime/index.js";
+import {
+  REPOSITORY_OPTIONS,
+  type Command,
+  type CommandContext,
+} from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { challengeCommands } from "./judge-challenge-command.js";
 import { approveHelp } from "./judge-approve-help.js";
@@ -11,10 +15,18 @@ import {
   repoOf,
   reviewersOf,
   checkedPrecheck,
+  targetOf,
 } from "./judge-shared.js";
 
 const APPROVE_USAGE =
-  "Run `harness judge approve <pr> [--json] [--reviewer <login>[,<login>]]`.";
+  "Run `harness judge approve <pr> [--json] [--reviewer <login>[,<login>]] [--repo <owner/name>]`.";
+
+function rerunOf(context: CommandContext, pr: number): string {
+  const repo = context.options["repo"];
+  return typeof repo === "string"
+    ? `harness judge approve ${pr} --repo ${repo}`
+    : `harness judge approve ${pr}`;
+}
 
 interface Standing {
   author: string;
@@ -44,7 +56,7 @@ async function gh(
   const done = await context.deps.runner.run("gh", args, { cwd: root });
   if (done.code !== 0) {
     throw new JudgeError(
-      `${what} failed for PR #${pr}: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun \`harness judge approve ${pr}\`.`,
+      `${what} failed for PR #${pr}: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun \`${rerunOf(context, pr)}\`.`,
     );
   }
   return done.stdout;
@@ -97,7 +109,24 @@ async function standingOf(
   return parseStanding(out, pr);
 }
 
-function refuseUnverified(context: CommandContext, report: Report): number {
+function fixAdvice(
+  context: CommandContext,
+  pr: number,
+  repo: string,
+  app: boolean,
+): string {
+  if (app) {
+    return `Fix what it reports in ${repo}, then rerun \`${rerunOf(context, pr)}\`.`;
+  }
+  return `Fix what it reports, or send the change back with \`harness judge send-back ${pr} --reason <why> --category <category>\`.`;
+}
+
+function refuseUnverified(
+  context: CommandContext,
+  report: Report,
+  repo: string,
+  app: boolean,
+): number {
   const { deps, json } = context;
   deps.stdout(
     json
@@ -105,7 +134,7 @@ function refuseUnverified(context: CommandContext, report: Report): number {
       : summary(report),
   );
   deps.stderr(
-    `PR #${report.pr} was not approved: the precheck did not pass. Fix what it reports, or send the change back with \`harness judge send-back ${report.pr} --reason <why> --category <category>\`.\n`,
+    `PR #${report.pr} was not approved: the precheck did not pass. ${fixAdvice(context, report.pr, repo, app)}\n`,
   );
   return FAILED;
 }
@@ -123,10 +152,11 @@ function assertCanApprove(
   verified: string,
   caller: string,
   pr: number,
+  rerun: string,
 ): void {
   if (standing.head !== verified) {
     throw new JudgeError(
-      `The head of PR #${pr} moved from ${verified} to ${standing.head} after the precheck verified it. Rerun \`harness judge approve ${pr}\` to verify the new commit.`,
+      `The head of PR #${pr} moved from ${verified} to ${standing.head} after the precheck verified it. Rerun \`${rerun}\` to verify the new commit.`,
     );
   }
   if (standing.author === caller) {
@@ -161,7 +191,7 @@ async function callerOf(
   );
   if (caller === "") {
     throw new JudgeError(
-      `gh could not report the login this pane runs as. Run \`gh auth status\` to check the pane's GH_TOKEN, then rerun \`harness judge approve ${pr}\`.`,
+      `gh could not report the login this pane runs as. Run \`gh auth status\` to check the pane's GH_TOKEN, then rerun \`${rerunOf(context, pr)}\`.`,
     );
   }
   return caller;
@@ -183,28 +213,41 @@ async function approveReview(
   );
 }
 
+async function repositoryOf(
+  context: CommandContext,
+): Promise<{ repo: string; app: boolean }> {
+  if (context.options["repo"] === undefined) {
+    return { repo: await repoOf(context), app: false };
+  }
+  const target = await targetOf(context);
+  return { repo: target.repo, app: target.mode === "app" };
+}
+
+const appFlag = (app: boolean): [true] | [] => (app ? [true] : []);
+
 async function runApprove(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {
     const pr = prNumber(context.operand, APPROVE_USAGE);
     const body = senderLineOf(context);
     const root = await deps.root();
-    const repo = await repoOf(context);
+    const { repo, app } = await repositoryOf(context);
     const report = await checkedPrecheck(
       context,
       root,
       repo,
       pr,
       await reviewersOf(context, repo),
+      ...appFlag(app),
     );
-    await record(context, report);
+    await record(context, report, ...appFlag(app));
     const verified = report.head;
     if (!report.ok || verified === undefined || verified === "") {
-      return refuseUnverified(context, report);
+      return refuseUnverified(context, report, repo, app);
     }
     const caller = await callerOf(context, root, pr);
     const standing = await standingOf(context, root, repo, pr);
-    assertCanApprove(standing, verified, caller, pr);
+    assertCanApprove(standing, verified, caller, pr, rerunOf(context, pr));
     const already = standing.approvals.some(
       (a) => a.login === caller && a.commit === verified,
     );
@@ -227,7 +270,7 @@ export const approveCommands: Record<string, Command> = {
     summary:
       "approve a PR's verified head as this pane's identity, if the precheck passes",
     operand: "pr",
-    options: { reviewer: "string" },
+    options: { reviewer: "string", ...REPOSITORY_OPTIONS },
     help: approveHelp,
     run: runApprove,
   },
