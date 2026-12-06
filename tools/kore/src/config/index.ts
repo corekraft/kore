@@ -200,6 +200,7 @@ export {
   type DatabaseEntry,
   type ServiceDatabases,
 } from "./database-backup.js";
+export { serviceNamespace } from "./service-namespace.js";
 export {
   checkCrossFileRules,
   type CrossFileCheck,

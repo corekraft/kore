@@ -250,6 +250,7 @@ const entryPoints = [
   "runTimeFilePath",
   "runTimeNeededBy",
   "runTimeValues",
+  "serviceNamespace",
   "servicesDirectory",
   "sessionCookieViolations",
   "signinAwaitsPortal",
