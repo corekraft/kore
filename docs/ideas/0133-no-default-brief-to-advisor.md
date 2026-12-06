@@ -13,4 +13,4 @@ guard-metric: outcomes.reverts.rate
 issue: https://github.com/corekraft/kore/issues/3469
 ---
 
-# Idea 0132: A no-default brief the owner does not keep goes to the advisor
+# Idea 0133: A no-default brief the owner does not keep goes to the advisor

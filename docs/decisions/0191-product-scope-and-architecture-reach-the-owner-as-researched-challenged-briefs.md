@@ -121,7 +121,7 @@ The other rules of this ADR stay in force.
 
 ## Refinement, 2026-12-06
 
-[ADR 0225](0225-a-no-default-brief-the-owner-does-not-keep-goes-to-the-advisor.md)
+[ADR 0226](0226-a-no-default-brief-the-owner-does-not-keep-goes-to-the-advisor.md)
 refines where a brief that names no default waits. Behind the
 `decision-no-default-advisor` flag, such a brief goes to the advisor unless the
 owner keeps it by the hard-limit or reserved matcher. "A one-way door never
