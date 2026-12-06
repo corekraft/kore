@@ -157,7 +157,7 @@ describe("a decision page refuses a look-alike host, userinfo or plain http", ()
     ).toHaveLength(1);
     expect(
       networkLoads(
-        '<a href="https://user:pass@github.com/corekraft/kore/blob/main/docs/x.md">x</a>',
+        '<a href="https://corekraft@github.com/corekraft/kore/blob/main/docs/x.md">x</a>',
       ),
     ).toHaveLength(1);
   });
