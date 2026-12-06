@@ -1,4 +1,7 @@
-import { decisionCharterMatcherOn } from "../decision/index.js";
+import {
+  decisionCharterMatcherOn,
+  markerAuthorsOn,
+} from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { formatSender, senderFrom } from "../sender/index.js";
@@ -10,11 +13,31 @@ import {
   runTriage,
   sessionPorts,
 } from "../triage/index.js";
+import {
+  trustedIssueComments,
+  type AuthorTrust,
+} from "./marker-author-reads.js";
+import { markerTrustOf } from "./poll-helpers.js";
 import { triageRunHelp } from "./triage-help.js";
 
 const FAILED = 1;
 const OFF =
   "loop-triage is off, so this run reads no issue and changes nothing.\n";
+
+async function trustedBodies(
+  context: CommandContext,
+  repo: string,
+  issue: number,
+  trust: AuthorTrust,
+): Promise<string[]> {
+  const read = await trustedIssueComments(context, repo, issue, trust);
+  if ("error" in read) {
+    throw new TriageError(
+      `gh could not read the comments on issue #${issue}, so its reject notices cannot be read: ${read.error} Check the issue on GitHub, then rerun triage run.`,
+    );
+  }
+  return read.value.map((comment) => comment.body);
+}
 
 async function triageRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
@@ -30,15 +53,27 @@ async function triageRun(context: CommandContext): Promise<number> {
     deps.stderr(`${sender.error}\n`);
     return FAILED;
   }
-  const github = githubTriagePorts(
-    deps.runner,
-    root,
-    await repositoryOf(deps.runner, root),
+  const repo = await repositoryOf(deps.runner, root);
+  const trust = await markerTrustOf(
+    context,
+    (await markerAuthorsOn(deps.fs, root)) === true,
   );
+  if ("error" in trust) {
+    deps.stderr(`${trust.error}\n`);
+    return FAILED;
+  }
+  const github = githubTriagePorts(deps.runner, root, repo);
+  const trusted = trust.value;
   const charterOn = await decisionCharterMatcherOn(deps.fs, root);
   const results = await runTriage(
     {
       ...github,
+      ...(trusted === undefined
+        ? {}
+        : {
+            comments: (issue: number) =>
+              trustedBodies(context, repo, issue, trusted),
+          }),
       ...sessionPorts(deps, root, () => github.repositoryLabels()),
     },
     formatSender(sender),

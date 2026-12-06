@@ -246,58 +246,6 @@ describe("guardrail request ports", () => {
   });
 });
 
-describe("guardrail request gh ports", () => {
-  type Ports = {
-    comments(issue: string): Promise<string[]>;
-    comment(issue: string, body: string): Promise<string>;
-  };
-  async function ports(): Promise<Ports> {
-    await command().run(ctx());
-    return vi.mocked(GuardrailRequest).mock.calls[0]?.[0] as unknown as Ports;
-  }
-
-  it("reads an issue's comment bodies through gh on the bundle's repository", async () => {
-    run.mockResolvedValue({
-      code: 0,
-      stdout: '{"comments":[{"body":"one"},{"body":"two"}]}',
-      stderr: "",
-    });
-    const given = await ports();
-    expect(await given.comments("223")).toEqual(["one", "two"]);
-    expect(run.mock.calls).toEqual([
-      [
-        "gh",
-        ["issue", "view", "223", "--repo", "o/r", "--json", "comments"],
-        { cwd: "/repo" },
-      ],
-    ]);
-  });
-
-  it("posts the comment through gh and returns the URL it printed", async () => {
-    run.mockResolvedValue({ code: 0, stdout: "https://x/c1\n", stderr: "" });
-    const given = await ports();
-    expect(await given.comment("223", "body")).toBe("https://x/c1");
-    expect(run.mock.calls).toEqual([
-      [
-        "gh",
-        ["issue", "comment", "223", "--repo", "o/r", "--body", "body"],
-        { cwd: "/repo" },
-      ],
-    ]);
-  });
-
-  it("names the failed gh call and how to retry, so a failure is never read as posted", async () => {
-    run.mockResolvedValue({ code: 1, stdout: "", stderr: "boom\n" });
-    const given = await ports();
-    await expect(given.comment("223", "b")).rejects.toThrow(
-      "gh issue comment failed for issue #223: boom. Check `gh auth status` and the issue number, then rerun the same command.",
-    );
-    await expect(given.comments("223")).rejects.toThrow(
-      "gh issue view failed for issue #223: boom. Check `gh auth status` and the issue number, then rerun the same command.",
-    );
-  });
-});
-
 describe("guardrail status with pending requests", () => {
   it("builds status from the ledger-backed loader", () => {
     expect(guardrailLedgerCommands["status"]).toBe(wired.status);

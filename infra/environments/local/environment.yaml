@@ -139,6 +139,7 @@
       "decision-supersedes": true,
       "decision-charter-matcher": true,
       "decision-unreadable-verdict": false,
+      "marker-known-authors": false,
       "decision-brief-dedupe": true,
       "session-stuck-start-frees": false,
       "decision-inbox-recheck": true,

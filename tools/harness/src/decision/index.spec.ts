@@ -44,30 +44,93 @@ vi.mock("./reserved.js", () => ({
 vi.mock("./classify.js", () => ({
   classify: vi.fn(),
 }));
-vi.mock("./ask.js");
-vi.mock("./brief.js");
-vi.mock("./default-rule.js");
-vi.mock("./default-flag.js");
-vi.mock("./default.js");
-vi.mock("./inbox-render.js");
-vi.mock("./issue-blocks.js");
-vi.mock("./issue-blocks-write.js");
-vi.mock("./markers.js");
-vi.mock("./owner-queue.js");
-vi.mock("./post.js");
-vi.mock("./two-way-check.js");
-vi.mock("./two-way-digest-render.js");
-vi.mock("./research-first-flag.js");
-vi.mock("./supersedes-flag.js");
-vi.mock("./owner-stop.js");
-vi.mock("./free-text-readback-flag.js");
-vi.mock("./two-way-flag.js");
-vi.mock("./two-way-route.js");
-vi.mock("./verdict-route-record.js");
-vi.mock("./answer-apply.js");
-vi.mock("./answer-route.js");
-vi.mock("./answer.js");
-vi.mock("./approve-all.js");
+vi.mock("./answer.js", () => ({
+  ANSWER_COMMAND: "ANSWER_COMMAND",
+  decideAnswer: vi.fn(),
+}));
+vi.mock("./answer-apply.js", () => ({ applyAnswer: vi.fn() }));
+vi.mock("./answer-hold.js", () => ({}));
+vi.mock("./answer-labels.js", () => ({
+  ONE_WAY_WAIT_LABEL: "ONE_WAY_WAIT_LABEL",
+  PAUSED_DECISION_LABEL: "PAUSED_DECISION_LABEL",
+}));
+vi.mock("./answer-reading.js", () => ({}));
+vi.mock("./answer-reject.js", () => ({
+  READY_LABEL: "READY_LABEL",
+  TRIAGE_LABEL: "TRIAGE_LABEL",
+}));
+vi.mock("./answer-researcher.js", () => ({}));
+vi.mock("./answer-route.js", () => ({ twoWayOf: vi.fn() }));
+vi.mock("./approve-all.js", () => ({
+  approveAllsOf: vi.fn(),
+  bodyAt: vi.fn(),
+  targetsOf: vi.fn(),
+}));
+vi.mock("./ask.js", () => ({}));
+vi.mock("./ask-outside.js", () => ({}));
+vi.mock("./brief.js", () => ({ parseBrief: vi.fn() }));
+vi.mock("./brief-dedupe-flag.js", () => ({
+  decisionBriefDedupeOn: vi.fn(),
+}));
+vi.mock("./charter-matcher-flag.js", () => ({}));
+vi.mock("./default.js", () => ({ defaultDecisions: vi.fn() }));
+vi.mock("./default-comment.js", () => ({}));
+vi.mock("./default-flag.js", () => ({ decisionDefaultOn: vi.fn() }));
+vi.mock("./default-rule.js", () => ({
+  DEFAULT_PERIOD_HOURS: 24,
+  decideDefault: vi.fn(),
+}));
+vi.mock("./free-text-readback-flag.js", () => ({
+  decisionFreeTextReadbackOn: vi.fn(),
+}));
+vi.mock("./inbox.js", () => ({}));
+vi.mock("./inbox-counter-flag.js", () => ({}));
+vi.mock("./inbox-digest.js", () => ({}));
+vi.mock("./inbox-recheck.js", () => ({}));
+vi.mock("./inbox-recheck-flag.js", () => ({}));
+vi.mock("./inbox-render.js", () => ({ renderInbox: vi.fn() }));
+vi.mock("./inbox-route.js", () => ({}));
+vi.mock("./issue-blocks.js", () => ({ spliceBlocks: vi.fn() }));
+vi.mock("./issue-blocks-write.js", () => ({ writeIssueBlocks: vi.fn() }));
+vi.mock("./llm-size-release-flag.js", () => ({}));
+vi.mock("../marker-author/index.js", () => ({}));
+vi.mock("./markers.js", () => ({}));
+vi.mock("./matched-text.js", () => ({}));
+vi.mock("./matcher.js", () => ({}));
+vi.mock("./owner-queue.js", () => ({}));
+vi.mock("./owner-stop.js", () => ({
+  loopOwnerStopOn: vi.fn(),
+  standingHoldOf: vi.fn(),
+}));
+vi.mock("./post.js", () => ({}));
+vi.mock("./post-brief.js", () => ({}));
+vi.mock("./post-dedupe.js", () => ({}));
+vi.mock("./research-first-flag.js", () => ({
+  decisionResearchFirstOn: vi.fn(),
+}));
+vi.mock("./schedule-flag.js", () => ({
+  decisionScheduleOn: vi.fn(),
+  SCHEDULE_FLAG: "SCHEDULE_FLAG",
+}));
+vi.mock("./supersedes-flag.js", () => ({
+  decisionSupersedesOn: vi.fn(),
+}));
+vi.mock("./two-way-check.js", () => ({ checkRoute: vi.fn() }));
+vi.mock("./two-way-digest.js", () => ({}));
+vi.mock("./two-way-digest-render.js", () => ({
+  DIGEST_LINE_CAP: 8,
+  renderTwoWayDigest: vi.fn(),
+}));
+vi.mock("./two-way-flag.js", () => ({ decisionTwoWayCheckOn: vi.fn() }));
+vi.mock("./two-way-route.js", () => ({ decisionRoute: vi.fn() }));
+vi.mock("./unreadable-verdict-flag.js", () => ({}));
+vi.mock("./verdict-carry.js", () => ({}));
+vi.mock("./verdict-input.js", () => ({}));
+vi.mock("./verdict-ports.js", () => ({}));
+vi.mock("./verdict-rounds.js", () => ({ refuseThirdRound: vi.fn() }));
+vi.mock("./verdict-route-record.js", () => ({
+  recordVerdictRoute: vi.fn(),
+}));
 
 const PUBLIC_NAMES = [
   "ANSWER_COMMAND",
@@ -125,6 +188,7 @@ const PUBLIC_NAMES = [
   "listedDecisionsOf",
   "loopOwnerStopOn",
   "makeDecision",
+  "markerAuthorsOn",
   "matchedBy",
   "matchedText",
   "openOwnerQuestions",

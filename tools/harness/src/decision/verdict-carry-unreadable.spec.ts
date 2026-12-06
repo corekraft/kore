@@ -25,7 +25,7 @@ const UNREADABLE = '<!-- decision-verdict {"brief":9,"door":"maybe"} -->';
 function ports(earlier: number[] = [9]): CarryPorts {
   return {
     comments: vi.fn(),
-    supersededBy: vi.fn().mockResolvedValue(earlier),
+    supersededBriefs: vi.fn().mockResolvedValue(earlier),
     body: vi.fn((issue: number) => Promise.resolve(`author-of-${issue}:x`)),
   };
 }

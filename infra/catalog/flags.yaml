@@ -453,6 +453,11 @@
         "applies": ["local"]
       },
       {
+        "name": "marker-known-authors",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "decision-brief-dedupe",
         "kind": "harness",
         "applies": ["local"],

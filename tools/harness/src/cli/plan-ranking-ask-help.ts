@@ -1,8 +1,8 @@
+import { MARKER_AUTHORS_HELP } from "../marker-author/index.js";
 import type { CommandHelp } from "../runtime/index.js";
 
 export const rankingAskHelp: CommandHelp = {
-  purpose:
-    "Posts the product ranking to the owner as one decision item on the owner-items issue (#1923), in the shape of that issue's other items. The item lists each cross-domain product's value and time-criticality from the ranking file, pre-fills the capabilities from their product, asks for an untagged approve, and says it never defaults on silence and that bd priority applies until answered. A rerun updates the item it posted instead of posting another.",
+  purpose: `Posts the product ranking to the owner as one decision item on the owner-items issue (#1923), in the shape of that issue's other items. The item lists each cross-domain product's value and time-criticality from the ranking file, pre-fills the capabilities from their product, asks for an untagged approve, and says it never defaults on silence and that bd priority applies until answered. A rerun updates the item it posted instead of posting another. ${MARKER_AUTHORS_HELP}`,
   when: "When the owner's ranking of the cross-domain products is ready to put to the owner, as the ranking file holds it, and the owner has not answered it yet.",
   whenNot:
     "Not to record the owner's answer: the ranking file is written only from the owner's reply, never by this command. Not to ask about a ranking that is not written yet: a missing or invalid ranking file is refused with the fix named.",

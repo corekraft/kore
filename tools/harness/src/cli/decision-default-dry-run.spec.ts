@@ -17,16 +17,14 @@ import { dryRunnerOf, ledgerPortOf } from "./decision-default-ports.js";
 
 vi.mock("../decision/index.js", () => ({
   decisionBriefDedupeOn: vi.fn(),
+  markerAuthorsOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
   decisionUnreadableVerdictOn: vi.fn(),
   decisionDefaultOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
   defaultDecisions: vi.fn(),
 }));
-vi.mock("../flag/index.js", async (importOriginal) => ({
-  FlagError: (await importOriginal<typeof import("../flag/index.js")>())
-    .FlagError,
-}));
+vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
 vi.mock("./decision-default-help.js", () => ({ decisionDefaultHelp: {} }));
 vi.mock("./decision-default-ports.js", () => ({
   dryRunnerOf: vi.fn(),
@@ -38,7 +36,10 @@ vi.mock("./decision-default-reads.js", () => ({
   repoOf: vi.fn(),
 }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
-vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({
+  markerTrustOf: vi.fn(() => Promise.resolve({ value: undefined })),
+  ownerLogin: vi.fn(),
+}));
 
 beforeEach(() => {
   vi.resetAllMocks();
