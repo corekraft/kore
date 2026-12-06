@@ -245,7 +245,7 @@ describe("a decision page hides no css url in an attribute that can hold one", (
       networkLoads(
         "<svg><style>a{fill:&#117;rl(https://example.com/f.svg#f)}</style></svg>",
       ),
-    ).toHaveLength(1);
+    ).toContainEqual(expect.stringContaining("entity or a css escape"));
   });
 
   it("refuses an entity in an unquoted filter value", () => {

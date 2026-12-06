@@ -15,12 +15,42 @@ const NAME = /[a-zA-Z][^\s/>]*/y;
 const SPACE = /\s/;
 const NAME_END = /[\s/>=]/;
 const VALUE_END = /[\s>]/;
-const IMPORT = /@import\b/i;
-const CSS_URL = /url\s*\(([^)]*)/gi;
-const CSS_FUNCTION = /(?:^|[^\w-])(?:-webkit-)?(?:image-set|image|src)\s*\(/i;
-const STYLE_BLOCK = /<style\b[\s\S]*?(?:<\/style\s*>|$)/gi;
-const CSS_LOCAL =
-  /^\s*(['"]?)(?:#[\w-]*|data:image\/(?:png|gif|jpeg|webp);base64,[A-Za-z0-9+/=]*)\1\s*$/;
+const STYLE_BLOCK = /<style\b([\s\S]*?)(?:<\/style\s*>|$)/gi;
+const CSS_COMMENT = /\/\*[\s\S]*?(?:\*\/|$)/g;
+const CSS_AT_RULE = /@[\w-]*/g;
+const CSS_CALL = /([\w-]+)\s*\(/g;
+const CSS_LOCAL_URL = /^\s*(['"]?)#[\w-]*\1\s*$/;
+const CSS_FUNCTIONS: ReadonlySet<string> = new Set([
+  "rgb",
+  "rgba",
+  "hsl",
+  "hsla",
+  "calc",
+  "var",
+  "min",
+  "max",
+  "clamp",
+  "linear-gradient",
+  "radial-gradient",
+  "repeat",
+  "minmax",
+]);
+const CSS_VALUED: ReadonlySet<string> = new Set([
+  "style",
+  "fill",
+  "stroke",
+  "filter",
+  "mask",
+  "clip-path",
+  "marker-start",
+  "marker-mid",
+  "marker-end",
+  "cursor",
+  "flood-color",
+  "lighting-color",
+  "stop-color",
+  "color-profile",
+]);
 const FRAGMENT = /^#[\w-]*$/;
 const ISSUE_OR_PULL =
   /^https:\/\/github\.com\/corekraft\/kore\/(?:issues|pull)\/\d+$/;
@@ -205,6 +235,69 @@ function attributeProblem(
   return undefined;
 }
 
+function cssProblems(css: string, where: string): string[] {
+  const problems: string[] = [];
+  for (const [comment] of css.matchAll(CSS_COMMENT)) {
+    if (/url|@/i.test(comment)) {
+      problems.push(
+        `${where} holds a css comment that names url or @, which the page does not allow`,
+      );
+    }
+  }
+  const bare = css.replace(CSS_COMMENT, "");
+  for (const [rule] of bare.matchAll(CSS_AT_RULE)) {
+    problems.push(
+      `${where} uses the css ${rule}, which the page does not allow`,
+    );
+  }
+  for (const match of bare.matchAll(CSS_CALL)) {
+    const [, name = ""] = match;
+    const rest = bare.slice((match.index ?? 0) + match[0].length);
+    const close = rest.indexOf(")");
+    const argument = close === -1 ? rest : rest.slice(0, close);
+    const lowered = name.toLowerCase();
+    if (lowered === "url") {
+      if (!CSS_LOCAL_URL.test(argument)) {
+        problems.push(
+          `${where} has a css url(${argument.trim()}) that loads from elsewhere than an in-page #id`,
+        );
+      }
+    } else if (!CSS_FUNCTIONS.has(lowered)) {
+      problems.push(
+        `${where} uses the css function ${name}(, which the page does not allow`,
+      );
+    }
+  }
+  return problems;
+}
+
+function styleProblems(html: string): string[] {
+  return [...html.matchAll(STYLE_BLOCK)].flatMap(([, content = ""]) => {
+    const problems: string[] = [];
+    if (content.includes("<")) {
+      problems.push(
+        "a style element holds a tag, which the page does not allow",
+      );
+    }
+    if (ENCODED.test(content)) {
+      problems.push(
+        "a style element uses an entity or a css escape, which can hide an address",
+      );
+    }
+    return [...problems, ...cssProblems(content, "a style element")];
+  });
+}
+
+function attributeProblems(element: Element, attribute: Attribute): string[] {
+  const problem = attributeProblem(element, attribute);
+  if (problem !== undefined) {
+    return [problem];
+  }
+  return CSS_VALUED.has(attribute.key)
+    ? cssProblems(attribute.value, showElement(element))
+    : [];
+}
+
 function elementProblems(element: Element): string[] {
   const refused = REFUSED_ELEMENTS.get(element.name);
   if (refused !== undefined) {
@@ -213,42 +306,14 @@ function elementProblems(element: Element): string[] {
   if (!PAGE_ELEMENTS.has(element.name)) {
     return [`<${element.name}> is not an element the page allows`];
   }
-  return element.attributes.flatMap((attribute) => {
-    const problem = attributeProblem(element, attribute);
-    return problem === undefined ? [] : [problem];
-  });
-}
-
-function documentProblems(html: string): string[] {
-  const problems: string[] = [];
-  if (IMPORT.test(html)) {
-    problems.push("an @import loads a stylesheet from elsewhere");
-  }
-  for (const [, argument = ""] of html.matchAll(CSS_URL)) {
-    if (!CSS_LOCAL.test(argument)) {
-      problems.push(
-        `a css url(${argument.trim()}) loads from elsewhere than an in-page anchor or an inline image`,
-      );
-    }
-  }
-  if (CSS_FUNCTION.test(html)) {
-    problems.push(
-      "a css image function can load an address the page does not allow",
-    );
-  }
-  for (const block of html.match(STYLE_BLOCK) ?? []) {
-    if (ENCODED.test(block)) {
-      problems.push(
-        "a style block uses an entity or a css escape, which can hide an address",
-      );
-    }
-  }
-  return problems;
+  return element.attributes.flatMap((attribute) =>
+    attributeProblems(element, attribute),
+  );
 }
 
 export function networkLoads(html: string): string[] {
   const problems = [...html.matchAll(OPEN)].flatMap((match) =>
     elementProblems(elementAt(html, match.index ?? 0)),
   );
-  return [...problems, ...documentProblems(html)];
+  return [...problems, ...styleProblems(html)];
 }
