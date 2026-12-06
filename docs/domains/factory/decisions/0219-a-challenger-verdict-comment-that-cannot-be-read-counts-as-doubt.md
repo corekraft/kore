@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: While decision-unreadable-verdict is on and decision-charter-matcher is on, a challenger verdict comment that carries the verdict marker but cannot be read counts as doubt, whatever its digest or writer, and that doubt carries over the briefs a brief supersedes when decision-brief-dedupe is on; a brief kept only by that doubt gets no wait label, so removing the comment frees it; this adds a fourth condition to ADR 0216 and is off until its flag is activated.
 date: 2026-12-05
-last-verified: 2026-12-05
+last-verified: 2026-12-06
 ---
 
 # ADR 0219: A challenger verdict comment that cannot be read counts as doubt
@@ -35,3 +35,7 @@ The flag is declared off in the local overlay. With it off, or with `decision-ch
 - Verdict posting, which records `decision.route-checked`, is an audit and changes no route, so it is unchanged.
 - No existing ledger metric shows this rule working. The rework metrics count send-backs, and this route writes no ledger event, only the one-way comment on the issue. Its effect is read from those comments and from the inbox, as the idea that measures it states.
 - The flag is activated only after a recorded outcome, as ADR 0215 requires for a flag on the loop's router.
+
+## Advisor's note, 2026-12-06
+
+Dated note, 2026-12-06: while marker-known-authors (ADR 0220) is on, comments are filtered by author before this rule reads them. So only an unreadable verdict comment from a trusted account counts as doubt. The statements that the rule ignores the writer, and that any GitHub account can post such a comment, hold only while that flag is off.
