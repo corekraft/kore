@@ -90,8 +90,12 @@ async function mergeStateOf(
   }
 }
 
-function behindMessage(pr: number): string {
-  return `PR #${pr} was not merged: its branch is behind main. Next step: the orchestrator tells the writer to merge origin/main into its branch (never rebase or force-push), or run \`gh pr update-branch ${pr}\`; then rerun \`harness judge merge ${pr}\` once its checks pass.`;
+function repoHint(app: boolean, repo: string): string {
+  return app ? ` --repo ${repo}` : "";
+}
+
+function behindMessage(pr: number, hint: string): string {
+  return `PR #${pr} was not merged: its branch is behind main. Next step: the orchestrator tells the writer to merge origin/main into its branch (never rebase or force-push), or run \`gh pr update-branch ${pr}${hint}\`; then rerun \`harness judge merge ${pr}${hint}\` once its checks pass.`;
 }
 
 async function runMerge(context: CommandContext): Promise<number> {
@@ -135,10 +139,10 @@ async function runMerge(context: CommandContext): Promise<number> {
     );
     if (done.code !== 0) {
       if ((await mergeStateOf(context, root, repo, pr)) === "BEHIND") {
-        throw new JudgeError(behindMessage(pr));
+        throw new JudgeError(behindMessage(pr, repoHint(app, repo)));
       }
       throw new JudgeError(
-        `gh pr merge failed for PR #${pr}: ${done.stderr.trim()}. If the head moved, rerun \`harness judge merge ${pr}\` to verify the new commit.`,
+        `gh pr merge failed for PR #${pr}: ${done.stderr.trim()}. If the head moved, rerun \`harness judge merge ${pr}${repoHint(app, repo)}\` to verify the new commit.`,
       );
     }
     const audited = report.audited ?? [];

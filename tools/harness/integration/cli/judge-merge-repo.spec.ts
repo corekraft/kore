@@ -89,9 +89,19 @@ describe("judge merge --repo gates a named repository on its full run", () => {
     const h = scenario({ first: [MERGE_REFUSED, BEHIND_MAIN] });
     expect(await merge(h)).toBe(1);
     expect(h.err()).toContain("its branch is behind main");
-    expect(h.err()).toContain("gh pr update-branch 42");
+    expect(h.err()).toContain(
+      `run \`gh pr update-branch 42 --repo ${UNDERCURRENT}\`; then rerun \`harness judge merge 42 --repo ${UNDERCURRENT}\``,
+    );
     expect(ghCalls(h)).toContain(
       `pr view 42 --repo ${UNDERCURRENT} --json mergeStateStatus`,
+    );
+  });
+
+  it("names the named repository in the rerun hint when gh refuses the merge", async () => {
+    const h = scenario({ first: [MERGE_REFUSED] });
+    expect(await merge(h)).toBe(1);
+    expect(h.err()).toContain(
+      `rerun \`harness judge merge 42 --repo ${UNDERCURRENT}\``,
     );
   });
 
