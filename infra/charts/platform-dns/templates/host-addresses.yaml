@@ -1,4 +1,5 @@
-{{- if and (index (.Values.features | default dict) "platform-dns") .Values.hostAddress.required }}
+{{- $features := .Values.features | default dict }}
+{{- if and (index $features "platform-dns") (index $features "platform-dns-host-address") .Values.hostAddress.required }}
 {{- $command := required "hostAddress.command must name the host run that writes the host-address ConfigMap, while hostAddress.required is true" .Values.hostAddress.command }}
 {{- $found := lookup "v1" "ConfigMap" .Values.hostAddress.namespace .Values.hostAddress.configMap | default dict }}
 {{- if not $found.metadata }}

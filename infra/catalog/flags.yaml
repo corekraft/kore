@@ -335,6 +335,12 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-dns-host-address",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["platform-dns"]
+      },
+      {
         "name": "registry-by-name",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
