@@ -53,7 +53,12 @@ function pathOf(domain: string, name: string): string {
 }
 
 function usageOf(path: string, command: Command): string {
-  const operand = command.operand === undefined ? "" : ` <${command.operand}>`;
+  const more = Array.from(
+    { length: command.moreOperands ?? 0 },
+    (_, i) => ` <operand ${i + 2}>`,
+  ).join("");
+  const operand =
+    command.operand === undefined ? "" : ` <${command.operand}>${more}`;
   const flags = Object.entries(command.options ?? {})
     .map(([name, kind]) =>
       kind === "boolean" ? ` [--${name}]` : ` [--${name} <value>]`,
