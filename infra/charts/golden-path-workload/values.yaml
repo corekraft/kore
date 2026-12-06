@@ -36,6 +36,11 @@ migration:
   backup:
     command: []
     activeDeadlineSeconds: 1800
+  shadow:
+    enabled: false
+    database: ""
+    command: []
+    activeDeadlineSeconds: 1800
   contract:
     advisoryLock: true
     migrationsTable: schema_migrations
