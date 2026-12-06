@@ -109,6 +109,7 @@ test("the chart written to disk is redaction's output for helm's output, so the 
 });
 
 test("two offline renders with the same password give helm the same input and write the same files", async () => {
+  vi.mocked(redactManifest).mockImplementation((manifest) => manifest);
   const render = async () => {
     const { runner, run } = fakeRunner((command) =>
       command === "helm" ? secret : "",
