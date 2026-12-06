@@ -256,6 +256,7 @@ export const prCommands: Record<string, Command> = {
       closes: "boolean",
       idea: "string",
       "expand-step": "string",
+      reason: "string",
       run: "list",
       base: "string",
       head: "string",
