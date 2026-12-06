@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parsePage } from "../decision/index.js";
 
 const ROOT = join(import.meta.dirname, "../../../..");
 const prompt = readFileSync(
@@ -31,11 +30,10 @@ describe("the decision-page prompt has the agent write JSON and use the three pa
     expect(prompt).toContain("Put no HTML or markdown in a value");
   });
 
-  it("points at an example file that exists and passes validation", () => {
+  it("points at the example file the integration test renders", () => {
     expect(prompt).toContain(
       "tools/harness/integration/fixtures/decision-page-example.json",
     );
-    expect(() => parsePage(example)).not.toThrow();
   });
 
   it("names the four research results and says pending does not exist", () => {

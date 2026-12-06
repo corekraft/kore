@@ -38,7 +38,7 @@ export const pageHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused with nothing written: the file cannot be read, is not JSON, or has a problem the message names with its field and the fix; or the sender line cannot be written; or a git or gh call failed, with the message naming the step",
+        "refused with nothing written: the file cannot be read, is not JSON, or has a problem the message names with its field and the fix; or the sender line cannot be written; or a git or gh call failed, with the message naming the step; a gh failure after the push leaves the page published with no link, and rerunning publish posts only the comment",
     },
     {
       code: 2,

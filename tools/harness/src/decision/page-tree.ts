@@ -17,7 +17,7 @@ export function parseTree(listing: string): TreeEntry[] {
       const match = LINE.exec(line);
       if (match === null) {
         throw new PageError(
-          `git printed a tree line this command cannot read: "${line}".`,
+          `git printed a tree line this command cannot read: "${line}". Check the tree on owner-pages with \`git ls-tree origin/owner-pages\`, then rerun the same command; nothing was written.`,
         );
       }
       const [, mode = "", type = "", sha = "", name = ""] = match;

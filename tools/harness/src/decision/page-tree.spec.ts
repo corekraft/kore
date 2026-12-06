@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PageError } from "./page-error.js";
 import { parseTree, renderTree, withEntry } from "./page-tree.js";
 
 const SHA_A = "a".repeat(40);
@@ -15,6 +16,13 @@ describe("a tree listing reads what git ls-tree prints", () => {
       { mode: "100644", type: "blob", sha: SHA_A, name: "index.html" },
       { mode: "040000", type: "tree", sha: SHA_B, name: "decisions" },
     ]);
+  });
+
+  it("names the next step when a line cannot be read", () => {
+    expect(() => parseTree("junk")).toThrow(PageError);
+    expect(() => parseTree("junk")).toThrow(
+      /git ls-tree origin\/owner-pages.*nothing was written/,
+    );
   });
 
   it("reads an empty listing as no entries", () => {

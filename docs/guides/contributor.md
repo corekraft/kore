@@ -1097,9 +1097,11 @@ owner's. Older verdicts with no line still count.
 
 The same line starts every other comment or review the harness posts: `judge
 send-back`, `judge approve` (the approval's review body), `guardrail request`,
-`outcome record`, `decision make`, `evaluate`, and the `pr open` body, which
+`outcome record`, `decision make`, `decision page publish`, `evaluate`, and the `pr open` body, which
 keeps its `Safety pattern:` line last. The posting commands take no `--role`
 flag, and a command refuses to post when the environment cannot name its sender.
+`decision page check`, `render` and `publish` turn a page's JSON file into the owner
+decision page; `harness decision page --help` says how.
 The module also refuses a body with a line of guardrail approval syntax,
 `approve <rule>:...`. That is validation of the harness's own posts, not
 containment: a bare `gh` comment never passes through it.
