@@ -57,6 +57,18 @@
         }
       }
     },
+    "hostAddress": {
+      "description": "The host-published ConfigMap the platform DNS needs before it renders while required is true (ADR 0158). The vps overlay sets required; command names the host run that writes the ConfigMap.",
+      "type": "object",
+      "required": ["required", "configMap", "namespace", "command"],
+      "additionalProperties": false,
+      "properties": {
+        "required": { "type": "boolean" },
+        "configMap": { "type": "string", "minLength": 1 },
+        "namespace": { "type": "string", "minLength": 1 },
+        "command": { "type": "string" }
+      }
+    },
     "answer": {
       "type": "object",
       "required": ["address", "ttl"],

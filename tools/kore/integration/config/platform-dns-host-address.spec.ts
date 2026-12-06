@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { test } from "vitest";
+import {
+  componentValues,
+  featureHelmArgs,
+  loadRepository,
+  platformDnsFlag,
+  platformHelmArgs,
+} from "../../src/config/index.js";
+
+const run = promisify(execFile);
+
+async function renderPlatformDns(
+  environmentName: string,
+  platformDnsOn: boolean,
+): Promise<{ ok: boolean; stdout: string; stderr: string }> {
+  const repository = await loadRepository(environmentName);
+  const component = repository.catalog.components.find(
+    (c) => c.name === "kore-platform-dns",
+  );
+  assert.ok(component);
+  const valueFiles = componentValues(repository, component).flatMap((file) => [
+    "--values",
+    join(repository.root, file),
+  ]);
+  const flagArgs = [
+    ...featureHelmArgs(repository.environment),
+    "--set",
+    `features.${platformDnsFlag}=${platformDnsOn}`,
+  ];
+  try {
+    const { stdout, stderr } = await run("helm", [
+      "template",
+      "kore-platform-dns",
+      join(repository.root, "infra/charts/platform-dns"),
+      "--namespace",
+      component.namespace,
+      ...platformHelmArgs(repository.environment, "kore-platform-dns"),
+      ...flagArgs,
+      ...valueFiles,
+    ]);
+    return { ok: true, stdout, stderr };
+  } catch (error) {
+    const failure = error as { stdout?: string; stderr?: string };
+    return {
+      ok: false,
+      stdout: failure.stdout ?? "",
+      stderr: failure.stderr ?? "",
+    };
+  }
+}
+
+test("on vps with platform-dns on and no kore-host-addresses ConfigMap, the render refuses and names the host command", async () => {
+  const result = await renderPlatformDns("vps", true);
+  assert.equal(result.ok, false);
+  assert.match(result.stderr, /kore-host-addresses/);
+  assert.match(result.stderr, /kore-system/);
+  assert.match(result.stderr, /mise run vps-apply/);
+});
+
+test("on vps with platform-dns on and no ConfigMap, the refusal leaves nothing to apply", async () => {
+  const result = await renderPlatformDns("vps", true);
+  assert.equal(result.ok, false);
+  assert.equal(result.stdout, "");
+});
+
+test("on vps with platform-dns off, rendering does not ask for the host-address ConfigMap", async () => {
+  const result = await renderPlatformDns("vps", false);
+  assert.equal(result.ok, true, result.stderr);
+  assert.doesNotMatch(result.stdout, /kore-host-addresses/);
+});
+
+test("a render that requires the host-address ConfigMap refuses when no host command is named", async () => {
+  const repository = await loadRepository("local");
+  const { stdout, stderr } = await run("helm", [
+    "template",
+    "kore-platform-dns",
+    join(repository.root, "infra/charts/platform-dns"),
+    "--set-string",
+    "zone=example.test",
+    "--set",
+    `features.${platformDnsFlag}=true`,
+    "--set",
+    "hostAddress.required=true",
+  ]).then(
+    (done) => ({ stdout: done.stdout, stderr: done.stderr }),
+    (failure: { stdout?: string; stderr?: string }) => ({
+      stdout: failure.stdout ?? "",
+      stderr: failure.stderr ?? "",
+    }),
+  );
+  assert.equal(stdout, "");
+  assert.match(stderr, /hostAddress\.command must name the host run/);
+});
+
+test("local with platform-dns on renders without the host-address ConfigMap, because only vps requires it", async () => {
+  const result = await renderPlatformDns("local", true);
+  assert.equal(result.ok, true, result.stderr);
+  assert.match(result.stdout, /kind: Deployment/);
+});
