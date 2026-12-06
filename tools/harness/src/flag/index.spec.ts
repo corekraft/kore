@@ -58,7 +58,6 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window, ver
       "withoutFlag",
       "withoutManifestEntry",
       "renderVerdictConfigMap",
-      "writeVerdictConfigMap",
       "writeVerdictManifest",
     ].sort(),
   );
