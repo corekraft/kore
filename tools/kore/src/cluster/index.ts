@@ -55,8 +55,3 @@ export type {
   StageLedgerCopyOptions,
   StageLedgerCopyPort,
 } from "./backup-ledger.js";
-export {
-  buildCanaryRecord,
-  canaryRecordErrors,
-  serializeCanaryRecord,
-} from "./canary-record.js";
