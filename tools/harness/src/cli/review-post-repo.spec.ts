@@ -1,186 +1,171 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Ledger } from "../ledger/index.js";
-import type { CommandContext, Runner } from "../runtime/index.js";
-import { openJudgeLedger } from "./judge-shared.js";
-import { reviewCommands } from "./review-commands.js";
+import {
+  findingsFrom,
+  JudgeError,
+  postReview,
+  ruleLabels,
+  type ReviewPosted,
+} from "../judge/index.js";
+import type { CommandContext } from "../runtime/index.js";
+import { senderFrom, type Sender } from "../sender/index.js";
+import { failed, prNumber } from "./judge-shared.js";
+import { targetOf } from "./judge-target.js";
+import { reviewCommands, reviewPostRun } from "./review-commands.js";
+import type { ReviewIo } from "./review-gh.js";
 
-vi.mock("./judge-shared.js", async (original) => ({
-  ...(await original<typeof import("./judge-shared.js")>()),
-  openJudgeLedger: vi.fn<(context: CommandContext) => Promise<Ledger>>(),
+vi.mock("./review-gh.js", () => ({ ghReviewIo: vi.fn() }));
+vi.mock("./review-run-command.js", () => ({ reviewRunRun: vi.fn() }));
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class extends Error {},
+  findingsFrom: vi.fn<(stdin: string, none: boolean) => string[]>(),
+  ruleLabels: vi.fn<(findings: readonly string[]) => string[]>(),
+  postReview: vi.fn<(...args: unknown[]) => Promise<ReviewPosted>>(),
+}));
+vi.mock("../sender/index.js", () => ({
+  senderFrom: vi.fn<(...args: unknown[]) => Sender>(),
+}));
+vi.mock("./judge-shared.js", () => ({
+  prNumber: vi.fn<(operand: string | undefined, usage: string) => number>(),
+  failed: vi.fn<(context: CommandContext, error: unknown) => number>(),
+}));
+vi.mock("./judge-target.js", () => ({
+  targetOf:
+    vi.fn<
+      (
+        context: CommandContext,
+      ) => Promise<{ repo: string; mode: "app" | "platform" }>
+    >(),
 }));
 
 const APP = "corekraft/undercurrent";
 const KORE = "corekraft/kore";
-const KORE_ORIGIN = `https://github.com/${KORE}.git`;
-const ROOT = "/repo";
-const BUNDLE = "file:///repo/skills/bin/harness.mjs";
-const HEAD = "abcdef1";
 const URL = "https://github.com/corekraft/undercurrent/pull/5#issuecomment-7";
-const NOW = "2026-12-06T10:00:00.000Z";
-const ok = (stdout: string) => Promise.resolve({ stdout, stderr: "", code: 0 });
+const HEAD = "abcdef1";
 
-let run: ReturnType<typeof vi.fn<Runner["run"]>>;
-let record: ReturnType<typeof vi.fn<Ledger["record"]>>;
+const posted = (over: Partial<ReviewPosted> = {}): ReviewPosted => ({
+  pr: 5,
+  head: HEAD,
+  verdict: "No violations.",
+  count: 0,
+  body: `sender: the main session (review post)\nprinciples-review: No violations. (head ${HEAD})`,
+  posted: true,
+  url: URL,
+  ...over,
+});
 
-function answer(program: string, args: readonly string[]) {
-  if (program === "git" && args[0] === "rev-parse") {
-    return ok(`${ROOT}/.git\n`);
-  }
-  if (program === "git" && args[0] === "remote") {
-    return ok(`${KORE_ORIGIN}\n`);
-  }
-  if (program === "gh" && args[1] === "view") {
-    return ok(
-      JSON.stringify({
-        headRefOid: HEAD,
-        baseRefOid: "1234567",
-        body: "",
-        comments: [],
-        commits: [],
-        statusCheckRollup: [],
-      }),
-    );
-  }
-  if (program === "gh" && args[1] === "comment") {
-    return ok(`${URL}\n`);
-  }
-  return Promise.resolve({
-    stdout: "",
-    stderr: `unexpected call: ${program} ${args.join(" ")}`,
-    code: 1,
-  });
-}
-
-function contextWith(options: Record<string, string | boolean>) {
+function fixture(options: Record<string, string | boolean>) {
   const stdout = vi.fn<(text: string) => void>();
+  const record =
+    vi.fn<
+      (
+        pr: number,
+        head: string,
+        count: number,
+        rules: readonly string[],
+      ) => Promise<void>
+    >();
+  const io = {
+    view: vi.fn(),
+    comment: vi.fn<(pr: number, body: string) => Promise<string>>(),
+    record,
+  };
   const context = {
     operand: "5",
     json: options["json"] === true,
     options,
     deps: {
-      root: () => Promise.resolve(ROOT),
-      runner: { run },
-      bundleUrl: BUNDLE,
       stdin: () => Promise.resolve(""),
       stdout,
-      stderr: vi.fn<(text: string) => void>(),
       env: {},
-      clock: { now: () => new Date(NOW) },
     },
   } as unknown as CommandContext;
-  return { context, stdout };
-}
-
-function commentCalls() {
-  return run.mock.calls.filter(([p, a]) => p === "gh" && a[1] === "comment");
+  const load = vi.fn(() => Promise.resolve(io as ReviewIo));
+  return { context, io, load, stdout, record };
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
-  run = vi.fn<Runner["run"]>((program, args) => answer(program, args));
-  record = vi.fn<Ledger["record"]>();
-  record.mockResolvedValue({ ok: true } as never);
-  vi.mocked(openJudgeLedger).mockResolvedValue({ record } as unknown as Ledger);
+  vi.mocked(prNumber).mockReturnValue(5);
+  vi.mocked(senderFrom).mockReturnValue({ command: "review post" });
+  vi.mocked(findingsFrom).mockReturnValue([]);
+  vi.mocked(ruleLabels).mockReturnValue([]);
+  vi.mocked(postReview).mockResolvedValue(posted());
+});
+
+describe("harness review post --repo reads the target only when the flag is given", () => {
+  it("names the target from the context when --repo is given", async () => {
+    vi.mocked(targetOf).mockResolvedValue({ repo: APP, mode: "app" });
+    const f = fixture({ repo: APP, none: true });
+    expect(await reviewPostRun(f.context, f.load)).toBe(0);
+    expect(targetOf).toHaveBeenCalledExactlyOnceWith(f.context);
+  });
+
+  it("reads no target without the flag, so the kore origin path is unchanged", async () => {
+    const f = fixture({ none: true });
+    expect(await reviewPostRun(f.context, f.load)).toBe(0);
+    expect(targetOf).not.toHaveBeenCalled();
+  });
 });
 
 describe("harness review post --repo posts to an app pull request's own repository", () => {
-  it("comments the clean verdict on the named repository's PR with the head its view reported", async () => {
-    const { context } = contextWith({ repo: APP, none: true });
-    expect(await reviewCommands["post"]?.run(context)).toBe(0);
-    expect(commentCalls()).toHaveLength(1);
-    expect(run).toHaveBeenCalledWith(
-      "gh",
-      [
-        "pr",
-        "comment",
-        "5",
-        "--repo",
-        APP,
-        "--body",
-        expect.stringContaining(
-          `principles-review: No violations. (head ${HEAD})`,
-        ),
-      ],
-      { cwd: ROOT },
-    );
+  beforeEach(() => {
+    vi.mocked(targetOf).mockResolvedValue({ repo: APP, mode: "app" });
+  });
+
+  it("writes no ledger event for an app repository", async () => {
+    const f = fixture({ repo: APP, none: true });
+    expect(await reviewPostRun(f.context, f.load)).toBe(0);
+    expect(f.io.record).not.toHaveBeenCalled();
   });
 
   it("prints the verdict, then one head line naming the head and the repository", async () => {
-    const { context, stdout } = contextWith({ repo: APP, none: true });
-    await reviewCommands["post"]?.run(context);
-    expect(stdout).toHaveBeenCalledExactlyOnceWith(
+    const f = fixture({ repo: APP, none: true });
+    await reviewPostRun(f.context, f.load);
+    expect(f.stdout).toHaveBeenCalledExactlyOnceWith(
       `PR #5: posted principles-review: No violations. (head ${HEAD}) at ${URL}\nhead ${HEAD} of ${APP}\n`,
     );
   });
 
-  it("writes no ledger event for an app repository", async () => {
-    const { context } = contextWith({ repo: APP, none: true });
-    await reviewCommands["post"]?.run(context);
-    expect(openJudgeLedger).not.toHaveBeenCalled();
-    expect(record).not.toHaveBeenCalled();
-  });
-
   it("prints the dry-run comment, then the head line, and posts nothing", async () => {
-    const { context, stdout } = contextWith({
-      repo: APP,
-      none: true,
-      "dry-run": true,
+    const { url: _url, ...unposted } = posted({ posted: false });
+    vi.mocked(postReview).mockResolvedValue(unposted);
+    const f = fixture({ repo: APP, none: true, "dry-run": true });
+    expect(await reviewPostRun(f.context, f.load)).toBe(0);
+    expect(vi.mocked(postReview).mock.calls[0]?.[0]).toMatchObject({
+      dryRun: true,
     });
-    expect(await reviewCommands["post"]?.run(context)).toBe(0);
-    expect(commentCalls()).toHaveLength(0);
-    const [text] = stdout.mock.calls[0] ?? [""];
-    expect(text).toContain(`principles-review: No violations. (head ${HEAD})`);
+    expect(f.io.record).not.toHaveBeenCalled();
+    const [text] = f.stdout.mock.calls[0] ?? [""];
     expect(text.endsWith(`(head ${HEAD})\nhead ${HEAD} of ${APP}\n`)).toBe(
       true,
     );
   });
 
   it("keeps --json as one JSON object, with no head line after it", async () => {
-    const { context, stdout } = contextWith({
-      repo: APP,
-      none: true,
-      json: true,
-    });
-    await reviewCommands["post"]?.run(context);
-    const [text] = stdout.mock.calls[0] ?? [""];
-    expect(JSON.parse(text)).toMatchObject({
-      pr: 5,
-      head: HEAD,
-      posted: true,
-    });
-    expect(text).not.toContain("head abcdef1 of");
+    const f = fixture({ repo: APP, none: true, json: true });
+    await reviewPostRun(f.context, f.load);
+    const [text] = f.stdout.mock.calls[0] ?? [""];
+    expect(JSON.parse(text)).toMatchObject({ pr: 5, head: HEAD, posted: true });
+    expect(text).not.toContain(`head ${HEAD} of`);
   });
 });
 
-describe("harness review post without --repo is unchanged", () => {
-  it("comments on the kore origin, prints no head line, and records the review.run event", async () => {
-    const { context, stdout } = contextWith({ none: true });
-    expect(await reviewCommands["post"]?.run(context)).toBe(0);
-    expect(commentCalls()).toHaveLength(1);
-    expect(run).toHaveBeenCalledWith(
-      "gh",
-      expect.arrayContaining(["--repo", KORE]),
-      { cwd: ROOT },
-    );
-    expect(stdout).toHaveBeenCalledExactlyOnceWith(
+describe("harness review post without --repo, or with the kore origin named, is a platform post", () => {
+  it("records the posted verdict as before and prints no head line", async () => {
+    const f = fixture({ none: true });
+    expect(await reviewPostRun(f.context, f.load)).toBe(0);
+    expect(f.io.record).toHaveBeenCalledExactlyOnceWith(5, HEAD, 0, []);
+    expect(f.stdout).toHaveBeenCalledExactlyOnceWith(
       `PR #5: posted principles-review: No violations. (head ${HEAD}) at ${URL}\n`,
-    );
-    expect(record).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        kind: "review.run",
-        number: 5,
-        label: `posted:${HEAD}`,
-      }),
     );
   });
 
-  it("treats --repo naming the kore origin as a platform post, recorded as before, with the head line", async () => {
-    const { context, stdout } = contextWith({ repo: KORE, none: true });
-    expect(await reviewCommands["post"]?.run(context)).toBe(0);
-    expect(record).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ kind: "review.run", label: `posted:${HEAD}` }),
-    );
-    expect(stdout).toHaveBeenCalledExactlyOnceWith(
+  it("records the verdict and prints the head line when --repo names the kore origin", async () => {
+    vi.mocked(targetOf).mockResolvedValue({ repo: KORE, mode: "platform" });
+    const f = fixture({ repo: KORE, none: true });
+    expect(await reviewPostRun(f.context, f.load)).toBe(0);
+    expect(f.io.record).toHaveBeenCalledExactlyOnceWith(5, HEAD, 0, []);
+    expect(f.stdout).toHaveBeenCalledExactlyOnceWith(
       `PR #5: posted principles-review: No violations. (head ${HEAD}) at ${URL}\nhead ${HEAD} of ${KORE}\n`,
     );
   });
@@ -192,5 +177,17 @@ describe("harness review post help lists the --repo flag", () => {
     expect(post?.options).toHaveProperty("repo", "string");
     expect(post?.help.flags).toHaveProperty("repo");
     expect(post?.help.flags["repo"]).toContain("owner/name");
+  });
+});
+
+describe("harness review post refuses an unreadable target through the failure reporter", () => {
+  it("hands a target error to failed and loads no port", async () => {
+    const refusal = new JudgeError("bad repository");
+    vi.mocked(targetOf).mockRejectedValue(refusal);
+    vi.mocked(failed).mockReturnValue(1);
+    const f = fixture({ repo: "not-a-repo", none: true });
+    expect(await reviewPostRun(f.context, f.load)).toBe(1);
+    expect(f.load).not.toHaveBeenCalled();
+    expect(failed).toHaveBeenCalledWith(f.context, refusal);
   });
 });
