@@ -5,7 +5,6 @@ import {
   type Server,
   type ServerResponse,
 } from "node:http";
-import type { AddressInfo } from "node:net";
 
 export const service = "auth";
 export const database = "auth";
@@ -120,20 +119,26 @@ async function handle(
 ): Promise<void> {
   const text = await readBody(incoming);
   const token = incoming.headers["x-vault-token"];
+  const body: unknown = text === "" ? undefined : JSON.parse(text);
   const request: StubRequest = {
     method: incoming.method ?? "",
     path: incoming.url ?? "",
     token: typeof token === "string" ? token : undefined,
-    body: text === "" ? undefined : (JSON.parse(text) as unknown),
+    body,
   };
   state.requests.push(request);
   send(response, answer(request, state));
 }
 
 function listen(server: Server): Promise<number> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     server.listen(0, "127.0.0.1", () => {
-      resolve((server.address() as AddressInfo).port);
+      const address = server.address();
+      if (address === null || typeof address === "string") {
+        reject(new Error("the stub OpenBao did not bind a TCP port"));
+        return;
+      }
+      resolve(address.port);
     });
   });
 }
