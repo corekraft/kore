@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
+import { loadRepository } from "../../../src/config/index.js";
 import {
   clientToken,
   database as serviceDatabase,
@@ -19,6 +20,17 @@ import {
   type HookOutcome,
   type RecordingDatabase,
 } from "./migration-ddl-credential-support.js";
+
+test("dynamic-ddl-credential is false in every overlay, so the migration hook's projected token and its credential stay off until a recorded live outcome", async () => {
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["dynamic-ddl-credential"],
+      false,
+      name,
+    );
+  }
+});
 
 async function migrate(
   stub: Stub,
