@@ -134,6 +134,36 @@ function recipientErrors(
   });
 }
 
+const jobImageName = "kore-backup";
+const digestPinned = /@sha256:[0-9a-f]{64}$/;
+
+function jobInputErrors(repository: Repository): string[] {
+  const { environment, sopsRecipients, approved } = repository;
+  if (environment.features?.["database-backups"] !== true) {
+    return [];
+  }
+  const recipients = (sopsRecipients ?? []).filter((entry) => entry !== "");
+  const errors: string[] = [];
+  if (recipients.length !== 2) {
+    errors.push(
+      `recipients must list two public age recipients for ${environment.name}, the vps recipient and the recovery recipient, and .sops.yaml lists ${recipients.length}: add the owner's recovery public recipient to that creation rule (ADR 0155)`,
+    );
+  } else if (recipients[0] === recipients[1]) {
+    errors.push(
+      `recipients in .sops.yaml for ${environment.name} list the same recipient twice: replace one with the owner's recovery public recipient, since the recovery recipient must differ from the vps one (ADR 0155)`,
+    );
+  }
+  const image = approved.images.find(
+    (entry) => entry.name === jobImageName,
+  )?.image;
+  if (image === undefined || !digestPinned.test(image)) {
+    errors.push(
+      `${jobImageName} must have an approved image in infra/catalog/approved-images.yaml pinned by digest, since the backup job runs by signed digest (ADR 0155)`,
+    );
+  }
+  return errors;
+}
+
 export function backupTargetErrors(repository: Repository): string[] {
   const { environment } = repository;
   const declared = environment.backup;
@@ -144,5 +174,6 @@ export function backupTargetErrors(repository: Repository): string[] {
     ...schemaErrors(backupSchema, declared, "backup"),
     ...offHostErrors(declared, environment.platform?.domain),
     ...recipientErrors(environment, repository.sopsRecipients),
+    ...jobInputErrors(repository),
   ];
 }

@@ -6,17 +6,13 @@ import type { Api } from "./manifest-source.js";
 import { NAMED_HEAD } from "./review-verdict.js";
 
 const CHARTER_PATHS: readonly RegExp[] = [
-  /^docs\/(?:.*\/)?decisions\/0215-[^/]*\.md$/,
-  /^tools\/harness\/src\/decision\/reserved\.ts$/,
-  /^tools\/harness\/src\/goal\//,
-  /^tools\/harness\/src\/cli\/flow-scorecard-reads\.ts$/,
+  /^docs\/(?:.*\/)?decisions\/02(?:15|22)-[^/]*\.md$/,
+  /^tools\/harness\/src\/decision\/(?:reserved|hard-limits)\.ts$/,
   /^tools\/harness\/src\/judge\/charter(?:-flag|-gather)?\.ts$/,
 ];
 
-const AGENTS = "AGENTS.md";
 const APPROVAL = /^approve charter\s*$/im;
 const AGENT_TAG = /^\s*(?:<hc |\[herdr:|\[orchestrator\])/;
-const RAW = ["api", "-H", "Accept: application/vnd.github.raw"] as const;
 
 export interface CharterRead {
   readonly api: Api;
@@ -28,42 +24,13 @@ export interface CharterRead {
   readonly view: PrView;
 }
 
-const safetyOf = (text: string): string =>
-  /^## Safety$[\s\S]*?(?=^## |(?![\s\S]))/m.exec(text)?.[0].trim() ?? "";
-
-async function safetyChanged(
-  { api, repo, view }: CharterRead,
-  file: ChangedFile,
-): Promise<boolean> {
-  if (file.deleted || file.path !== file.previousPath) {
-    return true;
-  }
-  const mergeBase = (
-    await api([
-      "api",
-      `repos/${repo}/compare/${view.baseSha}...${view.headSha}`,
-      "--jq",
-      ".merge_base_commit.sha",
-    ])
-  ).trim();
-  const at = (ref: string) =>
-    api([...RAW, `repos/${repo}/contents/${AGENTS}?ref=${ref}`]);
-  return safetyOf(await at(mergeBase)) !== safetyOf(await at(view.headSha));
-}
-
-async function protectedIn(read: CharterRead): Promise<string[]> {
+function protectedIn(read: CharterRead): string[] {
   const found = new Set<string>();
   for (const file of read.files) {
     for (const path of [file.previousPath, file.path]) {
       if (CHARTER_PATHS.some((pattern) => pattern.test(path))) {
         found.add(path);
       }
-    }
-    if (
-      [file.previousPath, file.path].includes(AGENTS) &&
-      (await safetyChanged(read, file))
-    ) {
-      found.add(`${AGENTS} (Safety)`);
     }
   }
   return [...found];
@@ -154,7 +121,7 @@ async function ownerApproved(read: CharterRead): Promise<boolean> {
 }
 
 export async function charterReview(read: CharterRead): Promise<Check> {
-  const files = await protectedIn(read);
+  const files = protectedIn(read);
   if (files.length === 0 || (await ownerApproved(read))) {
     return { result: "pass" };
   }

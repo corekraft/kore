@@ -1,8 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { auditDeclaration } from "./declaration-audit.js";
-import { parseDeclaration } from "./declaration.js";
+import { gateNone, parseDeclaration } from "./declaration.js";
 
 vi.mock("./declaration.js");
+
+beforeEach(() => {
+  vi.mocked(gateNone).mockImplementation((declaration) => declaration);
+});
 
 const VALID = {
   ok: true,
