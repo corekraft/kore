@@ -1047,4 +1047,9 @@
       "home": "platform",
       "why": "Every spec, plan and brief is checked against ASD-STE100 before it is issued, on every host (AGENTS.md rules for every domain).",
     },
+  "0226":
+    {
+      "home": "platform",
+      "why": "Where a decision brief that names no default waits, for every domain that issues briefs: the owner, or the advisor behind decision-no-default-advisor.",
+    },
 }

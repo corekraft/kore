@@ -3,13 +3,17 @@ import {
   PAUSED_DECISION_LABEL,
   PAUSED_LABEL,
 } from "./answer-labels.js";
-import { parseBrief } from "./brief.js";
+import { parseBrief, type DecisionBrief } from "./brief.js";
 import type { Counter, InboxItem } from "./inbox-render.js";
 import { matchedText } from "./matched-text.js";
 import { matchedBy } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
-import { decisionRoute, type Carried } from "./two-way-route.js";
+import {
+  decisionRoute,
+  type Carried,
+  type NoDefaultGate,
+} from "./two-way-route.js";
 
 export interface CommentRef {
   readonly body: string;
@@ -77,11 +81,30 @@ function unreadableInputOf(decision: OpenDecision, unreadableOn: boolean) {
     : {};
 }
 
+function heldByOwner(decision: OpenDecision): boolean {
+  return (
+    decision.labels.includes(ONE_WAY_WAIT_LABEL) ||
+    decision.labels.includes(PAUSED_DECISION_LABEL) ||
+    decision.labels.includes(PAUSED_LABEL)
+  );
+}
+
+function noDefaultGateOf(
+  decision: OpenDecision,
+  brief: { readonly brief: DecisionBrief },
+  on: boolean | undefined,
+): [NoDefaultGate] | [] {
+  return on === true && !heldByOwner(decision)
+    ? [{ on: true, text: matchedText(decision.body, brief.brief, true) }]
+    : [];
+}
+
 export function inboxItemOf(
   decision: OpenDecision,
   twoWayOn: boolean,
   charterOn = false,
   unreadableOn = false,
+  noDefaultAdvisorOn?: boolean,
 ): InboxItem | undefined {
   const parsed = parseBrief(decision.body);
   const shown = {
@@ -111,15 +134,13 @@ export function inboxItemOf(
       ...(decision.carried && { carriedFrom: decision.carried.from }),
     },
     twoWayOn,
+    ...noDefaultGateOf(decision, parsed, noDefaultAdvisorOn),
   );
   if (routed.route === "advisor") {
     return undefined;
   }
   const counter = counterOf(current);
-  const held =
-    decision.labels.includes(ONE_WAY_WAIT_LABEL) ||
-    decision.labels.includes(PAUSED_DECISION_LABEL) ||
-    decision.labels.includes(PAUSED_LABEL);
+  const held = heldByOwner(decision);
   const onSilence = parsed.brief.default;
   if (routed.route === "one-way" || held || onSilence.kind !== "dated") {
     return {
