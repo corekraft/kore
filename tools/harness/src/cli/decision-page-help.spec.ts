@@ -85,6 +85,21 @@ describe("the decision page help examples, exits and effects", () => {
     expect(pageHelp.purpose).toMatch(/Content-Security-Policy/);
   });
 
+  it("says the policy meta must be a child of head, first after charset and viewport, before the title and style", () => {
+    expect(pageHelp.purpose).toMatch(/in head, as the first element in head/);
+    expect(pageHelp.purpose).toMatch(/<meta charset>/);
+    expect(pageHelp.purpose).toMatch(/<meta viewport>/);
+    expect(pageHelp.purpose).toMatch(/before the title and style/);
+  });
+
+  it("names each placement the check refuses: body, after body content, a container, after script, style or link, and no head", () => {
+    expect(pageHelp.purpose).toMatch(/in <body>/);
+    expect(pageHelp.purpose).toMatch(/after body content/);
+    expect(pageHelp.purpose).toMatch(/<noscript>, <template>, <svg>/);
+    expect(pageHelp.purpose).toMatch(/after a script, style or link/);
+    expect(pageHelp.purpose).toMatch(/no <head>/);
+  });
+
   it("says css comments are refused, since a page needs none", () => {
     expect(pageHelp.purpose).toMatch(/css comment/);
   });

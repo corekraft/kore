@@ -51,7 +51,7 @@ describe("the decision-page prompt checks and publishes through the page command
     const order = [
       "In one line:",
       "Intent",
-      "svg",
+      "**A diagram**",
       "recommended",
       "How to answer",
       "Evidence",
@@ -84,6 +84,25 @@ describe("the decision-page prompt puts the content security policy meta on ever
       `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">`,
     );
     expect(prompt).toMatch(/every page must carry/i);
+  });
+
+  it("places the tag in head, first after charset and viewport, before the title and style", () => {
+    expect(prompt).toMatch(/child of `<head>`/);
+    expect(prompt).toMatch(/after `<meta charset>` and `<meta viewport>`/);
+    expect(prompt).toMatch(/before any other element in head/);
+    expect(prompt).toMatch(
+      /charset, viewport, this tag, then the title and styles/,
+    );
+  });
+
+  it("names each placement the check refuses, including a page with no head", () => {
+    expect(prompt).toMatch(/in `<body>`/);
+    expect(prompt).toMatch(/after any body content/);
+    expect(prompt).toMatch(
+      /`<noscript>`, `<template>`, `<svg>` or any other container/,
+    );
+    expect(prompt).toMatch(/after a script, style or link element/);
+    expect(prompt).toMatch(/no `<head>`/);
   });
 
   it("says css comments are refused, and that the page holds no comment or declaration", () => {

@@ -5,7 +5,7 @@ import {
   PAGE_ELEMENTS,
 } from "./page-allow-list.js";
 import { markupProblems } from "./page-markup.js";
-import { isPolicyMeta } from "./page-policy.js";
+import { isPolicyMeta, isViewport } from "./page-policy.js";
 import {
   type Attribute,
   type Element,
@@ -113,13 +113,6 @@ function linkAllowed(element: string, value: string): boolean {
     return true;
   }
   return element === "a" && (ISSUE_OR_PULL.test(value) || REPO_DOC.test(value));
-}
-
-function isViewport(element: Element): boolean {
-  return element.attributes.some(
-    ({ key, value }) =>
-      key === "name" && value.trim().toLowerCase() === "viewport",
-  );
 }
 
 function attributeAllowed(
