@@ -121,7 +121,7 @@ test("with event-push-target off the observability chart renders no push target 
   assert.doesNotMatch(rendered, new RegExp(pushTargetName));
 });
 
-test("with event-push-target on the observability chart adds only the event rule's ConfigMap, with no alert manager, contact point or route", async () => {
+test("with event-push-target on the observability chart adds no alert manager, contact point or route, only the event rule ConfigMaps", async () => {
   const on = await renderWithFlags({ [eventPushFlag]: true });
   const off = await renderWithFlags({ [eventPushFlag]: false });
   const added = addedDocuments(on, off).filter((doc) => /^kind: /m.test(doc));
