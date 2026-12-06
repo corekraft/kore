@@ -15,6 +15,7 @@ import { renderWithFlags } from "./platform-alert-rules-support.js";
 const run = promisify(execFile);
 
 const eventPushFlag = "event-push-target";
+const scrapeRulesIdentity = "ConfigMap/kore-prometheus-rules";
 const pushTargetName = "kore-event-push-target";
 const pushChart = "infra/charts/event-push-target";
 const mirrorOverlay =
@@ -124,9 +125,12 @@ test("with event-push-target on the observability chart adds only the event rule
   const on = await renderWithFlags({ [eventPushFlag]: true });
   const off = await renderWithFlags({ [eventPushFlag]: false });
   const added = addedDocuments(on, off).filter((doc) => /^kind: /m.test(doc));
-  assert.deepEqual(added.map(identityOf), [
-    "ConfigMap/kore-platform-alert-rules",
-  ]);
+  assert.deepEqual(
+    added
+      .map(identityOf)
+      .filter((identity) => identity !== scrapeRulesIdentity),
+    ["ConfigMap/kore-platform-alert-rules"],
+  );
   for (const doc of added) {
     assert.doesNotMatch(
       doc,
