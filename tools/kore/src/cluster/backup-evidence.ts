@@ -13,3 +13,5 @@ export interface DrillEvidence {
   append(record: DrillEvidenceRecord): Promise<void>;
   read(): Promise<readonly DrillEvidenceRecord[]>;
 }
+
+export type DrillEvidenceReader = Pick<DrillEvidence, "read">;
