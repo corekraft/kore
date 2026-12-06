@@ -1,11 +1,13 @@
 import { expect, test, vi } from "vitest";
 import { clusterDestroy, clusterStop, refuseGate } from "../cluster/index.js";
+import { featureEnabled } from "../config/index.js";
 import { stopRegistryForward } from "../images/index.js";
 import type { ProcessControl } from "../runtime/index.js";
 import { platformDestroy, platformStop } from "./lifecycle.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 
 vi.mock("../cluster/index.js");
+vi.mock("../config/index.js");
 vi.mock("../images/index.js");
 
 const processes: ProcessControl = {};
@@ -61,18 +63,28 @@ test("platform destroy with database-backups on asks the destroy gate first, so 
   vi.mocked(refuseGate).mockImplementationOnce(() => {
     throw refusal;
   });
+  vi.mocked(featureEnabled).mockReturnValue(true);
   const { runner } = fakeRunner();
   await expect(
     platformDestroy(withBackups, runner, { yes: true, purgeData: false }),
   ).rejects.toBe(refusal);
+  expect(featureEnabled).toHaveBeenCalledWith(
+    withBackups.environment,
+    "database-backups",
+  );
   expect(refuseGate).toHaveBeenCalledWith("destroy");
   expect(stopRegistryForward).not.toHaveBeenCalled();
   expect(clusterDestroy).not.toHaveBeenCalled();
 });
 
 test("platform destroy with database-backups off never asks the destroy gate", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
   const { runner } = fakeRunner();
   await platformDestroy(local, runner, { yes: true, purgeData: false });
+  expect(featureEnabled).toHaveBeenCalledWith(
+    local.environment,
+    "database-backups",
+  );
   expect(refuseGate).not.toHaveBeenCalled();
   expect(clusterDestroy).toHaveBeenCalledWith(local, runner, {
     yes: true,
