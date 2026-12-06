@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.51.0](https://github.com/corekraft/kore/compare/v0.50.0...v0.51.0) (2026-12-06)
+
+
+### Features
+
+* **backup:** add the drill record writer behind database-backups ([#3468](https://github.com/corekraft/kore/issues/3468)) ([7f7b9c8](https://github.com/corekraft/kore/commit/7f7b9c81724a98e363d7783a992ef04bc0a346ba))
+* **backup:** hand each service's backed-up databases to the backup job ([#3499](https://github.com/corekraft/kore/issues/3499)) ([a426471](https://github.com/corekraft/kore/commit/a42647119ea266b25063d8d757c011914a8e2a66))
+* **cluster:** define the canary prober record and its JSON Schema ([#3569](https://github.com/corekraft/kore/issues/3569)) ([d03473c](https://github.com/corekraft/kore/commit/d03473c351b17f0621abcd5b7918a93b15defd9d))
+* **config:** carry each service's backed-up database names in the backup facts ([#3474](https://github.com/corekraft/kore/issues/3474)) ([744ef8e](https://github.com/corekraft/kore/commit/744ef8e80ed3fd7ebb581ad5e8226f09d6215275))
+* **decision:** route a doubted brief the owner does not keep to the advisor ([#3593](https://github.com/corekraft/kore/issues/3593)) ([71415e6](https://github.com/corekraft/kore/commit/71415e639e482841ae00bf74ebc7453edb876949)), closes [#3268](https://github.com/corekraft/kore/issues/3268)
+* **decision:** route a no-default brief the owner does not keep to the advisor ([#3470](https://github.com/corekraft/kore/issues/3470)) ([61a2ec4](https://github.com/corekraft/kore/commit/61a2ec48b9b6013f7239a97a2d3baa59152d22f1))
+* **harness:** add the repository setting to the runtime ([#3590](https://github.com/corekraft/kore/issues/3590)) ([09c0ff5](https://github.com/corekraft/kore/commit/09c0ff5567e32ca9bc9460bd93cc63674e076e39))
+* **harness:** check specs, plans and briefs against asd-ste100 (ADR 0225) ([#3476](https://github.com/corekraft/kore/issues/3476)) ([06b1111](https://github.com/corekraft/kore/commit/06b1111d686dbcb1a82e959a801cde43493c9b35))
+* **harness:** let the judge commands resolve a named repository and its mode ([#3596](https://github.com/corekraft/kore/issues/3596)) ([b4c65cf](https://github.com/corekraft/kore/commit/b4c65cfab6b172ecf36bd57af35efb2d40b42065))
+* **judge:** add an app mode to the precheck read ([#3598](https://github.com/corekraft/kore/issues/3598)) ([5663451](https://github.com/corekraft/kore/commit/566345124173513be196318f76bc613eec6c7693))
+* **judge:** gather app checks and the full.yml rule ([#3597](https://github.com/corekraft/kore/issues/3597)) ([b6c3c4f](https://github.com/corekraft/kore/commit/b6c3c4f86012151a4f0e1d55ff43538448ff076b))
+* **judge:** skip the scan item when a repository has no scan check ([#3594](https://github.com/corekraft/kore/issues/3594)) ([a1e0e35](https://github.com/corekraft/kore/commit/a1e0e35f9aba2caf7784679eb6c06c80fa215fcf)), closes [#3572](https://github.com/corekraft/kore/issues/3572)
+* **name-serving:** refuse a vps external gateway whose host addresses are unpublished ([#3484](https://github.com/corekraft/kore/issues/3484)) ([03d549c](https://github.com/corekraft/kore/commit/03d549ccc90d57bb8709c5f2683287c027326d5a))
+* **secrets:** pass dynamicDdlCredential behind dynamic-ddl-credential ([#3442](https://github.com/corekraft/kore/issues/3442)) ([a1e8fa1](https://github.com/corekraft/kore/commit/a1e8fa1ae112c750458a9ac6b46a0080e21db882))
+
+
+### Bug fixes
+
+* **harness:** register the ste domain in the barrel rule ([#3564](https://github.com/corekraft/kore/issues/3564)) ([5b3a291](https://github.com/corekraft/kore/commit/5b3a291062925f69b4a676e4fe778c96b0c7fb4e))
+
+
+### Documentation
+
+* **host-node:** accept adrs 0151 and 0152 and record their capabilities ([#3487](https://github.com/corekraft/kore/issues/3487)) ([a0291b5](https://github.com/corekraft/kore/commit/a0291b547a2167b5b551c1a75a062673de96aed9))
+* **plans:** add plan 21, undercurrent as the canary tenant ([#3480](https://github.com/corekraft/kore/issues/3480)) ([24c290a](https://github.com/corekraft/kore/commit/24c290aeaa09f806a55ebadf40934e093e02d381))
+
 ## [0.50.0](https://github.com/corekraft/kore/compare/v0.49.0...v0.50.0) (2026-12-06)
 
 
