@@ -29,6 +29,13 @@ export type {
   VerdictConfigMapInput,
 } from "./verdict-configmap.js";
 export { writeVerdictConfigMap } from "./verdict-configmap-writer.js";
+export { writeVerdictManifest } from "./verdict-manifest-file.js";
+export type {
+  VerdictManifestInput,
+  VerdictManifestResult,
+  VerdictManifestStore,
+  VerdictManifestWriter,
+} from "./verdict-manifest-file.js";
 export type {
   VerdictConfigMapClient,
   VerdictConfigMapResult,

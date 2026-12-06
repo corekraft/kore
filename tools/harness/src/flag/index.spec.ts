@@ -59,6 +59,7 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window, ver
       "withoutManifestEntry",
       "renderVerdictConfigMap",
       "writeVerdictConfigMap",
+      "writeVerdictManifest",
     ].sort(),
   );
 });
