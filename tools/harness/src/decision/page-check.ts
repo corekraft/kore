@@ -1,4 +1,4 @@
-import { networkLoads } from "./page-network.js";
+import { networkLoads, policyProblems } from "./page-network.js";
 import { missingSections } from "./page-sections.js";
 
 function linksIssue(html: string, issue: string): boolean {
@@ -11,6 +11,7 @@ function linksIssue(html: string, issue: string): boolean {
 export function checkPage(html: string, issue: string): string[] {
   return [
     ...networkLoads(html),
+    ...policyProblems(html),
     ...missingSections(html),
     ...(linksIssue(html, issue)
       ? []

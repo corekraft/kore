@@ -78,6 +78,21 @@ describe("the decision page help examples, exits and effects", () => {
     }
   });
 
+  it("gives the exact Content-Security-Policy meta every page carries, and says the check refuses a page without it", () => {
+    expect(pageHelp.purpose).toContain(
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">`,
+    );
+    expect(pageHelp.purpose).toMatch(/Content-Security-Policy/);
+  });
+
+  it("says css comments are refused, since a page needs none", () => {
+    expect(pageHelp.purpose).toMatch(/css comment/);
+  });
+
+  it("says a page with a < inside an attribute, a comment or a declaration is refused", () => {
+    expect(pageHelp.purpose).toMatch(/comment, declaration/);
+  });
+
   it("says a usage error, including an operand that is neither check nor publish, exits 2", () => {
     const two = pageHelp.exits.find((exit) => exit.code === 2);
     expect(two?.meaning).toMatch(/usage error/);

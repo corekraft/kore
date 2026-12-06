@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PAGE_CSP_TAG } from "./page-allow-list.js";
 import { networkLoads } from "./page-network.js";
 
 const UNLISTED_ATTRIBUTES = [
@@ -121,6 +122,7 @@ const REFERENCE_SHAPED_PAGE = [
   "<head>",
   '<meta charset="utf-8">',
   '<meta name="viewport" content="width=device-width, initial-scale=1">',
+  PAGE_CSP_TAG,
   "<title>#3280 · Off-host backup bucket · Owner decision</title>",
   "<style>",
   ":root{--bg:#0f1115;--ink:#e8eaf0}*{box-sizing:border-box}",

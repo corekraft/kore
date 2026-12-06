@@ -1,3 +1,5 @@
+import { PAGE_CSP_TAG } from "./page-allow-list.js";
+
 export interface OwnerItem {
   readonly number: number;
   readonly title: string;
@@ -31,7 +33,7 @@ export function renderIndex(
     .map((item) => entry(item, published))
     .join("\n");
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kore · Owner decisions</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${PAGE_CSP_TAG}<title>Kore · Owner decisions</title>
 <style>${STYLE}</style></head>
 <body><main><h1>Owner decisions</h1><p class="mute">One self-contained page per open item that needs the owner (ADR 0223). Each page carries its intent, diagrams, options and the exact reply to give.</p>
 <ul id="pages">

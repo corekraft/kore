@@ -1,22 +1,20 @@
-import { PAGE_ATTRIBUTES, PAGE_ELEMENTS } from "./page-allow-list.js";
+import {
+  PAGE_ATTRIBUTES,
+  PAGE_CSP,
+  PAGE_CSP_HTTP_EQUIV,
+  PAGE_ELEMENTS,
+} from "./page-allow-list.js";
+import { markupProblems } from "./page-markup.js";
+import { isPolicyMeta } from "./page-policy.js";
+import {
+  type Attribute,
+  type Element,
+  elementsIn,
+  showElement,
+} from "./page-parse.js";
 
-interface Attribute {
-  readonly key: string;
-  readonly value: string;
-}
-
-interface Element {
-  readonly name: string;
-  readonly attributes: readonly Attribute[];
-}
-
-const OPEN = /<(?=[a-zA-Z])/g;
-const NAME = /[a-zA-Z][^\s/>]*/y;
-const SPACE = /\s/;
-const NAME_END = /[\s/>=]/;
-const VALUE_END = /[\s>]/;
 const STYLE_BLOCK = /<style\b([\s\S]*?)(?:<\/style\s*>|$)/gi;
-const CSS_COMMENT = /\/\*[\s\S]*?(?:\*\/|$)/g;
+const CSS_COMMENT = /\/\*|\*\//;
 const CSS_AT_RULE = /@[\w-]*/g;
 const CSS_CALL = /([\w-]+)\s*\(/g;
 const CSS_LOCAL_URL = /^\s*(['"]?)#[\w-]*\1\s*$/;
@@ -110,70 +108,6 @@ const REFUSED_ELEMENTS = new Map<string, string>([
   ["set", "can set an address the page loads"],
 ]);
 
-function skipSpace(html: string, from: number): number {
-  let at = from;
-  while (at < html.length && SPACE.test(html.charAt(at))) {
-    at += 1;
-  }
-  return at;
-}
-
-function valueAt(
-  html: string,
-  from: number,
-): { readonly value: string; readonly next: number } {
-  const equals = skipSpace(html, from);
-  if (html.charAt(equals) !== "=") {
-    return { value: "", next: from };
-  }
-  const start = skipSpace(html, equals + 1);
-  const quote = html.charAt(start);
-  if (quote === '"' || quote === "'") {
-    const close = html.indexOf(quote, start + 1);
-    const end = close === -1 ? html.length : close;
-    return { value: html.slice(start + 1, end), next: end + 1 };
-  }
-  let end = start;
-  while (end < html.length && !VALUE_END.test(html.charAt(end))) {
-    end += 1;
-  }
-  return { value: html.slice(start, end), next: end };
-}
-
-function attributesFrom(html: string, from: number): Attribute[] {
-  const attributes: Attribute[] = [];
-  let at = from;
-  while (at < html.length && html.charAt(at) !== ">") {
-    const char = html.charAt(at);
-    if (SPACE.test(char) || char === "/") {
-      at += 1;
-      continue;
-    }
-    let keyEnd = at + 1;
-    while (keyEnd < html.length && !NAME_END.test(html.charAt(keyEnd))) {
-      keyEnd += 1;
-    }
-    const { value, next } = valueAt(html, keyEnd);
-    attributes.push({ key: html.slice(at, keyEnd).toLowerCase(), value });
-    at = next;
-  }
-  return attributes;
-}
-
-function elementAt(html: string, open: number): Element {
-  NAME.lastIndex = open + 1;
-  const name = (NAME.exec(html)?.[0] ?? "").toLowerCase();
-  const attributes = attributesFrom(html, open + 1 + name.length);
-  return { name, attributes };
-}
-
-function showElement({ name, attributes }: Element): string {
-  const shown = attributes
-    .map(({ key, value }) => ` ${key}="${value}"`)
-    .join("");
-  return `<${name}${shown}>`;
-}
-
 function linkAllowed(element: string, value: string): boolean {
   if (FRAGMENT.test(value)) {
     return true;
@@ -188,7 +122,10 @@ function isViewport(element: Element): boolean {
   );
 }
 
-function attributeAllowed(element: Element, key: string): boolean {
+function attributeAllowed(
+  element: Element,
+  { key, value }: Attribute,
+): boolean {
   if (
     PAGE_ATTRIBUTES.has(key) ||
     key.startsWith("aria-") ||
@@ -204,9 +141,15 @@ function attributeAllowed(element: Element, key: string): boolean {
       return element.name === "img";
     case "charset":
       return element.name === "meta";
+    case "http-equiv":
+      return element.name === "meta" && value === PAGE_CSP_HTTP_EQUIV;
     case "name":
-    case "content":
       return element.name === "meta" && isViewport(element);
+    case "content":
+      return (
+        element.name === "meta" &&
+        (isViewport(element) || isPolicyMeta(element))
+      );
     default:
       return false;
   }
@@ -214,8 +157,9 @@ function attributeAllowed(element: Element, key: string): boolean {
 
 function attributeProblem(
   element: Element,
-  { key, value }: Attribute,
+  attribute: Attribute,
 ): string | undefined {
+  const { key, value } = attribute;
   const shown = showElement(element);
   if (key.startsWith("on")) {
     return `${shown} uses ${key}, which runs code when the reader acts`;
@@ -223,8 +167,14 @@ function attributeProblem(
   if (!isPlainText(key) && ENCODED.test(value)) {
     return `${shown} hides an address in an entity or a css escape in ${key}, which the page does not allow`;
   }
-  if (!attributeAllowed(element, key)) {
+  if (!attributeAllowed(element, attribute)) {
     return `${shown} uses ${key}, which the page's attribute allow-list does not include`;
+  }
+  if (key.includes("<") || value.includes("<")) {
+    return `${shown} holds a < in ${key}, which the page does not allow`;
+  }
+  if (key === "content" && isPolicyMeta(element) && value !== PAGE_CSP) {
+    return `${shown} sets a Content-Security-Policy other than the page's exact policy, which the page does not allow`;
   }
   if (key === "src" && !INLINE_IMAGE.test(value)) {
     return `${shown} loads an address that is not an inline image`;
@@ -237,22 +187,19 @@ function attributeProblem(
 
 function cssProblems(css: string, where: string): string[] {
   const problems: string[] = [];
-  for (const [comment] of css.matchAll(CSS_COMMENT)) {
-    if (/url|@/i.test(comment)) {
-      problems.push(
-        `${where} holds a css comment that names url or @, which the page does not allow`,
-      );
-    }
+  if (CSS_COMMENT.test(css)) {
+    problems.push(
+      `${where} holds a css comment, which the page does not allow`,
+    );
   }
-  const bare = css.replace(CSS_COMMENT, "");
-  for (const [rule] of bare.matchAll(CSS_AT_RULE)) {
+  for (const [rule] of css.matchAll(CSS_AT_RULE)) {
     problems.push(
       `${where} uses the css ${rule}, which the page does not allow`,
     );
   }
-  for (const match of bare.matchAll(CSS_CALL)) {
+  for (const match of css.matchAll(CSS_CALL)) {
     const [, name = ""] = match;
-    const rest = bare.slice((match.index ?? 0) + match[0].length);
+    const rest = css.slice((match.index ?? 0) + match[0].length);
     const close = rest.indexOf(")");
     const argument = close === -1 ? rest : rest.slice(0, close);
     const lowered = name.toLowerCase();
@@ -312,8 +259,8 @@ function elementProblems(element: Element): string[] {
 }
 
 export function networkLoads(html: string): string[] {
-  const problems = [...html.matchAll(OPEN)].flatMap((match) =>
-    elementProblems(elementAt(html, match.index ?? 0)),
-  );
-  return [...problems, ...styleProblems(html)];
+  const problems = elementsIn(html).flatMap(elementProblems);
+  return [...problems, ...styleProblems(html), ...markupProblems(html)];
 }
+
+export { policyProblems } from "./page-policy.js";

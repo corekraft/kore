@@ -1,16 +1,38 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkPage } from "./page-check.js";
-import { networkLoads } from "./page-network.js";
+import { networkLoads, policyProblems } from "./page-network.js";
 import { missingSections } from "./page-sections.js";
 
-vi.mock("./page-network.js", () => ({ networkLoads: vi.fn() }));
+vi.mock("./page-network.js", () => ({
+  networkLoads: vi.fn(),
+  policyProblems: vi.fn(),
+}));
 vi.mock("./page-sections.js", () => ({ missingSections: vi.fn() }));
 
 const LINKED = `<main><a href="https://github.com/corekraft/kore/issues/3459">corekraft/kore#3459</a></main>`;
 
 beforeEach(() => {
   vi.mocked(networkLoads).mockReturnValue([]);
+  vi.mocked(policyProblems).mockReturnValue([]);
   vi.mocked(missingSections).mockReturnValue([]);
+});
+
+describe("checkPage refuses a page that lacks the exact Content-Security-Policy meta", () => {
+  it("returns the policy problem after the network loads and before the sections", () => {
+    vi.mocked(networkLoads).mockReturnValue(["a network load"]);
+    vi.mocked(policyProblems).mockReturnValue(["add this exact tag"]);
+    vi.mocked(missingSections).mockReturnValue(["Evidence"]);
+    expect(checkPage(LINKED, "3459")).toEqual([
+      "a network load",
+      "add this exact tag",
+      "Evidence",
+    ]);
+  });
+
+  it("passes the same page to the policy check", () => {
+    checkPage(LINKED, "3459");
+    expect(policyProblems).toHaveBeenCalledWith(LINKED);
+  });
 });
 
 describe("checkPage reports the network loads, then the missing sections", () => {

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { PAGE_ATTRIBUTES, PAGE_ELEMENTS } from "./page-allow-list.js";
+import {
+  PAGE_ATTRIBUTES,
+  PAGE_CSP,
+  PAGE_CSP_HTTP_EQUIV,
+  PAGE_CSP_TAG,
+  PAGE_ELEMENTS,
+} from "./page-allow-list.js";
 
 const REFERENCE_ELEMENTS = [
   "a",
@@ -97,5 +103,23 @@ describe("the decision page allow-lists hold no name that loads, sends or runs",
   it("lists no event handler, whether as an element or an attribute", () => {
     const names = [...PAGE_ELEMENTS, ...PAGE_ATTRIBUTES];
     expect(names.filter((name) => name.startsWith("on"))).toEqual([]);
+  });
+});
+
+describe("the decision page's content security policy is one exact string", () => {
+  it("names the policy every page carries, exactly", () => {
+    expect(PAGE_CSP).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'",
+    );
+  });
+
+  it("names the http-equiv every page's policy meta uses, exactly", () => {
+    expect(PAGE_CSP_HTTP_EQUIV).toBe("Content-Security-Policy");
+  });
+
+  it("gives the exact tag a page must carry, with the policy as its content", () => {
+    expect(PAGE_CSP_TAG).toBe(
+      `<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">`,
+    );
   });
 });

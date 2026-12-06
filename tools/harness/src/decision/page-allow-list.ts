@@ -1,3 +1,10 @@
+export const PAGE_CSP_HTTP_EQUIV = "Content-Security-Policy";
+
+export const PAGE_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
+
+export const PAGE_CSP_TAG = `<meta http-equiv="${PAGE_CSP_HTTP_EQUIV}" content="${PAGE_CSP}">`;
+
 export const PAGE_ELEMENTS: ReadonlySet<string> = new Set([
   "html",
   "head",

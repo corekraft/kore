@@ -77,3 +77,17 @@ describe("the decision-page prompt checks and publishes through the page command
     expect(prompt).toMatch(/^effort: high$/m);
   });
 });
+
+describe("the decision-page prompt puts the content security policy meta on every page", () => {
+  it("gives the exact Content-Security-Policy meta tag every page must carry", () => {
+    expect(prompt).toContain(
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">`,
+    );
+    expect(prompt).toMatch(/every page must carry/i);
+  });
+
+  it("says css comments are refused, and that the page holds no comment or declaration", () => {
+    expect(prompt).toContain("`/*` and `*/`");
+    expect(prompt).toMatch(/no comment or declaration/);
+  });
+});

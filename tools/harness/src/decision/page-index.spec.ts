@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { PAGE_CSP_TAG } from "./page-allow-list.js";
+import { policyProblems } from "./page-network.js";
 import { renderIndex } from "./page-index.js";
 
 describe("the owner index lists exactly the open owner items", () => {
@@ -49,5 +51,15 @@ describe("the owner index lists exactly the open owner items", () => {
   it("loads nothing from the network, so the index passes the page check too", () => {
     const html = renderIndex([{ number: 1, title: "t" }], new Set([1]));
     expect(html).not.toMatch(/src=|https?:\/\/|rel="stylesheet"/);
+  });
+
+  it("carries the exact Content-Security-Policy meta, as every page on owner-pages does", () => {
+    const html = renderIndex([{ number: 1, title: "t" }], new Set([1]));
+    expect(html).toContain(PAGE_CSP_TAG);
+  });
+
+  it("carries a policy the policy check accepts, so the index is refused without it too", () => {
+    const html = renderIndex([{ number: 1, title: "t" }], new Set([1]));
+    expect(policyProblems(html)).toEqual([]);
   });
 });
