@@ -2,54 +2,37 @@ import { describe, expect, it } from "vitest";
 import { HARD_LIMITS, hardLimit, namesHardLimit } from "./hard-limits.js";
 
 const NAMED: ReadonlyArray<readonly [string, string]> = [
-  ["destruction", "Should I delete the old cluster profile?"],
-  ["destruction", "May the job purge the backups older than a week?"],
-  ["destruction", "Is it fine to force-push over the branch?"],
-  ["destruction", "May we remove the old backups?"],
-  ["destruction", "Should the job overwrite the ledger data?"],
-  ["destruction", "Can we loosen the gate that protects retained data?"],
-  ["destruction", "Should the destroy command skip its consent gate?"],
-  ["credentials", "Should we rotate the gh token on kore-agents?"],
-  ["credentials", "May the bot create a new service account?"],
-  ["credentials", "Do we revoke the old API key now?"],
-  ["credentials", "Grant the reviewer an identity of its own?"],
-  ["credentials", "Which token should the Reviewer use?"],
-  ["external-and-spend", "Can we open an account with the new vendor?"],
-  ["external-and-spend", "This adds a paid subscription; is that fine?"],
-  ["external-and-spend", "Should we buy the domain?"],
-  ["external-and-spend", "May the harness call an external service?"],
-  ["external-and-spend", "Do we sign up for the hosted queue?"],
-  ["irreversible-external", "May I dispatch the release workflow?"],
-  ["irreversible-external", "Should we publish the package today?"],
-  ["irreversible-external", "Can the job send an email to the users?"],
-  ["irreversible-external", "Add an entry to the public transparency log?"],
-  ["production-activation", "Should I turn the app-delivery flag on in vps?"],
-  ["production-activation", "Run flag activate app-delivery for vps?"],
-  [
-    "production-activation",
-    "Is it time to enable database-backups in production?",
-  ],
-  ["charter", "Should the Safety section of AGENTS.md lose a bullet?"],
+  ["spend", "Can we open an account with the new vendor?"],
+  ["spend", "This adds a paid subscription; is that fine?"],
+  ["spend", "Should we buy the domain?"],
+  ["spend", "Do we sign up for the hosted queue?"],
+  ["spend", "Which off-host backup provider should the owner pay for?"],
+  ["spend", "Does the plan change our billing?"],
   ["charter", "May the loop edit ADR 0215?"],
+  ["charter", "May the loop edit ADR 0222?"],
   ["charter", "Should the owner charter name a fourth guard metric?"],
   ["charter", "Narrow a hard limit in decision/hard-limits.ts?"],
-  ["charter", "Should the code that measures the goal count merges twice?"],
-  ["charter", "Change how the scorecard counts owner interrupts?"],
-  ["guardrail-loosening", "Move the guardrail back from enforce to audit?"],
-  ["guardrail-loosening", "Should we remove the kubectl-context guardrail?"],
-  ["destruction", "Should we drop the retained claims?"],
-  ["destruction", "Truncate the ledger?"],
-  ["guardrail-loosening", "Switch the admission guardrail to audit mode?"],
-  [
-    "production-activation",
-    "Should the app-delivery flag go live on kore-vps?",
-  ],
-  ["production-activation", "Set the flag to true in the vps overlay?"],
-  ["irreversible-external", "Should we publish v0.45.0?"],
-  ["irreversible-external", "Should we make the repository public?"],
-  ["charter", "Should the owner interrupt count exclude replies?"],
-  ["destruction", "Should we remove the retention gate?"],
-  ["charter", "Should the goal-check code change how it counts?"],
+  ["charter", "Should the owner's stop, hold all, need a second word?"],
+];
+
+const FACTORY = [
+  "Should I delete the old cluster profile?",
+  "May the job purge the backups older than a week?",
+  "Is it fine to force-push over the branch?",
+  "Should the destroy command skip its consent gate?",
+  "Should we rotate the gh token on kore-agents?",
+  "May the bot create a new service account?",
+  "Which token should the Reviewer use?",
+  "May the harness call an external service?",
+  "May I dispatch the release workflow?",
+  "Should we publish the package today?",
+  "Can the job send an email to the users?",
+  "Should I turn the app-delivery flag on in vps?",
+  "Should the Safety section of AGENTS.md lose a bullet?",
+  "Should the code that measures the goal count merges twice?",
+  "Change how the scorecard counts owner interrupts?",
+  "Move the guardrail back from enforce to audit?",
+  "Should we remove the kubectl-context guardrail?",
 ];
 
 const OUTSIDE = [
@@ -79,8 +62,22 @@ describe("hardLimit", () => {
     expect(hardLimit(question)).toBeUndefined();
   });
 
+  it.each(FACTORY)(
+    "leaves %j to the factory, since only money stays with the owner",
+    (question) => {
+      expect(hardLimit(question)).toBeUndefined();
+    },
+  );
+
   it("matches without regard to case", () => {
-    expect(hardLimit("DELETE THE CLUSTER?")).toBe("destruction");
+    expect(hardLimit("BUY THE DOMAIN?")).toBe("spend");
+  });
+
+  it("keeps only the money and charter limits", () => {
+    expect(HARD_LIMITS.map((entry) => entry.limit)).toEqual([
+      "spend",
+      "charter",
+    ]);
   });
 
   it("keeps one entry per hard limit", () => {
