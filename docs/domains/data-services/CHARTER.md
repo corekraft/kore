@@ -10,6 +10,7 @@ owns:
     "tools/kore/src/config/service-data.ts",
     "tools/kore/src/platform/database-persistence*",
     "tools/*/integration/contracts/data-services/**",
+    "tools/kore/integration/platform/platform.postgresql-dynamic-ddl.spec.ts",
   ]
 ---
 
