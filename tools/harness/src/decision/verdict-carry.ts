@@ -31,7 +31,7 @@ export async function carriedRound(
   const unreadable = unreadableOn ? await unreadableAlong(ports, issue) : [];
   const ownRound =
     !(await pastRoundCap(ports, issue, digest)) &&
-    ((await ports.supersededBy(issue)).length === 0 ||
+    ((await ports.supersededBriefs(issue)).length === 0 ||
       (await hasOwnVerdict(ports, issue)));
   if (ownRound) {
     return unreadable.length === 0

@@ -7,7 +7,7 @@ export const MAX_CHALLENGER_ROUNDS = 2;
 
 export interface RoundPorts {
   readonly comments: (issue: number) => Promise<readonly IssueComment[]>;
-  readonly supersededBy: (issue: number) => Promise<readonly number[]>;
+  readonly supersededBriefs: (issue: number) => Promise<readonly number[]>;
 }
 
 interface Given {
@@ -22,7 +22,7 @@ interface Given {
 async function chainOf(ports: RoundPorts, issue: number): Promise<number[]> {
   const chain = [issue];
   for (const brief of chain) {
-    for (const earlier of await ports.supersededBy(brief)) {
+    for (const earlier of await ports.supersededBriefs(brief)) {
       if (!chain.includes(earlier)) {
         chain.push(earlier);
       }

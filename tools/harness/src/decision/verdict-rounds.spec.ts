@@ -23,7 +23,7 @@ function portsFor(
         (comments[issue] ?? []).map((body) => ({ body, url: url(body) })),
       ),
     ),
-    supersededBy: vi.fn((issue: number) =>
+    supersededBriefs: vi.fn((issue: number) =>
       Promise.resolve(earlier[issue] ?? []),
     ),
   };
@@ -154,7 +154,8 @@ describe("the latest round when one brief supersedes two", () => {
     async (earlier) => {
       const ports: RoundPorts = {
         comments: (issue) => Promise.resolve(posted[issue] ?? []),
-        supersededBy: (issue) => Promise.resolve(issue === 10 ? earlier : []),
+        supersededBriefs: (issue) =>
+          Promise.resolve(issue === 10 ? earlier : []),
       };
 
       await expect(latestRound(ports, 10)).resolves.toEqual([

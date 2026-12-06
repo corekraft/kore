@@ -137,7 +137,7 @@ export function roundPorts(
 ): RoundPorts {
   return {
     comments,
-    async supersededBy(issue) {
+    async supersededBriefs(issue) {
       const events = await supersessionEvents(ledger);
       return events.flatMap((event) =>
         event.number === issue && typeof event.supersedes === "number"
