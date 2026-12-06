@@ -72,8 +72,11 @@ export function fakeConfigMapClient(failure?: Error): {
       if (failure !== undefined) {
         return Promise.reject(failure);
       }
+      if (created.some((m) => m.metadata.name === manifest.metadata.name)) {
+        return Promise.resolve("exists");
+      }
       created.push(manifest);
-      return Promise.resolve();
+      return Promise.resolve("created");
     },
   };
   return { client, created };

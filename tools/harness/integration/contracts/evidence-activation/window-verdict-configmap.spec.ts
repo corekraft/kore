@@ -29,15 +29,20 @@ const input = (
 });
 
 function recordingClient(): {
-  client: { createConfigMap(manifest: ConfigMapManifest): Promise<void> };
+  client: {
+    createConfigMap(manifest: ConfigMapManifest): Promise<"created" | "exists">;
+  };
   created: ConfigMapManifest[];
 } {
   const created: ConfigMapManifest[] = [];
   return {
     client: {
       createConfigMap: (manifest) => {
+        if (created.some((m) => m.metadata.name === manifest.metadata.name)) {
+          return Promise.resolve("exists");
+        }
         created.push(manifest);
-        return Promise.resolve();
+        return Promise.resolve("created");
       },
     },
     created,
@@ -64,6 +69,19 @@ describe("the verdict ConfigMap contract: a refuted or inconclusive verdict in a
       });
     },
   );
+
+  it("with the flag on, a repeated verdict leaves the one ConfigMap it already has", async () => {
+    const { client, created } = recordingClient();
+    await writeVerdictConfigMap(
+      { flagOn: true, client },
+      input("refuted", "dark"),
+    );
+    await writeVerdictConfigMap(
+      { flagOn: true, client },
+      input("refuted", "dark"),
+    );
+    expect(created).toHaveLength(1);
+  });
 
   it("with the flag on, a confirmed verdict creates no ConfigMap", async () => {
     const { client, created } = recordingClient();

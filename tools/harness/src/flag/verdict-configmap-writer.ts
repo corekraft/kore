@@ -5,7 +5,7 @@ import {
 } from "./verdict-configmap.js";
 
 export interface VerdictConfigMapClient {
-  createConfigMap(manifest: ConfigMapManifest): Promise<void>;
+  createConfigMap(manifest: ConfigMapManifest): Promise<"created" | "exists">;
 }
 
 export interface VerdictConfigMapWriter {
@@ -15,7 +15,7 @@ export interface VerdictConfigMapWriter {
 
 export type VerdictConfigMapResult =
   | { written: true; name: string }
-  | { written: false; reason: "flag-off" | "confirmed" };
+  | { written: false; reason: "flag-off" | "confirmed" | "exists" };
 
 export async function writeVerdictConfigMap(
   writer: VerdictConfigMapWriter,
@@ -28,6 +28,8 @@ export async function writeVerdictConfigMap(
   if (manifest === undefined) {
     return { written: false, reason: "confirmed" };
   }
-  await writer.client.createConfigMap(manifest);
-  return { written: true, name: manifest.metadata.name };
+  const outcome = await writer.client.createConfigMap(manifest);
+  return outcome === "created"
+    ? { written: true, name: manifest.metadata.name }
+    : { written: false, reason: "exists" };
 }

@@ -64,6 +64,14 @@ describe("writeVerdictConfigMap creates the verdict's ConfigMap while its flag i
     expect(result).toEqual({ written: false, reason: "confirmed" });
   });
 
+  it("writes the same verdict twice as one ConfigMap: the second write reports it exists and creates nothing", async () => {
+    const { client, created } = fakeConfigMapClient();
+    await writeVerdictConfigMap({ flagOn: true, client }, INPUT);
+    const again = await writeVerdictConfigMap({ flagOn: true, client }, INPUT);
+    expect(created).toEqual([MANIFEST]);
+    expect(again).toEqual({ written: false, reason: "exists" });
+  });
+
   it("rethrows a client failure, reports no success, and names nothing as written", async () => {
     const failure = new Error("the API server refused the create");
     const { client } = fakeConfigMapClient(failure);
