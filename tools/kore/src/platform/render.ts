@@ -64,7 +64,7 @@ function validateThrowawayPassword(options: RenderOptions): void {
   }
   if (options.throwawayAdminPassword === "") {
     throw new Error(
-      "the throwaway admin password is empty: pass one value on stdin, or pass none",
+      "the throwaway admin password is empty: set throwawayAdminPassword to a non-empty value, or leave it unset",
     );
   }
 }
