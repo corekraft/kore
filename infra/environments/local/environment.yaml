@@ -102,6 +102,7 @@
       "tick-self-update": true,
       "shell-aware-zsh-rules": true,
       "gated-help-exempt": true,
+      "judge-pattern-none": false,
       "main-session-figures": true,
       "pane-result-summary": true,
       "signed-main-sends": true,

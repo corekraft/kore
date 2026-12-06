@@ -1,15 +1,10 @@
 import { readSender } from "../sender/index.js";
 import type { Check, PrView } from "./checks.js";
+import { isCharterPath } from "./charter-paths.js";
 import type { ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
 import type { Api } from "./manifest-source.js";
 import { NAMED_HEAD } from "./review-verdict.js";
-
-const CHARTER_PATHS: readonly RegExp[] = [
-  /^docs\/(?:.*\/)?decisions\/02(?:15|22)-[^/]*\.md$/,
-  /^tools\/harness\/src\/decision\/(?:reserved|hard-limits)\.ts$/,
-  /^tools\/harness\/src\/judge\/charter(?:-flag|-gather)?\.ts$/,
-];
 
 const APPROVAL = /^approve charter\s*$/im;
 const AGENT_TAG = /^\s*(?:<hc |\[herdr:|\[orchestrator\])/;
@@ -28,7 +23,7 @@ function protectedIn(read: CharterRead): string[] {
   const found = new Set<string>();
   for (const file of read.files) {
     for (const path of [file.previousPath, file.path]) {
-      if (CHARTER_PATHS.some((pattern) => pattern.test(path))) {
+      if (isCharterPath(path)) {
         found.add(path);
       }
     }

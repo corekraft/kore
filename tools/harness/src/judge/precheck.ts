@@ -15,19 +15,17 @@ import {
   type ItemVerdict,
   type PrView,
 } from "./checks.js";
-import {
-  parseDeclaration,
-  type Declaration,
-  type Pattern,
-} from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
-import { hintsFor, type Hints } from "./hints.js";
 import {
-  flagSources,
-  withManifestSides,
-  type Api,
-  type FlagSources,
-} from "./manifest-source.js";
+  declarationOf,
+  frictionOf,
+  hintsOf,
+  type Declaration,
+  type Friction,
+  type Hints,
+  type Pattern,
+} from "./precheck-pattern.js";
+import { withManifestSides, type Api } from "./manifest-source.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
@@ -52,6 +50,7 @@ export interface Report {
   audits?: AuditFinding[];
   evidence?: AuditFinding[];
   hostnames?: HostnameClaimReport;
+  friction?: Friction[];
 }
 
 async function diffChanges(
@@ -142,27 +141,6 @@ const invalidReport = (
   declaration: { ok: false, reason },
 });
 
-const sourcesFor = (
-  pattern: Pattern,
-  api: Api,
-  repo: string,
-  view: { baseSha: string; headSha: string },
-): Promise<FlagSources> =>
-  pattern === "feature-flagged"
-    ? flagSources(api, repo, view.baseSha, view.headSha)
-    : Promise.resolve({ overlays: [], constants: [] });
-
-const hintsFrom = async (
-  pattern: Pattern,
-  api: Api,
-  repo: string,
-  view: { baseSha: string; headSha: string },
-  files: readonly ChangedFile[],
-): Promise<Hints> => {
-  const { overlays, constants } = await sourcesFor(pattern, api, repo, view);
-  return hintsFor(pattern, files, overlays, constants);
-};
-
 export async function precheck(
   context: CommandContext,
   root: string,
@@ -171,7 +149,7 @@ export async function precheck(
   reviewers: readonly string[],
 ): Promise<Report> {
   const view = await readPr(context, root, repo, pr);
-  const declaration = parseDeclaration(view.body);
+  const declaration = await declarationOf(context.deps, view.body);
   if (!declaration.ok) {
     return invalidReport(pr, reviewers, declaration.reason);
   }
@@ -187,7 +165,7 @@ export async function precheck(
     view.baseSha,
     view.headSha,
   );
-  const hints = await hintsFrom(declaration.pattern, api, repo, view, files);
+  const hints = await hintsOf(declaration.pattern, api, repo, view, files);
   const unavailable: string[] = [];
   const proven = await readIdentity(
     { runner, root, pattern: declaration.pattern },
@@ -214,6 +192,7 @@ export async function precheck(
     expand === undefined ? unproven : verdictFor(expand.result === "pass");
   const checks: Checks =
     expand === undefined ? gathered : { ...gathered, expandStep: expand };
+  const friction = frictionOf(view.body);
   return {
     pr,
     head: view.headSha,
@@ -227,6 +206,7 @@ export async function precheck(
     ...verdict,
     unverified: [...verdict.unverified, ...unavailable],
     ...(hostnames.touches ? { hostnames } : {}),
+    ...(friction.length === 0 ? {} : { friction }),
     ...(await diffChanges(api, repo, files, view, declaration.idea)),
   };
 }

@@ -1,5 +1,10 @@
-import { JudgeError, renderPrBody } from "../judge/index.js";
-import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
+import { JudgeError, patternNoneOn, renderPrBody } from "../judge/index.js";
+import {
+  bundleMainRoot,
+  type Command,
+  type CommandContext,
+  type CommandHelp,
+} from "../runtime/index.js";
 import { failed, repoOf } from "./judge-shared.js";
 import { prCheckCommand } from "./pr-check-command.js";
 import { prChecksRun } from "./pr-checks-command.js";
@@ -8,7 +13,7 @@ import { readPrBody } from "./pr-open-body.js";
 import { reportOpened } from "./pr-open-report.js";
 
 const USAGE =
-  "Run `harness pr open --title <title> --pattern <pattern> [--body <summary> | --body-file <path>] [--issue <n>] [--closes] [--idea <number or slug, or none>] [--expand-step <pr or none>] [--run <command>...] [--base <branch>] [--head <branch>] [--dry-run] [--json]`.";
+  "Run `harness pr open --title <title> --pattern <pattern> [--body <summary> | --body-file <path>] [--issue <n>] [--closes] [--idea <number or slug, or none>] [--expand-step <pr or none>] [--reason <sentence>] [--run <command>...] [--base <branch>] [--head <branch>] [--dry-run] [--json]`.";
 
 const NONE = "none";
 
@@ -46,6 +51,10 @@ function number(context: CommandContext, name: string): number | undefined {
   return Number(value);
 }
 
+async function noneOnOf({ deps }: CommandContext): Promise<boolean> {
+  return patternNoneOn(deps.fs, await bundleMainRoot(deps));
+}
+
 export async function prOpenRun(context: CommandContext): Promise<number> {
   const { deps } = context;
   try {
@@ -54,15 +63,18 @@ export async function prOpenRun(context: CommandContext): Promise<number> {
     const issue = number(context, "issue");
     const expandStep = expandStepOf(context);
     const idea = text(context, "idea") ?? NONE;
+    const reason = text(context, "reason");
     const rendered = renderPrBody({
       body: await readPrBody(
         { inline: context.options["body"], file: context.options["body-file"] },
         { fs: deps.fs, cwd: deps.cwd },
       ),
       pattern,
+      ...(pattern === NONE ? { noneOn: await noneOnOf(context) } : {}),
       ...(issue === undefined ? {} : { issue }),
       ...(idea === NONE ? {} : { idea }),
       ...(expandStep === undefined ? {} : { expandStep }),
+      ...(reason === undefined ? {} : { reason }),
       ...(context.options["closes"] === true ? { closes: true } : {}),
     });
     const body = await openedBody(
@@ -170,7 +182,9 @@ const openHelp: CommandHelp = {
   flags: {
     title: "The pull request title, passed to gh. Required.",
     pattern:
-      "The safety pattern the change declares: no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction or expand-contract. Required.",
+      "The safety pattern the change declares: no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction or expand-contract, or none, which needs --reason and is refused while the judge-pattern-none flag is off in the local overlay. Required.",
+    reason:
+      "One sentence saying why no safety pattern fits, written as a Reason: line above the Safety pattern line. Required with --pattern none, and refused for any other pattern.",
     body: "The body summary, given inline. Cannot be given with --body-file.",
     "body-file":
       "A path, relative to the working directory, to read the body from exactly as the file holds it. Cannot be given with --body.",

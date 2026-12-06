@@ -10,7 +10,10 @@ import {
   checkedPrecheck,
 } from "./judge-shared.js";
 import { requireFreshBundle } from "./judge-freshness.js";
-import { declarationCommands } from "./judge-declaration-command.js";
+import {
+  declarationCommands,
+  recordDeclaration,
+} from "./judge-declaration-command.js";
 import { diffCommands } from "./judge-diff-command.js";
 import { approveCommands } from "./judge-approve-command.js";
 import { mergeCommands } from "./judge-merge-commands.js";
@@ -38,6 +41,7 @@ async function runPrecheck(context: CommandContext): Promise<number> {
     );
     deps.stdout(json ? `${JSON.stringify(report)}\n` : summary(report));
     await record(context, report);
+    await recordDeclaration(context, report);
     return report.ok ? 0 : FAILED;
   } catch (error) {
     return failed(context, error);

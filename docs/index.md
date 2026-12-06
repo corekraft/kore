@@ -309,6 +309,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/factory/decisions/0220-a-marker-counts-only-from-known-accounts.md`](domains/factory/decisions/0220-a-marker-counts-only-from-known-accounts.md) — While marker-known-authors is on, a comment's marker counts only from the configured owner as a user or one of the four kore app accounts as a bot, read through the REST user login and type; other comments are dropped before a marker is parsed, and a fetch without author data refuses; off until its flag is activated.
 - [`docs/domains/secrets/decisions/0218-the-migration-ddl-credential-is-issued-on-demand-by-openbao-s-database-engine-behind-dynamic-ddl-credential.md`](domains/secrets/decisions/0218-the-migration-ddl-credential-is-issued-on-demand-by-openbao-s-database-engine-behind-dynamic-ddl-credential.md) — A migration asks OpenBao's database engine for a DDL credential that lives for minutes, fails closed when OpenBao is sealed, and the flag that turns it on stays false until a live outcome; the root credential holder, its rotation and the engine's owner are open for the owner.
 - [`docs/decisions/0222-the-owner-keeps-only-money.md`](decisions/0222-the-owner-keeps-only-money.md) — Refines ADR 0215. The owner keeps only money and the owner's stop. Every other former hard limit, the Safety section of AGENTS.md and the goal code included, is the factory's to decide through the advisor or a challenged brief.
+- [`docs/decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md`](decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md) — Refines ADR 0077 and ADR 0215 rule 6. A change no safety pattern fits declares `Safety pattern: none` with one Reason line; the judge matches it only for a revertable fix its own test proves, behind the judge-pattern-none flag, off until a recorded outcome.
 
 ## Proposed Decisions
 
@@ -457,6 +458,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0128-an-unreadable-challenger-verdict-comment-counts-as-doubt-beh.md`](ideas/0128-an-unreadable-challenger-verdict-comment-counts-as-doubt-beh.md) — an unreadable challenger verdict comment counts as doubt behind decision-unreadable-verdict
 - [`docs/ideas/0129-measure-the-audit-window-of-the-three-loop-rules-from-the-le.md`](ideas/0129-measure-the-audit-window-of-the-three-loop-rules-from-the-le.md) — Measure the audit window of judge-charter-review, judge-loop-challenge and factory-budget from the ledger and GitHub, and record the ticket on each writer launch
 - [`docs/ideas/0130-read-markers-from-known-accounts.md`](ideas/0130-read-markers-from-known-accounts.md) — read markers from known accounts behind marker-known-authors
+- [`docs/ideas/0131-declare-none-for-a-fix-no-safety-pattern-fits-judged-by-its.md`](ideas/0131-declare-none-for-a-fix-no-safety-pattern-fits-judged-by-its.md) — Declare none for a fix no safety pattern fits, judged by its test
 
 ## Operations and Guides
 
