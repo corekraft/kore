@@ -190,6 +190,20 @@ test("with registry-tailnet-forward off in the environment, nothing is copied an
   expect(run).not.toHaveBeenCalled();
 });
 
+test("with registry-tailnet-forward off when the copy reads it, nothing is copied even though the forward started", async () => {
+  vi.mocked(featureEnabled)
+    .mockReturnValueOnce(true)
+    .mockReturnValueOnce(false);
+  const { runner, run } = runnerFor();
+
+  await expect(
+    copyAndVerifyCandidate(repository, runner, candidate),
+  ).rejects.toThrow(/registry-tailnet-forward/);
+
+  expect(calls(run).some((line) => line.startsWith("crane copy"))).toBe(false);
+  expect(calls(run).some((line) => line.startsWith("cosign"))).toBe(false);
+});
+
 test("with the forward not answering, nothing is copied and the error names the forward and how to bring it up", async () => {
   vi.mocked(ensureRegistryForward).mockRejectedValue(
     new Error(

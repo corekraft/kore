@@ -87,6 +87,12 @@ async function copyOntoForward(
   candidate: CopyCandidate,
   failures: string[],
 ): Promise<{ copied: boolean; ok: boolean }> {
+  const { environment } = repository;
+  if (!featureEnabled(environment, registryTailnetForwardFlag)) {
+    throw new Error(
+      `registry-tailnet-forward is off in environment ${environment.name}, so nothing was copied to ${forwardAddress}; the flag is read again at the copy, after the forward started`,
+    );
+  }
   const credential = await loadRegistryCredential(repository, runner, "push");
   const ca = await loadRegistryCa(repository, runner);
   return await withRegistryClient(
