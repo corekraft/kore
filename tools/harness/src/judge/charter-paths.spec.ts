@@ -40,6 +40,34 @@ describe("CHARTER_PATHS protects the files ADR 0222 rule 5 keeps with the owner"
   });
 });
 
+const GATE_BOUNDARIES = [
+  [
+    "docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md",
+    true,
+  ],
+  ["docs/decisions/0222-the-owner-keeps-only-money.md", true],
+  ["docs/domains/factory/decisions/0222-a-nested-owner-decision.md", true],
+  ["docs/decisions/0214-the-adr-before-the-charter.md", false],
+  ["docs/decisions/0216-the-adr-after-the-charter.md", false],
+  ["docs/decisions/0215/notes.md", false],
+  ["docs/decisions/0215-notes.txt", false],
+  ["tools/harness/src/decision/reserved.ts", true],
+  ["tools/harness/src/decision/hard-limits.ts", true],
+  ["tools/harness/src/decision/reserved.spec.ts", false],
+  ["tools/harness/src/judge/charter.ts", true],
+  ["tools/harness/src/judge/charter-flag.ts", true],
+  ["tools/harness/src/judge/charter-gather.ts", true],
+  ["tools/harness/src/judge/charter-flag.spec.ts", false],
+  ["tools/harness/src/judge/charter-paths.ts", false],
+  ["tools/harness/src/judge/xcharter.ts", false],
+] as const;
+
+describe("CHARTER_PATHS answers as the three patterns of the gate in judge/charter.ts do", () => {
+  it.each(GATE_BOUNDARIES)("%s protected: %s", (path, protectedPath) => {
+    expect(isCharterPath(path)).toBe(protectedPath);
+  });
+});
+
 describe("CHARTER_PATHS leaves everything else with the factory", () => {
   it.each(NOT_CHARTER)("does not protect %s", (path) => {
     expect(isCharterPath(path)).toBe(false);
