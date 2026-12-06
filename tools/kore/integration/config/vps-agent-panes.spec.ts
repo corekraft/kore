@@ -233,12 +233,15 @@ test("a verb other than stop or restart exits 2 and calls neither incus nor the 
   assert.deepEqual(outcome.calls, []);
 });
 
-test("with kernel-reboot-in-window off, the installed wrapper refuses every verb, names the flag, and calls neither incus nor the harness", async () => {
-  const box = await sandbox(0, false);
-  const outcome = await invoke(box, ["stop", "--yes"]);
-  assert.equal(outcome.code, 1);
-  assert.match(outcome.stderr, /kernel-reboot-in-window is off/);
-  assert.deepEqual(outcome.calls, []);
+test("with kernel-reboot-in-window off, the installed wrapper refuses stop and restart alike, names the flag, and calls neither incus nor the harness", async () => {
+  for (const args of [["stop", "--yes"], ["restart"]]) {
+    const box = await sandbox(0, false);
+    const outcome = await invoke(box, args);
+    assert.equal(outcome.code, 1, args.join(" "));
+    assert.match(outcome.stderr, /kernel-reboot-in-window was off/);
+    assert.match(outcome.stderr, /mise run vps-apply/);
+    assert.deepEqual(outcome.calls, [], args.join(" "));
+  }
 });
 
 test("the wrapper carries no comments beyond its shebang", async () => {

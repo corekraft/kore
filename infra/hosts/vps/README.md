@@ -152,7 +152,10 @@ used. It never bypasses the flag or the reboot-required check.
 Before the reboot it stops the agent panes with `kore-agent-panes stop --yes`, and after
 it restarts them with `kore-agent-panes restart`. The `agent-panes` role installs that
 wrapper on kore-vps, and it runs `harness panes` as the agent inside the kore-agents VM
-through incus. Until `mise run vps-apply` has installed it, the run refuses before any change. Success is
+through incus. Until `mise run vps-apply` has installed it, the run refuses before any change.
+The wrapper is rendered with the value of `kernel-reboot-in-window` at that apply, and while the
+flag is off it refuses every verb. After the flag is turned on, run `mise run vps-apply` again before
+the reboot playbook, so the installed wrapper accepts the calls. Success is
 reported only after the node and every release are Ready, by the node read and
 `kore platform status --environment vps --json`. Check mode lists the steps and
 changes nothing. Run it with `ansible-playbook --check --diff reboot.yaml` to see
