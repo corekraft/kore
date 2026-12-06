@@ -1,0 +1,109 @@
+import { expect, test } from "vitest";
+import type { Repository } from "../config/index.js";
+import { backedUpDatabases } from "./backup-databases.js";
+import { commandLines, fakeRepository, fakeRunner } from "./cluster-support.js";
+
+const readQuery =
+  "kubectl --context k3d-kore-local get cluster.postgresql.cnpg.io --all-namespaces --selector platform.kore.dev/retention=Retain -o json";
+
+function retainedClusters(...names: string[]): string {
+  return JSON.stringify({
+    items: names.map((name) => ({ metadata: { name } })),
+  });
+}
+
+function withFacts(
+  services: Record<string, { hasData: boolean; backedUpDatabases?: string[] }>,
+): Repository {
+  return Object.assign(fakeRepository(), {
+    backupFacts: { targetKind: "interim", services },
+  });
+}
+
+test("the list is the retained databases the facts back up, plus the platform-owned ones, sorted", async () => {
+  const repository = withFacts({
+    reference: { hasData: true, backedUpDatabases: ["reference-db"] },
+    cache: { hasData: true, backedUpDatabases: [] },
+  });
+  const { runner } = fakeRunner(() =>
+    retainedClusters("reference-db", "keycloak-db"),
+  );
+  expect(await backedUpDatabases(repository, runner)).toEqual([
+    "keycloak-db",
+    "reference-db",
+  ]);
+});
+
+test("a retained database that no fact backs up is left out of the list", async () => {
+  const repository = withFacts({
+    reference: { hasData: true, backedUpDatabases: ["reference-db"] },
+  });
+  const { runner } = fakeRunner(() =>
+    retainedClusters("reference-db", "keycloak-db", "scratch-db"),
+  );
+  expect(await backedUpDatabases(repository, runner)).not.toContain(
+    "scratch-db",
+  );
+});
+
+test("the cluster is only read, with one query for the retained clusters in every namespace", async () => {
+  const repository = withFacts({
+    reference: { hasData: true, backedUpDatabases: ["reference-db"] },
+  });
+  const { runner, run } = fakeRunner(() =>
+    retainedClusters("reference-db", "keycloak-db"),
+  );
+  await backedUpDatabases(repository, runner);
+  expect(commandLines(run)).toEqual([readQuery]);
+});
+
+test("a platform-owned database the cluster does not retain refuses, naming it", async () => {
+  const repository = withFacts({
+    reference: { hasData: true, backedUpDatabases: ["reference-db"] },
+  });
+  const { runner } = fakeRunner(() => retainedClusters("reference-db"));
+  await expect(backedUpDatabases(repository, runner)).rejects.toThrow(
+    /platform-owned database keycloak-db is not in the retained databases of k3d-kore-local/,
+  );
+});
+
+test("a failed read of the retained clusters refuses and names the context it could not read", async () => {
+  const repository = withFacts({
+    reference: { hasData: true, backedUpDatabases: ["reference-db"] },
+  });
+  const runner = {
+    run: async () => {
+      throw new Error("connection refused");
+    },
+  };
+  await expect(backedUpDatabases(repository, runner)).rejects.toThrow(
+    /could not read the retained databases in k3d-kore-local: connection refused/,
+  );
+});
+
+test("a cluster list that is not JSON refuses rather than reading as no databases", async () => {
+  const repository = withFacts({
+    reference: { hasData: true, backedUpDatabases: ["reference-db"] },
+  });
+  const { runner } = fakeRunner(() => "not json");
+  await expect(backedUpDatabases(repository, runner)).rejects.toThrow(
+    /could not read the retained databases in k3d-kore-local/,
+  );
+});
+
+test("with no backup facts built, the list refuses before any cluster is read", async () => {
+  const { runner, run } = fakeRunner(() => retainedClusters("keycloak-db"));
+  await expect(backedUpDatabases(fakeRepository(), runner)).rejects.toThrow(
+    /the backup facts are not built/,
+  );
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a service fact without a backed-up list refuses, naming the service, so an unknown list is never read as no databases", async () => {
+  const repository = withFacts({ reference: { hasData: true } });
+  const { runner, run } = fakeRunner(() => retainedClusters("keycloak-db"));
+  await expect(backedUpDatabases(repository, runner)).rejects.toThrow(
+    /service reference has no backedUpDatabases list/,
+  );
+  expect(run).not.toHaveBeenCalled();
+});
