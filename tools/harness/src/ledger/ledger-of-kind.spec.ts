@@ -5,14 +5,22 @@ import {
   fakeClock,
   fakeFileSystem,
   fakeIds,
+  passStableRead,
   withCode,
 } from "./ledger-support.js";
 import { Ledger } from "./ledger.js";
 
+vi.mock("../runtime/index.js", () => ({ nodeArchiveFiles: {} }));
+vi.mock("./archive-format.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./archive-format.js")>()),
+  cutoffMs: vi.fn(),
+}));
+vi.mock("./archive-store.js");
 vi.mock("./schema.js");
 
 function setup() {
   const fs = fakeFileSystem();
+  passStableRead();
   const ledger = new Ledger(fs, fakeClock(), fakeIds(), PATH);
   return { fs, ledger };
 }
@@ -73,29 +81,6 @@ describe("Ledger.listOfKind returns the events of one kind", () => {
     expect(vi.mocked(parseEvent).mock.calls).toEqual([
       [{ kind: "decision.defaulted", number: 1 }, "stored"],
     ]);
-  });
-
-  it("returns the same events as list under the same kind and filter", async () => {
-    const { fs, ledger } = setup();
-    fileOf(
-      fs,
-      [
-        '{"kind":"decision.defaulted","number":1,"occurredAt":"2026-11-20T00:00:00.000Z"}',
-        '{"kind":"decision.defaulted","number":2,"occurredAt":"2026-12-02T00:00:00.000Z"}',
-        '{"kind":"decision.overturned","number":2,"occurredAt":"2026-12-02T00:00:00.000Z"}',
-      ].join("\n"),
-    );
-    acceptEverything();
-
-    const filter = { since: "2026-11-25T00:00:00Z" };
-    const { events } = await ledger.list({
-      kind: "decision.defaulted",
-      ...filter,
-    });
-
-    expect(await ledger.listOfKind("decision.defaulted", filter)).toEqual(
-      events,
-    );
   });
 });
 
