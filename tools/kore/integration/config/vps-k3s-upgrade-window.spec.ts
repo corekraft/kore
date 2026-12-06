@@ -26,7 +26,7 @@ function code(text: string): string {
     .join("\n");
 }
 
-test("the k3s maintenance window is repository data on kore-vps: the proposed first Sunday of the month at 03:00 UTC, marked unconfirmed", async () => {
+test("the k3s maintenance window is repository data on kore-vps: every Sunday at 03:00 UTC, confirmed by the owner, with no day of the month", async () => {
   const inventory = await readRoot("infra/hosts/vps/inventory.yaml");
   const host = inventory
     .split("    kore-vps:\n")[1]
@@ -34,8 +34,9 @@ test("the k3s maintenance window is repository data on kore-vps: the proposed fi
   assert.ok(host, "the inventory has a kore-vps host");
   assert.match(
     host,
-    /^      k3s_maintenance_window:\n {8}confirmed: false\n {8}day_of_month: \[1, 7\]\n {8}weekday: sunday\n {8}hour_utc: 3\n/m,
+    /^      k3s_maintenance_window:\n {8}confirmed: true\n {8}weekday: sunday\n {8}hour_utc: 3\n/m,
   );
+  assert.doesNotMatch(host, /day_of_month/);
 });
 
 test("the role holds no copy of the window: its defaults declare none, and its tasks read the figures from k3s_maintenance_window", async () => {
@@ -59,6 +60,13 @@ test("the window's data is checked on every run with the flag on, before any hos
     check,
     /^ {6}- k3s_maintenance_window\.weekday in k3s_weekday_numbers$/m,
   );
+  assert.match(
+    check,
+    /^ {6}- k3s_maintenance_window\.hour_utc \| int in range\(0, 24\)$/m,
+  );
+  assert.match(check, /^ {6}- k3s_maintenance_window\.confirmed is defined$/m);
+  assert.doesNotMatch(check, /day_of_month/);
+  assert.match(check, /'k3s-upgrade-window' is on/);
   assert.ok(
     tasks.indexOf(
       "- name: Refuse a maintenance window the role cannot read\n",
@@ -111,11 +119,12 @@ test("an upgrade outside the window is refused in check mode too, before any hos
   assert.match(refuse, /fail_msg:/);
   assert.match(refuse, /maintenance window/);
   assert.match(refuse, /k3s_maintenance_window\.hour_utc/);
+  assert.doesNotMatch(refuse, /day_of_month/);
   assert.match(refuse, /unconfirmed/);
   assert.match(refuse, /-e k3s_outside_window_override=true/);
   const clock = taskBlock(tasks, "Read the host's UTC clock");
   assert.match(code(clock), /^ {2}check_mode: false$/m);
-  assert.match(code(clock), /argv:\n {6}- date\n {6}- -u\n {6}- "\+%d %u %H"/);
+  assert.match(code(clock), /argv:\n {6}- date\n {6}- -u\n {6}- "\+%u %H"/);
   const firstHostChange = tasks.indexOf("- name: Read the k3s data volume\n");
   assert.ok(
     tasks.indexOf(
@@ -125,14 +134,14 @@ test("an upgrade outside the window is refused in check mode too, before any hos
   );
 });
 
-test("the window check reads the clock in UTC and matches the day of the month, the weekday and the hour the data names", async () => {
+test("the window check reads the clock in UTC and matches the weekday and the hour the data names, every week, and reads no day of the month", async () => {
   const tasks = await readRole("tasks/main.yaml");
   const inWindow = taskBlock(
     tasks,
     "Work out whether the clock is inside the k3s maintenance window",
   );
-  assert.match(inWindow, /k3s_maintenance_window\.day_of_month\[0\]/);
-  assert.match(inWindow, /k3s_maintenance_window\.day_of_month\[1\]/);
+  assert.doesNotMatch(inWindow, /day_of_month/);
+  assert.doesNotMatch(code(tasks), /day_of_month/);
   assert.match(
     inWindow,
     /k3s_weekday_numbers\[k3s_maintenance_window\.weekday\]/,
