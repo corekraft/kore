@@ -13,7 +13,12 @@ import {
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
 const DIFF_USAGE =
-  "Run `harness judge diff <pr> [--path <glob>[,<glob>]] [--stat] [--json]`.";
+  "Run `harness judge diff <pr> [--path <glob>[,<glob>]] [--stat] [--json] [--repo <owner/name>]`.";
+
+function repoFlagOf(context: CommandContext): string {
+  const flag = context.options["repo"];
+  return typeof flag === "string" ? ` --repo ${flag}` : "";
+}
 
 function globsOf(context: CommandContext): string[] {
   const flag = context.options["path"];
@@ -35,13 +40,13 @@ async function runDiff(context: CommandContext): Promise<number> {
       root,
       repo,
       pr,
-      fix: `Check \`gh auth status\` and the PR number, then rerun \`harness judge diff ${pr}\`.`,
+      fix: `Check \`gh auth status\` and the PR number, then rerun \`harness judge diff ${pr}${repoFlagOf(context)}\`.`,
     });
     const globs = globsOf(context);
     const files = diffStat(raw, globs);
     if (globs.length > 0 && files.length === 0) {
       throw new JudgeError(
-        `No file in PR #${pr} matches ${globs.join(", ")}. Run \`harness judge diff ${pr} --stat\` to list the changed files, then pass a glob that matches one.`,
+        `No file in PR #${pr} matches ${globs.join(", ")}. Run \`harness judge diff ${pr}${repoFlagOf(context)} --stat\` to list the changed files, then pass a glob that matches one.`,
       );
     }
     if (context.options["stat"] === true) {

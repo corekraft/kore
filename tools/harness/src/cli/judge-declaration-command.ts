@@ -4,7 +4,6 @@ import {
   NONE,
   parseDeclaration,
   patternNoneOn,
-  readPr,
   type Report,
 } from "../judge/index.js";
 import {
@@ -59,7 +58,7 @@ const declarationHelp: CommandHelp = {
   effects: {
     kind: "read-only",
     detail:
-      "reads stdin, the local overlay's judge-pattern-none flag when the body declares none, and prints one line; no GitHub call and no write",
+      "reads the body from stdin, or with a PR number and --repo reads that PR's body through gh pr view; reads the local overlay's judge-pattern-none flag when the body declares none, and prints one line; no write and no ledger event",
   },
   seeAlso: ["judge precheck", "pr open"],
 };
@@ -88,8 +87,34 @@ async function bodyOf(context: CommandContext): Promise<string> {
       `A PR number reads that PR's body from its repository, so it needs --repo owner/name. ${DECLARATION_USAGE}`,
     );
   }
+  const repo = flag.value;
   const root = await context.deps.root();
-  return (await readPr(context, root, flag.value, pr)).body;
+  const done = await context.deps.runner.run(
+    "gh",
+    ["pr", "view", String(pr), "--repo", repo, "--json", "body"],
+    { cwd: root },
+  );
+  if (done.code !== 0) {
+    throw new JudgeError(
+      `gh pr view failed for PR #${pr} in ${repo}: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun \`harness judge declaration ${pr} --repo ${repo}\`.`,
+    );
+  }
+  const body = bodyFieldOf(done.stdout);
+  if (body === undefined) {
+    throw new JudgeError(
+      `gh returned unreadable output for PR #${pr} in ${repo}. Rerun \`harness judge declaration ${pr} --repo ${repo}\`.`,
+    );
+  }
+  return body;
+}
+
+function bodyFieldOf(stdout: string): string | undefined {
+  try {
+    const body = (JSON.parse(stdout) as { body?: unknown }).body;
+    return typeof body === "string" ? body : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const declaration: Command = {
