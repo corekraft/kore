@@ -40,6 +40,10 @@
       "description": "Only while database-role-split is on, kore passes true, and the PostgreSQL API's Application takes it as a Helm parameter, so the composition declares the DDL and DML roles beside the app role (ADR 0171). Absent, the Application carries none.",
       "type": "boolean"
     },
+    "databaseBackups": {
+      "description": "Only while database-backups is on, kore passes true, and the PostgreSQL API's Application takes it as a Helm parameter, so the composition declares the app_backup role beside the other roles (ADR 0155). Absent, the Application carries none.",
+      "type": "boolean"
+    },
     "dynamicDdlCredential": {
       "description": "Only while dynamic-ddl-credential is on, kore passes true, and the PostgreSQL API's Application takes it as a Helm parameter, so the composition issues the migration DDL credential on demand from OpenBao (ADR 0218). Absent, the Application carries none.",
       "type": "boolean"
