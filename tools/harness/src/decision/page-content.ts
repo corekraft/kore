@@ -135,13 +135,15 @@ function checkPanel(panelAt: Panel, path: string, problems: string[]): void {
     }),
   );
   panelAt.links.forEach((link, i) => {
-    for (const end of ["from", "to"] as const) {
-      if (!ids.has(link[end])) {
+    const unknown = (id: string, where: string): void => {
+      if (!ids.has(id)) {
         problems.push(
-          `${path}.links[${i}].${end}: "${link[end]}" is not a box id in this panel. Use one of: ${[...ids].join(", ")}.`,
+          `${where}: "${id}" is not a box id in this panel. Use one of: ${[...ids].join(", ")}.`,
         );
       }
-    }
+    };
+    unknown(link.from, `${path}.links[${i}].from`);
+    unknown(link.to, `${path}.links[${i}].to`);
     if (link.from === link.to) {
       problems.push(
         `${path}.links[${i}]: joins box "${link.from}" to itself. Link two different boxes.`,
