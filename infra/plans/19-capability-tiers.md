@@ -85,6 +85,13 @@ is an absolute token count. This value overrides `/autocompact`, `--autocompact`
 - Each other open ticket carries `paused`. The exception is #1923, the owner's
   decision inbox.
 - A tier ticket carries neither `paused` nor `horizon:then`.
+- The owner unpaused the `horizon:then` tickets on 2026-12-05. The next
+  recompute gives each of them a tier from its computed priority, and removes
+  its `horizon:then` label. That first tier is the owner's re-tier.
+- The lead may start a griller (`session spawn --role griller`) on the host for
+  an unfiled follow-up or a parent that has no tickets yet. The griller is
+  read-only, so the lead files the tickets that its report lists, with the
+  tier of their parent.
 - Only the owner re-tiers a ticket. To re-tier a ticket is to change its tier.
   To give a first tier to an existing `paused` ticket is also a re-tier.
 - To give a tier to a new split, follow-up or blocker ticket of a tier ticket
@@ -219,6 +226,22 @@ Run these steps for each item of a numbered queue, in order. The default task
 is: deliver the acceptance criteria of the issue. A queue entry states each
 difference from the default task.
 
+Run many items at once (owner, 2026-12-05: the target is as many merged pull
+requests each hour as the host carries). After item step 4 starts a writer, go
+back to item step 1 for the next free item. Do not wait for one writer before
+you start the next. Return to item steps 5 to 7 for an item when its writer
+reports. Only the host load in item step 2 and the file rule below limit how
+many writers run.
+
+- File rule: start no writer for an item whose change touches a file that a
+  running writer or an open pull request of yours also changes. When you
+  cannot tell from the issue, start it; a conflict is resolved by the later
+  writer rebasing on `main`.
+- When a ticket is too big for one Haiku writer (about 100K of session size),
+  split it into vertical slices first, as "New tickets and specs" says. A
+  split gets the tier of its ticket. Each slice is one writer and one pull
+  request.
+
 **Item step 1: Check the item.**
 
 - Start when: the item is the first free item of the highest tier.
@@ -238,9 +261,7 @@ difference from the default task.
 
 **Item step 2: Check the host.**
 
-- Start when: item step 1 is done. No writer that you started is running.
-  Fewer than two pull requests from your writers are open. An open pull
-  request that changes this plan counts as one of these two.
+- Start when: item step 1 is done.
 - Do: run these three commands in this order.
 
   ```sh
@@ -252,8 +273,8 @@ difference from the default task.
 - Done when: `git pull --ff-only` exits `0`. `mise run harness-build` exits
   `0`. The first number that `cat /proc/loadavg` prints is 8 or less.
 - If not: start no writer. When a writer that you started is running, run
-  `hc wait <terminal>` on that writer. The wait has no fixed duration. Then run
-  item step 2 again.
+  `hc wait <terminal>` on the oldest one. The wait has no fixed duration. Then
+  run item step 2 again.
 
 **Item step 3: Comment, when the queue entry gives a comment.**
 
@@ -541,9 +562,7 @@ that needs kore-vps waits on #1404. The runner skips that run.
 
 **Recompute step 2: Update the queues in one pull request.**
 
-- Start when: recompute step 1 is done, and fewer than two pull requests of
-  your writers are open. An open pull request that changes this plan counts as
-  one of these two.
+- Start when: recompute step 1 is done.
 - Do: start one writer on branch `plan19-recompute-<date>` as in item step 4.
   `<date>` is the date in UTC, in the form YYYY-MM-DD.
   Put the new lists in the brief.
