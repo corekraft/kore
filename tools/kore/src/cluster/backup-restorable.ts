@@ -39,21 +39,25 @@ export async function restorableBackup(
   const { now, freshness, manifest } = inputs;
   if (freshness === undefined || freshness.database !== database) {
     return refuse(
-      `there is no freshness record for ${database}, so the backup job has not recorded a backup; run kore data backup for its environment, then check that the backup job completed`,
+      `there is no freshness record for ${database}, so the backup job has not recorded a backup; the job runs as kore-backup-daily in kore-backup, so check that it has run and completed`,
+    );
+  }
+  if (manifest === undefined) {
+    return refuse(
+      `no manifest was given for ${database}, so its digest and size cannot be compared with the freshness record; read the manifest the backup job wrote beside its object and check again`,
     );
   }
   if (
-    manifest === undefined ||
     manifest.digest.toLowerCase() !== freshness.manifestDigest.toLowerCase() ||
     manifest.sizeBytes !== freshness.sizeBytes
   ) {
     return refuse(
-      `the manifest digest or size of ${database} differs from the digest and size the backup job recorded; do not restore that backup, run kore data backup for its environment to take a new one, and check the target's write checksum`,
+      `the manifest digest or size of ${database} differs from the digest and size the backup job recorded; do not restore that backup, and wait for the next run of kore-backup-daily to record a new one`,
     );
   }
   if (!within(ageMs(now, freshness.time), FRESHNESS_WINDOW_MS)) {
     return refuse(
-      `the newest backup of ${database} is not under 24 hours old; run kore data backup for its environment to take a newer one`,
+      `the newest backup of ${database} is not under 24 hours old; wait for the next run of kore-backup-daily (the on-demand kore data backup is not built yet, #1649)`,
     );
   }
   const drills = await inputs.evidence.read();
@@ -64,7 +68,7 @@ export async function restorableBackup(
   );
   if (!passed) {
     return refuse(
-      `no passing restore drill in the drill evidence is younger than 30 days, so the backup of ${database} is not restorable; run a restore drill that records a pass in the drill evidence, because an on-demand backup does not clear this`,
+      `no passing restore drill in the drill evidence is younger than 30 days, so the backup of ${database} is not restorable; a restore drill that records a pass clears this, and that recorder is not built yet (#1671, #1663)`,
     );
   }
   return { restorable: true, database };

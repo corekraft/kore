@@ -96,7 +96,7 @@ const CASES: readonly RestorableCase[] = [
     case: "the manifest is missing",
     overrides: { manifest: undefined },
     restorable: false,
-    reason: "digest",
+    reason: "no manifest was given",
   },
 ];
 
