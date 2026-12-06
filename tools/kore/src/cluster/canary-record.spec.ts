@@ -82,11 +82,9 @@ test("a valid record passes the validator with no error", () => {
 });
 
 test("a record without results.page gives one error that names results.page", () => {
-  const copy = structuredClone(VALID) as unknown as {
-    results: Record<string, unknown>;
-  };
-  delete copy.results.page;
-  expect(canaryRecordErrors(copy)).toEqual([
+  const results: Record<string, unknown> = { ...VALID.results };
+  delete results.page;
+  expect(canaryRecordErrors({ ...VALID, results })).toEqual([
     expect.stringContaining("results.page"),
   ]);
 });

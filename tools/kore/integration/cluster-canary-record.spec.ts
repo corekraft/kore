@@ -21,29 +21,26 @@ function validRecord() {
   });
 }
 
+type SchemaFile = {
+  required: string[];
+  properties: { results: { required: string[] } };
+};
+
 test("the required fields in the schema file are exactly the fields the validator checks", () => {
-  const schema = JSON.parse(readFileSync(SCHEMA, "utf8")) as {
-    required: string[];
-    properties: { results: { required: string[] } };
-  };
+  const schema: SchemaFile = JSON.parse(readFileSync(SCHEMA, "utf8"));
   expect([...schema.required].sort()).toEqual([...FIELDS].sort());
   expect([...schema.properties.results.required].sort()).toEqual(
     [...CALLS].sort(),
   );
   for (const field of FIELDS) {
-    const copy = structuredClone(validRecord()) as unknown as Record<
-      string,
-      unknown
-    >;
+    const copy: Record<string, unknown> = { ...validRecord() };
     delete copy[field];
     expect(canaryRecordErrors(copy)).toEqual([expect.stringContaining(field)]);
   }
   for (const call of CALLS) {
-    const copy = structuredClone(validRecord()) as unknown as {
-      results: Record<string, unknown>;
-    };
-    delete copy.results[call];
-    expect(canaryRecordErrors(copy)).toEqual([
+    const results: Record<string, unknown> = { ...validRecord().results };
+    delete results[call];
+    expect(canaryRecordErrors({ ...validRecord(), results })).toEqual([
       expect.stringContaining(`results.${call}`),
     ]);
   }

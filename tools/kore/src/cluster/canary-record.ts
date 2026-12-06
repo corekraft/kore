@@ -24,14 +24,16 @@ export interface CanaryRecord {
   pod: string | null;
 }
 
-const recordFields = [
+const recordFields: readonly string[] = [
   "minute",
   "results",
   "sequences",
   "gap",
   "digest",
   "pod",
-] as const;
+];
+
+const callNames: readonly string[] = canaryCalls;
 
 const minutePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/;
 const digestPattern = /^sha256:[0-9a-f]{64}$/;
@@ -105,7 +107,7 @@ function resultsErrors(value: unknown): string[] {
   }
   const errors: string[] = [];
   for (const key of Object.keys(value)) {
-    if (!(canaryCalls as readonly string[]).includes(key)) {
+    if (!callNames.includes(key)) {
       errors.push(`results.${key}: is not a call of the canary record`);
     }
   }
@@ -121,8 +123,12 @@ function resultsErrors(value: unknown): string[] {
   return errors;
 }
 
+function isIntegerArray(value: unknown): value is number[] {
+  return Array.isArray(value) && value.every((item) => Number.isInteger(item));
+}
+
 function sequencesErrors(value: unknown): string[] {
-  if (!Array.isArray(value) || !value.every((item) => Number.isInteger(item))) {
+  if (!isIntegerArray(value)) {
     return ["sequences: must be an array of integers, empty when none arrived"];
   }
   return [];
@@ -138,10 +144,10 @@ function gapErrors(gap: unknown, sequences: unknown): string[] {
   if (typeof gap !== "boolean") {
     return ["gap: must be true or false"];
   }
-  if (sequencesErrors(sequences).length > 0) {
+  if (!isIntegerArray(sequences)) {
     return [];
   }
-  return gap === hasSkippedSequence(sequences as number[])
+  return gap === hasSkippedSequence(sequences)
     ? []
     : ["gap: must be true exactly when the sequence numbers skip a value"];
 }
@@ -182,7 +188,7 @@ export function canaryRecordErrors(value: unknown): string[] {
     ];
   }
   const unknownFields = Object.keys(value)
-    .filter((key) => !(recordFields as readonly string[]).includes(key))
+    .filter((key) => !recordFields.includes(key))
     .map((key) => `${key}: is not a field of the canary record`);
   const missing = recordFields
     .filter((field) => !(field in value))
