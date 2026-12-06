@@ -50,6 +50,7 @@ vi.mock("./review-run-io.js", () => ({
 }));
 
 const APP = "corekraft/undercurrent";
+const ORIGIN = "corekraft/kore";
 const SENDER: Sender = { command: "review run" };
 const done = (over: Partial<ReviewRunResult> = {}): ReviewRunResult => ({
   pr: 5,
@@ -86,7 +87,11 @@ beforeEach(() => {
 
 describe("review run --repo runs an app pull request against its own repository", () => {
   it("passes the app target to the ports and the app repository to the run", async () => {
-    vi.mocked(targetOf).mockResolvedValue({ repo: APP, mode: "app" });
+    vi.mocked(targetOf).mockResolvedValue({
+      repo: APP,
+      mode: "app",
+      origin: ORIGIN,
+    });
     const context = contextWith({ repo: APP });
     expect(await reviewRunRun(context)).toBe(0);
     expect(targetOf).toHaveBeenCalledExactlyOnceWith(context);
@@ -101,10 +106,11 @@ describe("review run --repo runs an app pull request against its own repository"
 
   it("keeps the platform run unchanged when the flag names the origin repository", async () => {
     vi.mocked(targetOf).mockResolvedValue({
-      repo: "corekraft/kore",
+      repo: ORIGIN,
       mode: "platform",
+      origin: ORIGIN,
     });
-    expect(await reviewRunRun(contextWith({ repo: "corekraft/kore" }))).toBe(0);
+    expect(await reviewRunRun(contextWith({ repo: ORIGIN }))).toBe(0);
     expect(sessionReviewPorts).toHaveBeenCalledWith(
       expect.anything(),
       "platform",

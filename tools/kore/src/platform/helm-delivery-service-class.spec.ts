@@ -65,3 +65,13 @@ test("kore-config-delivery is handed databaseRoleSplit when the delivery values 
 test("kore-config-delivery is handed no databaseRoleSplit while the delivery values omit it, so the PostgreSQL Application carries no parameter", () => {
   expect(deliveryArgs(delivery).join(" ")).not.toContain("databaseRoleSplit");
 });
+
+test("kore-config-delivery is handed databaseBackups when the delivery values carry it, so the PostgreSQL API's and RBAC's Applications take it", () => {
+  expect(
+    deliveryArgs({ ...delivery, databaseBackups: true }).join(" "),
+  ).toContain("--set databaseBackups=true");
+});
+
+test("kore-config-delivery is handed no databaseBackups while the delivery values omit it, so the Applications carry no parameter", () => {
+  expect(deliveryArgs(delivery).join(" ")).not.toContain("databaseBackups");
+});

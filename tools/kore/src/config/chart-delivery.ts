@@ -1,5 +1,6 @@
 import { internalGateway } from "./gateways.js";
 import {
+  databaseBackupsFlag,
   databaseRoleSplitFlag,
   databaseRoutesFlag,
   enabledComponents,
@@ -24,6 +25,7 @@ export interface ChartDeliveryValues {
   databaseRoutes?: true;
   serviceClassInstances?: true;
   databaseRoleSplit?: true;
+  databaseBackups?: true;
   dynamicDdlCredential?: true;
   inClusterCa?: true;
   workloadDefaults?: true;
@@ -124,6 +126,9 @@ export function chartDeliveryValues(
       : {}),
     ...(featureEnabled(repository.environment, databaseRoleSplitFlag)
       ? { databaseRoleSplit: true as const }
+      : {}),
+    ...(featureEnabled(repository.environment, databaseBackupsFlag)
+      ? { databaseBackups: true as const }
       : {}),
     ...(featureEnabled(repository.environment, dynamicDdlCredentialFlag)
       ? { dynamicDdlCredential: true as const }

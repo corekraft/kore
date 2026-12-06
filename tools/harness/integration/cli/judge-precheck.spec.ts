@@ -6,6 +6,7 @@ import {
   kore,
   manifestDiff,
   manifestSides,
+  namesRepo,
   precheck,
   report,
   scenario,
@@ -162,5 +163,20 @@ describe("judge precheck reads a manifest diff through the runner", () => {
     expect(h.err()).toContain("failed for PR #42: HTTP 404: Not Found");
     expect(h.out()).toBe("");
     expect(apiCalls(h)).toHaveLength(1);
+  });
+});
+
+describe("judge precheck --repo reads a named repository and names it on every gh call", () => {
+  const UNDERCURRENT = "corekraft/undercurrent";
+
+  it("sends every gh call to the named repository, makes at least one, and names it in the report", async () => {
+    const h = scenario();
+    await precheck(h, "--repo", UNDERCURRENT);
+    const calls = h.runner.calls.filter((c) => c.command === "gh");
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) {
+      expect(namesRepo(call.args, UNDERCURRENT)).toBe(true);
+    }
+    expect(report(h)).toMatchObject({ repo: UNDERCURRENT });
   });
 });
