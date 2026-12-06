@@ -13,7 +13,7 @@ function portsOver(
   comments: Record<number, string[]>,
 ): RoundPorts {
   return {
-    supersededBy: (issue) => Promise.resolve(supersedes[issue] ?? []),
+    supersededBriefs: (issue) => Promise.resolve(supersedes[issue] ?? []),
     comments: (issue) =>
       Promise.resolve(
         (comments[issue] ?? []).map((body) => ({
