@@ -213,6 +213,10 @@ test("in check mode the playbook lists the stop, reboot and readiness steps and 
   const list = taskNamed(tasks, STEP.checkList);
   assert.match(list, /ansible\.builtin\.debug:/);
   assert.match(list, /^ {2}when: ansible_check_mode$/m);
+  assert.match(
+    list,
+    /Would stop the agent panes: \{\{ kore_agent_panes_command \}\} stop --yes/,
+  );
   for (const phrase of [
     "Would stop the agent panes",
     "Would reboot kore-vps",

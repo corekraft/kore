@@ -126,7 +126,7 @@
     - name: List the steps check mode would take
       ansible.builtin.debug:
         msg:
-          - "Would stop the agent panes: {{ kore_agent_panes_command }} stop"
+          - "Would stop the agent panes: {{ kore_agent_panes_command }} stop --yes"
           - Would reboot kore-vps
           - "Would restart the agent panes: {{ kore_agent_panes_command }} restart"
           - Would wait for the node to be Ready
