@@ -14,6 +14,7 @@ import { authoredIssueView } from "./decision-carry.js";
 import { readDueDecisions } from "./decision-default-reads.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionNoDefaultAdvisorOn: vi.fn(),
   BRIEF_LABEL: "shape:decision",
   PAUSED_DECISION_LABEL: "decision:paused",
   RESERVED_CATEGORIES: [

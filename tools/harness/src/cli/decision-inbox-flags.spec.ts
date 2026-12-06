@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   decisionBriefDedupeOn,
   decisionCharterMatcherOn,
+  decisionNoDefaultAdvisorOn,
   decisionTwoWayCheckOn,
   decisionUnreadableVerdictOn,
 } from "../decision/index.js";
@@ -11,6 +12,7 @@ import { carriedOfPort } from "./decision-carry.js";
 import { inboxFlags } from "./decision-inbox-flags.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionNoDefaultAdvisorOn: vi.fn(),
   markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
   decisionBriefDedupeOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
@@ -60,6 +62,18 @@ describe("inboxFlags", () => {
     vi.mocked(decisionUnreadableVerdictOn).mockResolvedValue(true);
 
     await expect(read()).resolves.toMatchObject({ unreadableOn: true });
+  });
+
+  it("gives noDefaultAdvisorOn with decision-no-default-advisor on", async () => {
+    vi.mocked(decisionNoDefaultAdvisorOn).mockResolvedValue(true);
+
+    await expect(read()).resolves.toMatchObject({ noDefaultAdvisorOn: true });
+  });
+
+  it("gives no noDefaultAdvisorOn key with decision-no-default-advisor off, so the run's calls stay as before", async () => {
+    vi.mocked(decisionNoDefaultAdvisorOn).mockResolvedValue(false);
+
+    await expect(read()).resolves.not.toHaveProperty("noDefaultAdvisorOn");
   });
 
   it("gives none with the flag off", async () => {

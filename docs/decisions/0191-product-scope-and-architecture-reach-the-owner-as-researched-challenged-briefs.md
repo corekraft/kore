@@ -118,3 +118,12 @@ limits of the owner charter. Flag activation outside a production
 environment, guardrail moves to enforce, dispatch and the advisor's own files
 leave it. "A one-way door never defaults" still holds for the hard limits.
 The other rules of this ADR stay in force.
+
+## Refinement, 2026-12-06
+
+[ADR 0225](0225-a-no-default-brief-the-owner-does-not-keep-goes-to-the-advisor.md)
+refines where a brief that names no default waits. Behind the
+`decision-no-default-advisor` flag, such a brief goes to the advisor unless the
+owner keeps it by the hard-limit or reserved matcher. "A one-way door never
+defaults on silence" still holds for every brief: a brief with no default has
+no default to take, and the flag never acts on it.

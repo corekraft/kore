@@ -1,6 +1,11 @@
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
-import type { BriefResult } from "./brief.js";
+import type { BriefResult, DecisionBrief } from "./brief.js";
+import { matchedText } from "./matched-text.js";
 import { briefDigest, parseVerdict } from "./markers.js";
+import {
+  advisorTakesNoDefault,
+  NO_DEFAULT_ADVISOR_REASON,
+} from "./no-default-advisor.js";
 import { decisionRoute } from "./two-way-route.js";
 import type { Carried } from "./verdict-carry.js";
 
@@ -29,6 +34,7 @@ export interface DefaultInput {
   readonly twoWayOn: boolean;
   readonly charterOn?: boolean;
   readonly unreadableOn?: boolean;
+  readonly noDefaultAdvisorOn?: boolean;
   readonly carried?: Carried | undefined;
 }
 
@@ -39,6 +45,7 @@ export type DefaultOutcome =
       readonly reasons: readonly string[];
     }
   | { readonly outcome: "wait"; readonly reasons: readonly string[] }
+  | { readonly outcome: "advisor"; readonly reasons: readonly string[] }
   | {
       readonly outcome: "one-way";
       readonly reasons: readonly string[];
@@ -183,7 +190,20 @@ function doubtAlone(input: DefaultInput, brief: BriefResult): boolean {
   );
 }
 
-function noDefault(input: DefaultInput, brief: BriefResult): DefaultOutcome {
+function noDefault(
+  input: DefaultInput,
+  brief: { readonly brief: DecisionBrief },
+): DefaultOutcome {
+  if (
+    advisorTakesNoDefault({
+      on: input.noDefaultAdvisorOn === true,
+      category: brief.brief.category,
+      noDefault: true,
+      text: matchedText(input.body, brief.brief, true),
+    })
+  ) {
+    return { outcome: "advisor", reasons: [NO_DEFAULT_ADVISOR_REASON] };
+  }
   if (input.charterOn === true) {
     const { route } = routeNow(input, brief);
     if (route.route === "advisor") {
