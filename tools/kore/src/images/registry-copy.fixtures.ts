@@ -35,6 +35,7 @@ export const attestationTypes = [
 ];
 export const signatureTag = `sha256-${hex}.sig`;
 export const attestationTag = `sha256-${hex}.att`;
+export const referrersTag = `sha256-${hex}`;
 export const verifyIdentity = [
   "--certificate-identity",
   signer,
@@ -52,7 +53,6 @@ export type Reject = (
 export function runnerFor(
   options: {
     present?: boolean;
-    tags?: string[];
     lookupError?: string;
     reject?: Reject;
   } = {},
@@ -67,10 +67,6 @@ export function runnerFor(
         });
       }
       return { stdout: `${digest}\n`, stderr: "", code: 0 };
-    }
-    if (command === "crane" && args[0] === "ls") {
-      const tags = options.tags ?? [signatureTag, attestationTag];
-      return { stdout: `${tags.join("\n")}\n`, stderr: "", code: 0 };
     }
     const reply = options.reject?.(command, args);
     if (reply instanceof Error) {
