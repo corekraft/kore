@@ -9,6 +9,7 @@ import * as links from "./links.js";
 import * as lineStream from "./line-stream.js";
 import * as ids from "./ids.js";
 import * as mainRoot from "./main-root.js";
+import * as repository from "./repository.js";
 import * as root from "./root.js";
 import * as runner from "./runner.js";
 import * as stdin from "./stdin.js";
@@ -29,8 +30,10 @@ vi.mock("./stdin.js");
 it("exposes exactly the runtime entry points", () => {
   expect(Object.keys(runtime).sort()).toEqual([
     "CommandError",
+    "DEFAULT_REPOSITORY",
     "ProcessLineStream",
     "ProcessRunner",
+    "REPOSITORY_OPTIONS",
     "bundleMainRoot",
     "hostLocksDirectory",
     "localDate",
@@ -39,6 +42,7 @@ it("exposes exactly the runtime entry points", () => {
     "nodeFileSystem",
     "nodeLinks",
     "readPower",
+    "readRepository",
     "readStdin",
     "resolveRoot",
     "systemClock",
@@ -62,4 +66,7 @@ it("re-exports each entry point from the unit that defines it, unchanged", () =>
   expect(runtime.bundleMainRoot).toBe(mainRoot.bundleMainRoot);
   expect(runtime.resolveRoot).toBe(root.resolveRoot);
   expect(runtime.readStdin).toBe(stdin.readStdin);
+  expect(runtime.DEFAULT_REPOSITORY).toBe(repository.DEFAULT_REPOSITORY);
+  expect(runtime.REPOSITORY_OPTIONS).toBe(repository.REPOSITORY_OPTIONS);
+  expect(runtime.readRepository).toBe(repository.readRepository);
 });
