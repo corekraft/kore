@@ -5,6 +5,8 @@ export const migrations: { id: string; sql: string }[] = [
   },
 ];
 
+export class DatabaseRefusal extends Error {}
+
 export interface SqlSession {
   exec(sql: string): Promise<void>;
 }
@@ -29,7 +31,7 @@ export function recordingDatabase(
         async exec(sql) {
           statements.push(sql);
           if (options.failOn !== undefined && sql.includes(options.failOn)) {
-            throw new Error(`the database refused: ${sql}`);
+            throw new DatabaseRefusal(`the database refused: ${sql}`);
           }
         },
       };
@@ -60,9 +62,12 @@ async function attempt<T>(action: () => Promise<T>): Promise<T> {
   try {
     return await action();
   } catch (error) {
-    throw new DatabaseFailure(
-      `the migration failed: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    if (error instanceof DatabaseRefusal) {
+      throw new DatabaseFailure(
+        `the migration failed: ${error.message}: check the database role and the migration SQL, then rerun the sync.`,
+      );
+    }
+    throw error;
   }
 }
 

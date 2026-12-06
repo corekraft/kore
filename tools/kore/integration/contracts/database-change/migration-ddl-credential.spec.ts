@@ -250,6 +250,52 @@ test("the hook runs SET ROLE app before its first DDL statement, then the migrat
   }
 });
 
+test("a refusal the database driver declares becomes a failure that names the cause and the remedy, exits nonzero, and runs no later statement", async () => {
+  const stub = await startStub();
+  try {
+    const { outcome, database } = await migrate(stub, {
+      database: recordingDatabase({ failOn: "CREATE" }),
+    });
+    assert.equal(outcome.exitCode, 1);
+    assert.equal(
+      outcome.message,
+      "the migration failed: the database refused: CREATE TABLE orders (id bigint PRIMARY KEY): check the database role and the migration SQL, then rerun the sync.",
+    );
+    assert.deepEqual(database.statements, ["SET ROLE app", migrations[0]?.sql]);
+  } finally {
+    await stub.close();
+  }
+});
+
+test("an error the database driver does not declare is rethrown unchanged, and both revokes still run", async () => {
+  const stub = await startStub();
+  const thrown = new Error("socket hang up");
+  try {
+    await assert.rejects(
+      runMigrationHook({
+        openbaoUrl: stub.url,
+        service,
+        database: serviceDatabase,
+        migrations,
+        readToken: async () => projectedToken,
+        connect: async () => ({
+          exec: async () => {
+            throw thrown;
+          },
+        }),
+        log: () => undefined,
+      }),
+      (error: unknown) => error === thrown,
+    );
+    assert.deepEqual(calls(stub).slice(-2), [
+      "PUT /v1/sys/leases/revoke",
+      "POST /v1/auth/token/revoke-self",
+    ]);
+  } finally {
+    await stub.close();
+  }
+});
+
 test("after the credential was read, both revokes run even when the migration fails", async () => {
   const stub = await startStub();
   try {
