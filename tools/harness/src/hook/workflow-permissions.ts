@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { CommandError, type FileSystem } from "../runtime/index.js";
+import { onValueProblems } from "./workflow-permissions-on.js";
 
 const RELEASE = "release.yaml";
 const SIGNING_SCOPES = ["id-token", "packages"];
@@ -165,7 +166,7 @@ function appImagesSigningProblems(
   file: string,
   name: string,
   signing: string[],
-  on: string[],
+  on: string[] | null,
 ): string[] {
   if (signing.length === 0) {
     return [];
@@ -175,6 +176,9 @@ function appImagesSigningProblems(
       (scope) =>
         `${file}: job ${name} requests ${scope}: write; only the ${APP_IMAGES.job} job of ${file} may sign or push, so drop it`,
     );
+  }
+  if (on === null) {
+    return [];
   }
   if (on.length === 1 && on[0] === APP_IMAGES.trigger) {
     return [];
@@ -188,7 +192,7 @@ function jobProblems(
   file: string,
   name: string,
   job: unknown,
-  on: string[],
+  on: string[] | null,
 ): string[] {
   if (file === ISSUE_JOB.file && name === ISSUE_JOB.name && isMap(job)) {
     return issueJobProblems(file, job);
@@ -239,12 +243,17 @@ function fileProblems(file: string, text: string): string[] {
       `${file}: top-level permissions must be present and read-only; add \`permissions: {}\` or \`contents: read\``,
     );
   }
-  const on = triggers(workflow["on"] ?? workflow["true"]);
+  const onProblems = onValueProblems(file, text);
+  problems.push(...onProblems);
+  const on =
+    onProblems.length === 0
+      ? triggers(workflow["on"] ?? workflow["true"])
+      : null;
   const jobs = isMap(workflow["jobs"]) ? workflow["jobs"] : {};
   for (const [name, job] of Object.entries(jobs)) {
     problems.push(...jobProblems(file, name, job, on));
   }
-  if (file === RELEASE) {
+  if (file === RELEASE && on !== null) {
     for (const trigger of on.filter((t) => PR_TRIGGERS.includes(t))) {
       problems.push(
         `${file}: must not run on ${trigger}; a pull request could mint a trusted signature, so remove the trigger`,
