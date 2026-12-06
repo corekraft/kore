@@ -26,6 +26,7 @@ const proven = {
   provenAtBase: true,
   externalPaths: [],
   addedSourceFiles: [],
+  unreadableOverlays: [],
   title: "fix(harness): stop the declaration gate",
   closedIssues: [BUG_FIX],
 };
@@ -199,6 +200,16 @@ describe("assess none: the pull request must close a bug issue in its own reposi
       patternMatches: false,
       patternMismatch:
         "none, but the issues it closes could not be read. Check `gh auth status`, then rerun the precheck.",
+    });
+  });
+});
+
+describe("assess none: an overlay outside local whose features cannot be read refuses", () => {
+  it("refuses, naming the environment and how to fix its overlay", () => {
+    expect(judge({ unreadableOverlays: ["vps"] })).toMatchObject({
+      patternMatches: false,
+      patternMismatch:
+        "none, but the features of the vps overlay could not be read, so its flags are unknown. Check that infra/environments/vps/environment.yaml has a features map, then rerun the precheck",
     });
   });
 });

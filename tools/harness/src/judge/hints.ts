@@ -299,6 +299,9 @@ const BUILDERS: Record<
       )
       .map(named),
     addedSourceFiles: files.filter(addsSource).map((f) => f.path),
+    unreadableOverlays: overlays
+      .filter((o) => o.features === null && o.environment !== "local")
+      .map((o) => o.environment),
   }),
 };
 

@@ -15,7 +15,10 @@ const source = (path: string, line: string): ChangedFile =>
 
 const none = (
   files: ChangedFile[],
-  overlays: { environment: string; features: Record<string, unknown> }[] = [],
+  overlays: {
+    environment: string;
+    features: Record<string, unknown> | null;
+  }[] = [],
 ) => hintsFor("none", files, overlays, []);
 
 describe("hintsFor none: a flag the diff turns on outside local", () => {
@@ -113,6 +116,7 @@ describe("hintsFor none: the charter, cluster, test and outside-effect paths", (
       testChanged: true,
       externalPaths: [],
       addedSourceFiles: [],
+      unreadableOverlays: [],
     });
   });
 });
@@ -159,5 +163,27 @@ describe("hintsFor none: a rename is checked by the path it came from too", () =
       none([file("docs/infra-notes.md", [], "infra/catalog/flags.yaml")])
         .clusterFacing,
     ).toBe(true);
+  });
+});
+
+describe("hintsFor none: an overlay outside local whose features cannot be read", () => {
+  it("names each non-local overlay whose features cannot be read, and no other", () => {
+    expect(
+      none(
+        [],
+        [
+          { environment: "vps", features: null },
+          { environment: "local", features: null },
+          { environment: "staging", features: { "event-push": true } },
+        ],
+      ).unreadableOverlays,
+    ).toEqual(["vps"]);
+  });
+
+  it("names none when every overlay's features can be read", () => {
+    expect(
+      none([], [{ environment: "vps", features: { "event-push": false } }])
+        .unreadableOverlays,
+    ).toEqual([]);
   });
 });

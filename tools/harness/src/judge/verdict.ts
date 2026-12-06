@@ -60,6 +60,19 @@ function addedFailures(hints: Hints): string[] {
       ];
 }
 
+function overlayFailures(hints: Hints): string[] {
+  const unreadable = hints["unreadableOverlays"];
+  if (!Array.isArray(unreadable)) {
+    return [
+      "the overlays could not be read. Check that each environment.yaml parses, then rerun the precheck",
+    ];
+  }
+  return unreadable.map(
+    (environment: string) =>
+      `the features of the ${environment} overlay could not be read, so its flags are unknown. Check that infra/environments/${environment}/environment.yaml has a features map, then rerun the precheck`,
+  );
+}
+
 function noneMismatch(hints: Hints): string | undefined {
   const flags = listed(hints, "flagsOutsideLocal");
   const charter = listed(hints, "charterPaths");
@@ -81,6 +94,7 @@ function noneMismatch(hints: Hints): string | undefined {
     ...titleFailures(hints),
     ...closesFailures(hints),
     ...addedFailures(hints),
+    ...overlayFailures(hints),
   ].filter((reason): reason is string => reason !== undefined);
   return failed.length === 0 ? undefined : `none, but ${failed.join("; ")}`;
 }
