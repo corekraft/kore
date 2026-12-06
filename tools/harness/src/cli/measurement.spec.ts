@@ -37,7 +37,7 @@ const {
   };
 });
 
-vi.mock("./ledger-commands.js", () => ({ ledgerCommands }));
+vi.mock("./ledger-domain.js", () => ({ ledgerDomain: ledgerCommands }));
 vi.mock("./flow-domain.js", () => ({ flowDomain }));
 vi.mock("./queue-help.js", () => ({ queueDomain }));
 vi.mock("./retro-commands.js", () => ({ retroCommands }));

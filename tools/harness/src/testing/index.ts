@@ -14,6 +14,7 @@ export {
   harness as ledgerHarness,
 } from "./ledger-support.js";
 export { MemoryFileSystem as RootedMemoryFileSystem } from "./filesystem-support.js";
+export { MemoryArchiveFiles } from "./archive-files-support.js";
 export {
   MANIFEST,
   OVERLAY,

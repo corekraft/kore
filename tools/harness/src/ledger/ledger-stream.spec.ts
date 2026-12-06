@@ -1,18 +1,29 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseEvent } from "./schema.js";
+import type { LedgerEvent } from "./schema.js";
+import { parseStoredLine } from "./stored-line.js";
 import {
   PATH,
   fakeClock,
   fakeFileSystem,
   fakeIds,
+  historyOfLiveLines,
   withCode,
 } from "./ledger-support.js";
 import { Ledger, type LedgerLine } from "./ledger.js";
 
+vi.mock("../runtime/index.js", () => ({ nodeArchiveFiles: {} }));
+vi.mock("./archive-format.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./archive-format.js")>()),
+  cutoffMs: vi.fn(),
+}));
+vi.mock("./archive-store.js");
+vi.mock("./history.js");
 vi.mock("./schema.js");
+vi.mock("./stored-line.js");
 
 function setup() {
   const fs = fakeFileSystem();
+  historyOfLiveLines();
   const ledger = new Ledger(fs, fakeClock(), fakeIds(), PATH);
   return { fs, ledger };
 }
@@ -29,6 +40,12 @@ function readsFailWith(fs: ReturnType<typeof fakeFileSystem>, error: Error) {
   }));
 }
 
+function acceptAsStored() {
+  vi.mocked(parseStoredLine).mockImplementation(
+    (line) => JSON.parse(line) as LedgerEvent,
+  );
+}
+
 async function collect(
   lines: AsyncIterable<LedgerLine>,
 ): Promise<LedgerLine[]> {
@@ -43,10 +60,7 @@ describe("Ledger.stream", () => {
   it("yields each stored event in file order, reading the file line by line", async () => {
     const { fs, ledger } = setup();
     fileOf(fs, '{"id":"e1"}\n{"id":"e2"}\n');
-    vi.mocked(parseEvent).mockImplementation((value) => ({
-      ok: true,
-      event: value as never,
-    }));
+    acceptAsStored();
     expect(await collect(ledger.stream({}))).toEqual([
       { event: { id: "e1" } },
       { event: { id: "e2" } },
@@ -63,9 +77,10 @@ describe("Ledger.stream", () => {
         yield JSON.stringify({ id });
       }
     });
-    vi.mocked(parseEvent).mockImplementation((value) => {
-      steps.push(`parse ${(value as { id: string }).id}`);
-      return { ok: true, event: value as never };
+    vi.mocked(parseStoredLine).mockImplementation((line) => {
+      const event = JSON.parse(line) as LedgerEvent;
+      steps.push(`parse ${event.id}`);
+      return event;
     });
     for await (const line of ledger.stream({})) {
       steps.push(`yield ${JSON.stringify(line)}`);
@@ -81,13 +96,11 @@ describe("Ledger.stream", () => {
     expect(fs.readFile).not.toHaveBeenCalled();
   });
 
-  it("yields a skipped marker, in file order, for each line that is not a stored event", async () => {
+  it("yields a skipped marker, in file order, for each line the stored-line parser refuses", async () => {
     const { fs, ledger } = setup();
     fileOf(fs, 'not json\n{"id":"bad"}\n{"id":"e1"}\n');
-    vi.mocked(parseEvent).mockImplementation((value) =>
-      (value as { id: string }).id === "e1"
-        ? { ok: true, event: value as never }
-        : { ok: false, field: "id", message: "bad" },
+    vi.mocked(parseStoredLine).mockImplementation((line) =>
+      line === '{"id":"e1"}' ? (JSON.parse(line) as LedgerEvent) : undefined,
     );
     expect(await collect(ledger.stream({}))).toEqual([
       { skipped: true },
@@ -102,10 +115,9 @@ describe("Ledger.stream", () => {
       fs,
       '{"id":"e1","session":"s1"}\nnot json\n{"id":"e2","session":"s2"}\n',
     );
-    vi.mocked(parseEvent).mockImplementation((value) => ({
-      ok: true,
-      event: value as never,
-    }));
+    vi.mocked(parseStoredLine).mockImplementation((line) =>
+      line === "not json" ? undefined : (JSON.parse(line) as LedgerEvent),
+    );
     expect(await collect(ledger.stream({ session: "s1" }))).toEqual([
       { event: { id: "e1", session: "s1" } },
       { skipped: true },
