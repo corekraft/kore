@@ -30,17 +30,17 @@ The name is lineage, because the glossary already gives provenance a narrower me
 
 The owner set three requirements on 2026-12-06: lineage must be compressible, retrievable and durable. The stage ledger shows why. It reached 178 MB in three weeks, and one filtered read took 18 seconds (#3366, #3368).
 
-- **Compressible:** a link record is small and has a fixed shape. Closed segments are compressed without loss. A link keeps the hash of its raw evidence, so the evidence can move to colder storage.
+- **Compressible:** a link record is small and has a fixed shape. The archive command compresses closed segments without loss. A link keeps the hash of its raw evidence, so the evidence can move to colder storage.
 - **Retrievable:** a lookup by digest, commit, flag or pull request uses an index and never scans the full history. A command can rebuild the index from the segments.
 - **Durable:** each closed segment holds the hash of the segment before it. A copy of each closed segment is off the host, and a restore test proves the copy.
 
 Acceptance criteria:
 
 - [ ] A trace takes less than 1 second on a synthetic history of 10 million links.
-- [ ] A trace gives the same result before and after its segments are compressed.
+- [ ] A trace gives the same result before and after the archive command compresses its segments.
 - [ ] With the host's copy deleted, a restore from the off-host copy gives the same traces.
 
-Trace the 10 behaviors by hand before the record format is decided. The result shows which links the format needs.
+Trace the 10 behaviors by hand first, then decide the record format. The result shows which links the format needs.
 
 ## Files
 
