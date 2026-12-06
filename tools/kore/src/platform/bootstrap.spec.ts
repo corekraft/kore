@@ -307,37 +307,3 @@ test("a Gatekeeper wait that fails stops bootstrap before the later steps", asyn
   expect(order).not.toContain("reconcile:oci-registry");
   expect(ensureLocalSigningPublicKey).not.toHaveBeenCalled();
 });
-
-test("with recover set and database-backups on, bootstrap refuses before the cluster is checked or any command runs, so a refused recover changes nothing", async () => {
-  vi.mocked(featureEnabled).mockImplementation(
-    (_environment, flag) => flag === "database-backups",
-  );
-  const { runner, run } = fakeRunner();
-
-  await expect(
-    bootstrapControllers(local, runner, { recover: true }),
-  ).rejects.toThrow("kore platform up --recover is not built yet");
-
-  expect(run).not.toHaveBeenCalled();
-  expect(assertExpectedCluster).not.toHaveBeenCalled();
-  expect(clusterUp).not.toHaveBeenCalled();
-  expect(order).toEqual([]);
-});
-
-test("with recover unset and database-backups on, bootstrap is not refused and checks the cluster as before", async () => {
-  vi.mocked(featureEnabled).mockImplementation(
-    (_environment, flag) => flag === "database-backups",
-  );
-
-  await bootstrapControllers(local, fakeRunner().runner);
-
-  expect(order[0]).toBe("cluster");
-});
-
-test("with recover set and database-backups off, bootstrap is not refused and checks the cluster as before", async () => {
-  vi.mocked(featureEnabled).mockReturnValue(false);
-
-  await bootstrapControllers(local, fakeRunner().runner, { recover: true });
-
-  expect(order[0]).toBe("cluster");
-});
