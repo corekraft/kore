@@ -35,6 +35,7 @@ export interface DefaultInput {
   readonly charterOn?: boolean;
   readonly unreadableOn?: boolean;
   readonly noDefaultAdvisorOn?: boolean;
+  readonly oneWayWait?: boolean;
   readonly carried?: Carried | undefined;
 }
 
@@ -196,7 +197,7 @@ function noDefault(
 ): DefaultOutcome {
   if (
     advisorTakesNoDefault({
-      on: input.noDefaultAdvisorOn === true,
+      on: input.noDefaultAdvisorOn === true && input.oneWayWait !== true,
       category: brief.brief.category,
       noDefault: true,
       text: matchedText(input.body, brief.brief, true),

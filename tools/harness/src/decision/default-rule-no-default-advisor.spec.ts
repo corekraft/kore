@@ -147,6 +147,19 @@ describe("decideDefault with decision-no-default-advisor on", () => {
 
     expect(advisorTakesNoDefault).not.toHaveBeenCalled();
   });
+
+  it("keeps a brief the owner has put one-way-wait with the owner: the predicate is off, so it never reports advisor", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+
+    const outcome = decideDefault(
+      input({ noDefaultAdvisorOn: true, oneWayWait: true }),
+    );
+
+    expect(advisorTakesNoDefault).toHaveBeenCalledWith(
+      expect.objectContaining({ on: false }),
+    );
+    expect(outcome.outcome).toBe("one-way");
+  });
 });
 
 describe("decideDefault with decision-no-default-advisor off", () => {
