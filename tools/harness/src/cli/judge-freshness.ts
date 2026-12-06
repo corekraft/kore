@@ -5,7 +5,7 @@ import { bundleCommit } from "./build-commit-support.js";
 export async function requireFreshBundle(
   { deps }: CommandContext,
   root: string,
-  repo: string,
+  platform: string,
 ): Promise<void> {
   const api = async (args: readonly string[]): Promise<string> => {
     const done = await deps.runner.run("gh", args, { cwd: root });
@@ -14,7 +14,7 @@ export async function requireFreshBundle(
     }
     return done.stdout;
   };
-  const result = await harnessFreshness(api, repo, bundleCommit());
+  const result = await harnessFreshness(api, platform, bundleCommit());
   if (result.state === "behind") {
     throw new JudgeError(result.message);
   }

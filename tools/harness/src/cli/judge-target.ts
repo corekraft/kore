@@ -12,6 +12,7 @@ export type RepositoryMode = "platform" | "app";
 export interface RepositoryTarget {
   repo: string;
   mode: RepositoryMode;
+  origin: string;
 }
 
 function namedRepo(context: CommandContext): string | undefined {
@@ -52,5 +53,5 @@ export async function targetOf(
   const origin = await originOf(context);
   const repo = named ?? origin;
   const mode = repo.toLowerCase() === origin.toLowerCase() ? "platform" : "app";
-  return { repo, mode };
+  return { repo, mode, origin };
 }
