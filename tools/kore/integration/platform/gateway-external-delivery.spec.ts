@@ -79,7 +79,7 @@ test("the delivered kore-platform-config takes the external-gateway flag and the
   const texts = delivery.chartDelivery?.releaseValues?.["kore-platform-config"];
 
   assert.ok(texts, "kore-platform-config is handed its values");
-  assert.match(texts.join("\n"), /nodePort: 30080/);
+  assert.match(texts.join("\n"), /"?nodePort"?: 30080/);
   assert.equal(deliveredFlag(texts, "external-gateway"), true);
   assert.equal(deliveredFlag(texts, "service-listener-sets"), true);
 });
