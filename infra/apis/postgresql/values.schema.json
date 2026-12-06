@@ -16,7 +16,7 @@
       "type": "boolean"
     },
     "dynamicDdlCredential": {
-      "description": "Whether the composition leaves the DDL role without a generated password, because OpenBao issues the migration credential on demand (dynamic-ddl-credential, ADR 0218). Used only with databaseRoleSplit; kore passes it only while the flag is on (wiring requested in #3425), and off renders the role split as before.",
+      "description": "Whether the composition leaves the DDL role without a generated password, and disables the password already stored in PostgreSQL, because OpenBao issues the migration credential on demand (dynamic-ddl-credential, ADR 0218). Used only with databaseRoleSplit; kore passes it only while the flag is on (wiring requested in #3425), and off renders the role split as before.",
       "type": "boolean"
     },
     "databaseRoles": {

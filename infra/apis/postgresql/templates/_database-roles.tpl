@@ -1,6 +1,6 @@
 {{- define "postgresql.databaseRoles.managed" -}}
 {{ .Files.Get "compositions/database-roles/managed.yaml"
-  | replace "      __DDL_PASSWORD__\n" (ternary "" "      passwordSecret: {name: {{ .observed.composite.resource.metadata.name }}-ddl}\n" .Values.dynamicDdlCredential)
+  | replace "      __DDL_PASSWORD__\n" (ternary "      disablePassword: true\n" "      passwordSecret: {name: {{ .observed.composite.resource.metadata.name }}-ddl}\n" .Values.dynamicDdlCredential)
   | trimSuffix "\n" }}
 {{- end -}}
 {{- define "postgresql.databaseRoles.step" -}}

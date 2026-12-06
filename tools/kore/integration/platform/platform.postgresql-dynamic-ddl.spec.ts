@@ -68,7 +68,7 @@ test("with dynamic-ddl-credential on the DDL role stays a member of the owner an
   const cluster = await composedCluster(dynamicDdl);
   assert.match(
     cluster,
-    /- name: app_ddl\n {8}ensure: present\n {8}login: true\n {8}inRoles: \[app\]\n {6}- name: app_dml/,
+    /- name: app_ddl\n {8}ensure: present\n {8}login: true\n {8}inRoles: \[app\]\n {8}disablePassword: true\n {6}- name: app_dml/,
   );
 });
 
@@ -79,7 +79,7 @@ test("with dynamic-ddl-credential on the Cluster differs from the database-role-
     withDynamicDdl,
     withStaticDdl.replace(
       "        passwordSecret: {name: orders-db-ddl}\n",
-      "",
+      "        disablePassword: true\n",
     ),
   );
 });

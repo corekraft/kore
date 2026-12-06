@@ -40,7 +40,8 @@ declared off in every overlay (`integration/config/database-role-split-flag.spec
 With dynamic-ddl-credential on (ADR 0218), `platform.postgresql-dynamic-ddl.spec.ts` asserts that
 the composition declares no DDL password generator, no DDL ExternalSecret and no `<database>-ddl`
 Secret, so no long-lived DDL password is declared for the application namespace. The DDL role stays
-a member of the owner with no password, and the DML role is unchanged. The value
+a member of the owner with `disablePassword: true`, so CloudNativePG clears the password already
+stored in PostgreSQL, and the DML role is unchanged. The value
 `dynamicDdlCredential` takes effect only with database-role-split on; off, or without the role
 split, the chart renders byte-identical to its golden renders. Kore does not pass the value yet:
 that wiring is requested in #3425. The flag is declared false in every
