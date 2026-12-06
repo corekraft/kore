@@ -28,9 +28,19 @@ function titleFailures(hints: Hints): string[] {
     : [`the title "${title}" is not a fix title (type fix, no !)`];
 }
 
+const isClosedIssues = (value: unknown): value is ClosedIssue[] =>
+  Array.isArray(value) &&
+  value.every(
+    (issue: unknown) =>
+      typeof issue === "object" &&
+      issue !== null &&
+      "own" in issue &&
+      typeof issue.own === "boolean",
+  );
+
 function closesFailures(hints: Hints): string[] {
-  const issues = hints["closedIssues"] as ClosedIssue[] | undefined;
-  if (issues === undefined) {
+  const issues = hints["closedIssues"];
+  if (!isClosedIssues(issues)) {
     return [`the issues it closes could not be read. ${RERUN}`];
   }
   if (!issues.some((issue) => issue.own)) {
