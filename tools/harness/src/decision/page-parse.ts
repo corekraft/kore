@@ -9,11 +9,10 @@ export interface Element {
 }
 
 export interface Tag extends Element {
-  readonly kind: "open" | "close" | "text";
+  readonly kind: "open" | "close" | "text" | "doctype" | "comment";
   readonly selfClosing: boolean;
 }
 
-const TAG_START = /<(\/?)(?=[a-zA-Z])/g;
 const NAME = /[a-zA-Z][^\s/>]*/y;
 const SPACE = /\s/;
 const NAME_END = /[\s/>=]/;
@@ -110,23 +109,54 @@ const TEXT: Tag = {
   attributes: [],
   selfClosing: false,
 };
-const DOCTYPE = /<!doctype\b[^>]*>/gi;
+const DOCTYPE: Tag = {
+  kind: "doctype",
+  name: "doctype",
+  attributes: [],
+  selfClosing: false,
+};
+const COMMENT: Tag = {
+  kind: "comment",
+  name: "",
+  attributes: [],
+  selfClosing: false,
+};
 
 function hasText(run: string): boolean {
-  return run.replace(DOCTYPE, "").trim() !== "";
+  return run.trim() !== "";
+}
+
+function markupAt(
+  html: string,
+  match: RegExpExecArray,
+): { readonly tag: Tag; readonly end: number } {
+  const start = match.index;
+  const text = match[0].toLowerCase();
+  if (text.startsWith("<!--")) {
+    return { tag: COMMENT, end: start + match[0].length };
+  }
+  if (text.startsWith("<!doctype")) {
+    return { tag: DOCTYPE, end: start + match[0].length };
+  }
+  return tagAt(html, start, match[1] === "/");
 }
 
 export function tagsIn(html: string): Tag[] {
   const tags: Tag[] = [];
+  const markup = /<!--[\s\S]*?(?:-->|$)|<!doctype\b[^>]*>|<(\/?)(?=[a-zA-Z])/gi;
   let cursor = 0;
-  for (const match of html.matchAll(TAG_START)) {
-    const start = match.index ?? 0;
-    if (hasText(html.slice(cursor, start))) {
+  for (
+    let match = markup.exec(html);
+    match !== null;
+    match = markup.exec(html)
+  ) {
+    if (hasText(html.slice(cursor, match.index))) {
       tags.push(TEXT);
     }
-    const { tag, end } = tagAt(html, start, match[1] === "/");
+    const { tag, end } = markupAt(html, match);
     tags.push(tag);
     cursor = end;
+    markup.lastIndex = end;
   }
   if (hasText(html.slice(cursor))) {
     tags.push(TEXT);

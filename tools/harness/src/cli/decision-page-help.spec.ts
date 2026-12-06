@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { pageHelp } from "./decision-page-help.js";
 
+const PAGE_START = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">`;
+
 describe("the decision page help record", () => {
+  it("shows the exact start the page must begin with, the doctype through the policy meta", () => {
+    expect(pageHelp.purpose).toContain(PAGE_START);
+  });
+
+  it("names the required start in the refusal that the start rule raises", () => {
+    expect(pageHelp.exits[1]?.meaning).toMatch(/required start/);
+  });
+
   it("states its purpose, when and whenNot as text", () => {
     expect(pageHelp.purpose.trim()).not.toBe("");
     expect(pageHelp.when.trim()).not.toBe("");
@@ -85,19 +95,21 @@ describe("the decision page help examples, exits and effects", () => {
     expect(pageHelp.purpose).toMatch(/Content-Security-Policy/);
   });
 
-  it("says the policy meta must be a child of head, first after charset and viewport, before the title and style", () => {
-    expect(pageHelp.purpose).toMatch(/in head, as the first element in head/);
-    expect(pageHelp.purpose).toMatch(/<meta charset>/);
-    expect(pageHelp.purpose).toMatch(/<meta viewport>/);
-    expect(pageHelp.purpose).toMatch(/before the title and style/);
+  it("says the policy meta is the last tag of the start, after the doctype, html, head and the meta pair", () => {
+    expect(pageHelp.purpose).toMatch(/the last tag of that start/);
+    expect(pageHelp.purpose).toMatch(
+      /charset and viewport metas \(each at most once, either order\)/,
+    );
+    expect(pageHelp.purpose).toMatch(/The doctype comes first/);
   });
 
-  it("names each placement the check refuses: body, after body content, a container, after script, style or link, and no head", () => {
-    expect(pageHelp.purpose).toMatch(/in <body>/);
-    expect(pageHelp.purpose).toMatch(/after body content/);
-    expect(pageHelp.purpose).toMatch(/<noscript>, <template>, <svg>/);
-    expect(pageHelp.purpose).toMatch(/after a script, style or link/);
-    expect(pageHelp.purpose).toMatch(/no <head>/);
+  it("names each start the check refuses: an element or text before head, a comment, a second start tag, and a missing doctype, html or head", () => {
+    expect(pageHelp.purpose).toMatch(
+      /Any other element, text, comment, second doctype/,
+    );
+    expect(pageHelp.purpose).toMatch(/a second body, head or html start tag/);
+    expect(pageHelp.purpose).toMatch(/between <\/head> and <body>/);
+    expect(pageHelp.purpose).toMatch(/a missing doctype, html or head/);
   });
 
   it("says css comments are refused, since a page needs none", () => {

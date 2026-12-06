@@ -5,7 +5,7 @@ import {
   PAGE_ELEMENTS,
 } from "./page-allow-list.js";
 import { markupProblems } from "./page-markup.js";
-import { isPolicyMeta, isViewport } from "./page-policy.js";
+import { isPolicyMeta, isViewport } from "./page-start.js";
 import {
   type Attribute,
   type Element,

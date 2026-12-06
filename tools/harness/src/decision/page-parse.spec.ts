@@ -88,10 +88,36 @@ describe("tagsIn reads the text between tags", () => {
     ]);
   });
 
-  it("reads a doctype as no text", () => {
+  it("reads a doctype as one doctype token, and as no text", () => {
     expect(tagsIn("<!doctype html>\n<html>").map(({ kind }) => kind)).toEqual([
+      "doctype",
       "open",
     ]);
+  });
+
+  it("reads a comment as one comment token, and does not read the tags it hides", () => {
+    expect(
+      tagsIn('<!-- <meta http-equiv="x"> --><html>').map(({ kind, name }) => [
+        kind,
+        name,
+      ]),
+    ).toEqual([
+      ["comment", ""],
+      ["open", "html"],
+    ]);
+  });
+
+  it("reads an unclosed comment to the end of the page as one comment token", () => {
+    expect(tagsIn("<!-- <p>").map(({ kind }) => kind)).toEqual(["comment"]);
+  });
+
+  it("reads a < and a comment opener inside a quoted attribute as the tag's value", () => {
+    expect(
+      tagsIn('<a title="<!-- x">').map(({ kind, attributes }) => [
+        kind,
+        attributes,
+      ]),
+    ).toEqual([["open", [{ key: "title", value: "<!-- x" }]]]);
   });
 });
 

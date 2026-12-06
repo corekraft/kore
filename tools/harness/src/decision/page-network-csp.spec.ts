@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { PAGE_CSP, PAGE_CSP_TAG } from "./page-allow-list.js";
 import { networkLoads, policyProblems } from "./page-network.js";
+import { PAGE_START } from "./page-start.js";
 
 const PAGE_WITH_TAG = `<!doctype html><html><head>${PAGE_CSP_TAG}</head><body><main>x</main></body></html>`;
-const MISSING = "add this exact tag";
+const MISSING = "the page has no Content-Security-Policy meta";
 
 describe("a decision page carries the exact Content-Security-Policy meta", () => {
   it("accepts the exact tag, as the only policy meta in the page", () => {
@@ -11,13 +12,13 @@ describe("a decision page carries the exact Content-Security-Policy meta", () =>
     expect(policyProblems(PAGE_WITH_TAG)).toEqual([]);
   });
 
-  it("refuses a page without the tag, and the message says to add this exact tag", () => {
+  it("refuses a page without the tag, and the message shows the required start", () => {
     expect(
       policyProblems("<!doctype html><html><head></head><body>x</body></html>"),
     ).toEqual([expect.stringContaining(MISSING)]);
     expect(
       policyProblems("<!doctype html><html><head></head><body>x</body></html>"),
-    ).toEqual([expect.stringContaining(PAGE_CSP_TAG)]);
+    ).toEqual([expect.stringContaining(PAGE_START)]);
   });
 
   it("refuses a second copy of the tag, and says to keep exactly one", () => {
@@ -117,64 +118,64 @@ const TITLE = `<title>Kore · decision</title>`;
 
 const REFUSED_PLACEMENTS: [string, string, string][] = [
   [
-    "in body, after head closes",
-    `<head>${TITLE}</head><body><main>x</main>${PAGE_CSP_TAG}</body>`,
-    "outside head",
-  ],
-  [
-    "in body, after body content",
-    `<head>${TITLE}</head><body><main>x</main><p>y</p>${PAGE_CSP_TAG}</body>`,
-    "outside head",
-  ],
-  [
-    "in svg in body",
-    `<head>${TITLE}</head><body><svg>${PAGE_CSP_TAG}</svg></body>`,
-    "outside head",
-  ],
-  [
-    "in noscript in head",
-    `<head><noscript>${PAGE_CSP_TAG}</noscript></head><body>x</body>`,
-    "inside <noscript>",
-  ],
-  [
-    "in template in head",
-    `<head><template>${PAGE_CSP_TAG}</template></head><body>x</body>`,
-    "inside <template>",
-  ],
-  [
-    "in svg in head",
-    `<head><svg>${PAGE_CSP_TAG}</svg></head><body>x</body>`,
-    "inside <svg>",
+    "after a title in head",
+    `<head>${TITLE}${PAGE_CSP_TAG}</head><body>x</body>`,
+    "<title> comes where the page needs",
   ],
   [
     "after a script in head",
     `<head><script>x</script>${PAGE_CSP_TAG}</head><body>x</body>`,
-    "after <script>",
+    "<script> comes where the page needs",
   ],
   [
     "after a style in head",
     `<head><style>x</style>${PAGE_CSP_TAG}</head><body>x</body>`,
-    "after <style>",
+    "<style> comes where the page needs",
   ],
   [
     "after a link in head",
     `<head><link rel="x" href="#y">${PAGE_CSP_TAG}</head><body>x</body>`,
-    "after <link>",
-  ],
-  [
-    "after the title in head",
-    `<head>${TITLE}${PAGE_CSP_TAG}</head><body>x</body>`,
-    "after <title>",
+    `<link rel="x" href="#y"> comes where the page needs`,
   ],
   [
     "after text in head",
     `<head>hi${PAGE_CSP_TAG}</head><body>x</body>`,
-    "comes after text in head",
+    "text comes where the page needs",
   ],
   [
     "after text before head",
     `hello<head>${PAGE_CSP_TAG}</head><body>x</body>`,
-    "text comes before the head",
+    "text comes where the page needs <head>",
+  ],
+  [
+    "in noscript in head",
+    `<head><noscript>${PAGE_CSP_TAG}</noscript></head><body>x</body>`,
+    "<noscript> comes where the page needs",
+  ],
+  [
+    "in template in head",
+    `<head><template>${PAGE_CSP_TAG}</template></head><body>x</body>`,
+    "<template> comes where the page needs",
+  ],
+  [
+    "in svg in head",
+    `<head><svg>${PAGE_CSP_TAG}</svg></head><body>x</body>`,
+    "<svg> comes where the page needs",
+  ],
+  [
+    "in body, after head closes",
+    `<head>${CHARSET}</head><body><main>x</main>${PAGE_CSP_TAG}</body>`,
+    "</head> comes where the page needs",
+  ],
+  [
+    "in body, after body content",
+    `<body><main>x</main>${PAGE_CSP_TAG}</body>`,
+    "the page has no <head> start tag",
+  ],
+  [
+    "in svg in body",
+    `<body><svg>${PAGE_CSP_TAG}</svg></body>`,
+    "the page has no <head> start tag",
   ],
 ];
 
@@ -209,17 +210,18 @@ describe("a decision page's policy meta is in head, in the stated order", () => 
       policyProblems(
         `<!doctype html><html><body><head>${PAGE_CSP_TAG}</head></body></html>`,
       ),
-    ).toEqual([expect.stringContaining("the head sits inside <body>")]);
+    ).toEqual([
+      expect.stringContaining("<body> comes where the page needs <head>"),
+    ]);
   });
 
-  it("refuses a page with no head element, and says to add the head and the tag", () => {
+  it("refuses a page with no head element, and says the page has no head and shows the start", () => {
     const problems = policyProblems(
       `<!doctype html><html><body>${PAGE_CSP_TAG}</body></html>`,
     );
     expect(problems).toEqual([
-      expect.stringContaining("the page has no head element"),
+      expect.stringContaining("the page has no <head> start tag"),
     ]);
-    expect(problems).toEqual([expect.stringContaining("add a head")]);
-    expect(problems).toEqual([expect.stringContaining(PAGE_CSP_TAG)]);
+    expect(problems).toEqual([expect.stringContaining(PAGE_START)]);
   });
 });
