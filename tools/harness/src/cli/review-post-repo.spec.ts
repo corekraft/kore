@@ -97,7 +97,7 @@ describe("harness review post --repo reads the target only when the flag is give
     vi.mocked(targetOf).mockResolvedValue({
       repo: APP,
       mode: "app",
-      origin: KORE,
+      origin: "corekraft/kore",
     });
     const f = fixture({ repo: APP, none: true });
     expect(await reviewPostRun(f.context, f.load)).toBe(0);
@@ -116,7 +116,7 @@ describe("harness review post --repo posts to an app pull request's own reposito
     vi.mocked(targetOf).mockResolvedValue({
       repo: APP,
       mode: "app",
-      origin: KORE,
+      origin: "corekraft/kore",
     });
   });
 
@@ -172,7 +172,7 @@ describe("harness review post without --repo, or with the kore origin named, is 
     vi.mocked(targetOf).mockResolvedValue({
       repo: KORE,
       mode: "platform",
-      origin: KORE,
+      origin: "corekraft/kore",
     });
     const f = fixture({ repo: KORE, none: true });
     expect(await reviewPostRun(f.context, f.load)).toBe(0);
