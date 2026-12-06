@@ -23,6 +23,7 @@ interface CaseOverrides {
   freshness?: FreshnessRecord | undefined;
   manifest?: { digest: string; sizeBytes: number } | undefined;
   drills?: readonly DrillEvidenceRecord[];
+  flagOff?: boolean;
 }
 
 interface RestorableCase {
@@ -37,6 +38,12 @@ const CASES: readonly RestorableCase[] = [
     case: "the manifest digest and size match, the backup is under 24 hours old, and a passing drill is under 30 days old",
     overrides: {},
     restorable: true,
+  },
+  {
+    case: "database-backups is off in the environment, even when the backup and the drill would pass",
+    overrides: { flagOff: true },
+    restorable: false,
+    reason: "database-backups is off",
   },
   {
     case: "the manifest digest differs from the freshness record",
@@ -110,6 +117,10 @@ function evidenceOf(drills: readonly DrillEvidenceRecord[]): DrillEvidence {
 function inputsFor(overrides: CaseOverrides) {
   return {
     now: NOW,
+    environment: {
+      name: "app-env",
+      features: { "database-backups": overrides.flagOff !== true },
+    },
     freshness: "freshness" in overrides ? overrides.freshness : FRESHNESS,
     manifest:
       "manifest" in overrides

@@ -1,5 +1,10 @@
+import { featureEnabled, type Environment } from "../config/index.js";
 import type { DrillEvidence } from "./backup-evidence.js";
-import type { FreshnessRecord, RestorableVerdict } from "./backup-records.js";
+import {
+  databaseBackupsFlag,
+  type FreshnessRecord,
+  type RestorableVerdict,
+} from "./backup-records.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -13,6 +18,7 @@ export interface AttestedManifest {
 }
 
 export interface RestorableInputs {
+  environment: Pick<Environment, "name" | "features">;
   now: Date;
   freshness: FreshnessRecord | undefined;
   manifest: AttestedManifest | undefined;
@@ -36,7 +42,12 @@ export async function restorableBackup(
     database,
     reason,
   });
-  const { now, freshness, manifest } = inputs;
+  const { environment, now, freshness, manifest } = inputs;
+  if (!featureEnabled(environment, databaseBackupsFlag)) {
+    return refuse(
+      `${databaseBackupsFlag} is off in ${environment.name}, so no backup of ${database} is restorable there; the flag turns on only through harness flag activate, after its live-run outcome is recorded (ADR 0155)`,
+    );
+  }
   if (freshness === undefined || freshness.database !== database) {
     return refuse(
       `there is no freshness record for ${database}, so the backup job has not recorded a backup; the job runs as kore-backup-daily in kore-backup, so check that it has run and completed`,
