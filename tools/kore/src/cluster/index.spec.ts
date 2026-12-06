@@ -35,6 +35,8 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "backupObject",
     "backupStamp",
     "buildBackupManifest",
+    "buildCanaryRecord",
+    "canaryRecordErrors",
     "clusterDestroy",
     "clusterStatus",
     "clusterStop",
@@ -56,6 +58,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "retainedResources",
     "s3ObjectAdmin",
     "s3ObjectStore",
+    "serializeCanaryRecord",
     "stageLedgerCopy",
   ]);
 });

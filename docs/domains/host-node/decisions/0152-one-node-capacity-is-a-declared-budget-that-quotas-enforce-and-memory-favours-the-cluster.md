@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: Single-node capacity is one budget, allocatable from the overlay's compute and the measured kubelet reserves minus the platform's pod requests, of which per-suborg ResourceQuotas rendered from app records may commit 80 percent at worst-case surge, with every pod sized and the agents VM the OOM victim.
 date: 2026-11-20
-last-verified: 2026-11-20
+last-verified: 2026-12-06
 ---
 
 # ADR 0152: One-node capacity is a declared budget that quotas enforce, and memory favours the cluster
@@ -11,7 +11,7 @@ Source: [`infra/plans/15-next-horizon.md` § Step 3](../../../../infra/plans/15-
 
 Refines [ADR 0141](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), whose priorities give k3s CPU and IO weight but no memory protection, and [ADR 0142](0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), whose overlay declares what kore may plan for.
 
-Status is `proposed`. It was settled in shape in the grilling of issue #1480 against the owner interview record of #1478 (decisions 3, 8, 11, 13 and the capacity gap); the owner then decided the parked numbers on #1480 (2026-11-20), and they are recorded below. The ADR remains `proposed` except for the platform-pod memory line below, accepted by the owner on 2026-11-30 in [issue #2526](https://github.com/corekraft/kore/issues/2526). Its budget, quota, kubelet and app-sizing decisions are not accepted by that decision.
+Status is `accepted`. The owner accepted it on 2026-11-30 in [issue #2594](https://github.com/corekraft/kore/issues/2594) (option B: accept ADR 0152 except its platform-pod line). That line was accepted the same day in [issue #2526](https://github.com/corekraft/kore/issues/2526), and it is recorded below. The ADR was settled in shape in the grilling of issue #1480 against the owner interview record of #1478 (decisions 3, 8, 11, 13 and the capacity gap); the owner then decided the parked numbers on #1480 (2026-11-20), and they are recorded below. The conflict on app CPU limits, under Consequences, was not decided by either issue; the advisor decided it on [issue #3217](https://github.com/corekraft/kore/issues/3217#issuecomment-7457322264) on 2026-12-06: app pods carry no CPU limit.
 
 ## Context
 
@@ -40,4 +40,4 @@ kore-vps is one node of eight threads and about 64 GiB, shared with a 6-CPU, 40 
 - The measurement on vps is a live run owed before the reserves are filled in; until then the budget is not judged and no quota is enforced.
 - Raising a quota is a change to the app record and to the budget check together; a quota never grows by itself.
 - The agents VM can be killed by the host under memory pressure. That is accepted: agent work resumes, an app outage does not.
-- **Open conflict for the owner.** A memory limit equal to the request with a CPU request only leaves an app pod Burstable, not Guaranteed: Kubernetes needs CPU limits equal to requests as well, and a Burstable pod with a small request has an OOM score near 1000 rather than -997. Only the four data-path components get true Guaranteed QoS; for apps the VM's OOM priority is the protection that applies. Whether app pods should also carry CPU limits, accepting throttling, is raised on #1480.
+- **Decided: app pods carry no CPU limit.** The conflict raised on #1480 and #1511 is answered by the advisor's decision on [issue #3217](https://github.com/corekraft/kore/issues/3217#issuecomment-7457322264) (2026-12-06). App pods keep a CPU request and no CPU limit, and their memory limit stays equal to the memory request. So no CFS throttling applies to an app pod, and a bursting app can use idle CPU on kore-vps. Density is unchanged, because the scheduler and the quotas count requests. An app pod stays Burstable, not Guaranteed: a Burstable pod with a small request has an OOM score near 1000 rather than -997, so for apps the VM's OOM priority and the kubelet eviction floor are the protection that applies. Only the four data-path components get true Guaranteed QoS, with a CPU limit equal to the request. The decision is reversible: it is revisited only if a drill shows an app killed before the VM, and then the app sizing ticket #1525 is reopened to add a CPU limit equal to the request.

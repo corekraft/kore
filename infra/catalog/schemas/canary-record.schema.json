@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kore CanaryRecord",
+  "description": "One line of the per-minute canary prober log: one JSON object per UTC minute. The prober writes it and the canary report reads it. Every object is closed (additionalProperties false).",
+  "type": "object",
+  "required": ["minute", "results", "sequences", "gap", "digest", "pod"],
+  "additionalProperties": false,
+  "properties": {
+    "minute": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z$",
+      "description": "the UTC minute, such as 2026-12-06T10:15Z"
+    },
+    "results": {
+      "type": "object",
+      "required": ["page", "tileWrite", "tileRead", "stream"],
+      "additionalProperties": false,
+      "properties": {
+        "page": { "$ref": "#/$defs/callResult" },
+        "tileWrite": { "$ref": "#/$defs/callResult" },
+        "tileRead": { "$ref": "#/$defs/callResult" },
+        "stream": { "$ref": "#/$defs/callResult" }
+      }
+    },
+    "sequences": {
+      "type": "array",
+      "items": { "type": "integer" },
+      "description": "the sequence numbers received in the minute; empty when none arrived"
+    },
+    "gap": {
+      "type": "boolean",
+      "description": "true exactly when the sequence numbers skip a value, otherwise false"
+    },
+    "digest": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "the image digest that served the call"
+        }
+      ]
+    },
+    "pod": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "string",
+          "minLength": 1,
+          "description": "the pod name that served the call"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "callResult": {
+      "description": "null when the call did not run; otherwise the outcome of the call",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["ok", "status"],
+          "additionalProperties": false,
+          "properties": {
+            "ok": { "const": true },
+            "status": { "type": "integer" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["ok", "status", "error"],
+          "additionalProperties": false,
+          "properties": {
+            "ok": { "const": false },
+            "status": { "type": "null" },
+            "error": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    }
+  }
+}

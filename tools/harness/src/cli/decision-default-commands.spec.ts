@@ -27,6 +27,8 @@ import { readDueDecisions } from "./decision-default-reads.js";
 import { markerTrustOf } from "./poll-helpers.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionNoDefaultAdvisorOn: vi.fn(),
+  decisionDoubtToAdvisorOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),
   markerAuthorsOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
