@@ -103,6 +103,7 @@
       "shell-aware-zsh-rules": true,
       "gated-help-exempt": true,
       "judge-pattern-none": false,
+      "workflow-permissions-unreadable-on": false,
       "main-session-figures": true,
       "pane-result-summary": true,
       "signed-main-sends": true,

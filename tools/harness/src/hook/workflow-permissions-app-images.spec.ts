@@ -11,7 +11,8 @@ const SOLE =
 const OTHER_JOB = (job: string, scope: string) =>
   `app-images.yml: job ${job} requests ${scope}: write; only the sign job of app-images.yml may sign or push, so drop it`;
 
-const images = (text: string) => permissionProblems({ "app-images.yml": text });
+const images = (text: string) =>
+  permissionProblems({ "app-images.yml": text }, true);
 
 describe("permissionProblems: the app-images sign job with workflow_call alone", () => {
   it("accepts the sign job holding id-token and packages write when workflow_call is the only trigger", () => {
@@ -92,6 +93,41 @@ describe("permissionProblems: the app-images on: value the guard cannot read who
 
   it("keeps the one-line list of workflow_call alone accepted", () => {
     expect(withOn("on: [workflow_call]")).toEqual([]);
+  });
+});
+
+const withOnFlagOff = (on: string) =>
+  permissionProblems(
+    { "app-images.yml": appImages().replace("on:\n  workflow_call:", on) },
+    false,
+  );
+
+describe("permissionProblems: with the flag off, the app-images on: value keeps its line-by-line verdicts", () => {
+  it.each(["pull_request_target", "push"])(
+    "accepts a wrapped flow list with %s as the second item, as the guard did before the flag",
+    (second) => {
+      expect(withOnFlagOff(`on: [workflow_call,\n  ${second}]`)).toEqual([]);
+    },
+  );
+
+  it("accepts an explicit key line, which the line reader skips, as before the flag", () => {
+    expect(withOnFlagOff("on:\n  workflow_call:\n  ? push")).toEqual([]);
+  });
+
+  it("refuses a second on: key by the trigger of the key the reader keeps", () => {
+    expect(withOnFlagOff("on:\n  workflow_call:\non:\n  push:")).toEqual([
+      `${SOLE}, but app-images.yml runs on push; keep only \`on: workflow_call\``,
+    ]);
+  });
+
+  it("refuses a one-line flow mapping by the text it reads as its trigger", () => {
+    expect(withOnFlagOff("on: {workflow_call: null}")).toEqual([
+      `${SOLE}, but app-images.yml runs on {workflow_call: null}; keep only \`on: workflow_call\``,
+    ]);
+  });
+
+  it("keeps the one-line list of workflow_call alone accepted", () => {
+    expect(withOnFlagOff("on: [workflow_call]")).toEqual([]);
   });
 });
 

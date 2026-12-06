@@ -191,11 +191,12 @@ export function fakeFs() {
   return {
     readdir: vi.fn<FileSystem["readdir"]>(),
     readFile: vi.fn<FileSystem["readFile"]>(),
+    exists: vi.fn<FileSystem["exists"]>().mockResolvedValue(false),
   };
 }
 
 export function port(fake: ReturnType<typeof fakeFs>): FileSystem {
-  const used: Pick<FileSystem, "readdir" | "readFile"> = fake;
+  const used: Pick<FileSystem, "readdir" | "readFile" | "exists"> = fake;
   return used as FileSystem;
 }
 

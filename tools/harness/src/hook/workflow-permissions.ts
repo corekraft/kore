@@ -1,6 +1,9 @@
 import { join } from "node:path";
 import { CommandError, type FileSystem } from "../runtime/index.js";
+import { localFlagOn } from "./guard-local-flag.js";
 import { onValueProblems } from "./workflow-permissions-on.js";
+
+export const UNREADABLE_ON_FLAG = "workflow-permissions-unreadable-on";
 
 const RELEASE = "release.yaml";
 const SIGNING_SCOPES = ["id-token", "packages"];
@@ -234,7 +237,11 @@ function jobProblems(
   return problems;
 }
 
-function fileProblems(file: string, text: string): string[] {
+function fileProblems(
+  file: string,
+  text: string,
+  readableOn: boolean,
+): string[] {
   const workflow = parseWorkflow(text);
   const problems: string[] = [];
   const top = writeScopes(workflow["permissions"]);
@@ -243,7 +250,7 @@ function fileProblems(file: string, text: string): string[] {
       `${file}: top-level permissions must be present and read-only; add \`permissions: {}\` or \`contents: read\``,
     );
   }
-  const onProblems = onValueProblems(file, text);
+  const onProblems = readableOn ? onValueProblems(file, text) : [];
   problems.push(...onProblems);
   const on =
     onProblems.length === 0
@@ -263,9 +270,12 @@ function fileProblems(file: string, text: string): string[] {
   return problems;
 }
 
-export function permissionProblems(files: Record<string, string>): string[] {
+export function permissionProblems(
+  files: Record<string, string>,
+  readableOn = false,
+): string[] {
   return Object.entries(files).flatMap(([file, text]) =>
-    fileProblems(file, text),
+    fileProblems(file, text, readableOn),
   );
 }
 
@@ -289,5 +299,6 @@ export async function workflowProblems(
   for (const entry of entries.filter((f) => /\.ya?ml$/.test(f)).sort()) {
     files[entry] = await fs.readFile(join(dir, entry));
   }
-  return permissionProblems(files);
+  const readableOn = await localFlagOn(fs, root, UNREADABLE_ON_FLAG);
+  return permissionProblems(files, readableOn);
 }
