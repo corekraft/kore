@@ -99,7 +99,7 @@ metadata:
   labels: {app.kubernetes.io/managed-by: Helm}
 data:
   targetKind: "interim"
-  services.json: "{\\"leads\\":{\\"hasData\\":true,\\"backedUpDatabases\\":[\\"leads-db\\"]},\\"shop\\":{\\"hasData\\":false,\\"backedUpDatabases\\":[]}}"`,
+  services.json: "{\\"leads\\":{\\"backedUpDatabases\\":[\\"leads-db\\"],\\"hasData\\":true},\\"shop\\":{\\"backedUpDatabases\\":[],\\"hasData\\":false}}"`,
   );
 });
 
