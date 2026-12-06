@@ -78,9 +78,10 @@ const declaration: Command = {
 export async function recordDeclaration(
   context: CommandContext,
   report: Report,
+  app = false,
 ): Promise<void> {
   const labels = report.friction ?? [];
-  if (labels.length === 0) {
+  if (app || labels.length === 0) {
     return;
   }
   const ledger = await openJudgeLedger(context);
