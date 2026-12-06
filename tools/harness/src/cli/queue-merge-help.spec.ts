@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { queueMergeHelp } from "./queue-merge-help.js";
 
 describe("the queue merge help record", () => {
-  it("names only the dry-run flag, and describes it in one line", () => {
-    expect(Object.keys(queueMergeHelp.flags)).toEqual(["dry-run"]);
+  it("names the dry-run and repo flags, and describes each in one line", () => {
+    expect(Object.keys(queueMergeHelp.flags)).toEqual(["dry-run", "repo"]);
     expect(queueMergeHelp.flags["dry-run"]).not.toMatch(/[\r\n]/);
+    expect(queueMergeHelp.flags["repo"]).not.toMatch(/[\r\n]/);
   });
 
   it("says the land goes through judge merge, and never through gh pr merge", () => {
@@ -43,7 +44,7 @@ describe("the queue merge help record", () => {
     for (const example of queueMergeHelp.examples) {
       for (const word of example.command.split(/\s+/)) {
         if (word.startsWith("--")) {
-          expect(["--dry-run", "--json", "--help"]).toContain(word);
+          expect(["--dry-run", "--repo", "--json", "--help"]).toContain(word);
         }
       }
     }
