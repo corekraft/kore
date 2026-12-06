@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import type {
   ApprovedImageManifest,
+  BackupFacts,
   Environment,
   Repository,
 } from "../config/index.js";
@@ -23,11 +24,23 @@ const declared = {
   target: { credentials: { secret: "kore-backup-target" } },
 };
 
+const declaredFacts: BackupFacts = {
+  targetKind: "interim",
+  services: {
+    leads: { hasData: true, backedUpDatabases: ["leads-db"] },
+    shop: { hasData: false, backedUpDatabases: [] },
+  },
+};
+
 function repository(options: {
   backup?: unknown;
   recipients?: string[] | undefined;
   images?: unknown[];
-}): Pick<Repository, "environment" | "sopsRecipients" | "approved"> {
+  backupFacts?: BackupFacts | undefined;
+}): Pick<
+  Repository,
+  "environment" | "sopsRecipients" | "approved" | "backupFacts"
+> {
   return {
     environment: {
       name: "vps",
@@ -42,16 +55,72 @@ function repository(options: {
         { name: "kore-backup", image, component: "kore-postgresql-api" },
       ],
     } as unknown as ApprovedImageManifest,
+    backupFacts: "backupFacts" in options ? options.backupFacts : declaredFacts,
   };
 }
 
-test("each job input comes from its declared source: schedule and credential Secret from the overlay, recipients from .sops.yaml, image from the approved kore-backup entry", () => {
+test("each job input comes from its declared source: schedule and credential Secret from the overlay, recipients from .sops.yaml, image from the approved kore-backup entry, databases from each service's backed-up list in the facts", () => {
   expect(backupJobInputs(repository({}))).toEqual({
     schedule: "03:30",
     credentialSecret: "kore-backup-target",
     recipients: [vpsRecipient, recoveryRecipient],
     image,
+    databases: [{ service: "leads", database: "leads-db" }],
   });
+});
+
+test("the job's databases are every service's backed-up databases, as service and database pairs in the order the facts list them", () => {
+  const inputs = backupJobInputs(
+    repository({
+      backupFacts: {
+        targetKind: "off-host",
+        services: {
+          orders: {
+            hasData: true,
+            backedUpDatabases: ["orders-db", "ledger-db"],
+          },
+          leads: { hasData: true, backedUpDatabases: ["leads-db"] },
+          shop: { hasData: false, backedUpDatabases: [] },
+        },
+      },
+    }),
+  );
+  expect(inputs.databases).toEqual([
+    { service: "orders", database: "orders-db" },
+    { service: "orders", database: "ledger-db" },
+    { service: "leads", database: "leads-db" },
+  ]);
+});
+
+test("a service with no data and no database list adds nothing to the job and is not refused, since it has nothing to dump", () => {
+  const inputs = backupJobInputs(
+    repository({
+      backupFacts: {
+        targetKind: "interim",
+        services: { shop: { hasData: false } },
+      },
+    }),
+  );
+  expect(inputs.databases).toEqual([]);
+});
+
+test("a service with data and no database list is refused by name, since kore cannot tell which of its databases to dump", () => {
+  expect(() =>
+    backupJobInputs(
+      repository({
+        backupFacts: {
+          targetKind: "interim",
+          services: { leads: { hasData: true } },
+        },
+      }),
+    ),
+  ).toThrow(/leads[\s\S]*backed-up database list/);
+});
+
+test("facts that were never handed in are refused by name, so the job never runs with an empty database list", () => {
+  expect(() => backupJobInputs(repository({ backupFacts: undefined }))).toThrow(
+    "backupFacts",
+  );
 });
 
 test("kore hands no CPU or memory to the job, since the platform-config chart values declare its resources", () => {
