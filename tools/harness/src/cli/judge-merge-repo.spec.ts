@@ -1,38 +1,39 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { summary } from "../judge/index.js";
-import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { CLOCK, reportOf, ROOT } from "./judge-command-support.js";
 import { mergeCommands } from "./judge-merge-commands.js";
-import { checkedPrecheck, record } from "./judge-shared.js";
+import {
+  checkedPrecheck,
+  record,
+  repoOf,
+  reviewersOf,
+} from "./judge-shared.js";
+import { appModeOf } from "./judge-target.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
 }));
-vi.mock("../runtime/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../runtime/index.js")>()),
-  bundleMainRoot: vi.fn(),
-}));
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),
   checkedPrecheck: vi.fn(),
   record: vi.fn(),
+  repoOf: vi.fn(),
+  reviewersOf: vi.fn(),
+}));
+vi.mock("./judge-target.js", () => ({
+  appModeOf: vi.fn(),
 }));
 
 const UNDERCURRENT = "corekraft/undercurrent";
 const KORE = "corekraft/kore";
-const ORIGIN_REMOTE = "https://github.com/corekraft/kore.git\n";
 
 function contextOf(options: Record<string, string>) {
   const stdout = vi.fn();
   const stderr = vi.fn();
-  const run = vi.fn((command: string) =>
-    Promise.resolve(
-      command === "git"
-        ? { code: 0, stdout: ORIGIN_REMOTE, stderr: "" }
-        : { code: 0, stdout: "", stderr: "" },
-    ),
+  const run = vi.fn((_command: string, _args: string[], _options: object) =>
+    Promise.resolve({ code: 0, stdout: "", stderr: "" }),
   );
   const context = contextWith(
     {
@@ -51,10 +52,15 @@ function contextOf(options: Record<string, string>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(bundleMainRoot).mockResolvedValue("/main");
+  vi.mocked(reviewersOf).mockResolvedValue(["bot"]);
 });
 
 describe("harness judge merge --repo merges a named repository in app mode", () => {
+  beforeEach(() => {
+    vi.mocked(repoOf).mockResolvedValue(UNDERCURRENT);
+    vi.mocked(appModeOf).mockResolvedValue(true);
+  });
+
   it("runs the checked precheck in app mode and squash-merges the verified head with --repo", async () => {
     const { context, run, stdout } = contextOf({
       repo: UNDERCURRENT,
@@ -114,8 +120,12 @@ describe("harness judge merge --repo merges a named repository in app mode", () 
       ),
     );
   });
+});
 
-  it("reads a repository equal to origin in platform mode, with the verdict recorded", async () => {
+describe("harness judge merge --repo naming origin is a platform merge", () => {
+  it("runs the precheck without the app flag and records the verdict", async () => {
+    vi.mocked(repoOf).mockResolvedValue(KORE);
+    vi.mocked(appModeOf).mockResolvedValue(false);
     const { context } = contextOf({ repo: KORE, reviewer: "bot" });
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
 
