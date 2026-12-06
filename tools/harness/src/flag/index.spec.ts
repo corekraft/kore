@@ -14,7 +14,7 @@ vi.mock("./proof.js");
 vi.mock("./recorded-lock.js");
 vi.mock("./release-lock.js");
 
-test("the flag barrel exposes exactly the overlay, proof, audit, app window and retirement entry points", () => {
+test("the flag barrel exposes exactly the overlay, proof, audit, app window, verdict ConfigMap and retirement entry points", () => {
   expect(Object.keys(flag).sort()).toEqual(
     [
       "CLEARANCE_FLAG",
@@ -49,6 +49,7 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window and 
       "retirementEnvironments",
       "unprovenFlags",
       "unprovenLine",
+      "VERDICT_CONFIGMAP_NAMESPACE",
       "VPS_ENVIRONMENT",
       "vpsLine",
       "vpsUnprovenFlags",
@@ -56,6 +57,8 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window and 
       "withFlagOn",
       "withoutFlag",
       "withoutManifestEntry",
+      "renderVerdictConfigMap",
+      "writeVerdictConfigMap",
     ].sort(),
   );
 });

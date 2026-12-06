@@ -1,6 +1,8 @@
 import { vi } from "vitest";
 import type { IdeaRepository } from "../idea/index.js";
 import type { FileSystem } from "../runtime/index.js";
+import type { VerdictConfigMapClient } from "./verdict-configmap-writer.js";
+import type { ConfigMapManifest } from "./verdict-configmap.js";
 
 export function errno(code: string, message = code): NodeJS.ErrnoException {
   return Object.assign(new Error(message), { code });
@@ -58,4 +60,21 @@ export function fakeRepository(ideas: FakeIdea[]): IdeaRepository {
       Promise.resolve(ideas.find((i) => i.path === record.path)?.text ?? ""),
   };
   return repository as unknown as IdeaRepository;
+}
+
+export function fakeConfigMapClient(failure?: Error): {
+  client: VerdictConfigMapClient;
+  created: ConfigMapManifest[];
+} {
+  const created: ConfigMapManifest[] = [];
+  const client: VerdictConfigMapClient = {
+    createConfigMap: (manifest) => {
+      if (failure !== undefined) {
+        return Promise.reject(failure);
+      }
+      created.push(manifest);
+      return Promise.resolve();
+    },
+  };
+  return { client, created };
 }
