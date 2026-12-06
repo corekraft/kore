@@ -1,0 +1,47 @@
+import { bundleMainRoot, type CliDeps } from "../runtime/index.js";
+import {
+  gateNone,
+  NONE,
+  parseDeclaration,
+  type Declaration,
+  type Pattern,
+} from "./declaration.js";
+import type { ChangedFile } from "./diff.js";
+import { hintsFor, type Hints } from "./hints.js";
+import { flagSources, type Api } from "./manifest-source.js";
+import { patternNoneOn } from "./pattern-none-flag.js";
+import { provesAtBase } from "./proof-at-base.js";
+
+export { frictionOf, type Friction } from "./declaration-audit.js";
+export type { Declaration, Hints, Pattern };
+
+export async function declarationOf(
+  deps: CliDeps,
+  body: string,
+): Promise<Declaration> {
+  const declared = parseDeclaration(body);
+  if (!declared.ok || declared.pattern !== NONE) {
+    return declared;
+  }
+  return gateNone(
+    declared,
+    await patternNoneOn(deps.fs, await bundleMainRoot(deps)),
+  );
+}
+
+export async function hintsOf(
+  pattern: Pattern,
+  api: Api,
+  repo: string,
+  view: { baseSha: string; body: string; headSha: string },
+  files: readonly ChangedFile[],
+): Promise<Hints> {
+  const { overlays, constants } =
+    pattern === "feature-flagged" || pattern === NONE
+      ? await flagSources(api, repo, view.baseSha, view.headSha)
+      : { overlays: [], constants: [] };
+  const hints = hintsFor(pattern, files, overlays, constants);
+  return pattern === NONE
+    ? { ...hints, provenAtBase: provesAtBase(view.body, view.headSha) }
+    : hints;
+}

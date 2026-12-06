@@ -4,7 +4,7 @@ managed:
       ensure: present
       login: true
       inRoles: [app]
-      passwordSecret: {name: {{ .observed.composite.resource.metadata.name }}-ddl}
+      __DDL_PASSWORD__
     - name: app_dml
       ensure: present
       login: true
