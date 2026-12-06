@@ -167,6 +167,112 @@ describe("a decision page hides no address from the check", () => {
   });
 });
 
+const URL_ATTRIBUTES = [
+  "fill",
+  "stroke",
+  "filter",
+  "mask",
+  "clip-path",
+  "marker-start",
+  "marker-mid",
+  "marker-end",
+  "cursor",
+  "style",
+  "flood-color",
+  "lighting-color",
+  "stop-color",
+  "color-profile",
+];
+
+const HIDDEN_URLS: Record<string, string> = {
+  "an html decimal entity": "&#117;rl(https://example.com/f.svg#f)",
+  "an html hex entity": "&#x75;rl(https://example.com/f.svg#f)",
+  "a css escape": "\\75 rl(https://example.com/f.svg#f)",
+};
+
+const HIDDEN_CASES = URL_ATTRIBUTES.flatMap((attribute) =>
+  Object.entries(HIDDEN_URLS).map(([form, value]) => ({
+    attribute,
+    form,
+    value,
+  })),
+);
+
+const PLAIN_TEXT_ATTRIBUTES = [
+  "id",
+  "class",
+  "lang",
+  "title",
+  "alt",
+  "role",
+  "aria-label",
+  "data-note",
+  "width",
+  "height",
+  "viewBox",
+  "d",
+  "points",
+  "x",
+  "y",
+  "cx",
+  "cy",
+  "r",
+  "rx",
+  "ry",
+  "transform",
+  "offset",
+  "opacity",
+  "stroke-width",
+  "colspan",
+  "rowspan",
+];
+
+describe("a decision page hides no css url in an attribute that can hold one", () => {
+  it.each(HIDDEN_CASES)(
+    "refuses $form in the $attribute attribute, which can hold a css url",
+    ({ attribute, value }) => {
+      const problems = networkLoads(`<path ${attribute}="${value}"/>`);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain(attribute);
+    },
+  );
+
+  it("refuses an entity in a style block, which an inline svg style element decodes", () => {
+    expect(
+      networkLoads(
+        "<svg><style>a{fill:&#117;rl(https://example.com/f.svg#f)}</style></svg>",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("refuses an entity in an unquoted filter value", () => {
+    expect(
+      networkLoads("<rect filter=&#117;rl(https://example.com/f.svg#f)>"),
+    ).toHaveLength(1);
+  });
+
+  it("refuses the plain url form in a filter, as before", () => {
+    expect(
+      networkLoads('<rect filter="url(https://example.com/f.svg#f)"/>'),
+    ).toHaveLength(1);
+  });
+
+  it("allows the plain safe form, a fill colour and an in-page filter", () => {
+    expect(
+      networkLoads(
+        '<defs><filter id="f"></filter></defs><path fill="#aabbcc" filter="url(#f)"/>',
+      ),
+    ).toEqual([]);
+  });
+
+  it.each(PLAIN_TEXT_ATTRIBUTES)(
+    "does not refuse an ampersand in the %s attribute, which cannot hold a url",
+    (attribute) => {
+      expect(networkLoads(`<p ${attribute}="a &amp; b">x</p>`)).toEqual([]);
+    },
+  );
+});
+
 describe("a decision page links only to its own anchors and its issue", () => {
   it("allows a web link inside an anchor when it is the issue link", () => {
     expect(

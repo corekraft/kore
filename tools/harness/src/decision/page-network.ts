@@ -24,6 +24,40 @@ const ISSUE = /^https:\/\/github\.com\/corekraft\/kore\/issues\/\d+$/;
 const INLINE_IMAGE =
   /^data:image\/(?:png|gif|jpeg|webp);base64,[A-Za-z0-9+/=]*$/;
 
+const PLAIN_TEXT = new Set([
+  "id",
+  "class",
+  "lang",
+  "title",
+  "alt",
+  "role",
+  "width",
+  "height",
+  "viewbox",
+  "d",
+  "points",
+  "x",
+  "y",
+  "cx",
+  "cy",
+  "r",
+  "rx",
+  "ry",
+  "transform",
+  "offset",
+  "opacity",
+  "stroke-width",
+  "colspan",
+  "rowspan",
+]);
+const ENCODED = /[&\\]/;
+
+function isPlainText(key: string): boolean {
+  return (
+    PLAIN_TEXT.has(key) || key.startsWith("aria-") || key.startsWith("data-")
+  );
+}
+
 const LOADED = new Set([
   "src",
   "srcset",
@@ -145,8 +179,8 @@ function attributeProblem(
   if (key.startsWith("on")) {
     return `${shown} uses ${key}, which runs code when the reader acts`;
   }
-  if (key === "style" && /[&\\]/.test(value)) {
-    return `${shown} hides css in an entity or an escape`;
+  if (!isPlainText(key) && ENCODED.test(value)) {
+    return `${shown} hides an address in an entity or a css escape in ${key}, which the page does not allow`;
   }
   if (REFUSED_ATTRIBUTES.has(key)) {
     return `${shown} uses ${key}, which the page does not allow`;
@@ -189,9 +223,9 @@ function documentProblems(html: string): string[] {
     );
   }
   for (const block of html.match(STYLE_BLOCK) ?? []) {
-    if (block.includes("\\")) {
+    if (ENCODED.test(block)) {
       problems.push(
-        "a style block uses a css escape, which can hide an address",
+        "a style block uses an entity or a css escape, which can hide an address",
       );
     }
   }
