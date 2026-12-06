@@ -97,6 +97,26 @@ test("the platform-config values name the backup jobs, their namespace, the fres
   }
 });
 
+const jobSizing: Record<string, string> = { cpu: "250m", memory: "384Mi" };
+
+test("the platform-config values declare the backup job's CPU request and memory request once, as 250m and 384Mi", async () => {
+  const root = await findRoot();
+  for (const [key, expected] of Object.entries(jobSizing)) {
+    const { stdout } = await run(
+      "helm",
+      [
+        "show",
+        "values",
+        "infra/charts/platform-config",
+        "--jsonpath",
+        `{.backupJobs.resources.${key}}`,
+      ],
+      { cwd: root },
+    );
+    assert.equal(stdout, expected, key);
+  }
+});
+
 for (const environment of ["local", "vps", "managed-example"]) {
   test(`with database-backups and openbao-snapshots off, a ${environment} render does not read the backup job values, so blanking them changes no byte`, async () => {
     const repository = await loadRepository(environment);
