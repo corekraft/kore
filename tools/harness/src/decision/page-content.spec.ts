@@ -235,45 +235,53 @@ describe("why this recommendation explains every option that loses", () => {
   });
 });
 
-describe("a diagram panel draws only what it names", () => {
-  it("refuses a link to an unknown box id", () => {
-    expect(
-      problemsOf(set(["diagrams", 0, "today", "links", 0, "to"], "nowhere")),
-    ).toEqual([
-      '- diagrams[0].today.links[0].to: "nowhere" is not a box id in this panel. Use one of: db, disk.',
+describe("a diagram panel is a flow with no ids and no links", () => {
+  it("refuses the old links field as an unknown field", () => {
+    expect(problemsOf(set(["diagrams", 0, "today", "links"], []))).toEqual([
+      "- diagrams[0].today.links: unknown field. Remove it; the page takes only the fields in the example.",
     ]);
   });
 
-  it("refuses a link from an unknown box id", () => {
-    expect(
-      problemsOf(set(["diagrams", 0, "after", "links", 0, "from"], "nowhere")),
-    ).toEqual([
-      '- diagrams[0].after.links[0].from: "nowhere" is not a box id in this panel. Use one of: db, bucket.',
-    ]);
-  });
-
-  it("refuses a link from a box to itself", () => {
-    expect(
-      problemsOf(set(["diagrams", 0, "today", "links", 0, "to"], "db")),
-    ).toEqual([
-      '- diagrams[0].today.links[0]: joins box "db" to itself. Link two different boxes.',
-    ]);
-  });
-
-  it("refuses two boxes with one id in a panel", () => {
+  it("refuses an id on a box", () => {
     expect(
       problemsOf(
-        push(["diagrams", 0, "today", "groups", 0, "boxes"], {
-          id: "db",
-          title: "Copy",
-        }),
+        set(["diagrams", 0, "today", "groups", 0, "boxes", 0, "id"], "a"),
       ),
     ).toEqual([
-      '- diagrams[0].today.groups[0].boxes[2].id: "db" is used twice in this panel. Give each box its own id.',
+      "- diagrams[0].today.groups[0].boxes[0].id: unknown field. Remove it; the page takes only the fields in the example.",
     ]);
   });
 
-  it("allows the same id in the today and the after panel", () => {
+  it("refuses an arrow label on the first box of a panel, which has no arrow into it", () => {
+    expect(
+      problemsOf(
+        set(
+          ["diagrams", 0, "today", "groups", 0, "boxes", 0, "linkLabel"],
+          "x",
+        ),
+      ),
+    ).toEqual([
+      "- diagrams[0].today.groups[0].boxes[0].linkLabel: the first box has no arrow into it. Remove it, or move the label to the box after it.",
+    ]);
+  });
+
+  it("allows an arrow label on a box that follows another, in the same group or the next", () => {
     expect(problemsOf()).toEqual([]);
+    expect(
+      problemsOf(
+        set(
+          ["diagrams", 0, "after", "groups", 1, "boxes", 0, "linkLabel"],
+          "y",
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("refuses a group with no boxes", () => {
+    expect(
+      problemsOf(set(["diagrams", 0, "today", "groups", 0, "boxes"], [])),
+    ).toEqual([
+      "- diagrams[0].today.groups[0].boxes: needs at least 1 item. Add one.",
+    ]);
   });
 });

@@ -1,26 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { Panel } from "./page-content-types.js";
+import type { Box, Panel } from "./page-content-types.js";
 import {
   CHAR_WIDTH,
+  LINE_HEIGHT,
+  VIEW_WIDTH,
   layoutPanel,
   type Layout,
   type PlacedBox,
-  type Point,
+  type PlacedFrame,
 } from "./page-layout.js";
 
-const box = (id: string, title = id, detail?: string) => ({
-  id,
-  title,
-  ...(detail === undefined ? {} : { detail }),
-});
-
-const panel = (
-  groups: readonly (readonly ReturnType<typeof box>[])[],
-  links: readonly { from: string; to: string; label?: string }[],
-): Panel => ({
+const panel = (...groups: readonly (readonly Box[])[]): Panel => ({
   title: "P",
   groups: groups.map((boxes, i) => ({ label: `Group ${i}`, boxes })),
-  links,
 });
 
 interface Rect {
@@ -30,197 +22,274 @@ interface Rect {
   h: number;
 }
 
-function crosses(a: Point, b: Point, r: Rect): boolean {
-  const inset = 1;
-  const left = r.x + inset;
-  const right = r.x + r.w - inset;
-  const top = r.y + inset;
-  const bottom = r.y + r.h - inset;
-  const loX = Math.min(a.x, b.x);
-  const hiX = Math.max(a.x, b.x);
-  const loY = Math.min(a.y, b.y);
-  const hiY = Math.max(a.y, b.y);
-  return hiX > left && loX < right && hiY > top && loY < bottom;
+const textRect = (
+  x: number,
+  y: number,
+  lines: readonly string[],
+  anchor: "start" | "middle" = "start",
+): Rect => {
+  const w = Math.max(...lines.map((line) => line.length)) * CHAR_WIDTH;
+  return {
+    x: anchor === "start" ? x : x - w / 2,
+    y,
+    w,
+    h: lines.length * LINE_HEIGHT,
+  };
+};
+
+const overlap = (a: Rect, b: Rect): boolean =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+function labelRects(layout: Layout): Rect[] {
+  return layout.arrows.flatMap((arrow) =>
+    arrow.label === undefined
+      ? []
+      : [textRect(arrow.label.x, arrow.label.y, arrow.label.lines)],
+  );
 }
 
-function routeHitsText(layout: Layout): string[] {
-  const hits: string[] = [];
-  layout.routes.forEach((route, r) => {
-    for (let i = 1; i < route.points.length; i++) {
-      const [a, b] = [route.points[i - 1], route.points[i]];
-      if (a === undefined || b === undefined) {
-        continue;
-      }
-      for (const placed of layout.boxes) {
-        if (crosses(a, b, placed)) {
-          hits.push(`route ${r} segment ${i} crosses box ${placed.id}`);
-        }
+function everyText(layout: Layout): Rect[] {
+  return [
+    ...labelRects(layout),
+    ...layout.frames.map((f) => textRect(f.label.x, f.label.y, f.label.lines)),
+    ...layout.boxes.flatMap((b) => [
+      textRect(b.x + 10, b.y + 10, [...b.title, ...b.detail]),
+    ]),
+  ];
+}
+
+function touchesLine(layout: Layout, rect: Rect): string[] {
+  const touched: string[] = [];
+  layout.frames.forEach((frame, i) => {
+    for (const y of [frame.y, frame.y + frame.h]) {
+      if (y >= rect.y - 1 && y <= rect.y + rect.h + 1) {
+        touched.push(`frame ${i} border at y=${y}`);
       }
     }
   });
-  return hits;
-}
-
-function labelHitsText(layout: Layout): string[] {
-  const hits: string[] = [];
-  layout.routes.forEach((route, r) => {
-    const label = route.label;
-    if (label === undefined) {
-      return;
-    }
-    const width = Math.max(...label.lines.map((l) => l.length)) * CHAR_WIDTH;
-    const rect = {
-      x: label.x - width / 2,
-      y: label.y,
-      w: width,
-      h: label.lines.length * 16,
-    };
-    for (const placed of layout.boxes) {
-      const apart =
-        rect.x + rect.w <= placed.x ||
-        rect.x >= placed.x + placed.w ||
-        rect.y + rect.h <= placed.y ||
-        rect.y >= placed.y + placed.h;
-      if (!apart) {
-        hits.push(`label ${r} overlaps box ${placed.id}`);
+  layout.arrows.forEach((arrow, i) => {
+    if (arrow.x >= rect.x - 1 && arrow.x <= rect.x + rect.w + 1) {
+      if (arrow.y2 >= rect.y && arrow.y1 <= rect.y + rect.h) {
+        touched.push(`arrow ${i}`);
       }
     }
-    if (rect.x < 0 || rect.x + rect.w > layout.width) {
-      hits.push(`label ${r} leaves the drawing sideways`);
-    }
-    if (rect.y < 0 || rect.y + rect.h > layout.height) {
-      hits.push(`label ${r} leaves the drawing vertically`);
-    }
   });
-  return hits;
+  return touched;
 }
 
-const WORDS = "a label with several words to wrap";
-
-const scenarios: readonly [string, Panel][] = [
+const WORDS = "a label with several words that must wrap onto lines";
+const SCENARIOS: readonly [string, Panel][] = [
+  ["a single box", panel([{ title: "Only" }])],
   [
-    "a link between neighbouring groups",
-    panel([[box("a")], [box("b")]], [{ from: "a", to: "b", label: WORDS }]),
+    "labelled arrows inside one group",
+    panel([
+      { title: "a" },
+      { title: "b", linkLabel: "short" },
+      { title: "c", detail: "with detail", linkLabel: WORDS },
+    ]),
   ],
   [
-    "a link back to the left",
-    panel([[box("a")], [box("b")]], [{ from: "b", to: "a", label: "back" }]),
-  ],
-  [
-    "a link that skips a whole group",
+    "a labelled arrow across a frame",
     panel(
-      [[box("a")], [box("m", "Middle box in the way")], [box("c")]],
-      [{ from: "a", to: "c", label: WORDS }],
+      [{ title: "a" }, { title: "b", linkLabel: "inside" }],
+      [{ title: "c", linkLabel: WORDS }, { title: "d" }],
+      [{ title: "e", linkLabel: "x" }],
     ),
   ],
   [
-    "a link that skips a group, leftwards",
-    panel(
-      [[box("a")], [box("m", "Middle")], [box("c")]],
-      [{ from: "c", to: "a", label: "left" }],
-    ),
-  ],
-  [
-    "a link inside one group that skips a sibling",
-    panel(
-      [[box("a"), box("s", "Sibling in the way", "with detail"), box("c")]],
-      [{ from: "a", to: "c", label: WORDS }],
-    ),
-  ],
-  [
-    "many links crowded into one gutter",
-    panel(
-      [
-        [box("a"), box("b"), box("c")],
-        [box("x"), box("y"), box("z")],
+    "long labels and long group names",
+    {
+      title: "P",
+      groups: [
+        {
+          label: "A very long group name that must wrap",
+          boxes: [{ title: "a" }],
+        },
+        {
+          label: "Another very long group name that must wrap too",
+          boxes: [{ title: "b", linkLabel: WORDS.repeat(2) }],
+        },
       ],
-      [
-        { from: "a", to: "x", label: WORDS },
-        { from: "b", to: "y", label: WORDS },
-        { from: "c", to: "z", label: WORDS },
-        { from: "x", to: "a", label: WORDS },
-        { from: "a", to: "c", label: WORDS },
-      ],
-    ),
+    },
   ],
   [
-    "long words and long details",
-    panel(
-      [
-        [box("a", "Averyveryveryveryverylongwordinatitle", "d ".repeat(60))],
-        [box("b")],
-      ],
-      [{ from: "a", to: "b", label: "Averyveryveryveryverylongwordinalabel" }],
-    ),
+    "long words",
+    panel([
+      { title: "x".repeat(80), detail: "y".repeat(80) },
+      { title: "b", linkLabel: "z".repeat(60) },
+    ]),
   ],
 ];
 
-describe("arrows and labels stay out of every box's text", () => {
-  it.each(scenarios)("%s", (_name, scenario) => {
+describe("no line touches a label and no text leaves the drawing", () => {
+  it.each(SCENARIOS)("%s", (_name, scenario) => {
     const layout = layoutPanel(scenario);
-    expect(routeHitsText(layout)).toEqual([]);
-    expect(labelHitsText(layout)).toEqual([]);
-  });
-
-  it("lays every route from the edge of one box to the edge of the other", () => {
-    const layout = layoutPanel(
-      panel([[box("a")], [box("b")]], [{ from: "a", to: "b" }]),
-    );
-    const [a, b] = layout.boxes as [PlacedBox, PlacedBox];
-    const points = layout.routes[0]?.points ?? [];
-    expect(points[0]).toEqual({ x: a.x + a.w, y: a.y + a.h / 2 });
-    expect(points.at(-1)).toEqual({ x: b.x, y: b.y + b.h / 2 });
-  });
-});
-
-describe("groups run left to right and boxes stack inside them", () => {
-  const layout = layoutPanel(panel([[box("a"), box("b")], [box("c")]], []));
-  const at = (id: string) => layout.boxes.find((b) => b.id === id);
-
-  it("puts a later group to the right of an earlier one", () => {
-    expect((at("c")?.x ?? 0) >= (at("a")?.x ?? 0) + (at("a")?.w ?? 0)).toBe(
-      true,
-    );
-  });
-
-  it("stacks the boxes of a group top to bottom without overlap", () => {
-    expect((at("b")?.y ?? 0) >= (at("a")?.y ?? 0) + (at("a")?.h ?? 0)).toBe(
-      true,
-    );
-    expect(at("a")?.x).toBe(at("b")?.x);
-  });
-
-  it("keeps every box inside the drawing", () => {
-    for (const placed of layout.boxes) {
-      expect(placed.x + placed.w).toBeLessThanOrEqual(layout.width);
-      expect(placed.y + placed.h).toBeLessThanOrEqual(layout.height);
+    const labels = [
+      ...labelRects(layout),
+      ...layout.frames.map((f) =>
+        textRect(f.label.x, f.label.y, f.label.lines),
+      ),
+    ];
+    for (const rect of labels) {
+      expect(touchesLine(layout, rect)).toEqual([]);
+    }
+    for (const rect of everyText(layout)) {
+      expect(rect.x).toBeGreaterThanOrEqual(0);
+      expect(rect.x + rect.w).toBeLessThanOrEqual(layout.width);
+      expect(rect.y + rect.h).toBeLessThanOrEqual(layout.height);
     }
   });
 
+  it.each(SCENARIOS)(
+    "%s: no two texts overlap and none sits on a box edge",
+    (_name, scenario) => {
+      const layout = layoutPanel(scenario);
+      const rects = [
+        ...labelRects(layout),
+        ...layout.frames.map((f) =>
+          textRect(f.label.x, f.label.y, f.label.lines),
+        ),
+      ];
+      rects.forEach((a, i) =>
+        rects.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)),
+      );
+      for (const rect of rects) {
+        for (const box of layout.boxes) {
+          expect(overlap(rect, box)).toBe(false);
+        }
+      }
+    },
+  );
+
+  it.each(SCENARIOS)(
+    "%s: every label sits right of its arrow",
+    (_name, scenario) => {
+      const layout = layoutPanel(scenario);
+      for (const arrow of layout.arrows) {
+        if (arrow.label !== undefined) {
+          expect(arrow.label.x).toBeGreaterThan(arrow.x);
+        }
+      }
+    },
+  );
+});
+
+describe("the boxes form one column, top to bottom across the groups", () => {
+  const layout = layoutPanel(
+    panel([{ title: "a" }, { title: "b" }], [{ title: "c" }]),
+  );
+
+  it("is 400 wide, so text stays readable on a phone", () => {
+    expect(VIEW_WIDTH).toBe(400);
+    expect(layout.width).toBe(400);
+  });
+
+  it("orders the boxes as given, groups in order, with the same x and no overlap", () => {
+    expect(layout.boxes.map((b) => b.title.join(" "))).toEqual(["a", "b", "c"]);
+    expect(new Set(layout.boxes.map((b) => b.x)).size).toBe(1);
+    layout.boxes.slice(1).forEach((box, i) => {
+      const above = layout.boxes[i] as PlacedBox;
+      expect(box.y).toBeGreaterThanOrEqual(above.y + above.h);
+    });
+  });
+
+  it("draws one frame per group around exactly its boxes", () => {
+    expect(layout.frames).toHaveLength(2);
+    const [first, second] = layout.frames as [PlacedFrame, PlacedFrame];
+    const [a, b, c] = layout.boxes as [PlacedBox, PlacedBox, PlacedBox];
+    const bottom = (rect: Rect): number => rect.y + rect.h;
+    expect(first.y).toBeLessThan(a.y);
+    expect(bottom(first)).toBeGreaterThan(bottom(b));
+    expect(bottom(first)).toBeLessThan(c.y);
+    expect(second.y).toBeLessThan(c.y);
+    expect(layout.height).toBeGreaterThan(bottom(second));
+  });
+
+  it("puts each group's label at the top left of its frame", () => {
+    layout.frames.forEach((frame, i) => {
+      expect(frame.label.lines).toEqual([`Group ${i}`]);
+      expect(frame.label.x).toBeGreaterThan(frame.x);
+      expect(frame.label.y).toBeGreaterThan(frame.y);
+      expect(frame.label.y + LINE_HEIGHT).toBeLessThan(frame.y + frame.h);
+    });
+  });
+
   it("is the same layout every time it is asked", () => {
-    expect(layoutPanel(panel([[box("a"), box("b")], [box("c")]], []))).toEqual(
-      layout,
+    expect(
+      layoutPanel(panel([{ title: "a" }, { title: "b" }], [{ title: "c" }])),
+    ).toEqual(layout);
+  });
+});
+
+describe("one straight arrow joins each box to the next", () => {
+  const layout = layoutPanel(
+    panel([{ title: "a" }, { title: "b" }], [{ title: "c" }]),
+  );
+
+  it("draws one arrow fewer than there are boxes, from a box's bottom to the next box's top", () => {
+    expect(layout.arrows).toHaveLength(2);
+    layout.arrows.forEach((arrow, i) => {
+      const from = layout.boxes[i];
+      const to = layout.boxes[i + 1];
+      expect(arrow.y1).toBe((from?.y ?? 0) + (from?.h ?? 0));
+      expect(arrow.y2).toBe(to?.y);
+      expect(arrow.x).toBeGreaterThan(from?.x ?? 0);
+      expect(arrow.x).toBeLessThan((from?.x ?? 0) + (from?.w ?? 0));
+    });
+  });
+
+  it("draws no arrow for a single box", () => {
+    expect(layoutPanel(panel([{ title: "a" }])).arrows).toEqual([]);
+  });
+
+  it("gives an arrow without a label no label", () => {
+    expect(layout.arrows.every((arrow) => arrow.label === undefined)).toBe(
+      true,
     );
+  });
+});
+
+describe("the gap grows to fit the label of the arrow", () => {
+  const gapOf = (linkLabel?: string): number => {
+    const layout = layoutPanel(
+      panel([
+        { title: "a" },
+        { title: "b", ...(linkLabel === undefined ? {} : { linkLabel }) },
+      ]),
+    );
+    const arrow = layout.arrows[0];
+    return (arrow?.y2 ?? 0) - (arrow?.y1 ?? 0);
+  };
+
+  it("keeps the smallest gap without a label or with a one-line label", () => {
+    expect(gapOf("hi")).toBe(gapOf());
+  });
+
+  it("makes the gap taller for a label that wraps onto more lines", () => {
+    expect(gapOf(WORDS)).toBeGreaterThan(gapOf("hi"));
+  });
+
+  it("wraps the label into lines that end before the right edge of the frame", () => {
+    const layout = layoutPanel(
+      panel([{ title: "a" }, { title: "b", linkLabel: WORDS }]),
+    );
+    const label = layout.arrows[0]?.label;
+    expect(label?.lines.length).toBeGreaterThan(1);
+    expect(label?.lines.join(" ")).toBe(WORDS);
   });
 });
 
 describe("text is wrapped inside its box", () => {
-  it("breaks a long title and a long detail into lines no wider than the box", () => {
-    const layout = layoutPanel(
-      panel(
-        [
-          [
-            box(
-              "a",
-              "one two three four five six seven eight nine",
-              "x ".repeat(40),
-            ),
-          ],
-        ],
-        [],
-      ),
-    );
-    const placed = layout.boxes[0];
+  it("breaks a long title and detail into lines no wider than the box", () => {
+    const placed = layoutPanel(
+      panel([
+        {
+          title:
+            "one two three four five six seven eight nine ten eleven twelve",
+          detail: "x ".repeat(60),
+        },
+      ]),
+    ).boxes[0];
     const lines = [...(placed?.title ?? []), ...(placed?.detail ?? [])];
     expect(lines.length).toBeGreaterThan(2);
     for (const line of lines) {
@@ -228,14 +297,11 @@ describe("text is wrapped inside its box", () => {
         (placed?.w ?? 0) - 20,
       );
     }
-    expect(placed?.title.join(" ")).toBe(
-      "one two three four five six seven eight nine",
-    );
   });
 
   it("splits a word that is longer than the box instead of letting it overflow", () => {
-    const word = "x".repeat(60);
-    const placed = layoutPanel(panel([[box("a", word)]], [])).boxes[0];
+    const word = "x".repeat(90);
+    const placed = layoutPanel(panel([{ title: word }])).boxes[0];
     expect(placed?.title.join("")).toBe(word);
     for (const line of placed?.title ?? []) {
       expect(line.length * CHAR_WIDTH).toBeLessThanOrEqual(
@@ -245,21 +311,10 @@ describe("text is wrapped inside its box", () => {
   });
 
   it("makes a box tall enough for every wrapped line", () => {
-    const small = layoutPanel(panel([[box("a", "short")]], [])).boxes[0];
-    const tall = layoutPanel(panel([[box("a", "short", "d ".repeat(60))]], []))
-      .boxes[0];
+    const small = layoutPanel(panel([{ title: "short" }])).boxes[0];
+    const tall = layoutPanel(
+      panel([{ title: "short", detail: "d ".repeat(80) }]),
+    ).boxes[0];
     expect((tall?.h ?? 0) > (small?.h ?? 0)).toBe(true);
-  });
-});
-
-describe("the group labels", () => {
-  it("place each label above its own column", () => {
-    const layout = layoutPanel(panel([[box("a")], [box("b")]], []));
-    expect(layout.groups.map((g) => g.label)).toEqual([
-      ["Group 0"],
-      ["Group 1"],
-    ]);
-    expect(layout.groups[0]?.x).toBe(layout.boxes[0]?.x);
-    expect(layout.groups[1]?.x).toBe(layout.boxes[1]?.x);
   });
 });

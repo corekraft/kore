@@ -24,7 +24,7 @@ export interface PagePorts {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly git: (args: readonly string[], input?: string) => Promise<string>;
   readonly issue: (number: string) => Promise<{ number: string; repo: string }>;
-  readonly ownerItems: (repo: string) => Promise<OwnerItem[]>;
+  readonly openIssues: (repo: string) => Promise<OwnerItem[]>;
   readonly comments: (number: string, repo: string) => Promise<string[]>;
   readonly comment: (
     number: string,
@@ -124,8 +124,9 @@ async function commitPage(
   const indexSha = await blob(
     ports,
     renderIndex(
-      await ports.ownerItems(repo),
-      publishedNumbers(branch.decisions, issue),
+      (await ports.openIssues(repo)).filter((item) =>
+        publishedNumbers(branch.decisions, issue).has(item.number),
+      ),
     ),
   );
   const decisionsSha = await mktree(

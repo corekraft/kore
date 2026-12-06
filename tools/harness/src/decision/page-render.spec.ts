@@ -78,8 +78,8 @@ describe("the page links its issue", () => {
   });
 });
 
-describe("diagrams show today and after side by side in order", () => {
-  it("draws each panel with its own id and its visible title and caption", () => {
+describe("diagrams show today and after side by side as cards", () => {
+  it("draws each panel with its own id inside a card of one grid, today first", () => {
     const html = page();
     expect(renderPanel).toHaveBeenCalledWith(
       validContent().diagrams[0]?.today,
@@ -89,12 +89,35 @@ describe("diagrams show today and after side by side in order", () => {
       validContent().diagrams[0]?.after,
       "d1-after",
     );
+    expect(html).toContain(
+      '<div class="grid">\n<div class="card">\n<h3>Today</h3>\n<p class="mute">«Today»</p>\n<svg d1-today>',
+    );
     expect(html.indexOf("<svg d1-today>")).toBeLessThan(
       html.indexOf("<svg d1-after>"),
     );
-    expect(html).toContain("<h3>Today · «Today»</h3>");
-    expect(html).toContain("<h3>After the decision · «After»</h3>");
-    expect(html).toContain("<figcaption>«Both live on one host.»</figcaption>");
+  });
+
+  it("prints the fixed heading and the panel title on the line below, never both on one line", () => {
+    const html = page();
+    expect(html).toContain(
+      '<h3>After the decision</h3>\n<p class="mute">«After»</p>',
+    );
+    expect(html).not.toMatch(/<h3>[^<]*·/);
+  });
+
+  it("puts the caption under the drawing, and none when the panel has none", () => {
+    const html = page();
+    expect(html).toContain(
+      '<svg d1-today>\n<p class="mute">«Both live on one host.»</p>',
+    );
+    expect(html).toContain("<svg d1-after>\n</div>");
+  });
+
+  it("lets the grid stack the cards on a narrow screen", () => {
+    page();
+    expect(vi.mocked(pageHead).mock.calls[0]?.[1]).toContain(
+      ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))",
+    );
   });
 });
 

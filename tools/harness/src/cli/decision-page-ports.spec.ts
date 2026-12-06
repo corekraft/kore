@@ -85,25 +85,23 @@ describe("the git port runs git in the repository, with optional stdin", () => {
   });
 });
 
-describe("the owner-items port lists open issues under each owner label", () => {
-  it("merges the one-way-wait and ready-for-human issues, each once", async () => {
-    const { ports } = fakeContext((_command, args) => {
-      const label = args[args.indexOf("--label") + 1];
-      return label === "decision:one-way-wait"
-        ? ok('[{"number":3280,"title":"Backup bucket"}]')
-        : ok(
-            '[{"number":3280,"title":"Backup bucket"},{"number":1923,"title":"Owner items"}]',
-          );
-    });
-    expect(await ports.ownerItems("corekraft/kore")).toEqual([
+describe("the open-issues port lists every open issue in the repository", () => {
+  it("returns each open issue's number and title", async () => {
+    const { ports } = fakeContext(() =>
+      ok(
+        '[{"number":3280,"title":"Backup bucket"},{"number":1923,"title":"Owner items"}]',
+      ),
+    );
+    expect(await ports.openIssues("corekraft/kore")).toEqual([
       { number: 3280, title: "Backup bucket" },
       { number: 1923, title: "Owner items" },
     ]);
   });
 
-  it("lists open issues in the repository, asking for every one", async () => {
+  it("asks gh once, for open issues with no label filter and a limit that reaches every one", async () => {
     const { run, ports } = fakeContext(() => ok("[]"));
-    await ports.ownerItems("corekraft/kore");
+    await ports.openIssues("corekraft/kore");
+    expect(run).toHaveBeenCalledTimes(1);
     const [, args] = run.mock.calls[0] ?? [];
     expect(args).toEqual([
       "issue",
@@ -112,25 +110,23 @@ describe("the owner-items port lists open issues under each owner label", () => 
       "corekraft/kore",
       "--state",
       "open",
-      "--label",
-      "decision:one-way-wait",
       "--limit",
-      "500",
+      "1000",
       "--json",
       "number,title",
     ]);
   });
 
-  it("refuses an unreadable list, naming the label, so the index is never written from a guess", async () => {
+  it("refuses an unreadable list, so the index is never written from a guess", async () => {
     const { ports } = fakeContext(() => failed("HTTP 502"));
-    await expect(ports.ownerItems("corekraft/kore")).rejects.toThrow(
+    await expect(ports.openIssues("corekraft/kore")).rejects.toThrow(
       /issue list.*HTTP 502/s,
     );
   });
 
   it("refuses a list gh printed that is not JSON", async () => {
     const { ports } = fakeContext(() => ok("not json"));
-    await expect(ports.ownerItems("corekraft/kore")).rejects.toThrow(PageError);
+    await expect(ports.openIssues("corekraft/kore")).rejects.toThrow(PageError);
   });
 });
 

@@ -18,8 +18,6 @@ const ALLOWED_TAGS = new Set([
   "code",
   "defs",
   "div",
-  "figcaption",
-  "figure",
   "h1",
   "h2",
   "h3",
@@ -32,7 +30,7 @@ const ALLOWED_TAGS = new Set([
   "ol",
   "p",
   "path",
-  "polyline",
+  "line",
   "pre",
   "rect",
   "section",
@@ -70,7 +68,7 @@ const tagNames = (html: string): string[] => [
   ),
 ];
 
-describe("the example page renders from its JSON through the real validator, layout and escape", () => {
+describe("the #3280 decision renders from its JSON through the real validator, layout and escape", () => {
   const html = renderPage(parsePage(EXAMPLE), "3459");
 
   it("starts with the doctype and the policy meta first after the charset", () => {
@@ -81,10 +79,12 @@ describe("the example page renders from its JSON through the real validator, lay
     ).toBe(true);
   });
 
-  it("draws the three groups of the after panel and the whole of every panel", () => {
+  it("draws both panels as flows, each group in a frame, with the arrow labels", () => {
     expect(html.match(/<svg /g)).toHaveLength(2);
-    expect(html).toContain("Locked bucket");
-    expect(html).toContain("now survives a host loss");
+    expect(html.match(/class="frame"/g)).toHaveLength(3);
+    expect(html.match(/class="arrow"/g)).toHaveLength(2);
+    expect(html).toContain("Cloudflare R2, EU");
+    expect(html).toContain("encrypted copy");
   });
 
   it("uses only the tags of the template, and no script", () => {

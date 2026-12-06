@@ -28,13 +28,15 @@ const panel = record(
       record({
         label: text,
         boxes: list(
-          record({ id: text, title: text, detail: text }, ["detail"]),
+          record({ title: text, detail: text, linkLabel: text }, [
+            "detail",
+            "linkLabel",
+          ]),
           1,
         ),
       }),
       1,
     ),
-    links: list(record({ from: text, to: text, label: text }, ["label"]), 0),
     caption: text,
   },
   ["caption"],

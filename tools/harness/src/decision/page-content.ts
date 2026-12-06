@@ -123,33 +123,12 @@ function check(
 }
 
 function checkPanel(panelAt: Panel, path: string, problems: string[]): void {
-  const ids = new Set<string>();
-  panelAt.groups.forEach((group, g) =>
-    group.boxes.forEach((box, b) => {
-      if (ids.has(box.id)) {
-        problems.push(
-          `${path}.groups[${g}].boxes[${b}].id: "${box.id}" is used twice in this panel. Give each box its own id.`,
-        );
-      }
-      ids.add(box.id);
-    }),
-  );
-  panelAt.links.forEach((link, i) => {
-    const unknown = (id: string, where: string): void => {
-      if (!ids.has(id)) {
-        problems.push(
-          `${where}: "${id}" is not a box id in this panel. Use one of: ${[...ids].join(", ")}.`,
-        );
-      }
-    };
-    unknown(link.from, `${path}.links[${i}].from`);
-    unknown(link.to, `${path}.links[${i}].to`);
-    if (link.from === link.to) {
-      problems.push(
-        `${path}.links[${i}]: joins box "${link.from}" to itself. Link two different boxes.`,
-      );
-    }
-  });
+  const first = panelAt.groups[0]?.boxes[0];
+  if (first?.linkLabel !== undefined) {
+    problems.push(
+      `${path}.groups[0].boxes[0].linkLabel: the first box has no arrow into it. Remove it, or move the label to the box after it.`,
+    );
+  }
 }
 
 function checkOptions(page: PageContent, problems: string[]): void {

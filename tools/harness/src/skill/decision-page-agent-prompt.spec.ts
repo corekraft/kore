@@ -36,6 +36,20 @@ describe("the decision-page prompt has the agent write JSON and use the three pa
     );
   });
 
+  it("points at ADR 0229 and says the page asks only about money", () => {
+    expect(prompt).toContain(
+      "docs/decisions/0229-an-owner-decision-page-shows-finished-research-and-is-rendered-from-content.md",
+    );
+    expect(prompt).toContain("Ask the owner only about money");
+  });
+
+  it("describes a panel as a vertical flow with no ids and no links", () => {
+    expect(prompt).toContain("A panel is a flow read from top to bottom");
+    expect(prompt).toContain("`linkLabel`");
+    expect(prompt).toContain("A panel has no ids and no links.");
+    expect(prompt).not.toContain("box ids");
+  });
+
   it("names the four research results and says pending does not exist", () => {
     for (const result of ["pass", "work-needed", "fail", "unproven"]) {
       expect(prompt).toContain(`\`${result}\``);

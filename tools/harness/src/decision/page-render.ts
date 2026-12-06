@@ -25,16 +25,18 @@ const STYLE = [
   ".tag,.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 .6em;font-size:.8rem}",
   ".tag,.badge.pass{border-color:var(--ok);color:var(--ok)}",
   ".mute{color:var(--mute)}",
-  "figure{margin:12px 0}",
+  ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:12px 0}",
+  ".grid .card{padding:12px 16px}",
+  ".grid h3{margin:4px 0}",
   "svg{max-width:100%;height:auto;display:block}",
   "pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}",
-  ".panel text{fill:var(--fg);font:13px sans-serif}",
+  ".panel text{fill:var(--fg);font:14px sans-serif}",
   ".panel .title,.panel .group{font-weight:600}",
   ".panel .detail,.panel .group,.panel .link{fill:var(--mute)}",
-  ".panel .link{paint-order:stroke;stroke:var(--bg);stroke-width:4px}",
-  ".panel .box{fill:var(--card);stroke:var(--line)}",
-  ".panel .arrow{fill:none;stroke:var(--link);stroke-width:1.5}",
-  ".panel marker path{fill:var(--link)}",
+  ".panel .box{fill:var(--bg);stroke:var(--line);stroke-width:1.5}",
+  ".panel .frame{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:6 5}",
+  ".panel .arrow{stroke:var(--mute);stroke-width:2}",
+  ".panel marker path{fill:var(--mute)}",
 ].join("");
 
 const list = (items: readonly string[]): string =>
@@ -46,17 +48,17 @@ const link = (reference: Reference): string =>
 const section = (heading: string, body: string): string =>
   `<section>\n<h2>${heading}</h2>\n${body}\n</section>`;
 
-function figure(heading: string, panel: Diagram["today"], id: string): string {
+function card(heading: string, panel: Diagram["today"], id: string): string {
   const caption =
     panel.caption === undefined
       ? ""
-      : `\n<figcaption>${e(panel.caption)}</figcaption>`;
-  return `<figure>\n<h3>${heading} · ${e(panel.title)}</h3>\n${renderPanel(panel, id)}${caption}\n</figure>`;
+      : `\n<p class="mute">${e(panel.caption)}</p>`;
+  return `<div class="card">\n<h3>${heading}</h3>\n<p class="mute">${e(panel.title)}</p>\n${renderPanel(panel, id)}${caption}\n</div>`;
 }
 
 function diagram(entry: Diagram, index: number): string {
   const id = `d${index + 1}`;
-  return `${figure("Today", entry.today, `${id}-today`)}\n${figure("After the decision", entry.after, `${id}-after`)}`;
+  return `<div class="grid">\n${card("Today", entry.today, `${id}-today`)}\n${card("After the decision", entry.after, `${id}-after`)}\n</div>`;
 }
 
 function finding(entry: Finding): string {

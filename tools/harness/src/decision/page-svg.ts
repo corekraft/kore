@@ -3,9 +3,10 @@ import { escapeHtml } from "./page-escape.js";
 import {
   layoutPanel,
   LINE_HEIGHT,
+  type PlacedArrow,
   type PlacedBox,
-  type PlacedGroup,
-  type Route,
+  type PlacedFrame,
+  type PlacedText,
 } from "./page-layout.js";
 
 const BASELINE = 12;
@@ -16,7 +17,6 @@ function lines(
   x: number,
   y: number,
   rows: readonly string[],
-  anchor = "",
 ): string {
   const spans = rows
     .map(
@@ -24,12 +24,17 @@ function lines(
         `<tspan x="${x}" dy="${i === 0 ? 0 : LINE_HEIGHT}">${escapeHtml(row)}</tspan>`,
     )
     .join("");
-  return `<text class="${className}" x="${x}" y="${y}"${anchor}>${spans}</text>`;
+  return `<text class="${className}" x="${x}" y="${y}">${spans}</text>`;
 }
 
-function group(placed: PlacedGroup): string {
-  return lines("group", placed.x, placed.y + BASELINE, placed.label);
-}
+const text = (className: string, at: PlacedText): string =>
+  lines(className, at.x, at.y + BASELINE, at.lines);
+
+const frame = (placed: PlacedFrame): string =>
+  [
+    `<rect class="frame" x="${placed.x}" y="${placed.y}" width="${placed.w}" height="${placed.h}" rx="10"/>`,
+    text("group", placed.label),
+  ].join("\n");
 
 function box(placed: PlacedBox): string {
   const top = placed.y + PAD + BASELINE - 2;
@@ -50,13 +55,11 @@ function box(placed: PlacedBox): string {
   ].join("\n");
 }
 
-function route(placed: Route, id: string): string {
-  const points = placed.points.map((p) => `${p.x},${p.y}`).join(" ");
-  const arrow = `<polyline class="arrow" points="${points}" marker-end="url(#${id}-arrow)"/>`;
-  const label = placed.label;
-  return label === undefined
-    ? arrow
-    : `${arrow}\n${lines("link", label.x, label.y + BASELINE, label.lines, ' text-anchor="middle"')}`;
+function arrow(placed: PlacedArrow, id: string): string {
+  const line = `<line class="arrow" x1="${placed.x}" y1="${placed.y1}" x2="${placed.x}" y2="${placed.y2}" marker-end="url(#${id}-arrow)"/>`;
+  return placed.label === undefined
+    ? line
+    : `${line}\n${text("link", placed.label)}`;
 }
 
 export function renderPanel(panel: Panel, id: string): string {
@@ -66,9 +69,9 @@ export function renderPanel(panel: Panel, id: string): string {
     `<svg class="panel" role="img" aria-labelledby="${id}-title" viewBox="0 0 ${drawn.width} ${drawn.height}" width="${drawn.width}">`,
     title,
     `<defs><marker id="${id}-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>`,
-    ...drawn.groups.map(group),
+    ...drawn.frames.map(frame),
     ...drawn.boxes.map(box),
-    ...drawn.routes.map((placed) => route(placed, id)),
+    ...drawn.arrows.map((placed) => arrow(placed, id)),
     "</svg>",
   ].join("\n");
 }

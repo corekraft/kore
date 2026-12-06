@@ -1,5 +1,4 @@
 import {
-  ONE_WAY_WAIT_LABEL,
   PAGES_BRANCH,
   PageError,
   type OwnerItem,
@@ -63,32 +62,24 @@ function gitCall(
   };
 }
 
-function ownerItemsOf(gh: Gh): PagePorts["ownerItems"] {
+function openIssuesOf(gh: Gh): PagePorts["openIssues"] {
   return async (repo) => {
-    const found = new Map<number, OwnerItem>();
-    for (const label of [ONE_WAY_WAIT_LABEL, "ready-for-human"]) {
-      const listed = await gh(
-        [
-          "issue",
-          "list",
-          "--repo",
-          repo,
-          "--state",
-          "open",
-          "--label",
-          label,
-          "--limit",
-          "500",
-          "--json",
-          "number,title",
-        ],
-        `issue list for ${label}`,
-      );
-      for (const item of parse<OwnerItem[]>(listed, "the issue list")) {
-        found.set(item.number, item);
-      }
-    }
-    return [...found.values()];
+    const listed = await gh(
+      [
+        "issue",
+        "list",
+        "--repo",
+        repo,
+        "--state",
+        "open",
+        "--limit",
+        "1000",
+        "--json",
+        "number,title",
+      ],
+      "issue list",
+    );
+    return parse<OwnerItem[]>(listed, "the issue list");
   };
 }
 
@@ -123,7 +114,7 @@ export function pagePorts(context: CommandContext, root: string): PagePorts {
     env,
     git: gitCall(runner, root, env),
     issue: (number) => numberedIssue(runner, root, number),
-    ownerItems: ownerItemsOf(gh),
+    openIssues: openIssuesOf(gh),
     comments: commentsOf(gh),
     comment: commentOf(gh),
   };

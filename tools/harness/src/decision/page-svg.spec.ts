@@ -10,38 +10,31 @@ vi.mock("./page-layout.js", async (importOriginal) => ({
   layoutPanel: vi.fn(),
 }));
 
-const PANEL: Panel = { title: "Today", groups: [], links: [] };
+const PANEL: Panel = { title: "Today", groups: [] };
 
 const LAYOUT: Layout = {
   width: 400,
   height: 120,
-  groups: [{ label: ["Host"], x: 16, y: 16 }],
+  frames: [
+    { x: 10, y: 10, w: 380, h: 100, label: { x: 26, y: 18, lines: ["Host"] } },
+  ],
   boxes: [
     {
-      id: "a",
-      x: 16,
+      x: 34,
       y: 40,
-      w: 180,
-      h: 60,
+      w: 300,
+      h: 30,
       title: ["Database"],
       detail: ["daily dump"],
     },
+    { x: 34, y: 90, w: 300, h: 20, title: ["Disk"], detail: [] },
   ],
-  routes: [
+  arrows: [
     {
-      points: [
-        { x: 196, y: 70 },
-        { x: 250, y: 70 },
-        { x: 250, y: 90 },
-        { x: 300, y: 90 },
-      ],
-      label: { x: 250, y: 60, lines: ["writes", "often"] },
-    },
-    {
-      points: [
-        { x: 1, y: 2 },
-        { x: 3, y: 4 },
-      ],
+      x: 184,
+      y1: 70,
+      y2: 90,
+      label: { x: 196, y: 72, lines: ["writes", "often"] },
     },
   ],
 };
@@ -60,36 +53,40 @@ describe("a panel is drawn as one inline SVG", () => {
     expect(svg.endsWith("</svg>")).toBe(true);
   });
 
+  it("draws each group as a dashed frame with its label at the top left", () => {
+    const svg = renderPanel(PANEL, "d1-today");
+    expect(svg).toContain(
+      '<rect class="frame" x="10" y="10" width="380" height="100" rx="10"/>',
+    );
+    expect(svg).toContain(
+      '<text class="group" x="26" y="30"><tspan x="26" dy="0">«Host»</tspan></text>',
+    );
+  });
+
   it("draws each box with its wrapped title and detail lines", () => {
     const svg = renderPanel(PANEL, "d1-today");
     expect(svg).toContain(
-      '<rect class="box" x="16" y="40" width="180" height="60" rx="6"/>',
+      '<rect class="box" x="34" y="40" width="300" height="30" rx="6"/>',
     );
     expect(svg).toContain(
-      '<text class="title" x="26" y="60"><tspan x="26" dy="0">«Database»</tspan></text>',
+      '<text class="title" x="44" y="60"><tspan x="44" dy="0">«Database»</tspan></text>',
     );
     expect(svg).toContain(
-      '<text class="detail" x="26" y="76"><tspan x="26" dy="0">«daily dump»</tspan></text>',
+      '<text class="detail" x="44" y="76"><tspan x="44" dy="0">«daily dump»</tspan></text>',
     );
   });
 
-  it("draws a group label above its column", () => {
-    expect(renderPanel(PANEL, "d1-today")).toContain(
-      '<text class="group" x="16" y="28"><tspan x="16" dy="0">«Host»</tspan></text>',
-    );
-  });
-
-  it("draws each arrow as a polyline that ends in the arrow head", () => {
+  it("draws each arrow as one straight line that ends in the arrow head", () => {
     const svg = renderPanel(PANEL, "d1-today");
     expect(svg).toContain(
-      '<polyline class="arrow" points="196,70 250,70 250,90 300,90" marker-end="url(#d1-today-arrow)"/>',
+      '<line class="arrow" x1="184" y1="70" x2="184" y2="90" marker-end="url(#d1-today-arrow)"/>',
     );
     expect(svg).toContain('<marker id="d1-today-arrow"');
   });
 
-  it("draws a link label line by line, centred on its place", () => {
+  it("draws an arrow's label line by line, to the right of the arrow", () => {
     expect(renderPanel(PANEL, "d1-today")).toContain(
-      '<text class="link" x="250" y="72" text-anchor="middle"><tspan x="250" dy="0">«writes»</tspan><tspan x="250" dy="16">«often»</tspan></text>',
+      '<text class="link" x="196" y="84"><tspan x="196" dy="0">«writes»</tspan><tspan x="196" dy="16">«often»</tspan></text>',
     );
   });
 
@@ -100,6 +97,7 @@ describe("a panel is drawn as one inline SVG", () => {
       "Host",
       "Database",
       "daily dump",
+      "Disk",
       "writes",
       "often",
     ]);

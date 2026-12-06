@@ -1,166 +1,203 @@
 {
-  "title": "Keep a second copy of the backups off the host",
-  "question": "Should each nightly database backup also be copied to a bucket at a second provider?",
-  "recommendation": "Yes. Copy each backup to a locked bucket at a second provider.",
-  "cost": "About 4 euro a month, plus one account you open yourself.",
+  "title": "Open a Cloudflare account for off-host backups?",
+  "question": "Do you open a Cloudflare account, and accept its bill, so backups are stored somewhere other than the server?",
+  "recommendation": "Yes, open it now, with a spending ceiling of $5 a month.",
+  "cost": "$0 up to 10 GB stored, then $0.015 per GB each month. It needs a payment method and about 15 minutes of your time (our estimate). If the bill heads past your ceiling, we come back to you before storing more.",
   "intent": [
-    "Today every backup sits on the same host as the database. If the host is lost, the database and its backups are lost together.",
-    "The factory wants a copy that survives the loss of the whole host. A second copy at another provider gives that, and a locked bucket stops a stolen key from deleting it."
+    "The planned backups would sit on the same machine as the data, so losing that machine would lose both. Your rule is that no service holding user data goes public until its backups are stored somewhere else.",
+    "You already chose Cloudflare R2, its file storage service. Opening an account and accepting a bill is money, so that part is yours."
   ],
   "diagrams": [
     {
       "today": {
-        "title": "Today: one host holds the data and its backups",
+        "title": "Without the account",
         "groups": [
           {
-            "label": "The host",
+            "label": "Your server",
             "boxes": [
-              {
-                "id": "db",
-                "title": "Database",
-                "detail": "Holds the live data"
-              },
-              {
-                "id": "dump",
-                "title": "Nightly dump",
-                "detail": "Written at 02:00"
-              },
-              { "id": "disk", "title": "Local backup disk" }
+              { "title": "Databases" },
+              { "title": "Backups", "linkLabel": "encrypted copy" }
             ]
           }
         ],
-        "links": [
-          { "from": "db", "to": "dump", "label": "is read by" },
-          { "from": "dump", "to": "disk", "label": "is stored on" },
-          { "from": "db", "to": "disk", "label": "shares the host with" }
-        ],
-        "caption": "A lost host loses all three boxes at once."
+        "caption": "Lose the server and you lose both."
       },
       "after": {
-        "title": "After: a second copy at another provider",
+        "title": "With the account",
         "groups": [
+          { "label": "Your server", "boxes": [{ "title": "Databases" }] },
           {
-            "label": "The host",
-            "boxes": [
-              { "id": "db", "title": "Database" },
-              { "id": "dump", "title": "Nightly dump" }
-            ]
-          },
-          {
-            "label": "Job",
+            "label": "Off your server",
             "boxes": [
               {
-                "id": "copy",
-                "title": "Copy job",
-                "detail": "Runs after each dump"
-              }
-            ]
-          },
-          {
-            "label": "Second provider",
-            "boxes": [
-              {
-                "id": "bucket",
-                "title": "Locked bucket",
-                "detail": "Object lock for 30 days"
+                "title": "Cloudflare R2, EU",
+                "detail": "locked for 30 days",
+                "linkLabel": "encrypted copy"
               }
             ]
           }
         ],
-        "links": [
-          { "from": "db", "to": "dump", "label": "is read by" },
-          { "from": "dump", "to": "copy", "label": "is picked up by" },
-          { "from": "copy", "to": "bucket", "label": "uploads to" },
-          {
-            "from": "dump",
-            "to": "bucket",
-            "label": "now survives a host loss"
-          }
-        ],
-        "caption": "The bucket is the only box that survives a lost host."
+        "caption": "Lose the server and the backups survive."
       }
     }
   ],
   "research": [
     {
-      "check": "Does the second provider support object lock?",
+      "check": "Backups that can't be deleted early",
       "result": "pass",
-      "finding": "Object lock is documented for new buckets, with a retention period you set.",
+      "finding": "A bucket rule blocks deleting and overwriting for a set time. An administrator key can remove the rule, so that key stays off the server.",
       "source": {
-        "label": "Provider documentation",
-        "url": "https://example.com/docs/object-lock"
+        "label": "Bucket locks",
+        "url": "https://developers.cloudflare.com/r2/buckets/bucket-locks/"
       },
-      "date": "2026-12-01"
+      "date": "2026-12-06"
     },
     {
-      "check": "Can the copy job run without a stored plaintext key?",
+      "check": "A server key that can only add backups",
       "result": "work-needed",
-      "finding": "The key must come from the secret store at run time. The job does not read it yet.",
+      "finding": "R2 has no permanent add-only key. The server's key can also read, but backups are encrypted and the lock stops early deletion.",
       "source": {
-        "label": "ADR on secrets",
-        "url": "https://example.com/adr/secrets"
+        "label": "Keys",
+        "url": "https://developers.cloudflare.com/r2/api/tokens/"
       },
-      "date": "2026-12-02"
+      "date": "2026-12-06"
+    },
+    {
+      "check": "Damaged uploads refused",
+      "result": "work-needed",
+      "finding": "R2 checks an upload against a checksum that our code doesn't send yet.",
+      "source": {
+        "label": "Error codes",
+        "url": "https://developers.cloudflare.com/r2/api/error-codes/"
+      },
+      "date": "2026-12-06"
+    },
+    {
+      "check": "Existing backups never overwritten",
+      "result": "pass",
+      "finding": "R2 supports the \"only if it doesn't exist\" upload we use.",
+      "source": {
+        "label": "S3 compatibility",
+        "url": "https://developers.cloudflare.com/r2/api/s3/api/"
+      },
+      "date": "2026-12-06"
+    },
+    {
+      "check": "Deleted data really goes",
+      "result": "pass",
+      "finding": "R2 doesn't keep old versions of files.",
+      "source": {
+        "label": "S3 compatibility",
+        "url": "https://developers.cloudflare.com/r2/api/s3/api/"
+      },
+      "date": "2026-12-06"
+    },
+    {
+      "check": "Private, with a guaranteed location",
+      "result": "pass",
+      "finding": "Buckets are private by default, and EU storage can be guaranteed.",
+      "source": {
+        "label": "Data location",
+        "url": "https://developers.cloudflare.com/r2/reference/data-location/"
+      },
+      "date": "2026-12-06"
+    },
+    {
+      "check": "A small, predictable bill",
+      "result": "pass",
+      "finding": "Downloads are free, so restore tests add almost nothing.",
+      "source": {
+        "label": "Pricing",
+        "url": "https://developers.cloudflare.com/r2/pricing/"
+      },
+      "date": "2026-12-06"
+    },
+    {
+      "check": "A hard spending cap",
+      "result": "fail",
+      "finding": "Cloudflare can email you at a dollar threshold, but that doesn't stop R2 usage.",
+      "source": {
+        "label": "Budget alerts",
+        "url": "https://developers.cloudflare.com/billing/manage/budget-alerts/"
+      },
+      "date": "2026-12-06"
     }
   ],
   "options": [
     {
-      "name": "Second provider",
-      "summary": "Copy each backup to a locked bucket at another provider.",
+      "name": "Open it now",
+      "summary": "Open the account now, with a spending ceiling of $5 a month.",
       "gains": [
-        "A host loss no longer loses the backups",
-        "A stolen key cannot delete a locked copy"
+        "We can test the open questions on a real bucket before building around them.",
+        "It costs nothing while we store under 10 GB."
       ],
-      "costs": ["About 4 euro a month", "You open one account"],
-      "undo": "Delete the bucket and stop the copy job. Nothing else changes.",
-      "reply": "option 1",
+      "costs": ["One more account to secure, before any service needs it."],
+      "undo": "Empty the bucket and close the account.",
+      "reply": "option 1, ceiling $5",
       "recommended": true
     },
     {
-      "name": "Second disk on the same host",
-      "summary": "Add a second disk to the host and copy there.",
-      "gains": ["No new account", "Lower cost"],
-      "costs": ["A host loss still loses both disks"],
-      "undo": "Remove the disk and stop the copy job.",
+      "name": "Not yet",
+      "summary": "Do not open an account yet.",
+      "gains": ["No account and nothing for you to do."],
+      "costs": [
+        "The R2 tests wait, and any problem they find turns up later.",
+        "No service with user data can go public."
+      ],
+      "undo": "Say yes at any time.",
       "reply": "option 2",
       "recommended": false
     },
     {
-      "name": "Do nothing",
-      "summary": "Keep one copy of the backups on the host.",
-      "gains": ["No cost and no work"],
-      "costs": ["A host loss loses the database and every backup"],
-      "undo": "Nothing to undo.",
+      "name": "Use Amazon S3 instead",
+      "summary": "We research Amazon S3 and bring you a new page with its price.",
+      "gains": ["It offers permanent add-only keys and a stricter lock."],
+      "costs": [
+        "Its lock keeps old versions of files, so removing deleted data takes extra setup."
+      ],
+      "undo": "Nothing is bought at this step.",
       "reply": "option 3",
       "recommended": false
     }
   ],
   "why": {
     "reasons": [
-      "It is the only option where the backups survive the loss of the host.",
-      "Its cost is small and fixed, and you can undo it by deleting one bucket."
+      "It settles the unknowns cheaply. Three things can only be proven on a real bucket: that removing a lock frees its backups, that damaged uploads are refused, and that the server's key can't change the lock."
     ],
     "losses": [
       {
-        "option": "Second disk on the same host",
-        "reason": "Both disks sit in the same host, so one fire, theft or provider failure takes both."
+        "option": "Not yet",
+        "reason": "This is the closest call. Nothing can go public today anyway: the backup job isn't finished and there's no domain yet. But waiting saves almost no money and delays those tests."
       },
       {
-        "option": "Do nothing",
-        "reason": "It leaves the single point of failure that started this question."
+        "option": "Use Amazon S3 instead",
+        "reason": "Its add-only key is better. With R2, the lock and encryption cover most of that gap, and you avoid managing old versions."
       }
     ]
   },
   "ownerSteps": [
-    "Open an account at the second provider and add a payment method.",
-    "Give the factory the bucket name through the secret store, never in a comment."
+    "Sign up at Cloudflare and turn on two-factor login.",
+    "Add a payment method and turn on R2.",
+    "Set a budget alert at your ceiling.",
+    "Don't post any key on GitHub. We'll give you a safe way to hand one over."
   ],
   "notAsked": [
-    "The retention period of 30 days: the factory chose it from the research above.",
-    "The name of the bucket and the schedule of the copy job."
+    "Location: EU, because it's a guarantee and backups can hold personal data.",
+    "How long: each backup is locked for 30 days, then deleted about a day later. That leaves a month to notice a problem. If backups stop for over 7 days, the last copies are to be kept until they resume.",
+    "Server key: limited to this one bucket. An add-only key would have to be renewed by another machine, and backups would stop whenever that machine was off."
   ],
   "evidence": [
-    { "label": "Issue 3459", "url": "https://example.com/issues/3459" },
-    { "label": "ADR 0223", "url": "https://example.com/adr/0223" }
+    {
+      "label": "#3280: the full check and the decisions above",
+      "url": "https://github.com/corekraft/kore/issues/3280"
+    },
+    {
+      "label": "#1610: the backup specification and the rule about going public",
+      "url": "https://github.com/corekraft/kore/issues/1610"
+    },
+    {
+      "label": "Amazon S3 Object Lock: why its lock keeps old versions",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html"
+    }
   ]
 }

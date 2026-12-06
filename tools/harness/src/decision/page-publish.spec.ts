@@ -130,14 +130,16 @@ function fake(branch: Branch, env: PagePorts["env"] = {}) {
     number: "3459",
     repo: "corekraft/kore",
   }));
-  const ownerItems = vi.fn<PagePorts["ownerItems"]>(async () => [
+  const openIssues = vi.fn<PagePorts["openIssues"]>(async () => [
     { number: 3459, title: "Decision pages" },
+    { number: 9999, title: "An older page" },
+    { number: 42, title: "An issue with no page" },
   ]);
   const comments = vi.fn<PagePorts["comments"]>(async () => [
     ...branch.commentBodies,
   ]);
   const comment = vi.fn<PagePorts["comment"]>(async () => COMMENT_URL);
-  const ports: PagePorts = { env, git, issue, ownerItems, comments, comment };
+  const ports: PagePorts = { env, git, issue, openIssues, comments, comment };
   return { ports, git, comment };
 }
 
@@ -175,13 +177,13 @@ describe("publish writes a changed page onto owner-pages", () => {
     expect(f.git.mock.calls.flatMap(([args]) => args)).not.toContain("--force");
   });
 
-  it("regenerates the index from the owner items and the pages on the branch", async () => {
+  it("regenerates the index from the open issues that have a page, this one included, and leaves out an open issue with none", async () => {
     const f = fake(FRESH);
     await publishPage(f.ports, { issue: "3459", html: COMPLETE });
-    expect(renderIndex).toHaveBeenCalledWith(
-      [{ number: 3459, title: "Decision pages" }],
-      new Set([9999, 3459]),
-    );
+    expect(renderIndex).toHaveBeenCalledWith([
+      { number: 3459, title: "Decision pages" },
+      { number: 9999, title: "An older page" },
+    ]);
   });
 });
 

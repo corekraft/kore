@@ -14,21 +14,22 @@ const BASE: PageContent = {
           {
             label: "Host",
             boxes: [
-              { id: "db", title: "Database", detail: "daily dump" },
-              { id: "disk", title: "Local disk" },
+              { title: "Database", detail: "daily dump" },
+              { title: "Local disk", linkLabel: "writes" },
             ],
           },
         ],
-        links: [{ from: "db", to: "disk", label: "writes" }],
         caption: "Both live on one host.",
       },
       after: {
         title: "After",
         groups: [
-          { label: "Host", boxes: [{ id: "db", title: "Database" }] },
-          { label: "Provider", boxes: [{ id: "bucket", title: "Bucket" }] },
+          { label: "Host", boxes: [{ title: "Database" }] },
+          {
+            label: "Provider",
+            boxes: [{ title: "Bucket", linkLabel: "copies each dump" }],
+          },
         ],
-        links: [{ from: "db", to: "bucket" }],
       },
     },
   ],

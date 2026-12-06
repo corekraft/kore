@@ -1,23 +1,17 @@
 export const RESULTS = ["pass", "work-needed", "fail", "unproven"] as const;
 
 export interface Box {
-  readonly id: string;
   readonly title: string;
   readonly detail?: string;
+  readonly linkLabel?: string;
 }
 export interface Group {
   readonly label: string;
   readonly boxes: readonly Box[];
 }
-export interface PanelLink {
-  readonly from: string;
-  readonly to: string;
-  readonly label?: string;
-}
 export interface Panel {
   readonly title: string;
   readonly groups: readonly Group[];
-  readonly links: readonly PanelLink[];
   readonly caption?: string;
 }
 export interface Diagram {
