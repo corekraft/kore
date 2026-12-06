@@ -1,7 +1,10 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
 import { summary } from "../judge/index.js";
+import { signedBody } from "../sender/index.js";
 import {
   checkedPrecheck,
+  failed,
+  prNumber,
   record,
   reviewersOf,
   targetOf,
@@ -9,6 +12,7 @@ import {
 import { approveCommands } from "./judge-approve-command.js";
 import {
   contextOf,
+  JUDGE_ENV,
   OK,
   REPO,
   reportOf,
@@ -19,9 +23,15 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
 }));
+vi.mock("../sender/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sender/index.js")>()),
+  signedBody: vi.fn(),
+}));
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),
   checkedPrecheck: vi.fn(),
+  failed: vi.fn(),
+  prNumber: vi.fn(),
   record: vi.fn(),
   reviewersOf: vi.fn(),
   targetOf: vi.fn(),
@@ -42,14 +52,20 @@ type Answer = (
   options: { cwd: string },
 ) => Promise<typeof OK>;
 
-const viewJson = (reviews: Review[] = []): string =>
+const viewJson = (reviews: Review[] = [], head = "abc1234"): string =>
   JSON.stringify({
     author: { login: "app/kore-writer" },
-    headRefOid: "abc1234",
+    headRefOid: head,
     reviews,
   });
 
-function setup(reviews: Review[] = [], caller = "kore-judge") {
+const RERUN = `harness judge approve 5 --repo ${UNDERCURRENT}`;
+
+function setup(
+  reviews: Review[] = [],
+  caller = "kore-judge",
+  head = "abc1234",
+) {
   const { run: untyped, ...made } = contextOf("5", { repo: UNDERCURRENT });
   const run = untyped as Mock<Answer>;
   const answer: Answer = (_cmd, args) => {
@@ -57,11 +73,14 @@ function setup(reviews: Review[] = [], caller = "kore-judge") {
       return Promise.resolve({ ...OK, stdout: `${caller}\n` });
     }
     if (args[0] === "pr" && args[1] === "view") {
-      return Promise.resolve({ ...OK, stdout: viewJson(reviews) });
+      return Promise.resolve({ ...OK, stdout: viewJson(reviews, head) });
     }
     return Promise.resolve(OK);
   };
   run.mockImplementation(answer);
+  vi.mocked(failed).mockReturnValue(1);
+  vi.mocked(prNumber).mockReturnValue(5);
+  vi.mocked(signedBody).mockReturnValue({ body: SENDER });
   vi.mocked(targetOf).mockResolvedValue({
     repo: UNDERCURRENT,
     mode: "app",
@@ -170,5 +189,53 @@ describe("harness judge approve --repo naming origin keeps the platform path", (
       reviewer: "string",
       repo: "string",
     });
+  });
+});
+
+describe("harness judge approve --repo refusals name the repository", () => {
+  it("tells the operator to fix the named repository, never to send the origin PR back", async () => {
+    const { context, stderr } = setup();
+    vi.mocked(checkedPrecheck).mockResolvedValue(
+      reportOf({ ok: false, pr: 5 }),
+    );
+
+    expect(await approveCommands.approve?.run(context)).toBe(1);
+    const message = String(stderr.mock.calls[0]?.[0]);
+    expect(message).toContain(
+      `Fix what it reports in ${UNDERCURRENT}, then rerun \`${RERUN}\`.`,
+    );
+    expect(message).not.toContain("send-back");
+  });
+
+  it("names --repo in the rerun advice when the head moved after the precheck", async () => {
+    const { context, run } = setup([], "kore-judge", "moved99");
+
+    expect(await approveCommands.approve?.run(context)).toBe(1);
+    expect(run.mock.calls.filter((c) => c[1][1] === "review")).toEqual([]);
+    expect(failed).toHaveBeenCalledWith(
+      context,
+      expect.objectContaining({
+        message: expect.stringContaining(`Rerun \`${RERUN}\``),
+      }),
+    );
+  });
+
+  it("names --repo in the rerun advice when the caller's login cannot be read", async () => {
+    const { context } = setup([], "");
+
+    expect(await approveCommands.approve?.run(context)).toBe(1);
+    expect(failed).toHaveBeenCalledWith(
+      context,
+      expect.objectContaining({
+        message: expect.stringContaining(`rerun \`${RERUN}\``),
+      }),
+    );
+  });
+
+  it("signs the approval with the sender line of the pane's own role", async () => {
+    const { context } = setup();
+
+    await approveCommands.approve?.run(context);
+    expect(signedBody).toHaveBeenCalledWith(JUDGE_ENV, "judge approve", "");
   });
 });
