@@ -1,11 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
-import type {
-  DrillEvidence,
-  DrillEvidenceRecord,
-  DrillResult,
-  DrillSource,
-} from "./backup-evidence.js";
+import type { DrillEvidence, DrillEvidenceRecord } from "./backup-evidence.js";
 import { recordRestoreDrill } from "./backup-drill-record.js";
 
 vi.mock("../config/index.js", () => ({
@@ -102,7 +97,7 @@ test("a source other than controller or weekly-canary is refused and nothing is 
   for (const source of ["manual", "Controller", ""]) {
     const { evidence, append } = drillStore();
     const outcome = await recordRestoreDrill(
-      { database: "app", source: source as DrillSource, result: "passed" },
+      { database: "app", source, result: "passed" },
       inputs(evidence),
     );
     expect(outcome).toEqual({
@@ -116,7 +111,7 @@ test("a source other than controller or weekly-canary is refused and nothing is 
 test("a result other than passed or failed is refused and nothing is appended", async () => {
   const { evidence, append } = drillStore();
   const outcome = await recordRestoreDrill(
-    { database: "app", source: "controller", result: "pending" as DrillResult },
+    { database: "app", source: "controller", result: "pending" },
     inputs(evidence),
   );
   expect(outcome).toEqual({
