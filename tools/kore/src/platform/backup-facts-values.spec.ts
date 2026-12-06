@@ -25,7 +25,10 @@ const platformConfig = { name: "kore-platform-config" } as Component;
 const other = { name: "kore-platform-backstage" } as Component;
 
 function repository(backupFacts?: BackupFacts): Repository {
-  return { backupFacts } as unknown as Repository;
+  return {
+    backupFacts,
+    environment: { features: { "database-backups": true } },
+  } as unknown as Repository;
 }
 
 beforeEach(() => {
@@ -42,6 +45,16 @@ test("the chart takes the facts and the job's inputs as one values document, onl
 test("no values document is handed to any other component, or while no facts are loaded", () => {
   expect(backupFactsValueText(repository(facts), other)).toBeUndefined();
   expect(backupFactsValueText(repository(), platformConfig)).toBeUndefined();
+});
+
+test("with database-backups off, facts handed in still hand nothing to the job, and the job's inputs are not read", () => {
+  const off = {
+    ...repository(facts),
+    environment: { features: { "database-backups": false } },
+  } as unknown as Repository;
+  expect(backupFactsValueText(off, platformConfig)).toBeUndefined();
+  expect(backupFactsHelmArgs(off, platformConfig)).toEqual([]);
+  expect(backupJobInputs).not.toHaveBeenCalled();
 });
 
 test("the job's inputs are not read while database-backups is off, so no input is refused and no values are handed", () => {
