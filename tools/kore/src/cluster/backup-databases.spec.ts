@@ -1,12 +1,15 @@
-import { expect, test } from "vitest";
-import type { Repository } from "../config/index.js";
+import { expect, test, vi } from "vitest";
+import { featureEnabled, type Repository } from "../config/index.js";
 import { backedUpDatabases } from "./backup-databases.js";
 import { commandLines, fakeRepository, fakeRunner } from "./cluster-support.js";
 
+vi.mock("../config/index.js", () => ({
+  featureEnabled: vi.fn(() => true),
+  platformOwnedDatabases: ["keycloak-db"],
+}));
+
 const readQuery =
   "kubectl --context k3d-kore-local get cluster.postgresql.cnpg.io --all-namespaces --selector platform.kore.dev/retention=Retain -o json";
-
-const flagOn = { features: { "database-backups": true } };
 
 function retainedClusters(...names: string[]): string {
   return JSON.stringify({
@@ -16,9 +19,8 @@ function retainedClusters(...names: string[]): string {
 
 function withFacts(
   services: Record<string, { hasData: boolean; backedUpDatabases?: string[] }>,
-  environment: Record<string, unknown> = flagOn,
 ): Repository {
-  return Object.assign(fakeRepository(environment), {
+  return Object.assign(fakeRepository(), {
     backupFacts: { targetKind: "interim", services },
   });
 }
@@ -60,14 +62,18 @@ test("the cluster is only read, with one query for the retained clusters in ever
   expect(commandLines(run)).toEqual([readQuery]);
 });
 
-test("with database-backups off the list refuses before any cluster is read", async () => {
-  const repository = withFacts(
-    { reference: { hasData: true, backedUpDatabases: ["reference-db"] } },
-    {},
-  );
+test("with database-backups off the list refuses before any cluster is read, and the flag is read by its name", async () => {
+  vi.mocked(featureEnabled).mockReturnValueOnce(false);
+  const repository = withFacts({
+    reference: { hasData: true, backedUpDatabases: ["reference-db"] },
+  });
   const { runner, run } = fakeRunner(() => retainedClusters("keycloak-db"));
   await expect(backedUpDatabases(repository, runner)).rejects.toThrow(
     /database-backups is off in local/,
+  );
+  expect(featureEnabled).toHaveBeenCalledWith(
+    expect.objectContaining({ name: "local" }),
+    "database-backups",
   );
   expect(run).not.toHaveBeenCalled();
 });
@@ -108,9 +114,9 @@ test("a cluster list that is not JSON refuses rather than reading as no database
 
 test("with no backup facts built, the list refuses before any cluster is read", async () => {
   const { runner, run } = fakeRunner(() => retainedClusters("keycloak-db"));
-  await expect(
-    backedUpDatabases(fakeRepository(flagOn), runner),
-  ).rejects.toThrow(/the backup facts are not built/);
+  await expect(backedUpDatabases(fakeRepository(), runner)).rejects.toThrow(
+    /the backup facts are not built/,
+  );
   expect(run).not.toHaveBeenCalled();
 });
 
