@@ -21,6 +21,9 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
   postBrief: vi.fn(),
 }));
 vi.mock("./decision-post-brief.js", () => ({
+  auditedBrief: vi.fn((called: { deps: { stdin(): Promise<string> } }) =>
+    called.deps.stdin(),
+  ),
   briefOptionsOf: vi.fn((_fs: unknown, _root: unknown, options: unknown) =>
     Promise.resolve(options),
   ),

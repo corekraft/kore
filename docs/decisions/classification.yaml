@@ -1042,4 +1042,9 @@
       "home": "platform",
       "why": "How every item that waits on the owner is presented: a self-contained decision page with intent, diagrams and options (AGENTS.md rules for every domain).",
     },
+  "0225":
+    {
+      "home": "platform",
+      "why": "Every spec, plan and brief is checked against ASD-STE100 before it is issued, on every host (AGENTS.md rules for every domain).",
+    },
 }
