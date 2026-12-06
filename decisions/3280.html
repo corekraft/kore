@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#3280 · Off-host backup bucket on Cloudflare R2 · Owner decision</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--ink:#e8eaf0;--mute:#9aa3b2;--line:#2a2f3a;--acc:#6ea8fe;--ok:#4cc38a;--warn:#f5a524;--bad:#f2555a;--chip:#222734}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 20px 80px}
+h1{font-size:28px;line-height:1.25;margin:8px 0 12px}h2{font-size:20px;margin:40px 0 12px;padding-top:8px;border-top:1px solid var(--line)}h3{font-size:17px;margin:0 0 8px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}.chip{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--mute)}
+.chip.money{color:var(--warn);border-color:#5a4316}.chip.oneway{color:var(--bad);border-color:#5a2326}
+.tldr{background:linear-gradient(135deg,#1a2233,#171a21);border:1px solid #2c3b57;border-radius:14px;padding:18px 20px}
+.tldr p{margin:6px 0}.tldr b{color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card.rec{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok) inset}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;margin-left:6px;vertical-align:2px}
+.tag.rec{background:#143a28;color:var(--ok)}.tag.no{background:#3a1416;color:var(--bad)}
+ul{margin:6px 0;padding-left:20px}li{margin:3px 0}
+.pro::marker{content:"+  ";color:var(--ok)}.con::marker{content:"−  ";color:var(--bad)}
+.diagram{background:#12151b;border:1px solid var(--line);border-radius:12px;padding:12px;overflow-x:auto}
+svg text{font-family:inherit}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}th{color:var(--mute);font-weight:600}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px}pre{background:#0b0d11;border:1px solid var(--line);border-radius:10px;padding:14px;white-space:pre-wrap}
+.answer{border-left:4px solid var(--acc);padding-left:14px}
+.mute{color:var(--mute)}a{color:var(--acc)}
+.step{display:flex;gap:12px;align-items:flex-start;margin:10px 0}.n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--chip);border:1px solid var(--line);display:grid;place-items:center;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<div class="mute">Owner decision · <a href="https://github.com/corekraft/kore/issues/3280">corekraft/kore#3280</a> · page written 2026-12-06</div>
+<h1>Set up the off-host backup bucket on Cloudflare R2: region, lock and lock length</h1>
+<div class="meta">
+<span class="chip money">Money: account + recurring bill</span>
+<span class="chip oneway">One-way door: no default</span>
+<span class="chip">Product: data-protection</span>
+<span class="chip">Blocks: first public service with data (#1610)</span>
+</div>
+
+<div class="tldr">
+<p><b>In one line:</b> you picked Cloudflare R2. Three settings are still open, and you can't change them once the bucket exists: <b>where the data lives</b>, <b>how strict the lock is</b>, and <b>how long each backup is locked</b>.</p>
+<p><b>Recommendation:</b> EU jurisdiction, the lock as a bucket rule, and <b>30 days</b>, after a 15-minute check that R2 supports everything we rely on (option&nbsp;1 below). This needs ADR&nbsp;0155 to bound retention by days as well as by count.</p>
+<p><b>What it costs you:</b> one Cloudflare account and a small monthly bill. We estimate a few dollars at today's sizes; the check confirms it.</p>
+</div>
+
+<h2>Intent: why you're being asked</h2>
+<p>Today every backup lives on the <b>same machine</b> as the data. If kore-vps dies, is wiped or is compromised, the backups go with it. Kore's rule (#1610, ADR&nbsp;0155) is that <b>no service holding user data goes public</b> until its backups are stored somewhere the box can't delete them. That means an off-host bucket with an object lock.</p>
+<p>The factory has built everything except the purchase: the backup jobs, the encryption and an interim target, all behind flags that are off. Buying the bucket is money and opens an account, so the decision is yours.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 920 300" width="100%" role="img" aria-label="Today versus after the decision">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#9aa3b2"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#4cc38a"/></marker></defs>
+<text x="20" y="28" fill="#f2555a" font-size="15" font-weight="700">TODAY</text>
+<rect x="20" y="42" width="400" height="230" rx="14" fill="#1b1f27" stroke="#f2555a" stroke-dasharray="6 5"/>
+<text x="36" y="66" fill="#9aa3b2" font-size="13">kore-vps: one failure domain</text>
+<rect x="44" y="84" width="150" height="56" rx="10" fill="#222734" stroke="#2a2f3a"/><text x="119" y="117" fill="#e8eaf0" font-size="14" text-anchor="middle">PostgreSQL / OpenBao</text>
+<rect x="246" y="84" width="150" height="56" rx="10" fill="#222734" stroke="#2a2f3a"/><text x="321" y="108" fill="#e8eaf0" font-size="14" text-anchor="middle">backup CronJob</text><text x="321" y="126" fill="#9aa3b2" font-size="12" text-anchor="middle">age-encrypted dump</text>
+<line x1="194" y1="112" x2="244" y2="112" stroke="#9aa3b2" stroke-width="2" marker-end="url(#a)"/>
+<rect x="246" y="180" width="150" height="56" rx="10" fill="#222734" stroke="#f5a524"/><text x="321" y="204" fill="#e8eaf0" font-size="14" text-anchor="middle">SeaweedFS (interim)</text><text x="321" y="222" fill="#f5a524" font-size="12" text-anchor="middle">same box</text>
+<line x1="321" y1="140" x2="321" y2="178" stroke="#9aa3b2" stroke-width="2" marker-end="url(#a)"/>
+<text x="44" y="214" fill="#f2555a" font-size="13">Box lost ⇒ data and</text><text x="44" y="232" fill="#f2555a" font-size="13">backups lost together</text>
+
+<text x="500" y="28" fill="#4cc38a" font-size="15" font-weight="700">AFTER YOU DECIDE</text>
+<rect x="500" y="42" width="190" height="230" rx="14" fill="#1b1f27" stroke="#2a2f3a"/>
+<text x="514" y="66" fill="#9aa3b2" font-size="13">kore-vps</text>
+<rect x="516" y="84" width="158" height="56" rx="10" fill="#222734" stroke="#2a2f3a"/><text x="595" y="108" fill="#e8eaf0" font-size="14" text-anchor="middle">backup CronJob</text><text x="595" y="126" fill="#9aa3b2" font-size="12" text-anchor="middle">write-only key</text>
+<rect x="516" y="180" width="158" height="56" rx="10" fill="#222734" stroke="#2a2f3a"/><text x="595" y="204" fill="#e8eaf0" font-size="14" text-anchor="middle">restore controller</text><text x="595" y="222" fill="#9aa3b2" font-size="12" text-anchor="middle">read + delete keys</text>
+<rect x="730" y="84" width="170" height="152" rx="14" fill="#13261d" stroke="#4cc38a"/>
+<text x="815" y="110" fill="#e8eaf0" font-size="15" text-anchor="middle" font-weight="700">Cloudflare R2</text>
+<text x="815" y="132" fill="#9aa3b2" font-size="12" text-anchor="middle">region: <tspan fill="#f5a524">?</tspan></text>
+<text x="815" y="152" fill="#9aa3b2" font-size="12" text-anchor="middle">lock: <tspan fill="#f5a524">?</tspan></text>
+<text x="815" y="172" fill="#9aa3b2" font-size="12" text-anchor="middle">lock length: <tspan fill="#f5a524">?</tspan></text>
+<text x="815" y="206" fill="#4cc38a" font-size="12" text-anchor="middle">box cannot delete</text>
+<line x1="674" y1="112" x2="728" y2="112" stroke="#4cc38a" stroke-width="2" marker-end="url(#g)"/>
+<line x1="728" y1="208" x2="676" y2="208" stroke="#9aa3b2" stroke-width="2" marker-end="url(#a)"/>
+<text x="702" y="102" fill="#4cc38a" font-size="11" text-anchor="middle">PUT</text>
+<text x="702" y="226" fill="#9aa3b2" font-size="11" text-anchor="middle">GET</text>
+</svg>
+</div>
+<p class="mute">The three orange <b>?</b> marks are this decision. Everything else is built and stays dark until the bucket exists.</p>
+
+<h2>What you decide</h2>
+<table>
+<tr><th>Setting</th><th>What it means</th><th>Why you can't undo it</th><th>Recommended</th></tr>
+<tr><td><b>1. Region</b></td><td>Where the backup bytes physically live. Backups contain users' personal data.</td><td>An R2 jurisdiction is fixed when the bucket is created. Moving means a new bucket and copying every object.</td><td><b>EU jurisdiction</b></td></tr>
+<tr><td><b>2. Lock style</b></td><td>How a backup is protected from deletion. A <i>rule</i> on the bucket locks every object for N days. A <i>compliance</i>-style lock can't be lifted by anyone, including you.</td><td>A stricter lock can't be loosened for objects already written.</td><td><b>Bucket lock rule</b>, removable by the account owner only</td></tr>
+<tr><td><b>3. Lock length</b></td><td>How many days each backup can't be deleted, even by an attacker holding the box's key.</td><td>Objects already locked stay locked for their full length.</td><td><b>30 days</b></td></tr>
+</table>
+
+<h2>The catch: count versus days</h2>
+<p>ADR&nbsp;0155 keeps "the newest <b>14 backups</b>" per database. A lock is counted in <b>days</b>, not backups. An extra backup taken before a migration pushes an older one out of the newest 14 while that older one is still locked, so the bucket would hold more than 14.</p>
+<div class="diagram">
+<svg viewBox="0 0 920 150" width="100%" role="img" aria-label="Count versus days">
+<text x="10" y="22" fill="#9aa3b2" font-size="13">Days →</text>
+<g font-size="11" fill="#e8eaf0">
+<rect x="10" y="34" width="56" height="34" rx="6" fill="#222734" stroke="#2a2f3a"/><text x="38" y="56" text-anchor="middle">d1</text>
+<rect x="72" y="34" width="56" height="34" rx="6" fill="#222734" stroke="#2a2f3a"/><text x="100" y="56" text-anchor="middle">d2</text>
+<rect x="134" y="34" width="56" height="34" rx="6" fill="#3a2a10" stroke="#f5a524"/><text x="162" y="50" text-anchor="middle">d2 extra</text><text x="162" y="63" text-anchor="middle" fill="#f5a524">migration</text>
+<rect x="196" y="34" width="56" height="34" rx="6" fill="#222734" stroke="#2a2f3a"/><text x="224" y="56" text-anchor="middle">d3</text>
+<text x="290" y="56" fill="#9aa3b2">…</text>
+<rect x="330" y="34" width="56" height="34" rx="6" fill="#222734" stroke="#2a2f3a"/><text x="358" y="56" text-anchor="middle">d14</text>
+</g>
+<rect x="10" y="80" width="376" height="12" rx="6" fill="#6ea8fe" opacity=".35"/><text x="400" y="91" fill="#6ea8fe" font-size="12">ADR 0155 keeps the newest 14 → d1 should go</text>
+<rect x="10" y="102" width="590" height="12" rx="6" fill="#4cc38a" opacity=".35"/><text x="612" y="113" fill="#4cc38a" font-size="12">30-day lock keeps d1 anyway</text>
+<text x="10" y="140" fill="#9aa3b2" font-size="12">Fix: amend ADR 0155 to read "keep at least the newest 14 and nothing older than the lock length, plus a 1-day margin". The factory can make that change once you've picked the length.</text>
+</svg>
+</div>
+
+<h2>Your options</h2>
+<div class="grid">
+<div class="card rec">
+<h3>1 · Check first, then buy EU + rule + 30 days<span class="tag rec">recommended</span></h3>
+<p class="mute">A researcher checks R2's docs for 8 things (below). If all pass, the factory goes ahead with your settings. If any fail, you get a new page.</p>
+<ul>
+<li class="pro">You answer once. Nothing is bought until the check passes.</li>
+<li class="pro">30 days covers a month of migrations and a slow-noticed compromise.</li>
+<li class="pro">EU keeps personal data under GDPR, with one regime to explain.</li>
+<li class="con">The check adds about a day before the first public service with data.</li>
+<li class="con">30 days of locked copies costs more than 14 days of storage, still small.</li>
+</ul>
+</div>
+<div class="card">
+<h3>2 · Same settings, 15 days</h3>
+<ul>
+<li class="pro">Cheapest storage. Nearly matches the 14-backup count.</li>
+<li class="con">A compromise noticed after two weeks has no clean copy left.</li>
+<li class="con">The count-versus-days catch still needs the ADR fix.</li>
+</ul>
+</div>
+<div class="card">
+<h3>3 · Different region or a stricter lock</h3>
+<ul>
+<li class="pro">Use this if you need the data in a specific country, or a lock even you can't lift.</li>
+<li class="con">A lock even you can't lift means a mistake (for example a backup holding data that must be erased) stays for the full length.</li>
+</ul>
+</div>
+<div class="card">
+<h3>4 · Don't buy yet</h3>
+<ul>
+<li class="pro">No spend, no account.</li>
+<li class="con">No service with user data can go public. Backups stay on the same box as the data.</li>
+</ul>
+</div>
+</div>
+
+<h2>What the check verifies before anything is bought</h2>
+<div class="step"><div class="n">1</div><div>Object lock on the bucket, with a length you set, and expiry after the lock.</div></div>
+<div class="step"><div class="n">2</div><div>A key that can write but not delete or overwrite (for the box), and a separate delete key (for the controller).</div></div>
+<div class="step"><div class="n">3</div><div>An overwrite is refused (<code>If-None-Match: *</code>), and a body with a wrong checksum is refused.</div></div>
+<div class="step"><div class="n">4</div><div>A read-only key for restore.</div></div>
+<div class="step"><div class="n">5</div><div>Deleted data doesn't linger in old versions.</div></div>
+<div class="step"><div class="n">6</div><div>The S3 addressing kore's client uses.</div></div>
+<div class="step"><div class="n">7</div><div>EU jurisdiction is available, and public access is off.</div></div>
+<div class="step"><div class="n">8</div><div>A monthly estimate for 14+ daily backups, OpenBao snapshots and restore drills.</div></div>
+
+<h2>How to answer</h2>
+<div class="answer">
+<p>Reply on <a href="https://github.com/corekraft/kore/issues/3280">#3280</a> with one line, untagged:</p>
+<pre>option 1</pre>
+<p class="mute">Or set each part yourself:</p>
+<pre>option 3: region eu, lock rule, 21 days</pre>
+<p class="mute">The factory reads your reply, runs the check, amends ADR 0155 for the days bound, and only then opens the account and creates the bucket. It posts the results back on #3280.</p>
+</div>
+
+<h2>Evidence</h2>
+<ul>
+<li><a href="https://github.com/corekraft/kore/issues/1610">#1610</a>: spec. No public service with data until there's an off-host bucket with an object lock.</li>
+<li><a href="https://github.com/corekraft/kore/blob/main/docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md">ADR 0155</a>: dump, encryption, key split, keep 14.</li>
+<li><a href="https://github.com/corekraft/kore/issues/2609">#2609</a>: your earlier approval of the purchase once a provider is picked.</li>
+<li><a href="https://github.com/corekraft/kore/issues/3282">#3282</a>: the named-provider check.</li>
+<li>Your answers: "Cloudflare d2", corrected in session to "Cloudflare r2" (2026-12-05).</li>
+</ul>
+</main>
+</body>
+</html>
