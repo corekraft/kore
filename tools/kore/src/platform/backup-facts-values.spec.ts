@@ -18,6 +18,7 @@ const jobInputs = {
   credentialSecret: "kore-backup-target",
   recipients: ["age1vps", "age1recovery"],
   image: "ghcr.io/corekraft/kore/kore-backup@sha256:abc",
+  databases: [{ service: "leads", database: "leads-db" }],
 };
 
 const platformConfig = { name: "kore-platform-config" } as Component;

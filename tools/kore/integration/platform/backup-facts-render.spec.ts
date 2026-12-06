@@ -9,7 +9,10 @@ import { render } from "./gateway-service-support.js";
 
 const facts: BackupFacts = {
   targetKind: "interim",
-  services: { leads: { hasData: true }, shop: { hasData: false } },
+  services: {
+    leads: { hasData: true, backedUpDatabases: ["leads-db"] },
+    shop: { hasData: false, backedUpDatabases: [] },
+  },
 };
 
 const backupDeclaration: NonNullable<Repository["environment"]["backup"]> = {
@@ -86,7 +89,7 @@ function factsMap(output: string): string | undefined {
     )[0];
 }
 
-test("with database-backups on, vps renders the facts ConfigMap in kore-system, with the target kind and each service's has-data fact", async () => {
+test("with database-backups on, vps renders the facts ConfigMap in kore-system, with the target kind, each service's has-data fact and its backed-up database names", async () => {
   expect(factsMap(render(await vps(true, facts)))).toBe(
     `apiVersion: v1
 kind: ConfigMap
@@ -96,7 +99,18 @@ metadata:
   labels: {app.kubernetes.io/managed-by: Helm}
 data:
   targetKind: "interim"
-  services.json: "{\\"leads\\":{\\"hasData\\":true},\\"shop\\":{\\"hasData\\":false}}"`,
+  services.json: "{\\"leads\\":{\\"hasData\\":true,\\"backedUpDatabases\\":[\\"leads-db\\"]},\\"shop\\":{\\"hasData\\":false,\\"backedUpDatabases\\":[]}}"`,
+  );
+});
+
+test("with database-backups on, a service with data and no backed-up database list refuses the render, naming the service", async () => {
+  const withoutList: BackupFacts = {
+    targetKind: "interim",
+    services: { leads: { hasData: true } },
+  };
+  const repository = await vps(true, withoutList);
+  expect(() => render(repository)).toThrow(
+    /leads[\s\S]*backed-up database list/,
   );
 });
 
