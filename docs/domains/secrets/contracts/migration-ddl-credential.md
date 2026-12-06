@@ -28,7 +28,7 @@ The consumer relies on four fields of the step 2 response: `lease_id` (string), 
 
 - The DDL role's lease is 900 seconds (15 minutes), both its default and its maximum, with no renewal.
 - The migration Job's `activeDeadlineSeconds` is 600 ([the chart values](../../../../infra/charts/golden-path-workload/values.yaml)). The hook reads the credential immediately before the first migration statement, so the lease covers the whole deadline, with 300 seconds to spare for the pod to start.
-- The hook never renews. A migration that outlives its lease fails on its next statement, and OpenBao drops the login when the lease ends. The migration runs under its advisory lock and is recorded in `schema_migrations`, so a rerun is safe.
+- The hook never renews. The lease ends the login's ability to log in again; it does not end a session already connected. The bound on how long a session runs is the deadline: the pod ends at `activeDeadlineSeconds` and its connection closes with it. Whether the engine's revocation also ends a connected session is not settled here, and the live proof must check it ([ADR 0218](../decisions/0218-the-migration-ddl-credential-is-issued-on-demand-by-openbao-s-database-engine-behind-dynamic-ddl-credential.md)). The migration runs under its advisory lock and is recorded in `schema_migrations`, so a rerun is safe.
 - The revoke on exit only drops the login early. The lease ends at 900 seconds whether or not the hook revokes.
 
 ## Database side
@@ -38,8 +38,8 @@ The login is a member of the owner role `app`, as the DDL role is today ([ADR 01
 ## Sealed or refused
 
 - **Sealed.** A sealed OpenBao answers `503` to the login and to the read, and issues no credential. The hook exits nonzero before any migration statement, so `schema_migrations` is not written. Its message names the cause and the fix: OpenBao is sealed, so unseal it through the static seal ([ADR 0168](../decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
-- **Refused.** A `403` (permission denied) on the login or the read means the JWT was rejected, the role does not bind this ServiceAccount, or the policy does not allow the path. The hook exits nonzero before any migration statement, and its message names authentication. It fails closed.
-- **Unreachable or unexpected.** A network error, a timeout, or any other status fails closed with a message that names OpenBao and the status. The only retry is the Job's own backoff.
+- **Refused.** A `403` (permission denied) on the login or the read means the JWT was rejected, the role does not bind this ServiceAccount, or the policy does not allow the path. The hook exits nonzero before any migration statement, and its message names authentication and the fix: check that the Kubernetes auth role binds `<service>-migrate` in this namespace, that the projected token's audience matches the config, and that the policy allows the path. It fails closed.
+- **Unreachable or unexpected.** A network error, a timeout, or any other status fails closed with a message that names OpenBao, the status and the fix: check the OpenBao service, its TLS certificate and the network path from the migration's namespace, then rerun the sync. The only retry is the Job's own backoff.
 - In each case the PreSync hook fails the sync and the old pods keep serving ([ADR 0171](../../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)). Running applications keep their static DML credential and are not stopped ([ADR 0167](../decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)).
 
 ## Never written

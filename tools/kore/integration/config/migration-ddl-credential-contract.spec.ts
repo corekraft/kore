@@ -11,71 +11,135 @@ async function contract(): Promise<string> {
   return readFile(join(await findRoot(), contractPath), "utf8");
 }
 
-test("the contract names the request path the migration hook walks: a Kubernetes login, a read of the DDL credential, and a revoke on exit", async () => {
+test("the contract names the three calls the migration hook makes, in order: the Kubernetes login, the read of the DDL credential, and the revoke on exit", async () => {
   const text = await contract();
-  for (const fact of [
-    "/v1/auth/kubernetes/login",
-    "/v1/database/creds/",
-    "X-Vault-Token",
-    "/v1/sys/leases/revoke",
+  for (const call of [
+    "`POST /v1/auth/kubernetes/login`",
+    "`GET /v1/database/creds/<database>-ddl` with the header `X-Vault-Token: <client_token>`",
+    "`PUT /v1/sys/leases/revoke`",
+    "`POST /v1/auth/token/revoke-self`",
   ]) {
-    assert.ok(text.includes(fact), `the contract names ${fact}`);
+    assert.ok(text.includes(call), `the contract names ${call}`);
   }
 });
 
-test("the contract names the hook's identity as its own ServiceAccount, and says the pod must mount a projected token to present it", async () => {
+test("the contract names the hook's identity as its own ServiceAccount, and says the hook must mount a projected token to present it", async () => {
   const text = await contract();
-  assert.ok(text.includes("<service>-migrate"), "the hook's ServiceAccount");
   assert.ok(
-    text.includes("automountServiceAccountToken"),
-    "the mount the hook needs",
+    text.includes(
+      "The hook's identity is its ServiceAccount, `<service>-migrate`",
+    ),
+    "the identity is the hook's own ServiceAccount",
+  );
+  assert.ok(
+    text.includes("`automountServiceAccountToken: false`"),
+    "the current mount setting that blocks the login",
+  );
+  assert.ok(
+    text.includes("the hook must mount a projected ServiceAccount token"),
+    "the projected token the login needs",
   );
 });
 
-test("the contract names the response fields the consumer relies on, and says it keeps the password in memory only", async () => {
+test("the contract names the response fields the consumer relies on, and says the password stays in process memory only", async () => {
   const text = await contract();
-  for (const fact of [
-    "lease_id",
-    "lease_duration",
-    "data.username",
-    "data.password",
-    "in process memory",
-  ]) {
-    assert.ok(text.includes(fact), `the contract names ${fact}`);
-  }
+  assert.ok(
+    text.includes(
+      "`lease_id` (string), `lease_duration` (integer seconds), `data.username` and `data.password`",
+    ),
+    "the four response fields the consumer relies on",
+  );
+  assert.ok(
+    text.includes("It keeps the password in process memory only"),
+    "the password stays in memory",
+  );
 });
 
-test("the contract fixes the lease at 900 seconds with no renewal, inside the migration's 600-second deadline", async () => {
+test("the contract fixes the lease at 900 seconds with no renewal, and states the migration deadline of 600 seconds", async () => {
   const text = await contract();
-  assert.ok(text.includes("900"), "the lease lifetime in seconds");
-  assert.ok(text.includes("activeDeadlineSeconds"), "the migration deadline");
-  assert.ok(text.includes("no renewal"), "the lease is never renewed");
+  assert.ok(
+    text.includes(
+      "The DDL role's lease is 900 seconds (15 minutes), both its default and its maximum, with no renewal.",
+    ),
+    "the lease lifetime and that it is never renewed",
+  );
+  assert.ok(
+    text.includes("`activeDeadlineSeconds` is 600"),
+    "the migration deadline the lease covers",
+  );
+});
+
+test("the contract states that a lease does not end a session already connected, and names the deadline as the bound on a session", async () => {
+  const text = await contract();
+  assert.ok(
+    text.includes("it does not end a session already connected"),
+    "the lease does not stop a running session",
+  );
+  assert.ok(
+    text.includes("The bound on how long a session runs is the deadline"),
+    "the deadline bounds the session",
+  );
 });
 
 test("the contract states that a sealed OpenBao answers 503 and the hook exits before any migration statement", async () => {
   const text = await contract();
-  assert.ok(text.includes("503"), "the sealed status");
   assert.ok(
-    text.includes("before any migration statement"),
+    text.includes(
+      "answers `503` to the login and to the read, and issues no credential",
+    ),
+    "the sealed status and that no credential is issued",
+  );
+  assert.ok(
+    text.includes("The hook exits nonzero before any migration statement"),
     "the hook exits before running a statement",
   );
-  assert.ok(text.includes("schema_migrations"), "nothing is recorded as run");
+  assert.ok(
+    text.includes("so `schema_migrations` is not written"),
+    "nothing is recorded as run",
+  );
 });
 
-test("the contract states that a refused login or read answers 403 and fails closed", async () => {
+test("the contract states that a refused login or read answers 403 with the fix named, and fails closed", async () => {
   const text = await contract();
-  assert.ok(text.includes("403"), "the refused status");
-  assert.ok(text.includes("fails closed"), "the refused path fails closed");
+  assert.ok(
+    text.includes("A `403` (permission denied) on the login or the read"),
+    "the refused status",
+  );
+  assert.ok(
+    text.includes(
+      "check that the Kubernetes auth role binds `<service>-migrate`",
+    ),
+    "the refused message names the fix",
+  );
+  assert.ok(text.includes("It fails closed."), "the refused path fails closed");
 });
 
-test("the contract makes the migration hand ownership to the app owner role before its first DDL statement", async () => {
+test("the contract states that an unreachable or unexpected OpenBao fails closed, with the fix named", async () => {
   const text = await contract();
-  assert.ok(text.includes("SET ROLE app"), "the owner role the DDL runs under");
+  assert.ok(
+    text.includes(
+      "check the OpenBao service, its TLS certificate and the network path",
+    ),
+    "the unreachable message names the fix",
+  );
 });
 
-test("the contract forbids writing the credential to a Kubernetes Secret, a file, a log or argv", async () => {
+test("the contract states that the hook runs SET ROLE app before its first DDL statement", async () => {
   const text = await contract();
-  for (const place of ["Kubernetes Secret", "file", "log", "argv"]) {
-    assert.ok(text.includes(place), `the contract names ${place}`);
-  }
+  assert.ok(
+    text.includes(
+      "before its first DDL statement the hook runs `SET ROLE app`",
+    ),
+    "the owner role the DDL runs under, set before the first statement",
+  );
+});
+
+test("the contract states the credential never goes to a Kubernetes Secret, a file, a log or argv", async () => {
+  const text = await contract();
+  assert.ok(
+    text.includes(
+      "The credential never goes to a Kubernetes Secret, a file, a log or argv.",
+    ),
+    "the credential is never written out",
+  );
 });
