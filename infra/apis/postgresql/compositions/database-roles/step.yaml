@@ -8,7 +8,7 @@
           template: |
             {{- $name := .observed.composite.resource.metadata.name }}
             {{- $namespace := .observed.composite.resource.metadata.namespace }}
-            {{- range $role := list "ddl" "dml" }}
+            {{- range $role := list __ROLES__ }}
             ---
             apiVersion: generators.external-secrets.io/v1alpha1
             kind: Password

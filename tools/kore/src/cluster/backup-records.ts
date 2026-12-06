@@ -22,6 +22,8 @@ export interface FreshnessRecord {
   manifestDigest: string;
   sizeBytes: number;
   time: string;
+  uploadDigest?: string;
+  uploadSizeBytes?: number;
 }
 
 export type RestorableVerdict =
@@ -41,6 +43,6 @@ export function restorable(database: string): RestorableVerdict {
   return {
     restorable: false,
     database,
-    reason: `the restorable rule is not built yet: it is gated by the flag ${databaseBackupsFlag} and built by #2535 on the decision of #1652, so no backup of ${database} is restorable until then`,
+    reason: `the restorable rule (restorableBackup, built by #2535 on the decision of #1652) is not wired to the gates yet: they wait on the flag ${databaseBackupsFlag}, so no backup of ${database} is restorable until then`,
   };
 }

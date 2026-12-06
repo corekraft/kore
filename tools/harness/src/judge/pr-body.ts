@@ -1,4 +1,4 @@
-import { PATTERNS } from "./declaration.js";
+import { NONE, PATTERNS, reasonFault } from "./declaration.js";
 import { JudgeError } from "./errors.js";
 
 export interface PrBodyInput {
@@ -8,6 +8,8 @@ export interface PrBodyInput {
   closes?: boolean;
   idea?: string;
   expandStep?: number | "none";
+  reason?: string;
+  noneOn?: boolean;
 }
 
 export interface PrBody {
@@ -15,9 +17,37 @@ export interface PrBody {
   warnings: string[];
 }
 
+const declarable = (pattern: string, noneOn: boolean): boolean =>
+  (PATTERNS as readonly string[]).includes(pattern) ||
+  (pattern === NONE && noneOn);
+
+function reasonLine(pattern: string, reason: string | undefined): string[] {
+  if (pattern !== NONE) {
+    if (reason !== undefined) {
+      throw new JudgeError(
+        `--reason applies only to none, but the pattern is ${pattern}. Drop --reason or pass --pattern none.`,
+      );
+    }
+    return [];
+  }
+  const why = reason?.trim() ?? "";
+  if (why === "") {
+    throw new JudgeError(
+      "--pattern none needs --reason <one sentence> saying why no pattern fits; --reason is blank.",
+    );
+  }
+  const fault = reasonFault(why);
+  if (fault !== undefined) {
+    throw new JudgeError(
+      `--reason is refused: ${fault} Pass --reason <one sentence> saying why no pattern fits.`,
+    );
+  }
+  return [`Reason: ${why}`];
+}
+
 export function renderPrBody(input: PrBodyInput): PrBody {
   const { pattern, expandStep } = input;
-  if (!(PATTERNS as readonly string[]).includes(pattern)) {
+  if (!declarable(pattern, input.noneOn === true)) {
     throw new JudgeError(
       `Unknown safety pattern "${pattern}". Pass --pattern with one of ${PATTERNS.join(", ")}.`,
     );
@@ -32,6 +62,7 @@ export function renderPrBody(input: PrBodyInput): PrBody {
       `--expand-step applies only to expand-contract, but the pattern is ${pattern}. Drop --expand-step or pass --pattern expand-contract.`,
     );
   }
+  const reason = reasonLine(pattern, input.reason);
   const warnings: string[] = [];
   if (input.closes === true && input.idea !== undefined) {
     warnings.push(
@@ -45,6 +76,7 @@ export function renderPrBody(input: PrBodyInput): PrBody {
     expandStep === undefined || expandStep === "none"
       ? undefined
       : `Expand step: #${expandStep}`,
+    ...reason,
     `Safety pattern: ${pattern}`,
   ].filter((line): line is string => line !== undefined);
   const summary = input.body.trim();
