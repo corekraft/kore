@@ -10,6 +10,7 @@ import { ownerLogin } from "./poll-helpers.js";
 
 vi.mock("../decision/index.js", () => ({
   decisionNoDefaultAdvisorOn: vi.fn(),
+  decisionDoubtToAdvisorOn: vi.fn(),
   markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
   decisionBriefDedupeOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
