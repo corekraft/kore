@@ -64,7 +64,7 @@ test("the render composes the Kore URL before it renders, so a read-only render 
   await platformRender(repository, runner);
 
   expect(composeSuborgDelivery).toHaveBeenCalledWith(repository, runner);
-  expect(helmTemplateArgs).toHaveBeenCalledWith(composed, chart);
+  expect(helmTemplateArgs).toHaveBeenCalledWith(composed, chart, false);
 });
 
 test("a chart is written to the output directory only after it is redacted, with owner-only permissions", async () => {
@@ -220,5 +220,5 @@ test("an offline render still composes the Kore URL before it renders", async ()
   await platformRender(repository, runner, undefined, { offline: true });
 
   expect(composeSuborgDelivery).toHaveBeenCalledWith(repository, runner);
-  expect(helmTemplateArgs).toHaveBeenCalledWith(composed, chart);
+  expect(helmTemplateArgs).toHaveBeenCalledWith(composed, chart, false);
 });
