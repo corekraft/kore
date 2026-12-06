@@ -148,6 +148,10 @@ function jobInputErrors(repository: Repository): string[] {
     errors.push(
       `recipients must list two public age recipients for ${environment.name}, the vps recipient and the recovery recipient, and .sops.yaml lists ${recipients.length}: add the owner's recovery public recipient to that creation rule (ADR 0155)`,
     );
+  } else if (recipients[0] === recipients[1]) {
+    errors.push(
+      `recipients in .sops.yaml for ${environment.name} list the same recipient twice: replace one with the owner's recovery public recipient, since the recovery recipient must differ from the vps one (ADR 0155)`,
+    );
   }
   const image = approved.images.find(
     (entry) => entry.name === jobImageName,

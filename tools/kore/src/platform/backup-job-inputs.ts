@@ -102,7 +102,7 @@ function recipientRefusals(
   }
   if (recipients[0] === recipients[1]) {
     return [
-      "the two recipients must differ: the recovery recipient is not the vps recipient",
+      `recipients in .sops.yaml for ${environment.name} list the same recipient twice: replace one with the owner's recovery public recipient, since the recovery recipient must differ from the vps one`,
     ];
   }
   return [];

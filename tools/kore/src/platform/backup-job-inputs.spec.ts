@@ -103,7 +103,7 @@ test("a placeholder recipient, or one that is not an age public key, is refused 
 test("two identical recipients are refused, since the recovery recipient must differ from the vps one", () => {
   expect(() =>
     backupJobInputs(repository({ recipients: [vpsRecipient, vpsRecipient] })),
-  ).toThrow("must differ");
+  ).toThrow("list the same recipient twice");
 });
 
 test("a kore-backup image the approved list does not carry is refused by name", () => {

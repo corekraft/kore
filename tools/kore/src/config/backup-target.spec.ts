@@ -224,6 +224,11 @@ test("with database-backups on, validate refuses a single recipient by name, sin
   expect(errors.join("\n")).toContain("recovery recipient");
 });
 
+test("with database-backups on, validate refuses two identical recipients by name, since the recovery recipient must differ from the vps one", () => {
+  const errors = backupTargetErrors(jobRepository([RECIPIENT, RECIPIENT]));
+  expect(errors.join("\n")).toContain("list the same recipient twice");
+});
+
 test("with database-backups on, validate refuses a kore-backup image that is not pinned by digest, by name", () => {
   const errors = backupTargetErrors(
     jobRepository([RECIPIENT, `age1${"r".repeat(58)}`], {
