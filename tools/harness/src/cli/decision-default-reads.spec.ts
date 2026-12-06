@@ -20,6 +20,7 @@ import { readDueDecisions, repoOf } from "./decision-default-reads.js";
 vi.mock("../decision/index.js", () => ({
   ONE_WAY_WAIT_LABEL: "decision:one-way-wait",
   decisionNoDefaultAdvisorOn: vi.fn(),
+  decisionDoubtToAdvisorOn: vi.fn(),
   BRIEF_LABEL: "shape:decision",
   PAUSED_DECISION_LABEL: "decision:paused",
   RESERVED_CATEGORIES: [

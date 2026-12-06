@@ -1,15 +1,26 @@
+import { advisorTakesDoubt, DOUBT_ADVISOR_REASON } from "./doubt-to-advisor.js";
 import {
   advisorTakesNoDefault,
   NO_DEFAULT_ADVISOR_REASON,
 } from "./no-default-advisor.js";
-import { checkRoute, type Route, type RouteInput } from "./two-way-check.js";
+import {
+  checkRoute,
+  countedModels,
+  type Route,
+  type RouteInput,
+} from "./two-way-check.js";
 
 export type { Carried } from "./verdict-carry.js";
+
+export interface Challenger {
+  readonly avoidModels: readonly string[];
+}
 
 export interface GatedRoute {
   readonly route: Route;
   readonly audited: Route;
   readonly reasons: readonly string[];
+  readonly challenger?: Challenger;
 }
 
 export interface NoDefaultGate {
@@ -17,8 +28,16 @@ export interface NoDefaultGate {
   readonly text: string;
 }
 
+export interface DoubtGate {
+  readonly on: boolean;
+  readonly text: string;
+}
+
 const TWO_WAY_OFF =
   "decision-two-way-check is off, so a two-way door routes one-way until it is activated";
+
+const NO_READABLE_MODEL =
+  "no readable verdict names the first challenger's model, so read it from its comment";
 
 function noDefaultToAdvisor(input: RouteInput, gate: NoDefaultGate): boolean {
   const brief = input.brief;
@@ -34,12 +53,46 @@ function noDefaultToAdvisor(input: RouteInput, gate: NoDefaultGate): boolean {
   );
 }
 
+function doubtToAdvisor(input: RouteInput, gate: DoubtGate): boolean {
+  const brief = input.brief;
+  const readable = brief !== undefined && !("missing" in brief);
+  return advisorTakesDoubt({
+    on: gate.on,
+    charterOn: input.charterOn === true,
+    readable,
+    category: readable ? brief.brief.category : "",
+    text: gate.text,
+  });
+}
+
+function doubtRoute(input: RouteInput, reasons: readonly string[]): GatedRoute {
+  const models = countedModels(input);
+  return {
+    route: "advisor",
+    audited: "advisor",
+    reasons: [
+      DOUBT_ADVISOR_REASON,
+      ...reasons,
+      ...(models.length === 0 ? [NO_READABLE_MODEL] : []),
+    ],
+    challenger: { avoidModels: models },
+  };
+}
+
 export function decisionRoute(
   input: RouteInput,
   twoWayOn: boolean,
   noDefault?: NoDefaultGate,
+  doubt?: DoubtGate,
 ): GatedRoute {
   const computed = checkRoute(input);
+  if (
+    doubt !== undefined &&
+    computed.route === "one-way" &&
+    doubtToAdvisor(input, doubt)
+  ) {
+    return doubtRoute(input, computed.reasons);
+  }
   if (
     noDefault !== undefined &&
     computed.route === "one-way" &&

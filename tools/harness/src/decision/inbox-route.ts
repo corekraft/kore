@@ -12,6 +12,7 @@ import { RESERVED_CATEGORIES } from "./reserved.js";
 import {
   decisionRoute,
   type Carried,
+  type DoubtGate,
   type NoDefaultGate,
 } from "./two-way-route.js";
 
@@ -93,19 +94,54 @@ function noDefaultGateOf(
   decision: OpenDecision,
   brief: { readonly brief: DecisionBrief },
   on: boolean | undefined,
-): [NoDefaultGate] | [] {
+): NoDefaultGate | undefined {
   return on === true && !heldByOwner(decision)
-    ? [{ on: true, text: matchedText(decision.body, brief.brief, true) }]
-    : [];
+    ? { on: true, text: matchedText(decision.body, brief.brief, true) }
+    : undefined;
 }
+
+function doubtGateOf(
+  decision: OpenDecision,
+  brief: { readonly brief: DecisionBrief },
+  on: boolean | undefined,
+): DoubtGate | undefined {
+  return on === true && !heldByOwner(decision)
+    ? { on: true, text: matchedText(decision.body, brief.brief, true) }
+    : undefined;
+}
+
+function gatesOf(
+  decision: OpenDecision,
+  brief: { readonly brief: DecisionBrief },
+  noDefaultAdvisorOn: boolean | undefined,
+  doubtToAdvisorOn: boolean | undefined,
+): [NoDefaultGate | undefined, DoubtGate] | [NoDefaultGate] | [] {
+  const noDefault = noDefaultGateOf(decision, brief, noDefaultAdvisorOn);
+  const doubt = doubtGateOf(decision, brief, doubtToAdvisorOn);
+  if (doubt !== undefined) {
+    return [noDefault, doubt];
+  }
+  return noDefault === undefined ? [] : [noDefault];
+}
+
+export type RouteFlags = [
+  charterOn?: boolean,
+  unreadableOn?: boolean,
+  noDefaultAdvisorOn?: boolean,
+  doubtToAdvisorOn?: boolean,
+];
 
 export function inboxItemOf(
   decision: OpenDecision,
   twoWayOn: boolean,
-  charterOn = false,
-  unreadableOn = false,
-  noDefaultAdvisorOn?: boolean,
+  ...flags: RouteFlags
 ): InboxItem | undefined {
+  const [
+    charterOn = false,
+    unreadableOn = false,
+    noDefaultAdvisorOn,
+    doubtToAdvisorOn,
+  ] = flags;
   const parsed = parseBrief(decision.body);
   const shown = {
     issue: decision.issue,
@@ -134,7 +170,7 @@ export function inboxItemOf(
       ...(decision.carried && { carriedFrom: decision.carried.from }),
     },
     twoWayOn,
-    ...noDefaultGateOf(decision, parsed, noDefaultAdvisorOn),
+    ...gatesOf(decision, parsed, noDefaultAdvisorOn, doubtToAdvisorOn),
   );
   if (routed.route === "advisor") {
     return undefined;

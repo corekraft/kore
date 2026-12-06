@@ -20,7 +20,10 @@ export function advisorTakesNoDefault(input: NoDefaultRouting): boolean {
   return !ownerKeeps(input);
 }
 
-function ownerKeeps(input: NoDefaultRouting): boolean {
+export function ownerKeeps(input: {
+  readonly category: string;
+  readonly text: string;
+}): boolean {
   if (input.category === "other-reserved") {
     return true;
   }
