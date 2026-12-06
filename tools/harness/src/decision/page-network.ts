@@ -20,7 +20,10 @@ const STYLE_BLOCK = /<style\b[\s\S]*?(?:<\/style\s*>|$)/gi;
 const CSS_LOCAL =
   /^\s*(['"]?)(?:#[\w-]*|data:image\/(?:png|gif|jpeg|webp);base64,[A-Za-z0-9+/=]*)\1\s*$/;
 const FRAGMENT = /^#[\w-]*$/;
-const ISSUE = /^https:\/\/github\.com\/corekraft\/kore\/issues\/\d+$/;
+const ISSUE_OR_PULL =
+  /^https:\/\/github\.com\/corekraft\/kore\/(?:issues|pull)\/\d+$/;
+const REPO_DOC =
+  /^https:\/\/github\.com\/corekraft\/kore\/blob\/main\/docs\/(?!.*\.\.)[\w./-]+\.md$/;
 const INLINE_IMAGE =
   /^data:image\/(?:png|gif|jpeg|webp);base64,[A-Za-z0-9+/=]*$/;
 
@@ -168,7 +171,7 @@ function linkAllowed(element: string, value: string): boolean {
   if (FRAGMENT.test(value)) {
     return true;
   }
-  return element === "a" ? ISSUE.test(value) : INLINE_IMAGE.test(value);
+  return element === "a" && (ISSUE_OR_PULL.test(value) || REPO_DOC.test(value));
 }
 
 function attributeProblem(

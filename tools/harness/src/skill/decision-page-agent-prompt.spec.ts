@@ -18,6 +18,16 @@ describe("the decision-page prompt checks and publishes through the page command
     );
   });
 
+  it("names the three link forms the check accepts, and no other", () => {
+    expect(prompt).toMatch(/three link forms/);
+    expect(prompt).toContain("in-page `#anchor`");
+    expect(prompt).toContain("https://github.com/corekraft/kore/issues/<n>");
+    expect(prompt).toContain("https://github.com/corekraft/kore/pull/<n>");
+    expect(prompt).toContain(
+      "https://github.com/corekraft/kore/blob/main/docs/<path>.md",
+    );
+  });
+
   it("says a rerun is safe, since an unchanged page writes nothing", () => {
     expect(prompt).toMatch(/unchanged page writes nothing/);
   });

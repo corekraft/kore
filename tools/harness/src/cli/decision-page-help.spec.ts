@@ -13,6 +13,15 @@ describe("the decision page help record", () => {
     expect(pageHelp.purpose).toMatch(/\bpublish\b/);
   });
 
+  it("names the three link forms the check accepts, and no other", () => {
+    expect(pageHelp.purpose).toMatch(/in-page anchor/);
+    expect(pageHelp.purpose).toMatch(/issue or pull request/);
+    expect(pageHelp.purpose).toMatch(
+      /markdown file under docs\/ on its main branch/,
+    );
+    expect(pageHelp.exits[1]?.meaning).toMatch(/not one of the three forms/);
+  });
+
   it("names check and publish as the operand, and says to give exactly one", () => {
     expect(pageHelp.operand).toMatch(/\bcheck\b/);
     expect(pageHelp.operand).toMatch(/\bpublish\b/);
