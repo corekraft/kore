@@ -21,6 +21,17 @@ export { hasVerifiedExport, newestVerifiedExport } from "./export-manifest.js";
 export { backupObject, backupStamp } from "./backup-layout.js";
 export { buildBackupManifest } from "./backup-manifest.js";
 export { decryptBackup } from "./backup-restore.js";
+export { restorableBackup } from "./backup-restorable.js";
+export type {
+  AttestedManifest,
+  RestorableInputs,
+} from "./backup-restorable.js";
+export type {
+  DrillEvidence,
+  DrillEvidenceRecord,
+  DrillResult,
+  DrillSource,
+} from "./backup-evidence.js";
 export type { BackupManifest } from "./backup-manifest.js";
 export type { BackupObject, BackupTarget } from "./backup-layout.js";
 export { credentialFromDocument } from "./backup-credentials.js";

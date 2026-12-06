@@ -47,6 +47,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "newestVerifiedExport",
     "pruneBackups",
     "purgeRetainedResources",
+    "restorableBackup",
     "restoreFromTarget",
     "restoreRetainedData",
     "retainedResources",
