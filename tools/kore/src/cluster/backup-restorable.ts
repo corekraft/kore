@@ -1,10 +1,6 @@
 import { featureEnabled, type Environment } from "../config/index.js";
 import type { DrillEvidence } from "./backup-evidence.js";
-import {
-  databaseBackupsFlag,
-  type FreshnessRecord,
-  type RestorableVerdict,
-} from "./backup-records.js";
+import type { FreshnessRecord, RestorableVerdict } from "./backup-records.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -43,9 +39,9 @@ export async function restorableBackup(
     reason,
   });
   const { environment, now, freshness, manifest } = inputs;
-  if (!featureEnabled(environment, databaseBackupsFlag)) {
+  if (!featureEnabled(environment, "database-backups")) {
     return refuse(
-      `${databaseBackupsFlag} is off in ${environment.name}, so no backup of ${database} is restorable there; the flag turns on only through harness flag activate, after its live-run outcome is recorded (ADR 0155)`,
+      `database-backups is off in ${environment.name}, so no backup of ${database} is restorable there; the flag turns on only through harness flag activate, after its live-run outcome is recorded (ADR 0155)`,
     );
   }
   if (freshness === undefined || freshness.database !== database) {
