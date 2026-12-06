@@ -18,7 +18,7 @@ rules:
     resources: [tlsroutes]
     verbs: [get, list, watch, create, update, patch, delete]
 {{- end }}
-{{- if .Values.databaseRoleSplit }}
+{{- if or .Values.databaseRoleSplit .Values.databaseBackups }}
   - apiGroups: [generators.external-secrets.io]
     resources: [passwords]
     verbs: [get, list, watch, create, update, patch, delete]
