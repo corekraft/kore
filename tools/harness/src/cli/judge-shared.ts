@@ -310,4 +310,9 @@ export function failed(context: CommandContext, error: unknown): number {
   return FAILED;
 }
 
-export { repoOf, targetOf, type RepositoryTarget } from "./judge-target.js";
+export {
+  repoOf,
+  targetOf,
+  type RepositoryMode,
+  type RepositoryTarget,
+} from "./judge-target.js";

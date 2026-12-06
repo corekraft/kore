@@ -8,10 +8,11 @@ import {
 import type { CommandContext } from "../runtime/index.js";
 import { senderFrom } from "../sender/index.js";
 import { failed, prNumber } from "./judge-shared.js";
+import { targetOf } from "./judge-target.js";
 import { branchReviewPorts, sessionReviewPorts } from "./review-run-io.js";
 
 const USAGE =
-  "Run `harness review run <pr> [--json]` or `harness review run --branch <ref> [--json]` or `harness review run --worktree <path> [--json]`.";
+  "Run `harness review run <pr> [--repo owner/name] [--json]` or `harness review run --branch <ref> [--json]` or `harness review run --worktree <path> [--json]`.";
 
 function summaryOf(done: ReviewRunResult): string {
   const after = done.runs > 1 ? ` after ${done.runs} reviews` : "";
@@ -24,10 +25,12 @@ export async function reviewRunRun(context: CommandContext): Promise<number> {
   try {
     const branch = context.options["branch"];
     const worktree = context.options["worktree"];
+    const repo = context.options["repo"];
     if (branch !== undefined || worktree !== undefined) {
       if (
         context.operand !== undefined ||
-        (branch !== undefined && worktree !== undefined)
+        (branch !== undefined && worktree !== undefined) ||
+        repo !== undefined
       ) {
         throw new JudgeError(USAGE);
       }
@@ -50,9 +53,11 @@ export async function reviewRunRun(context: CommandContext): Promise<number> {
     if ("error" in sender) {
       throw new JudgeError(sender.error);
     }
+    const target = repo === undefined ? undefined : await targetOf(context);
     const done = await new ReviewRun(
-      await sessionReviewPorts(context),
+      await sessionReviewPorts(context, target?.mode),
       MAX_REVIEW_RUNS,
+      target?.mode === "app" ? target.repo : undefined,
     ).run(pr, sender);
     context.deps.stdout(
       context.json ? `${JSON.stringify(done)}\n` : summaryOf(done),

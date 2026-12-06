@@ -1,6 +1,10 @@
 import { JudgeError, readPr, type PrView } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { openJudgeLedger, repoOf } from "./judge-shared.js";
+import {
+  openJudgeLedger,
+  repoOf,
+  type RepositoryMode,
+} from "./judge-shared.js";
 
 export interface ReviewIo {
   view(pr: number): Promise<PrView>;
@@ -13,7 +17,10 @@ export interface ReviewIo {
   ): Promise<void>;
 }
 
-export async function ghReviewIo(context: CommandContext): Promise<ReviewIo> {
+export async function ghReviewIo(
+  context: CommandContext,
+  mode: RepositoryMode = "platform",
+): Promise<ReviewIo> {
   const root = await context.deps.root();
   const repo = await repoOf(context);
   return {
@@ -32,6 +39,9 @@ export async function ghReviewIo(context: CommandContext): Promise<ReviewIo> {
       return done.stdout.trim();
     },
     record: async (pr, head, count, rules) => {
+      if (mode === "app") {
+        return;
+      }
       const ledger = await openJudgeLedger(context);
       const event = await ledger.record({
         source: "claude",
