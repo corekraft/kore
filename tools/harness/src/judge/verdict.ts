@@ -2,6 +2,7 @@ import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
 import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
+import { isFixTitle, type ClosedIssue } from "./none-evidence.js";
 
 export { clusterFacing };
 
@@ -14,6 +15,48 @@ export interface Assessment {
 
 const listed = (hints: Hints, key: string): string[] =>
   (hints[key] as string[] | undefined) ?? [];
+
+function titleFailures(hints: Hints): string[] {
+  const title = hints["title"];
+  if (typeof title !== "string") {
+    return ["the pull request title could not be read"];
+  }
+  return isFixTitle(title)
+    ? []
+    : [`the title "${title}" is not a fix title (type fix, no !)`];
+}
+
+function closesFailures(hints: Hints): string[] {
+  const issues = hints["closedIssues"] as ClosedIssue[] | undefined;
+  if (issues === undefined) {
+    return ["the issues it closes could not be read"];
+  }
+  if (!issues.some((issue) => issue.own)) {
+    return ["the pull request closes no issue in its own repository"];
+  }
+  return issues.flatMap((issue) => {
+    if (issue.labels === undefined) {
+      return [
+        `closed issue ${issue.ref} could not be read, so its labels are unknown`,
+      ];
+    }
+    return issue.labels.includes("bug")
+      ? []
+      : [`closed issue ${issue.ref} does not carry label bug`];
+  });
+}
+
+function addedFailures(hints: Hints): string[] {
+  const added = hints["addedSourceFiles"];
+  if (!Array.isArray(added)) {
+    return ["the files the diff adds could not be read"];
+  }
+  return added.length === 0
+    ? []
+    : [
+        `the diff adds or copies a file that is neither a test nor markdown: ${added.join(", ")}`,
+      ];
+}
 
 function noneMismatch(hints: Hints): string | undefined {
   const flags = listed(hints, "flagsOutsideLocal");
@@ -33,6 +76,9 @@ function noneMismatch(hints: Hints): string | undefined {
     external.length > 0
       ? `the diff acts outside the repository or cannot be reverted by git revert: ${external.join(", ")}`
       : undefined,
+    ...titleFailures(hints),
+    ...closesFailures(hints),
+    ...addedFailures(hints),
   ].filter((reason): reason is string => reason !== undefined);
   return failed.length === 0 ? undefined : `none, but ${failed.join("; ")}`;
 }

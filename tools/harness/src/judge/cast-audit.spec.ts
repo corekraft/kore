@@ -12,6 +12,7 @@ const changed = (
 ): ChangedFile => ({
   path,
   previousPath: path,
+  status: "modified",
   deleted: options.deleted ?? false,
   added: addedLines.map((a) => a.text),
   addedLines,

@@ -72,7 +72,7 @@ describe("readPr reads a PR's view through gh", () => {
   it("asks for the fields the precheck reads, for the named repository, and returns the parsed view", async () => {
     vi.mocked(parsePrView).mockReturnValue(VIEW);
 
-    expect(await readPr(context(), ROOT, REPO, 42)).toBe(VIEW);
+    expect(await readPr(context(), ROOT, REPO, 42)).toEqual(VIEW);
     expect(runner.run).toHaveBeenCalledExactlyOnceWith(
       "gh",
       [
@@ -80,7 +80,7 @@ describe("readPr reads a PR's view through gh", () => {
         "view",
         "42",
         "--json",
-        "baseRefOid,body,comments,commits,headRefOid,statusCheckRollup",
+        "baseRefOid,body,closingIssuesReferences,comments,commits,headRefOid,statusCheckRollup,title",
         "--repo",
         REPO,
       ],

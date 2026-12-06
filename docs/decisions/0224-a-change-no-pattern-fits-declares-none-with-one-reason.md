@@ -49,24 +49,33 @@ the right place for "none of them".
    optional. `Expand step:` is refused for none, as for every pattern but
    expand-contract.
 3. **The judge matches none only for a revertable fix that its test proves.**
-   The diff must hold all five of these conditions, and each failure is named in
-   the pattern mismatch:
+   The diff must hold all eight of these conditions. The judge names each failure
+   in the pattern mismatch. The judge refuses a value that is missing or unreadable:
    - it adds or reads no flag that is turned on outside `local`, since a flag
      turned on outside local is an activation;
    - it touches no charter file of ADR 0222 rule 5: ADR 0215, ADR 0222,
      `tools/harness/src/decision/reserved.ts`,
      `tools/harness/src/decision/hard-limits.ts` and the charter gate;
-   - it is not cluster-facing: no path under `apps/`, `infra/`, `catalog/`, or a
-     chart, outside the test, docs and tooling paths that are already exempt;
+   - it is not cluster-facing. A path under `apps/`, `infra/`, `catalog/` or a
+     chart counts, by its path or its old path. Exempt test, doc and tooling
+     paths do not count;
    - it carries a test change, and the Evidence section's Proof part shows a
      test that fails at the merge base for this head, so the test proves the
      change;
-   - it is revertable by `git revert` and acts nowhere outside the repository:
-     it touches no workflow under `.github/`, no loop configuration under
-     `.claude/`, no `infra/` path, and no SQL or migration file.
+   - it is revertable by `git revert`, and it acts nowhere outside the repository.
+     It touches no workflow under `.github/` and no loop configuration under
+     `.claude/`. It touches no `infra/` path and no SQL or migration file. Each
+     check reads both the path and the old path;
+   - its title matches `^fix(\([^)]*\))?:` and has no `!` before the colon;
+   - it closes at least one issue in its own repository, and every issue it
+     closes carries the label `bug`;
+   - no file that is neither a test file (`*.spec.*` or `*.test.*`) nor a `.md`
+     file has change status added or copied.
      The existing checks still apply: a green full run for the head, current
      evidence, and the reviewers the precheck names. A change that fails any of
-     them keeps its pattern mismatch and stays with the judge.
+     them keeps its pattern mismatch and stays with the judge. These conditions
+     narrow the rule; they do not prove intent. The judge still sends back a diff
+     that adds behaviour the closed bug issue does not describe.
 4. **The unverified line for none** reads `no safety pattern declared; revertable
 fix proven by its test`. The live-run line does not apply, since none is never
    cluster-facing.
@@ -85,19 +94,53 @@ fix proven by its test`. The live-run line does not apply, since none is never
    body that declares none is refused before this step, so only `pattern-false`
    is recorded for it; the nearest pattern a writer declares is counted from the
    first run.
-7. **Measurement and the flag's window.** The harness idea that carries this
-   change names:
+7. **Measurement, a replay before activation, and turn-off rules after it.**
+   The harness idea that carries this change names:
    - the primary metric: pull requests sent back for `pattern-mismatch` whose
      body says the declared pattern is false, per 14 days, with the target 0;
    - the guard: the revert rate within 7 days of none-declared merges, which
      must be no higher than the rate of other merged pull requests, and the
      goal must not get worse;
-   - the window: 14 days or 10 none-declared merges, whichever is later.
-     The flag turns on in `local` only after that window is read and its outcome is
-     recorded with `harness flag activate`. Activation is not part of this change.
+   - the replay before activation:
+     - the built rule runs over at least the last 300 merged pull requests, with
+       all eight conditions and whatever pattern each one declared;
+     - a challenger on a different model than the rule's author reads every
+       match. It labels each match fix or new behaviour, from the diff and the
+       closed issue;
+     - a pass has at least 3 matches, none labelled new behaviour, and none
+       undone by a revert;
+     - with fewer than 3 matches, the range widens. The mark does not drop, and
+       no `bug` label goes onto a past issue to make a match;
+     - a failed replay keeps the flag off until the rule changes, and then the
+       whole replay runs again;
+     - a pass is the live-run verification of `judge-pattern-none` in `local`.
+       `harness flag activate` then turns the flag on. Activation is not part of
+       this change;
+   - the turn-off rules after activation:
+     - the flag turns off at the first none-declared merge that a revert undoes
+       within 7 days, or that adds new behaviour;
+     - at 10 none-declared merges or 14 days after activation, whichever comes
+       first, a challenger reads every none-declared merge the same way and
+       records the result;
+     - with no recorded read 21 days after activation, the flag turns off;
+     - read the primary metric 14 days after activation.
 8. **A challenger checks it before it merges.** A session on a different model
    than the author's reviews the pull request before merge, under ADR 0215 rule 4. The change is in the repository and `git revert` undoes it, and it spends no
    money, so it is not a one-way door and not a charter change under ADR 0222.
+
+## Amendment: why decisions 3 and 7 changed
+
+Decision 7's window could never complete. It counted none-declared merges
+after the flag was on, but decision 5 refuses none while the flag is off. No
+none-declared merge can exist before activation, so the count never reaches 10.
+The replay before activation and the turn-off rules in decision 7 replace the
+window.
+
+Decision 3 gains three conditions: the title, the closed bug issue and the
+added or copied file. The five earlier conditions did not tell a fix from new
+behaviour. Each path check now reads the path a rename came from as well as the
+new path. The judge refuses a missing or unreadable value, and it names each
+failure.
 
 ## Sentences this ADR refines
 
@@ -117,5 +160,6 @@ fix proven by its test`. The live-run line does not apply, since none is never
   that misses any stays with the judge and is named.
 - Until `judge-pattern-none` is turned on, none is refused, so a writer who
   declares it gets the unknown-pattern message and the same behaviour as
-  today. The friction event still records the attempt.
+  today. As decision 6 says, the precheck records only `pattern-false` for it.
+  It records no `none-declared` event for a refused none.
 - The pull request template and the glossary name the sixth value.

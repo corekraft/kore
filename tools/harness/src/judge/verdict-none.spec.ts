@@ -6,6 +6,12 @@ vi.mock("./hints.js", () => ({ clusterFacing: () => false }));
 
 const FIX = "no safety pattern declared; revertable fix proven by its test";
 
+const BUG_FIX = {
+  ref: "corekraft/kore#3431",
+  own: true,
+  labels: ["bug"],
+};
+
 const proven = {
   flagsOutsideLocal: [],
   charterPaths: [],
@@ -13,6 +19,9 @@ const proven = {
   testChanged: true,
   provenAtBase: true,
   externalPaths: [],
+  addedSourceFiles: [],
+  title: "fix(harness): stop the declaration gate",
+  closedIssues: [BUG_FIX],
 };
 
 const fixFiles = [file("tools/harness/src/judge/declaration.ts")];
@@ -96,5 +105,128 @@ describe("assess none: each condition that fails is named", () => {
     ).patternMismatch;
     expect(mismatch).toContain("cluster-facing");
     expect(mismatch).toContain("no test change that fails at the merge base");
+  });
+});
+
+const TITLE_FAIL = (title: string) =>
+  `none, but the title "${title}" is not a fix title (type fix, no !)`;
+const NO_OWN =
+  "none, but the pull request closes no issue in its own repository";
+const ADDED = (paths: string) =>
+  `none, but the diff adds or copies a file that is neither a test nor markdown: ${paths}`;
+
+describe("assess none: the title must be a fix title with no breaking-change marker", () => {
+  it("fails a feat title, naming the title", () => {
+    expect(judge({ title: "feat: add a flag" })).toMatchObject({
+      patternMatches: false,
+      patternMismatch: TITLE_FAIL("feat: add a flag"),
+    });
+  });
+
+  it("fails a fix title with a breaking-change marker, naming the title", () => {
+    expect(
+      judge({ title: "fix(harness)!: drop the old parser" }),
+    ).toMatchObject({
+      patternMatches: false,
+      patternMismatch: TITLE_FAIL("fix(harness)!: drop the old parser"),
+    });
+  });
+
+  it("refuses when the title cannot be read", () => {
+    expect(judge({ title: undefined })).toMatchObject({
+      patternMatches: false,
+      patternMismatch: "none, but the pull request title could not be read",
+    });
+  });
+});
+
+describe("assess none: the pull request must close a bug issue in its own repository", () => {
+  it("fails a pull request that closes no issue", () => {
+    expect(judge({ closedIssues: [] })).toMatchObject({
+      patternMatches: false,
+      patternMismatch: NO_OWN,
+    });
+  });
+
+  it("fails a pull request that closes only an issue in another repository", () => {
+    expect(
+      judge({
+        closedIssues: [{ ref: "other/lib#7", own: false, labels: ["bug"] }],
+      }),
+    ).toMatchObject({ patternMatches: false, patternMismatch: NO_OWN });
+  });
+
+  it("fails a closed issue that does not carry label bug, naming the issue", () => {
+    expect(
+      judge({
+        closedIssues: [
+          BUG_FIX,
+          { ref: "corekraft/kore#3461", own: true, labels: ["enhancement"] },
+        ],
+      }),
+    ).toMatchObject({
+      patternMatches: false,
+      patternMismatch:
+        "none, but closed issue corekraft/kore#3461 does not carry label bug",
+    });
+  });
+
+  it("refuses a closed issue whose labels cannot be read, naming the issue", () => {
+    expect(
+      judge({
+        closedIssues: [{ ...BUG_FIX, labels: undefined }],
+      }),
+    ).toMatchObject({
+      patternMatches: false,
+      patternMismatch:
+        "none, but closed issue corekraft/kore#3431 could not be read, so its labels are unknown",
+    });
+  });
+
+  it("refuses when the issues the pull request closes cannot be read", () => {
+    expect(judge({ closedIssues: undefined })).toMatchObject({
+      patternMatches: false,
+      patternMismatch: "none, but the issues it closes could not be read",
+    });
+  });
+});
+
+describe("assess none: the diff may only change files that are tests, markdown or changed in place", () => {
+  it("fails a diff that adds a source file, naming the file", () => {
+    expect(
+      judge({ addedSourceFiles: ["tools/harness/src/judge/new-gate.ts"] }),
+    ).toMatchObject({
+      patternMatches: false,
+      patternMismatch: ADDED("tools/harness/src/judge/new-gate.ts"),
+    });
+  });
+
+  it("fails a rename out of .github, naming both paths", () => {
+    expect(
+      judge({ externalPaths: [".github/workflows/ci.yml -> docs/ci.md"] }),
+    ).toMatchObject({
+      patternMatches: false,
+      patternMismatch:
+        "none, but the diff acts outside the repository or cannot be reverted by git revert: .github/workflows/ci.yml -> docs/ci.md",
+    });
+  });
+
+  it("names the title, the closed issues and the added file in one mismatch", () => {
+    expect(
+      judge({
+        title: "feat: x",
+        closedIssues: [],
+        addedSourceFiles: ["a.ts"],
+      }).patternMismatch,
+    ).toBe(
+      'none, but the title "feat: x" is not a fix title (type fix, no !); the pull request closes no issue in its own repository; the diff adds or copies a file that is neither a test nor markdown: a.ts',
+    );
+  });
+
+  it("matches a fix whose title, closed bug issue and files all hold, with the none unverified line", () => {
+    expect(judge({ addedSourceFiles: [] })).toMatchObject({
+      patternMatches: true,
+      unverified: [FIX],
+    });
   });
 });
