@@ -12,6 +12,7 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 - [Outcome](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
 - [Safe delivery](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
 - [Safety pattern](docs/domains/context-map.md#delivery-loop): shared (context map)
+- [Safety pattern none](docs/domains/context-map.md#delivery-loop): shared (context map), ADR 0224
 - [Two-way door](docs/domains/context-map.md#delivery-loop): shared (context map)
 - [One-way door](docs/domains/context-map.md#delivery-loop): shared (context map)
 - [Decision brief](docs/domains/context-map.md#delivery-loop): shared (context map)

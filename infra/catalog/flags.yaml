@@ -398,6 +398,7 @@
         "applies": ["local"]
       },
       { "name": "gated-help-exempt", "kind": "harness", "applies": ["local"] },
+      { "name": "judge-pattern-none", "kind": "harness", "applies": ["local"] },
       {
         "name": "main-session-figures",
         "kind": "harness",

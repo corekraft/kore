@@ -773,6 +773,10 @@ _Avoid_: Feature request, task
 **Safety pattern**:
 The declared reason a change is safe to land on trunk: no behaviour change,
 feature flagged, dark launched, branch by abstraction, or expand and contract.
+A change that none of these fits declares `Safety pattern: none` with one
+`Reason:` line instead; none is the lack of a pattern, not a sixth one, and
+the judge matches it only for a revertable fix its own test proves
+([ADR 0224](../decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md)).
 _Avoid_: Merge strategy
 
 **Two-way door**:

@@ -5,7 +5,8 @@ export const PATTERNS = [
   "branch-by-abstraction",
   "expand-contract",
 ] as const;
-export type Pattern = (typeof PATTERNS)[number];
+export const NONE = "none";
+export type Pattern = (typeof PATTERNS)[number] | typeof NONE;
 
 export type Declaration =
   | {
@@ -13,6 +14,7 @@ export type Declaration =
       pattern: Pattern;
       idea: string | undefined;
       expandStep: number | undefined;
+      reason?: string;
     }
   | { ok: false; reason: string };
 
@@ -23,11 +25,14 @@ const FIELDS = {
   pattern: /^\s*Safety pattern:\s*(.*?)\s*$/i,
   idea: /^\s*Idea:\s*(.*?)\s*$/i,
   expandStep: /^\s*Expand step:\s*(.*?)\s*$/i,
+  reason: /^\s*Reason:\s*(.*?)\s*$/i,
 };
 
 const EXPAND_STEP = /^#(\d+)$/;
 const EXPAND_FIX =
   "Name the merged expand PR on one `Expand step: #<number>` line in the PR body.";
+const REASON_FIX =
+  "Add exactly one `Reason: <one sentence>` line to the PR body, saying why no safety pattern fits.";
 
 function lines(body: string, field: keyof typeof FIELDS): string[] {
   const visible = body.replace(/<!--[\s\S]*?-->/g, "");
@@ -42,7 +47,9 @@ function lines(body: string, field: keyof typeof FIELDS): string[] {
 }
 
 const isPattern = (value: string): value is Pattern =>
-  (PATTERNS as readonly string[]).includes(value);
+  [...PATTERNS, NONE].some((pattern) => pattern === value);
+
+const unknownNone = `Unknown safety pattern "${NONE}". ${FIX}`;
 
 export function parseDeclaration(body: string): Declaration {
   const declared = lines(body, "pattern");
@@ -70,12 +77,61 @@ export function parseDeclaration(body: string): Declaration {
   if (!expand.ok) {
     return expand;
   }
+  const reason = value === NONE ? reasonOf(body) : { ok: true as const };
+  if (!reason.ok) {
+    return reason;
+  }
   return {
     ok: true,
     pattern: value,
     idea: idea === "" ? undefined : idea,
     expandStep: expand.expandStep,
+    ...(reason.reason === undefined ? {} : { reason: reason.reason }),
   };
+}
+
+export function gateNone(
+  declaration: Declaration,
+  noneOn: boolean,
+): Declaration {
+  return declaration.ok && declaration.pattern === NONE && !noneOn
+    ? { ok: false, reason: unknownNone }
+    : declaration;
+}
+
+const multipleSentences = (text: string): boolean =>
+  /[.!?]\s+\S/.test(text.replace(/[.!?]$/, ""));
+
+export function reasonFault(reason: string): string | undefined {
+  if (reason === "") {
+    return "The `Reason:` line is blank.";
+  }
+  return multipleSentences(reason)
+    ? "The `Reason:` line has more than one sentence; keep it to one."
+    : undefined;
+}
+
+function reasonOf(
+  body: string,
+): { ok: true; reason?: string } | { ok: false; reason: string } {
+  const named = lines(body, "reason");
+  if (named.length === 0) {
+    return {
+      ok: false,
+      reason: `The PR declares safety pattern none with no reason. ${REASON_FIX}`,
+    };
+  }
+  if (named.length > 1) {
+    return {
+      ok: false,
+      reason: `The PR gives ${named.length} reasons; give exactly one Reason line. ${REASON_FIX}`,
+    };
+  }
+  const reason = named[0] ?? "";
+  const fault = reasonFault(reason);
+  return fault === undefined
+    ? { ok: true, reason }
+    : { ok: false, reason: `${fault} ${REASON_FIX}` };
 }
 
 function expandStepOf(

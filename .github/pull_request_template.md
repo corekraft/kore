@@ -25,6 +25,11 @@ when the field is missing, repeated or unknown. Patterns (GLOSSARY.md, ADR 0077)
   A contract step that removes lines also names its merged expand PR on an
   `Expand step: #<number>` line; its `Expand proof: #<number>` is recorded on the
   idea issue by a reviewer (ADR 0107).
+- none: no pattern fits, and it is only for a revertable fix that its own test
+  proves (ADR 0224). Declare `Safety pattern: none` with exactly one
+  `Reason: <one sentence saying why no pattern fits>` line above the Safety
+  pattern line. The judge refuses none while the judge-pattern-none flag is off.
+  Do not declare a pattern you do not hold: say which one fits and why it does not.
 -->
 
 Safety pattern: <pattern>
