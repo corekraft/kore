@@ -30,7 +30,7 @@ export interface StubRequest {
 export interface Stub {
   url: string;
   requests: StubRequest[];
-  fail: { login?: number; read?: number };
+  fail: { login?: number; read?: number; malformedLogin?: boolean };
   leaseId: string;
   close(): Promise<void>;
 }
@@ -63,6 +63,9 @@ function answer(request: StubRequest, state: StubState): Answer {
   if (method === "POST" && path === loginPath) {
     if (state.fail.login !== undefined) {
       return { status: state.fail.login, payload: { errors: ["refused"] } };
+    }
+    if (state.fail.malformedLogin === true) {
+      return { status: 200, payload: { auth: { lease_duration: 3600 } } };
     }
     return {
       status: 200,

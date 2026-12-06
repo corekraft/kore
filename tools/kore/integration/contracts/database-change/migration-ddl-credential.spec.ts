@@ -202,6 +202,19 @@ test("a refused OpenBao (403) at the read exits nonzero, names authentication, a
   }
 });
 
+test("a login answer without the client token exits nonzero, names the missing field, and runs no statement", async () => {
+  const stub = await startStub();
+  stub.fail.malformedLogin = true;
+  try {
+    const { outcome, database } = await migrate(stub);
+    assert.equal(outcome.exitCode, 1);
+    assert.match(outcome.message, /auth\.client_token/);
+    assert.deepEqual(database.statements, []);
+  } finally {
+    await stub.close();
+  }
+});
+
 test("an unreachable OpenBao exits nonzero, names OpenBao and the fix, and runs no statement", async () => {
   const stub = await startStub();
   const url = stub.url;

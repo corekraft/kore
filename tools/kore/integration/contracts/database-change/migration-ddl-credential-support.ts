@@ -52,17 +52,52 @@ export interface HookOptions {
   log(line: string): void;
 }
 
-interface LoginBody {
-  auth: { client_token: string; lease_duration: number };
-}
-
-interface CredentialBody {
-  lease_id: string;
-  lease_duration: number;
-  data: { username: string; password: string };
-}
-
 class HookFailure extends Error {}
+
+class DatabaseFailure extends Error {}
+
+async function attempt<T>(action: () => Promise<T>): Promise<T> {
+  try {
+    return await action();
+  } catch (error) {
+    throw new DatabaseFailure(
+      `the migration failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+function fieldAt(body: unknown, path: string): unknown {
+  let value = body;
+  for (const key of path.split(".")) {
+    if (typeof value !== "object" || value === null || !(key in value)) {
+      throw new HookFailure(
+        `OpenBao's answer has no ${path}: check that the path answers with the fields the contract names, and rerun the sync.`,
+      );
+    }
+    value = Reflect.get(value, key);
+  }
+  return value;
+}
+
+function stringAt(body: unknown, path: string): string {
+  const value = fieldAt(body, path);
+  if (typeof value !== "string") {
+    throw new HookFailure(
+      `OpenBao's ${path} is not a string: check that the path answers with the fields the contract names, and rerun the sync.`,
+    );
+  }
+  return value;
+}
+
+function numberAt(body: unknown, path: string): number {
+  const value = fieldAt(body, path);
+  if (typeof value !== "number") {
+    throw new HookFailure(
+      `OpenBao's ${path} is not a number: check that the path answers with the fields the contract names, and rerun the sync.`,
+    );
+  }
+  return value;
+}
 
 async function call(
   options: HookOptions,
@@ -103,7 +138,16 @@ async function call(
       `OpenBao answered ${response.status} on ${path}: check the OpenBao service, its TLS certificate and the network path from the migration's namespace, then rerun the sync.`,
     );
   }
-  return response.status === 204 ? undefined : response.json();
+  if (response.status === 204) {
+    return undefined;
+  }
+  try {
+    return await response.json();
+  } catch {
+    throw new HookFailure(
+      `OpenBao answered ${path} without JSON: check the OpenBao service and the path the hook calls, then rerun the sync.`,
+    );
+  }
 }
 
 export async function runMigrationHook(
@@ -112,43 +156,45 @@ export async function runMigrationHook(
   const held: { token?: string; leaseId?: string } = {};
   try {
     const jwt = await options.readToken();
-    const login = (await call(
+    const login = await call(
       options,
       "POST",
       "/v1/auth/kubernetes/login",
       undefined,
-      { role: `${options.service}-migrate`, jwt },
-    )) as LoginBody;
-    held.token = login.auth.client_token;
-    const read = (await call(
+      {
+        role: `${options.service}-migrate`,
+        jwt,
+      },
+    );
+    held.token = stringAt(login, "auth.client_token");
+    const read = await call(
       options,
       "GET",
       `/v1/database/creds/${options.database}-ddl`,
       held.token,
       undefined,
-    )) as CredentialBody;
-    held.leaseId = read.lease_id;
-    options.log(
-      `the credential's lease ends in ${read.lease_duration} seconds`,
     );
-    const session = await options.connect(
-      read.data.username,
-      read.data.password,
-    );
-    await session.exec("SET ROLE app");
+    held.leaseId = stringAt(read, "lease_id");
+    const leaseDuration = numberAt(read, "lease_duration");
+    const username = stringAt(read, "data.username");
+    const password = stringAt(read, "data.password");
+    options.log(`the credential's lease ends in ${leaseDuration} seconds`);
+    const session = await attempt(() => options.connect(username, password));
+    await attempt(() => session.exec("SET ROLE app"));
     for (const migration of options.migrations) {
-      await session.exec(migration.sql);
-      await session.exec(
-        `INSERT INTO schema_migrations (id) VALUES ('${migration.id}')`,
+      await attempt(() => session.exec(migration.sql));
+      await attempt(() =>
+        session.exec(
+          `INSERT INTO schema_migrations (id) VALUES ('${migration.id}')`,
+        ),
       );
     }
     return { exitCode: 0, message: "the migrations applied" };
   } catch (error) {
-    const message =
-      error instanceof HookFailure
-        ? error.message
-        : `the migration failed: ${error instanceof Error ? error.message : String(error)}`;
-    return { exitCode: 1, message };
+    if (error instanceof HookFailure || error instanceof DatabaseFailure) {
+      return { exitCode: 1, message: error.message };
+    }
+    throw error;
   } finally {
     await revoke(options, held);
   }
@@ -174,8 +220,9 @@ async function revoke(
       );
     }
   } catch (error) {
-    options.log(
-      `revoking the credential failed: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    if (!(error instanceof HookFailure)) {
+      throw error;
+    }
+    options.log(`revoking the credential failed: ${error.message}`);
   }
 }
