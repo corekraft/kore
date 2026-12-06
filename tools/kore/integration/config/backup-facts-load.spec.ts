@@ -51,14 +51,21 @@ function environment(on: boolean, kind?: "interim" | "off-host"): Environment {
 
 test("the facts name each service's has-data answer from its own spec file, in the overlay's target kind, skipping release files and dot files", async () => {
   const root = await repository({
-    "leads.json": service({ databases: [{ name: "leads-db" }] }),
+    "leads.json": service({
+      databases: [
+        { name: "leads-db", backup: true, retentionPolicy: "Retain" },
+      ],
+    }),
     "shop.json": service({ databases: [], secrets: [] }),
     "leads.release.json": "{}",
     ".keep": "",
   });
   expect(await loadBackupFacts(root, environment(true, "interim"))).toEqual({
     targetKind: "interim",
-    services: { leads: { hasData: true }, shop: { hasData: false } },
+    services: {
+      leads: { hasData: true, backedUpDatabases: ["leads-db"] },
+      shop: { hasData: false, backedUpDatabases: [] },
+    },
   });
 });
 
@@ -68,7 +75,7 @@ test("a service that declares a secret name has data, even with no database", as
   });
   expect(await loadBackupFacts(root, environment(true, "off-host"))).toEqual({
     targetKind: "off-host",
-    services: { api: { hasData: true } },
+    services: { api: { hasData: true, backedUpDatabases: [] } },
   });
 });
 

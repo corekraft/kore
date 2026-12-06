@@ -1,0 +1,39 @@
+import type { CommandContext } from "../runtime/index.js";
+import type { Checks, PrView } from "./checks.js";
+import { gatherAppChecks } from "./checks-app.js";
+import { readDiff } from "./pr-read.js";
+
+export const APP_UNVERIFIED =
+  "the safety pattern is not compared with the diff in app mode; only the declaration is checked";
+
+export interface AppTarget {
+  root: string;
+  repo: string;
+  pr: number;
+  reviewers: readonly string[];
+  view: PrView;
+}
+
+export interface AppRead {
+  checks: Checks;
+  unverified: string[];
+}
+
+export async function readAppChecks(
+  context: CommandContext,
+  target: AppTarget,
+): Promise<AppRead> {
+  const { root, repo, pr, reviewers, view } = target;
+  await readDiff(context, root, repo, pr, view);
+  const gathered = await gatherAppChecks(
+    context.deps.runner,
+    root,
+    { repo, pr },
+    view,
+    reviewers,
+  );
+  return {
+    checks: gathered.checks,
+    unverified: [APP_UNVERIFIED, ...gathered.unverified],
+  };
+}

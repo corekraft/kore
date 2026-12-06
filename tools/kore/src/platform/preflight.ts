@@ -1,5 +1,6 @@
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import { hostAddressProblems } from "./preflight-host-addresses.js";
 import { hostProblems } from "./preflight-host.js";
 import { kubeProblems } from "./preflight-kube.js";
 import { lockProblems } from "./preflight-locks.js";
@@ -30,6 +31,7 @@ export async function platformPreflight(
     ...(await lockProblems(locks)),
     ...(await kubeProblems(repository, runner)),
     ...(await hostProblems(repository, runner)),
+    ...(await hostAddressProblems(repository, runner)),
   ];
   if (missing.length > 0) {
     throw new Error(renderMissing(name, missing));

@@ -7,7 +7,9 @@ const jobKey = "backupJob";
 
 function takesFacts(repository: Repository, component: Component): boolean {
   return (
-    component.name === factsComponent && repository.backupFacts !== undefined
+    component.name === factsComponent &&
+    repository.environment.features?.["database-backups"] === true &&
+    repository.backupFacts !== undefined
   );
 }
 

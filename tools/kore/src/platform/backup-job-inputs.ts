@@ -1,21 +1,28 @@
 import {
   type ApprovedImageManifest,
+  type BackupFacts,
   type Environment,
   isAgeRecipient,
   PLACEHOLDER_RECIPIENT,
   type Repository,
 } from "../config/index.js";
 
+export interface BackedUpDatabase {
+  service: string;
+  database: string;
+}
+
 export interface BackupJobInputs {
   schedule: string;
   credentialSecret: string;
   recipients: string[];
   image: string;
+  databases: BackedUpDatabase[];
 }
 
 export type BackupJobSources = Pick<
   Repository,
-  "environment" | "sopsRecipients" | "approved"
+  "environment" | "sopsRecipients" | "approved" | "backupFacts"
 >;
 
 const jobImageName = "kore-backup";
@@ -23,7 +30,7 @@ const scheduleShape = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const digestPinned = /@sha256:[0-9a-f]{64}$/;
 
 export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
-  const { environment, sopsRecipients, approved } = sources;
+  const { environment, sopsRecipients, approved, backupFacts } = sources;
   const schedule = environment.backup?.schedule;
   const credentialSecret = environment.backup?.target?.credentials?.secret;
   const recipients = (sopsRecipients ?? []).filter((entry) => entry !== "");
@@ -33,6 +40,7 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
     ...credentialRefusals(environment, credentialSecret),
     ...recipientRefusals(environment, recipients),
     ...imageRefusals(image),
+    ...databaseRefusals(environment, backupFacts),
   ];
   if (
     refusals.length > 0 ||
@@ -49,7 +57,39 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
     credentialSecret,
     recipients,
     image,
+    databases: backedUpDatabases(backupFacts),
   };
+}
+
+function backedUpDatabases(
+  backupFacts: BackupFacts | undefined,
+): BackedUpDatabase[] {
+  return Object.entries(backupFacts?.services ?? {}).flatMap(
+    ([service, record]) =>
+      (record.backedUpDatabases ?? []).map((database) => ({
+        service,
+        database,
+      })),
+  );
+}
+
+function databaseRefusals(
+  environment: Environment,
+  backupFacts: BackupFacts | undefined,
+): string[] {
+  if (backupFacts === undefined) {
+    return [
+      `backupFacts must be handed in for the ${environment.name} overlay: declare backup.target in the overlay, or turn database-backups off`,
+    ];
+  }
+  return Object.entries(backupFacts.services)
+    .filter(
+      ([, record]) => record.hasData && record.backedUpDatabases === undefined,
+    )
+    .map(
+      ([service]) =>
+        `service ${service} has data but no backed-up database list in the backup facts, so the job cannot tell which databases to dump: its service file needs a readable spec, or turn database-backups off`,
+    );
 }
 
 function scheduleRefusals(
