@@ -13,13 +13,20 @@ async function contract(): Promise<string> {
 
 test("the contract names the three calls the migration hook makes, in order: the Kubernetes login, the read of the DDL credential, and the revoke on exit", async () => {
   const text = await contract();
+  let previous = -1;
   for (const call of [
     "`POST /v1/auth/kubernetes/login`",
     "`GET /v1/database/creds/<database>-ddl` with the header `X-Vault-Token: <client_token>`",
     "`PUT /v1/sys/leases/revoke`",
     "`POST /v1/auth/token/revoke-self`",
   ]) {
-    assert.ok(text.includes(call), `the contract names ${call}`);
+    const at = text.indexOf(call);
+    assert.ok(at >= 0, `the contract names ${call}`);
+    assert.ok(
+      at > previous,
+      `the contract names ${call} after the call the hook makes before it`,
+    );
+    previous = at;
   }
 });
 
