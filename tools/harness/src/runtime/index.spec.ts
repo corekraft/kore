@@ -23,6 +23,7 @@ vi.mock("./host-root.js");
 vi.mock("./host-load.js");
 vi.mock("./ids.js");
 vi.mock("./main-root.js");
+vi.mock("./repository.js");
 vi.mock("./root.js");
 vi.mock("./runner.js");
 vi.mock("./stdin.js");
