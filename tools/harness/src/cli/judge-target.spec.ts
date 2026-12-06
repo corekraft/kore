@@ -64,12 +64,13 @@ describe("judge repoOf names the repository a command reads", () => {
   });
 });
 
-describe("judge targetOf names the repository and its mode", () => {
+describe("judge targetOf names the repository, its mode and the platform origin", () => {
   it("targets the origin repository in platform mode when no flag is given", async () => {
     const { context } = contextOf(absent);
     expect(await targetOf(context)).toEqual({
       repo: "corekraft/kore",
       mode: "platform",
+      origin: "corekraft/kore",
     });
   });
 
@@ -78,6 +79,7 @@ describe("judge targetOf names the repository and its mode", () => {
     expect(await targetOf(context)).toEqual({
       repo: "corekraft/undercurrent",
       mode: "app",
+      origin: "corekraft/kore",
     });
   });
 
@@ -86,6 +88,7 @@ describe("judge targetOf names the repository and its mode", () => {
     expect(await targetOf(context)).toEqual({
       repo: "corekraft/kore",
       mode: "platform",
+      origin: "corekraft/kore",
     });
   });
 
@@ -94,7 +97,14 @@ describe("judge targetOf names the repository and its mode", () => {
     expect(await targetOf(context)).toEqual({
       repo: "Corekraft/KORE",
       mode: "platform",
+      origin: "corekraft/kore",
     });
+  });
+
+  it("reads the origin remote once, so the platform repository and the target share one read", async () => {
+    const { context, run } = contextOf(named("corekraft/undercurrent"));
+    await targetOf(context);
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it("refuses a flag the helper rejects, with the helper's message", async () => {
