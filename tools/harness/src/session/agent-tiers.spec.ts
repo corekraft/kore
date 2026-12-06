@@ -118,6 +118,7 @@ describe("every agent definition runs on Haiku or Sonnet", () => {
       "advisor",
       "answerer",
       "challenger",
+      "decision-page",
       "evidence-freshness",
       "goal-check",
       "griller",

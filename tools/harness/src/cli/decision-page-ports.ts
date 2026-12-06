@@ -32,10 +32,26 @@ function ghCall(runner: Runner, root: string): Gh {
   };
 }
 
-function gitCall(runner: Runner, root: string): PagePorts["git"] {
+function withoutGitEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && !entry[0].startsWith("GIT_"),
+    ),
+  );
+}
+
+function gitCall(
+  runner: Runner,
+  root: string,
+  env: Readonly<Record<string, string | undefined>>,
+): PagePorts["git"] {
   return async (args, input) => {
     const done = await runner.run("git", args, {
       cwd: root,
+      env: withoutGitEnv(env),
       ...(input === undefined ? {} : { input }),
     });
     if (done.code !== 0) {
@@ -105,7 +121,7 @@ export function pagePorts(context: CommandContext, root: string): PagePorts {
   const gh = ghCall(runner, root);
   return {
     env,
-    git: gitCall(runner, root),
+    git: gitCall(runner, root, env),
     issue: (number) => numberedIssue(runner, root, number),
     ownerItems: ownerItemsOf(gh),
     comments: commentsOf(gh),

@@ -11,6 +11,7 @@ type Reply = { code: number; stdout: string; stderr: string };
 
 function fakeContext(
   reply: (command: string, args: readonly string[]) => Reply,
+  env: Record<string, string> = { KORE_ROLE: "decision-page" },
 ) {
   const run = vi.fn(async (command: string, args: readonly string[]) =>
     reply(command, args),
@@ -18,7 +19,7 @@ function fakeContext(
   const deps = {
     root: vi.fn(() => Promise.resolve(ROOT)),
     runner: { run },
-    env: { KORE_ROLE: "decision-page" },
+    env,
     cwd: ROOT,
     stdout: vi.fn(),
     stderr: vi.fn(),
@@ -42,6 +43,7 @@ describe("the git port runs git in the repository, with optional stdin", () => {
     expect(await ports.git(["rev-parse", "HEAD"])).toBe("abc\n");
     expect(run).toHaveBeenCalledWith("git", ["rev-parse", "HEAD"], {
       cwd: ROOT,
+      env: { KORE_ROLE: "decision-page" },
     });
   });
 
@@ -50,7 +52,21 @@ describe("the git port runs git in the repository, with optional stdin", () => {
     await ports.git(["mktree"], "entries");
     expect(run).toHaveBeenCalledWith("git", ["mktree"], {
       cwd: ROOT,
+      env: { KORE_ROLE: "decision-page" },
       input: "entries",
+    });
+  });
+
+  it("drops the GIT_* variables a hook inherited, so git runs in the root it was given", async () => {
+    const { run, ports } = fakeContext(() => ok("abc\n"), {
+      KORE_ROLE: "decision-page",
+      GIT_DIR: "/elsewhere/.git",
+      GIT_INDEX_FILE: "/elsewhere/index",
+    });
+    await ports.git(["rev-parse", "HEAD"]);
+    expect(run).toHaveBeenCalledWith("git", ["rev-parse", "HEAD"], {
+      cwd: ROOT,
+      env: { KORE_ROLE: "decision-page" },
     });
   });
 
