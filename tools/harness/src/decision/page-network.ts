@@ -1,3 +1,5 @@
+import { PAGE_ATTRIBUTES, PAGE_ELEMENTS } from "./page-allow-list.js";
+
 interface Attribute {
   readonly key: string;
   readonly value: string;
@@ -61,32 +63,7 @@ function isPlainText(key: string): boolean {
   );
 }
 
-const LOADED = new Set([
-  "src",
-  "srcset",
-  "poster",
-  "data",
-  "background",
-  "lowsrc",
-  "dynsrc",
-]);
 const LINKED = new Set(["href", "xlink:href"]);
-const REFUSED_ATTRIBUTES = new Set([
-  "action",
-  "formaction",
-  "srcdoc",
-  "http-equiv",
-  "ping",
-  "manifest",
-  "codebase",
-  "archive",
-  "classid",
-  "usemap",
-  "longdesc",
-  "cite",
-  "profile",
-  "icon",
-]);
 const REFUSED_ELEMENTS = new Map<string, string>([
   ["script", "runs a script"],
   ["iframe", "shows another page"],
@@ -174,6 +151,37 @@ function linkAllowed(element: string, value: string): boolean {
   return element === "a" && (ISSUE_OR_PULL.test(value) || REPO_DOC.test(value));
 }
 
+function isViewport(element: Element): boolean {
+  return element.attributes.some(
+    ({ key, value }) =>
+      key === "name" && value.trim().toLowerCase() === "viewport",
+  );
+}
+
+function attributeAllowed(element: Element, key: string): boolean {
+  if (
+    PAGE_ATTRIBUTES.has(key) ||
+    key.startsWith("aria-") ||
+    key.startsWith("data-")
+  ) {
+    return true;
+  }
+  switch (key) {
+    case "href":
+    case "xlink:href":
+      return element.name === "a";
+    case "src":
+      return element.name === "img";
+    case "charset":
+      return element.name === "meta";
+    case "name":
+    case "content":
+      return element.name === "meta" && isViewport(element);
+    default:
+      return false;
+  }
+}
+
 function attributeProblem(
   element: Element,
   { key, value }: Attribute,
@@ -185,10 +193,10 @@ function attributeProblem(
   if (!isPlainText(key) && ENCODED.test(value)) {
     return `${shown} hides an address in an entity or a css escape in ${key}, which the page does not allow`;
   }
-  if (REFUSED_ATTRIBUTES.has(key)) {
-    return `${shown} uses ${key}, which the page does not allow`;
+  if (!attributeAllowed(element, key)) {
+    return `${shown} uses ${key}, which the page's attribute allow-list does not include`;
   }
-  if (LOADED.has(key) && !INLINE_IMAGE.test(value)) {
+  if (key === "src" && !INLINE_IMAGE.test(value)) {
     return `${shown} loads an address that is not an inline image`;
   }
   if (LINKED.has(key) && !linkAllowed(element.name, value)) {
@@ -201,6 +209,9 @@ function elementProblems(element: Element): string[] {
   const refused = REFUSED_ELEMENTS.get(element.name);
   if (refused !== undefined) {
     return [`<${element.name}> ${refused}`];
+  }
+  if (!PAGE_ELEMENTS.has(element.name)) {
+    return [`<${element.name}> is not an element the page allows`];
   }
   return element.attributes.flatMap((attribute) => {
     const problem = attributeProblem(element, attribute);

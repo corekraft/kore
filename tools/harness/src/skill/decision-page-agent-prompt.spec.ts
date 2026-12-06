@@ -28,6 +28,21 @@ describe("the decision-page prompt checks and publishes through the page command
     );
   });
 
+  it("says attributes are an allow-list, and names the attributes that must be refused", () => {
+    expect(prompt).toContain("Attributes are an allow-list");
+    expect(prompt).toMatch(/unknown or future one/);
+    expect(prompt).toContain("`attributionsrc`");
+    expect(prompt).toContain("`ping`");
+    expect(prompt).toContain("`poster`");
+    expect(prompt).toContain("`background`");
+    expect(prompt).toContain("`srcdoc`");
+    expect(prompt).toContain("`manifest`");
+  });
+
+  it("says an element outside the allow-list is refused too", () => {
+    expect(prompt).toMatch(/element the page does not allow/);
+  });
+
   it("says a rerun is safe, since an unchanged page writes nothing", () => {
     expect(prompt).toMatch(/unchanged page writes nothing/);
   });

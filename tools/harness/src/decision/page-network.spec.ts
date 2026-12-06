@@ -73,7 +73,7 @@ describe("a decision page runs no script and embeds nothing", () => {
       networkLoads(
         '<meta http-equiv="refresh" content="0; url=https://example.com/">',
       ),
-    ).toHaveLength(1);
+    ).toContainEqual(expect.stringContaining("uses http-equiv,"));
   });
 
   it("refuses an iframe, with a src or with inline srcdoc", () => {
@@ -92,12 +92,15 @@ describe("a decision page runs no script and embeds nothing", () => {
     ).toHaveLength(1);
   });
 
-  it("refuses a form action, and a formaction on a button", () => {
+  it("refuses a form action, since a form is not an element the page allows", () => {
     expect(
       networkLoads(
         '<form action="https://example.com/collect"><input name="a"></form>',
       ),
-    ).toHaveLength(1);
+    ).toContainEqual(expect.stringContaining("<form>"));
+  });
+
+  it("refuses a formaction on a button, since a button is not an element the page allows", () => {
     expect(
       networkLoads('<button formaction="https://example.com/x">Send</button>'),
     ).toHaveLength(1);
@@ -114,7 +117,7 @@ describe("a decision page runs no script and embeds nothing", () => {
       networkLoads(
         '<svg><image><animate attributeName="href" to="https://example.com/a.png"/></image></svg>',
       ),
-    ).toHaveLength(1);
+    ).toContainEqual(expect.stringContaining("<animate>"));
   });
 });
 
@@ -251,16 +254,16 @@ describe("a decision page hides no css url in an attribute that can hold one", (
     ).toHaveLength(1);
   });
 
-  it("refuses the plain url form in a filter, as before", () => {
+  it("refuses the plain url form in a filter, which is not an attribute the page allows", () => {
     expect(
       networkLoads('<rect filter="url(https://example.com/f.svg#f)"/>'),
-    ).toHaveLength(1);
+    ).toContainEqual(expect.stringContaining("uses filter,"));
   });
 
-  it("allows the plain safe form, a fill colour and an in-page filter", () => {
+  it("allows the plain safe form, a fill colour and an in-page marker", () => {
     expect(
       networkLoads(
-        '<defs><filter id="f"></filter></defs><path fill="#aabbcc" filter="url(#f)"/>',
+        '<defs><marker id="f"></marker></defs><path fill="#aabbcc" marker-end="url(#f)"/>',
       ),
     ).toEqual([]);
   });

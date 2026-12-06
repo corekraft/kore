@@ -22,6 +22,12 @@ describe("the decision page help record", () => {
     expect(pageHelp.exits[1]?.meaning).toMatch(/not one of the three forms/);
   });
 
+  it("says attributes are an allow-list, so an unknown or future attribute is refused", () => {
+    expect(pageHelp.purpose).toMatch(/allow-list/);
+    expect(pageHelp.purpose).toMatch(/attribute/);
+    expect(pageHelp.purpose).toMatch(/unknown or future attribute/);
+  });
+
   it("names check and publish as the operand, and says to give exactly one", () => {
     expect(pageHelp.operand).toMatch(/\bcheck\b/);
     expect(pageHelp.operand).toMatch(/\bpublish\b/);
