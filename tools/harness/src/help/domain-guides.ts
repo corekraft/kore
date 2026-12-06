@@ -67,6 +67,12 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "Records an idea's measured outcome on its record and its issue, and closes the issue once the outcome is recorded.",
     flow: "Run outcome record with the result (confirmed, refuted or inconclusive), its evidence and its summary; it publishes the outcome and closes the issue, and rerunning it with the same flags finishes publishing when a run stopped partway.",
   },
+  ste: {
+    purpose:
+      "Checks a spec, a plan or a brief against the ASD-STE100 Simplified Technical English rules that a tool can measure, before it is issued (ADR 0225).",
+    flow: "Run ste check <file>, or pipe the text on stdin; rewrite each finding it lists and run it again until it passes. decision post brief runs the same check as an audit.",
+    seeAlso: ["ste check", "decision post"],
+  },
   proof: {
     purpose:
       "Rehearses a flag locally at the head commit before its live proof: its named tests, its flag-off render against main's, and its flag-on render, written as an evidence record; then orders the rehearsed flags for the kore-vps bring-up.",

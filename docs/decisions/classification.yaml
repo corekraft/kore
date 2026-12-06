@@ -1042,4 +1042,19 @@
       "home": "platform",
       "why": "How every item that waits on the owner is presented: a self-contained decision page with intent, diagrams and options (AGENTS.md rules for every domain).",
     },
+  "0225":
+    {
+      "home": "platform",
+      "why": "Every spec, plan and brief is checked against ASD-STE100 before it is issued, on every host (AGENTS.md rules for every domain).",
+    },
+  "0226":
+    {
+      "home": "platform",
+      "why": "Where a decision brief that names no default waits, for every domain that issues briefs: the owner, or the advisor behind decision-no-default-advisor.",
+    },
+  "0227":
+    {
+      "home": "platform",
+      "why": "Where a decision brief whose door is in doubt waits, for every domain that issues briefs: the owner, or the advisor and a second challenger behind decision-doubt-to-advisor.",
+    },
 }

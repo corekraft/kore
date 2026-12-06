@@ -201,6 +201,10 @@
             "message": "import from the skill barrel (skill/index.js), not one of its files"
           },
           {
+            "group": ["**/ste/**", "!**/ste/index.js"],
+            "message": "import from the ste barrel (ste/index.js), not one of its files"
+          },
+          {
             "group": ["**/terminal/**", "!**/terminal/index.js"],
             "message": "import from the terminal barrel (terminal/index.js), not one of its files"
           },
@@ -374,6 +378,10 @@
               {
                 "group": ["**/skill/**", "!**/skill/index.js"],
                 "message": "import from the skill barrel (skill/index.js), not one of its files"
+              },
+              {
+                "group": ["**/ste/**", "!**/ste/index.js"],
+                "message": "import from the ste barrel (ste/index.js), not one of its files"
               },
               {
                 "group": ["**/terminal/**", "!**/terminal/index.js"],
