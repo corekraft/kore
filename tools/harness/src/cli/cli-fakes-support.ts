@@ -35,6 +35,12 @@ export const table = (() => {
         options: { note: "string", force: "boolean" },
         help: tickHelp,
       }),
+      pair: command("take an action and two more operands", {
+        operand: "action",
+        moreOperands: 2,
+        options: { out: "string" },
+        help: tickHelp,
+      }),
     },
     hook: { guard: command("guard a tool call") },
     nodoc: { check: command("a domain with no guide") },

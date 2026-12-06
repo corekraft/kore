@@ -1,0 +1,202 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { PageContent } from "./page-content-types.js";
+import { validContent } from "./page-content-support.js";
+import { escapeHtml } from "./page-escape.js";
+import { renderPage } from "./page-render.js";
+import { pageHead } from "./page-shell.js";
+import { renderPanel } from "./page-svg.js";
+
+vi.mock("./page-escape.js", () => ({ escapeHtml: vi.fn() }));
+vi.mock("./page-shell.js", () => ({ pageHead: vi.fn() }));
+vi.mock("./page-svg.js", () => ({ renderPanel: vi.fn() }));
+
+const ISSUE_URL = "https://github.com/corekraft/kore/issues/3459";
+
+beforeEach(() => {
+  vi.mocked(escapeHtml).mockImplementation((value) => `«${value}»`);
+  vi.mocked(pageHead).mockReturnValue("<HEAD>");
+  vi.mocked(renderPanel).mockImplementation((panel, id) => `<svg ${id}>`);
+});
+
+const page = (content: PageContent = validContent()) =>
+  renderPage(content, "3459");
+
+const headings = (html: string): string[] =>
+  [...html.matchAll(/<h2>(.*?)<\/h2>/g)].map((match) => match[1] ?? "");
+
+describe("the page carries its sections in the order the owner reads them", () => {
+  it("runs from intent to evidence", () => {
+    expect(headings(page())).toEqual([
+      "Intent",
+      "Diagrams",
+      "Research results",
+      "Your options",
+      "Why this recommendation",
+      "How to answer",
+      "What you do after a yes",
+      "What you are not asked",
+      "Evidence",
+    ]);
+  });
+
+  it("leaves out the not-asked section when the author gave none", () => {
+    const { notAsked: _dropped, ...rest } = validContent();
+    expect(headings(page(rest))).not.toContain("What you are not asked");
+  });
+
+  it("opens with the title, then the question, the recommendation and the cost", () => {
+    const html = page();
+    const at = (text: string) => html.indexOf(text);
+    expect(at("<h1>«Keep the backup bucket off-host»</h1>")).toBeGreaterThan(
+      -1,
+    );
+    expect(at("<h1>")).toBeLessThan(at("In one line:"));
+    expect(at("In one line:")).toBeLessThan(at("Recommendation:"));
+    expect(at("Recommendation:")).toBeLessThan(at("What it costs you:"));
+    expect(at("What it costs you:")).toBeLessThan(at("<h2>Intent</h2>"));
+    expect(html).toContain("«Should backups leave the host?»");
+    expect(html).toContain("«Yes, send them to a second provider.»");
+    expect(html).toContain("«About 4 euro a month.»");
+  });
+
+  it("starts with the shared head for the title, then one body", () => {
+    const html = page();
+    expect(html.startsWith("<HEAD>\n<body>")).toBe(true);
+    expect(pageHead).toHaveBeenCalledWith(
+      "Keep the backup bucket off-host",
+      expect.stringContaining("prefers-color-scheme: dark"),
+    );
+    expect(html.match(/<body>/g)).toHaveLength(1);
+    expect(html.endsWith("</body></html>\n")).toBe(true);
+  });
+});
+
+describe("the page links its issue", () => {
+  it("links the issue once at the top and once under evidence", () => {
+    const html = page();
+    expect(html.split(`href="«${ISSUE_URL}»"`)).toHaveLength(3);
+  });
+});
+
+describe("diagrams show today and after side by side in order", () => {
+  it("draws each panel with its own id and its visible title and caption", () => {
+    const html = page();
+    expect(renderPanel).toHaveBeenCalledWith(
+      validContent().diagrams[0]?.today,
+      "d1-today",
+    );
+    expect(renderPanel).toHaveBeenCalledWith(
+      validContent().diagrams[0]?.after,
+      "d1-after",
+    );
+    expect(html.indexOf("<svg d1-today>")).toBeLessThan(
+      html.indexOf("<svg d1-after>"),
+    );
+    expect(html).toContain("<h3>Today · «Today»</h3>");
+    expect(html).toContain("<h3>After the decision · «After»</h3>");
+    expect(html).toContain("<figcaption>«Both live on one host.»</figcaption>");
+  });
+});
+
+describe("research results show the answer first, then the source", () => {
+  it("marks the result and links the source only as an href", () => {
+    const html = page();
+    expect(html).toContain('<span class="badge «pass»">«pass»</span>');
+    expect(html).toContain(
+      '<a href="«https://example.com/docs»" rel="noopener noreferrer">«Provider docs»</a>',
+    );
+    expect(html).toContain("«2026-12-01»");
+    expect(html).not.toMatch(/>https:\/\/example\.com\/docs</);
+  });
+});
+
+describe("each option states its gains, costs and undo, and the recommended one is marked", () => {
+  it("marks exactly the recommended option", () => {
+    const html = page();
+    expect(html.match(/<article class="option recommended">/g)).toHaveLength(1);
+    expect(html.match(/<article class="option">/g)).toHaveLength(1);
+    expect(html.match(/class="tag">recommended</g)).toHaveLength(1);
+  });
+
+  it("lists the gains and costs and the way back", () => {
+    const html = page();
+    expect(html).toContain("<li>«Survives a host loss»</li>");
+    expect(html).toContain("<li>«4 euro a month»</li>");
+    expect(html).toContain("«Delete the bucket.»");
+  });
+});
+
+describe("why this recommendation names the reasons and what each loser lacks", () => {
+  it("lists reasons, then each losing option with its reason", () => {
+    const html = page();
+    expect(html).toContain(
+      "<li>«It is the only option that survives a host loss.»</li>",
+    );
+    expect(html).toContain(
+      "<li><strong>«Do nothing»</strong>: «It keeps the single point of failure.»</li>",
+    );
+  });
+});
+
+describe("how to answer gives the exact reply per option", () => {
+  it("puts each reply alone in a code block under its option name", () => {
+    const html = page();
+    expect(html).toContain(
+      "<h3>«Second provider»</h3>\n<pre><code>«option 1»</code></pre>",
+    );
+    expect(html).toContain(
+      "<h3>«Do nothing»</h3>\n<pre><code>«option 2»</code></pre>",
+    );
+  });
+});
+
+describe("every author value goes through the one escape function", () => {
+  it("shows each value only inside the marker the stub escape adds", () => {
+    const content = validContent();
+    const values: string[] = [];
+    const walk = (value: unknown): void => {
+      if (typeof value === "string") {
+        values.push(value);
+      } else if (Array.isArray(value)) {
+        value.forEach(walk);
+      } else if (typeof value === "object" && value !== null) {
+        Object.values(value).forEach(walk);
+      }
+    };
+    walk({ ...content, diagrams: [] });
+    const html = page(content);
+    const stripped = html.replace(/«[^»]*»/g, "");
+    for (const value of values.filter((v) => !v.startsWith("https://"))) {
+      expect(html).toContain(`«${value}»`);
+      expect(stripped).not.toContain(value);
+    }
+  });
+
+  it("emits a link address only normalised, only escaped, and only as an href", () => {
+    const content = validContent();
+    const hostile: PageContent = {
+      ...content,
+      evidence: [{ label: "L", url: 'https://example.com/a?b=1&c="x"' }],
+    };
+    const html = page(hostile);
+    expect(html).toContain('href="«https://example.com/a?b=1&c=%22x%22»"');
+    expect(html).not.toContain('c="x"');
+  });
+});
+
+describe("the page loads and runs nothing", () => {
+  it("has no script, iframe, form, image or stylesheet link", () => {
+    expect(page()).not.toMatch(
+      /<script|<iframe|<form|<img|<link|<object|<embed/,
+    );
+  });
+
+  it("is readable on a phone and in both colour schemes", () => {
+    page();
+    const css = vi.mocked(pageHead).mock.calls[0]?.[1] ?? "";
+    expect(css).toContain("@media (prefers-color-scheme: dark)");
+    expect(css).toContain("overflow-wrap:anywhere");
+    expect(css).toContain("svg{max-width:100%;height:auto");
+    expect(css).toContain("pre{white-space:pre-wrap");
+  });
+});

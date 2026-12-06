@@ -1,0 +1,79 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { parsePage } from "../decision/index.js";
+
+const ROOT = join(import.meta.dirname, "../../../..");
+const prompt = readFileSync(
+  join(ROOT, ".claude/agents/decision-page.md"),
+  "utf8",
+);
+const example = readFileSync(
+  join(ROOT, "tools/harness/integration/fixtures/decision-page-example.json"),
+  "utf8",
+);
+
+describe("the decision-page prompt has the agent write JSON and use the three page commands", () => {
+  it("names check, render and publish with the issue and the file as operands", () => {
+    expect(prompt).toContain(
+      "node skills/bin/harness.mjs decision page check <n> .kore/report/decision-page-<n>.json",
+    );
+    expect(prompt).toContain(
+      "node skills/bin/harness.mjs decision page render <n> .kore/report/decision-page-<n>.json --out",
+    );
+    expect(prompt).toContain(
+      "node skills/bin/harness.mjs decision page publish <n> .kore/report/decision-page-<n>.json",
+    );
+  });
+
+  it("says the agent writes JSON, never HTML, and that nothing in a value is markup", () => {
+    expect(prompt).toContain("You write JSON, never HTML.");
+    expect(prompt).toContain("Put no HTML or markdown in a value");
+  });
+
+  it("points at an example file that exists and passes validation", () => {
+    expect(prompt).toContain(
+      "tools/harness/integration/fixtures/decision-page-example.json",
+    );
+    expect(() => parsePage(example)).not.toThrow();
+  });
+
+  it("names the four research results and says pending does not exist", () => {
+    for (const result of ["pass", "work-needed", "fail", "unproven"]) {
+      expect(prompt).toContain(`\`${result}\``);
+    }
+    expect(prompt).toContain("There is no `pending`");
+  });
+
+  it("names every top-level field of the page, so none is left for the agent to guess", () => {
+    const fields = Object.keys(JSON.parse(example) as Record<string, unknown>);
+    for (const field of fields) {
+      expect(prompt).toContain(`\`${field}\``);
+    }
+  });
+
+  it("says an unknown field and a link that is not https are refused", () => {
+    expect(prompt).toContain("an unknown field is refused");
+    expect(prompt).toContain("https");
+  });
+
+  it("keeps the refusals: no merge, no label, no answer, no other comment path", () => {
+    expect(prompt).toContain("Refuse anything outside this job");
+    expect(prompt).toContain("merging, labelling, closing or editing an issue");
+    expect(prompt).toContain("answering or recording a decision");
+    expect(prompt).toContain(
+      "posting a comment by any path other than `decision page publish`",
+    );
+  });
+
+  it("gives the agent no HTML-era rules", () => {
+    expect(prompt).not.toMatch(
+      /Content-Security-Policy|<svg>|three link forms/,
+    );
+  });
+
+  it("stays a Haiku role with the Write tool and no edit tool", () => {
+    expect(prompt).toContain("model: claude-haiku-5-5");
+    expect(prompt).toContain("tools: Bash, Glob, Grep, Read, Write");
+  });
+});

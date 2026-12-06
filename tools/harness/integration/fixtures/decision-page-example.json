@@ -1,0 +1,166 @@
+{
+  "title": "Keep a second copy of the backups off the host",
+  "question": "Should each nightly database backup also be copied to a bucket at a second provider?",
+  "recommendation": "Yes. Copy each backup to a locked bucket at a second provider.",
+  "cost": "About 4 euro a month, plus one account you open yourself.",
+  "intent": [
+    "Today every backup sits on the same host as the database. If the host is lost, the database and its backups are lost together.",
+    "The factory wants a copy that survives the loss of the whole host. A second copy at another provider gives that, and a locked bucket stops a stolen key from deleting it."
+  ],
+  "diagrams": [
+    {
+      "today": {
+        "title": "Today: one host holds the data and its backups",
+        "groups": [
+          {
+            "label": "The host",
+            "boxes": [
+              {
+                "id": "db",
+                "title": "Database",
+                "detail": "Holds the live data"
+              },
+              {
+                "id": "dump",
+                "title": "Nightly dump",
+                "detail": "Written at 02:00"
+              },
+              { "id": "disk", "title": "Local backup disk" }
+            ]
+          }
+        ],
+        "links": [
+          { "from": "db", "to": "dump", "label": "is read by" },
+          { "from": "dump", "to": "disk", "label": "is stored on" },
+          { "from": "db", "to": "disk", "label": "shares the host with" }
+        ],
+        "caption": "A lost host loses all three boxes at once."
+      },
+      "after": {
+        "title": "After: a second copy at another provider",
+        "groups": [
+          {
+            "label": "The host",
+            "boxes": [
+              { "id": "db", "title": "Database" },
+              { "id": "dump", "title": "Nightly dump" }
+            ]
+          },
+          {
+            "label": "Job",
+            "boxes": [
+              {
+                "id": "copy",
+                "title": "Copy job",
+                "detail": "Runs after each dump"
+              }
+            ]
+          },
+          {
+            "label": "Second provider",
+            "boxes": [
+              {
+                "id": "bucket",
+                "title": "Locked bucket",
+                "detail": "Object lock for 30 days"
+              }
+            ]
+          }
+        ],
+        "links": [
+          { "from": "db", "to": "dump", "label": "is read by" },
+          { "from": "dump", "to": "copy", "label": "is picked up by" },
+          { "from": "copy", "to": "bucket", "label": "uploads to" },
+          {
+            "from": "dump",
+            "to": "bucket",
+            "label": "now survives a host loss"
+          }
+        ],
+        "caption": "The bucket is the only box that survives a lost host."
+      }
+    }
+  ],
+  "research": [
+    {
+      "check": "Does the second provider support object lock?",
+      "result": "pass",
+      "finding": "Object lock is documented for new buckets, with a retention period you set.",
+      "source": {
+        "label": "Provider documentation",
+        "url": "https://example.com/docs/object-lock"
+      },
+      "date": "2026-12-01"
+    },
+    {
+      "check": "Can the copy job run without a stored plaintext key?",
+      "result": "work-needed",
+      "finding": "The key must come from the secret store at run time. The job does not read it yet.",
+      "source": {
+        "label": "ADR on secrets",
+        "url": "https://example.com/adr/secrets"
+      },
+      "date": "2026-12-02"
+    }
+  ],
+  "options": [
+    {
+      "name": "Second provider",
+      "summary": "Copy each backup to a locked bucket at another provider.",
+      "gains": [
+        "A host loss no longer loses the backups",
+        "A stolen key cannot delete a locked copy"
+      ],
+      "costs": ["About 4 euro a month", "You open one account"],
+      "undo": "Delete the bucket and stop the copy job. Nothing else changes.",
+      "reply": "option 1",
+      "recommended": true
+    },
+    {
+      "name": "Second disk on the same host",
+      "summary": "Add a second disk to the host and copy there.",
+      "gains": ["No new account", "Lower cost"],
+      "costs": ["A host loss still loses both disks"],
+      "undo": "Remove the disk and stop the copy job.",
+      "reply": "option 2",
+      "recommended": false
+    },
+    {
+      "name": "Do nothing",
+      "summary": "Keep one copy of the backups on the host.",
+      "gains": ["No cost and no work"],
+      "costs": ["A host loss loses the database and every backup"],
+      "undo": "Nothing to undo.",
+      "reply": "option 3",
+      "recommended": false
+    }
+  ],
+  "why": {
+    "reasons": [
+      "It is the only option where the backups survive the loss of the host.",
+      "Its cost is small and fixed, and you can undo it by deleting one bucket."
+    ],
+    "losses": [
+      {
+        "option": "Second disk on the same host",
+        "reason": "Both disks sit in the same host, so one fire, theft or provider failure takes both."
+      },
+      {
+        "option": "Do nothing",
+        "reason": "It leaves the single point of failure that started this question."
+      }
+    ]
+  },
+  "ownerSteps": [
+    "Open an account at the second provider and add a payment method.",
+    "Give the factory the bucket name through the secret store, never in a comment."
+  ],
+  "notAsked": [
+    "The retention period of 30 days: the factory chose it from the research above.",
+    "The name of the bucket and the schedule of the copy job."
+  ],
+  "evidence": [
+    { "label": "Issue 3459", "url": "https://example.com/issues/3459" },
+    { "label": "ADR 0223", "url": "https://example.com/adr/0223" }
+  ]
+}
