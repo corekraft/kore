@@ -40,6 +40,10 @@
       "description": "Only while database-role-split is on, kore passes true, and the PostgreSQL API's Application takes it as a Helm parameter, so the composition declares the DDL and DML roles beside the app role (ADR 0171). Absent, the Application carries none.",
       "type": "boolean"
     },
+    "databaseBackups": {
+      "description": "Only while database-backups is on, kore passes true, and the PostgreSQL API's Application takes it as a Helm parameter, so the composition declares the app_backup role beside the other roles (ADR 0155). Absent, the Application carries none.",
+      "type": "boolean"
+    },
     "dynamicDdlCredential": {
       "description": "Only while dynamic-ddl-credential is on, kore passes true, and the PostgreSQL API's Application takes it as a Helm parameter, so the composition issues the migration DDL credential on demand from OpenBao (ADR 0218). Absent, the Application carries none.",
       "type": "boolean"
@@ -55,6 +59,22 @@
     "pvcOwnership": {
       "description": "Only while pvc-ownership-admission is on, kore passes true, and the AppProject admits the PVC-ownership constraint kind (issue 1666). Absent, the project is unchanged.",
       "type": "boolean"
+    },
+    "windowVerdicts": {
+      "description": "Only while window-verdict-alerts is on, kore passes the environment and the repository's https URL, and the configuration project takes one Application that syncs infra/window-verdicts/<environment> from the repository's main branch into observability (ADR 0177, issue 3486). Absent, the project and the Applications are unchanged.",
+      "type": "object",
+      "required": ["environment", "repoURL"],
+      "additionalProperties": false,
+      "properties": {
+        "environment": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+        },
+        "repoURL": {
+          "type": "string",
+          "pattern": "^https://[^\\s]+$"
+        }
+      }
     },
     "syncWindow": {
       "description": "Only while platform-sync-window is on, kore passes true, and the AppProject may carry the maintenance deny window (ADR 0153, issue 1540). Absent, the project is unchanged.",

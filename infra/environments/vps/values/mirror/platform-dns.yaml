@@ -1,1 +1,4 @@
-{ "image": { "repository": "ghcr.io/corekraft/kore/mirror/platform-dns" } }
+{
+  "image": { "repository": "ghcr.io/corekraft/kore/mirror/platform-dns" },
+  "hostAddress": { "required": true, "command": "mise run vps-apply" }
+}

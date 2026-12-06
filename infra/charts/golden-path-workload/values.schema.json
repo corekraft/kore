@@ -122,6 +122,20 @@
             "activeDeadlineSeconds": { "type": "integer", "minimum": 1 }
           }
         },
+        "shadow": {
+          "description": "The shadow run the PreSync hook runs before the migration hook (ADR 0171, issue 2506). It renders only while migration.enabled and the app-delivery feature are both on and enabled is true. The Job runs its command from the BFF image as the DDL credential, against the shadow database the platform hands it, a copy cloned from the live primary (ADR 0155); while it renders the migration hook moves to a later sync wave.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "database": { "type": "string" },
+            "command": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "activeDeadlineSeconds": { "type": "integer", "minimum": 1 }
+          }
+        },
         "contract": {
           "type": "object",
           "additionalProperties": false,

@@ -5,7 +5,12 @@ import {
   ruleLabels,
   type ReviewPosted,
 } from "../judge/index.js";
-import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
+import {
+  REPOSITORY_OPTIONS,
+  type Command,
+  type CommandContext,
+  type CommandHelp,
+} from "../runtime/index.js";
 import { senderFrom } from "../sender/index.js";
 import { failed, prNumber } from "./judge-shared.js";
 import { ghReviewIo, type ReviewIo } from "./review-gh.js";
@@ -105,7 +110,7 @@ const postHelp: CommandHelp = {
 
 const runHelp: CommandHelp = {
   purpose:
-    "Run harness review run <pr> [--json] to review and post on a PR, harness review run --branch <ref> [--json] to review a committed branch against main, or harness review run --worktree <path> [--json] to review that worktree's HEAD. All use the same principles-review pane through session spawn. Branch forms print the verdict and findings, post nothing, and record review.run keyed by the full commit in its branch:<sha> label. The PR form retries moving heads up to three times. With the review-delta flag on in the local overlay, the PR form briefs a re-review with the last principles-review verdict on an earlier head (its findings and the judge's newest send-back reason) and only the change since that head, read as `git diff <earlier> <head>` limited to the PR's own files so main's merged commits stay out: the Reviewer says whether each earlier finding is fixed or still present and reports new violations only on changed lines. The verdict format is unchanged. With the flag off, or with no earlier verdict, the brief is a full review.",
+    "Run harness review run <pr> [--repo owner/name] [--json] to review and post on a PR, harness review run --branch <ref> [--json] to review a committed branch against main, or harness review run --worktree <path> [--json] to review that worktree's HEAD. All use the same principles-review pane through session spawn. Branch forms print the verdict and findings, post nothing, and record review.run keyed by the full commit in its branch:<sha> label. The PR form retries moving heads up to three times. With --repo naming an app repository (any repository other than the kore origin), the PR form reads that repository's diff and AGENTS.md at the head, posts the verdict there, starts a full review, and records no review.run event. With the review-delta flag on in the local overlay, the PR form briefs a re-review with the last principles-review verdict on an earlier head (its findings and the judge's newest send-back reason) and only the change since that head, read as `git diff <earlier> <head>` limited to the PR's own files so main's merged commits stay out: the Reviewer says whether each earlier finding is fixed or still present and reports new violations only on changed lines. The verdict format is unchanged. With the flag off, or with no earlier verdict, the brief is a full review.",
   when: "Before a writer opens a PR, use --branch HEAD, fix findings and rerun up to MAX_REVIEW_RUNS (3). For an open PR with no principles-review verdict, the orchestrator runs the PR form. The judge pane may not run this command.",
   whenNot:
     "When a Reviewer has already reported and you hold its findings, use review post, which posts them without spawning a pane.",
@@ -114,6 +119,7 @@ const runHelp: CommandHelp = {
       "Review a committed ref against main; print the verdict without posting a PR comment.",
     worktree:
       "Review HEAD in this worktree against main; print the verdict without posting.",
+    repo: "The PR form only: the repository the pull request is in, as owner/name. Its verdict is posted there and its AGENTS.md is the rules. Omit it for the kore origin. Refused with --branch or --worktree.",
   },
   operand:
     "The pull request number, a positive whole number; omit with --branch or --worktree.",
@@ -122,6 +128,11 @@ const runHelp: CommandHelp = {
       command: "harness review run 942",
       shows:
         "the verdict posted for PR 942's head, with how many reviews it took when the head moved",
+    },
+    {
+      command: "harness review run 5 --repo corekraft/undercurrent",
+      shows:
+        "the verdict for PR 5 of corekraft/undercurrent, posted to that repository and judged by its own AGENTS.md",
     },
     {
       command: "harness review run --branch HEAD --json",
@@ -173,7 +184,7 @@ export const reviewCommands: Record<string, Command> = {
   run: {
     summary:
       "review a PR's head, --branch <ref>, or --worktree <path> with a Reviewer pane",
-    options: { branch: "string", worktree: "string" },
+    options: { branch: "string", worktree: "string", ...REPOSITORY_OPTIONS },
     operand: "pr",
     help: runHelp,
     run: reviewRunRun,

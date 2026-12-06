@@ -160,6 +160,8 @@ export const databaseRoutesFlag = "database-routes";
 
 export const databaseRoleSplitFlag = "database-role-split";
 
+export const databaseBackupsFlag = "database-backups";
+
 export const postgresqlServiceClassInstancesFlag =
   "postgresql-service-class-instances";
 

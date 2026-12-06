@@ -20,14 +20,20 @@ import {
   declarationOf,
   frictionOf,
   hintsOf,
+  parseDeclaration,
   type Declaration,
   type Friction,
   type Hints,
   type Pattern,
 } from "./precheck-pattern.js";
+import { readAppChecks, type AppTarget } from "./precheck-app.js";
 import { withManifestSides, type Api } from "./manifest-source.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
+
+export interface PrecheckOptions {
+  app?: boolean;
+}
 
 export interface Report {
   pr: number;
@@ -141,14 +147,47 @@ const invalidReport = (
   declaration: { ok: false, reason },
 });
 
-export async function precheck(
+async function appPrecheck(
+  context: CommandContext,
+  target: AppTarget,
+): Promise<Report> {
+  const { pr, reviewers, view } = target;
+  const declaration = parseDeclaration(view.body);
+  if (!declaration.ok) {
+    return invalidReport(pr, reviewers, declaration.reason);
+  }
+  const read = await readAppChecks(context, target);
+  const friction = frictionOf(view.body);
+  return {
+    pr,
+    head: view.headSha,
+    reviewers: [...reviewers],
+    ok: Object.values(read.checks).every((c) => c.result === "pass"),
+    pattern: declaration.pattern,
+    idea: declaration.idea,
+    declaration: { ok: true },
+    checks: read.checks,
+    patternMatches: true,
+    unverified: read.unverified,
+    ...(friction.length === 0 ? {} : { friction }),
+  };
+}
+
+type PrecheckArgs = [
   context: CommandContext,
   root: string,
   repo: string,
   pr: number,
   reviewers: readonly string[],
-): Promise<Report> {
+  options?: PrecheckOptions,
+];
+
+export async function precheck(...args: PrecheckArgs): Promise<Report> {
+  const [context, root, repo, pr, reviewers, options = {}] = args;
   const view = await readPr(context, root, repo, pr);
+  if (options.app === true) {
+    return appPrecheck(context, { root, repo, pr, reviewers, view });
+  }
   const declaration = await declarationOf(context.deps, view.body);
   if (!declaration.ok) {
     return invalidReport(pr, reviewers, declaration.reason);

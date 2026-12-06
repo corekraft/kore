@@ -13,7 +13,7 @@ import {
   terminalsFor,
 } from "../session/index.js";
 import { reviewDeltaOn } from "./review-delta-flag.js";
-import { openJudgeLedger } from "./judge-shared.js";
+import { openJudgeLedger, type RepositoryMode } from "./judge-shared.js";
 import { ghReviewIo } from "./review-gh.js";
 import { settledReads } from "./review-settled.js";
 
@@ -98,10 +98,12 @@ async function recordReviewRun(
 
 export async function sessionReviewPorts(
   context: CommandContext,
+  mode: RepositoryMode = "platform",
 ): Promise<ReviewPorts> {
   const { deps } = context;
   const root = await deps.root();
-  const gh = await ghReviewIo(context);
+  const gh = await ghReviewIo(context, mode);
+  const ledgered = mode === "platform";
   const ledger = await openJudgeLedger(context);
   const terminals = terminalsFor(deps);
   const registry = await SessionRegistry.open(deps);
@@ -122,7 +124,7 @@ export async function sessionReviewPorts(
     tool("node", [HARNESS, ...args], `harness ${args.slice(0, 2).join(" ")}`);
   return {
     view: (pr): Promise<PrView> => gh.view(pr),
-    deltaOn: () => reviewDeltaOn(context),
+    deltaOn: async () => ledgered && (await reviewDeltaOn(context)),
     comment: (pr, body) => gh.comment(pr, body),
     spawn: async (name, brief) => {
       await harness(
@@ -147,7 +149,10 @@ export async function sessionReviewPorts(
         );
       }
     },
-    record: (pr, label, findings) =>
-      recordReviewRun(context, ledger, pr, label, findings),
+    record: async (pr, label, findings) => {
+      if (ledgered) {
+        await recordReviewRun(context, ledger, pr, label, findings);
+      }
+    },
   };
 }

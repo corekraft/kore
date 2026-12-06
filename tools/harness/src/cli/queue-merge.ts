@@ -8,14 +8,25 @@ import {
   type StepOutcome,
   type WriteResult,
 } from "../queue/index.js";
-import type { Command, CommandContext } from "../runtime/index.js";
+import {
+  readRepository,
+  type Command,
+  type CommandContext,
+} from "../runtime/index.js";
+import { originOf } from "./judge-target.js";
 import { mergeCommand } from "./judge-merge-commands.js";
 import { QueueError } from "./queue-error.js";
 import { repoName } from "./queue-gh.js";
 import { dispatchFull, runFullSuites } from "./queue-merge-full.js";
-import { readMergeQueue } from "./queue-merge-read.js";
+import {
+  judgeRead,
+  readMergeQueue,
+  type ReadMode,
+} from "./queue-merge-read.js";
 
 const FAILED = 1;
+const REPO_NEEDS_DRY_RUN =
+  "queue merge --repo needs --dry-run: a write still acts on the kore origin, so only the dry run may read another repository. Add --dry-run to plan that repository, or drop --repo to write to this one.";
 
 async function guarded(
   { json, deps }: CommandContext,
@@ -174,11 +185,37 @@ function renderRun(
   return `${lines.join("")}${verdict}\n`;
 }
 
+function namedRepoOf(options: CommandContext["options"]): string | undefined {
+  const flag = readRepository(options);
+  if (!flag.ok) {
+    throw new QueueError(flag.error);
+  }
+  return flag.value;
+}
+
+async function readModeOf(
+  context: CommandContext,
+  named: string,
+): Promise<ReadMode> {
+  const platform = await judgeRead(() => originOf(context));
+  return named.toLowerCase() === platform.toLowerCase()
+    ? { app: false, platform }
+    : { app: true, platform };
+}
+
 async function queueMerge(context: CommandContext): Promise<number> {
   const { deps, json, options } = context;
+  const named = namedRepoOf(options);
+  if (named !== undefined && options["dry-run"] !== true) {
+    throw new QueueError(REPO_NEEDS_DRY_RUN);
+  }
   const root = await deps.root();
-  const repo = await repoName(context, root);
-  const input = await readMergeQueue(context, root, repo);
+  const repo = named ?? (await repoName(context, root));
+  const mode: ReadMode =
+    named === undefined
+      ? { app: false, platform: repo }
+      : await readModeOf(context, named);
+  const input = await readMergeQueue(context, root, repo, mode);
   const plan = planMergeQueue(input);
   if (options["dry-run"] === true) {
     deps.stdout(renderPlan(plan, json));
@@ -199,6 +236,6 @@ async function queueMerge(context: CommandContext): Promise<number> {
 export const queueMergeCommand = {
   summary:
     "Lands the approved pull requests one at a time, in computed priority order: brings a pull request behind main up to main, dispatches the full job for an unapproved one whose precheck is ready except coverage, and lands the first that is approved, current and proven at its head through judge merge.",
-  options: { "dry-run": "boolean" },
+  options: { "dry-run": "boolean", repo: "string" },
   run: (context: CommandContext) => guarded(context, () => queueMerge(context)),
 } satisfies Omit<Command, "help">;

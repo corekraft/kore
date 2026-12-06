@@ -153,6 +153,7 @@ test("the flags that apply to vps are the ones the manifest declares, pending fl
     "dynamic-ddl-credential",
     "registry-revert-keep",
     "platform-dns",
+    "platform-dns-host-address",
     "in-cluster-ca",
     "k3s-registry-trust",
     "k3s-kubelet-reserves",

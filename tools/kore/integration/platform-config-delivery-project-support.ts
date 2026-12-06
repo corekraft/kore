@@ -146,6 +146,9 @@ export async function renderDelivery(
     ...(chartDelivery.databaseRoleSplit === true
       ? ["--set", "databaseRoleSplit=true"]
       : []),
+    ...(chartDelivery.databaseBackups === true
+      ? ["--set", "databaseBackups=true"]
+      : []),
     ...(chartDelivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),

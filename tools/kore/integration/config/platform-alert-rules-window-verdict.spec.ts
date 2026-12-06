@@ -149,6 +149,53 @@ test("the verdict rule fires for a refuted or inconclusive verdict younger than 
   );
 });
 
+test("the verdict rule fires for each of two windows of one kind, each named by its own window token", async () => {
+  const rules = allRules(await renderWithFlags({ [windowVerdictFlag]: true }));
+  const first =
+    "kore-window-verdict-refuted-hello-app-proof-provenance-20261123t100000000z-dark";
+  const second =
+    "kore-window-verdict-refuted-hello-app-proof-provenance-20261124t100000000z-dark";
+  const exp = (configmap: string) => ({
+    exp_labels: {
+      alertname: ruleTitle,
+      severity: "warning",
+      enforcement: "notify-only",
+      namespace: "observability",
+      configmap,
+      verdict: "refuted",
+      window: "dark",
+    },
+    exp_annotations: {
+      summary: `Activation window verdict refuted in the dark window; ConfigMap ${configmap} names the app and flag`,
+    },
+  });
+  await runPromtool(
+    rules.filter((r) => r.title === ruleTitle),
+    [
+      {
+        interval: "1m",
+        input_series: [
+          {
+            series: `kube_configmap_created{namespace="observability",configmap="${first}"}`,
+            values: "1000x20",
+          },
+          {
+            series: `kube_configmap_created{namespace="observability",configmap="${second}"}`,
+            values: "1000x20",
+          },
+        ],
+        alert_rule_test: [
+          {
+            eval_time: "1300s",
+            alertname: ruleTitle,
+            exp_alerts: [exp(first), exp(second)],
+          },
+        ],
+      },
+    ],
+  );
+});
+
 test("the verdict rule does not fire for a verdict ConfigMap older than fifteen minutes", async () => {
   const rules = allRules(await renderWithFlags({ [windowVerdictFlag]: true }));
   await runPromtool(

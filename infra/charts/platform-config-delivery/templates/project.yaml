@@ -7,6 +7,10 @@
 {{- if .Values.inClusterCa }}
 {{- $_ := set $spaces "cert-manager" true }}
 {{- end }}
+{{- with .Values.windowVerdicts }}
+{{- $_ := set $repos .repoURL true }}
+{{- $_ := set $spaces "observability" true }}
+{{- end }}
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:

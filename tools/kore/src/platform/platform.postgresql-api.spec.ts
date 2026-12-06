@@ -54,8 +54,8 @@ test("the chart binds no Secret access; kore app up binds it per application nam
   assert.doesNotMatch(rbac, /kind: RoleBinding/);
   assert.deepEqual(
     [...rbac.matchAll(/\.Values\.(\w+)/g)].map((m) => m[1]),
-    ["databaseRoutes", "databaseRoleSplit"],
-    "the only values the chart reads are its database-routes and database-role-split gates (ADR 0171)",
+    ["databaseRoutes", "databaseRoleSplit", "databaseBackups"],
+    "the only values the chart reads are its database-routes, database-role-split and database-backups gates (ADR 0171, ADR 0155)",
   );
 });
 

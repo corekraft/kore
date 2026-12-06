@@ -15,6 +15,16 @@
 {{- end }}{{- end }}{{- end }}{{- end }}
 {{- $credential := $migration.credentialSecret.name }}
 {{- $backupOn := and (index (.Values.features | default dict) "database-backups") (index (.Values.features | default dict) "app-delivery") }}
+{{- $shadow := $migration.shadow }}
+{{- $shadowOn := and (index (.Values.features | default dict) "app-delivery") $shadow.enabled }}
+{{- if $shadowOn }}
+{{- if not $shadow.database }}
+{{- fail "migration.shadow.database needs the shadow database the platform hands the shadow run, a copy of the live primary, for example \"auth_shadow\"" }}
+{{- end }}
+{{- if not $shadow.command }}
+{{- fail "migration.shadow.command needs the shadow command: the migrate command, then the previous and the new release's suites, for example [\"node\", \"--experimental-strip-types\", \"src/shadow-main.ts\"]" }}
+{{- end }}
+{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -37,6 +47,9 @@ metadata:
   annotations:
     argocd.argoproj.io/hook: PreSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+{{- if $shadowOn }}
+    argocd.argoproj.io/sync-wave: "1"
+{{- end }}
 spec:
   backoffLimit: 3
   activeDeadlineSeconds: {{ $migration.activeDeadlineSeconds }}
@@ -69,6 +82,65 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+{{- if $shadowOn }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $.Values.service }}-shadow
+  labels:
+    app.kubernetes.io/name: {{ $.Values.service }}-shadow
+    app.kubernetes.io/part-of: {{ $.Values.service }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "0"
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $.Values.service }}-shadow
+  labels:
+    app.kubernetes.io/name: {{ $.Values.service }}-shadow
+    app.kubernetes.io/part-of: {{ $.Values.service }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: {{ $shadow.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $.Values.service }}-shadow
+        app.kubernetes.io/part-of: {{ $.Values.service }}
+    spec:
+      serviceAccountName: {{ $.Values.service }}-shadow
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: shadow
+          image: {{ $image | quote }}
+          command: {{ toJson $shadow.command }}
+          env:
+            - {name: PGHOST, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: host}}}
+            - {name: PGPORT, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: port}}}
+            - {name: PGDATABASE, value: {{ $shadow.database | quote }}}
+            - {name: PGUSER, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: username}}}
+            - {name: PGSSLMODE, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: sslmode}}}
+            - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: password}}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+{{- end }}
 {{- if $backupOn }}
 {{- if not $migration.backup.command }}
 {{- fail "migration.backup.command needs the backup command: the on-demand backup the PreSync hook runs, taken from the backup contract (issue 2534), for example [\"kore-backup\", \"--mode\", \"backup\"]" }}

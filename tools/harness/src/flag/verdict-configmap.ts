@@ -11,6 +11,7 @@ export interface VerdictConfigMapInput {
   app: string;
   flag: string;
   window: ActivationWindow["kind"];
+  start: string;
   record: string;
 }
 
@@ -21,13 +22,28 @@ export interface ConfigMapManifest {
   data: { record: string };
 }
 
+export function windowStartToken(start: string): string {
+  const time = Date.parse(start);
+  if (!Number.isFinite(time)) {
+    throw new FlagError(
+      `the window start ${start} is not a time; record the window's start as an ISO 8601 time, the same as its outcome record's file name, then rerun.`,
+    );
+  }
+  return new Date(time)
+    .toISOString()
+    .replace(/[^a-z0-9]/gi, "")
+    .toLowerCase();
+}
+
 export function verdictConfigMapName(
   outcome: Verdict,
   app: string,
   flag: string,
   window: ActivationWindow["kind"],
+  start: string,
 ): string {
-  const name = `kore-window-verdict-${outcome}-${app}-${flag}-${window}`;
+  const token = windowStartToken(start);
+  const name = `kore-window-verdict-${outcome}-${app}-${flag}-${token}-${window}`;
   if (name.length > NAME_LIMIT || !DNS_SUBDOMAIN.test(name)) {
     throw new FlagError(
       `the verdict ConfigMap name ${name} is not a valid Kubernetes name (lowercase letters, digits, '-' and '.', at most ${NAME_LIMIT} characters); rename the app or the flag, then rerun.`,
@@ -51,6 +67,7 @@ export function verdictConfigMap(
         input.app,
         input.flag,
         input.window,
+        input.start,
       ),
       namespace: VERDICT_CONFIGMAP_NAMESPACE,
     },
