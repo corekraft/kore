@@ -11,6 +11,10 @@ vi.mock("./markers.js", () => ({
   briefDigest: vi.fn(),
 }));
 vi.mock("./two-way-route.js", () => ({ decisionRoute: vi.fn() }));
+vi.mock("./no-default-advisor.js", () => ({
+  advisorTakesNoDefault: vi.fn(() => false),
+  NO_DEFAULT_ADVISOR_REASON: "the advisor decides it",
+}));
 
 function input(onSilence: "dated" | "none"): DefaultInput {
   return {

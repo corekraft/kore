@@ -36,3 +36,9 @@ export type {
 export { bundleMainRoot, mainRoot } from "./main-root.js";
 export { resolveRoot } from "./root.js";
 export { readStdin, type StdinStream } from "./stdin.js";
+export {
+  DEFAULT_REPOSITORY,
+  REPOSITORY_OPTIONS,
+  readRepository,
+  type RepositoryFlag,
+} from "./repository.js";

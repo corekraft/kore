@@ -29,12 +29,16 @@ export type DefaultRun =
   | {
       readonly defaultOn: true;
       readonly twoWayOn: boolean;
+      readonly noDefaultAdvisorOn?: boolean;
+      readonly doubtOn?: boolean;
       readonly env: Readonly<Record<string, string | undefined>>;
     }
   | {
       readonly defaultOn: false;
       readonly twoWayOn: boolean;
       readonly off: AuditFlag;
+      readonly noDefaultAdvisorOn?: boolean;
+      readonly doubtOn?: boolean;
       readonly env: Readonly<Record<string, string | undefined>>;
     };
 
@@ -62,12 +66,19 @@ export interface DefaultPorts {
   readonly ledger: DefaultLedger;
 }
 
-export type DefaultAction = "would-default" | "defaulted" | "one-way" | "none";
+export type DefaultAction =
+  | "would-default"
+  | "defaulted"
+  | "one-way"
+  | "advisor"
+  | "advisor-challenger"
+  | "none";
 
 export interface DefaultResult {
   readonly issue: number;
   readonly action: DefaultAction;
   readonly reasons: readonly string[];
+  readonly avoidModels?: readonly string[];
   readonly error?: string;
 }
 
@@ -92,7 +103,20 @@ async function defaultOne(
   const outcome = decideDefault({
     ...decision.rule,
     twoWayOn: run.defaultOn ? run.twoWayOn : true,
+    ...(run.noDefaultAdvisorOn === true ? { noDefaultAdvisorOn: true } : {}),
+    ...(run.doubtOn === true ? { doubtOn: true } : {}),
   });
+  if (outcome.outcome === "advisor") {
+    return { issue, action: "advisor", reasons: outcome.reasons };
+  }
+  if (outcome.outcome === "advisor-challenger") {
+    return {
+      issue,
+      action: "advisor-challenger",
+      reasons: outcome.reasons,
+      avoidModels: outcome.avoidModels,
+    };
+  }
   if (
     outcome.outcome === "wait" ||
     (outcome.outcome === "one-way" && !run.defaultOn)

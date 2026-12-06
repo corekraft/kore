@@ -9,6 +9,10 @@ vi.mock("./markers.js", () => ({
   parseVerdict: vi.fn(),
 }));
 vi.mock("./two-way-route.js", () => ({ decisionRoute: vi.fn() }));
+vi.mock("./no-default-advisor.js", () => ({
+  advisorTakesNoDefault: vi.fn(() => false),
+  NO_DEFAULT_ADVISOR_REASON: "the advisor decides it",
+}));
 
 const ISSUE = 2263;
 const TESTS = {
