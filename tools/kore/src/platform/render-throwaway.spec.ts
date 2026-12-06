@@ -8,6 +8,7 @@ import {
   manifestSource,
   withAbsoluteChart,
 } from "./helm.js";
+import { redactManifest } from "./render-redaction.js";
 import { platformRender } from "./render.js";
 import { composeSuborgDelivery } from "./suborg-delivery.js";
 import {
@@ -28,6 +29,7 @@ vi.mock("./helm.js", () => ({
   manifestSource: vi.fn(),
   withAbsoluteChart: vi.fn(),
 }));
+vi.mock("./render-redaction.js", () => ({ redactManifest: vi.fn() }));
 vi.mock("./suborg-delivery.js", () => ({ composeSuborgDelivery: vi.fn() }));
 
 const password = "throwaway-value-123";
@@ -94,17 +96,16 @@ test("the password is never in helm's arguments, and Grafana's stdin values are 
   expect(helmTemplateArgs).toHaveBeenCalledWith(repository, reference, false);
 });
 
-test("a chart written to disk keeps no raw or base64 form of the password, and its Secret data stays redacted", async () => {
+test("the chart written to disk is redaction's output for helm's output, so the password reaches disk only redacted", async () => {
+  vi.mocked(redactManifest).mockReturnValue("redacted-yaml");
   const { runner } = fakeRunner((command) =>
     command === "helm" ? secret : "",
   );
 
   await platformRender(repository, runner, "rendered", options);
 
-  const written = JSON.stringify(vi.mocked(writeFile).mock.calls[0]?.[1]);
-  expect(written).not.toContain(password);
-  expect(written).not.toContain(encoded);
-  expect(written).toContain("admin-password:");
+  expect(redactManifest).toHaveBeenCalledWith(secret);
+  expect(vi.mocked(writeFile).mock.calls[0]?.[1]).toBe("redacted-yaml");
 });
 
 test("two offline renders with the same password give helm the same input and write the same files", async () => {

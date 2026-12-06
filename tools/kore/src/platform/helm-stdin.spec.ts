@@ -10,6 +10,7 @@ vi.mock("../config/index.js", () => ({
   registryConsumers: [],
 }));
 vi.mock("./helm-trailing-args.js", () => ({ trailingArgs: () => [] }));
+vi.mock("./patches.js");
 
 beforeEach(() => {
   vi.mocked(absolute).mockImplementation((_repository, path) => path);
