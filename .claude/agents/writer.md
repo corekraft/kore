@@ -23,6 +23,8 @@ After each push, run `node skills/bin/harness.mjs pr checks <pr> --wait` once, p
 
 For a run that takes long, start it in the background and read its output file when it finishes; do not sleep to wait for it.
 
+When your change adds or edits a spec, a plan (such as one in `infra/plans`) or a brief, run `node skills/bin/harness.mjs ste check <file>` on it and fix each finding until it passes (ASD-STE100, ADR 0225). Text you quote and code stay as they are.
+
 Report only once, when you finish, with the report command your brief gives.
 
 Write multi-line files and scripts with the Write tool, not a heredoc; the guard reads heredoc bodies as commands.
