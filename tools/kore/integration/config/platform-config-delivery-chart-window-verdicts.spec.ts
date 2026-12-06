@@ -58,7 +58,7 @@ const named = (docs: string[], kind: string, name: string): string[] =>
 
 const withValue = (value: string) => ["--set-json", `windowVerdicts=${value}`];
 
-test("with windowVerdicts absent the chart renders no window-verdicts Application, and renders byte-identical to the chart without its template (ADR 0226)", async () => {
+test("with windowVerdicts absent the chart renders no window-verdicts Application, and renders byte-identical to the chart without its template", async () => {
   const chart = await chartPath();
   const without = await mkdtemp(join(tmpdir(), "kore-window-verdicts-"));
   try {

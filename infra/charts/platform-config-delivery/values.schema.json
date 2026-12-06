@@ -57,7 +57,7 @@
       "type": "boolean"
     },
     "windowVerdicts": {
-      "description": "Only while the window-verdict flag is on, kore passes the environment and the repository's https URL, and the configuration project takes one Application that syncs infra/window-verdicts/<environment> from the repository's main branch into observability (ADR 0226, issue 3486). Absent, the project and the Applications are unchanged.",
+      "description": "Only while window-verdict-alerts is on, kore passes the environment and the repository's https URL, and the configuration project takes one Application that syncs infra/window-verdicts/<environment> from the repository's main branch into observability (ADR 0177, issue 3486). Absent, the project and the Applications are unchanged.",
       "type": "object",
       "required": ["environment", "repoURL"],
       "additionalProperties": false,
