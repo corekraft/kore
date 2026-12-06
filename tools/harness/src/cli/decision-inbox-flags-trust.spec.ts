@@ -15,6 +15,7 @@ import { trustedIssueComments } from "./marker-author-reads.js";
 import { markerTrustOf } from "./poll-helpers.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionNoDefaultAdvisorOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
   decisionInboxCounterOn: vi.fn(),
