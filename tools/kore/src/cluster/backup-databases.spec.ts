@@ -84,7 +84,7 @@ test("a platform-owned database the cluster does not retain refuses, naming it",
   });
   const { runner } = fakeRunner(() => retainedClusters("reference-db"));
   await expect(backedUpDatabases(repository, runner)).rejects.toThrow(
-    /platform-owned database keycloak-db is not in the retained databases of k3d-kore-local/,
+    /platform-owned database keycloak-db is not in the retained databases of k3d-kore-local.*On a first install, turn database-backups off in the environment overlay and rerun platform up\./,
   );
 });
 
@@ -98,7 +98,7 @@ test("a failed read of the retained clusters refuses and names the context it co
     },
   };
   await expect(backedUpDatabases(repository, runner)).rejects.toThrow(
-    /could not read the retained databases in k3d-kore-local: connection refused/,
+    /could not read the retained databases in k3d-kore-local: connection refused.*On a first install, turn database-backups off in the environment overlay and rerun platform up\./,
   );
 });
 
