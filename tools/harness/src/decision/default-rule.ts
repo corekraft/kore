@@ -1,7 +1,12 @@
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
-import type { BriefResult } from "./brief.js";
+import type { BriefResult, DecisionBrief } from "./brief.js";
+import { matchedText } from "./matched-text.js";
 import { briefDigest, parseVerdict } from "./markers.js";
-import { decisionRoute } from "./two-way-route.js";
+import {
+  advisorTakesNoDefault,
+  NO_DEFAULT_ADVISOR_REASON,
+} from "./no-default-advisor.js";
+import { decisionRoute, type DoubtGate } from "./two-way-route.js";
 import type { Carried } from "./verdict-carry.js";
 
 export const DEFAULT_PERIOD_HOURS = 24;
@@ -29,6 +34,9 @@ export interface DefaultInput {
   readonly twoWayOn: boolean;
   readonly charterOn?: boolean;
   readonly unreadableOn?: boolean;
+  readonly noDefaultAdvisorOn?: boolean;
+  readonly doubtOn?: boolean;
+  readonly oneWayWait?: boolean;
   readonly carried?: Carried | undefined;
 }
 
@@ -39,6 +47,12 @@ export type DefaultOutcome =
       readonly reasons: readonly string[];
     }
   | { readonly outcome: "wait"; readonly reasons: readonly string[] }
+  | { readonly outcome: "advisor"; readonly reasons: readonly string[] }
+  | {
+      readonly outcome: "advisor-challenger";
+      readonly reasons: readonly string[];
+      readonly avoidModels: readonly string[];
+    }
   | {
       readonly outcome: "one-way";
       readonly reasons: readonly string[];
@@ -122,6 +136,7 @@ function routeNow(
   input: DefaultInput,
   brief: BriefResult,
   unreadableOn = input.unreadableOn === true,
+  doubt?: DoubtGate,
 ) {
   const { current, stale } = verdictsFor(input, briefDigest(input.body));
   const route = decisionRoute(
@@ -143,8 +158,30 @@ function routeNow(
       ...(input.carried && { carriedFrom: input.carried.from }),
     },
     input.twoWayOn,
+    ...(doubt === undefined ? [] : [undefined, doubt]),
   );
   return { route, current, stale };
+}
+
+function doubtChallenger(
+  input: DefaultInput,
+  brief: { readonly brief: DecisionBrief },
+): DefaultOutcome | undefined {
+  if (input.doubtOn !== true || input.oneWayWait === true) {
+    return undefined;
+  }
+  const gate = {
+    on: true,
+    text: matchedText(input.body, brief.brief, true),
+  };
+  const { route } = routeNow(input, brief, undefined, gate);
+  return route.challenger === undefined
+    ? undefined
+    : {
+        outcome: "advisor-challenger",
+        reasons: route.reasons,
+        avoidModels: route.challenger.avoidModels,
+      };
 }
 
 function recheck(
@@ -183,7 +220,20 @@ function doubtAlone(input: DefaultInput, brief: BriefResult): boolean {
   );
 }
 
-function noDefault(input: DefaultInput, brief: BriefResult): DefaultOutcome {
+function noDefault(
+  input: DefaultInput,
+  brief: { readonly brief: DecisionBrief },
+): DefaultOutcome {
+  if (
+    advisorTakesNoDefault({
+      on: input.noDefaultAdvisorOn === true && input.oneWayWait !== true,
+      category: brief.brief.category,
+      noDefault: true,
+      text: matchedText(input.body, brief.brief, true),
+    })
+  ) {
+    return { outcome: "advisor", reasons: [NO_DEFAULT_ADVISOR_REASON] };
+  }
   if (input.charterOn === true) {
     const { route } = routeNow(input, brief);
     if (route.route === "advisor") {
@@ -221,6 +271,10 @@ export function decideDefault(input: DefaultInput): DefaultOutcome {
           `the brief is unreadable: ${missing.field}, ${missing.reason}`,
       ),
     );
+  }
+  const doubted = doubtChallenger(input, brief);
+  if (doubted !== undefined) {
+    return doubted;
   }
   const onSilence = brief.brief.default;
   if (onSilence.kind === "none") {

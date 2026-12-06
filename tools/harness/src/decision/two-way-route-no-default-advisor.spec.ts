@@ -1,0 +1,161 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { BriefResult, DecisionBrief } from "./brief.js";
+import {
+  advisorTakesNoDefault,
+  NO_DEFAULT_ADVISOR_REASON,
+} from "./no-default-advisor.js";
+import { checkRoute, type RouteInput } from "./two-way-check.js";
+import { decisionRoute } from "./two-way-route.js";
+
+vi.mock("./two-way-check.js", () => ({
+  checkRoute: vi.fn(),
+}));
+vi.mock("./no-default-advisor.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./no-default-advisor.js")>()),
+  advisorTakesNoDefault: vi.fn(),
+}));
+
+const TEXT = "the question and the options";
+
+function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
+  return {
+    brief: {
+      question: "Which store holds the backups?",
+      category: "product-scope",
+      options: ["A", "B"],
+      evidence: ["#2222"],
+      recommendation: "A",
+      tests: {
+        flagOrNoChange: true,
+        revertable: true,
+        noExternalEffect: true,
+        destroysNothing: true,
+      },
+      reversibility: "Behind an off flag.",
+      unblocks: [3269],
+      default: { kind: "none" },
+      ...overrides,
+    },
+  };
+}
+
+function routeInput(overrides: Partial<RouteInput> = {}): RouteInput {
+  return {
+    brief: brief(),
+    matched: undefined,
+    reserved: ["product-scope", "architecture"],
+    verdicts: [],
+    issue: 3268,
+    author: "decide-3268",
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(checkRoute).mockReturnValue({
+    route: "one-way",
+    reasons: ["the brief names no default"],
+  });
+  vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+});
+
+describe("decisionRoute with a no-default gate", () => {
+  it("routes a one-way no-default brief the predicate gives the advisor as advisor, with its reason", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(true);
+
+    expect(decisionRoute(routeInput(), true, { on: true, text: TEXT })).toEqual(
+      {
+        route: "advisor",
+        audited: "advisor",
+        reasons: [NO_DEFAULT_ADVISOR_REASON],
+      },
+    );
+    expect(advisorTakesNoDefault).toHaveBeenCalledWith({
+      on: true,
+      category: "product-scope",
+      noDefault: true,
+      text: TEXT,
+    });
+  });
+
+  it("keeps the computed one-way route when the predicate keeps the brief with the owner", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+
+    expect(decisionRoute(routeInput(), true, { on: true, text: TEXT })).toEqual(
+      {
+        route: "one-way",
+        audited: "one-way",
+        reasons: ["the brief names no default"],
+      },
+    );
+  });
+
+  it("passes noDefault false for a dated brief, so a dated brief never takes the advisor route", () => {
+    vi.mocked(checkRoute).mockReturnValue({
+      route: "one-way",
+      reasons: ["a challenger says one-way"],
+    });
+
+    decisionRoute(
+      routeInput({
+        brief: brief({
+          default: { kind: "dated", option: "A", date: "2026-12-20" },
+        }),
+      }),
+      true,
+      { on: true, text: TEXT },
+    );
+
+    expect(advisorTakesNoDefault).toHaveBeenCalledWith(
+      expect.objectContaining({ noDefault: false }),
+    );
+  });
+});
+
+describe("decisionRoute reads no predicate when no brief can take the advisor route", () => {
+  it("leaves a two-way route untouched and reads no predicate", () => {
+    vi.mocked(checkRoute).mockReturnValue({
+      route: "two-way",
+      reasons: ["all four tests pass"],
+    });
+
+    expect(decisionRoute(routeInput(), true, { on: true, text: TEXT })).toEqual(
+      {
+        route: "two-way",
+        audited: "two-way",
+        reasons: ["all four tests pass"],
+      },
+    );
+    expect(advisorTakesNoDefault).not.toHaveBeenCalled();
+  });
+
+  it("reads no predicate for a brief that is unreadable or absent", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(true);
+
+    decisionRoute(routeInput({ brief: undefined }), true, {
+      on: true,
+      text: TEXT,
+    });
+    decisionRoute(
+      routeInput({
+        brief: { missing: [{ field: "default", reason: "is absent" }] },
+      }),
+      true,
+      { on: true, text: TEXT },
+    );
+
+    expect(advisorTakesNoDefault).not.toHaveBeenCalled();
+  });
+
+  it("reads no predicate without a gate, as before", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(true);
+
+    expect(decisionRoute(routeInput(), true)).toEqual({
+      route: "one-way",
+      audited: "one-way",
+      reasons: ["the brief names no default"],
+    });
+    expect(advisorTakesNoDefault).not.toHaveBeenCalled();
+  });
+});
