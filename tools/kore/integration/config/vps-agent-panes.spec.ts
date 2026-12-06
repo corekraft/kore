@@ -22,7 +22,7 @@ async function readRoot(path: string): Promise<string> {
 const INCUS_STUB = [
   "#!/usr/bin/env bash",
   "printf 'CALL\\0' >> \"$KORE_STUB_LOG\"",
-  "printf '%s\\0' \"$@\" >> \"$KORE_STUB_LOG\"",
+  'printf \'%s\\0\' "$@" >> "$KORE_STUB_LOG"',
   'if [ "$*" = "exec kore-agents -- true" ]; then',
   '  left="$(cat "$KORE_STUB_PROBE" 2>/dev/null || echo 0)"',
   '  if [ "$left" -gt 0 ]; then',
@@ -74,10 +74,7 @@ interface Outcome {
   readonly calls: readonly (readonly string[])[];
 }
 
-async function invoke(
-  box: Sandbox,
-  args: readonly string[],
-): Promise<Outcome> {
+async function invoke(box: Sandbox, args: readonly string[]): Promise<Outcome> {
   const root = await findRoot();
   let code = 0;
   let stderr = "";
@@ -94,9 +91,13 @@ async function invoke(
   const tokens = raw.split("\0");
   const calls: string[][] = [];
   for (const token of tokens) {
-    if (token === "CALL") calls.push([]);
-    else if (token === "SLEEP") calls.push(["SLEEP"]);
-    else if (token !== "" && calls.length > 0) calls[calls.length - 1]?.push(token);
+    if (token === "CALL") {
+      calls.push([]);
+    } else if (token === "SLEEP") {
+      calls.push(["SLEEP"]);
+    } else if (token !== "" && calls.length > 0) {
+      calls[calls.length - 1]?.push(token);
+    }
   }
   return { code, stderr, calls };
 }
@@ -176,7 +177,9 @@ test("restart waits for kore-agents to answer incus exec, then restarts the pane
   const outcome = await invoke(box, ["restart"]);
   assert.equal(outcome.code, 0);
   assert.deepEqual(
-    outcome.calls.map((call) => call[0] === "SLEEP" ? "SLEEP" : call.slice(-1)[0]),
+    outcome.calls.map((call) =>
+      call[0] === "SLEEP" ? "SLEEP" : call.slice(-1)[0],
+    ),
     ["true", "SLEEP", "true", "SLEEP", "true", "restart"],
   );
 });
