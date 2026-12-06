@@ -172,6 +172,7 @@ const PUBLIC_NAMES = [
   "decisionBriefDedupeOn",
   "decisionCharterMatcherOn",
   "decisionDefaultOn",
+  "decisionDoubtToAdvisorOn",
   "decisionFlagOn",
   "decisionFreeTextReadbackOn",
   "decisionInboxCounterOn",
