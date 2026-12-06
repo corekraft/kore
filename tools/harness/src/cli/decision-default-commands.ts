@@ -6,6 +6,7 @@ import {
   type AuditFlag,
   type DefaultResult,
   decisionCharterMatcherOn,
+  decisionNoDefaultAdvisorOn,
   decisionUnreadableVerdictOn,
   markerAuthorsOn,
 } from "../decision/index.js";
@@ -37,6 +38,7 @@ interface Flags {
   readonly twoWayOn: boolean;
   readonly charterOn: boolean;
   readonly unreadableOn?: boolean;
+  readonly noDefaultAdvisorOn?: boolean;
   readonly dedupeOn: boolean;
   readonly trust?: { readonly owner: string };
 }
@@ -126,6 +128,9 @@ async function flagsOf(
       charterOn: await decisionCharterMatcherOn(fs, root),
       ...((await decisionUnreadableVerdictOn(fs, root))
         ? { unreadableOn: true }
+        : {}),
+      ...((await decisionNoDefaultAdvisorOn(fs, root))
+        ? { noDefaultAdvisorOn: true }
         : {}),
       dedupeOn: await decisionBriefDedupeOn(fs, root),
       ...(trust.value === undefined ? {} : { trust: trust.value }),
@@ -228,14 +233,19 @@ const decisionDefault: Command = {
         target: { repo, cwd: root },
         ledger: ledgerPortOf(opened.ledger, dryRun),
       },
-      mode.acting
-        ? { defaultOn: true, twoWayOn: flags.twoWayOn, env: deps.env }
-        : {
-            defaultOn: false,
-            off: mode.off,
-            twoWayOn: flags.twoWayOn,
-            env: deps.env,
-          },
+      {
+        ...(mode.acting
+          ? { defaultOn: true, twoWayOn: flags.twoWayOn, env: deps.env }
+          : {
+              defaultOn: false,
+              off: mode.off,
+              twoWayOn: flags.twoWayOn,
+              env: deps.env,
+            }),
+        ...(flags.noDefaultAdvisorOn === true
+          ? { noDefaultAdvisorOn: true }
+          : {}),
+      },
       read.value.due,
     );
     printRun(

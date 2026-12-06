@@ -21,6 +21,7 @@ import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
 vi.mock("../decision/index.js", () => ({
+  decisionNoDefaultAdvisorOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
   decisionInboxCounterOn: vi.fn(),

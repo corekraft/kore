@@ -174,6 +174,7 @@ const PUBLIC_NAMES = [
   "decisionInboxCounterOn",
   "decisionInboxRecheckOn",
   "decisionLlmSizeReleaseOn",
+  "decisionNoDefaultAdvisorOn",
   "decisionResearchFirstOn",
   "decisionRoute",
   "decisionScheduleOn",
