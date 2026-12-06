@@ -111,15 +111,13 @@ changed. A run with the flag off changes nothing here.
 ### Upgrading k3s
 
 The window is checked only while the overlay's `k3s-upgrade-window` flag is on, and
-the flag is off until the owner confirms the window and a check-mode run on kore-vps
-is recorded. With the flag off a run is today's run: it neither reads the window nor
+the flag is off until a check-mode run on kore-vps is recorded. With the flag off a run is today's run: it neither reads the window nor
 refuses a pin change.
 
 With the flag on, a run that changes the `k3s_version` pin upgrades k3s only inside
 the maintenance window, which is repository data: `k3s_maintenance_window` in
-`infra/hosts/vps/inventory.yaml`, a day of the month, a weekday and an hour in UTC.
-The window proposed in ADR 0151 (the first Sunday of the month at 03:00 UTC) is not
-confirmed by the owner yet, and the refusal says so. A k3s that is installed but
+`infra/hosts/vps/inventory.yaml`, a weekday and an hour in UTC, which recur every week.
+The window is every Sunday at 03:00 UTC, as the owner confirmed on #2594. A k3s that is installed but
 prints a version the role cannot read (`vX.Y.Z+k3sN`) stops the run before any host
 change, and says what to check, rather than skipping the window. Outside the window the run
 stops before it changes the host, and names the window and the override. A run

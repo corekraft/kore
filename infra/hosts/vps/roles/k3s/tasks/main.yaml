@@ -29,14 +29,14 @@
   ansible.builtin.assert:
     that:
       - k3s_maintenance_window is defined
-      - k3s_maintenance_window.day_of_month | length == 2
       - k3s_maintenance_window.weekday in k3s_weekday_numbers
       - k3s_maintenance_window.hour_utc | int in range(0, 24)
       - k3s_maintenance_window.confirmed is defined
     fail_msg:
       "The k3s maintenance window in infra/hosts/vps/inventory.yaml needs
-      day_of_month (the first and last day), a weekday from monday to sunday,
-      hour_utc from 0 to 23, and confirmed."
+      a weekday from monday to sunday, hour_utc from 0 to 23, and confirmed:
+      the window recurs every week on that weekday and hour. The window is
+      checked only while 'k3s-upgrade-window' is on in infra/environments/vps/environment.yaml."
     quiet: true
   when: k3s_upgrade_window | bool
 
@@ -95,7 +95,7 @@
     argv:
       - date
       - -u
-      - "+%d %u %H"
+      - "+%u %H"
   register: k3s_clock
   changed_when: false
   check_mode: false
@@ -104,10 +104,8 @@
 - name: Work out whether the clock is inside the k3s maintenance window
   ansible.builtin.set_fact:
     k3s_in_window: >-
-      {{ (k3s_clock.stdout.split()[0] | int) >= k3s_maintenance_window.day_of_month[0]
-      and (k3s_clock.stdout.split()[0] | int) <= k3s_maintenance_window.day_of_month[1]
-      and (k3s_clock.stdout.split()[1] | int) == k3s_weekday_numbers[k3s_maintenance_window.weekday]
-      and (k3s_clock.stdout.split()[2] | int) == k3s_maintenance_window.hour_utc | int }}
+      {{ (k3s_clock.stdout.split()[0] | int) == k3s_weekday_numbers[k3s_maintenance_window.weekday]
+      and (k3s_clock.stdout.split()[1] | int) == k3s_maintenance_window.hour_utc | int }}
   when: k3s_upgrade_window | bool and k3s_upgrade | bool
 
 - name: Refuse a k3s upgrade outside the maintenance window
@@ -116,9 +114,8 @@
       - k3s_in_window | bool or k3s_outside_window_override | bool
     fail_msg: >-
       k3s {{ k3s_installed_version }} to {{ k3s_version }} is an upgrade outside the
-      k3s maintenance window: the window in infra/hosts/vps/inventory.yaml is days
-      {{ k3s_maintenance_window.day_of_month[0] }} to {{ k3s_maintenance_window.day_of_month[1] }}
-      of the month, {{ k3s_maintenance_window.weekday }} at hour {{ k3s_maintenance_window.hour_utc }} UTC
+      k3s maintenance window: the window in infra/hosts/vps/inventory.yaml is every
+      {{ k3s_maintenance_window.weekday }} at hour {{ k3s_maintenance_window.hour_utc }} UTC
       ({{ 'confirmed' if k3s_maintenance_window.confirmed | bool else 'unconfirmed' }}). Run inside
       it, or name the override for this run: -e k3s_outside_window_override=true. The playbook
       prints that the override is used.
