@@ -102,6 +102,11 @@ repository root; `mise run kb-check` keeps this list complete.
   active: code and config carry no comments; a pinned ast-grep check, one
   strip and a per-language identity check (ADR 0204). Read before changing a
   comment rule, the strip or the identity check.
+- [`infra/plans/21-undercurrent.md`](../infra/plans/21-undercurrent.md) —
+  active: Undercurrent, a live shared board, built by the factory beside the
+  platform and run on kore-vps as its canary tenant, with a per-minute prober
+  and one log per day. Read before working an Undercurrent ticket or a change
+  the canary watches.
 
 ## Decisions
 
