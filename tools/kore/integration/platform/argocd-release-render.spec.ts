@@ -10,6 +10,7 @@ import {
   loadRepository,
   platformArgocdDeliveryFlag,
   releaseOwner,
+  type ApprovedImageManifest,
   type Component,
   type Repository,
 } from "../../src/config/index.js";
@@ -20,6 +21,40 @@ import {
 } from "../../src/platform/index.js";
 
 const digest = (fill: string) => `sha256:${fill.repeat(64)}`;
+
+const backupDeclaration: NonNullable<Repository["environment"]["backup"]> = {
+  schedule: "03:30",
+  target: {
+    endpoint: "https://s3.example.com",
+    bucket: "kore-backup-test",
+    region: "local",
+    pathStyle: true,
+    kind: "interim",
+    credentials: { secret: "kore-backup-target-test" },
+  },
+  retention: { daily: 14 },
+};
+
+const throwawayRecipients = [
+  "age1aglys0k0t0veac06u7qxwnnss58830kckc6fdn4y049dzvejx4vsl2f0hu",
+  "age15rqqd3c7t086rv5twzel6yf6k86qqc4p39gdgsau2d846puf94ese5axdq",
+];
+
+function withBackupImage(
+  approved: ApprovedImageManifest,
+): ApprovedImageManifest {
+  return {
+    ...approved,
+    images: approved.images.map((entry) =>
+      entry.name === "kore-backup"
+        ? {
+            ...entry,
+            image: `registry.example/kore-backup@sha256:${"0".repeat(64)}`,
+          }
+        : entry,
+    ),
+  };
+}
 
 interface Application {
   namespace: string;
@@ -46,11 +81,20 @@ function withFlags(
   const features = Object.fromEntries(
     [...flags].map((flag) => [flag, on(flag)]),
   );
+  const backups = features["database-backups"] === true;
   return {
     ...repository,
-    environment: { ...repository.environment, features },
-    ...(features["database-backups"] === true
-      ? { backupFacts: { targetKind: "interim" as const, services: {} } }
+    environment: {
+      ...repository.environment,
+      features,
+      ...(backups ? { backup: backupDeclaration } : {}),
+    },
+    ...(backups
+      ? {
+          backupFacts: { targetKind: "interim" as const, services: {} },
+          sopsRecipients: throwawayRecipients,
+          approved: withBackupImage(repository.approved),
+        }
       : {}),
   };
 }

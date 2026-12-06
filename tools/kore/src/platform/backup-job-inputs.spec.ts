@@ -51,8 +51,12 @@ test("each job input comes from its declared source: schedule and credential Sec
     credentialSecret: "kore-backup-target",
     recipients: [vpsRecipient, recoveryRecipient],
     image,
-    resources: { cpu: "250m", memory: "384Mi" },
   });
+});
+
+test("kore hands no CPU or memory to the job, since the platform-config chart values declare its resources", () => {
+  const inputs = backupJobInputs(repository({}));
+  expect(Object.keys(inputs)).not.toContain("resources");
 });
 
 test("the job's recipients keep the order .sops.yaml lists them in", () => {

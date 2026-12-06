@@ -6,17 +6,11 @@ import {
   type Repository,
 } from "../config/index.js";
 
-export interface BackupJobResources {
-  cpu: string;
-  memory: string;
-}
-
 export interface BackupJobInputs {
   schedule: string;
   credentialSecret: string;
   recipients: string[];
   image: string;
-  resources: BackupJobResources;
 }
 
 export type BackupJobSources = Pick<
@@ -55,7 +49,6 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
     credentialSecret,
     recipients,
     image,
-    resources: { cpu: "250m", memory: "384Mi" },
   };
 }
 
