@@ -1,5 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
+import { signedBody } from "../sender/index.js";
+import { checkPage } from "./page-check.js";
+import { renderIndex } from "./page-index.js";
 import { PageError, publishPage, type PagePorts } from "./page-publish.js";
+import {
+  parseTree,
+  renderTree,
+  withEntry,
+  type TreeEntry,
+} from "./page-tree.js";
+
+vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
+vi.mock("./page-check.js", () => ({ checkPage: vi.fn() }));
+vi.mock("./page-index.js", () => ({ renderIndex: vi.fn() }));
+vi.mock("./page-tree.js", () => ({
+  parseTree: vi.fn(),
+  renderTree: vi.fn(),
+  withEntry: vi.fn(),
+}));
 
 const SHA_PARENT = "1".repeat(40);
 const SHA_DECISIONS = "2".repeat(40);
@@ -13,14 +31,10 @@ const SHA_COMMIT = "9".repeat(40);
 const COMMENT_URL =
   "https://github.com/corekraft/kore/issues/3459#issuecomment-1";
 const PAGE_URL = "https://corekraft.github.io/kore/decisions/3459.html";
-
-const COMPLETE = `<!doctype html><html><body><main>
-<div class="mute"><a href="https://github.com/corekraft/kore/issues/3459">corekraft/kore#3459</a></div>
-<div class="tldr"><p><b>In one line:</b> pick.</p><p><b>Recommendation:</b> A.</p><p><b>What it costs you:</b> B.</p></div>
-<h2>Intent: why</h2><p>x</p><div class="diagram"><svg></svg></div>
-<h2>Your options</h2><div class="card rec"><h3>1 · A<span>recommended</span></h3></div><div class="card"><h3>2 · B</h3></div>
-<h2>How to answer</h2><pre>option 1</pre><h2>Evidence</h2><p>e</p>
-</main></body></html>`;
+const COMPLETE = "<html>the page as the author wrote it</html>";
+const SIGNED_BODY =
+  "sender: the main session (decision page publish)\n\nThe page";
+const ROOT_LISTING = "root-listing";
 
 interface Branch {
   readonly pageOnBranch: boolean;
@@ -34,14 +48,28 @@ const FRESH: Branch = {
   pushFails: false,
 };
 
-function listing(branch: Branch, args: readonly string[]): string {
+const entry = (type: string, sha: string, name: string): TreeEntry => ({
+  mode: type === "tree" ? "040000" : "100644",
+  type,
+  sha,
+  name,
+});
+
+const ROOT_ENTRIES = [
+  entry("blob", SHA_INDEX, "index.html"),
+  entry("tree", SHA_DECISIONS, "decisions"),
+];
+const DECISIONS_ON = [
+  entry("blob", SHA_PAGE_ON_BRANCH, "3459.html"),
+  entry("blob", "0".repeat(40), "9999.html"),
+];
+const DECISIONS_OFF = [entry("blob", "0".repeat(40), "9999.html")];
+
+function listingOf(branch: Branch, args: readonly string[]): string {
   if (args[1] === "--full-tree") {
-    return `100644 blob ${SHA_INDEX}\tindex.html\n040000 tree ${SHA_DECISIONS}\tdecisions\n`;
+    return ROOT_LISTING;
   }
-  const page = branch.pageOnBranch
-    ? `100644 blob ${SHA_PAGE_ON_BRANCH}\t3459.html\n`
-    : "";
-  return `${page}100644 blob ${"0".repeat(40)}\t9999.html\n`;
+  return branch.pageOnBranch ? "decisions-on" : "decisions-off";
 }
 
 function gitReply(
@@ -55,7 +83,7 @@ function gitReply(
     case "rev-parse":
       return `${SHA_PARENT}\n`;
     case "ls-tree":
-      return listing(branch, args);
+      return listingOf(branch, args);
     case "hash-object":
       if (input === COMPLETE) {
         return `${branch.pageOnBranch ? SHA_PAGE_ON_BRANCH : SHA_NEW_PAGE}\n`;
@@ -77,7 +105,27 @@ function gitReply(
   }
 }
 
+function stubTree(): void {
+  const listings: Record<string, TreeEntry[]> = {
+    [ROOT_LISTING]: ROOT_ENTRIES,
+    "decisions-on": DECISIONS_ON,
+    "decisions-off": DECISIONS_OFF,
+  };
+  vi.mocked(parseTree).mockImplementation((listing) => listings[listing] ?? []);
+  vi.mocked(renderTree).mockImplementation((entries) =>
+    entries.map((item) => item.name).join(","),
+  );
+  vi.mocked(withEntry).mockImplementation((entries, added) => [
+    ...entries.filter((item) => item.name !== added.name),
+    added,
+  ]);
+  vi.mocked(renderIndex).mockReturnValue("index-html");
+}
+
 function fake(branch: Branch, env: PagePorts["env"] = {}) {
+  stubTree();
+  vi.mocked(checkPage).mockReturnValue([]);
+  vi.mocked(signedBody).mockReturnValue({ body: SIGNED_BODY });
   const git = vi.fn(async (args: readonly string[], input?: string) =>
     gitReply(branch, args, input),
   );
@@ -102,6 +150,7 @@ const verbs = (git: ReturnType<typeof fake>["git"]) =>
 describe("publish refuses a page the check rejects, before anything is written", () => {
   it("names the problems and touches neither git nor gh", async () => {
     const f = fake(FRESH);
+    vi.mocked(checkPage).mockReturnValue(["Intent"]);
     await expect(
       publishPage(f.ports, { issue: "3459", html: "<p>empty</p>" }),
     ).rejects.toThrow(/Intent/);
@@ -141,6 +190,17 @@ describe("publish writes a changed page onto owner-pages", () => {
     expect(f.git.mock.calls.flatMap(([args]) => args)).not.toContain("--force");
   });
 
+  it("regenerates the index from the owner items and the pages on the branch", async () => {
+    const f = fake(FRESH);
+    await publishPage(f.ports, { issue: "3459", html: COMPLETE });
+    expect(renderIndex).toHaveBeenCalledWith(
+      [{ number: 3459, title: "Decision pages" }],
+      new Set([9999, 3459]),
+    );
+  });
+});
+
+describe("publish comments only once the push has landed", () => {
   it("comments the page link under a sender line, after the push", async () => {
     const f = fake(FRESH);
     const result = await publishPage(f.ports, {
@@ -150,8 +210,12 @@ describe("publish writes a changed page onto owner-pages", () => {
     expect(f.comment).toHaveBeenCalledTimes(1);
     const [number, repo, body] = f.comment.mock.calls[0] ?? [];
     expect([number, repo]).toEqual(["3459", "corekraft/kore"]);
-    expect(body).toMatch(/^sender: the main session \(decision page publish\)/);
-    expect(body).toContain(PAGE_URL);
+    expect(signedBody).toHaveBeenCalledWith(
+      {},
+      "decision page publish",
+      expect.stringContaining(PAGE_URL),
+    );
+    expect(body).toBe(SIGNED_BODY);
     const pushed = f.git.mock.invocationCallOrder[verbs(f.git).indexOf("push")];
     expect(pushed ?? 0).toBeLessThan(
       f.comment.mock.invocationCallOrder[0] ?? 0,
@@ -165,7 +229,10 @@ describe("publish writes a changed page onto owner-pages", () => {
   });
 
   it("refuses before any push when the sender line cannot be written", async () => {
-    const f = fake(FRESH, { KORE_ROLE: "decision-page" });
+    const f = fake(FRESH);
+    vi.mocked(signedBody).mockReturnValueOnce({
+      error: "KORE_ROLE is set but KORE_AGENT is not",
+    });
     await expect(
       publishPage(f.ports, { issue: "3459", html: COMPLETE }),
     ).rejects.toThrow(/KORE_AGENT/);
