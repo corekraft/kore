@@ -9,7 +9,7 @@ export interface VerdictConfigMapClient {
 }
 
 export interface VerdictConfigMapWriter {
-  flagOn: boolean;
+  features: Record<string, boolean>;
   client: VerdictConfigMapClient;
 }
 
@@ -21,7 +21,7 @@ export async function writeVerdictConfigMap(
   writer: VerdictConfigMapWriter,
   input: VerdictConfigMapInput,
 ): Promise<VerdictConfigMapResult> {
-  if (!writer.flagOn) {
+  if (writer.features["window-verdict-alerts"] !== true) {
     return { written: false, reason: "flag-off" };
   }
   const manifest = verdictConfigMap(input);

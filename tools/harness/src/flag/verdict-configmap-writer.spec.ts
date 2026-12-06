@@ -13,6 +13,9 @@ const NAME = "kore-window-verdict-refuted-hello-app-proof-provenance-dark";
 const RECORD =
   "infra/app-outcomes/local/hello-app/proof-provenance/window.json";
 
+const ON = { "window-verdict-alerts": true };
+const OFF = { "window-verdict-alerts": false };
+
 const INPUT: VerdictConfigMapInput = {
   verdict: "refuted",
   app: "hello-app",
@@ -36,7 +39,7 @@ beforeEach(() => {
 describe("writeVerdictConfigMap creates the verdict's ConfigMap while its flag is on", () => {
   it("creates exactly one ConfigMap through the client for a refuted verdict", async () => {
     const { client, created } = fakeConfigMapClient();
-    const result = await writeVerdictConfigMap({ flagOn: true, client }, INPUT);
+    const result = await writeVerdictConfigMap({ features: ON, client }, INPUT);
     expect(created).toEqual([MANIFEST]);
     expect(result).toEqual({ written: true, name: NAME });
   });
@@ -45,7 +48,7 @@ describe("writeVerdictConfigMap creates the verdict's ConfigMap while its flag i
     const { client, created } = fakeConfigMapClient();
     const inconclusive = { ...INPUT, verdict: "inconclusive" as const };
     const result = await writeVerdictConfigMap(
-      { flagOn: true, client },
+      { features: ON, client },
       inconclusive,
     );
     expect(vi.mocked(verdictConfigMap)).toHaveBeenCalledWith(inconclusive);
@@ -57,7 +60,7 @@ describe("writeVerdictConfigMap creates the verdict's ConfigMap while its flag i
     vi.mocked(verdictConfigMap).mockReturnValue(undefined);
     const { client, created } = fakeConfigMapClient();
     const result = await writeVerdictConfigMap(
-      { flagOn: true, client },
+      { features: ON, client },
       { ...INPUT, verdict: "confirmed" },
     );
     expect(created).toEqual([]);
@@ -66,8 +69,8 @@ describe("writeVerdictConfigMap creates the verdict's ConfigMap while its flag i
 
   it("writes the same verdict twice as one ConfigMap: the second write reports it exists and creates nothing", async () => {
     const { client, created } = fakeConfigMapClient();
-    await writeVerdictConfigMap({ flagOn: true, client }, INPUT);
-    const again = await writeVerdictConfigMap({ flagOn: true, client }, INPUT);
+    await writeVerdictConfigMap({ features: ON, client }, INPUT);
+    const again = await writeVerdictConfigMap({ features: ON, client }, INPUT);
     expect(created).toEqual([MANIFEST]);
     expect(again).toEqual({ written: false, reason: "exists" });
   });
@@ -76,7 +79,7 @@ describe("writeVerdictConfigMap creates the verdict's ConfigMap while its flag i
     const failure = new Error("the API server refused the create");
     const { client } = fakeConfigMapClient(failure);
     await expect(
-      writeVerdictConfigMap({ flagOn: true, client }, INPUT),
+      writeVerdictConfigMap({ features: ON, client }, INPUT),
     ).rejects.toBe(failure);
   });
 });
@@ -85,7 +88,24 @@ describe("writeVerdictConfigMap with its flag off writes nothing and changes not
   it("calls no client and reports the flag as the reason", async () => {
     const { client, created } = fakeConfigMapClient();
     const result = await writeVerdictConfigMap(
-      { flagOn: false, client },
+      { features: OFF, client },
+      INPUT,
+    );
+    expect(created).toEqual([]);
+    expect(result).toEqual({ written: false, reason: "flag-off" });
+  });
+
+  it("treats a flag the overlay does not declare as off", async () => {
+    const { client, created } = fakeConfigMapClient();
+    const result = await writeVerdictConfigMap({ features: {}, client }, INPUT);
+    expect(created).toEqual([]);
+    expect(result).toEqual({ written: false, reason: "flag-off" });
+  });
+
+  it("reads only window-verdict-alerts, so another flag on does not turn the writer on", async () => {
+    const { client, created } = fakeConfigMapClient();
+    const result = await writeVerdictConfigMap(
+      { features: { "event-push-target": true }, client },
       INPUT,
     );
     expect(created).toEqual([]);
@@ -95,7 +115,7 @@ describe("writeVerdictConfigMap with its flag off writes nothing and changes not
   it("does not build the ConfigMap, so an input it could not name is not an error", async () => {
     const { client } = fakeConfigMapClient();
     const result = await writeVerdictConfigMap(
-      { flagOn: false, client },
+      { features: OFF, client },
       { ...INPUT, app: "Hello_App" },
     );
     expect(vi.mocked(verdictConfigMap)).not.toHaveBeenCalled();

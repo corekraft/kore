@@ -11,6 +11,9 @@ const FLAG = "proof-provenance";
 const RECORD =
   "infra/app-outcomes/local/hello-app/proof-provenance/window.json";
 
+const ON = { "window-verdict-alerts": true };
+const OFF = { "window-verdict-alerts": false };
+
 const contractOutcomes = ["refuted", "inconclusive"] as const;
 const contractWindows = ["dark", "flag-proof"] as const;
 
@@ -59,7 +62,7 @@ describe("the verdict ConfigMap contract: a refuted or inconclusive verdict in a
     async (outcome, window) => {
       const { client, created } = recordingClient();
       await writeVerdictConfigMap(
-        { flagOn: true, client },
+        { features: ON, client },
         input(outcome, window),
       );
       expect(created).toHaveLength(1);
@@ -73,11 +76,11 @@ describe("the verdict ConfigMap contract: a refuted or inconclusive verdict in a
   it("with the flag on, a repeated verdict leaves the one ConfigMap it already has", async () => {
     const { client, created } = recordingClient();
     await writeVerdictConfigMap(
-      { flagOn: true, client },
+      { features: ON, client },
       input("refuted", "dark"),
     );
     await writeVerdictConfigMap(
-      { flagOn: true, client },
+      { features: ON, client },
       input("refuted", "dark"),
     );
     expect(created).toHaveLength(1);
@@ -86,7 +89,7 @@ describe("the verdict ConfigMap contract: a refuted or inconclusive verdict in a
   it("with the flag on, a confirmed verdict creates no ConfigMap", async () => {
     const { client, created } = recordingClient();
     await writeVerdictConfigMap(
-      { flagOn: true, client },
+      { features: ON, client },
       input("confirmed", "dark"),
     );
     expect(created).toEqual([]);
@@ -97,7 +100,7 @@ describe("the verdict ConfigMap contract: a refuted or inconclusive verdict in a
     for (const outcome of contractOutcomes) {
       for (const window of contractWindows) {
         await writeVerdictConfigMap(
-          { flagOn: false, client },
+          { features: OFF, client },
           input(outcome, window),
         );
       }
