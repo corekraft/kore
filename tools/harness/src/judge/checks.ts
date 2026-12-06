@@ -75,9 +75,9 @@ export interface PrView {
   rollup: RollupCheck[];
 }
 
-type GatherTarget = { repo: string; pr: number };
+export type GatherTarget = { repo: string; pr: number };
 
-const CI_JOB = "check";
+export const CI_JOB = "check";
 const SCAN_JOB = "scan";
 export const FULL_WORKFLOW = "full.yml";
 export const FULL_JOB = "full";
@@ -193,7 +193,7 @@ function newest(view: PrView, name: string): RollupCheck | undefined {
     .at(-1);
 }
 
-function job(view: PrView, name: string): Check {
+export function job(view: PrView, name: string): Check {
   const found = newest(view, name);
   if (found === undefined) {
     return { result: "missing", detail: `no "${name}" check on the PR` };
@@ -244,7 +244,7 @@ export function reviewCheck(view: PrView, reviewers: readonly string[]): Check {
     : { result: "fail", detail: verdict };
 }
 
-async function coverage(
+export async function coverage(
   runner: Runner,
   root: string,
   target: GatherTarget,
