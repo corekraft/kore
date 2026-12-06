@@ -6,6 +6,8 @@ import { commandLines, fakeRepository, fakeRunner } from "./cluster-support.js";
 const readQuery =
   "kubectl --context k3d-kore-local get cluster.postgresql.cnpg.io --all-namespaces --selector platform.kore.dev/retention=Retain -o json";
 
+const flagOn = { features: { "database-backups": true } };
+
 function retainedClusters(...names: string[]): string {
   return JSON.stringify({
     items: names.map((name) => ({ metadata: { name } })),
@@ -14,8 +16,9 @@ function retainedClusters(...names: string[]): string {
 
 function withFacts(
   services: Record<string, { hasData: boolean; backedUpDatabases?: string[] }>,
+  environment: Record<string, unknown> = flagOn,
 ): Repository {
-  return Object.assign(fakeRepository(), {
+  return Object.assign(fakeRepository(environment), {
     backupFacts: { targetKind: "interim", services },
   });
 }
@@ -57,6 +60,18 @@ test("the cluster is only read, with one query for the retained clusters in ever
   expect(commandLines(run)).toEqual([readQuery]);
 });
 
+test("with database-backups off the list refuses before any cluster is read", async () => {
+  const repository = withFacts(
+    { reference: { hasData: true, backedUpDatabases: ["reference-db"] } },
+    {},
+  );
+  const { runner, run } = fakeRunner(() => retainedClusters("keycloak-db"));
+  await expect(backedUpDatabases(repository, runner)).rejects.toThrow(
+    /database-backups is off in local/,
+  );
+  expect(run).not.toHaveBeenCalled();
+});
+
 test("a platform-owned database the cluster does not retain refuses, naming it", async () => {
   const repository = withFacts({
     reference: { hasData: true, backedUpDatabases: ["reference-db"] },
@@ -93,9 +108,9 @@ test("a cluster list that is not JSON refuses rather than reading as no database
 
 test("with no backup facts built, the list refuses before any cluster is read", async () => {
   const { runner, run } = fakeRunner(() => retainedClusters("keycloak-db"));
-  await expect(backedUpDatabases(fakeRepository(), runner)).rejects.toThrow(
-    /the backup facts are not built/,
-  );
+  await expect(
+    backedUpDatabases(fakeRepository(flagOn), runner),
+  ).rejects.toThrow(/the backup facts are not built/);
   expect(run).not.toHaveBeenCalled();
 });
 

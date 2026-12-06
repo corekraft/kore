@@ -1,5 +1,10 @@
-import { platformOwnedDatabases, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  platformOwnedDatabases,
+  type Repository,
+} from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
+import { databaseBackupsFlag } from "./backup-records.js";
 import { RETAIN_SELECTOR } from "./export-cluster.js";
 
 interface ClusterList {
@@ -66,7 +71,7 @@ async function retainedClusterNames(
   }
   let list: ClusterList;
   try {
-    list = JSON.parse(stdout || "{}") as ClusterList;
+    list = JSON.parse(stdout || "{}");
   } catch (error) {
     throw unreadable(context, errorText(error));
   }
@@ -80,9 +85,15 @@ export async function backedUpDatabases(
   repository: Repository,
   runner: Runner,
 ): Promise<string[]> {
+  const environment = repository.environment;
+  if (!featureEnabled(environment, databaseBackupsFlag)) {
+    throw new Error(
+      `${databaseBackupsFlag} is off in ${environment.name}, so the list of backed-up databases refuses; the flag turns on only through harness flag activate, after its live-run outcome is recorded (ADR 0155)`,
+    );
+  }
   const backedUp = new Set(backupFactNames(repository));
   const retained = await retainedClusterNames(repository, runner);
-  const context = repository.environment.kubeContext;
+  const context = environment.kubeContext;
   for (const name of platformOwnedDatabases) {
     if (!retained.includes(name)) {
       throw new Error(
@@ -98,7 +109,7 @@ export async function backedUpDatabases(
   ].sort();
   if (names.length === 0) {
     throw new Error(
-      `no database is backed up in ${repository.environment.name}: nothing is declared platform-owned and no retained database is backed up, so the rollout gate would check nothing; declare backup: true on a database or turn database-backups off (ADR 0155)`,
+      `no database is backed up in ${environment.name}: nothing is declared platform-owned and no retained database is backed up, so the rollout gate would check nothing; declare backup: true on a database or turn database-backups off (ADR 0155)`,
     );
   }
   return names;
