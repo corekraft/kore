@@ -1,49 +1,210 @@
-const TAG = /<([a-zA-Z][\w-]*)\b([^>]*)>/g;
-const ATTRIBUTE = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
-const WEB = /(^|[\s,'"(])(https?:)?\/\//i;
-const LOADED = new Set(["src", "srcset", "poster", "data"]);
-const LINKED = new Set(["href", "xlink:href"]);
-const IMPORT = /@import\b/i;
-const CSS_URL = /url\(\s*['"]?\s*(https?:)?\/\//i;
+interface Attribute {
+  readonly key: string;
+  readonly value: string;
+}
 
-function attributesOf(text: string): Map<string, string> {
-  const attributes = new Map<string, string>();
-  for (const [, key = "", double, single, bare] of text.matchAll(ATTRIBUTE)) {
-    attributes.set(key.toLowerCase(), double ?? single ?? bare ?? "");
+interface Element {
+  readonly name: string;
+  readonly attributes: readonly Attribute[];
+}
+
+const OPEN = /<(?=[a-zA-Z])/g;
+const NAME = /[a-zA-Z][^\s/>]*/y;
+const SPACE = /\s/;
+const NAME_END = /[\s/>=]/;
+const VALUE_END = /[\s>]/;
+const IMPORT = /@import\b/i;
+const CSS_URL = /url\s*\(([^)]*)/gi;
+const CSS_FUNCTION = /(?:^|[^\w-])(?:-webkit-)?(?:image-set|image|src)\s*\(/i;
+const STYLE_BLOCK = /<style\b[\s\S]*?(?:<\/style\s*>|$)/gi;
+const CSS_LOCAL =
+  /^\s*(['"]?)(?:#[\w-]*|data:image\/(?:png|gif|jpeg|webp);base64,[A-Za-z0-9+/=]*)\1\s*$/;
+const FRAGMENT = /^#[\w-]*$/;
+const ISSUE = /^https:\/\/github\.com\/corekraft\/kore\/issues\/\d+$/;
+const INLINE_IMAGE =
+  /^data:image\/(?:png|gif|jpeg|webp);base64,[A-Za-z0-9+/=]*$/;
+
+const LOADED = new Set([
+  "src",
+  "srcset",
+  "poster",
+  "data",
+  "background",
+  "lowsrc",
+  "dynsrc",
+]);
+const LINKED = new Set(["href", "xlink:href"]);
+const REFUSED_ATTRIBUTES = new Set([
+  "action",
+  "formaction",
+  "srcdoc",
+  "http-equiv",
+  "ping",
+  "manifest",
+  "codebase",
+  "archive",
+  "classid",
+  "usemap",
+  "longdesc",
+  "cite",
+  "profile",
+  "icon",
+  "to",
+  "from",
+  "values",
+  "by",
+]);
+const REFUSED_ELEMENTS = new Map<string, string>([
+  ["script", "runs a script"],
+  ["iframe", "shows another page"],
+  ["frame", "shows another page"],
+  ["frameset", "shows other pages"],
+  ["object", "loads an object from elsewhere"],
+  ["embed", "loads a plugin from elsewhere"],
+  ["applet", "loads a program from elsewhere"],
+  ["base", "changes where every relative address points"],
+  ["link", "loads a resource"],
+  ["animate", "can set an address the page loads"],
+  ["animatemotion", "can set an address the page loads"],
+  ["animatetransform", "can set an address the page loads"],
+  ["set", "can set an address the page loads"],
+]);
+
+function skipSpace(html: string, from: number): number {
+  let at = from;
+  while (at < html.length && SPACE.test(html.charAt(at))) {
+    at += 1;
+  }
+  return at;
+}
+
+function valueAt(
+  html: string,
+  from: number,
+): { readonly value: string; readonly next: number } {
+  const equals = skipSpace(html, from);
+  if (html.charAt(equals) !== "=") {
+    return { value: "", next: from };
+  }
+  const start = skipSpace(html, equals + 1);
+  const quote = html.charAt(start);
+  if (quote === '"' || quote === "'") {
+    const close = html.indexOf(quote, start + 1);
+    const end = close === -1 ? html.length : close;
+    return { value: html.slice(start + 1, end), next: end + 1 };
+  }
+  let end = start;
+  while (end < html.length && !VALUE_END.test(html.charAt(end))) {
+    end += 1;
+  }
+  return { value: html.slice(start, end), next: end };
+}
+
+function attributesFrom(html: string, from: number): Attribute[] {
+  const attributes: Attribute[] = [];
+  let at = from;
+  while (at < html.length && html.charAt(at) !== ">") {
+    const char = html.charAt(at);
+    if (SPACE.test(char) || char === "/") {
+      at += 1;
+      continue;
+    }
+    let keyEnd = at + 1;
+    while (keyEnd < html.length && !NAME_END.test(html.charAt(keyEnd))) {
+      keyEnd += 1;
+    }
+    const { value, next } = valueAt(html, keyEnd);
+    attributes.push({ key: html.slice(at, keyEnd).toLowerCase(), value });
+    at = next;
   }
   return attributes;
 }
 
-function tagProblems(
-  tag: string,
-  attributes: ReadonlyMap<string, string>,
-): string[] {
-  const shown = `<${tag}${[...attributes].map(([key, value]) => ` ${key}="${value}"`).join("")}>`;
-  if (tag === "script" && attributes.has("src")) {
-    return [`${shown} loads an external script`];
-  }
-  if (tag === "link" && /stylesheet/i.test(attributes.get("rel") ?? "")) {
-    return [`${shown} loads a stylesheet`];
-  }
-  return [...attributes]
-    .filter(
-      ([key, value]) =>
-        WEB.test(value) &&
-        (LOADED.has(key) || (LINKED.has(key) && tag !== "a")),
-    )
-    .map(() => `${shown} loads from the network`);
+function elementAt(html: string, open: number): Element {
+  NAME.lastIndex = open + 1;
+  const name = (NAME.exec(html)?.[0] ?? "").toLowerCase();
+  const attributes = attributesFrom(html, open + 1 + name.length);
+  return { name, attributes };
 }
 
-export function networkLoads(html: string): string[] {
-  const problems: string[] = [];
-  for (const [, name = "", attributes = ""] of html.matchAll(TAG)) {
-    problems.push(...tagProblems(name.toLowerCase(), attributesOf(attributes)));
+function showElement({ name, attributes }: Element): string {
+  const shown = attributes
+    .map(({ key, value }) => ` ${key}="${value}"`)
+    .join("");
+  return `<${name}${shown}>`;
+}
+
+function linkAllowed(element: string, value: string): boolean {
+  if (FRAGMENT.test(value)) {
+    return true;
   }
+  return element === "a" ? ISSUE.test(value) : INLINE_IMAGE.test(value);
+}
+
+function attributeProblem(
+  element: Element,
+  { key, value }: Attribute,
+): string | undefined {
+  const shown = showElement(element);
+  if (key.startsWith("on")) {
+    return `${shown} uses ${key}, which runs code when the reader acts`;
+  }
+  if (key === "style" && /[&\\]/.test(value)) {
+    return `${shown} hides css in an entity or an escape`;
+  }
+  if (REFUSED_ATTRIBUTES.has(key)) {
+    return `${shown} uses ${key}, which the page does not allow`;
+  }
+  if (LOADED.has(key) && !INLINE_IMAGE.test(value)) {
+    return `${shown} loads an address that is not an inline image`;
+  }
+  if (LINKED.has(key) && !linkAllowed(element.name, value)) {
+    return `${shown} links to an address other than an in-page anchor or the issue`;
+  }
+  return undefined;
+}
+
+function elementProblems(element: Element): string[] {
+  const refused = REFUSED_ELEMENTS.get(element.name);
+  if (refused !== undefined) {
+    return [`<${element.name}> ${refused}`];
+  }
+  return element.attributes.flatMap((attribute) => {
+    const problem = attributeProblem(element, attribute);
+    return problem === undefined ? [] : [problem];
+  });
+}
+
+function documentProblems(html: string): string[] {
+  const problems: string[] = [];
   if (IMPORT.test(html)) {
     problems.push("an @import loads a stylesheet from elsewhere");
   }
-  if (CSS_URL.test(html)) {
-    problems.push("a css url() loads from the network");
+  for (const [, argument = ""] of html.matchAll(CSS_URL)) {
+    if (!CSS_LOCAL.test(argument)) {
+      problems.push(
+        `a css url(${argument.trim()}) loads from elsewhere than an in-page anchor or an inline image`,
+      );
+    }
+  }
+  if (CSS_FUNCTION.test(html)) {
+    problems.push(
+      "a css image function can load an address the page does not allow",
+    );
+  }
+  for (const block of html.match(STYLE_BLOCK) ?? []) {
+    if (block.includes("\\")) {
+      problems.push(
+        "a style block uses a css escape, which can hide an address",
+      );
+    }
   }
   return problems;
+}
+
+export function networkLoads(html: string): string[] {
+  const problems = [...html.matchAll(OPEN)].flatMap((match) =>
+    elementProblems(elementAt(html, match.index ?? 0)),
+  );
+  return [...problems, ...documentProblems(html)];
 }

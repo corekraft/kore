@@ -23,9 +23,9 @@ describe("a decision page loads nothing from the network", () => {
   });
 
   it("refuses an @import in a style block", () => {
-    expect(networkLoads("<style>@import url(theme.css);</style>")).toHaveLength(
-      1,
-    );
+    expect(
+      networkLoads("<style>@import url(theme.css);</style>"),
+    ).toContainEqual(expect.stringContaining("@import"));
   });
 
   it("refuses an href to a web address outside an anchor, such as an svg use", () => {
@@ -48,7 +48,127 @@ describe("a decision page loads nothing from the network", () => {
     expect(problem).toContain("https://example.com/a.png");
   });
 
-  it("allows a web link inside an anchor, since a reader follows it rather than loading it", () => {
+  it("allows inline svg, fragment references and data uris", () => {
+    expect(
+      networkLoads(
+        '<svg><defs><marker id="a"></marker></defs><path marker-end="url(#a)"/></svg><img src="data:image/png;base64,AB//CD==">',
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("a decision page runs no script and embeds nothing", () => {
+  it("refuses an inline script that has no src, since every script is refused", () => {
+    expect(networkLoads("<script>alert(1)</script>")).toHaveLength(1);
+  });
+
+  it("refuses a script whatever its case or type", () => {
+    expect(
+      networkLoads('<SCRIPT type="module">import "./a.js"</SCRIPT>'),
+    ).toHaveLength(1);
+  });
+
+  it("refuses a meta refresh that sends the reader to another address", () => {
+    expect(
+      networkLoads(
+        '<meta http-equiv="refresh" content="0; url=https://example.com/">',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("refuses an iframe, with a src or with inline srcdoc", () => {
+    expect(
+      networkLoads('<iframe src="https://example.com/"></iframe>'),
+    ).toHaveLength(1);
+    expect(networkLoads('<iframe srcdoc="<p>x</p>"></iframe>')).toHaveLength(1);
+  });
+
+  it("refuses an object and an embed, which load a plugin", () => {
+    expect(
+      networkLoads('<object data="https://example.com/x.svg"></object>'),
+    ).toHaveLength(1);
+    expect(
+      networkLoads('<embed src="https://example.com/x.pdf">'),
+    ).toHaveLength(1);
+  });
+
+  it("refuses a form action, and a formaction on a button", () => {
+    expect(
+      networkLoads(
+        '<form action="https://example.com/collect"><input name="a"></form>',
+      ),
+    ).toHaveLength(1);
+    expect(
+      networkLoads('<button formaction="https://example.com/x">Send</button>'),
+    ).toHaveLength(1);
+  });
+
+  it("refuses an event handler attribute, since it runs code", () => {
+    expect(
+      networkLoads('<img src="data:image/png;base64,AB" onerror="alert(1)">'),
+    ).toHaveLength(1);
+  });
+
+  it("refuses an svg animation, which can set an address the page loads", () => {
+    expect(
+      networkLoads(
+        '<svg><image><animate attributeName="href" to="https://example.com/a.png"/></image></svg>',
+      ),
+    ).toHaveLength(1);
+  });
+});
+
+describe("a decision page hides no address from the check", () => {
+  it("refuses an address hidden by an html entity, such as h&#116;tps", () => {
+    expect(
+      networkLoads('<img src="h&#116;tps://example.com/a.png">'),
+    ).toHaveLength(1);
+    expect(
+      networkLoads('<a href="h&#116;tps://example.com/">x</a>'),
+    ).toHaveLength(1);
+  });
+
+  it("refuses a css backslash escape that hides url() in a style attribute", () => {
+    expect(
+      networkLoads(
+        '<div style="background:url(\\68ttps://example.com/x.png)"></div>',
+      ),
+    ).not.toEqual([]);
+  });
+
+  it("refuses a css backslash escape that hides a function name in a style block", () => {
+    expect(
+      networkLoads(
+        "<style>a{background:\\75rl(https://example.com/x.png)}</style>",
+      ),
+    ).not.toEqual([]);
+  });
+
+  it("refuses an img whose quoted alt holds a > that would hide its src", () => {
+    const problems = networkLoads(
+      '<img alt="a>b" src="https://example.com/a.png">',
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("https://example.com/a.png");
+  });
+
+  it("refuses an unquoted attribute with a stray quote that would hide its src", () => {
+    const problems = networkLoads(
+      '<img alt=a"b src="https://example.com/a.png">',
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("https://example.com/a.png");
+  });
+
+  it("refuses a tag that a style block tries to hide from the scan", () => {
+    expect(
+      networkLoads('<style>x<y "</style><img src="https://example.com/a.png">'),
+    ).not.toEqual([]);
+  });
+});
+
+describe("a decision page links only to its own anchors and its issue", () => {
+  it("allows a web link inside an anchor when it is the issue link", () => {
     expect(
       networkLoads(
         '<a href="https://github.com/corekraft/kore/issues/3280">issue</a>',
@@ -56,11 +176,33 @@ describe("a decision page loads nothing from the network", () => {
     ).toEqual([]);
   });
 
-  it("allows inline svg, fragment references and data uris", () => {
+  it("allows a link to an in-page anchor", () => {
+    expect(networkLoads('<a href="#intent">Intent</a>')).toEqual([]);
+  });
+
+  it("refuses a link to another website, a relative page or a mail address", () => {
+    expect(networkLoads('<a href="https://example.com/">x</a>')).toHaveLength(
+      1,
+    );
+    expect(networkLoads('<a href="page.html">x</a>')).toHaveLength(1);
+    expect(networkLoads('<a href="mailto:a@example.com">x</a>')).toHaveLength(
+      1,
+    );
+  });
+
+  it("refuses a link to a file in the repository, since only the issue link is allowed", () => {
     expect(
       networkLoads(
-        '<svg><defs><marker id="a"></marker></defs><path marker-end="url(#a)"/></svg><img src="data:image/png;base64,AB//CD==">',
+        '<a href="https://github.com/corekraft/kore/blob/main/docs/x.md">x</a>',
       ),
-    ).toEqual([]);
+    ).toHaveLength(1);
+  });
+
+  it("refuses an issue link with anything after its number", () => {
+    expect(
+      networkLoads(
+        '<a href="https://github.com/corekraft/kore/issues/3280/x">x</a>',
+      ),
+    ).toHaveLength(1);
   });
 });
