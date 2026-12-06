@@ -98,8 +98,8 @@ jobs:
           overlay="infra/environments/vps/environment.yaml"
           key="app-repository-plaintext-scan"
           filter='.features["app-repository-plaintext-scan"] | if type == "boolean" then tostring else error("not a boolean") end'
-          fix="set features.$key in $overlay to a JSON boolean, true or false, at the platform commit the caller pinned, then rerun the workflow"
-          if ! value="$(jq -r "$filter" "$overlay" 2>/dev/null)"; then
+          fix="set features.$key in $overlay to a JSON boolean, true or false, on main in corekraft/kore, move the caller's app-images.yml pin to that commit, then rerun the workflow"
+          if ! value="$(jq -r "$filter" "$overlay")"; then
             echo "app-images cannot read $key from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so nothing is scanned or signed. Fix: $fix." >&2
             exit 1
           fi
@@ -169,7 +169,7 @@ jobs:
             true) scan=(--plaintext-scan) ;;
             false) scan=() ;;
             *)
-              echo "app-images has no plaintext-scan value from infra/environments/vps/environment.yaml (features.app-repository-plaintext-scan must be a JSON boolean, true or false), so nothing is signed. Fix the overlay at the platform commit the caller pinned, then rerun the workflow." >&2
+              echo "app-images has no plaintext-scan value from infra/environments/vps/environment.yaml (features.app-repository-plaintext-scan must be a JSON boolean, true or false), so nothing is signed. Fix the overlay on main in corekraft/kore, move the caller's app-images.yml pin to that commit, then rerun the workflow." >&2
               exit 1
               ;;
           esac

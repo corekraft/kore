@@ -178,6 +178,8 @@ describe("the app-images read accepts only a JSON boolean and writes it as the s
     expect(result.stderr).toContain(OVERLAY);
     expect(result.stderr).toContain(KEY);
     expect(result.stderr).toContain("true or false");
+    expect(result.stderr).toContain("on main in corekraft/kore");
+    expect(result.stderr).toContain("move the caller's app-images.yml pin");
     expect(result.stderr).toContain("rerun the workflow");
     expect(outputOf(result)).toBe("");
   });
