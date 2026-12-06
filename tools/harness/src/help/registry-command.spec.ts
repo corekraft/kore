@@ -1,9 +1,19 @@
-import { stubHelp } from "../testing/index.js";
 import { describe, expect, it } from "vitest";
 import type { Command, CommandEffects, CommandHelp } from "../runtime/index.js";
 import { commandProblems, type Lookup } from "./registry-command.js";
 
 const none = () => Promise.resolve(0);
+
+const stubHelp: CommandHelp = {
+  purpose: "A stub command.",
+  when: "In a test.",
+  whenNot: "Outside a test.",
+  flags: {},
+  examples: [{ command: "harness stub", shows: "nothing" }],
+  exits: [{ code: 0, meaning: "always" }],
+  effects: { kind: "read-only", detail: "nothing" },
+  seeAlso: [],
+};
 
 const next: Command = {
   help: stubHelp,
