@@ -17,3 +17,12 @@ data:
 {{- else }}
   agentgateway-data-plane.yaml: "groups: []\n"
 {{- end }}
+{{- if index (.Values.features | default dict) "event-push-target" }}
+  event-push-target-scrape.yaml: |
+    scrape_configs:
+      - job_name: kore-event-push-target
+        honor_labels: true
+        scrape_interval: 30s
+        static_configs:
+          - targets: ["kore-event-push-target.observability.svc:9091"]
+{{- end }}

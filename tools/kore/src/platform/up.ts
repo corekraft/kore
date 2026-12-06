@@ -19,8 +19,12 @@ import { writePlatformState } from "./platform-state.js";
 export async function platformUp(
   repository: Repository,
   runner: Runner,
+  options: { recover?: boolean | undefined } = {},
 ): Promise<void> {
-  await bootstrapControllers(repository, runner, { orphanCheck: "caller" });
+  await bootstrapControllers(repository, runner, {
+    orphanCheck: "caller",
+    recover: options.recover,
+  });
   if (isLocalProvider(repository.environment)) {
     await installLocalTrust(repository, runner);
   }

@@ -10,6 +10,7 @@ import {
   assertRunningK3dMatchesOverlay,
   ClusterUnavailableError,
   clusterUp,
+  refuseGate,
 } from "../cluster/index.js";
 import { ensureLocalSigningPublicKey } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -54,6 +55,7 @@ export function orphanCheckDeferred(repository: Repository): boolean {
 
 export interface BootstrapOptions {
   orphanCheck?: "bootstrap" | "caller";
+  recover?: boolean | undefined;
 }
 
 export async function bootstrapControllers(
@@ -61,6 +63,12 @@ export async function bootstrapControllers(
   runner: Runner,
   options: BootstrapOptions = {},
 ): Promise<void> {
+  if (
+    options.recover &&
+    featureEnabled(repository.environment, "database-backups")
+  ) {
+    refuseGate("recover");
+  }
   await ensureCluster(repository, runner);
   await closeApplicationAdmission(repository, runner);
   const deferred = orphanCheckDeferred(repository);
