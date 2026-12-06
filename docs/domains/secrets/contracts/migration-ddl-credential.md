@@ -8,16 +8,16 @@ The provider is Secrets: OpenBao's database engine and its Kubernetes auth. The 
 
 The hook makes three calls to OpenBao, in order, over TLS to the OpenBao service in the platform namespace.
 
-1. **Log in.** `POST /v1/auth/kubernetes/login` with the JSON body `{"role": "<service>-migrate", "jwt": "<projected ServiceAccount token>"}`. The response carries `auth.client_token` and `auth.lease_duration`. The Kubernetes auth method and its role are the pinned OpenTofu config's ([ADR 0207](../decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md)).
+1. **Log in.** `POST /v1/auth/kubernetes/login` with the JSON body `{"role": "<service>-migrate", "jwt": "<projected ServiceAccount token>"}`. The response carries `auth.client_token` and `auth.lease_duration`. The Kubernetes auth method is the pinned OpenTofu config's ([ADR 0207](../decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md)). The `<service>-migrate` role is not in that ADR, so its owner is open (see What stays open).
 2. **Read the credential.** `GET /v1/database/creds/<database>-ddl` with the header `X-Vault-Token: <client_token>`. `<database>-ddl` is the DDL role's name, the name the role split gives its Secret ([the PostgreSQL contract](../../../../infra/apis/postgresql/tests/contract.md)).
 3. **Revoke on exit.** `PUT /v1/sys/leases/revoke` with `{"lease_id": "<lease_id>"}`, then `POST /v1/auth/token/revoke-self` for the client token. The hook makes both calls after a credential was read, on success and on failure.
 
-The hook calls no other path. Its token's policy reads `database/creds/<database>-ddl` and nothing else on the engine; the grant for the revoke call is part of the OpenTofu config.
+The hook calls no other path. Its token's policy reads `database/creds/<database>-ddl` and nothing else on the engine. Who writes that policy, and the grant for the revoke call, is open (see What stays open).
 
 ## Identity
 
 - The hook's identity is its ServiceAccount, `<service>-migrate` in the application namespace ([the migration template](../../../../infra/charts/golden-path-workload/templates/migration.yaml)). The Kubernetes auth role binds that ServiceAccount name and that namespace, and nothing else.
-- Today the migration pod sets `automountServiceAccountToken: false`, so it has no token to present. For the login in step 1 the hook must mount a projected ServiceAccount token whose audience the OpenTofu config sets. That template change belongs to Database change safety (#2726).
+- Today the migration pod sets `automountServiceAccountToken: false`, so it has no token to present. For the login in step 1 the hook must mount a projected ServiceAccount token whose audience is open (see What stays open). That template change belongs to Database change safety (#2726).
 - The hook never requests the DML role's credential.
 
 ## Response
@@ -54,6 +54,8 @@ The contract does not depend on these. They are the owner's, in #3352 and ADR 02
 - who owns the engine's configuration (choice 3);
 - the scope, one engine for the platform or one per database claim (choice 4);
 - who sets the root login's first password and repairs it after a restore (choice 5).
+
+Not in #3352 or ADR 0218, and not yet assigned to an owner: who owns the `<service>-migrate` Kubernetes auth role, its policy and its revoke grant, and the audience of the projected token. Choice 3 or a new ADR decides them. The contract's wire facts above do not change with that owner.
 
 ## The contract test
 

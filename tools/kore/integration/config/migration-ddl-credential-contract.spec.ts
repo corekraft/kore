@@ -118,6 +118,12 @@ test("the contract states that an unreachable or unexpected OpenBao fails closed
   const text = await contract();
   assert.ok(
     text.includes(
+      "A network error, a timeout, or any other status fails closed",
+    ),
+    "an unreachable or unexpected OpenBao fails closed",
+  );
+  assert.ok(
+    text.includes(
       "check the OpenBao service, its TLS certificate and the network path",
     ),
     "the unreachable message names the fix",
