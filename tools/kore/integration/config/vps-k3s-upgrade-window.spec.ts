@@ -66,6 +66,7 @@ test("the window's data is checked on every run with the flag on, before any hos
   );
   assert.match(check, /^ {6}- k3s_maintenance_window\.confirmed is defined$/m);
   assert.doesNotMatch(check, /day_of_month/);
+  assert.match(check, /'k3s-upgrade-window' is on/);
   assert.ok(
     tasks.indexOf(
       "- name: Refuse a maintenance window the role cannot read\n",

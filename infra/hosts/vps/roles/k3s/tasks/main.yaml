@@ -35,7 +35,8 @@
     fail_msg:
       "The k3s maintenance window in infra/hosts/vps/inventory.yaml needs
       a weekday from monday to sunday, hour_utc from 0 to 23, and confirmed:
-      the window recurs every week on that weekday and hour."
+      the window recurs every week on that weekday and hour. The window is
+      checked only while 'k3s-upgrade-window' is on in infra/environments/vps/environment.yaml."
     quiet: true
   when: k3s_upgrade_window | bool
 
