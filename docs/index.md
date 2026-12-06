@@ -474,6 +474,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0132-ledger-archive-works-in-local-owner-waiver.md`](ideas/0132-ledger-archive-works-in-local-owner-waiver.md) — ledger-archive works in local (owner waiver)
 - [`docs/ideas/0133-no-default-brief-to-advisor.md`](ideas/0133-no-default-brief-to-advisor.md) — A decision brief that names no default goes to the advisor, not an owner wait, unless the owner keeps it by a hard limit or reserved matcher
 - [`docs/ideas/0134-doubt-to-advisor.md`](ideas/0134-doubt-to-advisor.md) — A decision brief whose door is in doubt, which the owner does not keep, goes to the advisor and a second challenger on a different model, not to an owner wait
+- [`docs/ideas/0135-behavior-lineage.md`](ideas/0135-behavior-lineage.md) — A read-only why command joins existing records from a running service to its decision, and shows each missing link as unknown
 
 ## Operations and Guides
 
