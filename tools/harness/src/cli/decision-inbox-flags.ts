@@ -3,6 +3,8 @@ import {
   decisionCharterMatcherOn,
   decisionInboxCounterOn,
   decisionInboxRecheckOn,
+  decisionDoubtToAdvisorOn,
+  decisionNoDefaultAdvisorOn,
   decisionTwoWayCheckOn,
   decisionUnreadableVerdictOn,
   markerAuthorsOn,
@@ -22,6 +24,8 @@ export interface InboxFlags {
   readonly twoWayOn: boolean;
   readonly charterOn: boolean;
   readonly unreadableOn?: boolean;
+  readonly noDefaultAdvisorOn?: boolean;
+  readonly doubtToAdvisorOn?: boolean;
   readonly recheckOn: boolean;
   readonly counterOn: boolean;
   readonly carriedOf: CarriedOf | undefined;
@@ -65,6 +69,12 @@ export async function inboxFlags(
       twoWayOn: await decisionTwoWayCheckOn(fs, root),
       charterOn: await decisionCharterMatcherOn(fs, root),
       ...(unreadableOn ? { unreadableOn: true } : {}),
+      ...((await decisionNoDefaultAdvisorOn(fs, root))
+        ? { noDefaultAdvisorOn: true }
+        : {}),
+      ...((await decisionDoubtToAdvisorOn(fs, root))
+        ? { doubtToAdvisorOn: true }
+        : {}),
       recheckOn: await decisionInboxRecheckOn(fs, root),
       counterOn: await decisionInboxCounterOn(fs, root),
       carriedOf: (await decisionBriefDedupeOn(fs, root))

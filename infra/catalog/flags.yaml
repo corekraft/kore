@@ -484,6 +484,16 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      {
+        "name": "decision-no-default-advisor",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-doubt-to-advisor",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "loop-triage", "kind": "harness", "applies": ["local"] },
       {
         "name": "kore-delivery-parent",

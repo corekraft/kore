@@ -21,6 +21,10 @@ vi.mock("./markers.js", async (importOriginal) => ({
 vi.mock("./two-way-route.js", () => ({
   decisionRoute: vi.fn(),
 }));
+vi.mock("./no-default-advisor.js", () => ({
+  advisorTakesNoDefault: vi.fn(() => false),
+  NO_DEFAULT_ADVISOR_REASON: "the advisor decides it",
+}));
 
 const ISSUE = 2263;
 const AUTHOR = "decide-2263";
