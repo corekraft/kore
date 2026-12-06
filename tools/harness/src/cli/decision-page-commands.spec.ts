@@ -166,6 +166,17 @@ describe("render writes the page to a local file for preview", () => {
   });
 });
 
+describe("render names a file it cannot write", () => {
+  it("exits 1 with the path and the reason", async () => {
+    const { deps, result } = run("render", ["3459", "page.json"], {
+      out: "nodir/o.html",
+    });
+    deps.fs.writeFile.mockRejectedValueOnce(new Error("ENOENT"));
+    expect(await result).toBe(1);
+    expect(deps.stderr.mock.calls.join("")).toContain("nodir/o.html");
+  });
+});
+
 describe("publish validates, renders and publishes the rendered page through the ports", () => {
   it("reports a changed page with its URL and exits 0", async () => {
     vi.mocked(publishPage).mockResolvedValue({

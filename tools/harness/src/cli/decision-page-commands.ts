@@ -64,6 +64,35 @@ function usage(context: CommandContext): string | undefined {
   return undefined;
 }
 
+async function readPage(
+  { deps }: CommandContext,
+  file: string,
+): Promise<string> {
+  try {
+    return await deps.fs.readFile(resolve(deps.cwd, file));
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    throw new PageError(
+      `Cannot read the page file ${file}: ${why}. Give the path to a JSON file that exists.`,
+    );
+  }
+}
+
+async function writePage(
+  { deps }: CommandContext,
+  out: string,
+  html: string,
+): Promise<void> {
+  try {
+    await deps.fs.writeFile(resolve(deps.cwd, out), html);
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    throw new PageError(
+      `Cannot write the page to ${out}: ${why}. Give a path in a directory that exists and can be written.`,
+    );
+  }
+}
+
 async function act(
   context: CommandContext,
   action: string,
@@ -71,10 +100,7 @@ async function act(
   file: string,
 ): Promise<number> {
   const { deps, options } = context;
-  const html = renderPage(
-    parsePage(await deps.fs.readFile(resolve(deps.cwd, file))),
-    issue,
-  );
+  const html = renderPage(parsePage(await readPage(context, file)), issue);
   if (action === "check") {
     return say(context, `Decision page for #${issue} is valid: ${file}`, {
       ok: true,
@@ -84,7 +110,7 @@ async function act(
   }
   if (action === "render") {
     const out = String(options["out"]).trim();
-    await deps.fs.writeFile(resolve(deps.cwd, out), html);
+    await writePage(context, out, html);
     return say(context, `Rendered the decision page for #${issue}: ${out}`, {
       ok: true,
       issue,
@@ -117,13 +143,6 @@ const page: Command = {
     } catch (error) {
       if (error instanceof PageError || error instanceof IdeaError) {
         return fail(context, error.message, FAILED);
-      }
-      if (error instanceof Error && "code" in error) {
-        return fail(
-          context,
-          `Cannot read or write a page file: ${error.message}. Give a path that exists and can be written.`,
-          FAILED,
-        );
       }
       throw error;
     }
