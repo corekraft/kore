@@ -1,6 +1,6 @@
 {{- if not .Values.databaseRoutes }}
 {{- $composition := .Files.Get "compositions/local.yaml" | replace "$serviceClassInstances := false" (printf "$serviceClassInstances := %t" (default false .Values.serviceClassInstances)) }}
-{{- if .Values.databaseRoleSplit }}
+{{- if or .Values.databaseRoleSplit .Values.databaseBackups }}
 {{- $managed := include "postgresql.databaseRoles.managed" . | indent 14 }}
 {{- $step := include "postgresql.databaseRoles.step" . }}
 {{- $composition = $composition | replace "              bootstrap: {initdb: {database: app, owner: app}}" (printf "              bootstrap: {initdb: {database: app, owner: app}}\n%s" $managed) | replace "    - step: project-status" (printf "%s\n    - step: project-status" $step) }}

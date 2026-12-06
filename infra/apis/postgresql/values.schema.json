@@ -19,8 +19,12 @@
       "description": "Whether the composition leaves the DDL role without a generated password, and disables the password already stored in PostgreSQL, because OpenBao issues the migration credential on demand (dynamic-ddl-credential, ADR 0218). Used only with databaseRoleSplit; kore passes it only while the flag is on (wiring requested in #3425), and off renders the role split as before.",
       "type": "boolean"
     },
+    "databaseBackups": {
+      "description": "Whether the composition declares a backup role, with pg_read_all_data and no write, beside the claim's other roles, and generates its password Secret (database-backups, ADR 0155). Every cluster gets it, the backup job selects what it dumps. Kore does not pass the value yet: that wiring is requested in #3566. Off renders the composition as before.",
+      "type": "boolean"
+    },
     "databaseRoles": {
-      "description": "The rotation period of each role's generated password (ADR 0171), used only with databaseRoleSplit.",
+      "description": "The rotation period of each generated role password (ADR 0171), used with databaseRoleSplit and databaseBackups.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
