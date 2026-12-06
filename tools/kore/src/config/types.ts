@@ -120,7 +120,10 @@ export interface BackupTargetDeclaration {
 
 export interface BackupFacts {
   targetKind: BackupTargetDeclaration["kind"];
-  services: Record<string, { hasData: boolean }>;
+  services: Record<
+    string,
+    { hasData: boolean; backedUpDatabases?: readonly string[] | undefined }
+  >;
 }
 
 export interface BackupDeclaration {
