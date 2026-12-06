@@ -227,7 +227,7 @@ only once an accepted ADR or a closed `shape:decision` item decides it.
 [ADR 0151](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
 and
 [ADR 0152](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
-and on the one window's day and hour. ADR 0152's platform-pod memory line
+and on the one window's day and hour, which the owner answered on #2594 as every Sunday at 03:00 UTC. ADR 0152's platform-pod memory line
 alone was accepted by the owner on 2026-11-30 in
 [#2526](https://github.com/corekraft/kore/issues/2526); its budget, quota,
 kubelet and app-sizing decisions remain proposed. Platform releases tracks
@@ -250,8 +250,8 @@ the status command writes its rung.
   datastore snapshot, restarting k3s in place and never draining, unless the
   run names the override the playbook prints. ADR 0151. Flag
   `k3s-upgrade-window`. Products: host-node, host-maintenance. Items: #1500
-  (built by PR #2136; the window is unconfirmed and the kore-vps check-mode
-  run is owed).
+  (built by PR #2136; the window is every Sunday at 03:00 UTC, confirmed on
+  #2594; the kore-vps check-mode run is owed).
 - **`kernel-reboot-in-window`**: unattended-upgrades keeps installing and
   never reboots. When a kernel update leaves `/var/run/reboot-required`, a
   playbook run in the window stops the delivery tick and the agent panes,
