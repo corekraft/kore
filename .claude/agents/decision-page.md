@@ -12,18 +12,13 @@ You write one decision page for one item that waits on the owner. The page is th
 2. **Write the page** with the Write tool to `.kore/report/decision-page-<n>.html` in your worktree. One self-contained file, styles inline, no script, no iframe, no object, no form action, no meta refresh, no stylesheet, no font, no image from the network. Name other evidence in plain text. Follow the reference page's layout: a dark theme, one `<h1>`, a summary box, then `<h2>` sections in this order.
    - **The start of the page.** Every page begins with this start, in this order, each tag written as shown. Line breaks between the tags are allowed, and nothing else is:
 
-     ```html
+     ```
      <!doctype html>
      <html lang="en">
-       <head>
-         <meta charset="utf-8" />
-         <meta name="viewport" content="width=device-width, initial-scale=1" />
-         <meta
-           http-equiv="Content-Security-Policy"
-           content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
-         />
-       </head>
-     </html>
+     <head>
+     <meta charset="utf-8">
+     <meta name="viewport" content="width=device-width, initial-scale=1">
+     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
      ```
 
      The reference page `decisions/3280.html` has the same start up to its meta viewport but no policy meta, so take the policy meta from this section, not from the reference page. The `<html>` tag's only attribute is `lang`. The charset and viewport metas come at most once each, in either order. The policy meta is the last tag of that start, byte for byte, and the page holds exactly one copy. After it come the title and styles, then `</head>`, then `<body>`, with nothing but whitespace between `</head>` and `<body>`. Put nothing else before the policy meta: no element, text, comment, second doctype, or second `<html>`, `<head>` or `<body>` start tag. The check refuses a page that does not start this way, a missing doctype, html or head, a second copy, any other or weakened policy, a second body, head or html start tag, and any text or element between `</head>` and `<body>`. A browser that meets an element or text before head starts the body there and ignores the head, so the policy would be ignored; the start is what makes it work.

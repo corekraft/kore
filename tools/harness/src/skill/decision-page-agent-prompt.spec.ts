@@ -78,31 +78,33 @@ describe("the decision-page prompt checks and publishes through the page command
   });
 });
 
-describe("the decision-page prompt puts the content security policy meta on every page", () => {
-  it("gives the exact Content-Security-Policy meta tag every page must carry", () => {
+describe("the decision-page prompt puts the required start, with the content security policy meta, on every page", () => {
+  it("gives the exact Content-Security-Policy meta tag the start of every page ends with", () => {
     expect(prompt).toContain(
       `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">`,
     );
-    expect(prompt).toMatch(/every page must carry/i);
+    expect(prompt).toMatch(/begins with this start/);
   });
 
-  it("places the tag in head, first after charset and viewport, before the title and style", () => {
-    expect(prompt).toMatch(/child of `<head>`/);
-    expect(prompt).toMatch(/after `<meta charset>` and `<meta viewport>`/);
-    expect(prompt).toMatch(/before any other element in head/);
+  it("shows the required start line by line: doctype, html lang, head, charset, viewport, then the policy", () => {
     expect(prompt).toMatch(
-      /charset, viewport, this tag, then the title and styles/,
+      /<!doctype html>\n\s*<html lang="en">\n\s*<head>\n\s*<meta charset="utf-8">\n\s*<meta name="viewport" content="width=device-width, initial-scale=1">/,
     );
+    expect(prompt).toMatch(/policy meta is the last tag of that start/);
   });
 
-  it("names each placement the check refuses, including a page with no head", () => {
-    expect(prompt).toMatch(/in `<body>`/);
-    expect(prompt).toMatch(/after any body content/);
+  it("says the charset and viewport metas come at most once each, in either order, with nothing else before the policy", () => {
+    expect(prompt).toMatch(/at most once each, in either order/);
+    expect(prompt).toMatch(/Put nothing else before the policy meta/);
+  });
+
+  it("names each start the check refuses, including a page with no head, and any element or text between </head> and <body>", () => {
+    expect(prompt).toMatch(/a missing doctype, html or head/);
+    expect(prompt).toMatch(/a second body, head or html start tag/);
     expect(prompt).toMatch(
-      /`<noscript>`, `<template>`, `<svg>` or any other container/,
+      /any text or element between `<\/head>` and `<body>`/,
     );
-    expect(prompt).toMatch(/after a script, style or link element/);
-    expect(prompt).toMatch(/no `<head>`/);
+    expect(prompt).toMatch(/starts the body there and ignores the head/);
   });
 
   it("says css comments are refused, and that the page holds no comment or declaration", () => {
