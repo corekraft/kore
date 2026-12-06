@@ -25,10 +25,15 @@ export type Findings = Readonly<
     [
       I in Exclude<
         Item,
-        "expand-step" | "guardrail-activation" | "evidence" | "charter-review"
+        | "scan"
+        | "expand-step"
+        | "guardrail-activation"
+        | "evidence"
+        | "charter-review"
       >
     ]: Check;
   } & {
+    scan?: Check;
     "expand-step"?: Check;
     "guardrail-activation"?: Check;
     evidence?: Check;
@@ -124,7 +129,7 @@ export function applyChecklist(
   const checklist = evaluateChecklist(
     {
       ci: checks.ci,
-      scan: checks.scan,
+      ...(checks.scan === undefined ? {} : { scan: checks.scan }),
       coverage: checks.coverage,
       "principles-review": checks.principlesReview,
       ...(checks.expandStep === undefined

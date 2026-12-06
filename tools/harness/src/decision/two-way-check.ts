@@ -117,6 +117,12 @@ function countedVerdicts(input: RouteInput): ReadVerdict[] {
   });
 }
 
+export function countedModels(input: RouteInput): string[] {
+  return [
+    ...new Set(countedVerdicts(input).map((read) => read.writer.model)),
+  ].sort();
+}
+
 function verdictReasons(input: RouteInput): string[] {
   const counted = countedVerdicts(input);
   const reasons: string[] = [];
