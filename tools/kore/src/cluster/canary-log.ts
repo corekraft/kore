@@ -59,12 +59,14 @@ export function createCanaryLogWriter(
       );
       const newest = newestDay(dayFiles);
       const existing = dayFiles.find((entry) => entry.name === day);
-      const closed =
-        (newest !== undefined && day < newest) ||
-        (existing !== undefined && !isWritable(existing));
-      if (closed) {
+      if (existing !== undefined && !isWritable(existing)) {
         throw new Error(
-          `canary log: day ${day} is closed, so its record is refused and its file is unchanged. A closed day is never rewritten`,
+          `canary log: day ${day} is closed because its file ${directory}/${day} is read-only. The record is refused and the file is unchanged; a closed day is never rewritten, so check that file's mode`,
+        );
+      }
+      if (newest !== undefined && day < newest) {
+        throw new Error(
+          `canary log: day ${day} is closed because the newer day file ${directory}/${newest} exists. The record is refused and no file changed; check the writer's clock and that newer file's date`,
         );
       }
       await fileSystem.appendLine(

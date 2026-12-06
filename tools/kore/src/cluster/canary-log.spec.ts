@@ -159,7 +159,7 @@ test("a record for a closed day is rejected, naming the day, and the file stays 
   ).length;
 
   await expect(writer.write(recordAt("2026-12-06T23:59Z"))).rejects.toThrow(
-    /2026-12-06/,
+    "its file /var/canary/2026-12-06 is read-only",
   );
 
   expect(files.get("2026-12-06")?.lines).toEqual(["record 2026-12-06T23:59Z"]);
@@ -168,6 +168,20 @@ test("a record for a closed day is rejected, naming the day, and the file stays 
     (call) => call.method === "appendLine",
   ).length;
   expect(appendsAfter).toBe(appendsBefore);
+});
+
+test("a day with a newer day file on disk counts as closed, and the error names that newer file", async () => {
+  const { fileSystem, files } = fakeFileSystem({
+    "2026-12-06": { mode: WRITABLE, lines: ["record 2026-12-06T10:15Z"] },
+    "2026-12-07": { mode: WRITABLE, lines: ["record 2026-12-07T00:00Z"] },
+  });
+  const writer = writerAt(fileSystem, "2026-12-06T10:20:00.000Z");
+
+  await expect(writer.write(recordAt("2026-12-06T10:20Z"))).rejects.toThrow(
+    "the newer day file /var/canary/2026-12-07 exists",
+  );
+
+  expect(files.get("2026-12-06")?.lines).toEqual(["record 2026-12-06T10:15Z"]);
 });
 
 test("a day whose file is already read-only counts as closed, so its record is rejected", async () => {
@@ -187,7 +201,7 @@ test("a day whose file is already read-only counts as closed, so its record is r
 });
 
 test("the writer never opens a file in write mode and never truncates one", async () => {
-  const { fileSystem, calls } = fakeFileSystem();
+  const { fileSystem, files, calls } = fakeFileSystem();
   const { clock, set } = movingClock("2026-12-06T23:59:00.000Z");
   const writer = createCanaryLogWriter({
     directory: DIRECTORY,
@@ -209,6 +223,12 @@ test("the writer never opens a file in write mode and never truncates one", asyn
   for (const call of calls.filter((item) => item.method === "appendLine")) {
     expect(call.args).toHaveLength(3);
   }
+  expect(files.get("2026-12-06")?.lines).toEqual([
+    "record 2026-12-06T23:58Z",
+    "record 2026-12-06T23:59Z",
+  ]);
+  expect(files.get("2026-12-07")?.lines).toEqual(["record 2026-12-07T00:00Z"]);
+  expect(files.get("2026-12-06")?.mode).toBe(READ_ONLY);
 });
 
 test("a restart in the middle of a day keeps the earlier lines", async () => {
