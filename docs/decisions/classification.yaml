@@ -1062,4 +1062,9 @@
       "home": "evidence-activation",
       "why": "The judge writes no cluster object: a refuted or inconclusive verdict's ConfigMap manifest is committed to git, and Argo creates it.",
     },
+  "0229":
+    {
+      "home": "platform",
+      "why": "What every owner decision page must show and how it is made, for every domain that asks the owner: finished research, a justified recommendation and one renderer.",
+    },
 }
