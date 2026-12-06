@@ -1,0 +1,26 @@
+{{- with .Values.windowVerdicts }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: window-verdicts
+  namespace: {{ $.Values.namespace }}
+spec:
+  project: {{ $.Values.project | quote }}
+  source:
+    repoURL: {{ .repoURL | quote }}
+    path: {{ printf "infra/window-verdicts/%s" .environment | quote }}
+    targetRevision: "main"
+    directory:
+      recurse: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: "observability"
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - ApplyOutOfSyncOnly=true
+      - PruneLast=true
+{{- end }}
