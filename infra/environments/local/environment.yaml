@@ -146,6 +146,8 @@
       "decision-inbox-recheck": true,
       "decision-inbox-counter": true,
       "decision-free-text-readback": true,
+      "decision-no-default-advisor": false,
+      "decision-doubt-to-advisor": false,
       "flag-activate-accepts-clearance": true,
       "loop-owner-stop": true,
       "loop-self-change": true,
