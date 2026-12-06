@@ -19,3 +19,4 @@ test-results/
 *.tfstate.*
 .terraform.tfstate.lock.info
 .DS_Store
+.claude/worktrees/
