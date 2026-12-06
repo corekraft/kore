@@ -1,12 +1,18 @@
-environment: vps
-gateway: { port: 443, certificateSecret: kore-local-tls }
-issuer: { name: kore-local-ca }
-secrets: { sourceNamespace: external, storeName: platform-secrets }
-externalGateway:
-  service: { nodePort: 30080 }
-  limits:
-    concurrentRequests: 256
-    rate: { requests: 200, unit: Seconds, burst: 100 }
-    body: { maxBytes: 1048576 }
-    headers: { http1MaxHeaders: 100, http2MaxHeaderSize: 16Ki }
-    timeouts: { request: 60s, responseIdle: 30s }
+{
+  "environment": "vps",
+  "gateway": { "port": 443, "certificateSecret": "kore-local-tls" },
+  "issuer": { "name": "kore-local-ca" },
+  "secrets": { "sourceNamespace": "external", "storeName": "platform-secrets" },
+  "externalGateway":
+    {
+      "service": { "nodePort": 30080 },
+      "limits":
+        {
+          "concurrentRequests": 256,
+          "rate": { "requests": 200, "unit": "Seconds", "burst": 100 },
+          "body": { "maxBytes": 1048576 },
+          "headers": { "http1MaxHeaders": 100, "http2MaxHeaderSize": "16Ki" },
+          "timeouts": { "request": "60s", "responseIdle": "30s" }
+        }
+    }
+}
