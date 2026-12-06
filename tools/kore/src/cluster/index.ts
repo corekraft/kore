@@ -22,6 +22,15 @@ export { refuseGate } from "./backup-gates.js";
 export { backupObject, backupStamp } from "./backup-layout.js";
 export { buildBackupManifest } from "./backup-manifest.js";
 export { decryptBackup } from "./backup-restore.js";
+export { restorableBackup } from "./backup-restorable.js";
+export type { RestorableInputs } from "./backup-restorable.js";
+export type {
+  DrillEvidence,
+  DrillEvidenceReader,
+  DrillEvidenceRecord,
+  DrillResult,
+  DrillSource,
+} from "./backup-evidence.js";
 export type { BackupManifest } from "./backup-manifest.js";
 export type { BackupObject, BackupTarget } from "./backup-layout.js";
 export { credentialFromDocument } from "./backup-credentials.js";
