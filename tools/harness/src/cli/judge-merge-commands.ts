@@ -10,7 +10,11 @@ import {
   SEND_BACK_CATEGORIES,
   type SendBackCategory,
 } from "../ledger/index.js";
-import type { Command, CommandContext } from "../runtime/index.js";
+import {
+  REPOSITORY_OPTIONS,
+  type Command,
+  type CommandContext,
+} from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import {
   FAILED,
@@ -22,11 +26,12 @@ import {
   reviewersOf,
   checkedPrecheck,
 } from "./judge-shared.js";
+import { appModeOf } from "./judge-target.js";
 import { readTextOption } from "./text-option.js";
 import { mergeHelp, sendBackHelp } from "./judge-merge-help.js";
 
 const MERGE_USAGE =
-  "Run `harness judge merge <pr> [--json] [--reviewer <login>[,<login>]]`.";
+  "Run `harness judge merge <pr> [--json] [--reviewer <login>[,<login>]] [--repo <owner/name>]`.";
 const SEND_BACK_USAGE =
   'Run `harness judge send-back <pr> --reason "<why>" --category <category>`.';
 const CATEGORY_LIST = SEND_BACK_CATEGORIES.join(", ");
@@ -53,6 +58,12 @@ function auditLines(audited: readonly ItemVerdict[]): string {
       (a) =>
         `audit: ${a.item} ${a.result}${a.detail === undefined || a.detail === "" ? "" : ` (${a.detail})`}; logged, did not block the merge\n`,
     )
+    .join("");
+}
+
+function unverifiedLines(unverified: readonly string[]): string {
+  return unverified
+    .map((item) => `unverified: ${item}; did not block the merge\n`)
     .join("");
 }
 
@@ -89,14 +100,14 @@ async function runMerge(context: CommandContext): Promise<number> {
     const pr = prNumber(context.operand, MERGE_USAGE);
     const root = await deps.root();
     const repo = await repoOf(context);
-    const report = await checkedPrecheck(
-      context,
-      root,
-      repo,
-      pr,
-      await reviewersOf(context, repo),
-    );
-    await record(context, report);
+    const app = await appModeOf(context);
+    const reviewers = await reviewersOf(context, repo);
+    const report = app
+      ? await checkedPrecheck(context, root, repo, pr, reviewers, true)
+      : await checkedPrecheck(context, root, repo, pr, reviewers);
+    if (!app) {
+      await record(context, report);
+    }
     if (!report.ok || report.head === undefined || report.head === "") {
       deps.stdout(
         json
@@ -131,10 +142,11 @@ async function runMerge(context: CommandContext): Promise<number> {
       );
     }
     const audited = report.audited ?? [];
+    const unverified = app ? (report.unverified ?? []) : [];
     deps.stdout(
       json
-        ? `${JSON.stringify({ pr, merged: true, head: report.head, ...(audited.length === 0 ? {} : { audited }) })}\n`
-        : `PR #${pr}: squash-merged at ${report.head}\n${auditLines(audited)}`,
+        ? `${JSON.stringify({ pr, merged: true, head: report.head, ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }) })}\n`
+        : `PR #${pr}: squash-merged at ${report.head}\n${auditLines(audited)}${unverifiedLines(unverified)}`,
     );
     return 0;
   } catch (error) {
@@ -255,7 +267,7 @@ async function runSendBack(context: CommandContext): Promise<number> {
 export const mergeCommand: Command = {
   summary: "squash-merge a PR's verified head, if the precheck passes",
   operand: "pr",
-  options: { reviewer: "string" },
+  options: { reviewer: "string", ...REPOSITORY_OPTIONS },
   help: mergeHelp,
   run: runMerge,
 };

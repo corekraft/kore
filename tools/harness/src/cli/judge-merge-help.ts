@@ -9,6 +9,7 @@ export const mergeHelp: CommandHelp = {
   flags: {
     reviewer:
       "A login, or several separated by commas, whose principles-review verdicts count; it replaces the reviewerLogins of .claude/harness.json, and without it those logins, else the repository owner's, are used.",
+    repo: "The owner/name of the repository whose PR is merged, such as corekraft/undercurrent; without it, the main checkout's origin repository is merged. A repository other than origin runs the precheck in app mode, which needs its full run green for the head, or its full workflow absent and its check green.",
   },
   operand: "The pull request number, a positive whole number.",
   examples: [
@@ -21,6 +22,11 @@ export const mergeHelp: CommandHelp = {
       command: "harness judge merge 942 --json",
       shows:
         "the same result as one JSON object: pr, merged, head and any audited items",
+    },
+    {
+      command: "harness judge merge 5 --repo corekraft/undercurrent",
+      shows:
+        "PR 5 of corekraft/undercurrent squash-merged at its verified head, after its full run is green for that head",
     },
   ],
   exits: [
@@ -39,7 +45,7 @@ export const mergeHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "re-runs the precheck and appends its precheck, guard.audit and guard.pass events to the shared ledger, as judge precheck does (the judge-charter-review and judge-loop-challenge results included); then squash-merges the PR on GitHub with the verified head as the match-head-commit, so a head that moved is refused; nothing else changes",
+      "re-runs the precheck and appends its precheck, guard.audit and guard.pass events to the shared ledger, as judge precheck does (the judge-charter-review and judge-loop-challenge results included), except that with --repo naming another repository (app mode) it appends nothing; then squash-merges the PR on GitHub with the verified head as the match-head-commit, so a head that moved is refused; nothing else changes",
   },
   seeAlso: ["judge precheck", "judge approve", "judge send-back"],
 };

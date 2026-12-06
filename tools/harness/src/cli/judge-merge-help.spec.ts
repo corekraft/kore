@@ -3,8 +3,8 @@ import { SEND_BACK_CATEGORIES } from "../ledger/index.js";
 import { mergeHelp, sendBackHelp } from "./judge-merge-help.js";
 
 describe("the judge merge help record", () => {
-  it("describes its one flag in one line, and no other", () => {
-    expect(Object.keys(mergeHelp.flags)).toEqual(["reviewer"]);
+  it("describes its reviewer and repo flags in one line each, and no other", () => {
+    expect(Object.keys(mergeHelp.flags)).toEqual(["reviewer", "repo"]);
     const multiLine = Object.entries(mergeHelp.flags)
       .filter(([, text]) => text.trim() === "" || text.includes("\n"))
       .map(([name]) => name);
