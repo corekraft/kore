@@ -86,5 +86,8 @@
         { "value": 13, "timeCriticality": "urgent" },
       "platform-workflow-signs-app-images":
         { "value": 13, "timeCriticality": "urgent" },
+      "k3s-upgrade-window": { "value": 3, "timeCriticality": "normal" },
+      "kernel-reboot-in-window": { "value": 3, "timeCriticality": "normal" },
+      "kubelet-reserves": { "value": 3, "timeCriticality": "normal" },
     },
 }
