@@ -16,10 +16,12 @@ export interface Assessment {
 const listed = (hints: Hints, key: string): string[] =>
   (hints[key] as string[] | undefined) ?? [];
 
+const RERUN = "Check `gh auth status`, then rerun the precheck.";
+
 function titleFailures(hints: Hints): string[] {
   const title = hints["title"];
   if (typeof title !== "string") {
-    return ["the pull request title could not be read"];
+    return [`the pull request title could not be read. ${RERUN}`];
   }
   return isFixTitle(title)
     ? []
@@ -29,7 +31,7 @@ function titleFailures(hints: Hints): string[] {
 function closesFailures(hints: Hints): string[] {
   const issues = hints["closedIssues"] as ClosedIssue[] | undefined;
   if (issues === undefined) {
-    return ["the issues it closes could not be read"];
+    return [`the issues it closes could not be read. ${RERUN}`];
   }
   if (!issues.some((issue) => issue.own)) {
     return ["the pull request closes no issue in its own repository"];
@@ -37,7 +39,7 @@ function closesFailures(hints: Hints): string[] {
   return issues.flatMap((issue) => {
     if (issue.labels === undefined) {
       return [
-        `closed issue ${issue.ref} could not be read, so its labels are unknown`,
+        `closed issue ${issue.ref} could not be read, so its labels are unknown: ${issue.cause ?? "no reason was given"}`,
       ];
     }
     return issue.labels.includes("bug")
@@ -49,7 +51,7 @@ function closesFailures(hints: Hints): string[] {
 function addedFailures(hints: Hints): string[] {
   const added = hints["addedSourceFiles"];
   if (!Array.isArray(added)) {
-    return ["the files the diff adds could not be read"];
+    return [`the files the diff adds could not be read. ${RERUN}`];
   }
   return added.length === 0
     ? []

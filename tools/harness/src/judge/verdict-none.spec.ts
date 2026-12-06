@@ -1,8 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { assess } from "./verdict.js";
 import { file } from "./tooling.fixtures.js";
+import { isFixTitle } from "./none-evidence.js";
 
 vi.mock("./hints.js", () => ({ clusterFacing: () => false }));
+vi.mock("./none-evidence.js", () => ({ isFixTitle: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(isFixTitle).mockReturnValue(true);
+});
 
 const FIX = "no safety pattern declared; revertable fix proven by its test";
 
@@ -117,6 +123,7 @@ const ADDED = (paths: string) =>
 
 describe("assess none: the title must be a fix title with no breaking-change marker", () => {
   it("fails a feat title, naming the title", () => {
+    vi.mocked(isFixTitle).mockReturnValue(false);
     expect(judge({ title: "feat: add a flag" })).toMatchObject({
       patternMatches: false,
       patternMismatch: TITLE_FAIL("feat: add a flag"),
@@ -124,6 +131,7 @@ describe("assess none: the title must be a fix title with no breaking-change mar
   });
 
   it("fails a fix title with a breaking-change marker, naming the title", () => {
+    vi.mocked(isFixTitle).mockReturnValue(false);
     expect(
       judge({ title: "fix(harness)!: drop the old parser" }),
     ).toMatchObject({
@@ -135,7 +143,8 @@ describe("assess none: the title must be a fix title with no breaking-change mar
   it("refuses when the title cannot be read", () => {
     expect(judge({ title: undefined })).toMatchObject({
       patternMatches: false,
-      patternMismatch: "none, but the pull request title could not be read",
+      patternMismatch:
+        "none, but the pull request title could not be read. Check `gh auth status`, then rerun the precheck.",
     });
   });
 });
@@ -174,19 +183,22 @@ describe("assess none: the pull request must close a bug issue in its own reposi
   it("refuses a closed issue whose labels cannot be read, naming the issue", () => {
     expect(
       judge({
-        closedIssues: [{ ...BUG_FIX, labels: undefined }],
+        closedIssues: [
+          { ...BUG_FIX, labels: undefined, cause: "gh issue view failed" },
+        ],
       }),
     ).toMatchObject({
       patternMatches: false,
       patternMismatch:
-        "none, but closed issue corekraft/kore#3431 could not be read, so its labels are unknown",
+        "none, but closed issue corekraft/kore#3431 could not be read, so its labels are unknown: gh issue view failed",
     });
   });
 
   it("refuses when the issues the pull request closes cannot be read", () => {
     expect(judge({ closedIssues: undefined })).toMatchObject({
       patternMatches: false,
-      patternMismatch: "none, but the issues it closes could not be read",
+      patternMismatch:
+        "none, but the issues it closes could not be read. Check `gh auth status`, then rerun the precheck.",
     });
   });
 });
@@ -212,6 +224,7 @@ describe("assess none: the diff may only change files that are tests, markdown o
   });
 
   it("names the title, the closed issues and the added file in one mismatch", () => {
+    vi.mocked(isFixTitle).mockReturnValue(false);
     expect(
       judge({
         title: "feat: x",

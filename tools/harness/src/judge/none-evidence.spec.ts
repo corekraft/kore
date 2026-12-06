@@ -120,7 +120,9 @@ describe("closedIssues reads each closed issue's labels through gh, and whether 
       ),
     ).toEqual([{ ref: "other/lib#7", own: false, labels: ["bug"] }]);
   });
+});
 
+describe("closedIssues refuses the labels it cannot read", () => {
   it("reads an issue whose labels cannot be read as unreadable, not as bug-free", async () => {
     const gone = vi
       .fn<Api>()
@@ -129,7 +131,14 @@ describe("closedIssues reads each closed issue's labels through gh, and whether 
       await closedIssues(gone, "corekraft/kore", [
         { number: 3431, owner: "corekraft", name: "kore" },
       ]),
-    ).toEqual([{ ref: "corekraft/kore#3431", own: true, labels: undefined }]);
+    ).toEqual([
+      {
+        ref: "corekraft/kore#3431",
+        own: true,
+        labels: undefined,
+        cause: "gh issue view failed",
+      },
+    ]);
   });
 
   it("reads output that is not a label list as unreadable", async () => {
@@ -137,12 +146,28 @@ describe("closedIssues reads each closed issue's labels through gh, and whether 
       await closedIssues(answering("not json"), "corekraft/kore", [
         { number: 3431, owner: "corekraft", name: "kore" },
       ]),
-    ).toEqual([{ ref: "corekraft/kore#3431", own: true, labels: undefined }]);
+    ).toEqual([
+      {
+        ref: "corekraft/kore#3431",
+        own: true,
+        labels: undefined,
+        cause:
+          "gh printed no label list for corekraft/kore#3431. Check gh auth status, then rerun the precheck.",
+      },
+    ]);
     expect(
       await closedIssues(answering('{"labels":"bug"}'), "corekraft/kore", [
         { number: 3431, owner: "corekraft", name: "kore" },
       ]),
-    ).toEqual([{ ref: "corekraft/kore#3431", own: true, labels: undefined }]);
+    ).toEqual([
+      {
+        ref: "corekraft/kore#3431",
+        own: true,
+        labels: undefined,
+        cause:
+          "gh printed no label list for corekraft/kore#3431. Check gh auth status, then rerun the precheck.",
+      },
+    ]);
   });
 
   it("rethrows an error that is not a failed gh call", async () => {

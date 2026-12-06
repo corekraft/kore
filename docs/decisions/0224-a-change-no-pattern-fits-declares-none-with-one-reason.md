@@ -155,7 +155,7 @@ failure.
 
 - A plain fix declares `none` with a sentence instead of a false pattern, and
   the body no longer asks the judge to match a claim the writer does not hold.
-- The judge carries one more rule, and the five conditions are its whole
+- The judge carries one more rule, and the eight conditions are its whole
   content. A change that meets them merges like any other approved change; one
   that misses any stays with the judge and is named.
 - Until `judge-pattern-none` is turned on, none is refused, so a writer who

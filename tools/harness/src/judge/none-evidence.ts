@@ -18,6 +18,7 @@ export interface ClosedIssue {
   readonly ref: string;
   readonly own: boolean;
   readonly labels: readonly string[] | undefined;
+  readonly cause?: string | undefined;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -95,29 +96,37 @@ function labelNames(stdout: string): string[] | undefined {
     : undefined;
 }
 
+type Labels = Pick<ClosedIssue, "labels" | "cause">;
+
 async function labelsOf(
   api: Api,
   named: string,
   number: number,
-): Promise<string[] | undefined> {
+): Promise<Labels> {
+  let stdout: string;
   try {
-    return labelNames(
-      await api([
-        "issue",
-        "view",
-        String(number),
-        "--repo",
-        named,
-        "--json",
-        "labels",
-      ]),
-    );
+    stdout = await api([
+      "issue",
+      "view",
+      String(number),
+      "--repo",
+      named,
+      "--json",
+      "labels",
+    ]);
   } catch (error) {
     if (error instanceof JudgeError) {
-      return undefined;
+      return { labels: undefined, cause: error.message };
     }
     throw error;
   }
+  const labels = labelNames(stdout);
+  return labels === undefined
+    ? {
+        labels,
+        cause: `gh printed no label list for ${named}#${number}. Check gh auth status, then rerun the precheck.`,
+      }
+    : { labels, cause: undefined };
 }
 
 export function closedIssues(
@@ -131,7 +140,7 @@ export function closedIssues(
       return {
         ref: `${named}#${ref.number}`,
         own: named.toLowerCase() === repo.toLowerCase(),
-        labels: await labelsOf(api, named, ref.number),
+        ...(await labelsOf(api, named, ref.number)),
       };
     }),
   );
