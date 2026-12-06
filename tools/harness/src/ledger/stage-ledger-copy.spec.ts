@@ -1,10 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readOverlay } from "../flag/index.js";
-import { MemoryFileSystem } from "../testing/index.js";
+import type { ArchiveFiles } from "../runtime/index.js";
+import { historyText } from "./ledger-archive.js";
+import { fakeFileSystem, withCode } from "./ledger-support.js";
 import { copyStageLedger, type LedgerCopy } from "./stage-ledger-copy.js";
 
 vi.mock("../flag/index.js", () => ({
   readOverlay: vi.fn(),
+}));
+vi.mock("./ledger-archive.js", () => ({
+  historyText: vi.fn(),
+}));
+vi.mock("../runtime/index.js", () => ({
+  nodeArchiveFiles: {},
 }));
 
 const ROOT = "/repo";
@@ -18,6 +26,7 @@ const TARGET_TEXT = JSON.stringify({
 const NO_TARGET_TEXT = JSON.stringify({
   features: { "database-backups": true },
 });
+const FILES = {} as ArchiveFiles;
 
 function overlay(features: Record<string, boolean>, text: string) {
   return {
@@ -29,10 +38,12 @@ function overlay(features: Record<string, boolean>, text: string) {
 }
 
 let copy: { copy: LedgerCopy["copy"] };
+let fs: ReturnType<typeof fakeFileSystem>;
 
 beforeEach(() => {
   vi.resetAllMocks();
   copy = { copy: vi.fn(() => Promise.resolve()) };
+  fs = fakeFileSystem();
 });
 
 describe("copyStageLedger skips with a named message while database-backups is off", () => {
@@ -40,27 +51,23 @@ describe("copyStageLedger skips with a named message while database-backups is o
     vi.mocked(readOverlay).mockResolvedValue(
       overlay({ "database-backups": false }, TARGET_TEXT),
     );
-    const fs = new MemoryFileSystem();
-    fs.files.set(LEDGER, LEDGER_TEXT);
-    const readFile = vi.spyOn(fs, "readFile");
 
-    expect(await copyStageLedger(fs, ROOT, "vps", copy)).toEqual({
+    expect(await copyStageLedger(fs, ROOT, "vps", copy, FILES)).toMatchObject({
       status: "skipped",
       message: expect.stringContaining("database-backups is off in vps"),
     });
-    expect(readFile).not.toHaveBeenCalled();
+    expect(historyText).not.toHaveBeenCalled();
     expect(copy.copy).not.toHaveBeenCalled();
   });
 
   it("treats a flag the overlay does not declare as off", async () => {
     vi.mocked(readOverlay).mockResolvedValue(overlay({}, TARGET_TEXT));
-    const fs = new MemoryFileSystem();
-    fs.files.set(LEDGER, LEDGER_TEXT);
 
-    expect(await copyStageLedger(fs, ROOT, "vps", copy)).toMatchObject({
+    expect(await copyStageLedger(fs, ROOT, "vps", copy, FILES)).toMatchObject({
       status: "skipped",
       message: expect.stringContaining("database-backups is off in vps"),
     });
+    expect(historyText).not.toHaveBeenCalled();
     expect(copy.copy).not.toHaveBeenCalled();
   });
 });
@@ -70,13 +77,12 @@ describe("copyStageLedger skips with a named message while the backup target is 
     vi.mocked(readOverlay).mockResolvedValue(
       overlay({ "database-backups": true }, NO_TARGET_TEXT),
     );
-    const fs = new MemoryFileSystem();
-    fs.files.set(LEDGER, LEDGER_TEXT);
 
-    expect(await copyStageLedger(fs, ROOT, "vps", copy)).toEqual({
+    expect(await copyStageLedger(fs, ROOT, "vps", copy, FILES)).toMatchObject({
       status: "skipped",
       message: expect.stringContaining("backup.target is not declared in vps"),
     });
+    expect(historyText).not.toHaveBeenCalled();
     expect(copy.copy).not.toHaveBeenCalled();
   });
 
@@ -87,29 +93,27 @@ describe("copyStageLedger skips with a named message while the backup target is 
         JSON.stringify({ features: {}, backup: {} }),
       ),
     );
-    const fs = new MemoryFileSystem();
-    fs.files.set(LEDGER, LEDGER_TEXT);
 
-    expect(await copyStageLedger(fs, ROOT, "vps", copy)).toMatchObject({
+    expect(await copyStageLedger(fs, ROOT, "vps", copy, FILES)).toMatchObject({
       status: "skipped",
       message: expect.stringContaining("backup.target is not declared in vps"),
     });
+    expect(historyText).not.toHaveBeenCalled();
     expect(copy.copy).not.toHaveBeenCalled();
   });
 });
 
 describe("copyStageLedger hands the stage ledger, and nothing else, to the copy", () => {
-  it("passes the ledger text once, when the flag is on and a target is declared", async () => {
+  it("passes the history text once, read for the ledger path, when the flag is on and a target is declared", async () => {
     vi.mocked(readOverlay).mockResolvedValue(
       overlay({ "database-backups": true }, TARGET_TEXT),
     );
-    const fs = new MemoryFileSystem();
-    fs.files.set(LEDGER, LEDGER_TEXT);
-    fs.files.set("/repo/infra/secrets/agents-logins.env", "AGENT_TOKEN=x\n");
+    vi.mocked(historyText).mockResolvedValue(LEDGER_TEXT);
 
-    expect(await copyStageLedger(fs, ROOT, "vps", copy)).toEqual({
+    expect(await copyStageLedger(fs, ROOT, "vps", copy, FILES)).toEqual({
       status: "copied",
     });
+    expect(historyText).toHaveBeenCalledWith(fs, FILES, LEDGER);
     expect(copy.copy).toHaveBeenCalledTimes(1);
     expect(copy.copy).toHaveBeenCalledWith(LEDGER_TEXT);
   });
@@ -118,9 +122,9 @@ describe("copyStageLedger hands the stage ledger, and nothing else, to the copy"
     vi.mocked(readOverlay).mockResolvedValue(
       overlay({ "database-backups": true }, TARGET_TEXT),
     );
-    const fs = new MemoryFileSystem();
+    vi.mocked(historyText).mockRejectedValue(withCode("ENOENT"));
 
-    await expect(copyStageLedger(fs, ROOT, "vps", copy)).rejects.toThrow(
+    await expect(copyStageLedger(fs, ROOT, "vps", copy, FILES)).rejects.toThrow(
       `no stage ledger at ${LEDGER}`,
     );
     expect(copy.copy).not.toHaveBeenCalled();
@@ -130,12 +134,11 @@ describe("copyStageLedger hands the stage ledger, and nothing else, to the copy"
     vi.mocked(readOverlay).mockResolvedValue(
       overlay({ "database-backups": true }, TARGET_TEXT),
     );
-    const fs = new MemoryFileSystem();
-    vi.spyOn(fs, "readFile").mockRejectedValue(
-      Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" }),
+    vi.mocked(historyText).mockRejectedValue(
+      withCode("EACCES", "EACCES: permission denied"),
     );
 
-    await expect(copyStageLedger(fs, ROOT, "vps", copy)).rejects.toThrow(
+    await expect(copyStageLedger(fs, ROOT, "vps", copy, FILES)).rejects.toThrow(
       "EACCES: permission denied",
     );
     expect(copy.copy).not.toHaveBeenCalled();
