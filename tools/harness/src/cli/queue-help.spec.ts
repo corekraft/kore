@@ -31,7 +31,7 @@ vi.mock("./queue-lanes-ready.js", () => ({
 vi.mock("./queue-merge.js", () => ({
   queueMergeCommand: {
     summary: "merge",
-    options: { "dry-run": "boolean" },
+    options: { "dry-run": "boolean", repo: "string" },
     run: () => Promise.resolve(0),
   },
 }));
@@ -40,7 +40,7 @@ const records: [string, CommandHelp, string[]][] = [
   ["next", nextHelp, ["explain", "ledger"]],
   ["escalate", escalateHelp, ["check", "ledger"]],
   ["lanes-ready", lanesReadyHelp, ["record"]],
-  ["merge", queueMergeHelp, ["dry-run"]],
+  ["merge", queueMergeHelp, ["dry-run", "repo"]],
 ];
 
 const flagsNamed = (command: string): string[] =>

@@ -407,7 +407,10 @@
       }
     },
     {
-      "files": ["integration/cli/capability-status.spec.ts"],
+      "files": [
+        "integration/cli/capability-status.spec.ts",
+        "integration/cli/queue-merge-app.spec.ts"
+      ],
       "rules": {
         "no-restricted-imports": "off"
       }
