@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { SIGNERS, appImages } from "./workflow-permissions-support.js";
+import {
+  SIGNERS,
+  UNREADABLE,
+  appImages,
+} from "./workflow-permissions-support.js";
 import { permissionProblems } from "./workflow-permissions.js";
 
 const SOLE =
@@ -43,6 +47,51 @@ describe("permissionProblems: the app-images sign job refuses any other trigger"
     expect(images(appImages({ on }))).toEqual([
       `${SOLE}, but app-images.yml runs on ${runs}; keep only \`on: workflow_call\``,
     ]);
+  });
+});
+
+const withOn = (on: string) =>
+  images(appImages().replace("on:\n  workflow_call:", on));
+
+describe("permissionProblems: the app-images on: value the guard cannot read whole", () => {
+  it.each([
+    ["pull_request_target", "pull_request_target"],
+    ["push", "push"],
+  ])(
+    "refuses a wrapped flow list with %s as the second item",
+    (_form, second) => {
+      expect(withOn(`on: [workflow_call,\n  ${second}]`)).toEqual([
+        UNREADABLE("app-images.yml", "on: [workflow_call,"),
+      ]);
+    },
+  );
+
+  it("refuses a block trigger line that is not a key, such as an explicit key", () => {
+    expect(withOn("on:\n  workflow_call:\n  ? push")).toEqual([
+      UNREADABLE("app-images.yml", "? push"),
+    ]);
+  });
+
+  it("refuses a one-line flow mapping, which the reader cannot split into triggers", () => {
+    expect(withOn("on: {workflow_call: null}")).toEqual([
+      UNREADABLE("app-images.yml", "on: {workflow_call: null}"),
+    ]);
+  });
+
+  it("refuses a second on: key, which the reader would overwrite", () => {
+    expect(withOn("on:\n  workflow_call:\non:\n  push:")).toEqual([
+      "app-images.yml: on: appears more than once; keep one on: key",
+    ]);
+  });
+
+  it("keeps the one-line list with pull_request_target refused on its second trigger", () => {
+    expect(withOn("on: [workflow_call, pull_request_target]")).toEqual([
+      `${SOLE}, but app-images.yml runs on workflow_call, pull_request_target; keep only \`on: workflow_call\``,
+    ]);
+  });
+
+  it("keeps the one-line list of workflow_call alone accepted", () => {
+    expect(withOn("on: [workflow_call]")).toEqual([]);
   });
 });
 

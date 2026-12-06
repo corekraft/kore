@@ -181,6 +181,8 @@ export const TOP_BAD =
   "nightly.yml: top-level permissions must be present and read-only; add `permissions: {}` or `contents: read`";
 export const SIGNERS =
   "only the release, mirror, charts and charts-main jobs of release.yaml may sign or push, so drop it";
+export const UNREADABLE = (file: string, line: string) =>
+  `${file}: on: value cannot be read whole: "${line}"; write the triggers on one line as a flow list of bare names, such as \`on: [workflow_call]\`, or as a block mapping with one trigger per key`;
 export const WANT = "issues: write, actions: read, contents: read";
 export const notExact = (got: string) =>
   `nightly.yml: job failure-issue requests ${got}; it must request exactly ${WANT}, so drop the rest`;
