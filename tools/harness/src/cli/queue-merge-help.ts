@@ -9,12 +9,18 @@ export const queueMergeHelp: CommandHelp = {
   flags: {
     "dry-run":
       "Print each pull request's planned step and why, and change nothing: no branch update and no land.",
+    repo: "owner/name of the repository whose open pull requests the plan reads, such as corekraft/undercurrent. An app repository reads no kore/evidence status: an approved head counts as having evidence, and its Refs corekraft/kore#<n> line names the kore issue. It needs --dry-run: a write still acts on the kore origin.",
   },
   examples: [
     {
       command: "harness queue merge --dry-run",
       shows:
         "each open pull request's step in priority order, then that nothing was changed",
+    },
+    {
+      command: "harness queue merge --dry-run --repo corekraft/undercurrent",
+      shows:
+        "the open pull requests of that repository, each with its planned step, and that nothing was changed",
     },
     {
       command: "harness queue merge --dry-run --json",

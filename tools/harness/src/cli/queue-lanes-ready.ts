@@ -47,8 +47,9 @@ function laneOperand({ operand }: CommandContext): string {
 export async function openIssues(
   context: CommandContext,
   root: string,
+  platform?: string,
 ): Promise<IssueInput[]> {
-  const repo = await repoName(context, root);
+  const repo = platform ?? (await repoName(context, root));
   try {
     return await readGraphIssues(context.deps.runner, repo, { kind: "open" });
   } catch (error) {

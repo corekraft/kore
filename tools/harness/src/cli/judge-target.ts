@@ -22,7 +22,7 @@ function namedRepo(context: CommandContext): string | undefined {
   return flag.value;
 }
 
-async function originOf({ deps }: CommandContext): Promise<string> {
+export async function originOf({ deps }: CommandContext): Promise<string> {
   const main = await bundleMainRoot(deps);
   if (main === undefined) {
     throw new JudgeError(
