@@ -1,13 +1,13 @@
 ---
 status: blocked
-summary: The age check for the verdict ConfigMap (#3258, ADR 0226) does not yet pass. A repeat verdict is now named apart by a per-window token, so that question is settled. An Argo-created ConfigMap in namespace observability is not yet shown from the repository: no Argo Application syncs the git path into observability until #3486 lands and the live proof runs.
+summary: The age check for the verdict ConfigMap (#3258, ADR 0228) does not yet pass. A repeat verdict is now named apart by a per-window token, so that question is settled. An Argo-created ConfigMap in namespace observability is not yet shown from the repository: no Argo Application syncs the git path into observability until #3486 lands and the live proof runs.
 date: 2026-12-06
 last-verified: 2026-12-06
 ---
 
 # Finding: the verdict ConfigMap age check does not yet pass
 
-Source: [#3258](https://github.com/corekraft/kore/issues/3258) step 3, under [ADR 0226](../decisions/0226-the-judge-writes-a-verdict-manifest-to-git-and-argo-creates-the-configmap.md). The advisor's decision on [#3450](https://github.com/corekraft/kore/issues/3450) says: if the age check fails, stop and report. The advisor's decision on #3258 (comments 7454941842 and 7454943380, 2026-12-06) settles the repeat question and names the follow-ups.
+Source: [#3258](https://github.com/corekraft/kore/issues/3258) step 3, under [ADR 0228](../decisions/0228-the-judge-writes-a-verdict-manifest-to-git-and-argo-creates-the-configmap.md). The advisor's decision on [#3450](https://github.com/corekraft/kore/issues/3450) says: if the age check fails, stop and report. The advisor's decision on #3258 (comments 7454941842 and 7454943380, 2026-12-06) settles the repeat question and names the follow-ups.
 
 ## The two questions
 
