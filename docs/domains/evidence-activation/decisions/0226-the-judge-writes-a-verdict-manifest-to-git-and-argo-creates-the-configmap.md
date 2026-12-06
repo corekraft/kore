@@ -5,7 +5,7 @@ date: 2026-12-06
 last-verified: 2026-12-06
 ---
 
-# ADR 0225: The judge writes a verdict manifest to git, and Argo creates the ConfigMap
+# ADR 0226: The judge writes a verdict manifest to git, and Argo creates the ConfigMap
 
 Source: [GitHub issue #3258](https://github.com/corekraft/kore/issues/3258) (plan 19), under #1530 and #3078 (option F, ADR 0177's 2026-12-04 refinement). The choice is recorded on [#3450](https://github.com/corekraft/kore/issues/3450) by the advisor, under [ADR 0222](../../../decisions/0222-the-owner-keeps-only-money.md) rule 2, on 2026-12-06.
 

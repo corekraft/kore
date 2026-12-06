@@ -8,6 +8,7 @@ const fakes = vi.hoisted(() => ({
   panes: { stop: {}, restart: {} },
   session: { spawn: {} },
   skill: { audit: {} },
+  ste: { check: {} },
   triage: { run: {} },
 }));
 
@@ -21,21 +22,24 @@ vi.mock("../session/index.js", () => ({
   },
 }));
 vi.mock("../skill/index.js", () => ({ skill: fakes.skill }));
+vi.mock("./ste-commands.js", () => ({ steCommands: fakes.ste }));
 vi.mock("./triage-commands.js", () => ({ triageCommands: fakes.triage }));
 
 describe("host domains", () => {
-  it("maps the hook, panes, session, skill and triage domains to their own command tables", () => {
+  it("maps the hook, panes, session, skill, ste and triage domains to their own command tables", () => {
     expect(Object.keys(hostDomains)).toEqual([
       "hook",
       "panes",
       "session",
       "skill",
+      "ste",
       "triage",
     ]);
     expect(hostDomains["triage"]).toBe(fakes.triage);
     expect(hostDomains["hook"]).toBe(fakes.hook);
     expect(hostDomains["panes"]).toBe(fakes.panes);
     expect(hostDomains["skill"]).toBe(fakes.skill);
+    expect(hostDomains["ste"]).toBe(fakes.ste);
   });
 
   it("builds the session table from the session barrel, with goal's factory share for spawn", () => {

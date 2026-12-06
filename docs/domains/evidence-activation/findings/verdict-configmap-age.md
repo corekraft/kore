@@ -1,13 +1,13 @@
 ---
 status: blocked
-summary: The age check for the verdict ConfigMap (#3258, ADR 0225) does not pass. An Argo-created ConfigMap in namespace observability is not shown from the repository, and a repeat verdict of the same app, flag and window kind is not told from the first by age, so the notice would miss it.
+summary: The age check for the verdict ConfigMap (#3258, ADR 0226) does not pass. An Argo-created ConfigMap in namespace observability is not shown from the repository, and a repeat verdict of the same app, flag and window kind is not told from the first by age, so the notice would miss it.
 date: 2026-12-06
 last-verified: 2026-12-06
 ---
 
 # Finding: the verdict ConfigMap age check does not pass
 
-Source: [#3258](https://github.com/corekraft/kore/issues/3258) step 3, under [ADR 0225](../decisions/0225-the-judge-writes-a-verdict-manifest-to-git-and-argo-creates-the-configmap.md). The advisor's decision on [#3450](https://github.com/corekraft/kore/issues/3450) says: if the age check fails, stop and report.
+Source: [#3258](https://github.com/corekraft/kore/issues/3258) step 3, under [ADR 0226](../decisions/0226-the-judge-writes-a-verdict-manifest-to-git-and-argo-creates-the-configmap.md). The advisor's decision on [#3450](https://github.com/corekraft/kore/issues/3450) says: if the age check fails, stop and report.
 
 ## The two questions
 
@@ -33,7 +33,7 @@ What the repository shows:
 
 What the repository does not show:
 
-- No Argo Application in the repository syncs a git path into namespace `observability`. The git-sourced ApplicationSet (`infra/charts/golden-path-delivery/templates/applicationset.yaml`) syncs `infra/services/*.yaml` and `infra/charts/golden-path-workload` into service namespaces, and the platform-config Applications pull OCI charts. So the path ADR 0225 names, `infra/window-verdicts/<environment>`, has no Argo source in this repository.
+- No Argo Application in the repository syncs a git path into namespace `observability`. The git-sourced ApplicationSet (`infra/charts/golden-path-delivery/templates/applicationset.yaml`) syncs `infra/services/*.yaml` and `infra/charts/golden-path-workload` into service namespaces, and the platform-config Applications pull OCI charts. So the path ADR 0226 names, `infra/window-verdicts/<environment>`, has no Argo source in this repository.
 - That `creationTimestamp` is set by the API server on the first create is Kubernetes behaviour, not something the repository states.
 
 Result: an Argo-created ConfigMap in `observability` cannot be shown from the repository.

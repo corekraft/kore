@@ -15,7 +15,8 @@ Turn an idea, hunch, observation or conversation into tickets through three stag
 
 1. `/grill-with-docs`: ask Answerer each open domain question and feed its findings back into the loop. Stay in this stage while any question is open; never guess an answer.
 2. `/to-spec` on the settled result. Send any new domain question to Answerer, then use its answer to finish the spec. If no new question arises, finish the spec without an extra Answerer round. For a product choice the evidence cannot settle, get Advisor's decision and preserve the options and sources.
-3. `/to-tickets` from the finished spec (not the original observation), keeping tickets linked to the marked parent idea.
+   Before you pass the spec on, run `node skills/bin/harness.mjs ste check` on it (the spec on stdin through a quoted heredoc). Rewrite each finding in ASD-STE100 Simplified Technical English and check it again until it passes (ADR 0225). The check is read-only, so it runs here and on kore-agents.
+3. `/to-tickets` from the finished spec (not the original observation), keeping tickets linked to the marked parent idea. Check each ticket body with `ste check` the same way before it goes to Ticket Review.
 4. Ticket Review: send every ticket `/to-tickets` produced to Ticket Review. Re-slice any ticket it returns, following its suggested split, and send the new slices back to Ticket Review until each is suitable or the remaining blocker is a decision only the owner can make.
 
 After Ticket Review, an agent sends the owner a report of each decision, the alternatives considered, the proof or sources, and each ticket's review result. The owner may veto after the workflow, not between stages.
