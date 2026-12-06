@@ -20,7 +20,7 @@ The owner's promise is that a change never takes an app down, while infrastructu
 - **Host changes use the cluster's patterns.** A no-behaviour-change host change is proven by a check-mode run from kore-agents showing `changed=0` (`mise run vps-check`). A behaviour change merges flag-off, reading its flag from the vps overlay as `k3s-registry-trust` does, and activates after a live outcome.
 - **k3s upgrades have one path.** Only the Ansible `k3s_version` pin, one minor version at a time, inside the maintenance window, restarting k3s in place and never draining. The role takes a datastore snapshot first. `kubernetesVersion` in the overlay moves in the same pull request, and a validate check fails when the two disagree.
 - **A k3s upgrade cannot be flagged,** so it is its own event in the window. Its rollback is restoring the pre-upgrade datastore snapshot and reinstalling the previous pin in the same window.
-- **The window is repository data:** a day of the month and an hour in UTC in the vps inventory. The k3s upgrade tasks refuse to run outside it unless the run names an override the playbook prints.
+- **The window is repository data:** a weekday and an hour in UTC in the vps inventory, recurring every week (refined 2026-12-06, below). The k3s upgrade tasks refuse to run outside it unless the run names an override the playbook prints.
 - **The registry CA is installed by the k3s role, with no by-hand step (owner, 2026-11-20).** Behind `k3s-registry-trust`, the role reads the registry's public `ca.crt` from its Secret with the host kubeconfig, writes it and `/etc/rancher/k3s/registries.yaml`, and restarts k3s only on change. Until `kore platform up` has deployed the registry the task skips and says so, and the next `vps-apply` converges it. Ansible owns it, not OpenTofu (ADR 0141). Only the public certificate is read; the key never leaves the cluster. This replaces ADR 0142's export of the CA file to the controller.
 - **Kernel reboots are scheduled.** `unattended-upgrades` gets `Automatic-Reboot` true with the reboot time inside the window, only when a reboot is required. The host must recover without a hand: k3s, Tailscale and the Incus VMs start on boot, and a boot drill proves it before the first app.
 
@@ -29,7 +29,10 @@ The owner's promise is that a change never takes an app down, while infrastructu
 - A kernel reboot is a short scheduled outage of everything on the host, the agents VM included. This is the accepted cost of a single node.
 - The k3s pin and the overlay cannot drift apart unnoticed.
 
+## Refinements
+
+- **2026-12-06: the window is weekly, every Sunday at 03:00 UTC.** The owner answered the window's day and hour on [#2594](https://github.com/corekraft/kore/issues/2594) (option B, weekly: "one weekly window, every Sunday at 03:00 UTC, serves both the k3s upgrade and the reboot"). The first-Sunday-of-the-month proposal above is replaced. A monthly window would leave a kernel fix waiting up to four weeks; Debian kernel fixes arrive at no fixed cadence, and the reboot runs only when one is required. The inventory holds `weekday` and `hour_utc` with `confirmed: true`, and no `day_of_month`.
+
 ## Open owner decisions
 
-- **The window's day and hour.** The record has none. Proposal: the first Sunday of the month at 03:00 UTC.
 - **The short outage for the Incus VMs that share the host** on an automatic reboot, since the `Automatic-Reboot` setting is new.

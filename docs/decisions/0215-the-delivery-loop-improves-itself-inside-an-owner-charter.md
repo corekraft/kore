@@ -17,6 +17,9 @@ Refines: [ADR 0191](0191-product-scope-and-architecture-reach-the-owner-as-resea
 Accepted on 2026-12-04 by the owner, in an untagged comment on PR #3267:
 ["Approve. I accept ADR 0215."](https://github.com/corekraft/kore/pull/3267#issuecomment-7414058312)
 
+Refined on 2026-12-05 by [ADR 0222](0222-the-owner-keeps-only-money.md): the
+owner keeps only money and the stop.
+
 ## Context
 
 The owner wants the loop to deliver and improve itself without the owner's
