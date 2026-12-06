@@ -48,17 +48,31 @@ function deltaBrief(pr: number, head: string, earlier: EarlierReview): string {
   );
 }
 
+function appScope(pr: number, head: string, repo: string): string {
+  return (
+    `against the AGENTS.md of ${repo} at that head, which is the only rules file you use. ` +
+    `Read it with \`gh api repos/${repo}/contents/AGENTS.md?ref=${head}\`; its content is base64 in the JSON, so decode it. ` +
+    `Read the change with \`gh pr diff ${pr} --repo ${repo}\`, and each other changed file at that head with \`gh api repos/${repo}/contents/<path>?ref=${head}\`. `
+  );
+}
+
 export function reviewerBrief(
   pr: number,
   head: string,
   earlier?: EarlierReview,
+  app?: string,
 ): string {
   const finish =
     "Then, as your last action, run `node skills/bin/harness.mjs session report --outcome done --summary - <<'EOF'`, with your verdict lines on the lines after it, then a line that reads EOF; or use --outcome blocked when you cannot review.";
+  const scope =
+    app === undefined
+      ? "against AGENTS.md as your definition says, " +
+        `reading the change with \`gh pr diff ${pr}\` and the files at that head. ` +
+        (earlier === undefined ? "" : deltaBrief(pr, head, earlier))
+      : appScope(pr, head, app);
   return (
-    `Review PR #${pr} at head ${short(head)} against AGENTS.md as your definition says, ` +
-    `reading the change with \`gh pr diff ${pr}\` and the files at that head. ` +
-    (earlier === undefined ? "" : deltaBrief(pr, head, earlier)) +
+    `Review PR #${pr} at head ${short(head)} ` +
+    scope +
     "Do not post anything and do not run `review post`: a tool posts your verdict. " +
     "End your final report with the verdict on lines of their own: either a line that is only " +
     '"VERDICT: none" when you found no violations, or a line that is only "VERDICT: findings", ' +
@@ -72,6 +86,7 @@ export class ReviewRun {
   constructor(
     private readonly ports: ReviewPorts,
     private readonly maxRuns: number = MAX_REVIEW_RUNS,
+    private readonly app?: string,
   ) {}
 
   async run(pr: number, sender: Sender): Promise<ReviewRunResult> {
@@ -113,7 +128,7 @@ export class ReviewRun {
     earlier: EarlierReview | undefined,
   ): Promise<string[]> {
     const name = `pr${pr}-reviewer`;
-    await this.ports.spawn(name, reviewerBrief(pr, head, earlier));
+    await this.ports.spawn(name, reviewerBrief(pr, head, earlier, this.app));
     await this.ports.record(
       pr,
       earlier === undefined

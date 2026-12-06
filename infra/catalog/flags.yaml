@@ -335,6 +335,12 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-dns-host-address",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["platform-dns"]
+      },
+      {
         "name": "registry-by-name",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -399,6 +405,11 @@
       },
       { "name": "gated-help-exempt", "kind": "harness", "applies": ["local"] },
       { "name": "judge-pattern-none", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "workflow-permissions-unreadable-on",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       {
         "name": "main-session-figures",
         "kind": "harness",

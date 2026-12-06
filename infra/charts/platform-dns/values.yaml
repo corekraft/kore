@@ -13,3 +13,8 @@ service:
 gateway:
   name: kore-gateway
   namespace: kore-system
+hostAddress:
+  required: false
+  configMap: kore-host-addresses
+  namespace: kore-system
+  command: ""

@@ -33,6 +33,7 @@ owns:
     "tools/kore/integration/config/autoscaling-flag.spec.ts",
     "tools/kore/integration/config/golden-path-workload-autoscaling.spec.ts",
     "tools/kore/integration/config/golden-path-migration-chart.spec.ts",
+    "tools/kore/integration/config/golden-path-shadow-migration-chart.spec.ts",
     "tools/kore/integration/config/golden-path-safety-defaults-chart.spec.ts",
     "tools/kore/integration/config/golden-path-service-identity-chart.spec.ts",
     "tools/kore/integration/config/golden-path-signin-*",
