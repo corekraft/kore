@@ -24,7 +24,7 @@
       "type": "boolean"
     },
     "databaseRoles": {
-      "description": "The rotation period of each role's generated password (ADR 0171), used only with databaseRoleSplit.",
+      "description": "The rotation period of each generated role password (ADR 0171), used with databaseRoleSplit and databaseBackups.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
