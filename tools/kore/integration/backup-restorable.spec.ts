@@ -12,6 +12,8 @@ vi.mock("../src/cluster/backup-restore.js", () => ({
 
 const NOW = new Date("2026-12-06T12:00:00.000Z");
 
+const DIGEST = "ab12cd34".repeat(8);
+
 const ENVIRONMENT = {
   name: "vps",
   features: { "database-backups": true },
@@ -24,9 +26,11 @@ const FLAG_OFF = {
 
 const FRESHNESS = {
   database: "app",
-  manifestDigest: "ab12cd34",
+  manifestDigest: DIGEST,
   sizeBytes: 4096,
   time: "2026-12-06T04:00:00.000Z",
+  uploadDigest: DIGEST,
+  uploadSizeBytes: 4096,
 };
 
 const PASSING_DRILL: DrillEvidenceRecord = {
@@ -45,13 +49,12 @@ function drillEvidence(records: DrillEvidenceRecord[]) {
   return { evidence, append, read };
 }
 
-test("a matching backup under 24 hours old with a passing drill under 30 days old is restorable, reading the drill evidence once and writing none", async () => {
+test("a freshness record whose pairs agree, under 24 hours old, with a passing drill under 30 days old is restorable, reading the drill evidence once and writing none", async () => {
   const { evidence, append, read } = drillEvidence([PASSING_DRILL]);
   const verdict = await restorableBackup("app", {
     environment: ENVIRONMENT,
     now: NOW,
     freshness: FRESHNESS,
-    manifest: { digest: "ab12cd34", sizeBytes: 4096 },
     evidence,
   });
   expect(verdict).toEqual({ restorable: true, database: "app" });
@@ -69,14 +72,12 @@ test("the rule fetches no object, never reaches decryption, and writes no drill 
       environment: ENVIRONMENT,
       now: NOW,
       freshness: FRESHNESS,
-      manifest: { digest: "ab12cd34", sizeBytes: 4096 },
       evidence: passingStore.evidence,
     });
     const refused = await restorableBackup("app", {
       environment: ENVIRONMENT,
       now: NOW,
-      freshness: FRESHNESS,
-      manifest: { digest: "ffff0000", sizeBytes: 4096 },
+      freshness: { ...FRESHNESS, sizeBytes: 4097 },
       evidence: refusedStore.evidence,
     });
     expect(passing.restorable).toBe(true);
@@ -96,7 +97,6 @@ test("with database-backups off, the rule refuses before it reads the drill evid
     environment: FLAG_OFF,
     now: NOW,
     freshness: FRESHNESS,
-    manifest: { digest: "ab12cd34", sizeBytes: 4096 },
     evidence,
   });
   expect(verdict.restorable).toBe(false);

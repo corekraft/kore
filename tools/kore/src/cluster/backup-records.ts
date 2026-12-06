@@ -22,6 +22,8 @@ export interface FreshnessRecord {
   manifestDigest: string;
   sizeBytes: number;
   time: string;
+  uploadDigest?: string;
+  uploadSizeBytes?: number;
 }
 
 export type RestorableVerdict =

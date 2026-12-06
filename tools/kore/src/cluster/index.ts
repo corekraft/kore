@@ -22,12 +22,10 @@ export { backupObject, backupStamp } from "./backup-layout.js";
 export { buildBackupManifest } from "./backup-manifest.js";
 export { decryptBackup } from "./backup-restore.js";
 export { restorableBackup } from "./backup-restorable.js";
-export type {
-  AttestedManifest,
-  RestorableInputs,
-} from "./backup-restorable.js";
+export type { RestorableInputs } from "./backup-restorable.js";
 export type {
   DrillEvidence,
+  DrillEvidenceReader,
   DrillEvidenceRecord,
   DrillResult,
   DrillSource,
