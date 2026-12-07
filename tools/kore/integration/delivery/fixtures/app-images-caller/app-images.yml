@@ -1,0 +1,75 @@
+name: app-images
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  app-images:
+    uses: corekraft/kore/.github/workflows/app-images.yml@@KORE_SHA@
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+
+  verify:
+    needs: app-images
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+    env:
+      NEEDS_RESULT: ${{ needs.app-images.result }}
+      REGISTRY: ghcr.io
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      IDENTITY: https://github.com/corekraft/kore/.github/workflows/app-images.yml@@KORE_SHA@
+    steps:
+      - name: Check out the platform at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: "@KORE_SHA@"
+          path: platform
+          persist-credentials: false
+      - name: Install cosign from the platform's pinned tools
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          working_directory: platform
+          install: true
+          install_args: cosign
+          cache: false
+      - name: Check each version tag for its signature and attestations
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" --username "$ACTOR" --password-stdin
+          tag="$(tr -d '[:space:]' < VERSION)_${SHA:0:12}"
+          ref_base="$REGISTRY/${REPO,,}"
+          while read -r name; do
+            ref="$ref_base/$name"
+            err="$RUNNER_TEMP/$name.inspect.err"
+            if digest="$(docker buildx imagetools inspect "$ref:$tag" --format '{{.Manifest.Digest}}' 2> "$err")"; then
+              cosign verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$ref@$digest" > /dev/null
+              for type in urn:kore:eval-result:v1 urn:kore:flags-manifest:v1 urn:kore:migration-plan:v1; do
+                cosign verify-attestation --type "$type" --certificate-identity "$IDENTITY" --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$ref@$digest" > /dev/null
+              done
+              echo "$name: $ref@$digest is signed, with three attestations"
+            elif grep -qi 'not found\|manifest unknown' "$err"; then
+              if [[ "$NEEDS_RESULT" == "success" ]]; then
+                echo "$name: the sign job succeeded but $ref:$tag is missing" >&2
+                exit 1
+              fi
+              echo "$name: no version tag and no signature, because the sign job did not reach signing"
+            else
+              cat "$err" >&2
+              exit 1
+            fi
+          done < <(jq -r '.[].name' images.json)

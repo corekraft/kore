@@ -1,0 +1,227 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+FIXTURES="$ROOT/tools/kore/integration/delivery/fixtures"
+REPO="corekraft/example-app-images"
+REMOTE="${KORE_PROOF_REMOTE:-https://github.com/$REPO.git}"
+STATE="${KORE_PROOF_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/kore/app-images-proof.state}"
+WORK="$(dirname "$STATE")/app-images-proof-work"
+ISSUER="https://token.actions.githubusercontent.com"
+if [[ -n "${KORE_PROOF_KORE:-}" ]]; then
+  KORE_CMD=("$KORE_PROOF_KORE")
+else
+  KORE_CMD=(node "$ROOT/tools/kore/dist/src/cli/cli.js")
+fi
+RUN_ID=""
+RUN_CONCLUSION=""
+RUN_URL=""
+
+fail() {
+  printf 'app-images-proof: %s\n' "$*" >&2
+  exit 1
+}
+
+gitc() {
+  local dir="$1"
+  shift
+  git -C "$dir" -c user.name=kore-proof -c user.email=proof@kore.internal -c commit.gpgsign=false "$@"
+}
+
+has_trailer() {
+  local message
+  message="$(gitc "$1" log -1 --format=%B "$2")"
+  grep -Eq '^Safety-pattern: ' <<< "$message"
+}
+
+rehearse() {
+  if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+    fail "rehearse runs only on the local host, not in GitHub Actions; run it on the workstation"
+  fi
+  local dir app base pass_head bad_head
+  dir="${KORE_PROOF_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/app-images-rehearse.XXXXXX")}"
+  app="$dir/app"
+  mkdir -p "$app"
+  cp -R "$FIXTURES/app-images/." "$app/"
+  gitc "$app" init -q -b main
+  gitc "$app" add -A
+  gitc "$app" commit -q -m "chore: start the app"
+  base="$(gitc "$app" rev-parse HEAD)"
+  cp "$FIXTURES/app/flags.json" "$app/flags.yaml"
+  gitc "$app" add -A
+  gitc "$app" commit -q -m "feat: add the new checkout" -m "Safety-pattern: feature-flagged"
+  pass_head="$(gitc "$app" rev-parse HEAD)"
+  gitc "$app" checkout -q --detach "$base"
+  cp "$FIXTURES/app/flags.json" "$app/flags.yaml"
+  gitc "$app" add -A
+  gitc "$app" commit -q -m "feat: add the new checkout"
+  bad_head="$(gitc "$app" rev-parse HEAD)"
+  evaluate "$app" "$base" "$pass_head" pass
+  evaluate "$app" "$base" "$bad_head" fail
+  printf 'rehearse: ok, one pass and one failure on the Safety-pattern trailer; the rehearsal repository is kept at %s\n' "$app"
+}
+
+evaluate() {
+  local app="$1" base="$2" head="$3" want="$4" plan version digest report code=0 reason trailer
+  gitc "$app" checkout -q --detach "$head"
+  plan="$("${KORE_CMD[@]}" app-images "$app")"
+  version="$(node -p "JSON.parse(process.argv[1]).version" "$plan")"
+  digest="sha256:$(printf 'e%.0s' $(seq 1 64))"
+  report="$app.$want.eval.json"
+  "${KORE_CMD[@]}" eval "$app" --base "$base" --version "$version+${head:0:12}" \
+    --digest "$digest" --today "$(date -u +%F)" > "$report" || code=$?
+  reason="$(node -p "(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).failures || []).join('; ')" "$report")"
+  if has_trailer "$app" "$head"; then
+    trailer=present
+  else
+    trailer=missing
+  fi
+  if [[ "$want" == pass && "$trailer" == present && "$code" -eq 0 ]]; then
+    printf 'pass: head %s has a Safety-pattern trailer, and kore eval passed\n' "${head:0:12}"
+  elif [[ "$want" == fail && "$trailer" == missing && "$code" -ne 0 ]]; then
+    printf 'fail: head %s has no Safety-pattern trailer, so kore eval refused it: %s\n' "${head:0:12}" "$reason"
+  else
+    fail "rehearse: head ${head:0:12} did not behave as expected: trailer $trailer, kore eval exit $code, failures: $reason"
+  fi
+}
+
+state_get() {
+  sed -n "s/^$1=//p" "$STATE" | tail -n 1
+}
+
+state_set() {
+  printf '%s=%s\n' "$1" "$2" >> "$STATE"
+}
+
+ensure_repo() {
+  if [[ -n "$(state_get repo)" ]]; then
+    return
+  fi
+  if ! gh repo view "$REPO" --json name > /dev/null 2>&1; then
+    gh repo create "$REPO" --private || fail "gh could not create $REPO; check the login the main session uses, then rerun run with the same SHA"
+  fi
+  state_set repo created
+}
+
+ensure_work() {
+  if [[ ! -d "$WORK/.git" ]]; then
+    mkdir -p "$WORK"
+    gitc "$WORK" init -q -b main
+  fi
+}
+
+copy_fixture() {
+  cp -R "$FIXTURES/app-images/." "$WORK/"
+}
+
+write_caller() {
+  mkdir -p "$WORK/.github/workflows"
+  sed "s/@KORE_SHA@/$1/g" "$FIXTURES/app-images-caller/app-images.yml" > "$WORK/.github/workflows/app-images.yml"
+}
+
+change_fixture() {
+  printf '<h1>leads, changed</h1>\n' > "$WORK/web/index.html"
+  cp "$FIXTURES/app/flags.json" "$WORK/flags.yaml"
+}
+
+publish() {
+  local key="$1" subject="$2" trailer="$3" apply="$4"
+  shift 4
+  if [[ -n "$(state_get "$key")" ]]; then
+    return
+  fi
+  "$apply" "$@"
+  gitc "$WORK" add -A
+  if ! gitc "$WORK" diff --cached --quiet; then
+    if [[ -n "$trailer" ]]; then
+      gitc "$WORK" commit -q -m "$subject" -m "$trailer"
+    else
+      gitc "$WORK" commit -q -m "$subject"
+    fi
+  fi
+  gitc "$WORK" push -q "$REMOTE" HEAD:main
+  state_set "$key" "$(gitc "$WORK" rev-parse HEAD)"
+}
+
+poll_run() {
+  local sha="$1" json fields i
+  for (( i = 0; i < ${KORE_PROOF_POLLS:-180}; i++ )); do
+    json="$(gh run list --repo "$REPO" --commit "$sha" --json databaseId,status,conclusion,url)" \
+      || fail "gh could not list the runs of commit $sha in $REPO; rerun run with the same SHA to wait again"
+    fields="$(node -e '
+const runs = JSON.parse(process.argv[1]);
+const run = runs[0];
+console.log(!run || run.status !== "completed" ? "pending" : [run.databaseId, run.conclusion || "-", run.url].join(" "));
+' "$json")"
+    if [[ "$fields" != "pending" ]]; then
+      printf '%s\n' "$fields"
+      return
+    fi
+    sleep "${KORE_PROOF_POLL_SECONDS:-20}"
+  done
+  fail "no finished run for commit $sha in $REPO after the polls; rerun run with the same SHA to wait again"
+}
+
+wait_run() {
+  local run_key="$1" commit_key="$2" recorded
+  recorded="$(state_get "$run_key")"
+  if [[ -z "$recorded" ]]; then
+    recorded="$(poll_run "$(state_get "$commit_key")")"
+    state_set "$run_key" "$recorded"
+  fi
+  read -r RUN_ID RUN_CONCLUSION RUN_URL <<< "$recorded"
+}
+
+expect_eval_failure() {
+  local view failed
+  view="$(gh run view "$RUN_ID" --repo "$REPO" --json jobs)" \
+    || fail "gh could not read the steps of run $RUN_URL; rerun run with the same SHA"
+  failed="$(node -e '
+const view = JSON.parse(process.argv[1]);
+const steps = (view.jobs || []).flatMap((job) => job.steps || []);
+const step = steps.find((item) => item.conclusion === "failure");
+console.log(step ? step.name : "");
+' "$view")"
+  case "$failed" in
+    "Evaluate each image"*) ;;
+    *) fail "run $RUN_URL did not fail at the eval step: the first failed step was \"${failed:-none}\"; read its log, fix the platform workflow or the caller, then rerun run with the same SHA" ;;
+  esac
+}
+
+run_proof() {
+  local sha="$1" recorded
+  if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+    fail "run needs the 40-character kore main SHA that the caller pins to; got \"$sha\""
+  fi
+  mkdir -p "$(dirname "$STATE")"
+  touch "$STATE"
+  recorded="$(state_get kore)"
+  if [[ -n "$recorded" && "$recorded" != "$sha" ]]; then
+    fail "the proof state holds kore $recorded, not $sha; $REPO holds that proof, so rerun run with $recorded"
+  fi
+  if [[ -z "$recorded" ]]; then
+    state_set kore "$sha"
+  fi
+  ensure_repo
+  ensure_work
+  publish commit-a "chore: start the app" "" copy_fixture
+  publish commit-b "ci: call the app images workflow" "" write_caller "$sha"
+  wait_run run-b commit-b
+  expect_eval_failure
+  publish commit-c "feat: add the new checkout" "Safety-pattern: feature-flagged" change_fixture
+  wait_run run-c commit-c
+  if [[ "$RUN_CONCLUSION" != "success" ]]; then
+    fail "the signed run $RUN_URL ended $RUN_CONCLUSION, not success, so no candidate is attested; read its log, fix it, then rerun run with the same SHA"
+  fi
+  printf 'app-images proof for kore %s in %s\n' "$sha" "$REPO"
+  printf 'commit A (fixture, no workflow): %s\n' "$(state_get commit-a)"
+  printf 'commit B (caller, no trailer), failed at the eval step: %s; run %s\n' "$(state_get commit-b)" "$(state_get run-b)"
+  printf 'commit C (fixture change, Safety-pattern: feature-flagged), succeeded: %s; run %s\n' "$(state_get commit-c)" "$(state_get run-c)"
+  printf 'state: %s\n' "$STATE"
+}
+
+case "${1:-}" in
+  rehearse) rehearse ;;
+  run) run_proof "${2:-}" ;;
+  *) fail "usage: app-images-proof.sh rehearse | run <40-character kore main SHA>" ;;
+esac
