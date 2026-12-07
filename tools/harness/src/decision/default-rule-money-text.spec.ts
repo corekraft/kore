@@ -1,33 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { classifyDecisionReply } from "../ledger/index.js";
 import { briefFixture } from "./brief-support.js";
 import { decideDefault, type DefaultInput } from "./default-rule.js";
+import { repliesSince } from "./default-replies.js";
+import { screenedFor, screenHold, screenOn } from "./default-screen.js";
+import { matchedText } from "./matched-text.js";
 import {
   briefDigest,
   parseVerdict,
   type Verdict,
   type Writer,
 } from "./markers.js";
-import { moneyScreenReason, screenedText } from "./money-screen.js";
 import { advisorTakesNoDefault } from "./no-default-advisor.js";
-import { challengerTextOf } from "./two-way-check.js";
 import { decisionRoute } from "./two-way-route.js";
 
-vi.mock("../ledger/index.js", () => ({ classifyDecisionReply: vi.fn() }));
+vi.mock("./default-replies.js", () => ({ repliesSince: vi.fn() }));
+vi.mock("./default-screen.js", () => ({
+  screenOn: vi.fn(),
+  screenedFor: vi.fn(),
+  screenHold: vi.fn(),
+  plainScreenOf: vi.fn(),
+}));
+vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
 vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
   parseVerdict: vi.fn(),
   briefDigest: vi.fn(),
 }));
-vi.mock("./money-screen.js", () => ({
-  moneyScreenReason: vi.fn(),
-  screenedText: vi.fn(),
-}));
 vi.mock("./no-default-advisor.js", () => ({
   advisorTakesNoDefault: vi.fn(),
   NO_DEFAULT_ADVISOR_REASON: "the advisor decides it",
 }));
-vi.mock("./two-way-check.js", () => ({ challengerTextOf: vi.fn() }));
 vi.mock("./two-way-route.js", () => ({ decisionRoute: vi.fn() }));
 
 const ISSUE = 3754;
@@ -36,9 +38,9 @@ const POSTED = "2026-12-01T10:00:00.000Z";
 const NOW = "2026-12-06T10:00:00.000Z";
 const BODY = "the brief body";
 const DIGEST = "a".repeat(64);
-const SCREENED = "the question, the recommendation and the reversibility";
-const COUNTER = "It costs $40 a month for every seat.";
-const CLEAN = "The door is two-way and the cost is nil.";
+const MATCHED = "the question and the options";
+const SCREENED_TEXT =
+  "the question, the recommendation, and a counter-argument";
 const HOLD = "the money screen holds the brief's text, so the owner keeps it";
 const ONE_WAY_WAIT =
   "the brief is labelled decision:one-way-wait, so it takes no default";
@@ -46,7 +48,6 @@ const NO_DEFAULT =
   "the brief names no default, so it is a one-way door and never defaults";
 const CURRENT = "a challenger verdict on the current digest";
 const STALE = "a challenger verdict on an older digest";
-const UNREADABLE = '<!-- decision-verdict {"brief":3754,"door":"maybe"} -->';
 
 interface Parsed {
   readonly writer: Writer;
@@ -60,16 +61,18 @@ const PASSED = {
   destroysNothing: true,
 };
 
+const WRITER: Writer = {
+  role: "challenger",
+  session: "challenge-3754",
+  model: "claude-sonnet-5-5",
+};
+
 const READS: Record<string, Parsed> = {
   [CURRENT]: {
-    writer: {
-      role: "challenger",
-      session: "challenge-3754",
-      model: "claude-sonnet-5-5",
-    },
+    writer: WRITER,
     verdict: {
       brief: ISSUE,
-      counterArgument: COUNTER,
+      counterArgument: "It costs $40.",
       escalates: false,
       outsideProduct: false,
       digest: DIGEST,
@@ -78,14 +81,10 @@ const READS: Record<string, Parsed> = {
     },
   },
   [STALE]: {
-    writer: {
-      role: "challenger",
-      session: "challenge-3754",
-      model: "claude-sonnet-5-5",
-    },
+    writer: WRITER,
     verdict: {
       brief: ISSUE,
-      counterArgument: COUNTER,
+      counterArgument: "It costs $40.",
       escalates: false,
       outsideProduct: false,
       digest: "b".repeat(64),
@@ -124,159 +123,138 @@ function input(overrides: Partial<DefaultInput> = {}): DefaultInput {
   };
 }
 
-function twoWay() {
+function route(kind: "two-way" | "advisor" | "one-way") {
   vi.mocked(decisionRoute).mockReturnValue({
-    route: "two-way",
-    audited: "two-way",
-    reasons: ["all four tests pass"],
-  });
-}
-
-function advisorRoute() {
-  vi.mocked(decisionRoute).mockReturnValue({
-    route: "advisor",
-    audited: "advisor",
-    reasons: ["the brief touches no hard limit"],
+    route: kind,
+    audited: kind,
+    reasons: [`the route is ${kind}`],
   });
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(classifyDecisionReply).mockReturnValue(undefined);
+  vi.mocked(repliesSince).mockReturnValue([]);
   vi.mocked(briefDigest).mockReturnValue(DIGEST);
   vi.mocked(parseVerdict).mockImplementation((body) => READS[body]);
-  vi.mocked(screenedText).mockReturnValue(SCREENED);
-  vi.mocked(moneyScreenReason).mockImplementation((text) =>
-    text.includes("$") ? HOLD : undefined,
-  );
-  vi.mocked(challengerTextOf).mockReturnValue([]);
+  vi.mocked(matchedText).mockReturnValue(MATCHED);
+  vi.mocked(screenOn).mockReturnValue(true);
+  vi.mocked(screenedFor).mockReturnValue(SCREENED_TEXT);
+  vi.mocked(screenHold).mockReturnValue(undefined);
   vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
-  twoWay();
+  route("two-way");
 });
 
-describe("decideDefault holds a default on the money screen with decision-default-money-screen on", () => {
-  it("holds a two-way default when a counter-argument names money, with the charter matcher off", () => {
-    vi.mocked(challengerTextOf).mockReturnValue([COUNTER]);
+describe("decideDefault asks the screen whether a due recheck is held", () => {
+  it("asks the screen with the verdicts on the brief's current digest, so a stale verdict is left out", () => {
+    decideDefault(input({ moneyScreenOn: true, verdicts: [CURRENT, STALE] }));
 
-    const outcome = decideDefault(input({ moneyScreenOn: true }));
-
-    expect(outcome).toStrictEqual({ outcome: "one-way", reasons: [HOLD] });
-  });
-
-  it("holds an advisor-route default when a counter-argument names money, with the charter matcher on", () => {
-    advisorRoute();
-    vi.mocked(challengerTextOf).mockReturnValue([COUNTER]);
-
-    const outcome = decideDefault(
-      input({ moneyScreenOn: true, charterOn: true }),
+    expect(screenHold).toHaveBeenCalledWith(
+      expect.objectContaining({ moneyScreenOn: true }),
+      expect.anything(),
+      [CURRENT],
     );
-
-    expect(outcome).toStrictEqual({ outcome: "one-way", reasons: [HOLD] });
   });
 
-  it("takes the two-way default when no counter-argument names money", () => {
-    vi.mocked(challengerTextOf).mockReturnValue([CLEAN]);
-
-    const outcome = decideDefault(input({ moneyScreenOn: true }));
-
-    expect(outcome).toStrictEqual({
+  it("takes the two-way default when the screen holds nothing", () => {
+    expect(decideDefault(input({ moneyScreenOn: true }))).toStrictEqual({
       outcome: "default",
       option: "A",
-      reasons: ["all four tests pass"],
+      reasons: ["the route is two-way"],
     });
   });
 
-  it("reads the question, the recommendation and the reversibility with the counter-argument as one text", () => {
-    vi.mocked(challengerTextOf).mockReturnValue([COUNTER]);
+  it("holds a two-way default as one-way when the screen names money", () => {
+    vi.mocked(screenHold).mockReturnValue(HOLD);
+
+    expect(decideDefault(input({ moneyScreenOn: true }))).toStrictEqual({
+      outcome: "one-way",
+      reasons: [HOLD],
+    });
+  });
+
+  it("holds an advisor-route default with the charter matcher on when the screen names money", () => {
+    route("advisor");
+    vi.mocked(screenHold).mockReturnValue(HOLD);
+
+    expect(
+      decideDefault(input({ moneyScreenOn: true, charterOn: true })),
+    ).toStrictEqual({ outcome: "one-way", reasons: [HOLD] });
+  });
+
+  it("takes the advisor-route default with the charter matcher on when the screen holds nothing", () => {
+    route("advisor");
+
+    expect(
+      decideDefault(input({ moneyScreenOn: true, charterOn: true })),
+    ).toStrictEqual({
+      outcome: "default",
+      option: "A",
+      reasons: ["the route is advisor"],
+    });
+  });
+
+  it("reads no screen for a one-way route, which takes no default anyway", () => {
+    route("one-way");
 
     decideDefault(input({ moneyScreenOn: true }));
 
-    expect(moneyScreenReason).toHaveBeenCalledWith(`${SCREENED} ${COUNTER}`);
+    expect(screenHold).not.toHaveBeenCalled();
+  });
+});
+
+describe("decideDefault waits on a dated brief labelled decision:one-way-wait while the screen is on", () => {
+  it("waits, naming the label, and asks the screen nothing", () => {
+    expect(
+      decideDefault(input({ moneyScreenOn: true, oneWayWait: true })),
+    ).toStrictEqual({ outcome: "wait", reasons: [ONE_WAY_WAIT] });
+    expect(screenHold).not.toHaveBeenCalled();
   });
 
-  it("leaves a no-default brief as one-way with its own reason when only this flag is on", () => {
-    vi.mocked(challengerTextOf).mockReturnValue([COUNTER]);
+  it("takes its default with the screen off, although the brief is labelled", () => {
+    vi.mocked(screenOn).mockReturnValue(false);
 
-    const outcome = decideDefault(
-      input({
-        moneyScreenOn: true,
-        brief: brief({ default: { kind: "none" } }),
-      }),
-    );
+    expect(decideDefault(input({ oneWayWait: true })).outcome).toBe("default");
+  });
 
-    expect(outcome).toStrictEqual({
-      outcome: "one-way",
-      reasons: [NO_DEFAULT],
+  it("leaves a brief with no default as one-way, not a wait, while the screen is on", () => {
+    expect(
+      decideDefault(
+        input({
+          moneyScreenOn: true,
+          oneWayWait: true,
+          brief: brief({ default: { kind: "none" } }),
+        }),
+      ),
+    ).toStrictEqual({ outcome: "one-way", reasons: [NO_DEFAULT] });
+  });
+});
+
+describe("decideDefault hands the screened text to the routes that read challenger text", () => {
+  it("hands the doubt gate the screened text, so a money point in an unreadable comment reaches the router", () => {
+    vi.mocked(decisionRoute).mockReturnValue({
+      route: "one-way",
+      audited: "one-way",
+      reasons: [],
     });
-    expect(moneyScreenReason).not.toHaveBeenCalled();
-  });
 
-  it("waits, naming the label, on a dated brief labelled decision:one-way-wait, and takes no default", () => {
-    const outcome = decideDefault(
-      input({ moneyScreenOn: true, oneWayWait: true }),
+    decideDefault(
+      input({ doubtOn: true, verdicts: ["an unreadable comment"] }),
     );
 
-    expect(outcome).toStrictEqual({ outcome: "wait", reasons: [ONE_WAY_WAIT] });
-  });
-});
-
-describe("each advisor flag alone turns the money screen on for the default path", () => {
-  it("holds a two-way default with decision-no-default-advisor alone on", () => {
-    vi.mocked(challengerTextOf).mockReturnValue([COUNTER]);
-
-    const outcome = decideDefault(input({ noDefaultAdvisorOn: true }));
-
-    expect(outcome).toStrictEqual({ outcome: "one-way", reasons: [HOLD] });
-  });
-
-  it("holds a two-way default with decision-doubt-to-advisor alone on", () => {
-    vi.mocked(challengerTextOf).mockReturnValue([COUNTER]);
-
-    const outcome = decideDefault(input({ doubtOn: true }));
-
-    expect(outcome).toStrictEqual({ outcome: "one-way", reasons: [HOLD] });
-  });
-
-  it("waits on a dated decision:one-way-wait brief with decision-no-default-advisor alone on", () => {
-    const outcome = decideDefault(
-      input({ noDefaultAdvisorOn: true, oneWayWait: true }),
+    expect(screenedFor).toHaveBeenCalledWith(
+      expect.objectContaining({ doubtOn: true }),
+      expect.anything(),
+      [],
     );
-
-    expect(outcome).toStrictEqual({ outcome: "wait", reasons: [ONE_WAY_WAIT] });
-  });
-});
-
-describe("the money screen reads the challenger text the way the routes read it", () => {
-  it("passes only the verdicts on the brief's current digest, so a stale-digest verdict is left out", () => {
-    decideDefault(input({ moneyScreenOn: true, verdicts: [CURRENT, STALE] }));
-
-    expect(challengerTextOf).toHaveBeenCalledWith(
-      expect.objectContaining({ verdicts: [CURRENT] }),
+    expect(decisionRoute).toHaveBeenCalledWith(
+      expect.anything(),
+      true,
+      undefined,
+      expect.objectContaining({ screened: SCREENED_TEXT }),
     );
   });
 
-  it("passes the decision's author, so the author's own verdict is left out", () => {
-    decideDefault(input({ moneyScreenOn: true, verdicts: [CURRENT] }));
-
-    expect(challengerTextOf).toHaveBeenCalledWith(
-      expect.objectContaining({ author: AUTHOR }),
-    );
-  });
-
-  it("passes the verdict comments even while decision-unreadable-verdict is off", () => {
-    decideDefault(input({ moneyScreenOn: true, verdicts: [UNREADABLE] }));
-
-    expect(challengerTextOf).toHaveBeenCalledWith(
-      expect.objectContaining({
-        comments: [UNREADABLE],
-        carriedUnreadable: [],
-      }),
-    );
-  });
-
-  it("gives a no-default brief's advisor check the counter-arguments too, with decision-no-default-advisor on", () => {
-    vi.mocked(challengerTextOf).mockReturnValue([COUNTER]);
-
+  it("hands the no-default check the screened text, with decision-no-default-advisor on", () => {
     decideDefault(
       input({
         noDefaultAdvisorOn: true,
@@ -285,47 +263,20 @@ describe("the money screen reads the challenger text the way the routes read it"
     );
 
     expect(advisorTakesNoDefault).toHaveBeenCalledWith(
-      expect.objectContaining({ screened: `${SCREENED} ${COUNTER}` }),
+      expect.objectContaining({ screened: SCREENED_TEXT }),
     );
   });
 });
 
-describe("with all three flags off, the default path changes nothing", () => {
-  it("takes the two-way default although a counter-argument names money, and reads neither the challenger text nor the screen", () => {
-    vi.mocked(challengerTextOf).mockReturnValue([COUNTER]);
+describe("with every flag off, the default path takes its default as before", () => {
+  it("takes the two-way default when the screen holds nothing, reading no screen text", () => {
+    vi.mocked(screenOn).mockReturnValue(false);
 
-    const outcome = decideDefault(input());
-
-    expect(outcome).toStrictEqual({
+    expect(decideDefault(input())).toStrictEqual({
       outcome: "default",
       option: "A",
-      reasons: ["all four tests pass"],
+      reasons: ["the route is two-way"],
     });
-    expect(challengerTextOf).not.toHaveBeenCalled();
-    expect(moneyScreenReason).not.toHaveBeenCalled();
-  });
-
-  it("takes an advisor-route default with the charter matcher on although a counter-argument names money", () => {
-    advisorRoute();
-    vi.mocked(challengerTextOf).mockReturnValue([COUNTER]);
-
-    const outcome = decideDefault(input({ charterOn: true }));
-
-    expect(outcome).toStrictEqual({
-      outcome: "default",
-      option: "A",
-      reasons: ["the brief touches no hard limit"],
-    });
-    expect(moneyScreenReason).not.toHaveBeenCalled();
-  });
-
-  it("takes a dated default although the brief is labelled decision:one-way-wait", () => {
-    const outcome = decideDefault(input({ oneWayWait: true }));
-
-    expect(outcome).toStrictEqual({
-      outcome: "default",
-      option: "A",
-      reasons: ["all four tests pass"],
-    });
+    expect(screenedFor).not.toHaveBeenCalled();
   });
 });

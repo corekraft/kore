@@ -1,11 +1,6 @@
 import type { BriefResult, DecisionBrief } from "./brief.js";
 import { repliesSince } from "./default-replies.js";
-import {
-  plainScreenOf,
-  screenedFor,
-  screenHold,
-  screenOn,
-} from "./default-screen.js";
+import { screenedFor, screenHold, screenOn } from "./default-screen.js";
 import { matchedText } from "./matched-text.js";
 import { briefDigest, parseVerdict } from "./markers.js";
 import {
@@ -162,7 +157,7 @@ function doubtChallenger(
   const gate = {
     on: true,
     text: matchedText(input.body, brief.brief, true),
-    screened: plainScreenOf(input.body, brief.brief),
+    screened: screenedFor(input, brief, currentOf(input)),
   };
   const { route } = routeNow(input, brief, undefined, gate);
   return route.challenger === undefined
