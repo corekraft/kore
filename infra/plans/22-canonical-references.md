@@ -132,11 +132,14 @@ The ticket "File the cut-over slices" files one sub-issue for each slice under t
 
 - [ ] **[Repair anchor links to a changed heading](https://github.com/corekraft/kore/issues/3731).** Done: A test with the sample set shows the repaired link after a heading change.
 - [ ] **[Add the refs rewrite command for Markdown files](https://github.com/corekraft/kore/issues/3732).** Done: A test shows each reference kind in a file.
-- [ ] **[Rewrite headings and line ranges in refs rewrite](https://github.com/corekraft/kore/issues/3749).** Done: A test shows a heading with words and a repaired anchor link in a second file.
+- [ ] **[Rewrite headings and repair their anchors in refs rewrite](https://github.com/corekraft/kore/issues/3749).** Done: A test shows a heading with words and a repaired anchor link in a second file.
+- [ ] **[Add line ranges to refs rewrite](https://github.com/corekraft/kore/issues/3755).** Done: A test shows that a line range changes only those lines.
 - [ ] **[Give refs check a slice output](https://github.com/corekraft/kore/issues/3733).** Done: A test shows each limit for documents and for strings.
 - [ ] **[Check that a kept reference gives its title and path](https://github.com/corekraft/kore/issues/3734).** Done: A path with no title gives a finding.
 - [ ] **[Post the start count and the slices of the cut-over](https://github.com/corekraft/kore/issues/3746).** Done: A comment on the parent issue holds the counts, the number of slices and the commit.
-- [ ] **[Add a command that files the cut-over slices](https://github.com/corekraft/kore/issues/3747).** Done: A test shows the dry run, and that it writes nothing.
+- [ ] **[List the cut-over slice issues in a dry run](https://github.com/corekraft/kore/issues/3747).** Done: A test shows one planned issue for each slice, with its title, body and labels.
+- [ ] **[File the cut-over slice issues with containers and blocks](https://github.com/corekraft/kore/issues/3756).** Done: A test with scripted GitHub replies shows one issue for each slice.
+- [ ] **[Skip filed slices and wait between writes in file-slices](https://github.com/corekraft/kore/issues/3757).** Done: A test shows that a second run makes no second issue.
 - [ ] **[File the cut-over slices](https://github.com/corekraft/kore/issues/3748).** Done: Each slice has exactly one sub-issue.
 - [ ] **[Cut-over of the documents: the suborg OpenBao access report](https://github.com/corekraft/kore/issues/3735).** Done: The `refs check` command on these files or ranges reports nothing.
 - [ ] **[Cut-over of the strings: the Kore resolver](https://github.com/corekraft/kore/issues/3736).** Done: The `refs check` command on these files or ranges reports nothing, also for kept references.
