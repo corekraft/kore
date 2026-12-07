@@ -27,7 +27,6 @@ export interface Trail {
 }
 
 export interface Rerun {
-  readonly approve: string;
   readonly merge: string;
 }
 
@@ -251,14 +250,14 @@ export function gateFor(
   if (sent !== undefined) {
     return {
       ok: false,
-      reason: `PR #${pr} was not merged: the judge sent head ${short(head)} back on ${sent.at} with the reason "${oneLine(sent.reason)}", and no approval of that head is newer than it. Approving this head again does not clear that send-back: the judge must judge the head again, on a new head that the writer pushes.`,
+      reason: `PR #${pr} was not merged: the judge sent head ${short(head)} back on ${sent.at} with the reason "${oneLine(sent.reason)}", and no approval of that head is newer than it. The judge must judge the head again, and approve it only if it passes; then rerun \`${rerun.merge}\`.`,
     };
   }
   const approval = newest(approvalsOn(trail, head));
   if (approval === undefined) {
     return {
       ok: false,
-      reason: `PR #${pr} was not merged: head ${short(head)} has no judge approval and no owner approval. Next step: run \`${rerun.approve}\` once the precheck passes; then rerun \`${rerun.merge}\`.`,
+      reason: `PR #${pr} was not merged: head ${short(head)} has no judge approval and no owner approval. The judge must judge the head, and approve it only if it passes; then rerun \`${rerun.merge}\`.`,
     };
   }
   return { ok: true, approval };

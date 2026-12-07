@@ -104,8 +104,8 @@ describe("harness judge approve: the judge's own approval of this head", () => {
 });
 
 describe("harness judge approve: a judge send-back that stands", () => {
-  it("refuses to approve the head again, posts nothing, and says the judge must judge the head again", async () => {
-    const { context, run } = setup();
+  it("approves the head again when a judge send-back stands, since a later judge approval is a new judgment", async () => {
+    const { context, run, stdout } = setup();
     vi.mocked(hasJudgeApproval).mockReturnValue(false);
     vi.mocked(sendBackStanding).mockReturnValue({
       head: "abc1234",
@@ -114,14 +114,9 @@ describe("harness judge approve: a judge send-back that stands", () => {
       at: "2026-01-02T04:00:00Z",
     });
 
-    expect(await approveCommands.approve?.run(context)).toBe(1);
-    expect(reviewCalls(run)).toEqual([]);
-    expect(failed).toHaveBeenCalledWith(
-      context,
-      expect.objectContaining({
-        message: expect.stringContaining("the judge must judge the head again"),
-      }),
-    );
+    expect(await approveCommands.approve?.run(context)).toBe(0);
+    expect(reviewCalls(run)).toHaveLength(1);
+    expect(stdout).toHaveBeenCalledWith("PR #42: approved at abc1234\n");
   });
 
   it("reads the verdicts under the owner's login", async () => {

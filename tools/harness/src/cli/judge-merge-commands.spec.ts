@@ -261,7 +261,6 @@ describe("harness judge merge: the approval gate", () => {
 
     await mergeCommands.merge?.run(context);
     expect(approvalFor).toHaveBeenCalledWith(JUDGE_APPROVED, "abc1234", 42, {
-      approve: "harness judge approve 42",
       merge: "harness judge merge 42",
     });
   });

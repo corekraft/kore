@@ -134,17 +134,14 @@ describe("approvedHead", () => {
 });
 
 describe("gateFor", () => {
-  const RERUN = {
-    approve: "harness judge approve 42",
-    merge: "harness judge merge 42",
-  };
+  const RERUN = { merge: "harness judge merge 42" };
 
   it("passes with the approval it merges on when the head has one and no send-back stands", () => {
     const gate = gateFor(trailWith([judge(LATE)]), HEAD, 42, RERUN);
     expect(gate).toEqual({ ok: true, approval: judge(LATE) });
   });
 
-  it("refuses a head whose send-back stands, and tells the judge to judge it again", () => {
+  it("refuses a head whose send-back stands, and says the judge must judge the head again and approve it only if it passes", () => {
     const gate = gateFor(
       trailWith([judge(EARLY)], [sentBack(SENT)]),
       HEAD,
@@ -153,15 +150,23 @@ describe("gateFor", () => {
     );
     expect(gate.ok).toBe(false);
     expect(gate.ok ? "" : gate.reason).toContain(
-      "the judge must judge the head again",
+      "The judge must judge the head again, and approve it only if it passes",
     );
   });
 
-  it("refuses a head with no approval, and names judge approve as the next step", () => {
+  it("refuses a head with no approval, and says the judge must judge the head and approve it only if it passes", () => {
     const gate = gateFor(trailWith([]), HEAD, 42, RERUN);
     expect(gate.ok ? "" : gate.reason).toContain(
-      "run `harness judge approve 42` once the precheck passes",
+      "The judge must judge the head, and approve it only if it passes",
     );
+  });
+
+  it("never tells the writer to run judge approve, on either refusal", () => {
+    const sent = gateFor(trailWith([], [sentBack(SENT)]), HEAD, 42, RERUN);
+    const none = gateFor(trailWith([]), HEAD, 42, RERUN);
+    for (const gate of [sent, none]) {
+      expect(gate.ok ? "" : gate.reason).not.toMatch(/judge approve/);
+    }
   });
 
   it("never tells the writer to have the owner approve the head", () => {

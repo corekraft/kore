@@ -53,7 +53,6 @@ async function approvalOf(scope: Scope, head: string): Promise<Approval> {
     await ownerLoginFor(context, repo),
   );
   return approvalFor(trail, head, pr, {
-    approve: `harness judge approve ${pr}${hint}`,
     merge: `harness judge merge ${pr}${hint}`,
   });
 }

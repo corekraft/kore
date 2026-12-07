@@ -25,7 +25,6 @@ vi.mock("./pr-read.js", () => ({ gh: vi.fn() }));
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 const OLD = "0123456789abcdef0123456789abcdef01234567";
 const OWNER = "junners";
-const APPROVE = "harness judge approve 42";
 const MERGE = "harness judge merge 42";
 const AT = {
   approveEarly: "2026-01-02T03:00:00Z",
@@ -97,7 +96,7 @@ const json = (reviews: unknown[], comments: unknown[] = []) =>
 const trailOf_ = (reviews: unknown[], comments: unknown[] = []): Trail =>
   readTrail(json(reviews, comments), 42, OWNER);
 
-const RERUN = { approve: APPROVE, merge: MERGE };
+const RERUN = { merge: MERGE };
 
 describe("readTrail", () => {
   it("reads an APPROVED review signed as judge approve as a judge approval of its commit", () => {
@@ -219,7 +218,7 @@ describe("approvalFor: a send-back then a merge attempt", () => {
   it("refuses a head the judge sent back with no approval after it, naming the send-back", () => {
     const trail = trailOf_([], [comment()]);
     expect(() => approvalFor(trail, HEAD, 42, RERUN)).toThrow(
-      `PR #42 was not merged: the judge sent head abc1234 back on ${AT.sendBack} with the reason "the diff is empty", and no approval of that head is newer than it. Approving this head again does not clear that send-back: the judge must judge the head again, on a new head that the writer pushes.`,
+      `PR #42 was not merged: the judge sent head abc1234 back on ${AT.sendBack} with the reason "the diff is empty", and no approval of that head is newer than it. The judge must judge the head again, and approve it only if it passes; then rerun \`${MERGE}\`.`,
     );
   });
 
@@ -291,9 +290,9 @@ describe("approvalFor: a send-back then an approval of the same head", () => {
 });
 
 describe("approvalFor: a head with no approval", () => {
-  it("refuses a head with no judge or owner approval, and says to approve it", () => {
+  it("refuses a head with no judge or owner approval, and says the judge must judge and approve it", () => {
     expect(() => approvalFor(trailOf_([]), HEAD, 42, RERUN)).toThrow(
-      `PR #42 was not merged: head abc1234 has no judge approval and no owner approval. Next step: run \`${APPROVE}\` once the precheck passes; then rerun \`${MERGE}\`.`,
+      `PR #42 was not merged: head abc1234 has no judge approval and no owner approval. The judge must judge the head, and approve it only if it passes; then rerun \`${MERGE}\`.`,
     );
   });
 

@@ -2,7 +2,6 @@ import {
   hasJudgeApproval,
   JudgeError,
   readTrail,
-  sendBackStanding,
   summary,
   type Report,
   type Trail,
@@ -85,17 +84,6 @@ function parseStanding(stdout: string, pr: number, owner: string): Standing {
     head: text(view["headRefOid"]),
     trail: readTrail(stdout, pr, owner),
   };
-}
-
-function refuseStanding(trail: Trail, head: string, pr: number): void {
-  const sent = sendBackStanding(trail, head);
-  if (sent === undefined) {
-    return;
-  }
-  const reason = sent.reason.replace(/\s+/g, " ").trim();
-  throw new JudgeError(
-    `PR #${pr} was not approved: the judge sent head ${head.slice(0, 7)} back on ${sent.at} with the reason "${reason}", and no approval of that head is newer than it. Approving this head again does not clear that send-back: the judge must judge the head again, on a new head that the writer pushes.`,
-  );
 }
 
 async function standingOf(
@@ -262,7 +250,6 @@ async function runApprove(context: CommandContext): Promise<number> {
     const caller = await callerOf(context, root, pr);
     const standing = await standingOf(context, root, repo, pr);
     assertCanApprove(standing, verified, caller, pr, rerunOf(context, pr));
-    refuseStanding(standing.trail, verified, pr);
     const already = hasJudgeApproval(standing.trail, verified, caller);
     if (!already) {
       await approveReview(context, root, repo, pr, body);

@@ -9,6 +9,7 @@ import {
   gatherAppChecks,
   gatherChecks,
   approvedHead,
+  sendBackStanding,
   JudgeError,
   readPr,
   trailFromRecord,
@@ -203,10 +204,11 @@ async function queuedOf(
   row: Record<string, unknown>,
   { number, head }: { number: number; head: string },
 ): Promise<QueuedPr> {
-  const approved = approvedHead(
+  const trail = await judgeRead(async () =>
     trailFromRecord(row, number, scope.owner),
-    head,
   );
+  const approved = approvedHead(trail, head);
+  const held = sendBackStanding(trail, head) !== undefined;
   const behindMain = row["mergeStateStatus"] === "BEHIND";
   return {
     number,
@@ -215,7 +217,7 @@ async function queuedOf(
     behindMain,
     evidenceHead: await evidenceHeadOf(scope, head, approved, behindMain),
     issue: referencedIssue(row["body"], scope.mode),
-    ...(approved
+    ...(approved || held
       ? NO_FULL_FACTS
       : await fullFactsOf(scope, reviewers, number, head)),
   };

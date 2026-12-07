@@ -236,7 +236,6 @@ describe("harness judge merge --repo asks the approval gate for another reposito
 
     await mergeCommands.merge?.run(context);
     expect(approvalFor).toHaveBeenCalledWith(expect.anything(), "abc1234", 42, {
-      approve: `harness judge approve 42 --repo ${UNDERCURRENT}`,
       merge: `harness judge merge 42 --repo ${UNDERCURRENT}`,
     });
   });

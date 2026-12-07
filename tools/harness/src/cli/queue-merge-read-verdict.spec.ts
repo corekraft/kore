@@ -142,4 +142,25 @@ describe("readMergeQueue: a head the judge sent back", () => {
       [8, true],
     ]);
   });
+
+  it("names a refusal for a head whose comments cannot be read, instead of an unhandled error", async () => {
+    vi.mocked(listRows).mockResolvedValue([row({ comments: "not a list" })]);
+    await expect(
+      readMergeQueue(repoRead.context, repoRead.root, repoRead.repo),
+    ).rejects.toThrow(/unreadable reviews or comments for PR #7/);
+  });
+
+  it("does not read full-run facts, so dispatches no full run, for a head the judge sent back", async () => {
+    vi.mocked(listRows).mockResolvedValue([
+      row({ comments: [sentBack(HEAD, SENT_AT)] }),
+    ]);
+    await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo);
+    expect(gatherChecks).not.toHaveBeenCalled();
+  });
+
+  it("still reads the full-run facts of an unapproved head that was never sent back", async () => {
+    vi.mocked(listRows).mockResolvedValue([row({ reviews: [] })]);
+    await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo);
+    expect(gatherChecks).toHaveBeenCalled();
+  });
 });
