@@ -117,8 +117,8 @@ is `<name>-connection`, its owner Secret is `<name>-app`, and it carries the
 annotation `argocd.argoproj.io/sync-options: Prune=false,Delete=false`, so a
 sync never prunes it.
 
-The entry named `<service>-db` is the primary. Its variables reach the
-signed-in BFF whether sign-in is on or off. While the shared session is on, it
+The entry named `<service>-db` is the primary. Its variables reach the BFF
+whether sign-in is on or off. While the shared session is on, it
 replaces the session claim. Any other entry, such as `<service>-db-reports`,
 gets a claim and no BFF variable. The chart refuses an entry name that is
 neither the primary nor under it, a name over 50 characters, and a name listed
