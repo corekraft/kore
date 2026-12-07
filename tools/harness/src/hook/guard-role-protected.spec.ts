@@ -122,6 +122,37 @@ beforeEach(() => {
   vi.mocked(isAbsolute).mockImplementation((path) => path.startsWith("/"));
 });
 
+describe("checkProtected: the decision-page role's gated and host-secret checks", () => {
+  const page = (tool: string, input: Record<string, unknown>) =>
+    checkProtected("decision-page", tool, input, ROOT);
+
+  it("refuses a flag activation from the decision-page role under role-no-merge, naming the role", () => {
+    const finding = page("Bash", {
+      command:
+        "node skills/bin/harness.mjs flag activate local-flag --environment local",
+    });
+
+    expect(finding).toMatchObject({ rule: "role-no-merge" });
+    expect(finding?.message).toContain("the decision-page role may not do");
+  });
+
+  it("refuses a workflow dispatch from the decision-page role under role-no-merge", () => {
+    expect(
+      page("Bash", { command: "gh workflow run check.yml" }),
+    ).toMatchObject({ rule: "role-no-merge" });
+  });
+
+  it("lets the decision-page role run an ordinary command through the protected check", () => {
+    expect(page("Bash", { command: "ls docs" })).toBeNull();
+  });
+
+  it("refuses a read of a host secret from the decision-page role under secret-path", () => {
+    expect(page("Read", { file_path: "~/.ssh/id_rsa" })).toMatchObject({
+      rule: "secret-path",
+    });
+  });
+});
+
 describe("checkProtected: a writer may change hook test files", () => {
   it("allows the writer to create and edit a hook test file, and Bash to move one alone", () => {
     expect(
