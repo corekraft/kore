@@ -14,7 +14,7 @@ const COST_BEFORE_SUBJECT =
   /\b(costs?|costing|costly)\b[^.?!]{0,40}\b(vps|servers?|machines?|hosting|hosted|vendors?|providers?|suppliers?|accounts?|licen[cs]es?|budgets?|hetzner|cloudflare|backblaze|aws|azure|gcp|google cloud|digitalocean|resend|agentmail|anthropic|openai|claude|github (team|enterprise|actions|copilot))\b/i;
 
 const COST_LABEL_AFTER_SUBJECT =
-  /\b(vps|servers?|machines?|hosting|hosted|vendors?|providers?|suppliers?|accounts?|licen[cs]es?|budgets?|hetzner|cloudflare|backblaze|aws|azure|gcp|google cloud|digitalocean|resend|agentmail|anthropic|openai|claude|github (team|enterprise|actions|copilot))\b[^.?!]{0,40}[.?!] costs?:/i;
+  /\b(vps|servers?|machines?|hosting|hosted|vendors?|providers?|suppliers?|accounts?|licen[cs]es?|budgets?|hetzner|cloudflare|backblaze|aws|azure|gcp|google cloud|digitalocean|resend|agentmail|anthropic|openai|claude|github (team|enterprise|actions|copilot))\b[^.?!]{0,40}[.?!]\W{1,8}costs?\b\W{0,3}:/i;
 
 const COST_LABEL =
   /\bcosts?: [^.?!]{0,30}\b(ongoing|recurring|monthly|annual|yearly|hourly|doubles?|twice|triples?|higher|rises?|managed)\b/i;
@@ -24,6 +24,9 @@ const COST_AMOUNT =
 
 const COST_GROWTH =
   /\bcosts?\W{1,5}(will |may |can )?(go(es)? up|rises?|grows?|increases?|doubles?|triples?|per \w+)\b/i;
+
+const COST_CHANGE =
+  /\b(doubl|tripl|halv|rais|lower|reduc|increas|cut)\w* (the |our |its )?(\w+ )?costs?\b/i;
 
 const REGISTRATION = /\b(annual|yearly|monthly) (registrations?|renewals?)\b/i;
 
@@ -100,6 +103,7 @@ const PATTERNS: readonly RegExp[] = [
   COST_LABEL,
   COST_AMOUNT,
   COST_GROWTH,
+  COST_CHANGE,
   REGISTRATION,
   COST_PERIOD,
   COST_NUMBER,
