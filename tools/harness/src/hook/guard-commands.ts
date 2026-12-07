@@ -164,3 +164,53 @@ export function checkIdeaIssueClose(name: string, args: string[]): Finding {
       "Instead, run `harness outcome record` to record the outcome; rerun it with the same flags to finish closing one already recorded.",
   );
 }
+
+const LOG_DIRECTORY = "/var/lib/canary/logs";
+const EXEC_OPTIONS = ["--context", "-n", "--namespace"];
+const READ_PROGRAMS = ["cat", "ls"];
+
+const KUBECTL_EXEC_MESSAGE =
+  "kubectl exec runs a program inside a pod, so only its read-only form is allowed. " +
+  "Instead, run `kubectl --context <name> [-n <namespace>] exec <target> -- cat <path>` or `kubectl --context <name> [-n <namespace>] exec <target> -- ls <path>`, " +
+  `where <path> is ${LOG_DIRECTORY} or a file inside it.`;
+
+function execOptionsAreValid(options: string[]): boolean {
+  const flags = options.filter((_, i) => i % 2 === 0);
+  const values = options.filter((_, i) => i % 2 === 1);
+  return (
+    options.length % 2 === 0 &&
+    flags.every((flag) => EXEC_OPTIONS.includes(flag)) &&
+    values.every((value) => !value.startsWith("-")) &&
+    flags.includes("--context")
+  );
+}
+
+function isLogPath(path: string): boolean {
+  return (
+    (path === LOG_DIRECTORY || path.startsWith(`${LOG_DIRECTORY}/`)) &&
+    !path.split("/").includes("..")
+  );
+}
+
+function isReadOnlyKubectlExec(args: string[]): boolean {
+  const at = args.indexOf("exec");
+  const [target = "", dashes, program, path, ...rest] = args.slice(at + 1);
+  return (
+    execOptionsAreValid(args.slice(0, at)) &&
+    target.length > 0 &&
+    !target.startsWith("-") &&
+    dashes === "--" &&
+    READ_PROGRAMS.includes(program ?? "") &&
+    isLogPath(path ?? "") &&
+    rest.length === 0
+  );
+}
+
+export function checkKubectlExec(name: string, args: string[]): Finding {
+  if (name !== "kubectl" || !args.includes("exec")) {
+    return null;
+  }
+  return isReadOnlyKubectlExec(args)
+    ? null
+    : block("kubectl-exec", KUBECTL_EXEC_MESSAGE);
+}

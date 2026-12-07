@@ -5,6 +5,7 @@ import {
   checkDestructive,
   checkIdeaIssueBody,
   checkIdeaIssueClose,
+  checkKubectlExec,
   checkNoVerify,
 } from "./guard-commands.js";
 import { firstPositional, hasFlag, isKore } from "./guard-shell.js";
@@ -53,6 +54,7 @@ describe("module surface", () => {
       "checkHcWrite",
       "checkIdeaIssueBody",
       "checkIdeaIssueClose",
+      "checkKubectlExec",
       "checkNoVerify",
     ]);
   });
@@ -225,5 +227,69 @@ describe("checkIdeaIssueClose", () => {
     ).toBeNull();
     expect(checkIdeaIssueClose("gh", ["issue", "comment", "3"])).toBeNull();
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+const LOGS = "/var/lib/canary/logs";
+const POD = "deploy/canary-log-reader";
+const CTX = ["--context", "kore-vps"];
+const read = (program: string, path: string) => [
+  ...CTX,
+  "-n",
+  "canary-prober",
+  "exec",
+  POD,
+  "--",
+  program,
+  path,
+];
+const EXEC = [...CTX, "exec", POD];
+
+describe("checkKubectlExec", () => {
+  it("passes the read-only form: cat or ls of the log directory or a file inside it", () => {
+    expect(checkKubectlExec("kubectl", read("ls", LOGS))).toBeNull();
+    expect(
+      checkKubectlExec("kubectl", read("cat", `${LOGS}/2026-12-06`)),
+    ).toBeNull();
+    expect(block).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a program other than cat or ls", read("rm", `${LOGS}/x`)],
+    ["a bare shell", read("bash", LOGS)],
+    ["a shell with -c", [...EXEC, "--", "sh", "-c", `cat ${LOGS}/x`]],
+    ["a path outside the log directory", read("cat", "/etc/passwd")],
+    ["a sibling of the log directory", read("ls", "/var/lib/canary/logsX")],
+    ["a path with ..", read("cat", `${LOGS}/../../../etc/passwd`)],
+    ["a write with tee", read("tee", `${LOGS}/x`)],
+    ["a write with cp", read("cp", `${LOGS}/x`)],
+    ["no -- and no program", EXEC],
+    ["a flag such as -it", [...CTX, "exec", "-it", POD, "--", "cat", LOGS]],
+    ["a flag such as --stdin", [...EXEC, "--stdin", "--", "ls", LOGS]],
+    ["no --context", ["exec", POD, "--", "ls", LOGS]],
+  ])("blocks %s", (_label, args) => {
+    expect(checkKubectlExec("kubectl", args)).toMatchObject({
+      rule: "kubectl-exec",
+    });
+  });
+
+  it("gives no finding for another kubectl verb, or for another command", () => {
+    for (const verb of [
+      ["get", "pods"],
+      ["logs", POD],
+      ["delete", "pod", "p"],
+    ]) {
+      expect(checkKubectlExec("kubectl", [...verb, ...CTX])).toBeNull();
+    }
+    expect(checkKubectlExec("ls", ["exec"])).toBeNull();
+    expect(block).not.toHaveBeenCalled();
+  });
+
+  it("names the rule and gives the read-only form in its finding", () => {
+    checkKubectlExec("kubectl", read("rm", LOGS));
+    expect(block).toHaveBeenCalledWith(
+      "kubectl-exec",
+      expect.stringContaining("-- ls <path>"),
+    );
   });
 });
