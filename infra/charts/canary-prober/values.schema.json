@@ -36,6 +36,11 @@
           "description": "The memory request and limit, the same value, so the pod is Guaranteed for memory."
         }
       }
+    },
+    "features": {
+      "type": "object",
+      "description": "The flags the chart gates on, by name. kore passes every environment flag to a local chart; the prober renders the same whatever they are.",
+      "additionalProperties": { "type": "boolean" }
     }
   }
 }
