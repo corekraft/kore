@@ -95,6 +95,7 @@ export async function stopPanes(ports: StopPorts): Promise<StopOutcome> {
     const refused = windowRefusal(
       ports.maintenance === undefined ? undefined : await ports.maintenance(),
       ports.now(),
+      WINDOW_GRACE_MS,
     );
     if (refused !== undefined) {
       return { refused };

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { stopPanes } from "./panes-core.js";
+import { WINDOW_GRACE_MS, stopPanes } from "./panes-core.js";
 import { causeOf, labelsOf, launchOf } from "./panes-launch.js";
+import { windowRefusal } from "./panes-window-check.js";
 import {
   SESSION_ARGV,
   agentPane,
@@ -17,6 +18,20 @@ vi.mock("./panes-launch.js", () => ({
   causeOf: vi.fn(),
 }));
 
+vi.mock("./panes-window-check.js", () => ({
+  windowRefusal: vi.fn(),
+}));
+
+function expectNothingDone(
+  terminals: ReturnType<typeof fakeTerminals>,
+  memory: ReturnType<typeof memoryStore>,
+): void {
+  expect(terminals.sent).toEqual([]);
+  expect(terminals.waits).toEqual([]);
+  expect(terminals.killed).toEqual([]);
+  expect(memory.writes).toEqual([]);
+}
+
 beforeEach(() => {
   vi.mocked(launchOf).mockReset();
   vi.mocked(launchOf).mockReturnValue({ argv: SESSION_ARGV });
@@ -24,16 +39,13 @@ beforeEach(() => {
   vi.mocked(labelsOf).mockImplementation((labels) => labels);
   vi.mocked(causeOf).mockReset();
   vi.mocked(causeOf).mockImplementation((error) => error.error.message);
+  vi.mocked(windowRefusal).mockReset();
 });
 
-describe("stopPanes with --window refuses before it sends anything unless the clock is inside the window", () => {
-  it("refuses outside the window, naming the window, and sends, waits, kills and records nothing", async () => {
-    const terminals = fakeTerminals(
-      [agentPane("t1", "issue-1"), agentPane("t2", "issue-2")],
-      {},
-      [],
-      "t0",
-    );
+describe("stopPanes with --window takes the window check's refusal before it sends anything", () => {
+  it("returns the refusal the window check gives for a clock outside the window, and sends, waits, kills and records nothing", async () => {
+    vi.mocked(windowRefusal).mockReturnValueOnce("refused outside the window");
+    const terminals = fakeTerminals([agentPane("t1", "issue-1")], {}, [], "t0");
     const memory = memoryStore();
 
     const outcome = await stopPanes({
@@ -45,17 +57,19 @@ describe("stopPanes with --window refuses before it sends anything unless the cl
       maintenance: openWindow,
     });
 
-    expect(outcome).toEqual({
-      refused: expect.stringContaining("sunday at hour 3 UTC"),
-    });
-    expect(terminals.sent).toEqual([]);
-    expect(terminals.waits).toEqual([]);
-    expect(terminals.killed).toEqual([]);
-    expect(memory.writes).toEqual([]);
+    expect(windowRefusal).toHaveBeenCalledWith(
+      { window: { weekday: "sunday", hourUtc: 3 } },
+      clock(),
+      WINDOW_GRACE_MS,
+    );
+    expect(outcome).toEqual({ refused: "refused outside the window" });
+    expectNothingDone(terminals, memory);
     expect(memory.clears()).toBe(0);
   });
 
-  it("refuses when the window cannot be read, and sends, waits, kills and records nothing", async () => {
+  it("passes an unreadable window to the window check, and sends, waits, kills and records nothing when it refuses", async () => {
+    const unreadable = { unreadable: "the inventory file is missing" };
+    vi.mocked(windowRefusal).mockReturnValueOnce("refused unreadable window");
     const terminals = fakeTerminals([agentPane("t1", "issue-1")], {}, [], "t0");
     const memory = memoryStore();
 
@@ -65,20 +79,20 @@ describe("stopPanes with --window refuses before it sends anything unless the cl
       now: windowClock,
       consent: true,
       window: true,
-      maintenance: () =>
-        Promise.resolve({ unreadable: "the inventory file is missing" }),
+      maintenance: () => Promise.resolve(unreadable),
     });
 
-    expect(outcome).toEqual({
-      refused: expect.stringContaining("the inventory file is missing"),
-    });
-    expect(terminals.sent).toEqual([]);
-    expect(terminals.waits).toEqual([]);
-    expect(terminals.killed).toEqual([]);
-    expect(memory.writes).toEqual([]);
+    expect(windowRefusal).toHaveBeenCalledWith(
+      unreadable,
+      windowClock(),
+      WINDOW_GRACE_MS,
+    );
+    expect(outcome).toEqual({ refused: "refused unreadable window" });
+    expectNothingDone(terminals, memory);
   });
 
-  it("refuses when no window reader is given, so a missing reader fails closed", async () => {
+  it("gives the window check no window when no reader is given, so a missing reader fails closed", async () => {
+    vi.mocked(windowRefusal).mockReturnValueOnce("refused no window reader");
     const terminals = fakeTerminals([agentPane("t1", "issue-1")], {}, [], "t0");
     const memory = memoryStore();
 
@@ -90,9 +104,12 @@ describe("stopPanes with --window refuses before it sends anything unless the cl
       window: true,
     });
 
-    expect(outcome).toEqual({
-      refused: expect.stringContaining("cannot be read"),
-    });
+    expect(windowRefusal).toHaveBeenCalledWith(
+      undefined,
+      windowClock(),
+      WINDOW_GRACE_MS,
+    );
+    expect(outcome).toEqual({ refused: "refused no window reader" });
     expect(terminals.sent).toEqual([]);
     expect(terminals.killed).toEqual([]);
   });

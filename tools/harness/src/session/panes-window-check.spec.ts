@@ -46,6 +46,8 @@ const SUNDAY_AT_THREE: BlockMap = {
 
 const OPEN_AT = "2026-12-06T03:30:00.000Z";
 
+const GRACE_MS = 300_000;
+
 describe("parseBlockMap reads the block-style maps of the inventory and refuses any other shape", () => {
   it("reads nested keys and their scalar values, as the inventory states them", () => {
     expect(parseBlockMap(INVENTORY)).toEqual({
@@ -174,10 +176,22 @@ describe("windowRefusal lets the stop run only inside the window the inventory n
   };
 
   it("lets the stop run at any minute of the window's weekday and hour UTC", () => {
-    expect(windowRefusal(sundayAtThree, OPEN_AT)).toBeUndefined();
+    expect(windowRefusal(sundayAtThree, OPEN_AT, GRACE_MS)).toBeUndefined();
     expect(
-      windowRefusal(sundayAtThree, "2026-12-06T03:59:59.999Z"),
+      windowRefusal(sundayAtThree, "2026-12-06T03:54:59.999Z", GRACE_MS),
     ).toBeUndefined();
+  });
+
+  it("refuses a stop whose grace period would end after the window, so no pane is stopped outside it", () => {
+    const refusal = windowRefusal(
+      sundayAtThree,
+      "2026-12-06T03:55:00.000Z",
+      GRACE_MS,
+    );
+    expect(refusal).toContain(
+      "the grace period would end at 2026-12-06T04:00:00.000Z",
+    );
+    expect(refusal).toContain("Nothing was notified or stopped");
   });
 
   it.each([
@@ -189,14 +203,14 @@ describe("windowRefusal lets the stop run only inside the window the inventory n
       "monday at hour 3",
     ],
   ])("refuses %s and names the window and the clock", (_label, now, clock) => {
-    const refusal = windowRefusal(sundayAtThree, now);
+    const refusal = windowRefusal(sundayAtThree, now, GRACE_MS);
     expect(refusal).toContain("sunday at hour 3 UTC");
     expect(refusal).toContain(`the clock reads ${clock} UTC`);
     expect(refusal).toContain("Nothing was notified or stopped");
   });
 
   it("refuses when the window was not read at all, and says the window cannot be read", () => {
-    expect(windowRefusal(undefined, OPEN_AT)).toEqual(
+    expect(windowRefusal(undefined, OPEN_AT, GRACE_MS)).toEqual(
       expect.stringContaining("cannot be read"),
     );
   });
@@ -205,6 +219,7 @@ describe("windowRefusal lets the stop run only inside the window the inventory n
     const refusal = windowRefusal(
       { unreadable: "the file is missing" },
       OPEN_AT,
+      GRACE_MS,
     );
     expect(refusal).toContain("the file is missing");
     expect(refusal).toContain("Nothing was notified or stopped");

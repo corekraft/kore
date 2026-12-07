@@ -11,6 +11,10 @@ import {
   windowClock,
 } from "./panes-support.js";
 
+vi.mock("./panes-window-check.js", () => ({
+  windowRefusal: vi.fn(() => undefined),
+}));
+
 vi.mock("./panes-launch.js", () => ({
   launchOf: vi.fn(),
   labelsOf: vi.fn(),

@@ -199,7 +199,10 @@ async function storeFor(deps: CliDeps): Promise<PaneStore | string> {
 async function maintenanceFor(deps: CliDeps): Promise<MaintenanceRead> {
   const main = await mainRoot(deps);
   return main === undefined
-    ? { unreadable: "cannot find the main checkout to read the window from" }
+    ? {
+        unreadable:
+          "cannot find the main checkout that holds the window inventory",
+      }
     : readMaintenance((path) => deps.fs.readFile(path), main);
 }
 
@@ -220,7 +223,7 @@ const stop: Command = {
       consent: consentOf(context.options),
       window: context.options["window"] === true,
       maintenance: () => maintenanceFor(context.deps),
-      pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      pause: (ms) => context.deps.clock.sleep(ms),
     });
   },
 };

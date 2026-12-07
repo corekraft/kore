@@ -175,9 +175,22 @@ function unreadableRefusal(reason: string): string {
   return `--window refused: the scheduled reboot window cannot be read: ${reason}. Nothing was notified or stopped. Fix the window under ${WINDOW_HOST} in ${INVENTORY_PATH}, then rerun harness panes stop --window.`;
 }
 
+function inWindow(window: MaintenanceWindow, at: Date): boolean {
+  return (
+    DAYS[at.getUTCDay()] === window.weekday &&
+    at.getUTCHours() === window.hourUtc
+  );
+}
+
+function closedRefusal(window: MaintenanceWindow, at: Date): string {
+  const weekday = DAYS[at.getUTCDay()] ?? "";
+  return `--window refused: the scheduled reboot window is ${window.weekday} at hour ${window.hourUtc} UTC, as ${INVENTORY_PATH} names it under ${WINDOW_HOST}, and the clock reads ${weekday} at hour ${at.getUTCHours()} UTC. Nothing was notified or stopped. Run harness panes stop --window inside the window.`;
+}
+
 export function windowRefusal(
   read: MaintenanceRead | undefined,
   now: string,
+  graceMs: number,
 ): string | undefined {
   if (read === undefined) {
     return unreadableRefusal("no window reader was given");
@@ -185,11 +198,13 @@ export function windowRefusal(
   if ("unreadable" in read) {
     return unreadableRefusal(read.unreadable);
   }
-  const clock = new Date(now);
-  const weekday = DAYS[clock.getUTCDay()] ?? "";
-  const hour = clock.getUTCHours();
-  if (weekday === read.window.weekday && hour === read.window.hourUtc) {
-    return undefined;
+  const start = new Date(now);
+  if (!inWindow(read.window, start)) {
+    return closedRefusal(read.window, start);
   }
-  return `--window refused: the scheduled reboot window is ${read.window.weekday} at hour ${read.window.hourUtc} UTC, as ${INVENTORY_PATH} names it under ${WINDOW_HOST}, and the clock reads ${weekday} at hour ${hour} UTC. Nothing was notified or stopped. Run harness panes stop --window inside the window.`;
+  const deadline = new Date(start.getTime() + graceMs);
+  if (!inWindow(read.window, deadline)) {
+    return `--window refused: the grace period would end at ${deadline.toISOString()}, after the scheduled reboot window of ${read.window.weekday} at hour ${read.window.hourUtc} UTC that ${INVENTORY_PATH} names under ${WINDOW_HOST}, so a pane could be stopped outside it. Nothing was notified or stopped. Run harness panes stop --window early enough in the window for the grace period to end inside it.`;
+  }
+  return undefined;
 }
