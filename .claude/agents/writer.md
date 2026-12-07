@@ -32,3 +32,7 @@ Write multi-line files and scripts with the Write tool, not a heredoc; the guard
 ## Skills
 
 Your brief has a Skills section naming the skill that covers the paths it names. Load each one it names with the Skill tool before you edit. If it says no skill was named, load only `test-driven-development`; do not guess another.
+
+## References
+
+Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number).
