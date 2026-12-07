@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileSystem, Runner, RunResult } from "../runtime/index.js";
+import { THROWAWAY_FLAG, withStdinPipe } from "../evidence/index.js";
 import { offlineRender } from "./offline-render.js";
+
+vi.mock("../evidence/index.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  withStdinPipe: vi.fn((runner: Runner) => runner),
+}));
 
 const KORE = "/repo/tools/kore/dist/src/cli/cli.js";
 const CHECKOUT = "/repo/.kore/rehearsal/flag-head-0123456789ab";
@@ -104,6 +110,60 @@ describe("offlineRender", () => {
     );
 
     expect(result).toEqual({ ok: true, text: "---\nkind: A\n---\nkind: B\n" });
+  });
+});
+
+describe("offlineRender gives a throwaway admin password on stdin, never on argv", () => {
+  const PASSWORD = "throwaway-value-from-the-comparison";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("hands the password to the stdin pipe, and renders through that pipe with the flag and no password in any argument", async () => {
+    const piped = runnerReturning(OK);
+    vi.mocked(withStdinPipe).mockReturnValueOnce(piped.runner);
+    const { run, runner } = runnerReturning(OK);
+    const { fs } = filesOf({ [`${OUT}/a.yaml`]: "kind: A\n" });
+    await offlineRender(
+      { runner, fs },
+      {
+        checkout: CHECKOUT,
+        kore: KORE,
+        outDir: OUT,
+        locks: LOCKS,
+        commit: COMMIT,
+        throwawayAdminPassword: PASSWORD,
+      },
+    );
+
+    expect(withStdinPipe).toHaveBeenCalledWith(runner, PASSWORD);
+    const [command, args, options] = piped.run.mock.calls[0] ?? [];
+    expect(command).toBe("node");
+    expect(args).toContain(THROWAWAY_FLAG);
+    expect(args?.join("\n")).not.toContain(PASSWORD);
+    expect(options).toEqual({ cwd: CHECKOUT, input: PASSWORD });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives the render neither the flag nor stdin when no password is given, so its arguments are unchanged", async () => {
+    const { run, runner } = runnerReturning(OK, OK);
+    const { fs } = filesOf({ [`${OUT}/a.yaml`]: "kind: A\n" });
+    await offlineRender(
+      { runner, fs },
+      {
+        checkout: CHECKOUT,
+        kore: KORE,
+        outDir: OUT,
+        locks: LOCKS,
+        commit: COMMIT,
+      },
+    );
+
+    expect(withStdinPipe).toHaveBeenCalledWith(runner, undefined);
+    const [, args, options] = vi.mocked(run).mock.calls[0] ?? [];
+    expect(args).not.toContain(THROWAWAY_FLAG);
+    expect(options).toEqual({ cwd: CHECKOUT });
   });
 });
 
