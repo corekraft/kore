@@ -28,7 +28,7 @@ const NODES =
 const DROPLET = /\bdroplets?\b/i;
 
 const TRIAL =
-  /\b\d+[- ](day|days|week|weeks|month|months|year|years)[- ]trials?\b|\b(start|starts|starting|begin|begins|beginning|extend|extends|extending|expire|expires|expiring|convert|converts|converting)\b[^.?!]{0,20}\btrials?\b/i;
+  /\b\d+[- ](day|days|week|weeks|month|months|year|years)[- ]trials?\b|\b(start|starts|started|starting|begin|begins|began|begun|beginning|extend|extends|extended|extending|expire|expires|expired|expiring|convert|converts|converted|converting|end|ends|ended|ending)\b[^.?!]{0,20}\btrials?\b|\btrials?\b[^.?!]{0,20}\b(start|starts|started|begin|begins|began|extend|extends|extended|expire|expires|expired|convert|converts|converted|end|ends|ended)\b/i;
 
 const VENDOR =
   /\bsign(s|ed|ing)?[- ]?ups?\b|\bregist(er|ers|ered|ering)\b[^.?!]{0,20}\b(with|at|on)\b|\bupgrad\w*\b[^.?!]{0,30}\b(to|onto) (a |an |the )?(paid|premium|enterprise|pro|plus|team|business|standard|github|gitlab)\b/i;

@@ -69,7 +69,7 @@ ADR 0191 and ADR 0222 both say that a one-way door never defaults on silence. Th
 
 ## Dated note, 2026-12-07
 
-This note closes the gaps that [Close the money-screen gaps before an advisor route turns on](https://github.com/corekraft/kore/issues/3651) lists. It follows the challenge on [Hold money briefs with the owner behind the advisor routes](https://github.com/corekraft/kore/pull/3633). It refines the matched-text rule, the pattern rule and the replay rule above. Both advisor flags stay off. No flag changes.
+This note closes the gaps that [Close the money-screen gaps before an advisor route turns on](https://github.com/corekraft/kore/issues/3651) lists. It follows the challenge on [Hold money briefs with the owner behind the advisor routes](https://github.com/corekraft/kore/pull/3633). It refines the matched-text rule, the pattern rule and the replay rule above. Both advisor flags stay off. No flag changes. This note does not change the charter gate.
 
 1. **Dotted names.** A dot between two word characters does not end a match window. Before the patterns run, each such dot becomes a space. The screen holds "Register the example.com domain".
 2. **Subheadings inside Options.** The matched text runs from the Options heading to the next heading of the brief form. A subheading inside Options does not cut the options after it. The hard-limit matcher reads the same text.
@@ -81,7 +81,7 @@ This note closes the gaps that [Close the money-screen gaps before an advisor ro
    - a vendor sign-up: "sign up", "signed up", "register with".
 
    The bucket pattern also holds object storage and storage boxes. The words pattern also holds bill, overage and surcharge. An upgrade to a paid tier or to a team plan holds the brief.
-4. **Challenger text on the advisor routes.** The doubt route and the no-default route in the inbox and answer paths also screen the text of the challengers. The screen reads the strongest counter-argument of each counted challenger verdict. It reads the body of each unreadable verdict that the route counts as doubt. If that text names money, the owner keeps the brief. The money hold on those routes reads the same text.
+4. **Challenger text on the advisor routes.** The doubt route and the no-default route in the inbox path also screen the text of the challengers. The screen reads the strongest counter-argument of each counted challenger verdict. It reads the body of each unreadable verdict that the route counts as doubt. If that text names money, the owner keeps the brief. The money hold on those routes reads the same text.
 5. **Replay, 2026-12-07.** A one-off script ran the replay. The script only reads, and it lives outside the repository. It covered every decision issue. The label `shape:decision`, or a title that starts with "Decision:", marks one. Any state counts.
    - 168 issues matched. 131 parse. 37 do not parse.
    - The screen alone holds 52 briefs. It holds all eight issues that the replay rule names.
@@ -89,4 +89,4 @@ This note closes the gaps that [Close the money-screen gaps before an advisor ro
    - The writer of the screen read the 7 briefs in full. None names money under [The owner keeps only money](0222-the-owner-keeps-only-money.md).
    - The replay rule asks for a reader who did not write the screen. A challenger on another model repeats that read before a flag turns on.
    - Before this note, the replay kept 124 and held 52. The same 7 were not kept. No parsed brief changed its route.
-6. **What stays.** The replay reads brief text only. The routes in rule 4 read challenger text, but the scheduled default path does not yet. A later change to the default rule adds that read. Only the owner removes a pattern. This note does not change the charter gate.
+6. **What stays.** The replay reads brief text only. The inbox routes in rule 4 read challenger text. The scheduled default path does not yet: its no-default outcome and its dated-default recheck read brief text only. Neither advisor flag may turn on until a later change to the default rule adds that read. Only the owner removes a pattern.
