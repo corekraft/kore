@@ -1,9 +1,5 @@
-import {
-  judgeLaunch,
-  judgeReadRule,
-  writerLaunch,
-  type Launch,
-} from "./idea-run.js";
+import { judgeLaunch, writerLaunch, type Launch } from "./idea-run.js";
+import { judgeReadRule } from "./judge-read-rule.js";
 import type { TickPorts } from "./tick.js";
 
 const PREFIX = "ticket-";

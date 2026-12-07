@@ -272,6 +272,12 @@ describe("harness judge merge: the approval gate", () => {
 
     vi.mocked(repoOf).mockResolvedValue(REPO);
     await mergeCommands.merge?.run(context);
-    expect(trailOf).toHaveBeenCalledWith(context, ROOT, REPO, 42, "junners");
+    expect(trailOf).toHaveBeenCalledWith(context, {
+      root: ROOT,
+      repo: REPO,
+      pr: 42,
+      owner: "junners",
+      rerun: "harness judge merge 42",
+    });
   });
 });

@@ -45,13 +45,13 @@ interface Scope {
 async function approvalOf(scope: Scope, head: string): Promise<Approval> {
   const { context, root, repo, pr, app } = scope;
   const hint = repoHint(app, repo);
-  const trail = await trailOf(
-    context,
+  const trail = await trailOf(context, {
     root,
     repo,
     pr,
-    await ownerLoginFor(context, repo),
-  );
+    owner: await ownerLoginFor(context, repo),
+    rerun: `harness judge merge ${pr}${hint}`,
+  });
   return approvalFor(trail, head, pr, {
     merge: `harness judge merge ${pr}${hint}`,
   });

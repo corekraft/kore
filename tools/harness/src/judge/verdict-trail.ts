@@ -2,7 +2,7 @@ import type { CommandContext } from "../runtime/index.js";
 import { readSender, withoutSender } from "../sender/index.js";
 import { KNOWN_APP_LOGINS } from "../marker-author/index.js";
 import { JudgeError } from "./errors.js";
-import { gh } from "./pr-read.js";
+import { run } from "./pr-read.js";
 import { sendBackHead, sendBackReason } from "./send-back.js";
 
 export const JUDGE_APPROVE = "judge approve";
@@ -148,21 +148,34 @@ export function readTrail(stdout: string, pr: number, owner: string): Trail {
   return trailFromRecord(recordOf(stdout, pr), pr, owner);
 }
 
+export interface TrailScope {
+  readonly root: string;
+  readonly repo: string;
+  readonly pr: number;
+  readonly owner: string;
+  readonly rerun: string;
+}
+
 export async function trailOf(
   context: CommandContext,
-  root: string,
-  repo: string,
-  pr: number,
-  owner: string,
+  scope: TrailScope,
 ): Promise<Trail> {
-  const out = await gh(
+  const out = await run(
     context,
-    root,
-    repo,
-    ["pr", "view", String(pr), "--json", "reviews,comments"],
-    pr,
+    scope.root,
+    [
+      "pr",
+      "view",
+      String(scope.pr),
+      "--json",
+      "reviews,comments",
+      "--repo",
+      scope.repo,
+    ],
+    scope.pr,
+    `Check \`gh auth status\` and the PR number, then rerun \`${scope.rerun}\`.`,
   );
-  return readTrail(out, pr, owner);
+  return readTrail(out, scope.pr, scope.owner);
 }
 
 export function approvalsOn(trail: Trail, head: string): Approval[] {

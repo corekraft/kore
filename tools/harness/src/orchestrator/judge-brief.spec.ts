@@ -1,11 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { judgeLaunch, judgeReadRule } from "./idea-run.js";
+import { judgeLaunch } from "./idea-run.js";
+import { judgeReadRule } from "./judge-read-rule.js";
 import { ticketJudgeBrief } from "./tick-ticket.js";
 
-vi.mock("./idea-run.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./idea-run.js")>()),
-  judgeReadRule: vi.fn(),
-}));
+vi.mock("./judge-read-rule.js", () => ({ judgeReadRule: vi.fn() }));
 
 const HEAD_RULE =
   "Read each file of the pull request at its head, with `node skills/bin/harness.mjs judge diff 7` or `git show <head>:<path>` (head is the PR's headRefOid), never from a checkout: the main checkout can be behind the head.";

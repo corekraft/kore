@@ -257,7 +257,7 @@ export async function readMergeQueue(
     ["pr", "list", "--state", "open", "--json", PULL_FIELDS],
     "PR list",
   );
-  const owner = await ownerLoginFor(context, repo);
+  const owner = await judgeRead(() => ownerLoginFor(context, repo));
   const scope = { context, repo, root, mode, owner };
   let trusted: Promise<string[]> | undefined;
   const reviewers: Reviewers = () => {

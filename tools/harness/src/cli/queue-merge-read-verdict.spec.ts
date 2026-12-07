@@ -19,6 +19,7 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 import { readMergeQueue } from "./queue-merge-read.js";
+import { QueueError } from "./queue-error.js";
 import { itemsOf } from "../queue/index.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
@@ -165,6 +166,19 @@ describe("readMergeQueue: the verdict a row is read with", () => {
     });
     await expect(read()).rejects.toThrow(
       /unreadable reviews or comments for PR #7/,
+    );
+  });
+});
+
+describe("readMergeQueue: the owner's login", () => {
+  it("names a refusal, as a queue error, when the owner's login cannot be read from the config", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    vi.mocked(ownerLoginFor).mockRejectedValue(
+      new JudgeError("the harness config names no valid owner"),
+    );
+    await expect(read()).rejects.toBeInstanceOf(QueueError);
+    await expect(read()).rejects.toThrow(
+      "the harness config names no valid owner",
     );
   });
 

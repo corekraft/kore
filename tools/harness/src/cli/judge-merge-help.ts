@@ -34,7 +34,7 @@ export const mergeHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "not merged: the precheck did not pass, the PR is behind main, gh refused the merge, the verdict could not be recorded, or the guardrail inventory is unreadable; stderr names the next step",
+        "not merged: the precheck did not pass, the PR is behind main, gh refused the merge, the verdict could not be recorded, the guardrail inventory is unreadable, no judge or owner approval on the head, a judge send-back that stands on the head, or reviews or comments that cannot be read; stderr names the next step",
     },
     {
       code: 2,

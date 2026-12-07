@@ -151,14 +151,13 @@ async function postDue(
   if (!hasSentBack(view, reason)) {
     return true;
   }
-  const owner = await ownerLoginFor(context, target.repo);
-  const trail = await trailOf(
-    context,
-    target.root,
-    target.repo,
-    target.pr,
-    owner,
-  );
+  const trail = await trailOf(context, {
+    root: target.root,
+    repo: target.repo,
+    pr: target.pr,
+    owner: await ownerLoginFor(context, target.repo),
+    rerun: `harness judge send-back ${target.pr}`,
+  });
   return approvedAfter(trail, view.headSha, sentBackAt(view, reason));
 }
 
@@ -275,7 +274,7 @@ export const sendBackHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "posts one comment on the PR with the reason, signed with the pane's sender line, unless the same reason is already on that head and no approval of that head, from the judge or the owner, is newer than that comment, in which case it posts again; then appends one send-back event to the shared ledger, unless the newest send-back on the PR already has this reason and category or --repo names another repository (app mode), where no event is appended; nothing is merged or approved",
+      "posts one comment on the PR with the reason, signed with the pane's sender line, unless the same reason is already on that head and no approval of that head is newer than it; when a newer approval exists, it posts again; then appends one send-back event to the shared ledger, unless the newest send-back on the PR already has this reason and category or --repo names another repository (app mode), where no event is appended; nothing is merged or approved",
   },
   seeAlso: ["judge precheck", "judge merge", "queue escalate"],
 };

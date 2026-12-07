@@ -81,4 +81,20 @@ describe("the judge send-back help record", () => {
       "nothing is merged or approved",
     );
   });
+
+  it("says a repeated reason is posted again only when a newer approval exists", () => {
+    expect(sendBackHelp.effects.detail).toContain(
+      "unless the same reason is already on that head and no approval of that head is newer than it; when a newer approval exists, it posts again",
+    );
+  });
+});
+
+describe("harness judge merge exit code 1 names the refusals it can give", () => {
+  it("names no approval, a standing send-back, and unreadable reviews or comments", () => {
+    const meaning =
+      mergeHelp.exits.find((exit) => exit.code === 1)?.meaning ?? "";
+    expect(meaning).toContain("no judge or owner approval on the head");
+    expect(meaning).toContain("a judge send-back that stands");
+    expect(meaning).toContain("reviews or comments that cannot be read");
+  });
 });
