@@ -192,7 +192,7 @@ describe("the refusal for a page whose state cannot be read", () => {
     ]);
     expect(refusal).toContain("#3006");
     expect(refusal).toContain("gh failed");
-    expect(refusal).toContain("harness decision page publish");
+    expect(refusal).toContain("harness decision inbox");
   });
 
   it("is undefined when every state can be read", () => {

@@ -193,8 +193,8 @@ export async function askOwner(
     (input.issue ?? "").trim() !== ""
       ? await ports.issue((input.issue ?? "").trim())
       : await ports.target((input.idea ?? "").trim());
-  await refuseUnlessPaged(ports, target);
   const brief = await briefQuotesFor(ports, target);
+  await refuseUnlessPaged(ports, target);
   const signed = signedBody(
     ports.env,
     "decision ask",

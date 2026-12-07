@@ -74,5 +74,5 @@ export function unknownPageRefusal(
   if (unknown.length === 0) {
     return undefined;
   }
-  return `The decision page state cannot be read for ${unknown.join(", ")}, so the inbox writes nothing. Fix the read named above, then rerun \`harness decision inbox\`; a page that is already there can be checked again with \`harness decision page publish\`.`;
+  return `The decision page state cannot be read for ${unknown.join(", ")}, so the inbox writes nothing. Fix the read named in the cause, then rerun \`harness decision inbox\`.`;
 }

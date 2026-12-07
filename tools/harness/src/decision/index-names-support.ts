@@ -66,6 +66,7 @@ export const PUBLIC_NAMES = [
   "openOwnerQuestions",
   "ownerApproved",
   "ownerPageGateOn",
+  "pageFixOf",
   "pageLabelOf",
   "pageLinkOf",
   "pageWarning",

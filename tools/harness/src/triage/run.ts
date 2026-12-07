@@ -1,6 +1,7 @@
 import {
   isRejectNotice,
   matchedBy,
+  pageFixOf,
   type PageState,
   type PageStateOf,
 } from "../decision/index.js";
@@ -111,7 +112,7 @@ function keptMessage(issue: number, page: PageState): string {
     page.state === "unknown"
       ? `its state cannot be read: ${page.cause.replace(/\.$/, "")}`
       : `its state is ${page.state}`;
-  return `Triage did not send this issue to the owner: its decision page is not current (${why}). The issue keeps ${NEEDS_TRIAGE} until the page is published: run \`harness decision page publish\` for #${issue}, then rerun \`harness triage run\`.`;
+  return `Triage did not send this issue to the owner: its decision page is not current (${why}). The issue keeps ${NEEDS_TRIAGE} until the page is fixed: ${pageFixOf(issue, page)}, then rerun \`harness triage run\`.`;
 }
 
 async function ownerGate(

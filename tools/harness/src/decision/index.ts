@@ -232,6 +232,7 @@ export {
 } from "./page-publish.js";
 export { renderPage } from "./page-render.js";
 export {
+  pageFixOf,
   pageLabelOf,
   pageLinkOf,
   pageWarning,

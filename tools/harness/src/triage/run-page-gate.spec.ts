@@ -10,6 +10,8 @@ import {
 import { runTriage, type TriagePorts } from "./run.js";
 
 vi.mock("../decision/index.js", () => ({
+  pageFixOf: (issue: number) =>
+    `run \`harness decision page publish\` for #${issue}`,
   ownerPageGateOn: vi.fn(async () => false),
   isRejectNotice: vi.fn(() => false),
   matchedBy: vi.fn(),
