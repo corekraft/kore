@@ -13,8 +13,10 @@ import { contextWith } from "./command-support.js";
 import { carriedOfPort } from "./decision-carry.js";
 import { inboxFlags } from "./decision-inbox-flags.js";
 import { listedPagesOf } from "./decision-page-state.js";
+import { markerTrustOf } from "./poll-helpers.js";
 
 vi.mock("./decision-page-state.js", () => ({ listedPagesOf: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({ markerTrustOf: vi.fn() }));
 vi.mock("../decision/index.js", () => ({
   ownerPageGateOn: vi.fn(async () => false),
   decisionNoDefaultAdvisorOn: vi.fn(),
@@ -40,6 +42,7 @@ const read = () =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(markerTrustOf).mockResolvedValue({ value: undefined });
   vi.mocked(listedPagesOf).mockResolvedValue({
     pageState: vi.fn(),
     pageless: vi.fn(),

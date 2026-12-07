@@ -110,14 +110,15 @@ gate belongs there.
     incomplete briefs out of the block. With the flag off, `decision inbox`
     records a `decision.page-warned` event for each of them. A dry run and a run
     with a failed listing record none.
-11. **The owner-items issue is not an item of the gate.** The issue
+11. **The inbox does not gate the owner-items issue.** The issue
     [Lane run: owner items](https://github.com/corekraft/kore/issues/1923) has
     the `shape:decision` label. It holds the inbox block and asks the owner no
     question.
 
-    The gate does not read a page for it, warn for it or record an event for it.
-    The gate does not withhold it. No withheld line and no list of rule 7 names
-    it. The gate leaves its row in the block.
+    `decision inbox` does not read a page for it, warn for it or record an event
+    for it. It does not withhold the issue. No withheld line and no list of rule
+    7 names it. Its row stays in the block. `decision ask` keeps the gate for a
+    question on that issue, because such a question is for the owner.
 
 ## Known limits
 
