@@ -6,11 +6,7 @@ import {
   ownerKeeps,
   releasedByMoneyOnly,
 } from "./no-default-advisor.js";
-import {
-  RESERVED_CATEGORIES,
-  reservedCategory,
-  type ReservedCategory,
-} from "./reserved.js";
+import { RESERVED_CATEGORIES, reservedCategory } from "./reserved.js";
 
 vi.mock("./matcher.js", () => ({ matchedBy: vi.fn() }));
 vi.mock("./money-screen.js", () => ({ moneyScreenHolds: vi.fn() }));
@@ -77,13 +73,13 @@ describe("ownerKeeps with decision-keep-money-only on", () => {
   });
 
   it("keeps every brief when the external-and-spend entry is missing, because it fails closed", () => {
-    const all = RESERVED_CATEGORIES as ReservedCategory[];
-    const at = all.findIndex((e) => e.category === "external-and-spend");
-    const [entry] = all.splice(at, 1);
+    const find = vi
+      .spyOn(RESERVED_CATEGORIES, "find")
+      .mockReturnValue(undefined);
     try {
       expect(ownerKeeps(brief("Which store?"))).toBe(true);
     } finally {
-      all.splice(at, 0, ...(entry === undefined ? [] : [entry]));
+      find.mockRestore();
     }
   });
 });
