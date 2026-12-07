@@ -114,7 +114,7 @@ describe("offlineRender gives a throwaway admin password on stdin, never on argv
     vi.clearAllMocks();
   });
 
-  it("passes the flag, and the password as the render's stdin, so the password is in no argument", async () => {
+  it("passes the flag, and the password as the stdin of a pipe into node, since node cannot open the socket of /dev/stdin, so the password is in no argument", async () => {
     const { run, runner } = runnerReturning(OK, OK);
     const { fs } = filesOf({ [`${OUT}/a.yaml`]: "kind: A\n" });
     await offlineRender(
@@ -130,8 +130,10 @@ describe("offlineRender gives a throwaway admin password on stdin, never on argv
     );
 
     const [command, args, options] = vi.mocked(run).mock.calls[0] ?? [];
-    expect(command).toBe("node");
+    expect(command).toBe("sh");
+    expect(args?.slice(0, 2)).toEqual(["-c", 'cat | node "$@"']);
     expect(args).toContain("--throwaway-admin-password-stdin");
+    expect(args).toContain(KORE);
     expect(args?.join("\n")).not.toContain(PASSWORD);
     expect(options).toEqual({ cwd: CHECKOUT, input: PASSWORD });
   });

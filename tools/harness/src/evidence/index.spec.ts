@@ -18,6 +18,7 @@ describe("the evidence barrel exposes the cluster check and the writer", () => {
       "judgeEvidence",
       "reachesCluster",
       "runCommands",
+      "runNodeReadingStdin",
       "throwawayPasswordFor",
       "writeEvidence",
     ]);

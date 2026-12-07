@@ -3,6 +3,7 @@ import type { Runner } from "../runtime/index.js";
 import type { Run } from "./section.js";
 import {
   NO_THROWAWAY_NOTE,
+  runNodeReadingStdin,
   THROWAWAY_FLAG,
   throwawayPasswordFor,
 } from "./throwaway-admin.js";
@@ -82,25 +83,28 @@ async function compare(
   const { environment } = input;
   const scope = `kore platform render --environment ${environment} --offline, at the merge base and at the head`;
   for (const { name, label, side } of sidesOf(input)) {
-    const done = await runner.run(
-      "node",
-      [
-        input.cli,
-        "platform",
-        "render",
-        "--environment",
-        environment,
-        "--output",
-        join(out, name),
-        "--offline",
-        ...(password === undefined ? [] : [THROWAWAY_FLAG]),
-      ],
-      {
-        cwd: side.dir,
-        env: environmentFor(input.environmentVariables, side.dir),
-        ...(password === undefined ? {} : { input: password }),
-      },
-    );
+    const renderArgs = [
+      input.cli,
+      "platform",
+      "render",
+      "--environment",
+      environment,
+      "--output",
+      join(out, name),
+      "--offline",
+      ...(password === undefined ? [] : [THROWAWAY_FLAG]),
+    ];
+    const options = {
+      cwd: side.dir,
+      env: environmentFor(input.environmentVariables, side.dir),
+    };
+    const done =
+      password === undefined
+        ? await runner.run("node", renderArgs, options)
+        : await runNodeReadingStdin(runner, renderArgs, {
+            ...options,
+            input: password,
+          });
     if (done.code !== 0) {
       return {
         command: `${scope}: a render failed, so the contract profile is not met`,

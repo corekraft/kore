@@ -57,6 +57,8 @@ describe("renderOverlay gives both renders of one comparison the same throwaway 
     }
     expect(base?.options?.input).toBe("value-for-one-comparison");
     expect(head?.options?.input).toBe("value-for-one-comparison");
+    expect(base?.command).toBe("sh");
+    expect(head?.command).toBe("sh");
   });
 
   it("asks for a password once per comparison, from the runner and the CLI it renders with", async () => {

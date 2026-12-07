@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { ProofError } from "./error.js";
-import { THROWAWAY_FLAG } from "../evidence/index.js";
+import { runNodeReadingStdin, THROWAWAY_FLAG } from "../evidence/index.js";
 import type { FileSystem, Runner, RunResult } from "../runtime/index.js";
 
 type ReadsOutput = Pick<FileSystem, "readdir" | "readFile">;
@@ -132,27 +132,28 @@ export async function offlineRender(
   }: OfflineRenderInput,
 ): Promise<OfflineRender> {
   try {
-    const done = await runner.run(
-      "node",
-      [
-        kore,
-        "platform",
-        "render",
-        "--offline",
-        "--environment",
-        RENDER_ENVIRONMENT,
-        "--output",
-        outDir,
-        "--platform-chart-lock",
-        locks.chart,
-        "--platform-template-lock",
-        locks.template,
-        ...(throwawayAdminPassword === undefined ? [] : [THROWAWAY_FLAG]),
-      ],
+    const renderArgs = [
+      kore,
+      "platform",
+      "render",
+      "--offline",
+      "--environment",
+      RENDER_ENVIRONMENT,
+      "--output",
+      outDir,
+      "--platform-chart-lock",
+      locks.chart,
+      "--platform-template-lock",
+      locks.template,
+      ...(throwawayAdminPassword === undefined ? [] : [THROWAWAY_FLAG]),
+    ];
+    const done =
       throwawayAdminPassword === undefined
-        ? { cwd: checkout }
-        : { cwd: checkout, input: throwawayAdminPassword },
-    );
+        ? await runner.run("node", renderArgs, { cwd: checkout })
+        : await runNodeReadingStdin(runner, renderArgs, {
+            cwd: checkout,
+            input: throwawayAdminPassword,
+          });
     if (done.code !== 0) {
       return {
         ok: false,
