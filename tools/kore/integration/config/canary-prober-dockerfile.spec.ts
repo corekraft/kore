@@ -17,17 +17,25 @@ async function stages(): Promise<string[]> {
     .filter((part) => part.startsWith("FROM "));
 }
 
-test("the runtime stage is the debug-nonroot variant of the distroless Node image pinned by digest, so /busybox/cat and /busybox/ls are present for the log reader", async () => {
+test("the runtime stage is the nonroot distroless Node image pinned by digest, the same base the kore-backup image pins", async () => {
   const final = (await stages()).at(-1) ?? "";
   assert.match(
     final,
-    /^FROM gcr\.io\/distroless\/nodejs26-debian13:debug-nonroot@sha256:5cb95b0342806c5026f69d3893f43650fd11443e656cdba135480e620d1f1222$/m,
+    /^FROM gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:1d736cf8b5716c07a245301f92717143215d248fd55771ee1936ef4b3302e531$/m,
   );
 });
 
 test("the runtime stage runs as the numeric non-root user the distroless base defines", async () => {
   const final = (await stages()).at(-1) ?? "";
   assert.match(final, /^USER 65532:65532$/m);
+});
+
+test("the runtime stage carries no shell: the debug variant is not used and no shell path is named", async () => {
+  const text = await dockerfile();
+  assert.doesNotMatch(text, /debug/);
+  const final = (await stages()).at(-1) ?? "";
+  assert.doesNotMatch(final, /\b(sh|bash|ash|busybox|dash)\b/);
+  assert.doesNotMatch(final, /^(CMD|ENTRYPOINT) \[?"?\/?(bin\/)?(sh|bash)/m);
 });
 
 test("every stage is pinned by digest, builder stages included", async () => {
@@ -70,6 +78,29 @@ test("the program is compiled in a builder stage and only its output reaches the
     final,
     /^COPY --from=program \/src\/dist\/src \/app\/dist\/src$/m,
   );
+});
+
+test("the log reader's cat and ls are copied from the trixie builder into the stage, and no other program is", async () => {
+  const text = await dockerfile();
+  assert.match(text, /install -m 0755 \/usr\/bin\/cat \/stage\/usr\/bin\/cat/);
+  assert.match(text, /install -m 0755 \/usr\/bin\/ls \/stage\/usr\/bin\/ls/);
+  assert.doesNotMatch(text, /install -m 0755 \/usr\/bin\/(?!cat |ls )/);
+});
+
+test("cat and ls take their shared libraries from the builder, and the stage never copies glibc, which the distroless base already carries", async () => {
+  const text = await dockerfile();
+  assert.match(text, /ldd \/usr\/bin\/cat \/usr\/bin\/ls/);
+  assert.ok(
+    text.includes("libc\\|libm\\|libpthread\\|libdl\\|libresolv\\|libgcc_s"),
+    "the copy filter names the glibc libraries it leaves out",
+  );
+  assert.match(text, /xargs -I\{\} cp -L \{\} \/stage\/usr\/lib\/x86_64-linux-gnu\//);
+});
+
+test("the runtime stage takes the stage's cat, ls and libraries, and puts /usr/bin on its PATH", async () => {
+  const final = (await stages()).at(-1) ?? "";
+  assert.match(final, /^COPY --from=program \/stage\/ \/$/m);
+  assert.match(final, /^ENV PATH=\/usr\/bin:\/bin$/m);
 });
 
 test("the image carries no pg_dump, no age and no PostgreSQL libraries, since the prober only calls the Service page", async () => {
