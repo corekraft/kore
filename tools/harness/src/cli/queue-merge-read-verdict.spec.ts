@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReadyItem } from "../queue/index.js";
-import { gatherChecks, readPr } from "../judge/index.js";
+import {
+  approvedHead,
+  JudgeError,
+  gatherChecks,
+  readPr,
+  sendBackStanding,
+  trailFromRecord,
+} from "../judge/index.js";
 import { contextWith } from "./command-support.js";
 import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
 import { bdPriorities } from "./queue-bd.js";
@@ -24,12 +31,16 @@ vi.mock("./queue-lanes-ready.js", () => ({
 }));
 vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn() }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../judge/index.js")>()),
+  JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
+    .JudgeError,
   FULL_WORKFLOW: "full.yml",
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
   gatherAppChecks: vi.fn(),
   fullWorkflowPresent: vi.fn(),
+  trailFromRecord: vi.fn(),
+  approvedHead: vi.fn(),
+  sendBackStanding: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({
   ownerLoginFor: vi.fn(),
@@ -38,23 +49,13 @@ vi.mock("./judge-owner.js", () => ({
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
-const APPROVED_AT = "2026-01-02T03:00:00Z";
-const SENT_AT = "2026-01-02T04:00:00Z";
-
-const judgeApproval = (commit: string, at: string) => ({
-  author: { login: "kore-judge[bot]" },
-  state: "APPROVED",
-  body: "sender: judge kore-judge (judge approve)",
-  commit: { oid: commit },
-  submittedAt: at,
-});
-
-const sentBack = (head: string, at: string) => ({
-  author: { login: "kore-judge[bot]" },
-  body: `sender: judge kore-judge (judge send-back)\nSent back by the judge: the diff is empty\n\nhead ${head}`,
-  createdAt: at,
-});
-
+const SENT = {
+  head: HEAD,
+  reason: "the diff is empty",
+  login: "kore-judge",
+  at: "2026-01-02T04:00:00Z",
+};
+const TRAIL = { approvals: [], sendBacks: [] };
 const ITEMS = new Map<number, ReadyItem>([
   [
     2230,
@@ -67,7 +68,7 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   headRefOid: HEAD,
   mergeStateStatus: "CLEAN",
   body: "Summary.\n\nRefs #2230\n",
-  reviews: [judgeApproval(HEAD, APPROVED_AT)],
+  reviews: [],
   comments: [],
   ...overrides,
 });
@@ -79,20 +80,10 @@ const statusAt = () =>
   });
 
 const repoRead = { context: contextWith({}), root: "/repo", repo: "o/r" };
+const read = () =>
+  readMergeQueue(repoRead.context, repoRead.root, repoRead.repo);
 
-type Checks = Awaited<ReturnType<typeof gatherChecks>>;
-type PrView = Awaited<ReturnType<typeof readPr>>;
-
-const viewWith = (): PrView => ({
-  baseSha: OLD,
-  body: "",
-  comments: [],
-  headCommittedAt: undefined,
-  headSha: HEAD,
-  rollup: [],
-});
-
-const passing: Checks = {
+const passing = {
   ci: { result: "pass" },
   scan: { result: "pass" },
   coverage: { result: "pass" },
@@ -107,60 +98,89 @@ beforeEach(() => {
   vi.mocked(rankingOf).mockResolvedValue(null);
   vi.mocked(bdPriorities).mockResolvedValue(new Map());
   vi.mocked(itemsOf).mockReturnValue(ITEMS);
-  vi.mocked(readPr).mockResolvedValue(viewWith());
+  vi.mocked(readPr).mockResolvedValue({
+    baseSha: OLD,
+    body: "",
+    comments: [],
+    headCommittedAt: undefined,
+    headSha: HEAD,
+    rollup: [],
+  });
   vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
-  vi.mocked(gatherChecks).mockResolvedValue(passing);
+  vi.mocked(gatherChecks).mockResolvedValue(passing as never);
   vi.mocked(gh).mockResolvedValue(statusAt());
+  vi.mocked(trailFromRecord).mockReturnValue(TRAIL);
+  vi.mocked(approvedHead).mockReturnValue(true);
+  vi.mocked(sendBackStanding).mockReturnValue(undefined);
 });
 
-describe("readMergeQueue: a head the judge sent back", () => {
-  it("does not count a head the judge sent back after approving it, so the queue does not plan it as landable", async () => {
-    vi.mocked(listRows).mockResolvedValue([
-      row({ comments: [sentBack(HEAD, SENT_AT)] }),
-    ]);
-    const [pr] = (
-      await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo)
-    ).prs;
-    expect(pr?.approved).toBe(false);
+describe("readMergeQueue: the verdict a row is read with", () => {
+  it("reads each row's trail with the owner's login, through the verdict reader", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    await read();
+    expect(trailFromRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ number: 7 }),
+      7,
+      "junners",
+    );
   });
 
-  it("reads the next head as approved when the first is sent back, so the queue passes the first over and lands the next", async () => {
-    vi.mocked(listRows).mockResolvedValue([
-      row({ number: 7, comments: [sentBack(HEAD, SENT_AT)] }),
-      row({
-        number: 8,
-        headRefOid: OLD,
-        reviews: [judgeApproval(OLD, APPROVED_AT)],
-      }),
-    ]);
-    const prs = (
-      await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo)
-    ).prs;
-    expect(prs.map((pr) => [pr.number, pr.approved])).toEqual([
-      [7, false],
-      [8, true],
-    ]);
+  it("takes approved from the verdict rule on the row's trail and head", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    const [pr] = (await read()).prs;
+    expect(approvedHead).toHaveBeenCalledWith(TRAIL, HEAD);
+    expect(pr?.approved).toBe(true);
   });
 
-  it("names a refusal for a head whose comments cannot be read, instead of an unhandled error", async () => {
-    vi.mocked(listRows).mockResolvedValue([row({ comments: "not a list" })]);
-    await expect(
-      readMergeQueue(repoRead.context, repoRead.root, repoRead.repo),
-    ).rejects.toThrow(/unreadable reviews or comments for PR #7/);
+  it("marks a head held, and not approved, when a send-back stands", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    vi.mocked(approvedHead).mockReturnValue(false);
+    vi.mocked(sendBackStanding).mockReturnValue(SENT);
+    const [pr] = (await read()).prs;
+    expect(sendBackStanding).toHaveBeenCalledWith(TRAIL, HEAD);
+    expect(pr).toMatchObject({ approved: false, held: true });
   });
 
-  it("does not read full-run facts, so dispatches no full run, for a head the judge sent back", async () => {
-    vi.mocked(listRows).mockResolvedValue([
-      row({ comments: [sentBack(HEAD, SENT_AT)] }),
-    ]);
-    await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo);
-    expect(gatherChecks).not.toHaveBeenCalled();
+  it("does not mark a head held when no send-back stands", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    const [pr] = (await read()).prs;
+    expect(pr).toMatchObject({ held: false });
   });
 
-  it("still reads the full-run facts of an unapproved head that was never sent back", async () => {
-    vi.mocked(listRows).mockResolvedValue([row({ reviews: [] })]);
-    await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo);
+  it("reads the full-run facts of a sent-back head as the queue does for any unapproved head", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    vi.mocked(approvedHead).mockReturnValue(false);
+    vi.mocked(sendBackStanding).mockReturnValue(SENT);
+    await read();
     expect(gatherChecks).toHaveBeenCalled();
+  });
+
+  it("names a refusal for a head whose review data cannot be read, instead of an unhandled error", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    vi.mocked(trailFromRecord).mockImplementation(() => {
+      throw new JudgeError(
+        "gh returned unreadable reviews or comments for PR #7, so the judge's approvals and send-backs cannot be read.",
+      );
+    });
+    await expect(read()).rejects.toThrow(
+      /unreadable reviews or comments for PR #7/,
+    );
+  });
+
+  it("passes the first head over and reads the next one as approved, when the first is sent back", async () => {
+    vi.mocked(listRows).mockResolvedValue([
+      row({ number: 7 }),
+      row({ number: 8, headRefOid: OLD }),
+    ]);
+    vi.mocked(approvedHead).mockImplementation((_trail, head) => head === OLD);
+    vi.mocked(sendBackStanding).mockImplementation((_trail, head) =>
+      head === HEAD ? SENT : undefined,
+    );
+    const prs = (await read()).prs;
+    expect(prs.map((pr) => [pr.number, pr.approved, pr.held])).toEqual([
+      [7, false, true],
+      [8, true, false],
+    ]);
   });
 });

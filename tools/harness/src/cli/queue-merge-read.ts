@@ -214,10 +214,11 @@ async function queuedOf(
     number,
     head,
     approved,
+    held,
     behindMain,
     evidenceHead: await evidenceHeadOf(scope, head, approved, behindMain),
     issue: referencedIssue(row["body"], scope.mode),
-    ...(approved || held
+    ...(approved
       ? NO_FULL_FACTS
       : await fullFactsOf(scope, reviewers, number, head)),
   };

@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReadyItem } from "../queue/index.js";
 import {
+  approvedHead,
   fullWorkflowPresent,
   gatherAppChecks,
   gatherChecks,
   readPr,
+  sendBackStanding,
+  trailFromRecord,
 } from "../judge/index.js";
 import { contextWith } from "./command-support.js";
 import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
@@ -30,12 +33,16 @@ vi.mock("./queue-lanes-ready.js", () => ({
 }));
 vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn() }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../judge/index.js")>()),
+  JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
+    .JudgeError,
   FULL_WORKFLOW: "full.yml",
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
   gatherAppChecks: vi.fn(),
   fullWorkflowPresent: vi.fn(),
+  trailFromRecord: vi.fn(),
+  approvedHead: vi.fn(),
+  sendBackStanding: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({
   ownerLoginFor: vi.fn(),
@@ -81,6 +88,18 @@ const repoRead = { context: contextWith({}), root: "/repo", repo: "o/r" };
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(trailFromRecord).mockImplementation((value) => {
+    const reviews =
+      (value as { reviews?: { commit: { oid: string } }[] }).reviews ?? [];
+    return {
+      approvals: reviews.map((review) => ({ commit: review.commit.oid })),
+      sendBacks: [],
+    } as unknown as ReturnType<typeof trailFromRecord>;
+  });
+  vi.mocked(approvedHead).mockImplementation((trail, head) =>
+    trail.approvals.some((approval) => approval.commit === head),
+  );
+  vi.mocked(sendBackStanding).mockReturnValue(undefined);
   vi.mocked(openIssues).mockResolvedValue([]);
   vi.mocked(graphOf).mockReturnValue({ nodes: new Map(), edges: [] });
   vi.mocked(productsOf).mockReturnValue(new Map());
@@ -116,6 +135,7 @@ describe("readMergeQueue", () => {
         number: 7,
         head: HEAD,
         approved: true,
+        held: false,
         behindMain: false,
         evidenceHead: HEAD,
         issue: 2230,
