@@ -206,6 +206,56 @@ test("with the flag on a ListenerSet and its route's ListenerSet parent name the
   );
 });
 
+const withoutSetting = (args: string[], prefix: string): string[] => {
+  const kept: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (
+      (args[i] === "--set" || args[i] === "--set-json") &&
+      args[i + 1]?.startsWith(prefix)
+    ) {
+      i++;
+      continue;
+    }
+    kept.push(args[i]!);
+  }
+  return kept;
+};
+
+test.each([
+  [
+    "ingress.names",
+    "ingress.names=",
+    "ingress.names is required while service-listener-sets is on: set it to the service's internal and public names, or turn service-listener-sets off; no kore delivery passes it yet",
+  ],
+  [
+    "ingress.internalGateway",
+    "ingress.internalGateway.",
+    "ingress.internalGateway is required while service-listener-sets is on: set its name and namespace to the internal platform Gateway, or turn service-listener-sets off; no kore delivery passes it yet",
+  ],
+  [
+    "ingress.internalListenerSet",
+    "ingress.internalListenerSet.",
+    "ingress.internalListenerSet is required while service-listener-sets is on: the namespace of the suborg's internal ListenerSet; set that namespace, or turn service-listener-sets off; no kore delivery passes it yet",
+  ],
+  [
+    "ingress.externalGateway",
+    "ingress.externalGateway.",
+    "ingress.externalGateway is required for an external service while service-listener-sets is on: set its name and namespace to the external platform Gateway, or turn service-listener-sets off; no kore delivery passes it yet",
+  ],
+])(
+  "with the flag on a missing %s is refused with a message that names the remedy and the flag to turn off",
+  async (_value, prefix, message) => {
+    await expect(
+      render(
+        ...withoutSetting(
+          [...workload, ...gateways, ...namesArgs(externalDefault), ...flagOn],
+          prefix,
+        ),
+      ),
+    ).rejects.toThrow(message);
+  },
+);
+
 test("with the flag on a service whose release namespace is not its suborg namespace is refused, naming both", async () => {
   await expect(
     render(
