@@ -83,8 +83,8 @@ describe("harness judge declaration", () => {
     expect(patternNoneOn).not.toHaveBeenCalled();
   });
 
-  it("is read-only and takes no operand", () => {
-    expect(declarationCommands.declaration?.operand).toBeUndefined();
+  it("is read-only and takes an optional PR operand, read only with --repo", () => {
+    expect(declarationCommands.declaration?.operand).toBe("pr");
     expect(declarationCommands.declaration?.help?.effects.kind).toBe(
       "read-only",
     );

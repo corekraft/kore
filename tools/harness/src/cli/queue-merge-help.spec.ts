@@ -8,8 +8,15 @@ describe("the queue merge help record", () => {
     expect(queueMergeHelp.flags["repo"]).not.toMatch(/[\r\n]/);
   });
 
-  it("says the repo flag needs --dry-run", () => {
-    expect(queueMergeHelp.flags["repo"]).toContain("--dry-run");
+  it("says the repo flag lands the pull requests of another repository, and no longer needs --dry-run", () => {
+    expect(queueMergeHelp.flags["repo"]).toContain("lands");
+    expect(queueMergeHelp.flags["repo"]).not.toContain("needs --dry-run");
+  });
+
+  it("gives an example that lands the pull requests of another repository", () => {
+    expect(queueMergeHelp.examples.map((example) => example.command)).toContain(
+      "harness queue merge --repo corekraft/undercurrent",
+    );
   });
 
   it("says the land goes through judge merge, and never through gh pr merge", () => {

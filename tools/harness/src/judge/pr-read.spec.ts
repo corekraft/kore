@@ -107,6 +107,32 @@ describe("readPr reads a PR's view through gh", () => {
       `gh returned unreadable output for PR #42. ${FIX}`,
     );
   });
+
+  it("names the rerun its caller gives when gh fails, not the precheck", async () => {
+    const SEND_BACK_RERUN =
+      "harness judge send-back 42 --repo corekraft/undercurrent";
+    runner.run.mockResolvedValue({ stdout: "", stderr: "nope\n", code: 1 });
+    await expect(
+      readPr(context(), ROOT, REPO, 42, SEND_BACK_RERUN),
+    ).rejects.toThrow(
+      new JudgeError(
+        `gh pr view failed for PR #42: nope. Check \`gh auth status\` and the PR number, then rerun \`${SEND_BACK_RERUN}\`.`,
+      ),
+    );
+  });
+
+  it("names the rerun its caller gives when gh's output cannot be read", async () => {
+    const SEND_BACK_RERUN =
+      "harness judge send-back 42 --repo corekraft/undercurrent";
+    vi.mocked(parsePrView).mockReturnValue(undefined);
+    await expect(
+      readPr(context(), ROOT, REPO, 42, SEND_BACK_RERUN),
+    ).rejects.toThrow(
+      new JudgeError(
+        `gh returned unreadable output for PR #42. Check \`gh auth status\` and the PR number, then rerun \`${SEND_BACK_RERUN}\`.`,
+      ),
+    );
+  });
 });
 
 describe("readDiff reads a PR's diff with the PR's own commits", () => {

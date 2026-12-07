@@ -3,8 +3,20 @@ import type { CommandContext } from "../runtime/index.js";
 import { fakeContext } from "./command-support.js";
 import { gh, listRows } from "./queue-gh.js";
 import { runFullSuites, type FullScope } from "./queue-merge-full.js";
+import { verdictOf } from "./queue-merge-verdict.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
+vi.mock("./queue-merge-verdict.js", () => ({ verdictOf: vi.fn() }));
+vi.mock("./queue-error.js", async () => {
+  const actual = await vi.importActual<{ QueueError: typeof Error }>(
+    "./queue-error.js",
+  );
+  return {
+    QueueError: actual.QueueError,
+    rerunOf: vi.fn((named: string | undefined) => `RERUN ${named ?? "bare"}`),
+    short: vi.fn((sha: string) => `SHORT ${sha}`),
+  };
+});
 
 const BRANCH = "issue-2238-ci-split";
 const HEAD = "a".repeat(40);
@@ -63,6 +75,7 @@ const dispatches = () =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(verdictOf).mockReturnValue({ ok: true });
 });
 
 describe("queue merge, a landing reuses the full run already made for its head", () => {
@@ -88,6 +101,12 @@ describe("queue merge, a landing reuses the full run already made for its head",
     expect(await runFullSuites(scope, 7, HEAD)).toEqual({ ok: true });
     expect(dispatches()).toEqual([]);
     expect(sleep).not.toHaveBeenCalled();
+    expect(verdictOf).toHaveBeenCalledWith(
+      scope,
+      expect.objectContaining({ headSha: HEAD }),
+      7,
+      HEAD,
+    );
   });
 
   it("dispatches a fresh run when the only run for the head is red", async () => {
