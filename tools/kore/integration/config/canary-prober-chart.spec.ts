@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
@@ -38,11 +39,25 @@ function envValue(job: string, name: string): string | undefined {
   return new RegExp(`name: ${name}, value: "([^"]*)"`).exec(job)?.[1];
 }
 
-test("the chart renders exactly one object, a CronJob named canary-prober that runs each minute", async () => {
+function claim(rendered: string): string {
+  const claims = documents(rendered).filter((doc) =>
+    /^kind: PersistentVolumeClaim$/m.test(doc),
+  );
+  assert.equal(claims.length, 1, "the chart renders exactly one claim");
+  return claims[0]!;
+}
+
+function mountPath(job: string, volume: string): string | undefined {
+  return new RegExp(`\\{name: ${volume}, mountPath: "([^"]*)"\\}`).exec(
+    job,
+  )?.[1];
+}
+
+test("the chart renders a CronJob named canary-prober that runs each minute, and one claim for its logs", async () => {
   const rendered = await render(...valid);
   assert.deepEqual(
     documents(rendered).map((doc) => /^kind: (\S+)$/m.exec(doc)?.[1]),
-    ["CronJob"],
+    ["PersistentVolumeClaim", "CronJob"],
   );
   const job = cronJob(rendered);
   expect(job).toMatch(/^  name: canary-prober$/m);
@@ -134,4 +149,74 @@ test("a base URL without an http or https scheme is refused, naming baseURL", as
   ).rejects.toThrow(
     /baseURL "service-page\.kore\.internal" must start with http:\/\/ or https:\/\//,
   );
+});
+
+test("the claim is a ReadWriteOnce claim named canary-prober-logs, in the retained storage class kore-retained", async () => {
+  const pvc = claim(await render(...valid));
+  expect(pvc).toMatch(/^  name: canary-prober-logs$/m);
+  expect(pvc).toMatch(/^  storageClassName: kore-retained$/m);
+  expect(pvc).toMatch(/^  accessModes: \[ReadWriteOnce\]$/m);
+});
+
+test("the claim asks for 1Gi by default, and logStorage.size sets another size", async () => {
+  expect(claim(await render(...valid))).toContain('requests: {storage: "1Gi"}');
+  expect(
+    claim(await render(...valid, "--set", "logStorage.size=5Gi")),
+  ).toContain('requests: {storage: "5Gi"}');
+});
+
+test("logStorage.size must be a whole number of Mi or Gi, and any other form is refused, naming the value", async () => {
+  await expect(
+    render(...valid, "--set", "logStorage.size=big"),
+  ).rejects.toThrow(
+    /at '\/logStorage\/size': 'big' does not match pattern '\^\[1-9\]\[0-9\]\*\(Mi\|Gi\)\$'/,
+  );
+});
+
+test("values.schema.json refuses an unknown key inside logStorage, naming the key", async () => {
+  await expect(
+    render(...valid, "--set", "logStorage.retain=true"),
+  ).rejects.toThrow(
+    /at '\/logStorage': additional properties 'retain' not allowed/,
+  );
+});
+
+test("the CronJob mounts the claim at /var/lib/canary/logs, the path CANARY_LOG_DIR names", async () => {
+  const job = cronJob(await render(...valid));
+  expect(mountPath(job, "canary-prober-logs")).toBe("/var/lib/canary/logs");
+  expect(mountPath(job, "canary-prober-logs")).toBe(
+    envValue(job, "CANARY_LOG_DIR"),
+  );
+});
+
+test("the CronJob's volume is the claim, so a restarted pod mounts the same logs", async () => {
+  const job = cronJob(await render(...valid));
+  expect(job).toContain(
+    "{name: canary-prober-logs, persistentVolumeClaim: {claimName: canary-prober-logs}}",
+  );
+  expect(claim(await render(...valid))).toMatch(
+    /^  name: canary-prober-logs$/m,
+  );
+});
+
+test("a log directory override moves the mount with it, so the prober and its claim keep one path", async () => {
+  const job = cronJob(
+    await render(...valid, "--set", "logDirectory=/srv/canary"),
+  );
+  expect(mountPath(job, "canary-prober-logs")).toBe("/srv/canary");
+  expect(envValue(job, "CANARY_LOG_DIR")).toBe("/srv/canary");
+});
+
+test("the pod's fsGroup is the prober's user, so the non-root container can write the claim", async () => {
+  expect(cronJob(await render(...valid))).toMatch(
+    /^            fsGroup: 65534$/m,
+  );
+});
+
+test("the chart README states that the logs have no backup", async () => {
+  const readme = await readFile(
+    join(await findRoot(), "infra/charts/canary-prober/README.md"),
+    "utf8",
+  );
+  expect(readme).toMatch(/The logs have no backup\./);
 });
