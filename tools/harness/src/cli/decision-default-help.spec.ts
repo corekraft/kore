@@ -89,7 +89,7 @@ describe("the decision default help names the counter-arguments and the dated wa
 
   it("says a money hold is recorded as an owner route with the money-screen signal", () => {
     expect(decisionDefaultHelp.effects.detail).toContain(
-      "It records one decision.routed event, to the owner with the money-screen signal, for each decision the money screen holds",
+      "It records one decision.routed event, to the owner with the money-screen signal, for each decision it hands over on the money screen; a dated decision whose route is already one-way records none",
     );
   });
 

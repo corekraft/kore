@@ -17,7 +17,7 @@ issue: https://github.com/corekraft/kore/issues/3754
 
 The default path takes a default on silence for a due two-way decision. Before this idea, the money screen ran on the advisor routes only, and it read the brief's text alone. A challenger's counter-argument that names money could not hold a default. The flag `decision-default-money-screen` closes that gap. It stays false in `local` until a recorded outcome. The rule is in the last dated note of [A no-default brief the owner does not keep goes to the advisor](../decisions/0226-a-no-default-brief-the-owner-does-not-keep-goes-to-the-advisor.md).
 
-The hypothesis is that the screen holds the money briefs a default would take. The default path records each hold once, as a `decision.routed` event to the owner with the signal `money-screen`. Only the default path writes that signal, so no other idea moves this metric. With the screen off, the count is zero.
+The hypothesis is that the screen holds the money briefs a default would take. The default path records each hold once, as a `decision.routed` event to the owner with the signal `money-screen`. Only the default path writes that signal, but three flags turn the screen on: `decision-default-money-screen`, `decision-no-default-advisor` and `decision-doubt-to-advisor`. So the two advisor flags also move this count. With all three off, the count is zero. The count is a secondary figure, because a screen that holds every brief also raises it.
 
 There are two guards:
 
@@ -26,4 +26,14 @@ There are two guards:
 
 Some holds are not about money. Read each held brief when the window ends, and report how many of them name money.
 
-The replay runs again before the flag turns on. It runs on the commit that holds the screened text. Decision 8 of [A no-default brief the owner does not keep goes to the advisor](../decisions/0226-a-no-default-brief-the-owner-does-not-keep-goes-to-the-advisor.md) gives its rule. The replay is the proof that no money brief takes a default. The count of holds does not prove that.
+## Outcome evidence
+
+The proof is a comparison over every past decision brief that parses. It decides each brief twice, once with the screen off and once with it on. It runs before any of the three flags turns on, and its result is recorded on [The default path does not screen a challenger's money point](https://github.com/corekraft/kore/issues/3754). It passes when all of these hold:
+
+- No brief moves to a default when the screen turns on.
+- A session that did not write the screen reads each brief that still takes its default, in full. None of them is about money.
+- The same session reads each newly held dated brief. At most three of them are not about money.
+
+The owner waived the replay before activation for the two advisor flags. This comparison still runs for them, because it shows that no money brief takes a default.
+
+The first run, on 2026-12-07, held 10 of the 19 dated briefs that would take their default. Most of those holds came from the word "cost" in a design trade-off. The limit of three was set after that run, so that run does not count as the proof. The owner approved a narrower "cost" rule on the [issue of the advisor decision](https://github.com/corekraft/kore/issues/3469#issuecomment-7488207680), and the next run uses it.
