@@ -1,0 +1,40 @@
+{{- $image := required "image must be handed in: the canary prober's image by digest, for example ghcr.io/corekraft/kore/canary-prober@sha256:<64 hex digits>" .Values.image }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: canary-log-reader
+  namespace: {{ .Release.Namespace }}
+  labels: {app.kubernetes.io/name: canary-log-reader}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app.kubernetes.io/name: canary-log-reader}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: canary-log-reader}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      volumes:
+        - {name: canary-prober-logs, persistentVolumeClaim: {claimName: canary-prober-logs}}
+      containers:
+        - name: reader
+          image: {{ $image | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/busybox/sh", "-c", "while true; do sleep 3600; done"]
+          env:
+            - {name: PATH, value: "/busybox:/usr/local/bin:/usr/bin:/bin"}
+          volumeMounts:
+            - {name: canary-prober-logs, mountPath: {{ .Values.logDirectory | quote }}, readOnly: true}
+          resources:
+            requests: {cpu: 10m, memory: {{ .Values.resources.memory | quote }}}
+            limits: {memory: {{ .Values.resources.memory | quote }}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}

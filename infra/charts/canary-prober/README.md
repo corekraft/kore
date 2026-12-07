@@ -7,6 +7,7 @@ This chart renders the CronJob that runs the canary prober once a minute, and th
 - A CronJob named `canary-prober` that runs each minute, with `concurrencyPolicy: Forbid`.
 - A PersistentVolumeClaim named `canary-prober-logs` in the storage class `kore-retained`, which keeps its volume when the claim is deleted. It is labelled `platform.kore.dev/retention=Retain`, so the retained-data gates see it. Its size is `logStorage.size`.
 - The claim is mounted at `logDirectory`, the same path the container reads as `CANARY_LOG_DIR`. A restarted prober finds its earlier logs there.
+- A Deployment named `canary-log-reader` with one replica. It mounts the same claim read-only, so the canary report can read the logs from a pod that is running when the report runs. It waits and does nothing else, and it runs the same image as the CronJob, with `/busybox` on its `PATH`.
 - The pod runs with `fsGroup: 65534`, so the non-root container can write to the claim.
 
 ## Values
