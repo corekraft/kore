@@ -26,10 +26,10 @@ if [ -n "$comment_files" ]; then
   }
 fi
 
-yaml_files="$(printf '%s\n' "$comment_files" | grep -E '\.ya?ml$')"
+yaml_files="$(printf '%s\n' "$comment_files" | grep -E '\.ya?ml$' || true)"
 if [ -n "$yaml_files" ]; then
   (cd "$repo_root" && run_on_lines "$yaml_files" pinned mise run lint:yaml-flow --) || {
-    echo "pre-commit: the YAML collection check failed; run 'mise run lint:yaml-flow --fix <files>' and stage the result" >&2
+    echo "pre-commit: the YAML collection check failed; run 'mise run lint:yaml-flow --fix <files>' and stage the result, then write any it still reports in block style by hand or fix the error it prints" >&2
     exit 1
   }
 fi
