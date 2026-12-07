@@ -46,7 +46,7 @@ function ports(): TriagePorts {
     repositoryLabels: () => Promise.resolve([]),
     proposal: () => Promise.resolve({ summary: "report" }),
     link: (issue: number, blocker: number) => note(`link ${issue} ${blocker}`),
-    comment: (issue: number) => note(`comment ${issue}`),
+    comment: (issue: number, body: string) => note(`comment ${issue} ${body}`),
     relabel: (
       issue: number,
       add: readonly string[],
@@ -131,5 +131,25 @@ describe("triage without a page port", () => {
     const page = vi.fn(async (): Promise<PageState> => ({ state: "missing" }));
     await runTriage(ports(), "sender: triage", { charterOn: false, page });
     expect(page).not.toHaveBeenCalled();
+  });
+});
+
+describe("the kept message of a triage run", () => {
+  it("is posted once: a later run that finds it on the issue posts nothing", async () => {
+    await runWith({ state: "missing" }, true);
+    const posted = calls.find((call) => call.startsWith("comment 5 "));
+    expect(posted).toBeDefined();
+    const body = (posted ?? "").slice("comment 5 ".length);
+    calls = [];
+    await runTriage(
+      { ...ports(), comments: () => Promise.resolve([body]) },
+      "sender: triage",
+      {
+        charterOn: false,
+        page: vi.fn(async (): Promise<PageState> => ({ state: "missing" })),
+        pageGateOn: true,
+      },
+    );
+    expect(calls.some((call) => call.startsWith("comment"))).toBe(false);
   });
 });

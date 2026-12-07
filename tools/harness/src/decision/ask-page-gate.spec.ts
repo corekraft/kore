@@ -1,11 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import { askOwner } from "./ask.js";
 import { DecisionError } from "./decision.js";
-import type { PageState } from "./page-gate.js";
+import { pageRefusalOf, type PageState } from "./page-gate.js";
 import { COMMENT, INPUT, ports } from "./ask-support.js";
 
 vi.mock("./classify.js", () => ({
   classify: vi.fn(() => ({ route: "owner", signal: "owner" })),
+}));
+vi.mock("./page-gate.js", () => ({
+  pageRefusalOf: vi.fn(
+    (issue: number, page: { state: string }) =>
+      `refused #${issue} (${page.state})`,
+  ),
 }));
 
 const ASK = {
@@ -24,33 +30,34 @@ function asked(page: PageState, gateOn: boolean) {
 }
 
 describe("decision ask with the owner page gate on", () => {
-  it("refuses a missing page, posting nothing and adding no label", async () => {
+  it("refuses a missing page with the refusal the page gate gives, posting nothing and adding no label", async () => {
     const { subject, result } = asked({ state: "missing" }, true);
     await expect(result).rejects.toThrow(DecisionError);
-    await expect(result).rejects.toThrow("#2054");
-    await expect(result).rejects.toThrow("harness decision page publish");
+    await expect(result).rejects.toThrow("refused #2054 (missing)");
+    expect(pageRefusalOf).toHaveBeenCalledWith(2054, { state: "missing" });
     expect(subject.post).not.toHaveBeenCalled();
     expect(subject.label).not.toHaveBeenCalled();
   });
 
   it("refuses a stale page, since the question changed after the page", async () => {
     const { subject, result } = asked({ state: "stale" }, true);
-    await expect(result).rejects.toThrow("stale");
+    await expect(result).rejects.toThrow("refused #2054 (stale)");
     expect(subject.post).not.toHaveBeenCalled();
   });
 
-  it("refuses an unknown state, naming its cause, since the gate fails closed", async () => {
+  it("refuses an unknown state, since the gate fails closed", async () => {
     const { subject, result } = asked(
       { state: "unknown", cause: "gh failed" },
       true,
     );
-    await expect(result).rejects.toThrow("gh failed");
+    await expect(result).rejects.toThrow("refused #2054 (unknown)");
     expect(subject.post).not.toHaveBeenCalled();
   });
 
-  it("posts the question when the page is current", async () => {
+  it("posts the question when the page is current, without asking the gate for a refusal", async () => {
     const { subject, result } = asked({ state: "current" }, true);
     await expect(result).resolves.toMatchObject({ commentUrl: COMMENT });
+    expect(pageRefusalOf).not.toHaveBeenCalled();
     expect(subject.post).toHaveBeenCalledTimes(1);
   });
 });
@@ -61,6 +68,7 @@ describe("decision ask with the owner page gate off", () => {
     await expect(result).resolves.toMatchObject({ commentUrl: COMMENT });
     expect(subject.page).toHaveBeenCalledTimes(1);
     expect(subject.post).toHaveBeenCalledTimes(1);
+    expect(pageRefusalOf).not.toHaveBeenCalled();
   });
 });
 

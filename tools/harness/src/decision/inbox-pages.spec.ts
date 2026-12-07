@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { InboxItem } from "./inbox-render.js";
 import {
   boardItemsOf,
+  incompleteLineOf,
+  incompleteOf,
   unknownPageRefusal,
   withheldLineOf,
   withPageStates,
@@ -199,5 +201,31 @@ describe("the refusal for a page whose state cannot be read", () => {
     expect(
       unknownPageRefusal([{ issue: 3007, page: { state: "current" } }]),
     ).toBeUndefined();
+  });
+});
+
+describe("the incomplete briefs the inbox block leaves out", () => {
+  const incomplete = (issue: number): InboxItem => ({
+    route: "incomplete",
+    issue,
+    title: `brief ${issue}`,
+    opened: "2026-12-01",
+    missing: [{ field: "question", reason: "heading absent" }],
+  });
+
+  it("lists the issue numbers of the incomplete items only, in the order given", () => {
+    expect(
+      incompleteOf([oneWay(3001), incomplete(3002), incomplete(3003)]),
+    ).toEqual([3002, 3003]);
+  });
+
+  it("names the withheld incomplete briefs in one line that says the factory must complete them", () => {
+    expect(incompleteLineOf([3002, 3003])).toBe(
+      "Withheld until the factory completes the brief: #3002, #3003. The factory must complete each brief before it reaches the owner.",
+    );
+  });
+
+  it("is absent when no incomplete brief is withheld", () => {
+    expect(incompleteLineOf([])).toBeUndefined();
   });
 });

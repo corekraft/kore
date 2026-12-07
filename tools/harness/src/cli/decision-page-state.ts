@@ -96,3 +96,24 @@ export function pageStateReader(runner: Runner, repo: string): PageStateOf {
     return stateOfPage(runner, repo, issue);
   };
 }
+
+export async function bodyEditedAt(
+  runner: Runner,
+  repo: string,
+  issue: number,
+): Promise<string | { readonly error: string }> {
+  const body = await repositoryGraphql(
+    runner,
+    `issue #${issue} body edit`,
+    repo,
+    `issue(number: ${issue}) { createdAt lastEditedAt }`,
+  );
+  if (typeof body === "string") {
+    return { error: body };
+  }
+  const record = isObj(body) && isObj(body["issue"]) ? body["issue"] : {};
+  const at = record["lastEditedAt"] ?? record["createdAt"];
+  return typeof at === "string" && at !== ""
+    ? at
+    : { error: `gh printed no body time for issue #${issue}` };
+}

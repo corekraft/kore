@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ghJson, repositoryGraphql } from "../ledger/index.js";
 import type { Runner } from "../runtime/index.js";
 import { readPagedNumbers } from "./flow-scorecard-owner-items.js";
-import { pageStateReader } from "./decision-page-state.js";
+import { bodyEditedAt, pageStateReader } from "./decision-page-state.js";
 
 vi.mock("../decision/index.js", () => ({ PAGES_BRANCH: "owner-pages" }));
 vi.mock("../ledger/index.js", () => ({
@@ -155,5 +155,36 @@ describe("a state that cannot be read", () => {
   it("is unknown when the body read has no creation time", async () => {
     arrange({ createdAt: "", lastEditedAt: null });
     expect(await reader()(ISSUE)).toMatchObject({ state: "unknown" });
+  });
+});
+
+describe("the body time a publish records on the page", () => {
+  it("is the body's last edit when the body was edited", async () => {
+    arrange({
+      createdAt: "2026-12-01T00:00:00Z",
+      lastEditedAt: "2026-12-07T10:00:00Z",
+    });
+    expect(await bodyEditedAt(RUNNER, REPO, ISSUE)).toBe(
+      "2026-12-07T10:00:00Z",
+    );
+  });
+
+  it("is the creation time when the body was never edited", async () => {
+    arrange({ createdAt: "2026-12-01T00:00:00Z", lastEditedAt: null });
+    expect(await bodyEditedAt(RUNNER, REPO, ISSUE)).toBe(
+      "2026-12-01T00:00:00Z",
+    );
+  });
+
+  it("is an error naming the cause when the body cannot be read, so publish refuses", async () => {
+    repository = "gh issue body edit could not be read: nope.";
+    expect(await bodyEditedAt(RUNNER, REPO, ISSUE)).toEqual({
+      error: "gh issue body edit could not be read: nope.",
+    });
+  });
+
+  it("is an error when the body has neither time", async () => {
+    arrange({ createdAt: "", lastEditedAt: null });
+    expect(await bodyEditedAt(RUNNER, REPO, ISSUE)).toHaveProperty("error");
   });
 });

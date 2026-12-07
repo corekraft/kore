@@ -76,3 +76,19 @@ export function unknownPageRefusal(
   }
   return `The decision page state cannot be read for ${unknown.join(", ")}, so the inbox writes nothing. Fix the read named in the cause, then rerun \`harness decision inbox\`.`;
 }
+
+export function incompleteOf(items: readonly InboxItem[]): number[] {
+  return items.flatMap((item) =>
+    item.route === "incomplete" ? [item.issue] : [],
+  );
+}
+
+export function incompleteLineOf(
+  numbers: readonly number[],
+): string | undefined {
+  if (numbers.length === 0) {
+    return undefined;
+  }
+  const list = numbers.map((issue) => `#${issue}`).join(", ");
+  return `Withheld until the factory completes the brief: ${list}. The factory must complete each brief before it reaches the owner.`;
+}
