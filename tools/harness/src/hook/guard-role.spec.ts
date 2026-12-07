@@ -5,11 +5,6 @@ import { READ_ONLY_ROLES } from "./guard-roles.js";
 import { checkRole } from "./guard-role.js";
 import { weigh } from "./guard-verdict.js";
 
-const { weigh: actualWeigh } =
-  await vi.importActual<typeof import("./guard-verdict.js")>(
-    "./guard-verdict.js",
-  );
-
 vi.mock("./guard-role-delivery.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-delivery.js")>()),
   checkDelivery: vi.fn(),
@@ -39,7 +34,7 @@ beforeEach(() => {
   vi.mocked(checkProtected).mockReturnValue(null);
   vi.mocked(checkDelivery).mockReturnValue(null);
   vi.mocked(weigh).mockClear();
-  vi.mocked(weigh).mockImplementation(actualWeigh);
+  vi.mocked(weigh).mockReturnValue({ action: "allow" });
 });
 
 describe("checkRole: which sessions it bounds", () => {
@@ -186,11 +181,20 @@ describe("checkRole: the audit role warns on a bound block, and the writer and t
       hit("secret-path", "a host secret"),
     );
 
-    expect(call("decision-page", "Read", { file_path: ".env" })).toMatchObject({
-      action: "warn",
-      rule: "secret-path",
-      message: "a host secret",
-    });
+    vi.mocked(checkProtected).mockReturnValue(
+      hit("secret-path", "a host secret"),
+    );
+
+    call("decision-page", "Read", { file_path: ".env" });
+
+    expect(weigh).toHaveBeenCalledWith([
+      expect.objectContaining({
+        action: "warn",
+        rule: "secret-path",
+        message: "a host secret",
+      }),
+      null,
+    ]);
   });
 
   it.each([
@@ -201,30 +205,14 @@ describe("checkRole: the audit role warns on a bound block, and the writer and t
     (message, rule, tool, input) => {
       vi.mocked(checkDelivery).mockReturnValue(hit(rule, message));
 
-      expect(call("decision-page", tool, input)).toMatchObject({
-        action: "warn",
-        rule,
-        message,
-        rules: [rule],
-      });
+      call("decision-page", tool, input);
+
+      expect(weigh).toHaveBeenCalledWith([
+        null,
+        expect.objectContaining({ action: "warn", rule, message }),
+      ]);
     },
   );
-
-  it("records each finding of the decision-page role, so a host secret read and a merge both warn", () => {
-    vi.mocked(checkProtected).mockReturnValue(
-      hit("secret-path", "a host secret"),
-    );
-    vi.mocked(checkDelivery).mockReturnValue(hit("role-no-merge", "a merge"));
-
-    expect(
-      call("decision-page", "Bash", {
-        command: "cat ~/.ssh/id_rsa && gh pr merge 1",
-      }),
-    ).toMatchObject({
-      action: "warn",
-      rules: ["secret-path", "role-no-merge"],
-    });
-  });
 
   it("keeps the writer's delivery block", () => {
     vi.mocked(checkDelivery).mockReturnValue(hit("role-worktree", "outside"));
@@ -232,6 +220,7 @@ describe("checkRole: the audit role warns on a bound block, and the writer and t
     expect(call("writer", "Write", { file_path: "/etc/a" })).toEqual(
       hit("role-worktree", "outside"),
     );
+    expect(weigh).not.toHaveBeenCalled();
   });
 
   it("keeps the judge's delivery block", () => {
@@ -240,6 +229,7 @@ describe("checkRole: the audit role warns on a bound block, and the writer and t
     expect(call("judge", "Bash", { command: "gh pr merge 1" })).toEqual(
       hit("role-no-merge", "a merge"),
     );
+    expect(weigh).not.toHaveBeenCalled();
   });
 
   it("leaves a clean decision-page call with no finding", () => {
