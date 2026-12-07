@@ -50,9 +50,12 @@ interface FailingFake {
 function windowPorts(
   failing: FailingFake,
   log: string[],
-  sent: { id: string; text: string }[],
-  waits: { id: string; timeoutMs: number }[],
-  finished: Set<string>,
+  rows: Terminal[],
+  record: {
+    sent: { id: string; text: string }[];
+    waits: { id: string; timeoutMs: number }[];
+    finished: Set<string>;
+  },
 ): Pick<TerminalPorts, "send" | "wait"> {
   return {
     send: (id, text) => {
@@ -65,17 +68,24 @@ function windowPorts(
           },
         });
       }
-      sent.push({ id, text });
+      record.sent.push({ id, text });
       return Promise.resolve({ id });
     },
     wait: (target, timeoutMs) => {
       const id = "terminal" in target ? target.terminal : "";
       log.push(`wait:${id}`);
-      waits.push({ id, timeoutMs });
+      record.waits.push({ id, timeoutMs });
       if (failing.finishing?.includes(id) === true) {
-        finished.add(id);
+        record.finished.add(id);
+        return Promise.resolve({
+          finished: rows
+            .filter((row) => row.id === id)
+            .map((row) => ({ ...row, state: "finished" as const })),
+        });
       }
-      return Promise.resolve({ finished: [] });
+      return Promise.resolve({
+        error: { kind: "timeout", message: "no finish before the deadline" },
+      });
     },
   };
 }
@@ -135,7 +145,7 @@ export function fakeTerminals(
       finished.has(row.id) ? { ...row, state: "finished" as const } : row,
     );
   const ports: TerminalPorts = {
-    ...windowPorts(failing, log, sent, waits, finished),
+    ...windowPorts(failing, log, rows, { sent, waits, finished }),
     ...stopPorts(failing, log, killed, removed),
     self: () => self,
     list: () =>

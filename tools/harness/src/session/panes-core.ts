@@ -157,11 +157,19 @@ async function waitForGrace(
         }
         continue;
       }
-      if (waited.finished.some((item) => item.id === pane.terminal)) {
+      if (
+        waited.finished.some(
+          (item) => item.id === pane.terminal && item.state === "finished",
+        )
+      ) {
         break;
       }
       if (ports.pause === undefined) {
-        break;
+        return {
+          pane,
+          cause:
+            "its wait ended while the pane is still live, and no pause is set to wait again; nothing was stopped",
+        };
       }
       await ports.pause(Math.min(WINDOW_PAUSE_MS, remaining));
     }

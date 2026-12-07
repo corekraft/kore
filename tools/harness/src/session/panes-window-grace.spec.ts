@@ -107,7 +107,9 @@ describe("stopPanes in the window does not stop a pane it never noticed", () => 
     const terminals = fakeTerminals(rows, {}, [], "t0");
     terminals.ports.wait = vi.fn<TerminalPorts["wait"]>(async () => {
       rows.push(agentPane("t2", "issue-2"));
-      return { finished: [] };
+      return {
+        error: { kind: "timeout", message: "no finish before the deadline" },
+      };
     });
     const memory = memoryStore();
 
@@ -191,7 +193,7 @@ describe("stopPanes in the window keeps the grace period when a wait ends early"
     const terminals = fakeTerminals([agentPane("t1", "issue-1")], {}, [], "t0");
     const clock = elapsedClock();
     terminals.ports.wait = vi.fn<TerminalPorts["wait"]>(async () => ({
-      finished: [],
+      finished: [agentPane("t1", "issue-1")],
     }));
     const killedAt: number[] = [];
     terminals.ports.kill = vi.fn<TerminalPorts["kill"]>(async (id) => {
@@ -224,5 +226,29 @@ describe("the window notice names its sender", () => {
         "sender: the reboot window (harness panes stop --window)",
       ),
     ).toBe(true);
+  });
+});
+
+describe("stopPanes in the window fails closed when it cannot wait again", () => {
+  it("fails the call and kills nothing when a wait ends while the pane is live and no pause is set", async () => {
+    const terminals = fakeTerminals([agentPane("t1", "issue-1")], {}, [], "t0");
+    terminals.ports.wait = vi.fn<TerminalPorts["wait"]>(async () => ({
+      finished: [agentPane("t1", "issue-1")],
+    }));
+    const memory = memoryStore();
+
+    const outcome = await stopPanes({
+      terminals: terminals.ports,
+      store: memory.store,
+      now: elapsedClock().now,
+      consent: false,
+      window: true,
+    });
+
+    expect(outcome).toMatchObject({
+      stopped: [],
+      failed: { pane: expect.objectContaining({ name: "issue-1" }) },
+    });
+    expect(terminals.killed).toEqual([]);
   });
 });
