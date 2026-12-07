@@ -60,11 +60,12 @@ export {
 } from "./review-run.js";
 export { reviewerBrief } from "./review-run.js";
 export { BranchReview, type BranchReviewPorts } from "./review-branch.js";
-export { hasSentBack, sendBackBody } from "./send-back.js";
+export { hasSentBack, sendBackBody, sentBackAt } from "./send-back.js";
 export {
   approvalFor,
   approvalText,
   hasJudgeApproval,
+  judgeApprovedAfter,
   readTrail,
   trailOf,
   type Approval,

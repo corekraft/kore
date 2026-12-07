@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { hasSentBack, sendBackBody } from "../judge/index.js";
+import {
+  hasSentBack,
+  judgeApprovedAfter,
+  sendBackBody,
+  sentBackAt,
+  trailOf,
+} from "../judge/index.js";
 import { APPROVAL_REFUSAL, signedBody } from "../sender/index.js";
 import { JUDGE_ENV, REPO, ROOT } from "./judge-command-support.js";
 import {
@@ -13,7 +19,10 @@ import { readTextOption } from "./text-option.js";
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   hasSentBack: vi.fn(),
+  judgeApprovedAfter: vi.fn(() => false),
   readPr: vi.fn(),
+  sentBackAt: vi.fn(() => undefined),
+  trailOf: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
   sendBackBody: vi.fn(),
 }));
 vi.mock("../sender/index.js", async (importOriginal) => ({
@@ -103,6 +112,34 @@ describe("judge send-back posts the reason", () => {
     expect(await sendBackCommand.run(context)).toBe(0);
     expect(run).not.toHaveBeenCalled();
     expect(write).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("judge send-back posts a reason again after a judge approval", () => {
+  it("posts the same reason again when the judge approved the head after that send-back", async () => {
+    const { context, run } = sendBackOf();
+    const trail = { approvals: [], sendBacks: [] };
+    vi.mocked(hasSentBack).mockReturnValue(true);
+    vi.mocked(sentBackAt).mockReturnValue("2026-01-02T04:00:00Z");
+    vi.mocked(trailOf).mockResolvedValue(trail);
+    vi.mocked(judgeApprovedAfter).mockReturnValue(true);
+
+    expect(await sendBackCommand.run(context)).toBe(0);
+    expect(judgeApprovedAfter).toHaveBeenCalledWith(
+      trail,
+      "abcdef1234",
+      "2026-01-02T04:00:00Z",
+    );
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not post again while the identical send-back is still newer than every judge approval", async () => {
+    const { context, run } = sendBackOf();
+    vi.mocked(hasSentBack).mockReturnValue(true);
+    vi.mocked(judgeApprovedAfter).mockReturnValue(false);
+
+    expect(await sendBackCommand.run(context)).toBe(0);
+    expect(run).not.toHaveBeenCalled();
   });
 });
 

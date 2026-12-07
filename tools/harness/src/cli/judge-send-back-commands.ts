@@ -1,8 +1,12 @@
 import {
   JudgeError,
   hasSentBack,
+  judgeApprovedAfter,
   readPr,
   sendBackBody,
+  sentBackAt,
+  trailOf,
+  type PrView,
 } from "../judge/index.js";
 import {
   SEND_BACK_CATEGORIES,
@@ -132,6 +136,25 @@ async function reasonOf(
   return reason;
 }
 
+interface Target {
+  readonly root: string;
+  readonly repo: string;
+  readonly pr: number;
+}
+
+async function postDue(
+  context: CommandContext,
+  target: Target,
+  view: PrView,
+  reason: string,
+): Promise<boolean> {
+  if (!hasSentBack(view, reason)) {
+    return true;
+  }
+  const trail = await trailOf(context, target.root, target.repo, target.pr);
+  return judgeApprovedAfter(trail, view.headSha, sentBackAt(view, reason));
+}
+
 async function runSendBack(context: CommandContext): Promise<number> {
   const { deps } = context;
   try {
@@ -153,7 +176,7 @@ async function runSendBack(context: CommandContext): Promise<number> {
       pr,
       sendBackRerun(pr, named),
     );
-    if (!hasSentBack(view, reason)) {
+    if (await postDue(context, { root, repo, pr }, view, reason)) {
       const signed = signedBody(
         deps.env,
         "judge send-back",

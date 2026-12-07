@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { JudgeError, summary, trailOf, type Trail } from "../judge/index.js";
+import {
+  approvalFor,
+  approvalText,
+  JudgeError,
+  summary,
+  trailOf,
+  type Trail,
+} from "../judge/index.js";
 import {
   checkedPrecheck,
   failed,
@@ -15,6 +22,8 @@ import { contextOf, REPO, reportOf, ROOT } from "./judge-command-support.js";
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
+  approvalFor: vi.fn(),
+  approvalText: vi.fn(),
   trailOf: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
@@ -33,6 +42,15 @@ const JUDGE_APPROVED: Trail = {
 
 beforeEach(() => {
   vi.mocked(trailOf).mockResolvedValue(JUDGE_APPROVED);
+  vi.mocked(approvalFor).mockReturnValue({
+    kind: "judge",
+    login: "kore-judge",
+    commit: "abc1234",
+    at: "2026-01-02T03:00:00Z",
+  });
+  vi.mocked(approvalText).mockReturnValue(
+    "the judge approval by kore-judge at 2026-01-02T03:00:00Z",
+  );
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
 });
 vi.mock("./judge-shared.js", async (importOriginal) => ({
@@ -215,5 +233,46 @@ describe("harness judge merge: a missing PR number", () => {
     expect(await mergeCommands.merge?.run(context)).toBe(1);
     expect(failed).toHaveBeenCalledWith(context, usage);
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("harness judge merge: the approval gate", () => {
+  it("merges nothing when the gate refuses the head, and reports the gate's refusal", async () => {
+    const { context, run } = contextOf("42");
+    const refusal = new JudgeError(
+      "PR #42 was not merged: the judge sent head abc1234 back",
+    );
+    vi.mocked(prNumber).mockReturnValue(42);
+    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
+    vi.mocked(approvalFor).mockImplementation(() => {
+      throw refusal;
+    });
+    vi.mocked(failed).mockReturnValue(1);
+
+    expect(await mergeCommands.merge?.run(context)).toBe(1);
+    expect(run).not.toHaveBeenCalled();
+    expect(failed).toHaveBeenCalledWith(context, refusal);
+  });
+
+  it("asks the gate about the verified head, with the approve and merge commands to rerun", async () => {
+    const { context } = contextOf("42");
+    vi.mocked(prNumber).mockReturnValue(42);
+    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
+
+    await mergeCommands.merge?.run(context);
+    expect(approvalFor).toHaveBeenCalledWith(JUDGE_APPROVED, "abc1234", 42, {
+      approve: "harness judge approve 42",
+      merge: "harness judge merge 42",
+    });
+  });
+
+  it("reads the verdict of the verified head through the owner's login", async () => {
+    const { context } = contextOf("42");
+    vi.mocked(prNumber).mockReturnValue(42);
+    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
+
+    vi.mocked(repoOf).mockResolvedValue(REPO);
+    await mergeCommands.merge?.run(context);
+    expect(trailOf).toHaveBeenCalledWith(context, ROOT, REPO, 42, "junners");
   });
 });

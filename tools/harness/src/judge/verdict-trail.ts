@@ -138,7 +138,7 @@ export async function trailOf(
   root: string,
   repo: string,
   pr: number,
-  owner: string,
+  owner?: string,
 ): Promise<Trail> {
   const out = await gh(
     context,
@@ -184,6 +184,19 @@ export function hasJudgeApproval(
       approval.kind === "judge" &&
       approval.login === login &&
       standsAfter(approval, sent),
+  );
+}
+
+export function judgeApprovedAfter(
+  trail: Trail,
+  head: string,
+  at: string | undefined,
+): boolean {
+  if (at === undefined) {
+    return false;
+  }
+  return approvalsOn(trail, head).some(
+    (approval) => approval.kind === "judge" && time(approval.at) > time(at),
   );
 }
 

@@ -4,6 +4,7 @@ import {
   hasSentBack,
   sendBackBody,
   sendBackHead,
+  sentBackAt,
   sendBackReason,
 } from "./send-back.js";
 
@@ -94,6 +95,24 @@ describe("sendBackHead", () => {
   it("is undefined when a send-back names no head commit", () => {
     expect(
       sendBackHead("Sent back by the judge: the diff is empty"),
+    ).toBeUndefined();
+  });
+});
+
+describe("sentBackAt", () => {
+  it("is the time of the newest comment that carries this reason for this head", () => {
+    const body = sendBackBody("the diff is empty", HEAD);
+    const older = comment(body);
+    const newer = { ...comment(body), createdAt: "2026-11-15T10:00:00Z" };
+    expect(sentBackAt(view([older, newer]), "the diff is empty")).toBe(
+      "2026-11-15T10:00:00Z",
+    );
+  });
+
+  it("is undefined when the reason was never sent for this head", () => {
+    const older = sendBackBody("the diff is empty", "1111111");
+    expect(
+      sentBackAt(view([comment(older)]), "the diff is empty"),
     ).toBeUndefined();
   });
 });

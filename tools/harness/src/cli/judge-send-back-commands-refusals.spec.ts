@@ -13,7 +13,10 @@ import { sendBackCommand } from "./judge-send-back-commands.js";
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   hasSentBack: vi.fn(),
+  judgeApprovedAfter: vi.fn(() => false),
   readPr: vi.fn(),
+  sentBackAt: vi.fn(() => undefined),
+  trailOf: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
   sendBackBody: vi.fn(),
 }));
 vi.mock("../sender/index.js", async (importOriginal) => ({

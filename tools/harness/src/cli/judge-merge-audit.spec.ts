@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { JudgeError, summary, trailOf } from "../judge/index.js";
+import {
+  approvalFor,
+  approvalText,
+  JudgeError,
+  summary,
+  trailOf,
+} from "../judge/index.js";
 import { checkedPrecheck, failed, prNumber, record } from "./judge-shared.js";
 import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
@@ -8,6 +14,8 @@ import { contextOf, reportOf } from "./judge-command-support.js";
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
+  approvalFor: vi.fn(),
+  approvalText: vi.fn(),
   trailOf: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
@@ -25,6 +33,15 @@ beforeEach(() => {
     sendBacks: [],
   });
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
+  vi.mocked(approvalFor).mockReturnValue({
+    kind: "judge",
+    login: "kore-judge",
+    commit: "abc1234",
+    at: "2026-01-02T03:00:00Z",
+  });
+  vi.mocked(approvalText).mockReturnValue(
+    "the judge approval by kore-judge at 2026-01-02T03:00:00Z",
+  );
 });
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),

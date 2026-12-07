@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { hasJudgeApproval, JudgeError, readTrail } from "../judge/index.js";
 import {
   checkedPrecheck,
   failed,
@@ -18,42 +19,26 @@ vi.mock("./judge-shared.js", async (importOriginal) => ({
   repoOf: vi.fn(),
   reviewersOf: vi.fn(),
 }));
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../judge/index.js")>()),
+  hasJudgeApproval: vi.fn(),
+  readTrail: vi.fn(),
+}));
 
-const JUDGE_SIGNED = "sender: judge kore-judge (judge approve)";
-const SENT_BACK = "sender: judge kore-judge (judge send-back)";
-const EARLY = "2026-01-02T03:00:00Z";
-const LATER = "2026-01-02T04:00:00Z";
-
-const approval = (at: string) => ({
-  author: { login: "kore-judge" },
-  state: "APPROVED",
-  body: JUDGE_SIGNED,
-  commit: { oid: "abc1234" },
-  submittedAt: at,
+const TRAIL = { approvals: [], sendBacks: [] };
+const VIEW = JSON.stringify({
+  author: { login: "app/kore-writer" },
+  headRefOid: "abc1234",
 });
 
-const sentBack = (at: string) => ({
-  author: { login: "kore-judge" },
-  body: `${SENT_BACK}\nSent back by the judge: the diff is empty\n\nhead abc1234`,
-  createdAt: at,
-});
-
-const view = (reviews: unknown[], comments: unknown[] = []): string =>
-  JSON.stringify({
-    author: { login: "app/kore-writer" },
-    headRefOid: "abc1234",
-    reviews,
-    comments,
-  });
-
-function setup(stdout: string, caller = "kore-judge") {
+function setup(caller = "kore-judge") {
   const { run, ...made } = contextOf("42");
   run.mockImplementation(async (_cmd: string, args: string[]) => {
     if (args[0] === "api") {
       return { ...OK, stdout: `${caller}\n` };
     }
     if (args[0] === "pr" && args[1] === "view") {
-      return { ...OK, stdout };
+      return { ...OK, stdout: VIEW };
     }
     return OK;
   });
@@ -62,18 +47,17 @@ function setup(stdout: string, caller = "kore-judge") {
   vi.mocked(repoOf).mockResolvedValue(REPO);
   vi.mocked(reviewersOf).mockResolvedValue(["bot"]);
   vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
+  vi.mocked(readTrail).mockReturnValue(TRAIL);
   return { ...made, run };
 }
 
 const reviewCalls = (run: ReturnType<typeof setup>["run"]) =>
   run.mock.calls.filter((c) => c[1][1] === "review");
 
-describe("harness judge approve: an earlier approval of this head", () => {
-  it("matches an App caller's [bot] login to its own earlier approval, so it posts nothing twice", async () => {
-    const { context, run, stdout } = setup(
-      view([approval(EARLY)]),
-      "kore-judge[bot]",
-    );
+describe("harness judge approve: the judge's own approval of this head", () => {
+  it("posts nothing again when the judge's approval of this head stands", async () => {
+    vi.mocked(hasJudgeApproval).mockReturnValue(true);
+    const { context, run, stdout } = setup();
 
     expect(await approveCommands.approve?.run(context)).toBe(0);
     expect(reviewCalls(run)).toEqual([]);
@@ -82,33 +66,36 @@ describe("harness judge approve: an earlier approval of this head", () => {
     );
   });
 
-  it("posts a new approval when the judge sent the head back after approving it", async () => {
-    const { context, run, stdout } = setup(
-      view([approval(EARLY)], [sentBack(LATER)]),
-    );
+  it("posts a new approval when no judge approval of this head stands", async () => {
+    vi.mocked(hasJudgeApproval).mockReturnValue(false);
+    const { context, run, stdout } = setup();
 
     expect(await approveCommands.approve?.run(context)).toBe(0);
     expect(reviewCalls(run)).toHaveLength(1);
     expect(stdout).toHaveBeenCalledWith("PR #42: approved at abc1234\n");
   });
 
-  it("posts nothing again when the judge approved the head after its send-back", async () => {
-    const { context, run, stdout } = setup(
-      view([approval(LATER)], [sentBack(EARLY)]),
-    );
+  it("asks for the caller's approval under its login with the App's [bot] suffix removed", async () => {
+    vi.mocked(hasJudgeApproval).mockReturnValue(false);
+    const { context } = setup("kore-judge[bot]");
 
-    expect(await approveCommands.approve?.run(context)).toBe(0);
-    expect(reviewCalls(run)).toEqual([]);
-    expect(stdout).toHaveBeenCalledWith(
-      "PR #42: already approved at abc1234\n",
+    await approveCommands.approve?.run(context);
+    expect(hasJudgeApproval).toHaveBeenCalledWith(
+      TRAIL,
+      "abc1234",
+      "kore-judge",
     );
   });
 });
 
 describe("harness judge approve: an unreadable verdict list", () => {
-  it("posts nothing when gh prints reviews and comments that cannot be read", async () => {
-    const { context, run } = setup(JSON.stringify({ reviews: [] }));
-
+  it("posts nothing when the verdicts cannot be read, and names the unreadable list", async () => {
+    const { context, run } = setup();
+    vi.mocked(readTrail).mockImplementation(() => {
+      throw new JudgeError(
+        "gh returned unreadable reviews or comments for PR #42",
+      );
+    });
     expect(await approveCommands.approve?.run(context)).toBe(1);
     expect(reviewCalls(run)).toEqual([]);
     expect(failed).toHaveBeenCalledWith(

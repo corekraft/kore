@@ -11,6 +11,13 @@ export const hasSentBack = (view: PrView, reason: string): boolean =>
     (c) => withoutSender(c.body) === sendBackBody(reason, view.headSha),
   );
 
+export const sentBackAt = (view: PrView, reason: string): string | undefined =>
+  view.comments
+    .filter((c) => withoutSender(c.body) === sendBackBody(reason, view.headSha))
+    .map((c) => c.createdAt)
+    .sort()
+    .at(-1);
+
 const HEAD_LINE = /\n\nhead [0-9a-f]{7,40}\s*$/;
 const HEAD_NAMED = /\n\nhead ([0-9a-f]{7,40})\s*$/;
 

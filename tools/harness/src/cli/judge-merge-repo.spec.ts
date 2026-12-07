@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { summary, trailOf } from "../judge/index.js";
+import { approvalFor, approvalText, summary, trailOf } from "../judge/index.js";
 import { contextWith } from "./command-support.js";
 import { CLOCK, reportOf, ROOT } from "./judge-command-support.js";
 import { ownerLoginFor } from "./judge-owner.js";
@@ -17,6 +17,8 @@ import { appModeOf } from "./judge-target.js";
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
+  approvalFor: vi.fn(),
+  approvalText: vi.fn(),
   trailOf: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
@@ -49,6 +51,15 @@ beforeEach(() => {
     sendBacks: [],
   });
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
+  vi.mocked(approvalFor).mockReturnValue({
+    kind: "judge",
+    login: "kore-judge",
+    commit: "abc1234",
+    at: "2026-01-02T03:00:00Z",
+  });
+  vi.mocked(approvalText).mockReturnValue(
+    "the judge approval by kore-judge at 2026-01-02T03:00:00Z",
+  );
 });
 
 function contextOf(options: Record<string, string>) {
@@ -213,5 +224,20 @@ describe("harness judge merge --repo naming origin is a platform merge", () => {
       "bot",
     ]);
     expect(record).toHaveBeenCalledWith(context, reportOf());
+  });
+});
+
+describe("harness judge merge --repo asks the approval gate for another repository's head", () => {
+  it("names --repo in the approve and merge commands the gate tells the judge to rerun", async () => {
+    vi.mocked(repoOf).mockResolvedValue(UNDERCURRENT);
+    vi.mocked(appModeOf).mockResolvedValue(true);
+    const { context } = contextOf({ repo: UNDERCURRENT });
+    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
+
+    await mergeCommands.merge?.run(context);
+    expect(approvalFor).toHaveBeenCalledWith(expect.anything(), "abc1234", 42, {
+      approve: `harness judge approve 42 --repo ${UNDERCURRENT}`,
+      merge: `harness judge merge 42 --repo ${UNDERCURRENT}`,
+    });
   });
 });
