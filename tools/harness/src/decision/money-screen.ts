@@ -20,15 +20,20 @@ const BUCKET =
   /\b(cloud|off[- ]?site|s3|r2|b2|gcs|hetzner|cloudflare|backblaze|aws)\b[^.?!]{0,30}\bbuckets?\b|\bbuckets?\b[^.?!]{0,30}\b(cloud|off[- ]?site|hetzner|cloudflare|backblaze|aws)\b|\bobject[- ]storage\b|\bstorage[- ]box(es)?\b/i;
 
 const SEATS =
-  /\b(add|adds|adding|buy|buys|buying|more|extra|additional|another|two|three|four|five|\d+)\b[^.?!]{0,20}\bseats?\b|\bseats?\b[^.?!]{0,30}\b(github|team|enterprise|org|organi[sz]ation|plan|tier|licen[cs]es?)\b/i;
+  /\b(add|adds|adding|added|buy|buys|buying|bought|more|extra|additional|another|two|three|four|five|\d+)\b[^.?!]{0,20}\bseats?\b|\bseats?\b[^.?!]{0,30}\b(github|team|enterprise|org|organi[sz]ation|plan|tier|licen[cs]es?)\b/i;
 
 const NODES =
   /\b(second|another|extra|additional|third|more)\s+nodes?\b|\b(get|gets|getting|got|add|adds|adding|added|buy|buys|buying|bought|rent|rents|renting|rented|order|orders|ordering|ordered|provision|provisions|provisioning|provisioned|launch|launches|launching|launched)\b[^.?!]{0,20}\bnodes?\b/i;
 
 const DROPLET = /\bdroplets?\b/i;
 
-const TRIAL =
-  /\b\d+[- ](day|days|week|weeks|month|months|year|years)[- ]trials?\b|\b(start|starts|started|starting|begin|begins|began|begun|beginning|extend|extends|extended|extending|expire|expires|expired|expiring|convert|converts|converted|converting|end|ends|ended|ending)\b[^.?!]{0,20}\btrials?\b|\btrials?\b[^.?!]{0,20}\b(start|starts|started|begin|begins|began|extend|extends|extended|expire|expires|expired|convert|converts|converted|end|ends|ended)\b/i;
+const TRIAL_VERB =
+  "(start|starts|started|starting|begin|begins|began|begun|beginning|extend|extends|extended|extending|expire|expires|expired|expiring|convert|converts|converted|converting|end|ends|ended|ending)";
+
+const TRIAL = new RegExp(
+  `\\b\\d+[- ](day|days|week|weeks|month|months|year|years)[- ]trials?\\b|\\b${TRIAL_VERB}\\b[^.?!]{0,20}\\btrials?\\b|\\btrials?\\b[^.?!]{0,20}\\b${TRIAL_VERB}\\b`,
+  "i",
+);
 
 const VENDOR =
   /\bsign(s|ed|ing)?[- ]?ups?\b|\bregist(er|ers|ered|ering)\b[^.?!]{0,20}\b(with|at|on)\b|\bupgrad\w*\b[^.?!]{0,30}\b(to|onto) (a |an |the )?(paid|premium|enterprise|pro|plus|team|business|standard|github|gitlab)\b/i;
