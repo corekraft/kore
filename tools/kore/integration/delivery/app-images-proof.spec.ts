@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -11,9 +11,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 
 const script = fileURLToPath(new URL("./app-images-proof.sh", import.meta.url));
+const koreRoot = fileURLToPath(new URL("../../", import.meta.url));
 const repo = "corekraft/example-app-images";
 const koreSha = "a".repeat(40);
 
@@ -55,6 +56,7 @@ const ghStub = [
   "    exit 0",
   "    ;;",
   '  "run view")',
+  '    if [[ "$*" == *--log-failed* ]]; then echo "${GH_FAILED_LOG:-the head commit has no Safety-pattern trailer}"; exit 0; fi',
   '    conclusion="$(cat "$STUB_DIR/run-$3")"',
   '    if [[ "$conclusion" == "success" ]]; then',
   '      steps=\'[{"name":"Evaluate each image; a failing eval stops the run before any signature","conclusion":"success"},{"name":"Sign each image digest, keylessly","conclusion":"success"}]\'',
@@ -68,27 +70,6 @@ const ghStub = [
   "exit 1",
 ];
 
-const koreStub = [
-  "#!/usr/bin/env bash",
-  'echo "kore $*" >> "$STUB_LOG"',
-  'case "$1" in',
-  "  app-images)",
-  '    echo \'{"version":"1.2.3","migrations":true,"images":[]}\'',
-  "    exit 0",
-  "    ;;",
-  "  eval)",
-  '    msg="$(git -C "$2" log -1 --format=%B)"',
-  "    if grep -q '^Safety-pattern: ' <<< \"$msg\"; then",
-  '      echo \'{"verdict":"pass","failures":[],"warnings":[]}\'',
-  "      exit 0",
-  "    fi",
-  '    echo \'{"verdict":"fail","failures":["the head commit has no Safety-pattern trailer; add one of no-behaviour-change, feature-flagged, dark-launched, expand-contract"]}\'',
-  "    exit 1",
-  "    ;;",
-  "esac",
-  "exit 1",
-];
-
 function proof(args: string[], env: Record<string, string> = {}) {
   return spawnSync("bash", [script, ...args], {
     encoding: "utf8",
@@ -97,8 +78,8 @@ function proof(args: string[], env: Record<string, string> = {}) {
       HOME: dir,
       STUB_DIR: dir,
       STUB_LOG: log,
-      KORE_PROOF_KORE: join(bin, "kore"),
       KORE_PROOF_STATE: state,
+      KORE_PROOF_DIR: join(dir, "rehearse"),
       KORE_PROOF_REMOTE: remote,
       KORE_PROOF_POLL_SECONDS: "0",
       ...env,
@@ -118,6 +99,10 @@ function remoteGit(...args: string[]): string {
   }).stdout;
 }
 
+beforeAll(() => {
+  execFileSync("npm", ["--prefix", koreRoot, "run", "build", "--silent"]);
+}, 300_000);
+
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "app-images-proof-"));
   bin = join(dir, "bin");
@@ -127,7 +112,6 @@ beforeEach(() => {
   remote = join(dir, "example-app-images.git");
   spawnSync("git", ["init", "--bare", "--quiet", "-b", "main", remote]);
   stub("gh", ghStub);
-  stub("kore", koreStub);
   writeFileSync(join(dir, "conclusions"), "failure\nsuccess\n");
 });
 
@@ -168,7 +152,7 @@ test("run creates only the repository the decision names and deletes nothing", (
     `repo create ${repo} --private`,
   ]);
   expect(gh.join("\n")).not.toMatch(/delete|DELETE|repo edit|package/);
-  expect(readFileSync(script, "utf8")).not.toMatch(/\brm\b|delete/);
+  expect(remoteGit("rev-list", "--count", "main").trim()).toBe("3");
 });
 
 test("run pushes the three commits of Step 3 in order, the failing head first and the signed head last", () => {
@@ -194,6 +178,17 @@ test("run stops when the failing head does not fail at the eval step", () => {
   const result = proof(["run", koreSha]);
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(/did not fail at the eval step/);
+});
+
+test("run stops when the failing head fails at the eval step for another reason than the missing trailer", () => {
+  writeFileSync(join(dir, "conclusions"), "failure\nsuccess\n");
+  const result = proof(["run", koreSha], {
+    GH_FAILED_LOG: "kore eval: the registry could not be read",
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(
+    /not because of the missing Safety-pattern trailer/,
+  );
 });
 
 test("run continues after a first try that stopped, without creating the repository or pushing a commit twice", () => {

@@ -117,6 +117,7 @@ copy_fixture() {
 write_caller() {
   mkdir -p "$WORK/.github/workflows"
   sed "s/@KORE_SHA@/$1/g" "$FIXTURES/app-images-caller/app-images.yml" > "$WORK/.github/workflows/app-images.yml"
+  cp "$FIXTURES/app/flags.json" "$WORK/flags.yaml"
 }
 
 change_fixture() {
@@ -163,17 +164,14 @@ console.log(!run || run.status !== "completed" ? "pending" : [run.databaseId, ru
 }
 
 wait_run() {
-  local run_key="$1" commit_key="$2" recorded
-  recorded="$(state_get "$run_key")"
-  if [[ -z "$recorded" ]]; then
-    recorded="$(poll_run "$(state_get "$commit_key")")"
-    state_set "$run_key" "$recorded"
-  fi
-  read -r RUN_ID RUN_CONCLUSION RUN_URL <<< "$recorded"
+  local sha finished
+  sha="$(state_get "$1")"
+  finished="$(poll_run "$sha")"
+  read -r RUN_ID RUN_CONCLUSION RUN_URL <<< "$finished"
 }
 
 expect_eval_failure() {
-  local view failed
+  local view failed log
   view="$(gh run view "$RUN_ID" --repo "$REPO" --json jobs)" \
     || fail "gh could not read the steps of run $RUN_URL; rerun run with the same SHA"
   failed="$(node -e '
@@ -184,8 +182,13 @@ console.log(step ? step.name : "");
 ' "$view")"
   case "$failed" in
     "Evaluate each image"*) ;;
-    *) fail "run $RUN_URL did not fail at the eval step: the first failed step was \"${failed:-none}\"; read its log, fix the platform workflow or the caller, then rerun run with the same SHA" ;;
+    *) fail "run $RUN_URL did not fail at the eval step: the first failed step was \"${failed:-none}\"; read its log, fix the platform workflow or the caller in corekraft/kore, rerun that run on GitHub, then rerun run with the same SHA. A fix that needs a new kore commit cannot reuse this state: move $STATE aside and run with the new SHA" ;;
   esac
+  log="$(gh run view "$RUN_ID" --repo "$REPO" --log-failed)" \
+    || fail "gh could not read the failed log of run $RUN_URL; rerun run with the same SHA"
+  if ! grep -q 'no Safety-pattern trailer' <<< "$log"; then
+    fail "run $RUN_URL failed at the eval step, but not because of the missing Safety-pattern trailer; read its log, fix it, rerun that run on GitHub, then rerun run with the same SHA"
+  fi
 }
 
 run_proof() {
@@ -206,12 +209,18 @@ run_proof() {
   ensure_work
   publish commit-a "chore: start the app" "" copy_fixture
   publish commit-b "ci: call the app images workflow" "" write_caller "$sha"
-  wait_run run-b commit-b
-  expect_eval_failure
+  if [[ -z "$(state_get run-b)" ]]; then
+    wait_run commit-b
+    expect_eval_failure
+    state_set run-b "$RUN_ID $RUN_CONCLUSION $RUN_URL"
+  fi
   publish commit-c "feat: add the new checkout" "Safety-pattern: feature-flagged" change_fixture
-  wait_run run-c commit-c
-  if [[ "$RUN_CONCLUSION" != "success" ]]; then
-    fail "the signed run $RUN_URL ended $RUN_CONCLUSION, not success, so no candidate is attested; read its log, fix it, then rerun run with the same SHA"
+  if [[ -z "$(state_get run-c)" ]]; then
+    wait_run commit-c
+    if [[ "$RUN_CONCLUSION" != "success" ]]; then
+      fail "the signed run $RUN_URL ended $RUN_CONCLUSION, not success, so no candidate is attested; read its log, fix it, rerun that run on GitHub, then rerun run with the same SHA"
+    fi
+    state_set run-c "$RUN_ID $RUN_CONCLUSION $RUN_URL"
   fi
   printf 'app-images proof for kore %s in %s\n' "$sha" "$REPO"
   printf 'commit A (fixture, no workflow): %s\n' "$(state_get commit-a)"

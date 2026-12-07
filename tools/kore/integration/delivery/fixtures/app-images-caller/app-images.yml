@@ -44,12 +44,21 @@ jobs:
           install: true
           install_args: cosign
           cache: false
+      - name: Check out the application at the caller's commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          persist-credentials: false
       - name: Check each version tag for its signature and attestations
+        working-directory: app
         env:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
           set -euo pipefail
+          cosign() {
+            (cd "$GITHUB_WORKSPACE/platform" && mise exec -- cosign "$@")
+          }
           printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" --username "$ACTOR" --password-stdin
           tag="$(tr -d '[:space:]' < VERSION)_${SHA:0:12}"
           ref_base="$REGISTRY/${REPO,,}"
