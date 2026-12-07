@@ -63,7 +63,7 @@ async function runOnce(input: CanaryProberInput): Promise<void> {
     }).write(record);
   } catch (error) {
     throw new Error(
-      `canary prober cannot write its record under ${directory}: ${errorMessage(error)}`,
+      `canary prober cannot write its record under ${directory}: ${errorMessage(error)}. Check that a volume is mounted at CANARY_LOG_DIR and that the job's user can write to it`,
     );
   }
 }

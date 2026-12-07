@@ -99,7 +99,7 @@ test("the probe reads the base URL and the writer reads the log directory from t
   );
 });
 
-test("a write error exits 1 and names the log directory path", async () => {
+test("a write error exits 1, names the log directory path and says how to fix it", async () => {
   vi.mocked(createCanaryLogWriter).mockReturnValue({
     write: vi.fn(async () => {
       throw new Error("EACCES: permission denied");
@@ -107,6 +107,9 @@ test("a write error exits 1 and names the log directory path", async () => {
   });
   await expect(run()).resolves.toBe(1);
   expect(output.error).toHaveBeenCalledWith(expect.stringContaining(DIRECTORY));
+  expect(output.error).toHaveBeenCalledWith(
+    expect.stringContaining("Check that a volume is mounted at CANARY_LOG_DIR"),
+  );
 });
 
 test("the node file system appends each record as one line to the day file", async () => {
