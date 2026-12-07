@@ -36,4 +36,17 @@ describe("the panes stop help examples", () => {
     expect(stopHelp.purpose).toContain("grace period");
     expect(stopHelp.purpose).toContain("notice");
   });
+
+  it("says --window refuses, sends nothing, outside the window the inventory names or when it cannot be read", () => {
+    expect(stopHelp.purpose).toContain("infra/hosts/vps/inventory.yaml");
+    expect(stopHelp.purpose).toContain("sending nothing");
+    expect(stopHelp.flags.window).toContain("refuses");
+    expect(stopHelp.flags.window).toContain("cannot be read");
+    expect(stopHelp.exits[1]?.meaning).toContain("window");
+  });
+
+  it("says --yes does not stop a live pane another session created, so no help offers it as the way past one", () => {
+    expect(stopHelp.purpose).toContain("--yes does not stop it");
+    expect(stopHelp.when).not.toMatch(/--yes[^.]*another session's pane/);
+  });
 });

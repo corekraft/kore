@@ -10,6 +10,13 @@ export const STOPPED_AT = "2026-12-03T02:00:00.000Z";
 
 export const clock = () => STOPPED_AT;
 
+export const WINDOW_CLOCK = "2026-12-06T03:00:00.000Z";
+
+export const windowClock = () => WINDOW_CLOCK;
+
+export const openWindow = () =>
+  Promise.resolve({ window: { weekday: "sunday", hourUtc: 3 } });
+
 export const SESSION_ARGV = [
   "node",
   "harness.mjs",

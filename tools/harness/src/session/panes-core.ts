@@ -5,6 +5,9 @@ import {
   type PaneRef,
   type PaneStore,
 } from "./panes-record.js";
+import { windowRefusal, type MaintenanceRead } from "./panes-window-check.js";
+
+export { readMaintenance, type MaintenanceRead } from "./panes-window-check.js";
 
 export type TerminalPorts = Pick<
   Terminals,
@@ -29,6 +32,7 @@ export interface StopPorts {
   now: () => string;
   consent: boolean;
   window?: boolean;
+  maintenance?: () => Promise<MaintenanceRead>;
   pause?: (ms: number) => Promise<void>;
 }
 
@@ -87,6 +91,15 @@ async function saveRecord(
 }
 
 export async function stopPanes(ports: StopPorts): Promise<StopOutcome> {
+  if (ports.window === true) {
+    const refused = windowRefusal(
+      ports.maintenance === undefined ? undefined : await ports.maintenance(),
+      ports.now(),
+    );
+    if (refused !== undefined) {
+      return { refused };
+    }
+  }
   const read = await ports.store.read();
   if (read.state === "unreadable") {
     return { refused: read.error };

@@ -39,12 +39,22 @@ test("the stop rescue prints the failure's message and standard error; only the 
   );
   assert.match(
     refusal,
+    /^ {6}when: .*'which this session did not create' in .*ansible_failed_result\.stderr/m,
+    "a refusal for another session's pane gets the same advice, since it names no --yes",
+  );
+  assert.match(
+    refusal,
     /Do not add --yes, let each pane's creator close it, then run the playbook again/,
   );
   assert.match(
     other,
     /^ {6}when: .*'Rerun with --yes' not in .*ansible_failed_result\.stderr/m,
     "every other failure takes the other branch",
+  );
+  assert.match(
+    other,
+    /^ {6}when: .*'which this session did not create' not in .*ansible_failed_result\.stderr/m,
+    "the other branch takes no refusal for another session's pane",
   );
   assert.doesNotMatch(
     other,

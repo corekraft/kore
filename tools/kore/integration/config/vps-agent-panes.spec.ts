@@ -229,7 +229,10 @@ test("a verb other than stop or restart exits 2 and calls neither incus nor the 
   const box = await sandbox(0);
   const outcome = await invoke(box, ["rm", "-rf", "/"]);
   assert.equal(outcome.code, 2);
-  assert.match(outcome.stderr, /usage: kore-agent-panes stop --yes/);
+  assert.match(
+    outcome.stderr,
+    /usage: kore-agent-panes stop \| kore-agent-panes restart/,
+  );
   assert.deepEqual(outcome.calls, []);
 });
 

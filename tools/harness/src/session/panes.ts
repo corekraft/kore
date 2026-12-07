@@ -1,8 +1,10 @@
 import { mainRoot, type CliDeps, type Command } from "../runtime/index.js";
 import { terminalsFor } from "./backend.js";
 import {
+  readMaintenance,
   restartPanes,
   stopPanes,
+  type MaintenanceRead,
   type PaneFailure,
   type RestartPorts,
   type StopPorts,
@@ -194,6 +196,13 @@ async function storeFor(deps: CliDeps): Promise<PaneStore | string> {
     : fileStopStore(deps.fs, stopRecordPath(main));
 }
 
+async function maintenanceFor(deps: CliDeps): Promise<MaintenanceRead> {
+  const main = await mainRoot(deps);
+  return main === undefined
+    ? { unreadable: "cannot find the main checkout to read the window from" }
+    : readMaintenance((path) => deps.fs.readFile(path), main);
+}
+
 const stop: Command = {
   summary:
     "stop this session's agent panes before a host reboot, recording each so restart can start it again; with --window, every live agent pane in the scheduled reboot window",
@@ -210,6 +219,7 @@ const stop: Command = {
       now: () => context.deps.clock.now().toISOString(),
       consent: consentOf(context.options),
       window: context.options["window"] === true,
+      maintenance: () => maintenanceFor(context.deps),
       pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     });
   },

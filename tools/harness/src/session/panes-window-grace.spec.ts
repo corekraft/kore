@@ -11,6 +11,7 @@ import {
   agentPane,
   fakeTerminals,
   memoryStore,
+  openWindow,
 } from "./panes-support.js";
 
 vi.mock("./panes-launch.js", () => ({
@@ -28,7 +29,7 @@ beforeEach(() => {
   vi.mocked(causeOf).mockImplementation((error) => error.error.message);
 });
 
-const START = Date.parse("2026-12-03T02:00:00.000Z");
+const START = Date.parse("2026-12-06T03:00:00.000Z");
 
 function elapsedClock() {
   let elapsedMs = 0;
@@ -62,6 +63,7 @@ describe("stopPanes in the window waits out the whole grace period", () => {
       now: clock.now,
       consent: false,
       window: true,
+      maintenance: openWindow,
     });
 
     expect(wait.mock.calls.map(([, timeoutMs]) => timeoutMs)).toEqual([
@@ -87,6 +89,7 @@ describe("stopPanes in the window waits out the whole grace period", () => {
       now: elapsedClock().now,
       consent: false,
       window: true,
+      maintenance: openWindow,
     });
 
     expect(outcome).toMatchObject({
@@ -119,6 +122,7 @@ describe("stopPanes in the window does not stop a pane it never noticed", () => 
       now: elapsedClock().now,
       consent: false,
       window: true,
+      maintenance: openWindow,
     });
 
     expect(outcome).toMatchObject({
@@ -153,6 +157,7 @@ describe("stopPanes in the window treats a pane gone at the notice as finished",
       now: elapsedClock().now,
       consent: false,
       window: true,
+      maintenance: openWindow,
     });
 
     expect(outcome).toMatchObject({
@@ -208,6 +213,7 @@ describe("stopPanes in the window keeps the grace period when a wait ends early"
       now: clock.now,
       consent: false,
       window: true,
+      maintenance: openWindow,
       pause: (ms) => {
         clock.advance(ms);
         return Promise.resolve();
@@ -243,6 +249,7 @@ describe("stopPanes in the window fails closed when it cannot wait again", () =>
       now: elapsedClock().now,
       consent: false,
       window: true,
+      maintenance: openWindow,
     });
 
     expect(outcome).toMatchObject({

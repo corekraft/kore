@@ -7,6 +7,8 @@ import {
   clock,
   fakeTerminals,
   memoryStore,
+  openWindow,
+  windowClock,
 } from "./panes-support.js";
 
 vi.mock("./panes-launch.js", () => ({
@@ -38,9 +40,10 @@ describe("stopPanes in the scheduled window tells each live pane first", () => {
     await stopPanes({
       terminals: terminals.ports,
       store: memory.store,
-      now: clock,
+      now: windowClock,
       consent: false,
       window: true,
+      maintenance: openWindow,
     });
 
     expect(terminals.sent).toEqual([
@@ -64,9 +67,10 @@ describe("stopPanes in the scheduled window tells each live pane first", () => {
     const outcome = await stopPanes({
       terminals: terminals.ports,
       store: memory.store,
-      now: clock,
+      now: windowClock,
       consent: false,
       window: true,
+      maintenance: openWindow,
     });
 
     expect(outcome).toMatchObject({
@@ -87,9 +91,10 @@ describe("stopPanes in the scheduled window tells each live pane first", () => {
     await stopPanes({
       terminals: terminals.ports,
       store: memory.store,
-      now: clock,
+      now: windowClock,
       consent: false,
       window: true,
+      maintenance: openWindow,
     });
 
     expect(WINDOW_GRACE_MS).toBeGreaterThan(0);
@@ -114,9 +119,10 @@ describe("stopPanes in the scheduled window stops only the panes still live afte
     const outcome = await stopPanes({
       terminals: terminals.ports,
       store: memory.store,
-      now: clock,
+      now: windowClock,
       consent: false,
       window: true,
+      maintenance: openWindow,
     });
 
     expect(outcome).toEqual({
@@ -149,9 +155,10 @@ describe("stopPanes in the scheduled window fails the call when it cannot finish
     const outcome = await stopPanes({
       terminals: terminals.ports,
       store: memory.store,
-      now: clock,
+      now: windowClock,
       consent: false,
       window: true,
+      maintenance: openWindow,
     });
 
     expect(outcome).toMatchObject({
@@ -176,9 +183,10 @@ describe("stopPanes in the scheduled window fails the call when it cannot finish
     const outcome = await stopPanes({
       terminals: terminals.ports,
       store: memory.store,
-      now: clock,
+      now: windowClock,
       consent: false,
       window: true,
+      maintenance: openWindow,
     });
 
     expect(outcome).toMatchObject({

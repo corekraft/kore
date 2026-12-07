@@ -150,9 +150,11 @@ override, `-e kernel_reboot_outside_window_override=true`, which is printed when
 used. It never bypasses the flag or the reboot-required check.
 
 Before the reboot it stops the agent panes with `kore-agent-panes stop`, and after
-it restarts them with `kore-agent-panes restart`. With a live pane the stop refuses, stops nothing,
-and the run ends before the reboot. Do not add `--yes` by hand, even though the refusal suggests it:
-let each pane's creator close it, then run the playbook again. Consent for the window waits on #3634.
+it restarts them with `kore-agent-panes restart`. With a live pane another session created, the stop refuses, stops nothing,
+and the run ends before the reboot. Do not add `--yes` by hand: it does not stop another session's
+pane, and the refusal does not suggest it. Let each pane's creator close it, then run the playbook
+again. Consent for stopping panes in the reboot window is tracked in
+[Factory delivery loop: notice, grace period and stop for the reboot window, with the ADR and AGENTS.md exception](https://github.com/corekraft/kore/issues/3634).
 The `agent-panes` role installs that
 wrapper on kore-vps, and it runs `harness panes` as the agent inside the kore-agents VM
 through incus. Until `mise run vps-apply` has installed it, the run refuses before any change.
