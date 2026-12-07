@@ -107,6 +107,11 @@ repository root; `mise run kb-check` keeps this list complete.
   platform and run on kore-vps as its canary tenant, with a per-minute prober
   and one log per day. Read before working an Undercurrent ticket or a change
   the canary watches.
+- [`infra/plans/22-canonical-references.md`](../infra/plans/22-canonical-references.md) —
+  active: prose names each ADR, plan, idea, issue and pull request by its
+  title with a link, and numbers live only in data; a check warns first, the
+  harness rewrites what it posts, slices change the old text, then lint
+  enforces. Read before writing a reference or working a ticket of the plan.
 
 ## Decisions
 
