@@ -57,6 +57,19 @@ const reportsDb = {
   size: "2Gi",
   retentionPolicy: "Delete",
 };
+const migrationOn = [
+  "--set",
+  "migration.enabled=true",
+  "--set-json",
+  'migration.command=["node","src/migrate-main.ts"]',
+  "--set",
+  "migration.credentialSecret.name=auth-db-ddl",
+  "--set",
+  "migration.connectionSecret.name=auth-db-connection",
+];
+const retained =
+  "    argocd.argoproj.io/sync-options: Prune=false,Delete=false";
+const claimWave = '    argocd.argoproj.io/sync-wave: "-6"';
 const databaseVariables = [
   "SESSION_DB_HOST",
   "SESSION_DB_PORT",
@@ -73,6 +86,10 @@ const named = (docs: string[], kind: string, name: string) =>
   ofKind(docs, kind).find((doc) => doc.includes(`\n  name: ${name}\n`));
 const occurrences = (text: string, needle: string) =>
   text.split(needle).length - 1;
+const claimAnnotations = (docs: string[], name: string) =>
+  /^ {2}annotations:\n((?: {4}.*\n)+)/m
+    .exec(named(docs, "PostgreSQLInstance", name)!)?.[1]
+    ?.trimEnd();
 
 test("a Service with no databases entry renders no database claim", async () => {
   const docs = await render(...workload);
@@ -214,3 +231,69 @@ test("an entry without a size fails the schema check, so no claim renders withou
     "missing property 'size'",
   );
 });
+
+test("the database claim syncs before the migration hook, which reaches the database through the claim's connection Secret", async () => {
+  const docs = await render(...workload, ...migrationOn, ...databases(authDb));
+  expect(claimAnnotations(docs, "auth-db")).toBe(`${retained}\n${claimWave}`);
+  const migrate = named(docs, "Job", "auth-migrate")!;
+  expect(migrate).toContain("    argocd.argoproj.io/hook: Sync\n");
+  expect(migrate).toContain('    argocd.argoproj.io/sync-wave: "-1"\n');
+  expect(migrate).toContain(
+    "- {name: PGHOST, valueFrom: {secretKeyRef: {name: auth-db-connection, key: host}}}\n",
+  );
+});
+
+test("only the primary claim takes the early wave, so a suffix claim keeps the default wave", async () => {
+  const docs = await render(
+    ...workload,
+    ...migrationOn,
+    ...databases(authDb, reportsDb),
+  );
+  expect(claimAnnotations(docs, "auth-db")).toBe(`${retained}\n${claimWave}`);
+  expect(claimAnnotations(docs, "auth-db-reports")).toBe(retained);
+});
+
+test("with the migration off a claim takes no sync wave, from an entry or from the shared session", async () => {
+  const fromEntry = await render(...workload, ...databases(authDb));
+  expect(claimAnnotations(fromEntry, "auth-db")).toBe(retained);
+  const fromSession = await render(
+    ...workload,
+    ...signinOn,
+    ...sharedSessionOn,
+  );
+  expect(claimAnnotations(fromSession, "auth-db")).toBeUndefined();
+});
+
+test("the shared session's claim takes the early wave and no other annotation, and satisfies the migration alone", async () => {
+  const docs = await render(
+    ...workload,
+    ...signinOn,
+    ...sharedSessionOn,
+    ...migrationOn,
+  );
+  expect(ofKind(docs, "PostgreSQLInstance")).toHaveLength(1);
+  expect(claimAnnotations(docs, "auth-db")).toBe(claimWave);
+});
+
+test("no Deployment or Service takes a sync wave, so the workload rolls out after every hook", async () => {
+  const docs = await render(...workload, ...migrationOn, ...databases(authDb));
+  const workloads = [...ofKind(docs, "Deployment"), ...ofKind(docs, "Service")];
+  expect(workloads).toHaveLength(4);
+  for (const doc of workloads) {
+    expect(doc).not.toContain("sync-wave");
+  }
+});
+
+test.each([
+  { name: "no databases entry", set: [] },
+  { name: "only a suffix entry", set: databases(reportsDb) },
+  { name: "sign-in without the shared session", set: signinOn },
+  { name: "the shared session without sign-in", set: sharedSessionOn },
+])(
+  "a migration with $name is refused, because the chart renders no claim for the database it migrates",
+  async ({ set }) => {
+    await expect(render(...workload, ...migrationOn, ...set)).rejects.toThrow(
+      "migration.enabled needs the database auth-db: add a spec.databases entry named auth-db",
+    );
+  },
+);

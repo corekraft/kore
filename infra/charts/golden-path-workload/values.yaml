@@ -34,6 +34,8 @@ migration:
   command: []
   credentialSecret:
     name: ""
+  connectionSecret:
+    name: ""
   activeDeadlineSeconds: 600
   backup:
     command: []

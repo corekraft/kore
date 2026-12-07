@@ -8,8 +8,9 @@ metadata:
     app.kubernetes.io/name: auth-migrate
     app.kubernetes.io/part-of: auth
   annotations:
-    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "-1"
 automountServiceAccountToken: false
 
 ---
@@ -74,6 +75,39 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          env:
+            - name: SESSION_DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-connection
+                  key: host
+            - name: SESSION_DB_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-connection
+                  key: port
+            - name: SESSION_DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-connection
+                  key: database
+            - name: SESSION_DB_SSLMODE
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-connection
+                  key: sslmode
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:postgresql://$(SESSION_DB_HOST):$(SESSION_DB_PORT)/$(SESSION_DB_NAME)?sslmode=$(SESSION_DB_SSLMODE)"
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-connection
+                  key: username
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-app
+                  key: password
           startupProbe:
             httpGet: { path: /actuator/health, port: http }
             periodSeconds: 5
@@ -140,10 +174,11 @@ metadata:
     app.kubernetes.io/name: auth-migrate
     app.kubernetes.io/part-of: auth
   annotations:
-    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
-  backoffLimit: 3
+  backoffLimit: 6
   activeDeadlineSeconds: 600
   template:
     metadata:
@@ -163,14 +198,32 @@ spec:
           image: "ghcr.io/corekraft/kore/kotlin-bff-template@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
           command: ["node","--experimental-strip-types","src/migrate-main.ts"]
           env:
-            - {name: PGHOST, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: host}}}
-            - {name: PGPORT, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: port}}}
-            - {name: PGDATABASE, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: database}}}
+            - {name: PGHOST, valueFrom: {secretKeyRef: {name: auth-db-connection, key: host}}}
+            - {name: PGPORT, valueFrom: {secretKeyRef: {name: auth-db-connection, key: port}}}
+            - {name: PGDATABASE, valueFrom: {secretKeyRef: {name: auth-db-connection, key: database}}}
             - {name: PGUSER, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: username}}}
-            - {name: PGSSLMODE, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: sslmode}}}
+            - {name: PGSSLMODE, valueFrom: {secretKeyRef: {name: auth-db-connection, key: sslmode}}}
             - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: password}}}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+
+---
+# Source: golden-path-workload/templates/workload.yaml
+apiVersion: platform.kore.dev/v1alpha1
+kind: PostgreSQLInstance
+metadata:
+  name: auth-db
+  labels:
+    app.kubernetes.io/part-of: auth
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "-6"
+spec:
+  serviceClass: standard
+  storageSize: 1Gi
+  compatibilityVersion: 17
+  connectionSecretName: auth-db-connection
+  retentionPolicy: Retain
