@@ -46,6 +46,7 @@ Each item is one ticket for one writer. Its Done line is the first check of the 
 - [ ] **[Give the canonical name and link of a reference](https://github.com/corekraft/kore/issues/3658).** Done: A test shows the name and link for each kind.
 - [ ] **[Add the refs check command](https://github.com/corekraft/kore/issues/3660).** Done: A test shows the report and exit code 0.
 - [ ] **[Read and write reference data, and prove that GitHub closes from it](https://github.com/corekraft/kore/issues/3687).** Done: A test shows that the module reads each property and writes the same text back.
+- [ ] **[Retire the test that requires ADRs by number](https://github.com/corekraft/kore/issues/3759).** Done: The repository has no spec file that requires an ADR by number.
 
 ### Step 2: Warnings
 
