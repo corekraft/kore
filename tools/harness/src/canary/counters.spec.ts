@@ -248,7 +248,7 @@ describe("countCanaryMinutes: the day range and the input", () => {
     const result = countCanaryMinutes(
       input({
         exclusions: [maintenance],
-        until: `${DAY}T10:18Z`,
+        until: `${DAY}T10:19Z`,
         fromDay: DAY,
         toDay: DAY,
       }),
@@ -261,6 +261,7 @@ describe("countCanaryMinutes: the day range and the input", () => {
       `${DAY}T10:17Z`,
     ]);
     expect(downMinutes).toContain(`${DAY}T10:14Z`);
+    expect(downMinutes).toContain(`${DAY}T10:18Z`);
     expect(downMinutes).not.toContain(`${DAY}T10:15Z`);
   });
 
@@ -282,5 +283,39 @@ describe("countCanaryMinutes: the day range and the input", () => {
     expect(() =>
       countCanaryMinutes(input({ until: "2026-12-06 10:15" })),
     ).toThrow(/until/);
+  });
+
+  it("rejects a day that does not exist in the calendar, naming the day it was given", () => {
+    expect(() =>
+      countCanaryMinutes(input({ fromDay: "2026-13-01", toDay: "2026-13-01" })),
+    ).toThrow(/fromDay.*2026-13-01/);
+  });
+
+  it("rejects an until that has the right shape but is not a real minute", () => {
+    expect(() =>
+      countCanaryMinutes(input({ until: "2026-12-06T25:00Z" })),
+    ).toThrow(/until.*2026-12-06T25:00Z/);
+  });
+});
+
+describe("countCanaryMinutes: exclusion validation", () => {
+  it("rejects an exclusion whose end is not a UTC minute, naming the exclusion item and field", () => {
+    expect(() =>
+      countCanaryMinutes(
+        input({ exclusions: [{ ...maintenance, end: "later" }] }),
+      ),
+    ).toThrow(/exclusions\[0\]\.end.*later/);
+  });
+
+  it("rejects an exclusion that starts after it ends, naming the exclusion item", () => {
+    expect(() =>
+      countCanaryMinutes(
+        input({
+          exclusions: [
+            { ...maintenance, start: `${DAY}T10:17Z`, end: `${DAY}T10:15Z` },
+          ],
+        }),
+      ),
+    ).toThrow(/exclusions\[0\]\.start must not be after/);
   });
 });

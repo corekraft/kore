@@ -229,26 +229,54 @@ function countDay(
   };
 }
 
+function isRealDay(value: string): boolean {
+  const time = Date.parse(`${value}T00:00Z`);
+  return (
+    Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value
+  );
+}
+
+function isRealMinute(value: string): boolean {
+  const time = Date.parse(value);
+  return (
+    Number.isFinite(time) &&
+    new Date(time).toISOString().slice(0, 16) === value.slice(0, 16)
+  );
+}
+
 function assertDay(name: string, value: string): void {
-  if (!dayPattern.test(value)) {
+  if (!dayPattern.test(value) || !isRealDay(value)) {
     throw new Error(
-      `${name} must be a UTC day such as 2026-12-06, got ${value}`,
+      `${name} must be a real UTC day such as 2026-12-06, got ${value}`,
     );
   }
 }
 
 function assertMinute(name: string, value: string): void {
-  if (!minutePattern.test(value)) {
+  if (!minutePattern.test(value) || !isRealMinute(value)) {
     throw new Error(
-      `${name} must be a UTC minute such as 2026-12-06T10:15Z, got ${value}`,
+      `${name} must be a real UTC minute such as 2026-12-06T10:15Z, got ${value}`,
     );
   }
+}
+
+function assertExclusions(exclusions: readonly CanaryExclusion[]): void {
+  exclusions.forEach((item, index) => {
+    assertMinute(`exclusions[${index}].start`, item.start);
+    assertMinute(`exclusions[${index}].end`, item.end);
+    if (item.start > item.end) {
+      throw new Error(
+        `exclusions[${index}].start must not be after its end, got start ${item.start} and end ${item.end}`,
+      );
+    }
+  });
 }
 
 export function countCanaryMinutes(input: CountInput): CanaryCounters {
   assertDay("fromDay", input.fromDay);
   assertDay("toDay", input.toDay);
   assertMinute("until", input.until);
+  assertExclusions(input.exclusions);
   if (input.fromDay > input.toDay) {
     throw new Error(
       `fromDay must not be after toDay, got ${input.fromDay} and ${input.toDay}`,
