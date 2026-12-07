@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { composePlatformDelivery, platformRender } from "../platform/index.js";
 import { platformCommand } from "./commands-infra.js";
@@ -8,11 +7,15 @@ import {
   parsedArgs,
   sharedRunner,
 } from "./cli-support.js";
+import { throwawayAdminPasswordOption } from "./flags.js";
 import { print } from "./output.js";
 
-vi.mock("node:fs/promises");
 vi.mock("../platform/index.js");
 vi.mock("./output.js");
+vi.mock("./flags.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flags.js")>()),
+  throwawayAdminPasswordOption: vi.fn(),
+}));
 
 const repository = fakeRepository();
 const runner = sharedRunner;
@@ -28,43 +31,67 @@ function render(values: Record<string, string | boolean> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(readFile).mockResolvedValue(`${password}\n`);
+  vi.mocked(throwawayAdminPasswordOption).mockResolvedValue({});
 });
 
-test("platform render --offline reads the throwaway admin password from stdin and gives it to the render", async () => {
-  expect(
-    await platformCommand(
-      render({ offline: true, "throwaway-admin-password-stdin": true }),
-    ),
-  ).toBe(0);
-  expect(readFile).toHaveBeenCalledWith("/dev/stdin", "utf8");
+test("platform render gives the render the throwaway admin password the reader returns", async () => {
+  vi.mocked(throwawayAdminPasswordOption).mockResolvedValue({
+    throwawayAdminPassword: password,
+  });
+  expect(await platformCommand(render({ offline: true }))).toBe(0);
+  expect(throwawayAdminPasswordOption).toHaveBeenCalledWith(
+    expect.objectContaining({ flags: expect.any(Map) }),
+  );
   expect(platformRender).toHaveBeenCalledWith(repository, runner, undefined, {
     offline: true,
     throwawayAdminPassword: password,
   });
 });
 
-test("platform render drops exactly one trailing newline from the password it reads on stdin", async () => {
-  vi.mocked(readFile).mockResolvedValue(`${password}\n\n`);
-  await platformCommand(
-    render({ offline: true, "throwaway-admin-password-stdin": true }),
-  );
+test("platform render with no password from the reader gives the render exactly the options it had before", async () => {
+  expect(await platformCommand(render({ offline: true }))).toBe(0);
   expect(platformRender).toHaveBeenCalledWith(repository, runner, undefined, {
     offline: true,
-    throwawayAdminPassword: `${password}\n`,
   });
 });
 
-test("platform render refuses the password flag without --offline before it reads stdin or renders anything", async () => {
+test("platform render stops and renders nothing when the reader refuses the password flag", async () => {
+  vi.mocked(throwawayAdminPasswordOption).mockRejectedValue(
+    new Error("--throwaway-admin-password-stdin needs --offline"),
+  );
   await expect(
     platformCommand(render({ "throwaway-admin-password-stdin": true })),
   ).rejects.toThrow("--throwaway-admin-password-stdin needs --offline");
-  expect(readFile).not.toHaveBeenCalled();
   expect(platformRender).not.toHaveBeenCalled();
   expect(print).not.toHaveBeenCalled();
 });
 
-test("platform render refuses the password flag with a lock before it composes the lock, reads stdin or renders", async () => {
+test("platform render reads the password before it composes a locked platform", async () => {
+  const composed = fakeRepository({}, "/composed");
+  vi.mocked(composePlatformDelivery).mockResolvedValue(composed);
+  vi.mocked(throwawayAdminPasswordOption).mockResolvedValue({
+    throwawayAdminPassword: password,
+  });
+  expect(
+    await platformCommand(
+      render({ offline: true, "platform-chart-lock": "c.json" }),
+    ),
+  ).toBe(0);
+  expect(
+    vi.mocked(throwawayAdminPasswordOption).mock.invocationCallOrder[0],
+  ).toBeLessThan(
+    vi.mocked(composePlatformDelivery).mock.invocationCallOrder[0]!,
+  );
+  expect(platformRender).toHaveBeenCalledWith(composed, runner, undefined, {
+    offline: true,
+    throwawayAdminPassword: password,
+  });
+});
+
+test("platform render refuses a locked render before it composes the lock when the reader refuses", async () => {
+  vi.mocked(throwawayAdminPasswordOption).mockRejectedValue(
+    new Error("--throwaway-admin-password-stdin needs --offline"),
+  );
   await expect(
     platformCommand(
       render({
@@ -74,59 +101,13 @@ test("platform render refuses the password flag with a lock before it composes t
     ),
   ).rejects.toThrow("--throwaway-admin-password-stdin needs --offline");
   expect(composePlatformDelivery).not.toHaveBeenCalled();
-  expect(readFile).not.toHaveBeenCalled();
   expect(platformRender).not.toHaveBeenCalled();
 });
 
-test("platform render refuses a password given as a value, since the flag takes its password on stdin", async () => {
-  await expect(
-    platformCommand(
-      render({ offline: true, "throwaway-admin-password-stdin": password }),
-    ),
-  ).rejects.toThrow("--throwaway-admin-password-stdin takes no value");
-  expect(readFile).not.toHaveBeenCalled();
-  expect(platformRender).not.toHaveBeenCalled();
-});
-
-test("platform render refuses an empty password from stdin before it renders anything", async () => {
-  vi.mocked(readFile).mockResolvedValue("\n");
-  await expect(
-    platformCommand(
-      render({ offline: true, "throwaway-admin-password-stdin": true }),
-    ),
-  ).rejects.toThrow("--throwaway-admin-password-stdin read an empty password");
-  expect(platformRender).not.toHaveBeenCalled();
-});
-
-test("platform render with no password flag reads no stdin and gives the render no password", async () => {
-  expect(await platformCommand(render({ offline: true }))).toBe(0);
-  expect(readFile).not.toHaveBeenCalled();
-  expect(platformRender).toHaveBeenCalledWith(repository, runner, undefined, {
-    offline: true,
-  });
-});
-
-test("platform render gives the password to the render of a locked platform too", async () => {
-  const composed = fakeRepository({}, "/composed");
-  vi.mocked(composePlatformDelivery).mockResolvedValue(composed);
-  expect(
-    await platformCommand(
-      render({
-        offline: true,
-        "throwaway-admin-password-stdin": true,
-        "platform-chart-lock": "c.json",
-      }),
-    ),
-  ).toBe(0);
-  expect(platformRender).toHaveBeenCalledWith(composed, runner, undefined, {
-    offline: true,
+test("platform render never prints the password the reader returned", async () => {
+  vi.mocked(throwawayAdminPasswordOption).mockResolvedValue({
     throwawayAdminPassword: password,
   });
-});
-
-test("platform render never prints the password it read from stdin", async () => {
-  await platformCommand(
-    render({ offline: true, "throwaway-admin-password-stdin": true }),
-  );
+  await platformCommand(render({ offline: true }));
   expect(JSON.stringify(vi.mocked(print).mock.calls)).not.toContain(password);
 });
