@@ -46,7 +46,7 @@ export async function reportPageChecks(
     const written = await ports.record(issue, pageLabelOf(page, command));
     if (!written.ok) {
       ports.stderr(
-        `The decision page event for #${issue} was not recorded: ${written.message}. The warning above still stands; rerun the command to record it.\n`,
+        `The decision page event for #${issue} was not recorded: ${written.message}. The warning above still stands; fix the ledger cause. Do not rerun the command for this event.\n`,
       );
     }
   }

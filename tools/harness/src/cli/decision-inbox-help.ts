@@ -31,7 +31,7 @@ export const decisionInboxHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused with nothing written: the ledger cannot be opened, a gh call fails, the owner's login or the repository name cannot be read, the local overlay's decision-two-way-check flag is malformed, the local overlay's decision-inbox-recheck flag is malformed, the local overlay's decision-inbox-counter flag is malformed, the ladder cannot be read, a one-way decision's page state cannot be read while owner-page-gate is on, a marker is missing from #1923, even the shortest forms of the digest and the inbox leave the body oversized, or, with decision-inbox-recheck on, main's head or a brief's Resume state cannot be read (a Resume comment is refused when it is duplicated or has no Checked against main line). The message says what to fix.",
+        "refused with nothing written: the ledger cannot be opened, a gh call fails, the owner's login or the repository name cannot be read, the local overlay's decision-two-way-check flag is malformed, the local overlay's decision-inbox-recheck flag is malformed, the local overlay's decision-inbox-counter flag is malformed, the local overlay's owner-page-gate flag is malformed, the ladder cannot be read, a one-way decision's page state cannot be read while owner-page-gate is on, a marker is missing from #1923, even the shortest forms of the digest and the inbox leave the body oversized, or, with decision-inbox-recheck on, main's head or a brief's Resume state cannot be read (a Resume comment is refused when it is duplicated or has no Checked against main line). The message says what to fix.",
     },
   ],
   effects: {

@@ -186,7 +186,7 @@ describe("the withheld line of the inbox", () => {
 });
 
 describe("the refusal for a page whose state cannot be read", () => {
-  it("names the issue, the cause and harness decision page publish", () => {
+  it("names the issue, the cause and harness decision inbox", () => {
     const refusal = unknownPageRefusal([
       { issue: 3006, page: { state: "unknown", cause: "gh failed" } },
     ]);
