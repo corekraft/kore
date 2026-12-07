@@ -90,6 +90,8 @@ const HOLDS: readonly string[] = [
   "Take the larger class. Cost: roughly twice the present one.",
   "Cost: a public name and an annual registration.",
   "The ongoing cost is not known.",
+  "- B. Add a CX52 at Hetzner. - Cost: about the same as today's host.",
+  "This doubles the cost of every pull request.",
   "Resize the agents host to the next size up. It costs about twice as much as today.",
   "Move kore-agents to the next size up. Cost: more than today.",
   "Send it through Postmark. Cost: grows with the number of alerts.",
