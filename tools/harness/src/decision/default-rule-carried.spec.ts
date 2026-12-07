@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { decideDefault, type DefaultInput } from "./default-rule.js";
+import { repliesSince } from "./default-replies.js";
 import { briefDigest, parseVerdict } from "./markers.js";
 import { decisionRoute } from "./two-way-route.js";
 
-vi.mock("../ledger/index.js", () => ({ classifyDecisionReply: vi.fn() }));
+vi.mock("./default-replies.js", () => ({ repliesSince: vi.fn() }));
+vi.mock("./default-screen.js", () => ({
+  screenOn: vi.fn(),
+  screenedFor: vi.fn(),
+  screenHold: vi.fn(),
+}));
 vi.mock("./markers.js", () => ({
   briefDigest: vi.fn(),
   parseVerdict: vi.fn(),
@@ -54,6 +60,7 @@ function input(overrides: Partial<DefaultInput> = {}): DefaultInput {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(repliesSince).mockReturnValue([]);
   vi.mocked(briefDigest).mockReturnValue("current");
   vi.mocked(decisionRoute).mockReturnValue({
     route: "two-way",

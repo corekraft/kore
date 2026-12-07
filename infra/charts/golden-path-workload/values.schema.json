@@ -65,6 +65,25 @@
         "compatibilityVersion": { "type": "integer", "enum": [16, 17, 18] }
       }
     },
+    "databases": {
+      "description": "One PostgreSQL claim for each entry, named after it, with the connection Secret <name>-connection and the owner Secret <name>-app. The entry named <service>-db is the primary: its variables reach the BFF. Each claim carries the annotation that keeps a sync from pruning it.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "version", "size", "retentionPolicy"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "version": { "type": "integer", "enum": [16, 17, 18] },
+          "size": { "type": "string", "pattern": "^[1-9][0-9]*Gi$" },
+          "retentionPolicy": { "type": "string", "enum": ["Delete", "Retain"] },
+          "backup": { "type": "boolean" }
+        }
+      }
+    },
     "safetyDefaults": {
       "description": "Set by the golden-path ApplicationSet only while golden-path-safety-defaults is on (ADR 0154). Then each workload renders the safety defaults; off, every render is unchanged.",
       "type": "boolean"

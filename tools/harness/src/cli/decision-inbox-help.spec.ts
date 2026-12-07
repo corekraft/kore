@@ -4,9 +4,18 @@ import { decisionInboxHelp } from "./decision-inbox-help.js";
 describe("the decision inbox help record", () => {
   it("names the money screen that the no-default and doubt flags keep with the owner", () => {
     expect(decisionInboxHelp.purpose).toMatch(
-      /money screen \(decision\/money-screen\.ts, ADR 0226 and ADR 0227\)/,
+      /money screen \(decision\/money-screen\.ts\)/,
     );
     expect(decisionInboxHelp.purpose).toMatch(/one-way/);
+  });
+
+  it("names the counter-argument the listing keeps with the owner, and says the default-path flag does not change it", () => {
+    expect(decisionInboxHelp.purpose).toMatch(
+      /counter-argument of a counted challenger verdict that names money/,
+    );
+    expect(decisionInboxHelp.purpose).toMatch(
+      /decision-default-money-screen flag acts in decision default only/,
+    );
   });
 
   it("states its purpose, when and whenNot as text", () => {

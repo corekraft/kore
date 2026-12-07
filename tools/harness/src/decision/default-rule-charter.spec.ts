@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { classifyDecisionReply } from "../ledger/index.js";
 import { briefFixture } from "./brief-support.js";
 import { decideDefault, type DefaultInput } from "./default-rule.js";
+import { repliesSince } from "./default-replies.js";
 import { briefDigest } from "./markers.js";
 import { decisionRoute } from "./two-way-route.js";
 
-vi.mock("../ledger/index.js", () => ({ classifyDecisionReply: vi.fn() }));
+vi.mock("./default-replies.js", () => ({ repliesSince: vi.fn() }));
+vi.mock("./default-screen.js", () => ({
+  screenOn: vi.fn(),
+  screenedFor: vi.fn(),
+  screenHold: vi.fn(),
+}));
 vi.mock("./markers.js", () => ({
   parseVerdict: vi.fn(),
   briefDigest: vi.fn(),
@@ -49,7 +54,7 @@ beforeEach(() => {
     reasons: ["the brief touches no hard limit"],
   });
   vi.mocked(briefDigest).mockReturnValue("c".repeat(64));
-  vi.mocked(classifyDecisionReply).mockReturnValue(undefined);
+  vi.mocked(repliesSince).mockReturnValue([]);
 });
 
 describe("decideDefault with the charter matcher on", () => {
