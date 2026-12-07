@@ -12,6 +12,11 @@ vi.mock("./matched-text.js", () => ({
 }));
 
 const HOLDS: readonly string[] = [
+  "Should we enable the Hetzner backup add-on for kore-vps?",
+  "Turn on the uptime addon at Cloudflare.",
+  "Enable Hetzner backups for kore-vps.",
+  "Turn on the Hetzner snapshots.",
+  "Option B: keep logs in Loki. Cost: usage-based.",
   "Register the domain for the new service.",
   "Renew the domain for another year.",
   "Order a new VPS for the backups.",
@@ -102,6 +107,9 @@ const HOLDS: readonly string[] = [
 ];
 
 const CLEAN: readonly string[] = [
+  "Install the metrics add-on in the cluster.",
+  "Enable the nightly backups in the cluster.",
+  "Restore the backups on the Hetzner host.",
   "The order of the vps proofs stays.",
   "Review the product domain documents.",
   "Renew the certificate.",
