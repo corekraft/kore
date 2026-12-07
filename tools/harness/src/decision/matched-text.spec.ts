@@ -68,7 +68,7 @@ describe("matchedText", () => {
 
   it("reads an Options section that is the last section of the body, with a subheading inside it", () => {
     const body = "### Options\n### Option A\nA. Pay the cloud bucket.";
-    expect(matchedText(body, BRIEF, true)).toBe(
+    expect(matchedText(body, BRIEF, true, true)).toBe(
       "Which one?\nA\n### Option A\nA. Pay the cloud bucket.",
     );
   });

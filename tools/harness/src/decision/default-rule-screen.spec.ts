@@ -94,10 +94,14 @@ describe("decideDefault screens the brief's text with decision-no-default-adviso
 
     decideDefault(input({ noDefaultAdvisorOn: true }));
 
-    expect(screenedText).toHaveBeenCalledWith(
+    expect(screenedText).toHaveBeenNthCalledWith(
+      1,
       BODY,
       expect.objectContaining({ reversibility: "Behind an off flag." }),
       true,
+    );
+    expect(advisorTakesNoDefault).toHaveBeenCalledWith(
+      expect.objectContaining({ screened: SCREENED }),
     );
   });
 

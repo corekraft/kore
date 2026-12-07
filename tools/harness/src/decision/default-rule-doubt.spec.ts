@@ -206,7 +206,9 @@ describe("decideDefault screens the doubted brief's text with decision-doubt-to-
     );
     vi.mocked(moneyScreenReason).mockReturnValue(undefined);
     decideDefault(input({ now: "2026-12-30T10:00:00.000Z" }));
-    expect(screenedText).toHaveBeenCalledWith(
+    expect(screenedText).toHaveBeenCalledTimes(2);
+    expect(screenedText).toHaveBeenNthCalledWith(
+      2,
       BODY,
       expect.objectContaining({ category: "product-scope" }),
       true,
