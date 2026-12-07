@@ -12,6 +12,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import { backupFactsHelmArgs } from "./backup-facts-values.js";
+import { canaryProberHelmArgs } from "./canary-prober-values.js";
 import { goldenPathArgs } from "./golden-path-args.js";
 import { trailingArgs } from "./helm-trailing-args.js";
 import { platformChartArgs } from "./platform-chart-args.js";
@@ -27,6 +28,7 @@ vi.mock("../config/index.js", () => ({
   suborgDeliveryArgs: vi.fn(),
 }));
 vi.mock("./backup-facts-values.js", () => ({ backupFactsHelmArgs: vi.fn() }));
+vi.mock("./canary-prober-values.js", () => ({ canaryProberHelmArgs: vi.fn() }));
 vi.mock("./golden-path-args.js", () => ({ goldenPathArgs: vi.fn() }));
 vi.mock("./platform-chart-args.js", () => ({ platformChartArgs: vi.fn() }));
 
@@ -46,12 +48,13 @@ function markers(): void {
   vi.mocked(alertForwardingHelmArgs).mockReturnValue(["alert-forwarding"]);
   vi.mocked(registeredServiceHelmArgs).mockReturnValue(["registered"]);
   vi.mocked(backupFactsHelmArgs).mockReturnValue(["backup"]);
+  vi.mocked(canaryProberHelmArgs).mockReturnValue(["canary-prober"]);
   vi.mocked(dashboardSidecarHelmArgs).mockReturnValue(["dashboard"]);
   vi.mocked(prometheusPortalHelmArgs).mockReturnValue(["prometheus"]);
   vi.mocked(keycloakOperatorProbeHelmArgs).mockReturnValue(["keycloak"]);
 }
 
-test("a component's trailing arguments are appended in order: golden-path, platform, suborg, image policy, alert, registered Service, backup, dashboard, Prometheus, then keycloak", () => {
+test("a component's trailing arguments are appended in order: golden-path, platform, suborg, image policy, alert, registered Service, backup, canary prober, dashboard, Prometheus, then keycloak", () => {
   markers();
   expect(trailingArgs(repository, component)).toStrictEqual([
     "golden",
@@ -62,6 +65,7 @@ test("a component's trailing arguments are appended in order: golden-path, platf
     "alert-forwarding",
     "registered",
     "backup",
+    "canary-prober",
     "dashboard",
     "prometheus",
     "keycloak",
@@ -88,5 +92,14 @@ test("the image policy and suborg delivery arguments are given the repository an
   ]);
   expect(vi.mocked(suborgDeliveryArgs).mock.calls).toStrictEqual([
     [repository, "kore-platform-apis"],
+  ]);
+});
+
+test("the canary prober arguments are given the repository and the component", () => {
+  markers();
+  vi.mocked(canaryProberHelmArgs).mockClear();
+  trailingArgs(repository, component);
+  expect(vi.mocked(canaryProberHelmArgs).mock.calls).toStrictEqual([
+    [repository, component],
   ]);
 });
