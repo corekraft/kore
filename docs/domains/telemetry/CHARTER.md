@@ -274,7 +274,7 @@ this charter lists its own files one by one.
   and its values. The values hold this domain's trace sampling rate. The disk
   alert thresholds moved to the Signals and alerts values file
   [`values-alerts.yaml`](../../../infra/observability/config/values-alerts.yaml),
-  which that domain owns ([split the alert thresholds into a Signals-owned values file](https://github.com/corekraft/kore/issues/2737); earlier decision in issue #1516, ADR 0114).
+  which that domain owns ([split the alert thresholds into a Signals-owned values file](https://github.com/corekraft/kore/issues/2737)). The thresholds were first set by [Alert on node disk and volume fill, notify-only, and expose free disk as a series](https://github.com/corekraft/kore/issues/1516), decided in [Give the platform organization default dashboards, notify-only alerts and default retention](../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
 - `infra/observability/config/templates/prometheus-rules.yaml`: the ConfigMap that
   mounts every file in `files/rules/` and reads `files/flagged-rules/collector-health.yaml`
   for its `platform.yaml` key (the file while `collector-health-alerts` is off, an
