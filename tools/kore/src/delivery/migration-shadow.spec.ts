@@ -1,6 +1,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
-import { CommandError, type Runner } from "../runtime/index.js";
+import {
+  CommandError,
+  CommandTimeoutError,
+  type Runner,
+} from "../runtime/index.js";
 import {
   realMigrationRuns,
   shadowMigration,
@@ -36,22 +40,19 @@ const notRestorable: BackupVerdict = {
 function source(
   overrides: Partial<{ sizeBytes: number; ok: boolean }> = {},
 ): ShadowCloneSource & {
+  sizeOf: ReturnType<typeof vi.fn>;
   clone: ReturnType<typeof vi.fn>;
   discard: ReturnType<typeof vi.fn>;
 } {
   return {
-    clone: vi.fn().mockResolvedValue(
-      overrides.ok === false
-        ? { ok: false, reason: "the live primary refused the copy" }
-        : {
-            ok: true,
-            clone: {
-              database: liveDatabase,
-              url: cloneUrl,
-              sizeBytes: overrides.sizeBytes ?? 1024,
-            },
-          },
-    ),
+    sizeOf: vi.fn().mockResolvedValue(overrides.sizeBytes ?? 1024),
+    clone: vi
+      .fn()
+      .mockResolvedValue(
+        overrides.ok === false
+          ? { ok: false, reason: "the live primary refused the copy" }
+          : { ok: true, clone: { database: liveDatabase, url: cloneUrl } },
+      ),
     discard: vi.fn().mockResolvedValue(undefined),
   };
 }
@@ -140,7 +141,7 @@ test("without a restorable backup there is no shadow run, the output says so, an
   expect(run.run).not.toHaveBeenCalled();
 });
 
-test("a shadow database over the size ceiling is refused, the ceiling is named, and the real migration is stopped", async () => {
+test("a database over the size ceiling is refused before any copy is made, the ceiling is named, and the real migration is stopped", async () => {
   const clones = source({ sizeBytes: 10 * 1024 + 1 });
   const run = scripted();
   const outcome = await shadowMigration(
@@ -148,16 +149,15 @@ test("a shadow database over the size ceiling is refused, the ceiling is named, 
   );
   expect(outcome).toEqual({
     outcome: "refused",
-    message: `the shadow run of ${liveDatabase} is refused: its shadow database is 10241 bytes, over the shadow size ceiling of 10240 bytes that this app sets, so the real migration is stopped`,
+    message: `the shadow run of ${liveDatabase} is refused before any copy is made: the database is 10241 bytes, over the shadow size ceiling of 10240 bytes that this app sets, so the real migration is stopped. Raise this app's shadow size ceiling or reduce the database, then sync again`,
   });
   expect(realMigrationRuns(outcome)).toBe(false);
+  expect(clones.clone).not.toHaveBeenCalled();
   expect(run.run).not.toHaveBeenCalled();
-  expect(clones.discard).toHaveBeenCalledWith(
-    expect.objectContaining({ url: cloneUrl }),
-  );
+  expect(clones.discard).not.toHaveBeenCalled();
 });
 
-test("a shadow database exactly at the size ceiling is not refused", async () => {
+test("a database exactly at the size ceiling is not refused", async () => {
   const outcome = await shadowMigration(
     inputs({
       ceilingBytes: 10 * 1024,
@@ -174,7 +174,7 @@ test("a clone that cannot be made fails the shadow run and stops the real migrat
   );
   expect(outcome).toEqual({
     outcome: "failed",
-    message: `the shadow run of ${liveDatabase} failed: the clone could not be made (the live primary refused the copy), so the real migration is stopped`,
+    message: `the shadow run of ${liveDatabase} failed: the clone could not be made (the live primary refused the copy), so the real migration is stopped. Fix the copy of the database, then sync again`,
   });
   expect(realMigrationRuns(outcome)).toBe(false);
   expect(run.run).not.toHaveBeenCalled();
@@ -217,10 +217,26 @@ test("a failing migration step stops the real migration and skips both suites", 
   expect(realMigrationRuns(outcome)).toBe(false);
   expect(outcome).toEqual({
     outcome: "failed",
-    message: `the shadow run of ${liveDatabase} failed at applying the release's migrations (exit 1): relation orders does not exist; the real migration is stopped`,
+    message: `the shadow run of ${liveDatabase} failed at applying the release's migrations (exit 1): relation orders does not exist; the real migration is stopped. Fix the failing step against a copy of the database, then sync again`,
   });
   expect(run.run).toHaveBeenCalledTimes(1);
   expect(clones.discard).toHaveBeenCalledTimes(1);
+});
+
+test("a step that times out is reported as a timeout with its duration, and stops the real migration", async () => {
+  const timedOut = new CommandTimeoutError(
+    "/eval/new-suite",
+    [],
+    { stdout: "", stderr: "still waiting on a lock", code: 137 },
+    600000,
+    true,
+  );
+  const run = scripted("ok", "ok", timedOut);
+  const outcome = await shadowMigration(inputs({ runner: run }));
+  expect(outcome).toEqual({
+    outcome: "failed",
+    message: `the shadow run of ${liveDatabase} failed at the new release's suite (timed out after 600000 ms, escalated to a kill): still waiting on a lock; the real migration is stopped. Fix the failing step against a copy of the database, then sync again`,
+  });
 });
 
 test("a failing previous suite stops the real migration before the new suite runs", async () => {

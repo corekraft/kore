@@ -1,5 +1,10 @@
 import { featureEnabled, type Environment } from "../config/index.js";
-import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
+import {
+  CommandError,
+  CommandTimeoutError,
+  type Runner,
+  type RunResult,
+} from "../runtime/index.js";
 
 export const shadowMigrationFlag = "shadow-migration";
 
@@ -15,13 +20,13 @@ export type BackupVerdict =
 export interface ShadowClone {
   database: string;
   url: string;
-  sizeBytes: number;
 }
 
 export type CloneResult =
   { ok: true; clone: ShadowClone } | { ok: false; reason: string };
 
 export interface ShadowCloneSource {
+  sizeOf(database: string): Promise<number>;
   clone(database: string): Promise<CloneResult>;
   discard(clone: ShadowClone): Promise<void>;
 }
@@ -75,20 +80,21 @@ export async function shadowMigration(
       message: `the shadow run of ${inputs.database} is skipped: no restorable backup of it exists (${verdict.reason}), so no shadow run happens and the real migration runs as it would without one`,
     };
   }
+  const sizeBytes = await inputs.source.sizeOf(inputs.database);
+  if (sizeBytes > inputs.ceilingBytes) {
+    return {
+      outcome: "refused",
+      message: `the shadow run of ${inputs.database} is refused before any copy is made: the database is ${sizeBytes} bytes, over the shadow size ceiling of ${inputs.ceilingBytes} bytes that this app sets, so the real migration is stopped. Raise this app's shadow size ceiling or reduce the database, then sync again`,
+    };
+  }
   const cloned = await inputs.source.clone(inputs.database);
   if (!cloned.ok) {
     return {
       outcome: "failed",
-      message: `the shadow run of ${inputs.database} failed: the clone could not be made (${cloned.reason}), so the real migration is stopped`,
+      message: `the shadow run of ${inputs.database} failed: the clone could not be made (${cloned.reason}), so the real migration is stopped. Fix the copy of the database, then sync again`,
     };
   }
   try {
-    if (cloned.clone.sizeBytes > inputs.ceilingBytes) {
-      return {
-        outcome: "refused",
-        message: `the shadow run of ${inputs.database} is refused: its shadow database is ${cloned.clone.sizeBytes} bytes, over the shadow size ceiling of ${inputs.ceilingBytes} bytes that this app sets, so the real migration is stopped`,
-      };
-    }
     return await runSteps(inputs, cloned.clone);
   } finally {
     await inputs.source.discard(cloned.clone);
@@ -110,7 +116,7 @@ async function runSteps(
     if (failure !== undefined) {
       return {
         outcome: "failed",
-        message: `the shadow run of ${inputs.database} failed at ${failure}; the real migration is stopped`,
+        message: `the shadow run of ${inputs.database} failed at ${failure}; the real migration is stopped. Fix the failing step against a copy of the database, then sync again`,
       };
     }
   }
@@ -136,6 +142,9 @@ async function runStep(
   } catch (error) {
     if (!(error instanceof CommandError)) {
       throw error;
+    }
+    if (error instanceof CommandTimeoutError) {
+      return `${label} (timed out after ${error.timeoutMs} ms, ${error.escalatedToKill ? "escalated to a kill" : "stopped"}): ${output(error.result, clone.url)}`;
     }
     return `${label} (exit ${error.result.code}): ${output(error.result, clone.url)}`;
   }
