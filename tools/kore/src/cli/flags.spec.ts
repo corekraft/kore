@@ -1,10 +1,16 @@
-import { expect, test } from "vitest";
+import { readFile } from "node:fs/promises";
+import { beforeEach, expect, test, vi } from "vitest";
 import {
   boolFlag,
   parseArgs,
   requireEnvironment,
   stringFlag,
+  throwawayAdminPasswordOption,
 } from "./flags.js";
+
+vi.mock("node:fs/promises");
+
+const password = "throwaway-value-123";
 
 test("parseArgs keeps --key=value and --key value pairs, standalone flags, and positional arguments", () => {
   const parsed = parseArgs([
@@ -57,4 +63,53 @@ test("requireEnvironment refuses a missing --environment and a bare --environmen
   expect(() => requireEnvironment(parseArgs(["--environment"]))).toThrow(
     message,
   );
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(readFile).mockResolvedValue(`${password}\n`);
+});
+
+test("throwawayAdminPasswordOption gives no password and reads no stdin when the flag is absent", async () => {
+  expect(await throwawayAdminPasswordOption(parseArgs(["--offline"]))).toEqual(
+    {},
+  );
+  expect(readFile).not.toHaveBeenCalled();
+});
+
+test("throwawayAdminPasswordOption reads the password from stdin and drops exactly one trailing newline", async () => {
+  vi.mocked(readFile).mockResolvedValue(`${password}\n\n`);
+  expect(
+    await throwawayAdminPasswordOption(
+      parseArgs(["--offline", "--throwaway-admin-password-stdin"]),
+    ),
+  ).toEqual({ throwawayAdminPassword: `${password}\n` });
+  expect(readFile).toHaveBeenCalledWith("/dev/stdin", "utf8");
+});
+
+test("throwawayAdminPasswordOption refuses the flag without --offline before it reads stdin", async () => {
+  await expect(
+    throwawayAdminPasswordOption(
+      parseArgs(["--throwaway-admin-password-stdin"]),
+    ),
+  ).rejects.toThrow("--throwaway-admin-password-stdin needs --offline");
+  expect(readFile).not.toHaveBeenCalled();
+});
+
+test("throwawayAdminPasswordOption refuses a password given as a value, since the flag takes it on stdin", async () => {
+  await expect(
+    throwawayAdminPasswordOption(
+      parseArgs(["--offline", `--throwaway-admin-password-stdin=${password}`]),
+    ),
+  ).rejects.toThrow("--throwaway-admin-password-stdin takes no value");
+  expect(readFile).not.toHaveBeenCalled();
+});
+
+test("throwawayAdminPasswordOption refuses an empty password from stdin", async () => {
+  vi.mocked(readFile).mockResolvedValue("\n");
+  await expect(
+    throwawayAdminPasswordOption(
+      parseArgs(["--offline", "--throwaway-admin-password-stdin"]),
+    ),
+  ).rejects.toThrow("--throwaway-admin-password-stdin read an empty password");
 });

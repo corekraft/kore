@@ -25,7 +25,25 @@ const jobInputs = {
   credentialSecret: "kore-backup-target",
   recipients: ["age1vps", "age1recovery"],
   image: "ghcr.io/corekraft/kore/kore-backup@sha256:abc",
-  databases: [{ service: "leads", database: "leads-db" }],
+  target: {
+    endpoint: "https://s3.example.com",
+    bucket: "kore-backups",
+    region: "eu-west-1",
+    pathStyle: true,
+    kind: "off-host" as const,
+  },
+  databases: [
+    {
+      service: "leads",
+      database: "leads-db",
+      namespace: "leads--vps",
+      cluster: "leads-db",
+      postgresDatabase: "app",
+      host: "leads-db-dump.leads--vps.svc",
+      user: "app_backup",
+      passwordSecret: "leads-db-backup",
+    },
+  ],
 };
 
 const copyDocuments = [{ kind: "ServiceAccount" }];
