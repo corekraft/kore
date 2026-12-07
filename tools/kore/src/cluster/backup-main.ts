@@ -6,15 +6,22 @@ import {
   databaseBackupsFlag,
   openbaoSnapshotsFlag,
 } from "./backup-records.js";
-import { runBackup, type BackupOutcome } from "./backup-run.js";
+import {
+  parseBatchDatabases,
+  runBackup,
+  runBackupBatch,
+  type BackupBatch,
+  type BackupOutcome,
+} from "./backup-run.js";
 import { s3ObjectStore } from "./backup-s3.js";
-import { dumpDatabase, encryptDump } from "./backup-tools.js";
+import { dumpDatabase, encryptDump, readPassword } from "./backup-tools.js";
 
 export interface BackupProgramInput {
   argv: readonly string[];
   env: NodeJS.ProcessEnv;
   runner: Runner;
   now: Date;
+  clock?: () => Date;
 }
 
 const unbuiltModes = new Map<string, { flag: string; ticket: number }>([
@@ -46,11 +53,9 @@ function refuseUnbuiltMode(mode: string | undefined): void {
   );
 }
 
-export async function backupProgram(
-  input: BackupProgramInput,
-): Promise<BackupOutcome> {
-  const { values } = parseArgs({
-    args: [...input.argv],
+function parseBackupArgs(argv: readonly string[]) {
+  return parseArgs({
+    args: [...argv],
     options: {
       environment: { type: "string" },
       namespace: { type: "string" },
@@ -60,10 +65,80 @@ export async function backupProgram(
       "drill-recipient": { type: "string" },
       canary: { type: "boolean" },
       mode: { type: "string" },
+      databases: { type: "string" },
+      "password-dir": { type: "string" },
     },
     strict: true,
+  }).values;
+}
+
+type BackupArgs = ReturnType<typeof parseBackupArgs>;
+
+async function backupDatabases(
+  input: BackupProgramInput,
+  values: BackupArgs,
+  databases: string,
+): Promise<BackupBatch> {
+  if (
+    values.namespace !== undefined ||
+    values.cluster !== undefined ||
+    values.database !== undefined
+  ) {
+    throw new Error(
+      "--databases cannot be mixed with --namespace, --cluster or --database: the list names every database the run backs up",
+    );
+  }
+  const environment = requiredFlag(values.environment, "environment");
+  const passwordDir = requiredFlag(values["password-dir"], "password-dir");
+  const list = parseBatchDatabases(databases);
+  const config = backupConfigFromEnv(input.env);
+  const store = s3ObjectStore({
+    target: config.target,
+    credentials: config.credentials,
   });
+  const clock = input.clock ?? (() => new Date());
+  return await runBackupBatch(list, async (database) => {
+    const password = await readPassword(passwordDir, database.cluster);
+    return await runBackup(
+      {
+        dump: (name) =>
+          dumpDatabase(input.runner, name, {
+            host: database.host,
+            user: database.user,
+            password,
+          }),
+        encrypt: (recipients, plaintext) =>
+          encryptDump(input.runner, recipients, plaintext),
+        store,
+      },
+      {
+        environment,
+        namespace: database.namespace,
+        cluster: database.cluster,
+        database: database.postgresDatabase,
+        kind: config.kind,
+        canary: values.canary ?? false,
+        recipients: values.recipient ?? [],
+        drillRecipient: values["drill-recipient"],
+        now: clock(),
+      },
+    );
+  });
+}
+
+export async function backupProgram(
+  input: BackupProgramInput,
+): Promise<BackupOutcome | BackupBatch> {
+  const values = parseBackupArgs(input.argv);
   refuseUnbuiltMode(values.mode);
+  if (values.databases !== undefined) {
+    return await backupDatabases(input, values, values.databases);
+  }
+  if (values["password-dir"] !== undefined) {
+    throw new Error(
+      "--password-dir is only used with --databases, which names each database's password file; a single database takes --namespace, --cluster and --database",
+    );
+  }
   const job = {
     environment: requiredFlag(values.environment, "environment"),
     namespace: requiredFlag(values.namespace, "namespace"),
@@ -93,6 +168,25 @@ export async function backupProgram(
   );
 }
 
+export function reportBackup(
+  outcome: BackupOutcome | BackupBatch,
+  output: Pick<Console, "log" | "error">,
+): number {
+  if (!("backups" in outcome)) {
+    output.log(JSON.stringify(outcome));
+    return 0;
+  }
+  for (const backup of outcome.backups) {
+    output.log(JSON.stringify(backup));
+  }
+  for (const failure of outcome.failures) {
+    output.error(
+      `error: ${failure.namespace}/${failure.cluster}: ${failure.error}`,
+    );
+  }
+  return outcome.failures.length === 0 ? 0 : 1;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   backupProgram({
     argv: process.argv.slice(2),
@@ -101,7 +195,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     now: new Date(),
   })
     .then((outcome) => {
-      console.log(JSON.stringify(outcome));
+      process.exitCode = reportBackup(outcome, console);
     })
     .catch((error: unknown) => {
       console.error(

@@ -5,11 +5,26 @@ import {
   isAgeRecipient,
   PLACEHOLDER_RECIPIENT,
   type Repository,
+  serviceNamespace,
 } from "../config/index.js";
+
+export interface BackupJobTarget {
+  endpoint: string;
+  bucket: string;
+  region: string;
+  pathStyle: boolean;
+  kind: "interim" | "off-host";
+}
 
 export interface BackedUpDatabase {
   service: string;
   database: string;
+  namespace: string;
+  cluster: string;
+  postgresDatabase: string;
+  host: string;
+  user: string;
+  passwordSecret: string;
 }
 
 export interface BackupJobInputs {
@@ -17,6 +32,7 @@ export interface BackupJobInputs {
   credentialSecret: string;
   recipients: string[];
   image: string;
+  target: BackupJobTarget;
   databases: BackedUpDatabase[];
 }
 
@@ -28,15 +44,19 @@ export type BackupJobSources = Pick<
 const jobImageName = "kore-backup";
 const scheduleShape = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const digestPinned = /@sha256:[0-9a-f]{64}$/;
+const dumpPostgresDatabase = "app";
+const dumpUser = "app_backup";
 
 export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
   const { environment, sopsRecipients, approved, backupFacts } = sources;
   const schedule = environment.backup?.schedule;
-  const credentialSecret = environment.backup?.target?.credentials?.secret;
+  const target = environment.backup?.target;
+  const credentialSecret = target?.credentials?.secret;
   const recipients = (sopsRecipients ?? []).filter((entry) => entry !== "");
   const image = approvedImage(approved);
   const refusals = [
     ...scheduleRefusals(environment, schedule),
+    ...targetRefusals(environment),
     ...credentialRefusals(environment, credentialSecret),
     ...recipientRefusals(environment, recipients),
     ...imageRefusals(image),
@@ -45,6 +65,7 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
   if (
     refusals.length > 0 ||
     schedule === undefined ||
+    target === undefined ||
     credentialSecret === undefined ||
     image === undefined
   ) {
@@ -57,19 +78,36 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
     credentialSecret,
     recipients,
     image,
-    databases: backedUpDatabases(backupFacts),
+    target: {
+      endpoint: target.endpoint,
+      bucket: target.bucket,
+      region: target.region,
+      pathStyle: target.pathStyle,
+      kind: target.kind,
+    },
+    databases: backedUpDatabases(environment.name, backupFacts),
   };
 }
 
 function backedUpDatabases(
+  environmentName: string,
   backupFacts: BackupFacts | undefined,
 ): BackedUpDatabase[] {
   return Object.entries(backupFacts?.services ?? {}).flatMap(
     ([service, record]) =>
-      (record.backedUpDatabases ?? []).map((database) => ({
-        service,
-        database,
-      })),
+      (record.backedUpDatabases ?? []).map((cluster) => {
+        const namespace = serviceNamespace(service, environmentName);
+        return {
+          service,
+          database: cluster,
+          namespace,
+          cluster,
+          postgresDatabase: dumpPostgresDatabase,
+          host: `${cluster}-dump.${namespace}.svc`,
+          user: dumpUser,
+          passwordSecret: `${cluster}-backup`,
+        };
+      }),
   );
 }
 
@@ -101,6 +139,15 @@ function scheduleRefusals(
   }
   return [
     `backup.schedule must be an HH:MM time in the ${environment.name} overlay, for example 03:30, or turn database-backups off`,
+  ];
+}
+
+function targetRefusals(environment: Environment): string[] {
+  if (environment.backup?.target !== undefined) {
+    return [];
+  }
+  return [
+    `backup.target must be declared in the ${environment.name} overlay, with its endpoint, bucket, region, path style, kind and credentials Secret, or turn database-backups off`,
   ];
 }
 

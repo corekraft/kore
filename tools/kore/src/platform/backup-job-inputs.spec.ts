@@ -10,6 +10,8 @@ import { backupJobInputs } from "./backup-job-inputs.js";
 vi.mock("../config/index.js", () => ({
   isAgeRecipient: (value: string) => value.startsWith("age1"),
   PLACEHOLDER_RECIPIENT: "AGE-RECIPIENT-MUST-BE-CONFIGURED",
+  serviceNamespace: (service: string, environment: string) =>
+    `${service}--${environment}`,
 }));
 
 const vpsRecipient =
@@ -21,7 +23,22 @@ const digest =
 const image = `ghcr.io/corekraft/kore/kore-backup@sha256:${digest}`;
 const declared = {
   schedule: "03:30",
-  target: { credentials: { secret: "kore-backup-target" } },
+  target: {
+    endpoint: "https://s3.example.com",
+    bucket: "kore-backups",
+    region: "eu-west-1",
+    pathStyle: true,
+    kind: "off-host",
+    credentials: { secret: "kore-backup-target" },
+  },
+};
+
+const declaredTarget = {
+  endpoint: "https://s3.example.com",
+  bucket: "kore-backups",
+  region: "eu-west-1",
+  pathStyle: true,
+  kind: "off-host",
 };
 
 const declaredFacts: BackupFacts = {
@@ -59,14 +76,61 @@ function repository(options: {
   };
 }
 
-test("each job input comes from its declared source: schedule and credential Secret from the overlay, recipients from .sops.yaml, image from the approved kore-backup entry, databases from each service's backed-up list in the facts", () => {
+test("each job input comes from its declared source: schedule, credential Secret and target from the overlay, recipients from .sops.yaml, image from the approved kore-backup entry, databases from each service's backed-up list in the facts", () => {
   expect(backupJobInputs(repository({}))).toEqual({
     schedule: "03:30",
     credentialSecret: "kore-backup-target",
     recipients: [vpsRecipient, recoveryRecipient],
     image,
-    databases: [{ service: "leads", database: "leads-db" }],
+    target: declaredTarget,
+    databases: [
+      {
+        service: "leads",
+        database: "leads-db",
+        namespace: "leads--vps",
+        cluster: "leads-db",
+        postgresDatabase: "app",
+        host: "leads-db-dump.leads--vps.svc",
+        user: "app_backup",
+        passwordSecret: "leads-db-backup",
+      },
+    ],
   });
+});
+
+test("the job's target is the overlay's declared target, with its endpoint, bucket, region, path style and kind, and no credential or CA bundle, since the job reads its keys from its own Secret", () => {
+  expect(backupJobInputs(repository({})).target).toEqual(declaredTarget);
+});
+
+test("a missing backup target is refused by name, since the job cannot reach a bucket it was never given", () => {
+  expect(() =>
+    backupJobInputs(repository({ backup: { schedule: "03:30" } })),
+  ).toThrow("backup.target must be declared in the vps overlay");
+});
+
+test("each database names its claim namespace from its service, its cluster from the declared database name, and the PostgreSQL database, user, host and password Secret the dump reads", () => {
+  const inputs = backupJobInputs(
+    repository({
+      backupFacts: {
+        targetKind: "off-host",
+        services: {
+          orders: { hasData: true, backedUpDatabases: ["orders-db"] },
+        },
+      },
+    }),
+  );
+  expect(inputs.databases).toEqual([
+    {
+      service: "orders",
+      database: "orders-db",
+      namespace: "orders--vps",
+      cluster: "orders-db",
+      postgresDatabase: "app",
+      host: "orders-db-dump.orders--vps.svc",
+      user: "app_backup",
+      passwordSecret: "orders-db-backup",
+    },
+  ]);
 });
 
 test("the job's databases are every service's backed-up databases, as service and database pairs in the order the facts list them", () => {
@@ -85,10 +149,17 @@ test("the job's databases are every service's backed-up databases, as service an
       },
     }),
   );
-  expect(inputs.databases).toEqual([
-    { service: "orders", database: "orders-db" },
-    { service: "orders", database: "ledger-db" },
-    { service: "leads", database: "leads-db" },
+  expect(
+    inputs.databases.map(({ service, database }) => [service, database]),
+  ).toEqual([
+    ["orders", "orders-db"],
+    ["orders", "ledger-db"],
+    ["leads", "leads-db"],
+  ]);
+  expect(inputs.databases.map((entry) => entry.namespace)).toEqual([
+    "orders--vps",
+    "orders--vps",
+    "leads--vps",
   ]);
 });
 
