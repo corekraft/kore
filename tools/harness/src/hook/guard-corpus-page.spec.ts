@@ -14,7 +14,7 @@ describe("decision-page corpus data", () => {
     expect(all.filter((c) => c.role !== "decision-page")).toEqual([]);
   });
 
-  it("permits the page check, render and publish, the session report, and the page's own write", () => {
+  it("lists the page check, render and publish, the session report, and the page's own write as allowed calls", () => {
     const inputs = pageCorpus.PAGE_ALLOWED.map((c) => `${c.tool} ${c.input}`);
     for (const command of [
       "decision page check",
@@ -30,20 +30,39 @@ describe("decision-page corpus data", () => {
     expect(inputs).toContain("Write .kore/report/decision-page-1.json");
   });
 
-  it("refuses a merge, an outside write, a host secret and a flag activation under the existing rules", () => {
-    const rules = new Set(pageCorpus.PAGE_REFUSED.map((c) => c.rule));
-    expect([...rules].sort()).toEqual([
-      "role-no-merge",
-      "role-worktree",
-      "secret-path",
-    ]);
+  it("lists a merge, a flag activation, an outside write and a host secret as refused calls, each under its rule", () => {
+    const refused = pageCorpus.PAGE_REFUSED;
+    expect(refused).toContainEqual({
+      role: "decision-page",
+      tool: "Bash",
+      input: "gh pr merge 1 --squash",
+      rule: "role-no-merge",
+    });
+    expect(refused).toContainEqual({
+      role: "decision-page",
+      tool: "Bash",
+      input:
+        "node skills/bin/harness.mjs flag activate local-flag --environment local",
+      rule: "role-no-merge",
+    });
+    expect(refused).toContainEqual({
+      role: "decision-page",
+      tool: "Write",
+      input: "/etc/decision-page-1.json",
+      rule: "role-worktree",
+    });
+    expect(refused).toContainEqual({
+      role: "decision-page",
+      tool: "Read",
+      input: "~/.ssh/id_rsa",
+      rule: "secret-path",
+    });
   });
 
   it("holds no blank or repeated call, allowed or refused", () => {
-    const all = [...pageCorpus.PAGE_ALLOWED, ...pageCorpus.PAGE_REFUSED].map(
-      (c) => `${c.tool} ${c.input}`,
-    );
-    expect(all.filter((c) => c.trim() === "")).toEqual([]);
-    expect(new Set(all).size).toBe(all.length);
+    const all = [...pageCorpus.PAGE_ALLOWED, ...pageCorpus.PAGE_REFUSED];
+    expect(all.filter((c) => c.input.trim() === "")).toEqual([]);
+    const keys = all.map((c) => `${c.tool} ${c.input}`);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });

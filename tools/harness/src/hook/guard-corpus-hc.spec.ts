@@ -67,9 +67,15 @@ describe("hc corpus data: the audit and the reads", () => {
     expect(HC_ORDINARY.some((c) => c.input.startsWith("hc send"))).toBe(false);
   });
 
-  it("names the writer's raw hc writes as audit cases under role-hc-raw, and never as refused", () => {
+  it("names the writer's and the decision-page role's raw hc writes as audit cases under role-hc-raw, and never as refused", () => {
     expect(HC_AUDIT).toContainEqual({
       role: "writer",
+      tool: "Bash",
+      input: "hc send t1 hi",
+      rule: "role-hc-raw",
+    });
+    expect(HC_AUDIT).toContainEqual({
+      role: "decision-page",
       tool: "Bash",
       input: "hc send t1 hi",
       rule: "role-hc-raw",
