@@ -124,7 +124,7 @@ This note closes the gap that [The default path does not screen a challenger's m
 
 ## Dated note, 2026-12-07: "cost" holds a brief only when it means spending
 
-The owner approved this narrowing on 2026-12-07. The approval is a [comment on the issue of this decision](https://github.com/corekraft/kore/issues/3469#issuecomment-7488207680). Only the owner can narrow a screen pattern, so this note needs that approval. No other money word changes. Both advisor flags stay off.
+The owner approved this narrowing on 2026-12-07. The approval is a [comment on the issue of this decision](https://github.com/corekraft/kore/issues/3469#issuecomment-7491264123). Only the owner can narrow a screen pattern, so this note needs that approval. No other money word changes. Both advisor flags stay off.
 
 1. **The change.** `cost`, `costs`, `costing` and `costly` leave the words pattern. New patterns, named `COST_...`, hold them only near a spending sign. The signs are a kind of spend ("running costs"), a paid subject (a server, a vendor, an account), a period, a number, or a phrase such as "how much", "costs more", "costs nothing" or "approve the cost". A "Cost:" label also holds when the sentence before it names a paid subject, or when the label names a rising or repeated amount, such as "ongoing" or "double". "Cost" followed by a comparison or a growth word also holds, such as "costs about twice as much" or "cost: grows". One more pattern holds an annual, yearly or monthly registration or renewal.
 2. **The reason.** Briefs use "Cost:" for the downside of a design option. Of the 80 past briefs that the screen held, challenger text included, 42 were held by this word alone.
