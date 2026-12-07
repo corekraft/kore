@@ -90,6 +90,16 @@ export async function clusterStop(
   throw new Error("cluster stop is only available for k3d environments");
 }
 
+export async function clusterAbsent(
+  repository: Repository,
+  runner: Runner,
+): Promise<boolean> {
+  if (repository.environment.provider !== "k3d") {
+    return false;
+  }
+  return await k3dDestroyIsNoop(repository, runner);
+}
+
 export async function clusterDestroy(
   repository: Repository,
   runner: Runner,
