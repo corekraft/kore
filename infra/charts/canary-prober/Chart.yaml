@@ -1,0 +1,5 @@
+apiVersion: v2
+name: canary-prober
+description: The in-cluster canary prober, one CronJob that runs one probe of the service page each minute
+type: application
+version: 0.1.0

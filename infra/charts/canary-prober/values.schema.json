@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "image": {
+      "type": "string",
+      "description": "The prober image by digest, with no tag, for example ghcr.io/corekraft/kore/canary-prober@sha256:<64 hex digits>."
+    },
+    "baseURL": {
+      "type": "string",
+      "description": "The service page URL that each probe calls."
+    },
+    "logDirectory": {
+      "type": "string",
+      "description": "The directory the prober writes its records to; the volume that holds it comes in a later change."
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "memory": {
+          "type": "string",
+          "description": "The memory request and limit, the same value, so the pod is Guaranteed for memory."
+        }
+      }
+    }
+  }
+}
