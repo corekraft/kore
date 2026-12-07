@@ -1,4 +1,5 @@
 import { advisorTakesDoubt, DOUBT_ADVISOR_REASON } from "./doubt-to-advisor.js";
+import { moneyScreenReason } from "./money-screen.js";
 import {
   advisorTakesNoDefault,
   NO_DEFAULT_ADVISOR_REASON,
@@ -26,11 +27,13 @@ export interface GatedRoute {
 export interface NoDefaultGate {
   readonly on: boolean;
   readonly text: string;
+  readonly screened: string;
 }
 
 export interface DoubtGate {
   readonly on: boolean;
   readonly text: string;
+  readonly screened: string;
 }
 
 const TWO_WAY_OFF =
@@ -49,6 +52,7 @@ function noDefaultToAdvisor(input: RouteInput, gate: NoDefaultGate): boolean {
       category: brief.brief.category,
       noDefault: brief.brief.default.kind === "none",
       text: gate.text,
+      screened: gate.screened,
     })
   );
 }
@@ -62,6 +66,7 @@ function doubtToAdvisor(input: RouteInput, gate: DoubtGate): boolean {
     readable,
     category: readable ? brief.brief.category : "",
     text: gate.text,
+    screened: gate.screened,
   });
 }
 
@@ -102,6 +107,18 @@ export function decisionRoute(
       route: "advisor",
       audited: "advisor",
       reasons: [NO_DEFAULT_ADVISOR_REASON],
+    };
+  }
+  const screen = noDefault ?? doubt;
+  const moneyHold =
+    computed.route === "advisor" && screen !== undefined
+      ? moneyScreenReason(screen.screened)
+      : undefined;
+  if (moneyHold !== undefined) {
+    return {
+      route: "one-way",
+      audited: "one-way",
+      reasons: [...computed.reasons, moneyHold],
     };
   }
   if (twoWayOn || computed.route !== "two-way") {

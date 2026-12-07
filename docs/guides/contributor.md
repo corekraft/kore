@@ -1396,7 +1396,7 @@ command writes nothing. Its options and exits are in `harness flow hooks --help`
 `node skills/bin/harness.mjs flow scorecard` writes the loop's weekly scorecard into
 its marked block of issue #1923 and posts no comment: product outcomes closed, owner
 interrupts, the factory share of work in flight, harness ideas kept and reverted,
-open hard-limit questions, and the baseline from the 14 days before the first write.
+open hard-limit questions, open owner items that have no decision page (each with its title and link), and the baseline from the 14 days before the first write.
 It writes only while the `loop-scorecard` flag is on in the local overlay (off by
 default). The block's two markers, each metric's definition and the read-only form
 are in `harness flow scorecard --help`.

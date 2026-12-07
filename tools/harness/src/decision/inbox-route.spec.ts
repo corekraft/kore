@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL } from "./answer-labels.js";
 import type { BriefResult, DecisionBrief, MissingField } from "./brief.js";
 import { parseBrief } from "./brief.js";
+import { heldByOwner } from "./inbox-route-gates.js";
 import { inboxItemOf, type OpenDecision } from "./inbox-route.js";
 import { matchedText } from "./matched-text.js";
 import { matchedBy } from "./matcher.js";
@@ -18,12 +19,14 @@ vi.mock("./markers.js", () => ({
   parseWriterMarker: vi.fn(),
 }));
 vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
-vi.mock("./matcher.js", () => ({
-  matchedBy: vi.fn(),
-}));
+vi.mock("./matcher.js", () => ({ matchedBy: vi.fn() }));
 vi.mock("./reserved.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./reserved.js")>()),
   reservedCategory: vi.fn(),
+}));
+vi.mock("./inbox-route-gates.js", () => ({
+  gatesOf: vi.fn(() => []),
+  heldByOwner: vi.fn(() => false),
 }));
 vi.mock("./two-way-route.js", () => ({
   decisionRoute: vi.fn(),
@@ -184,6 +187,7 @@ describe("inboxItemOf lists a routed decision with what the owner needs", () => 
 });
 
 describe("inboxItemOf shows a held or paused decision as waiting on the owner", () => {
+  beforeEach(() => vi.mocked(heldByOwner).mockReturnValue(true));
   it("lists a decision labelled decision:one-way-wait as one-way, even when its route is two-way", () => {
     vi.mocked(decisionRoute).mockReturnValue(routed("two-way"));
 
