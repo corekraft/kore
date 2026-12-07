@@ -98,7 +98,11 @@ function why(content: PageContent): string {
   return `${list(content.why.reasons)}\n<p><strong>Why the others lose</strong></p>\n<ul>${losses}</ul>`;
 }
 
-export function renderPage(content: PageContent, issue: string): string {
+export function renderPage(
+  content: PageContent,
+  issue: string,
+  editedAt?: string,
+): string {
   const issueUrl = `${ISSUES}/${issue}`;
   const issueLink = link({ label: `Issue #${issue}`, url: issueUrl });
   const sections = [
@@ -130,7 +134,11 @@ export function renderPage(content: PageContent, issue: string): string {
       `<ul><li>${issueLink}</li>${content.evidence.map((r) => `<li>${link(r)}</li>`).join("")}</ul>`,
     ),
   ];
-  return `${pageHead(content.title, STYLE)}
+  const edited =
+    editedAt === undefined
+      ? ""
+      : `<meta name="body-edited" content="${e(editedAt)}">`;
+  return `${pageHead(content.title, STYLE, edited)}
 <body><main>
 <h1>${e(content.title)}</h1>
 <div class="summary">

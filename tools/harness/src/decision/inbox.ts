@@ -4,12 +4,7 @@ import {
   type IssueInput,
 } from "../plan/index.js";
 import type { Runner } from "../runtime/index.js";
-import {
-  numbersInboxOf,
-  renderInbox,
-  shorterInboxOf,
-  type InboxItem,
-} from "./inbox-render.js";
+import { numbersInboxOf, renderInbox, shorterInboxOf } from "./inbox-render.js";
 import {
   digestWindowStart,
   OWNER_ISSUE,
@@ -17,7 +12,17 @@ import {
   type DigestSource,
   type TwoWayDigest,
 } from "./inbox-digest.js";
-import { inboxItemOf, type RouteFlags } from "./inbox-route.js";
+import {
+  boardItemsOf,
+  incompleteLineOf,
+  incompleteOf,
+  runPagesOf,
+  unreadableLineOf,
+  withheldLineOf,
+  type PageStateOf,
+  type RouteFlags,
+  type RunPageSummary,
+} from "./inbox-pages.js";
 import { mainHeadOf, type HeldBrief } from "./inbox-recheck.js";
 import {
   openDecisions,
@@ -64,9 +69,11 @@ export interface DecisionInboxInput {
   readonly carriedOf?: ReadWhere["carriedOf"];
   readonly authored?: ReadWhere["authored"];
   readonly readDigest: (since: string) => Promise<DigestSource | string>;
+  readonly pageState?: PageStateOf;
+  readonly pageGateOn?: boolean;
 }
 
-export interface InboxRun {
+export interface InboxRun extends Partial<RunPageSummary> {
   readonly since: string;
   readonly inbox: string;
   readonly digest: TwoWayDigest;
@@ -97,7 +104,14 @@ async function readBoard(
   input: DecisionInboxInput,
   main: string | undefined,
 ): Promise<
-  Read<{ since: string; inbox: string; shorter: string[]; held: HeldBrief[] }>
+  Read<{
+    since: string;
+    inbox: string;
+    block: string;
+    shorter: string[];
+    held: HeldBrief[];
+    pages: RunPageSummary;
+  }>
 > {
   const graph = await openGraph(runner, input.repo);
   if (typeof graph === "string") {
@@ -111,22 +125,48 @@ async function readBoard(
   if (typeof owner === "string") {
     return owner;
   }
-  const items = decisions.open
-    .map((decision) =>
-      inboxItemOf(decision, input.twoWayOn, ...routeFlagsOf(input)),
-    )
-    .filter((item): item is InboxItem => item !== undefined);
+  const gateOn = input.pageGateOn === true;
+  const pages = await boardItemsOf(
+    decisions.open,
+    input.twoWayOn,
+    routeFlagsOf(input),
+    input.pageState,
+    gateOn,
+  );
+  const incomplete = gateOn ? incompleteOf(pages.items) : [];
+  const withheld = gateOn ? pages.withheld : [];
+  const unreadable = gateOn ? pages.unreadable : [];
+  const note = noteOf([
+    withheldLineOf(withheld),
+    unreadableLineOf(unreadable),
+    incompleteLineOf(incomplete),
+  ]);
   const view = {
     today: new Date(Date.parse(input.now)).toISOString().slice(0, 10),
-    items,
+    items: [...pages.items],
     counterOn: input.counterOn,
+    withheld: withheld.length + unreadable.length + incomplete.length,
+  };
+  const kept = {
+    ...view,
+    items: pages.items.filter((item) => !incomplete.includes(item.issue)),
   };
   return {
     since: digestWindowStart(owner.comments, input.owner, input.now),
-    inbox: renderInbox(view),
-    shorter: [...shorterInboxOf(view), numbersInboxOf(view)],
+    inbox: `${renderInbox(view)}${note}`,
+    block: `${renderInbox(kept)}${note}`,
+    shorter: [...shorterInboxOf(kept), numbersInboxOf(kept)].map(
+      (text) => `${text}${note}`,
+    ),
     held: decisions.held,
+    pages: runPagesOf(pages, gateOn, graph, decisions.held),
   };
+}
+
+function noteOf(lines: readonly (string | undefined)[]): string {
+  return lines
+    .flatMap((line) => (line === undefined ? [] : [`\n${line}`]))
+    .join("");
 }
 
 export async function runDecisionInbox(
@@ -159,6 +199,7 @@ export async function runDecisionInbox(
     since: board.since,
     inbox: board.inbox,
     held: board.held,
+    ...(input.pageState === undefined ? {} : board.pages),
     digest,
   };
   if (input.dryRun) {
@@ -169,7 +210,7 @@ export async function runDecisionInbox(
     { repo: input.repo, issue: OWNER_ISSUE, cwd: input.cwd },
     [
       { name: DIGEST_BLOCK, content: digest.folded, shorter: digest.shorter },
-      { name: INBOX_BLOCK, content: board.inbox, shorter: board.shorter },
+      { name: INBOX_BLOCK, content: board.block, shorter: board.shorter },
     ],
   );
   if (!written.ok) {

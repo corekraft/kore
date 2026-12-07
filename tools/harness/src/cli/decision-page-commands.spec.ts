@@ -8,6 +8,7 @@ import {
 import { contextWith } from "./command-support.js";
 import { pageCommands } from "./decision-page-commands.js";
 import { pagePorts } from "./decision-page-ports.js";
+import { bodyEditedAt } from "./decision-page-state.js";
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
@@ -16,9 +17,14 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
   publishPage: vi.fn(),
 }));
 vi.mock("./decision-page-ports.js", () => ({ pagePorts: vi.fn() }));
+vi.mock("./decision-page-state.js", () => ({ bodyEditedAt: vi.fn() }));
 
 const ROOT = "/repo";
-const PORTS = { sentinel: "ports" };
+const PORTS = {
+  sentinel: "ports",
+  issue: vi.fn(async () => ({ number: "3459", repo: "corekraft/kore" })),
+};
+const EDITED = "2026-12-07T10:00:00Z";
 const PAGE_URL = "https://corekraft.github.io/kore/decisions/3459.html";
 const CONTENT = { sentinel: "content", research: ["finding"] };
 
@@ -55,6 +61,7 @@ beforeEach(() => {
   vi.mocked(pagePorts).mockReturnValue(PORTS as never);
   vi.mocked(parsePage).mockReturnValue(CONTENT as never);
   vi.mocked(renderPage).mockReturnValue("<html>page</html>");
+  vi.mocked(bodyEditedAt).mockResolvedValue(EDITED);
 });
 
 describe("the page command refuses a call it cannot act on, with a usage code", () => {
@@ -205,6 +212,29 @@ describe("a file failure that no path fix would cure is not reported as a refusa
       expect(await result).toBe(1);
     },
   );
+});
+
+describe("publish renders with the body time and refuses when it cannot read it", () => {
+  it("renders the page with the body's last edit time, so an edited body changes the page", async () => {
+    vi.mocked(publishPage).mockResolvedValue({
+      state: "unchanged",
+      pageUrl: PAGE_URL,
+    });
+    const { result } = run("publish");
+    expect(await result).toBe(0);
+    expect(renderPage).toHaveBeenLastCalledWith(CONTENT, "3459", EDITED);
+  });
+
+  it("refuses with nothing written when the body time cannot be read", async () => {
+    vi.mocked(bodyEditedAt).mockResolvedValue({
+      error: "gh could not read the body",
+    });
+    const { result, deps } = run("publish");
+    expect(await result).toBe(1);
+    expect(deps.stderr.mock.calls.join("")).toContain("Nothing was written");
+    expect(publishPage).not.toHaveBeenCalled();
+    expect(deps.fs.writeFile).not.toHaveBeenCalled();
+  });
 });
 
 describe("publish validates, renders and publishes the rendered page through the ports", () => {
