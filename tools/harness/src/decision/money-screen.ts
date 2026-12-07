@@ -38,6 +38,20 @@ const TRIAL = new RegExp(
 const VENDOR =
   /\bsign(s|ed|ing)?[- ]?ups?\b|\bregist(er|ers|ered|ering)\b[^.?!]{0,20}\b(with|at|on)\b|\bupgrad\w*\b[^.?!]{0,30}\b(to|onto) (a |an |the )?(paid|premium|enterprise|pro|plus|team|business|standard|github|gitlab)\b/i;
 
+const EXTRA_VOLUMES =
+  /\b(second|another|extra|additional) (box(es)?|volumes?|disks?)\b|\b(bigger|larger) (\w+ )?(box(es)?|machines?|volumes?|disks?)\b(?! of\b)/i;
+
+const HETZNER_VOLUMES =
+  /\bhetzner\b[^.?!]{0,30}\bvolumes?\b|\bblock[- ]storage\b/i;
+
+const SIZED_VOLUMES = /\b\d+ ?(GB|TB) (\w+[- ]){0,2}?(volumes?|disks?)\b/i;
+
+const ATTACHED_VOLUMES =
+  /\b(attach(es|ed|ing)?|rent(s|ed|ing)?)\b[^.?!]{0,30}\b(volumes?|disks?)\b/i;
+
+const RECURRING_CHARGES =
+  /\b(recurring|monthly|annual|yearly|hourly|extra|additional|one[- ]off) charges?\b|\bcharg(es|ed|ing) (us|the owner)\b/i;
+
 const PATTERNS: readonly RegExp[] = [
   WORDS,
   AMOUNT,
@@ -50,6 +64,11 @@ const PATTERNS: readonly RegExp[] = [
   DROPLET,
   TRIAL,
   VENDOR,
+  EXTRA_VOLUMES,
+  HETZNER_VOLUMES,
+  SIZED_VOLUMES,
+  ATTACHED_VOLUMES,
+  RECURRING_CHARGES,
 ];
 
 const DOTTED_NAME = /(?<=\w)\.(?=\w)/g;
