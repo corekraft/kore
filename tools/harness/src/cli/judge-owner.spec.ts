@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
-import { harnessConfigOf } from "./judge-shared.js";
+import { harnessConfigOf, ownerOf } from "./judge-shared.js";
 import { ownerLoginFor } from "./judge-owner.js";
 import { contextOf, harnessConfig, REPO } from "./judge-command-support.js";
 
@@ -12,6 +12,7 @@ vi.mock("../runtime/index.js", async (importOriginal) => ({
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),
   harnessConfigOf: vi.fn(),
+  ownerOf: vi.fn(() => "owner-from-repo"),
 }));
 
 describe("ownerLoginFor", () => {
@@ -30,7 +31,8 @@ describe("ownerLoginFor", () => {
     vi.mocked(bundleMainRoot).mockResolvedValue("/main");
     vi.mocked(harnessConfigOf).mockResolvedValue(undefined);
 
-    expect(await ownerLoginFor(context, REPO)).toBe("corekraft");
+    expect(await ownerLoginFor(context, REPO)).toBe("owner-from-repo");
+    expect(ownerOf).toHaveBeenCalledWith(REPO);
   });
 
   it("refuses when the main checkout cannot be found, since the owner cannot then be told apart", async () => {

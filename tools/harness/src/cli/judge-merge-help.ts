@@ -105,7 +105,7 @@ export const sendBackHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "posts one comment on the PR with the reason, signed with the pane's sender line, unless the same reason is already on that head; then appends one send-back event to the shared ledger, unless the newest send-back on the PR already has this reason and category or --repo names another repository (app mode), where no event is appended; nothing is merged or approved",
+      "posts one comment on the PR with the reason, signed with the pane's sender line, unless the same reason is already on that head and no judge approval of that head is newer than that comment, in which case it posts again; then appends one send-back event to the shared ledger, unless the newest send-back on the PR already has this reason and category or --repo names another repository (app mode), where no event is appended; nothing is merged or approved",
   },
   seeAlso: ["judge precheck", "judge merge", "queue escalate"],
 };
