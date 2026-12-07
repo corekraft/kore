@@ -303,8 +303,8 @@ if [[ -n "$TRANSFER_HOST" ]]; then
 fi
 
 app_identity() {
-  local label="$1" app="$2" perm
-  shift 2
+  local label="$1" app="$2" repos="$3" perm
+  shift 3
   local app_id_item="kore.$label.app-id" installation_item="kore.$label.installation-id"
   local key_item="kore.$label.private-key"
 
@@ -347,16 +347,16 @@ app_identity() {
     fi
   fi
 
-  stage "Install the $app App on $REPO only"
+  stage "Install the $app App on $repos only"
   if keychain_has "$installation_item"; then
     keep_item "$installation_item"
   else
     open_url "https://github.com/organizations/$ORG/settings/apps/$app/installations"
     step "Click Install next to $ORG."
-    step "Choose Only select repositories, pick kore, and click Install."
+    step "Choose Only select repositories, pick $repos, and click Install."
     step "The page you land on ends in /installations/<number>. Copy that number."
     ask INSTALLATION_ID "Paste the installation number:"
-    confirm "It is installed on kore and no other repository?" || exit 1
+    confirm "It is installed on $repos and no other repository?" || exit 1
     keychain_store "$installation_item" "$INSTALLATION_ID" || exit 1
   fi
 }
@@ -442,18 +442,18 @@ fi
 keychain_store kore.judge.pat "$JUDGE_PAT" || exit 1
 unset JUDGE_PAT
 
-app_identity reviewer kore-reviewer \
+app_identity reviewer kore-reviewer "kore and undercurrent" \
   "Pull requests → Read and write" \
   "Contents → Read-only" \
   "Metadata → Read-only"
 
-app_identity orchestrator kore-orchestrator \
+app_identity orchestrator kore-orchestrator "kore" \
   "Issues → Read and write" \
   "Pull requests → Read and write" \
   "Contents → Read-only" \
   "Metadata → Read-only"
 
-app_identity judge kore-judge \
+app_identity judge kore-judge "kore and undercurrent" \
   "Pull requests → Read and write" \
   "Contents → Read-only" \
   "Metadata → Read-only"

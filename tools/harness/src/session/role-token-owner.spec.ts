@@ -43,6 +43,7 @@ let deps: FakeDeps;
 function answer(
   items: Record<string, string | undefined>,
   gh: Partial<RunResult> = { stdout: "gho_owner\n" },
+  curl: Partial<RunResult> = {},
 ): void {
   deps.runner.run.mockImplementation((command, args) => {
     if (command === "gh") {
@@ -53,6 +54,7 @@ function answer(
         stdout: '{"token":"ghs_t"}',
         stderr: "",
         code: 0,
+        ...curl,
       });
     }
     const value = items[String(args[args.indexOf("-s") + 1])];
@@ -136,6 +138,15 @@ describe("roleToken for a writer with the owner-writer flag on", () => {
       token: "ghs_t",
     });
     expect(deps.runner.run).not.toHaveBeenCalledWith("gh", ["auth", "token"]);
+    const args = deps.runner.run.mock.calls.at(-1)?.[1] ?? [];
+    expect(JSON.parse(String(args[args.indexOf("--data") + 1]))).toEqual({
+      repositories: ["kore"],
+      permissions: {
+        contents: "write",
+        pull_requests: "write",
+        metadata: "read",
+      },
+    });
   });
 });
 
@@ -153,7 +164,7 @@ describe("roleToken for a judge with the owner-writer flag on", () => {
     );
     const args = calls.at(-1)?.[1] ?? [];
     expect(JSON.parse(String(args[args.indexOf("--data") + 1]))).toEqual({
-      repositories: ["kore"],
+      repositories: ["kore", "undercurrent"],
       permissions: {
         pull_requests: "write",
         contents: "write",
@@ -167,6 +178,18 @@ describe("roleToken for a judge with the owner-writer flag on", () => {
 
     await expect(roleToken(deps, "judge")).resolves.toEqual({
       error: `The judge identity is missing: keychain item kore.judge.app-id was not found. Create it with \`bash ${WIZARD}\`, then rerun.`,
+    });
+  });
+
+  it("names both kore and undercurrent when GitHub refuses the judge's mint", async () => {
+    answer({ ...KEYCHAIN, "kore.judge.pat": undefined }, undefined, {
+      code: 22,
+      stderr: "curl: (22) The requested URL returned error: 403",
+      stdout: '{"message":"Resource not accessible"}',
+    });
+
+    await expect(roleToken(deps, "judge")).resolves.toEqual({
+      error: `Could not mint a kore-judge installation token (curl: (22) The requested URL returned error: 403: Resource not accessible). Check the App is installed on corekraft/kore and corekraft/undercurrent (set its repositories at https://github.com/organizations/corekraft/settings/apps/kore-judge/installations) and its key is current: \`bash ${WIZARD}\`.`,
     });
   });
 
