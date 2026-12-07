@@ -1,138 +1,139 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
+import { parseDiff } from "./diff.js";
+import { NONE } from "./declaration.js";
+import { withManifestSides } from "./manifest-source.js";
+import {
+  listMerged,
+  recordPath,
+  replayRecord,
+  writeNoneReplay,
+  type NoneReplayRecord,
+} from "./none-replay.js";
 import { runNoneReplay } from "./none-replay-run.js";
-import { gh, readPr } from "./pr-read.js";
+import { readDiff, readPr } from "./pr-read.js";
 import { hintsOf } from "./precheck-pattern.js";
 import { assess } from "./verdict.js";
 
+vi.mock("./diff.js", () => ({ parseDiff: vi.fn(() => []) }));
+vi.mock("./manifest-source.js", () => ({ withManifestSides: vi.fn() }));
+vi.mock("./precheck-pattern.js", () => ({ hintsOf: vi.fn() }));
 vi.mock("./pr-read.js", () => ({
   apiFor: vi.fn(() => vi.fn()),
-  gh: vi.fn(),
-  readDiff: vi.fn(async () => ({ local: false, text: "" })),
+  readDiff: vi.fn(),
   readPr: vi.fn(),
 }));
-vi.mock("./manifest-source.js", () => ({
-  withManifestSides: vi.fn(async (files: unknown[]) => files),
-}));
-vi.mock("./precheck-pattern.js", () => ({ hintsOf: vi.fn() }));
 vi.mock("./verdict.js", () => ({ assess: vi.fn() }));
+vi.mock("./none-replay.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./none-replay.js")>()),
+  listMerged: vi.fn(),
+  replayRecord: vi.fn(),
+  writeNoneReplay: vi.fn(),
+}));
 
-const LIST = JSON.stringify([
-  { number: 3, title: "fix(a): three" },
-  { number: 2, title: "fix(a): two" },
-  { number: 1, title: "fix(a): one" },
-]);
+const RECORD: NoneReplayRecord = {
+  generatedAt: "2026-12-07T00:00:00.000Z",
+  scanned: 1,
+  matches: [],
+  labels: {},
+  reverted: [],
+  result: "widen",
+  reasons: ["only 1 merged pull requests were read"],
+};
+
+const OPTIONS = {
+  limit: 300,
+  labels: { 1: "fix" as const },
+  generatedAt: "2026-12-07T00:00:00.000Z",
+};
+
+const context = { deps: { fs: {} } } as unknown as CommandContext;
 
 beforeEach(() => {
-  vi.mocked(readPr).mockImplementation(
-    async (_c, _r, _repo, pr) =>
-      ({ number: pr, baseSha: "base", headSha: "head" }) as never,
-  );
-  vi.mocked(hintsOf).mockImplementation(async (_p, _a, _r, view) => ({
-    number: (view as unknown as { number: number }).number,
-  }));
+  vi.mocked(listMerged).mockResolvedValue([
+    { number: 1, title: "fix(a): one" },
+  ]);
+  vi.mocked(replayRecord).mockResolvedValue(RECORD);
+  vi.mocked(readPr).mockResolvedValue({ number: 1 } as never);
+  vi.mocked(readDiff).mockResolvedValue({ local: false, text: "" } as never);
+  vi.mocked(withManifestSides).mockImplementation(async (files) => [...files]);
+  vi.mocked(hintsOf).mockResolvedValue({});
+  vi.mocked(assess).mockReturnValue({
+    patternMatches: true,
+    clusterFacing: false,
+    unverified: [],
+  });
 });
 
-function memoryContext() {
-  const files = new Map<string, string>();
-  const context = {
-    deps: {
-      fs: {
-        writeFile: async (path: string, content: string) => {
-          files.set(path, content);
-        },
-      },
-    },
-  } as unknown as CommandContext;
-  return { context, files };
+async function matchOfThePassedRule(pr: number): Promise<boolean> {
+  const passed = vi.mocked(replayRecord).mock.calls[0]?.[0];
+  return passed === undefined ? false : passed.matchOf(pr);
 }
 
-describe("runNoneReplay reads the window, matches each pull request and records the verdict", () => {
-  it("lists the newest merged pull requests up to the window, with their numbers and titles", async () => {
-    vi.mocked(gh).mockResolvedValue(LIST);
-    vi.mocked(hintsOf).mockResolvedValue({});
-    vi.mocked(assess).mockReturnValue({
-      patternMatches: true,
-      clusterFacing: false,
-      unverified: [],
-    });
-    const { context } = memoryContext();
-    await runNoneReplay(context, "/repo", "corekraft/kore", {
-      limit: 3,
-      labels: { 1: "fix", 2: "fix", 3: "fix" },
-      generatedAt: "2026-12-07T00:00:00.000Z",
-    });
-    expect(gh).toHaveBeenCalledWith(
+describe("runNoneReplay lists the window and hands it to the replay", () => {
+  it("lists the merged pull requests of the repository up to the limit", async () => {
+    await runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS);
+    expect(listMerged).toHaveBeenCalledWith(
       context,
       "/repo",
       "corekraft/kore",
-      [
-        "pr",
-        "list",
-        "--state",
-        "merged",
-        "--limit",
-        "3",
-        "--json",
-        "number,title",
-      ],
-      0,
+      300,
     );
   });
 
-  it("runs the none rule on each merged pull request and counts only the matches", async () => {
-    vi.mocked(gh).mockResolvedValue(LIST);
-    vi.mocked(readPr).mockImplementation(
-      async (_c, _r, _repo, pr) =>
-        ({
-          number: pr,
-        }) as never,
-    );
-    vi.mocked(hintsOf).mockImplementation(async (_p, _a, _r, view) => ({
-      number: (view as unknown as { number: number }).number,
-    }));
-    vi.mocked(assess).mockImplementation(
-      (_p, hints) =>
-        ({
-          patternMatches: (hints as { number: number }).number !== 2,
-          clusterFacing: false,
-          unverified: [],
-        }) as ReturnType<typeof assess>,
-    );
-    const { context } = memoryContext();
-    const { record } = await runNoneReplay(context, "/repo", "corekraft/kore", {
-      limit: 3,
-      labels: { 1: "fix", 3: "fix" },
+  it("passes the merged pull requests, the labels and the time to the replay", async () => {
+    await runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS);
+    expect(replayRecord).toHaveBeenCalledWith({
+      merged: [{ number: 1, title: "fix(a): one" }],
+      matchOf: expect.any(Function),
+      labels: { 1: "fix" },
       generatedAt: "2026-12-07T00:00:00.000Z",
     });
-    expect(record).toMatchObject({
-      scanned: 3,
-      matches: [3, 1],
-      result: "widen",
+  });
+});
+
+describe("runNoneReplay asks the built none rule about each pull request", () => {
+  it("reads the pull request and its diff, and reports whether the none rule matches it", async () => {
+    await runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS);
+    expect(await matchOfThePassedRule(1)).toBe(true);
+    expect(readPr).toHaveBeenCalledWith(context, "/repo", "corekraft/kore", 1);
+    expect(parseDiff).toHaveBeenCalledWith("");
+    expect(hintsOf).toHaveBeenCalledWith(
+      NONE,
+      expect.any(Function),
+      "corekraft/kore",
+      {
+        number: 1,
+      },
+      [],
+    );
+    expect(assess).toHaveBeenCalledWith(NONE, {}, []);
+  });
+
+  it("reports a pull request the none rule refuses as not a match", async () => {
+    vi.mocked(assess).mockReturnValue({
+      patternMatches: false,
+      clusterFacing: false,
+      unverified: [],
     });
+    await runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS);
+    expect(await matchOfThePassedRule(1)).toBe(false);
   });
 });
 
 describe("runNoneReplay writes the record under the checkout", () => {
-  it("writes the record under the checkout and returns the path it wrote", async () => {
-    vi.mocked(gh).mockResolvedValue(LIST);
-    vi.mocked(assess).mockReturnValue({
-      patternMatches: true,
-      clusterFacing: false,
-      unverified: [],
-    });
-    const { context, files } = memoryContext();
-    const { path, record } = await runNoneReplay(
+  it("writes the record the replay returns, and returns the path it wrote", async () => {
+    const result = await runNoneReplay(
       context,
       "/repo",
       "corekraft/kore",
-      {
-        limit: 3,
-        labels: { 1: "fix", 2: "fix", 3: "fix" },
-        generatedAt: "2026-12-07T00:00:00.000Z",
-      },
+      OPTIONS,
     );
-    expect(path).toBe("/repo/.kore/judge/none-replay.json");
-    expect(JSON.parse(files.get(path) ?? "null")).toEqual(record);
+    expect(writeNoneReplay).toHaveBeenCalledWith(
+      context.deps.fs,
+      "/repo",
+      RECORD,
+    );
+    expect(result).toEqual({ record: RECORD, path: recordPath("/repo") });
   });
 });

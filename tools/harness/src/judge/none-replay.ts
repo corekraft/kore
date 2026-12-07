@@ -1,4 +1,4 @@
-import type { FileSystem } from "../runtime/index.js";
+import type { CommandContext, FileSystem } from "../runtime/index.js";
 import { JudgeError } from "./errors.js";
 
 export const NONE_REPLAY_RECORD = ".kore/judge/none-replay.json";
@@ -72,12 +72,13 @@ export function replayVerdict(input: ReplayInput): ReplayVerdict {
     : { result: "pass", reasons: [] };
 }
 
-const REVERT = /^Revert "(.*)"$/;
+const REVERT = /^(?:Revert "(.*)"|revert(?:\([^)]*\))?!?: (.*))$/;
 
 export function revertedTitles(titles: readonly string[]): Set<string> {
   return new Set(
     titles.flatMap((title) => {
-      const original = REVERT.exec(title)?.[1];
+      const match = REVERT.exec(title);
+      const original = match?.[1] ?? match?.[2];
       return original === undefined ? [] : [original];
     }),
   );
@@ -92,8 +93,10 @@ export function mergedOf(stdout: string): MergedPr[] {
   let parsed: unknown;
   try {
     parsed = JSON.parse(stdout);
-  } catch {
-    parsed = undefined;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) {
+      throw error;
+    }
   }
   if (!Array.isArray(parsed)) {
     throw new JudgeError(
@@ -111,6 +114,36 @@ export function mergedOf(stdout: string): MergedPr[] {
   });
 }
 
+export async function listMerged(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  limit: number,
+): Promise<MergedPr[]> {
+  const done = await context.deps.runner.run(
+    "gh",
+    [
+      "pr",
+      "list",
+      "--repo",
+      repo,
+      "--state",
+      "merged",
+      "--limit",
+      String(limit),
+      "--json",
+      "number,title",
+    ],
+    { cwd: root },
+  );
+  if (done.code !== 0) {
+    throw new JudgeError(
+      `gh could not list the merged pull requests of ${repo}: ${done.stderr.trim()}. Check \`gh auth status\`, then rerun \`${REPLAY_COMMAND} --labels <file>\`.`,
+    );
+  }
+  return mergedOf(done.stdout);
+}
+
 export function revertedNumbers(merged: readonly MergedPr[]): number[] {
   const undone = revertedTitles(merged.map((pr) => pr.title));
   return merged.filter((pr) => undone.has(pr.title)).map((pr) => pr.number);
@@ -119,7 +152,17 @@ export function revertedNumbers(merged: readonly MergedPr[]): number[] {
 const LABELS: readonly string[] = ["fix", "new-behaviour"];
 
 export function parseLabels(text: string): Record<number, ReplayLabel> {
-  const parsed: unknown = JSON.parse(text);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new JudgeError(
+        'The labels file is not JSON. Write one JSON object that maps each match\'s pull request number to "fix" or "new-behaviour".',
+      );
+    }
+    throw error;
+  }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     throw new JudgeError(
       'The labels file must be a JSON object that maps each pull request number to "fix" or "new-behaviour".',
@@ -202,12 +245,25 @@ function isRecord(value: unknown): value is NoneReplayRecord {
   );
 }
 
+function isMissing(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: unknown }).code === "ENOENT"
+  );
+}
+
 export async function noneReplayGate(
   fs: FileSystem,
   root: string,
 ): Promise<string | undefined> {
   const path = recordPath(root);
-  const text = await fs.readFile(path).catch(() => undefined);
+  const text = await fs.readFile(path).catch((error: unknown) => {
+    if (isMissing(error)) {
+      return undefined;
+    }
+    throw error;
+  });
   if (text === undefined) {
     return `No replay of judge-pattern-none is recorded in ${NONE_REPLAY_RECORD}. Run \`${REPLAY_COMMAND}\` over the last ${REPLAY_WINDOW} merged pull requests with the challenger labels, then rerun this.`;
   }

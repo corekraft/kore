@@ -122,6 +122,30 @@ describe("hintsFor none: tooling that acts outside the repository is named", () 
     ).toEqual(["tools/harness/src/judge/home.ts"]);
   });
 
+  it("names a tooling file that starts a command through the runner", () => {
+    expect(
+      none([
+        file("tools/harness/src/judge/post.ts", [
+          [add('await deps.runner.run("gh", ["issue", "close"]);')],
+        ]),
+      ]).externalPaths,
+    ).toEqual(["tools/harness/src/judge/post.ts"]);
+  });
+
+  it("names a tooling file that calls the gh helper or the api reader", () => {
+    expect(
+      none([
+        file("tools/harness/src/judge/read.ts", [
+          [add('await gh(ctx, ["pr"]);')],
+        ]),
+        file("tools/harness/src/judge/api.ts", [[add("await api(args);")]]),
+      ]).externalPaths,
+    ).toEqual([
+      "tools/harness/src/judge/read.ts",
+      "tools/harness/src/judge/api.ts",
+    ]);
+  });
+
   it("leaves out a tooling file that adds only in-repository logic", () => {
     expect(
       none([

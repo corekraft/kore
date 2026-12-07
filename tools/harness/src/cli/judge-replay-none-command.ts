@@ -1,5 +1,4 @@
 import {
-  REPOSITORY_OPTIONS,
   type Command,
   type CommandContext,
   type CommandHelp,
@@ -31,6 +30,14 @@ function limitOf(options: CommandContext["options"]): number {
   return limit;
 }
 
+async function labelsText(fs: CommandContext["deps"]["fs"], path: string) {
+  return fs.readFile(path).catch((error: unknown) => {
+    throw new JudgeError(
+      `Cannot read the labels file ${path}: ${error instanceof Error ? error.message : String(error)}. Name a readable JSON file with --labels.`,
+    );
+  });
+}
+
 function summaryOf(record: NoneReplayRecord, path: string): string {
   return [
     `replay of judge-pattern-none: ${record.result}`,
@@ -54,7 +61,7 @@ async function runReplay(context: CommandContext): Promise<number> {
         `Missing --labels. Name the file of the challenger's labels, a JSON object that maps each match's pull request number to "fix" or "new-behaviour"; run \`${REPLAY_COMMAND} --labels <file>\`.`,
       );
     }
-    const labels = parseLabels(await deps.fs.readFile(labelsPath));
+    const labels = parseLabels(await labelsText(deps.fs, labelsPath));
     const { record, path } = await runNoneReplay(context, root, target.repo, {
       limit: limitOf(context.options),
       labels,
@@ -75,7 +82,6 @@ const replayHelp: CommandHelp = {
   flags: {
     limit: `The number of merged pull requests to read, newest first. Defaults to ${REPLAY_WINDOW}, the window the decision names; a smaller number records a widen.`,
     labels: `A JSON file that maps each match's pull request number to "fix" or "new-behaviour", as the challenger reads it from the diff and the closed issue.`,
-    repo: "The owner/name of the repository replayed; without it, the main checkout's origin repository is read.",
   },
   examples: [
     {
@@ -107,7 +113,7 @@ const replayHelp: CommandHelp = {
 const replayCommand: Command = {
   summary:
     "replay the none rule over the last merged pull requests and record the verdict",
-  options: { limit: "string", labels: "string", ...REPOSITORY_OPTIONS },
+  options: { limit: "string", labels: "string" },
   help: replayHelp,
   run: runReplay,
 };

@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
-import type { FileSystem } from "../runtime/index.js";
+import { describe, expect, it, vi } from "vitest";
+import type { CommandContext, FileSystem } from "../runtime/index.js";
 import {
+  listMerged,
   NONE_REPLAY_RECORD,
   noneReplayGate,
   type ReplayLabel,
@@ -107,7 +108,7 @@ function memoryFileSystem(files: Map<string, string>): FileSystem {
     readFile: async (path: string) => {
       const text = files.get(path);
       if (text === undefined) {
-        throw new Error(`ENOENT: ${path}`);
+        throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
       }
       return text;
     },
@@ -188,6 +189,69 @@ describe("revertedNumbers finds each merged pull request that a later revert und
         { number: 12, title: "fix(judge): read the flag (#12)" },
       ]),
     ).toEqual([10]);
+  });
+});
+
+describe("revertedNumbers also reads a Conventional Commits revert", () => {
+  it("names the pull request that a revert: title undoes", () => {
+    expect(
+      revertedNumbers([
+        { number: 10, title: "fix(harness): stop the gate (#10)" },
+        { number: 11, title: "revert: fix(harness): stop the gate (#10)" },
+      ]),
+    ).toEqual([10]);
+  });
+});
+
+describe("listMerged lists the merged pull requests, and names a failed read", () => {
+  it("reads the number and title of each merged pull request, newest first, up to the limit", async () => {
+    const runner = {
+      run: vi.fn(async () => ({
+        code: 0,
+        stdout: '[{"number": 4, "title": "fix(a): four"}]',
+        stderr: "",
+      })),
+    };
+    const context = { deps: { runner } } as unknown as CommandContext;
+    expect(await listMerged(context, "/repo", "corekraft/kore", 300)).toEqual([
+      { number: 4, title: "fix(a): four" },
+    ]);
+    expect(runner.run).toHaveBeenCalledWith(
+      "gh",
+      expect.arrayContaining(["--state", "merged", "--limit", "300"]),
+      { cwd: "/repo" },
+    );
+  });
+
+  it("names the repository and the command to rerun when gh cannot list them", async () => {
+    const runner = {
+      run: vi.fn(async () => ({ code: 1, stdout: "", stderr: "HTTP 401" })),
+    };
+    const context = { deps: { runner } } as unknown as CommandContext;
+    await expect(
+      listMerged(context, "/repo", "corekraft/kore", 300),
+    ).rejects.toThrow(
+      "could not list the merged pull requests of corekraft/kore: HTTP 401",
+    );
+  });
+});
+
+describe("parseLabels refuses a labels file that is not JSON, and says what it takes", () => {
+  it("names the shape the file must have", () => {
+    expect(() => parseLabels("{nope")).toThrow("The labels file is not JSON");
+  });
+});
+
+describe("noneReplayGate reads a missing record as missing, and rethrows any other read failure", () => {
+  it("rethrows a read failure that is not a missing file", async () => {
+    const fs = {
+      readFile: async () => {
+        throw Object.assign(new Error("EACCES: permission denied"), {
+          code: "EACCES",
+        });
+      },
+    } as unknown as FileSystem;
+    await expect(noneReplayGate(fs, ROOT)).rejects.toThrow("EACCES");
   });
 });
 

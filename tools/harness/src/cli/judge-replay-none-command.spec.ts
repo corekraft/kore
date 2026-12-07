@@ -132,3 +132,19 @@ describe("judge replay-none runs over the window and reports the verdict", () =>
     expect(JSON.parse(out())).toMatchObject({ result: "pass", scanned: 300 });
   });
 });
+
+describe("judge replay-none names a labels file it cannot read", () => {
+  it("names the file and the read failure, and runs nothing", async () => {
+    const fake = fakeContext({ options: { labels: "labels.json" } });
+    const readFile = vi.fn(async () => {
+      throw new Error("ENOENT: no such file or directory");
+    });
+    const context: CommandContext = {
+      ...fake.context,
+      deps: { ...fake.deps, fs: { ...fake.deps.fs, readFile } },
+    };
+    expect(await command().run(context)).toBe(FAILED);
+    expect(fake.err()).toContain("Cannot read the labels file labels.json");
+    expect(runNoneReplay).not.toHaveBeenCalled();
+  });
+});

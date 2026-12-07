@@ -174,7 +174,7 @@ const addsSource = (f: ChangedFile) =>
     (f.status === "renamed" && f.added.length > 0));
 
 const OUTSIDE_CALL =
-  /\b(child_process|spawn|spawnSync|execFile|execFileSync|execSync|fork|fetch|homedir)\b|node:(net|http|https|tls|dgram)\b/;
+  /\b(child_process|spawn|spawnSync|execFile|execFileSync|execSync|fork|fetch|homedir)\b|\brunner\.run\(|\bgh\(|\bapi\(|node:(net|http|https|tls|dgram)\b/;
 
 const actsOutside = (f: ChangedFile) =>
   !TEST_FILE.test(f.path) &&
