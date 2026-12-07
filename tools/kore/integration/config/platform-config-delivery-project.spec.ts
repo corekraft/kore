@@ -7,6 +7,7 @@ import {
   argocdOwned,
   composed,
   renderDelivery,
+  withBackedUpDatabase,
   withFlags,
 } from "../platform-config-delivery-project-support.js";
 import {
@@ -19,9 +20,14 @@ const group = (resource: Pick<Resource, "group" | "kind">) =>
   `${resource.group}/${resource.kind}`;
 
 for (const on of [true, false]) {
-  test(`the AppProject admits every cluster-scoped kind and namespace the argocd-owned components render with every flag ${on ? "on" : "off"}`, async () => {
-    const repository = await composed(await withFlags(on));
-    const { docs } = await renderDelivery(await withFlags(on));
+  test(`the AppProject admits every cluster-scoped kind and namespace the argocd-owned components render with every flag ${on ? "on" : "off"}, and with a backed-up database as well`, async () => {
+    const flagged = await withFlags(on);
+    const repository = await composed(
+      on ? withBackedUpDatabase(flagged) : flagged,
+    );
+    const { docs } = await renderDelivery(
+      on ? withBackedUpDatabase(flagged) : flagged,
+    );
     const { whitelist, clusterKinds, destinations } = admitted(
       appProject(docs),
     );
@@ -148,6 +154,29 @@ test("a maintenance hold with platform-sync-window off renders no sync window, s
     ).docs,
   );
   assert.equal(held, off);
+}, 120_000);
+
+test("with database-backups on and a backed-up database, the AppProject's destinations admit kore-backup and the claim namespace by name, never a wildcard", async () => {
+  const { docs } = await renderDelivery(
+    withBackedUpDatabase(await withFlags(true)),
+  );
+  const { destinations } = admitted(appProject(docs));
+  assert.ok(destinations.includes("kore-backup"));
+  assert.ok(destinations.includes("sample-app--local"));
+  assert.deepEqual(
+    destinations.filter((space) => space.includes("*")),
+    [],
+  );
+}, 120_000);
+
+test("with database-backups off, the backed-up databases add no destination and the AppProject is the one the facts-free render gives", async () => {
+  const off = await withFlags(false);
+  const { docs } = await renderDelivery(withBackedUpDatabase(off));
+  const { destinations } = admitted(appProject(docs));
+  assert.ok(!destinations.includes("kore-backup"));
+  assert.ok(!destinations.includes("sample-app--local"));
+  const plain = await renderDelivery(off);
+  assert.equal(appProject(docs), appProject(plain.docs));
 }, 120_000);
 
 test("the AppProject admits the CA's ClusterIssuer kind and the cert-manager namespace only with in-cluster-ca on", async () => {

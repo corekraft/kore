@@ -9,6 +9,7 @@ import {
   type Repository,
 } from "../../../src/config/index.js";
 import { helmTemplateArgs } from "../../../src/platform/index.js";
+import { backupCopyDocuments } from "../../../src/security/index.js";
 import { withAbsoluteChart } from "../../../src/testing/index.js";
 
 const run = promisify(execFile);
@@ -26,6 +27,8 @@ const contractNames: Record<string, string> = {
 const backupFactsArgs = [
   "--set-json",
   `backupFacts=${JSON.stringify({ targetKind: "off-host", services: {} })}`,
+  "--set-json",
+  `backupCopyDocuments=${JSON.stringify(backupCopyDocuments({ features: { "database-backups": true } }, []))}`,
 ];
 
 const blankJobArgs = Object.keys(contractNames).flatMap((key) => [
