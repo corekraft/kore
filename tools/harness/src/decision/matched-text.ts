@@ -1,5 +1,7 @@
 import { BRIEF_FIELDS, type DecisionBrief } from "./brief.js";
 
+const OPTIONS = /^### Options[ \t]*\n([\s\S]*?)(?=\n### |$(?![\s\S]))/m;
+
 const FIELD_HEADINGS = new Set<string>(
   BRIEF_FIELDS.map((field) => field.heading),
 );
@@ -20,14 +22,20 @@ function optionsOf(body: string): string {
   return (end === -1 ? rest : rest.slice(0, end)).join("\n").trim();
 }
 
+function mainOptionsOf(body: string): string {
+  return OPTIONS.exec(body.replace(/\r\n/g, "\n"))?.[1]?.trim() ?? "";
+}
+
 export function matchedText(
   body: string,
   brief: Pick<DecisionBrief, "question" | "recommendation">,
   charterOn: boolean,
+  readAllOptions = false,
 ): string {
   const asked = `${brief.question}\n${brief.recommendation}`;
   if (!charterOn) {
     return asked;
   }
-  return `${asked}\n${optionsOf(body)}`;
+  const options = readAllOptions ? optionsOf(body) : mainOptionsOf(body);
+  return `${asked}\n${options}`;
 }

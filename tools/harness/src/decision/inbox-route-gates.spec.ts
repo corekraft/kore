@@ -103,11 +103,23 @@ describe("gatesOf", () => {
     expect(screenedText).not.toHaveBeenCalled();
   });
 
-  it("screens the decision body and its brief, so the money screen reads the whole text", () => {
+  it("screens the decision body and its brief, reading every option after a subheading, when the no-default flag is on", () => {
     gatesOf(decision(), brief(), true, undefined);
     expect(screenedText).toHaveBeenCalledWith(
       BODY,
       expect.objectContaining({ category: "product-scope" }),
+      true,
+    );
+  });
+
+  it("keeps the hard-limit text as on main, cut at a subheading, whichever advisor flag is on", () => {
+    gatesOf(decision(), brief(), true, true);
+    expect(matchedText).toHaveBeenCalledWith(BODY, expect.anything(), true);
+    expect(matchedText).not.toHaveBeenCalledWith(
+      BODY,
+      expect.anything(),
+      true,
+      true,
     );
   });
 });

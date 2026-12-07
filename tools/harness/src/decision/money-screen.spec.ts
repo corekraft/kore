@@ -148,17 +148,6 @@ describe("screenedText", () => {
     );
   });
 
-  it("reads the decision body through the matched text with the charter matcher on", () => {
-    vi.mocked(matchedText).mockReturnValue("text");
-    const brief = {
-      question: "Q",
-      recommendation: "R",
-      reversibility: "V",
-    };
-    screenedText("the whole body", brief);
-    expect(matchedText).toHaveBeenCalledWith("the whole body", brief, true);
-  });
-
   it("adds no tried line when the brief declares none", () => {
     vi.mocked(matchedText).mockReturnValue("Q\nR");
     expect(
@@ -198,5 +187,28 @@ describe("screenedText", () => {
       },
     });
     expect(moneyScreenHolds(text)).toBe(true);
+  });
+});
+
+describe("screenedText reads the options only when an advisor flag asks for all of them", () => {
+  const BRIEF = { question: "Q", recommendation: "R", reversibility: "V" };
+
+  it("reads the decision body through the matched text with the charter matcher on and no subheading reading by default", () => {
+    vi.mocked(matchedText).mockReturnValue("text");
+    screenedText("the whole body", BRIEF);
+    expect(matchedText).toHaveBeenCalledWith(
+      "the whole body",
+      BRIEF,
+      true,
+      false,
+    );
+  });
+
+  it("holds money under a later Options subheading only when the flag reads all the options", () => {
+    vi.mocked(matchedText).mockImplementation((_body, _brief, _charter, all) =>
+      all === true ? "Q\nR\n### Option B\nPay 5 EUR." : "Q\nR",
+    );
+    expect(moneyScreenHolds(screenedText("body", BRIEF))).toBe(false);
+    expect(moneyScreenHolds(screenedText("body", BRIEF, true))).toBe(true);
   });
 });

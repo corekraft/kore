@@ -63,6 +63,7 @@ export function screenedText(
     DecisionBrief,
     "question" | "recommendation" | "reversibility" | "tried"
   >,
+  readAllOptions = false,
 ): string {
   const tried =
     brief.tried === undefined
@@ -74,7 +75,11 @@ export function screenedText(
           brief.tried.alternative,
           brief.tried.firstStep,
         ];
-  return [matchedText(body, brief, true), brief.reversibility, ...tried]
+  return [
+    matchedText(body, brief, true, readAllOptions),
+    brief.reversibility,
+    ...tried,
+  ]
     .join("\n")
     .replace(/\s+/g, " ");
 }

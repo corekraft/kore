@@ -30,7 +30,7 @@ function noDefaultGateOf(
     ? {
         on: !heldByOwner(decision),
         text: matchedText(decision.body, brief.brief, true),
-        screened: screenedText(decision.body, brief.brief),
+        screened: screenedText(decision.body, brief.brief, true),
       }
     : undefined;
 }
@@ -44,7 +44,7 @@ function doubtGateOf(
     ? {
         on: !heldByOwner(decision),
         text: matchedText(decision.body, brief.brief, true),
-        screened: screenedText(decision.body, brief.brief),
+        screened: screenedText(decision.body, brief.brief, true),
       }
     : undefined;
 }

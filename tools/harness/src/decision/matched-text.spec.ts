@@ -24,20 +24,30 @@ describe("matchedText", () => {
     );
   });
 
-  it("keeps the options after a subheading inside the Options section", () => {
-    const body = [
-      "### Question",
-      "Which one?",
-      "### Options",
-      "### Option A",
-      "A. Take the first, which pays the invoice.",
-      "### Option B",
-      "B. Take the second.",
-      "### Evidence links",
-      "#1",
-    ].join("\n");
-    expect(matchedText(body, BRIEF, true)).toBe(
+  const SUBHEADED = [
+    "### Question",
+    "Which one?",
+    "### Options",
+    "### Option A",
+    "A. Take the first, which pays the invoice.",
+    "### Option B",
+    "B. Take the second.",
+    "### Evidence links",
+    "#1",
+  ].join("\n");
+
+  it("reads every option after a subheading inside the Options section when an advisor flag reads all the options", () => {
+    expect(matchedText(SUBHEADED, BRIEF, true, true)).toBe(
       "Which one?\nA\n### Option A\nA. Take the first, which pays the invoice.\n### Option B\nB. Take the second.",
+    );
+  });
+
+  it("cuts the Options section at its first subheading when no advisor flag is on, as on main", () => {
+    expect(matchedText(SUBHEADED, BRIEF, true)).toBe(
+      "Which one?\nA\n### Option A\nA. Take the first, which pays the invoice.",
+    );
+    expect(matchedText(SUBHEADED, BRIEF, true, false)).toBe(
+      "Which one?\nA\n### Option A\nA. Take the first, which pays the invoice.",
     );
   });
 
@@ -51,7 +61,7 @@ describe("matchedText", () => {
       "### Unblocks",
       "#2",
     ].join("\n");
-    expect(matchedText(body, BRIEF, true)).toBe(
+    expect(matchedText(body, BRIEF, true, true)).toBe(
       "Which one?\nA\n### Option A\nA. Take the first.",
     );
   });
