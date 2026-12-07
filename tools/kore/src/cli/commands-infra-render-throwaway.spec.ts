@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { composePlatformDelivery, platformRender } from "../platform/index.js";
 import { platformCommand } from "./commands-infra.js";
+import { flags } from "./commands-infra-support.js";
 import {
   fakeContext,
   fakeRepository,
@@ -11,17 +12,15 @@ import { throwawayAdminPasswordOption } from "./flags.js";
 import { print } from "./output.js";
 
 vi.mock("../platform/index.js");
+vi.mock("./flags.js");
 vi.mock("./output.js");
-vi.mock("./flags.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./flags.js")>()),
-  throwawayAdminPasswordOption: vi.fn(),
-}));
 
 const repository = fakeRepository();
 const runner = sharedRunner;
 const password = "throwaway-value-123";
 
 function render(values: Record<string, string | boolean> = {}) {
+  flags(values);
   return fakeContext({
     command: "platform",
     action: "render",
