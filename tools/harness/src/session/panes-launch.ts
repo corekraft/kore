@@ -131,12 +131,33 @@ async function holderOf(
     : { ok: true, terminal: holder.id };
 }
 
+async function liveOf(
+  terminals: Pick<Terminals, "list">,
+  pane: PaneRef,
+): Promise<{ live: string } | { error: string } | undefined> {
+  const listed = await terminals.list({
+    labels: { [SESSION_LABEL]: pane.name },
+  });
+  if ("error" in listed) {
+    return { error: causeOf(listed) };
+  }
+  const holder = listed.find((terminal) => holdsPane(terminal, pane));
+  return holder === undefined ? undefined : { live: holder.id };
+}
+
 export function relaunchOn(
   terminals: Pick<Terminals, "run" | "get" | "list">,
 ): (pane: PaneRef, parent: string | undefined) => Promise<Relaunched> {
   return async (pane, parent) => {
     if (!("argv" in pane.launch)) {
       return { ok: false, cause: pane.launch.manual };
+    }
+    const live = await liveOf(terminals, pane);
+    if (live !== undefined && "error" in live) {
+      return { ok: false, cause: live.error };
+    }
+    if (live !== undefined && "live" in live) {
+      return { ok: true, terminal: live.live };
     }
     const restored = await parentFor(terminals, parent);
     const started = await terminals.run({

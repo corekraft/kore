@@ -14,7 +14,7 @@ import {
 
 export type TerminalPorts = Pick<
   Terminals,
-  "self" | "list" | "kill" | "remove"
+  "self" | "list" | "kill" | "remove" | "send" | "wait"
 >;
 
 export interface PaneFailure {
@@ -22,16 +22,28 @@ export interface PaneFailure {
   cause: string;
 }
 
+export const WINDOW_GRACE_MS = 300_000;
+
+export const WINDOW_NOTICE =
+  "The host reboots in the scheduled window. Finish your work and report now with harness session report; this pane is stopped when the grace period of five minutes ends.";
+
 export interface StopPorts {
   terminals: TerminalPorts;
   store: PaneStore;
   now: () => string;
   consent: boolean;
+  window?: boolean;
 }
 
 export type StopOutcome =
   | { refused: string }
-  | { stopped: PaneRef[]; kept: PaneRef[]; failed?: PaneFailure };
+  | {
+      stopped: PaneRef[];
+      kept: PaneRef[];
+      failed?: PaneFailure;
+      notified?: PaneRef[];
+      finished?: PaneRef[];
+    };
 
 export interface RestartPorts {
   store: PaneStore;
@@ -105,11 +117,79 @@ export async function stopPanes(ports: StopPorts): Promise<StopOutcome> {
     return pane === undefined ? [] : [pane];
   });
   const kept = live.filter((pane) => pane.terminal === self);
-  const panes = live.filter((pane) => pane.terminal !== self);
-  if (panes.length > 0 && !ports.consent) {
-    return { refused: consentMessage(panes) };
+  const others = live.filter((pane) => pane.terminal !== self);
+  if (ports.window === true) {
+    return stopInWindow(ports, carried, self, kept, others);
   }
-  return { ...(await stopEach(ports, carried, panes)), kept };
+  const own = others.filter(
+    (pane) => self !== undefined && pane.parent === self,
+  );
+  const foreign = others.filter((pane) => !own.includes(pane));
+  if (foreign.length > 0) {
+    return { refused: foreignMessage(foreign) };
+  }
+  if (own.length > 0 && !ports.consent) {
+    return { refused: consentMessage(own) };
+  }
+  return { ...(await stopEach(ports, carried, own)), kept };
+}
+
+function foreignMessage(panes: PaneRef[]): string {
+  const names = panes.map((pane) => `${pane.name} (${pane.terminal})`);
+  return `stop would stop ${names.join(", ")}, which this session did not create; nothing was stopped. Outside the scheduled window a session closes only the panes it created. The scheduled window stops every live pane: run harness panes stop --window in the window`;
+}
+
+async function stopInWindow(
+  ports: StopPorts,
+  carried: PaneRef[],
+  self: string | undefined,
+  kept: PaneRef[],
+  others: PaneRef[],
+): Promise<StopOutcome> {
+  const notified: PaneRef[] = [];
+  for (const pane of others) {
+    const sent = await ports.terminals.send(pane.terminal, WINDOW_NOTICE);
+    if ("error" in sent) {
+      return {
+        stopped: [],
+        kept,
+        notified,
+        finished: [],
+        failed: { pane, cause: `cannot send the notice: ${causeOf(sent)}` },
+      };
+    }
+    notified.push(pane);
+  }
+  const deadline = Date.parse(ports.now()) + WINDOW_GRACE_MS;
+  for (const pane of others) {
+    const remaining = deadline - Date.parse(ports.now());
+    if (remaining > 0) {
+      await ports.terminals.wait({ terminal: pane.terminal }, remaining);
+    }
+  }
+  const listed = await ports.terminals.list();
+  if ("error" in listed) {
+    return {
+      refused: `cannot list the agent panes after the grace period: ${causeOf(listed)}. The notice was sent and nothing was stopped; check that hc runs (hc ls --all), then rerun harness panes stop --window.`,
+    };
+  }
+  const stillLive = listed.flatMap((terminal) => {
+    const pane = paneOf(terminal);
+    return pane !== undefined &&
+      pane.terminal !== self &&
+      others.some((other) => other.terminal === pane.terminal)
+      ? [pane]
+      : [];
+  });
+  const finished = others.filter(
+    (pane) => !stillLive.some((live) => live.terminal === pane.terminal),
+  );
+  return {
+    ...(await stopEach(ports, carried, stillLive)),
+    kept,
+    notified,
+    finished,
+  };
 }
 
 async function stopEach(

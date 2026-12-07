@@ -89,6 +89,7 @@ describe("stopPanes records what restart needs to run each pane again", () => {
         name: "issue-1",
         cwd: "/repo/.claude/worktrees/issue-1",
         labels: { "kore-session": "issue-1" },
+        parent: "t0",
         launch: { argv: ["node", "harness.mjs", "session", "exec"] },
       },
     ]);

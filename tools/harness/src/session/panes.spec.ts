@@ -330,7 +330,7 @@ describe("the panes commands", () => {
   });
 
   it("make stop take a --yes consent flag, and document it", () => {
-    expect(panes.stop.options).toEqual({ yes: "boolean" });
+    expect(panes.stop.options).toEqual({ yes: "boolean", window: "boolean" });
     expect(panes.stop.help.flags).toHaveProperty("yes");
   });
 });

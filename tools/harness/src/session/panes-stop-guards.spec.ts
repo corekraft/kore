@@ -27,7 +27,7 @@ beforeEach(() => {
 describe("stopPanes never kills the terminal it is run from", () => {
   it("keeps the pane this command runs from, names it, and kills the others", async () => {
     const terminals = fakeTerminals(
-      [agentPane("t1", "issue-1"), agentPane("t2", "issue-2")],
+      [agentPane("t1", "issue-1"), agentPane("t2", "issue-2", undefined, "t1")],
       {},
       [],
       "t1",

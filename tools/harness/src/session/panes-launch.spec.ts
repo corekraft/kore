@@ -219,6 +219,56 @@ describe("relaunchOn reports what hc refuses and what it never runs", () => {
   });
 });
 
+describe("relaunchOn does not start a recorded pane that is already live", () => {
+  it("runs nothing when the pane's terminal is live, and reports it started on that terminal", async () => {
+    const spy = runSpy({ id: "t9" });
+    const relaunch = relaunchOn({
+      run: spy.run,
+      get: noGet,
+      list: () => Promise.resolve([liveTerminal("t7")]),
+    });
+
+    expect(await relaunch(pane, undefined)).toEqual({
+      ok: true,
+      terminal: "t7",
+    });
+    expect(spy.calls).toEqual([]);
+  });
+
+  it("starts the pane when the only terminal holding its name has finished", async () => {
+    const spy = runSpy({ id: "t9" });
+    const relaunch = relaunchOn({
+      run: spy.run,
+      get: noGet,
+      list: () => Promise.resolve([liveTerminal("t7", "finished")]),
+    });
+
+    expect(await relaunch(pane, undefined)).toEqual({
+      ok: true,
+      terminal: "t9",
+    });
+    expect(spy.calls).toHaveLength(1);
+  });
+
+  it("refuses to start the pane when hc cannot say whether it is live, and names the cause", async () => {
+    const spy = runSpy({ id: "t9" });
+    const relaunch = relaunchOn({
+      run: spy.run,
+      get: noGet,
+      list: () =>
+        Promise.resolve({
+          error: { kind: "unavailable", message: "hc is not running" },
+        }),
+    });
+
+    expect(await relaunch(pane, undefined)).toEqual({
+      ok: false,
+      cause: "hc is not running",
+    });
+    expect(spy.calls).toEqual([]);
+  });
+});
+
 describe("relaunchOn refuses a name that another terminal holds", () => {
   it("refuses a name held by a terminal in another folder, and names the fix", async () => {
     const elsewhere = { ...liveTerminal("t7"), cwd: "/repo/other" };

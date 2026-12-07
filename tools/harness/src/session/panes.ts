@@ -56,7 +56,7 @@ export async function runStop(
   if ("refused" in outcome) {
     return refusal(output, json, outcome.refused);
   }
-  const { stopped, kept, failed } = outcome;
+  const { stopped, kept, failed, notified = [], finished = [] } = outcome;
   const manual = held(stopped);
   if (json) {
     const body = {
@@ -66,12 +66,23 @@ export async function runStop(
         ...named(pane),
         cause,
       })),
+      ...(outcome.notified === undefined
+        ? {}
+        : { notified: notified.map(named), finished: finished.map(named) }),
       ...(failed === undefined ? {} : { failed: failedStop(failed) }),
     };
     output.stdout(`${JSON.stringify(body)}\n`);
   } else {
+    for (const pane of notified) {
+      output.stdout(`notified ${pane.name} (${pane.terminal})\n`);
+    }
     for (const pane of stopped) {
       output.stdout(`stopped ${pane.name} (${pane.terminal})\n`);
+    }
+    for (const pane of finished) {
+      output.stdout(
+        `finished during the grace period: ${pane.name} (${pane.terminal}), so it was not stopped\n`,
+      );
     }
     for (const pane of kept) {
       output.stdout(
@@ -175,7 +186,7 @@ async function storeFor(deps: CliDeps): Promise<PaneStore | string> {
 const stop: Command = {
   summary:
     "stop every live agent pane before a host reboot, recording each so restart can start it again",
-  options: { yes: "boolean" },
+  options: { yes: "boolean", window: "boolean" },
   help: stopHelp,
   run: async (context) => {
     const store = await storeFor(context.deps);
@@ -187,6 +198,7 @@ const stop: Command = {
       store,
       now: () => context.deps.clock.now().toISOString(),
       consent: consentOf(context.options),
+      window: context.options["window"] === true,
     });
   },
 };

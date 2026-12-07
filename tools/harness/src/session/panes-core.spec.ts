@@ -73,7 +73,10 @@ describe("stopPanes refuses to stop anything it cannot confirm", () => {
 describe("stopPanes never stops the terminal it runs in", () => {
   it("keeps the terminal the stop runs in, and stops the other panes", async () => {
     const terminals = fakeTerminals(
-      [agentPane("t1", "issue-1"), agentPane("me", "issue-self")],
+      [
+        agentPane("t1", "issue-1", undefined, "me"),
+        agentPane("me", "issue-self"),
+      ],
       {},
       [],
       "me",
