@@ -10,7 +10,7 @@ last-verified: 2026-12-07
 
 Source: [`infra/plans/21-undercurrent.md` § Who Does What](../../infra/plans/21-undercurrent.md#who-does-what)
 
-Refines: [The delivery loop improves itself inside an owner charter](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md), in its Merge rule. This record adds one exception to that rule, for an app repository whose full workflow is not yet on its default branch.
+Refines: [The delivery loop improves itself inside an owner charter](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md), in its Merge rule. For an app repository, this record makes two exceptions to that rule: the full run, while the app's full workflow is not on its default branch, and the evidence for the head, which app mode does not check. The Decision gives the reason for each.
 
 ## Context
 
@@ -23,8 +23,11 @@ the only way to land them.
 [Judge route for pull requests of corekraft/undercurrent](https://github.com/corekraft/kore/issues/3558)
 builds that route.
 
-The App tokens that the judge and the reviewer use reach both repositories. That
-grant is recorded in
+The judge and reviewer tokens reach kore and undercurrent only. The owner's
+admin step that added the app repository to both App installations was done on
+2026-12-06, under
+[Widen the judge and reviewer token mint](https://github.com/corekraft/kore/issues/3588).
+The grant itself is recorded in
 [The judge and reviewer tokens cover undercurrent](../domains/factory/decisions/0230-the-judge-and-reviewer-tokens-cover-undercurrent.md),
 and this record does not repeat it.
 
@@ -54,8 +57,11 @@ these points needed the owner.
    block the merge. The judge reads the default branch for this file, never the
    pull request, so a pull request cannot switch the requirement off. The
    exception ends when the file exists on the default branch. From then on the
-   full run is required again, with no change to the judge. This is one
-   exception to the Merge rule of
+   full run is required again, with no change to the judge. The check job stands
+   in for the full run only because the full run cannot exist until the full
+   workflow is on the app's default branch. Without this exception, the first
+   pull requests of an app could not land except by hand. This is one exception
+   to the Merge rule of
    [The delivery loop improves itself inside an owner charter](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md),
    which requires a green full run for the head.
 5. **Checks that app mode skips.** Each skipped check reads a file or a record
@@ -65,7 +71,8 @@ these points needed the owner.
      [Let the judge checklist skip the scan item](https://github.com/corekraft/kore/issues/3572).
    - **Evidence.** The Evidence section and the `kore/evidence` status come from
      `pr open` and `pr evidence`, which use kore's origin. An app pull request
-     needs neither.
+     needs neither. This is a standing exception to the Merge rule, which
+     requires evidence for the head.
    - **Hostname claims.** The claims are checked against kore's manifests, with
      the kore CLI.
    - **Identity.** The identity check, `mise run identity-check`, proves that
