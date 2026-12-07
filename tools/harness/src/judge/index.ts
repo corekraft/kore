@@ -10,7 +10,11 @@ export { guardCharter } from "./charter-gather.js";
 export { applyChecklist, modesFrom, type ItemModes } from "./checklist.js";
 export type { ItemVerdict } from "./checks.js";
 export { JudgeError } from "./errors.js";
-export { gatherAppChecks, type AppChecks } from "./checks-app.js";
+export {
+  fullWorkflowPresent,
+  gatherAppChecks,
+  type AppChecks,
+} from "./checks-app.js";
 export {
   FULL_JOB,
   FULL_WORKFLOW,
