@@ -260,6 +260,7 @@ export interface GoldenPathDeliveryValues {
   safetyDefaults?: boolean;
   serviceIdentity?: boolean;
   bffSharedSession?: boolean;
+  serviceDatabases?: boolean;
   appDelivery?: boolean;
   autoscaling?: boolean;
   serviceRecords?: boolean;
