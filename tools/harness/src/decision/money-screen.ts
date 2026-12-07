@@ -2,7 +2,7 @@ import type { DecisionBrief } from "./brief.js";
 import { matchedText } from "./matched-text.js";
 
 const WORDS =
-  /\b(money|monetary|spend(s|ing)?|spent|costs?|costing|costly|billing|billed|invoic(e|es|ed|ing)|payments?|payable|paid|pay(s|ing)?|prices?|priced|pricing|fees?|subscriptions?|purchas(e|es|ed|ing)|buy(s|ing)?|bought|credit[- ]cards?)\b/i;
+  /\b(money|monetary|spend(s|ing)?|spent|costs?|costing|costly|billing|billed|bills?|invoic(e|es|ed|ing)|payments?|payable|paid|pay(s|ing)?|prices?|priced|pricing|fees?|subscriptions?|purchas(e|es|ed|ing)|buy(s|ing)?|bought|credit[- ]cards?|overages?|surcharges?)\b/i;
 
 const AMOUNT =
   /[$€£₱] ?\d|\b\d[\d.,]* ?(USD|EUR|GBP|PHP|dollars?|euros?|pesos?)\b|\b(USD|EUR|GBP|PHP) ?\d/i;
@@ -17,7 +17,21 @@ const SERVER =
   /\border(s|ed|ing)? (a|an|the|another|one|two|new) (\w+[- ]){0,2}?(vps|servers?|vms?)\b|\b(rent(s|ed|ing|al)?|leas(e|es|ed|ing)|provision(s|ed|ing)?|resiz(e|es|ed|ing)|upgrad(e|es|ed|ing))\b[^.?!]{0,30}\b(vps|servers?)\b|\b(new|second|another|extra|additional|bigger|larger) (vps|servers?)\b/i;
 
 const BUCKET =
-  /\b(cloud|off[- ]?site|s3|r2|b2|gcs|hetzner|cloudflare|backblaze|aws)\b[^.?!]{0,30}\bbuckets?\b|\bbuckets?\b[^.?!]{0,30}\b(cloud|off[- ]?site|hetzner|cloudflare|backblaze|aws)\b/i;
+  /\b(cloud|off[- ]?site|s3|r2|b2|gcs|hetzner|cloudflare|backblaze|aws)\b[^.?!]{0,30}\bbuckets?\b|\bbuckets?\b[^.?!]{0,30}\b(cloud|off[- ]?site|hetzner|cloudflare|backblaze|aws)\b|\bobject[- ]storage\b|\bstorage[- ]box(es)?\b/i;
+
+const SEATS =
+  /\b(add|adds|adding|buy|buys|buying|more|extra|additional|another|two|three|four|five|\d+)\b[^.?!]{0,20}\bseats?\b|\bseats?\b[^.?!]{0,30}\b(github|team|enterprise|org|organi[sz]ation|plan|tier|licen[cs]es?)\b/i;
+
+const NODES =
+  /\b(second|another|extra|additional|third|more)\s+nodes?\b|\b(get|gets|getting|add|adds|adding|buy|buys|buying|rent|rents|renting|order|orders|ordering|provision|provisions|provisioning|launch|launches|launching)\b[^.?!]{0,20}\bnodes?\b/i;
+
+const DROPLET = /\bdroplets?\b/i;
+
+const TRIAL =
+  /\b\d+[- ](day|days|week|weeks|month|months|year|years)[- ]trials?\b|\b(start|starts|starting|begin|begins|beginning|extend|extends|extending|expire|expires|expiring|convert|converts|converting)\b[^.?!]{0,20}\btrials?\b/i;
+
+const VENDOR =
+  /\bsign(s|ed|ing)?[- ]?ups?\b|\bregist(er|ers|ered|ering)\b[^.?!]{0,20}\b(with|at|on)\b|\bupgrad\w*\b[^.?!]{0,30}\b(to|onto) (a |an |the )?(paid|premium|enterprise|pro|plus|team|business|standard|github|gitlab)\b/i;
 
 const PATTERNS: readonly RegExp[] = [
   WORDS,
@@ -26,7 +40,14 @@ const PATTERNS: readonly RegExp[] = [
   DOMAIN,
   SERVER,
   BUCKET,
+  SEATS,
+  NODES,
+  DROPLET,
+  TRIAL,
+  VENDOR,
 ];
+
+const DOTTED_NAME = /(?<=\w)\.(?=\w)/g;
 
 export const MONEY_SCREEN_REASON =
   "the money screen holds the brief's text, so the owner keeps it: money is the owner's (ADR 0222)";
@@ -59,9 +80,10 @@ function failureMessage(error: unknown): string {
 
 export function moneyScreenReason(screened: string): string | undefined {
   try {
+    const flat = screened.replace(DOTTED_NAME, " ");
     if (
       screened.trim() === "" ||
-      PATTERNS.some((pattern) => pattern.test(screened))
+      PATTERNS.some((pattern) => pattern.test(flat))
     ) {
       return MONEY_SCREEN_REASON;
     }

@@ -5,7 +5,13 @@ import {
   advisorTakesNoDefault,
   NO_DEFAULT_ADVISOR_REASON,
 } from "./no-default-advisor.js";
-import { checkRoute, countedModels, type RouteInput } from "./two-way-check.js";
+import { moneyScreenReason } from "./money-screen.js";
+import {
+  challengerTextOf,
+  checkRoute,
+  countedModels,
+  type RouteInput,
+} from "./two-way-check.js";
 import { decisionRoute } from "./two-way-route.js";
 
 vi.mock("./doubt-to-advisor.js", () => ({
@@ -19,6 +25,7 @@ vi.mock("./no-default-advisor.js", () => ({
 vi.mock("./two-way-check.js", () => ({
   checkRoute: vi.fn(),
   countedModels: vi.fn(),
+  challengerTextOf: vi.fn(),
 }));
 vi.mock("./money-screen.js", () => ({ moneyScreenReason: vi.fn() }));
 
@@ -70,6 +77,7 @@ beforeEach(() => {
     reasons: [...COMPUTED.reasons],
   });
   vi.mocked(countedModels).mockReturnValue(["gpt-sonnet-5", "haiku-5-5"]);
+  vi.mocked(challengerTextOf).mockReturnValue([]);
 });
 
 describe("decisionRoute with the doubt gate", () => {
@@ -215,5 +223,69 @@ describe("decisionRoute with the doubt and no-default gates together", () => {
     expect(countedModels).toHaveBeenCalledWith(
       expect.objectContaining({ verdicts: ["a", "b"], issue: 3268 }),
     );
+  });
+});
+
+describe("decisionRoute screens a challenger's escalation text on the doubt route", () => {
+  const ESCALATION = "This choice costs 40 a month for every seat.";
+
+  beforeEach(() => {
+    vi.mocked(challengerTextOf).mockReturnValue([ESCALATION]);
+  });
+
+  it("passes the challenger's text into the doubt predicate's screened text", () => {
+    vi.mocked(advisorTakesDoubt).mockReturnValue(false);
+    decisionRoute(input(), true, undefined, {
+      on: true,
+      text: TEXT,
+      screened: SCREENED,
+    });
+    expect(advisorTakesDoubt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        screened: `${SCREENED} ${ESCALATION}`,
+        text: TEXT,
+      }),
+    );
+  });
+
+  it("keeps a doubted brief with the owner when the challenger's text is money, so the advisor does not take it", () => {
+    vi.mocked(advisorTakesDoubt).mockReturnValue(false);
+    const route = decisionRoute(input(), true, undefined, {
+      on: true,
+      text: TEXT,
+      screened: SCREENED,
+    });
+    expect(route.route).toBe("one-way");
+    expect(route.challenger).toBeUndefined();
+  });
+
+  it("passes the challenger's text into the no-default predicate too, so a no-default brief is screened the same way", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+    decisionRoute(
+      input(),
+      true,
+      { on: true, text: TEXT, screened: SCREENED },
+      { on: true, text: TEXT, screened: SCREENED },
+    );
+    expect(advisorTakesNoDefault).toHaveBeenCalledWith(
+      expect.objectContaining({ screened: `${SCREENED} ${ESCALATION}` }),
+    );
+  });
+
+  it("runs the money screen on the challenger's text when the route is not the doubt route, so a money escalation stays with the owner", () => {
+    vi.mocked(checkRoute).mockReturnValue({
+      route: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+    vi.mocked(moneyScreenReason).mockReturnValue(
+      "the money screen holds the brief's text, so the owner keeps it: money is the owner's (ADR 0222)",
+    );
+    const route = decisionRoute(input(), true, undefined, {
+      on: true,
+      text: TEXT,
+      screened: SCREENED,
+    });
+    expect(moneyScreenReason).toHaveBeenCalledWith(`${SCREENED} ${ESCALATION}`);
+    expect(route.route).toBe("one-way");
   });
 });

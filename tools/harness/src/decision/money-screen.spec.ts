@@ -28,6 +28,25 @@ const HOLDS: readonly string[] = [
   "Buy the license key.",
   "It costs nothing.",
   "PRICING is unchanged.",
+  "Register the example.com domain.",
+  "Renew the example.com domain for another year.",
+  "Register example.com as the platform domain.",
+  "Provision a CPX31 (4 vCPU, 8.0 GB) server for the cluster.",
+  "Store the archive in the aws.example bucket.",
+  "Add two seats to GitHub Team.",
+  "Add a seat on the GitHub Team plan.",
+  "Upgrade to GitHub Team.",
+  "Upgrading to a paid GitHub plan.",
+  "Get a second node for the cluster.",
+  "Create a droplet for the backups.",
+  "Use Object Storage for the backups.",
+  "Create a Storage Box for the backups.",
+  "Start the 14-day trial today.",
+  "Start the trial on Friday.",
+  "The monthly bill goes up in May.",
+  "The overage charges start in May.",
+  "Signed up for Resend this morning.",
+  "Register with Resend before the release.",
 ];
 
 const CLEAN: readonly string[] = [
@@ -36,6 +55,14 @@ const CLEAN: readonly string[] = [
   "Renew the certificate.",
   "Which store holds the backups?",
   "Keep the old server running until the review.",
+  "The dotted name example.com stays in the docs.",
+  "Rename the node label for the review.",
+  "The sign-off sheet stays with the review.",
+  "Read the trial log from the last run.",
+  "Keep the second reviewer on the brief.",
+  "Keep the object store notes in the wiki.",
+  "The seating chart for the workshop stays.",
+  "The host keeps the budget it is already charged for the node.",
 ];
 
 beforeEach(() => {
