@@ -177,11 +177,19 @@ describe("an unproven finding names the live run that settles it", () => {
     };
   };
 
-  it("shows the run, escaped, after the words Settled by", () => {
+  it("links the scheduling issue, escaped, after the words Settled by", () => {
     const html = page(
-      withFirst({ result: "unproven", settledBy: "A live restore run" }),
+      withFirst({
+        result: "unproven",
+        settledBy: {
+          label: "The restore run",
+          url: "https://example.com/issues/1",
+        },
+      }),
     );
-    expect(html).toContain("<p>Settled by: «A live restore run»</p>");
+    expect(html).toContain(
+      '<p>Settled by: <a href="«https://example.com/issues/1»" rel="noopener noreferrer">«The restore run»</a></p>',
+    );
   });
 
   it("says nothing about it on a finding without one", () => {

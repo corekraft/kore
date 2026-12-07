@@ -117,7 +117,10 @@ function withUnproven(): unknown {
   content.research.push({
     ...content.research[0],
     result: "unproven",
-    settledBy: "A live restore run",
+    settledBy: {
+      label: "A live restore run",
+      url: "https://example.com/issues/1",
+    },
   });
   return content;
 }
@@ -147,8 +150,10 @@ describe("hostile strings in every field come out inert", () => {
     );
   });
 
-  it("escapes the live run that settles an unproven finding", () => {
-    expect(html).toContain(`<p>Settled by: A live restore run ${ESCAPED}</p>`);
+  it("escapes the link to the live run that settles an unproven finding", () => {
+    expect(html).toContain(
+      `<p>Settled by: <a href="https://example.com/a?x=%22%3E%3Cscript%3Ealert(1)%3C/script%3E&amp;y=%27z%27" rel="noopener noreferrer">A live restore run ${ESCAPED}</a></p>`,
+    );
   });
 
   it("escapes the bill's columns, cells and note", () => {

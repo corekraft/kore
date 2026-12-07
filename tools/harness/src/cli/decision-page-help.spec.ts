@@ -19,7 +19,7 @@ describe("the decision page help record", () => {
 
   it("says only an unproven finding takes settledBy, which names the live run", () => {
     expect(pageHelp.purpose).toContain(
-      "an unproven finding needs settledBy, which names the live run that settles it, and no other result takes it",
+      "an unproven finding needs settledBy, a label and an https url of the open issue that schedules the live run that settles it, and no other result takes it",
     );
   });
 

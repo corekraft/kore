@@ -28,7 +28,7 @@ export interface Finding {
   readonly finding: string;
   readonly source: Reference;
   readonly date: string;
-  readonly settledBy?: string;
+  readonly settledBy?: Reference;
 }
 export interface Option {
   readonly name: string;
@@ -125,7 +125,7 @@ export const PAGE: Shape = record(
           finding: text,
           source: reference,
           date: text,
-          settledBy: text,
+          settledBy: reference,
         },
         ["settledBy"],
       ),

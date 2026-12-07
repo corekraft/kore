@@ -71,7 +71,7 @@ function finding(entry: Finding): string {
   const settledBy =
     entry.settledBy === undefined
       ? ""
-      : `\n<p>Settled by: ${e(entry.settledBy)}</p>`;
+      : `\n<p>Settled by: ${link(entry.settledBy)}</p>`;
   return `<article class="finding">\n<h3>${e(entry.check)}</h3>\n<p><span class="badge ${e(entry.result)}">${e(entry.result.replace("-", " "))}</span> ${e(entry.finding)}</p>${settledBy}\n<p class="mute">Source: ${link(entry.source)} · ${e(entry.date)}</p>\n</article>`;
 }
 

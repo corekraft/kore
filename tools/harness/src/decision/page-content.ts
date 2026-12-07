@@ -185,7 +185,7 @@ function checkResearch(page: PageContent, problems: string[]): void {
     const path = `research[${i}].settledBy`;
     if (result === "unproven" && settledBy === undefined) {
       problems.push(
-        `${path}: missing. Name the live run that settles this finding. If no live run can settle it, finish the check; write no page until then.`,
+        `${path}: missing. Link the open issue that schedules the live run that settles this finding, as { label, url }. If no live run can settle it, finish the check; write no page until then.`,
       );
     } else if (result !== "unproven" && settledBy !== undefined) {
       problems.push(

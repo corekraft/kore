@@ -90,7 +90,12 @@ describe("the decision-page prompt writes no page for an unsettled item", () => 
     expect(prompt).toContain(
       "`unproven` is only for a finding that only a live run can settle.",
     );
-    expect(prompt).toContain("`settledBy` names that live run");
+    expect(prompt).toContain(
+      "Its `settledBy` links to the open issue that schedules that live run.",
+    );
+    expect(prompt).toContain(
+      "`settledBy`, a `label` and an https `url` like `source`",
+    );
     expect(prompt).toContain("a finding's `settledBy`");
   });
 
@@ -99,6 +104,12 @@ describe("the decision-page prompt writes no page for an unsettled item", () => 
       "List here only what the advisor or a challenged brief already decided.",
     );
     expect(prompt).not.toContain("decide every other question first");
+  });
+
+  it("has the page ask for a spending ceiling when a factory choice can change the bill", () => {
+    expect(prompt).toContain(
+      "When a factory choice can change the bill, ask for a spending ceiling: the `reply` of that option contains the amount, as in `option 1, ceiling $5`.",
+    );
   });
 
   it("has an open question or an uncited number stop the page, not reach the owner", () => {

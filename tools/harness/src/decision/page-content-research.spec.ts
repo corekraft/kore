@@ -30,7 +30,10 @@ describe("research cannot be unfinished", () => {
 });
 
 describe("unproven is only for a finding that a named live run settles", () => {
-  const settledBy = "A live restore run";
+  const settledBy = {
+    label: "The issue that schedules the restore run",
+    url: "https://example.com/issues/1",
+  };
 
   it("accepts unproven that names the live run", () => {
     expect(problemsOf({ result: "unproven", settledBy })).toEqual([]);
@@ -38,7 +41,7 @@ describe("unproven is only for a finding that a named live run settles", () => {
 
   it("refuses unproven that names no live run", () => {
     expect(problemsOf({ result: "unproven" })).toEqual([
-      "- research[0].settledBy: missing. Name the live run that settles this finding. If no live run can settle it, finish the check; write no page until then.",
+      "- research[0].settledBy: missing. Link the open issue that schedules the live run that settles this finding, as { label, url }. If no live run can settle it, finish the check; write no page until then.",
     ]);
   });
 
@@ -51,9 +54,30 @@ describe("unproven is only for a finding that a named live run settles", () => {
     },
   );
 
-  it("refuses a live run named by no words", () => {
-    expect(problemsOf({ result: "unproven", settledBy: " " })).toEqual([
-      "- research[0].settledBy: is empty. Write at least one word.",
+  it("refuses a live run named only in words, with no link", () => {
+    expect(
+      problemsOf({ result: "unproven", settledBy: "a later run" }),
+    ).toEqual([
+      "- research[0].settledBy: must be an object. Write it as { ... } with the fields in the example.",
+    ]);
+  });
+
+  it("refuses a link that is not https", () => {
+    expect(
+      problemsOf({
+        result: "unproven",
+        settledBy: { ...settledBy, url: "http://example.com/issues/1" },
+      }),
+    ).toEqual([
+      "- research[0].settledBy.url: must be an https link. Write a full address that starts with https://.",
+    ]);
+  });
+
+  it("refuses a link with no label", () => {
+    expect(
+      problemsOf({ result: "unproven", settledBy: { url: settledBy.url } }),
+    ).toEqual([
+      '- research[0].settledBy.label: missing. Add "label" as a plain string.',
     ]);
   });
 });
