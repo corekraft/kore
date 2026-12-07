@@ -254,7 +254,12 @@ test("the backup hook keeps its failure: its Job has a finite backoff limit and 
   const found = backupJob(docs);
   expect(found).toContain("  backoffLimit: 3\n");
   expect(found).not.toMatch(/ignore/i);
-  expect(found).not.toContain("name: PG");
+});
+
+test("the backup Job gets no database variable, so the move to the connection Secret leaves it as it was", async () => {
+  const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
+  expect(backupJob(docs)).toContain("  name: auth-backup\n");
+  expect(backupJob(docs)).not.toContain("name: PG");
 });
 
 test("the backup hook is idempotent: its Job has one fixed name and deletes its previous Job before a rerun, so a flag-state sync that runs hooks again is safe", async () => {
