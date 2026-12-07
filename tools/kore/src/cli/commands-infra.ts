@@ -26,7 +26,12 @@ import {
 import type { Runner } from "../runtime/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
-import { boolFlag, scratchDatabaseFlag, stringFlag } from "./flags.js";
+import {
+  boolFlag,
+  scratchDatabaseFlag,
+  stringFlag,
+  throwawayAdminPasswordOption,
+} from "./flags.js";
 import { imageLockFlag } from "./image-lock-flag.js";
 import { print } from "./output.js";
 
@@ -64,6 +69,7 @@ async function platformRenderCommand(context: CommandContext): Promise<number> {
   const output = stringFlag(context.parsed, "output");
   await platformRender(context.repository, context.runner, output, {
     offline: boolFlag(context.parsed, "offline"),
+    ...(await throwawayAdminPasswordOption(context.parsed)),
   });
   print(
     { status: "valid", output: output ?? "stdout discarded" },
@@ -113,6 +119,7 @@ async function platformRenderWithLocks(
   context: CommandContext,
 ): Promise<number> {
   const output = stringFlag(context.parsed, "output");
+  const admin = await throwawayAdminPasswordOption(context.parsed);
   const composed = await composePlatformDelivery(
     context.repository,
     context.runner,
@@ -123,6 +130,7 @@ async function platformRenderWithLocks(
   );
   await platformRender(composed, context.runner, output, {
     offline: boolFlag(context.parsed, "offline"),
+    ...admin,
   });
   print(
     { status: "valid", output: output ?? "stdout discarded" },

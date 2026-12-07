@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 export interface ParsedArgs {
   positional: string[];
   flags: Map<string, string | boolean>;
@@ -54,4 +56,29 @@ export function requireEnvironment(args: ParsedArgs): string {
     throw new Error("--environment is required for mutating commands");
   }
   return environment;
+}
+export async function throwawayAdminPasswordOption(
+  args: ParsedArgs,
+): Promise<{ throwawayAdminPassword?: string }> {
+  const flag = "throwaway-admin-password-stdin";
+  if (stringFlag(args, flag) !== undefined) {
+    throw new Error(
+      "--throwaway-admin-password-stdin takes no value: pipe the throwaway admin password on stdin instead",
+    );
+  }
+  if (!boolFlag(args, flag)) {
+    return {};
+  }
+  if (!boolFlag(args, "offline")) {
+    throw new Error(
+      "--throwaway-admin-password-stdin needs --offline: a throwaway admin password is accepted only by an offline render, so it never reaches a cluster",
+    );
+  }
+  const password = (await readFile("/dev/stdin", "utf8")).replace(/\n$/, "");
+  if (password === "") {
+    throw new Error(
+      "--throwaway-admin-password-stdin read an empty password from stdin: pipe a non-empty value, or drop the flag",
+    );
+  }
+  return { throwawayAdminPassword: password };
 }
