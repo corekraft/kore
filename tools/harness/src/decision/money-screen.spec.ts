@@ -65,6 +65,10 @@ const HOLDS: readonly string[] = [
   "Approve the idea to attach a 200 GB volume and add its API token.",
   "Accept the recurring charge.",
   "Add a second volume for the backups.",
+  "Use a 200 GB disk.",
+  "Attach a volume for the backups.",
+  "Use block storage.",
+  "The vendor charges us.",
 ];
 
 const CLEAN: readonly string[] = [
