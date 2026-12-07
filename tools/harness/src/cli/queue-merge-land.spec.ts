@@ -4,7 +4,7 @@ import { fullWorkflowPresent } from "../judge/index.js";
 import { fakeContext } from "./command-support.js";
 import { rerunOf } from "./queue-error.js";
 import type { FullScope } from "./queue-merge-full.js";
-import { runFullSuites } from "./queue-merge-full.js";
+import { plannedHeadCurrent, runFullSuites } from "./queue-merge-full.js";
 import { land } from "./queue-merge-land.js";
 
 vi.mock("./queue-error.js", async () => {
@@ -17,7 +17,10 @@ vi.mock("./queue-error.js", async () => {
   };
 });
 vi.mock("../judge/index.js", () => ({ fullWorkflowPresent: vi.fn() }));
-vi.mock("./queue-merge-full.js", () => ({ runFullSuites: vi.fn() }));
+vi.mock("./queue-merge-full.js", () => ({
+  runFullSuites: vi.fn(),
+  plannedHeadCurrent: vi.fn(),
+}));
 const judgeRun = vi.hoisted(() =>
   vi.fn((_context: CommandContext) => Promise.resolve(0)),
 );
@@ -41,6 +44,7 @@ function scopeOf(named: string | undefined): FullScope {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(runFullSuites).mockResolvedValue({ ok: true });
+  vi.mocked(plannedHeadCurrent).mockResolvedValue({ ok: true });
   vi.mocked(fullWorkflowPresent).mockResolvedValue(true);
   vi.mocked(judgeRun).mockResolvedValue(0);
 });
@@ -113,5 +117,32 @@ describe("land with --repo", () => {
       ok: false,
       error: "PR #7 was not merged",
     });
+  });
+});
+
+describe("land with --repo and no full.yml", () => {
+  beforeEach(() => {
+    vi.mocked(fullWorkflowPresent).mockResolvedValue(false);
+  });
+
+  it("checks that the pull request still sits at the planned head before judge merge", async () => {
+    const scope = scopeOf(REPO);
+    expect(await land(scope, 7, HEAD)).toEqual({ ok: true });
+    expect(plannedHeadCurrent).toHaveBeenCalledWith(scope, 7, HEAD);
+    expect(
+      vi.mocked(plannedHeadCurrent).mock.invocationCallOrder[0],
+    ).toBeLessThan(vi.mocked(judgeRun).mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it("never reaches judge merge when the pull request moved from the planned head", async () => {
+    vi.mocked(plannedHeadCurrent).mockResolvedValue({
+      ok: false,
+      error: "PR #7 moved since the queue planned it",
+    });
+    expect(await land(scopeOf(REPO), 7, HEAD)).toEqual({
+      ok: false,
+      error: "PR #7 moved since the queue planned it",
+    });
+    expect(judgeRun).not.toHaveBeenCalled();
   });
 });

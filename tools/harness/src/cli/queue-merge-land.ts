@@ -2,7 +2,11 @@ import { fullWorkflowPresent } from "../judge/index.js";
 import type { WriteResult } from "../queue/index.js";
 import { mergeCommand } from "./judge-merge-commands.js";
 import { rerunOf } from "./queue-error.js";
-import { runFullSuites, type FullScope } from "./queue-merge-full.js";
+import {
+  plannedHeadCurrent,
+  runFullSuites,
+  type FullScope,
+} from "./queue-merge-full.js";
 
 async function fullSuitesFirst(
   scope: FullScope,
@@ -17,7 +21,7 @@ async function fullSuitesFirst(
       scope.repo,
     ))
   ) {
-    return { ok: true };
+    return plannedHeadCurrent(scope, pr, head);
   }
   return runFullSuites(scope, pr, head);
 }

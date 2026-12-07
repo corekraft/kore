@@ -4,6 +4,7 @@ import { planMergeQueue, runMergeQueue } from "../queue/index.js";
 import { fakeContext } from "./command-support.js";
 import { originOf } from "./judge-target.js";
 import { queueMergeCommand as queueMerge } from "./queue-merge.js";
+import { rerunOf } from "./queue-error.js";
 import { repoName } from "./queue-gh.js";
 import { readMergeQueue } from "./queue-merge-read.js";
 
@@ -11,6 +12,19 @@ vi.mock("../queue/index.js", () => ({
   planMergeQueue: vi.fn(),
   runMergeQueue: vi.fn(),
 }));
+vi.mock("./queue-merge-land.js", () => ({ land: vi.fn() }));
+vi.mock("./queue-error.js", async () => {
+  const actual = await vi.importActual<{ QueueError: typeof Error }>(
+    "./queue-error.js",
+  );
+  return {
+    QueueError: actual.QueueError,
+    rerunOf: vi.fn((named: string | undefined) => `RERUN ${named ?? "bare"}`),
+    repoFlagOf: vi.fn(
+      (named: string | undefined) => ` FLAG ${named ?? "bare"}`,
+    ),
+  };
+});
 vi.mock("./queue-merge-read.js", () => ({
   readMergeQueue: vi.fn(),
   judgeRead: (read: () => Promise<unknown>) => read(),
@@ -69,6 +83,7 @@ describe("queue merge --repo without --dry-run", () => {
     const { context, run, err } = setup({ repo: REPO });
     run.mockResolvedValueOnce({ code: 1, stdout: "", stderr: "boom" });
     expect(await queueMerge.run(context)).toBe(1);
-    expect(err()).toContain(`harness queue merge --repo ${REPO}`);
+    expect(err()).toContain(`RERUN ${REPO}`);
+    expect(rerunOf).toHaveBeenCalledWith(REPO);
   });
 });

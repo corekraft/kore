@@ -268,13 +268,11 @@ async function dispatchAndWait(
   return verdictOf(scope, await settledView(scope, run.id, pr), pr, head);
 }
 
-export async function runFullSuites(
-  scope: FullScope,
-  pr: number,
-  head: string,
+async function refusalOf(
+  action: () => Promise<WriteResult>,
 ): Promise<WriteResult> {
   try {
-    return await dispatchAndWait(scope, pr, head);
+    return await action();
   } catch (error) {
     if (error instanceof QueueError) {
       return { ok: false, error: error.message };
@@ -283,18 +281,32 @@ export async function runFullSuites(
   }
 }
 
+export async function runFullSuites(
+  scope: FullScope,
+  pr: number,
+  head: string,
+): Promise<WriteResult> {
+  return refusalOf(() => dispatchAndWait(scope, pr, head));
+}
+
 export async function dispatchFull(
   scope: FullScope,
   pr: number,
   head: string,
 ): Promise<WriteResult> {
-  try {
+  return refusalOf(async () => {
     await dispatch(scope, await branchAt(scope, pr, head));
     return { ok: true };
-  } catch (error) {
-    if (error instanceof QueueError) {
-      return { ok: false, error: error.message };
-    }
-    throw error;
-  }
+  });
+}
+
+export async function plannedHeadCurrent(
+  scope: FullScope,
+  pr: number,
+  head: string,
+): Promise<WriteResult> {
+  return refusalOf(async () => {
+    await branchAt(scope, pr, head);
+    return { ok: true };
+  });
 }
