@@ -12,6 +12,10 @@ vi.mock("./answer-reading.js", async (importOriginal) => ({
   latestReply: vi.fn(),
   optionNameOf: vi.fn(),
   optionNamed: vi.fn(),
+  namedOptionOf: vi.fn(),
+  readingOf: vi.fn(),
+  recordAgreesWith: vi.fn(),
+  spawnOf: vi.fn(),
 }));
 vi.mock("./answer-researcher.js");
 vi.mock("./answer-reject.js", () => ({
