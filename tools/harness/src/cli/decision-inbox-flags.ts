@@ -4,6 +4,7 @@ import {
   decisionInboxCounterOn,
   decisionInboxRecheckOn,
   decisionDoubtToAdvisorOn,
+  decisionKeepMoneyOnlyOn,
   decisionNoDefaultAdvisorOn,
   decisionTwoWayCheckOn,
   decisionUnreadableVerdictOn,
@@ -29,6 +30,7 @@ export interface InboxFlags {
   readonly unreadableOn?: boolean;
   readonly noDefaultAdvisorOn?: boolean;
   readonly doubtToAdvisorOn?: boolean;
+  readonly moneyOnlyOn?: boolean;
   readonly recheckOn: boolean;
   readonly counterOn: boolean;
   readonly carriedOf: CarriedOf | undefined;
@@ -102,6 +104,9 @@ export async function inboxFlags(
         : {}),
       ...((await decisionDoubtToAdvisorOn(fs, root))
         ? { doubtToAdvisorOn: true }
+        : {}),
+      ...((await decisionKeepMoneyOnlyOn(fs, root))
+        ? { moneyOnlyOn: true }
         : {}),
       recheckOn: await decisionInboxRecheckOn(fs, root),
       counterOn: await decisionInboxCounterOn(fs, root),

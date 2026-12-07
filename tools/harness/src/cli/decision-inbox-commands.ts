@@ -150,6 +150,16 @@ async function warnPages(
   );
 }
 
+function advisorFlagsOf(
+  flags: InboxFlags,
+): Pick<InboxFlags, "noDefaultAdvisorOn" | "doubtToAdvisorOn" | "moneyOnlyOn"> {
+  return {
+    ...(flags.noDefaultAdvisorOn ? { noDefaultAdvisorOn: true } : {}),
+    ...(flags.doubtToAdvisorOn ? { doubtToAdvisorOn: true } : {}),
+    ...(flags.moneyOnlyOn ? { moneyOnlyOn: true } : {}),
+  };
+}
+
 const decisionInbox: Command = {
   summary:
     "write the open owner decisions and the two-way digest into the owner-items issue (#1923) in one block write, posting no comment; --dry-run renders and prints without writing",
@@ -193,8 +203,6 @@ const decisionInbox: Command = {
       twoWayOn,
       charterOn,
       unreadableOn,
-      noDefaultAdvisorOn,
-      doubtToAdvisorOn,
       recheckOn,
       counterOn,
       carriedOf,
@@ -212,8 +220,7 @@ const decisionInbox: Command = {
       twoWayOn,
       ...(charterOn ? { charterOn } : {}),
       ...(unreadableOn ? { unreadableOn } : {}),
-      ...(noDefaultAdvisorOn ? { noDefaultAdvisorOn } : {}),
-      ...(doubtToAdvisorOn ? { doubtToAdvisorOn } : {}),
+      ...advisorFlagsOf(flags),
       recheckOn,
       counterOn,
       dryRun,
