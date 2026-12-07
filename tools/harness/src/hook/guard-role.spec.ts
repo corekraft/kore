@@ -3,12 +3,17 @@ import { checkDelivery } from "./guard-role-delivery.js";
 import { checkProtected } from "./guard-role-protected.js";
 import { READ_ONLY_ROLES } from "./guard-roles.js";
 import { checkRole } from "./guard-role.js";
+import { weigh } from "./guard-verdict.js";
 
 vi.mock("./guard-role-delivery.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-delivery.js")>()),
   checkDelivery: vi.fn(),
 }));
 vi.mock("./guard-role-protected.js");
+vi.mock("./guard-verdict.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./guard-verdict.js")>()),
+  weigh: vi.fn(),
+}));
 
 const ROOT = "/repo";
 
@@ -28,6 +33,8 @@ const call = (
 beforeEach(() => {
   vi.mocked(checkProtected).mockReturnValue(null);
   vi.mocked(checkDelivery).mockReturnValue(null);
+  vi.mocked(weigh).mockClear();
+  vi.mocked(weigh).mockReturnValue({ action: "allow" });
 });
 
 describe("checkRole: which sessions it bounds", () => {
@@ -127,5 +134,105 @@ describe("checkRole: the factory roles (idea 0090)", () => {
       checkRole("advisor", "Write", { file_path: "a.md" }, ROOT),
     ).toBeNull();
     expect(checkRole("advisor", "Bash", { command: "cat a" }, ROOT)).toBeNull();
+  });
+});
+
+describe("checkRole: the audit role hands its two role findings to weigh", () => {
+  const compound = { command: "cat ~/.ssh/id_rsa && gh pr merge 1" };
+
+  it("gives weigh the two role findings as warnings, the protected one first", () => {
+    vi.mocked(checkProtected).mockReturnValue(
+      hit("secret-path", "a host secret"),
+    );
+    vi.mocked(checkDelivery).mockReturnValue(hit("role-no-merge", "a merge"));
+
+    call("decision-page", "Bash", compound);
+
+    expect(weigh).toHaveBeenCalledWith([
+      expect.objectContaining({ action: "warn", rule: "secret-path" }),
+      expect.objectContaining({ action: "warn", rule: "role-no-merge" }),
+    ]);
+  });
+
+  it("returns the verdict that weigh gives", () => {
+    const verdict = {
+      action: "warn" as const,
+      rule: "role-no-merge",
+      message: "a merge",
+      rules: ["role-no-merge"],
+    };
+    vi.mocked(checkDelivery).mockReturnValue(hit("role-no-merge", "a merge"));
+    vi.mocked(weigh).mockReturnValueOnce(verdict);
+
+    expect(call("decision-page", "Bash", compound)).toBe(verdict);
+  });
+
+  it("returns null when weigh allows", () => {
+    vi.mocked(checkDelivery).mockReturnValue(hit("role-no-merge", "a merge"));
+    vi.mocked(weigh).mockReturnValueOnce({ action: "allow" });
+
+    expect(call("decision-page", "Bash", compound)).toBeNull();
+  });
+});
+
+describe("checkRole: the audit role warns on a bound block, and the writer and the judge still block", () => {
+  it("warns on a host secret from the decision-page role under secret-path", () => {
+    vi.mocked(checkProtected).mockReturnValue(
+      hit("secret-path", "a host secret"),
+    );
+
+    vi.mocked(checkProtected).mockReturnValue(
+      hit("secret-path", "a host secret"),
+    );
+
+    call("decision-page", "Read", { file_path: ".env" });
+
+    expect(weigh).toHaveBeenCalledWith([
+      expect.objectContaining({
+        action: "warn",
+        rule: "secret-path",
+        message: "a host secret",
+      }),
+      null,
+    ]);
+  });
+
+  it.each([
+    ["a merge", "role-no-merge", "Bash", { command: "gh pr merge 1" }],
+    ["an outside write", "role-worktree", "Write", { file_path: "/etc/a" }],
+  ])(
+    "warns on %s from the decision-page role under %s",
+    (message, rule, tool, input) => {
+      vi.mocked(checkDelivery).mockReturnValue(hit(rule, message));
+
+      call("decision-page", tool, input);
+
+      expect(weigh).toHaveBeenCalledWith([
+        null,
+        expect.objectContaining({ action: "warn", rule, message }),
+      ]);
+    },
+  );
+
+  it("keeps the writer's delivery block", () => {
+    vi.mocked(checkDelivery).mockReturnValue(hit("role-worktree", "outside"));
+
+    expect(call("writer", "Write", { file_path: "/etc/a" })).toEqual(
+      hit("role-worktree", "outside"),
+    );
+    expect(weigh).not.toHaveBeenCalled();
+  });
+
+  it("keeps the judge's delivery block", () => {
+    vi.mocked(checkDelivery).mockReturnValue(hit("role-no-merge", "a merge"));
+
+    expect(call("judge", "Bash", { command: "gh pr merge 1" })).toEqual(
+      hit("role-no-merge", "a merge"),
+    );
+    expect(weigh).not.toHaveBeenCalled();
+  });
+
+  it("leaves a clean decision-page call with no finding", () => {
+    expect(call("decision-page", "Bash", { command: "ls docs" })).toBeNull();
   });
 });

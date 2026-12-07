@@ -1067,4 +1067,19 @@
       "home": "platform",
       "why": "What every owner decision page must show and how it is made, for every domain that asks the owner: finished research, a justified recommendation and one renderer.",
     },
+  "0230":
+    {
+      "home": "factory",
+      "why": "Which repositories the judge and reviewer App tokens cover: kore and corekraft/undercurrent, with their permissions unchanged.",
+    },
+  "0231":
+    {
+      "home": "platform",
+      "why": "How the judge takes a pull request of another repository through --repo for the whole factory: app mode, its checks, the full-run exception and the ruleset order.",
+    },
+  "0232":
+    {
+      "home": "platform",
+      "why": "The owner page gate's rules: a default hold label needs no page, a charter review is an open gap, triage only reports the page state, an incomplete brief or an unreadable page withholds only its own row from the inbox block, and a failed page listing stops the inbox when the gate is on.",
+    },
 }

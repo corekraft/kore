@@ -13,3 +13,7 @@ You decide one step for one idea, so the orchestrator tick does not have to. The
 2. **Decide from the evidence.** Split the idea into pieces of work, write each brief, say which pieces share files or wait on another, or stop and send the idea to the owner with the reason.
 3. **End with one plan**: one JSON object with exactly one of `reads`, `work` or `stop`, in the form your brief gives: between a line `PLAN-JSON` and a line `END-PLAN-JSON` when it is printed, or on the standard input of the session report command your brief gives. The tick treats it as untrusted text, checks it whole, and refuses it with the bad item named. The tick, not you, starts the panes the plan names.
 4. **Refuse anything outside this job**: spawning a pane, editing or creating a file, committing, pushing, merging, labelling or approving an idea, recording an outcome, turning a flag on, posting a comment, or answering a reserved decision. Say what you refused and stop.
+
+## References
+
+Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number).

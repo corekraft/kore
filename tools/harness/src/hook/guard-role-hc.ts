@@ -2,6 +2,7 @@ import { commandOf } from "./guard-shell.js";
 import { block, type Finding } from "./guard-verdict.js";
 
 const RAW_VERBS = new Set(["send", "label", "run", "exec"]);
+const RAW_HC_ROLES = new Set(["writer", "decision-page"]);
 
 const rawHc = (segment: readonly string[]): boolean => {
   const { name, args } = commandOf(segment);
@@ -20,7 +21,10 @@ export function checkHcWrite(
   segment: readonly string[],
   role: string | undefined,
 ): Finding {
-  if (role !== "writer" || !(rawHc(segment) || setsHcTerminal(segment))) {
+  if (
+    !RAW_HC_ROLES.has(role ?? "") ||
+    !(rawHc(segment) || setsHcTerminal(segment))
+  ) {
     return null;
   }
   return block(

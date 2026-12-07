@@ -107,6 +107,11 @@ repository root; `mise run kb-check` keeps this list complete.
   platform and run on kore-vps as its canary tenant, with a per-minute prober
   and one log per day. Read before working an Undercurrent ticket or a change
   the canary watches.
+- [`infra/plans/22-canonical-references.md`](../infra/plans/22-canonical-references.md) —
+  active: prose names each ADR, plan, idea, issue and pull request by its
+  title with a link, and numbers live only in data; a check warns first, the
+  harness rewrites what it posts, slices change the old text, then lint
+  enforces. Read before writing a reference or working a ticket of the plan.
 
 ## Decisions
 
@@ -323,11 +328,15 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/decisions/0226-a-no-default-brief-the-owner-does-not-keep-goes-to-the-advisor.md`](decisions/0226-a-no-default-brief-the-owner-does-not-keep-goes-to-the-advisor.md) — Refines the consequences of ADR 0222 and ADR 0191. Behind decision-no-default-advisor, off in every overlay until a recorded outcome, a decision brief that names no default goes to the advisor unless the owner keeps it by the hard-limit or reserved matcher; a one-way door still never defaults on silence.
 - [`docs/decisions/0227-a-doubted-brief-the-owner-does-not-keep-goes-to-the-advisor-and-a-second-challenger.md`](decisions/0227-a-doubted-brief-the-owner-does-not-keep-goes-to-the-advisor-and-a-second-challenger.md) — Refines ADR 0216 and the consequence of ADR 0222 that a doubted brief still goes to the owner. Behind decision-doubt-to-advisor, off in every overlay until a recorded outcome, a brief whose door or challenger leaves it in doubt, or whose verdict cannot be read, goes to the advisor and a second challenger on a model other than the first's, unless the owner keeps it; a one-way door still never defaults on silence.
 - [`docs/decisions/0229-an-owner-decision-page-shows-finished-research-and-is-rendered-from-content.md`](decisions/0229-an-owner-decision-page-shows-finished-research-and-is-rendered-from-content.md) — Refines ADR 0223. A decision page shows its finished research results and why the recommendation beats each other option, asks the owner only about money, and is rendered from structured content by one template, so no author writes HTML.
+- [`docs/domains/factory/decisions/0230-the-judge-and-reviewer-tokens-cover-undercurrent.md`](domains/factory/decisions/0230-the-judge-and-reviewer-tokens-cover-undercurrent.md) — The kore-judge and kore-reviewer App tokens also name corekraft/undercurrent, with their permissions unchanged, by the advisor's decision; both Apps already have access to that repository.
+- [`docs/decisions/0231-the-judge-takes-an-app-repository-s-pull-requests-through-a-repo-flag.md`](decisions/0231-the-judge-takes-an-app-repository-s-pull-requests-through-a-repo-flag.md) — The judge commands take --repo owner/name, defaulting to corekraft/kore; app mode runs the check job, the full run, the principles review and the declared pattern, and reads the check job for the full run until the app's full workflow is on its default branch.
 
 ## Proposed Decisions
 
 None of these is implemented. They are direction for the vision, not binding
 decisions; read one only when planning that area, and expect it to change.
+
+- [`docs/decisions/0232-the-owner-page-gate-exempts-a-default-hold-label-records-a-charter-review-as-an-open-gap-and-leaves-triage-reporting-only.md`](decisions/0232-the-owner-page-gate-exempts-a-default-hold-label-records-a-charter-review-as-an-open-gap-and-leaves-triage-reporting-only.md) — Refines [Every owner decision comes as a self-contained page with intent, diagrams and options](decisions/0223-every-owner-decision-comes-as-a-self-contained-page-with-intent-diagrams-and-options.md): a default hold label needs no page, a charter review is an open gap, triage only reports the page state, an incomplete brief or an unreadable page withholds only its own row, and a failed page listing stops the inbox when the gate is on. Proposed; the author and a challenger on a different model decide it.
 
 - [`docs/domains/suborgs/decisions/0039-service-sharing-by-owner-grant.md`](domains/suborgs/decisions/0039-service-sharing-by-owner-grant.md) — services are shared within a tenant only by owner grant, which parents can block; only operators grant across tenants. Read when changing service-to-service access.
 - [`docs/domains/identity/decisions/0040-keycloak-human-identity.md`](domains/identity/decisions/0040-keycloak-human-identity.md) — the Then part (the platform organization's is ADR 0113): each tenant root gets its own Keycloak, composed by the `Organization` API, with one realm and nested groups per sub-organization. Read when changing sign-in or group-based access.

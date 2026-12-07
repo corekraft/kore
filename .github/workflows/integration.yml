@@ -31,7 +31,7 @@ jobs:
             exit 0
           fi
           changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
-          if printf '%s\n' "$changed" | grep -qE '^(\.claude/(hooks|evals)/|tools/(harness|kore)/|\.github/workflows/integration\.yml$)'; then
+          if printf '%s\n' "$changed" | grep -qE '^(\.claude/(hooks|evals)/|ast-grep/|tools/(harness|kore)/|\.github/workflows/integration\.yml$)'; then
             echo "hooks=true" >> "$GITHUB_OUTPUT"
           else
             echo "hooks=false" >> "$GITHUB_OUTPUT"

@@ -14,7 +14,14 @@ import { inboxFlags } from "./decision-inbox-flags.js";
 import { trustedIssueComments } from "./marker-author-reads.js";
 import { markerTrustOf } from "./poll-helpers.js";
 
+vi.mock("./decision-page-state.js", () => ({
+  listedPagesOf: async () => ({
+    pageState: async () => ({ state: "current" }),
+    pageless: async () => ({ items: [], unknown: [] }),
+  }),
+}));
 vi.mock("../decision/index.js", () => ({
+  ownerPageGateOn: vi.fn(async () => false),
   decisionNoDefaultAdvisorOn: vi.fn(),
   decisionDoubtToAdvisorOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),

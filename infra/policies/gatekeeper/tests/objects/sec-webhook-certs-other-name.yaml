@@ -3,6 +3,8 @@ kind: Secret
 metadata:
   name: other-certs
   namespace: cosign-system
-  labels: {app.kubernetes.io/name: policy-controller, control-plane: policy-controller-webhook}
+  labels:
+    app.kubernetes.io/name: policy-controller
+    control-plane: policy-controller-webhook
 type: Opaque
 data: {ca-cert.pem: eA==, server-cert.pem: eA==, server-key.pem: eA==}

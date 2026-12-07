@@ -1,6 +1,12 @@
 import { join } from "node:path";
 import type { Runner } from "../runtime/index.js";
 import type { Run } from "./section.js";
+import {
+  NO_THROWAWAY_NOTE,
+  THROWAWAY_FLAG,
+  throwawayPasswordFor,
+  withStdinPipe,
+} from "./throwaway-admin.js";
 
 export interface RenderSide {
   commit: string;
@@ -31,6 +37,12 @@ function environmentFor(
   return env;
 }
 
+function throwawayRender(password: string | undefined) {
+  return password === undefined
+    ? { args: [], options: {} }
+    : { args: [THROWAWAY_FLAG], options: { input: password } };
+}
+
 export async function renderOverlay(
   runner: Runner,
   input: OverlayRender,
@@ -42,8 +54,16 @@ export async function renderOverlay(
     `render-pr-${input.pr}-${input.environment}`,
   );
   await runner.run("rm", ["-rf", "--", out]);
+  const password = await throwawayPasswordFor(runner, input.cli);
   try {
-    return await compare(runner, input, out);
+    const run = await compare(
+      withStdinPipe(runner, password),
+      { ...input, throwawayAdminPassword: password },
+      out,
+    );
+    return password === undefined
+      ? { ...run, output: `${run.output}\n\n${NO_THROWAWAY_NOTE}` }
+      : run;
   } finally {
     await runner.run("rm", ["-rf", "--", out]);
   }
@@ -51,7 +71,7 @@ export async function renderOverlay(
 
 async function compare(
   runner: Runner,
-  input: OverlayRender,
+  input: OverlayRender & { throwawayAdminPassword: string | undefined },
   out: string,
 ): Promise<Run> {
   const { environment } = input;
@@ -80,10 +100,12 @@ async function compare(
         "--output",
         join(out, name),
         "--offline",
+        ...throwawayRender(input.throwawayAdminPassword).args,
       ],
       {
         cwd: side.dir,
         env: environmentFor(input.environmentVariables, side.dir),
+        ...throwawayRender(input.throwawayAdminPassword).options,
       },
     );
     if (done.code !== 0) {

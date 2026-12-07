@@ -131,7 +131,7 @@ function commit(
       KORE_HOST_ROOT: root,
       PATH: withMise ? `${bin}:${process.env.PATH}` : `${bin}:/usr/bin:/bin`,
     };
-    let result = spawnSync("sh", [join(root, "hook.sh")], {
+    let result = spawnSync("sh", ["-e", join(root, "hook.sh")], {
       ...opts,
       env: hookEnv,
     });
@@ -143,7 +143,7 @@ function commit(
         writeFileSync(join(root, file), "y\n");
         spawnSync("git", ["add", "--", file], opts);
       }
-      result = spawnSync("sh", [join(root, "hook.sh")], {
+      result = spawnSync("sh", ["-e", join(root, "hook.sh")], {
         ...opts,
         env: hookEnv,
       });
@@ -500,4 +500,30 @@ test("the comment check gets exactly the staged files that still exist, through 
     /^mise exec -- mise run lint:comments -- a\.sh b\.yaml$/m,
   );
   assert.doesNotMatch(result.calls, /gone\.sh/);
+});
+
+test("the YAML collection check gets only the staged YAML files that still exist", () => {
+  const result = commit(["a.sh", "b.yaml", "c.yml"], [], {
+    deleting: ["gone.yaml"],
+  });
+  assert.equal(result.status, 0);
+  assert.match(
+    result.calls,
+    /^mise exec -- mise run lint:yaml-flow -- b\.yaml c\.yml$/m,
+  );
+});
+
+test("a commit with no YAML file skips the YAML collection check", () => {
+  const result = commit(["a.sh"]);
+  assert.equal(result.status, 0);
+  assert.doesNotMatch(result.calls, /lint:yaml-flow/);
+});
+
+test("a staged multi-line YAML collection refuses the commit and names the fix", () => {
+  const result = commit(["b.yaml"], ["lint:yaml-flow"]);
+  assert.notEqual(result.status, 0);
+  assert.equal(
+    result.stderr,
+    "pre-commit: the YAML collection check failed; run 'mise run lint:yaml-flow --fix <files>' and stage the result, then write any it still reports in block style by hand or fix the error it prints\n",
+  );
 });

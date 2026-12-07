@@ -3,6 +3,11 @@ kind: Secret
 metadata:
   name: reference-db-connection
   namespace: reference
-  ownerReferences: [{apiVersion: platform.kore.dev/v1alpha1, kind: PostgreSQLInstance, name: o, uid: u, controller: true}]
+  ownerReferences:
+    - apiVersion: platform.kore.dev/v1alpha1
+      kind: PostgreSQLInstance
+      name: o
+      uid: u
+      controller: true
 type: Opaque
 stringData: {host: h}

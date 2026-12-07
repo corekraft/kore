@@ -32,3 +32,7 @@ Do not label tickets `ready-for-agent` or dispatch Writers. If a skill or agent 
 - No hook stops a write or an issue creation in your session, so do not run such a step; name it in your report as blocked.
 - You start no other session. When your job hands work to another role, name the recipient and the question or artifact in your report, and the caller routes it. Never say a handoff happened that you did not see.
 - End with the report command your brief gives, saying done or blocked.
+
+## References
+
+Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number).
