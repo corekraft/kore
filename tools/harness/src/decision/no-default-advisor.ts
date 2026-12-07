@@ -1,4 +1,5 @@
 import { matchedBy } from "./matcher.js";
+import { moneyScreenHolds } from "./money-screen.js";
 import { reservedCategory } from "./reserved.js";
 
 export const NO_DEFAULT_ADVISOR_REASON =
@@ -11,6 +12,7 @@ export interface NoDefaultRouting {
   readonly category: string;
   readonly noDefault: boolean;
   readonly text: string;
+  readonly screened: string;
 }
 
 export function advisorTakesNoDefault(input: NoDefaultRouting): boolean {
@@ -23,6 +25,7 @@ export function advisorTakesNoDefault(input: NoDefaultRouting): boolean {
 export function ownerKeeps(input: {
   readonly category: string;
   readonly text: string;
+  readonly screened: string;
 }): boolean {
   if (input.category === "other-reserved") {
     return true;
@@ -31,5 +34,8 @@ export function ownerKeeps(input: {
     return true;
   }
   const reserved = reservedCategory(input.text);
-  return reserved !== undefined && !TWO_WAY_CATEGORIES.includes(reserved);
+  if (reserved !== undefined && !TWO_WAY_CATEGORIES.includes(reserved)) {
+    return true;
+  }
+  return moneyScreenHolds(input.screened);
 }

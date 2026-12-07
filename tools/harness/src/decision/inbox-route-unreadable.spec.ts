@@ -20,6 +20,10 @@ vi.mock("./markers.js", () => ({
 }));
 vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
 vi.mock("./matcher.js", () => ({ matchedBy: vi.fn() }));
+vi.mock("./inbox-route-gates.js", () => ({
+  gatesOf: vi.fn(() => []),
+  heldByOwner: vi.fn(() => false),
+}));
 vi.mock("./two-way-route.js", () => ({ decisionRoute: vi.fn() }));
 
 const ISSUE = 3359;

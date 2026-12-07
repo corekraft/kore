@@ -28,6 +28,7 @@ describe("goal barrel", () => {
         "ScorecardError",
         "factoryShare",
         "goalNumbers",
+        "inert",
         "loopScorecardOn",
         "renderScorecard",
         "scorecardOf",

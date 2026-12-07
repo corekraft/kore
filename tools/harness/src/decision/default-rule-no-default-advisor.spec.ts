@@ -6,6 +6,11 @@ import {
   NO_DEFAULT_ADVISOR_REASON,
 } from "./no-default-advisor.js";
 import { matchedText } from "./matched-text.js";
+import {
+  MONEY_SCREEN_REASON,
+  moneyScreenReason,
+  screenedText,
+} from "./money-screen.js";
 import { decisionRoute } from "./two-way-route.js";
 
 vi.mock("../ledger/index.js", () => ({
@@ -13,6 +18,11 @@ vi.mock("../ledger/index.js", () => ({
 }));
 vi.mock("./matched-text.js", () => ({
   matchedText: vi.fn(),
+}));
+vi.mock("./money-screen.js", () => ({
+  MONEY_SCREEN_REASON: "the money screen keeps the brief with the owner",
+  moneyScreenReason: vi.fn(),
+  screenedText: vi.fn(),
 }));
 vi.mock("./no-default-advisor.js", () => ({
   advisorTakesNoDefault: vi.fn(),
@@ -33,6 +43,7 @@ const POSTED = "2026-12-01T10:00:00.000Z";
 const NOW = "2026-12-06T10:00:00.000Z";
 const BODY = "the brief body";
 const MATCHED = "the question and the options";
+const SCREENED = "the question, the recommendation and the reversibility";
 
 function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
   return {
@@ -77,6 +88,7 @@ function input(overrides: Partial<DefaultInput> = {}): DefaultInput {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(matchedText).mockReturnValue(MATCHED);
+  vi.mocked(screenedText).mockReturnValue(SCREENED);
   vi.mocked(decisionRoute).mockReturnValue({
     route: "one-way",
     audited: "one-way",
@@ -109,6 +121,7 @@ describe("decideDefault with decision-no-default-advisor on", () => {
       category: "product-scope",
       noDefault: true,
       text: MATCHED,
+      screened: SCREENED,
     });
   });
 
@@ -177,5 +190,142 @@ describe("decideDefault with decision-no-default-advisor off", () => {
         "the brief names no default, so it is a one-way door and never defaults",
       ],
     });
+  });
+});
+
+describe("decideDefault keeps a money brief with the owner when the screen holds it", () => {
+  it("is one-way, not an advisor wait, when the screen holds a no-default brief the charter check would send to the advisor", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+    vi.mocked(moneyScreenReason).mockReturnValue(MONEY_SCREEN_REASON);
+
+    expect(
+      decideDefault(input({ noDefaultAdvisorOn: true, charterOn: true })),
+    ).toEqual({ outcome: "one-way", reasons: [MONEY_SCREEN_REASON] });
+  });
+
+  it("is one-way, not a default, for a dated brief the screen holds that the check would send to the advisor", () => {
+    vi.mocked(decisionRoute).mockReturnValue({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+    vi.mocked(moneyScreenReason).mockReturnValue(MONEY_SCREEN_REASON);
+
+    expect(
+      decideDefault(
+        input({
+          noDefaultAdvisorOn: true,
+          charterOn: true,
+          brief: brief({
+            default: { kind: "dated", option: "A", date: "2026-12-01" },
+          }),
+        }),
+      ),
+    ).toEqual({ outcome: "one-way", reasons: [MONEY_SCREEN_REASON] });
+  });
+
+  it("holds a no-default brief the screen holds when only the doubt flag is on", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+    vi.mocked(moneyScreenReason).mockReturnValue(MONEY_SCREEN_REASON);
+
+    expect(decideDefault(input({ doubtOn: true, charterOn: true }))).toEqual({
+      outcome: "one-way",
+      reasons: [MONEY_SCREEN_REASON],
+    });
+  });
+
+  it("still defaults a dated brief the screen does not hold, as before", () => {
+    vi.mocked(decisionRoute).mockReturnValue({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+    vi.mocked(moneyScreenReason).mockReturnValue(undefined);
+
+    expect(
+      decideDefault(
+        input({
+          noDefaultAdvisorOn: true,
+          charterOn: true,
+          brief: brief({
+            default: { kind: "dated", option: "A", date: "2026-12-01" },
+          }),
+        }),
+      ).outcome,
+    ).toBe("default");
+  });
+
+  it("reads the money screen only with the flag on, so the flag off route is as on main", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+
+    decideDefault(input({ charterOn: true }));
+
+    expect(moneyScreenReason).not.toHaveBeenCalled();
+  });
+});
+
+describe("decideDefault never defaults or waits on a money brief the owner already holds", () => {
+  const DATED = {
+    default: { kind: "dated" as const, option: "A", date: "2026-12-01" },
+  };
+
+  it("is one-way, not a default, for a dated money brief labelled one-way-wait by its first run", () => {
+    vi.mocked(decisionRoute).mockReturnValue({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+    vi.mocked(moneyScreenReason).mockReturnValue(MONEY_SCREEN_REASON);
+
+    expect(
+      decideDefault(
+        input({
+          noDefaultAdvisorOn: true,
+          charterOn: true,
+          oneWayWait: true,
+          brief: brief(DATED),
+        }),
+      ),
+    ).toEqual({ outcome: "one-way", reasons: [MONEY_SCREEN_REASON] });
+  });
+
+  it("is one-way, not an advisor wait, for a no-default money brief labelled one-way-wait by its first run", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+    vi.mocked(moneyScreenReason).mockReturnValue(MONEY_SCREEN_REASON);
+
+    expect(
+      decideDefault(
+        input({ noDefaultAdvisorOn: true, charterOn: true, oneWayWait: true }),
+      ),
+    ).toEqual({ outcome: "one-way", reasons: [MONEY_SCREEN_REASON] });
+  });
+
+  it("takes the default of a dated money brief as on main when both flags are off", () => {
+    vi.mocked(decisionRoute).mockReturnValue({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+    vi.mocked(moneyScreenReason).mockReturnValue(MONEY_SCREEN_REASON);
+
+    const outcome = decideDefault(
+      input({ charterOn: true, brief: brief(DATED) }),
+    );
+
+    expect(outcome.outcome).toBe("default");
+    expect(moneyScreenReason).not.toHaveBeenCalled();
+  });
+});
+
+describe("decideDefault screens the brief's text with decision-no-default-advisor on", () => {
+  it("screens the decision body and its brief, so a money brief reaches the predicate as held text", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+
+    decideDefault(input({ noDefaultAdvisorOn: true }));
+
+    expect(screenedText).toHaveBeenCalledWith(
+      BODY,
+      expect.objectContaining({ reversibility: "Behind an off flag." }),
+    );
   });
 });
