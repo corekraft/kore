@@ -61,6 +61,16 @@ export {
 export { reviewerBrief } from "./review-run.js";
 export { BranchReview, type BranchReviewPorts } from "./review-branch.js";
 export { hasSentBack, sendBackBody } from "./send-back.js";
+export {
+  approvalFor,
+  approvalText,
+  hasJudgeApproval,
+  readTrail,
+  trailOf,
+  type Approval,
+  type Rerun,
+  type Trail,
+} from "./verdict-trail.js";
 export { reviewersFor, type ReviewerSources } from "./reviewers.js";
 export { diffStat, selectDiff, type FileStat } from "./diff-select.js";
 export { readPr } from "./pr-read.js";

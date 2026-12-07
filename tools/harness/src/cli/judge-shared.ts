@@ -97,7 +97,7 @@ async function charterOwnerOf(
   return config?.ownerLogin ?? ownerOf(repo);
 }
 
-async function harnessConfigOf(
+export async function harnessConfigOf(
   { deps }: CommandContext,
   main: string,
   fix: string,
@@ -272,7 +272,7 @@ async function recordVerdict(
   }
 }
 
-const ownerOf = (repo: string): string => repo.split("/")[0] ?? repo;
+export const ownerOf = (repo: string): string => repo.split("/")[0] ?? repo;
 
 export async function reviewersOf(
   context: CommandContext,

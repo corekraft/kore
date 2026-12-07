@@ -1,4 +1,11 @@
-import { JudgeError, summary, type Report } from "../judge/index.js";
+import {
+  hasJudgeApproval,
+  JudgeError,
+  readTrail,
+  summary,
+  type Report,
+  type Trail,
+} from "../judge/index.js";
 import {
   REPOSITORY_OPTIONS,
   type Command,
@@ -31,7 +38,7 @@ function rerunOf(context: CommandContext, pr: number): string {
 interface Standing {
   author: string;
   head: string;
-  approvals: { login: string; commit: string }[];
+  trail: Trail;
 }
 
 const record_ = (value: unknown): Record<string, unknown> =>
@@ -71,17 +78,10 @@ function parseStanding(stdout: string, pr: number): Standing {
       `gh returned unreadable output for PR #${pr}. ${APPROVE_USAGE}`,
     );
   }
-  const reviews = Array.isArray(view["reviews"]) ? view["reviews"] : [];
   return {
     author: loginOf(record_(view["author"])["login"]),
     head: text(view["headRefOid"]),
-    approvals: reviews
-      .map(record_)
-      .filter((r) => r["state"] === "APPROVED")
-      .map((r) => ({
-        login: loginOf(record_(r["author"])["login"]),
-        commit: text(record_(r["commit"])["oid"]),
-      })),
+    trail: readTrail(stdout, pr),
   };
 }
 
@@ -101,7 +101,7 @@ async function standingOf(
       "--repo",
       repo,
       "--json",
-      "author,headRefOid,reviews",
+      "author,headRefOid,reviews,comments",
     ],
     "gh pr view",
     pr,
@@ -248,9 +248,7 @@ async function runApprove(context: CommandContext): Promise<number> {
     const caller = await callerOf(context, root, pr);
     const standing = await standingOf(context, root, repo, pr);
     assertCanApprove(standing, verified, caller, pr, rerunOf(context, pr));
-    const already = standing.approvals.some(
-      (a) => a.login === caller && a.commit === verified,
-    );
+    const already = hasJudgeApproval(standing.trail, verified, caller);
     if (!already) {
       await approveReview(context, root, repo, pr, body);
     }

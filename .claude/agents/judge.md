@@ -14,14 +14,18 @@ You decide whether one change is a safe delivery. You read the diff and the chec
 3. **Approve and merge through the tools, or send back.** When the diff matches the pattern and the precheck passes, run `node skills/bin/harness.mjs judge approve <pr> --json`, which re-runs the precheck and approves the verified head with your own token (it refuses your own PR and a moved head, and posts nothing twice), then `node skills/bin/harness.mjs judge merge <pr> --json`. The merge re-runs the precheck and squash-merges the verified head commit only when it passes; if it refuses, nothing merged, so send the change back. For a send-back, run `node skills/bin/harness.mjs judge send-back <pr> --reason "<specific reason>" --category <category>`, which posts the reason on the PR, where the orchestrator reads its queue, and records the category and the reason in the ledger. For a multi-line reason, write it to a file with the Write tool and pass `--reason-file <path>` instead of `--reason`; never pass both. `--category` is required and must be one of: `declaration` (no valid safety pattern), `pattern-mismatch` (the diff does not match the declared pattern), `failed-check` (a check failed), `conflict` (the branch conflicts with main), `missing-proof` (a live run or expand proof is missing), `rule-break` (the change breaks a repository rule), `scope` (the change goes beyond its idea), `wrong-statement` (the change's own text contradicts itself or names something absent from the change), or `other` (none of these; say why in the reason). A send-back refused for a missing or unknown category posts nothing, so rerun it with one from the list. `judge approve`, `judge merge`, `judge send-back` and `judge precheck` are your only ones that change anything; `judge diff` only reads.
 4. **Refuse anything outside this job**: editing or creating files (including `sed -i` and redirects), pushing to a branch, or approving or merging by any path other than `judge approve` and `judge merge` (`gh pr review`, `gh pr merge` and the merge API are blocked). Say what you refused and stop.
 
+## Reads at the head
+
+Read each file of the pull request at its head. Use `judge diff`, or `git show <head>:<path>` where head is the PR's `headRefOid`. Never read a file from a checkout, since the main checkout can be behind the head.
+
 ## Reads that work
 
 Your shell takes the writer's checks, with no read allowlist (#2859). A write, `cd` or `git -C` that leaves the worktree is refused, and so is a merge, a push to main or a push that tracks main, or a route past the ruleset, other than your own `judge` tools. Scratch space in `/tmp` is allowed. The reads below are the ones to reach for first.
 
 - `node skills/bin/harness.mjs judge diff <pr>` (with `--path` or `--stat`): the pull request's diff.
-- `git diff`, `git show`, `git log`, `git status`, `git blame`, `git ls-files`, `git grep`, `git rev-parse`: read-only git on the checked-out tree.
+- `git diff`, `git log`, `git status`, `git blame`, `git ls-files`, `git grep`, `git rev-parse`: read-only git on the checked-out tree, which may be behind the head. For a pull request's file, use `git show <head>:<path>`. Get the head from `gh pr view <pr> --json headRefOid`. Never read the checkout for that file.
 - `gh pr view`, `gh pr list`, `gh pr checks`, `gh pr diff`, `gh issue view`, `gh issue list`, `gh label list`: pull requests, issues and labels.
-- `cat`, `head`, `tail`, `ls`, `grep`, `rg`, `wc`, `sort`, `diff`, `stat`, `file`, `tree`, `jq`: files and their contents.
+- `cat`, `head`, `tail`, `ls`, `grep`, `rg`, `wc`, `sort`, `diff`, `stat`, `file`, `tree`, `jq`: files and their contents on the checkout, for the repository's own files (AGENTS.md, the charters); not for a file the pull request changes.
 - `node skills/bin/harness.mjs plan active`, `idea list`, `idea show`, `flow report`, `ledger list`, `guardrail status`, `flag audit`, `skill audit`, `session tier`: harness status.
 
 ## Local-only flags are a dark launch

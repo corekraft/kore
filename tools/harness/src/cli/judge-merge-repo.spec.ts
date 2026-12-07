@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { summary } from "../judge/index.js";
+import { summary, trailOf } from "../judge/index.js";
 import { contextWith } from "./command-support.js";
 import { CLOCK, reportOf, ROOT } from "./judge-command-support.js";
+import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
 import {
   checkedPrecheck,
@@ -16,7 +17,9 @@ import { appModeOf } from "./judge-target.js";
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
+  trailOf: vi.fn(),
 }));
+vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),
   checkedPrecheck: vi.fn(),
@@ -32,6 +35,21 @@ vi.mock("./judge-target.js", () => ({
 
 const UNDERCURRENT = "corekraft/undercurrent";
 const KORE = "corekraft/kore";
+
+beforeEach(() => {
+  vi.mocked(trailOf).mockResolvedValue({
+    approvals: [
+      {
+        kind: "judge",
+        login: "kore-judge",
+        commit: "abc1234",
+        at: "2026-01-02T03:00:00Z",
+      },
+    ],
+    sendBacks: [],
+  });
+  vi.mocked(ownerLoginFor).mockResolvedValue("junners");
+});
 
 function contextOf(options: Record<string, string>) {
   const stdout = vi.fn();
@@ -99,7 +117,9 @@ describe("harness judge merge --repo merges a named repository in app mode", () 
         { cwd: ROOT },
       ],
     ]);
-    expect(stdout).toHaveBeenCalledWith("PR #42: squash-merged at abc1234\n");
+    expect(stdout).toHaveBeenCalledWith(
+      "PR #42: squash-merged at abc1234 on the judge approval by kore-judge at 2026-01-02T03:00:00Z\n",
+    );
   });
 
   it("appends no ledger event in app mode", async () => {
@@ -145,7 +165,7 @@ describe("harness judge merge --repo prints the unverified items of an app merge
 
     expect(await mergeCommands.merge?.run(context)).toBe(0);
     expect(stdout).toHaveBeenCalledWith(
-      "PR #42: squash-merged at abc1234\nunverified: the full run is not green for abc1234; did not block the merge\n",
+      "PR #42: squash-merged at abc1234 on the judge approval by kore-judge at 2026-01-02T03:00:00Z\nunverified: the full run is not green for abc1234; did not block the merge\n",
     );
   });
 });

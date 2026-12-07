@@ -2,7 +2,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const mergeHelp: CommandHelp = {
   purpose:
-    "Squash-merges a PR's head commit on GitHub, but only after it re-runs the precheck and every enforced result passes on that same commit. It is the one merge a judge pane may run, and it refuses a head that moved after the verdict. With the loop-merge-charter-guard flag on in the local overlay and the judge-charter-review rule in enforce, the precheck and the merge both refuse a change to a file the owner charter protects (ADR 0215), naming the file, until the owner approves that head with an APPROVED review or an untagged comment with the line `approve charter` that names `head <sha>`. While the rule is in audit, both only list such a change as audited. A failing audit gate is logged and never blocks the merge.",
+    "Squash-merges a PR's head commit on GitHub, but only after it re-runs the precheck and every enforced result passes on that same commit. It is the one merge a judge pane may run, and it refuses a head that moved after the verdict. It also reads the head's approvals and send-backs on GitHub: it refuses a head with no judge approval or owner approval, and a head the judge sent back after its newest approval, naming the send-back, and otherwise it names the approval it merges on. An unreadable list of reviews and comments refuses the merge. With the loop-merge-charter-guard flag on in the local overlay and the judge-charter-review rule in enforce, the precheck and the merge both refuse a change to a file the owner charter protects (ADR 0215), naming the file, until the owner approves that head with an APPROVED review or an untagged comment with the line `approve charter` that names `head <sha>`. While the rule is in audit, both only list such a change as audited. A failing audit gate is logged and never blocks the merge.",
   when: "For the judge, as the last step on a passing origin PR, after judge approve. For another repository, pass the same --repo to judge approve and to judge merge.",
   whenNot:
     "When the precheck does not pass, send the change back with judge send-back. For another repository, pass the same --repo to judge send-back, or fix what is reported in that repository and rerun judge merge with --repo. When the PR is behind main the command refuses it and names the next step. Do not run gh pr merge by hand: a role-bound pane is refused it.",
@@ -16,12 +16,12 @@ export const mergeHelp: CommandHelp = {
     {
       command: "harness judge merge 942",
       shows:
-        "PR 942 squash-merged at its verified head; a failing audit gate is listed as logged and does not block",
+        "PR 942 squash-merged at its verified head on the approval it names; a failing audit gate is listed as logged and does not block",
     },
     {
       command: "harness judge merge 942 --json",
       shows:
-        "the same result as one JSON object: pr, merged, head, and any audited or unverified items",
+        "the same result as one JSON object: pr, merged, head, approval (kind, by, at), and any audited or unverified items",
     },
     {
       command: "harness judge merge 5 --repo corekraft/undercurrent",

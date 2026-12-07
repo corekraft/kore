@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { JudgeError, summary } from "../judge/index.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { JudgeError, summary, trailOf, type Trail } from "../judge/index.js";
 import {
   checkedPrecheck,
   failed,
@@ -8,13 +8,33 @@ import {
   repoOf,
   reviewersOf,
 } from "./judge-shared.js";
+import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
 import { contextOf, REPO, reportOf, ROOT } from "./judge-command-support.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
+  trailOf: vi.fn(),
 }));
+vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
+
+const JUDGE_APPROVED: Trail = {
+  approvals: [
+    {
+      kind: "judge",
+      login: "kore-judge",
+      commit: "abc1234",
+      at: "2026-01-02T03:00:00Z",
+    },
+  ],
+  sendBacks: [],
+};
+
+beforeEach(() => {
+  vi.mocked(trailOf).mockResolvedValue(JUDGE_APPROVED);
+  vi.mocked(ownerLoginFor).mockResolvedValue("junners");
+});
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),
   checkedPrecheck: vi.fn(),
@@ -53,7 +73,9 @@ describe("harness judge merge", () => {
         { cwd: ROOT },
       ],
     ]);
-    expect(stdout).toHaveBeenCalledWith("PR #42: squash-merged at abc1234\n");
+    expect(stdout).toHaveBeenCalledWith(
+      "PR #42: squash-merged at abc1234 on the judge approval by kore-judge at 2026-01-02T03:00:00Z\n",
+    );
   });
 
   it("records the precheck verdict before it decides whether to merge", async () => {
@@ -72,7 +94,7 @@ describe("harness judge merge", () => {
 
     await mergeCommands.merge?.run(context);
     expect(stdout).toHaveBeenCalledWith(
-      `${JSON.stringify({ pr: 42, merged: true, head: "abc1234" })}\n`,
+      `${JSON.stringify({ pr: 42, merged: true, head: "abc1234", approval: { kind: "judge", by: "kore-judge", at: "2026-01-02T03:00:00Z" } })}\n`,
     );
   });
 

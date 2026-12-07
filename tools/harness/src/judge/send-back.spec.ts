@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { PrView } from "./checks.js";
-import { hasSentBack, sendBackBody, sendBackReason } from "./send-back.js";
+import {
+  hasSentBack,
+  sendBackBody,
+  sendBackHead,
+  sendBackReason,
+} from "./send-back.js";
 
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 
@@ -69,6 +74,26 @@ describe("sendBackReason", () => {
   it("is undefined for a comment that is not a send-back", () => {
     expect(
       sendBackReason("principles-review: No violations. (head abc1234)"),
+    ).toBeUndefined();
+  });
+});
+
+describe("sendBackHead", () => {
+  it("reads the full head commit a send-back names", () => {
+    expect(sendBackHead(sendBackBody("the diff is empty", HEAD))).toBe(HEAD);
+  });
+
+  it("reads the head of a send-back whose reason runs over several lines", () => {
+    expect(sendBackHead(sendBackBody("one\n\nhead abc", HEAD))).toBe(HEAD);
+  });
+
+  it("is undefined for a comment that is not a send-back", () => {
+    expect(sendBackHead("principles-review: No violations.")).toBeUndefined();
+  });
+
+  it("is undefined when a send-back names no head commit", () => {
+    expect(
+      sendBackHead("Sent back by the judge: the diff is empty"),
     ).toBeUndefined();
   });
 });

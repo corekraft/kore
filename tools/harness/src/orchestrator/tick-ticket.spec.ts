@@ -26,7 +26,7 @@ describe("ticket briefs", () => {
 
   it("gives the judge the pull request, the issue and its title", () => {
     expect(ticketJudgeBrief(7, 1419, "Tick works tickets")).toBe(
-      "Judge PR #7 for issue #1419 (Tick works tickets): run the precheck, then approve and merge it, or send it back with the reason.",
+      "Judge PR #7 for issue #1419 (Tick works tickets): run the precheck, then approve and merge it, or send it back with the reason. Read each file of the pull request at its head, with `node skills/bin/harness.mjs judge diff 7` or `git show <head>:<path>` (head is the PR's headRefOid), never from a checkout: the main checkout can be behind the head.",
     );
   });
 });

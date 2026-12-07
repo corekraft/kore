@@ -12,8 +12,12 @@ export const hasSentBack = (view: PrView, reason: string): boolean =>
   );
 
 const HEAD_LINE = /\n\nhead [0-9a-f]{7,40}\s*$/;
+const HEAD_NAMED = /\n\nhead ([0-9a-f]{7,40})\s*$/;
 
 export const sendBackReason = (body: string): string | undefined =>
   body.startsWith(PREFIX)
     ? body.slice(PREFIX.length).replace(HEAD_LINE, "")
     : undefined;
+
+export const sendBackHead = (body: string): string | undefined =>
+  body.startsWith(PREFIX) ? HEAD_NAMED.exec(body)?.[1] : undefined;

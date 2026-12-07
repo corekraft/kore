@@ -56,7 +56,12 @@ const viewJson = (reviews: Review[] = [], head = "abc1234"): string =>
   JSON.stringify({
     author: { login: "app/kore-writer" },
     headRefOid: head,
-    reviews,
+    reviews: reviews.map((r) => ({
+      body: SENDER,
+      submittedAt: "2026-01-02T03:00:00Z",
+      ...r,
+    })),
+    comments: [],
   });
 
 const RERUN = `harness judge approve 5 --repo ${UNDERCURRENT}`;

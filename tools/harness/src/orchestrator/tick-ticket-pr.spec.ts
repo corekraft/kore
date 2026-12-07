@@ -19,7 +19,8 @@ import {
   ports,
 } from "./tick-ticket.fixtures.js";
 
-vi.mock("./idea-run.js", () => ({
+vi.mock("./idea-run.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./idea-run.js")>()),
   escalateStage: vi.fn(),
   judgeLaunch: vi.fn(),
   outcomeStage: vi.fn(),

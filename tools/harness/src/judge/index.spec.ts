@@ -63,6 +63,8 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "PATTERN_NONE_FLAG",
     "ReviewRun",
     "applyChecklist",
+    "approvalFor",
+    "approvalText",
     "auditDeclaration",
     "authorCheck",
     "authorMarker",
@@ -77,6 +79,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "gatherChecks",
     "guardCharter",
     "harnessFreshness",
+    "hasJudgeApproval",
     "hasSentBack",
     "hostnameClaims",
     "koreBuildRefusal",
@@ -90,6 +93,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "readAuthor",
     "readPr",
     "readPrDiff",
+    "readTrail",
     "renderPrBody",
     "reviewBody",
     "reviewCheck",
@@ -100,6 +104,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "selfChangeCheck",
     "sendBackBody",
     "summary",
+    "trailOf",
   ]);
 });
 

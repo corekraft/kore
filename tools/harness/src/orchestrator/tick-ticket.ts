@@ -1,4 +1,9 @@
-import { judgeLaunch, writerLaunch, type Launch } from "./idea-run.js";
+import {
+  judgeLaunch,
+  judgeReadRule,
+  writerLaunch,
+  type Launch,
+} from "./idea-run.js";
 import type { TickPorts } from "./tick.js";
 
 const PREFIX = "ticket-";
@@ -21,7 +26,7 @@ export const ticketJudgeBrief = (
   issue: number,
   title: string,
 ): string =>
-  `Judge PR #${pr} for issue #${issue} (${title}): run the precheck, then approve and merge it, or send it back with the reason.`;
+  `Judge PR #${pr} for issue #${issue} (${title}): run the precheck, then approve and merge it, or send it back with the reason. ${judgeReadRule(pr)}`;
 
 export async function workedItems(
   queue: Queue,

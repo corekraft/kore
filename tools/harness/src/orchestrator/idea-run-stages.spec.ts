@@ -207,7 +207,7 @@ describe("judgeStage", () => {
       name: "idea-0042-judge",
       issue: 197,
       brief:
-        "Judge PR #50 for idea 0042 (issue #197): run the precheck, then approve and merge it, or send it back with the reason.",
+        "Judge PR #50 for idea 0042 (issue #197): run the precheck, then approve and merge it, or send it back with the reason. Read each file of the pull request at its head, with `node skills/bin/harness.mjs judge diff 50` or `git show <head>:<path>` (head is the PR's headRefOid), never from a checkout: the main checkout can be behind the head.",
     });
     expect(log).toEqual(["spawn", "wait", "close", "delivery"]);
     expect(delivery).toHaveBeenCalledWith(197);
