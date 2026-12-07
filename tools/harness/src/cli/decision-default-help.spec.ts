@@ -77,7 +77,7 @@ describe("the decision default help names the counter-arguments and the dated wa
       /strongest counter-argument of each counted challenger verdict/,
     );
     expect(decisionDefaultHelp.purpose).toMatch(
-      /decision-default-money-screen flag on \(off by default\)/,
+      /decision-default-money-screen flag, off by default/,
     );
   });
 

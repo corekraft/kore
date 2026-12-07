@@ -229,6 +229,27 @@ describe("decideDefault waits on a dated brief labelled decision:one-way-wait wh
   });
 });
 
+describe("decideDefault keeps the no-default route on the advisor flags alone", () => {
+  it("reads no screen for a no-default brief with only decision-default-money-screen on, so its outcome is as before", () => {
+    route("advisor");
+    vi.mocked(screenHold).mockReturnValue(HOLD);
+
+    expect(
+      decideDefault(
+        input({
+          moneyScreenOn: true,
+          charterOn: true,
+          brief: brief({ default: { kind: "none" } }),
+        }),
+      ),
+    ).toStrictEqual({
+      outcome: "wait",
+      reasons: ["the brief touches no hard limit, so the advisor decides it"],
+    });
+    expect(screenHold).not.toHaveBeenCalled();
+  });
+});
+
 describe("decideDefault hands the screened text to the routes that read challenger text", () => {
   it("hands the doubt gate the screened text, so a money point in an unreadable comment reaches the router", () => {
     vi.mocked(decisionRoute).mockReturnValue({
