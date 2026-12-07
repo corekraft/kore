@@ -60,14 +60,23 @@ beforeEach(() => {
   vi.mocked(featureEnabled).mockReturnValue(true);
 });
 
+function rethrownMessage(run: Promise<unknown>): Promise<string> {
+  return run.then(
+    () => "resolved, so nothing was rethrown",
+    (caught: unknown) =>
+      caught instanceof Error ? caught.message : String(caught),
+  );
+}
+
 test("an unexpected error whose discard also fails is rethrown with the scratch copy that stays named", async () => {
   const clones = source();
   clones.discard.mockRejectedValue(new Error("the scratch database is busy"));
-  const error = await shadowMigration(
-    inputs({ runner: runner(new Error("the runner broke")), source: clones }),
-  ).catch((caught: unknown) => caught);
-  expect(error).toBeInstanceOf(Error);
-  expect((error as Error).message).toBe(
+  const message = await rethrownMessage(
+    shadowMigration(
+      inputs({ runner: runner(new Error("the runner broke")), source: clones }),
+    ),
+  );
+  expect(message).toBe(
     `the runner broke; the clone of ${liveDatabase} could not be discarded (the scratch database is busy), so remove that scratch copy before the next sync`,
   );
 });
@@ -90,16 +99,15 @@ test("a discard error that carries the clone URL is redacted from a passed outco
 test("an unexpected error and a discard error that carry the clone URL are both redacted when rethrown", async () => {
   const clones = source();
   clones.discard.mockRejectedValue(new Error(`${cloneUrl} is busy`));
-  const error = await shadowMigration(
-    inputs({
-      runner: runner(new Error(`connection to ${cloneUrl} was reset`)),
-      source: clones,
-    }),
-  ).catch((caught: unknown) => caught);
-  expect(error).toBeInstanceOf(Error);
-  expect((error as Error).message).not.toContain(cloneUrl);
-  expect((error as Error).message).toContain("<redacted> is busy");
-  expect((error as Error).message).toContain(
-    "connection to <redacted> was reset",
+  const message = await rethrownMessage(
+    shadowMigration(
+      inputs({
+        runner: runner(new Error(`connection to ${cloneUrl} was reset`)),
+        source: clones,
+      }),
+    ),
   );
+  expect(message).not.toContain(cloneUrl);
+  expect(message).toContain("<redacted> is busy");
+  expect(message).toContain("connection to <redacted> was reset");
 });

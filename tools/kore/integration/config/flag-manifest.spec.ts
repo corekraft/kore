@@ -130,6 +130,7 @@ const vpsAppliedFlags = [
   "drift-listing-mappings",
   "golden-path-signin",
   "golden-path-bff-shared-session",
+  "golden-path-databases",
   "golden-path-template-admission",
   "golden-path-signin-after-portal",
   "postgresql-service-class-instances",
