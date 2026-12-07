@@ -95,6 +95,7 @@ type Parsed =
       options: Record<string, string | boolean>;
       lists?: Record<string, string[]>;
       operand?: string;
+      more?: string[];
     }
   | { error: string };
 
@@ -112,17 +113,36 @@ function keep(
   }
 }
 
+interface Operands {
+  operand?: string;
+  more: string[];
+}
+
+function addOperand(command: Command, found: Operands, token: string): boolean {
+  if (command.operand !== undefined && found.operand === undefined) {
+    found.operand = token;
+    return true;
+  }
+  if (
+    found.operand !== undefined &&
+    found.more.length < (command.moreOperands?.length ?? 0)
+  ) {
+    found.more.push(token);
+    return true;
+  }
+  return false;
+}
+
 function parseOptions(command: Command, tokens: readonly string[]): Parsed {
   const options: Record<string, string | boolean> = {};
   const lists: Record<string, string[]> = {};
-  let operand: string | undefined;
+  const found: Operands = { more: [] };
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i] ?? "";
     if (!token.startsWith("--")) {
-      if (command.operand === undefined || operand !== undefined) {
+      if (!addOperand(command, found, token)) {
         return { error: `Unexpected argument "${token}".` };
       }
-      operand = token;
       continue;
     }
     const [name = "", inline] = token.slice(2).split(/=(.*)/s, 2);
@@ -146,7 +166,8 @@ function parseOptions(command: Command, tokens: readonly string[]): Parsed {
   return {
     options,
     ...(Object.keys(lists).length > 0 ? { lists } : {}),
-    ...(operand === undefined ? {} : { operand }),
+    ...(found.operand === undefined ? {} : { operand: found.operand }),
+    ...(found.more.length > 0 ? { more: found.more } : {}),
   };
 }
 
@@ -218,6 +239,7 @@ export async function run(
     options: parsed.options,
     ...("lists" in parsed ? { lists: parsed.lists } : {}),
     operand: parsed.operand,
+    ...("more" in parsed ? { more: parsed.more } : {}),
     deps,
   });
 }
