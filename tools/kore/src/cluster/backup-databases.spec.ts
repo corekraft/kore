@@ -102,6 +102,37 @@ test("a failed read of the retained clusters refuses and names the context it co
   );
 });
 
+const destroyRemedy =
+  "Nothing was removed. Fix what the detail names, then repeat the destroy.";
+
+test("a failed read asks its caller for the remedy it gives, and not the rollout's", async () => {
+  const repository = withFacts({
+    reference: { hasData: true, backedUpDatabases: ["reference-db"] },
+  });
+  const runner = {
+    run: async () => {
+      throw new Error("connection refused");
+    },
+  };
+  const failure = backedUpDatabases(repository, runner, destroyRemedy);
+  await expect(failure).rejects.toThrow(
+    /could not read the retained databases in k3d-kore-local: connection refused\. Nothing was removed\. Fix what the detail names, then repeat the destroy\./,
+  );
+  await expect(failure).rejects.not.toThrow(/rolling out|platform up/);
+});
+
+test("a platform-owned database the cluster does not retain refuses with the caller's remedy", async () => {
+  const repository = withFacts({
+    reference: { hasData: true, backedUpDatabases: ["reference-db"] },
+  });
+  const { runner } = fakeRunner(() => retainedClusters("reference-db"));
+  const failure = backedUpDatabases(repository, runner, destroyRemedy);
+  await expect(failure).rejects.toThrow(
+    /platform-owned database keycloak-db is not in the retained databases of k3d-kore-local.*Nothing was removed\./,
+  );
+  await expect(failure).rejects.not.toThrow(/platform up/);
+});
+
 test("a cluster list that is not JSON refuses rather than reading as no databases", async () => {
   const repository = withFacts({
     reference: { hasData: true, backedUpDatabases: ["reference-db"] },

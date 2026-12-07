@@ -1,10 +1,10 @@
 import { featureEnabled, type Repository } from "../config/index.js";
 import {
   backedUpDatabases,
+  clusterAbsent,
   clusterDestroy,
   clusterStop,
   guardDestroy,
-  restorableBackup,
   type DestroyBackupOutcome,
 } from "../cluster/index.js";
 import type { ProcessControl, Runner } from "../runtime/index.js";
@@ -21,6 +21,9 @@ export async function platformStop(
   }
   await clusterStop(repository, runner);
 }
+
+const destroyReadRemedy =
+  "Nothing was removed. Fix what the detail names, then repeat the destroy.";
 
 function writeFinalBackups(outcome: DestroyBackupOutcome): void {
   if (outcome.outcome !== "passed") {
@@ -52,22 +55,24 @@ export async function platformDestroy(
       "destruction requires --yes (and --purge-data when retained data exists)",
     );
   }
+  if (await clusterAbsent(repository, runner)) {
+    await removal();
+    return;
+  }
   const outcome = await guardDestroy(
     {
       environment: repository.environment,
       purgeData: options.purgeData,
-      retained: await backedUpDatabases(repository, runner),
-      restorable: (database) =>
-        restorableBackup(database, {
-          environment: repository.environment,
-          now: new Date(),
-          freshness: undefined,
-          evidence: { read: async () => [] },
-        }),
+      retained: await backedUpDatabases(repository, runner, destroyReadRemedy),
+      restorable: async (database) => ({
+        restorable: false,
+        database,
+        reason: `the freshness and drill records of ${database} are not read by this destroy yet, because their readers are not built, so no backup of it can be shown restorable`,
+      }),
       takeFinalBackup: async () => ({
         ok: false,
         reason:
-          "the on-demand backup (kore data backup, #1649) is not built yet",
+          "the on-demand backup (kore data backup) is not built yet, so no final backup can be taken; wait for it to be built, then repeat",
       }),
     },
     removal,

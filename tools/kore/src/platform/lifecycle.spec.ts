@@ -1,10 +1,10 @@
 import { expect, test, vi } from "vitest";
 import {
   backedUpDatabases,
+  clusterAbsent,
   clusterDestroy,
   clusterStop,
   guardDestroy,
-  restorableBackup,
 } from "../cluster/index.js";
 import { featureEnabled } from "../config/index.js";
 import { stopRegistryForward } from "../images/index.js";
@@ -110,8 +110,9 @@ test("platform destroy with database-backups on ends the registry forward and de
   ).toBeLessThan(vi.mocked(clusterDestroy).mock.invocationCallOrder[0]!);
 });
 
-test("platform destroy with database-backups on asks each retained database for its restorable verdict, and refuses a final backup until the on-demand backup is built", async () => {
+test("platform destroy with database-backups on gives each retained database a restorable verdict that says its records are not read yet, and a final backup that waits for the on-demand backup", async () => {
   vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(clusterAbsent).mockResolvedValueOnce(false);
   vi.mocked(backedUpDatabases).mockResolvedValueOnce(["app"]);
   vi.mocked(guardDestroy).mockResolvedValueOnce({
     outcome: "passed",
@@ -123,18 +124,16 @@ test("platform destroy with database-backups on asks each retained database for 
     purgeData: true,
   });
   const [guardOptions] = vi.mocked(guardDestroy).mock.calls[0]!;
-  await guardOptions.restorable("app");
-  expect(restorableBackup).toHaveBeenCalledWith(
-    "app",
-    expect.objectContaining({
-      environment: withBackups.environment,
-      freshness: undefined,
-      evidence: expect.objectContaining({ read: expect.any(Function) }),
-    }),
-  );
+  expect(await guardOptions.restorable("app")).toEqual({
+    restorable: false,
+    database: "app",
+    reason: expect.stringMatching(
+      /freshness and drill records of app are not read by this destroy yet/,
+    ),
+  });
   expect(await guardOptions.takeFinalBackup("app")).toEqual({
     ok: false,
-    reason: expect.stringContaining("kore data backup"),
+    reason: expect.stringMatching(/kore data backup.*wait for it to be built/),
   });
 });
 
@@ -144,8 +143,61 @@ test("platform destroy with database-backups on refuses a destroy without --yes 
   await expect(
     platformDestroy(withBackups, runner, { yes: false, purgeData: false }),
   ).rejects.toThrow("destruction requires --yes");
+  expect(clusterAbsent).not.toHaveBeenCalled();
   expect(guardDestroy).not.toHaveBeenCalled();
   expect(backedUpDatabases).not.toHaveBeenCalled();
+  expect(stopRegistryForward).not.toHaveBeenCalled();
+  expect(clusterDestroy).not.toHaveBeenCalled();
+});
+
+test("platform destroy with database-backups on and the cluster proven absent ends as the no-op it is: a rerun reads no retained database and asks no guard", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(clusterAbsent).mockResolvedValueOnce(true);
+  const { runner } = fakeRunner();
+  const options = { yes: true, purgeData: true, force: true };
+  await platformDestroy(withBackups, runner, options, processes);
+  expect(clusterAbsent).toHaveBeenCalledWith(withBackups, runner);
+  expect(backedUpDatabases).not.toHaveBeenCalled();
+  expect(guardDestroy).not.toHaveBeenCalled();
+  expect(stopRegistryForward).toHaveBeenCalledWith(
+    withBackups,
+    processes,
+    options,
+  );
+  expect(clusterDestroy).toHaveBeenCalledWith(withBackups, runner, options);
+});
+
+test("platform destroy with database-backups on refuses when the cluster cannot be checked, and removes nothing", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  const unreachable = new Error(
+    "k3d cluster kore-local is unavailable because `k3d cluster list` failed",
+  );
+  vi.mocked(clusterAbsent).mockRejectedValueOnce(unreachable);
+  const { runner } = fakeRunner();
+  await expect(
+    platformDestroy(withBackups, runner, { yes: true, purgeData: false }),
+  ).rejects.toBe(unreachable);
+  expect(backedUpDatabases).not.toHaveBeenCalled();
+  expect(guardDestroy).not.toHaveBeenCalled();
+  expect(stopRegistryForward).not.toHaveBeenCalled();
+  expect(clusterDestroy).not.toHaveBeenCalled();
+});
+
+test("platform destroy with database-backups on reads the retained databases with a destroy remedy, so a failed read removes nothing", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(clusterAbsent).mockResolvedValueOnce(false);
+  const read = new Error(
+    "could not read the retained databases in k3d-kore-local: connection refused. Nothing was removed. Fix what the detail names, then repeat the destroy.",
+  );
+  vi.mocked(backedUpDatabases).mockRejectedValueOnce(read);
+  const { runner } = fakeRunner();
+  await expect(
+    platformDestroy(withBackups, runner, { yes: true, purgeData: false }),
+  ).rejects.toBe(read);
+  const remedy = vi.mocked(backedUpDatabases).mock.calls[0]?.[2];
+  expect(remedy).toMatch(/Nothing was removed/);
+  expect(remedy).not.toMatch(/rolling out|platform up|database-backups off/);
+  expect(guardDestroy).not.toHaveBeenCalled();
   expect(stopRegistryForward).not.toHaveBeenCalled();
   expect(clusterDestroy).not.toHaveBeenCalled();
 });
@@ -182,6 +234,7 @@ test("platform destroy with database-backups off never asks the destroy guard or
     local.environment,
     "database-backups",
   );
+  expect(clusterAbsent).not.toHaveBeenCalled();
   expect(guardDestroy).not.toHaveBeenCalled();
   expect(backedUpDatabases).not.toHaveBeenCalled();
   expect(clusterDestroy).toHaveBeenCalledWith(local, runner, {

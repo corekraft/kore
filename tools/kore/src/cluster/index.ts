@@ -1,4 +1,5 @@
 export {
+  clusterAbsent,
   clusterDestroy,
   clusterStatus,
   clusterStop,
