@@ -255,12 +255,42 @@ test("the agent panes are stopped before the reboot and restarted after it, and 
   assert.doesNotMatch(refuse, /Factory delivery loop/);
   assert.match(
     taskNamed(tasks, STEP.stop),
-    /^ {2}ansible\.builtin\.command:\n {4}argv:\n {6}- "\{\{ kore_agent_panes_command \}\}"\n {6}- stop$/m,
+    /^ {6}ansible\.builtin\.command:\n {8}argv:\n {10}- "\{\{ kore_agent_panes_command \}\}"\n {10}- stop\n/m,
   );
-  assert.doesNotMatch(taskNamed(tasks, STEP.stop), /--yes/);
   assert.match(
     taskNamed(tasks, STEP.restart),
     /^ {6}ansible\.builtin\.command:\n {8}argv:\n {10}- "\{\{ kore_agent_panes_command \}\}"\n {10}- restart$/m,
+  );
+});
+
+test("a live pane makes the stop fail with a rescue that prints the pane names and says what to do next: no --yes, let each pane's creator close it, run the playbook again", async () => {
+  const playbook = await readRoot(PLAYBOOK);
+  const stop = taskNamed(tasksIn(playbook), STEP.stop);
+  assert.match(stop, /^ {2}block:\n/m);
+  const at = stop.search(/^ {2}rescue:\n/m);
+  assert.notEqual(at, -1, "the stop task has a rescue");
+  const rescue = stop.slice(at);
+  assert.match(
+    rescue,
+    /^ {4}- name: .+\n {6}ansible\.builtin\.fail:\n {8}msg: >-\n/m,
+  );
+  assert.match(
+    rescue,
+    /ansible_failed_result\.stderr \| default\('', true\) \| trim/,
+  );
+  assert.match(
+    rescue,
+    /Do not add --yes, let each pane's creator close it, then run the playbook again/,
+  );
+  assert.match(
+    rescue,
+    /https:\/\/github\.com\/corekraft\/kore\/issues\/3634/,
+    "the consent issue is linked",
+  );
+  assert.doesNotMatch(
+    rescue,
+    /#\d+/,
+    "new text names an issue by title, not number",
   );
 });
 
