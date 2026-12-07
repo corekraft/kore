@@ -37,6 +37,7 @@ export const PUBLIC_NAMES = [
   "decideDefault",
   "decisionBriefDedupeOn",
   "decisionCharterMatcherOn",
+  "decisionDefaultMoneyScreenOn",
   "decisionDefaultOn",
   "decisionDoubtToAdvisorOn",
   "decisionFlagOn",
