@@ -80,6 +80,7 @@ export interface DefaultResult {
   readonly reasons: readonly string[];
   readonly avoidModels?: readonly string[];
   readonly error?: string;
+  readonly labelled?: true;
 }
 
 export async function defaultDecisions(
@@ -185,9 +186,15 @@ async function handOver(
           [ONE_WAY_WAIT_LABEL],
           [],
         ));
-  return failure === undefined
-    ? { issue, action: "one-way", reasons }
-    : { issue, action: "one-way", reasons, error: failure };
+  if (failure !== undefined) {
+    return { issue, action: "one-way", reasons, error: failure };
+  }
+  return {
+    issue,
+    action: "one-way",
+    reasons,
+    ...(outcome.unlabelled === true ? {} : { labelled: true as const }),
+  };
 }
 
 function unblockFor(
