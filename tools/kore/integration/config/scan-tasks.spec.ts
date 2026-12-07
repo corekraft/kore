@@ -236,3 +236,54 @@ test("the audit rule flags process.cwd outside the shared root resolver", async 
   assert.match(rules, /runtime\/main-root\.ts/);
   assert.match(rules, /runtime\/root\.ts/);
 });
+
+test("the secret scans skip only the four rendered migration fixtures, which hold no Secret and no database URL but variable references", async () => {
+  const { root } = await loadRepository("local");
+  const fixtures = "tools/kore/integration/config/fixtures";
+  const tracked = execFileSync("git", ["ls-files", "--", fixtures], {
+    cwd: root,
+    encoding: "utf8",
+    env: gitEnv,
+  })
+    .split("\n")
+    .filter(Boolean);
+  const skipped = [
+    `${fixtures}/golden-path-workload-migration.golden.yaml`,
+    `${fixtures}/golden-path-workload-release-backup-and-shadow-hook.golden.yaml`,
+    `${fixtures}/golden-path-workload-release-backup-hook.golden.yaml`,
+    `${fixtures}/golden-path-workload-release-shadow-hook.golden.yaml`,
+  ];
+  for (const list of [".trufflehog-exclude", ".trufflehog-exclude-tree"]) {
+    const excluded = (await read(list))
+      .split("\n")
+      .filter(Boolean)
+      .map((pattern) => new RegExp(pattern));
+    assert.deepEqual(
+      tracked.filter((file) => excluded.some((one) => one.test(file))),
+      skipped,
+      list,
+    );
+  }
+  const treePass =
+    taskBlock(await read(".mise.toml"), "scan-secrets").match(
+      /"(git ls-files [^"]*)"/,
+    )?.[1] ?? "";
+  assert.deepEqual(
+    [...treePass.matchAll(/':!([^']+)'/g)].map((match) => match[1]),
+    ["CHANGELOG.md", ...skipped],
+  );
+  for (const file of skipped) {
+    const text = await read(file);
+    assert.doesNotMatch(text, /^kind: Secret$/m, file);
+    assert.deepEqual(
+      text.match(/jdbc:[^"\n]*/g),
+      [
+        [
+          "jdbc:postgresql:",
+          "//$(SESSION_DB_HOST):$(SESSION_DB_PORT)/$(SESSION_DB_NAME)?sslmode=$(SESSION_DB_SSLMODE)",
+        ].join(""),
+      ],
+      file,
+    );
+  }
+});

@@ -6,3 +6,7 @@
 \.enc\.yaml$
 (^|/)infra/charts/keycloak-operator/templates/crd-keycloaks\.yaml$
 ^CHANGELOG\.md$
+(^|/)tools/kore/integration/config/fixtures/golden-path-workload-migration\.golden\.yaml$
+(^|/)tools/kore/integration/config/fixtures/golden-path-workload-release-backup-and-shadow-hook\.golden\.yaml$
+(^|/)tools/kore/integration/config/fixtures/golden-path-workload-release-backup-hook\.golden\.yaml$
+(^|/)tools/kore/integration/config/fixtures/golden-path-workload-release-shadow-hook\.golden\.yaml$

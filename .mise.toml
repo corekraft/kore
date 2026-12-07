@@ -157,7 +157,7 @@ run = ["promtool check rules infra/observability/config/files/flagged-rules/coll
 description = "Scan git history and tracked files for secrets with TruffleHog (verification needs network); .kore/ and SOPS ciphertext are excluded. A pull request's history scan reads only its own commits; any other run reads the history of the checked-out commit, never every branch (tools/kore/scripts/secret-history.sh, ADR 0197)"
 run = [
   "tools/kore/scripts/secret-history.sh --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude --no-update --fail --no-color",
-  "git ls-files -z -- ':!CHANGELOG.md' | xargs -0 trufflehog filesystem --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude-tree --no-update --fail --no-color",
+  "git ls-files -z -- ':!CHANGELOG.md' ':!tools/kore/integration/config/fixtures/golden-path-workload-migration.golden.yaml' ':!tools/kore/integration/config/fixtures/golden-path-workload-release-backup-and-shadow-hook.golden.yaml' ':!tools/kore/integration/config/fixtures/golden-path-workload-release-backup-hook.golden.yaml' ':!tools/kore/integration/config/fixtures/golden-path-workload-release-shadow-hook.golden.yaml' | xargs -0 trufflehog filesystem --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude-tree --no-update --fail --no-color",
 ]
 
 [tasks.scan-vulns]
