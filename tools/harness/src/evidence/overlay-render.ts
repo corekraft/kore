@@ -1,6 +1,11 @@
 import { join } from "node:path";
 import type { Runner } from "../runtime/index.js";
 import type { Run } from "./section.js";
+import {
+  NO_THROWAWAY_NOTE,
+  THROWAWAY_FLAG,
+  throwawayPasswordFor,
+} from "./throwaway-admin.js";
 
 export interface RenderSide {
   commit: string;
@@ -42,21 +47,19 @@ export async function renderOverlay(
     `render-pr-${input.pr}-${input.environment}`,
   );
   await runner.run("rm", ["-rf", "--", out]);
+  const password = await throwawayPasswordFor(runner, input.cli);
   try {
-    return await compare(runner, input, out);
+    const run = await compare(runner, input, out, password);
+    return password === undefined
+      ? { ...run, output: `${run.output}\n\n${NO_THROWAWAY_NOTE}` }
+      : run;
   } finally {
     await runner.run("rm", ["-rf", "--", out]);
   }
 }
 
-async function compare(
-  runner: Runner,
-  input: OverlayRender,
-  out: string,
-): Promise<Run> {
-  const { environment } = input;
-  const scope = `kore platform render --environment ${environment} --offline, at the merge base and at the head`;
-  const sides = [
+function sidesOf(input: OverlayRender) {
+  return [
     {
       name: "base",
       label: `merge base ${input.base.commit.slice(0, 12)}`,
@@ -68,7 +71,17 @@ async function compare(
       side: input.head,
     },
   ] as const;
-  for (const { name, label, side } of sides) {
+}
+
+async function compare(
+  runner: Runner,
+  input: OverlayRender,
+  out: string,
+  password: string | undefined,
+): Promise<Run> {
+  const { environment } = input;
+  const scope = `kore platform render --environment ${environment} --offline, at the merge base and at the head`;
+  for (const { name, label, side } of sidesOf(input)) {
     const done = await runner.run(
       "node",
       [
@@ -80,10 +93,12 @@ async function compare(
         "--output",
         join(out, name),
         "--offline",
+        ...(password === undefined ? [] : [THROWAWAY_FLAG]),
       ],
       {
         cwd: side.dir,
         env: environmentFor(input.environmentVariables, side.dir),
+        ...(password === undefined ? {} : { input: password }),
       },
     );
     if (done.code !== 0) {

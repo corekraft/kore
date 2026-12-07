@@ -1,5 +1,9 @@
 import { join } from "node:path";
-import { runCommands, type Run } from "../evidence/index.js";
+import {
+  runCommands,
+  type Run,
+  type ThrowawayPasswordFor,
+} from "../evidence/index.js";
 import {
   FlagError,
   readManifest,
@@ -37,7 +41,11 @@ const KORE_CLI = `${KORE_DIST}/src/cli/cli.js`;
 
 export interface RehearseDeps extends GitDeps {
   fs: FileSystem;
+  throwawayPassword?: ThrowawayPasswordFor;
 }
+
+const noThrowawayPassword: ThrowawayPasswordFor = () =>
+  Promise.resolve(undefined);
 
 export interface RehearseRequest {
   flag: string;
@@ -48,6 +56,7 @@ export interface RehearseRequest {
 
 export interface RehearseResult extends Verdict {
   onRender: OfflineRender;
+  throwawayGiven: boolean;
 }
 
 const NO_TEST =
@@ -137,13 +146,19 @@ async function preflight(
   return { head, main, kore };
 }
 
+interface RenderSetup {
+  kore: string;
+  locks: RehearsalLocks;
+  password: string | undefined;
+}
+
 async function atHead(
   deps: RehearseDeps,
   request: RehearseRequest,
   head: string,
-  kore: string,
-  locks: RehearsalLocks,
+  setup: RenderSetup,
 ): Promise<{ runs: Run[]; off: OfflineRender; on: OfflineRender }> {
+  const { kore, locks, password } = setup;
   const { runner, fs } = deps;
   const { root, flag, tests } = request;
   const stem = join(root, EVIDENCE_DIRECTORY);
@@ -160,6 +175,7 @@ async function atHead(
         outDir: join(stem, `${flag}-off-${short}`),
         locks,
         commit: head,
+        throwawayAdminPassword: password,
       },
     );
     const overlay = await readOverlay(fs, dir, RENDER_ENVIRONMENT).catch(
@@ -174,6 +190,7 @@ async function atHead(
         outDir: join(stem, `${flag}-on-${short}`),
         locks,
         commit: head,
+        throwawayAdminPassword: password,
       },
     );
     return { runs, off, on };
@@ -186,9 +203,9 @@ async function atMain(
   deps: RehearseDeps,
   request: RehearseRequest,
   main: string,
-  kore: string,
-  locks: RehearsalLocks,
+  setup: RenderSetup,
 ): Promise<{ first: OfflineRender; again: OfflineRender }> {
+  const { kore, locks, password } = setup;
   const { runner, fs } = deps;
   const { root, flag } = request;
   const stem = join(root, EVIDENCE_DIRECTORY);
@@ -203,6 +220,7 @@ async function atMain(
         outDir: join(stem, `${flag}-${name}`),
         locks,
         commit: main,
+        throwawayAdminPassword: password,
       },
     );
   try {
@@ -224,7 +242,12 @@ export async function rehearseFlag(
   const locks = locksAt(join(root, EVIDENCE_DIRECTORY), flag, main);
   try {
     await fetchLocks({ runner, fs }, { root, kore, main, locks });
-    const { runs, off, on } = await atHead(deps, request, head, kore, locks);
+    const password = await (deps.throwawayPassword ?? noThrowawayPassword)(
+      runner,
+      kore,
+    );
+    const setup = { kore, locks, password };
+    const { runs, off, on } = await atHead(deps, request, head, setup);
     if (!off.ok) {
       throw new ProofError(
         `The flag-off render at head ${head.slice(0, 12)} failed, so it cannot be compared with main: ${off.reason}. Nothing was recorded. Fix the render, then rerun the rehearsal.`,
@@ -234,8 +257,7 @@ export async function rehearseFlag(
       deps,
       request,
       main,
-      kore,
-      locks,
+      setup,
     );
     if (!mainRender.ok) {
       throw new ProofError(
@@ -258,7 +280,11 @@ export async function rehearseFlag(
       on,
       at,
     });
-    return { ...verdict, onRender: on };
+    return {
+      ...verdict,
+      onRender: on,
+      throwawayGiven: password !== undefined,
+    };
   } finally {
     await releaseLocks({ runner }, locks);
   }

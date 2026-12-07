@@ -1,6 +1,12 @@
 export { reachesCluster, CLUSTER_TOOLS } from "./cluster.js";
 export { runCommands } from "./checkout.js";
 export {
+  NO_THROWAWAY_NOTE,
+  THROWAWAY_FLAG,
+  throwawayPasswordFor,
+  type ThrowawayPasswordFor,
+} from "./throwaway-admin.js";
+export {
   BODY_LIMIT,
   writeEvidence,
   type EvidenceInput,

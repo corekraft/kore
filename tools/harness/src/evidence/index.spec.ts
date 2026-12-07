@@ -8,7 +8,9 @@ describe("the evidence barrel exposes the cluster check and the writer", () => {
       "CLUSTER_TOOLS",
       "FINDINGS_EXIT",
       "MISSING_ITEM",
+      "NO_THROWAWAY_NOTE",
       "SCAN_ARGS",
+      "THROWAWAY_FLAG",
       "evidenceAudits",
       "evidenceLinkOf",
       "evidenceStatusOf",
@@ -16,6 +18,7 @@ describe("the evidence barrel exposes the cluster check and the writer", () => {
       "judgeEvidence",
       "reachesCluster",
       "runCommands",
+      "throwawayPasswordFor",
       "writeEvidence",
     ]);
     expect(evidence.BODY_LIMIT).toBe(65_536);

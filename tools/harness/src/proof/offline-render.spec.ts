@@ -107,6 +107,55 @@ describe("offlineRender", () => {
   });
 });
 
+describe("offlineRender gives a throwaway admin password on stdin, never on argv", () => {
+  const PASSWORD = "throwaway-value-from-the-comparison";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("passes the flag, and the password as the render's stdin, so the password is in no argument", async () => {
+    const { run, runner } = runnerReturning(OK, OK);
+    const { fs } = filesOf({ [`${OUT}/a.yaml`]: "kind: A\n" });
+    await offlineRender(
+      { runner, fs },
+      {
+        checkout: CHECKOUT,
+        kore: KORE,
+        outDir: OUT,
+        locks: LOCKS,
+        commit: COMMIT,
+        throwawayAdminPassword: PASSWORD,
+      },
+    );
+
+    const [command, args, options] = vi.mocked(run).mock.calls[0] ?? [];
+    expect(command).toBe("node");
+    expect(args).toContain("--throwaway-admin-password-stdin");
+    expect(args?.join("\n")).not.toContain(PASSWORD);
+    expect(options).toEqual({ cwd: CHECKOUT, input: PASSWORD });
+  });
+
+  it("gives the render neither the flag nor stdin when no password is given, so its arguments are unchanged", async () => {
+    const { run, runner } = runnerReturning(OK, OK);
+    const { fs } = filesOf({ [`${OUT}/a.yaml`]: "kind: A\n" });
+    await offlineRender(
+      { runner, fs },
+      {
+        checkout: CHECKOUT,
+        kore: KORE,
+        outDir: OUT,
+        locks: LOCKS,
+        commit: COMMIT,
+      },
+    );
+
+    const [, args, options] = vi.mocked(run).mock.calls[0] ?? [];
+    expect(args).not.toContain("--throwaway-admin-password-stdin");
+    expect(options).toEqual({ cwd: CHECKOUT });
+  });
+});
+
 describe("offlineRender refuses an empty render", () => {
   beforeEach(() => {
     vi.clearAllMocks();

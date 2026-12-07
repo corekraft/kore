@@ -63,6 +63,7 @@ function passed(): RehearseResult {
       leftOut: [],
     },
     onRender: { ok: true, text: "" },
+    throwawayGiven: true,
   };
 }
 

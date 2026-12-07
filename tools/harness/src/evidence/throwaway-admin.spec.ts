@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { FakeRunner, type FakeResponse } from "../testing/index.js";
+import { NO_THROWAWAY_NOTE, throwawayPasswordFor } from "./throwaway-admin.js";
+
+const CLI = "/repo/tools/kore/dist/src/cli/cli.js";
+const USAGE_WITH_FLAG =
+  "kore platform render --offline [--throwaway-admin-password-stdin]\n";
+const USAGE_WITHOUT_FLAG = "kore platform render --offline\n";
+
+function usageOf(result: Partial<FakeResponse["result"]>): FakeResponse {
+  return {
+    match: (command, args) => command === "node" && args.includes("help"),
+    result,
+  };
+}
+
+describe("throwawayPasswordFor gives a comparison a fresh value when the CLI takes the flag", () => {
+  it("asks the CLI for its usage, and gives a value that is non-empty and has no line break", async () => {
+    const runner = new FakeRunner([usageOf({ stdout: USAGE_WITH_FLAG })]);
+
+    const value = await throwawayPasswordFor(runner, CLI);
+
+    expect(runner.calls[0]).toMatchObject({
+      command: "node",
+      args: [CLI, "help"],
+    });
+    expect(value).toEqual(expect.any(String));
+    expect(value).not.toBe("");
+    expect(value).not.toMatch(/[\r\n]/);
+  });
+
+  it("gives each comparison its own value, so a rehearsal never reuses another's", async () => {
+    const first = await throwawayPasswordFor(
+      new FakeRunner([usageOf({ stdout: USAGE_WITH_FLAG })]),
+      CLI,
+    );
+    const second = await throwawayPasswordFor(
+      new FakeRunner([usageOf({ stdout: USAGE_WITH_FLAG })]),
+      CLI,
+    );
+
+    expect(first).not.toBe(second);
+  });
+});
+
+describe("throwawayPasswordFor gives no value, and no flag, when the CLI cannot take one", () => {
+  it("gives no value when the usage does not name the flag, as for a CLI built before it", async () => {
+    const runner = new FakeRunner([usageOf({ stdout: USAGE_WITHOUT_FLAG })]);
+
+    await expect(throwawayPasswordFor(runner, CLI)).resolves.toBeUndefined();
+  });
+
+  it("gives no value when the CLI cannot print its usage", async () => {
+    const runner = new FakeRunner([
+      usageOf({ code: 1, stderr: "cannot load" }),
+    ]);
+
+    await expect(throwawayPasswordFor(runner, CLI)).resolves.toBeUndefined();
+  });
+
+  it("names, for the report, that the renders were given no value", () => {
+    expect(NO_THROWAWAY_NOTE).toContain("--throwaway-admin-password-stdin");
+    expect(NO_THROWAWAY_NOTE).toContain("no throwaway admin password");
+  });
+});
