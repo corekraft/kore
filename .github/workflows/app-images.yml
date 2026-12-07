@@ -63,7 +63,7 @@ jobs:
         with:
           working_directory: platform
           install: true
-          install_args: node cosign
+          install_args: node cosign trufflehog
           cache: false
       - name: Build the kore executable
         working-directory: platform
@@ -90,6 +90,24 @@ jobs:
             echo "app-images needs the push's base commit (github.event.before), which is not a commit here; call this workflow from a push" >&2
             exit 1
           fi
+      - name: Read the plaintext-scan value from the vps overlay at the platform commit the caller pinned
+        id: scan
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          overlay="infra/environments/vps/environment.yaml"
+          key="app-repository-plaintext-scan"
+          filter='.features["app-repository-plaintext-scan"] | if type == "boolean" then tostring else error("not a boolean") end'
+          fix="set features.$key in $overlay to a JSON boolean, true or false, on main in corekraft/kore, move the caller's app-images.yml pin to that commit, then rerun the workflow"
+          if ! value="$(jq -r "$filter" "$overlay")"; then
+            echo "app-images cannot read $key from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so nothing is scanned or signed. Fix: $fix." >&2
+            exit 1
+          fi
+          if [[ "$value" != "true" && "$value" != "false" ]]; then
+            echo "app-images cannot read $key from $overlay as a JSON boolean true or false, so nothing is scanned or signed. Fix: $fix." >&2
+            exit 1
+          fi
+          echo "plaintext_scan=$value" >> "$GITHUB_OUTPUT"
       - name: Log in to the registry
         env:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -143,8 +161,18 @@ jobs:
           cat "$OUT/candidates.ndjson"
       - name: Evaluate each image; a failing eval stops the run before any signature
         working-directory: platform
+        env:
+          PLAINTEXT_SCAN: ${{ steps.scan.outputs.plaintext_scan }}
         run: |
           set -euo pipefail
+          case "$PLAINTEXT_SCAN" in
+            true) scan=(--plaintext-scan) ;;
+            false) scan=() ;;
+            *)
+              echo "app-images has no plaintext-scan value from infra/environments/vps/environment.yaml (features.app-repository-plaintext-scan must be a JSON boolean, true or false), so nothing is signed. Fix the overlay on main in corekraft/kore, move the caller's app-images.yml pin to that commit, then rerun the workflow." >&2
+              exit 1
+              ;;
+          esac
           semver="$(jq -r .version "$OUT/plan.json")"
           short="${SHA:0:12}"
           version="$semver+$short"
@@ -174,7 +202,7 @@ jobs:
             fi
             report="$OUT/$name.eval.json"
             if ! mise exec -- node "$KORE" eval "$APP" --base "$BASE" --version "$version" \
-              --digest "$digest" --published "$published" --today "$today" "${extra[@]}" > "$report"; then
+              --digest "$digest" --published "$published" --today "$today" "${extra[@]}" "${scan[@]}" > "$report"; then
               cat "$report" >&2
               echo "$name: kore eval failed, so nothing is signed" >&2
               exit 1

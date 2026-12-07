@@ -12,7 +12,8 @@ import { queueMergeCommand as queueMerge } from "./queue-merge.js";
 import { fakeContext } from "./command-support.js";
 import { QueueError } from "./queue-error.js";
 import { repoName } from "./queue-gh.js";
-import { dispatchFull, runFullSuites } from "./queue-merge-full.js";
+import { dispatchFull } from "./queue-merge-full.js";
+import { land } from "./queue-merge-land.js";
 import { readMergeQueue } from "./queue-merge-read.js";
 
 vi.mock("../queue/index.js", () => ({
@@ -20,17 +21,21 @@ vi.mock("../queue/index.js", () => ({
   runMergeQueue: vi.fn(),
 }));
 vi.mock("./queue-merge-read.js", () => ({ readMergeQueue: vi.fn() }));
-vi.mock("./queue-merge-full.js", () => ({
-  runFullSuites: vi.fn(),
-  dispatchFull: vi.fn(),
-}));
+vi.mock("./queue-merge-full.js", () => ({ dispatchFull: vi.fn() }));
+vi.mock("./queue-merge-land.js", () => ({ land: vi.fn() }));
 vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
-const judgeRun = vi.hoisted(() =>
-  vi.fn((_context: CommandContext) => Promise.resolve(0)),
-);
-vi.mock("./judge-merge-commands.js", () => ({
-  mergeCommand: { summary: "merge", run: judgeRun },
-}));
+vi.mock("./queue-error.js", async () => {
+  const actual = await vi.importActual<{ QueueError: typeof Error }>(
+    "./queue-error.js",
+  );
+  return {
+    QueueError: actual.QueueError,
+    rerunOf: vi.fn((named: string | undefined) => `RERUN ${named ?? "bare"}`),
+    repoFlagOf: vi.fn(
+      (named: string | undefined) => ` FLAG ${named ?? "bare"}`,
+    ),
+  };
+});
 
 const LANDS: QueueStep = {
   pr: 7,
@@ -93,9 +98,8 @@ beforeEach(() => {
   });
   vi.mocked(planMergeQueue).mockReturnValue(PLAN);
   vi.mocked(runMergeQueue).mockResolvedValue(RUN);
-  vi.mocked(runFullSuites).mockResolvedValue({ ok: true });
   vi.mocked(dispatchFull).mockResolvedValue({ ok: true });
-  vi.mocked(judgeRun).mockResolvedValue(0);
+  vi.mocked(land).mockResolvedValue({ ok: true });
 });
 
 const DISPATCH: QueueStep = {
@@ -148,7 +152,7 @@ describe("queue merge, dry run", () => {
     expect(await queueMerge.run(context)).toBe(0);
     expect(runMergeQueue).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
-    expect(judgeRun).not.toHaveBeenCalled();
+    expect(land).not.toHaveBeenCalled();
     expect(out()).toContain("#7 land:");
     expect(out()).toContain("dry run");
   });
@@ -182,15 +186,17 @@ describe("queue merge, real run", () => {
       ["pr", "update-branch", "9", "--repo", "o/r"],
       { cwd: "/repo" },
     );
-    expect(judgeRun).not.toHaveBeenCalled();
+    expect(land).not.toHaveBeenCalled();
   });
 
-  it("lands only through judge merge for that pull request, never gh pr merge", async () => {
+  it("lands through the land step for that pull request, never gh pr merge", async () => {
     const { context, run } = setup();
     await queueMerge.run(context);
     expect(await actionsOf().land(7)).toEqual({ ok: true });
-    expect(judgeRun).toHaveBeenCalledWith(
-      expect.objectContaining({ operand: "7", json: false }),
+    expect(land).toHaveBeenCalledWith(
+      { context: expect.any(Object), root: "/repo", repo: "o/r" },
+      7,
+      HEAD,
     );
     expect(run).not.toHaveBeenCalledWith(
       "gh",
@@ -200,25 +206,11 @@ describe("queue merge, real run", () => {
   });
 });
 
-describe("queue merge, a landing waits for the full suites", () => {
-  it("runs the full suites on the planned head before judge merge, and lands only after they pass", async () => {
+describe("queue merge, the land step", () => {
+  it("returns the land step's refusal as the action's result", async () => {
     const { context } = setup();
     await queueMerge.run(context);
-    expect(await actionsOf().land(7)).toEqual({ ok: true });
-    expect(runFullSuites).toHaveBeenCalledWith(
-      { context: expect.any(Object), root: "/repo", repo: "o/r" },
-      7,
-      HEAD,
-    );
-    expect(vi.mocked(runFullSuites).mock.invocationCallOrder[0]).toBeLessThan(
-      judgeRun.mock.invocationCallOrder[0] ?? Infinity,
-    );
-  });
-
-  it("refuses to land, and never runs judge merge, when the full suites refuse", async () => {
-    const { context } = setup();
-    await queueMerge.run(context);
-    vi.mocked(runFullSuites).mockResolvedValueOnce({
+    vi.mocked(land).mockResolvedValueOnce({
       ok: false,
       error: "the full suites failed on PR #7 at aaaaaaa.",
     });
@@ -226,36 +218,17 @@ describe("queue merge, a landing waits for the full suites", () => {
       ok: false,
       error: "the full suites failed on PR #7 at aaaaaaa.",
     });
-    expect(judgeRun).not.toHaveBeenCalled();
   });
 
-  it("refuses a pull request the read gave no planned head, without dispatching anything", async () => {
+  it("passes no planned head to the land step for a pull request the read did not return", async () => {
     const { context } = setup();
     await queueMerge.run(context);
-    const result = await actionsOf().land(9);
-    expect(result).toMatchObject({
-      ok: false,
-      error: expect.stringContaining("no planned head"),
-    });
-    expect(runFullSuites).not.toHaveBeenCalled();
-    expect(judgeRun).not.toHaveBeenCalled();
+    expect(await actionsOf().land(9)).toEqual({ ok: true });
+    expect(land).toHaveBeenCalledWith(expect.anything(), 9, undefined);
   });
 });
 
 describe("queue merge, a failed land", () => {
-  it("keeps judge merge's own refusal as the error of a failed land", async () => {
-    const { context } = setup();
-    await queueMerge.run(context);
-    vi.mocked(judgeRun).mockImplementationOnce(async (judge) => {
-      judge.deps.stderr("PR #7 was not merged: its branch is behind main.\n");
-      return 1;
-    });
-    expect(await actionsOf().land(7)).toEqual({
-      ok: false,
-      error: "PR #7 was not merged: its branch is behind main.",
-    });
-  });
-
   it("names the pull request and error, and exits 1, when the run stops on a failed land", async () => {
     vi.mocked(runMergeQueue).mockResolvedValueOnce({
       steps: [{ ...LANDS, outcome: "failed" }],

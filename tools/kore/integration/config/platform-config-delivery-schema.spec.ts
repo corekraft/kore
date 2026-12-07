@@ -19,6 +19,16 @@ test("the delivery chart schema accepts a release for every argocd-owned catalog
   assert.deepEqual([...applications].sort(), [...handedOver].sort());
 }, 60_000);
 
+test("the delivery chart refuses a backup namespace that is not a name, so the AppProject never admits a wildcard", async () => {
+  await assert.rejects(
+    renderDelivery(await withFlags(true), [
+      "--set-json",
+      'backupNamespaces=["*"]',
+    ]),
+    /backupNamespaces\/0/,
+  );
+}, 60_000);
+
 test("the delivery chart schema accepts the handover and creates no Application for a gated component when every flag is off", async () => {
   const { handedOver, applications } = await renderDelivery(
     await withFlags(false),

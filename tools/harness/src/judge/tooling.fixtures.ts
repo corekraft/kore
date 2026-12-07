@@ -36,6 +36,7 @@ export const file = (
   return {
     path,
     previousPath,
+    status: "modified",
     deleted: false,
     added: added.map((l) => l.text),
     addedLines,

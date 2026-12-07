@@ -89,6 +89,7 @@ describe("diff header reading", () => {
       {
         path: "apps/web/café.yaml",
         previousPath: "apps/web/café.yaml",
+        status: "modified",
         deleted: false,
         added: ["name: cafe"],
         addedLines: [{ line: 1, text: "name: cafe" }],
