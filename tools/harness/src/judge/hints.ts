@@ -157,6 +157,12 @@ const TEST_CHANGE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 const EXTERNAL_ACTS =
   /^(\.github\/|\.claude\/|infra\/|.*\.sql$|.*\/migrations?\/)/;
 
+const TEST_OR_MARKDOWN = /\.(spec|test)\.[^/]*$|\.md$/;
+
+const addsSource = (f: ChangedFile) =>
+  (f.status === "added" || f.status === "copied") &&
+  !TEST_OR_MARKDOWN.test(f.path);
+
 function flagsOutsideLocal(
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[],
@@ -287,7 +293,15 @@ const BUILDERS: Record<
       .map(named),
     clusterFacing: clusterFacing(files),
     testChanged: files.some((f) => TEST_CHANGE.test(f.path)),
-    externalPaths: files.filter((f) => EXTERNAL_ACTS.test(f.path)).map(named),
+    externalPaths: files
+      .filter((f) =>
+        [f.path, f.previousPath].some((p) => EXTERNAL_ACTS.test(p)),
+      )
+      .map(named),
+    addedSourceFiles: files.filter(addsSource).map((f) => f.path),
+    unreadableOverlays: overlays
+      .filter((o) => o.features === null && o.environment !== "local")
+      .map((o) => o.environment),
   }),
 };
 

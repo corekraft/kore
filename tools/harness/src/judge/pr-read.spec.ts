@@ -6,11 +6,13 @@ import { JudgeError } from "./errors.js";
 import { localApi } from "./local-api.js";
 import { readPrDiff } from "./pr-diff.js";
 import { fakeDeps } from "./precheck-support.js";
+import { closingOf } from "./none-evidence.js";
 import { apiFor, gh, readDiff, readPr, run } from "./pr-read.js";
 
 vi.mock("./checks.js");
 vi.mock("./local-api.js");
 vi.mock("./pr-diff.js");
+vi.mock("./none-evidence.js", () => ({ closingOf: vi.fn() }));
 
 const ROOT = "/repo";
 const REPO = "corekraft/kore";
@@ -72,7 +74,17 @@ describe("readPr reads a PR's view through gh", () => {
   it("asks for the fields the precheck reads, for the named repository, and returns the parsed view", async () => {
     vi.mocked(parsePrView).mockReturnValue(VIEW);
 
-    expect(await readPr(context(), ROOT, REPO, 42)).toBe(VIEW);
+    vi.mocked(closingOf).mockReturnValue({
+      title: "fix: stop the gate",
+      closes: [{ number: 3431, owner: "corekraft", name: "kore" }],
+    });
+
+    expect(await readPr(context(), ROOT, REPO, 42)).toEqual({
+      ...VIEW,
+      title: "fix: stop the gate",
+      closes: [{ number: 3431, owner: "corekraft", name: "kore" }],
+    });
+    expect(closingOf).toHaveBeenCalledExactlyOnceWith("out");
     expect(runner.run).toHaveBeenCalledExactlyOnceWith(
       "gh",
       [
@@ -80,7 +92,7 @@ describe("readPr reads a PR's view through gh", () => {
         "view",
         "42",
         "--json",
-        "baseRefOid,body,comments,commits,headRefOid,statusCheckRollup",
+        "baseRefOid,body,closingIssuesReferences,comments,commits,headRefOid,statusCheckRollup,title",
         "--repo",
         REPO,
       ],

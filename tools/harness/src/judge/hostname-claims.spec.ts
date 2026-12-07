@@ -59,6 +59,7 @@ function changed(path: string, deleted = false): ChangedFile {
   return {
     path,
     previousPath: path,
+    status: "modified",
     deleted,
     added: [],
     addedLines: [],

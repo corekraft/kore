@@ -12,6 +12,7 @@ const file = (
 ): ChangedFile => ({
   path,
   previousPath,
+  status: "modified",
   deleted: false,
   added: Array.from({ length: added }, () => "x"),
   addedLines: Array.from({ length: added }, (_, i) => ({
