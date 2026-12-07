@@ -16,6 +16,7 @@ fi
 RUN_ID=""
 RUN_CONCLUSION=""
 RUN_URL=""
+RERUN_GUIDE="rerun that run on GitHub only for a transient failure, such as a network or runner error. Any other fix needs a new kore commit: move $STATE aside, then run with that commit's 40-character SHA"
 
 fail() {
   printf 'app-images-proof: %s\n' "$*" >&2
@@ -78,8 +79,8 @@ evaluate() {
   fi
   if [[ "$want" == pass && "$trailer" == present && "$code" -eq 0 ]]; then
     printf 'pass: head %s has a Safety-pattern trailer, and kore eval passed\n' "${head:0:12}"
-  elif [[ "$want" == fail && "$trailer" == missing && "$code" -ne 0 ]]; then
-    printf 'fail: head %s has no Safety-pattern trailer, so kore eval refused it: %s\n' "${head:0:12}" "$reason"
+  elif [[ "$want" == fail && "$trailer" == missing && "$code" -ne 0 ]] && grep -q 'no Safety-pattern trailer' <<< "$reason"; then
+    printf 'fail: head %s lacks a Safety-pattern trailer; kore eval refused it: %s\n' "${head:0:12}" "$reason"
   else
     fail "rehearse: head ${head:0:12} did not behave as expected: trailer $trailer, kore eval exit $code, failures: $reason"
   fi
@@ -111,6 +112,7 @@ ensure_work() {
 }
 
 copy_fixture() {
+  rm -rf "$WORK/.github" "$WORK/flags.yaml"
   cp -R "$FIXTURES/app-images/." "$WORK/"
 }
 
@@ -171,23 +173,31 @@ wait_run() {
 }
 
 expect_eval_failure() {
-  local view failed log
+  local view verify failed log
   view="$(gh run view "$RUN_ID" --repo "$REPO" --json jobs)" \
-    || fail "gh could not read the steps of run $RUN_URL; rerun run with the same SHA"
+    || fail "gh could not read the jobs of run $RUN_URL; rerun run with the same SHA"
+  verify="$(node -e '
+const view = JSON.parse(process.argv[1]);
+const job = (view.jobs || []).find((item) => item.name === "verify");
+console.log(job ? job.conclusion || "-" : "missing");
+' "$view")"
+  if [[ "$verify" != "success" ]]; then
+    fail "run $RUN_URL: the verify job ended $verify, not success, so the proof is not checked; read its log. Fix: $RERUN_GUIDE"
+  fi
   failed="$(node -e '
 const view = JSON.parse(process.argv[1]);
-const steps = (view.jobs || []).flatMap((job) => job.steps || []);
+const steps = (view.jobs || []).filter((job) => job.name !== "verify").flatMap((job) => job.steps || []);
 const step = steps.find((item) => item.conclusion === "failure");
 console.log(step ? step.name : "");
 ' "$view")"
   case "$failed" in
     "Evaluate each image"*) ;;
-    *) fail "run $RUN_URL did not fail at the eval step: the first failed step was \"${failed:-none}\"; read its log, fix the platform workflow or the caller in corekraft/kore, rerun that run on GitHub, then rerun run with the same SHA. A fix that needs a new kore commit cannot reuse this state: move $STATE aside and run with the new SHA" ;;
+    *) fail "run $RUN_URL did not fail at the eval step: the first failed step was \"${failed:-none}\"; read its log. Fix: $RERUN_GUIDE" ;;
   esac
   log="$(gh run view "$RUN_ID" --repo "$REPO" --log-failed)" \
     || fail "gh could not read the failed log of run $RUN_URL; rerun run with the same SHA"
   if ! grep -q 'no Safety-pattern trailer' <<< "$log"; then
-    fail "run $RUN_URL failed at the eval step, but not because of the missing Safety-pattern trailer; read its log, fix it, rerun that run on GitHub, then rerun run with the same SHA"
+    fail "run $RUN_URL failed at the eval step, but not because of the missing Safety-pattern trailer; read its log. Fix: $RERUN_GUIDE"
   fi
 }
 
@@ -218,7 +228,7 @@ run_proof() {
   if [[ -z "$(state_get run-c)" ]]; then
     wait_run commit-c
     if [[ "$RUN_CONCLUSION" != "success" ]]; then
-      fail "the signed run $RUN_URL ended $RUN_CONCLUSION, not success, so no candidate is attested; read its log, fix it, rerun that run on GitHub, then rerun run with the same SHA"
+      fail "the signed run $RUN_URL ended $RUN_CONCLUSION, not success, so no candidate is attested; read its log. Fix: $RERUN_GUIDE"
     fi
     state_set run-c "$RUN_ID $RUN_CONCLUSION $RUN_URL"
   fi

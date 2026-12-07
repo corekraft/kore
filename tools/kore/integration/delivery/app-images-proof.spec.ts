@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
   chmodSync,
@@ -63,10 +64,22 @@ const ghStub = [
   "    else",
   '      steps=\'[{"name":"Evaluate each image; a failing eval stops the run before any signature","conclusion":"failure"},{"name":"Sign each image digest, keylessly","conclusion":"skipped"}]\'',
   "    fi",
-  '    printf \'{"conclusion":"%s","jobs":[{"name":"sign","conclusion":"%s","steps":%s}]}\\n\' "$conclusion" "$conclusion" "$steps"',
+  '    printf \'{"conclusion":"%s","jobs":[{"name":"app-images / sign","conclusion":"%s","steps":%s},{"name":"verify","conclusion":"%s","steps":[]}]}\\n\' "$conclusion" "$conclusion" "$steps" "${GH_VERIFY_CONCLUSION:-success}"',
   "    exit 0",
   "    ;;",
   "esac",
+  "exit 1",
+];
+
+function recorder(name: string): string[] {
+  return ["#!/usr/bin/env bash", `echo "${name} $*" >> "$STUB_LOG"`, "exit 1"];
+}
+
+const koreStub = [
+  "#!/usr/bin/env bash",
+  'if [[ "$1" == "app-images" ]]; then echo \'{"version":"1.2.3"}\'; exit 0; fi',
+  "if git -C \"$2\" log -1 --format=%B | grep -q '^Safety-pattern: '; then echo '{\"failures\":[]}'; exit 0; fi",
+  'echo \'{"failures":["the registry could not be read"]}\'',
   "exit 1",
 ];
 
@@ -112,6 +125,8 @@ beforeEach(() => {
   remote = join(dir, "example-app-images.git");
   spawnSync("git", ["init", "--bare", "--quiet", "-b", "main", remote]);
   stub("gh", ghStub);
+  stub("docker", recorder("docker"));
+  stub("cosign", recorder("cosign"));
   writeFileSync(join(dir, "conclusions"), "failure\nsuccess\n");
 });
 
@@ -129,12 +144,25 @@ test("rehearse shows one pass with the Safety-pattern trailer and one failure wi
   const result = proof(["rehearse"]);
   expect(result.status).toBe(0);
   expect(result.stdout).toMatch(/^pass: .*Safety-pattern/m);
-  expect(result.stdout).toMatch(/^fail: .*no Safety-pattern trailer/m);
+  expect(result.stdout).toMatch(
+    /^fail: .*refused it: .*no Safety-pattern trailer/m,
+  );
 });
 
-test("rehearse calls no GitHub and no registry", () => {
-  proof(["rehearse"]);
-  expect(calls().filter((call) => !call.startsWith("kore "))).toEqual([]);
+test("rehearse refuses the failing head only when kore eval refused it for the missing trailer", () => {
+  stub("kore-stub", koreStub);
+  const result = proof(["rehearse"], {
+    KORE_PROOF_KORE: join(bin, "kore-stub"),
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/did not behave as expected/);
+  expect(result.stdout).not.toMatch(/^fail:/m);
+});
+
+test("rehearse calls no GitHub, no registry and no signing tool, and succeeds", () => {
+  const result = proof(["rehearse"]);
+  expect(result.status).toBe(0);
+  expect(calls()).toEqual([]);
 });
 
 test("run refuses a kore SHA that is not 40 characters before it calls anything", () => {
@@ -178,6 +206,44 @@ test("run stops when the failing head does not fail at the eval step", () => {
   const result = proof(["run", koreSha]);
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(/did not fail at the eval step/);
+  expect(result.stderr).toMatch(
+    /move .* aside, then run with that commit's 40-character SHA/,
+  );
+});
+
+test("run stops when the verify job fails, even when the failing head fails at the eval step", () => {
+  writeFileSync(join(dir, "conclusions"), "failure\nsuccess\n");
+  const result = proof(["run", koreSha], { GH_VERIFY_CONCLUSION: "failure" });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/verify job ended failure, not success/);
+});
+
+test("run tells the main session to move the state aside for a kore fix, and reruns only a transient failure", () => {
+  writeFileSync(join(dir, "conclusions"), "failure\nfailure\n");
+  const result = proof(["run", koreSha]);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/only for a transient failure/);
+  expect(result.stderr).toMatch(
+    /move .* aside, then run with that commit's 40-character SHA/,
+  );
+});
+
+test("run with a new kore SHA after the state is moved aside pushes a first commit with no old workflow or flags", () => {
+  writeFileSync(
+    join(dir, "conclusions"),
+    "failure\nsuccess\nfailure\nsuccess\n",
+  );
+  expect(proof(["run", koreSha]).status).toBe(0);
+  renameSync(state, `${state}.old`);
+  const newSha = "b".repeat(40);
+  expect(proof(["run", newSha]).status).toBe(0);
+  const newCommitA = readFileSync(state, "utf8").match(
+    /^commit-a=(\w+)$/m,
+  )?.[1];
+  expect(newCommitA).toBeDefined();
+  const tree = remoteGit("ls-tree", "-r", "--name-only", newCommitA ?? "");
+  expect(tree).not.toMatch(/\.github\/workflows\/app-images\.yml/);
+  expect(tree).not.toMatch(/flags\.yaml/);
 });
 
 test("run stops when the failing head fails at the eval step for another reason than the missing trailer", () => {
