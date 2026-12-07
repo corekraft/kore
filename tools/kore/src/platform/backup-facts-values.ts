@@ -1,4 +1,6 @@
 import {
+  databaseBackupsFlag,
+  platformOwnedClaims,
   serviceNamespace,
   type Component,
   type Repository,
@@ -7,7 +9,6 @@ import {
   backupCopyDocuments,
   type BackedUpDatabase,
 } from "../security/index.js";
-import { platformOwnedClaims } from "./backup-claims.js";
 import { backupJobInputs } from "./backup-job-inputs.js";
 
 const factsComponent = "kore-platform-config";
@@ -18,7 +19,7 @@ const copyKey = "backupCopyDocuments";
 function takesFacts(repository: Repository, component: Component): boolean {
   return (
     component.name === factsComponent &&
-    repository.environment.features?.["database-backups"] === true &&
+    repository.environment.features?.[databaseBackupsFlag] === true &&
     repository.backupFacts !== undefined
   );
 }

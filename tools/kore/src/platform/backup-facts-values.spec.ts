@@ -1,17 +1,18 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { BackupFacts, Component, Repository } from "../config/index.js";
+import { platformOwnedClaims } from "../config/index.js";
 import { backupCopyDocuments } from "../security/index.js";
-import { platformOwnedClaims } from "./backup-claims.js";
 import { backupJobInputs } from "./backup-job-inputs.js";
 import {
   backupFactsHelmArgs,
   backupFactsValueText,
 } from "./backup-facts-values.js";
 
-vi.mock("./backup-claims.js", () => ({ platformOwnedClaims: vi.fn(() => []) }));
 vi.mock("./backup-job-inputs.js", () => ({ backupJobInputs: vi.fn() }));
 vi.mock("../security/index.js", () => ({ backupCopyDocuments: vi.fn() }));
 vi.mock("../config/index.js", () => ({
+  databaseBackupsFlag: "database-backups",
+  platformOwnedClaims: vi.fn(() => []),
   serviceNamespace: vi.fn(
     (service: string, environment: string) => `${service}--${environment}`,
   ),

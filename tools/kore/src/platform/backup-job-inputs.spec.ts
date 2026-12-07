@@ -5,21 +5,20 @@ import type {
   Environment,
   Repository,
 } from "../config/index.js";
-import { platformOwnedClaims } from "./backup-claims.js";
+import { platformOwnedClaims } from "../config/index.js";
 import { backupJobInputs } from "./backup-job-inputs.js";
-
-vi.mock("./backup-claims.js", () => ({ platformOwnedClaims: vi.fn() }));
-
-beforeEach(() => {
-  vi.mocked(platformOwnedClaims).mockReturnValue([]);
-});
 
 vi.mock("../config/index.js", () => ({
   isAgeRecipient: (value: string) => value.startsWith("age1"),
   PLACEHOLDER_RECIPIENT: "AGE-RECIPIENT-MUST-BE-CONFIGURED",
+  platformOwnedClaims: vi.fn(),
   serviceNamespace: (service: string, environment: string) =>
     `${service}--${environment}`,
 }));
+
+beforeEach(() => {
+  vi.mocked(platformOwnedClaims).mockReturnValue([]);
+});
 
 const vpsRecipient =
   "age12mqechtl4xrs0mtl9ase7ayup36t8ad7f3ut85v7hgcnwm9f0p6sgg8hrx";

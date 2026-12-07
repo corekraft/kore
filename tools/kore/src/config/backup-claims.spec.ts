@@ -5,7 +5,7 @@ const platform: { databases: string[] } = vi.hoisted(() => ({
   databases: ["keycloak-db"],
 }));
 
-vi.mock("../config/index.js", () => ({
+vi.mock("./database-backup.js", () => ({
   get platformOwnedDatabases() {
     return platform.databases;
   },

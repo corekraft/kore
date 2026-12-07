@@ -31,11 +31,12 @@ test("with database-backups on and no copy documents handed in, the render refus
   );
 });
 
-test("with database-backups on the render holds exactly the stub's documents for each backed-up database, each in its service's claim namespace", async () => {
+test("with database-backups on the render holds exactly the stub's documents for each backed-up database, each in its service's claim namespace, and for the platform-owned keycloak-db in its keycloak namespace", async () => {
   const on = await vpsRepository(true, copyFacts);
   const expected = backupCopyDocuments(on.environment, [
     { database: "leads-db", claimNamespace: "leads--vps" },
     { database: "shop-db", claimNamespace: "shop--vps" },
+    { database: "keycloak-db", claimNamespace: "keycloak" },
   ]);
   assertCopyDocuments(renderPlatformConfig(on), expected);
 });

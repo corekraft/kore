@@ -1,4 +1,4 @@
-import { platformOwnedDatabases } from "../config/index.js";
+import { platformOwnedDatabases } from "./database-backup.js";
 
 export interface PlatformOwnedClaim {
   service: string;

@@ -118,6 +118,7 @@ export {
   apiserverReadyFlag,
   appDeliveryFlag,
   autoscalingFlag,
+  databaseBackupsFlag,
   componentGatedOff,
   readinessGatedOff,
   driftListingMappingsFlag,
@@ -202,6 +203,10 @@ export {
   type DatabaseEntry,
   type ServiceDatabases,
 } from "./database-backup.js";
+export {
+  platformOwnedClaims,
+  type PlatformOwnedClaim,
+} from "./backup-claims.js";
 export { serviceNamespace } from "./service-namespace.js";
 export {
   checkCrossFileRules,

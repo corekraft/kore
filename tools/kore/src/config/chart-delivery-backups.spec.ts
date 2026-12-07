@@ -76,7 +76,7 @@ beforeEach(() => {
   });
 });
 
-test("with database-backups on the values carry kore-backup and each backed-up database's claim namespace once, sorted; off they carry neither, so the AppProject is unchanged", () => {
+test("with database-backups on the values carry kore-backup, each backed-up database's claim namespace once, and the namespace of the platform-owned keycloak-db, sorted; off they carry neither, so the AppProject is unchanged", () => {
   const backedUp = {
     ...repository,
     backupFacts: {
@@ -98,7 +98,12 @@ test("with database-backups on the values carry kore-backup and each backed-up d
   try {
     expect(chartDeliveryValues(backedUp, lock())).toMatchObject({
       databaseBackups: true,
-      backupNamespaces: ["kore-backup", "leads--local", "orders--local"],
+      backupNamespaces: [
+        "keycloak",
+        "kore-backup",
+        "leads--local",
+        "orders--local",
+      ],
     });
   } finally {
     vi.mocked(featureEnabled).mockReset();
@@ -106,6 +111,20 @@ test("with database-backups on the values carry kore-backup and each backed-up d
   const off = chartDeliveryValues(backedUp, lock());
   expect(off).not.toHaveProperty("databaseBackups");
   expect(off).not.toHaveProperty("backupNamespaces");
+});
+
+test("with database-backups on and no backup facts handed in, the namespaces are kore-backup alone, since no database is claimed", () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "database-backups",
+  );
+  try {
+    expect(chartDeliveryValues(repository, lock())).toMatchObject({
+      databaseBackups: true,
+      backupNamespaces: ["kore-backup"],
+    });
+  } finally {
+    vi.mocked(featureEnabled).mockReset();
+  }
 });
 
 test("the delivery arguments hand the chart the database-backups flag and its namespaces only while it is on", () => {

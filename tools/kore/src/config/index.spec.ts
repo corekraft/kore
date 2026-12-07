@@ -7,7 +7,8 @@ import {
 } from "./database-backup.js";
 import { checkCrdOwnership } from "./crd-ownership.js";
 import { exists } from "./files.js";
-import { featureEnabled } from "./features.js";
+import { databaseBackupsFlag, featureEnabled } from "./features.js";
+import { platformOwnedClaims } from "./backup-claims.js";
 import { findRoot, loadRepository } from "./config.js";
 import { committedEnvironment, isLocalProvider } from "./provider.js";
 import { managedCluster } from "./managed-cluster.js";
@@ -67,6 +68,7 @@ vi.mock("./features.js", () => ({
   agentgatewayMeshEnrollmentFlag: "agentgateway-mesh-enrollment",
   apiserverReadyFlag: "platform-apiserver-ready",
   autoscalingFlag: "autoscaling-defaults",
+  databaseBackupsFlag: "database-backups",
   componentGatedOff: vi.fn(),
   readinessGatedOff: vi.fn(),
   driftListingMappingsFlag: "drift-listing-mappings",
@@ -165,6 +167,7 @@ const entryPoints = [
   "crdOwners",
   "dashboardSidecarHelmArgs",
   "databaseBackupsDeliveryArgs",
+  "databaseBackupsFlag",
   "databaseRoutesDeliveryArgs",
   "driftListingMappingsFlag",
   "enabledComponents",
@@ -220,6 +223,7 @@ const entryPoints = [
   "platformDomainOrigin",
   "platformDomainVariable",
   "platformHelmArgs",
+  "platformOwnedClaims",
   "platformOwnedDatabases",
   "platformPlan",
   "platformPortalFlag",
@@ -290,6 +294,8 @@ test("each entry point is the function its own unit defines, not a copy", () => 
   expect(config.exists).toBe(exists);
   expect(config.backedUpDatabases).toBe(backedUpDatabases);
   expect(config.platformOwnedDatabases).toBe(platformOwnedDatabases);
+  expect(config.platformOwnedClaims).toBe(platformOwnedClaims);
+  expect(config.databaseBackupsFlag).toBe(databaseBackupsFlag);
 });
 
 test("the barrel exports the database entry types, which have no runtime value, so a removed type fails the typecheck", () => {

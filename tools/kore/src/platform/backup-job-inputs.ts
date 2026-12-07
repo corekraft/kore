@@ -4,10 +4,10 @@ import {
   type Environment,
   isAgeRecipient,
   PLACEHOLDER_RECIPIENT,
+  platformOwnedClaims,
   type Repository,
   serviceNamespace,
 } from "../config/index.js";
-import { platformOwnedClaims } from "./backup-claims.js";
 
 export interface BackupJobTarget {
   endpoint: string;
