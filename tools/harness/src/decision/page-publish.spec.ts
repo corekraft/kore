@@ -11,6 +11,7 @@ import {
 
 vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
 vi.mock("./page-index.js", () => ({ renderIndex: vi.fn() }));
+vi.mock("./page-live-runs.js", () => ({ refuseUnscheduledRuns: vi.fn() }));
 vi.mock("./page-tree.js", () => ({
   parseTree: vi.fn(),
   renderTree: vi.fn(),
@@ -139,7 +140,17 @@ function fake(branch: Branch, env: PagePorts["env"] = {}) {
     ...branch.commentBodies,
   ]);
   const comment = vi.fn<PagePorts["comment"]>(async () => COMMENT_URL);
-  const ports: PagePorts = { env, git, issue, openIssues, comments, comment };
+  const readIssue = vi.fn<PagePorts["readIssue"]>();
+  const ports: PagePorts = {
+    env,
+    git,
+    issue,
+    readIssue,
+    scan: vi.fn(async () => undefined),
+    openIssues,
+    comments,
+    comment,
+  };
   return { ports, git, comment, comments };
 }
 
@@ -149,7 +160,7 @@ const verbs = (git: ReturnType<typeof fake>["git"]) =>
 describe("publish writes a changed page onto owner-pages", () => {
   it("fetches owner-pages and builds its commit on the fetched head", async () => {
     const f = fake(FRESH);
-    await publishPage(f.ports, { issue: "3459", html: COMPLETE });
+    await publishPage(f.ports, { issue: "3459", html: COMPLETE, research: [] });
     expect(f.git).toHaveBeenCalledWith([
       "fetch",
       "--quiet",
@@ -168,7 +179,7 @@ describe("publish writes a changed page onto owner-pages", () => {
 
   it("pushes the new commit to owner-pages and never forces", async () => {
     const f = fake(FRESH);
-    await publishPage(f.ports, { issue: "3459", html: COMPLETE });
+    await publishPage(f.ports, { issue: "3459", html: COMPLETE, research: [] });
     expect(f.git).toHaveBeenCalledWith([
       "push",
       "origin",
@@ -179,7 +190,7 @@ describe("publish writes a changed page onto owner-pages", () => {
 
   it("regenerates the index from the open issues that have a page, this one included, and leaves out an open issue with none", async () => {
     const f = fake(FRESH);
-    await publishPage(f.ports, { issue: "3459", html: COMPLETE });
+    await publishPage(f.ports, { issue: "3459", html: COMPLETE, research: [] });
     expect(renderIndex).toHaveBeenCalledWith([
       { number: 3459, title: "Decision pages" },
       { number: 9999, title: "An older page" },
@@ -192,7 +203,7 @@ describe("publish reads the issue before it writes anything", () => {
     const f = fake(FRESH);
     f.comments.mockRejectedValueOnce(new PageError("no such issue"));
     await expect(
-      publishPage(f.ports, { issue: "3459", html: COMPLETE }),
+      publishPage(f.ports, { issue: "3459", html: COMPLETE, research: [] }),
     ).rejects.toThrow("no such issue");
     expect(verbs(f.git)).not.toContain("commit-tree");
     expect(verbs(f.git)).not.toContain("push");
@@ -206,6 +217,7 @@ describe("publish comments only once the push has landed", () => {
     const result = await publishPage(f.ports, {
       issue: "3459",
       html: COMPLETE,
+      research: [],
     });
     expect(f.comment).toHaveBeenCalledTimes(1);
     const [number, repo, body] = f.comment.mock.calls[0] ?? [];
@@ -234,7 +246,7 @@ describe("publish comments only once the push has landed", () => {
       error: "KORE_ROLE is set but KORE_AGENT is not",
     });
     await expect(
-      publishPage(f.ports, { issue: "3459", html: COMPLETE }),
+      publishPage(f.ports, { issue: "3459", html: COMPLETE, research: [] }),
     ).rejects.toThrow(/KORE_AGENT/);
     expect(verbs(f.git)).not.toContain("push");
   });
@@ -242,7 +254,7 @@ describe("publish comments only once the push has landed", () => {
   it("does not comment when the push fails, so no link points at a page that is not there", async () => {
     const f = fake({ ...FRESH, pushFails: true });
     await expect(
-      publishPage(f.ports, { issue: "3459", html: COMPLETE }),
+      publishPage(f.ports, { issue: "3459", html: COMPLETE, research: [] }),
     ).rejects.toThrow(/push refused/);
     expect(f.comment).not.toHaveBeenCalled();
   });
@@ -256,6 +268,7 @@ describe("a rerun of an unchanged page writes nothing", () => {
     const result = await publishPage(f.ports, {
       issue: "3459",
       html: COMPLETE,
+      research: [],
     });
     expect(result).toEqual({ state: "unchanged", pageUrl: PAGE_URL });
     expect(verbs(f.git)).not.toContain("commit-tree");
@@ -268,6 +281,7 @@ describe("a rerun of an unchanged page writes nothing", () => {
     const result = await publishPage(f.ports, {
       issue: "3459",
       html: COMPLETE,
+      research: [],
     });
     expect(result).toEqual({
       state: "commented",

@@ -112,6 +112,13 @@ describe("the decision-page prompt writes no page for an unsettled item", () => 
     );
   });
 
+  it("says which issue settledBy may link and which amount a ceiling reply may hold", () => {
+    expect(prompt).toContain(
+      "an open issue, not a pull request and not the issue of this page.",
+    );
+    expect(prompt).toContain("or the reply reads as free text");
+  });
+
   it("has an open question or an uncited number stop the page, not reach the owner", () => {
     expect(prompt).toContain(
       "When a question that is not about money is still open, or you cannot cite a cost or a date, write no page and return the item to the factory.",

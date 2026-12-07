@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PageError } from "../decision/index.js";
+import { findingsOf } from "../evidence/index.js";
 import { IdeaError, numberedIssue } from "../idea/index.js";
 import { contextWith } from "./command-support.js";
 import { pagePorts } from "./decision-page-ports.js";
@@ -8,6 +9,12 @@ vi.mock("../idea/index.js", async (importOriginal) => ({
   IdeaError: (await importOriginal<typeof import("../idea/index.js")>())
     .IdeaError,
   numberedIssue: vi.fn(),
+}));
+
+vi.mock("../evidence/index.js", () => ({
+  FINDINGS_EXIT: 183,
+  SCAN_ARGS: ["stdin", "--json"],
+  findingsOf: vi.fn(),
 }));
 
 const ROOT = "/repo";
@@ -187,6 +194,78 @@ describe("a comment read that fails names the issue to check", () => {
       /Check the issue number 999999.*gh auth status/s,
     );
   });
+});
+
+describe("the issue-read port reads one issue of this repository", () => {
+  it("returns the state and the url gh gives", async () => {
+    const { run, ports } = fakeContext(() =>
+      ok('{"state":"OPEN","url":"https://github.com/corekraft/kore/issues/7"}'),
+    );
+    expect(await ports.readIssue("7")).toEqual({
+      state: "OPEN",
+      url: "https://github.com/corekraft/kore/issues/7",
+    });
+    expect(run).toHaveBeenCalledWith(
+      "gh",
+      ["issue", "view", "7", "--repo", "corekraft/kore", "--json", "state,url"],
+      { cwd: ROOT },
+    );
+  });
+
+  it("returns gh's reason for an issue it cannot read", async () => {
+    const { ports } = fakeContext(() => failed("Could not resolve\n"));
+    expect(await ports.readIssue("999999")).toEqual({
+      error: "Could not resolve",
+    });
+  });
+});
+
+const scanned = (reply: Reply) => {
+  const fake = fakeContext(() => reply);
+  return { ...fake, done: fake.ports.scan("index.html", "<html></html>") };
+};
+
+describe("the scan port runs the pinned secret scanner over one file's text", () => {
+  it("feeds the text to trufflehog on stdin through the runner, and passes a clean one", async () => {
+    const { run, done } = scanned(ok());
+    await expect(done).resolves.toBeUndefined();
+    expect(run).toHaveBeenCalledWith("trufflehog", ["stdin", "--json"], {
+      cwd: ROOT,
+      input: "<html></html>",
+    });
+  });
+
+  it("refuses a finding, naming the file and the rule and never the secret", async () => {
+    vi.mocked(findingsOf).mockReturnValue([
+      { detector: "Github", raw: "SECRET-VALUE" },
+    ]);
+    const { done } = scanned({
+      code: 183,
+      stdout: "SECRET-VALUE",
+      stderr: "SECRET-VALUE",
+    });
+    await expect(done).rejects.toThrow(
+      "The secret scan flagged index.html (rule Github), so nothing was written. Remove the secret from the page file or the issue title, then rerun `decision page publish`.",
+    );
+    await expect(done).rejects.not.toThrow(/SECRET-VALUE/);
+  });
+
+  it("refuses a finding the scanner does not name", async () => {
+    vi.mocked(findingsOf).mockReturnValue([]);
+    const { done } = scanned({ code: 183, stdout: "", stderr: "" });
+    await expect(done).rejects.toThrow(/index\.html \(rule not named\)/);
+  });
+
+  it.each([127, 124, 1])(
+    "refuses when the scanner cannot run, exit %i",
+    async (code) => {
+      const { done } = scanned({ code, stdout: "", stderr: "SECRET-VALUE" });
+      await expect(done).rejects.toThrow(PageError);
+      await expect(done).rejects.toThrow(
+        `The secret scan could not scan index.html (exit ${code}), so nothing was written. Install the pinned scanner with \`mise install\`, then rerun \`decision page publish\`.`,
+      );
+    },
+  );
 });
 
 describe("the issue port resolves an issue to its repository, and the env is the command's", () => {

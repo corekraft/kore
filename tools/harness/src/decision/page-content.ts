@@ -1,5 +1,7 @@
 import { PageError } from "./page-error.js";
 import {
+  ISSUE_NUMBER,
+  LIVE_RUN_ISSUES,
   PAGE,
   type Bill,
   type PageContent,
@@ -180,6 +182,13 @@ function checkOptions(page: PageContent, problems: string[]): void {
   }
 }
 
+function isRunIssue(url: string): boolean {
+  return (
+    url.startsWith(LIVE_RUN_ISSUES) &&
+    ISSUE_NUMBER.test(url.slice(LIVE_RUN_ISSUES.length))
+  );
+}
+
 function checkResearch(page: PageContent, problems: string[]): void {
   page.research.forEach(({ result, settledBy }, i) => {
     const path = `research[${i}].settledBy`;
@@ -190,6 +199,10 @@ function checkResearch(page: PageContent, problems: string[]): void {
     } else if (result !== "unproven" && settledBy !== undefined) {
       problems.push(
         `${path}: only an unproven finding takes it, and this one is ${result}. Remove it.`,
+      );
+    } else if (settledBy !== undefined && !isRunIssue(settledBy.url)) {
+      problems.push(
+        `${path}.url: must be an issue of this repository. Write ${LIVE_RUN_ISSUES}<n>, the open issue that schedules the live run.`,
       );
     }
   });

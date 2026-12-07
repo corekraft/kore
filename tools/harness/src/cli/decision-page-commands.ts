@@ -115,7 +115,8 @@ async function act(
   file: string,
 ): Promise<number> {
   const { deps, options } = context;
-  const html = renderPage(parsePage(await readPage(context, file)), issue);
+  const content = parsePage(await readPage(context, file));
+  const html = renderPage(content, issue);
   if (action === "check") {
     return say(context, `Decision page for #${issue} is valid: ${file}`, {
       ok: true,
@@ -136,6 +137,7 @@ async function act(
   const result = await publishPage(pagePorts(context, await deps.root()), {
     issue,
     html,
+    research: content.research,
   });
   return say(context, summary(issue, result), result);
 }

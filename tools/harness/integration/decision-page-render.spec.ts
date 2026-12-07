@@ -112,21 +112,29 @@ describe("the #3280 decision renders from its JSON through the real validator, l
   });
 });
 
+const RUN_URL = "https://github.com/corekraft/kore/issues/1";
+
 function withUnproven(): unknown {
-  const content = JSON.parse(EXAMPLE) as { research: object[] };
+  const content = hostile(JSON.parse(EXAMPLE)) as { research: object[] };
   content.research.push({
     ...content.research[0],
     result: "unproven",
-    settledBy: {
-      label: "A live restore run",
-      url: "https://example.com/issues/1",
-    },
+    settledBy: { label: `A live restore run ${PAYLOAD}`, url: RUN_URL },
   });
   return content;
 }
 
+describe("a hostile address is no live run's issue", () => {
+  it("is refused by the validator", () => {
+    const content = hostile(withUnproven());
+    expect(() => parsePage(JSON.stringify(content))).toThrow(
+      /settledBy\.url: must be an issue of this repository/,
+    );
+  });
+});
+
 describe("hostile strings in every field come out inert", () => {
-  const source = JSON.stringify(hostile(withUnproven()));
+  const source = JSON.stringify(withUnproven());
   const html = renderPage(parsePage(source), "3459");
 
   it("accepts the hostile page as plain text, so only the renderer stands between it and the browser", () => {
@@ -150,9 +158,9 @@ describe("hostile strings in every field come out inert", () => {
     );
   });
 
-  it("escapes the link to the live run that settles an unproven finding", () => {
+  it("escapes the label of the link to the live run", () => {
     expect(html).toContain(
-      `<p>Settled by: <a href="https://example.com/a?x=%22%3E%3Cscript%3Ealert(1)%3C/script%3E&amp;y=%27z%27" rel="noopener noreferrer">A live restore run ${ESCAPED}</a></p>`,
+      `<p>Settled by: <a href="${RUN_URL}" rel="noopener noreferrer">A live restore run ${ESCAPED}</a></p>`,
     );
   });
 

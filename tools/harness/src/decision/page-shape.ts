@@ -1,3 +1,8 @@
+import { DEFAULT_REPOSITORY } from "../runtime/index.js";
+
+export const LIVE_RUN_ISSUES = `https://github.com/${DEFAULT_REPOSITORY}/issues/`;
+export const ISSUE_NUMBER = /^[1-9]\d*$/;
+
 export const RESULTS = ["pass", "work-needed", "fail", "unproven"] as const;
 
 export interface Box {

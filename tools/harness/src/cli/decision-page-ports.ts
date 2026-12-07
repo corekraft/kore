@@ -4,8 +4,13 @@ import {
   type OwnerItem,
   type PagePorts,
 } from "../decision/index.js";
+import { FINDINGS_EXIT, SCAN_ARGS, findingsOf } from "../evidence/index.js";
 import { IdeaError, numberedIssue } from "../idea/index.js";
-import type { CommandContext, Runner } from "../runtime/index.js";
+import {
+  DEFAULT_REPOSITORY,
+  type CommandContext,
+  type Runner,
+} from "../runtime/index.js";
 
 type Gh = (
   args: readonly string[],
@@ -128,6 +133,47 @@ function issueOf(runner: Runner, root: string): PagePorts["issue"] {
   };
 }
 
+function readIssueOf(runner: Runner, root: string): PagePorts["readIssue"] {
+  return async (number) => {
+    const done = await runner.run(
+      "gh",
+      [
+        "issue",
+        "view",
+        number,
+        "--repo",
+        DEFAULT_REPOSITORY,
+        "--json",
+        "state,url",
+      ],
+      { cwd: root },
+    );
+    return done.code === 0
+      ? parse<{ state: string; url: string }>(done.stdout, "the linked issue")
+      : { error: done.stderr.trim() };
+  };
+}
+
+function scanOf(runner: Runner, root: string): PagePorts["scan"] {
+  return async (file, text) => {
+    const done = await runner.run("trufflehog", [...SCAN_ARGS], {
+      cwd: root,
+      input: text,
+    });
+    if (done.code === FINDINGS_EXIT) {
+      const rule = findingsOf(done.stdout)[0]?.detector ?? "not named";
+      throw new PageError(
+        `The secret scan flagged ${file} (rule ${rule}), so nothing was written. Remove the secret from the page file or the issue title, then rerun \`decision page publish\`.`,
+      );
+    }
+    if (done.code !== 0) {
+      throw new PageError(
+        `The secret scan could not scan ${file} (exit ${done.code}), so nothing was written. Install the pinned scanner with \`mise install\`, then rerun \`decision page publish\`.`,
+      );
+    }
+  };
+}
+
 export function pagePorts(context: CommandContext, root: string): PagePorts {
   const { runner, env } = context.deps;
   const gh = ghCall(runner, root);
@@ -135,6 +181,8 @@ export function pagePorts(context: CommandContext, root: string): PagePorts {
     env,
     git: gitCall(runner, root, env),
     issue: issueOf(runner, root),
+    readIssue: readIssueOf(runner, root),
+    scan: scanOf(runner, root),
     openIssues: openIssuesOf(gh),
     comments: commentsOf(gh),
     comment: commentOf(gh),

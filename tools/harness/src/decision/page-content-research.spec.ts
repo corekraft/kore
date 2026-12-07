@@ -32,7 +32,7 @@ describe("research cannot be unfinished", () => {
 describe("unproven is only for a finding that a named live run settles", () => {
   const settledBy = {
     label: "The issue that schedules the restore run",
-    url: "https://example.com/issues/1",
+    url: "https://github.com/corekraft/kore/issues/1",
   };
 
   it("accepts unproven that names the live run", () => {
@@ -78,6 +78,25 @@ describe("unproven is only for a finding that a named live run settles", () => {
       problemsOf({ result: "unproven", settledBy: { url: settledBy.url } }),
     ).toEqual([
       '- research[0].settledBy.label: missing. Add "label" as a plain string.',
+    ]);
+  });
+});
+
+describe("settledBy links an issue of this repository and nothing else", () => {
+  it.each([
+    "https://example.com/issues/1",
+    "https://github.com/corekraft/kore/pull/1",
+    "https://github.com/corekraft/other/issues/1",
+    "https://GITHUB.com/corekraft/kore/issues/1",
+    "https://github.com/corekraft/kore/issues/1/",
+    "https://github.com/corekraft/kore/issues/1#issuecomment-2",
+    "https://github.com/corekraft/kore/issues/0",
+    "https://github.com/corekraft/kore/issues/",
+  ])("refuses %s", (url) => {
+    expect(
+      problemsOf({ result: "unproven", settledBy: { label: "run", url } }),
+    ).toEqual([
+      "- research[0].settledBy.url: must be an issue of this repository. Write https://github.com/corekraft/kore/issues/<n>, the open issue that schedules the live run.",
     ]);
   });
 });

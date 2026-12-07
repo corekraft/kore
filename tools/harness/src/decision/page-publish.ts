@@ -1,6 +1,8 @@
 import { signedBody } from "../sender/index.js";
 import { PageError } from "./page-error.js";
 import { renderIndex, type OwnerItem } from "./page-index.js";
+import { refuseUnscheduledRuns, type IssueRead } from "./page-live-runs.js";
+import type { Finding } from "./page-shape.js";
 import {
   parseTree,
   renderTree,
@@ -24,6 +26,8 @@ export interface PagePorts {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly git: (args: readonly string[], input?: string) => Promise<string>;
   readonly issue: (number: string) => Promise<{ number: string; repo: string }>;
+  readonly readIssue: (number: string) => Promise<IssueRead>;
+  readonly scan: (file: string, text: string) => Promise<void>;
   readonly openIssues: (repo: string) => Promise<OwnerItem[]>;
   readonly comments: (number: string, repo: string) => Promise<string[]>;
   readonly comment: (
@@ -46,6 +50,7 @@ export type PublishResult =
 export interface PublishInput {
   readonly issue: string;
   readonly html: string;
+  readonly research: readonly Finding[];
 }
 
 interface Branch {
@@ -120,15 +125,14 @@ async function commitPage(
   branch: Branch,
   repo: string,
 ): Promise<string> {
-  const pageSha = await blob(ports, html);
-  const indexSha = await blob(
-    ports,
-    renderIndex(
-      (await ports.openIssues(repo)).filter((item) =>
-        publishedNumbers(branch.decisions, issue).has(item.number),
-      ),
+  const index = renderIndex(
+    (await ports.openIssues(repo)).filter((item) =>
+      publishedNumbers(branch.decisions, issue).has(item.number),
     ),
   );
+  await ports.scan("index.html", index);
+  const pageSha = await blob(ports, html);
+  const indexSha = await blob(ports, index);
   const decisionsSha = await mktree(
     ports,
     withEntry(branch.decisions, {
@@ -174,6 +178,8 @@ export async function publishPage(
     throw new PageError(sender.error);
   }
   const target = await ports.issue(input.issue);
+  await refuseUnscheduledRuns(input.research, input.issue, ports.readIssue);
+  await ports.scan(`decisions/${pageName(input.issue)}`, input.html);
   const comments = await ports.comments(input.issue, target.repo);
   const branch = await readBranch(ports, input.issue, input.html);
   if (!branch.changed) {

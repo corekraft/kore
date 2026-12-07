@@ -23,6 +23,14 @@ describe("the decision page help record", () => {
     );
   });
 
+  it("says publish refuses a bad settledBy issue and scans for secrets", () => {
+    expect(pageHelp.purpose).toContain(
+      "refuses one that is not open, does not exist, is a pull request or is the page's own issue",
+    );
+    expect(pageHelp.purpose).toContain("pinned secret scanner (trufflehog)");
+    expect(pageHelp.exits[1]?.meaning).toContain("the secret scan flagged");
+  });
+
   it("says the first box of a panel takes no linkLabel and names the optional bill", () => {
     expect(pageHelp.purpose).toContain(
       "the first box of a panel takes no linkLabel",

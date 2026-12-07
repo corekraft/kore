@@ -20,7 +20,7 @@ vi.mock("./decision-page-ports.js", () => ({ pagePorts: vi.fn() }));
 const ROOT = "/repo";
 const PORTS = { sentinel: "ports" };
 const PAGE_URL = "https://corekraft.github.io/kore/decisions/3459.html";
-const CONTENT = { sentinel: "content" };
+const CONTENT = { sentinel: "content", research: ["finding"] };
 
 function fakeDeps(readFile: (path: string) => Promise<string>) {
   return {
@@ -223,6 +223,7 @@ describe("publish validates, renders and publishes the rendered page through the
     expect(publishPage).toHaveBeenCalledWith(PORTS, {
       issue: "3459",
       html: "<html>page</html>",
+      research: ["finding"],
     });
     expect(deps.fs.writeFile).not.toHaveBeenCalled();
   });
