@@ -117,6 +117,20 @@ it("passes the money screen flag to the rule only when it is on", async () => {
   });
 });
 
+it("passes the money-only flag to the rule when it is on", async () => {
+  await defaultDecisions(
+    { runner: runnerWith(), target, ledger: ledgerHolding(false) },
+    { ...acting, moneyOnlyOn: true },
+    [decision()],
+  );
+
+  expect(decideDefault).toHaveBeenCalledWith({
+    ...rule,
+    twoWayOn: true,
+    moneyOnlyOn: true,
+  });
+});
+
 it("passes no money screen flag to the rule when it is off, so the default path screens nothing", async () => {
   await defaultDecisions(
     { runner: runnerWith(), target, ledger: ledgerHolding(false) },

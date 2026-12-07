@@ -77,3 +77,11 @@ describe("the decision inbox help record", () => {
     expect(decisionInboxHelp.when).not.toMatch(/tick/);
   });
 });
+
+describe("the decision inbox help names the money-only keep rule", () => {
+  it("says what the owner keeps with decision-keep-money-only on", () => {
+    expect(decisionInboxHelp.purpose).toContain(
+      "only for a hard limit, a secret path, the external-and-spend words, a charter file or the money screen",
+    );
+  });
+});
