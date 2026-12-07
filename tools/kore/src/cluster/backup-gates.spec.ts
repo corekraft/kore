@@ -124,6 +124,10 @@ test("the destroy is refused naming each database without a restorable backup an
     "the newest backup of reporting is not under 24 hours old",
   );
   expect(message).toContain("--purge-data");
+  expect(message).toContain(
+    "on-demand backup (kore data backup, #1649) is not built yet",
+  );
+  expect(message).not.toContain("Back each one up");
   expect(message).not.toContain("app has no restorable backup");
   expect(finalBackup).not.toHaveBeenCalled();
   expect(removal).not.toHaveBeenCalled();
@@ -225,7 +229,7 @@ test("a destroy with no retained database passes without asking for a verdict or
   expect(removal).toHaveBeenCalledOnce();
 });
 
-test("--purge-data asks only for final backups, so the destroy gate deletes no object in the target", async () => {
+test("--purge-data asks for final backups and no restorable verdict", async () => {
   const verdict = vi.fn(restorable);
   const finalBackup = vi.fn(finalBackupOk);
 
