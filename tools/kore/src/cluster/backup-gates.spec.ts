@@ -11,6 +11,13 @@ import { NotBuiltError, type RestorableVerdict } from "./backup-records.js";
 
 vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
 
+function messageOf(error: unknown): string {
+  if (!(error instanceof Error)) {
+    throw new TypeError(`expected an Error, got ${String(error)}`);
+  }
+  return error.message;
+}
+
 const restorable = (database: string): Promise<RestorableVerdict> =>
   Promise.resolve({ restorable: true, database });
 
@@ -118,7 +125,7 @@ test("the destroy is refused naming each database without a restorable backup an
   ).catch((caught: unknown) => caught);
 
   expect(error).toBeInstanceOf(DestroyBackupRefusedError);
-  const message = (error as Error).message;
+  const message = messageOf(error);
   expect(message).toContain("reporting has no restorable backup");
   expect(message).toContain(
     "the newest backup of reporting is not under 24 hours old",
@@ -202,7 +209,7 @@ test("--purge-data is refused before any removal when a final backup fails, nami
   ).catch((caught: unknown) => caught);
 
   expect(error).toBeInstanceOf(DestroyBackupRefusedError);
-  const message = (error as Error).message;
+  const message = messageOf(error);
   expect(message).toContain("reporting");
   expect(message).toContain("the target refused the upload");
   expect(message).toContain("Nothing was removed");
@@ -259,7 +266,7 @@ test("a destroy refused for a missing restorable backup says it repeats once eac
   ).catch((caught: unknown) => caught);
 
   expect(error).toBeInstanceOf(DestroyBackupRefusedError);
-  const message = (error as Error).message;
+  const message = messageOf(error);
   expect(message).toContain("Nothing was removed");
   expect(message).toContain(
     "once the reason given for each database no longer holds",
@@ -287,7 +294,7 @@ test("--purge-data refused for a final backup that fails says it repeats once th
   ).catch((caught: unknown) => caught);
 
   expect(error).toBeInstanceOf(DestroyBackupRefusedError);
-  const message = (error as Error).message;
+  const message = messageOf(error);
   expect(message).toContain("once that final backup can be taken");
   expect(message).not.toContain("Fix that backup");
   expect(message).not.toMatch(/database-backups off/);
