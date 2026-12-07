@@ -13,6 +13,7 @@ export {
 } from "./guard-shell.js";
 export { SECRET_PATH } from "./guard-secrets.js";
 export { HC_AUDIT, HC_LAUNCH_AUDIT } from "./guard-corpus-hc.js";
+export { PAGE_AUDIT } from "./guard-corpus-page.js";
 export {
   EVIDENCE_STATUS_ALLOWED,
   EVIDENCE_STATUS_AUDIT,
