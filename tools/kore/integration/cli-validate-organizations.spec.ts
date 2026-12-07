@@ -39,6 +39,7 @@ beforeEach(async () => {
   await cp(new URL("infra/", repository), join(root, "infra"), {
     recursive: true,
   });
+  await rm(join(root, dir), { recursive: true, force: true });
   await cp(new URL("apps/", repository), join(root, "apps"), {
     recursive: true,
   });
