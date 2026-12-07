@@ -28,6 +28,6 @@ test("a platform-owned database that a service already lists is not claimed twic
 test("a platform-owned database with no namespace in the table is refused by name, since its copy cannot be placed", () => {
   platform.databases = ["mystery-db"];
   expect(() => platformOwnedClaims([])).toThrow(
-    "platform-owned database mystery-db has no claim namespace",
+    "platform-owned database mystery-db has no claim namespace in the backup job's table, so its copy cannot be placed: name its service and namespace in config/backup-claims.ts",
   );
 });

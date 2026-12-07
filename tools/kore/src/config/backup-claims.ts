@@ -21,7 +21,7 @@ export function platformOwnedClaims(
       const claim = claimTable[cluster];
       if (claim === undefined) {
         throw new Error(
-          `platform-owned database ${cluster} has no claim namespace in the backup job's table, so its copy cannot be placed: name its service and namespace in platform/backup-claims.ts (decision: Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller)`,
+          `platform-owned database ${cluster} has no claim namespace in the backup job's table, so its copy cannot be placed: name its service and namespace in config/backup-claims.ts (decision: Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller)`,
         );
       }
       return { service: claim.service, cluster, namespace: claim.namespace };

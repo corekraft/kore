@@ -9,6 +9,7 @@ import {
   featureEnabled,
   gatewayClassName,
 } from "./features.js";
+import { platformOwnedClaims } from "./backup-claims.js";
 import { platformPlan, platformWildcard } from "./platform-domain.js";
 import { serviceNamespace } from "./service-namespace.js";
 import {
@@ -20,6 +21,11 @@ import {
 vi.mock("./features.js");
 vi.mock("./platform-domain.js");
 vi.mock("./service-namespace.js");
+vi.mock("./backup-claims.js", () => ({
+  platformOwnedClaims: vi.fn(() => [
+    { service: "keycloak", cluster: "keycloak-db", namespace: "keycloak" },
+  ]),
+}));
 
 const claimNamespaces: Record<string, string> = {
   orders: "orders--local",
@@ -105,6 +111,11 @@ test("with database-backups on the values carry kore-backup, each backed-up data
         "orders--local",
       ],
     });
+    expect(platformOwnedClaims).toHaveBeenCalledWith([
+      "orders-db",
+      "leads-db",
+      "leads-queue",
+    ]);
   } finally {
     vi.mocked(featureEnabled).mockReset();
   }
@@ -113,7 +124,8 @@ test("with database-backups on the values carry kore-backup, each backed-up data
   expect(off).not.toHaveProperty("backupNamespaces");
 });
 
-test("with database-backups on and no backup facts handed in, the namespaces are kore-backup alone, since no database is claimed", () => {
+test("with database-backups on and no backup facts handed in, the namespaces are kore-backup alone, and the platform-owned claims are not read", () => {
+  vi.mocked(platformOwnedClaims).mockClear();
   vi.mocked(featureEnabled).mockImplementation(
     (_environment, flag) => flag === "database-backups",
   );
@@ -122,6 +134,7 @@ test("with database-backups on and no backup facts handed in, the namespaces are
       databaseBackups: true,
       backupNamespaces: ["kore-backup"],
     });
+    expect(platformOwnedClaims).not.toHaveBeenCalled();
   } finally {
     vi.mocked(featureEnabled).mockReset();
   }
