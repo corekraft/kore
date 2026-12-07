@@ -5,6 +5,7 @@ COPY src ./src
 COPY integration ./integration
 RUN npm ci --ignore-scripts \
     && npm run build
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN set -eux; \
     mkdir -p /stage/usr/bin /stage/usr/lib/x86_64-linux-gnu; \
     install -m 0755 /usr/bin/cat /stage/usr/bin/cat; \

@@ -87,6 +87,14 @@ test("the log reader's cat and ls are copied from the trixie builder into the st
   assert.doesNotMatch(text, /install -m 0755 \/usr\/bin\/(?!cat |ls )/);
 });
 
+test("the builder sets pipefail before the RUN that pipes ldd into the library copy, so a failed ldd fails the build", async () => {
+  const text = await dockerfile();
+  assert.match(
+    text,
+    /^SHELL \["\/bin\/bash", "-o", "pipefail", "-c"\]\nRUN set -eux; \\$/m,
+  );
+});
+
 test("cat and ls take their shared libraries from the builder, and the stage never copies glibc, which the distroless base already carries", async () => {
   const text = await dockerfile();
   assert.match(text, /ldd \/usr\/bin\/cat \/usr\/bin\/ls/);
