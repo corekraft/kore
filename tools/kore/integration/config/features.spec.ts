@@ -228,6 +228,7 @@ test("the managed-example overlay validates with and without flags", async () =>
         "platform-shared-gateway": false,
         "workload-defaults-admission": false,
         "pvc-ownership-admission": false,
+        "canary-prober": false,
       },
     },
   });
