@@ -164,7 +164,7 @@
       "additionalProperties": { "type": "boolean" }
     },
     "externalCertificates": {
-      "description": "The claimed foreign names on the external Gateway (ADR 0157, ADR 0159), each given one HTTP-01 Certificate in the release namespace. Passed by the delivery only while service-listener-sets is on; with no issuer or no name, nothing renders.",
+      "description": "The claimed foreign names on the external Gateway (ADR 0157, ADR 0159), each given one HTTP-01 Certificate in the suborg namespace, the namespace of internalListenerSet. Passed by the delivery only while service-listener-sets is on; with no issuer or no name, nothing renders.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -238,7 +238,7 @@
           }
         },
         "internalListenerSet": {
-          "description": "The namespace of the suborg's internal ListenerSet, whose listener named internal holds the internal name, read only while service-listener-sets is on. Every route parents on it, since a Gateway parent never attaches to a ListenerSet listener.",
+          "description": "The suborg namespace. Its internal ListenerSet, whose listener named internal holds the internal name, is in it, and so is each external ListenerSet and its Certificate the chart renders for the service (Services attach to the platform Gateways through ListenerSets and hostname claims). Read only while service-listener-sets is on. Every route parents on the internal ListenerSet, since a Gateway parent never attaches to a ListenerSet listener.",
           "type": "object",
           "required": ["namespace"],
           "additionalProperties": false,

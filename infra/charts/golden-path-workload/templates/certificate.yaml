@@ -36,6 +36,7 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: {{ $certificate }}
+  namespace: {{ required "ingress.internalListenerSet.namespace is required while service-listener-sets is on: the suborg namespace the external Certificate sits in" (dig "internalListenerSet" "namespace" "" ($.Values.ingress | default dict)) }}
   labels:
     app.kubernetes.io/part-of: {{ $.Values.service }}
     {{ $external.http01.labelKey }}: {{ $external.http01.labelValue | quote }}
