@@ -2,6 +2,7 @@ import {
   absolute,
   componentValues,
   componentVersion,
+  databaseBackupsDeliveryArgs,
   databaseRoutesDeliveryArgs,
   expandVersions,
   featureHelmArgs,
@@ -87,9 +88,7 @@ function chartDeliveryArgs(
     ...(delivery.databaseRoleSplit === true
       ? ["--set", "databaseRoleSplit=true"]
       : []),
-    ...(delivery.databaseBackups === true
-      ? ["--set", "databaseBackups=true"]
-      : []),
+    ...databaseBackupsDeliveryArgs(delivery),
     ...(delivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),

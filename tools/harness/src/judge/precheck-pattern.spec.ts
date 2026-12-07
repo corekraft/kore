@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bundleMainRoot, type CliDeps } from "../runtime/index.js";
 import { gateNone, parseDeclaration, type Declaration } from "./declaration.js";
 import { hintsFor } from "./hints.js";
-import { flagSources } from "./manifest-source.js";
+import { flagSources, type Api } from "./manifest-source.js";
 import { patternNoneOn } from "./pattern-none-flag.js";
 import { provesAtBase } from "./proof-at-base.js";
+import { closedIssues } from "./none-evidence.js";
 import { declarationOf, hintsOf } from "./precheck-pattern.js";
 
 vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
@@ -17,6 +18,7 @@ vi.mock("./hints.js", () => ({ hintsFor: vi.fn() }));
 vi.mock("./manifest-source.js", () => ({ flagSources: vi.fn() }));
 vi.mock("./pattern-none-flag.js", () => ({ patternNoneOn: vi.fn() }));
 vi.mock("./proof-at-base.js", () => ({ provesAtBase: vi.fn() }));
+vi.mock("./none-evidence.js", () => ({ closedIssues: vi.fn() }));
 
 const fs = { name: "fs" };
 const deps = { fs } as unknown as CliDeps;
@@ -76,6 +78,58 @@ describe("declarationOf reads the none flag only for a body that declares none",
     vi.mocked(gateNone).mockImplementation((d) => d);
     expect(await declarationOf(deps, "body")).toEqual(NONE);
     expect(gateNone).toHaveBeenCalledWith(NONE, true);
+  });
+});
+
+describe("hintsOf reads the title and the closed issues for none only", () => {
+  const CLOSES = [{ number: 3431, owner: "corekraft", name: "kore" }];
+  const CLOSED = [{ ref: "corekraft/kore#3431", own: true, labels: ["bug"] }];
+
+  it("adds the title and the closed issues that closedIssues reads, for none", async () => {
+    const api = vi.fn<Api>();
+    vi.mocked(closedIssues).mockResolvedValue(CLOSED);
+    const hints = await hintsOf(
+      "none",
+      api,
+      "corekraft/kore",
+      { ...VIEW, title: "fix: stop the gate", closes: CLOSES },
+      [],
+    );
+    expect(closedIssues).toHaveBeenCalledExactlyOnceWith(
+      api,
+      "corekraft/kore",
+      CLOSES,
+    );
+    expect(hints).toEqual({
+      flags: [],
+      provenAtBase: true,
+      title: "fix: stop the gate",
+      closedIssues: CLOSED,
+    });
+  });
+
+  it("reads no closed issue when the closing references cannot be read", async () => {
+    const hints = await hintsOf(
+      "none",
+      vi.fn<Api>(),
+      "corekraft/kore",
+      { ...VIEW, title: "fix: stop the gate" },
+      [],
+    );
+    expect(closedIssues).not.toHaveBeenCalled();
+    expect(hints.closedIssues).toBeUndefined();
+  });
+
+  it("reads no closed issue and adds no title for another pattern", async () => {
+    const hints = await hintsOf(
+      "feature-flagged",
+      vi.fn<Api>(),
+      "corekraft/kore",
+      { ...VIEW, title: "fix: stop", closes: CLOSES },
+      [],
+    );
+    expect(closedIssues).not.toHaveBeenCalled();
+    expect(hints).not.toHaveProperty("title");
   });
 });
 

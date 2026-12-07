@@ -204,6 +204,7 @@ afterAll(async () => {
 const changed = (path: string): ChangedFile => ({
   path,
   previousPath: path,
+  status: "modified",
   deleted: false,
   added: [],
   addedLines: [],
