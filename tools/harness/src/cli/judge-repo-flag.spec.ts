@@ -15,7 +15,7 @@ import { fakeLedger } from "./command-support.js";
 import { declarationCommands } from "./judge-declaration-command.js";
 import { diffCommands } from "./judge-diff-command.js";
 import { mergeCommands } from "./judge-merge-commands.js";
-import { openJudgeLedger, repoOf } from "./judge-shared.js";
+import { failed, openJudgeLedger, prNumber, repoOf } from "./judge-shared.js";
 import { appModeOf } from "./judge-target.js";
 import { readTextOption } from "./text-option.js";
 import { contextOf, prView, ROOT } from "./judge-command-support.js";
@@ -41,7 +41,9 @@ vi.mock("../sender/index.js", async (importOriginal) => ({
 }));
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),
+  failed: vi.fn(),
   openJudgeLedger: vi.fn(),
+  prNumber: vi.fn(),
   repoOf: vi.fn(),
 }));
 vi.mock("./judge-target.js", async (importOriginal) => ({
@@ -58,6 +60,11 @@ const UNDERCURRENT = "corekraft/undercurrent";
 const SEND_BACK = { reason: "too slow", category: "failed-check" };
 
 beforeEach(() => {
+  vi.mocked(prNumber).mockImplementation((operand) => Number(operand));
+  vi.mocked(failed).mockImplementation((context, error) => {
+    context.deps.stderr(`${(error as Error).message}\n`);
+    return 1;
+  });
   vi.mocked(readRepository).mockImplementation((options) => ({
     ok: true,
     value: typeof options["repo"] === "string" ? options["repo"] : undefined,
@@ -123,7 +130,9 @@ describe("judge send-back --repo", () => {
       "PR #5: sent back with the reason on the queue\n",
     );
   });
+});
 
+describe("judge send-back --repo hints", () => {
   it("names the named repository in the rerun hint when its comment fails", async () => {
     const { context, run, stderr } = sendBackOf(
       { ...SEND_BACK, repo: UNDERCURRENT },
@@ -149,6 +158,36 @@ describe("judge send-back --repo", () => {
       }),
       expect.anything(),
       expect.anything(),
+    );
+  });
+
+  it("names the named repository in the category and empty-reason hints", async () => {
+    const missing = sendBackOf({ repo: UNDERCURRENT, reason: "x" }, true);
+    expect(await mergeCommands["send-back"]?.run(missing.context)).toBe(1);
+    expect(missing.stderr).toHaveBeenCalledWith(
+      expect.stringContaining("--repo corekraft/undercurrent"),
+    );
+
+    const empty = sendBackOf({ ...SEND_BACK, repo: UNDERCURRENT }, true);
+    vi.mocked(readTextOption).mockResolvedValueOnce({ text: "  " });
+    expect(await mergeCommands["send-back"]?.run(empty.context)).toBe(1);
+    expect(empty.stderr).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "A send-back needs a reason. Run `harness judge send-back",
+      ),
+    );
+    expect(empty.stderr).toHaveBeenCalledWith(
+      expect.stringContaining("--repo corekraft/undercurrent"),
+    );
+  });
+
+  it("parses the PR number against a usage that names the named repository", async () => {
+    const { context } = sendBackOf({ ...SEND_BACK, repo: UNDERCURRENT }, true);
+
+    await mergeCommands["send-back"]?.run(context);
+    expect(prNumber).toHaveBeenCalledWith(
+      "5",
+      expect.stringContaining("--repo corekraft/undercurrent"),
     );
   });
 
@@ -188,6 +227,22 @@ describe("judge diff --repo", () => {
           "harness judge diff 5 --repo corekraft/undercurrent",
         ),
       }),
+    );
+  });
+
+  it("names the named repository in its no-matching-glob hint", async () => {
+    const { context, stderr } = contextOf("5", {
+      repo: UNDERCURRENT,
+      path: "skills/**",
+    });
+    vi.mocked(repoOf).mockResolvedValue(UNDERCURRENT);
+    vi.mocked(readPrDiff).mockResolvedValue({ text: "DIFF", local: false });
+
+    expect(await diffCommands.diff?.run(context)).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "harness judge diff 5 --repo corekraft/undercurrent --stat",
+      ),
     );
   });
 

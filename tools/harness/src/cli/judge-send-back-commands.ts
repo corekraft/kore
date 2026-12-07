@@ -16,7 +16,7 @@ import { appModeOf } from "./judge-target.js";
 import { readTextOption } from "./text-option.js";
 
 const SEND_BACK_USAGE =
-  'Run `harness judge send-back <pr> --reason "<why>" --category <category>`.';
+  'Run `harness judge send-back <pr> --reason "<why>" --category <category> [--repo <owner/name>]`.';
 const CATEGORY_LIST = SEND_BACK_CATEGORIES.join(", ");
 const LABEL_MAX = 100;
 
@@ -135,8 +135,8 @@ async function reasonOf(
 async function runSendBack(context: CommandContext): Promise<number> {
   const { deps } = context;
   try {
-    const pr = prNumber(context.operand, SEND_BACK_USAGE);
     const named = namedOf(context);
+    const pr = prNumber(context.operand, sendBackUsage(named));
     const reason = await reasonOf(context, pr, named);
     const category = categoryOf(
       context.options["category"],

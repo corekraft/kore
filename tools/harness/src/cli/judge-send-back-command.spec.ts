@@ -24,7 +24,7 @@ vi.mock("./judge-shared.js", async (importOriginal) => ({
 const CATEGORIES =
   "declaration, pattern-mismatch, failed-check, conflict, missing-proof, rule-break, scope, wrong-statement, other";
 const USAGE =
-  'Run `harness judge send-back <pr> --reason "<why>" --category <category>`.';
+  'Run `harness judge send-back <pr> --reason "<why>" --category <category> [--repo <owner/name>]`.';
 
 function prepare(
   options: Record<string, string> = {
