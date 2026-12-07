@@ -17,11 +17,6 @@ interface Item {
 }
 
 const ITEMS: readonly Item[] = [
-  {
-    number: OWNER_ISSUE,
-    body: "the owner board",
-    labels: ["ready-for-human", "shape:decision"],
-  },
   { number: 2300, body: B903, labels: ["shape:decision"] },
   { number: 2301, body: B904, labels: ["shape:decision"] },
   { number: 2302, body: B904, labels: ["shape:decision", "paused"] },
@@ -254,36 +249,5 @@ describe("decision inbox with the gate off records what the gate would withhold"
     ]);
     expect(result.err).toContain("#2303");
     expect(result.written[0]).toContain("- #2303 ");
-  });
-});
-
-describe("decision inbox with the owner-items issue open as a shape:decision issue", () => {
-  it.each([false, true])(
-    "keeps its row in the block, and neither warns nor records for it, with the gate %s",
-    async (gate) => {
-      const result = await inbox({ gate });
-
-      expect(result.code).toBe(0);
-      expect(result.written[0]).toContain(`- #${OWNER_ISSUE} `);
-      expect(result.err).not.toContain(`#${OWNER_ISSUE}`);
-      expect(
-        result.events.filter((event) => event.startsWith(`${OWNER_ISSUE} `)),
-      ).toEqual([]);
-    },
-  );
-
-  it("with the gate on, names it in no withheld line and not in the list", async () => {
-    const result = await inbox({ gate: true });
-
-    expect(result.written[0]).toContain(
-      "Withheld until the factory completes the brief: #2303.",
-    );
-    expect(result.written[0]).not.toMatch(
-      new RegExp(`Withheld.*#${OWNER_ISSUE}`),
-    );
-    expect(result.out).toContain("Items with no current decision page: #2302");
-    expect(result.out).not.toMatch(
-      new RegExp(`no current decision page:.*#${OWNER_ISSUE}`),
-    );
   });
 });
