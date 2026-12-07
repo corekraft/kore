@@ -9,7 +9,7 @@ import {
 
 const STOP = "Stop the agent panes before the reboot";
 
-test("the stop rescue prints the failure's message and standard error; only the consent refusal gets the no --yes advice, and any other failure names its cause and says to run the playbook again", async () => {
+test("the stop rescue prints the failure's message and standard error; only the two pane-stop refusals get the no --yes advice, and any other failure names its cause and says to run the playbook again", async () => {
   const playbook = await readRoot(PLAYBOOK);
   const stop = taskNamed(tasksIn(playbook), STOP);
   const at = stop.search(/^ {2}rescue:\n/m);
@@ -34,8 +34,8 @@ test("the stop rescue prints the failure's message and standard error; only the 
   }
   assert.match(
     refusal,
-    /^ {6}when: .*'Rerun with --yes' in .*ansible_failed_result\.stderr/m,
-    "the consent advice is gated on the consent refusal in standard error",
+    /^ {6}when: .*'Rerun with --yes' in .*ansible_failed_result\.stderr.* or 'which this session did not create' in .*ansible_failed_result\.stderr/m,
+    "the consent advice is gated on either refusal in standard error: the consent refusal or the refusal to stop a pane another session created",
   );
   assert.match(
     refusal,
@@ -43,8 +43,8 @@ test("the stop rescue prints the failure's message and standard error; only the 
   );
   assert.match(
     other,
-    /^ {6}when: .*'Rerun with --yes' not in .*ansible_failed_result\.stderr/m,
-    "every other failure takes the other branch",
+    /^ {6}when: .*'Rerun with --yes' not in .*ansible_failed_result\.stderr.* and 'which this session did not create' not in .*ansible_failed_result\.stderr/m,
+    "every failure that is neither refusal takes the other branch",
   );
   assert.doesNotMatch(
     other,
