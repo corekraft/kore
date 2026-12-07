@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { decisionDefaultHelp } from "./decision-default-help.js";
 
 describe("the decision default help record", () => {
+  it("names the money screen that keeps a held brief with the owner, so the advisor takes no action on it", () => {
+    expect(decisionDefaultHelp.purpose).toMatch(
+      /money screen \(decision\/money-screen\.ts, ADR 0226 and ADR 0227\)/,
+    );
+    expect(decisionDefaultHelp.purpose).toMatch(/takes no advisor action/);
+  });
+
   it("states its purpose, when and whenNot as text", () => {
     expect(decisionDefaultHelp.purpose.trim()).not.toBe("");
     expect(decisionDefaultHelp.when.trim()).not.toBe("");

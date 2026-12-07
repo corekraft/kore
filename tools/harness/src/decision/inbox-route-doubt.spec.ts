@@ -7,6 +7,7 @@ import {
 } from "./answer-labels.js";
 import { parseBrief } from "./brief.js";
 import { DOUBT_ADVISOR_REASON } from "./doubt-to-advisor.js";
+import { gatesOf, heldByOwner } from "./inbox-route-gates.js";
 import { inboxItemOf, type OpenDecision } from "./inbox-route.js";
 import { matchedText } from "./matched-text.js";
 import { matchedBy } from "./matcher.js";
@@ -22,6 +23,10 @@ vi.mock("./markers.js", () => ({
 }));
 vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
 vi.mock("./matcher.js", () => ({ matchedBy: vi.fn() }));
+vi.mock("./inbox-route-gates.js", () => ({
+  gatesOf: vi.fn(),
+  heldByOwner: vi.fn(),
+}));
 vi.mock("./two-way-route.js", () => ({
   decisionRoute: vi.fn(),
 }));
@@ -29,6 +34,8 @@ vi.mock("./two-way-route.js", () => ({
 const ISSUE = 3268;
 const BODY = "the brief body";
 const MATCHED = "the question and the options";
+const SCREENED = "the question, the recommendation and the reversibility";
+const DOUBT_GATE = { on: true, text: MATCHED, screened: SCREENED };
 
 function brief(): BriefResult {
   return {
@@ -75,14 +82,10 @@ beforeEach(() => {
   vi.mocked(parseBrief).mockReturnValue(brief());
   vi.mocked(matchedText).mockReturnValue(MATCHED);
   vi.mocked(matchedBy).mockReturnValue(undefined);
+  vi.mocked(gatesOf).mockReturnValue([undefined, DOUBT_GATE]);
+  vi.mocked(heldByOwner).mockReturnValue(false);
   vi.mocked(decisionRoute).mockReturnValue(CHALLENGER);
 });
-
-function doubtGatePassed(): boolean {
-  return vi
-    .mocked(decisionRoute)
-    .mock.calls.some((call) => call[3] !== undefined);
-}
 
 describe("inboxItemOf with decision-doubt-to-advisor", () => {
   it("does not list a doubted brief to the owner, since the advisor decides it", () => {
@@ -91,24 +94,33 @@ describe("inboxItemOf with decision-doubt-to-advisor", () => {
     ).toBeUndefined();
   });
 
-  it("passes the doubt gate on, with the keep rule's text, for an unlabelled brief", () => {
+  it("asks the gates for the doubt gate, and passes the gate it returns after the no-default slot", () => {
     inboxItemOf(decision(), true, true, false, false, true);
+
+    expect(gatesOf).toHaveBeenCalledWith(
+      expect.objectContaining({ labels: [] }),
+      expect.anything(),
+      false,
+      true,
+    );
     expect(decisionRoute).toHaveBeenCalledWith(
       expect.objectContaining({ charterOn: true }),
       true,
       undefined,
-      { on: true, text: MATCHED },
+      DOUBT_GATE,
     );
   });
 
   it.each([ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL, PAUSED_LABEL])(
     "keeps a brief the owner holds with the owner, labelled %s",
     (label) => {
+      vi.mocked(heldByOwner).mockReturnValue(true);
       vi.mocked(decisionRoute).mockReturnValue({
         route: "one-way",
         audited: "one-way",
         reasons: ["the owner holds it"],
       });
+
       const item = inboxItemOf(
         decision([label]),
         true,
@@ -117,19 +129,25 @@ describe("inboxItemOf with decision-doubt-to-advisor", () => {
         false,
         true,
       );
+
       expect(item?.route).toBe("one-way");
-      expect(doubtGatePassed()).toBe(false);
     },
   );
 
-  it("reads the doubt gate off when the flag is off, so the owner route is unchanged", () => {
+  it("passes no doubt gate when the flag is off, so the owner route is unchanged", () => {
+    vi.mocked(gatesOf).mockReturnValue([]);
     vi.mocked(decisionRoute).mockReturnValue({
       route: "one-way",
       audited: "one-way",
       reasons: ["a challenger escalates"],
     });
+
     const item = inboxItemOf(decision(), true, true, false, false, false);
+
     expect(item?.route).toBe("one-way");
-    expect(doubtGatePassed()).toBe(false);
+    expect(decisionRoute).toHaveBeenCalledWith(
+      expect.objectContaining({ charterOn: true }),
+      true,
+    );
   });
 });

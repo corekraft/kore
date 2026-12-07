@@ -4,16 +4,21 @@ import {
   NO_DEFAULT_ADVISOR_REASON,
 } from "./no-default-advisor.js";
 import { matchedBy } from "./matcher.js";
+import { moneyScreenHolds } from "./money-screen.js";
 import { reservedCategory } from "./reserved.js";
 
 vi.mock("./matcher.js", () => ({
   matchedBy: vi.fn(),
+}));
+vi.mock("./money-screen.js", () => ({
+  moneyScreenHolds: vi.fn(),
 }));
 vi.mock("./reserved.js", () => ({
   reservedCategory: vi.fn(),
 }));
 
 const TEXT = "Which store holds the backups?";
+const SCREENED = "Which store? Use S3. Reversible by a flag.";
 
 function routing(
   overrides: Partial<Parameters<typeof advisorTakesNoDefault>[0]> = {},
@@ -23,12 +28,14 @@ function routing(
     category: "product-scope",
     noDefault: true,
     text: TEXT,
+    screened: SCREENED,
     ...overrides,
   };
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(moneyScreenHolds).mockReturnValue(false);
 });
 
 describe("advisorTakesNoDefault", () => {
@@ -81,5 +88,30 @@ describe("advisorTakesNoDefault", () => {
     expect(advisorTakesNoDefault(routing({ category: "other-reserved" }))).toBe(
       false,
     );
+  });
+
+  it("is false when the money screen holds the screened text, so the owner keeps money", () => {
+    vi.mocked(moneyScreenHolds).mockReturnValue(true);
+    expect(advisorTakesNoDefault(routing())).toBe(false);
+    expect(moneyScreenHolds).toHaveBeenCalledWith(SCREENED);
+  });
+
+  it("reads the screened text, not the matcher text, through the money screen", () => {
+    advisorTakesNoDefault(
+      routing({ text: "Which store?", screened: "Pay 5." }),
+    );
+    expect(moneyScreenHolds).toHaveBeenCalledWith("Pay 5.");
+  });
+
+  it("reads the money screen only after the matchers keep nothing, so a kept brief is not screened again", () => {
+    vi.mocked(matchedBy).mockReturnValue("spend");
+    expect(advisorTakesNoDefault(routing())).toBe(false);
+    expect(moneyScreenHolds).not.toHaveBeenCalled();
+  });
+
+  it("is false when the screened text is held even though the reserved matcher names only product scope", () => {
+    vi.mocked(reservedCategory).mockReturnValue("product-scope");
+    vi.mocked(moneyScreenHolds).mockReturnValue(true);
+    expect(advisorTakesNoDefault(routing())).toBe(false);
   });
 });
