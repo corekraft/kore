@@ -140,6 +140,7 @@ interface Target {
   readonly root: string;
   readonly repo: string;
   readonly pr: number;
+  readonly rerun: string;
 }
 
 async function postDue(
@@ -156,7 +157,7 @@ async function postDue(
     repo: target.repo,
     pr: target.pr,
     owner: await ownerLoginFor(context, target.repo),
-    rerun: `harness judge send-back ${target.pr}`,
+    rerun: target.rerun,
   });
   return approvedAfter(trail, view.headSha, sentBackAt(view, reason));
 }
@@ -182,7 +183,8 @@ async function runSendBack(context: CommandContext): Promise<number> {
       pr,
       sendBackRerun(pr, named),
     );
-    if (await postDue(context, { root, repo, pr }, view, reason)) {
+    const rerun = sendBackRerun(pr, named);
+    if (await postDue(context, { root, repo, pr, rerun }, view, reason)) {
       const signed = signedBody(
         deps.env,
         "judge send-back",

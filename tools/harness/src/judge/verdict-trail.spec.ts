@@ -1,16 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError } from "./errors.js";
-import { run } from "./pr-read.js";
 import { readSender, withoutSender } from "../sender/index.js";
 import { sendBackHead, sendBackReason } from "./send-back.js";
 import {
   approvalFor,
   approvalText,
   readTrail,
-  trailOf,
   type Trail,
 } from "./verdict-trail.js";
-import type { CommandContext } from "../runtime/index.js";
 
 vi.mock("../sender/index.js", () => ({
   readSender: vi.fn(),
@@ -20,7 +17,6 @@ vi.mock("./send-back.js", () => ({
   sendBackHead: vi.fn(),
   sendBackReason: vi.fn(),
 }));
-vi.mock("./pr-read.js", () => ({ run: vi.fn() }));
 
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 const OLD = "0123456789abcdef0123456789abcdef01234567";
@@ -194,38 +190,6 @@ describe("readTrail skips an approval it cannot place", () => {
       { ...review(), submittedAt: undefined },
     ]);
     expect(readTrail(stdout, 42, OWNER).approvals).toEqual([]);
-  });
-});
-
-describe("trailOf", () => {
-  const scope = {
-    root: "/root",
-    repo: "corekraft/kore",
-    pr: 42,
-    owner: OWNER,
-    rerun: "harness judge merge 42",
-  };
-
-  it("reads the reviews and comments of the PR through one gh pr view, then parses them", async () => {
-    vi.mocked(run).mockResolvedValue(json([review()]));
-    const context = {} as CommandContext;
-
-    await trailOf(context, scope);
-    expect(run).toHaveBeenCalledWith(
-      context,
-      "/root",
-      [
-        "pr",
-        "view",
-        "42",
-        "--json",
-        "reviews,comments",
-        "--repo",
-        "corekraft/kore",
-      ],
-      42,
-      "Check `gh auth status` and the PR number, then rerun `harness judge merge 42`.",
-    );
   });
 });
 

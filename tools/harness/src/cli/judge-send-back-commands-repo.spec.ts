@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { hasSentBack, readPr } from "../judge/index.js";
+import { hasSentBack, readPr, trailOf } from "../judge/index.js";
 import { ROOT } from "./judge-command-support.js";
 import {
   refusalOf,
@@ -41,6 +41,28 @@ vi.mock("./text-option.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./text-option.js")>()),
   readTextOption: vi.fn(),
 }));
+
+describe("judge send-back --repo: the rerun a failed read names", () => {
+  it("names --repo in the rerun it passes to the verdict read, when the send-back is already on the head", async () => {
+    const { context } = sendBackOf({
+      options: {
+        reason: "too slow",
+        category: "failed-check",
+        repo: UNDERCURRENT,
+      },
+      app: true,
+    });
+    vi.mocked(hasSentBack).mockReturnValue(true);
+
+    await sendBackCommand.run(context);
+    expect(trailOf).toHaveBeenCalledWith(
+      context,
+      expect.objectContaining({
+        rerun: "harness judge send-back 42 --repo corekraft/undercurrent",
+      }),
+    );
+  });
+});
 
 describe("judge send-back --repo", () => {
   it("posts one comment on the named repository and records no send-back event in app mode", async () => {
