@@ -1,5 +1,5 @@
 {{- $image := required "image must be handed in: the canary prober's image by digest, for example ghcr.io/corekraft/kore/canary-prober@sha256:<64 hex digits>" .Values.image }}
-{{- if not (regexMatch "^[a-z0-9][a-z0-9._/-]*@sha256:[0-9a-f]{64}$" $image) }}
+{{- if not (regexMatch "^[a-z0-9][a-z0-9.:-]*(/[a-z0-9._-]+)+@sha256:[0-9a-f]{64}$" $image) }}
 {{- fail (printf "image %q must be a digest reference with no tag, for example ghcr.io/corekraft/kore/canary-prober@sha256:<64 hex digits>" $image) }}
 {{- end }}
 {{- $baseURL := required "baseURL must be handed in: the service page URL that each probe calls, for example http://service-page.kore.internal" .Values.baseURL }}

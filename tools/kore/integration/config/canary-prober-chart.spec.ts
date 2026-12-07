@@ -83,12 +83,24 @@ test("the image is a digest reference: the placeholder digest renders as given, 
       "--set",
       `baseURL=${baseURL}`,
     ),
-  ).rejects.toThrow(/digest/);
+  ).rejects.toThrow(/must be a digest reference with no tag/);
+});
+
+test("an image digest on a registry with a port renders, so a private registry is not refused for its host", async () => {
+  const withPort = `registry.kore.internal:5000/corekraft/canary-prober@${digest}`;
+  const job = cronJob(
+    await render("--set", `image=${withPort}`, "--set", `baseURL=${baseURL}`),
+  );
+  expect(job).toContain(`image: "${withPort}"`);
 });
 
 test("without an image or a base URL the chart is refused, naming the value to set", async () => {
-  await expect(render("--set", `baseURL=${baseURL}`)).rejects.toThrow(/image/);
-  await expect(render("--set", `image=${image}`)).rejects.toThrow(/baseURL/);
+  await expect(render("--set", `baseURL=${baseURL}`)).rejects.toThrow(
+    /image must be handed in/,
+  );
+  await expect(render("--set", `image=${image}`)).rejects.toThrow(
+    /baseURL must be handed in/,
+  );
 });
 
 test("the base URL reaches the container, and the log directory defaults to /var/lib/canary/logs", async () => {
@@ -119,5 +131,7 @@ test("a base URL without an http or https scheme is refused, naming baseURL", as
       "--set",
       "baseURL=service-page.kore.internal",
     ),
-  ).rejects.toThrow(/baseURL/);
+  ).rejects.toThrow(
+    /baseURL "service-page\.kore\.internal" must start with http:\/\/ or https:\/\//,
+  );
 });
