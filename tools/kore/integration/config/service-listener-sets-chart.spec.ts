@@ -10,7 +10,6 @@ interface Fixture {
   gateway: "internal" | "external";
   internal: string;
   public: string[];
-  claimed: string[];
 }
 
 const run = promisify(execFile);
@@ -61,25 +60,24 @@ const gateways = [
   "ingress.externalGateway.name=kore-gateway-external",
   "--set",
   "ingress.externalGateway.namespace=kore-system",
+  "--set",
+  "ingress.internalListenerSet.namespace=acme",
 ];
 
 const internalRecord: Fixture = {
   gateway: "internal",
   internal: "auth.acme.example.com",
   public: [],
-  claimed: [],
 };
 const externalDefault: Fixture = {
   gateway: "external",
   internal: "auth.acme.internal.example.com",
   public: ["auth.acme.example.com"],
-  claimed: [],
 };
 const externalList: Fixture = {
   gateway: "external",
   internal: "auth.acme.internal.example.com",
   public: ["login.example.com", "shop.example.com"],
-  claimed: ["login.example.com", "shop.example.com"],
 };
 
 function namesArgs(input: Fixture): string[] {
@@ -90,7 +88,6 @@ function namesArgs(input: Fixture): string[] {
     `ingress.names=${JSON.stringify({
       internal: input.internal,
       public: input.public,
-      claimed: input.claimed,
     })}`,
   ];
 }
@@ -235,7 +232,9 @@ test("with the flag on each external route's parents include the ListenerSet of 
   expect(parents).toContain("kind: ListenerSet\n");
   expect(parents).toContain("name: auth-login-example-com\n");
   expect(parents).toContain("name: auth-shop-example-com\n");
-  expect(parents.match(/sectionName: https\n/g)).toHaveLength(4);
+  expect(parents).toContain("kind: ListenerSet\n");
+  expect(parents).toContain("name: internal\n");
+  expect(parents.match(/sectionName: https\n/g)).toHaveLength(3);
   expect(parents).not.toContain("sectionName: http\n");
 });
 
@@ -286,5 +285,5 @@ test("with the flag on a route's parents are the internal Gateway always, and th
   expect(internalRoute).toContain("name: kore-gateway\n");
   expect(internalRoute).not.toContain("name: kore-gateway-external\n");
   expect(externalRoute).toContain("name: kore-gateway\n");
-  expect(externalRoute).toContain("name: kore-gateway-external\n");
+  expect(externalRoute).not.toContain("name: kore-gateway-external\n");
 });

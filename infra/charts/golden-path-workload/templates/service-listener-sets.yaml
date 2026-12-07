@@ -4,6 +4,7 @@
 {{- $signinRoutes := $.Values.signin.enabled }}
 {{- $names := required "ingress.names is required while service-listener-sets is on" .names }}
 {{- $internalGateway := required "ingress.internalGateway is required while service-listener-sets is on" .internalGateway }}
+{{- $internalListenerSet := required "ingress.internalListenerSet is required while service-listener-sets is on: the namespace of the suborg's internal ListenerSet" .internalListenerSet }}
 {{- $external := eq (.gateway | default "internal") "external" }}
 {{- $externalGateway := .externalGateway }}
 {{- if $external }}
@@ -26,11 +27,12 @@ spec:
       name: {{ $internalGateway.name }}
       namespace: {{ $internalGateway.namespace }}
       sectionName: https
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: internal
+      namespace: {{ $internalListenerSet.namespace }}
+      sectionName: internal
     {{- if $external }}
-    - kind: Gateway
-      name: {{ $externalGateway.name }}
-      namespace: {{ $externalGateway.namespace }}
-      sectionName: https
     {{- range $publicNames }}
     - group: gateway.networking.k8s.io
       kind: ListenerSet

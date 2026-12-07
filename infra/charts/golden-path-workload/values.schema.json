@@ -220,25 +220,30 @@
           }
         },
         "gateway": {
-          "description": "The service record's gateway, read only while service-listener-sets is on: internal parents the route on the internal Gateway alone; external also parents it on the external Gateway.",
+          "description": "The service record's gateway, read only while service-listener-sets is on: internal parents the route on the internal Gateway and its suborg's internal ListenerSet; external also parents it on each public name's ListenerSet.",
           "type": "string",
           "enum": ["internal", "external"]
         },
         "names": {
-          "description": "The service's names from the one derivation (ADR 0159), read only while service-listener-sets is on: internal is the name every route carries; public is the names the route also carries; claimed is the public names that each get a ListenerSet.",
+          "description": "The service's names from the one derivation (ADR 0159), read only while service-listener-sets is on: internal is the name every route carries; public is the names an external service's route also carries, each of which gets one ListenerSet listener.",
           "type": "object",
-          "required": ["internal", "public", "claimed"],
+          "required": ["internal", "public"],
           "additionalProperties": false,
           "properties": {
             "internal": { "type": "string", "minLength": 1, "maxLength": 253 },
             "public": {
               "type": "array",
               "items": { "type": "string", "minLength": 1, "maxLength": 253 }
-            },
-            "claimed": {
-              "type": "array",
-              "items": { "type": "string", "minLength": 1, "maxLength": 253 }
             }
+          }
+        },
+        "internalListenerSet": {
+          "description": "The namespace of the suborg's internal ListenerSet, whose listener named internal holds the internal name, read only while service-listener-sets is on. Every route parents on it, since a Gateway parent never attaches to a ListenerSet listener.",
+          "type": "object",
+          "required": ["namespace"],
+          "additionalProperties": false,
+          "properties": {
+            "namespace": { "type": "string", "minLength": 1 }
           }
         },
         "internalGateway": {
@@ -252,7 +257,7 @@
           }
         },
         "externalGateway": {
-          "description": "The external platform Gateway, read only while service-listener-sets is on: the route of a gateway external service is parented on it, and each claimed name's ListenerSet attaches to it.",
+          "description": "The external platform Gateway, read only while service-listener-sets is on: each public name's ListenerSet attaches to it. A route parents on the ListenerSets, not on this Gateway, which has no https listener.",
           "type": "object",
           "required": ["name", "namespace"],
           "additionalProperties": false,
