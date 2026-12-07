@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
+import { judgeApproval } from "./judge-approval.js";
 import { run } from "../../src/cli/index.js";
-import { testHarness } from "../../src/testing/index.js";
-import type { FakeResponse } from "../../src/testing/index.js";
-
+import { testHarness, type FakeResponse } from "../../src/testing/index.js";
 export const REPO = "corekraft/kore";
 export const BUNDLE = "file:///repo/skills/bin/harness.mjs";
 export const LEDGER = "/repo/.kore/state/ledger.jsonl";
@@ -232,6 +231,7 @@ export function scenario(s: Scenario = {}) {
             { committedDate: "2025-12-31T00:00:00Z" },
             { committedDate: s.committedAt ?? "2026-01-01T00:00:00Z" },
           ],
+          reviews: [judgeApproval(s.headSha ?? HEAD_SHA)],
           comments: (s.comments ?? [REVIEW_OK]).map((c) => ({
             body: c.body,
             author: { login: c.author ?? REVIEWER },
