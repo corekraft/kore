@@ -155,6 +155,7 @@
       "loop-owner-stop": true,
       "loop-self-change": true,
       "ledger-archive": true,
+      "canary-prober": false,
       "decision-advisor": true
     },
   "imageInventory": "audit",
