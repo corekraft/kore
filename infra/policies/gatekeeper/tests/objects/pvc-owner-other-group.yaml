@@ -4,18 +4,12 @@ metadata:
   name: reference-1
   namespace: app
   ownerReferences:
-    [
-      {
-        apiVersion: example.com/v1,
-        kind: Cluster,
-        name: reference,
-        uid: u,
-        controller: true
-      }
-    ]
+    - apiVersion: example.com/v1
+      kind: Cluster
+      name: reference
+      uid: u
+      controller: true
 spec:
-  {
-    accessModes: [ReadWriteOnce],
-    storageClassName: kore-standard,
-    resources: { requests: { storage: 1Gi } }
-  }
+  accessModes: [ReadWriteOnce]
+  storageClassName: kore-standard
+  resources: { requests: { storage: 1Gi } }

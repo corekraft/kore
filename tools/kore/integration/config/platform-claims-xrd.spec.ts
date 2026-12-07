@@ -72,7 +72,7 @@ test("the Service XRD's database entry carries the fields the backup rules read,
   const service = await xrd("service-xrd.yaml");
   expect(service).toContain("required: [name, version, size, retentionPolicy]");
   expect(service).toContain("enum: [Delete, Retain]");
-  expect(service).toMatch(/type: boolean,\s+default: false,/);
+  expect(service).toMatch(/type: boolean\s+default: false$/m);
 });
 
 test("a suborg's zone is refused unless it is <suborg>.<platform domain>, inside the hostname-ownership flag", async () => {

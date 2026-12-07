@@ -5,108 +5,70 @@ tests:
     template: ../../../charts/kore-hostname-ownership-templates/templates/korehostnameownership.yaml
     constraint: ../../../charts/kore-hostname-ownership/templates/korehostnameownership.yaml
     cases:
-      - {
-          name: admits-route-in-owning-zone,
-          object: objects/host-allowed.yaml,
-          inventory:
-            [objects/host-ns-platform.yaml, objects/host-org-platform.yaml],
-          assertions: [{ violations: 0 }]
-        }
-      - {
-          name: rejects-duplicate-host-held-by-another-namespace,
-          object: objects/host-duplicate.yaml,
-          inventory:
-            [
-              objects/host-ns-platform.yaml,
-              objects/host-org-platform.yaml,
-              objects/host-ns-platform-two.yaml,
-              objects/host-held.yaml
-            ],
-          assertions: [{ violations: 1, message: already claimed }]
-        }
-      - {
-          name: rejects-host-outside-owning-zone,
-          object: objects/host-outside.yaml,
-          inventory:
-            [objects/host-ns-platform.yaml, objects/host-org-platform.yaml],
-          assertions: [{ violations: 1, message: outside }]
-        }
-      - {
-          name: ignores-organization-label-on-the-route,
-          object: objects/host-forged-label.yaml,
-          inventory: [objects/host-ns-team.yaml, objects/host-org-team.yaml],
-          assertions: [{ violations: 1, message: outside }]
-        }
-      - {
-          name: rejects-route-in-namespace-without-organization,
-          object: objects/host-allowed.yaml,
-          inventory: [objects/host-ns-unlabelled.yaml],
-          assertions: [{ violations: 1, message: no owning organization }]
-        }
-      - {
-          name: admits-route-reapplied-in-its-own-namespace,
-          object: objects/host-held.yaml,
-          inventory:
-            [
-              objects/host-ns-platform.yaml,
-              objects/host-org-platform.yaml,
-              objects/host-held.yaml
-            ],
-          assertions: [{ violations: 0 }]
-        }
-      - {
-          name: rejects-duplicate-host-held-by-another-organization,
-          object: objects/host-duplicate-cross-org.yaml,
-          inventory:
-            [
-              objects/host-ns-platform.yaml,
-              objects/host-org-platform.yaml,
-              objects/host-ns-team.yaml,
-              objects/host-org-team.yaml,
-              objects/host-held-by-team.yaml
-            ],
-          assertions: [{ violations: 1, message: already claimed }]
-        }
-      - {
-          name: rejects-zone-apex-itself,
-          object: objects/host-apex.yaml,
-          inventory:
-            [objects/host-ns-platform.yaml, objects/host-org-platform.yaml],
-          assertions: [{ violations: 1, message: outside }]
-        }
-      - {
-          name: admits-host-inside-the-zone-the-organization-declares,
-          object: objects/host-in-moved-zone.yaml,
-          inventory:
-            [
-              objects/host-ns-platform.yaml,
-              objects/host-org-platform-moved.yaml
-            ],
-          assertions: [{ violations: 0 }]
-        }
-      - {
-          name: rejects-host-outside-the-zone-the-organization-declares,
-          object: objects/host-allowed.yaml,
-          inventory:
-            [
-              objects/host-ns-platform.yaml,
-              objects/host-org-platform-moved.yaml
-            ],
-          assertions: [{ violations: 1, message: outside }]
-        }
-      - {
-          name: rejects-host-when-the-organization-declares-no-zone,
-          object: objects/host-allowed.yaml,
-          inventory:
-            [
-              objects/host-ns-platform.yaml,
-              objects/host-org-platform-no-zone.yaml
-            ],
-          assertions: [{ violations: 1, message: outside }]
-        }
-      - {
-          name: rejects-host-when-no-organization-object-exists,
-          object: objects/host-allowed.yaml,
-          inventory: [objects/host-ns-platform.yaml],
-          assertions: [{ violations: 1, message: outside }]
-        }
+      - name: admits-route-in-owning-zone
+        object: objects/host-allowed.yaml
+        inventory:
+          [objects/host-ns-platform.yaml, objects/host-org-platform.yaml]
+        assertions: [{ violations: 0 }]
+      - name: rejects-duplicate-host-held-by-another-namespace
+        object: objects/host-duplicate.yaml
+        inventory:
+          - objects/host-ns-platform.yaml
+          - objects/host-org-platform.yaml
+          - objects/host-ns-platform-two.yaml
+          - objects/host-held.yaml
+        assertions: [{ violations: 1, message: already claimed }]
+      - name: rejects-host-outside-owning-zone
+        object: objects/host-outside.yaml
+        inventory:
+          [objects/host-ns-platform.yaml, objects/host-org-platform.yaml]
+        assertions: [{ violations: 1, message: outside }]
+      - name: ignores-organization-label-on-the-route
+        object: objects/host-forged-label.yaml
+        inventory: [objects/host-ns-team.yaml, objects/host-org-team.yaml]
+        assertions: [{ violations: 1, message: outside }]
+      - name: rejects-route-in-namespace-without-organization
+        object: objects/host-allowed.yaml
+        inventory: [objects/host-ns-unlabelled.yaml]
+        assertions: [{ violations: 1, message: no owning organization }]
+      - name: admits-route-reapplied-in-its-own-namespace
+        object: objects/host-held.yaml
+        inventory:
+          - objects/host-ns-platform.yaml
+          - objects/host-org-platform.yaml
+          - objects/host-held.yaml
+        assertions: [{ violations: 0 }]
+      - name: rejects-duplicate-host-held-by-another-organization
+        object: objects/host-duplicate-cross-org.yaml
+        inventory:
+          - objects/host-ns-platform.yaml
+          - objects/host-org-platform.yaml
+          - objects/host-ns-team.yaml
+          - objects/host-org-team.yaml
+          - objects/host-held-by-team.yaml
+        assertions: [{ violations: 1, message: already claimed }]
+      - name: rejects-zone-apex-itself
+        object: objects/host-apex.yaml
+        inventory:
+          [objects/host-ns-platform.yaml, objects/host-org-platform.yaml]
+        assertions: [{ violations: 1, message: outside }]
+      - name: admits-host-inside-the-zone-the-organization-declares
+        object: objects/host-in-moved-zone.yaml
+        inventory:
+          [objects/host-ns-platform.yaml, objects/host-org-platform-moved.yaml]
+        assertions: [{ violations: 0 }]
+      - name: rejects-host-outside-the-zone-the-organization-declares
+        object: objects/host-allowed.yaml
+        inventory:
+          [objects/host-ns-platform.yaml, objects/host-org-platform-moved.yaml]
+        assertions: [{ violations: 1, message: outside }]
+      - name: rejects-host-when-the-organization-declares-no-zone
+        object: objects/host-allowed.yaml
+        inventory:
+          - objects/host-ns-platform.yaml
+          - objects/host-org-platform-no-zone.yaml
+        assertions: [{ violations: 1, message: outside }]
+      - name: rejects-host-when-no-organization-object-exists
+        object: objects/host-allowed.yaml
+        inventory: [objects/host-ns-platform.yaml]
+        assertions: [{ violations: 1, message: outside }]

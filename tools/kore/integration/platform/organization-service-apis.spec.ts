@@ -116,7 +116,7 @@ test("Service identifies its organization by a label-safe name of at most 54 cha
     "infra/charts/platform-apis/templates/service-xrd.yaml",
   );
   assert.doesNotMatch(xrd, /enum: \[platform\]/);
-  assert.match(xrd, /maxLength: 54,/);
+  assert.match(xrd, /maxLength: 54$/m);
   assert.match(xrd, /pattern: "\^\[a-z0-9\]\(\[a-z0-9\]\|-\[a-z0-9\]\)\*\$"/);
   assert.match(xrd, /\^\[a-z0-9\]\(\[-a-z0-9\]\{0,61\}\[a-z0-9\]\)\?\$/);
   assert.match(xrd, /minItems: 1/);

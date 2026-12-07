@@ -38,11 +38,16 @@ interface AdrFile {
   number: string;
 }
 
-function flowList(body: string | undefined): string[] {
-  return (body ?? "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
+const LIST = /^\s*(?:\[([^\]]*)\]|((?:[ \t]*- .*(?:\n|$))+))/;
+
+function listAfter(text: string, key: RegExp): string[] {
+  const start = key.exec(text);
+  if (start === null) {
+    return [];
+  }
+  const found = LIST.exec(text.slice(start.index + start[0].length));
+  const items = found?.[1]?.split(",") ?? found?.[2]?.split("\n") ?? [];
+  return items.map((item) => item.trim().replace(/^- /, "")).filter(Boolean);
 }
 
 export class FileExemptionSource implements ExemptionSource {
@@ -56,14 +61,10 @@ export class FileExemptionSource implements ExemptionSource {
     return Promise.all(
       names.map(async (file) => {
         const text = await readFile(join(dir, file), "utf8");
-        const list = /exemptNamespaces:\s*\[([^\]]*)\]/.exec(text)?.[1] ?? "";
         return {
           kind: /^kind:\s*(\S+)/m.exec(text)?.[1] ?? "",
           name: /metadata:\s*\{\s*name:\s*([\w-]+)/.exec(text)?.[1] ?? "",
-          exemptNamespaces: list
-            .split(",")
-            .map((ns) => ns.trim())
-            .filter(Boolean),
+          exemptNamespaces: listAfter(text, /exemptNamespaces:/),
         };
       }),
     );
@@ -138,7 +139,7 @@ export class FileExemptionSource implements ExemptionSource {
   async staticPassNamespaces(): Promise<string[]> {
     const path = join(this.root, "infra/charts/image-policy/values.yaml");
     const text = await reading(path, () => readFile(path, "utf8"));
-    return flowList(/^staticPassNamespaces:\s*\[([^\]]*)\]/m.exec(text)?.[1]);
+    return listAfter(text, /^staticPassNamespaces:/m);
   }
 
   async gateWriters(): Promise<string[]> {
@@ -147,10 +148,9 @@ export class FileExemptionSource implements ExemptionSource {
       "infra/charts/admission-gate/templates/rbac.yaml",
     );
     const text = await reading(path, () => readFile(path, "utf8"));
-    return flowList(
-      /resources:\s*\[koreapplicationadmission\]\s*resourceNames:\s*\[([^\]]*)\]/.exec(
-        text,
-      )?.[1],
+    return listAfter(
+      text,
+      /resources:\s*\[koreapplicationadmission\]\s*resourceNames:/,
     );
   }
 }

@@ -5,23 +5,19 @@ spec:
   enforcementAction: dryrun
   match:
     kinds:
-      - {
-          apiGroups: [rbac.authorization.k8s.io],
-          kinds: [Role, ClusterRole, RoleBinding, ClusterRoleBinding]
-        }
+      - apiGroups: [rbac.authorization.k8s.io]
+        kinds: [Role, ClusterRole, RoleBinding, ClusterRoleBinding]
   parameters:
     exemptNamespaces:
-      [
-        kube-system,
-        cert-manager,
-        gatekeeper-system,
-        istio-system,
-        cosign-system,
-        crossplane-system,
-        external-secrets,
-        cnpg-system,
-        opentelemetry-operator-system
-      ]
+      - kube-system
+      - cert-manager
+      - gatekeeper-system
+      - istio-system
+      - cosign-system
+      - crossplane-system
+      - external-secrets
+      - cnpg-system
+      - opentelemetry-operator-system
     signingNamespace: kore-system
     signingKeySecret: kore-local-signing-key
     allowedSecretRoles:

@@ -3,4 +3,5 @@ kind: StatefulSet
 metadata: {name: db, namespace: app}
 spec:
   volumeClaimTemplates:
-    - {metadata: {name: data, labels: {platform.kore.dev/retention: Retain}}, spec: {storageClassName: kore-retained}}
+    - metadata: {name: data, labels: {platform.kore.dev/retention: Retain}}
+      spec: {storageClassName: kore-retained}

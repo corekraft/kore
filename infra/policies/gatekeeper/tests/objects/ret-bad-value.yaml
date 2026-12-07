@@ -1,4 +1,10 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
-metadata: {name: data, namespace: app, labels: {platform.kore.dev/retention: Forever}}
-spec: {accessModes: [ReadWriteOnce], storageClassName: kore-standard, resources: {requests: {storage: 1Gi}}}
+metadata:
+  name: data
+  namespace: app
+  labels: {platform.kore.dev/retention: Forever}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: kore-standard
+  resources: {requests: {storage: 1Gi}}
