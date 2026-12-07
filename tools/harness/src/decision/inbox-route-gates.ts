@@ -24,6 +24,7 @@ export function heldByOwner(decision: GateSubject): boolean {
 export interface AdvisorFlags {
   readonly "decision-no-default-advisor"?: boolean | undefined;
   readonly "decision-doubt-to-advisor"?: boolean | undefined;
+  readonly "decision-keep-money-only"?: boolean | undefined;
 }
 
 function noDefaultGateOf(
@@ -31,12 +32,14 @@ function noDefaultGateOf(
   brief: { readonly brief: DecisionBrief },
   on: boolean | undefined,
   readAllOptions: boolean,
+  moneyOnly: boolean,
 ): NoDefaultGate | undefined {
   return on === true
     ? {
         on: !heldByOwner(decision),
         text: matchedText(decision.body, brief.brief, true),
         screened: screenedText(decision.body, brief.brief, readAllOptions),
+        ...(moneyOnly ? { moneyOnly } : {}),
       }
     : undefined;
 }
@@ -46,12 +49,14 @@ function doubtGateOf(
   brief: { readonly brief: DecisionBrief },
   on: boolean | undefined,
   readAllOptions: boolean,
+  moneyOnly: boolean,
 ): DoubtGate | undefined {
   return on === true
     ? {
         on: !heldByOwner(decision),
         text: matchedText(decision.body, brief.brief, true),
         screened: screenedText(decision.body, brief.brief, readAllOptions),
+        ...(moneyOnly ? { moneyOnly } : {}),
       }
     : undefined;
 }
@@ -64,17 +69,20 @@ export function gatesOf(
   const readAllOptions =
     flags["decision-no-default-advisor"] === true ||
     flags["decision-doubt-to-advisor"] === true;
+  const moneyOnly = flags["decision-keep-money-only"] === true;
   const noDefault = noDefaultGateOf(
     decision,
     brief,
     flags["decision-no-default-advisor"],
     readAllOptions,
+    moneyOnly,
   );
   const doubt = doubtGateOf(
     decision,
     brief,
     flags["decision-doubt-to-advisor"],
     readAllOptions,
+    moneyOnly,
   );
   if (doubt !== undefined) {
     return [noDefault, doubt];
