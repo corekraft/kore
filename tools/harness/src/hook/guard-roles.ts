@@ -16,6 +16,15 @@ export const READ_ONLY_ROLES = [
 
 export const REPORTING_ROLES = ["judge"];
 
-export const GUARD_ROLES = [...READ_ONLY_ROLES, ...REPORTING_ROLES, "writer"];
+export const GUARD_ROLES = [
+  ...READ_ONLY_ROLES,
+  ...REPORTING_ROLES,
+  "decision-page",
+  "writer",
+];
 
-export const DELIVERY_ROLES = new Set<string>([...REPORTING_ROLES, "writer"]);
+export const DELIVERY_ROLES = new Set<string>([
+  ...REPORTING_ROLES,
+  "decision-page",
+  "writer",
+]);

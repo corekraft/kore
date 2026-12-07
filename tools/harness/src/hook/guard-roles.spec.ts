@@ -45,7 +45,7 @@ describe("guard role registry", () => {
 });
 
 describe("guard role registry: the groups", () => {
-  it("lists the fifteen guard roles once, in order", () => {
+  it("lists the sixteen guard roles once, in order", () => {
     expect(GUARD_ROLES).toEqual([
       "reader",
       "principles-review",
@@ -61,6 +61,7 @@ describe("guard role registry: the groups", () => {
       "release-gate",
       "goal-check",
       "judge",
+      "decision-page",
       "writer",
     ]);
     expect(new Set(GUARD_ROLES).size).toBe(GUARD_ROLES.length);
@@ -73,8 +74,13 @@ describe("guard role registry: the groups", () => {
     }
   });
 
-  it("names the delivery roles: the reporting roles and the writer", () => {
-    expect([...DELIVERY_ROLES]).toEqual(["judge", "writer"]);
+  it("names the delivery roles: the reporting roles, the decision-page role and the writer", () => {
+    expect([...DELIVERY_ROLES]).toEqual(["judge", "decision-page", "writer"]);
+  });
+
+  it("registers the decision-page role as a delivery role, bound by the delivery rules", () => {
+    expect(DELIVERY_ROLES.has("decision-page")).toBe(true);
+    expect(READ_ONLY_ROLES).not.toContain("decision-page");
   });
 
   it("names the read-only and reporting groups the guard rules bound", () => {

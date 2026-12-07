@@ -75,7 +75,11 @@ describe("hc corpus data: the audit and the reads", () => {
       rule: "role-hc-raw",
     });
     expect(
-      HC_AUDIT.every((c) => c.role === "writer" && c.rule === "role-hc-raw"),
+      HC_AUDIT.every(
+        (c) =>
+          (c.role === "writer" || c.role === "decision-page") &&
+          c.rule === "role-hc-raw",
+      ),
     ).toBe(true);
     expect(CORPUS.some((c) => c.rule === "role-hc-raw")).toBe(false);
   });

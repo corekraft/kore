@@ -203,7 +203,7 @@ export function checkProtected(
   ) {
     return hostSecret();
   }
-  if (role !== "writer") {
+  if (role !== "writer" && role !== "decision-page") {
     return null;
   }
   const command = input["command"];
