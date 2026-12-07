@@ -51,7 +51,7 @@ async function triageRun(context: CommandContext): Promise<number> {
   const trusted = trust.value;
   const options = {
     charterOn: await decisionCharterMatcherOn(deps.fs, root),
-    ...(await triagePageOptions(context, repo, root)),
+    ...triagePageOptions(context, repo),
   };
   const results = await runTriageWithPages(
     context,

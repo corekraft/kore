@@ -1,6 +1,5 @@
 import {
   ledgerPageRecord,
-  ownerPageGateOn,
   reportPageChecks,
   type PageCheck,
   type PageStateOf,
@@ -36,15 +35,11 @@ export async function trustedBodies(
   return read.value.map((comment) => comment.body);
 }
 
-export async function triagePageOptions(
+export function triagePageOptions(
   context: CommandContext,
   repo: string,
-  root: string,
-): Promise<{ readonly page: PageStateOf; readonly pageGateOn: boolean }> {
-  return {
-    page: pageStateReader(context.deps.runner, repo),
-    pageGateOn: await ownerPageGateOn(context.deps.fs, root),
-  };
+): { readonly page: PageStateOf } {
+  return { page: pageStateReader(context.deps.runner, repo) };
 }
 
 export async function runTriageWithPages(

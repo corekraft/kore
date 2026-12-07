@@ -1,4 +1,5 @@
 import type { InboxItem } from "./inbox-render.js";
+import { heldByOwner } from "./inbox-route-gates.js";
 import {
   inboxItemOf,
   type OpenDecision,
@@ -12,6 +13,21 @@ export interface PageRead {
   readonly items: readonly InboxItem[];
   readonly checks: readonly PageCheck[];
   readonly withheld: readonly number[];
+  readonly unreadable: readonly number[];
+}
+
+function linkedItemOf(item: InboxItem, page: PageCheck["page"]): InboxItem {
+  if (
+    item.route !== "one-way" ||
+    (page.state !== "current" && page.state !== "stale")
+  ) {
+    return item;
+  }
+  return {
+    ...item,
+    page: pageLinkOf(item.issue),
+    ...(page.state === "stale" ? { pageStale: true as const } : {}),
+  };
 }
 
 export async function withPageStates(
@@ -20,13 +36,18 @@ export async function withPageStates(
   enforce = false,
 ): Promise<PageRead> {
   if (pageState === undefined) {
-    return { items, checks: [], withheld: [] };
+    return { items, checks: [], withheld: [], unreadable: [] };
   }
   const checks: PageCheck[] = [];
   const withheld: number[] = [];
+  const unreadable: number[] = [];
   const read: InboxItem[] = [];
   for (const item of items) {
-    if (item.route !== "one-way") {
+    if (item.route !== "one-way" && item.route !== "incomplete") {
+      read.push(item);
+      continue;
+    }
+    if (item.route === "incomplete" && item.held !== true) {
       read.push(item);
       continue;
     }
@@ -36,10 +57,13 @@ export async function withPageStates(
       withheld.push(item.issue);
       continue;
     }
-    const linked = page.state === "current" || page.state === "stale";
-    read.push(linked ? { ...item, page: pageLinkOf(item.issue) } : item);
+    if (enforce && page.state === "unknown") {
+      unreadable.push(item.issue);
+      continue;
+    }
+    read.push(linkedItemOf(item, page));
   }
-  return { items: read, checks, withheld };
+  return { items: read, checks, withheld, unreadable };
 }
 
 export async function boardItemsOf(
@@ -49,9 +73,19 @@ export async function boardItemsOf(
   pageState: PageStateOf | undefined,
   enforce = false,
 ): Promise<PageRead> {
+  const held = new Set(
+    open
+      .filter((decision) => heldByOwner(decision))
+      .map((decision) => decision.issue),
+  );
   const routed = open
     .map((decision) => inboxItemOf(decision, twoWayOn, ...flags))
-    .filter((item): item is InboxItem => item !== undefined);
+    .filter((item): item is InboxItem => item !== undefined)
+    .map((item) =>
+      item.route === "incomplete" && held.has(item.issue)
+        ? { ...item, held: true as const }
+        : item,
+    );
   return withPageStates(routed, pageState, enforce);
 }
 
@@ -63,23 +97,19 @@ export function withheldLineOf(numbers: readonly number[]): string | undefined {
   return `Withheld from the owner: ${list}. The factory must write their decision pages before they reach the owner.`;
 }
 
-export function unknownPageRefusal(
-  checks: readonly PageCheck[],
+export function unreadableLineOf(
+  numbers: readonly number[],
 ): string | undefined {
-  const unknown = checks.flatMap(({ issue, page }) =>
-    page.state === "unknown"
-      ? [`#${issue} (${page.cause.replace(/\.$/, "")})`]
-      : [],
-  );
-  if (unknown.length === 0) {
+  if (numbers.length === 0) {
     return undefined;
   }
-  return `The decision page state cannot be read for ${unknown.join(", ")}, so the inbox writes nothing. Fix the read named in the cause, then rerun \`harness decision inbox\`.`;
+  const list = numbers.map((issue) => `#${issue}`).join(", ");
+  return `Withheld until its decision page can be read: ${list}. The cause is named on stderr; fix that read, then rerun harness decision inbox.`;
 }
 
 export function incompleteOf(items: readonly InboxItem[]): number[] {
   return items.flatMap((item) =>
-    item.route === "incomplete" ? [item.issue] : [],
+    item.route === "incomplete" && item.held !== true ? [item.issue] : [],
   );
 }
 

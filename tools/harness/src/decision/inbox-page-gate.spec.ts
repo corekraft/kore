@@ -5,7 +5,7 @@ import {
   boardItemsOf,
   incompleteLineOf,
   incompleteOf,
-  unknownPageRefusal,
+  unreadableLineOf,
   withheldLineOf,
 } from "./inbox-pages.js";
 import { digestWindowStart, windowDigest } from "./inbox-digest.js";
@@ -46,7 +46,7 @@ vi.mock("./inbox-pages.js", () => ({
   boardItemsOf: vi.fn(),
   incompleteLineOf: vi.fn(),
   incompleteOf: vi.fn(),
-  unknownPageRefusal: vi.fn(),
+  unreadableLineOf: vi.fn(),
   withheldLineOf: vi.fn(),
 }));
 vi.mock("./issue-blocks-write.js", () => ({
@@ -59,6 +59,7 @@ interface Board {
   items: InboxItem[];
   checks?: PageCheck[];
   withheld?: number[];
+  unreadable?: number[];
 }
 
 function oneWay(issue: number): InboxItem {
@@ -72,13 +73,14 @@ function oneWay(issue: number): InboxItem {
   } as unknown as InboxItem;
 }
 
-function incomplete(issue: number): InboxItem {
+function incomplete(issue: number, held = false): InboxItem {
   return {
     route: "incomplete",
     issue,
     title: `Brief ${issue}`,
     opened: "2026-12-01",
     missing: [],
+    ...(held ? { held: true } : {}),
   } as unknown as InboxItem;
 }
 
@@ -87,6 +89,7 @@ function board(value: Board): void {
     items: value.items,
     checks: value.checks ?? [],
     withheld: value.withheld ?? [],
+    unreadable: value.unreadable ?? [],
   } as never);
 }
 
@@ -140,7 +143,9 @@ function echoLines(): void {
     (view) => `NUMBERS ${issuesOf(view)}`,
   );
   vi.mocked(incompleteOf).mockImplementation((items) =>
-    items.flatMap((item) => (item.route === "incomplete" ? [item.issue] : [])),
+    items.flatMap((item) =>
+      item.route === "incomplete" && !item.held ? [item.issue] : [],
+    ),
   );
   vi.mocked(incompleteLineOf).mockImplementation((numbers) =>
     numbers.length === 0
@@ -154,10 +159,8 @@ function echoLines(): void {
   vi.mocked(withheldLineOf).mockImplementation((numbers) =>
     numbers.length === 0 ? undefined : `WITHHELD ${numbers.join(",")}`,
   );
-  vi.mocked(unknownPageRefusal).mockImplementation((checks) =>
-    checks.some((check) => check.page.state === "unknown")
-      ? "REFUSED: a page state cannot be read"
-      : undefined,
+  vi.mocked(unreadableLineOf).mockImplementation((numbers) =>
+    numbers.length === 0 ? undefined : `UNREADABLE ${numbers.join(",")}`,
   );
 }
 
@@ -228,7 +231,7 @@ describe("the owner page gate with the flag on: incomplete briefs", () => {
   });
 
   it("names a withheld one-way item and an incomplete brief in separate lines of the block", async () => {
-    board({ items: [oneWay(2301)], withheld: [2300] });
+    board({ items: [oneWay(2301), incomplete(2302)], withheld: [2300] });
     vi.mocked(incompleteOf).mockReturnValue([2302]);
 
     await runDecisionInbox(runner, input({ pageGateOn: true }));
@@ -238,19 +241,46 @@ describe("the owner page gate with the flag on: incomplete briefs", () => {
       "Withheld until the factory completes the brief: #2302.",
     );
   });
+
+  it("keeps a held incomplete brief in the block, since its page is current", async () => {
+    board({ items: [oneWay(2301), incomplete(2302, true)] });
+
+    await runDecisionInbox(runner, input({ pageGateOn: true }));
+
+    expect(blockOf().split("\n")[0]).toBe("ROWS 2301,2302");
+  });
 });
 
 describe("the owner page gate with the flag on: a page that cannot be read", () => {
-  it("writes nothing and fails when a page's state cannot be read", async () => {
+  it("keeps the other rows and writes the block when one page is unreadable, and withholds only that item", async () => {
     board({
-      items: [oneWay(2300), oneWay(2301)],
+      items: [oneWay(2300)],
+      unreadable: [2301],
       checks: [{ issue: 2301, page: { state: "unknown", cause: "gh failed" } }],
     });
 
     const outcome = await runDecisionInbox(runner, input({ pageGateOn: true }));
 
-    expect(outcome).toMatchObject({ ok: false });
-    expect(writeIssueBlocks).not.toHaveBeenCalled();
+    expect(outcome.ok).toBe(true);
+    expect(writeIssueBlocks).toHaveBeenCalledTimes(1);
+    expect(blockOf().split("\n")[0]).toBe("ROWS 2300");
+    expect(blockOf()).toContain("UNREADABLE 2301");
+  });
+});
+
+describe("the owner page gate with the flag on: the header counts the rows it withholds", () => {
+  it("counts a withheld page, an unreadable page and an unheld incomplete brief", async () => {
+    board({
+      items: [oneWay(2301), incomplete(2300)],
+      withheld: [2302],
+      unreadable: [2303],
+    });
+
+    await runDecisionInbox(runner, input({ pageGateOn: true }));
+
+    expect(renderInbox).toHaveBeenCalledWith(
+      expect.objectContaining({ withheld: 3 }),
+    );
   });
 });
 
@@ -269,6 +299,16 @@ describe("the owner page gate with the flag off", () => {
     expect(incompleteOf).not.toHaveBeenCalled();
   });
 
+  it("writes the header with no withheld count, since nothing is withheld with the flag off", async () => {
+    board({ items: [oneWay(2301)], withheld: [2300] });
+
+    await runDecisionInbox(runner, input({ pageGateOn: false }));
+
+    expect(renderInbox).toHaveBeenCalledWith(
+      expect.objectContaining({ withheld: 0 }),
+    );
+  });
+
   it("still writes the inbox when a page's state cannot be read, since nothing is enforced", async () => {
     board({
       items: [oneWay(2300)],
@@ -282,7 +322,6 @@ describe("the owner page gate with the flag off", () => {
 
     expect(outcome.ok).toBe(true);
     expect(writeIssueBlocks).toHaveBeenCalledTimes(1);
-    expect(unknownPageRefusal).not.toHaveBeenCalled();
   });
 
   it("asks the board to report, not enforce, a page that is missing", async () => {

@@ -30,7 +30,6 @@ vi.mock("./triage-help.js", () => ({ triageRunHelp: {} }));
 vi.mock("../decision/index.js", () => ({
   markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
   decisionCharterMatcherOn: vi.fn(),
-  ownerPageGateOn: vi.fn(() => Promise.resolve(false)),
 }));
 
 let out: string;

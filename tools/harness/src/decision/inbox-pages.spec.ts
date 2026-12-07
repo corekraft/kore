@@ -4,7 +4,7 @@ import {
   boardItemsOf,
   incompleteLineOf,
   incompleteOf,
-  unknownPageRefusal,
+  unreadableLineOf,
   withheldLineOf,
   withPageStates,
 } from "./inbox-pages.js";
@@ -51,7 +51,12 @@ describe("the decision page state of each one-way item", () => {
 
   it("makes no read when no state port is given", async () => {
     const result = await withPageStates([oneWay(3001)], undefined);
-    expect(result).toEqual({ items: [oneWay(3001)], checks: [], withheld: [] });
+    expect(result).toEqual({
+      items: [oneWay(3001)],
+      checks: [],
+      withheld: [],
+      unreadable: [],
+    });
   });
 
   it("reports the state of every one-way item, in the order given", async () => {
@@ -87,7 +92,11 @@ describe("the decision page state of each one-way item", () => {
       pageStates({ 3002: { state: "stale" } }),
     );
     expect(items).toEqual([
-      { ...oneWay(3002), page: "https://pages.example.com/3002.html" },
+      {
+        ...oneWay(3002),
+        page: "https://pages.example.com/3002.html",
+        pageStale: true,
+      },
     ]);
   });
 
@@ -106,7 +115,8 @@ describe("the decision page state of each one-way item", () => {
 });
 
 describe("boardItemsOf: routing, then the page of each one-way item", () => {
-  const open = (issue: number) => ({ issue }) as OpenDecision;
+  const open = (issue: number) =>
+    ({ issue, labels: [] }) as unknown as OpenDecision;
 
   it("routes every open decision, drops an advisor route, and reads only the one-way pages", async () => {
     vi.mocked(inboxItemOf).mockImplementation((decision) => {
@@ -187,20 +197,100 @@ describe("the withheld line of the inbox", () => {
   });
 });
 
-describe("the refusal for a page whose state cannot be read", () => {
-  it("names the issue, the cause and harness decision inbox", () => {
-    const refusal = unknownPageRefusal([
-      { issue: 3006, page: { state: "unknown", cause: "gh failed" } },
+describe("a page that cannot be read, and an incomplete brief with a hold label", () => {
+  const held = (issue: number): InboxItem => ({
+    route: "incomplete",
+    issue,
+    title: `brief ${issue}`,
+    opened: "2026-12-01",
+    missing: [{ field: "question", reason: "heading absent" }],
+    held: true,
+  });
+  const unknown = { state: "unknown", cause: "gh failed" } as const;
+
+  it("withholds a one-way item whose page cannot be read, and keeps the other rows", async () => {
+    const result = await withPageStates(
+      [oneWay(3001), oneWay(3002)],
+      pageStates({ 3001: unknown, 3002: { state: "current" } }),
+      true,
+    );
+    expect(result.items).toEqual([
+      { ...oneWay(3002), page: "https://pages.example.com/3002.html" },
     ]);
-    expect(refusal).toContain("#3006");
-    expect(refusal).toContain("gh failed");
-    expect(refusal).toContain("harness decision inbox");
+    expect(result.unreadable).toEqual([3001]);
+    expect(result.withheld).toEqual([]);
   });
 
-  it("is undefined when every state can be read", () => {
-    expect(
-      unknownPageRefusal([{ issue: 3007, page: { state: "current" } }]),
-    ).toBeUndefined();
+  it("shows an unreadable one-way item with the flag off, since nothing is withheld", async () => {
+    const result = await withPageStates(
+      [oneWay(3001)],
+      pageStates({ 3001: unknown }),
+      false,
+    );
+    expect(result.items).toEqual([oneWay(3001)]);
+    expect(result.unreadable).toEqual([]);
+  });
+
+  it("keeps a held incomplete brief whose page is current, and withholds one whose page is missing", async () => {
+    const result = await withPageStates(
+      [held(3002), held(3003)],
+      pageStates({ 3002: { state: "current" } }),
+      true,
+    );
+    expect(result.items).toEqual([held(3002)]);
+    expect(result.withheld).toEqual([3003]);
+  });
+});
+
+describe("an incomplete brief with a hold label, and the items it leaves out", () => {
+  it("reads no page for an incomplete brief with no hold label", async () => {
+    const check = pageStates({});
+    const unheld: InboxItem = {
+      route: "incomplete",
+      issue: 3004,
+      title: "brief 3004",
+      opened: "2026-12-01",
+      missing: [{ field: "question", reason: "heading absent" }],
+    };
+    await withPageStates([unheld], check, true);
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("marks an incomplete brief with a hold label as held, and leaves the others unmarked", async () => {
+    vi.mocked(inboxItemOf).mockImplementation((decision) => ({
+      route: "incomplete",
+      issue: decision.issue,
+      title: decision.title,
+      opened: decision.opened,
+      missing: [{ field: "question", reason: "heading absent" }],
+    }));
+    const decision = (issue: number, labels: string[]) =>
+      ({
+        issue,
+        title: "t",
+        opened: "2026-12-01",
+        labels,
+        body: "",
+        comments: [],
+        unblocks: 0,
+      }) as unknown as OpenDecision;
+    const result = await boardItemsOf(
+      [decision(3005, ["decision:one-way-wait"]), decision(3006, [])],
+      false,
+      [],
+      undefined,
+    );
+    expect(result.items).toEqual([
+      expect.objectContaining({ issue: 3005, held: true }),
+      expect.not.objectContaining({ held: true }),
+    ]);
+  });
+
+  it("names the unreadable items in one line that says the page can be read", () => {
+    expect(unreadableLineOf([3001, 3002])).toBe(
+      "Withheld until its decision page can be read: #3001, #3002. The cause is named on stderr; fix that read, then rerun harness decision inbox.",
+    );
+    expect(unreadableLineOf([])).toBeUndefined();
   });
 });
 
@@ -211,6 +301,15 @@ describe("the incomplete briefs the inbox block leaves out", () => {
     title: `brief ${issue}`,
     opened: "2026-12-01",
     missing: [{ field: "question", reason: "heading absent" }],
+  });
+
+  it("does not list an incomplete brief with a hold label, since its page rule decides it", () => {
+    expect(
+      incompleteOf([
+        { ...incomplete(3002), held: true } as InboxItem,
+        incomplete(3003),
+      ]),
+    ).toEqual([3003]);
   });
 
   it("lists the issue numbers of the incomplete items only, in the order given", () => {

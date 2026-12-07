@@ -4,6 +4,14 @@ import { DecisionError } from "./decision.js";
 import { pageRefusalOf, type PageState } from "./page-gate.js";
 import { COMMENT, INPUT, ports } from "./ask-support.js";
 
+vi.mock("../sender/index.js", () => ({
+  signedBody: vi.fn(() => ({ body: "SIGNED QUESTION" })),
+}));
+vi.mock("./reserved.js", () => ({ reservedCategory: vi.fn(() => undefined) }));
+vi.mock("./ask-outside.js", () => ({
+  outsideProductRefusal: vi.fn(() => undefined),
+  counterArgumentsOf: vi.fn(() => []),
+}));
 vi.mock("./classify.js", () => ({
   classify: vi.fn(() => ({ route: "owner", signal: "owner" })),
 }));

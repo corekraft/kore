@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { runDecisionInbox } from "../decision/index.js";
+import {
+  ledgerPageRecord,
+  reportPageChecks,
+  runDecisionInbox,
+} from "../decision/index.js";
 import { decisionInboxCommands } from "./decision-inbox-commands.js";
 import { arrangeDefaults, ok } from "./decision-inbox-commands-support.js";
 import { openLedger } from "./ledger-commands.js";
+import { pagelessReaderOf } from "./decision-page-state.js";
 import { context } from "./decision-two-way-digest-support.js";
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
@@ -19,12 +24,18 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
   decisionTwoWayCheckOn: vi.fn(),
   heldLines: vi.fn(),
   runDecisionInbox: vi.fn(),
+  reportPageChecks: vi.fn(),
+  ledgerPageRecord: vi.fn(),
 }));
 vi.mock("../ledger/index.js");
 vi.mock("./decision-two-way-digest-reads.js", () => ({
   readDigestSource: vi.fn(),
 }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./decision-page-state.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./decision-page-state.js")>()),
+  pagelessReaderOf: vi.fn(),
+}));
 vi.mock("./poll-helpers.js", () => ({
   ownerLogin: vi.fn(),
   markerTrustOf: vi.fn(() => Promise.resolve({ value: undefined })),
@@ -48,34 +59,115 @@ function recordingLedger() {
 
 beforeEach(() => {
   arrangeDefaults();
+  pagelessReturns({ items: [] });
+  vi.mocked(ledgerPageRecord).mockReturnValue(async () => ({ ok: true }));
 });
 
-describe("decision inbox warns about a one-way page that is not current", () => {
-  it("names the issue and its state on stderr, and records a decision.page-warned event", async () => {
+describe("decision inbox hands the page checks of its run to the page report", () => {
+  it("passes the checks, a stderr port and a ledger record to the report, with the command's name", async () => {
     const record = recordingLedger();
     const { ctx, deps } = context({}, false);
     vi.mocked(runDecisionInbox).mockResolvedValue(withChecks(true));
 
     await run()?.run(ctx);
 
-    expect(deps.stderr).toHaveBeenCalledWith(expect.stringContaining("#2301"));
-    expect(record).toHaveBeenCalledWith(
+    expect(reportPageChecks).toHaveBeenCalledWith(
       expect.objectContaining({
-        kind: "decision.page-warned",
-        number: 2301,
-        label: "stale decision inbox",
+        stderr: expect.any(Function),
+        record: expect.any(Function),
       }),
+      "decision inbox",
+      STALE,
+    );
+    const ports = vi.mocked(reportPageChecks).mock.calls[0]?.[0];
+    ports?.stderr("probe");
+    expect(deps.stderr).toHaveBeenCalledWith("probe");
+    expect(ledgerPageRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ record }),
+      expect.any(String),
     );
   });
 
-  it("on a dry run still names the page on stderr, and records nothing", async () => {
+  it("on a dry run passes the checks with no record port, so the report writes no event", async () => {
     const record = recordingLedger();
-    const { ctx, deps } = context({ "dry-run": true }, false);
+    const { ctx } = context({ "dry-run": true }, false);
     vi.mocked(runDecisionInbox).mockResolvedValue(withChecks(false));
 
     await run()?.run(ctx);
 
-    expect(deps.stderr).toHaveBeenCalledWith(expect.stringContaining("#2301"));
+    expect(reportPageChecks).toHaveBeenCalledWith(
+      expect.not.objectContaining({ record: expect.anything() }),
+      "decision inbox",
+      STALE,
+    );
+    expect(ledgerPageRecord).not.toHaveBeenCalled();
     expect(record).not.toHaveBeenCalled();
+  });
+});
+
+function pagelessReturns(read: unknown): void {
+  vi.mocked(pagelessReaderOf).mockReturnValue(async () => read as never);
+}
+
+describe("decision inbox lists the items with no current decision page", () => {
+  it("prints one line that names each such item and its label on stdout", async () => {
+    const { ctx, deps } = context({}, false);
+    pagelessReturns({ items: [{ number: 2302, label: "ready-for-human" }] });
+    vi.mocked(runDecisionInbox).mockResolvedValue(ok(false) as never);
+
+    await run()?.run(ctx);
+
+    expect(deps.stdout).toHaveBeenCalledWith(
+      expect.stringContaining("#2302 (ready-for-human)"),
+    );
+    expect(runDecisionInbox).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.not.objectContaining({ pageless: expect.anything() }),
+    );
+  });
+
+  it("gives the same list under withoutPage in --json", async () => {
+    const { ctx, deps } = context({}, true);
+    pagelessReturns({ items: [{ number: 2302, label: "ready-for-human" }] });
+    vi.mocked(runDecisionInbox).mockResolvedValue(ok(false) as never);
+
+    await run()?.run(ctx);
+
+    const printed = JSON.parse(
+      String(vi.mocked(deps.stdout).mock.calls[0]?.[0]),
+    );
+    expect(printed.withoutPage).toEqual([
+      { number: 2302, label: "ready-for-human" },
+    ]);
+  });
+
+  it("names a failed read on stderr, and gives null under withoutPage in --json, not an empty list", async () => {
+    const { ctx, deps } = context({}, true);
+    pagelessReturns({ error: "gh could not list the issues" });
+    vi.mocked(runDecisionInbox).mockResolvedValue(ok(false) as never);
+
+    await run()?.run(ctx);
+
+    expect(deps.stderr).toHaveBeenCalledWith(
+      expect.stringContaining("gh could not list the issues"),
+    );
+    const printed = JSON.parse(
+      String(vi.mocked(deps.stdout).mock.calls[0]?.[0]),
+    );
+    expect(printed.withoutPage).toBeNull();
+  });
+
+  it("gives an empty withoutPage in --json, and prints no list line, when every item has a current page", async () => {
+    const { ctx, deps } = context({}, true);
+    pagelessReturns({ items: [] });
+    vi.mocked(runDecisionInbox).mockResolvedValue(ok(false) as never);
+
+    await run()?.run(ctx);
+
+    const printed = JSON.parse(
+      String(vi.mocked(deps.stdout).mock.calls[0]?.[0]),
+    );
+    expect(printed.withoutPage).toEqual([]);
+    expect(deps.stdout).toHaveBeenCalledTimes(1);
   });
 });

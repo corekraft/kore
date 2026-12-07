@@ -9,7 +9,6 @@ import { githubTriagePorts, runTriage } from "../triage/index.js";
 vi.mock("../decision/index.js", () => ({
   decisionCharterMatcherOn: vi.fn(() => Promise.resolve(false)),
   markerAuthorsOn: vi.fn(),
-  ownerPageGateOn: vi.fn(() => Promise.resolve(false)),
 }));
 vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
 vi.mock("../triage/index.js", () => ({

@@ -1,7 +1,6 @@
 import {
   isRejectNotice,
   matchedBy,
-  pageFixOf,
   type PageState,
   type PageStateOf,
 } from "../decision/index.js";
@@ -107,39 +106,19 @@ async function planAsked(
   };
 }
 
-function keptMessage(issue: number, page: PageState): string {
-  const why =
-    page.state === "unknown"
-      ? `its state cannot be read: ${page.cause.replace(/\.$/, "")}`
-      : `its state is ${page.state}`;
-  return `Triage did not send this issue to the owner: its decision page is not current (${why}). The issue keeps ${NEEDS_TRIAGE} until the page is fixed: ${pageFixOf(issue, page)}, then rerun \`harness triage run\`.`;
-}
-
-async function ownerGate(
+async function pageReadOf(
   issue: TriageIssue,
   plan: TriagePlan,
   options: TriageOptions,
-): Promise<{ readonly plan: TriagePlan; readonly page?: PageState }> {
+): Promise<PageState | undefined> {
   if (
     plan.outcome !== "ready-for-human" ||
     !plan.add.includes(OWNER_LABEL) ||
     options.page === undefined
   ) {
-    return { plan };
+    return undefined;
   }
-  const page = await options.page(issue.number);
-  if (page.state === "current" || options.pageGateOn !== true) {
-    return { plan, page };
-  }
-  return {
-    plan: {
-      outcome: "left",
-      add: [],
-      remove: [],
-      message: keptMessage(issue.number, page),
-    },
-    page,
-  };
+  return options.page(issue.number);
 }
 
 async function triageOne(
@@ -166,8 +145,8 @@ async function triageOne(
     answer === undefined
       ? planTriage(issue, reserved, rejected, [], charterOn)
       : await planAsked(ports, issue, kinds, answer);
-  const gated = await ownerGate(issue, planned, options);
-  const { plan, page } = gated;
+  const plan = planned;
+  const page = await pageReadOf(issue, planned, options);
   const message = `${plan.message}${edges}`;
   await say(ports, issue.number, sender, message);
   if (plan.add.length > 0 || plan.remove.length > 0) {
@@ -209,7 +188,6 @@ async function failed(
 export interface TriageOptions {
   readonly charterOn: boolean;
   readonly page?: PageStateOf;
-  readonly pageGateOn?: boolean;
 }
 
 export async function runTriage(

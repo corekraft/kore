@@ -5,6 +5,10 @@ import { decisionInboxCommands } from "./decision-inbox-commands.js";
 import { inboxFlags } from "./decision-inbox-flags.js";
 import { context } from "./decision-two-way-digest-support.js";
 
+vi.mock("./decision-page-state.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./decision-page-state.js")>()),
+  pagelessReaderOf: () => async () => ({ items: [] }),
+}));
 vi.mock("../decision/index.js", () => ({
   decisionNoDefaultAdvisorOn: vi.fn(),
   decisionDoubtToAdvisorOn: vi.fn(),
@@ -28,6 +32,7 @@ const FLAGS = {
   twoWayOn: true,
   recheckOn: false,
   counterOn: false,
+  pageless: async () => ({ items: [] }),
 };
 
 async function inputWith(carriedOf: CarriedOf | undefined) {

@@ -24,6 +24,10 @@ import {
   context,
 } from "./decision-two-way-digest-support.js";
 
+vi.mock("./decision-page-state.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./decision-page-state.js")>()),
+  pagelessReaderOf: () => async () => ({ items: [] }),
+}));
 vi.mock("../decision/index.js", () => ({
   ownerPageGateOn: vi.fn(async () => false),
   decisionNoDefaultAdvisorOn: vi.fn(),

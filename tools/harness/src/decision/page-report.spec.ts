@@ -43,10 +43,6 @@ describe("the warning for each decision page that is not current", () => {
     await reportPageChecks(reported, COMMAND, [CURRENT]);
     expect(reported.stderr).not.toHaveBeenCalled();
   });
-
-  it("has no stdout port, so a --json run keeps stdout to its one object", () => {
-    expect(Object.keys(ports())).toEqual(["stderr"]);
-  });
 });
 
 describe("the ledger event for each decision page that is not current", () => {

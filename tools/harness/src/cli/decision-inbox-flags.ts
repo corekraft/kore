@@ -16,7 +16,7 @@ import { FlagError } from "../flag/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { carriedOfPort } from "./decision-carry.js";
-import { pageStateReader } from "./decision-page-state.js";
+import { pageStateReader, pagelessReaderOf } from "./decision-page-state.js";
 import {
   trustedIssueComments,
   type AuthorTrust,
@@ -35,6 +35,7 @@ export interface InboxFlags {
   readonly authored?: ReturnType<typeof authoredReaderOf>;
   readonly pageState?: PageStateOf;
   readonly pageGateOn?: boolean;
+  readonly pageless: ReturnType<typeof pagelessReaderOf>;
 }
 
 function authoredReaderOf(
@@ -89,6 +90,7 @@ export async function inboxFlags(
         ? {}
         : { authored: authoredReaderOf(context, repo, trust.value) }),
       pageState: pageStateReader(context.deps.runner, repo),
+      pageless: pagelessReaderOf(context.deps.runner, repo),
       pageGateOn: await ownerPageGateOn(fs, root),
     };
   } catch (error) {

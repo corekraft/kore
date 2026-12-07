@@ -10,9 +10,6 @@ import {
 import { runTriage, type TriagePorts } from "./run.js";
 
 vi.mock("../decision/index.js", () => ({
-  pageFixOf: (issue: number) =>
-    `run \`harness decision page publish\` for #${issue}`,
-  ownerPageGateOn: vi.fn(async () => false),
   isRejectNotice: vi.fn(() => false),
   matchedBy: vi.fn(),
 }));
@@ -55,12 +52,10 @@ function ports(): TriagePorts {
   } as TriagePorts;
 }
 
-function runWith(page: PageState | undefined, pageGateOn: boolean) {
+function runWith(page: PageState | undefined) {
   return runTriage(ports(), "sender: triage", {
     charterOn: false,
-    ...(page === undefined
-      ? {}
-      : { page: vi.fn(async () => page), pageGateOn }),
+    ...(page === undefined ? {} : { page: vi.fn(async () => page) }),
   });
 }
 
@@ -72,51 +67,58 @@ beforeEach(() => {
   vi.mocked(planTriage).mockReturnValue(TO_OWNER);
 });
 
-describe("triage with the owner page gate on", () => {
-  it("does not set ready-for-human when the page is missing; the issue keeps needs-triage and the reason is given", async () => {
-    const [result] = await runWith({ state: "missing" }, true);
-    expect(calls.some((call) => call.includes("+ready-for-human"))).toBe(false);
-    expect(result).toMatchObject({ outcome: "left" });
-    expect(result?.message).toContain("needs-triage");
-    expect(result?.message).toContain("harness decision page publish");
-  });
-
-  it("does not set ready-for-human when the page is stale", async () => {
-    const [result] = await runWith({ state: "stale" }, true);
-    expect(calls.some((call) => call.includes("+ready-for-human"))).toBe(false);
-    expect(result).toMatchObject({ outcome: "left" });
-  });
-
-  it("does not set ready-for-human when the state is unknown, naming the cause", async () => {
-    const [result] = await runWith(
-      { state: "unknown", cause: "gh failed" },
-      true,
-    );
-    expect(calls.some((call) => call.includes("+ready-for-human"))).toBe(false);
-    expect(result?.message).toContain("gh failed");
-  });
-
-  it("sets ready-for-human when the page is current", async () => {
-    const [result] = await runWith({ state: "current" }, true);
-    expect(calls).toContain("relabel 5 +ready-for-human -needs-triage");
-    expect(result).toMatchObject({ outcome: "ready-for-human" });
-  });
-});
-
-describe("triage with the owner page gate off", () => {
-  it("sets ready-for-human even when the page is missing, and hands the state back to report", async () => {
-    const [result] = await runWith({ state: "missing" }, false);
+describe("triage reports the owner page and never holds the label back", () => {
+  it("sends the issue to the owner when the page is missing, and reports the state", async () => {
+    const [result] = await runWith({ state: "missing" });
     expect(calls).toContain("relabel 5 +ready-for-human -needs-triage");
     expect(result).toMatchObject({
       outcome: "ready-for-human",
       page: { state: "missing" },
     });
   });
+
+  it("sends the issue to the owner when the page is stale", async () => {
+    const [result] = await runWith({ state: "stale" });
+    expect(calls).toContain("relabel 5 +ready-for-human -needs-triage");
+    expect(result).toMatchObject({ outcome: "ready-for-human" });
+  });
+
+  it("sends the issue to the owner when the state is unknown, and reports the unknown state", async () => {
+    const [result] = await runWith({ state: "unknown", cause: "gh failed" });
+    expect(calls).toContain("relabel 5 +ready-for-human -needs-triage");
+    expect(result).toMatchObject({
+      outcome: "ready-for-human",
+      page: { state: "unknown", cause: "gh failed" },
+    });
+  });
+
+  it("sends the issue to the owner and posts no kept comment, so a scheduled run cannot repost one", async () => {
+    await runWith({ state: "missing" });
+    const posted = calls.filter((call) => call.startsWith("comment 5 "));
+    expect(posted.some((call) => call.includes("not current"))).toBe(false);
+  });
+
+  it("moves the whole plan when the page is missing, so ready-for-agent is still removed", async () => {
+    vi.mocked(planTriage).mockReturnValue({
+      ...TO_OWNER,
+      remove: ["needs-triage", "ready-for-agent"],
+    });
+    await runWith({ state: "missing" });
+    expect(calls).toContain(
+      "relabel 5 +ready-for-human -needs-triage,ready-for-agent",
+    );
+  });
+
+  it("sends the issue to the owner when the page is current", async () => {
+    const [result] = await runWith({ state: "current" });
+    expect(calls).toContain("relabel 5 +ready-for-human -needs-triage");
+    expect(result).toMatchObject({ outcome: "ready-for-human" });
+  });
 });
 
 describe("triage without a page port", () => {
   it("sets ready-for-human as before, with no page read", async () => {
-    const [result] = await runWith(undefined, false);
+    const [result] = await runWith(undefined);
     expect(calls).toContain("relabel 5 +ready-for-human -needs-triage");
     expect(result).not.toHaveProperty("page");
   });
@@ -131,25 +133,5 @@ describe("triage without a page port", () => {
     const page = vi.fn(async (): Promise<PageState> => ({ state: "missing" }));
     await runTriage(ports(), "sender: triage", { charterOn: false, page });
     expect(page).not.toHaveBeenCalled();
-  });
-});
-
-describe("the kept message of a triage run", () => {
-  it("is posted once: a later run that finds it on the issue posts nothing", async () => {
-    await runWith({ state: "missing" }, true);
-    const posted = calls.find((call) => call.startsWith("comment 5 "));
-    expect(posted).toBeDefined();
-    const body = (posted ?? "").slice("comment 5 ".length);
-    calls = [];
-    await runTriage(
-      { ...ports(), comments: () => Promise.resolve([body]) },
-      "sender: triage",
-      {
-        charterOn: false,
-        page: vi.fn(async (): Promise<PageState> => ({ state: "missing" })),
-        pageGateOn: true,
-      },
-    );
-    expect(calls.some((call) => call.startsWith("comment"))).toBe(false);
   });
 });

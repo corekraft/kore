@@ -89,10 +89,23 @@ export async function readPagedNumbers(
   return pagedNumbers(entries);
 }
 
-export async function readOwnerItemsWithoutPage(
+export interface OwnerLabelledItem {
+  readonly number: number;
+  readonly title: string;
+  readonly url: string;
+  readonly label: string;
+}
+
+export function ownerLabelOf(item: Listed): string {
+  return (
+    item.labels.find(({ name }) => OWNER_LABELS.includes(name))?.name ?? ""
+  );
+}
+
+export async function readOwnerLabelled(
   runner: Runner,
   repo: string,
-): Promise<OwnerItemsWithoutPage | { readonly error: string }> {
+): Promise<OwnerLabelledItem[] | { readonly error: string }> {
   const issues = listOf<Listed>(
     await ghJson(runner, "open owner items", [
       "issue",
@@ -111,17 +124,30 @@ export async function readOwnerItemsWithoutPage(
   if (typeof issues === "string") {
     return { error: issues };
   }
+  return issues
+    .filter((issue) => issue.number !== OWNER_ITEMS_ISSUE && ownsLabel(issue))
+    .map((issue) => ({
+      number: issue.number,
+      title: issue.title,
+      url: issue.url,
+      label: ownerLabelOf(issue),
+    }));
+}
+
+export async function readOwnerItemsWithoutPage(
+  runner: Runner,
+  repo: string,
+): Promise<OwnerItemsWithoutPage | { readonly error: string }> {
+  const labelled = await readOwnerLabelled(runner, repo);
+  if (!Array.isArray(labelled)) {
+    return labelled;
+  }
   const paged = await readPagedNumbers(runner, repo);
   if (typeof paged === "string") {
     return { error: paged };
   }
-  const items = issues
-    .filter(
-      (issue) =>
-        issue.number !== OWNER_ITEMS_ISSUE &&
-        ownsLabel(issue) &&
-        !paged.has(issue.number),
-    )
+  const items = labelled
+    .filter((issue) => !paged.has(issue.number))
     .map(({ number, title, url }) => ({ number, title, url }))
     .sort((a, b) => a.number - b.number);
   return { count: items.length, items };

@@ -1,9 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  ledgerPageRecord,
-  ownerPageGateOn,
-  reportPageChecks,
-} from "../decision/index.js";
+import { ledgerPageRecord, reportPageChecks } from "../decision/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { runTriage, TriageError } from "../triage/index.js";
 import { pageStateReader } from "./decision-page-state.js";
@@ -18,7 +14,6 @@ import {
 
 vi.mock("../decision/index.js", () => ({
   ledgerPageRecord: vi.fn(),
-  ownerPageGateOn: vi.fn(),
   reportPageChecks: vi.fn(),
 }));
 vi.mock("./decision-page-state.js", () => ({ pageStateReader: vi.fn() }));
@@ -52,22 +47,18 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(openLedger).mockResolvedValue({ ledger: LEDGER } as never);
   vi.mocked(ledgerPageRecord).mockReturnValue(vi.fn() as never);
-  vi.mocked(ownerPageGateOn).mockResolvedValue(false);
 });
 
 describe("the page options of a triage run", () => {
-  it("passes the gate flag the local overlay sets, and a page reader for the repository", async () => {
-    vi.mocked(ownerPageGateOn).mockResolvedValue(true);
+  it("passes a page reader for the repository and no gate flag, since triage only reports", () => {
     const reader = vi.fn();
     vi.mocked(pageStateReader).mockReturnValue(reader);
     const { context: ctx } = context();
 
-    const options = await triagePageOptions(ctx, "o/r", "/repo");
+    const options = triagePageOptions(ctx, "o/r");
 
-    expect(options.pageGateOn).toBe(true);
-    expect(options.page).toBe(reader);
+    expect(options).toEqual({ page: reader });
     expect(pageStateReader).toHaveBeenCalledWith(RUNNER, "o/r");
-    expect(ownerPageGateOn).toHaveBeenCalledWith(expect.anything(), "/repo");
   });
 });
 

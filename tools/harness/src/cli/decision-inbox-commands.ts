@@ -7,7 +7,9 @@ import {
 } from "../decision/index.js";
 import { ghJson, type Ledger } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
-import { inboxFlags } from "./decision-inbox-flags.js";
+import { inboxFlags, type InboxFlags } from "./decision-inbox-flags.js";
+
+type PagelessRead = Awaited<ReturnType<InboxFlags["pageless"]>>;
 import { decisionInboxHelp } from "./decision-inbox-help.js";
 import { readDigestSource } from "./decision-two-way-digest-reads.js";
 import { openLedger } from "./ledger-commands.js";
@@ -39,17 +41,34 @@ function nameWithOwnerOf(view: unknown): string {
   return typeof view.nameWithOwner === "string" ? view.nameWithOwner : "";
 }
 
-function printOutcome(
+function listedLineOf(pageless: PagelessRead): string {
+  if ("error" in pageless || pageless.items.length === 0) {
+    return "";
+  }
+  const list = pageless.items
+    .map(({ number, label }) => `#${number} (${label})`)
+    .join(", ");
+  return `Items with no current decision page, so start the decision-page role for each: ${list}\n`;
+}
+
+async function printOutcome(
   context: CommandContext,
   dryRun: boolean,
   recheckOn: boolean,
   outcome: InboxOutcome,
-): number {
+  pagelessOf: () => Promise<PagelessRead>,
+): Promise<number> {
   if (!outcome.ok) {
     return fail(context, outcome.error, FAILED);
   }
   const { deps, json } = context;
   const { run } = outcome;
+  const pageless = await pagelessOf();
+  if ("error" in pageless) {
+    deps.stderr(
+      `The items with no current decision page could not be listed: ${pageless.error}\n`,
+    );
+  }
   if (json) {
     const object = {
       dryRun,
@@ -57,6 +76,7 @@ function printOutcome(
       since: run.since,
       inbox: run.inbox,
       digest: run.digest.model,
+      withoutPage: "error" in pageless ? null : pageless.items,
     };
     deps.stdout(
       `${JSON.stringify(recheckOn ? { ...object, held: run.held } : object)}\n`,
@@ -65,7 +85,7 @@ function printOutcome(
   }
   const status = run.written ? WRITTEN : DRY_RUN;
   deps.stdout(
-    `${run.inbox}\n${heldLines(run.held)}${run.digest.text}\n${status}`,
+    `${run.inbox}\n${heldLines(run.held)}${run.digest.text}\n${listedLineOf(pageless)}${status}`,
   );
   return 0;
 }
@@ -168,7 +188,7 @@ const decisionInbox: Command = {
         readDigestSource(context, ledger, repo, since, LIMIT_HINT),
     });
     await warnPages(context, { ledger, dryRun, outcome });
-    return printOutcome(context, dryRun, recheckOn, outcome);
+    return printOutcome(context, dryRun, recheckOn, outcome, flags.pageless);
   },
 };
 

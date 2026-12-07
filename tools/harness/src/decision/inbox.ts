@@ -16,7 +16,7 @@ import {
   boardItemsOf,
   incompleteLineOf,
   incompleteOf,
-  unknownPageRefusal,
+  unreadableLineOf,
   withheldLineOf,
   type PageCheck,
   type PageStateOf,
@@ -125,22 +125,27 @@ async function readBoard(
   if (typeof owner === "string") {
     return owner;
   }
+  const gateOn = input.pageGateOn === true;
   const pages = await boardItemsOf(
     decisions.open,
     input.twoWayOn,
     routeFlagsOf(input),
     input.pageState,
-    input.pageGateOn === true,
+    gateOn,
   );
-  const incomplete = input.pageGateOn === true ? incompleteOf(pages.items) : [];
+  const incomplete = gateOn ? incompleteOf(pages.items) : [];
+  const withheld = gateOn ? pages.withheld : [];
+  const unreadable = gateOn ? pages.unreadable : [];
   const note = noteOf([
-    withheldLineOf(pages.withheld),
+    withheldLineOf(withheld),
+    unreadableLineOf(unreadable),
     incompleteLineOf(incomplete),
   ]);
   const view = {
     today: new Date(Date.parse(input.now)).toISOString().slice(0, 10),
     items: [...pages.items],
     counterOn: input.counterOn,
+    withheld: withheld.length + unreadable.length + incomplete.length,
   };
   const kept = {
     ...view,
@@ -185,11 +190,6 @@ export async function runDecisionInbox(
   const board = await readBoard(runner, input, main);
   if (typeof board === "string") {
     return { ok: false, error: board };
-  }
-  const refusal =
-    input.pageGateOn === true ? unknownPageRefusal(board.checks) : undefined;
-  if (refusal !== undefined) {
-    return { ok: false, error: refusal };
   }
   const digest = await windowDigest(runner, input, board.since);
   if (typeof digest === "string") {

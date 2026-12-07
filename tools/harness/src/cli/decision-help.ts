@@ -58,7 +58,7 @@ export const askHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "adds the needs-info label to the idea's or the plain ticket's GitHub issue, posts one comment under the sender line, then appends one decision.routed event to the owner carrying the issue number, and the idea when one was given. When the owner decision page is not current, it also appends one decision.page-warned event for that issue (ADR 0223). The ledger is append-only.",
+      "adds the needs-info label to the idea's or the plain ticket's GitHub issue, posts one comment under the sender line, then appends one decision.routed event to the owner carrying the issue number, and the idea when one was given. When the owner decision page is not current, it also appends one decision.page-warned event for that issue ([Every owner decision comes as a self-contained page with intent, diagrams and options](../../docs/decisions/0223-every-owner-decision-comes-as-a-self-contained-page-with-intent-diagrams-and-options.md)). The ledger is append-only.",
   },
   seeAlso: ["decision make"],
 };

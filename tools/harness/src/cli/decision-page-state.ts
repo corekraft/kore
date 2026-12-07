@@ -5,7 +5,11 @@ import {
 } from "../decision/index.js";
 import { ghJson, repositoryGraphql } from "../ledger/index.js";
 import type { Runner } from "../runtime/index.js";
-import { readPagedNumbers } from "./flow-scorecard-owner-items.js";
+import {
+  readOwnerLabelled,
+  readPagedNumbers,
+} from "./flow-scorecard-owner-items.js";
+import { pagelessOf, type PagelessRead } from "./decision-pageless.js";
 
 type Obj = Record<string, unknown>;
 
@@ -116,4 +120,12 @@ export async function bodyEditedAt(
   return typeof at === "string" && at !== ""
     ? at
     : { error: `gh printed no body time for issue #${issue}` };
+}
+
+export function pagelessReaderOf(
+  runner: Runner,
+  repo: string,
+): () => Promise<PagelessRead> {
+  const pageOf = pageStateReader(runner, repo);
+  return () => pagelessOf(() => readOwnerLabelled(runner, repo), pageOf);
 }
