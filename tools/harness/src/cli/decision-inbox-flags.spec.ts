@@ -3,6 +3,7 @@ import {
   decisionBriefDedupeOn,
   decisionCharterMatcherOn,
   decisionDoubtToAdvisorOn,
+  decisionKeepMoneyOnlyOn,
   decisionNoDefaultAdvisorOn,
   decisionTwoWayCheckOn,
   decisionUnreadableVerdictOn,
@@ -21,6 +22,7 @@ vi.mock("../decision/index.js", () => ({
   ownerPageGateOn: vi.fn(async () => false),
   decisionNoDefaultAdvisorOn: vi.fn(),
   decisionDoubtToAdvisorOn: vi.fn(),
+  decisionKeepMoneyOnlyOn: vi.fn(),
   markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
   decisionBriefDedupeOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
@@ -157,5 +159,15 @@ describe("inboxFlags when the owner-pages listing fails", () => {
         ? flags
         : flags.pageless({ checks: [], withheld: [], incomplete: [] }),
     ).resolves.toEqual({ error: CAUSE });
+  });
+});
+
+describe("inboxFlags reads decision-keep-money-only", () => {
+  it("hands the inbox the money-only rule only while the flag is on", async () => {
+    vi.mocked(decisionKeepMoneyOnlyOn).mockResolvedValue(true);
+    await expect(read()).resolves.toMatchObject({ moneyOnlyOn: true });
+
+    vi.mocked(decisionKeepMoneyOnlyOn).mockResolvedValue(false);
+    await expect(read()).resolves.not.toHaveProperty("moneyOnlyOn");
   });
 });

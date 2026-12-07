@@ -94,6 +94,14 @@ const ATTACHED_VOLUMES =
 const RECURRING_CHARGES =
   /\b(recurring|monthly|annual|yearly|hourly|extra|additional|one[- ]off) charges?\b|\bcharg(es|ed|ing) (us|the owner)\b/i;
 
+const VENDOR_ADD_ON =
+  /\b(hetzner|cloudflare|backblaze|aws|azure|gcp|google cloud|digitalocean|resend|agentmail|github)\b[^.?!]{0,40}\badd-?ons?\b|\badd-?ons?\b[^.?!]{0,40}\b(hetzner|cloudflare|backblaze|aws|azure|gcp|google cloud|digitalocean|resend|agentmail|github)\b/i;
+
+const VENDOR_BACKUPS =
+  /\b(enabl(e|es|ed|ing)|activat(e|es|ed|ing)|turn(s|ed|ing)? on|order(s|ed|ing)?)\b[^.?!]{0,20}\bhetzner('s)? (\w+ )?(backups?|snapshots?)\b/i;
+
+const USAGE_BASED = /\busage[- ]based\b|\bpay[- ]as[- ]you[- ]go\b/i;
+
 const PATTERNS: readonly RegExp[] = [
   WORDS,
   COST_KIND,
@@ -126,6 +134,9 @@ const PATTERNS: readonly RegExp[] = [
   SIZED_VOLUMES,
   ATTACHED_VOLUMES,
   RECURRING_CHARGES,
+  VENDOR_ADD_ON,
+  VENDOR_BACKUPS,
+  USAGE_BASED,
 ];
 
 const DOTTED_NAME = /(?<=\w)\.(?=\w)/g;
