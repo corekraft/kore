@@ -18,8 +18,10 @@ export interface PaneFailure {
 
 export const WINDOW_GRACE_MS = 300_000;
 
+export const WINDOW_PAUSE_MS = 1_000;
+
 export const WINDOW_NOTICE =
-  "The host reboots in the scheduled window. Finish your work and report now with harness session report; this pane is stopped when the grace period of five minutes ends.";
+  "sender: the reboot window (harness panes stop --window). The host reboots in the scheduled window. Finish your work and report now with harness session report; this pane is stopped when the grace period of five minutes ends.";
 
 export interface StopPorts {
   terminals: TerminalPorts;
@@ -27,6 +29,7 @@ export interface StopPorts {
   now: () => string;
   consent: boolean;
   window?: boolean;
+  pause?: (ms: number) => Promise<void>;
 }
 
 export type StopOutcome =
@@ -142,19 +145,25 @@ async function waitForGrace(
         { terminal: pane.terminal },
         remaining,
       );
-      if (!("error" in waited) || waited.error.kind === "timeout") {
-        break;
-      }
-      if (waited.error.kind === "woke") {
+      if ("error" in waited) {
+        if (waited.error.kind === "timeout" || isGone(waited)) {
+          break;
+        }
+        if (waited.error.kind !== "woke") {
+          return {
+            pane,
+            cause: `cannot wait out the grace period: ${causeOf(waited)}; nothing was stopped`,
+          };
+        }
         continue;
       }
-      if (isGone(waited)) {
+      if (waited.finished.some((item) => item.id === pane.terminal)) {
         break;
       }
-      return {
-        pane,
-        cause: `cannot wait out the grace period: ${causeOf(waited)}; nothing was stopped`,
-      };
+      if (ports.pause === undefined) {
+        break;
+      }
+      await ports.pause(Math.min(WINDOW_PAUSE_MS, remaining));
     }
   }
   return undefined;

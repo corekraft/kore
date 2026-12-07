@@ -210,6 +210,7 @@ const stop: Command = {
       now: () => context.deps.clock.now().toISOString(),
       consent: consentOf(context.options),
       window: context.options["window"] === true,
+      pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     });
   },
 };

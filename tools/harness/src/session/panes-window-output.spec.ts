@@ -116,3 +116,12 @@ describe("the stop summary and help say what the playbook calls", () => {
     );
   });
 });
+
+describe("the stop help does not tell a session to close a pane it did not start", () => {
+  it("leaves a pane a session did not start for its creator to close", () => {
+    expect(stopHelp.whenNot).toContain("left for its creator to close");
+    expect(stopHelp.whenNot).not.toMatch(
+      /a pane you did not start, outside the window/,
+    );
+  });
+});

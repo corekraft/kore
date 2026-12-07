@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   WINDOW_GRACE_MS,
+  WINDOW_NOTICE,
   stopPanes,
   type TerminalPorts,
 } from "./panes-core.js";
@@ -36,6 +37,7 @@ function elapsedClock() {
     advance: (ms: number) => {
       elapsedMs += ms;
     },
+    elapsedMs: () => elapsedMs,
   };
 }
 
@@ -181,5 +183,46 @@ describe("stopPanes outside the window names the outside-window fix", () => {
       refused: expect.stringContaining("let each pane's creator close it"),
     });
     expect(terminals.killed).toEqual([]);
+  });
+});
+
+describe("stopPanes in the window keeps the grace period when a wait ends early", () => {
+  it("does not kill a pane that stays live before the grace period ends", async () => {
+    const terminals = fakeTerminals([agentPane("t1", "issue-1")], {}, [], "t0");
+    const clock = elapsedClock();
+    terminals.ports.wait = vi.fn<TerminalPorts["wait"]>(async () => ({
+      finished: [],
+    }));
+    const killedAt: number[] = [];
+    terminals.ports.kill = vi.fn<TerminalPorts["kill"]>(async (id) => {
+      killedAt.push(clock.elapsedMs());
+      return { id };
+    });
+    const memory = memoryStore();
+
+    await stopPanes({
+      terminals: terminals.ports,
+      store: memory.store,
+      now: clock.now,
+      consent: false,
+      window: true,
+      pause: (ms) => {
+        clock.advance(ms);
+        return Promise.resolve();
+      },
+    });
+
+    expect(killedAt).toEqual([expect.any(Number)]);
+    expect(killedAt[0]).toBeGreaterThanOrEqual(WINDOW_GRACE_MS);
+  });
+});
+
+describe("the window notice names its sender", () => {
+  it("starts with a sender line, since no hc tag reaches a pane the wrapper stops", () => {
+    expect(
+      WINDOW_NOTICE.startsWith(
+        "sender: the reboot window (harness panes stop --window)",
+      ),
+    ).toBe(true);
   });
 });
