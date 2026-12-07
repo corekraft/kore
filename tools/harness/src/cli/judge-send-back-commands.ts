@@ -146,7 +146,13 @@ async function runSendBack(context: CommandContext): Promise<number> {
     const repo = await repoOf(context);
     const app = await appModeOf(context);
     const ledger = await openJudgeLedger(context);
-    const view = await readPr(context, root, repo, pr);
+    const view = await readPr(
+      context,
+      root,
+      repo,
+      pr,
+      sendBackRerun(pr, named),
+    );
     if (!hasSentBack(view, reason)) {
       const signed = signedBody(
         deps.env,

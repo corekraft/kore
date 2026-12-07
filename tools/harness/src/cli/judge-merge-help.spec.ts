@@ -65,6 +65,15 @@ describe("the judge send-back help record", () => {
     expect(sendBackHelp.exits.map((exit) => exit.code)).toEqual([0, 1, 2]);
   });
 
+  it("says the send-back event is recorded for origin only, in its purpose and at exit 0", () => {
+    expect(sendBackHelp.purpose).toContain(
+      "records a send-back event with its category at the shared ledger, for origin only.",
+    );
+    expect(sendBackHelp.exits.find((exit) => exit.code === 0)?.meaning).toBe(
+      "the reason is on the PR, and the send-back is recorded for origin only",
+    );
+  });
+
   it("says it posts a comment and records an event, and never merges or approves", () => {
     expect(sendBackHelp.effects.kind).toBe("mutates");
     expect(sendBackHelp.effects.detail).toContain(

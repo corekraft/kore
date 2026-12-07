@@ -47,7 +47,7 @@ const declarationHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the declaration is missing, repeated, blank, not a known pattern, or not the last line; stderr names the fix",
+        "the declaration is missing, repeated, blank, not a known pattern, or not the last line; the PR number or --repo is invalid; a PR number has no --repo; gh pr view fails; or gh's output is unreadable. stderr names the fix",
     },
     {
       code: 2,
@@ -109,12 +109,17 @@ async function bodyOf(context: CommandContext): Promise<string> {
 }
 
 function bodyFieldOf(stdout: string): string | undefined {
+  let reply: { body?: unknown } | null;
   try {
-    const body = (JSON.parse(stdout) as { body?: unknown }).body;
-    return typeof body === "string" ? body : undefined;
-  } catch {
-    return undefined;
+    reply = JSON.parse(stdout) as { body?: unknown } | null;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return undefined;
+    }
+    throw error;
   }
+  const body = reply?.body;
+  return typeof body === "string" ? body : undefined;
 }
 
 const declaration: Command = {

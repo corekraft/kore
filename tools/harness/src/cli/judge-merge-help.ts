@@ -52,7 +52,7 @@ export const mergeHelp: CommandHelp = {
 
 export const sendBackHelp: CommandHelp = {
   purpose:
-    "Returns a change to its writer: posts the reason as a comment on the PR, where the orchestrator reads its queue, and records a send-back event with its category at the shared ledger. It merges and approves nothing.",
+    "Returns a change to its writer: posts the reason as a comment on the PR, where the orchestrator reads its queue, and records a send-back event with its category at the shared ledger, for origin only. It merges and approves nothing.",
   when: "For the judge, when the precheck fails or the change should not merge, with a reason the writer can act on.",
   whenNot:
     "When the change passes, approve and merge it instead. A pane that is not the judge reports to the judge, which sends the change back.",
@@ -88,7 +88,8 @@ export const sendBackHelp: CommandHelp = {
   exits: [
     {
       code: 0,
-      meaning: "the reason is on the PR and the send-back is recorded",
+      meaning:
+        "the reason is on the PR, and the send-back is recorded for origin only",
     },
     {
       code: 1,
