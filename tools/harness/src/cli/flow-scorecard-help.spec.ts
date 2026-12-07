@@ -25,4 +25,19 @@ describe("the flow scorecard help record", () => {
     expect(scorecardHelp.exits.map((exit) => exit.code)).toEqual([0, 1]);
     expect(scorecardHelp.effects.kind).toBe("mutates");
   });
+
+  it("states the open owner items without a decision page, and their json key", () => {
+    for (const part of [
+      "Open owner items without a decision page",
+      "decision:one-way-wait",
+      "ready-for-human",
+      "owner-pages",
+      "none",
+    ]) {
+      expect(scorecardHelp.purpose).toContain(part);
+    }
+    expect(scorecardHelp.examples[1]?.shows).toContain("ownerItemsWithoutPage");
+    expect(scorecardHelp.effects.detail).toContain("owner-pages");
+    expect(scorecardHelp.exits[1]?.meaning).toContain("owner-pages");
+  });
 });
