@@ -212,7 +212,7 @@ describe("launchClaude: a token that cannot be made", () => {
 
     expect(code).toBe(1);
     expect(deps.stderr).toHaveBeenCalledWith(
-      `Could not mint a kore-writer installation token (curl: (22) The requested URL returned error: 401: Bad credentials). Check the App is installed on corekraft/kore and its key is current: \`bash ${WIZARD}\`.\n`,
+      `Could not mint a kore-writer installation token (curl: (22) The requested URL returned error: 401: Bad credentials). Check the App is installed on corekraft/kore (set its repositories at https://github.com/organizations/corekraft/settings/apps/kore-writer/installations) and its key is current: \`bash ${WIZARD}\`.\n`,
     );
     expect(claudeRuns(deps)).toEqual([]);
     expect(printed(deps)).not.toContain(INHERITED);

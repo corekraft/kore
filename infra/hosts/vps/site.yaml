@@ -14,6 +14,7 @@
     - network
     - neovim
     - incus
+    - agent-panes
     - k3s
     - openbao
 
