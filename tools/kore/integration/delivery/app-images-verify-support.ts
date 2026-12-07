@@ -51,7 +51,7 @@ export const ghStub = [
   'if [[ -e "$STUB_DIR/log-unreadable" && "$*" == *"/logs"* ]]; then echo "gh: unreadable" >&2; exit 1; fi',
   'case "$1 $2" in',
   '  "run view") echo "gh: run $3 is still in progress; its log is not available" >&2; exit 1 ;;',
-  '  "api "*) case "$*" in *"/jobs/"*"/logs"*) cat "$STUB_DIR/sign.log" ;; *"/jobs"*) cat "$STUB_DIR/jobs.json" ;; *) exit 1 ;; esac ;;',
+  '  "api "*) case "$*" in *"/jobs/"*"/logs"*) cat "$STUB_DIR/sign.log" ;; *"/jobs"*) if [[ -e "$STUB_DIR/jobs-unreadable" ]]; then echo "gh: forbidden" >&2; exit 1; fi; cat "$STUB_DIR/jobs.json" ;; *) exit 1 ;; esac ;;',
   "  *) exit 1 ;;",
   "esac",
 ];

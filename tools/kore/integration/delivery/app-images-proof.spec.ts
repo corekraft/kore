@@ -159,6 +159,18 @@ test("rehearse refuses the failing head only when kore eval refused it for the m
   expect(result.stdout).not.toMatch(/^fail:/m);
 });
 
+test("rehearse says where the kore eval report is, because kore eval writes it to a file and prints nothing above the message", () => {
+  stub("kore-stub", koreStub);
+  const result = proof(["rehearse"], {
+    KORE_PROOF_KORE: join(bin, "kore-stub"),
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(
+    `read the kore eval report at ${join(dir, "rehearse", "app.fail.eval.json")}`,
+  );
+  expect(result.stderr).not.toMatch(/report above/);
+});
+
 test("rehearse calls no GitHub, no registry and no signing tool, and succeeds", () => {
   const result = proof(["rehearse"]);
   expect(result.status).toBe(0);

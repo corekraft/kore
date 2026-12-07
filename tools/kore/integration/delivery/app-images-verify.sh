@@ -28,7 +28,7 @@ lookup() {
     return 1
   fi
   cat "$ERR" >&2
-  fail "could not read $1 from the registry. Fix: make the registry login in this job hold packages: read. $TRANSIENT $NEW_COMMIT"
+  fail "could not read $1 from the registry. Fix: grant the verify job packages: read in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml. $TRANSIENT $NEW_COMMIT"
 }
 
 verify_signed() {
@@ -60,14 +60,14 @@ verify_unsigned() {
   done
   if ! jobs="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" 2> "$ERR")"; then
     cat "$ERR" >&2
-    fail "could not list the jobs of run $RUN_ID, so the digests the build pushed are unknown. Fix: grant this job actions: read in the kore workflow. $TRANSIENT $NEW_COMMIT"
+    fail "could not list the jobs of run $RUN_ID, so the digests the build pushed are unknown. Fix: grant the verify job actions: read in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml. $TRANSIENT $NEW_COMMIT"
   fi
   mapfile -t job_ids < <(jq -r '.jobs[] | select(.name != "verify" and .status == "completed") | .id' <<< "$jobs")
   log=""
   for job_id in "${job_ids[@]}"; do
     if ! job_log="$(gh api "repos/$REPO/actions/jobs/$job_id/logs" 2> "$ERR")"; then
       cat "$ERR" >&2
-      fail "could not read the logs of run $RUN_ID, so the digests the build pushed are unknown. Fix: grant this job actions: read in the kore workflow. $TRANSIENT $NEW_COMMIT"
+      fail "could not read the logs of run $RUN_ID, so the digests the build pushed are unknown. Fix: grant the verify job actions: read in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml. $TRANSIENT $NEW_COMMIT"
     fi
     log="$log"$'\n'"$job_log"
   done

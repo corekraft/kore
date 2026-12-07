@@ -82,7 +82,7 @@ evaluate() {
   elif [[ "$want" == fail && "$trailer" == missing && "$code" -ne 0 ]] && grep -q 'no Safety-pattern trailer' <<< "$reason"; then
     printf 'fail: head %s lacks a Safety-pattern trailer; kore eval refused it: %s\n' "${head:0:12}" "$reason"
   else
-    fail "rehearse: head ${head:0:12} did not behave as expected: trailer $trailer, kore eval exit $code, failures: $reason. Fix: read the kore eval report above and fix kore or the fixture, then rerun rehearse"
+    fail "rehearse: head ${head:0:12} did not behave as expected: trailer $trailer, kore eval exit $code, failures: $reason. Fix: read the kore eval report at $report, then fix kore or the fixture and rerun rehearse"
   fi
 }
 
@@ -228,7 +228,7 @@ run_proof() {
   if [[ -z "$(state_get run-c)" ]]; then
     wait_run commit-c
     if [[ "$RUN_CONCLUSION" != "success" ]]; then
-      fail "the signed run $RUN_URL ended $RUN_CONCLUSION, not success, so no candidate is attested; read its log. Fix: $RERUN_GUIDE"
+      fail "the signed run $RUN_URL ended $RUN_CONCLUSION, not success, so the candidate is not proven; read its log. Fix: $RERUN_GUIDE"
     fi
     state_set run-c "$RUN_ID $RUN_CONCLUSION $RUN_URL"
   fi

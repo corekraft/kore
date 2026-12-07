@@ -52,6 +52,7 @@ function setup(options: {
   attestationMissing?: string[];
   pushed?: string[];
   logUnreadable?: boolean;
+  jobsUnreadable?: boolean;
 }): void {
   writeFileSync(
     join(dir, "jobs.json"),
@@ -70,6 +71,9 @@ function setup(options: {
   );
   if (options.logUnreadable) {
     writeFileSync(join(dir, "log-unreadable"), "");
+  }
+  if (options.jobsUnreadable) {
+    writeFileSync(join(dir, "jobs-unreadable"), "");
   }
 }
 
@@ -220,6 +224,37 @@ test("a failed sign job fails when its log cannot be read, because the pushed di
   const result = verify("failure");
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(/could not read the logs of run 7/);
+});
+
+test("a failed sign job whose jobs cannot be listed tells the person to grant the verify job actions: read in the caller file", () => {
+  setup({ pushed: pushedBoth(), jobsUnreadable: true });
+  const result = verify("failure");
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(
+    "grant the verify job actions: read in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml",
+  );
+  expect(result.stderr).not.toMatch(/in the kore workflow/);
+});
+
+test("a failed sign job whose logs cannot be read tells the person to grant the verify job actions: read in the caller file", () => {
+  setup({ pushed: pushedBoth(), logUnreadable: true });
+  const result = verify("failure");
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(
+    "grant the verify job actions: read in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml",
+  );
+  expect(result.stderr).not.toMatch(/in the kore workflow/);
+});
+
+test("a failed sign job whose registry read is refused tells the person to grant the verify job packages: read in the caller file", () => {
+  setup({ pushed: pushedBoth() });
+  writeFileSync(join(dir, "docker-broken"), `${base}/web:${tag}\n`);
+  const result = verify("failure");
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(
+    "grant the verify job packages: read in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml",
+  );
+  expect(result.stderr).not.toMatch(/make the registry login/);
 });
 
 test("a transient failure tells the person to run all jobs of the workflow run again, because a second run of the verify job reads the same sign log", () => {
