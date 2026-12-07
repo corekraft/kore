@@ -176,7 +176,10 @@ const addsSource = (f: ChangedFile) =>
 const OUTSIDE_CALL =
   /\b(child_process|spawn|spawnSync|execFile|execFileSync|execSync|fork|fetch|homedir)\b|\brunner\.run\(|\bgh\(|\bapi\(|node:(net|http|https|tls|dgram)\b/;
 
+const EXECUTABLE = /\.(?:[cm]?[jt]sx?|sh)$/;
+
 const actsOutside = (f: ChangedFile) =>
+  EXECUTABLE.test(f.path) &&
   !TEST_FILE.test(f.path) &&
   !testSupport(f) &&
   f.added.some((line) => OUTSIDE_CALL.test(line));

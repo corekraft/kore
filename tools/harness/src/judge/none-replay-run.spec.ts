@@ -27,11 +27,13 @@ vi.mock("./verdict.js", () => ({ assess: vi.fn() }));
 vi.mock("./none-replay.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./none-replay.js")>()),
   listMerged: vi.fn(),
+  noneRuleOf: vi.fn(async () => "rule-1"),
   replayRecord: vi.fn(),
   writeNoneReplay: vi.fn(),
 }));
 
 const RECORD: NoneReplayRecord = {
+  rule: "rule-1",
   generatedAt: "2026-12-07T00:00:00.000Z",
   scanned: 1,
   matches: [],
@@ -88,6 +90,7 @@ describe("runNoneReplay lists the window and hands it to the replay", () => {
       matchOf: expect.any(Function),
       labels: { 1: "fix" },
       generatedAt: "2026-12-07T00:00:00.000Z",
+      rule: "rule-1",
     });
   });
 });

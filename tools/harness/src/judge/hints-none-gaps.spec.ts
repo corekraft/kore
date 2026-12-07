@@ -121,7 +121,9 @@ describe("hintsFor none: tooling that acts outside the repository is named", () 
       ]).externalPaths,
     ).toEqual(["tools/harness/src/judge/home.ts"]);
   });
+});
 
+describe("hintsFor none: tooling that calls out through the runner, gh or api is named", () => {
   it("names a tooling file that starts a command through the runner", () => {
     expect(
       none([
@@ -144,6 +146,16 @@ describe("hintsFor none: tooling that acts outside the repository is named", () 
       "tools/harness/src/judge/read.ts",
       "tools/harness/src/judge/api.ts",
     ]);
+  });
+
+  it("leaves out a markdown doc whose added line names a call, since no doc runs", () => {
+    expect(
+      none([
+        file("docs/guides/net.md", [
+          [add("Call fetch or spawn from the runner.")],
+        ]),
+      ]).externalPaths,
+    ).toEqual([]);
   });
 
   it("leaves out a tooling file that adds only in-repository logic", () => {

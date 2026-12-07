@@ -16,10 +16,12 @@ vi.mock("./judge-target.js", () => ({
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
+  parseLabels: vi.fn(() => ({ 1: "fix", 2: "fix", 3: "fix" })),
   runNoneReplay: vi.fn(),
 }));
 
 const PASS = {
+  rule: "rule-1",
   generatedAt: "2026-12-07T00:00:00.000Z",
   scanned: 300,
   matches: [1, 2, 3],
@@ -63,6 +65,7 @@ describe("judge replay-none refuses a run it cannot take", () => {
     const { context, err } = contextFor({});
     expect(await command().run(context)).toBe(FAILED);
     expect(err()).toContain("Missing --labels");
+    expect(err()).toContain("{}");
     expect(runNoneReplay).not.toHaveBeenCalled();
   });
 
@@ -70,16 +73,6 @@ describe("judge replay-none refuses a run it cannot take", () => {
     const { context, err } = contextFor({ labels: "labels.json", limit: "0" });
     expect(await command().run(context)).toBe(FAILED);
     expect(err()).toContain("--limit must be a positive whole number");
-    expect(runNoneReplay).not.toHaveBeenCalled();
-  });
-
-  it("refuses a labels file that names a label the rule does not take", async () => {
-    const { context, err } = contextFor(
-      { labels: "labels.json" },
-      '{"1": "maybe"}',
-    );
-    expect(await command().run(context)).toBe(FAILED);
-    expect(err()).toContain('"maybe"');
     expect(runNoneReplay).not.toHaveBeenCalled();
   });
 });

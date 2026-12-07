@@ -1,4 +1,5 @@
 import type { CommandContext, FileSystem } from "../runtime/index.js";
+import { createHash } from "node:crypto";
 import { JudgeError } from "./errors.js";
 
 export const NONE_REPLAY_RECORD = ".kore/judge/none-replay.json";
@@ -25,6 +26,32 @@ export interface NoneReplayRecord extends ReplayInput {
   generatedAt: string;
   result: ReplayResult;
   reasons: string[];
+  rule: string;
+}
+
+export const NONE_RULE_SOURCES = [
+  "declaration.ts",
+  "hints.ts",
+  "manifest-source.ts",
+  "none-evidence.ts",
+  "none-replay.ts",
+  "precheck-pattern.ts",
+  "verdict.ts",
+] as const;
+
+const JUDGE_DIR = "tools/harness/src/judge";
+
+export async function noneRuleOf(
+  fs: FileSystem,
+  root: string,
+): Promise<string> {
+  const hash = createHash("sha256");
+  for (const name of NONE_RULE_SOURCES) {
+    hash.update(`${name}\0`);
+    hash.update(await fs.readFile(`${root}/${JUDGE_DIR}/${name}`));
+    hash.update("\0");
+  }
+  return hash.digest("hex");
 }
 
 function failures({ matches, labels, reverted }: ReplayInput): string[] {
@@ -199,23 +226,35 @@ export async function replayRecord({
   matchOf,
   labels,
   generatedAt,
+  rule,
 }: {
   merged: readonly MergedPr[];
   matchOf: (pr: number) => Promise<boolean>;
   labels: Readonly<Record<number, ReplayLabel>>;
   generatedAt: string;
+  rule: string;
 }): Promise<NoneReplayRecord> {
   const matches: number[] = [];
-  for (const pr of merged) {
-    if (await matchOf(pr.number)) {
-      matches.push(pr.number);
+  try {
+    for (const pr of merged) {
+      if (await matchOf(pr.number)) {
+        matches.push(pr.number);
+      }
     }
+  } catch (error) {
+    if (error instanceof JudgeError) {
+      throw new JudgeError(
+        `${error.message} The replay recorded nothing; rerun \`${REPLAY_COMMAND} --labels <file>\`.`,
+      );
+    }
+    throw error;
   }
   const reverted = revertedNumbers(merged);
   const input = { scanned: merged.length, matches, labels, reverted };
   const verdict = replayVerdict(input);
   return {
     generatedAt,
+    rule,
     ...input,
     labels: labelsFor(labels, matches),
     ...verdict,
@@ -241,7 +280,8 @@ function isRecord(value: unknown): value is NoneReplayRecord {
     typeof value === "object" &&
     value !== null &&
     RESULTS.includes((value as { result?: unknown }).result as string) &&
-    Array.isArray((value as { reasons?: unknown }).reasons)
+    Array.isArray((value as { reasons?: unknown }).reasons) &&
+    typeof (value as { rule?: unknown }).rule === "string"
   );
 }
 
@@ -275,6 +315,9 @@ export async function noneReplayGate(
   }
   if (!isRecord(record)) {
     return `The replay record ${NONE_REPLAY_RECORD} cannot be read. Rerun \`${REPLAY_COMMAND}\` to write it again.`;
+  }
+  if (record.rule !== (await noneRuleOf(fs, root))) {
+    return `The none rule changed after the recorded replay of judge-pattern-none. Rerun \`${REPLAY_COMMAND}\` over the current rule, then rerun this.`;
   }
   return record.result === "pass"
     ? undefined

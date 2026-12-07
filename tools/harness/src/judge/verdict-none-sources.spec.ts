@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { assess } from "./verdict.js";
 import { file } from "./tooling.fixtures.js";
+
+vi.mock("./hints.js", () => ({ clusterFacing: () => false }));
+vi.mock("./none-evidence.js", () => ({ isFixTitle: () => true }));
 
 const proven = {
   flagsOutsideLocal: [],

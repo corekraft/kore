@@ -58,7 +58,7 @@ async function runReplay(context: CommandContext): Promise<number> {
     const labelsPath = text(context.options, "labels");
     if (labelsPath === undefined) {
       throw new JudgeError(
-        `Missing --labels. Name the file of the challenger's labels, a JSON object that maps each match's pull request number to "fix" or "new-behaviour"; run \`${REPLAY_COMMAND} --labels <file>\`.`,
+        `Missing --labels. The first run passes a file holding {} to list the matches, which records fail or widen; then pass the challenger's labels, a JSON object that maps each match's pull request number to "fix" or "new-behaviour", as \`${REPLAY_COMMAND} --labels <file>\`.`,
       );
     }
     const labels = parseLabels(await labelsText(deps.fs, labelsPath));
@@ -76,12 +76,12 @@ async function runReplay(context: CommandContext): Promise<number> {
 
 const replayHelp: CommandHelp = {
   purpose: `Replays the none rule over the last merged pull requests, as the amended decision requires: the built rule runs on each, every match takes the challenger's label, and the verdict is recorded in .kore/judge/none-replay.json. The verdict is pass when at least ${REPLAY_WINDOW} pull requests were read, at least 3 match, each match is labelled fix, and no match was undone by a revert; widen when the window or the match count falls short; fail otherwise. flag activate judge-pattern-none refuses until the recorded verdict is pass.`,
-  when: "After the amended decision changes the none rule, and before the judge-pattern-none flag is turned on in local, once the challenger has read each match.",
+  when: "After the amended decision changes the none rule, and before the judge-pattern-none flag is turned on in local: first with a labels file holding {} to list the matches, then once the challenger has read each match.",
   whenNot:
     "To check one pull request: use judge precheck. To turn the flag on: use flag activate, which reads the recorded verdict.",
   flags: {
     limit: `The number of merged pull requests to read, newest first. Defaults to ${REPLAY_WINDOW}, the window the decision names; a smaller number records a widen.`,
-    labels: `A JSON file that maps each match's pull request number to "fix" or "new-behaviour", as the challenger reads it from the diff and the closed issue.`,
+    labels: `A JSON file that maps each match's pull request number to "fix" or "new-behaviour", as the challenger reads it from the diff and the closed issue. The first run passes a file holding {}: it lists the matches in the record, and records fail or widen; the challenger then labels them and the run is repeated.`,
   },
   examples: [
     {

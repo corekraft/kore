@@ -6,6 +6,7 @@ import { hintsOf } from "./precheck-pattern.js";
 import { apiFor, readDiff, readPr } from "./pr-read.js";
 import {
   listMerged,
+  noneRuleOf,
   recordPath,
   replayRecord,
   writeNoneReplay,
@@ -50,6 +51,7 @@ export async function runNoneReplay(
     matchOf: (pr) => matchesNone(context, root, repo, pr),
     labels: options.labels,
     generatedAt: options.generatedAt,
+    rule: await noneRuleOf(context.deps.fs, root),
   });
   await writeNoneReplay(context.deps.fs, root, record);
   return { record, path: recordPath(root) };
