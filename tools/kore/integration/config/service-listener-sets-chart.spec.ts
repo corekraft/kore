@@ -1,127 +1,23 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { findRoot } from "../../src/config/index.js";
-
-interface Fixture {
-  gateway: "internal" | "external";
-  internal: string;
-  public: string[];
-}
-
-const run = promisify(execFile);
-const chart = "infra/charts/golden-path-workload";
-const goldens = "tools/kore/integration/config/fixtures";
-const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
-const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;
-
-const images = [
-  "--set",
-  "service=auth",
-  "--set",
-  `frontend.image=${frontend}`,
-  "--set",
-  `bff.image=${bff}`,
-];
-const goldenIngress = [
-  "--set",
-  "ingress.host=auth.acme.kore.internal",
-  "--set",
-  "ingress.gatewayClassName=agentgateway",
-];
-const ownGateway = ["--set", "ingress.issuer=kore-local-ca"];
-const sharedGateway = [
-  "--set",
-  "ingress.sharedGateway.name=kore-shared",
-  "--set",
-  "ingress.sharedGateway.namespace=kore-system",
-  "--set",
-  "ingress.sharedGateway.domain=acme.kore.internal",
-];
-const workload = [
-  ...images,
-  "--set",
-  "ingress.host=auth.acme.example.com",
-  "--set",
-  "ingress.gatewayClassName=agentgateway",
-];
-
-const flagOn = [
-  "--set-json",
-  'features={"service-listener-sets":true}',
-  "--namespace",
-  "acme",
-];
-const flagOff = ["--set-json", 'features={"service-listener-sets":false}'];
-const gateways = [
-  "--set",
-  "ingress.internalGateway.name=kore-gateway",
-  "--set",
-  "ingress.internalGateway.namespace=kore-system",
-  "--set",
-  "ingress.externalGateway.name=kore-gateway-external",
-  "--set",
-  "ingress.externalGateway.namespace=kore-system",
-  "--set",
-  "ingress.internalListenerSet.namespace=acme",
-];
-
-const internalRecord: Fixture = {
-  gateway: "internal",
-  internal: "auth.acme.example.com",
-  public: [],
-};
-const externalDefault: Fixture = {
-  gateway: "external",
-  internal: "auth.acme.internal.example.com",
-  public: ["auth.acme.example.com"],
-};
-const externalList: Fixture = {
-  gateway: "external",
-  internal: "auth.acme.internal.example.com",
-  public: ["login.example.com", "shop.example.com"],
-};
-
-function namesArgs(input: Fixture): string[] {
-  return [
-    "--set",
-    `ingress.gateway=${input.gateway}`,
-    "--set-json",
-    `ingress.names=${JSON.stringify({
-      internal: input.internal,
-      public: input.public,
-    })}`,
-  ];
-}
-
-async function render(...set: string[]): Promise<string> {
-  const root = await findRoot();
-  const { stdout } = await run("helm", [
-    "template",
-    "golden-path-workload",
-    join(root, chart),
-    ...set,
-  ]);
-  return stdout;
-}
-
-async function golden(name: string): Promise<string> {
-  return readFile(join(await findRoot(), goldens, name), "utf8");
-}
-
-const withoutSourceHeaders = (stdout: string) =>
-  stdout.replace(/^# Source: .*\n/gm, "").trimEnd();
-
-const documents = (stdout: string) =>
-  stdout.split("\n---\n").filter((doc) => /^kind:/m.test(doc));
-
-const ofKind = (stdout: string, kind: string) =>
-  documents(stdout).filter((doc) =>
-    new RegExp(`^kind: ${kind}$`, "m").test(doc),
-  );
+import {
+  images,
+  goldenIngress,
+  ownGateway,
+  sharedGateway,
+  workload,
+  flagOn,
+  flagOff,
+  gateways,
+  internalRecord,
+  externalDefault,
+  externalList,
+  namesArgs,
+  render,
+  golden,
+  withoutSourceHeaders,
+  ofKind,
+} from "./service-listener-sets-support.js";
 
 test("with the flag off the default render is byte-identical to main's golden", async () => {
   const rendered = await render(...images, ...flagOff);
