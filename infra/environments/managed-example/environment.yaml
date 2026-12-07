@@ -95,6 +95,7 @@
       "golden-path-safety-defaults": false,
       "golden-path-service-identity": false,
       "app-delivery": false,
+      "shadow-migration": false,
       "app-sizing": false,
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,

@@ -1,0 +1,147 @@
+import { featureEnabled, type Environment } from "../config/index.js";
+import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
+
+export const shadowMigrationFlag = "shadow-migration";
+
+export interface ShadowMigration {
+  path: string;
+  kind: "schema" | "data";
+}
+
+export type BackupVerdict =
+  | { restorable: true; database: string }
+  | { restorable: false; database: string; reason: string };
+
+export interface ShadowClone {
+  database: string;
+  url: string;
+  sizeBytes: number;
+}
+
+export type CloneResult =
+  { ok: true; clone: ShadowClone } | { ok: false; reason: string };
+
+export interface ShadowCloneSource {
+  clone(database: string): Promise<CloneResult>;
+  discard(clone: ShadowClone): Promise<void>;
+}
+
+export interface ShadowSteps {
+  apply: string;
+  previousSuite: string;
+  newSuite: string;
+}
+
+export interface ShadowMigrationInputs {
+  environment: Pick<Environment, "features">;
+  database: string;
+  migrations: readonly ShadowMigration[];
+  ceilingBytes: number;
+  restorable: (database: string) => Promise<BackupVerdict>;
+  source: ShadowCloneSource;
+  runner: Runner;
+  dir: string;
+  baseEnv: NodeJS.ProcessEnv;
+  steps: ShadowSteps;
+}
+
+export type ShadowOutcome =
+  | { outcome: "not-gated" }
+  | { outcome: "skipped"; message: string }
+  | { outcome: "refused"; message: string }
+  | { outcome: "failed"; message: string }
+  | { outcome: "passed"; message: string };
+
+const REDACTED = "<redacted>";
+
+export function realMigrationRuns(outcome: ShadowOutcome): boolean {
+  return (
+    outcome.outcome === "not-gated" ||
+    outcome.outcome === "skipped" ||
+    outcome.outcome === "passed"
+  );
+}
+
+export async function shadowMigration(
+  inputs: ShadowMigrationInputs,
+): Promise<ShadowOutcome> {
+  if (!featureEnabled(inputs.environment, shadowMigrationFlag)) {
+    return { outcome: "not-gated" };
+  }
+  const verdict = await inputs.restorable(inputs.database);
+  if (!verdict.restorable) {
+    return {
+      outcome: "skipped",
+      message: `the shadow run of ${inputs.database} is skipped: no restorable backup of it exists (${verdict.reason}), so no shadow run happens and the real migration runs as it would without one`,
+    };
+  }
+  const cloned = await inputs.source.clone(inputs.database);
+  if (!cloned.ok) {
+    return {
+      outcome: "failed",
+      message: `the shadow run of ${inputs.database} failed: the clone could not be made (${cloned.reason}), so the real migration is stopped`,
+    };
+  }
+  try {
+    if (cloned.clone.sizeBytes > inputs.ceilingBytes) {
+      return {
+        outcome: "refused",
+        message: `the shadow run of ${inputs.database} is refused: its shadow database is ${cloned.clone.sizeBytes} bytes, over the shadow size ceiling of ${inputs.ceilingBytes} bytes that this app sets, so the real migration is stopped`,
+      };
+    }
+    return await runSteps(inputs, cloned.clone);
+  } finally {
+    await inputs.source.discard(cloned.clone);
+  }
+}
+
+async function runSteps(
+  inputs: ShadowMigrationInputs,
+  clone: ShadowClone,
+): Promise<ShadowOutcome> {
+  const paths = inputs.migrations.map((migration) => migration.path);
+  const steps: [string, string, string[]][] = [
+    ["applying the release's migrations", inputs.steps.apply, paths],
+    ["the previous release's suite", inputs.steps.previousSuite, []],
+    ["the new release's suite", inputs.steps.newSuite, []],
+  ];
+  for (const [label, command, args] of steps) {
+    const failure = await runStep(inputs, clone, command, args, label);
+    if (failure !== undefined) {
+      return {
+        outcome: "failed",
+        message: `the shadow run of ${inputs.database} failed at ${failure}; the real migration is stopped`,
+      };
+    }
+  }
+  return {
+    outcome: "passed",
+    message: `the shadow run of ${inputs.database} passed: the migrations, the previous suite and the new suite succeeded on a shadow copy, so the real migration runs`,
+  };
+}
+
+async function runStep(
+  inputs: ShadowMigrationInputs,
+  clone: ShadowClone,
+  command: string,
+  args: string[],
+  label: string,
+): Promise<string | undefined> {
+  try {
+    await inputs.runner.run(command, args, {
+      cwd: inputs.dir,
+      env: { ...inputs.baseEnv, DATABASE_URL: clone.url },
+    });
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof CommandError)) {
+      throw error;
+    }
+    return `${label} (exit ${error.result.code}): ${output(error.result, clone.url)}`;
+  }
+}
+
+function output(result: RunResult, url: string): string {
+  const text = result.stderr.trim() || result.stdout.trim() || "no output";
+  return text.split(url).join(REDACTED);
+}

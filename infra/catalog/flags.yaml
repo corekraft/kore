@@ -254,6 +254,12 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "shadow-migration",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["app-delivery"]
+      },
+      {
         "name": "app-sizing",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
