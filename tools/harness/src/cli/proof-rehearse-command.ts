@@ -1,3 +1,4 @@
+import { NO_THROWAWAY_NOTE, throwawayPasswordFor } from "../evidence/index.js";
 import {
   ProofError,
   rehearseFlag,
@@ -24,6 +25,12 @@ function whereOf(object: {
   return `${object.kind} ${named}`;
 }
 
+function throwawayOf(result: RehearseResult): string {
+  return result.throwawayGiven
+    ? "given on stdin to every render of this rehearsal"
+    : NO_THROWAWAY_NOTE;
+}
+
 function textOf(flag: string, result: RehearseResult): string {
   const { record, comparison, onRender, failures, passed, path } = result;
   const tests = record.tests.map(
@@ -47,6 +54,7 @@ function textOf(flag: string, result: RehearseResult): string {
     `  fields left out of the flag-off comparison: ${comparison.leftOut.length}`,
     ...leftOut,
     `  flag-on render: ${on}`,
+    `  throwaway admin password: ${throwawayOf(result)}`,
     record.offRenderNote,
     record.offRenderLimit,
     `Evidence record: ${path}`,
@@ -80,6 +88,7 @@ function jsonOf(flag: string, result: RehearseResult): string {
     onRender: onRender.ok
       ? { ok: true }
       : { ok: false, reason: onRender.reason },
+    throwawayAdminPassword: throwawayOf(result),
     record: path,
   })}\n`;
 }
@@ -107,7 +116,12 @@ export async function proofRehearseRun(
       );
     }
     const result = await rehearseFlag(
-      { runner: deps.runner, fs: deps.fs, env: deps.env },
+      {
+        runner: deps.runner,
+        fs: deps.fs,
+        env: deps.env,
+        throwawayPassword: throwawayPasswordFor,
+      },
       { flag, tests, root, at: deps.clock.now() },
     );
     deps.stdout(json ? jsonOf(flag, result) : textOf(flag, result));
