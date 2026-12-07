@@ -83,6 +83,13 @@ function overlayFailures(hints: Hints): string[] {
   );
 }
 
+function sourceFailures(hints: Hints): string[] {
+  return listed(hints, "unreadableFlagSources").map(
+    (path) =>
+      `the flag source ${path} could not be read, so the flags it names are unknown. Check that it exists at the merge base, then rerun the precheck`,
+  );
+}
+
 function noneMismatch(hints: Hints): string | undefined {
   const flags = listed(hints, "flagsOutsideLocal");
   const charter = listed(hints, "charterPaths");
@@ -105,6 +112,7 @@ function noneMismatch(hints: Hints): string | undefined {
     ...closesFailures(hints),
     ...addedFailures(hints),
     ...overlayFailures(hints),
+    ...sourceFailures(hints),
   ].filter((reason): reason is string => reason !== undefined);
   return failed.length === 0 ? undefined : `none, but ${failed.join("; ")}`;
 }

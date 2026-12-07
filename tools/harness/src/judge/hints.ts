@@ -157,11 +157,29 @@ const TEST_CHANGE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 const EXTERNAL_ACTS =
   /^(\.github\/|\.claude\/|infra\/|.*\.sql$|.*\/migrations?\/)/;
 
-const TEST_OR_MARKDOWN = /\.(spec|test)\.[^/]*$|\.md$/;
+const TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
+const MARKDOWN = /\.md$/;
+const PROMPT = /^(\.claude\/|skills\/)/;
+
+const exemptPath = (path: string): boolean =>
+  TEST_FILE.test(path) || (MARKDOWN.test(path) && !PROMPT.test(path));
+
+const exemptFile = (f: ChangedFile) =>
+  [f.path, f.previousPath].every(exemptPath);
 
 const addsSource = (f: ChangedFile) =>
-  (f.status === "added" || f.status === "copied") &&
-  !TEST_OR_MARKDOWN.test(f.path);
+  !exemptFile(f) &&
+  (f.status === "added" ||
+    f.status === "copied" ||
+    (f.status === "renamed" && f.added.length > 0));
+
+const OUTSIDE_CALL =
+  /\b(child_process|spawn|spawnSync|execFile|execFileSync|execSync|fork|fetch|homedir)\b|node:(net|http|https|tls|dgram)\b/;
+
+const actsOutside = (f: ChangedFile) =>
+  !TEST_FILE.test(f.path) &&
+  !testSupport(f) &&
+  f.added.some((line) => OUTSIDE_CALL.test(line));
 
 function flagsOutsideLocal(
   files: readonly ChangedFile[],
@@ -294,8 +312,10 @@ const BUILDERS: Record<
     clusterFacing: clusterFacing(files),
     testChanged: files.some((f) => TEST_CHANGE.test(f.path)),
     externalPaths: files
-      .filter((f) =>
-        [f.path, f.previousPath].some((p) => EXTERNAL_ACTS.test(p)),
+      .filter(
+        (f) =>
+          [f.path, f.previousPath].some((p) => EXTERNAL_ACTS.test(p)) ||
+          actsOutside(f),
       )
       .map(named),
     addedSourceFiles: files.filter(addsSource).map((f) => f.path),

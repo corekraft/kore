@@ -141,3 +141,18 @@ failure.
 - Until `judge-pattern-none` turns on, the judge refuses none. A writer who declares it gets the unknown-pattern message and the same behaviour as today. As decision 6 says, the precheck records only `pattern-false` for it.
   It records no `none-declared` event for a refused none.
 - The pull request template and the glossary name the sixth value.
+
+## Note 2026-12-07: the gaps in the none rule close before the flag turns on
+
+Recorded under [Close the gaps in the none rule before judge-pattern-none turns on](https://github.com/corekraft/kore/issues/3650). Reviews of [match none only for a fix that closes a bug issue](https://github.com/corekraft/kore/pull/3625) found six gaps. This note closes them. It does not turn the flag on.
+
+- **The judge checks behaviour, not only paths.** The judge definition sends back a `none` diff that adds behaviour the closed bug issue does not describe, even when every path check passes (decision 3).
+- **Only a test file is exempt when added.** A file exempts only when its name ends in `.spec.<ext>` or `.test.<ext>`. A new markdown file under `.claude/` or `skills/` is not exempt, since a loop reads it as a prompt (decision 3).
+- **A rename that adds code is checked.** A renamed file whose diff adds lines counts as an added source file (decision 3).
+- **Tooling that acts outside the repository fails the path checks.** A non-test file whose added lines start a process, call the network or read the home directory is named in the external paths (decision 3).
+- **A missing flag source is a refusal.** A flag constants file that cannot be read, and an overlay with no `features` map, are named as unreadable. They never read as a flag set to nothing (decision 5).
+- **The replay runs and the activation checks it.** `harness judge replay-none --labels <file>` runs the built rule over the last 300 merged pull requests and records the verdict in `.kore/judge/none-replay.json`. Turning the flag on in local refuses until that verdict is pass (decision 7).
+
+**Who turns the flag off.** The judge turns `judge-pattern-none` off. When a turn-off rule in decision 7 fires, the judge opens a pull request that sets the flag to `false` in the local overlay, and merges it under the usual rules. The owner does not turn it off, since the owner keeps only money ([The owner keeps only money](0222-the-owner-keeps-only-money.md)).
+
+**What is still open.** The replay has not run over live history. Its match labels come from a challenger, after the run. A revert counts only when it merged inside the same window. The activation checks the recorded verdict; it does not check that the labels are right.

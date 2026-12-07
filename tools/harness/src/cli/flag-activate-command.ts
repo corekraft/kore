@@ -8,16 +8,20 @@ import {
   FlagError,
   LOCAL_ENVIRONMENT,
   activationProof,
-  assertMayTurnOn,
   clearanceAccepted,
   clearanceProof,
-  flagRequires,
   isWaiverRefusal,
   readOverlay,
   withFlagOn,
 } from "../flag/index.js";
 import type { ActivationProof, Proof, ProofSource } from "../flag/index.js";
-import { guarded, releaseLock, root, text } from "./flag-command-helpers.js";
+import {
+  assertCanTurnOn,
+  guarded,
+  releaseLock,
+  root,
+  text,
+} from "./flag-command-helpers.js";
 
 async function activationFor(
   context: CommandContext,
@@ -124,7 +128,7 @@ async function activateFlag(context: CommandContext): Promise<number> {
   const { flag, environment } = activationTarget(context);
   const base = await root(context);
   const overlay = await readOverlay(deps.fs, base, environment);
-  assertMayTurnOn(overlay, flag, await flagRequires(deps.fs, base, flag));
+  await assertCanTurnOn(deps.fs, base, overlay, flag);
   const { proof, refused } = await activationFor(
     context,
     base,
