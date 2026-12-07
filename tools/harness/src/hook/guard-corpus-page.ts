@@ -98,7 +98,17 @@ export const PAGE_REFUSED: readonly CorpusCase[] = [
     "role-page-only",
     `cat > ${PAGE} <<EOF\n$(git push origin HEAD)\nEOF`,
   ),
-  ...bash("role-worktree", "cd /etc"),
+  ...bash(
+    "role-page-file",
+    `${HARNESS} decision page render 3479 ${PAGE} --out ${HTML} --out src/x.ts`,
+    "echo x > /tmp/$X/a.txt",
+    "echo x > /tmp/{a,../../etc}",
+  ),
+  ...bash(
+    "role-worktree",
+    "cd /etc",
+    "cd /tmp && node skills/bin/harness.mjs plan active",
+  ),
   ...refused("role-page-file", "Write", "src/a.ts", ".claude/settings.json"),
   ...refused(
     "role-page-file",

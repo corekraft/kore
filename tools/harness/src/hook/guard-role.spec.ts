@@ -133,7 +133,7 @@ describe("checkRole: the factory roles (idea 0090)", () => {
   });
 });
 
-describe("checkRole: the decision-page role (issue 3479)", () => {
+describe("checkRole: the decision-page role", () => {
   it("routes the decision-page role's tool calls to the page checker, with its worktree", () => {
     const page = hit("role-page-git", "a git commit");
     vi.mocked(checkPage).mockReturnValue(page);

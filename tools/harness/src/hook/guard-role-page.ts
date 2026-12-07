@@ -21,8 +21,17 @@ const PAGE_COMMANDS = [
 
 const SCRATCHPAD = ["/tmp/", "/private/tmp/"];
 const REPORT_FILE = /^\.kore\/report\/decision-page-\d+\.(?:json|html)$/;
+const SHELL_WORD = /[$`*?[\]{}~\\"']/;
+
+function within(root: string, dir: string): boolean {
+  const from = relative(root, dir);
+  return from === "" || (!from.startsWith("..") && !isAbsolute(from));
+}
 
 function pageTarget(path: string, dir: string, root: string): boolean {
+  if (SHELL_WORD.test(path)) {
+    return false;
+  }
   const full = resolve(dir, path);
   return (
     SCRATCHPAD.some((tmp) => full.startsWith(tmp)) ||
@@ -93,12 +102,12 @@ const isGatedGitHub = (args: readonly string[]): boolean =>
   args.some((arg) => /\/dispatches\b/.test(arg));
 
 function renderOut(args: readonly string[]): string[] {
-  const at = args.indexOf("--out");
-  if (at >= 0) {
-    return [args[at + 1] ?? ""];
-  }
-  const inline = args.find((arg) => arg.startsWith("--out="));
-  return inline === undefined ? [] : [inline.slice("--out=".length)];
+  return args.flatMap((arg, i) => {
+    if (arg === "--out") {
+      return [args[i + 1] ?? ""];
+    }
+    return arg.startsWith("--out=") ? [arg.slice("--out=".length)] : [];
+  });
 }
 
 function writesOk(
@@ -119,6 +128,9 @@ function lineFinding(
 ): Finding {
   const { name, args } = commandOf(line);
   const shown = `\`${line.join(" ")}\``;
+  if (name !== "cd" && !within(root, dir)) {
+    return outside(shown, root);
+  }
   if (mergesPr(line)) {
     return git(shown);
   }

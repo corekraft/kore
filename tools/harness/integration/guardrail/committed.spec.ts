@@ -101,6 +101,11 @@ describe("the committed inventory", () => {
       "judge-loop-challenge",
       "platform-domain-leak",
       "role-hc-raw",
+      "role-page-file",
+      "role-page-gated",
+      "role-page-git",
+      "role-page-github",
+      "role-page-only",
       "writer-token-budget",
     ]);
   });
