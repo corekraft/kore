@@ -103,6 +103,32 @@ it("passes no no-default advisor flag to the rule when it is off, as before", as
   );
 });
 
+it("passes the money screen flag to the rule only when it is on", async () => {
+  await defaultDecisions(
+    { runner: runnerWith(), target, ledger: ledgerHolding(false) },
+    { ...acting, moneyScreenOn: true },
+    [decision()],
+  );
+
+  expect(decideDefault).toHaveBeenCalledWith({
+    ...rule,
+    twoWayOn: true,
+    moneyScreenOn: true,
+  });
+});
+
+it("passes no money screen flag to the rule when it is off, so the default path screens nothing", async () => {
+  await defaultDecisions(
+    { runner: runnerWith(), target, ledger: ledgerHolding(false) },
+    { ...acting, moneyScreenOn: false },
+    [decision()],
+  );
+
+  expect(vi.mocked(decideDefault).mock.calls[0]?.[0]).not.toHaveProperty(
+    "moneyScreenOn",
+  );
+});
+
 it("does not touch the unblock graph for an advisor outcome", async () => {
   await defaultDecisions(
     { runner: runnerWith(), target, ledger: ledgerHolding(false) },

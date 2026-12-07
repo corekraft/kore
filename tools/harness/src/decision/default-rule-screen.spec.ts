@@ -1,20 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BriefResult, DecisionBrief } from "./brief.js";
 import { decideDefault, type DefaultInput } from "./default-rule.js";
+import { repliesSince } from "./default-replies.js";
+import { screenedFor, screenHold } from "./default-screen.js";
 import { advisorTakesNoDefault } from "./no-default-advisor.js";
 import { matchedText } from "./matched-text.js";
-import { moneyScreenReason, screenedText } from "./money-screen.js";
 import { decisionRoute } from "./two-way-route.js";
 
-vi.mock("../ledger/index.js", () => ({
-  classifyDecisionReply: vi.fn(),
+vi.mock("./default-replies.js", () => ({ repliesSince: vi.fn() }));
+vi.mock("./default-screen.js", () => ({
+  screenOn: vi.fn(),
+  screenedFor: vi.fn(),
+  screenHold: vi.fn(),
 }));
 vi.mock("./matched-text.js", () => ({
   matchedText: vi.fn(),
-}));
-vi.mock("./money-screen.js", () => ({
-  moneyScreenReason: vi.fn(),
-  screenedText: vi.fn(),
 }));
 vi.mock("./no-default-advisor.js", () => ({
   advisorTakesNoDefault: vi.fn(),
@@ -80,7 +80,8 @@ function input(overrides: Partial<DefaultInput> = {}): DefaultInput {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(matchedText).mockReturnValue(MATCHED);
-  vi.mocked(screenedText).mockReturnValue(SCREENED);
+  vi.mocked(repliesSince).mockReturnValue([]);
+  vi.mocked(screenedFor).mockReturnValue(SCREENED);
   vi.mocked(decisionRoute).mockReturnValue({
     route: "one-way",
     audited: "one-way",
@@ -89,44 +90,33 @@ beforeEach(() => {
 });
 
 describe("decideDefault screens the brief's text with decision-no-default-advisor on", () => {
-  it("screens the decision body and its brief, so a money brief reaches the predicate as held text", () => {
-    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+  it("hands the screened text of the decision to the routing predicate", () => {
+    const given = input({ noDefaultAdvisorOn: true });
 
-    decideDefault(input({ noDefaultAdvisorOn: true }));
+    decideDefault(given);
 
-    expect(screenedText).toHaveBeenNthCalledWith(
-      1,
-      BODY,
-      expect.objectContaining({ reversibility: "Behind an off flag." }),
-      true,
-    );
+    expect(screenedFor).toHaveBeenCalledWith(given, given.brief, []);
     expect(advisorTakesNoDefault).toHaveBeenCalledWith(
       expect.objectContaining({ screened: SCREENED }),
     );
   });
 
-  it("reads every option of a dated brief on its default recheck into the money screen", () => {
+  it("asks the money screen about a dated brief on its default recheck", () => {
     vi.mocked(decisionRoute).mockReturnValue({
       route: "advisor",
       audited: "advisor",
       reasons: ["the brief touches no hard limit"],
     });
-    vi.mocked(moneyScreenReason).mockReturnValue(undefined);
-
-    decideDefault(
-      input({
-        noDefaultAdvisorOn: true,
-        charterOn: true,
-        brief: brief({
-          default: { kind: "dated", option: "A", date: "2026-12-01" },
-        }),
+    const given = input({
+      noDefaultAdvisorOn: true,
+      charterOn: true,
+      brief: brief({
+        default: { kind: "dated", option: "A", date: "2026-12-01" },
       }),
-    );
+    });
 
-    expect(screenedText).toHaveBeenCalledWith(
-      BODY,
-      expect.objectContaining({ reversibility: "Behind an off flag." }),
-      true,
-    );
+    decideDefault(given);
+
+    expect(screenHold).toHaveBeenCalledWith(given, given.brief, []);
   });
 });
