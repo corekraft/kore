@@ -4,10 +4,14 @@ import {
   type OwnerItem,
   type PagePorts,
 } from "../decision/index.js";
-import { numberedIssue } from "../idea/index.js";
+import { IdeaError, numberedIssue } from "../idea/index.js";
 import type { CommandContext, Runner } from "../runtime/index.js";
 
-type Gh = (args: readonly string[], what: string) => Promise<string>;
+type Gh = (
+  args: readonly string[],
+  what: string,
+  check?: string,
+) => Promise<string>;
 
 function parse<T>(text: string, what: string): T {
   try {
@@ -20,11 +24,11 @@ function parse<T>(text: string, what: string): T {
 }
 
 function ghCall(runner: Runner, root: string): Gh {
-  return async (args, what) => {
+  return async (args, what, check = "Check `gh auth status`") => {
     const done = await runner.run("gh", args, { cwd: root });
     if (done.code !== 0) {
       throw new PageError(
-        `gh ${what} failed: ${done.stderr.trim()}. Check \`gh auth status\`, then rerun the same command.`,
+        `gh ${what} failed: ${done.stderr.trim()}. ${check}, then rerun the same command.`,
       );
     }
     return done.stdout;
@@ -88,6 +92,7 @@ function commentsOf(gh: Gh): PagePorts["comments"] {
     const viewed = await gh(
       ["issue", "view", number, "--repo", repo, "--json", "comments"],
       "issue view",
+      `Check the issue number ${number} and \`gh auth status\``,
     );
     const { comments } = parse<{ comments: { body: string }[] }>(
       viewed,
@@ -107,13 +112,29 @@ function commentOf(gh: Gh): PagePorts["comment"] {
   };
 }
 
+function issueOf(runner: Runner, root: string): PagePorts["issue"] {
+  return async (number) => {
+    try {
+      return await numberedIssue(runner, root, number);
+    } catch (error) {
+      if (error instanceof IdeaError) {
+        throw new PageError(
+          `Cannot resolve the GitHub repository for issue #${number}. Check \`gh auth status\`, then rerun \`decision page publish\`.`,
+          { cause: error },
+        );
+      }
+      throw error;
+    }
+  };
+}
+
 export function pagePorts(context: CommandContext, root: string): PagePorts {
   const { runner, env } = context.deps;
   const gh = ghCall(runner, root);
   return {
     env,
     git: gitCall(runner, root, env),
-    issue: (number) => numberedIssue(runner, root, number),
+    issue: issueOf(runner, root),
     openIssues: openIssuesOf(gh),
     comments: commentsOf(gh),
     comment: commentOf(gh),

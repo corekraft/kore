@@ -79,9 +79,10 @@ describe("the page command refuses a call it cannot act on, with a usage code", 
     expect(
       await run("check", ["3459", "p.json"], { out: "x.html" }).result,
     ).toBe(2);
-    expect(
-      await run("publish", ["3459", "p.json"], { out: "x.html" }).result,
-    ).toBe(2);
+    const published = run("publish", ["3459", "p.json"], { out: "x.html" });
+    expect(await published.result).toBe(2);
+    expect(publishPage).not.toHaveBeenCalled();
+    expect(published.deps.fs.writeFile).not.toHaveBeenCalled();
   });
 });
 

@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PageError } from "../decision/index.js";
-import { numberedIssue } from "../idea/index.js";
+import { IdeaError, numberedIssue } from "../idea/index.js";
 import { contextWith } from "./command-support.js";
 import { pagePorts } from "./decision-page-ports.js";
 
-vi.mock("../idea/index.js", () => ({ numberedIssue: vi.fn() }));
+vi.mock("../idea/index.js", async (importOriginal) => ({
+  IdeaError: (await importOriginal<typeof import("../idea/index.js")>())
+    .IdeaError,
+  numberedIssue: vi.fn(),
+}));
 
 const ROOT = "/repo";
 type Reply = { code: number; stdout: string; stderr: string };
@@ -176,6 +180,15 @@ describe("the comment ports read and post an issue's comments", () => {
   });
 });
 
+describe("a comment read that fails names the issue to check", () => {
+  it("says to check the issue number", async () => {
+    const { ports } = fakeContext(() => failed("Could not resolve"));
+    await expect(ports.comments("999999", "corekraft/kore")).rejects.toThrow(
+      /Check the issue number 999999.*gh auth status/s,
+    );
+  });
+});
+
 describe("the issue port resolves an issue to its repository, and the env is the command's", () => {
   it("delegates to numberedIssue with the root and the number", async () => {
     const { ports } = fakeContext(() => ok());
@@ -184,6 +197,25 @@ describe("the issue port resolves an issue to its repository, and the env is the
       repo: "corekraft/kore",
     });
     expect(numberedIssue).toHaveBeenCalledWith(expect.anything(), ROOT, "3459");
+  });
+
+  it("names this command, not idea sync, when the repository cannot be resolved", async () => {
+    vi.mocked(numberedIssue).mockRejectedValue(
+      new IdeaError("rerun `harness idea sync`"),
+    );
+    const { ports } = fakeContext(() => ok());
+    const refused = ports.issue("3459");
+    await expect(refused).rejects.toThrow(PageError);
+    await expect(refused).rejects.toThrow(
+      /gh auth status.*decision page publish/s,
+    );
+    await expect(refused).rejects.not.toThrow(/idea sync/);
+  });
+
+  it("lets an error it does not know through", async () => {
+    vi.mocked(numberedIssue).mockRejectedValue(new TypeError("bug"));
+    const { ports } = fakeContext(() => ok());
+    await expect(ports.issue("3459")).rejects.toThrow(TypeError);
   });
 
   it("passes the command's environment so the sender line names its role", () => {

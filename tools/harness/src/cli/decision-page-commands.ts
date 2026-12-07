@@ -6,7 +6,6 @@ import {
   renderPage,
   type PublishResult,
 } from "../decision/index.js";
-import { IdeaError } from "../idea/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import * as help from "./decision-page-help.js";
 import { pagePorts } from "./decision-page-ports.js";
@@ -157,7 +156,7 @@ const page: Command = {
     try {
       return await act(context, context.operand ?? "", issue, file);
     } catch (error) {
-      if (error instanceof PageError || error instanceof IdeaError) {
+      if (error instanceof PageError) {
         return fail(context, error.message, FAILED);
       }
       throw error;

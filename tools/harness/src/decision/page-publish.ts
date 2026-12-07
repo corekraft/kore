@@ -174,12 +174,10 @@ export async function publishPage(
     throw new PageError(sender.error);
   }
   const target = await ports.issue(input.issue);
+  const comments = await ports.comments(input.issue, target.repo);
   const branch = await readBranch(ports, input.issue, input.html);
   if (!branch.changed) {
-    const announced = (await ports.comments(input.issue, target.repo)).some(
-      (body) => body.includes(pageUrl),
-    );
-    if (announced) {
+    if (comments.some((body) => body.includes(pageUrl))) {
       return { state: "unchanged", pageUrl };
     }
     const commentUrl = await ports.comment(

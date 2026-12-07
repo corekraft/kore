@@ -140,7 +140,7 @@ function fake(branch: Branch, env: PagePorts["env"] = {}) {
   ]);
   const comment = vi.fn<PagePorts["comment"]>(async () => COMMENT_URL);
   const ports: PagePorts = { env, git, issue, openIssues, comments, comment };
-  return { ports, git, comment };
+  return { ports, git, comment, comments };
 }
 
 const verbs = (git: ReturnType<typeof fake>["git"]) =>
@@ -184,6 +184,19 @@ describe("publish writes a changed page onto owner-pages", () => {
       { number: 3459, title: "Decision pages" },
       { number: 9999, title: "An older page" },
     ]);
+  });
+});
+
+describe("publish reads the issue before it writes anything", () => {
+  it("pushes nothing and posts nothing for an issue it cannot read", async () => {
+    const f = fake(FRESH);
+    f.comments.mockRejectedValueOnce(new PageError("no such issue"));
+    await expect(
+      publishPage(f.ports, { issue: "3459", html: COMPLETE }),
+    ).rejects.toThrow("no such issue");
+    expect(verbs(f.git)).not.toContain("commit-tree");
+    expect(verbs(f.git)).not.toContain("push");
+    expect(f.comment).not.toHaveBeenCalled();
   });
 });
 
