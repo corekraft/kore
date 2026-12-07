@@ -1,14 +1,20 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { test } from "vitest";
 import {
   enabledComponents,
+  featureHelmArgs,
   findRoot,
   loadRepository,
   type Repository,
 } from "../../src/config/index.js";
 
+const run = promisify(execFile);
+const proberImage = `ghcr.io/corekraft/kore/canary-prober@sha256:${"0".repeat(64)}`;
+const proberBaseURL = "http://service-page.kore.internal";
 const proberFlag = "canary-prober";
 const proberName = "kore-canary-prober";
 const proberNamespace = "canary-prober";
@@ -85,4 +91,21 @@ test("the readiness manifest requires the prober at step 11 with the endpoint ca
   assert.equal(requirement.step, 11);
   assert.equal(requirement.capability, "endpoint");
   assert.deepEqual(requirement.components, [proberName]);
+});
+
+test("the prober chart renders with the features map kore passes to every local chart, so it installs with its flag on", async () => {
+  const repository = await withProber(true);
+  const root = await findRoot();
+  const { stdout } = await run("helm", [
+    "template",
+    proberName,
+    join(root, proberChart),
+    "--set",
+    `image=${proberImage}`,
+    "--set",
+    `baseURL=${proberBaseURL}`,
+    ...featureHelmArgs(repository.environment),
+  ]);
+  assert.match(stdout, /^kind: CronJob$/m);
+  assert.match(stdout, /^kind: Deployment$/m);
 });
