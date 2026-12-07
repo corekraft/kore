@@ -72,7 +72,7 @@ ADR 0191 and ADR 0222 both say that a one-way door never defaults on silence. Th
 This note closes the gaps that [Close the money-screen gaps before an advisor route turns on](https://github.com/corekraft/kore/issues/3651) lists. It follows the challenge on [Hold money briefs with the owner behind the advisor routes](https://github.com/corekraft/kore/pull/3633). It refines the matched-text rule, the pattern rule and the replay rule above. Both advisor flags stay off. No flag changes. This note does not change the charter gate.
 
 1. **Dotted names.** A dot between two word characters does not end a match window. Before the patterns run, each such dot becomes a space. The screen holds "Register the example.com domain".
-2. **Subheadings inside Options.** The matched text runs from the Options heading to the next heading of the brief form. A subheading inside Options does not cut the options after it. The hard-limit matcher reads the same text.
+2. **Subheadings inside Options.** With either advisor flag on, the money screen reads the whole Options section. The section ends at the next brief heading. A subheading inside Options does not cut it. With both flags off, the matched text is as on main, and it stops at the first subheading. The hard-limit matcher keeps the main text under either flag, so only the money screen changes.
 3. **Five more patterns.** The screen has eleven patterns now. The new patterns hold these phrases:
    - added or extra seats, and seats on a GitHub team or plan;
    - a second or extra node, and a node bought, rented or ordered;
