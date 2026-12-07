@@ -3,10 +3,8 @@ kind: PostgreSQLInstance
 metadata:
   name: reference-db
   labels:
-    {
-      app.kubernetes.io/part-of: reference,
-      platform.kore.dev/retention: {{ .Values.database.retentionPolicy | quote }},
-    }
+    app.kubernetes.io/part-of: reference
+    platform.kore.dev/retention: {{ .Values.database.retentionPolicy | quote }}
 spec:
   serviceClass: development
   storageSize: {{ .Values.database.storageSize | quote }}
@@ -20,7 +18,8 @@ metadata: { name: reference-app }
 spec:
   refreshInterval: 1h
   secretStoreRef:
-    { kind: ClusterSecretStore, name: {{ .Values.platform.secretStore | quote }} }
+    kind: ClusterSecretStore
+    name: {{ .Values.platform.secretStore | quote }}
   target:
     name: reference-app
     template:

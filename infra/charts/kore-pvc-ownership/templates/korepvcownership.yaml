@@ -10,14 +10,12 @@ spec:
         - { key: platform.kore.dev/activation-generation, operator: Exists }
   parameters:
     exemptNamespaces:
-      [
-        kube-system,
-        cert-manager,
-        gatekeeper-system,
-        istio-system,
-        cosign-system,
-        crossplane-system,
-        external-secrets,
-        cnpg-system,
-        opentelemetry-operator-system
-      ]
+      - kube-system
+      - cert-manager
+      - gatekeeper-system
+      - istio-system
+      - cosign-system
+      - crossplane-system
+      - external-secrets
+      - cnpg-system
+      - opentelemetry-operator-system
