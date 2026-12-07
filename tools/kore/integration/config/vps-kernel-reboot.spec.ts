@@ -255,7 +255,11 @@ test("the agent panes are stopped before the reboot and restarted after it, and 
   assert.doesNotMatch(refuse, /Factory delivery loop/);
   assert.match(
     taskNamed(tasks, STEP.stop),
-    /^ {6}ansible\.builtin\.command:\n {8}argv:\n {10}- "\{\{ kore_agent_panes_command \}\}"\n {10}- stop\n/m,
+    /^ {6}ansible\.builtin\.command:\n {8}argv:\n {10}- "\{\{ kore_agent_panes_command \}\}"\n {10}- stop\n {6}changed_when: true\n {2}rescue:\n/m,
+  );
+  assert.doesNotMatch(
+    taskNamed(tasks, STEP.stop).split(/^ {2}rescue:\n/m)[0] ?? "",
+    /--yes/,
   );
   assert.match(
     taskNamed(tasks, STEP.restart),
