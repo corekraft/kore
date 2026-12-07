@@ -310,14 +310,9 @@ test("with database-backups off, no job renders, and a render handed a backupJob
 });
 
 const platformOwnedClaim = {
-  service: "keycloak",
-  database: "keycloak-db",
+  ...claim("keycloak"),
   namespace: "keycloak",
-  cluster: "keycloak-db",
-  postgresDatabase: "app",
   host: "keycloak-db-dump.keycloak.svc",
-  user: "app_backup",
-  passwordSecret: "keycloak-db-backup",
 };
 
 test("through the values kore itself hands, the job takes the overlay's target, each service's claim databases and the platform-owned keycloak-db with their password copies", async () => {
@@ -326,12 +321,9 @@ test("through the values kore itself hands, the job takes the overlay's target, 
     renderAsKore(repository, ["--show-only", "templates/backup-job.yaml"]),
   );
   const args = programOf(job).args;
-  const databasesAt = args.indexOf("--databases");
-  assert.ok(databasesAt > 0, "kore hands the job its databases");
-  expect(JSON.parse(args[databasesAt + 1]!)).toEqual([
-    ...databases,
-    platformOwnedClaim,
-  ]);
+  const at = args.indexOf("--databases");
+  assert.ok(at > 0, "kore hands the job its databases");
+  expect(JSON.parse(args[at + 1]!)).toEqual([...databases, platformOwnedClaim]);
   expect(programOf(job).env).toContainEqual({
     name: "KORE_BACKUP_KIND",
     value: "interim",
