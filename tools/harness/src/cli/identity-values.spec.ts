@@ -115,7 +115,9 @@ function readOf(tree: Tree) {
   return (path: string): string => {
     const text = tree[path];
     if (text === undefined) {
-      throw new Error(`no ${path}`);
+      throw Object.assign(new Error(`fatal: path '${path}' does not exist`), {
+        exitStatus: 128,
+      });
     }
     return text;
   };

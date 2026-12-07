@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import {
+  CATALOG_PATH,
+  valuesMoveScope,
+  type Catalog,
+  type CatalogComponent,
+} from "./identity-values-scope.js";
+
+const layer = "infra/observability/config/values-alerts.yaml";
+const component: CatalogComponent = {
+  name: "kore-observability-config",
+  kind: "local-chart",
+  chart: "infra/observability/config",
+};
+
+describe("valuesMoveScope refuses a catalog change outside the values key", () => {
+  it("is out of scope when a top-level catalog key changes along with the values list", () => {
+    const base: Catalog & { $schema: string } = {
+      $schema: "one",
+      components: [component],
+    } as Catalog & { $schema: string };
+    const head = {
+      $schema: "two",
+      components: [{ ...component, values: [layer] }],
+    } as Catalog;
+    expect(valuesMoveScope([CATALOG_PATH], base, head)).toBeUndefined();
+  });
+
+  it("is out of scope for a component that kore passes extra helm arguments to", () => {
+    const delivery: CatalogComponent = {
+      name: "kore-config-delivery",
+      kind: "local-chart",
+      chart: "infra/config-delivery",
+    };
+    const head = {
+      components: [{ ...delivery, values: ["infra/config-delivery/x.yaml"] }],
+    };
+    expect(
+      valuesMoveScope([CATALOG_PATH], { components: [delivery] }, head),
+    ).toBeUndefined();
+  });
+
+  it("is out of scope for a component that has catalog patches", () => {
+    const patched = { ...component, patches: ["infra/patches/a.yaml"] };
+    const head = {
+      components: [{ ...patched, values: [layer] }],
+    };
+    expect(
+      valuesMoveScope([CATALOG_PATH], { components: [patched] }, head),
+    ).toBeUndefined();
+  });
+});

@@ -16,6 +16,14 @@ describe("gatingFlagsIn finds each feature flag a chart template reads", () => {
     ]);
   });
 
+  it("finds a flag read through the root-anchored values map as well", () => {
+    expect(
+      gatingFlagsIn(
+        'index .Values.features "otlp-route"\nindex $.Values.features "platform-apis"',
+      ),
+    ).toEqual(["otlp-route", "platform-apis"]);
+  });
+
   it("finds a flag read with dotted access", () => {
     expect(gatingFlagsIn("{{ if .Values.features.acme-dns01 }}")).toEqual([
       "acme-dns01",
@@ -51,12 +59,11 @@ describe("featureSetArgs renders the overlay's flags the way kore does", () => {
 
   it("turns the named flag on, even when the overlay leaves it off or absent", () => {
     expect(
-      featureSetArgs(
-        { "prometheus-disk-alerts": false },
+      featureSetArgs({ "prometheus-disk-alerts": false }, [
         "prometheus-disk-alerts",
-      ),
+      ]),
     ).toEqual(["--set", "features.prometheus-disk-alerts=true"]);
-    expect(featureSetArgs({}, "prometheus-disk-alerts")).toEqual([
+    expect(featureSetArgs({}, ["prometheus-disk-alerts"])).toEqual([
       "--set",
       "features.prometheus-disk-alerts=true",
     ]);

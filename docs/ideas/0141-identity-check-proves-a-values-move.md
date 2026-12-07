@@ -18,7 +18,7 @@ parent: https://github.com/corekraft/kore/issues/2737
 
 ## Source
 
-The advisor decision in [split the alert thresholds into a Signals-owned values file](https://github.com/corekraft/kore/issues/2737#issuecomment-7492664981) chose this route for the pull request that moves the disk alert thresholds. The check is the one that [Code and config carry no comments](../decisions/0204-code-and-config-carry-no-comments.md) names as the proof for identical output.
+The advisor decision on [split the alert thresholds into a Signals-owned values file](https://github.com/corekraft/kore/issues/2737#issuecomment-7492664981) chose this route. The check is the one that [Code and config carry no comments](../decisions/0204-code-and-config-carry-no-comments.md) names as the proof for identical output.
 
 ## Change
 
@@ -26,4 +26,4 @@ The identity check renders each chart that a values move touches, at base and at
 
 ## Loop change
 
-This change alters a merge gate, so it takes the loop-change route of [The delivery loop improves itself inside an owner charter](../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md). Its author session and model are recorded on its pull request. A challenger on another model reads the diff and gives its verdict on the head before the change merges. The change adds no flag.
+This change alters a merge gate, so it takes the loop-change route of [The delivery loop improves itself inside an owner charter](../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md). The pull request records its author session and model. A challenger on another model reads the diff and gives its verdict on the head before the change merges. The change adds no flag.

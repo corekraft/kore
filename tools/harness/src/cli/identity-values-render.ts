@@ -1,5 +1,5 @@
 const FEATURE_READ =
-  /index\s+(?:\$features|\(\.Values\.features[^)]*\))\s+"([a-z0-9][a-z0-9-]*)"|\.Values\.features\.([a-z0-9][a-z0-9-]*)/gu;
+  /index\s+[^"\n]*features[^"\n]*"([a-z0-9][a-z0-9-]*)"|\.Values\.features\.([a-z0-9][a-z0-9-]*)/gu;
 
 export function gatingFlagsIn(templates: string): string[] {
   const flags = new Set<string>();
@@ -14,9 +14,12 @@ export function gatingFlagsIn(templates: string): string[] {
 
 export function featureSetArgs(
   features: Readonly<Record<string, boolean>>,
-  on?: string,
+  on: readonly string[] = [],
 ): string[] {
-  const merged = on === undefined ? features : { ...features, [on]: true };
+  const merged = {
+    ...features,
+    ...Object.fromEntries(on.map((flag) => [flag, true])),
+  };
   return Object.entries(merged)
     .sort(([a], [b]) => a.localeCompare(b))
     .flatMap(([flag, value]) => ["--set", `features.${flag}=${value}`]);

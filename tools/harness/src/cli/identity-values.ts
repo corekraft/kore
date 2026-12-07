@@ -35,7 +35,7 @@ export interface ValuesRules {
   ): ValuesScope | undefined;
   featureSetArgs(
     features: Readonly<Record<string, boolean>>,
-    on?: string,
+    on?: readonly string[],
   ): string[];
   identicalModuloBaseNoise(lines: RenderLines): boolean;
 }
@@ -60,14 +60,22 @@ interface Io {
   readonly readBlob: ReadBlob;
 }
 
+const GIT_MISSING_OBJECT = 128;
+
 function unreadable<T>(read: () => T): T {
   try {
     return read();
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new ValuesUnreadableError(
-      `cannot read a file the check needs: ${reason}`,
-    );
+    if (
+      error instanceof Error &&
+      "exitStatus" in error &&
+      error.exitStatus === GIT_MISSING_OBJECT
+    ) {
+      throw new ValuesUnreadableError(
+        `cannot read a file the check needs: ${error.message}`,
+      );
+    }
+    throw error;
   }
 }
 
@@ -172,7 +180,11 @@ export class IdentityValuesSplit implements IdentitySplit {
         ...this.render.templateFlags(context.head, scope.root, io.readBlob),
       ]),
     ].sort();
-    const variants: (string | undefined)[] = [undefined, ...flags];
+    const variants: string[][] = [
+      [],
+      ...flags.map((flag) => [flag]),
+      ...(flags.length > 1 ? [flags] : []),
+    ];
     return ENVIRONMENTS.every((environment) =>
       variants.every((on) => this.sameAt(environment, on, scope, context, io)),
     );
@@ -180,7 +192,7 @@ export class IdentityValuesSplit implements IdentitySplit {
 
   private sameAt(
     environment: (typeof ENVIRONMENTS)[number],
-    on: string | undefined,
+    on: readonly string[],
     scope: ValuesScope,
     context: IdentityContext,
     io: Io,
@@ -202,7 +214,7 @@ export class IdentityValuesSplit implements IdentitySplit {
   private renderAt(
     commit: string,
     environment: (typeof ENVIRONMENTS)[number],
-    on: string | undefined,
+    on: readonly string[],
     scope: ValuesScope,
     io: Io,
   ): string | undefined {
@@ -215,8 +227,10 @@ export class IdentityValuesSplit implements IdentitySplit {
     if (component === undefined) {
       return undefined;
     }
-    const features =
-      on === undefined ? overlay.features : { ...overlay.features, [on]: true };
+    const features = {
+      ...overlay.features,
+      ...Object.fromEntries(on.map((flag) => [flag, true])),
+    };
     const layers = layersAt(
       component,
       overlay.componentValues?.[scope.component] ?? [],

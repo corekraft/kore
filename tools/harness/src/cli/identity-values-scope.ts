@@ -45,10 +45,21 @@ function withoutValues(component: CatalogComponent): Record<string, unknown> {
 }
 
 function strippedOf(catalog: Catalog, name: string): unknown {
-  return catalog.components.map((component) =>
-    component.name === name ? withoutValues(component) : component,
-  );
+  return {
+    ...catalog,
+    components: catalog.components.map((component) =>
+      component.name === name ? withoutValues(component) : component,
+    ),
+  };
 }
+
+const EXTRA_HELM_ARGS = new Set([
+  "kore-config-delivery",
+  "kore-platform-config",
+  "kore-platform-backstage",
+  "kore-golden-path-delivery",
+  "kore-postgresql-api",
+]);
 
 function namesWithMovedValues(base: Catalog, head: Catalog): string[] {
   const names = new Set(
@@ -110,6 +121,9 @@ export function valuesMoveScope(
     return undefined;
   }
   if (after.kind !== "local-chart" || typeof after.chart !== "string") {
+    return undefined;
+  }
+  if (EXTRA_HELM_ARGS.has(name) || after.patches !== undefined) {
     return undefined;
   }
   const root = `${after.chart}/`;
