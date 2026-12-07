@@ -65,7 +65,7 @@ export {
   approvalFor,
   approvalText,
   hasJudgeApproval,
-  judgeApprovedAfter,
+  approvedAfter,
   readTrail,
   trailOf,
   type Approval,

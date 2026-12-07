@@ -10,10 +10,13 @@ import { sendBackCommand } from "./judge-send-back-commands.js";
 import { prNumber } from "./judge-shared.js";
 import { readTextOption } from "./text-option.js";
 
+vi.mock("./judge-owner.js", () => ({
+  ownerLoginFor: vi.fn(async () => "junners"),
+}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   hasSentBack: vi.fn(),
-  judgeApprovedAfter: vi.fn(() => false),
+  approvedAfter: vi.fn(() => false),
   readPr: vi.fn(),
   sentBackAt: vi.fn(() => undefined),
   trailOf: vi.fn(async () => ({ approvals: [], sendBacks: [] })),

@@ -187,7 +187,7 @@ export function hasJudgeApproval(
   );
 }
 
-export function judgeApprovedAfter(
+export function approvedAfter(
   trail: Trail,
   head: string,
   at: string | undefined,
@@ -196,7 +196,7 @@ export function judgeApprovedAfter(
     return false;
   }
   return approvalsOn(trail, head).some(
-    (approval) => approval.kind === "judge" && time(approval.at) > time(at),
+    (approval) => time(approval.at) > time(at),
   );
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   hasJudgeApproval,
-  judgeApprovedAfter,
+  approvedAfter,
   type Trail,
 } from "./verdict-trail.js";
 
@@ -57,39 +57,35 @@ describe("hasJudgeApproval", () => {
   });
 });
 
-describe("judgeApprovedAfter", () => {
+describe("approvedAfter", () => {
   it("is true when a judge approval of the head is strictly newer than the send-back time", () => {
-    expect(judgeApprovedAfter(trailWith([judge(LATE)]), HEAD, SENT)).toBe(true);
+    expect(approvedAfter(trailWith([judge(LATE)]), HEAD, SENT)).toBe(true);
   });
 
   it("is false when the judge approval is not strictly newer than the send-back time", () => {
-    expect(judgeApprovedAfter(trailWith([judge(EARLY)]), HEAD, SENT)).toBe(
-      false,
-    );
-    expect(judgeApprovedAfter(trailWith([judge(SENT)]), HEAD, SENT)).toBe(
-      false,
-    );
+    expect(approvedAfter(trailWith([judge(EARLY)]), HEAD, SENT)).toBe(false);
+    expect(approvedAfter(trailWith([judge(SENT)]), HEAD, SENT)).toBe(false);
   });
 
   it("is false with no send-back time, so nothing newer is claimed", () => {
-    expect(judgeApprovedAfter(trailWith([judge(LATE)]), HEAD, undefined)).toBe(
+    expect(approvedAfter(trailWith([judge(LATE)]), HEAD, undefined)).toBe(
       false,
     );
   });
 
   it("is false for a judge approval of another head", () => {
-    expect(judgeApprovedAfter(trailWith([judge(LATE, OLD)]), HEAD, SENT)).toBe(
+    expect(approvedAfter(trailWith([judge(LATE, OLD)]), HEAD, SENT)).toBe(
       false,
     );
   });
 
-  it("ignores an owner approval, since only a judge approval clears the judge's own send-back", () => {
+  it("counts an owner approval newer than the send-back, since the owner may clear a send-back", () => {
     const owner = {
       kind: "owner" as const,
       login: "junners",
       commit: HEAD,
       at: LATE,
     };
-    expect(judgeApprovedAfter(trailWith([owner]), HEAD, SENT)).toBe(false);
+    expect(approvedAfter(trailWith([owner]), HEAD, SENT)).toBe(true);
   });
 });

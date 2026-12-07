@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SEND_BACK_CATEGORIES } from "../ledger/index.js";
-import { mergeHelp, sendBackHelp } from "./judge-merge-help.js";
+import { mergeHelp } from "./judge-merge-help.js";
+import { sendBackHelp } from "./judge-send-back-commands.js";
 
 describe("the judge merge help record", () => {
   it("describes its reviewer and repo flags in one line each, and no other", () => {

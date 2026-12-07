@@ -1,7 +1,7 @@
 import {
   JudgeError,
   hasSentBack,
-  judgeApprovedAfter,
+  approvedAfter,
   readPr,
   sendBackBody,
   sentBackAt,
@@ -12,10 +12,10 @@ import {
   SEND_BACK_CATEGORIES,
   type SendBackCategory,
 } from "../ledger/index.js";
-import type { Command, CommandContext } from "../runtime/index.js";
+import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { failed, openJudgeLedger, prNumber, repoOf } from "./judge-shared.js";
-import { sendBackHelp } from "./judge-merge-help.js";
+import { ownerLoginFor } from "./judge-owner.js";
 import { appModeOf } from "./judge-target.js";
 import { readTextOption } from "./text-option.js";
 
@@ -151,8 +151,15 @@ async function postDue(
   if (!hasSentBack(view, reason)) {
     return true;
   }
-  const trail = await trailOf(context, target.root, target.repo, target.pr);
-  return judgeApprovedAfter(trail, view.headSha, sentBackAt(view, reason));
+  const owner = await ownerLoginFor(context, target.repo);
+  const trail = await trailOf(
+    context,
+    target.root,
+    target.repo,
+    target.pr,
+    owner,
+  );
+  return approvedAfter(trail, view.headSha, sentBackAt(view, reason));
 }
 
 async function runSendBack(context: CommandContext): Promise<number> {
@@ -212,6 +219,66 @@ async function runSendBack(context: CommandContext): Promise<number> {
     return failed(context, error);
   }
 }
+
+export const sendBackHelp: CommandHelp = {
+  purpose:
+    "Returns a change to its writer: posts the reason as a comment on the PR, where the orchestrator reads its queue, and records a send-back event with its category at the shared ledger, for origin only. It merges and approves nothing.",
+  when: "For the judge, when the precheck fails or the change should not merge, with a reason the writer can act on.",
+  whenNot:
+    "When the change passes, approve and merge it instead. A pane that is not the judge reports to the judge, which sends the change back.",
+  flags: {
+    reason:
+      "The reason the writer reads, one or more sentences; it is trimmed and must not be empty. Give it with --reason or with --reason-file, not both.",
+    "reason-file":
+      "A file to read the reason from, by path; giving it together with --reason is refused.",
+    category:
+      "The category the send-back counts under, one of: declaration, pattern-mismatch, failed-check, conflict, missing-proof, rule-break, scope, wrong-statement, other.",
+    repo: "The owner/name of the repository whose PR is sent back, such as corekraft/undercurrent; without it, the main checkout's origin repository is named. For another repository (app mode) the reason is posted on that PR and no send-back event is recorded.",
+  },
+  operand: "The pull request number, a positive whole number.",
+  examples: [
+    {
+      command:
+        'harness judge send-back 942 --reason "The body declares no safety pattern." --category declaration',
+      shows:
+        "PR 942 sent back: the reason is posted on the PR and its send-back is recorded under declaration",
+    },
+    {
+      command:
+        "harness judge send-back 942 --reason-file reason.md --category failed-check",
+      shows: "the same, with the reason read from reason.md",
+    },
+    {
+      command:
+        'harness judge send-back 5 --reason "The full run is red." --category failed-check --repo corekraft/undercurrent',
+      shows:
+        "PR 5 of corekraft/undercurrent sent back: the reason is posted on that PR, and no send-back event is recorded",
+    },
+  ],
+  exits: [
+    {
+      code: 0,
+      meaning:
+        "the reason is on the PR, and the send-back is recorded for origin only",
+    },
+    {
+      code: 1,
+      meaning:
+        "refused: no reason, both reason flags given, a missing or unknown category, gh could not post the comment, or the ledger rejected the event; stderr names the fix",
+    },
+    {
+      code: 2,
+      meaning:
+        "a usage error: a flag the command does not declare, a second operand, or a flag with no value",
+    },
+  ],
+  effects: {
+    kind: "mutates",
+    detail:
+      "posts one comment on the PR with the reason, signed with the pane's sender line, unless the same reason is already on that head and no approval of that head, from the judge or the owner, is newer than that comment, in which case it posts again; then appends one send-back event to the shared ledger, unless the newest send-back on the PR already has this reason and category or --repo names another repository (app mode), where no event is appended; nothing is merged or approved",
+  },
+  seeAlso: ["judge precheck", "judge merge", "queue escalate"],
+};
 
 export const sendBackCommand: Command = {
   summary:

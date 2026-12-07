@@ -19,6 +19,10 @@ vi.mock("./judge-shared.js", async (importOriginal) => ({
   repoOf: vi.fn(),
   reviewersOf: vi.fn(),
 }));
+vi.mock("../sender/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sender/index.js")>()),
+  signedBody: vi.fn(() => ({ body: "SIGNED" })),
+}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   hasJudgeApproval: vi.fn(),
