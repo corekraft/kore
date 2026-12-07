@@ -6,7 +6,7 @@ date: 2026-12-06
 last-verified: 2026-12-06
 ---
 
-# ADR 0230: The page gate has two exceptions and withholds incomplete briefs from the inbox block
+# ADR 0231: The page gate has two exceptions and withholds incomplete briefs from the inbox block
 
 Source: [`infra/plans/12-self-improving-loop.md` § Purpose](../../infra/plans/12-self-improving-loop.md#purpose)
 

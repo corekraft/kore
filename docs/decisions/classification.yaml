@@ -1069,6 +1069,11 @@
     },
   "0230":
     {
+      "home": "factory",
+      "why": "Which repositories the judge and reviewer App tokens cover: kore and corekraft/undercurrent, with their permissions unchanged.",
+    },
+  "0231":
+    {
       "home": "platform",
       "why": "The owner page gate's two exceptions (a default hold label and a charter review need no page) and its withholding of incomplete briefs from the inbox block.",
     },

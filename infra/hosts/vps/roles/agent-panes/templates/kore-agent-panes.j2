@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+{% if not agent_panes_kernel_reboot_in_window | bool %}
+echo "kore-agent-panes: this wrapper was rendered while kernel-reboot-in-window was off in infra/environments/vps/environment.yaml, so no agent pane is stopped or restarted. After the flag is on, run mise run vps-apply to render this wrapper again, then run the reboot playbook again." >&2
+exit 1
+{% endif %}
+case "${1-}" in
+  stop | restart) ;;
+  *)
+    echo "kore-agent-panes: usage: kore-agent-panes stop --yes | kore-agent-panes restart" >&2
+    exit 2
+    ;;
+esac
+if [ "$1" = restart ]; then
+  tries=0
+  until incus exec kore-agents -- true >/dev/null 2>&1; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 60 ]; then
+      echo "kore-agent-panes: kore-agents did not answer incus exec after 60 tries, 5 s apart, so its panes cannot restart. Run incus info kore-agents on kore-vps, fix the cause it names, then run this playbook again." >&2
+      exit 1
+    fi
+    sleep 5
+  done
+fi
+exec incus exec kore-agents -- runuser -u agent -- env -u HC_TERMINAL_ID HOME=/home/agent PATH=/home/agent/.local/bin:/home/agent/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin bash -c 'cd "$HOME/development/corekraft/kore" && exec node skills/bin/harness.mjs panes "$@"' kore-agent-panes "$@"
