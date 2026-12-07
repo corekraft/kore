@@ -10,7 +10,7 @@
 {{- fail (printf "databases entry %q must be named %q or start with %q; rename it to one of those" .name $primaryName (printf "%s-" $primaryName)) }}
 {{- end }}
 {{- if gt (len .name) 50 }}
-{{- fail (printf "databases entry name %q is %d characters; the limit is 50, the PostgreSQL cluster name limit" .name (len .name)) }}
+{{- fail (printf "databases entry name %q is %d characters; the limit is 50, the PostgreSQL cluster name limit. Shorten the entry name to 50 characters or fewer; the primary is the service name plus -db, so the service name must be 47 characters or fewer" .name (len .name)) }}
 {{- end }}
 {{- if hasKey $seenDatabases .name }}
 {{- fail (printf "databases lists %q twice; give each entry its own name" .name) }}

@@ -127,3 +127,10 @@ twice, so a claim cannot take another object's name.
 "Sessions are not retained data" holds only for the session claim that renders
 when no entry is the primary. An entry's claim keeps the `retentionPolicy` the
 entry declares.
+
+Removing the primary entry while sign-in and the shared session are on is a
+hazard the chart cannot see. The session claim then takes the same name with
+retention `Delete` and no sync annotation, so a sync rewrites the retained claim
+and deleting the Service deletes its data. The producer of `databases` must
+refuse to remove a primary entry once it has been applied. That refusal belongs
+to the change that passes the value, not to this chart.
