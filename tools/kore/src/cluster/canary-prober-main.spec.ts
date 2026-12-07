@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { appendFile, chmod, readdir, stat } from "node:fs/promises";
+import { join } from "node:path";
 import type { Stats } from "node:fs";
 import {
   createCanaryLogWriter,
@@ -15,9 +16,11 @@ import {
 vi.mock("./canary-probe.js");
 vi.mock("./canary-log.js");
 vi.mock("node:fs/promises");
+vi.mock("node:path");
 
 const BASE_URL = "http://service-page.kore.internal";
 const DIRECTORY = "/var/lib/canary/logs";
+const JOINED_PATH = "/mocked/joined/path";
 const NOW = new Date("2026-12-07T10:15:30.000Z");
 const ENV = { CANARY_BASE_URL: BASE_URL, CANARY_LOG_DIR: DIRECTORY };
 
@@ -43,6 +46,7 @@ beforeEach(() => {
   written = [];
   output = { error: vi.fn() };
   fileSystem = { appendLine: vi.fn(), list: vi.fn(), setMode: vi.fn() };
+  vi.mocked(join).mockReturnValue(JOINED_PATH);
   vi.mocked(runCanaryProbe).mockResolvedValue(FAILED_RECORD);
   vi.mocked(createCanaryLogWriter).mockReturnValue({
     write: vi.fn(async (record: CanaryRecord) => {
@@ -131,7 +135,8 @@ test("a refusal from the log writer exits 1 with its own message and no volume r
 
 test("the node file system appends each record as one line to the day file", async () => {
   await nodeCanaryLogFileSystem.appendLine(DIRECTORY, "2026-12-07", "{}");
-  expect(appendFile).toHaveBeenCalledWith(`${DIRECTORY}/2026-12-07`, "{}\n");
+  expect(join).toHaveBeenCalledWith(DIRECTORY, "2026-12-07");
+  expect(appendFile).toHaveBeenCalledWith(JOINED_PATH, "{}\n");
 });
 
 test("the node file system lists each entry of the directory with its mode", async () => {
@@ -141,9 +146,12 @@ test("the node file system lists each entry of the directory with its mode", asy
     { name: "2026-12-06", mode: 0o100444 },
   ]);
   expect(readdir).toHaveBeenCalledWith(DIRECTORY);
+  expect(join).toHaveBeenCalledWith(DIRECTORY, "2026-12-06");
+  expect(stat).toHaveBeenCalledWith(JOINED_PATH);
 });
 
 test("the node file system changes a closed day file to the given mode", async () => {
   await nodeCanaryLogFileSystem.setMode(DIRECTORY, "2026-12-06", 0o444);
-  expect(chmod).toHaveBeenCalledWith(`${DIRECTORY}/2026-12-06`, 0o444);
+  expect(join).toHaveBeenCalledWith(DIRECTORY, "2026-12-06");
+  expect(chmod).toHaveBeenCalledWith(JOINED_PATH, 0o444);
 });
