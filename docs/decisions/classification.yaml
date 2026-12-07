@@ -1067,4 +1067,9 @@
       "home": "platform",
       "why": "What every owner decision page must show and how it is made, for every domain that asks the owner: finished research, a justified recommendation and one renderer.",
     },
+  "0230":
+    {
+      "home": "platform",
+      "why": "The owner page gate's two exceptions (a default hold label and a charter review need no page) and its withholding of incomplete briefs from the inbox block.",
+    },
 }

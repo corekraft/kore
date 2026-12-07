@@ -29,7 +29,7 @@ export const triageRunHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "Starts reader sessions, ends those that reported and that this terminal created, adds blocked-by edges, posts issue comments and changes labels on GitHub. Nothing is read or written, and no session starts, when loop-triage is off.",
+      "Starts reader sessions, ends those that reported and that this terminal created, adds blocked-by edges, posts issue comments and changes labels on GitHub. For each issue it sends to ready-for-human whose owner decision page is not current, it appends a decision.page-warned event to the ledger. Nothing is read or written, and no session starts, when loop-triage is off.",
   },
   seeAlso: ["decision make", "flag activate"],
 };
