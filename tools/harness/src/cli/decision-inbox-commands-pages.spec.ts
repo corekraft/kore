@@ -6,7 +6,11 @@ import {
   runDecisionInbox,
 } from "../decision/index.js";
 import { decisionInboxCommands } from "./decision-inbox-commands.js";
-import { arrangeDefaults, ok } from "./decision-inbox-commands-support.js";
+import {
+  arrangeDefaults,
+  ok,
+  WRITTEN,
+} from "./decision-inbox-commands-support.js";
 import { inboxFlags, type InboxFlags } from "./decision-inbox-flags.js";
 import { openLedger } from "./ledger-commands.js";
 import { context } from "./decision-two-way-digest-support.js";
@@ -288,14 +292,25 @@ describe("decision inbox acts on what its flags give for the page read", () => {
     expect(record).not.toHaveBeenCalled();
     expect(deps.stdout).not.toHaveBeenCalled();
   });
+});
 
-  it("with no page state, runs the inbox with no page read", async () => {
-    const { ctx } = context({}, false);
+describe("decision inbox when the owner-pages listing fails with the gate off", () => {
+  it("warns on stderr with the cause, exits 0 and still writes the inbox with no page read", async () => {
+    const { ctx, deps } = context({}, false);
     vi.mocked(inboxFlags).mockResolvedValue(FLAGS);
+    pagelessReturns({ error: "gh could not list owner-pages: HTTP 502." });
     vi.mocked(runDecisionInbox).mockResolvedValue(ok(true));
 
     await expect(run()?.run(ctx)).resolves.toBe(0);
 
+    expect(stderrOf(deps.stderr)).toBe(
+      "The items with no current decision page could not be listed: gh could not list owner-pages: HTTP 502.\n",
+    );
+    expect(runDecisionInbox).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ dryRun: false }),
+    );
+    expect(stdoutOf(deps.stdout)).toContain(WRITTEN);
     expect(runDecisionInbox).toHaveBeenCalledWith(
       expect.anything(),
       expect.not.objectContaining({ pageState: expect.anything() }),

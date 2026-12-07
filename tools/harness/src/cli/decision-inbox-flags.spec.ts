@@ -115,6 +115,21 @@ describe("inboxFlags", () => {
   });
 });
 
+describe("inboxFlags when the owner-pages listing is read", () => {
+  it("gives the gate's state with the listing's page reader and page list", async () => {
+    const pageState = vi.fn();
+    const pageless = vi.fn();
+    vi.mocked(listedPagesOf).mockResolvedValue({ pageState, pageless });
+    vi.mocked(ownerPageGateOn).mockResolvedValue(true);
+
+    await expect(read()).resolves.toMatchObject({
+      pageGateOn: true,
+      pageState,
+      pageless,
+    });
+  });
+});
+
 describe("inboxFlags when the owner-pages listing fails", () => {
   const CAUSE = "gh decision pages on owner-pages failed: HTTP 502.";
 
