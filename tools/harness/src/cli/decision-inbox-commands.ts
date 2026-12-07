@@ -76,7 +76,7 @@ function warnUnlisted(
   for (const { number, cause } of pageless.unknown) {
     if (!warned.has(number)) {
       deps.stderr(
-        `The decision page of #${number} cannot be read, so #${number} is not in the list of items with no current decision page: ${cause}\n`,
+        `The decision page of #${number} cannot be read, so #${number} is not in the list of items with no current decision page: ${cause.replace(/\.$/, "")}. Fix that read, then rerun harness decision inbox.\n`,
       );
     }
   }

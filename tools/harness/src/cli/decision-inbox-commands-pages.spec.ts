@@ -1,26 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ledgerPageRecord,
-  ownerPageGateOn,
   reportIncompleteBriefs,
   reportPageChecks,
   runDecisionInbox,
 } from "../decision/index.js";
 import { decisionInboxCommands } from "./decision-inbox-commands.js";
-import { arrangeDefaults, ok } from "./decision-inbox-commands-support.js";
+import {
+  arrangeDefaults,
+  ok,
+  WRITTEN,
+} from "./decision-inbox-commands-support.js";
+import { inboxFlags, type InboxFlags } from "./decision-inbox-flags.js";
 import { openLedger } from "./ledger-commands.js";
-import { listedPagesOf } from "./decision-page-state.js";
 import { context } from "./decision-two-way-digest-support.js";
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
-  ownerPageGateOn: vi.fn(async () => false),
-  decisionNoDefaultAdvisorOn: vi.fn(),
-  decisionDoubtToAdvisorOn: vi.fn(),
-  markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
   decisionBriefDedupeOn: vi.fn(),
-  decisionCharterMatcherOn: vi.fn(),
-  decisionUnreadableVerdictOn: vi.fn(),
   decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
@@ -35,11 +32,8 @@ vi.mock("./decision-two-way-digest-reads.js", () => ({
   readDigestSource: vi.fn(),
 }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
-vi.mock("./decision-page-state.js", () => ({ listedPagesOf: vi.fn() }));
-vi.mock("./poll-helpers.js", () => ({
-  ownerLogin: vi.fn(),
-  markerTrustOf: vi.fn(() => Promise.resolve({ value: undefined })),
-}));
+vi.mock("./decision-inbox-flags.js", () => ({ inboxFlags: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
 
 const run = () => decisionInboxCommands["inbox"];
 const STALE = [{ issue: 2301, page: { state: "stale" as const } }];
@@ -57,6 +51,14 @@ function withChecks(written: boolean) {
 
 const PAGE_STATE = vi.fn();
 const pageless = vi.fn();
+const FLAGS: InboxFlags = {
+  twoWayOn: true,
+  charterOn: false,
+  recheckOn: false,
+  counterOn: false,
+  carriedOf: undefined,
+  pageless,
+};
 
 function printedOf(stdout: (text: string) => void) {
   return JSON.parse(String(vi.mocked(stdout).mock.calls[0]?.[0]));
@@ -71,9 +73,9 @@ function recordingLedger() {
 beforeEach(() => {
   arrangeDefaults();
   pagelessReturns({ items: [], unknown: [] });
-  vi.mocked(listedPagesOf).mockResolvedValue({
+  vi.mocked(inboxFlags).mockResolvedValue({
+    ...FLAGS,
     pageState: PAGE_STATE,
-    pageless,
   });
   vi.mocked(ledgerPageRecord).mockReturnValue(async () => ({ ok: true }));
 });
@@ -216,7 +218,7 @@ describe("decision inbox keeps an unreadable page apart from that list", () => {
     await run()?.run(ctx);
 
     expect(stderrOf(deps.stderr)).toBe(
-      "The decision page of #2307 cannot be read, so #2307 is not in the list of items with no current decision page: gh failed\n",
+      "The decision page of #2307 cannot be read, so #2307 is not in the list of items with no current decision page: gh failed. Fix that read, then rerun harness decision inbox.\n",
     );
   });
 
@@ -260,40 +262,59 @@ describe("decision inbox keeps an unreadable page apart from that list", () => {
   });
 });
 
-describe("decision inbox when the owner-pages listing fails", () => {
-  const CAUSE = "gh decision pages on owner-pages failed: HTTP 502.";
+describe("decision inbox ends the unreadable page warning with one full stop before the fix", () => {
+  it("does not double the full stop of a cause that ends in one", async () => {
+    const { ctx, deps } = context({}, false);
+    pagelessReturns({
+      items: [],
+      unknown: [{ number: 2307, cause: "gh failed: HTTP 502." }],
+    });
+    vi.mocked(runDecisionInbox).mockResolvedValue(ok(false));
 
-  beforeEach(() => {
-    vi.mocked(listedPagesOf).mockResolvedValue({ error: CAUSE });
+    await run()?.run(ctx);
+
+    expect(stderrOf(deps.stderr)).toContain(
+      "gh failed: HTTP 502. Fix that read, then rerun harness decision inbox.\n",
+    );
   });
+});
 
-  it("with the gate on, exits 1 naming the cause and starts no run, so nothing is written", async () => {
+describe("decision inbox acts on what its flags give for the page read", () => {
+  it("on a refusal, exits 1 with it, starts no run, records and prints nothing", async () => {
     const record = recordingLedger();
     const { ctx, deps } = context({}, false);
-    vi.mocked(ownerPageGateOn).mockResolvedValue(true);
+    vi.mocked(inboxFlags).mockResolvedValue("the pages cannot be listed");
 
     await expect(run()?.run(ctx)).resolves.toBe(1);
 
-    expect(stderrOf(deps.stderr)).toBe(
-      "The decision pages on owner-pages cannot be listed, so owner-page-gate cannot tell which items have a page, and the decision inbox writes nothing: gh decision pages on owner-pages failed: HTTP 502. Fix that read, then rerun harness decision inbox.\n",
-    );
+    expect(stderrOf(deps.stderr)).toBe("the pages cannot be listed\n");
     expect(runDecisionInbox).not.toHaveBeenCalled();
     expect(record).not.toHaveBeenCalled();
     expect(deps.stdout).not.toHaveBeenCalled();
   });
+});
 
-  it("with the gate off, warns on stderr and runs the inbox with no page read", async () => {
+describe("decision inbox when the owner-pages listing fails with the gate off", () => {
+  it("warns on stderr with the cause, exits 0 and still writes the inbox with no page read", async () => {
     const { ctx, deps } = context({}, false);
-    vi.mocked(ownerPageGateOn).mockResolvedValue(false);
-    vi.mocked(runDecisionInbox).mockResolvedValue(ok(true) as never);
+    vi.mocked(inboxFlags).mockResolvedValue(FLAGS);
+    pagelessReturns({ error: "gh could not list owner-pages: HTTP 502." });
+    vi.mocked(runDecisionInbox).mockResolvedValue(ok(true));
 
     await expect(run()?.run(ctx)).resolves.toBe(0);
 
+    expect(stderrOf(deps.stderr)).toBe(
+      "The items with no current decision page could not be listed: gh could not list owner-pages: HTTP 502.\n",
+    );
+    expect(runDecisionInbox).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ dryRun: false }),
+    );
+    expect(stdoutOf(deps.stdout)).toContain(WRITTEN);
     expect(runDecisionInbox).toHaveBeenCalledWith(
       expect.anything(),
       expect.not.objectContaining({ pageState: expect.anything() }),
     );
-    expect(stderrOf(deps.stderr)).toContain(CAUSE);
   });
 });
 
