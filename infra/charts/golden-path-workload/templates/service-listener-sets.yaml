@@ -6,8 +6,12 @@
 {{- $internalGateway := required "ingress.internalGateway is required while service-listener-sets is on" .internalGateway }}
 {{- $external := eq (.gateway | default "internal") "external" }}
 {{- $externalGateway := .externalGateway }}
-{{- if or $external (gt (len $names.claimed) 0) }}
-{{- $externalGateway = required "ingress.externalGateway is required for an external service or a claimed name while service-listener-sets is on" .externalGateway }}
+{{- if $external }}
+{{- $externalGateway = required "ingress.externalGateway is required for an external service while service-listener-sets is on" .externalGateway }}
+{{- end }}
+{{- $publicNames := list }}
+{{- if $external }}
+{{- $publicNames = $names.public }}
 {{- end }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
@@ -27,10 +31,16 @@ spec:
       name: {{ $externalGateway.name }}
       namespace: {{ $externalGateway.namespace }}
       sectionName: https
+    {{- range $publicNames }}
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: {{ printf "%s-%s" $service (replace "." "-" .) }}
+      sectionName: https
+    {{- end }}
     {{- end }}
   hostnames:
     - {{ $names.internal | quote }}
-    {{- range $names.public }}
+    {{- range $publicNames }}
     - {{ . | quote }}
     {{- end }}
   rules:
@@ -51,7 +61,7 @@ spec:
         - {name: {{ $service }}-bff, port: 80}
     - backendRefs:
         - {name: {{ $service }}-frontend, port: 80}
-{{- range $names.claimed }}
+{{- range $publicNames }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: ListenerSet
@@ -73,7 +83,7 @@ spec:
       tls:
         mode: Terminate
         certificateRefs:
-          - {kind: Secret, name: {{ printf "%s-%s-tls" $service (replace "." "-" .) }}}
+          - {kind: Secret, name: {{ printf "%s-external-%s-tls" $service (. | sha256sum | trunc 8) }}}
       allowedRoutes:
         namespaces: {from: Same}
 {{- end }}

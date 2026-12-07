@@ -176,7 +176,7 @@ test("with the flag on an internal service renders one route on its internal nam
   expect(ofKind(rendered, "ListenerSet")).toHaveLength(0);
 });
 
-test("with the flag on an external service with no list renders its default public name beside its internal name, and no ListenerSet inside its own zone", async () => {
+test("with the flag on an external service with no list renders its default public name beside its internal name, with one ListenerSet for that public name", async () => {
   const rendered = await render(
     ...workload,
     ...gateways,
@@ -186,10 +186,12 @@ test("with the flag on an external service with no list renders its default publ
   const [route] = ofKind(rendered, "HTTPRoute");
   expect(route).toContain(`    - "auth.acme.internal.example.com"\n`);
   expect(route).toContain(`    - "auth.acme.example.com"\n`);
-  expect(ofKind(rendered, "ListenerSet")).toHaveLength(0);
+  const listenerSets = ofKind(rendered, "ListenerSet");
+  expect(listenerSets).toHaveLength(1);
+  expect(listenerSets[0]).toContain(`hostname: "auth.acme.example.com"`);
 });
 
-test("with the flag on an external service with a list renders exactly the listed names beside its internal name, and one ListenerSet per claimed name", async () => {
+test("with the flag on an external service with a list renders exactly the listed names beside its internal name, and one ListenerSet per listed public name", async () => {
   const rendered = await render(
     ...workload,
     ...gateways,
@@ -207,6 +209,49 @@ test("with the flag on an external service with a list renders exactly the liste
   expect(claimed).toContain(`hostname: "login.example.com"`);
   expect(claimed).toContain(`hostname: "shop.example.com"`);
   expect(claimed).toContain("name: kore-gateway-external\n");
+});
+
+test("with the flag on an internal service with a listed public name renders no public name and no ListenerSet, since only an external service is exposed", async () => {
+  const rendered = await render(
+    ...workload,
+    ...gateways,
+    ...namesArgs({ ...internalRecord, public: ["login.example.com"] }),
+    ...flagOn,
+  );
+  const [route] = ofKind(rendered, "HTTPRoute");
+  expect(route).not.toContain("login.example.com");
+  expect(ofKind(rendered, "ListenerSet")).toHaveLength(0);
+});
+
+test("with the flag on each external route's parents include the ListenerSet of each public name, on its https listener, beside the Gateways", async () => {
+  const rendered = await render(
+    ...workload,
+    ...gateways,
+    ...namesArgs(externalList),
+    ...flagOn,
+  );
+  const [route] = ofKind(rendered, "HTTPRoute");
+  const parents = route!.slice(0, route!.indexOf("  hostnames:"));
+  expect(parents).toContain("kind: ListenerSet\n");
+  expect(parents).toContain("name: auth-login-example-com\n");
+  expect(parents).toContain("name: auth-shop-example-com\n");
+  expect(parents.match(/sectionName: https\n/g)).toHaveLength(4);
+  expect(parents).not.toContain("sectionName: http\n");
+});
+
+test("with the flag on an external route's ListenerSet parent names the secret the external certificate issues", async () => {
+  const rendered = await render(
+    ...workload,
+    ...gateways,
+    ...namesArgs(externalDefault),
+    "--set-json",
+    'externalCertificates={"issuer":"kore-local-ca","names":["auth.acme.example.com"],"http01":{"labelKey":"acme.kore.dev/http01","labelValue":"true"}}',
+    ...flagOn,
+  );
+  const [certificate] = ofKind(rendered, "Certificate");
+  const [listenerSet] = ofKind(rendered, "ListenerSet");
+  const secret = /secretName: (\S+)/.exec(certificate!)![1];
+  expect(listenerSet).toContain(`name: ${secret}}`);
 });
 
 test("with the flag on every route names its HTTPS listener as its section and attaches to no port 80 listener", async () => {
