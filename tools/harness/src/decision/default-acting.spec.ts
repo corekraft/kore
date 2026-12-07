@@ -208,7 +208,9 @@ it("labels a failed re-check decision:one-way-wait and posts why, without closin
     [ONE_WAY_WAIT_LABEL],
     [],
   );
-  expect(results).toEqual([{ issue: 5, action: "one-way", reasons }]);
+  expect(results).toEqual([
+    { issue: 5, action: "one-way", reasons, labelled: true },
+  ]);
 });
 
 it("posts why an unlabelled one-way decision stays open, and sets no wait label", async () => {

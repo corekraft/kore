@@ -10,34 +10,19 @@ import {
   githubTriagePorts,
   loopTriageOn,
   repositoryOf,
-  runTriage,
   sessionPorts,
 } from "../triage/index.js";
-import {
-  trustedIssueComments,
-  type AuthorTrust,
-} from "./marker-author-reads.js";
 import { markerTrustOf } from "./poll-helpers.js";
 import { triageRunHelp } from "./triage-help.js";
+import {
+  runTriageWithPages,
+  trustedBodies,
+  triagePageOptions,
+} from "./triage-run-reads.js";
 
 const FAILED = 1;
 const OFF =
   "loop-triage is off, so this run reads no issue and changes nothing.\n";
-
-async function trustedBodies(
-  context: CommandContext,
-  repo: string,
-  issue: number,
-  trust: AuthorTrust,
-): Promise<string[]> {
-  const read = await trustedIssueComments(context, repo, issue, trust);
-  if ("error" in read) {
-    throw new TriageError(
-      `gh could not read the comments on issue #${issue}, so its reject notices cannot be read: ${read.error} Check the issue on GitHub, then rerun triage run.`,
-    );
-  }
-  return read.value.map((comment) => comment.body);
-}
 
 async function triageRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
@@ -64,8 +49,12 @@ async function triageRun(context: CommandContext): Promise<number> {
   }
   const github = githubTriagePorts(deps.runner, root, repo);
   const trusted = trust.value;
-  const charterOn = await decisionCharterMatcherOn(deps.fs, root);
-  const results = await runTriage(
+  const options = {
+    charterOn: await decisionCharterMatcherOn(deps.fs, root),
+    ...triagePageOptions(context, repo),
+  };
+  const results = await runTriageWithPages(
+    context,
     {
       ...github,
       ...(trusted === undefined
@@ -77,7 +66,7 @@ async function triageRun(context: CommandContext): Promise<number> {
       ...sessionPorts(deps, root, () => github.repositoryLabels()),
     },
     formatSender(sender),
-    { charterOn },
+    options,
   );
   if (json) {
     deps.stdout(`${JSON.stringify({ issues: results })}\n`);

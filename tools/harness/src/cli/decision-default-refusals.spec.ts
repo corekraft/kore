@@ -9,6 +9,7 @@ import {
 } from "./decision-default-support.js";
 
 vi.mock("../decision/index.js", () => ({
+  ownerPageGateOn: vi.fn(async () => false),
   decisionNoDefaultAdvisorOn: vi.fn(),
   decisionDoubtToAdvisorOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
 }));
 vi.mock("./decision-default-help.js", () => ({ decisionDefaultHelp: {} }));
 vi.mock("./decision-default-ports.js", () => ({
+  reportDefaultPages: vi.fn(),
   dryRunnerOf: vi.fn(),
   ledgerPortOf: vi.fn(),
 }));
