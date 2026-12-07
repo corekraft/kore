@@ -79,18 +79,25 @@ export async function shadowMigration(
   }
   const clone = cloned.clone;
   let ran: RanOutcome;
-  let leftover: string | undefined;
   try {
     ran = await runSteps(inputs, clone);
-  } finally {
-    leftover = await discardClone(inputs.source, clone);
+  } catch (error) {
+    const leftover = await discardClone(inputs.source, clone);
+    if (leftover === undefined) {
+      throw error;
+    }
+    throw new Error(
+      `${redact(messageOf(error), clone.url)}; ${leftoverNote(inputs.database, leftover, clone.url)}`,
+      { cause: error },
+    );
   }
+  const leftover = await discardClone(inputs.source, clone);
   if (leftover === undefined) {
     return ran;
   }
   return {
     ...ran,
-    message: `${ran.message}; the clone of ${inputs.database} could not be discarded (${leftover}), so remove that scratch copy before the next sync`,
+    message: `${ran.message}; ${leftoverNote(inputs.database, leftover, clone.url)}`,
   };
 }
 
@@ -104,8 +111,20 @@ async function discardClone(
     await source.discard(clone);
     return undefined;
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return messageOf(error);
   }
+}
+
+function leftoverNote(database: string, leftover: string, url: string): string {
+  return `the clone of ${database} could not be discarded (${redact(leftover, url)}), so remove that scratch copy before the next sync`;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function redact(text: string, url: string): string {
+  return text.split(url).join(REDACTED);
 }
 
 async function runSteps(
@@ -159,5 +178,5 @@ async function runStep(
 
 function output(result: RunResult, url: string): string {
   const text = result.stderr.trim() || result.stdout.trim() || "no output";
-  return text.split(url).join(REDACTED);
+  return redact(text, url);
 }
