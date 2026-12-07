@@ -21,12 +21,12 @@ You write JSON, never HTML. One renderer turns your words into the page and esca
    - `why`: `reasons` for the recommendation, and `losses`: for every option that is not recommended, one `{ "option": "<its name>", "reason": "..." }`, with the exact name.
    - `bill`: optional. A cost breakdown as a table: `columns` (the headings), `rows` (each row a list with one string per column) and an optional `note`.
    - `ownerSteps`: what the owner does by hand after a yes. If the answer is nothing, say that in one line.
-   - `notAsked`: optional. What the factory decided itself and does not ask the owner. Ask the owner only about money (ADR 0222): decide every other question first and list it here.
+   - `notAsked`: optional. What the factory decided itself and does not ask the owner. Ask the owner only about money (ADR 0222). List here only what the advisor or a challenged brief already decided. When a question that is not about money is still open, or you cannot cite a cost or a date, write no page and return the item to the factory.
    - `evidence`: `label` and https `url` pairs: the issue, the ADRs and the brief.
 4. **Check it.** Run `node skills/bin/harness.mjs decision page check <n> .kore/report/decision-page-<n>.json`. Each problem names its field and the fix: fix each one in the file and run check again until it passes.
 5. **Preview it if you want.** Run `node skills/bin/harness.mjs decision page render <n> .kore/report/decision-page-<n>.json --out .kore/report/decision-page-<n>.html`. It writes a local file and publishes nothing.
 6. **Publish it.** Run `node skills/bin/harness.mjs decision page publish <n> .kore/report/decision-page-<n>.json`. It validates and renders the page, commits it to `owner-pages`, regenerates the index from the open owner items and comments the page's link on the issue under the sender line. An unchanged page writes nothing, so a rerun is safe.
 
-Write in plain words. Put no HTML or markdown in a value: it shows as the text you typed. Link only with the `url` fields, and only with https. Never put a secret, a credential or a token in the page: the repository is public. Never invent a number: a cost or a date you cannot cite from the brief or the code is a question for the owner, not a figure.
+Write in plain words. Put no HTML or markdown in a value: it shows as the text you typed. Link only with the `url` fields, and only with https. Never put a secret, a credential or a token in the page: the repository is public. Never invent a number: cite each cost and date from the brief or the code.
 
 Refuse anything outside this job: merging, labelling, closing or editing an issue, answering or recording a decision, editing a file other than your page, pushing a branch other than through `decision page publish`, or posting a comment by any path other than `decision page publish`. Say what you refused and why, then stop.

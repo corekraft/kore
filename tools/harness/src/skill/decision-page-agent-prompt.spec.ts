@@ -63,6 +63,20 @@ describe("the decision-page prompt has the agent write JSON and use the three pa
     expect(prompt).toContain("There is no `pending`");
   });
 
+  it("names every top-level field of the page, so none is left for the agent to guess", () => {
+    const fields = Object.keys(JSON.parse(example) as Record<string, unknown>);
+    for (const field of fields) {
+      expect(prompt).toContain(`\`${field}\``);
+    }
+  });
+
+  it("says an unknown field and a link that is not https are refused", () => {
+    expect(prompt).toContain("an unknown field is refused");
+    expect(prompt).toContain("https");
+  });
+});
+
+describe("the decision-page prompt writes no page for an unsettled item", () => {
   it("has the agent write no page while a check is not complete, and return the item", () => {
     expect(prompt).toContain(
       "When a check is not complete, stop and write no page.",
@@ -80,16 +94,18 @@ describe("the decision-page prompt has the agent write JSON and use the three pa
     expect(prompt).toContain("a finding's `settledBy`");
   });
 
-  it("names every top-level field of the page, so none is left for the agent to guess", () => {
-    const fields = Object.keys(JSON.parse(example) as Record<string, unknown>);
-    for (const field of fields) {
-      expect(prompt).toContain(`\`${field}\``);
-    }
+  it("lets the agent list only what is already decided, and never decide", () => {
+    expect(prompt).toContain(
+      "List here only what the advisor or a challenged brief already decided.",
+    );
+    expect(prompt).not.toContain("decide every other question first");
   });
 
-  it("says an unknown field and a link that is not https are refused", () => {
-    expect(prompt).toContain("an unknown field is refused");
-    expect(prompt).toContain("https");
+  it("has an open question or an uncited number stop the page, not reach the owner", () => {
+    expect(prompt).toContain(
+      "When a question that is not about money is still open, or you cannot cite a cost or a date, write no page and return the item to the factory.",
+    );
+    expect(prompt).not.toContain("is a question for the owner");
   });
 });
 
