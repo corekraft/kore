@@ -8,6 +8,7 @@ import {
   decisionCharterMatcherOn,
   decisionDefaultMoneyScreenOn,
   decisionDoubtToAdvisorOn,
+  decisionKeepMoneyOnlyOn,
   decisionNoDefaultAdvisorOn,
   decisionUnreadableVerdictOn,
   markerAuthorsOn,
@@ -47,6 +48,7 @@ interface Flags {
   readonly noDefaultAdvisorOn?: boolean;
   readonly doubtOn?: boolean;
   readonly moneyScreenOn?: boolean;
+  readonly moneyOnlyOn?: boolean;
   readonly dedupeOn: boolean;
   readonly trust?: { readonly owner: string };
 }
@@ -121,11 +123,13 @@ function routeFlagsOf(flags: Flags): {
   readonly noDefaultAdvisorOn?: true;
   readonly doubtOn?: true;
   readonly moneyScreenOn?: true;
+  readonly moneyOnlyOn?: true;
 } {
   return {
     ...(flags.noDefaultAdvisorOn === true ? { noDefaultAdvisorOn: true } : {}),
     ...(flags.doubtOn === true ? { doubtOn: true } : {}),
     ...(flags.moneyScreenOn === true ? { moneyScreenOn: true } : {}),
+    ...(flags.moneyOnlyOn === true ? { moneyOnlyOn: true } : {}),
   };
 }
 
@@ -155,6 +159,9 @@ async function flagsOf(
       ...((await decisionDoubtToAdvisorOn(fs, root)) ? { doubtOn: true } : {}),
       ...((await decisionDefaultMoneyScreenOn(fs, root))
         ? { moneyScreenOn: true }
+        : {}),
+      ...((await decisionKeepMoneyOnlyOn(fs, root))
+        ? { moneyOnlyOn: true }
         : {}),
       dedupeOn: await decisionBriefDedupeOn(fs, root),
       ...(trust.value === undefined ? {} : { trust: trust.value }),

@@ -511,6 +511,11 @@
         "applies": ["local"]
       },
       {
+        "name": "decision-keep-money-only",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "decision-default-money-screen",
         "kind": "harness",
         "applies": ["local"]

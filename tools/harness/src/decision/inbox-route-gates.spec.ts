@@ -140,3 +140,24 @@ describe("gatesOf", () => {
     );
   });
 });
+
+describe("gatesOf with decision-keep-money-only", () => {
+  it("marks each gate as money-only when the flag is on", () => {
+    const gate = { on: true, text: MATCHED, screened: SCREENED };
+    expect(
+      gatesOf(decision(), brief(), {
+        ...BOTH_ON,
+        "decision-keep-money-only": true,
+      }),
+    ).toEqual([
+      { ...gate, moneyOnly: true },
+      { ...gate, moneyOnly: true },
+    ]);
+  });
+
+  it("gives no gate when it is the only flag on, so it moves no brief alone", () => {
+    expect(
+      gatesOf(decision(), brief(), { "decision-keep-money-only": true }),
+    ).toEqual([]);
+  });
+});
