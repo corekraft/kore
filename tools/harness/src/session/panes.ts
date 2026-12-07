@@ -47,6 +47,17 @@ function failedStop(failure: PaneFailure) {
   return { ...named(failure.pane), cause: failure.cause };
 }
 
+function stopFailureLine(
+  failed: PaneFailure,
+  stoppedCount: number,
+  windowed: boolean,
+): string {
+  const cannotStop = `cannot stop ${failed.pane.name} (${failed.pane.terminal}): ${failed.cause}.`;
+  return windowed && stoppedCount === 0
+    ? `${cannotStop} Nothing was stopped: fix the cause, then rerun harness panes stop --window.\n`
+    : `${cannotStop} ${stoppedCount} pane(s) before it are stopped and recorded; fix the cause, then run harness panes restart to start them again.\n`;
+}
+
 export async function runStop(
   output: PaneOutput,
   json: boolean,
@@ -102,7 +113,7 @@ export async function runStop(
     return 0;
   }
   output.stderr(
-    `cannot stop ${failed.pane.name} (${failed.pane.terminal}): ${failed.cause}. ${stopped.length} pane(s) before it are stopped and recorded; fix the cause, then run harness panes restart to start them again.\n`,
+    stopFailureLine(failed, stopped.length, outcome.notified !== undefined),
   );
   return FAILED;
 }
@@ -185,7 +196,7 @@ async function storeFor(deps: CliDeps): Promise<PaneStore | string> {
 
 const stop: Command = {
   summary:
-    "stop every live agent pane before a host reboot, recording each so restart can start it again",
+    "stop this session's agent panes before a host reboot, recording each so restart can start it again; with --window, every live agent pane in the scheduled reboot window",
   options: { yes: "boolean", window: "boolean" },
   help: stopHelp,
   run: async (context) => {
