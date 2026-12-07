@@ -249,7 +249,9 @@ describe("decisionRoute screens a challenger's escalation text on the doubt rout
   });
 
   it("keeps a doubted brief with the owner when the challenger's text is money, so the advisor does not take it", () => {
-    vi.mocked(advisorTakesDoubt).mockReturnValue(false);
+    vi.mocked(advisorTakesDoubt).mockImplementation(
+      (routing) => !routing.screened.includes(ESCALATION),
+    );
     const route = decisionRoute(input(), true, undefined, {
       on: true,
       text: TEXT,

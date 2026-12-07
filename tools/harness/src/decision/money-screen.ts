@@ -23,7 +23,7 @@ const SEATS =
   /\b(add|adds|adding|buy|buys|buying|more|extra|additional|another|two|three|four|five|\d+)\b[^.?!]{0,20}\bseats?\b|\bseats?\b[^.?!]{0,30}\b(github|team|enterprise|org|organi[sz]ation|plan|tier|licen[cs]es?)\b/i;
 
 const NODES =
-  /\b(second|another|extra|additional|third|more)\s+nodes?\b|\b(get|gets|getting|add|adds|adding|buy|buys|buying|rent|rents|renting|order|orders|ordering|provision|provisions|provisioning|launch|launches|launching)\b[^.?!]{0,20}\bnodes?\b/i;
+  /\b(second|another|extra|additional|third|more)\s+nodes?\b|\b(get|gets|getting|got|add|adds|adding|added|buy|buys|buying|bought|rent|rents|renting|rented|order|orders|ordering|ordered|provision|provisions|provisioning|provisioned|launch|launches|launching|launched)\b[^.?!]{0,20}\bnodes?\b/i;
 
 const DROPLET = /\bdroplets?\b/i;
 
