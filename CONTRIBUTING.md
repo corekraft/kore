@@ -69,6 +69,18 @@ files no rule covers and no exemption names. It runs in three places:
 Fix a match by deleting the comment, moving a suppression into its tool's
 config, or fixing the code. Do not add an exemption to pass the check.
 
+### YAML collections
+
+A YAML `{}` or `[]` that prettier formats to more than one line is written in
+block style; one that fits on one line may stay. `mise run lint:yaml-flow
+[files…]` reports each one that breaks the rule, on the commit hook's staged
+files and on the whole tree in CI `check`. `--fix` rewrites them, except a
+collection that holds a comment, a tag or an anchor.
+
+Not checked: a document that is JSON from its root, the rendered fixtures of
+`tools/kore`, a Helm template that does not parse as YAML, and the exact paths
+in `ast-grep/yaml-flow-exemptions.json`, each with its reason.
+
 ### Identity check
 
 A change whose parsed, rendered or compiled output is identical to its base needs

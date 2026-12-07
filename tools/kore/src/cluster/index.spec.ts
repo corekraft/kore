@@ -61,6 +61,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "restoreFromTarget",
     "restoreRetainedData",
     "retainedResources",
+    "runCanaryProbe",
     "s3ObjectAdmin",
     "s3ObjectStore",
     "serializeCanaryRecord",

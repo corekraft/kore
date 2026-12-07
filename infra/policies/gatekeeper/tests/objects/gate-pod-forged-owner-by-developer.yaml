@@ -12,5 +12,10 @@ request:
     metadata:
       name: api-forged
       namespace: reference
-      ownerReferences: [{apiVersion: apps/v1, kind: ReplicaSet, name: api, uid: 11111111-1111-1111-1111-111111111111, controller: true}]
+      ownerReferences:
+        - apiVersion: apps/v1
+          kind: ReplicaSet
+          name: api
+          uid: 11111111-1111-1111-1111-111111111111
+          controller: true
     spec: {containers: [{name: api, image: api}]}

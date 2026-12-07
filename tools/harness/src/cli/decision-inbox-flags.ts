@@ -9,11 +9,14 @@ import {
   decisionUnreadableVerdictOn,
   markerAuthorsOn,
   type CarriedOf,
+  ownerPageGateOn,
+  type PageStateOf,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { carriedOfPort } from "./decision-carry.js";
+import { listedPagesOf, type ListedPages } from "./decision-page-state.js";
 import {
   trustedIssueComments,
   type AuthorTrust,
@@ -30,6 +33,9 @@ export interface InboxFlags {
   readonly counterOn: boolean;
   readonly carriedOf: CarriedOf | undefined;
   readonly authored?: ReturnType<typeof authoredReaderOf>;
+  readonly pageState?: PageStateOf;
+  readonly pageGateOn?: boolean;
+  readonly pageless: ListedPages["pageless"];
 }
 
 function authoredReaderOf(
@@ -50,6 +56,24 @@ function authoredReaderOf(
   };
 }
 
+async function pageFlagsOf(
+  { deps }: CommandContext,
+  { repo, root }: { readonly repo: string; readonly root: string },
+): Promise<Pick<InboxFlags, "pageState" | "pageGateOn" | "pageless"> | string> {
+  const pageGateOn = await ownerPageGateOn(deps.fs, root);
+  const pages = await listedPagesOf(deps.runner, repo);
+  if (!("error" in pages)) {
+    return { pageGateOn, ...pages };
+  }
+  if (pageGateOn) {
+    return `The decision pages on owner-pages cannot be listed, so owner-page-gate cannot tell which items have a page, and the decision inbox writes nothing: ${pages.error.replace(/\.$/, "")}. Fix that read, then rerun harness decision inbox.`;
+  }
+  return {
+    pageGateOn,
+    pageless: () => Promise.resolve({ error: pages.error }),
+  };
+}
+
 export async function inboxFlags(
   context: CommandContext,
   { repo, root }: { readonly repo: string; readonly root: string },
@@ -65,6 +89,10 @@ export async function inboxFlags(
       return trust.error;
     }
     const unreadableOn = (await decisionUnreadableVerdictOn(fs, root)) === true;
+    const pages = await pageFlagsOf(context, { repo, root });
+    if (typeof pages === "string") {
+      return pages;
+    }
     return {
       twoWayOn: await decisionTwoWayCheckOn(fs, root),
       charterOn: await decisionCharterMatcherOn(fs, root),
@@ -83,6 +111,7 @@ export async function inboxFlags(
       ...(trust.value === undefined
         ? {}
         : { authored: authoredReaderOf(context, repo, trust.value) }),
+      ...pages,
     };
   } catch (error) {
     if (error instanceof FlagError) {

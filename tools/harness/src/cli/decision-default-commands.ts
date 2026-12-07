@@ -14,7 +14,11 @@ import {
 import { FlagError } from "../flag/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { decisionDefaultHelp } from "./decision-default-help.js";
-import { dryRunnerOf, ledgerPortOf } from "./decision-default-ports.js";
+import {
+  dryRunnerOf,
+  ledgerPortOf,
+  reportDefaultPages,
+} from "./decision-default-ports.js";
 import {
   readDueDecisions,
   readOwnerStop,
@@ -259,6 +263,7 @@ const decisionDefault: Command = {
       },
       read.value.due,
     );
+    await reportDefaultPages(context, dryRun, opened.ledger, repo, results);
     printRun(
       context,
       dryRun,

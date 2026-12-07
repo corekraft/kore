@@ -1,38 +1,33 @@
 environment: local
 gateway:
-  {
-    port: 443,
-    certificateSecret: kore-local-tls,
-    service: {},
-    platformCertificateSecret: kore-platform-wildcard-tls,
-    keycloakCertificateSecret: keycloak-tls,
-    sharedServicePort: 443,
-    database: { port: 5432, nodePort: null },
-    proxy:
-      {
-        replicas: 2,
-        maxSurge: 1,
-        maxUnavailable: 0,
-        minReadySeconds: 10,
-        progressDeadlineSeconds: 600,
-        budgetMaxUnavailable: 1,
-        priorityClass: kore-platform-critical,
-        guaranteed: { cpu: 2000m, memory: 1024Mi }
-      }
-  }
+  port: 443
+  certificateSecret: kore-local-tls
+  service: {}
+  platformCertificateSecret: kore-platform-wildcard-tls
+  keycloakCertificateSecret: keycloak-tls
+  sharedServicePort: 443
+  database: { port: 5432, nodePort: null }
+  proxy:
+    replicas: 2
+    maxSurge: 1
+    maxUnavailable: 0
+    minReadySeconds: 10
+    progressDeadlineSeconds: 600
+    budgetMaxUnavailable: 1
+    priorityClass: kore-platform-critical
+    guaranteed: { cpu: 2000m, memory: 1024Mi }
 externalGateway:
   port: 80
   service: { nodePort: null }
 issuer: { name: kore-local-ca }
 secrets: { sourceNamespace: kore-secret-source, storeName: platform-secrets }
 backupJobs:
-  {
-    namespace: kore-backup,
-    dailyCronJob: kore-backup-daily,
-    openbaoSnapshotCronJob: kore-backup-openbao-snapshot,
-    weeklyRestoreDrillCronJob: kore-backup-weekly-restore-drill,
-    freshnessConfigMap: kore-backup-freshness,
-    lastSuccessTimestampMetric: "kore:backup_last_success_timestamp_seconds",
-    lastSuccessSizeMetric: "kore:backup_last_success_size_bytes",
-    resources: { cpu: 250m, memory: 384Mi }
-  }
+  namespace: kore-backup
+  dailyCronJob: kore-backup-daily
+  openbaoSnapshotCronJob: kore-backup-openbao-snapshot
+  weeklyRestoreDrillCronJob: kore-backup-weekly-restore-drill
+  freshnessConfigMap: kore-backup-freshness
+  lastSuccessTimestampMetric: "kore:backup_last_success_timestamp_seconds"
+  lastSuccessSizeMetric: "kore:backup_last_success_size_bytes"
+  deadlineSeconds: 3600
+  resources: { cpu: 250m, memory: 384Mi }

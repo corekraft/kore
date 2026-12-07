@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { ProofError } from "./error.js";
+import { THROWAWAY_FLAG, withStdinPipe } from "../evidence/index.js";
 import type { FileSystem, Runner, RunResult } from "../runtime/index.js";
 
 type ReadsOutput = Pick<FileSystem, "readdir" | "readFile">;
@@ -24,6 +25,7 @@ export interface OfflineRenderInput {
   outDir: string;
   locks: Pick<RehearsalLocks, "chart" | "template">;
   commit: string;
+  throwawayAdminPassword?: string | undefined;
 }
 
 export interface LockDeps {
@@ -120,10 +122,17 @@ async function listingOf(fs: ReadsOutput, dir: string): Promise<string[]> {
 
 export async function offlineRender(
   { runner, fs }: { runner: Runner; fs: ReadsOutput },
-  { checkout, kore, outDir, locks, commit }: OfflineRenderInput,
+  {
+    checkout,
+    kore,
+    outDir,
+    locks,
+    commit,
+    throwawayAdminPassword,
+  }: OfflineRenderInput,
 ): Promise<OfflineRender> {
   try {
-    const done = await runner.run(
+    const done = await withStdinPipe(runner, throwawayAdminPassword).run(
       "node",
       [
         kore,
@@ -138,8 +147,11 @@ export async function offlineRender(
         locks.chart,
         "--platform-template-lock",
         locks.template,
+        ...(throwawayAdminPassword === undefined ? [] : [THROWAWAY_FLAG]),
       ],
-      { cwd: checkout },
+      throwawayAdminPassword === undefined
+        ? { cwd: checkout }
+        : { cwd: checkout, input: throwawayAdminPassword },
     );
     if (done.code !== 0) {
       return {

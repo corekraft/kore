@@ -22,13 +22,11 @@ spec:
             spec:
               type: object
               required:
-                [
-                  serviceClass,
-                  storageSize,
-                  compatibilityVersion,
-                  connectionSecretName,
-                  retentionPolicy,
-                ]
+                - serviceClass
+                - storageSize
+                - compatibilityVersion
+                - connectionSecretName
+                - retentionPolicy
               properties:
                 serviceClass: { type: string, enum: [development, standard] }
                 storageSize: { type: string, pattern: "^[1-9][0-9]*Gi$" }

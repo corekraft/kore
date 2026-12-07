@@ -1,4 +1,8 @@
 apiVersion: apps/v1
 kind: ReplicaSet
 metadata: {name: api, namespace: reference}
-spec: {selector: {matchLabels: {app: api}}, template: {metadata: {labels: {app: api}}, spec: {containers: [{name: api, image: api}]}}}
+spec:
+  selector: {matchLabels: {app: api}}
+  template:
+    metadata: {labels: {app: api}}
+    spec: {containers: [{name: api, image: api}]}

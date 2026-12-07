@@ -55,7 +55,7 @@ function pagesFailure(cause: string): string {
   if (!NOT_FOUND.test(cause)) {
     return cause;
   }
-  return `The owner-pages branch or its decisions directory is missing (gh answered Not Found), so nothing was written. If the branch is missing, restore or create owner-pages. If only the decisions directory is missing, publish a first page with harness decision page publish. Then rerun.`;
+  return `The owner-pages branch or its decisions directory is missing (gh answered Not Found). If the branch is missing, restore or create owner-pages. If only the decisions directory is missing, publish a first page with harness decision page publish. Then rerun.`;
 }
 
 const ownsLabel = (issue: Listed) =>
@@ -70,10 +70,42 @@ function pagedNumbers(entries: readonly Entry[]): Set<number> {
   );
 }
 
-export async function readOwnerItemsWithoutPage(
+export async function readPagedNumbers(
   runner: Runner,
   repo: string,
-): Promise<OwnerItemsWithoutPage | { readonly error: string }> {
+): Promise<Set<number> | string> {
+  const entries = listOf<Entry>(
+    await ghJson(runner, "decision pages on owner-pages", [
+      "api",
+      "--method",
+      "GET",
+      `repos/${repo}/contents/decisions?ref=${PAGES_BRANCH}`,
+    ]),
+    "decision pages",
+  );
+  if (typeof entries === "string") {
+    return pagesFailure(entries);
+  }
+  return pagedNumbers(entries);
+}
+
+export interface OwnerLabelledItem {
+  readonly number: number;
+  readonly title: string;
+  readonly url: string;
+  readonly label: string;
+}
+
+export function ownerLabelOf(item: Listed): string {
+  return (
+    item.labels.find(({ name }) => OWNER_LABELS.includes(name))?.name ?? ""
+  );
+}
+
+export async function readOwnerLabelled(
+  runner: Runner,
+  repo: string,
+): Promise<OwnerLabelledItem[] | { readonly error: string }> {
   const issues = listOf<Listed>(
     await ghJson(runner, "open owner items", [
       "issue",
@@ -92,26 +124,30 @@ export async function readOwnerItemsWithoutPage(
   if (typeof issues === "string") {
     return { error: issues };
   }
-  const entries = listOf<Entry>(
-    await ghJson(runner, "decision pages on owner-pages", [
-      "api",
-      "--method",
-      "GET",
-      `repos/${repo}/contents/decisions?ref=${PAGES_BRANCH}`,
-    ]),
-    "decision pages",
-  );
-  if (typeof entries === "string") {
-    return { error: pagesFailure(entries) };
+  return issues
+    .filter((issue) => issue.number !== OWNER_ITEMS_ISSUE && ownsLabel(issue))
+    .map((issue) => ({
+      number: issue.number,
+      title: issue.title,
+      url: issue.url,
+      label: ownerLabelOf(issue),
+    }));
+}
+
+export async function readOwnerItemsWithoutPage(
+  runner: Runner,
+  repo: string,
+): Promise<OwnerItemsWithoutPage | { readonly error: string }> {
+  const labelled = await readOwnerLabelled(runner, repo);
+  if (!Array.isArray(labelled)) {
+    return labelled;
   }
-  const paged = pagedNumbers(entries);
-  const items = issues
-    .filter(
-      (issue) =>
-        issue.number !== OWNER_ITEMS_ISSUE &&
-        ownsLabel(issue) &&
-        !paged.has(issue.number),
-    )
+  const paged = await readPagedNumbers(runner, repo);
+  if (typeof paged === "string") {
+    return { error: paged };
+  }
+  const items = labelled
+    .filter((issue) => !paged.has(issue.number))
     .map(({ number, title, url }) => ({ number, title, url }))
     .sort((a, b) => a.number - b.number);
   return { count: items.length, items };

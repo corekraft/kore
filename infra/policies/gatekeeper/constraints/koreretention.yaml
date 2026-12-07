@@ -8,4 +8,13 @@ spec:
       - {apiGroups: [""], kinds: [PersistentVolumeClaim]}
       - {apiGroups: [apps], kinds: [StatefulSet]}
   parameters:
-    exemptNamespaces: [kube-system, cert-manager, gatekeeper-system, istio-system, cosign-system, crossplane-system, external-secrets, cnpg-system, opentelemetry-operator-system]
+    exemptNamespaces:
+      - kube-system
+      - cert-manager
+      - gatekeeper-system
+      - istio-system
+      - cosign-system
+      - crossplane-system
+      - external-secrets
+      - cnpg-system
+      - opentelemetry-operator-system

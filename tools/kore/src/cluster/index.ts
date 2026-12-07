@@ -64,3 +64,10 @@ export {
   canaryRecordErrors,
   serializeCanaryRecord,
 } from "./canary-record.js";
+export { runCanaryProbe } from "./canary-probe.js";
+export type {
+  CanaryProbeClock,
+  CanaryProbeFetch,
+  CanaryProbeOptions,
+  CanaryProbeResponse,
+} from "./canary-probe.js";
