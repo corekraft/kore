@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { backupProgram } from "./backup-main.js";
+import { backupProgram, reportBackup } from "./backup-main.js";
 import { backupConfigFromEnv } from "./backup-config.js";
 import { runBackup } from "./backup-run.js";
 import { s3ObjectStore } from "./backup-s3.js";
@@ -193,4 +193,72 @@ test("a rerun whose object is already stored is refused by the program, and repo
     "a backup never overwrites an object, so this run is refused",
   );
   expect(runBackup).toHaveBeenCalledTimes(1);
+});
+
+function backedUpOutcome(key: string) {
+  return { object: `${key}.sql.age`, manifest: `${key}.sql.age.manifest.json` };
+}
+
+test("a run whose databases all backed up reports one outcome line each and exits clean", () => {
+  const log = vi.fn();
+  const error = vi.fn();
+  const code = reportBackup(
+    {
+      backups: [
+        {
+          namespace: "leads--vps",
+          cluster: "leads-db",
+          ...backedUpOutcome("leads"),
+        },
+        {
+          namespace: "orders--vps",
+          cluster: "orders-db",
+          ...backedUpOutcome("orders"),
+        },
+      ],
+      failures: [],
+    },
+    { log, error },
+  );
+  expect(code).toBe(0);
+  expect(log.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+    expect.objectContaining({ namespace: "leads--vps", cluster: "leads-db" }),
+    expect.objectContaining({ namespace: "orders--vps", cluster: "orders-db" }),
+  ]);
+  expect(error).not.toHaveBeenCalled();
+});
+
+test("a run with a failed database names its namespace and cluster with the error, still reports the others, and exits 1", () => {
+  const log = vi.fn();
+  const error = vi.fn();
+  const code = reportBackup(
+    {
+      backups: [
+        {
+          namespace: "orders--vps",
+          cluster: "orders-db",
+          ...backedUpOutcome("orders"),
+        },
+      ],
+      failures: [
+        {
+          namespace: "leads--vps",
+          cluster: "leads-db",
+          error: "pg_dump refused the connection",
+        },
+      ],
+    },
+    { log, error },
+  );
+  expect(code).toBe(1);
+  expect(error).toHaveBeenCalledWith(
+    "error: leads--vps/leads-db: pg_dump refused the connection",
+  );
+  expect(log).toHaveBeenCalledTimes(1);
+});
+
+test("a single-database outcome is reported as one JSON line and exits clean, as before", () => {
+  const log = vi.fn();
+  expect(reportBackup(OUTCOME, { log, error: vi.fn() })).toBe(0);
+  expect(log).toHaveBeenCalledWith(JSON.stringify(OUTCOME));
 });
