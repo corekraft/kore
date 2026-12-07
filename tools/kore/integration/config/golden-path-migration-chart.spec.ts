@@ -13,6 +13,7 @@ const releaseBff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:fedcba9876
 const frontendAndBffRelease =
   "tools/kore/integration/config/fixtures/service-release-frontend-and-bff.json";
 const credential = "auth-db-ddl";
+const connection = "auth-db-connection";
 const command = ["node", "--experimental-strip-types", "src/migrate-main.ts"];
 
 async function render(
@@ -42,10 +43,16 @@ const frontendOnly = [...service, "--set", `frontend.image=${frontend}`];
 const migrationOn = [
   "--set",
   "migration.enabled=true",
+  "--set",
+  "features.app-delivery=true",
   "--set-json",
   `migration.command=${JSON.stringify(command)}`,
   "--set",
   `migration.credentialSecret.name=${credential}`,
+  "--set",
+  `migration.connectionSecret.name=${connection}`,
+  "--set-json",
+  'databases=[{"name":"auth-db","version":17,"size":"1Gi","retentionPolicy":"Retain"}]',
 ];
 
 async function refusal(...set: string[]): Promise<string> {
@@ -92,22 +99,6 @@ test("with the migration off the workload renders no Job and no migration Servic
   expect(docs.join("\n")).not.toContain("auth-migrate");
 });
 
-test("with the migration on the Job and its ServiceAccount are PreSync hooks that delete before creation and on success", async () => {
-  const docs = await render(undefined, ...both, ...migrationOn);
-  const hook = [
-    "  annotations:\n",
-    "    argocd.argoproj.io/hook: PreSync\n",
-    "    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded\n",
-  ].join("");
-  expect(job(docs)).toContain(hook);
-  const serviceAccount = docs.find(
-    (doc) =>
-      doc.includes("\n  name: auth-migrate\n") &&
-      /^kind: ServiceAccount$/m.test(doc),
-  );
-  expect(serviceAccount).toContain(hook);
-});
-
 test("the migration Job runs the migrate command from the BFF image, so a release digest reaches it", async () => {
   const docs = await render(frontendAndBffRelease, ...both, ...migrationOn);
   expect(job(docs)).toContain(`          image: "${releaseBff}"\n`);
@@ -130,15 +121,37 @@ test("the migration Job has a deadline, its own ServiceAccount and the hardened 
   expect(found).toContain("      restartPolicy: Never\n");
 });
 
-test("the migration Job reads its connection and password from the DDL credential Secret", async () => {
+const from = (name: string, secret: string, key: string) =>
+  `{name: ${name}, valueFrom: {secretKeyRef: {name: ${secret}, key: ${key}}}}`;
+const environment = (doc: string) =>
+  [...doc.matchAll(/^ {12}- (\{name: PG.*\})$/gm)].map((match) => match[1]);
+
+test("the migration Job takes its server and database from the connection Secret, and its user and password from the DDL credential Secret", async () => {
   const docs = await render(undefined, ...both, ...migrationOn);
-  const found = job(docs);
-  expect(found).toContain(
-    `            - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: ${credential}, key: password}}}\n`,
-  );
-  expect(found).toContain(
-    `            - {name: PGUSER, valueFrom: {secretKeyRef: {name: ${credential}, key: username}}}\n`,
-  );
+  expect(environment(job(docs))).toEqual([
+    from("PGHOST", connection, "host"),
+    from("PGPORT", connection, "port"),
+    from("PGDATABASE", connection, "database"),
+    from("PGUSER", credential, "username"),
+    from("PGSSLMODE", connection, "sslmode"),
+    from("PGPASSWORD", credential, "password"),
+  ]);
+});
+
+test("the migration Job retries six times, because a new database needs time before it accepts connections", async () => {
+  const docs = await render(undefined, ...both, ...migrationOn);
+  expect(job(docs)).toContain("\n  backoffLimit: 6\n");
+});
+
+test("a migration with no connection Secret name is refused, so the Job never reads an unnamed Secret", async () => {
+  expect(
+    await refusal(
+      ...both,
+      ...migrationOn,
+      "--set",
+      "migration.connectionSecret.name=",
+    ),
+  ).toContain("migration.enabled needs migration.connectionSecret.name");
 });
 
 test("no workload container reads the migration credential, so the running app cannot use DDL rights", async () => {
@@ -212,10 +225,6 @@ const backupCommandSet = [
   `migration.backup.command=${JSON.stringify(backupCommand)}`,
 ];
 const backupOn = [...backupFlags, ...backupCommandSet];
-const migrateJob = (docs: string[]) =>
-  kindDocs(docs, "Job").find((doc) =>
-    doc.includes("\n  name: auth-migrate\n"),
-  ) ?? "";
 const backupJob = (docs: string[]) =>
   kindDocs(docs, "Job").find((doc) =>
     doc.includes("\n  name: auth-backup\n"),
@@ -224,8 +233,6 @@ const backupServiceAccount = (docs: string[]) =>
   kindDocs(docs, "ServiceAccount").find((doc) =>
     doc.includes("\n  name: auth-backup\n"),
   ) ?? "";
-const syncWave = (doc: string) =>
-  Number(/argocd\.argoproj\.io\/sync-wave: "(-?\d+)"/.exec(doc)?.[1] ?? 0);
 
 test("the migration with both backup flags on renders the backup hook beside it as its golden fixture", async () => {
   const root = await findRoot();
@@ -244,17 +251,17 @@ test("the migration with both backup flags on renders the backup hook beside it 
   );
 });
 
-test("the backup hook runs before the migration hook, so a failed backup stops the release before the shadow run and the migration", async () => {
-  const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
-  expect(backupJob(docs)).toContain("    argocd.argoproj.io/hook: PreSync\n");
-  expect(syncWave(backupJob(docs))).toBeLessThan(syncWave(migrateJob(docs)));
-});
-
 test("the backup hook keeps its failure: its Job has a finite backoff limit and no ignore annotation", async () => {
   const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
   const found = backupJob(docs);
   expect(found).toContain("  backoffLimit: 3\n");
   expect(found).not.toMatch(/ignore/i);
+});
+
+test("the backup Job gets no database variable, so the move to the connection Secret leaves it as it was", async () => {
+  const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
+  expect(backupJob(docs)).toContain("  name: auth-backup\n");
+  expect(backupJob(docs)).not.toContain("name: PG");
 });
 
 test("the backup hook is idempotent: its Job has one fixed name and deletes its previous Job before a rerun, so a flag-state sync that runs hooks again is safe", async () => {
@@ -284,10 +291,10 @@ test("the backup Job runs the command from its values from the BFF image, with a
   expect(found).toContain("      restartPolicy: Never\n");
 });
 
-test("the backup hook's ServiceAccount is a PreSync hook that mounts no API token and survives the hook's success, so its Job's pod can use it", async () => {
+test("the backup hook's ServiceAccount is a Sync hook that mounts no API token and survives the hook's success, so its Job's pod can use it", async () => {
   const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
   const serviceAccount = backupServiceAccount(docs);
-  expect(serviceAccount).toContain("    argocd.argoproj.io/hook: PreSync\n");
+  expect(serviceAccount).toContain("    argocd.argoproj.io/hook: Sync\n");
   expect(serviceAccount).toContain("automountServiceAccountToken: false\n");
   expect(serviceAccount).toContain(
     "    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation\n",
@@ -314,14 +321,9 @@ test("the backup hook renders only while the migration is on and both backup fla
 });
 
 test("with the backup flags on and no backup command the render is refused, so the hook never runs an empty command", async () => {
-  expect(await refusal(...both, ...migrationOn, ...backupFlags)).toContain(
-    "migration.backup.command",
+  const refused = await refusal(...both, ...migrationOn, ...backupFlags);
+  expect(refused).toContain(
+    "migration.backup.command needs the backup command: the on-demand backup the Sync-phase hook runs",
   );
-});
-
-test("the backup Job's ServiceAccount is in a wave no later than the Job's, so the Job's pod can always be created with it", async () => {
-  const docs = await render(undefined, ...both, ...migrationOn, ...backupOn);
-  expect(syncWave(backupServiceAccount(docs))).toBeLessThanOrEqual(
-    syncWave(backupJob(docs)),
-  );
+  expect(refused).not.toContain("PreSync");
 });

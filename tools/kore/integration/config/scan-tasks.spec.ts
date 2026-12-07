@@ -130,6 +130,69 @@ test("only the working-tree pass skips release-please's CHANGELOG.md, so the his
   );
 });
 
+async function trackedFiles(...paths: string[]): Promise<string[]> {
+  const { root } = await loadRepository("local");
+  return execFileSync("git", ["ls-files", "--", ...paths], {
+    cwd: root,
+    encoding: "utf8",
+    env: gitEnv,
+  })
+    .split("\n")
+    .filter(Boolean);
+}
+
+const configFixtures = "tools/kore/integration/config/fixtures";
+
+test("the secret scans read every config fixture, since no exclude list and no tree pathspec skips one", async () => {
+  const fixtures = await trackedFiles(configFixtures);
+  assert.ok(fixtures.length > 0);
+  for (const list of [".trufflehog-exclude", ".trufflehog-exclude-tree"]) {
+    const excluded = (await read(list))
+      .split("\n")
+      .filter((line) => line !== "" && !line.startsWith("#"))
+      .map((pattern) => new RegExp(pattern));
+    assert.deepEqual(
+      fixtures.filter((file) => excluded.some((one) => one.test(file))),
+      [],
+      list,
+    );
+  }
+  const block = taskBlock(await read(".mise.toml"), "scan-secrets");
+  const treePass = block.match(/"(git ls-files [^"]*)"/)?.[1] ?? "";
+  assert.equal(treePass.split(" | ")[0], "git ls-files -z -- ':!CHANGELOG.md'");
+});
+
+test("the only lines that skip the secret scan in the workload chart and the config fixtures are the datasource URL made of variable references", async () => {
+  const driver = ["jdbc", "postgresql"].join(":");
+  const address =
+    "//$(SESSION_DB_HOST):$(SESSION_DB_PORT)/$(SESSION_DB_NAME)?sslmode=$(SESSION_DB_SSLMODE)";
+  const template = `value: {{ printf "${driver}:%s" "${address}" | quote }} # trufflehog:ignore`;
+  const rendered = `value: "${driver}:${address}" # trufflehog:ignore`;
+  const tagged: string[] = [];
+  for (const file of await trackedFiles(
+    "infra/charts/golden-path-workload",
+    configFixtures,
+  )) {
+    for (const line of (await read(file)).split("\n")) {
+      if (line.includes("trufflehog:ignore")) {
+        tagged.push(`${file}: ${line.trim()}`);
+      }
+    }
+  }
+  assert.deepEqual(tagged, [
+    `infra/charts/golden-path-workload/templates/workload.yaml: ${template}`,
+    ...[
+      "migration",
+      "release-backup-and-shadow-hook",
+      "release-backup-hook",
+      "release-shadow-hook",
+    ].map(
+      (name) =>
+        `${configFixtures}/golden-path-workload-${name}.golden.yaml: ${rendered}`,
+    ),
+  ]);
+});
+
 test("scanner tasks are offline-capable and send no telemetry", async () => {
   const mise = await read(".mise.toml");
   assert.match(taskBlock(mise, "scan-sast"), /--metrics=off/);
