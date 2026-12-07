@@ -11,6 +11,7 @@ import { moneyScreenReason } from "./money-screen.js";
 const MONEY_SCREEN_REASON = "the money screen keeps the brief with the owner";
 
 vi.mock("./two-way-check.js", () => ({
+  challengerTextOf: () => [],
   checkRoute: vi.fn(),
 }));
 vi.mock("./no-default-advisor.js", async (importOriginal) => ({

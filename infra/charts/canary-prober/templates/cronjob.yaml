@@ -28,7 +28,10 @@ spec:
           securityContext:
             runAsNonRoot: true
             runAsUser: 65534
+            fsGroup: 65534
             seccompProfile: {type: RuntimeDefault}
+          volumes:
+            - {name: canary-prober-logs, persistentVolumeClaim: {claimName: canary-prober-logs}}
           containers:
             - name: prober
               image: {{ $image | quote }}
@@ -36,6 +39,8 @@ spec:
               env:
                 - {name: CANARY_BASE_URL, value: {{ $baseURL | quote }}}
                 - {name: CANARY_LOG_DIR, value: {{ .Values.logDirectory | quote }}}
+              volumeMounts:
+                - {name: canary-prober-logs, mountPath: {{ .Values.logDirectory | quote }}}
               resources:
                 requests: {cpu: 10m, memory: {{ .Values.resources.memory | quote }}}
                 limits: {memory: {{ .Values.resources.memory | quote }}}

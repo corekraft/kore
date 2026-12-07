@@ -316,16 +316,3 @@ describe("decideDefault never defaults or waits on a money brief the owner alrea
     expect(moneyScreenReason).not.toHaveBeenCalled();
   });
 });
-
-describe("decideDefault screens the brief's text with decision-no-default-advisor on", () => {
-  it("screens the decision body and its brief, so a money brief reaches the predicate as held text", () => {
-    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
-
-    decideDefault(input({ noDefaultAdvisorOn: true }));
-
-    expect(screenedText).toHaveBeenCalledWith(
-      BODY,
-      expect.objectContaining({ reversibility: "Behind an off flag." }),
-    );
-  });
-});

@@ -5,6 +5,7 @@ import {
   NO_DEFAULT_ADVISOR_REASON,
 } from "./no-default-advisor.js";
 import {
+  challengerTextOf,
   checkRoute,
   countedModels,
   type Route,
@@ -42,6 +43,13 @@ const TWO_WAY_OFF =
 const NO_READABLE_MODEL =
   "no readable verdict names the first challenger's model, so read it from its comment";
 
+function withChallengerText(input: RouteInput, screened: string): string {
+  const said = challengerTextOf(input);
+  return said.length === 0
+    ? screened
+    : [screened, ...said].join("\n").replace(/\s+/g, " ");
+}
+
 function noDefaultToAdvisor(input: RouteInput, gate: NoDefaultGate): boolean {
   const brief = input.brief;
   return (
@@ -52,7 +60,7 @@ function noDefaultToAdvisor(input: RouteInput, gate: NoDefaultGate): boolean {
       category: brief.brief.category,
       noDefault: brief.brief.default.kind === "none",
       text: gate.text,
-      screened: gate.screened,
+      screened: withChallengerText(input, gate.screened),
     })
   );
 }
@@ -66,7 +74,7 @@ function doubtToAdvisor(input: RouteInput, gate: DoubtGate): boolean {
     readable,
     category: readable ? brief.brief.category : "",
     text: gate.text,
-    screened: gate.screened,
+    screened: withChallengerText(input, gate.screened),
   });
 }
 
@@ -112,7 +120,7 @@ export function decisionRoute(
   const screen = noDefault ?? doubt;
   const moneyHold =
     computed.route === "advisor" && screen !== undefined
-      ? moneyScreenReason(screen.screened)
+      ? moneyScreenReason(withChallengerText(input, screen.screened))
       : undefined;
   if (moneyHold !== undefined) {
     return {

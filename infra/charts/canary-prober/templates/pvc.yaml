@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: canary-prober-logs
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: canary-prober
+    platform.kore.dev/retention: Retain
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: kore-retained
+  resources:
+    requests: {storage: {{ .Values.logStorage.size | quote }}}
