@@ -10,7 +10,11 @@ import {
   SEND_BACK_CATEGORIES,
   type SendBackCategory,
 } from "../ledger/index.js";
-import type { Command, CommandContext } from "../runtime/index.js";
+import {
+  REPOSITORY_OPTIONS,
+  type Command,
+  type CommandContext,
+} from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import {
   FAILED,
@@ -22,11 +26,12 @@ import {
   reviewersOf,
   checkedPrecheck,
 } from "./judge-shared.js";
+import { appModeOf } from "./judge-target.js";
 import { readTextOption } from "./text-option.js";
 import { mergeHelp, sendBackHelp } from "./judge-merge-help.js";
 
 const MERGE_USAGE =
-  "Run `harness judge merge <pr> [--json] [--reviewer <login>[,<login>]]`.";
+  "Run `harness judge merge <pr> [--json] [--reviewer <login>[,<login>]] [--repo <owner/name>]`.";
 const SEND_BACK_USAGE =
   'Run `harness judge send-back <pr> --reason "<why>" --category <category>`.';
 const CATEGORY_LIST = SEND_BACK_CATEGORIES.join(", ");
@@ -56,6 +61,12 @@ function auditLines(audited: readonly ItemVerdict[]): string {
     .join("");
 }
 
+function unverifiedLines(unverified: readonly string[]): string {
+  return unverified
+    .map((item) => `unverified: ${item}; did not block the merge\n`)
+    .join("");
+}
+
 async function mergeStateOf(
   context: CommandContext,
   root: string,
@@ -79,8 +90,19 @@ async function mergeStateOf(
   }
 }
 
-function behindMessage(pr: number): string {
-  return `PR #${pr} was not merged: its branch is behind main. Next step: the orchestrator tells the writer to merge origin/main into its branch (never rebase or force-push), or run \`gh pr update-branch ${pr}\`; then rerun \`harness judge merge ${pr}\` once its checks pass.`;
+function refusalOf(pr: number, app: boolean, repo: string): string {
+  if (app) {
+    return `PR #${pr} was not merged: the precheck did not pass. Fix what it reports in ${repo}, then rerun \`harness judge merge ${pr} --repo ${repo}\`.`;
+  }
+  return `PR #${pr} was not merged: the precheck did not pass. Fix what it reports, or send the change back with \`harness judge send-back ${pr} --reason <why> --category <category>\`.`;
+}
+
+function repoHint(app: boolean, repo: string): string {
+  return app ? ` --repo ${repo}` : "";
+}
+
+function behindMessage(pr: number, hint: string): string {
+  return `PR #${pr} was not merged: its branch is behind main. Next step: the orchestrator tells the writer to merge origin/main into its branch (never rebase or force-push), or run \`gh pr update-branch ${pr}${hint}\`; then rerun \`harness judge merge ${pr}${hint}\` once its checks pass.`;
 }
 
 async function runMerge(context: CommandContext): Promise<number> {
@@ -89,23 +111,21 @@ async function runMerge(context: CommandContext): Promise<number> {
     const pr = prNumber(context.operand, MERGE_USAGE);
     const root = await deps.root();
     const repo = await repoOf(context);
-    const report = await checkedPrecheck(
-      context,
-      root,
-      repo,
-      pr,
-      await reviewersOf(context, repo),
-    );
-    await record(context, report);
+    const app = await appModeOf(context);
+    const reviewers = await reviewersOf(context, repo);
+    const report = app
+      ? await checkedPrecheck(context, root, repo, pr, reviewers, true)
+      : await checkedPrecheck(context, root, repo, pr, reviewers);
+    if (!app) {
+      await record(context, report);
+    }
     if (!report.ok || report.head === undefined || report.head === "") {
       deps.stdout(
         json
           ? `${JSON.stringify({ ...report, merged: false })}\n`
           : summary(report),
       );
-      deps.stderr(
-        `PR #${pr} was not merged: the precheck did not pass. Fix what it reports, or send the change back with \`harness judge send-back ${pr} --reason <why> --category <category>\`.\n`,
-      );
+      deps.stderr(`${refusalOf(pr, app, repo)}\n`);
       return FAILED;
     }
     const done = await deps.runner.run(
@@ -124,17 +144,18 @@ async function runMerge(context: CommandContext): Promise<number> {
     );
     if (done.code !== 0) {
       if ((await mergeStateOf(context, root, repo, pr)) === "BEHIND") {
-        throw new JudgeError(behindMessage(pr));
+        throw new JudgeError(behindMessage(pr, repoHint(app, repo)));
       }
       throw new JudgeError(
-        `gh pr merge failed for PR #${pr}: ${done.stderr.trim()}. If the head moved, rerun \`harness judge merge ${pr}\` to verify the new commit.`,
+        `gh pr merge failed for PR #${pr}: ${done.stderr.trim()}. If the head moved, rerun \`harness judge merge ${pr}${repoHint(app, repo)}\` to verify the new commit.`,
       );
     }
     const audited = report.audited ?? [];
+    const unverified = app ? (report.unverified ?? []) : [];
     deps.stdout(
       json
-        ? `${JSON.stringify({ pr, merged: true, head: report.head, ...(audited.length === 0 ? {} : { audited }) })}\n`
-        : `PR #${pr}: squash-merged at ${report.head}\n${auditLines(audited)}`,
+        ? `${JSON.stringify({ pr, merged: true, head: report.head, ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }) })}\n`
+        : `PR #${pr}: squash-merged at ${report.head}\n${auditLines(audited)}${unverifiedLines(unverified)}`,
     );
     return 0;
   } catch (error) {
@@ -255,7 +276,7 @@ async function runSendBack(context: CommandContext): Promise<number> {
 export const mergeCommand: Command = {
   summary: "squash-merge a PR's verified head, if the precheck passes",
   operand: "pr",
-  options: { reviewer: "string" },
+  options: { reviewer: "string", ...REPOSITORY_OPTIONS },
   help: mergeHelp,
   run: runMerge,
 };
