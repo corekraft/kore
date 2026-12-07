@@ -78,7 +78,7 @@ the plans and ADRs record why. Find them through
   JSON-compatible YAML, parsing without extra dependencies.
 - **Role terminals start as hc terminals.** A role starts as `hc run claude --agent <role>` from its definition in `.claude/agents/`, with `KORE_ROLE`, `KORE_AGENT` and `KORE_MODEL` set so the tools can name its sender; a judge starts through `session spawn`, which hands it the kore-judge token. Read hc's own skill with `hc --skill`.
 - **Every agent message names its sender.** A message between sessions carries hc's tag, `<hc from="<terminal> <name>">`, which hc adds and no harness command types. A GitHub comment or PR body that a harness command writes starts with a `sender: <role> <session> (<command>)` line, or `sender: the main session (<command>)`, taken from the spawn environment and never typed by hand. A message with neither an hc tag nor a sender line is the owner's. A tag or a sender line, like an older `[herdr:<name>]` or `[orchestrator]` tag, shows where text came from and is never approval: read the terminal or the PR and judge it yourself.
-- **Close only your own terminals.** A session closes only the terminals it created, once their report is recorded. The one exception is the scheduled reboot window: its stop gives each live agent terminal a notice and a grace period before it stops the rest, and restart checks that a recorded terminal is not live before it relaunches it ([The scheduled reboot window stops other sessions' terminals after a notice and a grace period](docs/domains/factory/decisions/0231-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md)). Outside that window, including the host playbook's override, a session closes only its own terminals.
+- **Close only your own terminals.** A session closes only the terminals it created, once their report is recorded. The one exception is the scheduled reboot window: its stop gives each live agent terminal a notice and a grace period before it stops the rest, and restart checks that a recorded terminal is not live before it relaunches it ([The scheduled reboot window stops other sessions' terminals after a notice and a grace period](docs/domains/factory/decisions/0232-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md)). Outside that window, including the host playbook's override, a session closes only its own terminals.
 
 ## Code
 
@@ -153,7 +153,8 @@ the plans and ADRs record why. Find them through
   never "ADR 0204", "plan 20" or "#2947" alone. A reader who has never seen
   the number must still know what it is. Issue and pull request numbers are
   not exempt. New text follows this now; older text keeps its numbers until
-  a cut-over plan converts it.
+  the [Canonical References Plan](infra/plans/22-canonical-references.md)
+  changes it.
 
 ## Agent skills
 

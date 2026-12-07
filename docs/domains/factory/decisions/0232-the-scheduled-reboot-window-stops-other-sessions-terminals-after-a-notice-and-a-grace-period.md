@@ -5,7 +5,7 @@ date: 2026-12-07
 last-verified: 2026-12-07
 ---
 
-# ADR 0231: The scheduled reboot window stops other sessions' terminals after a notice and a grace period
+# ADR 0232: The scheduled reboot window stops other sessions' terminals after a notice and a grace period
 
 Refines: [Agent sessions follow hc's model behind a terminals port](0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md), point 4 ("The harness cleans up only what it started"), for the scheduled reboot window only.
 

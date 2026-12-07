@@ -107,6 +107,11 @@ repository root; `mise run kb-check` keeps this list complete.
   platform and run on kore-vps as its canary tenant, with a per-minute prober
   and one log per day. Read before working an Undercurrent ticket or a change
   the canary watches.
+- [`infra/plans/22-canonical-references.md`](../infra/plans/22-canonical-references.md) —
+  active: prose names each ADR, plan, idea, issue and pull request by its
+  title with a link, and numbers live only in data; a check warns first, the
+  harness rewrites what it posts, slices change the old text, then lint
+  enforces. Read before writing a reference or working a ticket of the plan.
 
 ## Decisions
 
@@ -324,7 +329,8 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/decisions/0227-a-doubted-brief-the-owner-does-not-keep-goes-to-the-advisor-and-a-second-challenger.md`](decisions/0227-a-doubted-brief-the-owner-does-not-keep-goes-to-the-advisor-and-a-second-challenger.md) — Refines ADR 0216 and the consequence of ADR 0222 that a doubted brief still goes to the owner. Behind decision-doubt-to-advisor, off in every overlay until a recorded outcome, a brief whose door or challenger leaves it in doubt, or whose verdict cannot be read, goes to the advisor and a second challenger on a model other than the first's, unless the owner keeps it; a one-way door still never defaults on silence.
 - [`docs/decisions/0229-an-owner-decision-page-shows-finished-research-and-is-rendered-from-content.md`](decisions/0229-an-owner-decision-page-shows-finished-research-and-is-rendered-from-content.md) — Refines ADR 0223. A decision page shows its finished research results and why the recommendation beats each other option, asks the owner only about money, and is rendered from structured content by one template, so no author writes HTML.
 - [`docs/domains/factory/decisions/0230-the-judge-and-reviewer-tokens-cover-undercurrent.md`](domains/factory/decisions/0230-the-judge-and-reviewer-tokens-cover-undercurrent.md) — The kore-judge and kore-reviewer App tokens also name corekraft/undercurrent, with their permissions unchanged, by the advisor's decision; both Apps already have access to that repository.
-- [`docs/domains/factory/decisions/0231-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md`](domains/factory/decisions/0231-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md) — The scheduled reboot window may stop other sessions' agent terminals after a one-line notice and a fixed grace period, and restart checks a recorded pane is not live before it relaunches it; outside the window a session still closes only its own panes. Refines the terminals-port decision for the window only.
+- [`docs/domains/factory/decisions/0232-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md`](domains/factory/decisions/0232-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md) — The scheduled reboot window may stop other sessions' agent terminals after a one-line notice and a fixed grace period, and restart checks a recorded pane is not live before it relaunches it; outside the window a session still closes only its own panes. Refines the terminals-port decision for the window only.
+- [`docs/decisions/0231-the-judge-takes-an-app-repository-s-pull-requests-through-a-repo-flag.md`](decisions/0231-the-judge-takes-an-app-repository-s-pull-requests-through-a-repo-flag.md) — The judge commands take --repo owner/name, defaulting to corekraft/kore; app mode runs the check job, the full run, the principles review and the declared pattern, and reads the check job for the full run until the app's full workflow is on its default branch.
 
 ## Proposed Decisions
 
