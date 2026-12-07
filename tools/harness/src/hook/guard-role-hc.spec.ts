@@ -70,6 +70,12 @@ describe("checkHcWrite: the writer's raw hc writes (audit, ADR 0080)", () => {
     },
   );
 
+  it("names a raw hc send from the decision-page role under role-hc-raw", () => {
+    expect(
+      checkHcWrite(["hc", "send", "t1", "hi"], "decision-page"),
+    ).toMatchObject({ rule: "role-hc-raw" });
+  });
+
   it("leaves a session with no role to its own rules", () => {
     expect(checkHcWrite(["hc", "send", "t1", "hi"], undefined)).toBeNull();
   });
