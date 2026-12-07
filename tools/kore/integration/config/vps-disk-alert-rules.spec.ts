@@ -26,6 +26,8 @@ async function renderChart(...sets: string[]): Promise<string> {
     join(root, "infra/observability/config"),
     "--namespace",
     "observability",
+    "--values",
+    join(root, "infra/observability/config/values-alerts.yaml"),
     ...sets.flatMap((set) => ["--set-json", set]),
   ]);
   return stdout;

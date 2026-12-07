@@ -170,8 +170,9 @@ series.
 Under `prometheus-disk-alerts`, the vps metrics store records
 `kore:node_filesystem_free_ratio` and `kore:volume_fill_ratio` from cAdvisor and
 kubelet volume stats. Grafana-managed rules `KoreVolumeFillHigh` (85 percent)
-and `KoreNodeFilesystemCritical` (90 percent) carry the thresholds as chart
-values (`disk.volumeFillPercent`, `disk.nodeFilesystemCriticalPercent`). The
+and `KoreNodeFilesystemCritical` (90 percent) carry the thresholds as values
+(`disk.volumeFillPercent`, `disk.nodeFilesystemCriticalPercent`) in
+`infra/observability/config/values-alerts.yaml`. The
 free-space series is meant to feed an activation window's disk floor; no code
 reads it yet.
 

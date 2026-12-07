@@ -12,6 +12,7 @@ owns:
     "infra/observability/config/files/flagged-rules/collector-health.yaml",
     "infra/observability/config/templates/platform-alert-rules.yaml",
     "infra/observability/config/templates/prometheus-disk-rules.yaml",
+    "infra/observability/config/values-alerts.yaml",
     "infra/charts/event-push-target/**",
     "infra/environments/managed-example/values/mirror/event-push-target.yaml",
     "infra/environments/vps/values/mirror/event-push-target.yaml",
@@ -280,7 +281,9 @@ The `owns:` globs above are the claim; the ownership check reads them.
   template `platform-alert-rules.yaml`; and the disk template
   `prometheus-disk-rules.yaml` with its vps values. The disk template also
   records the free-space series Evidence and activation reads, because that
-  series and the rules share one source and one flag.
+  series and the rules share one source and one flag. The two disk thresholds
+  the rules read are this domain's values in
+  `infra/observability/config/values-alerts.yaml`.
 - The shared push target: the chart `infra/charts/event-push-target`, which
   renders the Pushgateway Deployment, its ServiceAccount and its ClusterIP
   Service as the component `kore-event-push-target`, gated on

@@ -271,8 +271,10 @@ this charter lists its own files one by one.
 - `infra/observability/config/tests/services.test.yaml`: the test of the recording
   rules.
 - `infra/observability/config/Chart.yaml` and `values.yaml`: the chart's metadata
-  and its values. The values hold this domain's trace sampling rate and the disk
-  alert thresholds, which Signals and alerts owns (issue #1516, ADR 0114).
+  and its values. The values hold this domain's trace sampling rate. The disk
+  alert thresholds moved to the Signals and alerts values file
+  [`values-alerts.yaml`](../../../infra/observability/config/values-alerts.yaml),
+  which that domain owns ([split the alert thresholds into a Signals-owned values file](https://github.com/corekraft/kore/issues/2737); earlier decision in issue #1516, ADR 0114).
 - `infra/observability/config/templates/prometheus-rules.yaml`: the ConfigMap that
   mounts every file in `files/rules/` and reads `files/flagged-rules/collector-health.yaml`
   for its `platform.yaml` key (the file while `collector-health-alerts` is off, an

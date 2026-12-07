@@ -571,6 +571,7 @@
             "wait": false,
             "reason": "The tempo-storage claim uses WaitForFirstConsumer and binds when Tempo starts; Tempo's own readiness proves the volume."
           },
+        "values": ["infra/observability/config/values-alerts.yaml"],
         "readiness":
           [
             "configmap/kore-prometheus-rules",

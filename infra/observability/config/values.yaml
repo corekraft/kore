@@ -1,5 +1,2 @@
 tracing:
   samplingPercentage: 10
-disk:
-  volumeFillPercent: 85
-  nodeFilesystemCriticalPercent: 90

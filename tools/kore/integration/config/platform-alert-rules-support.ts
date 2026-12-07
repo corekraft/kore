@@ -10,6 +10,7 @@ const run = promisify(execFile);
 
 export const chartPath = "infra/observability/config";
 export const templateFile = "templates/platform-alert-rules.yaml";
+export const signalsValuesFile = "values-alerts.yaml";
 export const configMapName = "kore-platform-alert-rules";
 export const fileKey = "platform-alerts.yaml";
 export const externalDnsFlag = "external-dns";
@@ -62,6 +63,8 @@ export async function render(
     chart,
     "--namespace",
     "observability",
+    "--values",
+    join(chart, signalsValuesFile),
     ...sets.flatMap((set) => ["--set-json", set]),
   ]);
   return stdout;
