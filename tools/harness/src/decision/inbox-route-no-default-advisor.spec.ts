@@ -89,8 +89,10 @@ describe("inboxItemOf with decision-no-default-advisor on", () => {
     expect(gatesOf).toHaveBeenCalledWith(
       expect.objectContaining({ labels: [] }),
       brief(),
-      true,
-      undefined,
+      {
+        "decision-no-default-advisor": true,
+        "decision-doubt-to-advisor": undefined,
+      },
     );
     expect(decisionRoute).toHaveBeenCalledWith(
       expect.objectContaining({ brief: brief() }),
@@ -132,8 +134,10 @@ describe("inboxItemOf keeps a held or paused brief with the owner", () => {
       expect(gatesOf).toHaveBeenCalledWith(
         expect.objectContaining({ labels: [label] }),
         expect.anything(),
-        true,
-        undefined,
+        {
+          "decision-no-default-advisor": true,
+          "decision-doubt-to-advisor": undefined,
+        },
       );
       expect(decisionRoute).toHaveBeenCalledWith(
         expect.anything(),
@@ -150,12 +154,10 @@ describe("inboxItemOf with decision-no-default-advisor off", () => {
 
     const item = inboxItemOf(decision(), true);
 
-    expect(gatesOf).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      undefined,
-      undefined,
-    );
+    expect(gatesOf).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+      "decision-no-default-advisor": undefined,
+      "decision-doubt-to-advisor": undefined,
+    });
     expect(decisionRoute).toHaveBeenCalledWith(
       expect.objectContaining({ brief: brief() }),
       true,

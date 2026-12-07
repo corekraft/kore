@@ -119,7 +119,10 @@ export function inboxItemOf(
       ...(decision.carried && { carriedFrom: decision.carried.from }),
     },
     twoWayOn,
-    ...gatesOf(decision, parsed, noDefaultAdvisorOn, doubtToAdvisorOn),
+    ...gatesOf(decision, parsed, {
+      "decision-no-default-advisor": noDefaultAdvisorOn,
+      "decision-doubt-to-advisor": doubtToAdvisorOn,
+    }),
   );
   if (routed.route === "advisor") {
     return undefined;

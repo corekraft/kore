@@ -28,6 +28,37 @@ const HOLDS: readonly string[] = [
   "Buy the license key.",
   "It costs nothing.",
   "PRICING is unchanged.",
+  "Register the example.com domain.",
+  "Renew the example.com domain for another year.",
+  "Register example.com as the platform domain.",
+  "Provision a CPX31 (4 vCPU, 8.0 GB) server for the cluster.",
+  "Store the archive in the aws.example bucket.",
+  "Add two seats to GitHub Team.",
+  "We added a seat for the new reviewer.",
+  "Add a seat on the GitHub Team plan.",
+  "Upgrade to GitHub Team.",
+  "Upgrading to a paid GitHub plan.",
+  "Get a second node for the cluster.",
+  "Create a droplet for the backups.",
+  "Ordered a node for the cluster.",
+  "Rented a node for the review.",
+  "Added a node to the cluster.",
+  "Provisioned a node for the cluster.",
+  "Use Object Storage for the backups.",
+  "Create a Storage Box for the backups.",
+  "Start the 14-day trial today.",
+  "Start the trial on Friday.",
+  "The trial expires on Friday.",
+  "The trial is expiring on Friday.",
+  "The trial is converting next week.",
+  "The trial converts next week.",
+  "The trial ended on Monday.",
+  "Started the trial on Monday.",
+  "Extended the trial by a week.",
+  "The monthly bill goes up in May.",
+  "The overage charges start in May.",
+  "Signed up for Resend this morning.",
+  "Register with Resend before the release.",
 ];
 
 const CLEAN: readonly string[] = [
@@ -36,6 +67,14 @@ const CLEAN: readonly string[] = [
   "Renew the certificate.",
   "Which store holds the backups?",
   "Keep the old server running until the review.",
+  "The dotted name example.com stays in the docs.",
+  "Rename the node label for the review.",
+  "The sign-off sheet stays with the review.",
+  "Read the trial log from the last run.",
+  "Keep the second reviewer on the brief.",
+  "Keep the object store notes in the wiki.",
+  "The seating chart for the workshop stays.",
+  "The host keeps the budget it is already charged for the node.",
 ];
 
 beforeEach(() => {
@@ -109,17 +148,6 @@ describe("screenedText", () => {
     );
   });
 
-  it("reads the decision body through the matched text with the charter matcher on", () => {
-    vi.mocked(matchedText).mockReturnValue("text");
-    const brief = {
-      question: "Q",
-      recommendation: "R",
-      reversibility: "V",
-    };
-    screenedText("the whole body", brief);
-    expect(matchedText).toHaveBeenCalledWith("the whole body", brief, true);
-  });
-
   it("adds no tried line when the brief declares none", () => {
     vi.mocked(matchedText).mockReturnValue("Q\nR");
     expect(
@@ -159,5 +187,28 @@ describe("screenedText", () => {
       },
     });
     expect(moneyScreenHolds(text)).toBe(true);
+  });
+});
+
+describe("screenedText reads the options only when an advisor flag asks for all of them", () => {
+  const BRIEF = { question: "Q", recommendation: "R", reversibility: "V" };
+
+  it("reads the decision body through the matched text with the charter matcher on and no subheading reading by default", () => {
+    vi.mocked(matchedText).mockReturnValue("text");
+    screenedText("the whole body", BRIEF);
+    expect(matchedText).toHaveBeenCalledWith(
+      "the whole body",
+      BRIEF,
+      true,
+      false,
+    );
+  });
+
+  it("holds money under a later Options subheading only when the flag reads all the options", () => {
+    vi.mocked(matchedText).mockImplementation((_body, _brief, _charter, all) =>
+      all === true ? "Q\nR\n### Option B\nPay 5 EUR." : "Q\nR",
+    );
+    expect(moneyScreenHolds(screenedText("body", BRIEF))).toBe(false);
+    expect(moneyScreenHolds(screenedText("body", BRIEF, true))).toBe(true);
   });
 });
