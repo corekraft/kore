@@ -18,7 +18,8 @@ export type {
   TargetRestoreResult,
 } from "./restore-target.js";
 export { hasVerifiedExport, newestVerifiedExport } from "./export-manifest.js";
-export { refuseGate } from "./backup-gates.js";
+export { guardDestroy, refuseGate } from "./backup-gates.js";
+export type { DestroyBackupOutcome, FinalBackup } from "./backup-gates.js";
 export { backupObject, backupStamp } from "./backup-layout.js";
 export { buildBackupManifest } from "./backup-manifest.js";
 export { decryptBackup } from "./backup-restore.js";
