@@ -9,7 +9,11 @@ import {
   readOwnerLabelled,
   readPagedNumbers,
 } from "./flow-scorecard-owner-items.js";
-import { pagelessOf, type PagelessRead } from "./decision-pageless.js";
+import {
+  pagelessOf,
+  type PagelessRead,
+  type RunPages,
+} from "./decision-pageless.js";
 
 type Obj = Record<string, unknown>;
 
@@ -86,11 +90,15 @@ async function stateOfPage(
   return { state: edited > committed ? "stale" : "current" };
 }
 
-export function pageStateReader(runner: Runner, repo: string): PageStateOf {
-  let listing: ReturnType<typeof readPagedNumbers> | undefined;
+type Listing = () => ReturnType<typeof readPagedNumbers>;
+
+function stateReaderOf(
+  runner: Runner,
+  repo: string,
+  listing: Listing,
+): PageStateOf {
   return async (issue) => {
-    listing ??= readPagedNumbers(runner, repo);
-    const paged = await listing;
+    const paged = await listing();
     if (typeof paged === "string") {
       return unknownBecause(paged);
     }
@@ -98,6 +106,36 @@ export function pageStateReader(runner: Runner, repo: string): PageStateOf {
       return { state: "missing" };
     }
     return stateOfPage(runner, repo, issue);
+  };
+}
+
+export function pageStateReader(runner: Runner, repo: string): PageStateOf {
+  let listed: ReturnType<Listing> | undefined;
+  return stateReaderOf(
+    runner,
+    repo,
+    () => (listed ??= readPagedNumbers(runner, repo)),
+  );
+}
+
+export interface ListedPages {
+  readonly pageState: PageStateOf;
+  readonly pageless: (run: RunPages) => Promise<PagelessRead>;
+}
+
+export async function listedPagesOf(
+  runner: Runner,
+  repo: string,
+): Promise<ListedPages | { readonly error: string }> {
+  const paged = await readPagedNumbers(runner, repo);
+  if (typeof paged === "string") {
+    return { error: paged };
+  }
+  const pageState = stateReaderOf(runner, repo, () => Promise.resolve(paged));
+  return {
+    pageState,
+    pageless: (run) =>
+      pagelessOf(() => readOwnerLabelled(runner, repo), pageState, run),
   };
 }
 
@@ -120,12 +158,4 @@ export async function bodyEditedAt(
   return typeof at === "string" && at !== ""
     ? at
     : { error: `gh printed no body time for issue #${issue}` };
-}
-
-export function pagelessReaderOf(
-  runner: Runner,
-  repo: string,
-): () => Promise<PagelessRead> {
-  const pageOf = pageStateReader(runner, repo);
-  return () => pagelessOf(() => readOwnerLabelled(runner, repo), pageOf);
 }

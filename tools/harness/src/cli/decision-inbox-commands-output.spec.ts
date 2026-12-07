@@ -10,9 +10,11 @@ import {
 } from "./decision-inbox-commands-support.js";
 import { DIGEST, SINCE, context } from "./decision-two-way-digest-support.js";
 
-vi.mock("./decision-page-state.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./decision-page-state.js")>()),
-  pagelessReaderOf: () => async () => ({ items: [] }),
+vi.mock("./decision-page-state.js", () => ({
+  listedPagesOf: async () => ({
+    pageState: async () => ({ state: "current" }),
+    pageless: async () => ({ items: [], unknown: [] }),
+  }),
 }));
 vi.mock("../decision/index.js", () => ({
   ownerPageGateOn: vi.fn(async () => false),
@@ -84,6 +86,7 @@ describe("decision inbox prints one JSON object under --json", () => {
         inbox: INBOX,
         digest: DIGEST.model,
         withoutPage: [],
+        unknownPage: [],
       })}\n`,
     );
   });

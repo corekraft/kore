@@ -1,8 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ghJson, repositoryGraphql } from "../ledger/index.js";
 import type { Runner } from "../runtime/index.js";
-import { readPagedNumbers } from "./flow-scorecard-owner-items.js";
-import { bodyEditedAt, pageStateReader } from "./decision-page-state.js";
+import { pagelessOf } from "./decision-pageless.js";
+import {
+  readOwnerLabelled,
+  readPagedNumbers,
+} from "./flow-scorecard-owner-items.js";
+import {
+  bodyEditedAt,
+  listedPagesOf,
+  pageStateReader,
+} from "./decision-page-state.js";
 
 vi.mock("../decision/index.js", () => ({ PAGES_BRANCH: "owner-pages" }));
 vi.mock("../ledger/index.js", () => ({
@@ -10,8 +18,10 @@ vi.mock("../ledger/index.js", () => ({
   repositoryGraphql: vi.fn(),
 }));
 vi.mock("./flow-scorecard-owner-items.js", () => ({
+  readOwnerLabelled: vi.fn(),
   readPagedNumbers: vi.fn(),
 }));
+vi.mock("./decision-pageless.js", () => ({ pagelessOf: vi.fn() }));
 
 const REPO = "o/r";
 const RUNNER = {} as Runner;
@@ -186,5 +196,35 @@ describe("the body time a publish records on the page", () => {
   it("is an error when the body has neither time", async () => {
     arrange({ createdAt: "", lastEditedAt: null });
     expect(await bodyEditedAt(RUNNER, REPO, ISSUE)).toHaveProperty("error");
+  });
+});
+
+describe("the pages the inbox lists once for one run", () => {
+  const RUN = { checks: [], withheld: [], incomplete: [] };
+
+  it("is an error naming the cause when the owner-pages listing fails", async () => {
+    paged = "gh decision pages on owner-pages failed: nope.";
+    expect(await listedPagesOf(RUNNER, REPO)).toEqual({
+      error: "gh decision pages on owner-pages failed: nope.",
+    });
+  });
+
+  it("reads each item's state and the list of items with no page from the same one listing", async () => {
+    paged = new Set([1]);
+    vi.mocked(pagelessOf).mockResolvedValue({ items: [], unknown: [] });
+    const pages = await listedPagesOf(RUNNER, REPO);
+    if ("error" in pages) {
+      throw new Error(pages.error);
+    }
+
+    expect(await pages.pageState(ISSUE)).toEqual({ state: "missing" });
+    expect(await pages.pageless(RUN)).toEqual({ items: [], unknown: [] });
+
+    const [labelled, pageOf, run] = vi.mocked(pagelessOf).mock.calls[0] ?? [];
+    await labelled?.();
+    expect(readOwnerLabelled).toHaveBeenCalledWith(RUNNER, REPO);
+    expect(await pageOf?.(1)).not.toEqual({ state: "missing" });
+    expect(run).toBe(RUN);
+    expect(readPagedNumbers).toHaveBeenCalledTimes(1);
   });
 });

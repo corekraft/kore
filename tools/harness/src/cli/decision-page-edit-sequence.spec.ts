@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parsePage, publishPage, renderPage } from "../decision/index.js";
-import { repositoryGraphql } from "../ledger/index.js";
 import { contextWith } from "./command-support.js";
 import { pageCommands } from "./decision-page-commands.js";
 import { pagePorts } from "./decision-page-ports.js";
+import { bodyEditedAt } from "./decision-page-state.js";
 
 vi.mock("../decision/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../decision/index.js")>()),
@@ -14,10 +14,7 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
   ),
   publishPage: vi.fn(),
 }));
-vi.mock("../ledger/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ledger/index.js")>()),
-  repositoryGraphql: vi.fn(),
-}));
+vi.mock("./decision-page-state.js", () => ({ bodyEditedAt: vi.fn() }));
 vi.mock("./decision-page-ports.js", () => ({ pagePorts: vi.fn() }));
 
 const CREATED = "2026-12-01T00:00:00Z";
@@ -27,7 +24,7 @@ const PORTS = {
   issue: vi.fn(async () => ({ number: "3459", repo: "corekraft/kore" })),
 };
 
-let body: { lastEditedAt: string | null };
+let edited: string;
 
 function publishOnce(): Promise<number> {
   const deps = {
@@ -55,12 +52,10 @@ function htmlPublished(): string | undefined {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  body = { lastEditedAt: null };
+  edited = CREATED;
   vi.mocked(pagePorts).mockReturnValue(PORTS as never);
   vi.mocked(parsePage).mockReturnValue(CONTENT as never);
-  vi.mocked(repositoryGraphql).mockImplementation(async () => ({
-    issue: { createdAt: CREATED, lastEditedAt: body.lastEditedAt },
-  }));
+  vi.mocked(bodyEditedAt).mockImplementation(async () => edited);
   vi.mocked(publishPage).mockResolvedValue({
     state: "published",
     pageUrl: "https://corekraft.github.io/kore/decisions/3459.html",
@@ -70,8 +65,13 @@ beforeEach(() => {
 });
 
 describe("publish sends the HTML of the body's last edit, so an edited body changes the page", () => {
-  it("carries the body's creation time when the body was never edited", async () => {
+  it("carries the body time read for the page's own issue and repository", async () => {
     await publishOnce();
+    expect(bodyEditedAt).toHaveBeenCalledWith(
+      expect.anything(),
+      "corekraft/kore",
+      3459,
+    );
     expect(renderPage).toHaveBeenCalledWith(CONTENT, "3459", CREATED);
     expect(htmlPublished()).toBe(`page edited=${CREATED}`);
   });
@@ -80,7 +80,7 @@ describe("publish sends the HTML of the body's last edit, so an edited body chan
     await publishOnce();
     const before = htmlPublished();
 
-    body = { lastEditedAt: EDITED };
+    edited = EDITED;
     await publishOnce();
 
     expect(htmlPublished()).toBe(`page edited=${EDITED}`);

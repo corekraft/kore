@@ -1,3 +1,4 @@
+import { parseBrief } from "./brief.js";
 import type { InboxItem } from "./inbox-render.js";
 import { heldByOwner } from "./inbox-route-gates.js";
 import {
@@ -14,6 +15,7 @@ export interface PageRead {
   readonly checks: readonly PageCheck[];
   readonly withheld: readonly number[];
   readonly unreadable: readonly number[];
+  readonly incomplete: readonly number[];
 }
 
 function linkedItemOf(item: InboxItem, page: PageCheck["page"]): InboxItem {
@@ -35,8 +37,11 @@ export async function withPageStates(
   pageState: PageStateOf | undefined,
   enforce = false,
 ): Promise<PageRead> {
+  const incomplete = items.flatMap((item) =>
+    item.route === "incomplete" ? [item.issue] : [],
+  );
   if (pageState === undefined) {
-    return { items, checks: [], withheld: [], unreadable: [] };
+    return { items, checks: [], withheld: [], unreadable: [], incomplete };
   }
   const checks: PageCheck[] = [];
   const withheld: number[] = [];
@@ -63,7 +68,7 @@ export async function withPageStates(
     }
     read.push(linkedItemOf(item, page));
   }
-  return { items: read, checks, withheld, unreadable };
+  return { items: read, checks, withheld, unreadable, incomplete };
 }
 
 export async function boardItemsOf(
@@ -121,4 +126,30 @@ export function incompleteLineOf(
   }
   const list = numbers.map((issue) => `#${issue}`).join(", ");
   return `Withheld until the factory completes the brief: ${list}. The factory must complete each brief before it reaches the owner.`;
+}
+
+export interface RunPageSummary {
+  readonly checks: readonly PageCheck[];
+  readonly withheld: readonly number[];
+  readonly incomplete: readonly number[];
+  readonly wouldWithhold: readonly number[];
+}
+
+export function runPagesOf(
+  read: PageRead,
+  enforce: boolean,
+  graph: readonly { readonly number: number; readonly body: string }[],
+  heldBack: readonly { readonly issue: number }[],
+): RunPageSummary {
+  const unheld = incompleteOf(read.items);
+  const bodies = new Map(graph.map((issue) => [issue.number, issue.body]));
+  const heldIncomplete = heldBack.flatMap(({ issue }) =>
+    "missing" in parseBrief(bodies.get(issue) ?? "") ? [issue] : [],
+  );
+  return {
+    checks: read.checks,
+    withheld: enforce ? [...read.withheld, ...unheld] : [],
+    incomplete: [...read.incomplete, ...heldIncomplete],
+    wouldWithhold: enforce ? [] : unheld,
+  };
 }

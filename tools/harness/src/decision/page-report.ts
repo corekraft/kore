@@ -29,6 +29,24 @@ export function ledgerPageRecord(
   };
 }
 
+async function warnAndRecord(
+  ports: PageReportPorts,
+  issue: number,
+  warning: string,
+  label: string,
+): Promise<void> {
+  ports.stderr(`${warning}\n`);
+  if (ports.record === undefined) {
+    return;
+  }
+  const written = await ports.record(issue, label);
+  if (!written.ok) {
+    ports.stderr(
+      `The decision page event for #${issue} was not recorded: ${written.message}. The warning above still stands; fix the ledger cause. Do not rerun the command for this event.\n`,
+    );
+  }
+}
+
 export async function reportPageChecks(
   ports: PageReportPorts,
   command: string,
@@ -36,18 +54,23 @@ export async function reportPageChecks(
 ): Promise<void> {
   for (const { issue, page } of checks) {
     const warning = pageWarning(issue, page, command);
-    if (warning === undefined) {
-      continue;
+    if (warning !== undefined) {
+      await warnAndRecord(ports, issue, warning, pageLabelOf(page, command));
     }
-    ports.stderr(`${warning}\n`);
-    if (ports.record === undefined) {
-      continue;
-    }
-    const written = await ports.record(issue, pageLabelOf(page, command));
-    if (!written.ok) {
-      ports.stderr(
-        `The decision page event for #${issue} was not recorded: ${written.message}. The warning above still stands; fix the ledger cause. Do not rerun the command for this event.\n`,
-      );
-    }
+  }
+}
+
+export async function reportIncompleteBriefs(
+  ports: PageReportPorts,
+  command: string,
+  issues: readonly number[],
+): Promise<void> {
+  for (const issue of issues) {
+    await warnAndRecord(
+      ports,
+      issue,
+      `Warning: #${issue} is an incomplete brief with no hold label (${command}), so owner-page-gate would leave it out of the inbox block. To fix it, a researcher completes the brief.`,
+      `incomplete ${command}`,
+    );
   }
 }

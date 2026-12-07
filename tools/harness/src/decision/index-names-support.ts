@@ -88,6 +88,7 @@ export const PUBLIC_NAMES = [
   "renderVerdict",
   "renderWriterMarker",
   "repliedSince",
+  "reportIncompleteBriefs",
   "reportPageChecks",
   "reservedCategory",
   "runDecisionInbox",

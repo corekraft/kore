@@ -3,6 +3,7 @@ import type { Ledger } from "../ledger/index.js";
 import type { PageCheck } from "./page-gate.js";
 import {
   ledgerPageRecord,
+  reportIncompleteBriefs,
   reportPageChecks,
   type PageReportPorts,
 } from "./page-report.js";
@@ -88,5 +89,42 @@ describe("the ledger record of a decision page event", () => {
       number: 3002,
       label: "stale decision inbox",
     });
+  });
+});
+
+describe("the warning for each incomplete brief the page gate would withhold", () => {
+  it("prints one warning per brief that names it and the fix, and records one event for each", async () => {
+    const record = vi.fn(async () => ({ ok: true as const }));
+    const reported = ports(record);
+
+    await reportIncompleteBriefs(reported, COMMAND, [3010, 3011]);
+
+    expect(reported.stderr.mock.calls.map(([text]) => text)).toEqual([
+      "Warning: #3010 is an incomplete brief with no hold label (decision inbox), so owner-page-gate would leave it out of the inbox block. To fix it, a researcher completes the brief.\n",
+      "Warning: #3011 is an incomplete brief with no hold label (decision inbox), so owner-page-gate would leave it out of the inbox block. To fix it, a researcher completes the brief.\n",
+    ]);
+    expect(record.mock.calls).toEqual([
+      [3010, "incomplete decision inbox"],
+      [3011, "incomplete decision inbox"],
+    ]);
+  });
+
+  it("records nothing with no port to record, as in a dry run", async () => {
+    const reported = ports();
+    await reportIncompleteBriefs(reported, COMMAND, [3010]);
+    expect(reported.stderr).toHaveBeenCalledTimes(1);
+  });
+
+  it("names a failed ledger write on stderr and goes on", async () => {
+    const reported = ports(async () => ({
+      ok: false as const,
+      message: "ledger is locked",
+    }));
+    await expect(
+      reportIncompleteBriefs(reported, COMMAND, [3010]),
+    ).resolves.toBeUndefined();
+    expect(reported.stderr).toHaveBeenLastCalledWith(
+      expect.stringContaining("ledger is locked"),
+    );
   });
 });

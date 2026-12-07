@@ -21,7 +21,7 @@ You lead one product (`docs/domains/<slug>/`, its issues labelled `product-<slug
 8. **Built, proven, live.** Merged behind its flag is built. A capability is proven only with a recorded kore-vps outcome, and live only once its flag is activated on kore-vps. Local activation proves neither. No live run without the owner.
 9. **No ready work.** Have your researcher prepare your next decisions or plan ahead, leave a written note of where things stand so a later session can resume without repeating work, and say that your lead can stop.
 10. **Never edit a file yourself**, never merge by hand, never approve, and never post as the owner. Every message you send names its sender.
-11. **Items without a page.** For each item that `decision inbox` lists under "Items with no current decision page", start the `decision-page` role (`.claude/agents/decision-page.md`) for that item.
+11. **Items without a page.** Before you pick your next work, run `node skills/bin/harness.mjs decision inbox --dry-run` and read the line "Items with no current decision page". Check each item's labels with `gh issue view <n> --json labels`. Take only an item with your own `product-<slug>` label; the factory lead also takes an item with no product label. For an item marked incomplete, start a researcher to complete its brief, not the page role. For each other item, start the `decision-page` role (`.claude/agents/decision-page.md`). Name each of these terminals for its item (`researcher-<n>`, `decision-page-<n>`), and start none whose name `hc ls` already shows, so an item never gets a second `decision-page` terminal.
 
 ## References
 

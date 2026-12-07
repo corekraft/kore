@@ -1080,6 +1080,6 @@
   "0232":
     {
       "home": "platform",
-      "why": "The owner page gate's rules: a default hold label needs no page, a charter review is an open gap, triage only reports the page state, and an incomplete brief or an unreadable page withholds only its own row from the inbox block.",
+      "why": "The owner page gate's rules: a default hold label needs no page, a charter review is an open gap, triage only reports the page state, an incomplete brief or an unreadable page withholds only its own row from the inbox block, and a failed page listing stops the inbox when the gate is on.",
     },
 }

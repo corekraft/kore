@@ -12,6 +12,12 @@ import { contextWith } from "./command-support.js";
 import { carriedOfPort } from "./decision-carry.js";
 import { inboxFlags } from "./decision-inbox-flags.js";
 
+vi.mock("./decision-page-state.js", () => ({
+  listedPagesOf: async () => ({
+    pageState: async () => ({ state: "current" }),
+    pageless: async () => ({ items: [], unknown: [] }),
+  }),
+}));
 vi.mock("../decision/index.js", () => ({
   ownerPageGateOn: vi.fn(async () => false),
   decisionNoDefaultAdvisorOn: vi.fn(),

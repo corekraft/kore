@@ -46,6 +46,7 @@ vi.mock("./inbox-pages.js", () => ({
   boardItemsOf: vi.fn(),
   incompleteLineOf: vi.fn(),
   incompleteOf: vi.fn(),
+  runPagesOf: vi.fn(),
   unreadableLineOf: vi.fn(),
   withheldLineOf: vi.fn(),
 }));
@@ -296,7 +297,6 @@ describe("the owner page gate with the flag off", () => {
     expect(outcome).toMatchObject({ run: { inbox: "ROWS 2301,2300" } });
     expect(blockOf()).toBe("ROWS 2301,2300");
     expect(blockOf()).not.toContain("Withheld until");
-    expect(incompleteOf).not.toHaveBeenCalled();
   });
 
   it("writes the header with no withheld count, since nothing is withheld with the flag off", async () => {

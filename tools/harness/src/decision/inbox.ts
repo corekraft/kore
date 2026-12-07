@@ -16,11 +16,12 @@ import {
   boardItemsOf,
   incompleteLineOf,
   incompleteOf,
+  runPagesOf,
   unreadableLineOf,
   withheldLineOf,
-  type PageCheck,
   type PageStateOf,
   type RouteFlags,
+  type RunPageSummary,
 } from "./inbox-pages.js";
 import { mainHeadOf, type HeldBrief } from "./inbox-recheck.js";
 import {
@@ -72,12 +73,11 @@ export interface DecisionInboxInput {
   readonly pageGateOn?: boolean;
 }
 
-export interface InboxRun {
+export interface InboxRun extends Partial<RunPageSummary> {
   readonly since: string;
   readonly inbox: string;
   readonly digest: TwoWayDigest;
   readonly held: readonly HeldBrief[];
-  readonly checks?: readonly PageCheck[];
   readonly written: boolean;
 }
 
@@ -110,7 +110,7 @@ async function readBoard(
     block: string;
     shorter: string[];
     held: HeldBrief[];
-    checks: readonly PageCheck[];
+    pages: RunPageSummary;
   }>
 > {
   const graph = await openGraph(runner, input.repo);
@@ -159,7 +159,7 @@ async function readBoard(
       (text) => `${text}${note}`,
     ),
     held: decisions.held,
-    checks: pages.checks,
+    pages: runPagesOf(pages, gateOn, graph, decisions.held),
   };
 }
 
@@ -199,7 +199,7 @@ export async function runDecisionInbox(
     since: board.since,
     inbox: board.inbox,
     held: board.held,
-    ...(input.pageState === undefined ? {} : { checks: board.checks }),
+    ...(input.pageState === undefined ? {} : board.pages),
     digest,
   };
   if (input.dryRun) {

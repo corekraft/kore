@@ -2,12 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { InboxItem } from "./inbox-render.js";
 import {
   boardItemsOf,
-  incompleteLineOf,
-  incompleteOf,
   unreadableLineOf,
   withheldLineOf,
   withPageStates,
 } from "./inbox-pages.js";
+import { heldByOwner } from "./inbox-route-gates.js";
 import { inboxItemOf, type OpenDecision } from "./inbox-route.js";
 import type { PageState, PageStateOf } from "./page-gate.js";
 
@@ -15,6 +14,7 @@ vi.mock("./page-gate.js", () => ({
   pageLinkOf: (issue: number) => `https://pages.example.com/${issue}.html`,
 }));
 vi.mock("./inbox-route.js", () => ({ inboxItemOf: vi.fn() }));
+vi.mock("./inbox-route-gates.js", () => ({ heldByOwner: vi.fn() }));
 
 const oneWay = (issue: number): InboxItem => ({
   route: "one-way",
@@ -56,6 +56,7 @@ describe("the decision page state of each one-way item", () => {
       checks: [],
       withheld: [],
       unreadable: [],
+      incomplete: [],
     });
   });
 
@@ -256,7 +257,7 @@ describe("an incomplete brief with a hold label, and the items it leaves out", (
     expect(check).not.toHaveBeenCalled();
   });
 
-  it("marks an incomplete brief with a hold label as held, and leaves the others unmarked", async () => {
+  it("marks as held each incomplete brief that the hold rule answers yes for, and no other", async () => {
     vi.mocked(inboxItemOf).mockImplementation((decision) => ({
       route: "incomplete",
       issue: decision.issue,
@@ -264,18 +265,21 @@ describe("an incomplete brief with a hold label, and the items it leaves out", (
       opened: decision.opened,
       missing: [{ field: "question", reason: "heading absent" }],
     }));
-    const decision = (issue: number, labels: string[]) =>
+    vi.mocked(heldByOwner).mockImplementation(
+      (decision) => (decision as OpenDecision).issue === 3005,
+    );
+    const decision = (issue: number) =>
       ({
         issue,
         title: "t",
         opened: "2026-12-01",
-        labels,
+        labels: [],
         body: "",
         comments: [],
         unblocks: 0,
       }) as unknown as OpenDecision;
     const result = await boardItemsOf(
-      [decision(3005, ["decision:one-way-wait"]), decision(3006, [])],
+      [decision(3005), decision(3006)],
       false,
       [],
       undefined,
@@ -291,40 +295,5 @@ describe("an incomplete brief with a hold label, and the items it leaves out", (
       "Withheld until its decision page can be read: #3001, #3002. The cause is named on stderr; fix that read, then rerun harness decision inbox.",
     );
     expect(unreadableLineOf([])).toBeUndefined();
-  });
-});
-
-describe("the incomplete briefs the inbox block leaves out", () => {
-  const incomplete = (issue: number): InboxItem => ({
-    route: "incomplete",
-    issue,
-    title: `brief ${issue}`,
-    opened: "2026-12-01",
-    missing: [{ field: "question", reason: "heading absent" }],
-  });
-
-  it("does not list an incomplete brief with a hold label, since its page rule decides it", () => {
-    expect(
-      incompleteOf([
-        { ...incomplete(3002), held: true } as InboxItem,
-        incomplete(3003),
-      ]),
-    ).toEqual([3003]);
-  });
-
-  it("lists the issue numbers of the incomplete items only, in the order given", () => {
-    expect(
-      incompleteOf([oneWay(3001), incomplete(3002), incomplete(3003)]),
-    ).toEqual([3002, 3003]);
-  });
-
-  it("names the withheld incomplete briefs in one line that says the factory must complete them", () => {
-    expect(incompleteLineOf([3002, 3003])).toBe(
-      "Withheld until the factory completes the brief: #3002, #3003. The factory must complete each brief before it reaches the owner.",
-    );
-  });
-
-  it("is absent when no incomplete brief is withheld", () => {
-    expect(incompleteLineOf([])).toBeUndefined();
   });
 });

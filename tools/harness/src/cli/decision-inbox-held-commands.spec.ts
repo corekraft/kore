@@ -20,9 +20,11 @@ import {
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
-vi.mock("./decision-page-state.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./decision-page-state.js")>()),
-  pagelessReaderOf: () => async () => ({ items: [] }),
+vi.mock("./decision-page-state.js", () => ({
+  listedPagesOf: async () => ({
+    pageState: async () => ({ state: "current" }),
+    pageless: async () => ({ items: [], unknown: [] }),
+  }),
 }));
 vi.mock("../decision/index.js", () => ({
   ownerPageGateOn: vi.fn(async () => false),
@@ -142,6 +144,7 @@ describe("decision inbox's --json carries held only while the re-check is on (#2
         inbox: INBOX,
         digest: DIGEST.model,
         withoutPage: [],
+        unknownPage: [],
         held: [HELD],
       })}\n`,
     );
@@ -171,6 +174,7 @@ describe("decision inbox's --json carries held only while the re-check is on (#2
         inbox: INBOX,
         digest: DIGEST.model,
         withoutPage: [],
+        unknownPage: [],
         held: [],
       })}\n`,
     );
@@ -189,6 +193,7 @@ describe("decision inbox's --json carries held only while the re-check is on (#2
         inbox: INBOX,
         digest: DIGEST.model,
         withoutPage: [],
+        unknownPage: [],
       })}\n`,
     );
   });
