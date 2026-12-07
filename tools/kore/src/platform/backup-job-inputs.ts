@@ -7,6 +7,7 @@ import {
   type Repository,
   serviceNamespace,
 } from "../config/index.js";
+import { platformOwnedClaims } from "./backup-claims.js";
 
 export interface BackupJobTarget {
   endpoint: string;
@@ -93,22 +94,27 @@ function backedUpDatabases(
   environmentName: string,
   backupFacts: BackupFacts | undefined,
 ): BackedUpDatabase[] {
-  return Object.entries(backupFacts?.services ?? {}).flatMap(
+  const serviceClaims = Object.entries(backupFacts?.services ?? {}).flatMap(
     ([service, record]) =>
-      (record.backedUpDatabases ?? []).map((cluster) => {
-        const namespace = serviceNamespace(service, environmentName);
-        return {
-          service,
-          database: cluster,
-          namespace,
-          cluster,
-          postgresDatabase: dumpPostgresDatabase,
-          host: `${cluster}-dump.${namespace}.svc`,
-          user: dumpUser,
-          passwordSecret: `${cluster}-backup`,
-        };
-      }),
+      (record.backedUpDatabases ?? []).map((cluster) => ({
+        service,
+        cluster,
+        namespace: serviceNamespace(service, environmentName),
+      })),
   );
+  return [
+    ...serviceClaims,
+    ...platformOwnedClaims(serviceClaims.map((claim) => claim.cluster)),
+  ].map(({ service, cluster, namespace }) => ({
+    service,
+    database: cluster,
+    namespace,
+    cluster,
+    postgresDatabase: dumpPostgresDatabase,
+    host: `${cluster}-dump.${namespace}.svc`,
+    user: dumpUser,
+    passwordSecret: `${cluster}-backup`,
+  }));
 }
 
 function databaseRefusals(

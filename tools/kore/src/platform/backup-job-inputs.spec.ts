@@ -1,11 +1,18 @@
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type {
   ApprovedImageManifest,
   BackupFacts,
   Environment,
   Repository,
 } from "../config/index.js";
+import { platformOwnedClaims } from "./backup-claims.js";
 import { backupJobInputs } from "./backup-job-inputs.js";
+
+vi.mock("./backup-claims.js", () => ({ platformOwnedClaims: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(platformOwnedClaims).mockReturnValue([]);
+});
 
 vi.mock("../config/index.js", () => ({
   isAgeRecipient: (value: string) => value.startsWith("age1"),
@@ -270,6 +277,35 @@ test("a kore-backup image that is not pinned by digest is refused by name, since
       }),
     ),
   ).toThrow("digest");
+});
+
+test("a platform-owned database is handed to the job after the services' databases, with its claim namespace, its dump host and its password Secret", () => {
+  vi.mocked(platformOwnedClaims).mockReturnValue([
+    { service: "keycloak", cluster: "keycloak-db", namespace: "keycloak" },
+  ]);
+  expect(backupJobInputs(repository({})).databases).toEqual([
+    {
+      service: "leads",
+      database: "leads-db",
+      namespace: "leads--vps",
+      cluster: "leads-db",
+      postgresDatabase: "app",
+      host: "leads-db-dump.leads--vps.svc",
+      user: "app_backup",
+      passwordSecret: "leads-db-backup",
+    },
+    {
+      service: "keycloak",
+      database: "keycloak-db",
+      namespace: "keycloak",
+      cluster: "keycloak-db",
+      postgresDatabase: "app",
+      host: "keycloak-db-dump.keycloak.svc",
+      user: "app_backup",
+      passwordSecret: "keycloak-db-backup",
+    },
+  ]);
+  expect(platformOwnedClaims).toHaveBeenCalledWith(["leads-db"]);
 });
 
 test("every missing input is named in one refusal, so one fix clears them all", () => {

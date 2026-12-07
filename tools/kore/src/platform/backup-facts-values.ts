@@ -7,6 +7,7 @@ import {
   backupCopyDocuments,
   type BackedUpDatabase,
 } from "../security/index.js";
+import { platformOwnedClaims } from "./backup-claims.js";
 import { backupJobInputs } from "./backup-job-inputs.js";
 
 const factsComponent = "kore-platform-config";
@@ -23,13 +24,23 @@ function takesFacts(repository: Repository, component: Component): boolean {
 }
 
 function copyDatabases(repository: Repository): BackedUpDatabase[] {
-  return Object.entries(repository.backupFacts?.services ?? {}).flatMap(
-    ([service, fact]) =>
-      (fact.backedUpDatabases ?? []).map((database) => ({
-        database,
-        claimNamespace: serviceNamespace(service, repository.environment.name),
-      })),
+  const serviceCopies = Object.entries(
+    repository.backupFacts?.services ?? {},
+  ).flatMap(([service, fact]) =>
+    (fact.backedUpDatabases ?? []).map((database) => ({
+      database,
+      claimNamespace: serviceNamespace(service, repository.environment.name),
+    })),
   );
+  return [
+    ...serviceCopies,
+    ...platformOwnedClaims(serviceCopies.map((copy) => copy.database)).map(
+      ({ cluster, namespace }) => ({
+        database: cluster,
+        claimNamespace: namespace,
+      }),
+    ),
+  ];
 }
 
 function copyDocuments(repository: Repository) {
