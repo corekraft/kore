@@ -36,6 +36,16 @@ function namesOf(repository: Repository): string[] {
   return enabledComponents(repository).map((component) => component.name);
 }
 
+function isReservedHostnames(value: unknown): value is { names: string[] } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "names" in value &&
+    Array.isArray(value.names) &&
+    value.names.every((name) => typeof name === "string")
+  );
+}
+
 test("the prober is its own component, in its own namespace, gated on canary-prober and waiting on the log reader", async () => {
   const repository = await loadRepository("local");
   const component = repository.catalog.components.find(
@@ -75,9 +85,13 @@ test("with canary-prober on the plan puts the prober after kore-storage", async 
 
 test("the reserved hostname names list the prober's namespace, so no hostname claim can take it", async () => {
   const root = await findRoot();
-  const reserved = JSON.parse(
+  const reserved: unknown = JSON.parse(
     await readFile(join(root, "infra/catalog/reserved-hostnames.json"), "utf8"),
-  ) as { names: string[] };
+  );
+  assert.ok(
+    isReservedHostnames(reserved),
+    "reserved-hostnames.json lists names",
+  );
   assert.ok(reserved.names.includes(proberNamespace));
 });
 
