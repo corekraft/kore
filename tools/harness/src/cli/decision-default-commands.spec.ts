@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   decisionBriefDedupeOn,
   decisionCharterMatcherOn,
+  decisionDefaultMoneyScreenOn,
   decisionDefaultOn,
   decisionTwoWayCheckOn,
   decisionUnreadableVerdictOn,
@@ -30,6 +31,7 @@ vi.mock("../decision/index.js", () => ({
   ownerPageGateOn: vi.fn(async () => false),
   decisionNoDefaultAdvisorOn: vi.fn(),
   decisionDoubtToAdvisorOn: vi.fn(),
+  decisionDefaultMoneyScreenOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),
   markerAuthorsOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
@@ -166,6 +168,30 @@ describe("decision default reads the charter matcher flag", () => {
 
     expect(vi.mocked(readDueDecisions).mock.calls[0]?.[4]?.charterOn).toBe(
       true,
+    );
+  });
+});
+
+describe("decision default hands the default run the money screen flag", () => {
+  it("hands the run money screen on while decision-default-money-screen is on", async () => {
+    vi.mocked(decisionDefaultMoneyScreenOn).mockResolvedValue(true);
+    const { ctx } = context();
+
+    await command()?.run(ctx);
+
+    expect(vi.mocked(defaultDecisions).mock.calls[0]?.[1]).toMatchObject({
+      moneyScreenOn: true,
+    });
+  });
+
+  it("hands the run no money screen flag while decision-default-money-screen is off", async () => {
+    vi.mocked(decisionDefaultMoneyScreenOn).mockResolvedValue(false);
+    const { ctx } = context();
+
+    await command()?.run(ctx);
+
+    expect(vi.mocked(defaultDecisions).mock.calls[0]?.[1]).not.toHaveProperty(
+      "moneyScreenOn",
     );
   });
 });

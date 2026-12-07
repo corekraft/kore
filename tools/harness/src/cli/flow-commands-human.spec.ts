@@ -59,7 +59,7 @@ const EMPTY_HUMAN_TEXT = [
   "Owner questions: 0 with no merged change in this range",
   "Advisor decisions overturned: 0 of 0 made; none made in this range",
   "Evidence false refusals: no would-refuse in this range; would-pass with evidence missing: 0",
-  "Owner-routed questions: 0 (advisor-routed 0); by signal: reserved-category 0, matched 0, advisor-files 0, escalated 0, unclassifiable 0",
+  "Owner-routed questions: 0 (advisor-routed 0); by signal: reserved-category 0, matched 0, advisor-files 0, escalated 0, unclassifiable 0, money-screen 0",
   "Waiting on a person: no question asked in this range",
   "Handovers from the main session: insufficient, no handover source",
   "Compactions: insufficient, no compaction source",

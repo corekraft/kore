@@ -52,6 +52,7 @@ describe("buildReport advisor figures (ADR 0120)", () => {
           "advisor-files": 0,
           escalated: 0,
           unclassifiable: 0,
+          "money-screen": 0,
         },
       },
       waitingOnPerson: {

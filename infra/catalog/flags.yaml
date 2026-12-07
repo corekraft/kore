@@ -511,10 +511,11 @@
         "applies": ["local"]
       },
       {
-        "name": "owner-page-gate",
+        "name": "decision-default-money-screen",
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "owner-page-gate", "kind": "harness", "applies": ["local"] },
       { "name": "loop-triage", "kind": "harness", "applies": ["local"] },
       {
         "name": "kore-delivery-parent",
