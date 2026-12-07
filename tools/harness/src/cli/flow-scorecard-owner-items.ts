@@ -70,6 +70,25 @@ function pagedNumbers(entries: readonly Entry[]): Set<number> {
   );
 }
 
+export async function readPagedNumbers(
+  runner: Runner,
+  repo: string,
+): Promise<Set<number> | string> {
+  const entries = listOf<Entry>(
+    await ghJson(runner, "decision pages on owner-pages", [
+      "api",
+      "--method",
+      "GET",
+      `repos/${repo}/contents/decisions?ref=${PAGES_BRANCH}`,
+    ]),
+    "decision pages",
+  );
+  if (typeof entries === "string") {
+    return pagesFailure(entries);
+  }
+  return pagedNumbers(entries);
+}
+
 export async function readOwnerItemsWithoutPage(
   runner: Runner,
   repo: string,
@@ -92,19 +111,10 @@ export async function readOwnerItemsWithoutPage(
   if (typeof issues === "string") {
     return { error: issues };
   }
-  const entries = listOf<Entry>(
-    await ghJson(runner, "decision pages on owner-pages", [
-      "api",
-      "--method",
-      "GET",
-      `repos/${repo}/contents/decisions?ref=${PAGES_BRANCH}`,
-    ]),
-    "decision pages",
-  );
-  if (typeof entries === "string") {
-    return { error: pagesFailure(entries) };
+  const paged = await readPagedNumbers(runner, repo);
+  if (typeof paged === "string") {
+    return { error: paged };
   }
-  const paged = pagedNumbers(entries);
   const items = issues
     .filter(
       (issue) =>

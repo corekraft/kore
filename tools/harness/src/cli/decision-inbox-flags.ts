@@ -9,11 +9,14 @@ import {
   decisionUnreadableVerdictOn,
   markerAuthorsOn,
   type CarriedOf,
+  ownerPageGateOn,
+  type PageStateOf,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { carriedOfPort } from "./decision-carry.js";
+import { pageStateReader } from "./decision-page-state.js";
 import {
   trustedIssueComments,
   type AuthorTrust,
@@ -30,6 +33,8 @@ export interface InboxFlags {
   readonly counterOn: boolean;
   readonly carriedOf: CarriedOf | undefined;
   readonly authored?: ReturnType<typeof authoredReaderOf>;
+  readonly pageState?: PageStateOf;
+  readonly pageGateOn?: boolean;
 }
 
 function authoredReaderOf(
@@ -83,6 +88,8 @@ export async function inboxFlags(
       ...(trust.value === undefined
         ? {}
         : { authored: authoredReaderOf(context, repo, trust.value) }),
+      pageState: pageStateReader(context.deps.runner, repo),
+      pageGateOn: await ownerPageGateOn(fs, root),
     };
   } catch (error) {
     if (error instanceof FlagError) {

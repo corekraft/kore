@@ -13,6 +13,7 @@ import { carriedOfPort } from "./decision-carry.js";
 import { inboxFlags } from "./decision-inbox-flags.js";
 
 vi.mock("../decision/index.js", () => ({
+  ownerPageGateOn: vi.fn(async () => false),
   decisionNoDefaultAdvisorOn: vi.fn(),
   decisionDoubtToAdvisorOn: vi.fn(),
   markerAuthorsOn: vi.fn(() => Promise.resolve(false)),

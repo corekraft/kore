@@ -4,12 +4,7 @@ import {
   type IssueInput,
 } from "../plan/index.js";
 import type { Runner } from "../runtime/index.js";
-import {
-  numbersInboxOf,
-  renderInbox,
-  shorterInboxOf,
-  type InboxItem,
-} from "./inbox-render.js";
+import { numbersInboxOf, renderInbox, shorterInboxOf } from "./inbox-render.js";
 import {
   digestWindowStart,
   OWNER_ISSUE,
@@ -17,7 +12,14 @@ import {
   type DigestSource,
   type TwoWayDigest,
 } from "./inbox-digest.js";
-import { inboxItemOf, type RouteFlags } from "./inbox-route.js";
+import {
+  boardItemsOf,
+  unknownPageRefusal,
+  withheldLineOf,
+  type PageCheck,
+  type PageStateOf,
+  type RouteFlags,
+} from "./inbox-pages.js";
 import { mainHeadOf, type HeldBrief } from "./inbox-recheck.js";
 import {
   openDecisions,
@@ -64,6 +66,8 @@ export interface DecisionInboxInput {
   readonly carriedOf?: ReadWhere["carriedOf"];
   readonly authored?: ReadWhere["authored"];
   readonly readDigest: (since: string) => Promise<DigestSource | string>;
+  readonly pageState?: PageStateOf;
+  readonly pageGateOn?: boolean;
 }
 
 export interface InboxRun {
@@ -71,6 +75,7 @@ export interface InboxRun {
   readonly inbox: string;
   readonly digest: TwoWayDigest;
   readonly held: readonly HeldBrief[];
+  readonly checks?: readonly PageCheck[];
   readonly written: boolean;
 }
 
@@ -97,7 +102,13 @@ async function readBoard(
   input: DecisionInboxInput,
   main: string | undefined,
 ): Promise<
-  Read<{ since: string; inbox: string; shorter: string[]; held: HeldBrief[] }>
+  Read<{
+    since: string;
+    inbox: string;
+    shorter: string[];
+    held: HeldBrief[];
+    checks: readonly PageCheck[];
+  }>
 > {
   const graph = await openGraph(runner, input.repo);
   if (typeof graph === "string") {
@@ -111,21 +122,28 @@ async function readBoard(
   if (typeof owner === "string") {
     return owner;
   }
-  const items = decisions.open
-    .map((decision) =>
-      inboxItemOf(decision, input.twoWayOn, ...routeFlagsOf(input)),
-    )
-    .filter((item): item is InboxItem => item !== undefined);
+  const pages = await boardItemsOf(
+    decisions.open,
+    input.twoWayOn,
+    routeFlagsOf(input),
+    input.pageState,
+    input.pageGateOn === true,
+  );
   const view = {
     today: new Date(Date.parse(input.now)).toISOString().slice(0, 10),
-    items,
+    items: [...pages.items],
     counterOn: input.counterOn,
   };
+  const withheld = withheldLineOf(pages.withheld);
+  const note = withheld === undefined ? "" : `\n${withheld}`;
   return {
     since: digestWindowStart(owner.comments, input.owner, input.now),
-    inbox: renderInbox(view),
-    shorter: [...shorterInboxOf(view), numbersInboxOf(view)],
+    inbox: `${renderInbox(view)}${note}`,
+    shorter: [...shorterInboxOf(view), numbersInboxOf(view)].map(
+      (text) => `${text}${note}`,
+    ),
     held: decisions.held,
+    checks: pages.checks,
   };
 }
 
@@ -151,6 +169,11 @@ export async function runDecisionInbox(
   if (typeof board === "string") {
     return { ok: false, error: board };
   }
+  const refusal =
+    input.pageGateOn === true ? unknownPageRefusal(board.checks) : undefined;
+  if (refusal !== undefined) {
+    return { ok: false, error: refusal };
+  }
   const digest = await windowDigest(runner, input, board.since);
   if (typeof digest === "string") {
     return { ok: false, error: digest };
@@ -159,6 +182,7 @@ export async function runDecisionInbox(
     since: board.since,
     inbox: board.inbox,
     held: board.held,
+    ...(input.pageState === undefined ? {} : { checks: board.checks }),
     digest,
   };
   if (input.dryRun) {

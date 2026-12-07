@@ -17,6 +17,7 @@ export type InboxItem =
       readonly opened: string;
       readonly unblocks: number;
       readonly counter: Counter;
+      readonly page?: string;
     }
   | {
       readonly route: "two-way";
@@ -94,6 +95,7 @@ function oneWayLines(
 ): string[] {
   return [
     `- #${item.issue} ${item.title}; unblocks ${item.unblocks}; opened ${item.opened}; age ${ageOf(today, item.opened)}`,
+    ...(item.page === undefined ? [] : [`  Decision page: ${item.page}`]),
     ...(counterOn ? [counterLine(item.counter)] : []),
   ];
 }

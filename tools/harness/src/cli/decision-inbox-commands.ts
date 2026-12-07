@@ -1,9 +1,11 @@
 import {
   heldLines,
+  ledgerPageRecord,
+  reportPageChecks,
   runDecisionInbox,
   type InboxOutcome,
 } from "../decision/index.js";
-import { ghJson } from "../ledger/index.js";
+import { ghJson, type Ledger } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { inboxFlags } from "./decision-inbox-flags.js";
 import { decisionInboxHelp } from "./decision-inbox-help.js";
@@ -12,6 +14,7 @@ import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
 const FAILED = 1;
+const INBOX_COMMAND = "decision inbox";
 const WRITTEN =
   "Wrote the decision inbox and the two-way digest into the owner-items issue.\n";
 const DRY_RUN = "Dry run: nothing written.\n";
@@ -67,6 +70,31 @@ function printOutcome(
   return 0;
 }
 
+interface PageWarnings {
+  readonly ledger: Ledger;
+  readonly dryRun: boolean;
+  readonly outcome: InboxOutcome;
+}
+
+async function warnPages(
+  { deps }: CommandContext,
+  { ledger, dryRun, outcome }: PageWarnings,
+): Promise<void> {
+  if (!outcome.ok || outcome.run.checks === undefined) {
+    return;
+  }
+  await reportPageChecks(
+    {
+      stderr: (text) => deps.stderr(text),
+      ...(dryRun
+        ? {}
+        : { record: ledgerPageRecord(ledger, deps.clock.now().toISOString()) }),
+    },
+    INBOX_COMMAND,
+    outcome.run.checks,
+  );
+}
+
 const decisionInbox: Command = {
   summary:
     "write the open owner decisions and the two-way digest into the owner-items issue (#1923) in one block write, posting no comment; --dry-run renders and prints without writing",
@@ -116,12 +144,16 @@ const decisionInbox: Command = {
       counterOn,
       carriedOf,
       authored,
+      pageState,
+      pageGateOn,
     } = flags;
     const outcome = await runDecisionInbox(deps.runner, {
       repo,
       cwd: root,
       owner,
       now: deps.clock.now().toISOString(),
+      ...(pageState === undefined ? {} : { pageState }),
+      ...(pageGateOn === true ? { pageGateOn: true } : {}),
       twoWayOn,
       ...(charterOn ? { charterOn } : {}),
       ...(unreadableOn ? { unreadableOn } : {}),
@@ -135,6 +167,7 @@ const decisionInbox: Command = {
       readDigest: (since) =>
         readDigestSource(context, ledger, repo, since, LIMIT_HINT),
     });
+    await warnPages(context, { ledger, dryRun, outcome });
     return printOutcome(context, dryRun, recheckOn, outcome);
   },
 };

@@ -11,6 +11,7 @@ import {
 import { DIGEST, SINCE, context } from "./decision-two-way-digest-support.js";
 
 vi.mock("../decision/index.js", () => ({
+  ownerPageGateOn: vi.fn(async () => false),
   decisionNoDefaultAdvisorOn: vi.fn(),
   decisionDoubtToAdvisorOn: vi.fn(),
   markerAuthorsOn: vi.fn(() => Promise.resolve(false)),

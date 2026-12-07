@@ -30,6 +30,7 @@ vi.mock("./triage-help.js", () => ({ triageRunHelp: {} }));
 vi.mock("../decision/index.js", () => ({
   markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
   decisionCharterMatcherOn: vi.fn(),
+  ownerPageGateOn: vi.fn(() => Promise.resolve(false)),
 }));
 
 let out: string;
@@ -169,9 +170,11 @@ describe("harness triage run under decision-charter-matcher", () => {
     expect(await run()).toBe(0);
 
     expect(decisionCharterMatcherOn).toHaveBeenCalledWith({}, "/repo");
-    expect(runTriage).toHaveBeenCalledWith(expect.anything(), "sender: x", {
-      charterOn: true,
-    });
+    expect(runTriage).toHaveBeenCalledWith(
+      expect.anything(),
+      "sender: x",
+      expect.objectContaining({ charterOn: true }),
+    );
   });
 
   it("routes by the reserved list when the overlay leaves it off", async () => {
@@ -180,7 +183,7 @@ describe("harness triage run under decision-charter-matcher", () => {
     expect(runTriage).toHaveBeenCalledWith(
       { repositoryLabels: "labels", proposal: "ask" },
       "sender: x",
-      { charterOn: false },
+      expect.objectContaining({ charterOn: false }),
     );
   });
 });

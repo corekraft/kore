@@ -1,6 +1,14 @@
-import type { DefaultLedger } from "../decision/index.js";
+import {
+  ledgerPageRecord,
+  reportPageChecks,
+  type DefaultLedger,
+  type DefaultResult,
+  type PageCheck,
+  type PageStateOf,
+} from "../decision/index.js";
+import { pageStateReader } from "./decision-page-state.js";
 import type { Ledger, LedgerEvent } from "../ledger/index.js";
-import type { Runner, RunResult } from "../runtime/index.js";
+import type { CommandContext, Runner, RunResult } from "../runtime/index.js";
 
 const DEFAULTED = "decision.defaulted";
 const DONE: RunResult = { stdout: "", stderr: "", code: 0 };
@@ -36,6 +44,10 @@ export function ledgerPortOf(ledger: Ledger, dryRun: boolean): DefaultLedger {
   };
 }
 
+export function defaultPageStateOf(runner: Runner, repo: string): PageStateOf {
+  return pageStateReader(runner, repo);
+}
+
 export function dryRunnerOf(runner: Runner): Runner {
   return {
     run: async (command, args, options) =>
@@ -43,4 +55,32 @@ export function dryRunnerOf(runner: Runner): Runner {
         ? runner.run(command, args, options)
         : DONE,
   };
+}
+
+export async function reportDefaultPages(
+  { deps }: CommandContext,
+  dryRun: boolean,
+  ledger: Parameters<typeof ledgerPageRecord>[0],
+  repo: string,
+  results: readonly DefaultResult[],
+): Promise<void> {
+  const labelled = results.filter((result) => result.labelled === true);
+  if (labelled.length === 0) {
+    return;
+  }
+  const pageOf = defaultPageStateOf(deps.runner, repo);
+  const checks: PageCheck[] = [];
+  for (const result of labelled) {
+    checks.push({ issue: result.issue, page: await pageOf(result.issue) });
+  }
+  await reportPageChecks(
+    {
+      stderr: (text) => deps.stderr(text),
+      ...(dryRun
+        ? {}
+        : { record: ledgerPageRecord(ledger, deps.clock.now().toISOString()) }),
+    },
+    "decision default",
+    checks,
+  );
 }
