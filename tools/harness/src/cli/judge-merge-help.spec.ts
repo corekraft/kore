@@ -25,14 +25,10 @@ describe("the judge merge help record", () => {
     );
   });
 
-  it("never points an app pull request at judge send-back, which takes no --repo", () => {
-    const sentences = [mergeHelp.when, mergeHelp.whenNot]
-      .flatMap((text) => text.split(/(?<=\.)\s+/))
-      .filter((sentence) => sentence.includes("judge send-back"));
-    expect(sentences.length).toBeGreaterThan(0);
-    for (const sentence of sentences) {
-      expect(sentence).toContain("origin");
-    }
+  it("points an app pull request's send-back at the same --repo", () => {
+    expect(mergeHelp.whenNot).toContain(
+      "pass the same --repo to judge send-back",
+    );
     expect(mergeHelp.whenNot).toContain(
       "fix what is reported in that repository",
     );
@@ -48,11 +44,12 @@ describe("the judge merge help record", () => {
 });
 
 describe("the judge send-back help record", () => {
-  it("describes the reason, its file and the category flags, and no other", () => {
+  it("describes the reason, its file, the category and the repository flags, and no other", () => {
     expect(Object.keys(sendBackHelp.flags)).toEqual([
       "reason",
       "reason-file",
       "category",
+      "repo",
     ]);
   });
 
@@ -66,6 +63,15 @@ describe("the judge send-back help record", () => {
 
   it("gives exit codes 0, 1 and 2, in order", () => {
     expect(sendBackHelp.exits.map((exit) => exit.code)).toEqual([0, 1, 2]);
+  });
+
+  it("says the send-back event is recorded for origin only, in its purpose and at exit 0", () => {
+    expect(sendBackHelp.purpose).toContain(
+      "records a send-back event with its category at the shared ledger, for origin only.",
+    );
+    expect(sendBackHelp.exits.find((exit) => exit.code === 0)?.meaning).toBe(
+      "the reason is on the PR, and the send-back is recorded for origin only",
+    );
   });
 
   it("says it posts a comment and records an event, and never merges or approves", () => {

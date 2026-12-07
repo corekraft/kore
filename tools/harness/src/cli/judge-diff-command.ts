@@ -4,11 +4,21 @@ import {
   readPrDiff,
   selectDiff,
 } from "../judge/index.js";
-import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
+import {
+  REPOSITORY_OPTIONS,
+  type Command,
+  type CommandContext,
+  type CommandHelp,
+} from "../runtime/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
 const DIFF_USAGE =
-  "Run `harness judge diff <pr> [--path <glob>[,<glob>]] [--stat] [--json]`.";
+  "Run `harness judge diff <pr> [--path <glob>[,<glob>]] [--stat] [--json] [--repo <owner/name>]`.";
+
+function repoFlagOf(context: CommandContext): string {
+  const flag = context.options["repo"];
+  return typeof flag === "string" ? ` --repo ${flag}` : "";
+}
 
 function globsOf(context: CommandContext): string[] {
   const flag = context.options["path"];
@@ -30,13 +40,13 @@ async function runDiff(context: CommandContext): Promise<number> {
       root,
       repo,
       pr,
-      fix: `Check \`gh auth status\` and the PR number, then rerun \`harness judge diff ${pr}\`.`,
+      fix: `Check \`gh auth status\` and the PR number, then rerun \`harness judge diff ${pr}${repoFlagOf(context)}\`.`,
     });
     const globs = globsOf(context);
     const files = diffStat(raw, globs);
     if (globs.length > 0 && files.length === 0) {
       throw new JudgeError(
-        `No file in PR #${pr} matches ${globs.join(", ")}. Run \`harness judge diff ${pr} --stat\` to list the changed files, then pass a glob that matches one.`,
+        `No file in PR #${pr} matches ${globs.join(", ")}. Run \`harness judge diff ${pr}${repoFlagOf(context)} --stat\` to list the changed files, then pass a glob that matches one.`,
       );
     }
     if (context.options["stat"] === true) {
@@ -64,6 +74,7 @@ const diffHelp: CommandHelp = {
   flags: {
     path: "Comma-separated globs of the files to keep: * stays in one folder and ** crosses folders. Without it every changed file is kept; a glob that matches no file fails the command.",
     stat: "Print each changed file's added and removed line counts and the number of files changed, instead of the diff.",
+    repo: "The owner/name of the repository whose PR's diff is read, such as corekraft/undercurrent; without it, the main checkout's origin repository is read.",
   },
   operand: "The pull request number, a positive whole number.",
   examples: [
@@ -102,7 +113,7 @@ export const diffCommands: Record<string, Command> = {
     summary:
       "print a PR's diff, or with --stat its per-file line counts, limited to --path globs",
     operand: "pr",
-    options: { path: "string", stat: "boolean" },
+    options: { path: "string", stat: "boolean", ...REPOSITORY_OPTIONS },
     help: diffHelp,
     run: runDiff,
   },
