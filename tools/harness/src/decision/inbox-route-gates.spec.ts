@@ -1,0 +1,100 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  ONE_WAY_WAIT_LABEL,
+  PAUSED_DECISION_LABEL,
+  PAUSED_LABEL,
+} from "./answer-labels.js";
+import type { DecisionBrief } from "./brief.js";
+import { gatesOf, heldByOwner } from "./inbox-route-gates.js";
+import { matchedText } from "./matched-text.js";
+import { screenedText } from "./money-screen.js";
+
+vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
+vi.mock("./money-screen.js", () => ({ screenedText: vi.fn() }));
+
+const BODY = "the brief body";
+const MATCHED = "the question and the options";
+const SCREENED = "the question, the recommendation and the reversibility";
+
+function brief(): { readonly brief: DecisionBrief } {
+  return {
+    brief: {
+      question: "Which store holds the backups?",
+      category: "product-scope",
+      options: ["A", "B"],
+      evidence: ["#2222"],
+      recommendation: "A",
+      tests: {
+        flagOrNoChange: true,
+        revertable: true,
+        noExternalEffect: true,
+        destroysNothing: true,
+      },
+      reversibility: "Behind an off flag.",
+      unblocks: [3269],
+      default: { kind: "none" },
+    },
+  };
+}
+
+function decision(labels: readonly string[] = []) {
+  return { body: BODY, labels };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(matchedText).mockReturnValue(MATCHED);
+  vi.mocked(screenedText).mockReturnValue(SCREENED);
+});
+
+describe("heldByOwner", () => {
+  it.each([ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL, PAUSED_LABEL])(
+    "holds a decision labelled %s with the owner",
+    (label) => {
+      expect(heldByOwner(decision([label]))).toBe(true);
+    },
+  );
+
+  it("does not hold a decision that carries no hold label", () => {
+    expect(heldByOwner(decision(["shape:decision"]))).toBe(false);
+  });
+});
+
+describe("gatesOf", () => {
+  it("gives no gate when both flags are off, so the routes stay as before", () => {
+    expect(gatesOf(decision(), brief(), undefined, undefined)).toEqual([]);
+    expect(screenedText).not.toHaveBeenCalled();
+  });
+
+  it("gives the no-default gate with its matched text and its screened text when only the no-default flag is on", () => {
+    expect(gatesOf(decision(), brief(), true, undefined)).toEqual([
+      { on: true, text: MATCHED, screened: SCREENED },
+    ]);
+  });
+
+  it("gives the doubt gate with the same texts, after an undefined no-default gate, when the doubt flag is on", () => {
+    expect(gatesOf(decision(), brief(), undefined, true)).toEqual([
+      undefined,
+      { on: true, text: MATCHED, screened: SCREENED },
+    ]);
+  });
+
+  it("gives both gates when both flags are on", () => {
+    expect(gatesOf(decision(), brief(), true, true)).toEqual([
+      { on: true, text: MATCHED, screened: SCREENED },
+      { on: true, text: MATCHED, screened: SCREENED },
+    ]);
+  });
+
+  it("gives no gate to a decision the owner holds, whatever the flags", () => {
+    expect(gatesOf(decision([PAUSED_LABEL]), brief(), true, true)).toEqual([]);
+  });
+
+  it("screens the decision body and its brief, so the money screen reads the whole text", () => {
+    gatesOf(decision(), brief(), true, undefined);
+    expect(screenedText).toHaveBeenCalledWith(
+      BODY,
+      expect.objectContaining({ category: "product-scope" }),
+    );
+  });
+});

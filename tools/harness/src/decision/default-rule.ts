@@ -1,6 +1,7 @@
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import type { BriefResult, DecisionBrief } from "./brief.js";
 import { matchedText } from "./matched-text.js";
+import { screenedText } from "./money-screen.js";
 import { briefDigest, parseVerdict } from "./markers.js";
 import {
   advisorTakesNoDefault,
@@ -173,6 +174,7 @@ function doubtChallenger(
   const gate = {
     on: true,
     text: matchedText(input.body, brief.brief, true),
+    screened: screenedText(input.body, brief.brief),
   };
   const { route } = routeNow(input, brief, undefined, gate);
   return route.challenger === undefined
@@ -230,6 +232,7 @@ function noDefault(
       category: brief.brief.category,
       noDefault: true,
       text: matchedText(input.body, brief.brief, true),
+      screened: screenedText(input.body, brief.brief),
     })
   ) {
     return { outcome: "advisor", reasons: [NO_DEFAULT_ADVISOR_REASON] };

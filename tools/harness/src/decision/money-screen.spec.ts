@@ -1,0 +1,140 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { matchedText } from "./matched-text.js";
+import { moneyScreenHolds, screenedText } from "./money-screen.js";
+
+vi.mock("./matched-text.js", () => ({
+  matchedText: vi.fn(),
+}));
+
+const HOLDS: readonly string[] = [
+  "Register the domain for the new service.",
+  "Renew the domain for another year.",
+  "Order a new VPS for the backups.",
+  "Create a cloud bucket for the backups.",
+  "Store the archive in a bucket on Backblaze.",
+  "It costs 40 a month.",
+  "Pay the invoice before Friday.",
+  "Start the free trial today.",
+  "Move to the pricing page.",
+  "Charge $5 a month.",
+  "The plan costs 5 USD.",
+  "Upgrade the plan to the paid tier.",
+  "The hosting budget is 40 EUR.",
+  "Buy the license key.",
+  "It costs nothing.",
+  "PRICING is unchanged.",
+];
+
+const CLEAN: readonly string[] = [
+  "The order of the vps proofs stays.",
+  "Review the product domain documents.",
+  "Renew the certificate.",
+  "Which store holds the backups?",
+  "Keep the old server running until the review.",
+];
+
+beforeEach(() => {
+  vi.resetAllMocks();
+});
+
+describe("moneyScreenHolds", () => {
+  it.each(HOLDS)("holds the brief whose screened text is %s", (text) => {
+    expect(moneyScreenHolds(text)).toBe(true);
+  });
+
+  it.each(CLEAN)(
+    "does not hold the brief whose screened text is %s",
+    (text) => {
+      expect(moneyScreenHolds(text)).toBe(false);
+    },
+  );
+
+  it("holds when the screened text is empty, so an unreadable text is never sent to the advisor", () => {
+    expect(moneyScreenHolds("")).toBe(true);
+  });
+
+  it("holds when the screened text is only whitespace after trimming", () => {
+    expect(moneyScreenHolds("   \n\t  ")).toBe(true);
+  });
+
+  it("holds when the screen throws, because it fails closed", () => {
+    expect(moneyScreenHolds(undefined as unknown as string)).toBe(true);
+  });
+
+  it("reads no negation, so a text that says money is spent is held", () => {
+    expect(moneyScreenHolds("No money is spent on this.")).toBe(true);
+  });
+});
+
+describe("screenedText", () => {
+  it("joins the matched text, the reversibility line and each tried line, then turns every whitespace run into one space", () => {
+    vi.mocked(matchedText).mockReturnValue("Which store?\nUse S3.\nOption A\n");
+    const brief = {
+      question: "Which store?",
+      recommendation: "Use S3.",
+      reversibility: "Flag off.\tSplit  in two.",
+      tried: {
+        flag: "Flag   it.",
+        split: "Split it.",
+        staged: "Stage it.",
+        alternative: "Alternative.",
+        firstStep: "First\nstep.",
+      },
+    };
+    expect(screenedText("body", brief)).toBe(
+      "Which store? Use S3. Option A Flag off. Split in two. Flag it. Split it. Stage it. Alternative. First step.",
+    );
+  });
+
+  it("reads the decision body through the matched text with the charter matcher on", () => {
+    vi.mocked(matchedText).mockReturnValue("text");
+    const brief = {
+      question: "Q",
+      recommendation: "R",
+      reversibility: "V",
+    };
+    screenedText("the whole body", brief);
+    expect(matchedText).toHaveBeenCalledWith("the whole body", brief, true);
+  });
+
+  it("adds no tried line when the brief declares none", () => {
+    vi.mocked(matchedText).mockReturnValue("Q\nR");
+    expect(
+      screenedText("body", {
+        question: "Q",
+        recommendation: "R",
+        reversibility: "Reversible by a flag.",
+      }),
+    ).toBe("Q R Reversible by a flag.");
+  });
+
+  it("leaves out the evidence, the door tests and the declared category", () => {
+    vi.mocked(matchedText).mockReturnValue("Q\nR");
+    const brief = {
+      question: "Q",
+      recommendation: "R",
+      reversibility: "Reversible by a flag.",
+      category: "product-scope",
+      evidence: ["Evidence costs 5 USD."],
+      tests: { noExternalEffect: true, destroysNothing: true },
+    };
+    expect(screenedText("body", brief)).toBe("Q R Reversible by a flag.");
+  });
+
+  it("holds a brief whose only money word is in its tried lines", () => {
+    vi.mocked(matchedText).mockReturnValue("Q\nR");
+    const text = screenedText("body", {
+      question: "Q",
+      recommendation: "R",
+      reversibility: "Reversible.",
+      tried: {
+        flag: "Flag off.",
+        split: "Split it.",
+        staged: "Stage the invoice.",
+        alternative: "Alternative.",
+        firstStep: "First step.",
+      },
+    });
+    expect(moneyScreenHolds(text)).toBe(true);
+  });
+});

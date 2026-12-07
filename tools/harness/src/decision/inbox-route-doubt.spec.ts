@@ -10,6 +10,7 @@ import { DOUBT_ADVISOR_REASON } from "./doubt-to-advisor.js";
 import { inboxItemOf, type OpenDecision } from "./inbox-route.js";
 import { matchedText } from "./matched-text.js";
 import { matchedBy } from "./matcher.js";
+import { screenedText } from "./money-screen.js";
 import { decisionRoute } from "./two-way-route.js";
 
 vi.mock("./brief.js", () => ({
@@ -22,6 +23,7 @@ vi.mock("./markers.js", () => ({
 }));
 vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
 vi.mock("./matcher.js", () => ({ matchedBy: vi.fn() }));
+vi.mock("./money-screen.js", () => ({ screenedText: vi.fn() }));
 vi.mock("./two-way-route.js", () => ({
   decisionRoute: vi.fn(),
 }));
@@ -29,6 +31,7 @@ vi.mock("./two-way-route.js", () => ({
 const ISSUE = 3268;
 const BODY = "the brief body";
 const MATCHED = "the question and the options";
+const SCREENED = "the question, the recommendation and the reversibility";
 
 function brief(): BriefResult {
   return {
@@ -74,6 +77,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(parseBrief).mockReturnValue(brief());
   vi.mocked(matchedText).mockReturnValue(MATCHED);
+  vi.mocked(screenedText).mockReturnValue(SCREENED);
   vi.mocked(matchedBy).mockReturnValue(undefined);
   vi.mocked(decisionRoute).mockReturnValue(CHALLENGER);
 });
@@ -97,7 +101,7 @@ describe("inboxItemOf with decision-doubt-to-advisor", () => {
       expect.objectContaining({ charterOn: true }),
       true,
       undefined,
-      { on: true, text: MATCHED },
+      { on: true, text: MATCHED, screened: SCREENED },
     );
   });
 

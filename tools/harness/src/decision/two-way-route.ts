@@ -26,11 +26,13 @@ export interface GatedRoute {
 export interface NoDefaultGate {
   readonly on: boolean;
   readonly text: string;
+  readonly screened: string;
 }
 
 export interface DoubtGate {
   readonly on: boolean;
   readonly text: string;
+  readonly screened: string;
 }
 
 const TWO_WAY_OFF =
@@ -49,6 +51,7 @@ function noDefaultToAdvisor(input: RouteInput, gate: NoDefaultGate): boolean {
       category: brief.brief.category,
       noDefault: brief.brief.default.kind === "none",
       text: gate.text,
+      screened: gate.screened,
     })
   );
 }
@@ -62,6 +65,7 @@ function doubtToAdvisor(input: RouteInput, gate: DoubtGate): boolean {
     readable,
     category: readable ? brief.brief.category : "",
     text: gate.text,
+    screened: gate.screened,
   });
 }
 

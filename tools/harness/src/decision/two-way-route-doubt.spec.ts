@@ -22,6 +22,7 @@ vi.mock("./two-way-check.js", () => ({
 }));
 
 const TEXT = "the question and the options";
+const SCREENED = "the question, the recommendation and the reversibility";
 const COMPUTED = {
   route: "one-way",
   reasons: ["a challenger escalates"],
@@ -86,6 +87,7 @@ describe("decisionRoute with the doubt gate", () => {
     const route = decisionRoute(input(), true, undefined, {
       on: true,
       text: TEXT,
+      screened: SCREENED,
     });
     expect(route).toStrictEqual({
       route: "advisor",
@@ -101,6 +103,7 @@ describe("decisionRoute with the doubt gate", () => {
     const route = decisionRoute(input(), true, undefined, {
       on: true,
       text: TEXT,
+      screened: SCREENED,
     });
     expect(route.reasons).toContain(
       "no readable verdict names the first challenger's model, so read it from its comment",
@@ -110,22 +113,31 @@ describe("decisionRoute with the doubt gate", () => {
 });
 
 describe("decisionRoute with the doubt gate, what the predicate reads", () => {
-  it("reads the brief's category and the gate's text, with the charter and readability, into the predicate", () => {
+  it("reads the brief's category, the gate's text and its screened text, with the charter and readability, into the predicate", () => {
     vi.mocked(advisorTakesDoubt).mockReturnValue(false);
-    decisionRoute(input(), true, undefined, { on: true, text: TEXT });
+    decisionRoute(input(), true, undefined, {
+      on: true,
+      text: TEXT,
+      screened: SCREENED,
+    });
     expect(advisorTakesDoubt).toHaveBeenCalledWith({
       on: true,
       charterOn: true,
       readable: true,
       category: "architecture",
       text: TEXT,
+      screened: SCREENED,
     });
   });
 
   it("keeps the owner route when the predicate says the owner keeps the brief", () => {
     vi.mocked(advisorTakesDoubt).mockReturnValue(false);
     expect(
-      decisionRoute(input(), true, undefined, { on: true, text: TEXT }),
+      decisionRoute(input(), true, undefined, {
+        on: true,
+        text: TEXT,
+        screened: SCREENED,
+      }),
     ).toStrictEqual({
       route: "one-way",
       audited: "one-way",
@@ -141,6 +153,7 @@ describe("decisionRoute with the doubt gate, what the predicate reads", () => {
     const route = decisionRoute(input(), true, undefined, {
       on: true,
       text: TEXT,
+      screened: SCREENED,
     });
     expect(route.route).toBe("two-way");
     expect(advisorTakesDoubt).not.toHaveBeenCalled();
@@ -152,7 +165,7 @@ describe("decisionRoute with the doubt gate, what the predicate reads", () => {
       input({ brief: { missing: [{ field: "question", reason: "absent" }] } }),
       true,
       undefined,
-      { on: true, text: TEXT },
+      { on: true, text: TEXT, screened: SCREENED },
     );
     expect(advisorTakesDoubt).toHaveBeenCalledWith(
       expect.objectContaining({ readable: false }),
@@ -167,8 +180,8 @@ describe("decisionRoute with the doubt and no-default gates together", () => {
     const route = decisionRoute(
       input(),
       true,
-      { on: true, text: TEXT },
-      { on: true, text: TEXT },
+      { on: true, text: TEXT, screened: SCREENED },
+      { on: true, text: TEXT, screened: SCREENED },
     );
     expect(route.reasons).toContain(DOUBT_ADVISOR_REASON);
     expect(route.challenger).toBeDefined();
@@ -181,8 +194,8 @@ describe("decisionRoute with the doubt and no-default gates together", () => {
     const route = decisionRoute(
       input(),
       true,
-      { on: true, text: TEXT },
-      { on: true, text: TEXT },
+      { on: true, text: TEXT, screened: SCREENED },
+      { on: true, text: TEXT, screened: SCREENED },
     );
     expect(route).toStrictEqual({
       route: "advisor",
@@ -196,6 +209,7 @@ describe("decisionRoute with the doubt and no-default gates together", () => {
     decisionRoute(input({ verdicts: ["a", "b"] }), true, undefined, {
       on: true,
       text: TEXT,
+      screened: SCREENED,
     });
     expect(countedModels).toHaveBeenCalledWith(
       expect.objectContaining({ verdicts: ["a", "b"], issue: 3268 }),

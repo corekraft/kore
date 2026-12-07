@@ -6,6 +6,7 @@ import {
   NO_DEFAULT_ADVISOR_REASON,
 } from "./no-default-advisor.js";
 import { matchedText } from "./matched-text.js";
+import { screenedText } from "./money-screen.js";
 import { decisionRoute } from "./two-way-route.js";
 
 vi.mock("../ledger/index.js", () => ({
@@ -13,6 +14,9 @@ vi.mock("../ledger/index.js", () => ({
 }));
 vi.mock("./matched-text.js", () => ({
   matchedText: vi.fn(),
+}));
+vi.mock("./money-screen.js", () => ({
+  screenedText: vi.fn(),
 }));
 vi.mock("./no-default-advisor.js", () => ({
   advisorTakesNoDefault: vi.fn(),
@@ -33,6 +37,7 @@ const POSTED = "2026-12-01T10:00:00.000Z";
 const NOW = "2026-12-06T10:00:00.000Z";
 const BODY = "the brief body";
 const MATCHED = "the question and the options";
+const SCREENED = "the question, the recommendation and the reversibility";
 
 function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
   return {
@@ -77,6 +82,7 @@ function input(overrides: Partial<DefaultInput> = {}): DefaultInput {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(matchedText).mockReturnValue(MATCHED);
+  vi.mocked(screenedText).mockReturnValue(SCREENED);
   vi.mocked(decisionRoute).mockReturnValue({
     route: "one-way",
     audited: "one-way",
@@ -109,6 +115,7 @@ describe("decideDefault with decision-no-default-advisor on", () => {
       category: "product-scope",
       noDefault: true,
       text: MATCHED,
+      screened: SCREENED,
     });
   });
 
@@ -177,5 +184,18 @@ describe("decideDefault with decision-no-default-advisor off", () => {
         "the brief names no default, so it is a one-way door and never defaults",
       ],
     });
+  });
+});
+
+describe("decideDefault screens the brief's text with decision-no-default-advisor on", () => {
+  it("screens the decision body and its brief, so a money brief reaches the predicate as held text", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+
+    decideDefault(input({ noDefaultAdvisorOn: true }));
+
+    expect(screenedText).toHaveBeenCalledWith(
+      BODY,
+      expect.objectContaining({ reversibility: "Behind an off flag." }),
+    );
   });
 });

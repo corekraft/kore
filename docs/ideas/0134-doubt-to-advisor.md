@@ -14,3 +14,7 @@ issue: https://github.com/corekraft/kore/issues/3268
 ---
 
 # Idea 0134: A brief in doubt the owner does not keep goes to the advisor and a second challenger
+
+The owner keeps a doubted brief that the money screen holds, through the same keep rule as a no-default brief (idea 0133). The screen is `decision/money-screen.ts`, and ADR 0226 decision 6 states its patterns and its fail-closed rules. It adds holds only.
+
+The loop activates the flag in `local` only after the replay of ADR 0226 decision 8 passes on the commit that holds the screen. The replay condition is the one of idea 0133. The screen on its own must hold #2609, #3264, #3280, #3284, #3330, #3333, #3334 and #3336. Zero money briefs may remain unkept over every parsed brief.

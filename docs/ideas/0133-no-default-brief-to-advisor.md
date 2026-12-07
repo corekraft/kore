@@ -14,3 +14,7 @@ issue: https://github.com/corekraft/kore/issues/3469
 ---
 
 # Idea 0133: A no-default brief the owner does not keep goes to the advisor
+
+The owner keeps a brief that the money screen holds, on top of the hard-limit and reserved matchers. The screen is `decision/money-screen.ts`, and ADR 0226 decision 6 states its patterns and its fail-closed rules. It adds holds only.
+
+The loop activates the flag in `local` only after the replay of ADR 0226 decision 8 passes on the commit that holds the screen. The screen on its own must hold #2609, #3264, #3280, #3284, #3330, #3333, #3334 and #3336. Zero money briefs may remain unkept over every parsed brief. A session that did not write the screen reads each unkept brief in full.

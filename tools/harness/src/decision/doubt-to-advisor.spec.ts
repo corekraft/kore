@@ -7,6 +7,7 @@ vi.mock("./no-default-advisor.js", () => ({
 }));
 
 const TEXT = "Which store holds the backups?";
+const SCREENED = "Which store? Use S3. Reversible by a flag.";
 
 function routing(
   overrides: Partial<Parameters<typeof advisorTakesDoubt>[0]> = {},
@@ -17,6 +18,7 @@ function routing(
     readable: true,
     category: "product-scope",
     text: TEXT,
+    screened: SCREENED,
     ...overrides,
   };
 }
@@ -52,13 +54,24 @@ describe("advisorTakesDoubt", () => {
     expect(advisorTakesDoubt(routing())).toBe(false);
   });
 
-  it("applies the same keep rule as a no-default brief, to the brief's category and text", () => {
+  it("applies the same keep rule as a no-default brief, to the brief's category, text and screened text", () => {
     vi.mocked(ownerKeeps).mockReturnValue(false);
     advisorTakesDoubt(routing({ category: "architecture" }));
     expect(ownerKeeps).toHaveBeenCalledWith({
       category: "architecture",
       text: TEXT,
+      screened: SCREENED,
     });
+  });
+
+  it("is false when the screened text is held, since the keep rule owns the money screen", () => {
+    vi.mocked(ownerKeeps).mockReturnValue(true);
+    expect(advisorTakesDoubt(routing({ category: "product-scope" }))).toBe(
+      false,
+    );
+    expect(ownerKeeps).toHaveBeenCalledWith(
+      expect.objectContaining({ screened: SCREENED }),
+    );
   });
 
   it("is true for a doubted brief that the owner does not keep", () => {
