@@ -1,40 +1,13 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { test } from "vitest";
-import { findRoot, flagEntry, loadRepository } from "../../src/config/index.js";
-
-const HOST_DIR = "infra/hosts/vps";
-const PLAYBOOK = `${HOST_DIR}/reboot.yaml`;
-
-async function readRoot(path: string): Promise<string> {
-  const root = await findRoot();
-  return readFile(join(root, path), "utf8");
-}
-
-type Task = { name: string; text: string };
-
-function tasksIn(playbook: string): Task[] {
-  const section = playbook.split("\n  tasks:\n")[1];
-  assert.ok(section, "the play declares its tasks");
-  const dedented = section
-    .split("\n")
-    .map((line) => line.replace(/^ {4}/, ""))
-    .join("\n");
-  return ("\n" + dedented)
-    .split("\n- name: ")
-    .slice(1)
-    .map((chunk) => {
-      const [name = "", ...body] = chunk.split("\n");
-      return { name, text: body.join("\n") };
-    });
-}
-
-function taskNamed(tasks: Task[], name: string): string {
-  const task = tasks.find((candidate) => candidate.name === name);
-  assert.ok(task, `task "${name}" exists`);
-  return task.text;
-}
+import { flagEntry, loadRepository } from "../../src/config/index.js";
+import {
+  HOST_DIR,
+  PLAYBOOK,
+  readRoot,
+  taskNamed,
+  tasksIn,
+} from "./vps-kernel-reboot-support.js";
 
 const STEP = {
   flagOff: "Refuse the reboot while kernel-reboot-in-window is off",
@@ -296,52 +269,6 @@ test("a live pane makes the stop fail with a rescue that prints the pane names a
     /#\d+/,
     "new text names an issue by title, not number",
   );
-});
-
-test("the stop rescue prints the failure's message and standard error; only the consent refusal gets the no --yes advice, and any other failure names its cause and says to run the playbook again", async () => {
-  const playbook = await readRoot(PLAYBOOK);
-  const stop = taskNamed(tasksIn(playbook), STEP.stop);
-  const at = stop.search(/^ {2}rescue:\n/m);
-  assert.notEqual(at, -1, "the stop task has a rescue");
-  const [refusal, other, ...extra] = stop
-    .slice(at)
-    .split(/^ {4}- name: /m)
-    .slice(1);
-  assert.ok(refusal !== undefined && other !== undefined, "two rescue tasks");
-  assert.equal(extra.length, 0, "the rescue has exactly two tasks");
-  for (const task of [refusal, other]) {
-    assert.match(
-      task,
-      /ansible_failed_result\.msg \| default\('no message', true\)/,
-      "the rescue prints the failure message",
-    );
-    assert.match(
-      task,
-      /ansible_failed_result\.stderr \| default\('', true\) \| trim/,
-      "the rescue prints the standard error",
-    );
-  }
-  assert.match(
-    refusal,
-    /^ {6}when: .*'Rerun with --yes' in .*ansible_failed_result\.stderr/m,
-    "the consent advice is gated on the consent refusal in standard error",
-  );
-  assert.match(
-    refusal,
-    /Do not add --yes, let each pane's creator close it, then run the playbook again/,
-  );
-  assert.match(
-    other,
-    /^ {6}when: .*'Rerun with --yes' not in .*ansible_failed_result\.stderr/m,
-    "every other failure takes the other branch",
-  );
-  assert.doesNotMatch(
-    other,
-    /Do not add --yes|let each pane's creator close it/,
-    "no --yes advice for other failures",
-  );
-  assert.match(other, /correct the cause it names/);
-  assert.match(other, /run the playbook again/);
 });
 
 test("the steps run in the order the ticket names: refusals, stop, reboot, restart, node Ready, every release Ready, then success", async () => {
