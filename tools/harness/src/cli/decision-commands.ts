@@ -13,11 +13,11 @@ import {
   issueTarget,
   numberedIssue,
 } from "../idea/index.js";
-import type { Ledger } from "../ledger/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { decisionScheduleCommands } from "./decision-schedule-commands.js";
 import { ownerCommands } from "./decision-owner-commands.js";
-import { openLedger } from "./ledger-commands.js";
+import { pageCommands } from "./decision-page-commands.js";
+import { openLedger, type Opened } from "./ledger-commands.js";
 
 const FAILED = 1;
 const USAGE = 2;
@@ -37,7 +37,11 @@ function fail({ json, deps }: CommandContext, message: string, code: number) {
   return code;
 }
 
-function ports(context: CommandContext, root: string, ledger: Ledger) {
+function ports(
+  context: CommandContext,
+  root: string,
+  ledger: Extract<Opened, { ledger: unknown }>["ledger"],
+) {
   const { deps } = context;
   const result: DecisionPorts = {
     env: deps.env,
@@ -190,4 +194,5 @@ export const decisionCommands: Record<string, Command> = {
   make,
   ...ownerCommands,
   ...decisionScheduleCommands,
+  ...pageCommands,
 };
