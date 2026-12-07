@@ -296,14 +296,15 @@ test("the log reader runs as a non-root user with a read-only root file system, 
   expect(reader).toContain("capabilities: {drop: [ALL]}");
 });
 
-test("the log reader's PATH includes /busybox, so cat and ls run by name", async () => {
-  const path = envValue(deployment(await render(...valid)), "PATH");
-  expect(path?.split(":")).toContain("/busybox");
+test("the log reader sets no PATH, since the prober image has no busybox shell", async () => {
+  const reader = deployment(await render(...valid));
+  expect(envValue(reader, "PATH")).toBeUndefined();
+  expect(reader).not.toContain("/busybox");
 });
 
-test("the log reader waits in a busybox shell and does nothing else", async () => {
+test("the log reader runs node to wait and does nothing else", async () => {
   expect(deployment(await render(...valid))).toContain(
-    'command: ["/busybox/sh", "-c", "while true; do sleep 3600; done"]',
+    'command: ["/nodejs/bin/node", "-e", "setInterval(() => {}, 3600000)"]',
   );
 });
 
