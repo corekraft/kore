@@ -232,11 +232,19 @@ test("a failed sign job fails when a pushed digest is signed after all", () => {
   expect(result.stderr).toMatch(/is signed, but the sign job ended failure/);
 });
 
-test("a failed sign job says so and checks no signature when the sign job pushed no digest", () => {
+test("a failed sign job fails when the build pushed no digest for an image, because no signature can be ruled out", () => {
+  setup({ pushed: [digestLine("web", digests.web)], resolves: resolvedBoth() });
+  const result = verify("failure");
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/pushed no digest for api/);
+  expect(result.stdout).not.toMatch(/has no signature/);
+});
+
+test("a failed sign job fails when the build pushed no digest at all", () => {
   setup({ pushed: [] });
   const result = verify("failure");
-  expect(result.status).toBe(0);
-  expect(result.stdout).toMatch(/no digest was pushed/);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/pushed no digest for web/);
   expect(calls().filter((call) => call.startsWith("cosign"))).toEqual([]);
 });
 

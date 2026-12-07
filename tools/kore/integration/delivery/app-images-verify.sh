@@ -70,11 +70,22 @@ verify_unsigned() {
     log="$log"$'\n'"$job_log"
   done
   candidates="$(grep -o '{"name":[^}]*}' <<< "$log" || true)"
-  if [[ -z "$candidates" ]]; then
-    echo "no digest was pushed by the build of run $RUN_ID, so there is no digest to check for a signature"
-    return 0
+  rows=()
+  if [[ -n "$candidates" ]]; then
+    mapfile -t rows < <(jq -r '"\(.name) \(.ref) \(.digest)"' <<< "$candidates")
   fi
-  mapfile -t rows < <(jq -r '"\(.name) \(.ref) \(.digest)"' <<< "$candidates")
+  for name in "${names[@]}"; do
+    local pushed=0 row_name
+    for row in "${rows[@]}"; do
+      read -r row_name _ _ <<< "$row"
+      if [[ "$row_name" == "$name" ]]; then
+        pushed=1
+      fi
+    done
+    if [[ "$pushed" -eq 0 ]]; then
+      fail "$name: the build pushed no digest for $name in run $RUN_ID, so no signature can be ruled out. Fix: read the build step in the sign job log; if it failed before pushing, fix that step and rerun the workflow"
+    fi
+  done
   for row in "${rows[@]}"; do
     read -r name ref digest <<< "$row"
     if ! lookup "$ref@$digest"; then
