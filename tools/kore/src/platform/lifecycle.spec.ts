@@ -62,6 +62,40 @@ test("platform destroy ends the registry forward before destroying the cluster",
   ).toBeLessThan(vi.mocked(clusterDestroy).mock.invocationCallOrder[0]!);
 });
 
+test("platform destroy runs its removal hook before the registry forward ends and the cluster is destroyed, when the database-backups gate is off", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  const beforeRemoval = vi.fn(async () => {});
+  const { runner } = fakeRunner();
+  const options = { yes: true, purgeData: false, force: true };
+  await platformDestroy(local, runner, options, processes, beforeRemoval);
+  expect(beforeRemoval).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(beforeRemoval).mock.invocationCallOrder[0]).toBeLessThan(
+    vi.mocked(stopRegistryForward).mock.invocationCallOrder[0]!,
+  );
+  expect(vi.mocked(beforeRemoval).mock.invocationCallOrder[0]).toBeLessThan(
+    vi.mocked(clusterDestroy).mock.invocationCallOrder[0]!,
+  );
+});
+
+test("platform destroy with database-backups on runs its removal hook only as the guard's removal, so a refusal runs it zero times", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(backedUpDatabases).mockResolvedValueOnce(["app"]);
+  vi.mocked(guardDestroy).mockRejectedValueOnce(new Error("refused"));
+  const beforeRemoval = vi.fn(async () => {});
+  const { runner } = fakeRunner();
+  await expect(
+    platformDestroy(
+      withBackups,
+      runner,
+      { yes: true, purgeData: false },
+      processes,
+      beforeRemoval,
+    ),
+  ).rejects.toThrow("refused");
+  expect(beforeRemoval).not.toHaveBeenCalled();
+  expect(clusterDestroy).not.toHaveBeenCalled();
+});
+
 test("platform destroy with database-backups on hands the removal to the destroy guard, so a refusal stops it before the registry forward or the cluster is touched", async () => {
   const refusal = new Error(
     "kore platform destroy is refused before any removal: app has no restorable backup",
@@ -127,15 +161,13 @@ test("platform destroy with database-backups on gives each retained database a r
   expect(await guardOptions.restorable("app")).toEqual({
     restorable: false,
     database: "app",
-    reason: expect.stringMatching(
-      /freshness and drill records of app are not read by this destroy yet/,
-    ),
+    reason:
+      "the freshness and drill records of app are not read by this destroy yet, because their readers are not built, so no backup of it can be shown restorable",
   });
   expect(await guardOptions.takeFinalBackup("app")).toEqual({
     ok: false,
-    reason: expect.stringMatching(
-      /kore data backup.*so no final backup can be taken$/,
-    ),
+    reason:
+      "the on-demand backup (kore data backup) is not built yet, so no final backup can be taken",
   });
 });
 

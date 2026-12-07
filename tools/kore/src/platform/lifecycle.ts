@@ -39,8 +39,10 @@ export async function platformDestroy(
   runner: Runner,
   options: { yes: boolean; purgeData: boolean; force?: boolean },
   processes: ProcessControl = {},
+  beforeRemoval: () => Promise<void> = async () => {},
 ): Promise<void> {
   const removal = async (): Promise<void> => {
+    await beforeRemoval();
     if (repository.environment.provider !== "managed") {
       await stopRegistryForward(repository, processes, options);
     }

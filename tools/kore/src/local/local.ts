@@ -157,8 +157,6 @@ export async function localDown(
   if (options.prune) {
     const state = (file: string) =>
       environmentStatePath(repository.root, repository.environment.name, file);
-    await rm(state("local-images.lock.json"), { force: true });
-    await rm(state("local-signing.pub"), { force: true });
     await (dependencies.platformDestroy ?? platformDestroy)(
       repository,
       runner,
@@ -166,6 +164,11 @@ export async function localDown(
         yes: true,
         purgeData: options.purgeData,
         force: options.force === true,
+      },
+      {},
+      async () => {
+        await rm(state("local-images.lock.json"), { force: true });
+        await rm(state("local-signing.pub"), { force: true });
       },
     );
   } else {
