@@ -1,0 +1,12 @@
+{
+  "apiVersion": "platform.kore.dev/v1alpha1",
+  "kind": "Service",
+  "metadata": { "name": "undercurrent" },
+  "spec":
+    {
+      "organization": "canary",
+      "environments": ["local"],
+      "gateway": "internal",
+      "components": { "frontend": {}, "bff": {} }
+    }
+}
