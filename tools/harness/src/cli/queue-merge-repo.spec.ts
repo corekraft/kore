@@ -2,14 +2,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext, Runner } from "../runtime/index.js";
 import { planMergeQueue, runMergeQueue } from "../queue/index.js";
 import { fakeContext } from "./command-support.js";
+import { originOf } from "./judge-target.js";
 import { queueMergeCommand as queueMerge } from "./queue-merge.js";
+import { repoName } from "./queue-gh.js";
 import { readMergeQueue } from "./queue-merge-read.js";
 
 vi.mock("../queue/index.js", () => ({
   planMergeQueue: vi.fn(),
   runMergeQueue: vi.fn(),
 }));
-vi.mock("./queue-merge-read.js", () => ({ readMergeQueue: vi.fn() }));
+vi.mock("./queue-merge-read.js", () => ({
+  readMergeQueue: vi.fn(),
+  judgeRead: (read: () => Promise<unknown>) => read(),
+}));
+vi.mock("./judge-target.js", () => ({ originOf: vi.fn() }));
+vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
 
 const REPO = "corekraft/undercurrent";
 
@@ -27,16 +34,28 @@ function setup(options: Record<string, string | boolean> = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(originOf).mockResolvedValue("corekraft/kore");
+  vi.mocked(repoName).mockResolvedValue("o/r");
+  vi.mocked(readMergeQueue).mockResolvedValue({
+    prs: [],
+    priorities: new Map(),
+    ranked: false,
+  });
+  vi.mocked(planMergeQueue).mockReturnValue({ steps: [], landing: undefined });
+  vi.mocked(runMergeQueue).mockResolvedValue({ steps: [] });
 });
 
 describe("queue merge --repo without --dry-run", () => {
-  it("refuses with exit code 1 and names the --dry-run fix, before any read or gh call", async () => {
-    const { context, run, err } = setup({ repo: REPO });
-    expect(await queueMerge.run(context)).toBe(1);
-    expect(err()).toContain("--dry-run");
-    expect(readMergeQueue).not.toHaveBeenCalled();
-    expect(planMergeQueue).not.toHaveBeenCalled();
-    expect(runMergeQueue).not.toHaveBeenCalled();
-    expect(run).not.toHaveBeenCalled();
+  it("runs the write against the named repository, with no refusal", async () => {
+    const { context, err } = setup({ repo: REPO });
+    expect(await queueMerge.run(context)).toBe(0);
+    expect(err()).toBe("");
+    expect(readMergeQueue).toHaveBeenCalledWith(
+      expect.anything(),
+      "/repo",
+      REPO,
+      expect.objectContaining({ app: true }),
+    );
+    expect(runMergeQueue).toHaveBeenCalled();
   });
 });

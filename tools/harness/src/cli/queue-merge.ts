@@ -14,10 +14,10 @@ import {
   type CommandContext,
 } from "../runtime/index.js";
 import { originOf } from "./judge-target.js";
-import { mergeCommand } from "./judge-merge-commands.js";
 import { QueueError } from "./queue-error.js";
 import { repoName } from "./queue-gh.js";
-import { dispatchFull, runFullSuites } from "./queue-merge-full.js";
+import { dispatchFull } from "./queue-merge-full.js";
+import { land } from "./queue-merge-land.js";
 import {
   judgeRead,
   readMergeQueue,
@@ -25,8 +25,6 @@ import {
 } from "./queue-merge-read.js";
 
 const FAILED = 1;
-const REPO_NEEDS_DRY_RUN =
-  "queue merge --repo needs --dry-run: a write still acts on the kore origin, so only the dry run may read another repository. Add --dry-run to plan that repository, or drop --repo to write to this one.";
 
 async function guarded(
   { json, deps }: CommandContext,
@@ -81,39 +79,6 @@ async function updateBranch(
     : { ok: false, error: updateFailure(pr, done.stderr) };
 }
 
-async function land(
-  context: CommandContext,
-  root: string,
-  repo: string,
-  pr: number,
-  head: string | undefined,
-): Promise<WriteResult> {
-  if (head === undefined) {
-    return {
-      ok: false,
-      error: `PR #${pr} is not in this run's read, so it has no planned head to test. Rerun \`harness queue merge\`.`,
-    };
-  }
-  const full = await runFullSuites({ context, root, repo }, pr, head);
-  if (!full.ok) {
-    return full;
-  }
-  const printed: string[] = [];
-  const code = await mergeCommand.run({
-    json: false,
-    options: {},
-    operand: String(pr),
-    deps: {
-      ...context.deps,
-      stdout: (text: string) => printed.push(text),
-      stderr: (text: string) => printed.push(text),
-    },
-  });
-  return code === 0
-    ? { ok: true }
-    : { ok: false, error: printed.join("").trim() };
-}
-
 async function fullDispatch(
   context: CommandContext,
   root: string,
@@ -139,11 +104,12 @@ function actionsOf(
   root: string,
   repo: string,
   heads: ReadonlyMap<number, string>,
+  named: string | undefined,
 ): MergeQueueActions {
   return {
     updateBranch: (pr) => updateBranch(context, root, repo, pr),
     dispatchFull: (pr) => fullDispatch(context, root, repo, pr, heads.get(pr)),
-    land: (pr) => land(context, root, repo, pr, heads.get(pr)),
+    land: (pr) => land({ context, root, repo }, pr, heads.get(pr), named),
   };
 }
 
@@ -206,9 +172,6 @@ async function readModeOf(
 async function queueMerge(context: CommandContext): Promise<number> {
   const { deps, json, options } = context;
   const named = namedRepoOf(options);
-  if (named !== undefined && options["dry-run"] !== true) {
-    throw new QueueError(REPO_NEEDS_DRY_RUN);
-  }
   const root = await deps.root();
   const repo = named ?? (await repoName(context, root));
   const mode: ReadMode =
@@ -222,7 +185,10 @@ async function queueMerge(context: CommandContext): Promise<number> {
     return 0;
   }
   const heads = new Map(input.prs.map((pull) => [pull.number, pull.head]));
-  const run = await runMergeQueue(plan, actionsOf(context, root, repo, heads));
+  const run = await runMergeQueue(
+    plan,
+    actionsOf(context, root, repo, heads, named),
+  );
   deps.stdout(renderRun(plan, run, json));
   if (run.failed !== undefined) {
     deps.stderr(
