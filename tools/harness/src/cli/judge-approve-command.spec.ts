@@ -17,6 +17,9 @@ import {
   ROOT,
 } from "./judge-command-support.js";
 
+vi.mock("./judge-owner.js", () => ({
+  ownerLoginFor: vi.fn(async () => "junners"),
+}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),

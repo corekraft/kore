@@ -64,11 +64,16 @@ export { hasSentBack, sendBackBody, sentBackAt } from "./send-back.js";
 export {
   approvalFor,
   approvalText,
+  gateFor,
   hasJudgeApproval,
   approvedAfter,
+  approvedHead,
   readTrail,
+  sendBackStanding,
+  trailFromRecord,
   trailOf,
   type Approval,
+  type Gate,
   type Rerun,
   type Trail,
 } from "./verdict-trail.js";

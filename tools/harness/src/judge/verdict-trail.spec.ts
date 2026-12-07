@@ -118,12 +118,31 @@ describe("readTrail", () => {
     expect(readTrail(json([agent]), 42, OWNER).approvals).toEqual([]);
   });
 
-  it("counts a judge approve signed by any login, since the judge pane's login varies", () => {
+  it("counts a judge approve from the judge account, under its App login", () => {
+    expect(
+      readTrail(json([review({ login: "kore-judge[bot]" })]), 42, OWNER)
+        .approvals,
+    ).toEqual([
+      { kind: "judge", login: "kore-judge", commit: HEAD, at: AT.approveEarly },
+    ]);
+  });
+
+  it("does not count a judge approve signed by a login that is neither the judge account nor the owner", () => {
     expect(
       readTrail(json([review({ login: "someone" })]), 42, OWNER).approvals,
-    ).toEqual([
-      { kind: "judge", login: "someone", commit: HEAD, at: AT.approveEarly },
-    ]);
+    ).toEqual([]);
+  });
+
+  it("does not count a send-back from a login that is neither the judge account nor the owner", () => {
+    expect(
+      readTrail(json([], [comment({ login: "someone" })]), 42, OWNER).sendBacks,
+    ).toEqual([]);
+  });
+
+  it("counts a send-back from the owner", () => {
+    expect(
+      readTrail(json([], [comment({ login: OWNER })]), 42, OWNER).sendBacks,
+    ).toHaveLength(1);
   });
 
   it("ignores a changes-requested review, and an unsigned review by a non-owner login", () => {
@@ -160,17 +179,22 @@ describe("readTrail refuses an unreadable verdict list", () => {
     ["the reviews list is missing", JSON.stringify({ comments: [] })],
     ["the comments list is missing", JSON.stringify({ reviews: [] })],
     [
-      "an approval has no submit time",
-      json([{ ...review(), submittedAt: undefined }]),
-    ],
-    ["an approval has no commit", json([{ ...review(), commit: undefined }])],
-    [
       "a comment has no time",
       json([], [{ ...comment(), createdAt: undefined }]),
     ],
   ])("refuses an unreadable verdict list when %s", (_name, stdout) => {
     expect(() => readTrail(stdout, 42, OWNER)).toThrow(JudgeError);
     expect(() => readTrail(stdout, 42, OWNER)).toThrow(/unreadable/);
+  });
+});
+
+describe("readTrail skips an approval it cannot place", () => {
+  it("does not count an approval with no commit or no submit time, and refuses nothing for it", () => {
+    const stdout = json([
+      { ...review(), commit: undefined },
+      { ...review(), submittedAt: undefined },
+    ]);
+    expect(readTrail(stdout, 42, OWNER).approvals).toEqual([]);
   });
 });
 
@@ -195,7 +219,7 @@ describe("approvalFor: a send-back then a merge attempt", () => {
   it("refuses a head the judge sent back with no approval after it, naming the send-back", () => {
     const trail = trailOf_([], [comment()]);
     expect(() => approvalFor(trail, HEAD, 42, RERUN)).toThrow(
-      `PR #42 was not merged: the judge sent head abc1234 back on ${AT.sendBack} with the reason "the diff is empty", and no approval of that head is newer than it. Next step: rerun \`${APPROVE}\` once the precheck passes, to approve this head again, or have the writer push a new head for the judge to verify.`,
+      `PR #42 was not merged: the judge sent head abc1234 back on ${AT.sendBack} with the reason "the diff is empty", and no approval of that head is newer than it. Approving this head again does not clear that send-back: the judge must judge the head again, on a new head that the writer pushes.`,
     );
   });
 
@@ -269,7 +293,7 @@ describe("approvalFor: a send-back then an approval of the same head", () => {
 describe("approvalFor: a head with no approval", () => {
   it("refuses a head with no judge or owner approval, and says to approve it", () => {
     expect(() => approvalFor(trailOf_([]), HEAD, 42, RERUN)).toThrow(
-      `PR #42 was not merged: head abc1234 has no judge approval and no owner approval. Next step: run \`${APPROVE}\` once the precheck passes, or have the owner approve that head on GitHub; then rerun \`${MERGE}\`.`,
+      `PR #42 was not merged: head abc1234 has no judge approval and no owner approval. Next step: run \`${APPROVE}\` once the precheck passes; then rerun \`${MERGE}\`.`,
     );
   });
 

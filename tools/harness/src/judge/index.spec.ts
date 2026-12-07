@@ -66,6 +66,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "approvalFor",
     "approvalText",
     "approvedAfter",
+    "approvedHead",
     "auditDeclaration",
     "authorCheck",
     "authorMarker",
@@ -76,6 +77,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "findingsFrom",
     "frictionOf",
     "fullWorkflowPresent",
+    "gateFor",
     "gatherAppChecks",
     "gatherChecks",
     "guardCharter",
@@ -104,8 +106,10 @@ it("the judge barrel exposes exactly the names its callers import", () => {
     "selectDiff",
     "selfChangeCheck",
     "sendBackBody",
+    "sendBackStanding",
     "sentBackAt",
     "summary",
+    "trailFromRecord",
     "trailOf",
   ]);
 });

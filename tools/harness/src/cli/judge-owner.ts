@@ -2,6 +2,8 @@ import { JudgeError } from "../judge/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { harnessConfigOf, ownerOf } from "./judge-shared.js";
 
+export { reviewersOf } from "./judge-shared.js";
+
 export async function ownerLoginFor(
   context: CommandContext,
   repo: string,

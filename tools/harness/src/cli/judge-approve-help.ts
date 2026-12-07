@@ -2,7 +2,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const approveHelp: CommandHelp = {
   purpose:
-    "Approves a PR's verified head as the judge pane's own GitHub identity, and only when the precheck passes on that head. It re-runs the precheck first, refuses a head that moved since the verdict and a PR this identity wrote, and posts nothing twice; a head the judge sent back after this identity's approval of it gets a new approval, since that send-back needs a newer verdict. With the loop-merge-charter-guard flag on in the local overlay, it also refuses a change to a file the owner charter protects (ADR 0215) until the owner has approved that head, once the judge-charter-review rule is in enforce.",
+    "Approves a PR's verified head as the judge pane's own GitHub identity, and only when the precheck passes on that head. It re-runs the precheck first, refuses a head that moved since the verdict and a PR this identity wrote, and posts nothing twice; a head the judge sent back, with no approval of it newer than that send-back, is refused: approving it again does not clear that send-back, and the judge must judge the head again on a new head. With the loop-merge-charter-guard flag on in the local overlay, it also refuses a change to a file the owner charter protects (ADR 0215) until the owner has approved that head, once the judge-charter-review rule is in enforce.",
   when: "For the judge, once judge precheck passes on the PR's head and before judge merge.",
   whenNot:
     "When the precheck does not pass: fix what it lists, or return the change with judge send-back. Only the judge pane runs it; the judge's role list names it.",

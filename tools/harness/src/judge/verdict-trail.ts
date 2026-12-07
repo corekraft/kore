@@ -1,5 +1,6 @@
 import type { CommandContext } from "../runtime/index.js";
 import { readSender, withoutSender } from "../sender/index.js";
+import { KNOWN_APP_LOGINS } from "../marker-author/index.js";
 import { JudgeError } from "./errors.js";
 import { gh } from "./pr-read.js";
 import { sendBackHead, sendBackReason } from "./send-back.js";
@@ -30,7 +31,24 @@ export interface Rerun {
   readonly merge: string;
 }
 
+export type Gate =
+  | { readonly ok: true; readonly approval: Approval }
+  | { readonly ok: false; readonly reason: string };
+
 type Row = Record<string, unknown>;
+
+export const normalizeLogin = (login: string): string =>
+  login.replace(/^app\//, "").replace(/\[bot\]$/, "");
+
+const JUDGE_ACCOUNTS: readonly string[] = KNOWN_APP_LOGINS.map(
+  normalizeLogin,
+).filter((login) => login === "kore-judge");
+
+const isJudgeAccount = (login: string): boolean =>
+  JUDGE_ACCOUNTS.includes(normalizeLogin(login));
+
+const trusted = (login: string, owner: string): boolean =>
+  isJudgeAccount(login) || normalizeLogin(login) === owner;
 
 const isRow = (value: unknown): value is Row =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -71,66 +89,64 @@ function rowsOf(value: unknown, pr: number): Row[] {
 
 function loginOf(author: unknown): string {
   return isRow(author) && typeof author["login"] === "string"
-    ? author["login"]
+    ? normalizeLogin(author["login"])
     : "";
 }
 
-function approvalsOf(
-  review: Row,
-  pr: number,
-  owner: string | undefined,
-): Approval[] {
+function approvalsOf(review: Row, owner: string): Approval[] {
   const commit = isRow(review["commit"]) ? review["commit"]["oid"] : undefined;
   if (
     typeof commit !== "string" ||
     commit === "" ||
     !isTime(review["submittedAt"])
   ) {
-    throw unreadable(pr);
+    return [];
   }
   const at = review["submittedAt"];
   const login = loginOf(review["author"]);
   const body = typeof review["body"] === "string" ? review["body"] : "";
   const sender = readSender(body);
-  if (sender?.command === JUDGE_APPROVE) {
+  if (sender?.command === JUDGE_APPROVE && trusted(login, owner)) {
     return [{ kind: "judge" as const, login, commit, at }];
   }
-  if (owner !== undefined && login === owner && sender === undefined) {
+  if (login === owner && sender === undefined) {
     return [{ kind: "owner" as const, login, commit, at }];
   }
   return [];
 }
 
-function sendBacksOf(comment: Row, pr: number): SendBack[] {
+function sendBacksOf(comment: Row, pr: number, owner: string): SendBack[] {
   if (typeof comment["body"] !== "string" || !isTime(comment["createdAt"])) {
     throw unreadable(pr);
   }
+  const login = loginOf(comment["author"]);
   const stripped = withoutSender(comment["body"]);
   const reason = sendBackReason(stripped);
   const head = sendBackHead(stripped);
-  if (reason === undefined || head === undefined) {
+  if (reason === undefined || head === undefined || !trusted(login, owner)) {
     return [];
   }
-  return [
-    {
-      head,
-      reason,
-      login: loginOf(comment["author"]),
-      at: comment["createdAt"],
-    },
-  ];
+  return [{ head, reason, login, at: comment["createdAt"] }];
 }
 
-export function readTrail(stdout: string, pr: number, owner?: string): Trail {
-  const root = recordOf(stdout, pr);
+export function trailFromRecord(
+  value: unknown,
+  pr: number,
+  owner: string,
+): Trail {
+  const root = isRow(value) ? value : {};
   const reviews = rowsOf(root["reviews"], pr);
   const comments = rowsOf(root["comments"], pr);
   return {
     approvals: reviews
       .filter((review) => review["state"] === "APPROVED")
-      .flatMap((review) => approvalsOf(review, pr, owner)),
-    sendBacks: comments.flatMap((comment) => sendBacksOf(comment, pr)),
+      .flatMap((review) => approvalsOf(review, owner)),
+    sendBacks: comments.flatMap((comment) => sendBacksOf(comment, pr, owner)),
   };
+}
+
+export function readTrail(stdout: string, pr: number, owner: string): Trail {
+  return trailFromRecord(recordOf(stdout, pr), pr, owner);
 }
 
 export async function trailOf(
@@ -138,7 +154,7 @@ export async function trailOf(
   root: string,
   repo: string,
   pr: number,
-  owner?: string,
+  owner: string,
 ): Promise<Trail> {
   const out = await gh(
     context,
@@ -182,8 +198,29 @@ export function hasJudgeApproval(
   return approvalsOn(trail, head).some(
     (approval) =>
       approval.kind === "judge" &&
-      approval.login === login &&
+      approval.login === normalizeLogin(login) &&
       standsAfter(approval, sent),
+  );
+}
+
+export function sendBackStanding(
+  trail: Trail,
+  head: string,
+): SendBack | undefined {
+  const sent = newest(sendBacksOn(trail, head));
+  if (sent === undefined) {
+    return undefined;
+  }
+  const overtaken = approvalsOn(trail, head).some(
+    (approval) => time(approval.at) > time(sent.at),
+  );
+  return overtaken ? undefined : sent;
+}
+
+export function approvedHead(trail: Trail, head: string): boolean {
+  return (
+    sendBackStanding(trail, head) === undefined &&
+    approvalsOn(trail, head).length > 0
   );
 }
 
@@ -204,26 +241,38 @@ export function approvalText(approval: Approval): string {
   return `the ${approval.kind} approval by ${approval.login} at ${approval.at}`;
 }
 
+export function gateFor(
+  trail: Trail,
+  head: string,
+  pr: number,
+  rerun: Rerun,
+): Gate {
+  const sent = sendBackStanding(trail, head);
+  if (sent !== undefined) {
+    return {
+      ok: false,
+      reason: `PR #${pr} was not merged: the judge sent head ${short(head)} back on ${sent.at} with the reason "${oneLine(sent.reason)}", and no approval of that head is newer than it. Approving this head again does not clear that send-back: the judge must judge the head again, on a new head that the writer pushes.`,
+    };
+  }
+  const approval = newest(approvalsOn(trail, head));
+  if (approval === undefined) {
+    return {
+      ok: false,
+      reason: `PR #${pr} was not merged: head ${short(head)} has no judge approval and no owner approval. Next step: run \`${rerun.approve}\` once the precheck passes; then rerun \`${rerun.merge}\`.`,
+    };
+  }
+  return { ok: true, approval };
+}
+
 export function approvalFor(
   trail: Trail,
   head: string,
   pr: number,
   rerun: Rerun,
 ): Approval {
-  const sent = newest(sendBacksOn(trail, head));
-  const approval = newest(approvalsOn(trail, head));
-  if (
-    sent !== undefined &&
-    (approval === undefined || !standsAfter(approval, [sent]))
-  ) {
-    throw new JudgeError(
-      `PR #${pr} was not merged: the judge sent head ${short(head)} back on ${sent.at} with the reason "${oneLine(sent.reason)}", and no approval of that head is newer than it. Next step: rerun \`${rerun.approve}\` once the precheck passes, to approve this head again, or have the writer push a new head for the judge to verify.`,
-    );
+  const gate = gateFor(trail, head, pr, rerun);
+  if (!gate.ok) {
+    throw new JudgeError(gate.reason);
   }
-  if (approval === undefined) {
-    throw new JudgeError(
-      `PR #${pr} was not merged: head ${short(head)} has no judge approval and no owner approval. Next step: run \`${rerun.approve}\` once the precheck passes, or have the owner approve that head on GitHub; then rerun \`${rerun.merge}\`.`,
-    );
-  }
-  return approval;
+  return gate.approval;
 }

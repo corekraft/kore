@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  hasJudgeApproval,
   approvedAfter,
+  approvedHead,
+  gateFor,
+  hasJudgeApproval,
+  sendBackStanding,
   type Trail,
 } from "./verdict-trail.js";
 
@@ -87,5 +90,85 @@ describe("approvedAfter", () => {
       at: LATE,
     };
     expect(approvedAfter(trailWith([owner]), HEAD, SENT)).toBe(true);
+  });
+});
+
+describe("sendBackStanding", () => {
+  it("is the send-back of this head that no approval of the head is newer than", () => {
+    expect(sendBackStanding(trailWith([], [sentBack(SENT)]), HEAD)).toEqual(
+      sentBack(SENT),
+    );
+  });
+
+  it("is undefined once an approval of the head is strictly newer than the send-back", () => {
+    const trail = trailWith([judge(LATE)], [sentBack(SENT)]);
+    expect(sendBackStanding(trail, HEAD)).toBeUndefined();
+  });
+
+  it("still stands for an approval that is not newer than the send-back, since the gate refuses ties", () => {
+    const trail = trailWith([judge(SENT)], [sentBack(SENT)]);
+    expect(sendBackStanding(trail, HEAD)).toEqual(sentBack(SENT));
+  });
+
+  it("is undefined when no send-back of this head exists", () => {
+    expect(sendBackStanding(trailWith([judge(LATE)]), HEAD)).toBeUndefined();
+  });
+});
+
+describe("approvedHead", () => {
+  it("is true for a head with an approval and no send-back that stands", () => {
+    expect(approvedHead(trailWith([judge(LATE)], [sentBack(SENT)]), HEAD)).toBe(
+      true,
+    );
+  });
+
+  it("is false for a head whose send-back stands, however it was approved before", () => {
+    expect(
+      approvedHead(trailWith([judge(EARLY)], [sentBack(SENT)]), HEAD),
+    ).toBe(false);
+  });
+
+  it("is false for a head with no approval", () => {
+    expect(approvedHead(trailWith([]), HEAD)).toBe(false);
+  });
+});
+
+describe("gateFor", () => {
+  const RERUN = {
+    approve: "harness judge approve 42",
+    merge: "harness judge merge 42",
+  };
+
+  it("passes with the approval it merges on when the head has one and no send-back stands", () => {
+    const gate = gateFor(trailWith([judge(LATE)]), HEAD, 42, RERUN);
+    expect(gate).toEqual({ ok: true, approval: judge(LATE) });
+  });
+
+  it("refuses a head whose send-back stands, and tells the judge to judge it again", () => {
+    const gate = gateFor(
+      trailWith([judge(EARLY)], [sentBack(SENT)]),
+      HEAD,
+      42,
+      RERUN,
+    );
+    expect(gate.ok).toBe(false);
+    expect(gate.ok ? "" : gate.reason).toContain(
+      "the judge must judge the head again",
+    );
+  });
+
+  it("refuses a head with no approval, and names judge approve as the next step", () => {
+    const gate = gateFor(trailWith([]), HEAD, 42, RERUN);
+    expect(gate.ok ? "" : gate.reason).toContain(
+      "run `harness judge approve 42` once the precheck passes",
+    );
+  });
+
+  it("never tells the writer to have the owner approve the head", () => {
+    const sent = gateFor(trailWith([], [sentBack(SENT)]), HEAD, 42, RERUN);
+    const none = gateFor(trailWith([]), HEAD, 42, RERUN);
+    for (const gate of [sent, none]) {
+      expect(gate.ok ? "" : gate.reason).not.toMatch(/owner approve/);
+    }
   });
 });
