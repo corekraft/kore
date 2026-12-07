@@ -9,6 +9,7 @@ import {
 import type { Command, CommandContext } from "../runtime/index.js";
 import * as help from "./decision-page-help.js";
 import { pagePorts } from "./decision-page-ports.js";
+import { bodyEditedAt } from "./decision-page-state.js";
 
 const FAILED = 1;
 const USAGE = 2;
@@ -134,9 +135,17 @@ async function act(
       out,
     });
   }
-  const result = await publishPage(pagePorts(context, await deps.root()), {
+  const ports = pagePorts(context, await deps.root());
+  const target = await ports.issue(issue);
+  const edited = await bodyEditedAt(deps.runner, target.repo, Number(issue));
+  if (typeof edited !== "string") {
+    throw new PageError(
+      `${edited.error}. Nothing was written: check gh auth status and that issue #${issue} exists, then rerun \`harness decision page publish\`.`,
+    );
+  }
+  const result = await publishPage(ports, {
     issue,
-    html,
+    html: renderPage(content, issue, edited),
     research: content.research,
   });
   return say(context, summary(issue, result), result);

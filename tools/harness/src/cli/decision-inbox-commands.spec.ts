@@ -24,7 +24,14 @@ import {
   context,
 } from "./decision-two-way-digest-support.js";
 
+vi.mock("./decision-page-state.js", () => ({
+  listedPagesOf: async () => ({
+    pageState: async () => ({ state: "current" }),
+    pageless: async () => ({ items: [], unknown: [] }),
+  }),
+}));
 vi.mock("../decision/index.js", () => ({
+  ownerPageGateOn: vi.fn(async () => false),
   decisionNoDefaultAdvisorOn: vi.fn(),
   decisionDoubtToAdvisorOn: vi.fn(),
   markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
@@ -69,6 +76,7 @@ describe("decision inbox hands the run what it reads", () => {
       counterOn: false,
       dryRun: false,
       readDigest: expect.any(Function),
+      pageState: expect.any(Function),
     });
     expect(vi.mocked(decisionTwoWayCheckOn).mock.calls[0]?.[1]).toBe(ROOT);
   });

@@ -71,6 +71,7 @@ describe("the page carries its sections in the order the owner reads them", () =
     expect(pageHead).toHaveBeenCalledWith(
       "Keep the backup bucket off-host",
       expect.stringContaining("prefers-color-scheme: dark"),
+      "",
     );
     expect(html.match(/<body>/g)).toHaveLength(1);
     expect(html.endsWith("</body></html>\n")).toBe(true);

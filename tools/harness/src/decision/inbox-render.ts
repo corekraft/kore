@@ -17,6 +17,8 @@ export type InboxItem =
       readonly opened: string;
       readonly unblocks: number;
       readonly counter: Counter;
+      readonly page?: string;
+      readonly pageStale?: true;
     }
   | {
       readonly route: "two-way";
@@ -32,6 +34,7 @@ export type InboxItem =
       readonly title: string;
       readonly opened: string;
       readonly missing: readonly MissingField[];
+      readonly held?: true;
     };
 
 export interface InboxInput {
@@ -39,6 +42,7 @@ export interface InboxInput {
   readonly items: readonly InboxItem[];
   readonly counterOn: boolean;
   readonly titleCap?: number;
+  readonly withheld?: number;
 }
 
 const SHORTER_TITLE_CAPS: readonly number[] = [160, 80, 40];
@@ -94,6 +98,7 @@ function oneWayLines(
 ): string[] {
   return [
     `- #${item.issue} ${item.title}; unblocks ${item.unblocks}; opened ${item.opened}; age ${ageOf(today, item.opened)}`,
+    ...(item.page === undefined ? [] : [pageLineOf(item)]),
     ...(counterOn ? [counterLine(item.counter)] : []),
   ];
 }
@@ -155,13 +160,21 @@ function groupsOf(items: readonly InboxItem[]): Groups {
   };
 }
 
-function headerOf(today: string, groups: Groups): string {
-  return `Decision inbox as of ${today}: one-way ${groups.oneWay.length}, two-way ${groups.twoWay.length}, incomplete ${groups.incomplete.length}`;
+function headerOf(today: string, groups: Groups, withheld = 0): string {
+  const count = withheld > 0 ? `, withheld ${withheld}` : "";
+  return `Decision inbox as of ${today}: one-way ${groups.oneWay.length}, two-way ${groups.twoWay.length}, incomplete ${groups.incomplete.length}${count}`;
+}
+
+function pageLineOf(item: OneWay): string {
+  return item.pageStale === true
+    ? `  Decision page: ${item.page} (stale: the issue body changed after this page was published)`
+    : `  Decision page: ${item.page}`;
 }
 
 export function renderInbox(input: InboxInput): string {
   const { today, counterOn } = input;
-  if (input.items.length === 0) {
+  const withheld = input.withheld ?? 0;
+  if (input.items.length === 0 && withheld === 0) {
     return EMPTY;
   }
   const items = input.items.map((item): InboxItem => ({
@@ -170,7 +183,7 @@ export function renderInbox(input: InboxInput): string {
   }));
   const groups = groupsOf(items);
 
-  const lines = [headerOf(today, groups)];
+  const lines = [headerOf(today, groups, withheld)];
   if (groups.oneWay.length > 0) {
     lines.push(
       "One-way, by unblock count:",
@@ -199,12 +212,13 @@ function numbersLine(rows: readonly { readonly issue: number }[]): string {
 }
 
 export function numbersInboxOf(input: Omit<InboxInput, "titleCap">): string {
-  if (input.items.length === 0) {
+  const withheld = input.withheld ?? 0;
+  if (input.items.length === 0 && withheld === 0) {
     return EMPTY;
   }
   const groups = groupsOf(input.items);
 
-  const lines = [headerOf(input.today, groups)];
+  const lines = [headerOf(input.today, groups, withheld)];
   if (groups.oneWay.length > 0) {
     lines.push("One-way, by unblock count:", numbersLine(groups.oneWay));
   }

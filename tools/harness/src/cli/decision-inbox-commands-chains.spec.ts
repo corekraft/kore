@@ -28,6 +28,7 @@ const FLAGS = {
   twoWayOn: true,
   recheckOn: false,
   counterOn: false,
+  pageless: async () => ({ items: [], unknown: [] }),
 };
 
 async function inputWith(carriedOf: CarriedOf | undefined) {

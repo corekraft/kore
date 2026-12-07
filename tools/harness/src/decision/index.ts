@@ -231,3 +231,19 @@ export {
   type PublishResult,
 } from "./page-publish.js";
 export { renderPage } from "./page-render.js";
+export {
+  pageFixOf,
+  pageLabelOf,
+  pageLinkOf,
+  pageWarning,
+  type PageCheck,
+  type PageState,
+  type PageStateOf,
+} from "./page-gate.js";
+export { ownerPageGateOn, OWNER_PAGE_GATE_FLAG } from "./page-gate-flag.js";
+export {
+  ledgerPageRecord,
+  reportIncompleteBriefs,
+  reportPageChecks,
+  type PageReportPorts,
+} from "./page-report.js";
