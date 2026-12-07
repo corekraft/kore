@@ -147,11 +147,21 @@
           ansible.builtin.fail:
             msg: >-
               kore-agent-panes stop refused on kore-vps, so the run stopped before the
-              reboot: {{ ansible_failed_result.stderr | default('', true) | trim }}
+              reboot: {{ ansible_failed_result.msg | default('no message', true) }}
+              {{ ansible_failed_result.stderr | default('', true) | trim }}
               Do not add --yes, let each pane's creator close it, then run the playbook again.
               Consent for stopping panes in the reboot window is tracked in
               "Factory delivery loop: notice, grace period and stop for the reboot window,
               with the ADR and AGENTS.md exception": https://github.com/corekraft/kore/issues/3634
+          when: "'Rerun with --yes' in (ansible_failed_result.stderr | default('', true))"
+        - name: Name the cause and the next step for the stop
+          ansible.builtin.fail:
+            msg: >-
+              kore-agent-panes stop failed on kore-vps, so the run stopped before the
+              reboot: {{ ansible_failed_result.msg | default('no message', true) }}
+              {{ ansible_failed_result.stderr | default('', true) | trim }}.
+              Next step: correct the cause it names, then run the playbook again.
+          when: "'Rerun with --yes' not in (ansible_failed_result.stderr | default('', true))"
 
     - name: Mark the reboot as started
       ansible.builtin.copy:
