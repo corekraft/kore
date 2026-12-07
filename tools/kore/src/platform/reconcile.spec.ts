@@ -8,6 +8,7 @@ import {
   envOption,
   helmEnv,
   manifestSource,
+  refuseRemovedPrimaryDatabase,
   withAbsoluteChart,
 } from "./helm.js";
 import {
@@ -104,6 +105,22 @@ test("a golden-path release without its template lock is refused before Helm run
     "needs the template lock",
   );
   expect(assertGoldenPathDelivery).toHaveBeenCalledWith(repository, chart);
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a delivery that would remove an applied primary database is refused before Helm runs, so the claim stays as it is", async () => {
+  vi.mocked(refuseRemovedPrimaryDatabase).mockRejectedValueOnce(
+    new Error("auth-db is applied"),
+  );
+  const { runner, run } = fakeRunner();
+  await expect(reconcileComponent(repository, runner, chart)).rejects.toThrow(
+    "auth-db is applied",
+  );
+  expect(refuseRemovedPrimaryDatabase).toHaveBeenCalledWith(
+    repository,
+    runner,
+    chart,
+  );
   expect(run).not.toHaveBeenCalled();
 });
 
