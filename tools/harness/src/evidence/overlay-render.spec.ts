@@ -1,11 +1,13 @@
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import type { Runner } from "../runtime/index.js";
 import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import { renderOverlay, type OverlayRender } from "./overlay-render.js";
 
 vi.mock("./throwaway-admin.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   throwawayPasswordFor: vi.fn(() => Promise.resolve(undefined)),
+  withStdinPipe: vi.fn((runner: Runner) => runner),
 }));
 
 const ROOT = "/repo";

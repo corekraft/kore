@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Runner } from "../runtime/index.js";
+import { CommandError, type Runner } from "../runtime/index.js";
 
 export const THROWAWAY_FLAG = "--throwaway-admin-password-stdin";
 
@@ -17,7 +17,7 @@ async function takesThrowawayFlag(
 ): Promise<boolean> {
   const usage = await runner.run("node", [cli, "help"]);
   if (usage.code !== 0) {
-    throw new Error(
+    throw new CommandError(
       `the built kore CLI could not print its usage (exited ${usage.code}): ${usage.stderr.trim() || "no output"}. Rebuild kore with npm --prefix tools/kore run build, then rerun.`,
     );
   }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CommandError } from "../runtime/index.js";
 import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import {
   NO_THROWAWAY_NOTE,
@@ -102,6 +103,16 @@ describe("throwawayPasswordFor gives no value, and no flag, when the CLI cannot 
 
     await expect(throwawayPasswordFor(runner, CLI)).rejects.toThrow(
       /exited 1.*cannot load.*rebuild/is,
+    );
+  });
+
+  it("fails with a command error, which the CLI reports in text and in JSON, when the CLI cannot print its usage", async () => {
+    const runner = new FakeRunner([
+      usageOf({ code: 1, stderr: "cannot load" }),
+    ]);
+
+    await expect(throwawayPasswordFor(runner, CLI)).rejects.toBeInstanceOf(
+      CommandError,
     );
   });
 

@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { prEvidenceCommand } from "./pr-evidence-command.js";
+
+const prEvidenceHelp = prEvidenceCommand.help;
+
+function refusalOf(code: number): string {
+  return prEvidenceHelp.exits.find((exit) => exit.code === code)?.meaning ?? "";
+}
+
+describe("pr evidence's help record, for the throwaway admin password", () => {
+  it("says that the two renders of one overlay comparison share one throwaway admin password, on stdin, when the built CLI takes the flag", () => {
+    expect(prEvidenceHelp.purpose).toMatch(/throwaway admin password/);
+    expect(prEvidenceHelp.purpose).toMatch(/--throwaway-admin-password-stdin/);
+    expect(prEvidenceHelp.purpose).toMatch(/on stdin, never on argv or disk/);
+  });
+
+  it("says that a run whose built CLI takes no password states so, since a random admin password can make the renders differ", () => {
+    expect(prEvidenceHelp.purpose).toMatch(/no throwaway admin password/);
+    expect(prEvidenceHelp.purpose).toMatch(/can make the renders differ/);
+  });
+
+  it("says that a built CLI which cannot print its usage stops the contract render with an error that names the rebuild, and posts nothing", () => {
+    expect(refusalOf(1)).toMatch(/cannot print its usage/);
+    expect(refusalOf(1)).toMatch(/npm --prefix tools\/kore run build/);
+    expect(refusalOf(1)).toMatch(/Refused before posting/);
+  });
+});

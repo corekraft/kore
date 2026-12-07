@@ -1,11 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeRunner, type FakeResponse } from "../testing/index.js";
+import type { Runner } from "../runtime/index.js";
 import { renderOverlay, type OverlayRender } from "./overlay-render.js";
-import { NO_THROWAWAY_NOTE, throwawayPasswordFor } from "./throwaway-admin.js";
+import {
+  NO_THROWAWAY_NOTE,
+  THROWAWAY_FLAG,
+  throwawayPasswordFor,
+  withStdinPipe,
+} from "./throwaway-admin.js";
 
 vi.mock("./throwaway-admin.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   throwawayPasswordFor: vi.fn(),
+  withStdinPipe: vi.fn((runner: Runner) => runner),
 }));
 
 const ROOT = "/repo";
@@ -45,20 +52,24 @@ describe("renderOverlay gives both renders of one comparison the same throwaway 
     vi.mocked(throwawayPasswordFor).mockResolvedValueOnce(
       "value-for-one-comparison",
     );
-    const runner = new FakeRunner([sameDiff()]);
+    const runner = new FakeRunner();
+    const piped = new FakeRunner([sameDiff()]);
+    vi.mocked(withStdinPipe).mockReturnValueOnce(piped);
 
     await renderOverlay(runner, input());
 
-    const [base, head] = rendersOf(runner);
-    expect(rendersOf(runner)).toHaveLength(2);
+    expect(withStdinPipe).toHaveBeenCalledWith(
+      runner,
+      "value-for-one-comparison",
+    );
+    expect(rendersOf(runner)).toHaveLength(0);
+    const [base, head] = rendersOf(piped);
+    expect(rendersOf(piped)).toHaveLength(2);
     for (const render of [base, head]) {
-      expect(render?.args).toContain("--throwaway-admin-password-stdin");
+      expect(render?.args).toContain(THROWAWAY_FLAG);
       expect(render?.args.join("\n")).not.toContain("value-for-one-comparison");
+      expect(render?.options?.input).toBe("value-for-one-comparison");
     }
-    expect(base?.options?.input).toBe("value-for-one-comparison");
-    expect(head?.options?.input).toBe("value-for-one-comparison");
-    expect(base?.command).toBe("sh");
-    expect(head?.command).toBe("sh");
   });
 
   it("asks for a password once per comparison, from the runner and the CLI it renders with", async () => {
@@ -80,8 +91,9 @@ describe("renderOverlay gives both renders of one comparison the same throwaway 
 
     const run = await renderOverlay(runner, input());
 
+    expect(withStdinPipe).toHaveBeenCalledWith(runner, undefined);
     for (const render of rendersOf(runner)) {
-      expect(render.args).not.toContain("--throwaway-admin-password-stdin");
+      expect(render.args).not.toContain(THROWAWAY_FLAG);
       expect(render.options?.input).toBeUndefined();
     }
     expect(run.output).toContain(NO_THROWAWAY_NOTE);
