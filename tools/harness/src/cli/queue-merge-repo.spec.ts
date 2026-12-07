@@ -58,4 +58,17 @@ describe("queue merge --repo without --dry-run", () => {
     );
     expect(runMergeQueue).toHaveBeenCalled();
   });
+
+  it("names the repository in the rerun of a failed branch update", async () => {
+    vi.mocked(runMergeQueue).mockImplementationOnce(async (_plan, actions) => {
+      const result = await actions.updateBranch(7);
+      return result.ok
+        ? { steps: [] }
+        : { steps: [], failed: { pr: 7, error: result.error } };
+    });
+    const { context, run, err } = setup({ repo: REPO });
+    run.mockResolvedValueOnce({ code: 1, stdout: "", stderr: "boom" });
+    expect(await queueMerge.run(context)).toBe(1);
+    expect(err()).toContain(`harness queue merge --repo ${REPO}`);
+  });
 });

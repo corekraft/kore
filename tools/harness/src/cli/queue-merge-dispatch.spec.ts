@@ -47,6 +47,16 @@ describe("dispatchFull", () => {
     expect(dispatched).toBe(false);
   });
 
+  it("names the repository in the rerun of a refusal on a named write", async () => {
+    vi.mocked(gh).mockResolvedValue(pullAt(MOVED));
+    expect(
+      await dispatchFull({ ...scope(), named: "o/r" }, 3, HEAD),
+    ).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("harness queue merge --repo o/r"),
+    });
+  });
+
   it("reports a refused dispatch as a failed write, naming gh's refusal", async () => {
     vi.mocked(gh).mockImplementation((_context, args) => {
       if (args[0] === "workflow") {

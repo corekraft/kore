@@ -1,16 +1,16 @@
 import { fullWorkflowPresent } from "../judge/index.js";
 import type { WriteResult } from "../queue/index.js";
 import { mergeCommand } from "./judge-merge-commands.js";
+import { rerunOf } from "./queue-error.js";
 import { runFullSuites, type FullScope } from "./queue-merge-full.js";
 
 async function fullSuitesFirst(
   scope: FullScope,
   pr: number,
   head: string,
-  flagged: boolean,
 ): Promise<WriteResult> {
   if (
-    flagged &&
+    scope.named !== undefined &&
     !(await fullWorkflowPresent(
       scope.context.deps.runner,
       scope.root,
@@ -26,19 +26,18 @@ export async function land(
   scope: FullScope,
   pr: number,
   head: string | undefined,
-  named: string | undefined,
 ): Promise<WriteResult> {
   if (head === undefined) {
     return {
       ok: false,
-      error: `PR #${pr} is not in this run's read, so it has no planned head to test. Rerun \`harness queue merge\`.`,
+      error: `PR #${pr} is not in this run's read, so it has no planned head to test. Rerun \`${rerunOf(scope.named)}\`.`,
     };
   }
-  const full = await fullSuitesFirst(scope, pr, head, named !== undefined);
+  const full = await fullSuitesFirst(scope, pr, head);
   if (!full.ok) {
     return full;
   }
-  const { context } = scope;
+  const { context, named } = scope;
   const printed: string[] = [];
   const code = await mergeCommand.run({
     json: false,
