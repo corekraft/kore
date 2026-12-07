@@ -3,7 +3,7 @@ import type { BriefResult, DecisionBrief } from "./brief.js";
 import { decideDefault, type DefaultInput } from "./default-rule.js";
 import { DOUBT_ADVISOR_REASON } from "./doubt-to-advisor.js";
 import { matchedText } from "./matched-text.js";
-import { screenedText } from "./money-screen.js";
+import { moneyScreenReason, screenedText } from "./money-screen.js";
 import { decisionRoute } from "./two-way-route.js";
 
 vi.mock("../ledger/index.js", () => ({
@@ -13,6 +13,7 @@ vi.mock("./matched-text.js", () => ({
   matchedText: vi.fn(),
 }));
 vi.mock("./money-screen.js", () => ({
+  moneyScreenReason: vi.fn(),
   screenedText: vi.fn(),
 }));
 vi.mock("./no-default-advisor.js", () => ({
@@ -195,6 +196,20 @@ describe("decideDefault screens the doubted brief's text with decision-doubt-to-
     expect(screenedText).toHaveBeenCalledWith(
       BODY,
       expect.objectContaining({ category: "product-scope" }),
+      true,
+    );
+  });
+
+  it("reads every option of a dated brief on its default recheck into the money screen", () => {
+    vi.mocked(decisionRoute).mockImplementation((_input, _two, _none, doubt) =>
+      doubt === undefined ? CHALLENGER : ONE_WAY,
+    );
+    vi.mocked(moneyScreenReason).mockReturnValue(undefined);
+    decideDefault(input({ now: "2026-12-30T10:00:00.000Z" }));
+    expect(screenedText).toHaveBeenCalledWith(
+      BODY,
+      expect.objectContaining({ category: "product-scope" }),
+      true,
     );
   });
 });
