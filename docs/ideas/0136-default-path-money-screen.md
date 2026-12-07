@@ -28,7 +28,7 @@ Some holds are not about money. Read each held brief when the window ends, and r
 
 ## Outcome evidence
 
-The proof is a comparison over every past decision brief that parses. It decides each brief twice, once with the screen off and once with it on. It runs before any of the three flags turns on, and its result is recorded on [The default path does not screen a challenger's money point](https://github.com/corekraft/kore/issues/3754). The result is evidence on that issue. It is not the outcome of this idea: the idea stays without an outcome until `harness evaluate` judges it after the window. Before a flag turns on, its own verification record, in a separate idea, links to the result.
+The proof is a comparison over every past decision brief that parses. It decides each brief twice, once with the screen off and once with it on. It runs before any of the three flags turns on, and its result is recorded on [The default path does not screen a challenger's money point](https://github.com/corekraft/kore/issues/3754). The result is evidence on that issue. It is not the outcome of this idea: the idea stays without an outcome until `harness evaluate` judges it after the window. The 14-day window starts when the first of the three flags turns on, not when this change merges. So `harness evaluate` gets the pull request that turns that flag on as `--changed-by-pr`, and it does not run before the window ends. Before a flag turns on, its own verification record, in a separate idea, links to the result.
 
 The comparison gives each past brief the same state in both runs: the charter matcher and the two-way check are on, the owner has not replied, the default date has passed, no round is carried from an earlier brief, and no hold label is set. It reads the verdict comments that the issue has now.
 
@@ -40,7 +40,7 @@ It passes when all of these hold:
 
 ## Before the flag turns off
 
-With the screen off, a held brief with a past date takes its default on the next run. So a person or a session adds the `paused` label to each held brief before the flag turns off or the change is reverted. An automatic revert does not do this.
+With the screen off, a held brief with a past date takes its default on the next run. So a person or a session adds the `paused` label to each held brief before the flag turns off. No revert of this change or of an activation merges before that step is done, and that includes an automatic revert.
 
 ## The owner's waiver
 
