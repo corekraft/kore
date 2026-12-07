@@ -1,15 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
 import { fakeContext } from "./command-support.js";
-import { QueueError } from "./queue-error.js";
+import { QueueError, short } from "./queue-error.js";
 import { gh, listRows } from "./queue-gh.js";
 import {
   FULL_POLLS,
   runFullSuites,
   type FullScope,
 } from "./queue-merge-full.js";
+import { verdictOf } from "./queue-merge-verdict.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
+vi.mock("./queue-merge-verdict.js", () => ({ verdictOf: vi.fn() }));
+vi.mock("./queue-error.js", async () => {
+  const actual = await vi.importActual<{ QueueError: typeof Error }>(
+    "./queue-error.js",
+  );
+  return {
+    QueueError: actual.QueueError,
+    rerunOf: vi.fn((named: string | undefined) => `RERUN ${named ?? "bare"}`),
+    short: vi.fn((sha: string) => `SHORT ${sha}`),
+  };
+});
 
 const BRANCH = "issue-2238-ci-split";
 const HEAD = "a".repeat(40);
@@ -101,6 +113,7 @@ const GREEN: Script = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(verdictOf).mockReturnValue({ ok: true });
 });
 
 describe("queue merge, the full suites for a landing", () => {
@@ -193,50 +206,33 @@ describe("queue merge, a landing refused before its run settles", () => {
       error: expect.stringContaining("for another head"),
     });
     expect(result).toMatchObject({
-      error: expect.stringContaining("bbbbbbb"),
+      error: expect.stringContaining(`SHORT ${OTHER}`),
     });
+    expect(short).toHaveBeenCalledWith(OTHER);
   });
 });
 
 describe("queue merge, a landing refused on the run's verdict", () => {
-  it("refuses a run whose settled head is not the planned head", async () => {
-    const { scope } = setup({
-      lists: GREEN.lists,
-      views: [viewed(OTHER, FULL_GREEN)],
-    });
-    expect(await runFullSuites(scope, 7, HEAD)).toMatchObject({
-      ok: false,
-      error: expect.stringContaining("for another head"),
-    });
+  it("hands the settled run and the planned head to the verdict", async () => {
+    const { scope } = setup(GREEN);
+    expect(await runFullSuites(scope, 7, HEAD)).toEqual({ ok: true });
+    expect(verdictOf).toHaveBeenCalledWith(
+      scope,
+      expect.objectContaining({ headSha: HEAD, status: "completed" }),
+      7,
+      HEAD,
+    );
   });
 
-  it("refuses a run with no full job, naming the run", async () => {
-    const { scope } = setup({
-      lists: GREEN.lists,
-      views: [viewed(HEAD, [{ name: "scan", conclusion: "success" }])],
+  it("returns the verdict's refusal as the error, unchanged", async () => {
+    const refusal = new QueueError("the full suites failed on PR #7");
+    vi.mocked(verdictOf).mockImplementationOnce(() => {
+      throw refusal;
     });
-    const result = await runFullSuites(scope, 7, HEAD);
-    expect(result).toMatchObject({
+    const { scope } = setup(GREEN);
+    expect(await runFullSuites(scope, 7, HEAD)).toEqual({
       ok: false,
-      error: expect.stringContaining("no full job"),
-    });
-    expect(result).toMatchObject({
-      error: expect.stringContaining(RUN_URL),
-    });
-  });
-
-  it("refuses a red full job, naming its conclusion and the run", async () => {
-    const { scope } = setup({
-      lists: GREEN.lists,
-      views: [viewed(HEAD, [{ name: "full", conclusion: "failure" }])],
-    });
-    const result = await runFullSuites(scope, 7, HEAD);
-    expect(result).toMatchObject({
-      ok: false,
-      error: expect.stringContaining("failure"),
-    });
-    expect(result).toMatchObject({
-      error: expect.stringContaining(RUN_URL),
+      error: refusal.message,
     });
   });
 

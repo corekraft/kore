@@ -5,6 +5,7 @@ import {
 } from "../queue/index.js";
 import {
   FULL_WORKFLOW,
+  fullWorkflowPresent,
   gatherAppChecks,
   gatherChecks,
   JudgeError,
@@ -142,22 +143,26 @@ async function fullFactsOf(
     checksOf(scope, { repo, pr }, view, trusted),
   );
   const evidence = mode.app ? head : await evidenceAt(scope, head);
-  const runs = await listRows(
-    context,
-    repo,
-    root,
-    [
-      "run",
-      "list",
-      "--workflow",
-      FULL_WORKFLOW,
-      "--event",
-      "workflow_dispatch",
-      "--json",
-      "databaseId,headSha,status",
-    ],
-    "run list",
-  );
+  const present =
+    !mode.app || (await fullWorkflowPresent(context.deps.runner, root, repo));
+  const runs = present
+    ? await listRows(
+        context,
+        repo,
+        root,
+        [
+          "run",
+          "list",
+          "--workflow",
+          FULL_WORKFLOW,
+          "--event",
+          "workflow_dispatch",
+          "--json",
+          "databaseId,headSha,status",
+        ],
+        "run list",
+      )
+    : [];
   return {
     readyExceptCoverage:
       checks.ci.result === "pass" &&

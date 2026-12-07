@@ -2,14 +2,14 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const queueMergeHelp: CommandHelp = {
   purpose:
-    "Lands the approved pull requests one at a time, in computed priority order. Each open pull request is ordered by its issue's priority (the lane's priority order, the one lanes-ready lists its tickets in before any critical-path reorder behind lane-critical-path-order). A pull request behind main is brought up to main with gh pr update-branch, a merge commit and never a rebase, and its head then needs its evidence rerun and a new approval. An unapproved pull request whose judge precheck is ready except coverage (CI, scan, evidence and principles review pass on its head, and no full run exists for it yet) gets one dispatch of full.yml's full job for that head, so judge approve can see a green full run there; the run dispatches it and waits for nothing, and lands nothing for it. The first pull request approved on its head, with a passing kore/evidence status there, is the one to land: before it lands, the full suites run on its head, as full.yml's full job dispatched for that head, and the land waits for that run and is refused unless its full job is green for that head. It then lands through judge merge, the one land a judge runs. Only one land per run. A full dispatch that fails is reported on its pull request's line as failed: its error, and the run goes on to the next pull request, as a skip does; a branch whose workflow file predates the workflow_dispatch trigger is named as needing update-branch. A failed branch update or land stops the run and names the pull request and its error. It is not GitHub's merge queue: no ruleset changes.",
+    "Lands the approved pull requests one at a time, in computed priority order. Each open pull request is ordered by its issue's priority (the lane's priority order, the one lanes-ready lists its tickets in before any critical-path reorder behind lane-critical-path-order). A pull request behind main is brought up to main with gh pr update-branch, a merge commit and never a rebase, and its head then needs its evidence rerun and a new approval. An unapproved pull request whose judge precheck is ready except coverage (CI, scan, evidence and principles review pass on its head, and no full run exists for it yet) gets one dispatch of full.yml's full job for that head, so judge approve can see a green full run there; the run dispatches it and waits for nothing, and lands nothing for it. The first pull request approved on its head, with a passing kore/evidence status there, is the one to land: before it lands, the full suites run on its head, as full.yml's full job dispatched for that head, and the land waits for that run and is refused unless its full job is green for that head. With --repo naming another repository whose full.yml is not on its default branch, there is no full dispatch and no wait: the land goes straight to judge merge, which requires that repository's green check job. It then lands through judge merge, the one land a judge runs. Only one land per run. A full dispatch that fails is reported on its pull request's line as failed: its error, and the run goes on to the next pull request, as a skip does; a branch whose workflow file predates the workflow_dispatch trigger is named as needing update-branch. A failed branch update or land stops the run and names the pull request and its error. It is not GitHub's merge queue: no ruleset changes.",
   when: "When approved pull requests are waiting to land. The coordinator runs it from the main checkout, never a judge pane, which cannot merge through the queue; with --dry-run first, to see the steps without changing anything.",
   whenNot:
     "To land one pull request by hand, the judge runs judge merge <pr>. To see a lane's ready work, use queue lanes-ready.",
   flags: {
     "dry-run":
       "Print each pull request's planned step and why, and change nothing: no branch update and no land.",
-    repo: "owner/name of the repository whose open pull requests the plan reads, such as corekraft/undercurrent. An app repository reads no kore/evidence status: an approved head counts as having evidence, and its Refs corekraft/kore#<n> line names the kore issue. It needs --dry-run: a write still acts on the kore origin.",
+    repo: "owner/name of another repository whose pull requests this run lands, such as corekraft/undercurrent: its open pull requests are read, and an approved one is landed through judge merge --repo. An app repository reads no kore/evidence status: an approved head counts as having evidence, and its Refs corekraft/kore#<n> line names the kore issue. Its full job runs only when its full.yml is on its default branch; otherwise the land waits on its green check job.",
   },
   examples: [
     {
@@ -21,6 +21,11 @@ export const queueMergeHelp: CommandHelp = {
       command: "harness queue merge --dry-run --repo corekraft/undercurrent",
       shows:
         "the open pull requests of that repository, each with its planned step, and that nothing was changed",
+    },
+    {
+      command: "harness queue merge --repo corekraft/undercurrent",
+      shows:
+        "the approved pull requests of that repository: its full job for the head, or none when its full.yml is not on the default branch, then the one that landed through judge merge --repo, or the pull request the run stopped at and its error",
     },
     {
       command: "harness queue merge --dry-run --json",
@@ -48,7 +53,7 @@ export const queueMergeHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "without --dry-run: runs gh pr update-branch for each approved pull request behind main, until the run lands one or a write fails; dispatches full.yml's full job with gh workflow run for each unapproved pull request that is ready except coverage and has no full run in flight for its head, without waiting for it; before the one land, dispatches full.yml's full job for that head with gh workflow run and waits for it, refusing unless that run's full job is green on the head; then lands at most one pull request through judge merge, which re-runs the precheck, appends its events to the ledger and squash-merges; with --dry-run it reads GitHub, bd and the ranking and writes nothing",
+      "without --dry-run: runs gh pr update-branch for each approved pull request behind main, until the run lands one or a write fails; dispatches full.yml's full job with gh workflow run for each unapproved pull request that is ready except coverage and has no full run in flight for its head, without waiting for it; before the one land, dispatches full.yml's full job for that head with gh workflow run and waits for it, refusing unless that run's full job is green on the head (none of this for a --repo target whose full.yml is absent from its default branch); then lands at most one pull request through judge merge, which re-runs the precheck, appends its events to the ledger (none for another repository's pull request) and squash-merges; with --dry-run it reads GitHub, bd and the ranking and writes nothing",
   },
   seeAlso: ["judge merge", "queue lanes-ready", "judge precheck"],
 };
