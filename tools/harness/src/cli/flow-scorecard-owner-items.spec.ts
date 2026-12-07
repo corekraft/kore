@@ -95,14 +95,28 @@ describe("the open owner items that have no decision page", () => {
     const found = await read();
     expect(found).toEqual({ error: expect.stringContaining("boom") });
   });
+});
 
+describe("the owner-pages read", () => {
   it("names the cause when the pages read fails", async () => {
     vi.mocked(ghJson).mockImplementation(async (_, what) =>
       what === "open owner items" ? [] : "gh decision pages failed: Not Found",
     );
     const found = await read();
     expect(found).toEqual({
-      error: expect.stringContaining("restore the owner-pages branch"),
+      error: expect.stringContaining("restore or create owner-pages"),
+    });
+  });
+
+  it("keeps the cause of a pages read that is not a missing branch", async () => {
+    vi.mocked(ghJson).mockImplementation(async (_, what) =>
+      what === "open owner items"
+        ? []
+        : "gh decision pages failed: API rate limit exceeded",
+    );
+    const found = await read();
+    expect(found).toEqual({
+      error: "gh decision pages failed: API rate limit exceeded",
     });
   });
 

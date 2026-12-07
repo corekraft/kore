@@ -55,7 +55,7 @@ function pagesFailure(cause: string): string {
   if (!NOT_FOUND.test(cause)) {
     return cause;
   }
-  return `The owner-pages branch or its decisions directory is missing (gh answered Not Found), so nothing was written. Publish a first decision page with harness decision page publish, or restore the owner-pages branch, then rerun.`;
+  return `The owner-pages branch or its decisions directory is missing (gh answered Not Found), so nothing was written. If the branch is missing, restore or create owner-pages. If only the decisions directory is missing, publish a first page with harness decision page publish. Then rerun.`;
 }
 
 const ownsLabel = (issue: Listed) =>
