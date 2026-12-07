@@ -49,7 +49,12 @@ const workload = [
   "ingress.gatewayClassName=agentgateway",
 ];
 
-const flagOn = ["--set-json", 'features={"service-listener-sets":true}'];
+const flagOn = [
+  "--set-json",
+  'features={"service-listener-sets":true}',
+  "--namespace",
+  "acme",
+];
 const flagOff = ["--set-json", 'features={"service-listener-sets":false}'];
 const gateways = [
   "--set",
@@ -296,8 +301,6 @@ test("with the flag on a ListenerSet, its external Certificate and its route's L
     "--set-json",
     'externalCertificates={"issuer":"kore-local-ca","names":["auth.acme.example.com"],"http01":{"labelKey":"acme.kore.dev/http01","labelValue":"true"}}',
     ...flagOn,
-    "--namespace",
-    "auth--prod",
   );
   const [listenerSet] = ofKind(rendered, "ListenerSet");
   const [certificate] = ofKind(rendered, "Certificate");
@@ -309,5 +312,19 @@ test("with the flag on a ListenerSet, its external Certificate and its route's L
   expect(route).toContain(
     "      name: auth-external-8468656c\n      namespace: acme\n",
   );
-  expect(rendered).not.toContain("namespace: auth--prod");
+});
+
+test("with the flag on a service whose release namespace is not its suborg namespace is refused, naming both", async () => {
+  await expect(
+    render(
+      ...workload,
+      ...gateways,
+      ...namesArgs(externalDefault),
+      ...flagOn,
+      "--namespace",
+      "auth--prod",
+    ),
+  ).rejects.toThrow(
+    /release namespace auth--prod is not its suborg namespace acme/,
+  );
 });

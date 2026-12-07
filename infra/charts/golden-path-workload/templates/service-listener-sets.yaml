@@ -5,6 +5,9 @@
 {{- $names := required "ingress.names is required while service-listener-sets is on" .names }}
 {{- $internalGateway := required "ingress.internalGateway is required while service-listener-sets is on" .internalGateway }}
 {{- $internalListenerSet := required "ingress.internalListenerSet is required while service-listener-sets is on: the namespace of the suborg's internal ListenerSet" .internalListenerSet }}
+{{- if ne $.Release.Namespace $internalListenerSet.namespace }}
+{{- fail (printf "the service's release namespace %s is not its suborg namespace %s: its ListenerSets and their Certificates sit in the suborg namespace, and a ListenerSet admits routes from its own namespace only, so deliver the service into its suborg namespace before turning service-listener-sets on" $.Release.Namespace $internalListenerSet.namespace) }}
+{{- end }}
 {{- $external := eq (.gateway | default "internal") "external" }}
 {{- $externalGateway := .externalGateway }}
 {{- if $external }}
