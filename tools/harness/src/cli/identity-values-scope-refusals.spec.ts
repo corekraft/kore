@@ -26,7 +26,7 @@ describe("valuesMoveScope refuses a catalog change outside the values key", () =
     expect(valuesMoveScope([CATALOG_PATH], base, head)).toBeUndefined();
   });
 
-  it("is out of scope for a component that kore passes extra helm arguments to", () => {
+  it("is out of scope for a chart that is not on the allow list, such as kore-config-delivery", () => {
     const delivery: CatalogComponent = {
       name: "kore-config-delivery",
       kind: "local-chart",

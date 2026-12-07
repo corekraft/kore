@@ -110,6 +110,35 @@ describe("valuesMoveScope refuses a catalog change that is not only a values key
   });
 });
 
+describe("valuesMoveScope renders only the chart on its allow list", () => {
+  it.each([
+    "kore-service-observability",
+    "oci-registry",
+    "kore-platform-apis",
+    "kore-platform-keycloak",
+    "kore-image-policy",
+    "kore-postgresql-rbac",
+  ])(
+    "is out of scope for %s, which kore installs with --set arguments the check does not render",
+    (name) => {
+      const other: CatalogComponent = {
+        name,
+        kind: "local-chart",
+        chart: `infra/charts/${name}`,
+        timeout: "2m",
+      };
+      const layer = `infra/charts/${name}/values-alerts.yaml`;
+      expect(
+        valuesMoveScope(
+          [CATALOG_PATH],
+          catalog(other),
+          catalog({ ...other, values: [layer] }),
+        ),
+      ).toBeUndefined();
+    },
+  );
+});
+
 describe("valuesMoveScope refuses a change it cannot render as one chart", () => {
   it("is out of scope for a component that is not a local chart", () => {
     const helm: CatalogComponent = {

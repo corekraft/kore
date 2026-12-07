@@ -53,12 +53,8 @@ function strippedOf(catalog: Catalog, name: string): unknown {
   };
 }
 
-const EXTRA_HELM_ARGS = new Set([
-  "kore-config-delivery",
-  "kore-platform-config",
-  "kore-platform-backstage",
-  "kore-golden-path-delivery",
-  "kore-postgresql-api",
+const RENDERED_CHARTS: ReadonlySet<string> = new Set([
+  "kore-observability-config",
 ]);
 
 function namesWithMovedValues(base: Catalog, head: Catalog): string[] {
@@ -123,7 +119,7 @@ export function valuesMoveScope(
   if (after.kind !== "local-chart" || typeof after.chart !== "string") {
     return undefined;
   }
-  if (EXTRA_HELM_ARGS.has(name) || after.patches !== undefined) {
+  if (!RENDERED_CHARTS.has(name) || after.patches !== undefined) {
     return undefined;
   }
   const root = `${after.chart}/`;
