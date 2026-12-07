@@ -11,6 +11,7 @@ owns:
     "tools/kore/src/platform/golden-path-args*",
     "tools/kore/integration/config/golden-path-delivery-chart.spec.ts",
     "tools/kore/integration/config/golden-path-app-delivery-chart.spec.ts",
+    "tools/kore/integration/config/golden-path-delivery-databases-chart.spec.ts",
     "tools/kore/integration/config/fixtures/golden-path-delivery-*",
     "tools/kore/integration/config/fixtures/service-release-*",
     "tools/*/integration/contracts/app-release/**",
