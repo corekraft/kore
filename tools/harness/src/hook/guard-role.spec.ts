@@ -3,12 +3,22 @@ import { checkDelivery } from "./guard-role-delivery.js";
 import { checkProtected } from "./guard-role-protected.js";
 import { READ_ONLY_ROLES } from "./guard-roles.js";
 import { checkRole } from "./guard-role.js";
+import { weigh } from "./guard-verdict.js";
+
+const { weigh: actualWeigh } =
+  await vi.importActual<typeof import("./guard-verdict.js")>(
+    "./guard-verdict.js",
+  );
 
 vi.mock("./guard-role-delivery.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-delivery.js")>()),
   checkDelivery: vi.fn(),
 }));
 vi.mock("./guard-role-protected.js");
+vi.mock("./guard-verdict.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./guard-verdict.js")>()),
+  weigh: vi.fn(),
+}));
 
 const ROOT = "/repo";
 
@@ -28,6 +38,8 @@ const call = (
 beforeEach(() => {
   vi.mocked(checkProtected).mockReturnValue(null);
   vi.mocked(checkDelivery).mockReturnValue(null);
+  vi.mocked(weigh).mockClear();
+  vi.mocked(weigh).mockImplementation(actualWeigh);
 });
 
 describe("checkRole: which sessions it bounds", () => {
@@ -127,6 +139,44 @@ describe("checkRole: the factory roles (idea 0090)", () => {
       checkRole("advisor", "Write", { file_path: "a.md" }, ROOT),
     ).toBeNull();
     expect(checkRole("advisor", "Bash", { command: "cat a" }, ROOT)).toBeNull();
+  });
+});
+
+describe("checkRole: the audit role hands its two role findings to weigh", () => {
+  const compound = { command: "cat ~/.ssh/id_rsa && gh pr merge 1" };
+
+  it("gives weigh the two role findings as warnings, the protected one first", () => {
+    vi.mocked(checkProtected).mockReturnValue(
+      hit("secret-path", "a host secret"),
+    );
+    vi.mocked(checkDelivery).mockReturnValue(hit("role-no-merge", "a merge"));
+
+    call("decision-page", "Bash", compound);
+
+    expect(weigh).toHaveBeenCalledWith([
+      expect.objectContaining({ action: "warn", rule: "secret-path" }),
+      expect.objectContaining({ action: "warn", rule: "role-no-merge" }),
+    ]);
+  });
+
+  it("returns the verdict that weigh gives", () => {
+    const verdict = {
+      action: "warn" as const,
+      rule: "role-no-merge",
+      message: "a merge",
+      rules: ["role-no-merge"],
+    };
+    vi.mocked(checkDelivery).mockReturnValue(hit("role-no-merge", "a merge"));
+    vi.mocked(weigh).mockReturnValueOnce(verdict);
+
+    expect(call("decision-page", "Bash", compound)).toBe(verdict);
+  });
+
+  it("returns null when weigh allows", () => {
+    vi.mocked(checkDelivery).mockReturnValue(hit("role-no-merge", "a merge"));
+    vi.mocked(weigh).mockReturnValueOnce({ action: "allow" });
+
+    expect(call("decision-page", "Bash", compound)).toBeNull();
   });
 });
 
