@@ -109,6 +109,15 @@ test("usage names the locks platform render may be given, and says that neither 
   );
 });
 
+test("usage names platform render's throwaway admin password flag, which reads stdin and needs --offline", () => {
+  expect(usage).toContain(
+    "kore platform render --offline [--platform-chart-lock <platform-charts.lock.json>] [--platform-template-lock <template-images.lock.json>] [--throwaway-admin-password-stdin]",
+  );
+  expect(usage).toContain(
+    "--throwaway-admin-password-stdin reads a throwaway Grafana admin password from stdin, drops one trailing newline and needs --offline; the password is never written to argv, disk or the output, and with none the render is unchanged",
+  );
+});
+
 test("usage names the read-only fetch-lock action with its output and commit flags", () => {
   expect(usage).toContain(
     "kore local fetch-lock --output <platform-charts.lock.json> [--commit <sha>] [--json]",
