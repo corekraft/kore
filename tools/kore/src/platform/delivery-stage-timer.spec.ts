@@ -14,6 +14,11 @@ vi.mock("./delivery-stage-timeline.js", async (importOriginal) => ({
   stageTimes: vi.fn(),
 }));
 
+vi.mock("../config/index.js", () => ({
+  serviceNamespace: (service: string, environment: string) =>
+    `${service}--${environment}`,
+}));
+
 const kubectl = (...args: string[]) => [
   "kubectl",
   "--context",

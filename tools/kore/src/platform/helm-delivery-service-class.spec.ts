@@ -1,5 +1,8 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import type { ChartDeliveryValues } from "../config/index.js";
+import {
+  databaseBackupsDeliveryArgs,
+  type ChartDeliveryValues,
+} from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";
 import { configAnswers } from "./helm-support.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
@@ -13,6 +16,7 @@ vi.mock("../config/index.js", () => ({
   dashboardSidecarHelmArgs: vi.fn(),
   prometheusPortalHelmArgs: vi.fn(),
   keycloakOperatorProbeHelmArgs: vi.fn(),
+  databaseBackupsDeliveryArgs: vi.fn(() => []),
   databaseRoutesDeliveryArgs: vi.fn(() => []),
   expandVersions: vi.fn(),
   featureHelmArgs: vi.fn(),
@@ -66,10 +70,20 @@ test("kore-config-delivery is handed no databaseRoleSplit while the delivery val
   expect(deliveryArgs(delivery).join(" ")).not.toContain("databaseRoleSplit");
 });
 
-test("kore-config-delivery is handed databaseBackups when the delivery values carry it, so the PostgreSQL API's and RBAC's Applications take it", () => {
-  expect(
-    deliveryArgs({ ...delivery, databaseBackups: true }).join(" "),
-  ).toContain("--set databaseBackups=true");
+test("kore-config-delivery is handed the database-backups arguments the delivery values give, so the PostgreSQL API's and RBAC's Applications take it", () => {
+  const values: ChartDeliveryValues = {
+    ...delivery,
+    databaseBackups: true,
+    backupNamespaces: ["kore-backup"],
+  };
+  vi.mocked(databaseBackupsDeliveryArgs).mockReturnValueOnce([
+    "--set",
+    "databaseBackups=true",
+  ]);
+  expect(deliveryArgs(values).join(" ")).toContain(
+    "--set databaseBackups=true",
+  );
+  expect(databaseBackupsDeliveryArgs).toHaveBeenCalledWith(values);
 });
 
 test("kore-config-delivery is handed no databaseBackups while the delivery values omit it, so the Applications carry no parameter", () => {

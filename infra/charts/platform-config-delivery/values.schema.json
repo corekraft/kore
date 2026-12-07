@@ -44,6 +44,16 @@
       "description": "Only while database-backups is on, kore passes true, and the PostgreSQL API's Application takes it as a Helm parameter, so the composition declares the app_backup role beside the other roles (ADR 0155). Absent, the Application carries none.",
       "type": "boolean"
     },
+    "backupNamespaces": {
+      "description": "Only while database-backups is on, kore passes kore-backup and each backed-up database's claim namespace, by name, and the AppProject admits each one as a destination, so the copy's ServiceAccount, Role and RoleBinding can be written there (ADR 0155, #3465). Absent, the project is unchanged. A wildcard is refused.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+      }
+    },
     "dynamicDdlCredential": {
       "description": "Only while dynamic-ddl-credential is on, kore passes true, and the PostgreSQL API's Application takes it as a Helm parameter, so the composition issues the migration DDL credential on demand from OpenBao (ADR 0218). Absent, the Application carries none.",
       "type": "boolean"

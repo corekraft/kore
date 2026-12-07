@@ -13,7 +13,10 @@ import {
   workloadDefaultsAdmissionFlag,
 } from "./features.js";
 import { platformPlan, platformWildcard } from "./platform-domain.js";
+import { serviceNamespace } from "./service-namespace.js";
 import type { Repository } from "./types.js";
+
+export const backupCopyNamespace = "kore-backup";
 
 export interface ChartDeliveryValues {
   charts: Record<string, { chart: string; digest: string }>;
@@ -26,6 +29,7 @@ export interface ChartDeliveryValues {
   serviceClassInstances?: true;
   databaseRoleSplit?: true;
   databaseBackups?: true;
+  backupNamespaces?: string[];
   dynamicDdlCredential?: true;
   inClusterCa?: true;
   workloadDefaults?: true;
@@ -105,6 +109,14 @@ export function chartDeliveryErrors(
   ];
 }
 
+function copyNamespaces(repository: Repository): string[] {
+  const services = repository.backupFacts?.services ?? {};
+  const claims = Object.entries(services)
+    .filter(([, fact]) => (fact.backedUpDatabases ?? []).length > 0)
+    .map(([service]) => serviceNamespace(service, repository.environment.name));
+  return [...new Set([backupCopyNamespace, ...claims])].sort();
+}
+
 export function chartDeliveryValues(
   repository: Repository,
   lock: unknown,
@@ -128,7 +140,10 @@ export function chartDeliveryValues(
       ? { databaseRoleSplit: true as const }
       : {}),
     ...(featureEnabled(repository.environment, databaseBackupsFlag)
-      ? { databaseBackups: true as const }
+      ? {
+          databaseBackups: true as const,
+          backupNamespaces: copyNamespaces(repository),
+        }
       : {}),
     ...(featureEnabled(repository.environment, dynamicDdlCredentialFlag)
       ? { dynamicDdlCredential: true as const }
@@ -187,6 +202,20 @@ export function databaseRoutesDeliveryArgs(
         `gatewayName=${delivery.gatewayName}`,
         "--set-string",
         `gatewayNamespace=${delivery.gatewayNamespace}`,
+      ]
+    : [];
+}
+
+export function databaseBackupsDeliveryArgs(
+  delivery: ChartDeliveryValues,
+): string[] {
+  return delivery.databaseBackups === true &&
+    delivery.backupNamespaces !== undefined
+    ? [
+        "--set",
+        "databaseBackups=true",
+        "--set-json",
+        `backupNamespaces=${JSON.stringify(delivery.backupNamespaces)}`,
       ]
     : [];
 }
