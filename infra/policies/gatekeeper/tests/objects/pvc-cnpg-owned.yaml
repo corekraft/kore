@@ -5,18 +5,12 @@ metadata:
   namespace: app
   labels: { cnpg.io/cluster: reference }
   ownerReferences:
-    [
-      {
-        apiVersion: postgresql.cnpg.io/v1,
-        kind: Cluster,
-        name: reference,
-        uid: u,
-        controller: true
-      }
-    ]
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      name: reference
+      uid: u
+      controller: true
 spec:
-  {
-    accessModes: [ReadWriteOnce],
-    storageClassName: kore-retained,
-    resources: { requests: { storage: 1Gi } }
-  }
+  accessModes: [ReadWriteOnce]
+  storageClassName: kore-retained
+  resources: { requests: { storage: 1Gi } }

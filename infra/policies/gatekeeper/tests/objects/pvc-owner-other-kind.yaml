@@ -4,18 +4,12 @@ metadata:
   name: uploads
   namespace: app
   ownerReferences:
-    [
-      {
-        apiVersion: apps/v1,
-        kind: Deployment,
-        name: web,
-        uid: u,
-        controller: true
-      }
-    ]
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: web
+      uid: u
+      controller: true
 spec:
-  {
-    accessModes: [ReadWriteOnce],
-    storageClassName: kore-standard,
-    resources: { requests: { storage: 1Gi } }
-  }
+  accessModes: [ReadWriteOnce]
+  storageClassName: kore-standard
+  resources: { requests: { storage: 1Gi } }
