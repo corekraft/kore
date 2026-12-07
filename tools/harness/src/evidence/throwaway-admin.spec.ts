@@ -50,12 +50,14 @@ describe("throwawayPasswordFor gives no value, and no flag, when the CLI cannot 
     await expect(throwawayPasswordFor(runner, CLI)).resolves.toBeUndefined();
   });
 
-  it("gives no value when the CLI cannot print its usage", async () => {
+  it("fails, naming the exit code, the stderr and the fix, when the CLI cannot print its usage, rather than reading it as no flag", async () => {
     const runner = new FakeRunner([
       usageOf({ code: 1, stderr: "cannot load" }),
     ]);
 
-    await expect(throwawayPasswordFor(runner, CLI)).resolves.toBeUndefined();
+    await expect(throwawayPasswordFor(runner, CLI)).rejects.toThrow(
+      /exited 1.*cannot load.*rebuild/is,
+    );
   });
 
   it("names, for the report, that the renders were given no value", () => {

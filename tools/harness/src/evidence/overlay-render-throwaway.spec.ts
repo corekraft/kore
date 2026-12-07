@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import { renderOverlay, type OverlayRender } from "./overlay-render.js";
-import { NO_THROWAWAY_NOTE } from "./throwaway-admin.js";
+import { NO_THROWAWAY_NOTE, throwawayPasswordFor } from "./throwaway-admin.js";
+
+vi.mock("./throwaway-admin.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  throwawayPasswordFor: vi.fn(),
+}));
 
 const ROOT = "/repo";
 const CLI = "/repo/tools/kore/dist/src/cli/cli.js";
@@ -10,9 +15,6 @@ const BASE = "1111222233334444555566667777888899990000";
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const BASE_DIR = "/repo/.kore/evidence/pr-2198-render-base-111122223333";
 const HEAD_DIR = "/repo/.kore/evidence/pr-2198-render-head-0123456789ab";
-const USAGE_WITH_FLAG =
-  "kore platform render --offline [--throwaway-admin-password-stdin]\n";
-const USAGE_WITHOUT_FLAG = "kore platform render --offline\n";
 
 function input(): OverlayRender {
   return {
@@ -26,13 +28,6 @@ function input(): OverlayRender {
   };
 }
 
-function usageOf(stdout: string): FakeResponse {
-  return {
-    match: (command, args) => command === "node" && args.includes("help"),
-    result: { stdout },
-  };
-}
-
 function sameDiff(): FakeResponse {
   return { match: (command) => command === "diff", result: { code: 0 } };
 }
@@ -42,8 +37,15 @@ function rendersOf(runner: FakeRunner) {
 }
 
 describe("renderOverlay gives both renders of one comparison the same throwaway password, on stdin", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it("passes the flag to the base and the head render, and the same password as each render's stdin, never on argv", async () => {
-    const runner = new FakeRunner([usageOf(USAGE_WITH_FLAG), sameDiff()]);
+    vi.mocked(throwawayPasswordFor).mockResolvedValueOnce(
+      "value-for-one-comparison",
+    );
+    const runner = new FakeRunner([sameDiff()]);
 
     await renderOverlay(runner, input());
 
@@ -51,30 +53,28 @@ describe("renderOverlay gives both renders of one comparison the same throwaway 
     expect(rendersOf(runner)).toHaveLength(2);
     for (const render of [base, head]) {
       expect(render?.args).toContain("--throwaway-admin-password-stdin");
+      expect(render?.args.join("\n")).not.toContain("value-for-one-comparison");
     }
-    const password = base?.options?.input;
-    expect(password).toEqual(expect.any(String));
-    expect(password).not.toBe("");
-    expect(head?.options?.input).toBe(password);
-    for (const render of [base, head]) {
-      expect(render?.args.join("\n")).not.toContain(password ?? "");
-    }
+    expect(base?.options?.input).toBe("value-for-one-comparison");
+    expect(head?.options?.input).toBe("value-for-one-comparison");
   });
 
-  it("gives each comparison its own password, so a later comparison never reuses an earlier one", async () => {
-    const first = new FakeRunner([usageOf(USAGE_WITH_FLAG), sameDiff()]);
-    const second = new FakeRunner([usageOf(USAGE_WITH_FLAG), sameDiff()]);
+  it("asks for a password once per comparison, from the runner and the CLI it renders with", async () => {
+    vi.mocked(throwawayPasswordFor).mockResolvedValue("value");
+    const first = new FakeRunner([sameDiff()]);
+    const second = new FakeRunner([sameDiff()]);
 
     await renderOverlay(first, input());
     await renderOverlay(second, input());
 
-    expect(rendersOf(first)[0]?.options?.input).not.toBe(
-      rendersOf(second)[0]?.options?.input,
-    );
+    expect(throwawayPasswordFor).toHaveBeenCalledTimes(2);
+    expect(throwawayPasswordFor).toHaveBeenNthCalledWith(1, first, CLI);
+    expect(throwawayPasswordFor).toHaveBeenNthCalledWith(2, second, CLI);
   });
 
   it("gives the renders neither the flag nor a password when the built CLI has no such flag, and says so in the run", async () => {
-    const runner = new FakeRunner([usageOf(USAGE_WITHOUT_FLAG), sameDiff()]);
+    vi.mocked(throwawayPasswordFor).mockResolvedValueOnce(undefined);
+    const runner = new FakeRunner([sameDiff()]);
 
     const run = await renderOverlay(runner, input());
 
@@ -87,7 +87,8 @@ describe("renderOverlay gives both renders of one comparison the same throwaway 
   });
 
   it("states no note when the password was given, so a run with the flag reads as before", async () => {
-    const runner = new FakeRunner([usageOf(USAGE_WITH_FLAG), sameDiff()]);
+    vi.mocked(throwawayPasswordFor).mockResolvedValueOnce("value");
+    const runner = new FakeRunner([sameDiff()]);
 
     const run = await renderOverlay(runner, input());
 

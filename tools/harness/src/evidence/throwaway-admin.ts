@@ -16,7 +16,12 @@ async function takesThrowawayFlag(
   cli: string,
 ): Promise<boolean> {
   const usage = await runner.run("node", [cli, "help"]);
-  return usage.code === 0 && usage.stdout.includes(THROWAWAY_FLAG);
+  if (usage.code !== 0) {
+    throw new Error(
+      `the built kore CLI could not print its usage (exited ${usage.code}): ${usage.stderr.trim() || "no output"}. Rebuild kore with npm --prefix tools/kore run build, then rerun.`,
+    );
+  }
+  return usage.stdout.includes(THROWAWAY_FLAG);
 }
 
 export const throwawayPasswordFor: ThrowawayPasswordFor = async (
