@@ -1072,4 +1072,9 @@
       "home": "factory",
       "why": "Which repositories the judge and reviewer App tokens cover: kore and corekraft/undercurrent, with their permissions unchanged.",
     },
+  "0231":
+    {
+      "home": "platform",
+      "why": "How the judge takes a pull request of another repository through --repo for the whole factory: app mode, its checks, the full-run exception and the ruleset order.",
+    },
 }

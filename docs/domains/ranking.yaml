@@ -89,5 +89,6 @@
       "k3s-upgrade-window": { "value": 3, "timeCriticality": "normal" },
       "kernel-reboot-in-window": { "value": 3, "timeCriticality": "normal" },
       "kubelet-reserves": { "value": 3, "timeCriticality": "normal" },
+      "canonical-references": { "value": 3, "timeCriticality": "normal" },
     },
 }
