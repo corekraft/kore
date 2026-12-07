@@ -27,7 +27,7 @@ The logs have no backup. The claim `canary-prober-logs` is not covered by [Retai
 
 ## When the local CA ConfigMap appears
 
-While `platform-dns` is on, `kore` passes `localCa.configMap=kore-local-ca`, and the CronJob mounts that ConfigMap. `kore up` installs the chart early, and creates the ConfigMap in the namespace `canary-prober` later, after the Argo CD delivery. It cannot do it earlier: with `in-cluster-ca` on, a delivered release creates the CA.
+While `platform-dns` is on, `kore` passes `localCa.configMap=kore-local-ca`, and the CronJob mounts that ConfigMap. `kore platform up`, which `kore local up` runs, installs the chart early and creates the ConfigMap in the namespace `canary-prober` later, after the Argo CD delivery. It cannot do it earlier: with `in-cluster-ca` on, a delivered release creates the CA.
 
 On a new cluster, the prober pod cannot start until the ConfigMap is there. It writes no record in that time, and the canary report counts those minutes as down. `kore platform bootstrap` alone does not create the ConfigMap.
 
