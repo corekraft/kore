@@ -159,12 +159,11 @@ const EXTERNAL_ACTS =
   /^(\.github\/|\.claude\/|infra\/|.*\.sql$|.*\/migrations?\/)/;
 
 const OUTSIDE_CALL =
-  /\b(child_process|spawn|spawnSync|execFile|execFileSync|execSync|fork|fetch|homedir)\b|(?<![.\w])exec\(|\brunner\.run\(|\bgh\(|\bapi\(|node:(net|http|https|tls|dgram)\b|\benv(\.HOME\b|\[\s*["'`]HOME)|["'`]~\//;
+  /\b(child_process|spawn|spawnSync|execFile|execFileSync|execSync|fork|fetch|homedir)\b|(?<![.\w])exec\(|(?<![\w$.])run\(|\brunner\.run\(|\brm(?:Sync)?\(|\bgh\(|\bapi\(|node:(?:net|http2|https|http|tls|dgram)\b|(?:\bfrom\s+|\brequire\(\s*|\bimport\(\s*)["'`](?:node:)?(?:net|http2|https|http|tls|dgram)["'`]|\{[^}]*\bHOME\b[^}]*\}\s*=\s*(?:process\.)?env\b|\benv(\.HOME\b|\[\s*["'`]HOME)|["'`]~\//;
 
 const actsOutside = (f: ChangedFile) =>
   CODE.test(f.path) &&
   !TEST_FILE.test(f.path) &&
-  !testSupport(f) &&
   f.added.some((line) => OUTSIDE_CALL.test(line));
 
 function flagsOutsideLocal(

@@ -113,6 +113,39 @@ describe("revertedNumbers finds each merged pull request that a later revert und
   });
 });
 
+describe("revertedNumbers reads the title that git revert writes, in or out of the window", () => {
+  it("names the pull request a revert quotes by its number, when that pull request is not listed", () => {
+    expect(
+      revertedNumbers([
+        { number: 11, title: 'Revert "fix(harness): stop the gate (#10)"' },
+      ]),
+    ).toEqual([10]);
+  });
+
+  it("names the pull request a squash-merged revert quotes, though the revert title ends with its own number", () => {
+    expect(
+      revertedNumbers([
+        {
+          number: 11,
+          title: 'Revert "fix(harness): stop the gate (#10)" (#11)',
+        },
+      ]),
+    ).toEqual([10]);
+  });
+
+  it("names the pull request a squash-merged revert: title undoes, and not the revert's own number", () => {
+    expect(
+      revertedNumbers([
+        { number: 10, title: "fix(harness): stop the gate (#10)" },
+        {
+          number: 11,
+          title: "revert: fix(harness): stop the gate (#10) (#11)",
+        },
+      ]),
+    ).toEqual([10]);
+  });
+});
+
 describe("revertedNumbers also reads a Conventional Commits revert", () => {
   it("names the pull request that a revert: title undoes", () => {
     expect(

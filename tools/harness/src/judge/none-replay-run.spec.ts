@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
-import { parseDiff } from "./diff.js";
-import { NONE } from "./declaration.js";
-import { withManifestSides } from "./manifest-source.js";
 import {
   listMerged,
   recordPath,
@@ -10,24 +7,12 @@ import {
   writeNoneReplay,
   type NoneReplayRecord,
 } from "./none-replay.js";
+import { matchesNone } from "./none-replay-match.js";
 import { runNoneReplay } from "./none-replay-run.js";
-import { readDiff, readPr } from "./pr-read.js";
-import { hintsOf } from "./precheck-pattern.js";
-import { assess } from "./verdict.js";
+import { checkedRule } from "./rule-bundle.js";
 
-vi.mock("./diff.js", () => ({ parseDiff: vi.fn(() => []) }));
-vi.mock("./manifest-source.js", () => ({ withManifestSides: vi.fn() }));
-vi.mock("./precheck-pattern.js", () => ({ hintsOf: vi.fn() }));
-vi.mock("./pr-read.js", () => ({
-  apiFor: vi.fn(() => vi.fn()),
-  readDiff: vi.fn(),
-  readPr: vi.fn(),
-}));
-vi.mock("./verdict.js", () => ({ assess: vi.fn() }));
-vi.mock("./none-rule.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./none-rule.js")>()),
-  ruleFilesOf: vi.fn(async () => ({})),
-}));
+vi.mock("./none-replay-match.js", () => ({ matchesNone: vi.fn() }));
+vi.mock("./rule-bundle.js", () => ({ checkedRule: vi.fn() }));
 vi.mock("./none-replay.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./none-replay.js")>()),
   listMerged: vi.fn(),
@@ -56,19 +41,13 @@ const OPTIONS = {
 const context = { deps: { fs: {} } } as unknown as CommandContext;
 
 beforeEach(() => {
+  vi.clearAllMocks();
   vi.mocked(listMerged).mockResolvedValue([
     { number: 1, title: "fix(a): one" },
   ]);
   vi.mocked(replayRecord).mockResolvedValue(RECORD);
-  vi.mocked(readPr).mockResolvedValue({ number: 1 } as never);
-  vi.mocked(readDiff).mockResolvedValue({ local: false, text: "" } as never);
-  vi.mocked(withManifestSides).mockImplementation(async (files) => [...files]);
-  vi.mocked(hintsOf).mockResolvedValue({ closedIssues: [] });
-  vi.mocked(assess).mockReturnValue({
-    patternMatches: true,
-    clusterFacing: false,
-    unverified: [],
-  });
+  vi.mocked(checkedRule).mockResolvedValue("rule-1");
+  vi.mocked(matchesNone).mockResolvedValue(true);
 });
 
 async function matchOfThePassedRule(pr: number): Promise<boolean> {
@@ -87,44 +66,46 @@ describe("runNoneReplay lists the window and hands it to the replay", () => {
     );
   });
 
-  it("passes the merged pull requests, the labels and the time to the replay", async () => {
+  it("passes the merged pull requests, the labels, the time and the checked rule to the replay", async () => {
     await runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS);
     expect(replayRecord).toHaveBeenCalledWith({
       merged: [{ number: 1, title: "fix(a): one" }],
       matchOf: expect.any(Function),
       labels: { 1: "fix" },
       generatedAt: "2026-12-07T00:00:00.000Z",
-      rule: expect.any(String),
+      rule: "rule-1",
     });
   });
 });
 
-describe("runNoneReplay asks the built none rule about each pull request", () => {
-  it("reads the pull request and its diff, and reports whether the none rule matches it", async () => {
+describe("runNoneReplay asks the match check about each pull request", () => {
+  it("reports a pull request the match check matches as a match", async () => {
     await runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS);
     expect(await matchOfThePassedRule(1)).toBe(true);
-    expect(readPr).toHaveBeenCalledWith(context, "/repo", "corekraft/kore", 1);
-    expect(parseDiff).toHaveBeenCalledWith("");
-    expect(hintsOf).toHaveBeenCalledWith(
-      NONE,
-      expect.any(Function),
+    expect(matchesNone).toHaveBeenCalledWith(
+      context,
+      "/repo",
       "corekraft/kore",
-      {
-        number: 1,
-      },
-      [],
+      1,
     );
-    expect(assess).toHaveBeenCalledWith(NONE, { closedIssues: [] }, []);
   });
 
-  it("reports a pull request the none rule refuses as not a match", async () => {
-    vi.mocked(assess).mockReturnValue({
-      patternMatches: false,
-      clusterFacing: false,
-      unverified: [],
-    });
+  it("reports a pull request the match check refuses as not a match", async () => {
+    vi.mocked(matchesNone).mockResolvedValue(false);
     await runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS);
     expect(await matchOfThePassedRule(1)).toBe(false);
+  });
+});
+
+describe("runNoneReplay checks the rule before it reads GitHub", () => {
+  it("checks the sources of the checkout against the bundle it was given", async () => {
+    await runNoneReplay(context, "/repo", "corekraft/kore", {
+      ...OPTIONS,
+      bundled: { "charter-paths.ts": "b" },
+    });
+    expect(checkedRule).toHaveBeenCalledWith(context.deps.fs, "/repo", {
+      "charter-paths.ts": "b",
+    });
   });
 });
 

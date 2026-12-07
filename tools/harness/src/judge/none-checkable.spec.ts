@@ -1,121 +1,71 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChangedFile } from "./diff.js";
 import { hintsFor } from "./hints.js";
+import { addsSource, unreadable } from "./none-files.js";
 import { add, file } from "./tooling.fixtures.js";
 
 vi.mock("./tooling.js", () => ({
   isTooling: (f: { path: string }) => f.path.startsWith("tools/"),
 }));
 vi.mock("./charter-paths.js", () => ({ isCharterPath: () => false }));
+vi.mock("./none-files.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./none-files.js")>()),
+  addsSource: vi.fn(),
+  unreadable: vi.fn(),
+}));
 
 const none = (files: ChangedFile[]) => hintsFor("none", files, [], []);
 
-const as = (
-  changed: ChangedFile,
-  status: ChangedFile["status"],
-): ChangedFile => ({
-  ...changed,
-  status,
+beforeEach(() => {
+  vi.mocked(addsSource).mockReturnValue(false);
+  vi.mocked(unreadable).mockReturnValue(false);
 });
 
-const UNCHECKABLE = [
-  "tools/kore/scripts/ship.sh",
-  "tools/kore/.husky/pre-commit",
-  ".mise.toml",
-  "infra/tasks/deploy.toml",
-  "CLAUDE.md",
-  "docs/agents/issue-tracker.md",
-  "tools/kore/AGENTS.md",
-  ".claude/agents/judge.md",
-  ".claude/hooks/guard.ts",
-  "skills/bin/notes.md",
-];
-
-describe("hintsFor none: a file the rule cannot read is refused whatever its status", () => {
-  for (const path of UNCHECKABLE) {
-    it(`names ${path} when it is modified`, () => {
-      expect(
-        none([as(file(path, [[add("echo changed")]]), "modified")])
-          .uncheckedFiles,
-      ).toEqual([path]);
-    });
-  }
-
-  it("names a shell file that is deleted, since its removal is a behaviour change", () => {
+describe("hintsFor none names the files that the unreadable check picks", () => {
+  it("names each changed file the unreadable check picks, and no other", () => {
+    vi.mocked(unreadable).mockImplementation(
+      (f) => f.path === "tools/kore/scripts/ship.sh",
+    );
     expect(
-      none([{ ...file("tools/kore/scripts/ship.sh"), deleted: true }])
-        .uncheckedFiles,
+      none([
+        file("tools/kore/scripts/ship.sh", [[add("echo changed")]]),
+        file("tools/kore/src/a.ts", [[add("const x = 1;")]]),
+      ]).uncheckedFiles,
     ).toEqual(["tools/kore/scripts/ship.sh"]);
   });
 
-  it("names a rename into a prompt path, though the diff adds no line", () => {
+  it("names a renamed file the unreadable check picks by its old and new path", () => {
+    vi.mocked(unreadable).mockReturnValue(true);
     expect(
-      none([as(file("AGENTS.md", [], "docs/notes.md"), "renamed")])
+      none([file("tools/kore/scripts/b.sh", [], "tools/kore/scripts/a.sh")])
         .uncheckedFiles,
-    ).toEqual(["docs/notes.md -> AGENTS.md"]);
-  });
-
-  it("names a pure rename of a shell file", () => {
-    expect(
-      none([
-        as(
-          file("tools/kore/scripts/b.sh", [], "tools/kore/scripts/a.sh"),
-          "renamed",
-        ),
-      ]).uncheckedFiles,
     ).toEqual(["tools/kore/scripts/a.sh -> tools/kore/scripts/b.sh"]);
   });
 
-  it("leaves out a modified TypeScript source, which the rule reads", () => {
+  it("names nothing when the unreadable check passes every changed file", () => {
     expect(
-      none([
-        as(file("tools/kore/src/a.ts", [[add("const x = 1;")]]), "modified"),
-      ]).uncheckedFiles,
-    ).toEqual([]);
-  });
-
-  it("leaves out a markdown doc outside the prompt paths, which the rule reads", () => {
-    expect(
-      none([as(file("docs/guides/howto.md", [[add("Run it.")]]), "modified")])
+      none([file("tools/kore/src/a.ts", [[add("const x = 1;")]])])
         .uncheckedFiles,
     ).toEqual([]);
   });
 });
 
-describe("hintsFor none: a file the diff adds, copies or renames is refused unless it is a test or doc", () => {
-  it("names an added markdown file under docs/agents/, a prompt path", () => {
-    expect(
-      none([as(file("docs/agents/new.md"), "added")]).addedSourceFiles,
-    ).toEqual(["docs/agents/new.md"]);
-  });
-
-  it("names an added CLAUDE.md in any folder", () => {
-    expect(
-      none([as(file("tools/kore/CLAUDE.md"), "added")]).addedSourceFiles,
-    ).toEqual(["tools/kore/CLAUDE.md"]);
-  });
-
-  it("names an added AGENTS.md", () => {
-    expect(none([as(file("AGENTS.md"), "added")]).addedSourceFiles).toEqual([
-      "AGENTS.md",
-    ]);
-  });
-
-  it("names a pure rename of a test file to a non-test source", () => {
+describe("hintsFor none names the files that the added-source check picks", () => {
+  it("names each added file the check picks, and no other", () => {
+    vi.mocked(addsSource).mockImplementation(
+      (f) => f.path === "tools/kore/src/route.spec.handler.ts",
+    );
     expect(
       none([
-        as(
-          file("tools/kore/src/a.ts", [], "tools/kore/src/a.spec.ts"),
-          "renamed",
-        ),
+        { ...file("tools/kore/src/route.spec.handler.ts"), status: "added" },
+        { ...file("tools/kore/src/other.ts"), status: "modified" },
       ]).addedSourceFiles,
-    ).toEqual(["tools/kore/src/a.ts"]);
+    ).toEqual(["tools/kore/src/route.spec.handler.ts"]);
   });
 
-  it("leaves out a pure rename of a markdown doc between two doc paths", () => {
+  it("names nothing when the added-source check passes every changed file", () => {
     expect(
-      none([as(file("docs/b.md", [], "docs/a.md"), "renamed")])
-        .addedSourceFiles,
+      none([{ ...file("docs/guides/a.md"), status: "added" }]).addedSourceFiles,
     ).toEqual([]);
   });
 });

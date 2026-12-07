@@ -1,12 +1,18 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChangedFile } from "./diff.js";
 import { hintsFor } from "./hints.js";
+import { addsSource } from "./none-files.js";
 import { add, file } from "./tooling.fixtures.js";
 
 vi.mock("./tooling.js", () => ({
   isTooling: (f: { path: string }) => f.path.startsWith("tools/harness/"),
 }));
 vi.mock("./charter-paths.js", () => ({ isCharterPath: () => false }));
+vi.mock("./none-files.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./none-files.js")>()),
+  addsSource: vi.fn(),
+  unreadable: vi.fn(() => false),
+}));
 
 const none = (files: ChangedFile[]) => hintsFor("none", files, [], []);
 
@@ -15,31 +21,31 @@ const withStatus = (
   status: ChangedFile["status"],
 ): ChangedFile => ({ ...changed, status });
 
-describe("hintsFor none: only a file named as a test exempts an added file", () => {
-  it("names a file whose name has .spec. in the middle, such as route.spec.handler.ts", () => {
-    expect(
-      none([withStatus(file("tools/kore/src/route.spec.handler.ts"), "added")])
-        .addedSourceFiles,
-    ).toEqual(["tools/kore/src/route.spec.handler.ts"]);
-  });
-
-  it("names a file whose name has .test. in the middle, such as route.test.handler.ts", () => {
-    expect(
-      none([withStatus(file("tools/kore/src/route.test.handler.ts"), "added")])
-        .addedSourceFiles,
-    ).toEqual(["tools/kore/src/route.test.handler.ts"]);
-  });
-
-  it("leaves out an added file that is a test", () => {
-    expect(
-      none([withStatus(file("tools/kore/src/route.spec.ts"), "added")])
-        .addedSourceFiles,
-    ).toEqual([]);
-  });
+beforeEach(() => {
+  vi.mocked(addsSource).mockReturnValue(false);
 });
 
-describe("hintsFor none: a rename that adds code is checked too", () => {
-  it("names a renamed file whose diff adds lines", () => {
+describe("hintsFor none names the added, copied or renamed files that the added-source check picks", () => {
+  it("names each added file the check picks, and no other", () => {
+    vi.mocked(addsSource).mockImplementation(
+      (f) =>
+        f.path === "tools/kore/src/route.spec.handler.ts" ||
+        f.path === ".claude/agents/new-role.md",
+    );
+    expect(
+      none([
+        withStatus(file("tools/kore/src/route.spec.handler.ts"), "added"),
+        withStatus(file(".claude/agents/new-role.md"), "added"),
+        withStatus(file("docs/new-note.md"), "added"),
+      ]).addedSourceFiles,
+    ).toEqual([
+      "tools/kore/src/route.spec.handler.ts",
+      ".claude/agents/new-role.md",
+    ]);
+  });
+
+  it("names a renamed file the check picks, by its new path", () => {
+    vi.mocked(addsSource).mockReturnValue(true);
     expect(
       none([
         withStatus(
@@ -54,38 +60,7 @@ describe("hintsFor none: a rename that adds code is checked too", () => {
     ).toEqual(["tools/harness/src/judge/moved.ts"]);
   });
 
-  it("names a rename that only moves a source file, since no move of code is a fix the rule can read", () => {
-    expect(
-      none([
-        withStatus(
-          file(
-            "tools/harness/src/judge/moved.ts",
-            [],
-            "tools/harness/src/judge/was.ts",
-          ),
-          "renamed",
-        ),
-      ]).addedSourceFiles,
-    ).toEqual(["tools/harness/src/judge/moved.ts"]);
-  });
-});
-
-describe("hintsFor none: markdown that a loop reads as a prompt is not exempt", () => {
-  it("names a new markdown prompt under .claude/", () => {
-    expect(
-      none([withStatus(file(".claude/agents/new-role.md"), "added")])
-        .addedSourceFiles,
-    ).toEqual([".claude/agents/new-role.md"]);
-  });
-
-  it("names a new markdown skill under skills/", () => {
-    expect(
-      none([withStatus(file("skills/new-flow/SKILL.md"), "added")])
-        .addedSourceFiles,
-    ).toEqual(["skills/new-flow/SKILL.md"]);
-  });
-
-  it("still leaves out a new markdown note outside .claude/ and skills/", () => {
+  it("names nothing when the added-source check passes every changed file", () => {
     expect(
       none([withStatus(file("docs/new-note.md"), "added")]).addedSourceFiles,
     ).toEqual([]);
@@ -121,6 +96,100 @@ describe("hintsFor none: tooling that acts outside the repository is named", () 
         ]),
       ]).externalPaths,
     ).toEqual(["tools/harness/src/judge/home.ts"]);
+  });
+});
+
+describe("hintsFor none: a support, live or testing file that acts outside the repository is named", () => {
+  it("names a support file that starts a command through the runner", () => {
+    expect(
+      none([
+        file("tools/harness/src/cli/products-support.ts", [
+          [add('await deps.runner.run("gh", ["pr", "merge", "1"]);')],
+        ]),
+      ]).externalPaths,
+    ).toEqual(["tools/harness/src/cli/products-support.ts"]);
+  });
+
+  it("names a live helper that spawns a process", () => {
+    expect(
+      none([
+        file("tools/harness/src/judge/probe.live.ts", [
+          [add('const out = execFileSync("gh", ["pr", "list"]);')],
+        ]),
+      ]).externalPaths,
+    ).toEqual(["tools/harness/src/judge/probe.live.ts"]);
+  });
+
+  it("names a file under testing/ that reads the home directory", () => {
+    expect(
+      none([
+        file("tools/harness/testing/home.ts", [
+          [add("const dir = homedir();")],
+        ]),
+      ]).externalPaths,
+    ).toEqual(["tools/harness/testing/home.ts"]);
+  });
+});
+
+describe("hintsFor none: each call form the outside-call check reads is named", () => {
+  it("names a call to the run() helper, which starts gh", () => {
+    expect(
+      none([
+        file("tools/harness/src/judge/merge-it.ts", [
+          [add('await run(context, root, ["pr", "merge", "1"], 1);')],
+        ]),
+      ]).externalPaths,
+    ).toEqual(["tools/harness/src/judge/merge-it.ts"]);
+  });
+
+  it("names a removal of an absolute path", () => {
+    expect(
+      none([
+        file("tools/harness/src/judge/clean.ts", [
+          [add('await rm("/var/lib/kore/cache", { recursive: true });')],
+        ]),
+      ]).externalPaths,
+    ).toEqual(["tools/harness/src/judge/clean.ts"]);
+  });
+
+  it("names an import of node:http2", () => {
+    expect(
+      none([
+        file("tools/harness/src/judge/h2.ts", [
+          [add('import { connect } from "node:http2";')],
+        ]),
+      ]).externalPaths,
+    ).toEqual(["tools/harness/src/judge/h2.ts"]);
+  });
+
+  it("names an import of https without the node: prefix", () => {
+    expect(
+      none([
+        file("tools/harness/src/judge/secure.ts", [
+          [add('import { request } from "https";')],
+        ]),
+      ]).externalPaths,
+    ).toEqual(["tools/harness/src/judge/secure.ts"]);
+  });
+
+  it("names a destructure of HOME from process.env", () => {
+    expect(
+      none([
+        file("tools/harness/src/judge/where.ts", [
+          [add("const { HOME } = process.env;")],
+        ]),
+      ]).externalPaths,
+    ).toEqual(["tools/harness/src/judge/where.ts"]);
+  });
+
+  it("leaves out a destructure of another variable from process.env", () => {
+    expect(
+      none([
+        file("tools/harness/src/judge/ci.ts", [
+          [add("const { CI } = process.env;")],
+        ]),
+      ]).externalPaths,
+    ).toEqual([]);
   });
 });
 

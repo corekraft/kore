@@ -1,31 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
 import { listMerged, replayRecord, writeNoneReplay } from "./none-replay.js";
-import { ruleFilesOf } from "./none-rule.js";
+import { matchesNone } from "./none-replay-match.js";
 import { runNoneReplay } from "./none-replay-run.js";
-import { readDiff, readPr } from "./pr-read.js";
-import { hintsOf } from "./precheck-pattern.js";
+import { checkedRule } from "./rule-bundle.js";
 
-vi.mock("./diff.js", () => ({ parseDiff: vi.fn(() => []) }));
-vi.mock("./manifest-source.js", () => ({ withManifestSides: vi.fn() }));
-vi.mock("./precheck-pattern.js", () => ({ hintsOf: vi.fn() }));
-vi.mock("./pr-read.js", () => ({
-  apiFor: vi.fn(() => vi.fn()),
-  readDiff: vi.fn(),
-  readPr: vi.fn(),
-}));
-vi.mock("./verdict.js", () => ({
-  assess: vi.fn(() => ({ patternMatches: true })),
-}));
+vi.mock("./none-replay-match.js", () => ({ matchesNone: vi.fn() }));
+vi.mock("./rule-bundle.js", () => ({ checkedRule: vi.fn() }));
 vi.mock("./none-replay.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./none-replay.js")>()),
   listMerged: vi.fn(),
   replayRecord: vi.fn(),
   writeNoneReplay: vi.fn(),
-}));
-vi.mock("./none-rule.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./none-rule.js")>()),
-  ruleFilesOf: vi.fn(async () => ({})),
 }));
 
 const ROOT = "/repo";
@@ -40,26 +26,21 @@ const context = { deps: { fs: {} } } as unknown as CommandContext;
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(listMerged).mockResolvedValue([{ number: 7, title: "fix(a): b" }]);
-  vi.mocked(readPr).mockResolvedValue({ number: 7 } as never);
-  vi.mocked(readDiff).mockResolvedValue({ local: false, text: "" } as never);
+  vi.mocked(checkedRule).mockResolvedValue("rule-1");
+  vi.mocked(matchesNone).mockResolvedValue(true);
 });
 
 describe("runNoneReplay: a closed issue that cannot be read stops the replay", () => {
   it("throws the cause and records nothing when a match's closed issue cannot be read", async () => {
+    vi.mocked(matchesNone).mockRejectedValue(
+      new Error(
+        "pull request #7: closed issue corekraft/kore#3650 could not be read: gh could not reach the issue. Check `gh auth status`, then rerun the replay.",
+      ),
+    );
     vi.mocked(replayRecord).mockImplementation(async ({ matchOf }) => {
       await matchOf(7);
       throw new Error("replayRecord should not finish");
     });
-    vi.mocked(hintsOf).mockResolvedValue({
-      closedIssues: [
-        {
-          ref: "corekraft/kore#3650",
-          own: true,
-          labels: undefined,
-          cause: "gh could not reach the issue",
-        },
-      ],
-    } as never);
 
     await expect(
       runNoneReplay(context, ROOT, "corekraft/kore", OPTIONS),
@@ -69,8 +50,12 @@ describe("runNoneReplay: a closed issue that cannot be read stops the replay", (
 });
 
 describe("runNoneReplay: the replay refuses sources that differ from the built bundle", () => {
-  it("refuses before it reads GitHub, and names the source that differs", async () => {
-    vi.mocked(ruleFilesOf).mockResolvedValue({ "charter-paths.ts": "a" });
+  it("refuses before it reads GitHub, and records nothing", async () => {
+    vi.mocked(checkedRule).mockRejectedValue(
+      new Error(
+        "The none rule sources differ from the built bundle: charter-paths.ts.",
+      ),
+    );
 
     await expect(
       runNoneReplay(context, ROOT, "corekraft/kore", {
@@ -79,6 +64,7 @@ describe("runNoneReplay: the replay refuses sources that differ from the built b
       }),
     ).rejects.toThrow(/charter-paths\.ts/);
     expect(listMerged).not.toHaveBeenCalled();
+    expect(matchesNone).not.toHaveBeenCalled();
     expect(writeNoneReplay).not.toHaveBeenCalled();
   });
 });

@@ -22,13 +22,23 @@ export interface NoneReplayRecord extends ReplayInput {
   rule: string;
 }
 
-const REVERT = /^(?:Revert "(.*)"|revert(?:\([^)]*\))?!?: (.*))$/;
+const QUOTED_REVERT = /^Revert "(.*)"(?: \(#\d+\))?$/;
+const SQUASHED_REVERT = /^revert(?:\([^)]*\))?!?: (.*\(#\d+\)) \(#\d+\)$/;
+const REVERT = /^revert(?:\([^)]*\))?!?: (.*)$/;
+const TITLE_NUMBER = /\(#(\d+)\)$/;
+
+function originalOf(title: string): string | undefined {
+  return (
+    QUOTED_REVERT.exec(title)?.[1] ??
+    SQUASHED_REVERT.exec(title)?.[1] ??
+    REVERT.exec(title)?.[1]
+  );
+}
 
 export function revertedTitles(titles: readonly string[]): Set<string> {
   return new Set(
     titles.flatMap((title) => {
-      const match = REVERT.exec(title);
-      const original = match?.[1] ?? match?.[2];
+      const original = originalOf(title);
       return original === undefined ? [] : [original];
     }),
   );
@@ -101,11 +111,15 @@ export function revertedNumbers(merged: readonly MergedPr[]): number[] {
   const quoted = merged
     .filter((pr) => undone.has(pr.title))
     .map((pr) => pr.number);
+  const titled = [...undone].flatMap((title) => {
+    const number = TITLE_NUMBER.exec(title)?.[1];
+    return number === undefined ? [] : [Number(number)];
+  });
   const numbered = merged.flatMap((pr) => {
     const number = HARNESS_REVERT.exec(pr.title)?.[1];
     return number === undefined ? [] : [Number(number)];
   });
-  return [...new Set([...quoted, ...numbered])];
+  return [...new Set([...quoted, ...titled, ...numbered])];
 }
 
 export function requireReadIssues(
