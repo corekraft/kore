@@ -1,4 +1,9 @@
-import { isRejectNotice, matchedBy } from "../decision/index.js";
+import {
+  isRejectNotice,
+  matchedBy,
+  type PageState,
+  type PageStateOf,
+} from "../decision/index.js";
 import { TriageError } from "./error.js";
 import {
   NEEDS_TRIAGE,
@@ -13,6 +18,7 @@ import { parseProposal } from "./proposal.js";
 import type { SessionAnswer, SessionPorts } from "./session.js";
 
 const MARKER = "<!-- kore-triage -->";
+const OWNER_LABEL = "ready-for-human";
 
 export interface TriagePorts extends SessionPorts {
   repositoryLabels(): Promise<readonly string[]>;
@@ -32,6 +38,7 @@ export interface TriageResult {
   readonly number: number;
   readonly outcome: TriagePlan["outcome"] | "pending" | "failed";
   readonly message: string;
+  readonly page?: PageState;
 }
 
 async function say(
@@ -99,12 +106,28 @@ async function planAsked(
   };
 }
 
+async function pageReadOf(
+  issue: TriageIssue,
+  plan: TriagePlan,
+  options: TriageOptions,
+): Promise<PageState | undefined> {
+  if (
+    plan.outcome !== "ready-for-human" ||
+    !plan.add.includes(OWNER_LABEL) ||
+    options.page === undefined
+  ) {
+    return undefined;
+  }
+  return options.page(issue.number);
+}
+
 async function triageOne(
   ports: TriagePorts,
   issue: TriageIssue,
   sender: string,
-  charterOn: boolean,
+  options: TriageOptions,
 ): Promise<TriageResult> {
+  const charterOn = options.charterOn;
   const comments = await ports.comments(issue.number);
   const reserved = matchedBy(`${issue.title}\n${issue.body}`, charterOn);
   const rejected = comments.some(isRejectNotice);
@@ -118,16 +141,23 @@ async function triageOne(
       message: `A triage session is proposing its labels; a later run applies them.${edges}`,
     };
   }
-  const plan =
+  const planned =
     answer === undefined
       ? planTriage(issue, reserved, rejected, [], charterOn)
       : await planAsked(ports, issue, kinds, answer);
+  const plan = planned;
+  const page = await pageReadOf(issue, planned, options);
   const message = `${plan.message}${edges}`;
   await say(ports, issue.number, sender, message);
   if (plan.add.length > 0 || plan.remove.length > 0) {
     await ports.relabel(issue.number, plan.add, plan.remove);
   }
-  return { number: issue.number, outcome: plan.outcome, message };
+  return {
+    number: issue.number,
+    outcome: plan.outcome,
+    message,
+    ...(page === undefined ? {} : { page }),
+  };
 }
 
 async function failed(
@@ -157,6 +187,7 @@ async function failed(
 
 export interface TriageOptions {
   readonly charterOn: boolean;
+  readonly page?: PageStateOf;
 }
 
 export async function runTriage(
@@ -167,7 +198,7 @@ export async function runTriage(
   const results: TriageResult[] = [];
   for (const issue of await ports.issues()) {
     try {
-      results.push(await triageOne(ports, issue, sender, options.charterOn));
+      results.push(await triageOne(ports, issue, sender, options));
     } catch (error) {
       results.push(await failed(ports, issue.number, sender, error));
     }

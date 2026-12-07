@@ -117,6 +117,18 @@ describe("listedDecisionsOf reads the decision numbers the inbox block lists", (
     expect(listedDecisionsOf(body)).toEqual([2300]);
   });
 
+  it("lists only the one-way rows when the block also carries the page and incomplete withheld lines", () => {
+    const body = bodyWith([
+      "Decision inbox as of 2026-12-06: one-way 1, two-way 0, incomplete 0",
+      "One-way, by unblock count:",
+      "- #2301 Which store; unblocks 1; opened 2026-12-01; age 5 days",
+      "Withheld from the owner: #2300. The factory must write their decision pages before they reach the owner.",
+      "Withheld until the factory completes the brief: #2302. The factory must complete each brief before it reaches the owner.",
+    ]);
+
+    expect(listedDecisionsOf(body)).toEqual([2301]);
+  });
+
   it("lists nothing for an inbox block that says no decision waits", () => {
     expect(
       listedDecisionsOf(bodyWith(["Decision inbox: no decision waits."])),

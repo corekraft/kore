@@ -257,6 +257,7 @@ describe("runDecisionInbox routes the open decisions it reads", () => {
         },
       ],
       counterOn: false,
+      withheld: 0,
     });
   });
 });
