@@ -10,6 +10,7 @@ import {
   gatewayClassName,
 } from "./features.js";
 import { platformPlan, platformWildcard } from "./platform-domain.js";
+import { serviceNamespace } from "./service-namespace.js";
 import {
   fakeComponent,
   fakeEnvironment,
@@ -18,6 +19,12 @@ import {
 
 vi.mock("./features.js");
 vi.mock("./platform-domain.js");
+vi.mock("./service-namespace.js");
+
+const claimNamespaces: Record<string, string> = {
+  orders: "orders--local",
+  leads: "leads--local",
+};
 
 const digest = (n: number) => `sha256:${n.toString(16).repeat(64)}`;
 const repository = fakeRepository({
@@ -60,6 +67,13 @@ beforeEach(() => {
     organizationId: "platform",
   });
   vi.mocked(platformWildcard).mockReturnValue("*.platform.kore.internal");
+  vi.mocked(serviceNamespace).mockImplementation((service) => {
+    const namespace = claimNamespaces[service];
+    if (namespace === undefined) {
+      throw new Error(`no claim namespace fixed for service ${service}`);
+    }
+    return namespace;
+  });
 });
 
 test("with database-backups on the values carry kore-backup and each backed-up database's claim namespace once, sorted; off they carry neither, so the AppProject is unchanged", () => {
