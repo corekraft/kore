@@ -28,15 +28,24 @@ export function runnerWith(
   };
 }
 
+type Written = { ok: true } | { ok: false; message: string };
+
 export function ledgerHolding(
   recorded: boolean,
-  record: { ok: true } | { ok: false; message: string } = { ok: true },
+  record: Written = { ok: true },
+  held = false,
+  hold: Written = { ok: true },
 ): DefaultLedger {
   return {
     recorded: vi.fn(async () => recorded),
     record: vi.fn(async (event) => {
       calls.push(`record ${event.number} wouldDefault=${event.wouldDefault}`);
       return record;
+    }),
+    held: vi.fn(async () => held),
+    hold: vi.fn(async (event) => {
+      calls.push(`hold ${event.number} money-screen`);
+      return hold;
     }),
   };
 }
