@@ -1,11 +1,13 @@
+import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { parseDumpHeader } from "./backup-header.js";
-import { dumpDatabase, encryptDump } from "./backup-tools.js";
+import { dumpDatabase, encryptDump, readPassword } from "./backup-tools.js";
 import { ageArguments } from "./export.js";
 import { fakeRunner } from "./cluster-support.js";
 
 vi.mock("./backup-header.js");
 vi.mock("./export.js");
+vi.mock("node:fs/promises");
 
 const DUMP = "-- Dumped from database version 17.5\nCREATE TABLE t (id int);\n";
 const CIPHER = "-----BEGIN AGE ENCRYPTED FILE-----\nabc\n";
@@ -54,5 +56,65 @@ test("the plaintext is encrypted by age to the recipients the export arguments n
       capture: true,
       input: DUMP,
     },
+  );
+});
+
+const CONNECTION = {
+  host: "pg-main-dump.golden-path--vps.svc",
+  user: "app_backup",
+  password: "the-cluster-password",
+};
+
+test("a dump with its own connection runs pg_dump with the connection in that one child's environment, and nothing else changes", async () => {
+  const { runner, run } = fakeRunner(() => DUMP);
+  await expect(dumpDatabase(runner, "app", CONNECTION)).resolves.toEqual({
+    plaintext: DUMP,
+    header: HEADER,
+  });
+  expect(run).toHaveBeenCalledWith(
+    "pg_dump",
+    ["--format=plain", "--no-password", "--dbname=app"],
+    {
+      capture: true,
+      env: expect.objectContaining({
+        PGHOST: "pg-main-dump.golden-path--vps.svc",
+        PGUSER: "app_backup",
+        PGPASSWORD: "the-cluster-password",
+      }),
+    },
+  );
+});
+
+test("the connection's password is passed to pg_dump only through its environment, never in the arguments it is logged with", async () => {
+  const { runner, run } = fakeRunner(() => DUMP);
+  await dumpDatabase(runner, "app", CONNECTION);
+  const [command, args] = run.mock.calls[0] ?? [];
+  expect(command).toBe("pg_dump");
+  expect(JSON.stringify(args)).not.toContain("the-cluster-password");
+});
+
+test("the password of a cluster is the whole content of the file named by the cluster in the password directory", async () => {
+  vi.mocked(readFile).mockResolvedValue("the-cluster-password");
+  await expect(readPassword("/run/kore/passwords", "pg-main")).resolves.toBe(
+    "the-cluster-password",
+  );
+  expect(readFile).toHaveBeenCalledWith("/run/kore/passwords/pg-main", "utf8");
+});
+
+test("a missing or unreadable password file is refused by its cluster, and its error never carries a password", async () => {
+  vi.mocked(readFile).mockRejectedValue(
+    Object.assign(new Error("ENOENT: no such file or directory"), {
+      code: "ENOENT",
+    }),
+  );
+  await expect(readPassword("/run/kore/passwords", "pg-main")).rejects.toThrow(
+    "password file for pg-main",
+  );
+});
+
+test("an empty password file is refused by its cluster, since pg_dump would have no password to send", async () => {
+  vi.mocked(readFile).mockResolvedValue("");
+  await expect(readPassword("/run/kore/passwords", "pg-main")).rejects.toThrow(
+    "password file for pg-main is empty",
   );
 });

@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { Runner } from "../runtime/index.js";
 import { parseDumpHeader, type DumpHeader } from "./backup-header.js";
 import { ageArguments } from "./export.js";
@@ -7,16 +9,54 @@ export interface DumpResult {
   header: DumpHeader;
 }
 
+export interface DumpConnection {
+  host: string;
+  user: string;
+  password: string;
+}
+
 export async function dumpDatabase(
   runner: Runner,
   database: string,
+  connection?: DumpConnection,
 ): Promise<DumpResult> {
   const result = await runner.run(
     "pg_dump",
     ["--format=plain", "--no-password", `--dbname=${database}`],
-    { capture: true },
+    connection === undefined
+      ? { capture: true }
+      : {
+          capture: true,
+          env: {
+            ...process.env,
+            PGHOST: connection.host,
+            PGUSER: connection.user,
+            PGPASSWORD: connection.password,
+          },
+        },
   );
   return { plaintext: result.stdout, header: parseDumpHeader(result.stdout) };
+}
+
+export async function readPassword(
+  directory: string,
+  cluster: string,
+): Promise<string> {
+  const path = join(directory, cluster);
+  let password: string;
+  try {
+    password = await readFile(path, "utf8");
+  } catch (error) {
+    throw new Error(
+      `cannot read the password file for ${cluster} at ${path}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  if (password === "") {
+    throw new Error(
+      `the password file for ${cluster} is empty, so pg_dump would have no password to send`,
+    );
+  }
+  return password;
 }
 
 export async function encryptDump(
