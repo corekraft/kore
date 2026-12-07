@@ -176,7 +176,7 @@ function doubtChallenger(
   const gate = {
     on: true,
     text: matchedText(input.body, brief.brief, true),
-    screened: screenedText(input.body, brief.brief),
+    screened: screenedText(input.body, brief.brief, true),
   };
   const { route } = routeNow(input, brief, undefined, gate);
   return route.challenger === undefined
@@ -198,7 +198,7 @@ function moneyHold(
   ) {
     return undefined;
   }
-  return moneyScreenReason(screenedText(input.body, brief.brief));
+  return moneyScreenReason(screenedText(input.body, brief.brief, true));
 }
 
 function recheck(
@@ -251,7 +251,7 @@ function noDefault(
       category: brief.brief.category,
       noDefault: true,
       text: matchedText(input.body, brief.brief, true),
-      screened: screenedText(input.body, brief.brief),
+      screened: screenedText(input.body, brief.brief, true),
     })
   ) {
     return { outcome: "advisor", reasons: [NO_DEFAULT_ADVISOR_REASON] };

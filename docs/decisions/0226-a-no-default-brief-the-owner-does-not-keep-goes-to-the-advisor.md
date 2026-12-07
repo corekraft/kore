@@ -66,3 +66,28 @@ ADR 0191 and ADR 0222 both say that a one-way door never defaults on silence. Th
 - A challenger escalation or an unreadable verdict on such a brief no longer sends it to the owner while the flag is on. The advisor reads it and decides, as ADR 0222 already sends a doubted brief to the advisor. This is the one case where the flag widens the factory's decisions beyond the matcher. The metric below watches it through the guard.
 - The idea that measures this is [idea 0133](../ideas/0133-no-default-brief-to-advisor.md). Its primary metric is the owner-routed decision count over 14 days, which must go down. Its guard is the revert rate after merge, which must not go up.
 - The money screen holds some briefs that are not money. Each one stays with the owner as one-way, and the metric counts it. False holds have no limit.
+
+## Dated note, 2026-12-07
+
+This note closes the gaps that [Close the money-screen gaps before an advisor route turns on](https://github.com/corekraft/kore/issues/3651) lists. It follows the challenge on [Hold money briefs with the owner behind the advisor routes](https://github.com/corekraft/kore/pull/3633). It refines the matched-text rule, the pattern rule and the replay rule above. Both advisor flags stay off. No flag changes. This note does not change the charter gate.
+
+1. **Dotted names.** A dot between two word characters does not end a match window. Before the patterns run, each such dot becomes a space. The screen holds "Register the example.com domain".
+2. **Subheadings inside Options.** With either advisor flag on, the money screen reads the whole Options section. The section ends at the next brief heading. A subheading inside Options does not cut it. With both flags off, the matched text is as on main, and it stops at the first subheading. The hard-limit matcher keeps the main text under either flag, so only the money screen changes.
+3. **Five more patterns.** The screen has eleven patterns now. The new patterns hold these phrases:
+   - added or extra seats, and seats on a GitHub team or plan;
+   - a second or extra node, and a node bought, rented or ordered;
+   - a droplet;
+   - a timed trial, and a trial that starts, extends, expires or converts;
+   - a vendor sign-up: "sign up", "signed up", "register with".
+
+   The bucket pattern also holds object storage and storage boxes. The words pattern also holds bill, overage and surcharge. An upgrade to a paid tier or to a team plan holds the brief.
+4. **Challenger text on the advisor routes.** The doubt route and the no-default route in the inbox path also screen the text of the challengers. The screen reads the strongest counter-argument of each counted challenger verdict. It reads the body of each unreadable verdict that the route counts as doubt. If that text names money, the owner keeps the brief. The money hold on those routes reads the same text.
+5. **Replay, 2026-12-07.** A one-off script ran the replay. The script only reads, and it lives outside the repository. It covered every decision issue. The label `shape:decision`, or a title that starts with "Decision:", marks one. Any state counts.
+   - 168 issues matched. 131 parse. 37 do not parse.
+   - The screen alone holds 52 briefs. It holds all eight issues that the replay rule names.
+   - The owner keeps 124 briefs. 7 briefs are not kept.
+   - The writer of the screen read the 7 briefs in full. None names money under [The owner keeps only money](0222-the-owner-keeps-only-money.md).
+   - The replay rule asks for a reader who did not write the screen. A challenger on another model repeats that read before a flag turns on.
+   - Before this note, the replay kept 124 and held 52. The same 7 were not kept. No parsed brief changed its route.
+   - The replay ran before the scheduled default path read the whole Options section. Rule 8 asks for a new run after a change to the screened text, so the replay runs again before either flag turns on.
+6. **What stays.** The replay reads brief text only, and the inbox routes in rule 4 read challenger text. The scheduled default path reads the whole Options section under either flag, as rule 2 says. Its doubt route reads the counter-arguments of counted challenger verdicts. Its no-default outcome and its dated-default recheck read brief text only. Neither advisor flag may turn on before a later change adds the challenger read to those two outcomes.

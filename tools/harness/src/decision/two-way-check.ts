@@ -117,6 +117,16 @@ function countedVerdicts(input: RouteInput): ReadVerdict[] {
   });
 }
 
+export function challengerTextOf(input: RouteInput): string[] {
+  return [
+    ...countedVerdicts(input).map((read) => read.verdict.counterArgument),
+    ...unreadableVerdicts([
+      ...(input.comments ?? []),
+      ...(input.carriedUnreadable ?? []),
+    ]),
+  ];
+}
+
 export function countedModels(input: RouteInput): string[] {
   return [
     ...new Set(countedVerdicts(input).map((read) => read.writer.model)),

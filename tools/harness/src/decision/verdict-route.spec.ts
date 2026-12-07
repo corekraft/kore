@@ -17,6 +17,7 @@ vi.mock("./matcher.js", () => ({
   matchedBy: vi.fn(),
 }));
 vi.mock("./two-way-check.js", () => ({
+  challengerTextOf: () => [],
   checkRoute: vi.fn(),
 }));
 

@@ -97,7 +97,8 @@
       "app-delivery": false,
       "app-sizing": false,
       "workload-defaults-admission": false,
-      "pvc-ownership-admission": false
+      "pvc-ownership-admission": false,
+      "canary-prober": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

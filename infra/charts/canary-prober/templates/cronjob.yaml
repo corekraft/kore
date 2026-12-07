@@ -1,0 +1,51 @@
+{{- $image := required "image must be handed in: the canary prober's image by digest, for example ghcr.io/corekraft/kore/canary-prober@sha256:<64 hex digits>" .Values.image }}
+{{- if not (regexMatch "^[a-z0-9][a-z0-9.:-]*(/[a-z0-9._-]+)+@sha256:[0-9a-f]{64}$" $image) }}
+{{- fail (printf "image %q must be a digest reference with no tag, for example ghcr.io/corekraft/kore/canary-prober@sha256:<64 hex digits>" $image) }}
+{{- end }}
+{{- $baseURL := required "baseURL must be handed in: the service page URL that each probe calls, for example http://service-page.kore.internal" .Values.baseURL }}
+{{- if not (regexMatch "^https?://" $baseURL) }}
+{{- fail (printf "baseURL %q must start with http:// or https://" $baseURL) }}
+{{- end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: canary-prober
+  namespace: {{ .Release.Namespace }}
+  labels: {app.kubernetes.io/name: canary-prober}
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 50
+      template:
+        metadata:
+          labels: {app.kubernetes.io/name: canary-prober}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            fsGroup: 65534
+            seccompProfile: {type: RuntimeDefault}
+          volumes:
+            - {name: canary-prober-logs, persistentVolumeClaim: {claimName: canary-prober-logs}}
+          containers:
+            - name: prober
+              image: {{ $image | quote }}
+              imagePullPolicy: IfNotPresent
+              env:
+                - {name: CANARY_BASE_URL, value: {{ $baseURL | quote }}}
+                - {name: CANARY_LOG_DIR, value: {{ .Values.logDirectory | quote }}}
+              volumeMounts:
+                - {name: canary-prober-logs, mountPath: {{ .Values.logDirectory | quote }}}
+              resources:
+                requests: {cpu: 10m, memory: {{ .Values.resources.memory | quote }}}
+                limits: {memory: {{ .Values.resources.memory | quote }}}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                capabilities: {drop: [ALL]}

@@ -105,7 +105,8 @@
       "openbao": false,
       "database-backups": false,
       "openbao-snapshots": false,
-      "dynamic-ddl-credential": false
+      "dynamic-ddl-credential": false,
+      "canary-prober": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
