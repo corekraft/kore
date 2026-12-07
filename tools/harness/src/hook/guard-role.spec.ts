@@ -129,3 +129,49 @@ describe("checkRole: the factory roles (idea 0090)", () => {
     expect(checkRole("advisor", "Bash", { command: "cat a" }, ROOT)).toBeNull();
   });
 });
+
+describe("checkRole: the audit role warns on a bound block, and the writer and the judge still block", () => {
+  it("warns on a host secret from the decision-page role under secret-path", () => {
+    vi.mocked(checkProtected).mockReturnValue(
+      hit("secret-path", "a host secret"),
+    );
+
+    expect(call("decision-page", "Read", { file_path: ".env" })).toEqual({
+      action: "warn",
+      rule: "secret-path",
+      message: "a host secret",
+    });
+  });
+
+  it("warns on a merge or an outside write from the decision-page role under its rule", () => {
+    vi.mocked(checkDelivery).mockReturnValue(hit("role-no-merge", "a merge"));
+
+    expect(call("decision-page", "Bash", { command: "gh pr merge 1" })).toEqual(
+      {
+        action: "warn",
+        rule: "role-no-merge",
+        message: "a merge",
+      },
+    );
+  });
+
+  it("keeps the writer's delivery block", () => {
+    vi.mocked(checkDelivery).mockReturnValue(hit("role-worktree", "outside"));
+
+    expect(call("writer", "Write", { file_path: "/etc/a" })).toEqual(
+      hit("role-worktree", "outside"),
+    );
+  });
+
+  it("keeps the judge's delivery block", () => {
+    vi.mocked(checkDelivery).mockReturnValue(hit("role-no-merge", "a merge"));
+
+    expect(call("judge", "Bash", { command: "gh pr merge 1" })).toEqual(
+      hit("role-no-merge", "a merge"),
+    );
+  });
+
+  it("leaves a clean decision-page call with no finding", () => {
+    expect(call("decision-page", "Bash", { command: "ls docs" })).toBeNull();
+  });
+});

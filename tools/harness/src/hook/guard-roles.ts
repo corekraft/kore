@@ -28,3 +28,5 @@ export const DELIVERY_ROLES = new Set<string>([
   "decision-page",
   "writer",
 ]);
+
+export const AUDIT_ROLES = new Set<string>(["decision-page"]);

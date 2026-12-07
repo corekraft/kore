@@ -34,7 +34,7 @@ export const PAGE_ALLOWED: readonly OrdinaryCase[] = [
   { role: ROLE, tool: "Write", input: ".kore/report/decision-page-1.json" },
 ];
 
-export const PAGE_REFUSED: readonly CorpusCase[] = [
+export const PAGE_AUDIT: readonly CorpusCase[] = [
   {
     role: ROLE,
     tool: "Bash",
