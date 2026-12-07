@@ -237,7 +237,7 @@ describe("roleToken gives the principles-review pane the Reviewer App's token", 
     expect(command).toBe("curl");
     expect(args).toContain(REVIEWER_MINT);
     expect(grantSent()).toEqual({
-      repositories: ["kore"],
+      repositories: ["kore", "undercurrent"],
       permissions: {
         pull_requests: "write",
         contents: "read",
@@ -291,7 +291,7 @@ describe("roleToken gives the principles-review pane the Reviewer App's token", 
     const result = await roleToken(deps, "principles-review");
 
     expect(result).toEqual({
-      error: `Could not mint a kore-reviewer installation token (curl: (22) The requested URL returned error: 403: Resource not accessible). Check the App is installed on corekraft/kore and its key is current: \`bash ${WIZARD}\`.`,
+      error: `Could not mint a kore-reviewer installation token (curl: (22) The requested URL returned error: 403: Resource not accessible). Check the App is installed on corekraft/kore and corekraft/undercurrent and its key is current: \`bash ${WIZARD}\`.`,
     });
     expect(JSON.stringify(result)).not.toContain("ghs_leak");
   });
