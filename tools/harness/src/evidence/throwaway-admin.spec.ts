@@ -1,6 +1,51 @@
 import { describe, expect, it } from "vitest";
 import { FakeRunner, type FakeResponse } from "../testing/index.js";
-import { NO_THROWAWAY_NOTE, throwawayPasswordFor } from "./throwaway-admin.js";
+import {
+  NO_THROWAWAY_NOTE,
+  throwawayPasswordFor,
+  withStdinPipe,
+} from "./throwaway-admin.js";
+
+describe("withStdinPipe runs node through a pipe only when a password is given", () => {
+  it("runs a node command through sh, with cat piping its stdin into node, when a password is given", async () => {
+    const runner = new FakeRunner();
+
+    await withStdinPipe(runner, "value").run("node", ["cli.js", "render"], {
+      cwd: "/checkout",
+      input: "value",
+    });
+
+    expect(runner.calls[0]).toMatchObject({
+      command: "sh",
+      args: ["-c", 'cat | node "$@"', "node", "cli.js", "render"],
+      options: { cwd: "/checkout", input: "value" },
+    });
+  });
+
+  it("runs node directly, unchanged, when no password is given", async () => {
+    const runner = new FakeRunner();
+
+    await withStdinPipe(runner, undefined).run("node", ["cli.js"], {
+      cwd: "/checkout",
+    });
+
+    expect(runner.calls[0]).toMatchObject({
+      command: "node",
+      args: ["cli.js"],
+    });
+  });
+
+  it("leaves every command other than node alone, so a diff still runs as a diff", async () => {
+    const runner = new FakeRunner();
+
+    await withStdinPipe(runner, "value").run("diff", ["-r", "base", "head"]);
+
+    expect(runner.calls[0]).toMatchObject({
+      command: "diff",
+      args: ["-r", "base", "head"],
+    });
+  });
+});
 
 const CLI = "/repo/tools/kore/dist/src/cli/cli.js";
 const USAGE_WITH_FLAG =

@@ -146,19 +146,14 @@ async function preflight(
   return { head, main, kore };
 }
 
-interface RenderSetup {
-  kore: string;
-  locks: RehearsalLocks;
-  password: string | undefined;
-}
-
 async function atHead(
   deps: RehearseDeps,
   request: RehearseRequest,
   head: string,
-  setup: RenderSetup,
+  locks: RehearsalLocks,
+  password: string | undefined,
 ): Promise<{ runs: Run[]; off: OfflineRender; on: OfflineRender }> {
-  const { kore, locks, password } = setup;
+  const kore = join(request.root, KORE_CLI);
   const { runner, fs } = deps;
   const { root, flag, tests } = request;
   const stem = join(root, EVIDENCE_DIRECTORY);
@@ -203,9 +198,10 @@ async function atMain(
   deps: RehearseDeps,
   request: RehearseRequest,
   main: string,
-  setup: RenderSetup,
+  locks: RehearsalLocks,
+  password: string | undefined,
 ): Promise<{ first: OfflineRender; again: OfflineRender }> {
-  const { kore, locks, password } = setup;
+  const kore = join(request.root, KORE_CLI);
   const { runner, fs } = deps;
   const { root, flag } = request;
   const stem = join(root, EVIDENCE_DIRECTORY);
@@ -246,8 +242,13 @@ export async function rehearseFlag(
       runner,
       kore,
     );
-    const setup = { kore, locks, password };
-    const { runs, off, on } = await atHead(deps, request, head, setup);
+    const { runs, off, on } = await atHead(
+      deps,
+      request,
+      head,
+      locks,
+      password,
+    );
     if (!off.ok) {
       throw new ProofError(
         `The flag-off render at head ${head.slice(0, 12)} failed, so it cannot be compared with main: ${off.reason}. Nothing was recorded. Fix the render, then rerun the rehearsal.`,
@@ -257,7 +258,8 @@ export async function rehearseFlag(
       deps,
       request,
       main,
-      setup,
+      locks,
+      password,
     );
     if (!mainRender.ok) {
       throw new ProofError(

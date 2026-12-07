@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Runner, RunOptions, RunResult } from "../runtime/index.js";
+import type { Runner } from "../runtime/index.js";
 
 export const THROWAWAY_FLAG = "--throwaway-admin-password-stdin";
 
@@ -24,12 +24,19 @@ async function takesThrowawayFlag(
   return usage.stdout.includes(THROWAWAY_FLAG);
 }
 
-export function runNodeReadingStdin(
+export function withStdinPipe(
   runner: Runner,
-  args: readonly string[],
-  options: RunOptions,
-): Promise<RunResult> {
-  return runner.run("sh", ["-c", 'cat | node "$@"', "node", ...args], options);
+  password: string | undefined,
+): Runner {
+  if (password === undefined) {
+    return runner;
+  }
+  return {
+    run: (command, args, options) =>
+      command === "node"
+        ? runner.run("sh", ["-c", 'cat | node "$@"', "node", ...args], options)
+        : runner.run(command, args, options),
+  };
 }
 
 export const throwawayPasswordFor: ThrowawayPasswordFor = async (

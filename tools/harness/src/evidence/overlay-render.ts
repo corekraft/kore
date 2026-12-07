@@ -3,9 +3,9 @@ import type { Runner } from "../runtime/index.js";
 import type { Run } from "./section.js";
 import {
   NO_THROWAWAY_NOTE,
-  runNodeReadingStdin,
   THROWAWAY_FLAG,
   throwawayPasswordFor,
+  withStdinPipe,
 } from "./throwaway-admin.js";
 
 export interface RenderSide {
@@ -37,6 +37,12 @@ function environmentFor(
   return env;
 }
 
+function throwawayRender(password: string | undefined) {
+  return password === undefined
+    ? { args: [], options: {} }
+    : { args: [THROWAWAY_FLAG], options: { input: password } };
+}
+
 export async function renderOverlay(
   runner: Runner,
   input: OverlayRender,
@@ -50,7 +56,11 @@ export async function renderOverlay(
   await runner.run("rm", ["-rf", "--", out]);
   const password = await throwawayPasswordFor(runner, input.cli);
   try {
-    const run = await compare(runner, input, out, password);
+    const run = await compare(
+      withStdinPipe(runner, password),
+      { ...input, throwawayAdminPassword: password },
+      out,
+    );
     return password === undefined
       ? { ...run, output: `${run.output}\n\n${NO_THROWAWAY_NOTE}` }
       : run;
@@ -59,8 +69,14 @@ export async function renderOverlay(
   }
 }
 
-function sidesOf(input: OverlayRender) {
-  return [
+async function compare(
+  runner: Runner,
+  input: OverlayRender & { throwawayAdminPassword: string | undefined },
+  out: string,
+): Promise<Run> {
+  const { environment } = input;
+  const scope = `kore platform render --environment ${environment} --offline, at the merge base and at the head`;
+  const sides = [
     {
       name: "base",
       label: `merge base ${input.base.commit.slice(0, 12)}`,
@@ -72,39 +88,26 @@ function sidesOf(input: OverlayRender) {
       side: input.head,
     },
   ] as const;
-}
-
-async function compare(
-  runner: Runner,
-  input: OverlayRender,
-  out: string,
-  password: string | undefined,
-): Promise<Run> {
-  const { environment } = input;
-  const scope = `kore platform render --environment ${environment} --offline, at the merge base and at the head`;
-  for (const { name, label, side } of sidesOf(input)) {
-    const renderArgs = [
-      input.cli,
-      "platform",
-      "render",
-      "--environment",
-      environment,
-      "--output",
-      join(out, name),
-      "--offline",
-      ...(password === undefined ? [] : [THROWAWAY_FLAG]),
-    ];
-    const options = {
-      cwd: side.dir,
-      env: environmentFor(input.environmentVariables, side.dir),
-    };
-    const done =
-      password === undefined
-        ? await runner.run("node", renderArgs, options)
-        : await runNodeReadingStdin(runner, renderArgs, {
-            ...options,
-            input: password,
-          });
+  for (const { name, label, side } of sides) {
+    const done = await runner.run(
+      "node",
+      [
+        input.cli,
+        "platform",
+        "render",
+        "--environment",
+        environment,
+        "--output",
+        join(out, name),
+        "--offline",
+        ...throwawayRender(input.throwawayAdminPassword).args,
+      ],
+      {
+        cwd: side.dir,
+        env: environmentFor(input.environmentVariables, side.dir),
+        ...throwawayRender(input.throwawayAdminPassword).options,
+      },
+    );
     if (done.code !== 0) {
       return {
         command: `${scope}: a render failed, so the contract profile is not met`,

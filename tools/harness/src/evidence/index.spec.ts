@@ -18,8 +18,8 @@ describe("the evidence barrel exposes the cluster check and the writer", () => {
       "judgeEvidence",
       "reachesCluster",
       "runCommands",
-      "runNodeReadingStdin",
       "throwawayPasswordFor",
+      "withStdinPipe",
       "writeEvidence",
     ]);
     expect(evidence.BODY_LIMIT).toBe(65_536);
