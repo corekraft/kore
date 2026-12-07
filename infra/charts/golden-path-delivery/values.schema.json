@@ -49,6 +49,10 @@
       "description": "Set by kore only while golden-path-bff-shared-session is on (ADR 0184). The sync then passes bffSharedSession=true to each workload, so the signed-in BFF keeps its session in the claimed PostgreSQL database. Off, the sync sets no such parameter.",
       "type": "boolean"
     },
+    "serviceDatabases": {
+      "description": "Set by kore only while golden-path-databases is on (ADR 0184). The sync then passes each Service record's spec.databases to its workload as a Helm value, so the chart renders one PostgreSQL claim for each entry. Off, the sync passes no such value.",
+      "type": "boolean"
+    },
     "appDelivery": {
       "description": "Set by kore only while app-delivery is on (ADR 0166, ADR 0172). The sync then gives each Application its service's release file as an optional values file, so the workload deploys the release's digest. Off, the sync sets no values file.",
       "type": "boolean"

@@ -14,6 +14,7 @@ export { prometheusPortalHelmArgs } from "./prometheus-memory.js";
 export {
   loadServiceRegistrations,
   registeredServiceHelmArgs,
+  serviceRegistrationsDirectory,
 } from "./service-registrations.js";
 export { committedEnvironment, isLocalProvider } from "./provider.js";
 export {
@@ -127,6 +128,7 @@ export {
   gatewayClassChangeFlag,
   gatewayRollbackOrderFlag,
   gatewayClassName,
+  goldenPathDatabasesFlag,
   ingressFlag,
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
