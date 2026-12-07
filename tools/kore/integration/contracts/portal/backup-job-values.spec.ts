@@ -29,6 +29,21 @@ const backupFactsArgs = [
   `backupFacts=${JSON.stringify({ targetKind: "off-host", services: {} })}`,
   "--set-json",
   `backupCopyDocuments=${JSON.stringify(backupCopyDocuments({ features: { "database-backups": true } }, []))}`,
+  "--set-json",
+  `backupJob=${JSON.stringify({
+    schedule: "03:30",
+    credentialSecret: "kore-backup-target-test",
+    recipients: [],
+    image: `registry.example/kore-backup@sha256:${"0".repeat(64)}`,
+    target: {
+      endpoint: "https://s3.example.com",
+      bucket: "kore-backup-test",
+      region: "local",
+      pathStyle: true,
+      kind: "off-host",
+    },
+    databases: [],
+  })}`,
 ];
 
 const blankJobArgs = Object.keys(contractNames).flatMap((key) => [
