@@ -119,6 +119,15 @@ describe("the decision-page prompt writes no page for an unsettled item", () => 
     expect(prompt).toContain("or the reply reads as free text");
   });
 
+  it("says what publish refuses before it writes, and that a flagged index stops the role", () => {
+    expect(prompt).toContain(
+      "Before it writes, it reads each `settledBy` issue and scans the page and the index for secrets.",
+    );
+    expect(prompt).toContain(
+      "When the scan flags `index.html`, the match is in an issue title, which you may not edit: stop and report it.",
+    );
+  });
+
   it("has an open question or an uncited number stop the page, not reach the owner", () => {
     expect(prompt).toContain(
       "When a question that is not about money is still open, or you cannot cite a cost or a date, write no page and return the item to the factory.",
