@@ -5,5 +5,8 @@
 {{- $step := include "postgresql.databaseRoles.step" . }}
 {{- $composition = $composition | replace "              bootstrap: {initdb: {database: app, owner: app}}" (printf "              bootstrap: {initdb: {database: app, owner: app}}\n%s" $managed) | replace "    - step: project-status" (printf "%s\n    - step: project-status" $step) }}
 {{- end }}
+{{- if .Values.databaseBackups }}
+{{- $composition = $composition | replace "    - step: project-status" (printf "%s\n    - step: project-status" (include "postgresql.databaseBackups.dumpStep" .)) }}
+{{- end }}
 {{- $composition }}
 {{- end }}
