@@ -25,11 +25,11 @@ This chart renders the CronJob that runs the canary prober once a minute, and th
 
 The logs have no backup. The claim `canary-prober-logs` is not covered by [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../../../docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), which backs up PostgreSQL and OpenBao only. If the volume is lost, its logs are lost with it, and each minute with no record counts as down in the canary report.
 
-## Known gap: `kore up` does not yet create the local CA ConfigMap
+## When the local CA ConfigMap appears
 
-While `platform-dns` is on, `kore` passes `localCa.configMap=kore-local-ca`, and the CronJob mounts that ConfigMap. `kore` creates it only in its release preparation step, which runs for releases in the configuration and enforcement phases and for releases that start after delivery. `kore-canary-prober` is in the observability phase, so the step does not run for it. The prober pod then cannot mount the volume and writes no record. `kore up` still passes, because it waits only for the log reader.
+While `platform-dns` is on, `kore` passes `localCa.configMap=kore-local-ca`, and the CronJob mounts that ConfigMap. `kore up` installs the chart early, and creates the ConfigMap in the namespace `canary-prober` later, after the Argo CD delivery. It cannot do it earlier: with `in-cluster-ca` on, a delivered release creates the CA.
 
-Do not turn `canary-prober` on while `platform-dns` is on until `kore up` creates the ConfigMap in the namespace `canary-prober`. That call must come after the CA exists. With `in-cluster-ca` on, a configuration-phase release creates the CA, so a call during bootstrap would stop a new cluster.
+On a new cluster, the prober pod cannot start until the ConfigMap is there. It writes no record in that time, and the canary report counts those minutes as down. `kore platform bootstrap` alone does not create the ConfigMap.
 
 ## Open risk: a missing log reader stops the prober without an alert
 
