@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.52.0](https://github.com/corekraft/kore/compare/v0.51.0...v0.52.0) (2026-12-07)
+
+
+### Features
+
+* **canary:** add a log reader that mounts the prober's logs read-only ([#3789](https://github.com/corekraft/kore/issues/3789)) ([553e6c9](https://github.com/corekraft/kore/commit/553e6c960fa1f45ab182854be6320bb047f4b313))
+* **canary:** add the canary prober component to the catalog and readiness list ([#3811](https://github.com/corekraft/kore/issues/3811)) ([b357f9f](https://github.com/corekraft/kore/commit/b357f9fd5aecd2c1452fbceabe9f5e6260de898d))
+* **delivery:** decide the shadow migration before the real one behind a flag ([#3812](https://github.com/corekraft/kore/issues/3812)) ([9fe6d5a](https://github.com/corekraft/kore/commit/9fe6d5a1290b73e9358be2708dd4d5ea3cf1e197))
+* **delivery:** pass spec.databases to the workload behind golden-path-databases ([#3819](https://github.com/corekraft/kore/issues/3819)) ([1cb86c9](https://github.com/corekraft/kore/commit/1cb86c94d94aef80380a8f07681b80a8c0adfadb))
+* **golden-path:** render one database claim for each databases entry ([#3806](https://github.com/corekraft/kore/issues/3806)) ([b284ff9](https://github.com/corekraft/kore/commit/b284ff955718570d4293c28c4c3b56e87d6924fb))
+* **harness:** add five money-screen patterns from the keep-rule ruling ([#3801](https://github.com/corekraft/kore/issues/3801)) ([fa799f5](https://github.com/corekraft/kore/commit/fa799f59c7036984d50d8f59dd113f31cb95efd0))
+* **harness:** count down minutes from canary records ([#3825](https://github.com/corekraft/kore/issues/3825)) ([fc276ff](https://github.com/corekraft/kore/commit/fc276ff22c192d8b15faca00a272fcd5682ffc89))
+* **harness:** hold a brief on "cost" only when it means spending ([#3808](https://github.com/corekraft/kore/issues/3808)) ([631150a](https://github.com/corekraft/kore/commit/631150a035f7f031a52d26d70f447a3f367ec008))
+* **harness:** hold vendor add-ons and usage-based costs ([#3817](https://github.com/corekraft/kore/issues/3817)) ([d1feafd](https://github.com/corekraft/kore/commit/d1feafd539134df34ce0d84381960038c444c759))
+* **harness:** keep only money and charter briefs with the owner ([#3813](https://github.com/corekraft/kore/issues/3813)) ([a8eee15](https://github.com/corekraft/kore/commit/a8eee15d906b97414a87b0fd0137560181454e88))
+* **name-serving:** render each service's route and ListenerSets behind service-listener-sets ([#3807](https://github.com/corekraft/kore/issues/3807)) ([727e24c](https://github.com/corekraft/kore/commit/727e24c0df692cd21ad9d99dd6777a2880cba075))
+* **platform:** call the destroy backup guard from platform destroy ([#3685](https://github.com/corekraft/kore/issues/3685)) ([476ee74](https://github.com/corekraft/kore/commit/476ee740a2e66f541979742fe78799ec97bfbde7))
+* **release:** build, sign and lock the canary-prober image ([#3784](https://github.com/corekraft/kore/issues/3784)) ([3a7fbc4](https://github.com/corekraft/kore/commit/3a7fbc4315dab5acedf4882cf0a92216b5075472))
+* **suborgs:** add the canary suborg record to the local environment ([#3791](https://github.com/corekraft/kore/issues/3791)) ([2589b08](https://github.com/corekraft/kore/commit/2589b0852d751d4371ecb1c842e1c3991e48118b))
+
+
+### Bug fixes
+
+* **harness:** hold a default on the money screen, counter-arguments included ([#3790](https://github.com/corekraft/kore/issues/3790)) ([713d4f7](https://github.com/corekraft/kore/commit/713d4f7ab53e22e849184c06be21afa68c56c6d5))
+* **reboot:** match both pane-stop refusals in the reboot stop rescue ([#3833](https://github.com/corekraft/kore/issues/3833)) ([e7e778f](https://github.com/corekraft/kore/commit/e7e778f5081257cb0a54a93986471a8651da37e8)), closes [#3778](https://github.com/corekraft/kore/issues/3778)
+
 ## [0.51.0](https://github.com/corekraft/kore/compare/v0.50.0...v0.51.0) (2026-12-07)
 
 
