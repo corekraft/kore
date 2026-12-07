@@ -36,8 +36,10 @@ refused. On 2026-12-06 the owner installed `kore-judge` and `kore-reviewer` on
 ## Consequences
 
 - The judge token can now write the contents of `corekraft/undercurrent`, as
-  it already can for `kore`. The rules that stop a direct push to that
-  repository's main are the owner's to check; this record does not change them.
+  it already can for `kore`. The factory must check whether the rules on that
+  repository's main stop a direct push, through the advisor or a challenged
+  brief, before the judge lands a pull request there. This record does not
+  change those rules.
 - A refused mint names the App's installations page, where its repositories
   are set, so a missing repository is added there rather than by rerunning
   the wizard.
