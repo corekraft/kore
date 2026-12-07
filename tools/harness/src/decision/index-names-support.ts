@@ -44,6 +44,7 @@ export const PUBLIC_NAMES = [
   "decisionFreeTextReadbackOn",
   "decisionInboxCounterOn",
   "decisionInboxRecheckOn",
+  "decisionKeepMoneyOnlyOn",
   "decisionLlmSizeReleaseOn",
   "decisionNoDefaultAdvisorOn",
   "decisionResearchFirstOn",

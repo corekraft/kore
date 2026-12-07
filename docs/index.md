@@ -486,6 +486,10 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0134-doubt-to-advisor.md`](ideas/0134-doubt-to-advisor.md) — A decision brief whose door is in doubt, which the owner does not keep, goes to the advisor and a second challenger on a different model, not to an owner wait
 - [`docs/ideas/0135-judge-merge-and-the-queue-refuse-a-head-the-judge-sent-back.md`](ideas/0135-judge-merge-and-the-queue-refuse-a-head-the-judge-sent-back.md) — Judge merge and the queue refuse a head the judge sent back
 - [`docs/ideas/0136-default-path-money-screen.md`](ideas/0136-default-path-money-screen.md) — The default path holds a money brief, counter-arguments included, instead of taking its default on silence
+- [`docs/ideas/0137-keep-money-only.md`](ideas/0137-keep-money-only.md) — The owner keeps a decision brief only for money or the charter, and the factory decides the rest with a second challenger
+- [`docs/ideas/0138-decision-keep-money-only-works-in-local-owner-waiver.md`](ideas/0138-decision-keep-money-only-works-in-local-owner-waiver.md) — decision-keep-money-only works in local (owner waiver)
+- [`docs/ideas/0139-decision-no-default-advisor-works-in-local-owner-waiver.md`](ideas/0139-decision-no-default-advisor-works-in-local-owner-waiver.md) — decision-no-default-advisor works in local (owner waiver)
+- [`docs/ideas/0140-decision-doubt-to-advisor-works-in-local-owner-waiver.md`](ideas/0140-decision-doubt-to-advisor-works-in-local-owner-waiver.md) — decision-doubt-to-advisor works in local (owner waiver)
 
 ## Operations and Guides
 

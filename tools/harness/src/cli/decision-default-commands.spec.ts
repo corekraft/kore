@@ -3,6 +3,7 @@ import {
   decisionBriefDedupeOn,
   decisionCharterMatcherOn,
   decisionDefaultMoneyScreenOn,
+  decisionKeepMoneyOnlyOn,
   decisionDefaultOn,
   decisionTwoWayCheckOn,
   decisionUnreadableVerdictOn,
@@ -31,6 +32,7 @@ vi.mock("../decision/index.js", () => ({
   ownerPageGateOn: vi.fn(async () => false),
   decisionNoDefaultAdvisorOn: vi.fn(),
   decisionDoubtToAdvisorOn: vi.fn(),
+  decisionKeepMoneyOnlyOn: vi.fn(),
   decisionDefaultMoneyScreenOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),
   markerAuthorsOn: vi.fn(),
@@ -170,6 +172,25 @@ describe("decision default reads the charter matcher flag", () => {
       true,
     );
   });
+});
+
+describe("decision default hands the default run the money-only flag", () => {
+  it.each([
+    [true, true],
+    [false, undefined],
+  ])(
+    "with decision-keep-money-only %s, hands the run the rule as %s",
+    async (on, expected) => {
+      vi.mocked(decisionKeepMoneyOnlyOn).mockResolvedValue(on);
+      const { ctx } = context();
+
+      await command()?.run(ctx);
+
+      expect(vi.mocked(defaultDecisions).mock.calls[0]?.[1].moneyOnlyOn).toBe(
+        expected,
+      );
+    },
+  );
 });
 
 describe("decision default hands the default run the money screen flag", () => {
