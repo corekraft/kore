@@ -22,6 +22,7 @@ const FIX =
 const changed = (path: string, deleted = false): ChangedFile => ({
   path,
   previousPath: path,
+  status: "modified",
   deleted,
   added: [],
   addedLines: [],

@@ -8,6 +8,7 @@ vi.mock("./tooling.js", () => ({ isTooling: vi.fn() }));
 const changed = (path: string, previousPath = path): ChangedFile => ({
   path,
   previousPath,
+  status: "modified",
   deleted: false,
   added: [],
   addedLines: [],

@@ -26,6 +26,7 @@ const files: ChangedFile[] = [
   {
     path: "a.ts",
     previousPath: "a.ts",
+    status: "modified",
     deleted: false,
     added: [],
     addedLines: [],
