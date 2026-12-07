@@ -105,3 +105,19 @@ This note closes the gap that [The default path does not screen a challenger's m
 6. **Measurement.** [The default path holds money briefs, counter-arguments included](../ideas/0136-default-path-money-screen.md) measures this change. Its proof is a comparison of every past brief with the screen off and on, which runs before any of the three flags turns on. The count of owner routes with the signal `money-screen` over 14 days is a secondary figure, and the two advisor flags move it too. The default path records one such event for each brief the screen holds. It has two guards. The revert rate after merge must not rise. The owner interrupts per week must not rise by more than the holds. Its reviewer runs on a model other than its author's, as [The delivery loop improves itself inside an owner charter](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) rule 4 requires.
 7. **An edited brief drops its old verdicts.** A verdict on an earlier text of the brief is not screened, unless the brief carries that round. So if a counter-argument names money and the brief is then edited, the screen does not read that counter-argument. This is a known limit.
 8. **Replay before any advisor flag turns on.** Rule 6 of the 2026-12-07 note required the challenger read on the no-default and dated-default outcomes before either advisor flag turns on. This change adds it, so that condition holds on merge. The replay still runs again on the commit with this screened text, before either advisor flag turns on. Its rule is the decision [The replay is the proof](#decision) above. The new flag turns on in `local` only after a recorded outcome.
+
+## Dated note, 2026-12-07: the screen has sixteen patterns
+
+This note follows the dated note above. It adds five patterns to the money screen, so the screen has sixteen patterns now, not the eleven that the dated note above names. The five patterns hold money phrases that the narrower keep rule would otherwise release, such as a second volume or a recurring charge. It is the first change of the final ruling on the keep rule, which is a comment on [A no-default brief the owner does not keep goes to the advisor](https://github.com/corekraft/kore/issues/3469#issuecomment-7475412684). It is built by [Add the five money-screen patterns from the keep-rule ruling](https://github.com/corekraft/kore/issues/3773). Both advisor flags stay off. No flag changes. The charter gate does not change.
+
+1. **Five more patterns.** Each new pattern has the `i` flag. The five hold these phrases:
+   - a second, another, extra or additional box, volume or disk, and a bigger or larger box, machine, volume or disk that is not followed by "of";
+   - a Hetzner volume, and block storage;
+   - a size in GB or TB before a volume or disk;
+   - an attached or rented volume or disk;
+   - a recurring, monthly, annual, yearly, hourly, extra, additional or one-off charge, and a charge that bills us or the owner.
+
+   The patterns add holds only. No existing pattern changed.
+
+2. **Replay, read-only.** The screen ran over every decision issue, once with the old patterns and once with the new ones. A decision issue carries the label `shape:decision`, or a title that starts with "Decision:". 169 issues match. 133 parse. The old and new screens each hold 54 of those briefs, with the options read and without them. No brief is held only by a new pattern, so no past brief gains a hold. The replay script is a one-off and is not committed.
+3. **What stays.** Rule 8 still applies. A session that did not write the screen reads each brief that `ownerKeeps` does not keep, in full, as the replay pass mark asks, before either flag turns on. This change does not do that read, and it turns no flag on.

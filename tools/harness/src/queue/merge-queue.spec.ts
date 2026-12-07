@@ -128,6 +128,38 @@ describe("planMergeQueue: what may land", () => {
   });
 });
 
+describe("planMergeQueue: a head the judge sent back", () => {
+  const HELD =
+    "the judge sent this head back: the judge must judge the head again, and approve it only if it passes";
+
+  it("gives a sent-back head its own skip reason, which says the judge must judge the head again", () => {
+    const plan = planMergeQueue({
+      prs: [pr(1, { approved: false, held: true })],
+      priorities: priorities(item(101, 0)),
+      ranked: false,
+    });
+
+    expect(plan.steps).toEqual([{ pr: 1, action: "skip", reason: HELD }]);
+    expect(plan.landing).toBeUndefined();
+  });
+
+  it("dispatches the full run for a sent-back head that is ready except coverage, as for any unapproved head", () => {
+    const plan = planMergeQueue({
+      prs: [pr(1, { approved: false, held: true, readyExceptCoverage: true })],
+      priorities: priorities(item(101, 0)),
+      ranked: false,
+    });
+
+    expect(plan.steps).toEqual([
+      {
+        pr: 1,
+        action: "dispatch-full",
+        reason: expect.stringContaining("dispatch full.yml's full job"),
+      },
+    ]);
+  });
+});
+
 describe("planMergeQueue: approval and evidence", () => {
   it("waits for evidence on a PR that has none yet", () => {
     const plan = planMergeQueue({
