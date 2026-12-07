@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { judgeApproval } from "./judge-approval.js";
+import { judgeApproval } from "./judge-approval-support.js";
 import { run } from "../../src/cli/index.js";
 import { testHarness, type FakeResponse } from "../../src/testing/index.js";
 export const REPO = "corekraft/kore";
