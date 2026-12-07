@@ -4,11 +4,23 @@ import { run } from "./pr-read.js";
 import { trailOf } from "./verdict-trail.js";
 
 vi.mock("./pr-read.js", () => ({ run: vi.fn() }));
+vi.mock("../sender/index.js", () => ({
+  readSender: vi.fn((body: string) =>
+    body.startsWith("SIGNED ")
+      ? { command: body.slice("SIGNED ".length) }
+      : undefined,
+  ),
+  withoutSender: vi.fn((body: string) => body),
+}));
+vi.mock("./send-back.js", () => ({
+  sendBackHead: vi.fn(() => undefined),
+  sendBackReason: vi.fn(() => undefined),
+}));
 
 const APPROVED = {
   author: { login: "kore-judge" },
   state: "APPROVED",
-  body: "sender: judge kore-judge (judge approve)",
+  body: "SIGNED judge approve",
   commit: { oid: "abc1234" },
   submittedAt: "2026-01-02T03:00:00Z",
 };

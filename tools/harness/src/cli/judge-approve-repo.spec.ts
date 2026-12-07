@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
-import { summary } from "../judge/index.js";
+import { hasJudgeApproval, summary } from "../judge/index.js";
 import { signedBody } from "../sender/index.js";
 import {
   checkedPrecheck,
@@ -25,6 +25,8 @@ vi.mock("./judge-owner.js", () => ({
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
+  readTrail: vi.fn(() => ({ approvals: [], sendBacks: [] })),
+  hasJudgeApproval: vi.fn(() => false),
 }));
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
@@ -168,6 +170,7 @@ describe("harness judge approve --repo approves a named repository's verified he
       commit: { oid: "abc1234" },
     };
     const { context, run, stdout } = setup([approved]);
+    vi.mocked(hasJudgeApproval).mockReturnValueOnce(true);
 
     expect(await approveCommands.approve?.run(context)).toBe(0);
     expect(reviewCalls(run)).toEqual([]);

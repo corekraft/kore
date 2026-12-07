@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
-import { summary } from "../judge/index.js";
+import { hasJudgeApproval, summary } from "../judge/index.js";
 import {
   checkedPrecheck,
   failed,
@@ -23,6 +23,8 @@ vi.mock("./judge-owner.js", () => ({
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
+  readTrail: vi.fn(() => ({ approvals: [], sendBacks: [] })),
+  hasJudgeApproval: vi.fn(() => false),
 }));
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),
@@ -181,6 +183,7 @@ describe("harness judge approve idempotence and failures", () => {
       submittedAt: "2026-01-02T03:00:00Z",
     };
     const { context, run, stdout } = setup(viewJson({ reviews: [approved] }));
+    vi.mocked(hasJudgeApproval).mockReturnValueOnce(true);
 
     expect(await approveCommands.approve?.run(context)).toBe(0);
     expect(reviewCalls(run)).toEqual([]);
