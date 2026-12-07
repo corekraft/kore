@@ -6,6 +6,7 @@ import { reviewersOf } from "../../src/cli/judge-shared.js";
 import { bdPriorities } from "../../src/cli/queue-bd.js";
 import { queueMergeCommand as queueMerge } from "../../src/cli/queue-merge.js";
 import { readMergeQueue } from "../../src/cli/queue-merge-read.js";
+import { judgeApproval } from "./judge-approval-support.js";
 import {
   graphOf,
   openIssues,
@@ -20,6 +21,10 @@ vi.mock("../../src/cli/judge-target.js", async (importOriginal) => ({
 vi.mock("../../src/cli/judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/cli/judge-shared.js")>()),
   reviewersOf: vi.fn(),
+}));
+vi.mock("../../src/cli/judge-owner.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/cli/judge-owner.js")>()),
+  ownerLoginFor: vi.fn(async () => "junners"),
 }));
 vi.mock("../../src/cli/queue-lanes-ready.js", async (importOriginal) => ({
   ...(await importOriginal<
@@ -78,7 +83,8 @@ const FIXTURE: Fixture = {
       headRefOid: APPROVED_HEAD,
       mergeStateStatus: "CLEAN",
       body: "Summary.\n\nRefs corekraft/kore#12\n",
-      reviews: [{ state: "APPROVED", commit: { oid: APPROVED_HEAD } }],
+      reviews: [judgeApproval(APPROVED_HEAD)],
+      comments: [],
     },
     {
       number: 8,
@@ -86,6 +92,7 @@ const FIXTURE: Fixture = {
       mergeStateStatus: "CLEAN",
       body: "Summary.\n\nRefs #12\n",
       reviews: [],
+      comments: [],
     },
   ],
   views: {
@@ -217,7 +224,8 @@ describe("readMergeQueue in app mode", () => {
           headRefOid: BEHIND_HEAD,
           mergeStateStatus: "BEHIND",
           body: "Refs corekraft/kore#12",
-          reviews: [{ state: "APPROVED", commit: { oid: BEHIND_HEAD } }],
+          reviews: [judgeApproval(BEHIND_HEAD)],
+          comments: [],
         },
       ],
       views: {},

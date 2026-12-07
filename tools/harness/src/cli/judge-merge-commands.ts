@@ -1,4 +1,13 @@
-import { JudgeError, summary, type ItemVerdict } from "../judge/index.js";
+import {
+  approvalFor,
+  approvalText,
+  JudgeError,
+  summary,
+  trailOf,
+  type Approval,
+  type ItemVerdict,
+  type Report,
+} from "../judge/index.js";
 import {
   REPOSITORY_OPTIONS,
   type Command,
@@ -13,12 +22,64 @@ import {
   reviewersOf,
   checkedPrecheck,
 } from "./judge-shared.js";
+import { ownerLoginFor } from "./judge-owner.js";
 import { appModeOf } from "./judge-target.js";
 import { mergeHelp } from "./judge-merge-help.js";
 import { sendBackCommand } from "./judge-send-back-commands.js";
 
 const MERGE_USAGE =
   "Run `harness judge merge <pr> [--json] [--reviewer <login>[,<login>]] [--repo <owner/name>]`.";
+
+function approvalJson(approval: Approval) {
+  return { kind: approval.kind, by: approval.login, at: approval.at };
+}
+
+interface Scope {
+  readonly context: CommandContext;
+  readonly root: string;
+  readonly repo: string;
+  readonly pr: number;
+  readonly app: boolean;
+}
+
+async function approvalOf(scope: Scope, head: string): Promise<Approval> {
+  const { context, root, repo, pr, app } = scope;
+  const hint = repoHint(app, repo);
+  const trail = await trailOf(context, {
+    root,
+    repo,
+    pr,
+    owner: await ownerLoginFor(context, repo),
+    rerun: `harness judge merge ${pr}${hint}`,
+  });
+  return approvalFor(trail, head, pr, {
+    merge: `harness judge merge ${pr}${hint}`,
+  });
+}
+
+function refused(
+  context: CommandContext,
+  report: Report,
+  pr: number,
+  app: boolean,
+  repo: string,
+): number {
+  const { deps, json } = context;
+  deps.stdout(
+    json
+      ? `${JSON.stringify({ ...report, merged: false })}\n`
+      : summary(report),
+  );
+  deps.stderr(`${refusalOf(pr, app, repo)}\n`);
+  return FAILED;
+}
+
+function resultsOf(report: Report, app: boolean) {
+  return {
+    audited: report.audited ?? [],
+    unverified: app ? (report.unverified ?? []) : [],
+  };
+}
 
 function auditLines(audited: readonly ItemVerdict[]): string {
   return audited
@@ -88,14 +149,12 @@ async function runMerge(context: CommandContext): Promise<number> {
       await record(context, report);
     }
     if (!report.ok || report.head === undefined || report.head === "") {
-      deps.stdout(
-        json
-          ? `${JSON.stringify({ ...report, merged: false })}\n`
-          : summary(report),
-      );
-      deps.stderr(`${refusalOf(pr, app, repo)}\n`);
-      return FAILED;
+      return refused(context, report, pr, app, repo);
     }
+    const approval = await approvalOf(
+      { context, root, repo, pr, app },
+      report.head,
+    );
     const done = await deps.runner.run(
       "gh",
       [
@@ -118,12 +177,11 @@ async function runMerge(context: CommandContext): Promise<number> {
         `gh pr merge failed for PR #${pr}: ${done.stderr.trim()}. If the head moved, rerun \`harness judge merge ${pr}${repoHint(app, repo)}\` to verify the new commit.`,
       );
     }
-    const audited = report.audited ?? [];
-    const unverified = app ? (report.unverified ?? []) : [];
+    const { audited, unverified } = resultsOf(report, app);
     deps.stdout(
       json
-        ? `${JSON.stringify({ pr, merged: true, head: report.head, ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }) })}\n`
-        : `PR #${pr}: squash-merged at ${report.head}\n${auditLines(audited)}${unverifiedLines(unverified)}`,
+        ? `${JSON.stringify({ pr, merged: true, head: report.head, approval: approvalJson(approval), ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }) })}\n`
+        : `PR #${pr}: squash-merged at ${report.head} on ${approvalText(approval)}\n${auditLines(audited)}${unverifiedLines(unverified)}`,
     );
     return 0;
   } catch (error) {

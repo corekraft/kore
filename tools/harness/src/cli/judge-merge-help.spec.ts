@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SEND_BACK_CATEGORIES } from "../ledger/index.js";
-import { mergeHelp, sendBackHelp } from "./judge-merge-help.js";
+import { mergeHelp } from "./judge-merge-help.js";
+import { sendBackHelp } from "./judge-send-back-commands.js";
 
 describe("the judge merge help record", () => {
   it("describes its reviewer and repo flags in one line each, and no other", () => {
@@ -79,5 +80,21 @@ describe("the judge send-back help record", () => {
     expect(sendBackHelp.effects.detail).toContain(
       "nothing is merged or approved",
     );
+  });
+
+  it("says a repeated reason is posted again only when a newer approval exists", () => {
+    expect(sendBackHelp.effects.detail).toContain(
+      "unless the same reason is already on that head and no approval of that head is newer than it; when a newer approval exists, it posts again",
+    );
+  });
+});
+
+describe("harness judge merge exit code 1 names the refusals it can give", () => {
+  it("names no approval, a standing send-back, and unreadable reviews or comments", () => {
+    const meaning =
+      mergeHelp.exits.find((exit) => exit.code === 1)?.meaning ?? "";
+    expect(meaning).toContain("no judge or owner approval on the head");
+    expect(meaning).toContain("a judge send-back that stands");
+    expect(meaning).toContain("reviews or comments that cannot be read");
   });
 });
