@@ -77,3 +77,5 @@ export type {
   RolloutBackupOutcome,
 } from "./rollout-backup-gate.js";
 export type { ReleaseFiles } from "./rollout-backup-gate-pins.js";
+export { platformUpGated } from "./rollout-backup-gate-up.js";
+export type { PlatformUpGatedInput } from "./rollout-backup-gate-up.js";

@@ -46,6 +46,63 @@ test("platform render never writes Secret values to the output directory", async
   }
 });
 
+test("an offline render with a throwaway admin password writes neither its raw value nor its base64 form to the output directory", async () => {
+  const password = "throwaway-value-123";
+  const encoded = Buffer.from(password).toString("base64");
+  const base = await loadRepository("local");
+  const root = await mkdtemp(join(tmpdir(), "kore-render-throwaway-"));
+  const grafana = base.catalog.components.find(
+    ({ kind, name }) => kind === "helm" && name === "grafana",
+  )!;
+  const repository = {
+    ...base,
+    root,
+    catalog: {
+      ...base.catalog,
+      components: [{ ...grafana, dependencies: [] }],
+    },
+  };
+  const helmInputs: string[] = [];
+  const runner: Runner = {
+    async run(command, _args, options) {
+      if (command !== "helm") {
+        return { stdout: "", stderr: "", code: 0 };
+      }
+      helmInputs.push(options?.input ?? "");
+      return {
+        stdout: [
+          "apiVersion: v1",
+          "kind: Secret",
+          "metadata:",
+          "  name: grafana",
+          "data:",
+          "  admin-user: YWRtaW4=",
+          `  admin-password: ${encoded}`,
+          "",
+        ].join("\n"),
+        stderr: "",
+        code: 0,
+      };
+    },
+  };
+  try {
+    await platformRender(repository, runner, "rendered", {
+      offline: true,
+      throwawayAdminPassword: password,
+    });
+    assert.deepEqual(helmInputs, [`adminPassword: "${password}"\n`]);
+    const written = await readFile(
+      join(root, "rendered", `${grafana.name}.yaml`),
+      "utf8",
+    );
+    assert.ok(!written.includes(password));
+    assert.ok(!written.includes(encoded));
+    assert.match(written, /admin-password: <redacted>/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("platform render validates a manifest component with a client dry-run and never renders it through Helm", async () => {
   const base = await loadRepository("local");
   const manifest = base.catalog.components.find(

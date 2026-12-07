@@ -208,6 +208,7 @@ export function helmUpgradeArgs(
 export function helmTemplateArgs(
   repository: Repository,
   component: Component,
+  stdinValues = false,
 ): string[] {
   return [
     "template",
@@ -216,6 +217,7 @@ export function helmTemplateArgs(
     "--namespace",
     component.namespace,
     "--include-crds",
+    ...(stdinValues ? ["--values", "-"] : []),
     ...chartSelectionArgs(repository, component),
   ];
 }

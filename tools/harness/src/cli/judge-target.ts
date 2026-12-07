@@ -46,6 +46,12 @@ export async function repoOf(context: CommandContext): Promise<string> {
   return namedRepo(context) ?? (await originOf(context));
 }
 
+export async function appModeOf(context: CommandContext): Promise<boolean> {
+  return (
+    namedRepo(context) !== undefined && (await targetOf(context)).mode === "app"
+  );
+}
+
 export async function targetOf(
   context: CommandContext,
 ): Promise<RepositoryTarget> {

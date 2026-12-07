@@ -1270,6 +1270,12 @@ its `guard.audit` event, and for the two tracked rules their `guard.audit` or
 `guard.pass` events. An unreadable inventory or an unknown mode refuses
 the merge before anything is read or merged.
 
+With `--repo` naming another repository, `harness judge merge` runs the precheck
+in app mode: it appends no ledger event, needs the full run green for the head (or,
+when that repository's default branch has no `full.yml`, its `check` job green,
+with the full run listed as `unverified`), and names that repository in its refusal
+and rerun hints.
+
 `harness judge precheck` also refuses to run when its harness bundle is behind
 `origin/main` for `tools/harness`: the build stamps the bundle with its commit,
 and the precheck asks GitHub's compare API whether main changed a file under
