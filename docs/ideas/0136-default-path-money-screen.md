@@ -28,7 +28,7 @@ Some holds are not about money. Read each held brief when the window ends, and r
 
 ## Outcome evidence
 
-The proof is a comparison over every past decision brief that parses. It decides each brief twice, once with the screen off and once with it on. It runs before any of the three flags turns on, and its result is recorded on [The default path does not screen a challenger's money point](https://github.com/corekraft/kore/issues/3754). The result is also recorded with `harness outcome record` before any of the three flags turns on. That record is the outcome of this idea. The metric cannot be, because its figure before the change is always zero.
+The proof is a comparison over every past decision brief that parses. It decides each brief twice, once with the screen off and once with it on. It runs before any of the three flags turns on, and its result is recorded on [The default path does not screen a challenger's money point](https://github.com/corekraft/kore/issues/3754). The result is evidence on that issue. It is not the outcome of this idea: the idea stays without an outcome until `harness evaluate` judges it after the window. Before a flag turns on, its own verification record, in a separate idea, links to the result.
 
 The comparison gives each past brief the same state in both runs: the charter matcher and the two-way check are on, the owner has not replied, the default date has passed, no round is carried from an earlier brief, and no hold label is set. It reads the verdict comments that the issue has now.
 
