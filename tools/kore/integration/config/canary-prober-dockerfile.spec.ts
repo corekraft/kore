@@ -99,6 +99,17 @@ test("the context ignores everything but the program's build inputs", async () =
   assert.match(ignore, /^!integration\/\*\*$/m);
 });
 
+test("the runtime base the Dockerfile pins is recorded in the version catalog at the same digest", async () => {
+  const final = (await stages()).at(-1) ?? "";
+  const from = /^FROM (\S+)$/m.exec(final)?.[1] ?? "";
+  const versions = await readFile(
+    join(await findRoot(), "infra/catalog/versions.yaml"),
+    "utf8",
+  );
+  assert.ok(from.length > 0, "the runtime stage has a FROM reference");
+  assert.ok(versions.includes(`"canary-prober-runtime": "${from}"`));
+});
+
 test("the canary-prober Dockerfile is linted by the hadolint task beside the other Dockerfiles", async () => {
   const mise = await readFile(join(await findRoot(), ".mise.toml"), "utf8");
   assert.match(mise, /hadolint [^"\n]*images\/canary-prober\/Dockerfile/);
