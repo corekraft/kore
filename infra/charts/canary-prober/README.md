@@ -23,3 +23,9 @@ This chart renders the CronJob that runs the canary prober once a minute, and th
 ## Known gap: the logs have no backup
 
 The logs have no backup. The claim `canary-prober-logs` is not covered by [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../../../docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), which backs up PostgreSQL and OpenBao only. If the volume is lost, its logs are lost with it, and each minute with no record counts as down in the canary report.
+
+## Open risk: a missing log reader stops the prober without an alert
+
+The CronJob has a required pod affinity to the `canary-log-reader` pod on the same node, because the claim is ReadWriteOnce. If the reader is absent (Pending with no node, evicted, or on a drained node), the prober pod gets no node. The prober then writes no record, and nothing alerts. The affinity does not check readiness, so a reader that is not Ready still satisfies it.
+
+The canary report counts a minute with no record as down, as [Undercurrent](../../plans/21-undercurrent.md) says. No alert fires on that count. The product Ship an app owns the alert, in [Alert when the canary prober writes no record](https://github.com/corekraft/kore/issues/3797). Until that alert exists, this stays an open risk.
