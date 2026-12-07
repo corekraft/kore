@@ -101,7 +101,7 @@ test("the password of a cluster is the whole content of the file named by the cl
   expect(readFile).toHaveBeenCalledWith("/run/kore/passwords/pg-main", "utf8");
 });
 
-test("a missing or unreadable password file is refused by its cluster, and its error never carries a password", async () => {
+test("a missing or unreadable password file is refused by its cluster, naming the Secret key to mount as that file", async () => {
   vi.mocked(readFile).mockRejectedValue(
     Object.assign(new Error("ENOENT: no such file or directory"), {
       code: "ENOENT",

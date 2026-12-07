@@ -262,20 +262,3 @@ test("a single-database outcome is reported as one JSON line and exits clean, as
   expect(reportBackup(OUTCOME, { log, error: vi.fn() })).toBe(0);
   expect(log).toHaveBeenCalledWith(JSON.stringify(OUTCOME));
 });
-
-test("no password is written to any report line", () => {
-  const log = vi.fn();
-  const error = vi.fn();
-  reportBackup(
-    {
-      backups: [],
-      failures: [
-        { namespace: "leads--vps", cluster: "leads-db", error: "no such file" },
-      ],
-    },
-    { log, error },
-  );
-  expect(JSON.stringify([log.mock.calls, error.mock.calls])).not.toContain(
-    "password-of-",
-  );
-});

@@ -1,16 +1,19 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { backupProgram } from "./backup-main.js";
 import { backupConfigFromEnv } from "./backup-config.js";
-import { runBackup, type BackupBatch } from "./backup-run.js";
+import {
+  parseBatchDatabases,
+  runBackup,
+  runBackupBatch,
+  type BackupBatch,
+  type BatchDatabase,
+} from "./backup-run.js";
 import { s3ObjectStore } from "./backup-s3.js";
 import { dumpDatabase, readPassword } from "./backup-tools.js";
 import { fakeRunner } from "./cluster-support.js";
 
 vi.mock("./backup-config.js");
-vi.mock("./backup-run.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./backup-run.js")>();
-  return { ...actual, runBackup: vi.fn() };
-});
+vi.mock("./backup-run.js");
 vi.mock("./backup-s3.js");
 vi.mock("./backup-tools.js");
 
@@ -24,14 +27,45 @@ const TARGET = {
 };
 const CREDENTIALS = { accessKeyId: "AK", secretAccessKey: "SK" };
 
-beforeEach(() => {
-  vi.mocked(backupConfigFromEnv).mockReturnValue({
-    target: TARGET,
-    credentials: CREDENTIALS,
-    kind: "interim",
-  });
-  vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn() });
-});
+const LEADS: BatchDatabase = {
+  namespace: "leads--vps",
+  cluster: "leads-db",
+  postgresDatabase: "app",
+  host: "leads-db-dump.leads--vps.svc",
+  user: "app_backup",
+};
+const ORDERS: BatchDatabase = {
+  namespace: "orders--vps",
+  cluster: "orders-db",
+  postgresDatabase: "app",
+  host: "orders-db-dump.orders--vps.svc",
+  user: "app_backup",
+};
+const LISTED = [ORDERS, LEADS];
+const BATCH: BackupBatch = {
+  backups: [
+    {
+      namespace: "orders--vps",
+      cluster: "orders-db",
+      object: "orders.sql.age",
+      manifest: "orders.sql.age.manifest.json",
+    },
+  ],
+  failures: [{ namespace: "leads--vps", cluster: "leads-db", error: "x" }],
+};
+
+const batchArgv = [
+  "--environment",
+  "vps",
+  "--databases",
+  JSON.stringify(LISTED),
+  "--password-dir",
+  "/run/kore/passwords",
+  "--recipient",
+  "age1vps",
+  "--recipient",
+  "age1recovery",
+];
 
 const argv = [
   "--environment",
@@ -42,45 +76,6 @@ const argv = [
   "pg-main",
   "--database",
   "app",
-  "--recipient",
-  "age1vps",
-  "--recipient",
-  "age1recovery",
-];
-
-function program(args: readonly string[] = argv) {
-  const { runner } = fakeRunner();
-  return backupProgram({ argv: args, env: {}, runner, now: NOW });
-}
-
-const LEADS = {
-  service: "leads",
-  database: "leads-db",
-  namespace: "leads--vps",
-  cluster: "leads-db",
-  postgresDatabase: "app",
-  host: "leads-db-dump.leads--vps.svc",
-  user: "app_backup",
-  passwordSecret: "leads-db-backup",
-};
-const ORDERS = {
-  service: "orders",
-  database: "orders-db",
-  namespace: "orders--vps",
-  cluster: "orders-db",
-  postgresDatabase: "app",
-  host: "orders-db-dump.orders--vps.svc",
-  user: "app_backup",
-  passwordSecret: "orders-db-backup",
-};
-
-const batchArgv = [
-  "--environment",
-  "vps",
-  "--databases",
-  JSON.stringify([ORDERS, LEADS]),
-  "--password-dir",
-  "/run/kore/passwords",
   "--recipient",
   "age1vps",
   "--recipient",
@@ -101,11 +96,28 @@ function batch(
   }) as Promise<BackupBatch>;
 }
 
-function backedUpOutcome(key: string) {
-  return { object: `${key}.sql.age`, manifest: `${key}.sql.age.manifest.json` };
+function program(args: readonly string[] = argv) {
+  const { runner } = fakeRunner();
+  return backupProgram({ argv: args, env: {}, runner, now: NOW });
+}
+
+function backupOne() {
+  const callback = vi.mocked(runBackupBatch).mock.calls[0]?.[1];
+  if (callback === undefined) {
+    throw new Error("the batch was not run");
+  }
+  return callback;
 }
 
 beforeEach(() => {
+  vi.mocked(backupConfigFromEnv).mockReturnValue({
+    target: TARGET,
+    credentials: CREDENTIALS,
+    kind: "interim",
+  });
+  vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn() });
+  vi.mocked(parseBatchDatabases).mockReturnValue([...LISTED]);
+  vi.mocked(runBackupBatch).mockResolvedValue(BATCH);
   vi.mocked(readPassword).mockImplementation(
     async (_directory, cluster) => `password-of-${cluster}`,
   );
@@ -115,20 +127,21 @@ beforeEach(() => {
   });
 });
 
-test("a list of databases backs each one up alone, in namespace then cluster order, under its own namespace and cluster and its PostgreSQL database name", async () => {
-  vi.mocked(runBackup).mockImplementation(async (_deps, job) =>
-    backedUpOutcome(`${job.namespace}/${job.cluster}`),
-  );
+test("the --databases text is parsed as the list, and its entries are the batch the run backs up", async () => {
   await batch();
-  expect(vi.mocked(runBackup).mock.calls.map(([, job]) => job)).toEqual([
-    expect.objectContaining({
-      environment: "vps",
-      namespace: "leads--vps",
-      cluster: "leads-db",
-      database: "app",
-      kind: "interim",
-      recipients: RECIPIENTS,
-    }),
+  expect(parseBatchDatabases).toHaveBeenCalledWith(JSON.stringify(LISTED));
+  expect(runBackupBatch).toHaveBeenCalledWith(LISTED, expect.any(Function));
+});
+
+test("the program reports the batch that the batch run returns", async () => {
+  await expect(batch()).resolves.toEqual(BATCH);
+});
+
+test("a database is backed up as its own job, under its namespace and cluster, with its PostgreSQL database name and the configured kind", async () => {
+  await batch();
+  await backupOne()(ORDERS);
+  expect(runBackup).toHaveBeenCalledWith(
+    expect.anything(),
     expect.objectContaining({
       environment: "vps",
       namespace: "orders--vps",
@@ -137,14 +150,14 @@ test("a list of databases backs each one up alone, in namespace then cluster ord
       kind: "interim",
       recipients: RECIPIENTS,
     }),
-  ]);
+  );
 });
 
-test("each database is dumped with its own host and user, and with the password read from the file named by its cluster", async () => {
-  vi.mocked(runBackup).mockResolvedValue(backedUpOutcome("x"));
+test("a database's dump connects with its own host and user, and with the password read from the file named by its cluster", async () => {
   await batch();
-  const [leadsDeps] = vi.mocked(runBackup).mock.calls[0] ?? [];
-  await leadsDeps?.dump("app");
+  await backupOne()(LEADS);
+  const [deps] = vi.mocked(runBackup).mock.calls[0] ?? [];
+  await deps?.dump("app");
   expect(readPassword).toHaveBeenCalledWith("/run/kore/passwords", "leads-db");
   expect(dumpDatabase).toHaveBeenCalledWith(expect.anything(), "app", {
     host: "leads-db-dump.leads--vps.svc",
@@ -153,94 +166,62 @@ test("each database is dumped with its own host and user, and with the password 
   });
 });
 
-test("each database in the list takes its own timestamp from the clock, when its turn comes", async () => {
-  vi.mocked(runBackup).mockResolvedValue(backedUpOutcome("x"));
+test("a database whose password file cannot be read is not dumped, and its error is what the batch records for it", async () => {
+  vi.mocked(readPassword).mockRejectedValue(
+    new Error("password file for leads-db cannot be read"),
+  );
+  await batch();
+  await expect(backupOne()(LEADS)).rejects.toThrow(
+    "password file for leads-db cannot be read",
+  );
+  expect(runBackup).not.toHaveBeenCalled();
+});
+
+test("each database's job takes its own timestamp from the clock, when its turn comes", async () => {
   let tick = 0;
   await batch(batchArgv, () => new Date(Date.UTC(2026, 11, 7, 4, 0, tick++)));
+  await backupOne()(LEADS);
+  await backupOne()(ORDERS);
   expect(vi.mocked(runBackup).mock.calls.map(([, job]) => job.now)).toEqual([
     new Date("2026-12-07T04:00:00.000Z"),
     new Date("2026-12-07T04:00:01.000Z"),
   ]);
 });
 
-test("a database whose password file cannot be read fails by its namespace and cluster, and the others are still backed up", async () => {
-  vi.mocked(readPassword).mockImplementation(async (_directory, cluster) => {
-    if (cluster === "leads-db") {
-      throw new Error("password file for leads-db cannot be read");
-    }
-    return `password-of-${cluster}`;
-  });
-  vi.mocked(runBackup).mockResolvedValue(backedUpOutcome("orders"));
-  const result = await batch();
-  expect(result).toEqual({
-    backups: [
-      {
-        namespace: "orders--vps",
-        cluster: "orders-db",
-        ...backedUpOutcome("orders"),
-      },
-    ],
-    failures: [
-      {
-        namespace: "leads--vps",
-        cluster: "leads-db",
-        error: "password file for leads-db cannot be read",
-      },
-    ],
-  });
-  expect(runBackup).toHaveBeenCalledTimes(1);
-});
-
-test("a database whose backup is refused fails by its namespace and cluster, and the run goes on to the rest", async () => {
-  vi.mocked(runBackup).mockImplementation(async (_deps, job) => {
-    if (job.cluster === "leads-db") {
-      throw new Error("storing the object in backups failed with HTTP 500");
-    }
-    return backedUpOutcome("orders");
-  });
-  const result = await batch();
-  expect(result.failures).toEqual([
-    {
-      namespace: "leads--vps",
-      cluster: "leads-db",
-      error: "storing the object in backups failed with HTTP 500",
-    },
-  ]);
-  expect(result.backups.map((b) => b.cluster)).toEqual(["orders-db"]);
-});
-
 test("a list mixed with a single-database flag is refused before anything runs, naming the flags it cannot take", async () => {
   await expect(batch([...batchArgv, "--cluster", "pg-main"])).rejects.toThrow(
     "--databases cannot be mixed with --namespace, --cluster or --database",
   );
-  expect(readPassword).not.toHaveBeenCalled();
-  expect(runBackup).not.toHaveBeenCalled();
+  expect(parseBatchDatabases).not.toHaveBeenCalled();
+  expect(runBackupBatch).not.toHaveBeenCalled();
 });
 
 test("a list without its password directory is refused by name, since no database can be dumped without its password", async () => {
   await expect(
     batch(batchArgv.filter((_, index) => index !== 4 && index !== 5)),
   ).rejects.toThrow("--password-dir is required");
-  expect(runBackup).not.toHaveBeenCalled();
+  expect(runBackupBatch).not.toHaveBeenCalled();
 });
 
-test("a list that is not JSON is refused before any password is read or any database is dumped", async () => {
-  await expect(
-    batch([
-      "--environment",
-      "vps",
-      "--databases",
-      "[{",
-      "--password-dir",
-      "/run/kore/passwords",
-      "--recipient",
-      "age1vps",
-      "--recipient",
-      "age1recovery",
-    ]),
-  ).rejects.toThrow("--databases must be a JSON list of databases");
+test("a list the parser refuses stops the run before any password is read or any database is dumped", async () => {
+  vi.mocked(parseBatchDatabases).mockImplementation(() => {
+    throw new Error("--databases must be a JSON list of databases");
+  });
+  await expect(batch()).rejects.toThrow(
+    "--databases must be a JSON list of databases",
+  );
   expect(readPassword).not.toHaveBeenCalled();
-  expect(runBackup).not.toHaveBeenCalled();
+  expect(runBackupBatch).not.toHaveBeenCalled();
+});
+
+test("a bad target stops the batch before anything is dumped, and the config error is what is reported", async () => {
+  vi.mocked(backupConfigFromEnv).mockImplementation(() => {
+    throw new Error("KORE_BACKUP_KIND must be interim or off-host");
+  });
+  await expect(batch()).rejects.toThrow(
+    "KORE_BACKUP_KIND must be interim or off-host",
+  );
+  expect(runBackupBatch).not.toHaveBeenCalled();
 });
 
 test("a password directory without a list is refused, since the single database reads no password file", async () => {

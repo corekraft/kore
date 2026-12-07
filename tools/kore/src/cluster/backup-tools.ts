@@ -48,12 +48,12 @@ export async function readPassword(
     password = await readFile(path, "utf8");
   } catch (error) {
     throw new Error(
-      `cannot read the password file for ${cluster} at ${path}: ${error instanceof Error ? error.message : String(error)}`,
+      `cannot read the password file for ${cluster} at ${path}: ${error instanceof Error ? error.message : String(error)}; mount the password key of Secret ${cluster}-backup as the file ${cluster} in the password directory`,
     );
   }
   if (password === "") {
     throw new Error(
-      `the password file for ${cluster} is empty, so pg_dump would have no password to send`,
+      `the password file for ${cluster} is empty, so pg_dump would have no password to send; check that the password key of Secret ${cluster}-backup is not empty`,
     );
   }
   return password;
