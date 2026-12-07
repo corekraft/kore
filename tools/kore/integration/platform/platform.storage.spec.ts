@@ -78,7 +78,7 @@ test("observability claims are disposable telemetry labelled Delete on kore-stan
   expect(prometheus.server.persistentVolume.storageClass).toBe("kore-standard");
   const loki = await compact("infra/environments/local/values/loki.yaml");
   expect(loki).toMatch(
-    /persistence:\{[^}]*labels:\{platform\.kore\.dev\/retention:Delete\}/,
+    /persistence:enabled:truesize:5GistorageClass:kore-standardlabels:\{platform\.kore\.dev\/retention:Delete\}/,
   );
   expect(loki).toContain("storageClass:kore-standard");
   expect(loki).not.toContain("Retain");

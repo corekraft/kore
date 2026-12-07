@@ -4,8 +4,13 @@ request:
   uid: 00000000-0000-0000-0000-000000000004
   operation: CREATE
   kind: {group: platform.kore.dev, version: v1alpha1, kind: PostgreSQLInstance}
-  resource: {group: platform.kore.dev, version: v1alpha1, resource: postgresqlinstances}
-  userInfo: {username: "system:serviceaccount:kube-system:replicaset-controller", groups: ["system:authenticated"]}
+  resource:
+    group: platform.kore.dev
+    version: v1alpha1
+    resource: postgresqlinstances
+  userInfo:
+    username: "system:serviceaccount:kube-system:replicaset-controller"
+    groups: ["system:authenticated"]
   object:
     apiVersion: platform.kore.dev/v1alpha1
     kind: PostgreSQLInstance
