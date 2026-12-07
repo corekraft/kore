@@ -1,13 +1,48 @@
-import { describe, expect, it, vi } from "vitest";
-import { JudgeError, summary } from "../judge/index.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  approvalFor,
+  approvalText,
+  JudgeError,
+  summary,
+  trailOf,
+} from "../judge/index.js";
 import { checkedPrecheck, failed, prNumber, record } from "./judge-shared.js";
+import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
 import { contextOf, reportOf } from "./judge-command-support.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
+  approvalFor: vi.fn(),
+  approvalText: vi.fn(),
+  trailOf: vi.fn(),
 }));
+vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(trailOf).mockResolvedValue({
+    approvals: [
+      {
+        kind: "judge",
+        login: "kore-judge",
+        commit: "abc1234",
+        at: "2026-01-02T03:00:00Z",
+      },
+    ],
+    sendBacks: [],
+  });
+  vi.mocked(ownerLoginFor).mockResolvedValue("junners");
+  vi.mocked(approvalFor).mockReturnValue({
+    kind: "judge",
+    login: "kore-judge",
+    commit: "abc1234",
+    at: "2026-01-02T03:00:00Z",
+  });
+  vi.mocked(approvalText).mockReturnValue(
+    "the judge approval by kore-judge at 2026-01-02T03:00:00Z",
+  );
+});
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),
   checkedPrecheck: vi.fn(),
@@ -37,7 +72,7 @@ describe("harness judge merge: audit gates", () => {
     expect(await mergeCommands.merge?.run(context)).toBe(0);
     expect(run).toHaveBeenCalledTimes(1);
     expect(stdout).toHaveBeenCalledWith(
-      "PR #42: squash-merged at abc1234\naudit: scan fail (2 findings); logged, did not block the merge\n",
+      "PR #42: squash-merged at abc1234 on the judge approval by kore-judge at 2026-01-02T03:00:00Z\naudit: scan fail (2 findings); logged, did not block the merge\n",
     );
   });
 
@@ -48,7 +83,7 @@ describe("harness judge merge: audit gates", () => {
 
     await mergeCommands.merge?.run(context);
     expect(stdout).toHaveBeenCalledWith(
-      `${JSON.stringify({ pr: 42, merged: true, head: "abc1234", audited })}\n`,
+      `${JSON.stringify({ pr: 42, merged: true, head: "abc1234", approval: { kind: "judge", by: "kore-judge", at: "2026-01-02T03:00:00Z" }, audited })}\n`,
     );
   });
 

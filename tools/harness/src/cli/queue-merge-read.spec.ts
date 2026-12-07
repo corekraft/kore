@@ -1,13 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReadyItem } from "../queue/index.js";
 import {
+  approvedHead,
   fullWorkflowPresent,
   gatherAppChecks,
   gatherChecks,
   readPr,
+  sendBackStanding,
+  trailFromRecord,
 } from "../judge/index.js";
 import { contextWith } from "./command-support.js";
-import { reviewersOf } from "./judge-shared.js";
+import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
+
 import { bdPriorities } from "./queue-bd.js";
 import { gh, listRows } from "./queue-gh.js";
 import {
@@ -28,17 +32,35 @@ vi.mock("./queue-lanes-ready.js", () => ({
   rankingOf: vi.fn(),
 }));
 vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn() }));
-vi.mock("../judge/index.js", () => ({
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
+    .JudgeError,
   FULL_WORKFLOW: "full.yml",
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
   gatherAppChecks: vi.fn(),
   fullWorkflowPresent: vi.fn(),
+  trailFromRecord: vi.fn(),
+  approvedHead: vi.fn(),
+  sendBackStanding: vi.fn(),
 }));
-vi.mock("./judge-shared.js", () => ({ reviewersOf: vi.fn() }));
+vi.mock("./judge-owner.js", () => ({
+  ownerLoginFor: vi.fn(),
+  reviewersOf: vi.fn(),
+}));
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
+const APPROVED_AT = "2026-01-02T03:00:00Z";
+
+const judgeApproval = (commit: string, at = APPROVED_AT) => ({
+  author: { login: "kore-judge[bot]" },
+  state: "APPROVED",
+  body: "sender: judge kore-judge (judge approve)",
+  commit: { oid: commit },
+  submittedAt: at,
+});
+
 const ITEMS = new Map<number, ReadyItem>([
   [
     2230,
@@ -51,7 +73,8 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   headRefOid: HEAD,
   mergeStateStatus: "CLEAN",
   body: "Summary.\n\nRefs #2230\n",
-  reviews: [{ state: "APPROVED", commit: { oid: HEAD } }],
+  reviews: [judgeApproval(HEAD)],
+  comments: [],
   ...overrides,
 });
 
@@ -65,6 +88,18 @@ const repoRead = { context: contextWith({}), root: "/repo", repo: "o/r" };
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(trailFromRecord).mockImplementation((value) => {
+    const reviews =
+      (value as { reviews?: { commit: { oid: string } }[] }).reviews ?? [];
+    return {
+      approvals: reviews.map((review) => ({ commit: review.commit.oid })),
+      sendBacks: [],
+    } as unknown as ReturnType<typeof trailFromRecord>;
+  });
+  vi.mocked(approvedHead).mockImplementation((trail, head) =>
+    trail.approvals.some((approval) => approval.commit === head),
+  );
+  vi.mocked(sendBackStanding).mockReturnValue(undefined);
   vi.mocked(openIssues).mockResolvedValue([]);
   vi.mocked(graphOf).mockReturnValue({ nodes: new Map(), edges: [] });
   vi.mocked(productsOf).mockReturnValue(new Map());
@@ -73,6 +108,7 @@ beforeEach(() => {
   vi.mocked(itemsOf).mockReturnValue(ITEMS);
   vi.mocked(readPr).mockResolvedValue(viewWith());
   vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
+  vi.mocked(ownerLoginFor).mockResolvedValue("junners");
   vi.mocked(gatherChecks).mockResolvedValue(checksWith());
   vi.mocked(gh).mockResolvedValue(statusAt("success"));
 });
@@ -92,13 +128,14 @@ describe("readMergeQueue", () => {
       "--state",
       "open",
       "--json",
-      "number,headRefOid,mergeStateStatus,body,reviews",
+      "number,headRefOid,mergeStateStatus,body,reviews,comments",
     ]);
     expect(input.prs).toEqual([
       {
         number: 7,
         head: HEAD,
         approved: true,
+        held: false,
         behindMain: false,
         evidenceHead: HEAD,
         issue: 2230,

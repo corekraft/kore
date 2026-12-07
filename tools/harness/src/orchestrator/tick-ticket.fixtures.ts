@@ -50,6 +50,6 @@ export const on = (p: TickPorts, g: PassGate = gate()) =>
 export const WRITER_BRIEF =
   "Work issue #1419: Tick works tickets. Read the issue, follow writer.md, and deliver it as one pull request that says `Refs #1419`. Do not merge.";
 export const JUDGE_BRIEF =
-  "Judge PR #7 for issue #1419 (Tick works tickets): run the precheck, then approve and merge it, or send it back with the reason.";
+  "Judge PR #7 for issue #1419 (Tick works tickets): run the precheck, then approve and merge it, or send it back with the reason. Read each file of the pull request at its head, with `node skills/bin/harness.mjs judge diff 7` or `git show <head>:<path>` (head is the PR's headRefOid), never from a checkout: the main checkout can be behind the head.";
 export const KEY = "ticket-1419";
 export const open = { pr: 7, merged: false };
