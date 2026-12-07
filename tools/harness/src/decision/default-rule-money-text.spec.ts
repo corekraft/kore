@@ -169,6 +169,7 @@ describe("decideDefault asks the screen whether a due recheck is held", () => {
     expect(decideDefault(input({ moneyScreenOn: true }))).toStrictEqual({
       outcome: "one-way",
       reasons: [HOLD],
+      money: true,
     });
   });
 
@@ -178,7 +179,7 @@ describe("decideDefault asks the screen whether a due recheck is held", () => {
 
     expect(
       decideDefault(input({ moneyScreenOn: true, charterOn: true })),
-    ).toStrictEqual({ outcome: "one-way", reasons: [HOLD] });
+    ).toStrictEqual({ outcome: "one-way", reasons: [HOLD], money: true });
   });
 
   it("takes the advisor-route default with the charter matcher on when the screen holds nothing", () => {

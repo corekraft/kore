@@ -74,3 +74,34 @@ describe("repliesSince names the owner replies posted after the decision", () =>
     ]);
   });
 });
+
+describe("repliesSince reads every kind of owner reply as broken silence", () => {
+  it.each<[string, DecisionReply]>([
+    ["approve", { kind: "approve" }],
+    ["reject", { kind: "reject" }],
+    ["hold", { kind: "hold" }],
+    ["question", { kind: "question" }],
+    ["option 1, ceiling $5", { kind: "option", option: "1", ceiling: "$5" }],
+  ])("names the reply as %s", (name, reply) => {
+    vi.mocked(classifyDecisionReply).mockReturnValue(reply);
+
+    expect(
+      repliesSince({ postedAt: POSTED, comments: [OPTION] }),
+    ).toStrictEqual([
+      `the owner replied on #3754 at 2026-12-02T09:00:00.000Z: ${name}`,
+    ]);
+  });
+
+  it("reads each comment with its own body, issue and time, as the classifier takes them", () => {
+    repliesSince({
+      postedAt: POSTED,
+      comments: [{ ...OPTION, body: "approve all", issue: 1923 }],
+    });
+
+    expect(classifyDecisionReply).toHaveBeenCalledWith(
+      "approve all",
+      1923,
+      OPTION.at,
+    );
+  });
+});

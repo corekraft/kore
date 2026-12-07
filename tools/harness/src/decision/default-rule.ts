@@ -62,6 +62,7 @@ export type DefaultOutcome =
       readonly outcome: "one-way";
       readonly reasons: readonly string[];
       readonly unlabelled?: true;
+      readonly money?: true;
     };
 
 const wait = (reasons: readonly string[]): DefaultOutcome => ({
@@ -72,10 +73,13 @@ const wait = (reasons: readonly string[]): DefaultOutcome => ({
 const oneWay = (
   reasons: readonly string[],
   unlabelled = false,
-): DefaultOutcome =>
-  unlabelled
-    ? { outcome: "one-way", reasons, unlabelled: true }
-    : { outcome: "one-way", reasons };
+  money = false,
+): DefaultOutcome => ({
+  outcome: "one-way",
+  reasons,
+  ...(unlabelled ? { unlabelled: true as const } : {}),
+  ...(money ? { money: true as const } : {}),
+});
 
 function dueAt(date: string, postedAt: string): number {
   return Math.max(
@@ -195,7 +199,7 @@ function recheck(
   const money =
     route.route === "one-way" ? undefined : screenHold(input, brief, current);
   if (money !== undefined) {
-    return oneWay([money]);
+    return oneWay([money], false, true);
   }
   if (
     route.route === "two-way" ||
@@ -244,7 +248,7 @@ function noDefault(
   }
   const hold = moneyHold(input, brief);
   if (hold !== undefined) {
-    return oneWay([hold]);
+    return oneWay([hold], false, true);
   }
   if (input.charterOn === true) {
     const { route } = routeNow(input, brief);

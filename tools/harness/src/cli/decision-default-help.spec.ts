@@ -81,6 +81,18 @@ describe("the decision default help names the counter-arguments and the dated wa
     );
   });
 
+  it("says a held no-default brief and a held brief in doubt both take no advisor action", () => {
+    expect(decisionDefaultHelp.purpose).toContain(
+      "With either advisor flag on, a no-default brief or a brief in doubt that the screen holds takes no advisor action",
+    );
+  });
+
+  it("says a money hold is recorded as an owner route with the money-screen signal", () => {
+    expect(decisionDefaultHelp.effects.detail).toContain(
+      "It records one decision.routed event, to the owner with the money-screen signal, for each decision the money screen holds",
+    );
+  });
+
   it("says a dated brief labelled decision:one-way-wait waits and takes no default while the screen is on", () => {
     expect(decisionDefaultHelp.purpose).toMatch(
       /dated brief labelled decision:one-way-wait waits, with the reason that it takes no default/,

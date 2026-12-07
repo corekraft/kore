@@ -43,6 +43,7 @@ describe("the decision.routed event", () => {
       "advisor-files",
       "escalated",
       "unclassifiable",
+      "money-screen",
       "agreed",
     ]);
     expect(parseEvent({ ...routed, signal: "guessed" }, "input")).toMatchObject(
