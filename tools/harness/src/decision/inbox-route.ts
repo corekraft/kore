@@ -1,20 +1,11 @@
-import {
-  ONE_WAY_WAIT_LABEL,
-  PAUSED_DECISION_LABEL,
-  PAUSED_LABEL,
-} from "./answer-labels.js";
-import { parseBrief, type DecisionBrief } from "./brief.js";
+import { parseBrief } from "./brief.js";
 import type { Counter, InboxItem } from "./inbox-render.js";
+import { gatesOf, heldByOwner } from "./inbox-route-gates.js";
 import { matchedText } from "./matched-text.js";
 import { matchedBy } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
-import {
-  decisionRoute,
-  type Carried,
-  type DoubtGate,
-  type NoDefaultGate,
-} from "./two-way-route.js";
+import { decisionRoute, type Carried } from "./two-way-route.js";
 
 export interface CommentRef {
   readonly body: string;
@@ -80,48 +71,6 @@ function unreadableInputOf(decision: OpenDecision, unreadableOn: boolean) {
         carriedUnreadable: decision.carried?.unreadable ?? [],
       }
     : {};
-}
-
-function heldByOwner(decision: OpenDecision): boolean {
-  return (
-    decision.labels.includes(ONE_WAY_WAIT_LABEL) ||
-    decision.labels.includes(PAUSED_DECISION_LABEL) ||
-    decision.labels.includes(PAUSED_LABEL)
-  );
-}
-
-function noDefaultGateOf(
-  decision: OpenDecision,
-  brief: { readonly brief: DecisionBrief },
-  on: boolean | undefined,
-): NoDefaultGate | undefined {
-  return on === true && !heldByOwner(decision)
-    ? { on: true, text: matchedText(decision.body, brief.brief, true) }
-    : undefined;
-}
-
-function doubtGateOf(
-  decision: OpenDecision,
-  brief: { readonly brief: DecisionBrief },
-  on: boolean | undefined,
-): DoubtGate | undefined {
-  return on === true && !heldByOwner(decision)
-    ? { on: true, text: matchedText(decision.body, brief.brief, true) }
-    : undefined;
-}
-
-function gatesOf(
-  decision: OpenDecision,
-  brief: { readonly brief: DecisionBrief },
-  noDefaultAdvisorOn: boolean | undefined,
-  doubtToAdvisorOn: boolean | undefined,
-): [NoDefaultGate | undefined, DoubtGate] | [NoDefaultGate] | [] {
-  const noDefault = noDefaultGateOf(decision, brief, noDefaultAdvisorOn);
-  const doubt = doubtGateOf(decision, brief, doubtToAdvisorOn);
-  if (doubt !== undefined) {
-    return [noDefault, doubt];
-  }
-  return noDefault === undefined ? [] : [noDefault];
 }
 
 export type RouteFlags = [

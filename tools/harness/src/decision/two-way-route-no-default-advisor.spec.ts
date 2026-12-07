@@ -6,6 +6,9 @@ import {
 } from "./no-default-advisor.js";
 import { checkRoute, type RouteInput } from "./two-way-check.js";
 import { decisionRoute } from "./two-way-route.js";
+import { moneyScreenReason } from "./money-screen.js";
+
+const MONEY_SCREEN_REASON = "the money screen keeps the brief with the owner";
 
 vi.mock("./two-way-check.js", () => ({
   checkRoute: vi.fn(),
@@ -14,8 +17,14 @@ vi.mock("./no-default-advisor.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./no-default-advisor.js")>()),
   advisorTakesNoDefault: vi.fn(),
 }));
+vi.mock("./money-screen.js", () => ({
+  MONEY_SCREEN_REASON: "the money screen keeps the brief with the owner",
+  moneyScreenHolds: vi.fn(),
+  moneyScreenReason: vi.fn(),
+}));
 
 const TEXT = "the question and the options";
+const SCREENED = "the question, the recommendation and the reversibility";
 
 function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
   return {
@@ -64,31 +73,54 @@ describe("decisionRoute with a no-default gate", () => {
   it("routes a one-way no-default brief the predicate gives the advisor as advisor, with its reason", () => {
     vi.mocked(advisorTakesNoDefault).mockReturnValue(true);
 
-    expect(decisionRoute(routeInput(), true, { on: true, text: TEXT })).toEqual(
-      {
-        route: "advisor",
-        audited: "advisor",
-        reasons: [NO_DEFAULT_ADVISOR_REASON],
-      },
-    );
+    expect(
+      decisionRoute(routeInput(), true, {
+        on: true,
+        text: TEXT,
+        screened: SCREENED,
+      }),
+    ).toEqual({
+      route: "advisor",
+      audited: "advisor",
+      reasons: [NO_DEFAULT_ADVISOR_REASON],
+    });
     expect(advisorTakesNoDefault).toHaveBeenCalledWith({
       on: true,
       category: "product-scope",
       noDefault: true,
       text: TEXT,
+      screened: SCREENED,
     });
+  });
+
+  it("hands the screened text to the predicate as its own field, apart from the matcher text", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+
+    decisionRoute(routeInput(), true, {
+      on: true,
+      text: TEXT,
+      screened: SCREENED,
+    });
+
+    expect(advisorTakesNoDefault).toHaveBeenCalledWith(
+      expect.objectContaining({ text: TEXT, screened: SCREENED }),
+    );
   });
 
   it("keeps the computed one-way route when the predicate keeps the brief with the owner", () => {
     vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
 
-    expect(decisionRoute(routeInput(), true, { on: true, text: TEXT })).toEqual(
-      {
-        route: "one-way",
-        audited: "one-way",
-        reasons: ["the brief names no default"],
-      },
-    );
+    expect(
+      decisionRoute(routeInput(), true, {
+        on: true,
+        text: TEXT,
+        screened: SCREENED,
+      }),
+    ).toEqual({
+      route: "one-way",
+      audited: "one-way",
+      reasons: ["the brief names no default"],
+    });
   });
 
   it("passes noDefault false for a dated brief, so a dated brief never takes the advisor route", () => {
@@ -104,7 +136,7 @@ describe("decisionRoute with a no-default gate", () => {
         }),
       }),
       true,
-      { on: true, text: TEXT },
+      { on: true, text: TEXT, screened: SCREENED },
     );
 
     expect(advisorTakesNoDefault).toHaveBeenCalledWith(
@@ -120,13 +152,17 @@ describe("decisionRoute reads no predicate when no brief can take the advisor ro
       reasons: ["all four tests pass"],
     });
 
-    expect(decisionRoute(routeInput(), true, { on: true, text: TEXT })).toEqual(
-      {
-        route: "two-way",
-        audited: "two-way",
-        reasons: ["all four tests pass"],
-      },
-    );
+    expect(
+      decisionRoute(routeInput(), true, {
+        on: true,
+        text: TEXT,
+        screened: SCREENED,
+      }),
+    ).toEqual({
+      route: "two-way",
+      audited: "two-way",
+      reasons: ["all four tests pass"],
+    });
     expect(advisorTakesNoDefault).not.toHaveBeenCalled();
   });
 
@@ -136,13 +172,14 @@ describe("decisionRoute reads no predicate when no brief can take the advisor ro
     decisionRoute(routeInput({ brief: undefined }), true, {
       on: true,
       text: TEXT,
+      screened: SCREENED,
     });
     decisionRoute(
       routeInput({
         brief: { missing: [{ field: "default", reason: "is absent" }] },
       }),
       true,
-      { on: true, text: TEXT },
+      { on: true, text: TEXT, screened: SCREENED },
     );
 
     expect(advisorTakesNoDefault).not.toHaveBeenCalled();
@@ -157,5 +194,114 @@ describe("decisionRoute reads no predicate when no brief can take the advisor ro
       reasons: ["the brief names no default"],
     });
     expect(advisorTakesNoDefault).not.toHaveBeenCalled();
+  });
+});
+
+describe("decisionRoute with the money screen on a brief the check routes to the advisor", () => {
+  beforeEach(() => {
+    vi.mocked(checkRoute).mockReturnValue({
+      route: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+    vi.mocked(moneyScreenReason).mockImplementation((text) =>
+      text.includes("invoice") ? MONEY_SCREEN_REASON : undefined,
+    );
+  });
+
+  it("hands the gate's screened text to the money screen", () => {
+    decisionRoute(routeInput(), true, {
+      on: true,
+      text: TEXT,
+      screened: "Pay the invoice before Friday.",
+    });
+    expect(moneyScreenReason).toHaveBeenCalledWith(
+      "Pay the invoice before Friday.",
+    );
+  });
+
+  it("keeps the brief with the owner as one-way when the screened text names money", () => {
+    expect(
+      decisionRoute(routeInput(), true, {
+        on: true,
+        text: TEXT,
+        screened: "Pay the invoice before Friday.",
+      }),
+    ).toEqual({
+      route: "one-way",
+      audited: "one-way",
+      reasons: ["the brief touches no hard limit", MONEY_SCREEN_REASON],
+    });
+  });
+
+  it("keeps the brief with the owner the same way when a doubt gate carries the money text", () => {
+    expect(
+      decisionRoute(routeInput(), true, undefined, {
+        on: true,
+        text: TEXT,
+        screened: "Pay the invoice before Friday.",
+      }),
+    ).toMatchObject({ route: "one-way", audited: "one-way" });
+  });
+
+  it("leaves the advisor route alone when the screened text names no money", () => {
+    expect(
+      decisionRoute(routeInput(), true, {
+        on: true,
+        text: TEXT,
+        screened: SCREENED,
+      }),
+    ).toEqual({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+  });
+
+  it("leaves the advisor route alone when no gate is passed, so the flags off stay as on main", () => {
+    expect(decisionRoute(routeInput(), true)).toEqual({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+  });
+});
+
+describe("decisionRoute with a held gate, which is off but still screens", () => {
+  beforeEach(() => {
+    vi.mocked(checkRoute).mockReturnValue({
+      route: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+    vi.mocked(moneyScreenReason).mockImplementation((text) =>
+      text.includes("invoice") ? MONEY_SCREEN_REASON : undefined,
+    );
+  });
+
+  it("keeps a held money brief one-way, because the screen still reads its text behind an off gate", () => {
+    expect(
+      decisionRoute(routeInput(), true, {
+        on: false,
+        text: TEXT,
+        screened: "Pay the invoice before Friday.",
+      }),
+    ).toEqual({
+      route: "one-way",
+      audited: "one-way",
+      reasons: ["the brief touches no hard limit", MONEY_SCREEN_REASON],
+    });
+  });
+
+  it("leaves a held brief on the advisor route when its screened text names no money", () => {
+    expect(
+      decisionRoute(routeInput(), true, {
+        on: false,
+        text: TEXT,
+        screened: SCREENED,
+      }),
+    ).toEqual({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
   });
 });

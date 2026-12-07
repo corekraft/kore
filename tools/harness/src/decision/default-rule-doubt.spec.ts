@@ -3,6 +3,7 @@ import type { BriefResult, DecisionBrief } from "./brief.js";
 import { decideDefault, type DefaultInput } from "./default-rule.js";
 import { DOUBT_ADVISOR_REASON } from "./doubt-to-advisor.js";
 import { matchedText } from "./matched-text.js";
+import { screenedText } from "./money-screen.js";
 import { decisionRoute } from "./two-way-route.js";
 
 vi.mock("../ledger/index.js", () => ({
@@ -10,6 +11,9 @@ vi.mock("../ledger/index.js", () => ({
 }));
 vi.mock("./matched-text.js", () => ({
   matchedText: vi.fn(),
+}));
+vi.mock("./money-screen.js", () => ({
+  screenedText: vi.fn(),
 }));
 vi.mock("./no-default-advisor.js", () => ({
   advisorTakesNoDefault: vi.fn(),
@@ -30,6 +34,7 @@ const POSTED = "2026-12-01T10:00:00.000Z";
 const NOW = "2026-12-06T10:00:00.000Z";
 const BODY = "the brief body";
 const MATCHED = "the question and the options";
+const SCREENED = "the question, the recommendation and the reversibility";
 const MODELS = ["haiku-5-5", "gpt-sonnet-5"];
 
 function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
@@ -101,6 +106,7 @@ function routes(doubtGateOn: boolean) {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(matchedText).mockReturnValue(MATCHED);
+  vi.mocked(screenedText).mockReturnValue(SCREENED);
 });
 
 describe("decideDefault with decision-doubt-to-advisor", () => {
@@ -165,6 +171,7 @@ describe("decideDefault with decision-doubt-to-advisor", () => {
     expect(vi.mocked(decisionRoute).mock.calls[0]?.[3]).toStrictEqual({
       on: true,
       text: MATCHED,
+      screened: SCREENED,
     });
   });
 
@@ -178,5 +185,16 @@ describe("decideDefault with decision-doubt-to-advisor", () => {
       decideDefault(input({ doubtOn: true, now: "2026-12-30T10:00:00.000Z" }))
         .outcome,
     ).toBe("default");
+  });
+});
+
+describe("decideDefault screens the doubted brief's text with decision-doubt-to-advisor on", () => {
+  it("screens the decision body and its brief into the doubt gate's screened field", () => {
+    routes(true);
+    decideDefault(input());
+    expect(screenedText).toHaveBeenCalledWith(
+      BODY,
+      expect.objectContaining({ category: "product-scope" }),
+    );
   });
 });
