@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
-import { loadRepository } from "../../src/config/index.js";
+import { findRoot, loadRepository } from "../../src/config/index.js";
 
 const gitEnv = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
@@ -130,8 +130,7 @@ test("only the working-tree pass skips release-please's CHANGELOG.md, so the his
   );
 });
 
-async function trackedFiles(...paths: string[]): Promise<string[]> {
-  const { root } = await loadRepository("local");
+function trackedFiles(root: string, ...paths: string[]): string[] {
   return execFileSync("git", ["ls-files", "--", ...paths], {
     cwd: root,
     encoding: "utf8",
@@ -144,7 +143,7 @@ async function trackedFiles(...paths: string[]): Promise<string[]> {
 const configFixtures = "tools/kore/integration/config/fixtures";
 
 test("the secret scans read every config fixture, since no exclude list and no tree pathspec skips one", async () => {
-  const fixtures = await trackedFiles(configFixtures);
+  const fixtures = trackedFiles(await findRoot(), configFixtures);
   assert.ok(fixtures.length > 0);
   for (const list of [".trufflehog-exclude", ".trufflehog-exclude-tree"]) {
     const excluded = (await read(list))
@@ -168,12 +167,14 @@ test("the only lines that skip the secret scan in the workload chart and the con
     "//$(SESSION_DB_HOST):$(SESSION_DB_PORT)/$(SESSION_DB_NAME)?sslmode=$(SESSION_DB_SSLMODE)";
   const template = `value: {{ printf "${driver}:%s" "${address}" | quote }} # trufflehog:ignore`;
   const rendered = `value: "${driver}:${address}" # trufflehog:ignore`;
+  const root = await findRoot();
   const tagged: string[] = [];
-  for (const file of await trackedFiles(
+  for (const file of trackedFiles(
+    root,
     "infra/charts/golden-path-workload",
     configFixtures,
   )) {
-    for (const line of (await read(file)).split("\n")) {
+    for (const line of (await readFile(join(root, file), "utf8")).split("\n")) {
       if (line.includes("trufflehog:ignore")) {
         tagged.push(`${file}: ${line.trim()}`);
       }
