@@ -222,6 +222,17 @@ test("a failed sign job fails when its log cannot be read, because the pushed di
   expect(result.stderr).toMatch(/could not read the logs of run 7/);
 });
 
+test("a transient failure tells the person to run all jobs of the workflow run again, because a second run of the verify job reads the same sign log", () => {
+  setup({ pushed: pushedBoth() });
+  writeFileSync(join(dir, "docker-broken"), `${base}/web:${tag}\n`);
+  const result = verify("failure");
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(
+    /Run all jobs of the workflow run again, only for a transient failure/,
+  );
+  expect(result.stderr).not.toMatch(/rerun of this job/);
+});
+
 test("a successful sign job fails when the version tag is missing", () => {
   setup({ pushed: pushedBoth() });
   const result = verify("success");

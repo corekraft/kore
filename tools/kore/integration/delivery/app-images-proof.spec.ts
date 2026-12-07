@@ -224,6 +224,10 @@ test("run tells the main session to move the state aside for a kore fix, and rer
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(/only for a transient failure/);
   expect(result.stderr).toMatch(
+    /run all jobs of that workflow run again on GitHub, only for a transient failure/,
+  );
+  expect(result.stderr).not.toMatch(/rerun that run/);
+  expect(result.stderr).toMatch(
     /move .* aside, then run with that commit's 40-character SHA/,
   );
 });

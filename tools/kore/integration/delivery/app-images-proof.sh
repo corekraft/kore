@@ -16,7 +16,7 @@ fi
 RUN_ID=""
 RUN_CONCLUSION=""
 RUN_URL=""
-RERUN_GUIDE="rerun that run on GitHub only for a transient failure, such as a network or runner error. Any other fix needs a new kore commit: move $STATE aside, then run with that commit's 40-character SHA"
+RERUN_GUIDE="run all jobs of that workflow run again on GitHub, only for a transient failure, such as a network or runner error. Any other fix needs a new kore commit: move $STATE aside, then run with that commit's 40-character SHA"
 
 fail() {
   printf 'app-images-proof: %s\n' "$*" >&2
@@ -99,7 +99,7 @@ ensure_repo() {
     return
   fi
   if ! gh repo view "$REPO" --json name > /dev/null 2>&1; then
-    gh repo create "$REPO" --private || fail "gh could not create $REPO; check the login the main session uses, then rerun run with the same SHA"
+    gh repo create "$REPO" --private || fail "gh could not create $REPO; log gh in with an account that can create repos, then rerun run with the same SHA"
   fi
   state_set repo created
 }
