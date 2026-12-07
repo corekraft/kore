@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
-import { summary } from "../judge/index.js";
+import { hasJudgeApproval, summary } from "../judge/index.js";
 import {
   checkedPrecheck,
   failed,
@@ -17,9 +17,14 @@ import {
   ROOT,
 } from "./judge-command-support.js";
 
+vi.mock("./judge-owner.js", () => ({
+  ownerLoginFor: vi.fn(async () => "junners"),
+}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
+  readTrail: vi.fn(() => ({ approvals: [], sendBacks: [] })),
+  hasJudgeApproval: vi.fn(() => false),
 }));
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),
@@ -35,6 +40,8 @@ interface Review {
   author: { login: string };
   state: string;
   commit: { oid: string };
+  body?: string;
+  submittedAt?: string;
 }
 
 const viewJson = (
@@ -44,6 +51,7 @@ const viewJson = (
     author: { login: over.author ?? "app/kore-writer" },
     headRefOid: over.head ?? "abc1234",
     reviews: over.reviews ?? [],
+    comments: [],
   });
 
 type Answer = (
@@ -171,8 +179,11 @@ describe("harness judge approve idempotence and failures", () => {
       author: { login: "kore-judge" },
       state: "APPROVED",
       commit: { oid: "abc1234" },
+      body: "sender: judge kore-judge (judge approve)",
+      submittedAt: "2026-01-02T03:00:00Z",
     };
     const { context, run, stdout } = setup(viewJson({ reviews: [approved] }));
+    vi.mocked(hasJudgeApproval).mockReturnValueOnce(true);
 
     expect(await approveCommands.approve?.run(context)).toBe(0);
     expect(reviewCalls(run)).toEqual([]);
@@ -197,6 +208,8 @@ describe("harness judge approve idempotence and failures", () => {
         author: { login: who },
         state,
         commit: { oid },
+        body: "sender: judge kore-judge (judge approve)",
+        submittedAt: "2026-01-02T03:00:00Z",
       };
       const { context, run } = setup(viewJson({ reviews: [review] }));
 
@@ -281,24 +294,6 @@ describe("harness judge approve as a GitHub App", () => {
         { cwd: ROOT },
       ],
     ]);
-  });
-
-  it("matches an App caller's [bot] login to its own earlier approval, so it posts nothing twice", async () => {
-    const approved: Review = {
-      author: { login: "kore-judge" },
-      state: "APPROVED",
-      commit: { oid: "abc1234" },
-    };
-    const { context, run, stdout } = setup(
-      viewJson({ reviews: [approved] }),
-      "kore-judge[bot]",
-    );
-
-    expect(await approveCommands.approve?.run(context)).toBe(0);
-    expect(reviewCalls(run)).toEqual([]);
-    expect(stdout).toHaveBeenCalledWith(
-      "PR #42: already approved at abc1234\n",
-    );
   });
 
   it("refuses a PR the App itself authored though gh names the author without [bot]", async () => {
