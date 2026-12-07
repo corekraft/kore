@@ -12,13 +12,13 @@ describe("the judge approve help record", () => {
     expect(approveHelp.exits.map((exit) => exit.code)).toEqual([0, 1, 2]);
   });
 
-  it("says the approval is a review posted only when the head is not already approved", () => {
+  it("says the approval is posted unless this identity's judge approval is newer than each send-back", () => {
     expect(approveHelp.effects.kind).toBe("mutates");
     expect(approveHelp.effects.detail).toContain(
       "posts one approving review on the PR",
     );
     expect(approveHelp.effects.detail).toContain(
-      "only when this identity has not approved the verified head",
+      "unless this identity's judge approval of the verified head is newer than each send-back of that head",
     );
   });
 
