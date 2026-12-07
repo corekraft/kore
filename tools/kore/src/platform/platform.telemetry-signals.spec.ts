@@ -29,7 +29,9 @@ test("Grafana queries Tempo on the HTTP API port the pinned chart serves", async
   );
   assert.match(
     grafana,
-    new RegExp(`type: tempo,[^}]*url: "http://tempo:${tempoHttpPort}"`),
+    new RegExp(
+      `type: tempo\\s+uid: tempo\\s+url: "http://tempo:${tempoHttpPort}"`,
+    ),
   );
 });
 
@@ -66,7 +68,7 @@ test("every reference dashboard panel names the provisioned datasource for its s
     "utf8",
   );
   const provisioned = new Map(
-    [...grafana.matchAll(/type: (\w+),\s+uid: (\w+),/g)].map(
+    [...grafana.matchAll(/type: (\w+)\s+uid: (\w+)$/gm)].map(
       ([, type, uid]) => [uid, type] as const,
     ),
   );

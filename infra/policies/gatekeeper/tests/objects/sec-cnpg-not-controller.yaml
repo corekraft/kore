@@ -3,6 +3,11 @@ kind: Secret
 metadata:
   name: reference-db-ca
   namespace: reference
-  ownerReferences: [{apiVersion: postgresql.cnpg.io/v1, kind: Cluster, name: o, uid: u, controller: false}]
+  ownerReferences:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      name: o
+      uid: u
+      controller: false
 type: Opaque
 data: {ca.crt: eA==}

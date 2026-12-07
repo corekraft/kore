@@ -54,7 +54,7 @@ test("each signal reaches its own backend through the Collector OTLP receiver", 
 test("Grafana links a trace to its logs and a log to its trace by trace id", async () => {
   const text = await readText("infra/environments/local/values/grafana.yaml");
   const tempo = text.slice(text.indexOf("type: tempo"));
-  assert.match(tempo, /tracesToLogsV2:\s*\{[^}]*datasourceUid: loki/);
+  assert.match(tempo, /tracesToLogsV2:\s+datasourceUid: loki/);
   assert.match(tempo, /filterByTraceID: true/);
   const loki = text.slice(
     text.indexOf("type: loki"),
