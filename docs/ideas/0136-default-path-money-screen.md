@@ -28,11 +28,21 @@ Some holds are not about money. Read each held brief when the window ends, and r
 
 ## Outcome evidence
 
-The proof is a comparison over every past decision brief that parses. It decides each brief twice, once with the screen off and once with it on. It runs before any of the three flags turns on, and its result is recorded on [The default path does not screen a challenger's money point](https://github.com/corekraft/kore/issues/3754). It passes when all of these hold:
+The proof is a comparison over every past decision brief that parses. It decides each brief twice, once with the screen off and once with it on. It runs before any of the three flags turns on, and its result is recorded on [The default path does not screen a challenger's money point](https://github.com/corekraft/kore/issues/3754). The result is also recorded with `harness outcome record` before any of the three flags turns on. That record is the outcome of this idea. The metric cannot be, because its figure before the change is always zero.
+
+The comparison gives each past brief the same state in both runs: the charter matcher and the two-way check are on, the owner has not replied, the default date has passed, no round is carried from an earlier brief, and no hold label is set. It reads the verdict comments that the issue has now.
+
+It passes when all of these hold:
 
 - No brief moves to a default when the screen turns on.
 - A session that did not write the screen reads each brief that still takes its default, in full. None of them is about money.
 - The same session reads each newly held dated brief. At most three of them are not about money.
+
+## Before the flag turns off
+
+With the screen off, a held brief with a past date takes its default on the next run. So a person or a session adds the `paused` label to each held brief before the flag turns off or the change is reverted. An automatic revert does not do this.
+
+## The owner's waiver
 
 The owner waived the replay before activation for the two advisor flags. This comparison still runs for them, because it shows that no money brief takes a default.
 
