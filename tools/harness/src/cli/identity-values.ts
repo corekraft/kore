@@ -87,6 +87,13 @@ function parsed<T>(text: string): T {
   }
 }
 
+function valuesFlagsOf(catalog: Catalog, name: string): string[] {
+  const component = catalog.components.find(
+    (candidate) => candidate.name === name,
+  );
+  return Object.values(component?.valuesFlags ?? {});
+}
+
 function layersAt(
   component: CatalogComponent,
   overlayValues: readonly string[],
@@ -148,15 +155,17 @@ export class IdentityValuesSplit implements IdentitySplit {
     const catalogAt = (commit: string): Catalog =>
       parsed<Catalog>(io.read(commit, this.rules.catalogPath));
     const changed = entries.map((entry) => entry.path);
-    const scope = this.rules.scope(
-      changed,
-      catalogAt(context.base),
-      catalogAt(context.head),
-    );
+    const baseCatalog = catalogAt(context.base);
+    const headCatalog = catalogAt(context.head);
+    const scope = this.rules.scope(changed, baseCatalog, headCatalog);
     if (scope === undefined) {
       return NONE;
     }
-    return this.sameRenders(scope, context, io)
+    const gated = [
+      ...valuesFlagsOf(baseCatalog, scope.component),
+      ...valuesFlagsOf(headCatalog, scope.component),
+    ];
+    return this.sameRenders(scope, gated, context, io)
       ? new Set(changed.filter((path) => this.inScope(path, scope)))
       : NONE;
   }
@@ -171,6 +180,7 @@ export class IdentityValuesSplit implements IdentitySplit {
 
   private sameRenders(
     scope: ValuesScope,
+    gated: readonly string[],
     context: IdentityContext,
     io: Io,
   ): boolean {
@@ -178,6 +188,7 @@ export class IdentityValuesSplit implements IdentitySplit {
       ...new Set([
         ...this.render.templateFlags(context.base, scope.root, io.readBlob),
         ...this.render.templateFlags(context.head, scope.root, io.readBlob),
+        ...gated,
       ]),
     ].sort();
     const variants: string[][] = [
