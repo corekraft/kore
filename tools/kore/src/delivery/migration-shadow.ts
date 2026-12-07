@@ -13,10 +13,6 @@ export interface ShadowMigration {
   kind: "schema" | "data";
 }
 
-export type BackupVerdict =
-  | { restorable: true; database: string }
-  | { restorable: false; database: string; reason: string };
-
 export interface ShadowClone {
   database: string;
   url: string;
@@ -42,7 +38,6 @@ export interface ShadowMigrationInputs {
   database: string;
   migrations: readonly ShadowMigration[];
   ceilingBytes: number;
-  restorable: (database: string) => Promise<BackupVerdict>;
   source: ShadowCloneSource;
   runner: Runner;
   dir: string;
@@ -52,7 +47,6 @@ export interface ShadowMigrationInputs {
 
 export type ShadowOutcome =
   | { outcome: "not-gated" }
-  | { outcome: "skipped"; message: string }
   | { outcome: "refused"; message: string }
   | { outcome: "failed"; message: string }
   | { outcome: "passed"; message: string };
@@ -60,11 +54,7 @@ export type ShadowOutcome =
 const REDACTED = "<redacted>";
 
 export function realMigrationRuns(outcome: ShadowOutcome): boolean {
-  return (
-    outcome.outcome === "not-gated" ||
-    outcome.outcome === "skipped" ||
-    outcome.outcome === "passed"
-  );
+  return outcome.outcome === "not-gated" || outcome.outcome === "passed";
 }
 
 export async function shadowMigration(
@@ -72,13 +62,6 @@ export async function shadowMigration(
 ): Promise<ShadowOutcome> {
   if (!featureEnabled(inputs.environment, shadowMigrationFlag)) {
     return { outcome: "not-gated" };
-  }
-  const verdict = await inputs.restorable(inputs.database);
-  if (!verdict.restorable) {
-    return {
-      outcome: "skipped",
-      message: `the shadow run of ${inputs.database} is skipped: no restorable backup of it exists (${verdict.reason}), so no shadow run happens and the real migration runs as it would without one`,
-    };
   }
   const sizeBytes = await inputs.source.sizeOf(inputs.database);
   if (sizeBytes > inputs.ceilingBytes) {
@@ -94,17 +77,41 @@ export async function shadowMigration(
       message: `the shadow run of ${inputs.database} failed: the clone could not be made (${cloned.reason}), so the real migration is stopped. Fix the copy of the database, then sync again`,
     };
   }
+  const clone = cloned.clone;
+  let ran: RanOutcome;
+  let leftover: string | undefined;
   try {
-    return await runSteps(inputs, cloned.clone);
+    ran = await runSteps(inputs, clone);
   } finally {
-    await inputs.source.discard(cloned.clone);
+    leftover = await discardClone(inputs.source, clone);
+  }
+  if (leftover === undefined) {
+    return ran;
+  }
+  return {
+    ...ran,
+    message: `${ran.message}; the clone of ${inputs.database} could not be discarded (${leftover}), so remove that scratch copy before the next sync`,
+  };
+}
+
+type RanOutcome = Extract<ShadowOutcome, { message: string }>;
+
+async function discardClone(
+  source: ShadowCloneSource,
+  clone: ShadowClone,
+): Promise<string | undefined> {
+  try {
+    await source.discard(clone);
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
   }
 }
 
 async function runSteps(
   inputs: ShadowMigrationInputs,
   clone: ShadowClone,
-): Promise<ShadowOutcome> {
+): Promise<RanOutcome> {
   const paths = inputs.migrations.map((migration) => migration.path);
   const steps: [string, string, string[]][] = [
     ["applying the release's migrations", inputs.steps.apply, paths],

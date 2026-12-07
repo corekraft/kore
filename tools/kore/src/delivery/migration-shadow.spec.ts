@@ -9,7 +9,6 @@ import {
   realMigrationRuns,
   shadowMigration,
   shadowMigrationFlag,
-  type BackupVerdict,
   type ShadowCloneSource,
   type ShadowMigrationInputs,
 } from "./migration-shadow.js";
@@ -28,13 +27,6 @@ const schemaMigration = {
 const dataMigration = {
   path: "migrations/0008_backfill_totals.sql",
   kind: "data" as const,
-};
-
-const restorable: BackupVerdict = { restorable: true, database: liveDatabase };
-const notRestorable: BackupVerdict = {
-  restorable: false,
-  database: liveDatabase,
-  reason: "no passing restore drill of any database",
 };
 
 function source(
@@ -80,7 +72,6 @@ function inputs(
     database: liveDatabase,
     migrations: [schemaMigration],
     ceilingBytes: 10 * 1024,
-    restorable: vi.fn().mockResolvedValue(restorable),
     source: source(),
     runner: scripted("ok", "ok", "ok"),
     dir,
@@ -110,35 +101,43 @@ test("with the flag off nothing is cloned, checked or run, and the real migratio
   vi.mocked(featureEnabled).mockReturnValue(false);
   const run = scripted();
   const clones = source();
-  const restorableCheck = vi.fn();
   const outcome = await shadowMigration(
-    inputs({ runner: run, source: clones, restorable: restorableCheck }),
+    inputs({ runner: run, source: clones }),
   );
   expect(outcome).toEqual({ outcome: "not-gated" });
   expect(realMigrationRuns(outcome)).toBe(true);
-  expect(restorableCheck).not.toHaveBeenCalled();
+  expect(clones.sizeOf).not.toHaveBeenCalled();
   expect(clones.clone).not.toHaveBeenCalled();
   expect(run.run).not.toHaveBeenCalled();
 });
 
-test("without a restorable backup there is no shadow run, the output says so, and the real migration still runs", async () => {
+test("an app with no restorable backup has the shadow run like any other app, and passing steps let the real migration run", async () => {
   const clones = source();
-  const run = scripted();
+  const run = scripted("ok", "ok", "ok");
   const outcome = await shadowMigration(
-    inputs({
-      restorable: vi.fn().mockResolvedValue(notRestorable),
-      source: clones,
-      runner: run,
-    }),
+    inputs({ source: clones, runner: run }),
   );
-  expect(outcome.outcome).toBe("skipped");
-  expect(outcome).toEqual({
-    outcome: "skipped",
-    message: `the shadow run of ${liveDatabase} is skipped: no restorable backup of it exists (no passing restore drill of any database), so no shadow run happens and the real migration runs as it would without one`,
-  });
+  expect(outcome.outcome).toBe("passed");
   expect(realMigrationRuns(outcome)).toBe(true);
-  expect(clones.clone).not.toHaveBeenCalled();
-  expect(run.run).not.toHaveBeenCalled();
+  expect(clones.clone).toHaveBeenCalledWith(liveDatabase);
+});
+
+test("a failed step's message is kept when discarding the clone also fails", async () => {
+  const run = scripted(
+    failed("/eval/apply-migrations", "relation orders does not exist"),
+  );
+  const clones = source();
+  clones.discard.mockRejectedValue(new Error("the scratch database is busy"));
+  const outcome = await shadowMigration(
+    inputs({ runner: run, source: clones }),
+  );
+  expect(outcome).toMatchObject({
+    outcome: "failed",
+    message: expect.stringContaining(
+      "failed at applying the release's migrations (exit 1): relation orders does not exist",
+    ),
+  });
+  expect(realMigrationRuns(outcome)).toBe(false);
 });
 
 test("a database over the size ceiling is refused before any copy is made, the ceiling is named, and the real migration is stopped", async () => {
