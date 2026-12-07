@@ -1,7 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { platformOwnedClaims } from "./backup-claims.js";
 
-const platform = vi.hoisted(() => ({ databases: ["keycloak-db"] as string[] }));
+const platform: { databases: string[] } = vi.hoisted(() => ({
+  databases: ["keycloak-db"],
+}));
 
 vi.mock("../config/index.js", () => ({
   get platformOwnedDatabases() {
