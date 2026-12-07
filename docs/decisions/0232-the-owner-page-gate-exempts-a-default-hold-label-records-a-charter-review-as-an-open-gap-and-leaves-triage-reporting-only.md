@@ -110,6 +110,14 @@ gate belongs there.
     incomplete briefs out of the block. With the flag off, `decision inbox`
     records a `decision.page-warned` event for each of them. A dry run and a run
     with a failed listing record none.
+11. **The owner-items issue is not an item of the gate.** The issue
+    [Lane run: owner items](https://github.com/corekraft/kore/issues/1923) has
+    the `shape:decision` label. It holds the inbox block and asks the owner no
+    question.
+
+    The gate does not read a page for it, warn for it or record an event for it.
+    The gate does not withhold it. No withheld line and no list of rule 7 names
+    it. The gate leaves its row in the block.
 
 ## Known limits
 
@@ -130,8 +138,8 @@ gate belongs there.
   The inbox block then keeps its last content.
 - A lead takes an item only when it runs the inbox. No timer starts the roles.
 - The factory finishes an incomplete brief before the owner sees it. While the flag is
-  on, the block has no unheld incomplete row. `decision approve-all` reads only
-  the rows it lists.
+  on, the block has no unheld incomplete row, other than the row of the
+  owner-items issue. `decision approve-all` reads only the rows it lists.
 - Turning the flag on needs the audit window that
   [The delivery loop improves itself inside an owner charter](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md),
   rule 5, requires. The window must show no false positive.

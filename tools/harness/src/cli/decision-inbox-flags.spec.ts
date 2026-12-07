@@ -6,18 +6,15 @@ import {
   decisionNoDefaultAdvisorOn,
   decisionTwoWayCheckOn,
   decisionUnreadableVerdictOn,
+  ownerPageGateOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { contextWith } from "./command-support.js";
 import { carriedOfPort } from "./decision-carry.js";
 import { inboxFlags } from "./decision-inbox-flags.js";
+import { listedPagesOf } from "./decision-page-state.js";
 
-vi.mock("./decision-page-state.js", () => ({
-  listedPagesOf: async () => ({
-    pageState: async () => ({ state: "current" }),
-    pageless: async () => ({ items: [], unknown: [] }),
-  }),
-}));
+vi.mock("./decision-page-state.js", () => ({ listedPagesOf: vi.fn() }));
 vi.mock("../decision/index.js", () => ({
   ownerPageGateOn: vi.fn(async () => false),
   decisionNoDefaultAdvisorOn: vi.fn(),
@@ -43,6 +40,10 @@ const read = () =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(listedPagesOf).mockResolvedValue({
+    pageState: vi.fn(),
+    pageless: vi.fn(),
+  });
 });
 
 describe("inboxFlags", () => {
@@ -108,5 +109,35 @@ describe("inboxFlags", () => {
     );
 
     await expect(read()).resolves.toBe("overlay is malformed");
+  });
+});
+
+describe("inboxFlags when the owner-pages listing fails", () => {
+  const CAUSE = "gh decision pages on owner-pages failed: HTTP 502.";
+
+  beforeEach(() => {
+    vi.mocked(listedPagesOf).mockResolvedValue({ error: CAUSE });
+  });
+
+  it("with the gate on, refuses, naming the cause and the fix", async () => {
+    vi.mocked(ownerPageGateOn).mockResolvedValue(true);
+
+    await expect(read()).resolves.toBe(
+      "The decision pages on owner-pages cannot be listed, so owner-page-gate cannot tell which items have a page, and the decision inbox writes nothing: gh decision pages on owner-pages failed: HTTP 502. Fix that read, then rerun harness decision inbox.",
+    );
+  });
+
+  it("with the gate off, gives no page state, and a list that names the cause", async () => {
+    vi.mocked(ownerPageGateOn).mockResolvedValue(false);
+
+    const flags = await read();
+
+    expect(flags).toMatchObject({ pageGateOn: false });
+    expect(flags).not.toHaveProperty("pageState");
+    await expect(
+      typeof flags === "string"
+        ? flags
+        : flags.pageless({ checks: [], withheld: [], incomplete: [] }),
+    ).resolves.toEqual({ error: CAUSE });
   });
 });

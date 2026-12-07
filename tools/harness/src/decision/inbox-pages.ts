@@ -1,3 +1,4 @@
+import { OWNER_ITEMS_ISSUE } from "../ledger/index.js";
 import { parseBrief } from "./brief.js";
 import type { InboxItem } from "./inbox-render.js";
 import { heldByOwner } from "./inbox-route-gates.js";
@@ -32,6 +33,16 @@ function linkedItemOf(item: InboxItem, page: PageCheck["page"]): InboxItem {
   };
 }
 
+function needsPage(item: InboxItem): boolean {
+  if (item.issue === OWNER_ITEMS_ISSUE) {
+    return false;
+  }
+  return (
+    item.route === "one-way" ||
+    (item.route === "incomplete" && item.held === true)
+  );
+}
+
 export async function withPageStates(
   items: readonly InboxItem[],
   pageState: PageStateOf | undefined,
@@ -48,11 +59,7 @@ export async function withPageStates(
   const unreadable: number[] = [];
   const read: InboxItem[] = [];
   for (const item of items) {
-    if (item.route !== "one-way" && item.route !== "incomplete") {
-      read.push(item);
-      continue;
-    }
-    if (item.route === "incomplete" && item.held !== true) {
+    if (!needsPage(item)) {
       read.push(item);
       continue;
     }
@@ -114,7 +121,11 @@ export function unreadableLineOf(
 
 export function incompleteOf(items: readonly InboxItem[]): number[] {
   return items.flatMap((item) =>
-    item.route === "incomplete" && item.held !== true ? [item.issue] : [],
+    item.route === "incomplete" &&
+    item.held !== true &&
+    item.issue !== OWNER_ITEMS_ISSUE
+      ? [item.issue]
+      : [],
   );
 }
 
