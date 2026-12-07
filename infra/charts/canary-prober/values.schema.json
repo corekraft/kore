@@ -13,7 +13,19 @@
     },
     "logDirectory": {
       "type": "string",
-      "description": "The directory the prober writes its records to; the volume that holds it comes in a later change."
+      "pattern": "^/[^:]*$",
+      "description": "The absolute directory the prober writes its records to; the claim for its logs is mounted here."
+    },
+    "logStorage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(Mi|Gi)$",
+          "description": "The size of the claim that keeps the prober's logs, a whole number of Mi or Gi. The claim is in the kore-retained storage class, so its volume is kept when the claim is deleted."
+        }
+      }
     },
     "resources": {
       "type": "object",
