@@ -14,6 +14,8 @@ import {
 } from "./inbox-digest.js";
 import {
   boardItemsOf,
+  incompleteLineOf,
+  incompleteOf,
   unknownPageRefusal,
   withheldLineOf,
   type PageCheck,
@@ -105,6 +107,7 @@ async function readBoard(
   Read<{
     since: string;
     inbox: string;
+    block: string;
     shorter: string[];
     held: HeldBrief[];
     checks: readonly PageCheck[];
@@ -129,22 +132,36 @@ async function readBoard(
     input.pageState,
     input.pageGateOn === true,
   );
+  const incomplete = input.pageGateOn === true ? incompleteOf(pages.items) : [];
+  const note = noteOf([
+    withheldLineOf(pages.withheld),
+    incompleteLineOf(incomplete),
+  ]);
   const view = {
     today: new Date(Date.parse(input.now)).toISOString().slice(0, 10),
     items: [...pages.items],
     counterOn: input.counterOn,
   };
-  const withheld = withheldLineOf(pages.withheld);
-  const note = withheld === undefined ? "" : `\n${withheld}`;
+  const kept = {
+    ...view,
+    items: pages.items.filter((item) => !incomplete.includes(item.issue)),
+  };
   return {
     since: digestWindowStart(owner.comments, input.owner, input.now),
     inbox: `${renderInbox(view)}${note}`,
-    shorter: [...shorterInboxOf(view), numbersInboxOf(view)].map(
+    block: `${renderInbox(kept)}${note}`,
+    shorter: [...shorterInboxOf(kept), numbersInboxOf(kept)].map(
       (text) => `${text}${note}`,
     ),
     held: decisions.held,
     checks: pages.checks,
   };
+}
+
+function noteOf(lines: readonly (string | undefined)[]): string {
+  return lines
+    .flatMap((line) => (line === undefined ? [] : [`\n${line}`]))
+    .join("");
 }
 
 export async function runDecisionInbox(
@@ -193,7 +210,7 @@ export async function runDecisionInbox(
     { repo: input.repo, issue: OWNER_ISSUE, cwd: input.cwd },
     [
       { name: DIGEST_BLOCK, content: digest.folded, shorter: digest.shorter },
-      { name: INBOX_BLOCK, content: board.inbox, shorter: board.shorter },
+      { name: INBOX_BLOCK, content: board.block, shorter: board.shorter },
     ],
   );
   if (!written.ok) {
