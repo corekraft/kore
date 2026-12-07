@@ -45,6 +45,8 @@ jobs:
           printf '%s\n' "$files" | xargs -d '\n' mise run test-related
       - name: Audit code comments
         run: mise run lint:comments
+      - name: Check YAML collection style
+        run: mise run lint:yaml-flow
 
   scan:
     runs-on: ubuntu-latest
