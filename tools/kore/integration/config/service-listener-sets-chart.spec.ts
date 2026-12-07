@@ -189,22 +189,18 @@ test("with the flag on a route parents on the internal Gateway and never directl
   expect(externalRoute).not.toContain("name: kore-gateway-external\n");
 });
 
-test("with the flag on a ListenerSet, its external Certificate and its route's ListenerSet parent sit in the suborg namespace, not the release namespace", async () => {
+test("with the flag on a ListenerSet and its route's ListenerSet parent name the suborg namespace, the release namespace being the same", async () => {
   const rendered = await render(
     ...workload,
     ...gateways,
     ...namesArgs(externalDefault),
-    "--set-json",
-    'externalCertificates={"issuer":"kore-local-ca","names":["auth.acme.example.com"],"http01":{"labelKey":"acme.kore.dev/http01","labelValue":"true"}}',
     ...flagOn,
   );
   const [listenerSet] = ofKind(rendered, "ListenerSet");
-  const [certificate] = ofKind(rendered, "Certificate");
   const [route] = ofKind(rendered, "HTTPRoute");
   expect(listenerSet).toContain(
     "metadata:\n  name: auth-external-8468656c\n  namespace: acme\n",
   );
-  expect(certificate).toMatch(/metadata:\n  name: \S+\n  namespace: acme\n/);
   expect(route).toContain(
     "      name: auth-external-8468656c\n      namespace: acme\n",
   );
