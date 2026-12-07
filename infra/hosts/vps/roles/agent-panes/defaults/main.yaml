@@ -1,0 +1,3 @@
+agent_panes_kernel_reboot_in_window: >-
+  {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/vps/environment.yaml')
+  | from_yaml).features['kernel-reboot-in-window'] | default(false) }}

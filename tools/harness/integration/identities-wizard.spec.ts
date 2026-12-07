@@ -85,6 +85,25 @@ describe("identities wizard", () => {
     }
   });
 
+  it("asks for kore and undercurrent for the reviewer and judge Apps, and kore alone for the orchestrator", () => {
+    const out = runWizard(sandbox(), ["--dry-run"], "").stdout;
+    for (const app of ["kore-reviewer", "kore-judge"]) {
+      expect(out).toContain(
+        `Install the ${app} App on kore and undercurrent only`,
+      );
+    }
+    expect(out).toContain(
+      "Choose Only select repositories, pick kore and undercurrent, and click Install.",
+    );
+    expect(out).toContain("Install the kore-orchestrator App on kore only");
+    expect(out).toContain(
+      "Choose Only select repositories, pick kore, and click Install.",
+    );
+    expect(out).not.toContain(
+      "Install the kore-orchestrator App on kore and undercurrent",
+    );
+  });
+
   it("refuses an option it does not know", () => {
     const result = runWizard(sandbox(), ["--wet"], "");
     expect(result.status).toBe(2);
