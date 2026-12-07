@@ -85,6 +85,12 @@ const HOLDS: readonly string[] = [
   "The model costs rise with each review.",
   "The cost of the server is open.",
   "The extra cost starts in May.",
+  "Option B: move the vps to a CX42. Cost: about double the current one.",
+  "Use managed Postgres from Neon. Cost: ongoing, and it rises with each tenant.",
+  "Take the larger class. Cost: roughly twice the present one.",
+  "Cost: a public name and an annual registration.",
+  "The ongoing cost is not known.",
+  "Use a new vendor. Cost: not known.",
 ];
 
 const CLEAN: readonly string[] = [

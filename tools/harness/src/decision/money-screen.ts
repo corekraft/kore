@@ -5,13 +5,21 @@ const WORDS =
   /\b(money|monetary|spend(s|ing)?|spent|billing|billed|bills?|invoic(e|es|ed|ing)|payments?|payable|paid|pay(s|ing)?|prices?|priced|pricing|fees?|subscriptions?|purchas(e|es|ed|ing)|buy(s|ing)?|bought|credit[- ]cards?|overages?|surcharges?)\b/i;
 
 const COST_KIND =
-  /\b(all-in|running|operating|hosting|cloud|servers?|vps|storage|bandwidth|egress|traffic|compute|infrastructure|api|models?|llm|inference|licen[cs]es?|licensing|vendors?|providers?|service|support|domain|monthly|annual|yearly|hourly|weekly|daily|recurring|one[- ]off|up[- ]?front|set[- ]?up|total|extra|additional|financial|real|actual) (costs?|costing|costly)\b/i;
+  /\b(all-in|running|operating|hosting|cloud|servers?|vps|storage|bandwidth|egress|traffic|compute|infrastructure|api|models?|llm|inference|licen[cs]es?|licensing|vendors?|providers?|service|support|domain|monthly|annual|yearly|hourly|weekly|daily|recurring|one[- ]off|up[- ]?front|set[- ]?up|total|ongoing|added|higher|new|extra|additional|financial|real|actual) (costs?|costing|costly)\b/i;
 
 const COST_AFTER_SUBJECT =
   /\b(vps|servers?|machines?|hosting|hosted|vendors?|providers?|suppliers?|accounts?|licen[cs]es?|budgets?|hetzner|cloudflare|backblaze|aws|azure|gcp|google cloud|digitalocean|resend|agentmail|anthropic|openai|claude|github (team|enterprise|actions|copilot))\b[^.?!]{0,40}\b(costs?|costing|costly)\b/i;
 
 const COST_BEFORE_SUBJECT =
   /\b(costs?|costing|costly)\b[^.?!]{0,40}\b(vps|servers?|machines?|hosting|hosted|vendors?|providers?|suppliers?|accounts?|licen[cs]es?|budgets?|hetzner|cloudflare|backblaze|aws|azure|gcp|google cloud|digitalocean|resend|agentmail|anthropic|openai|claude|github (team|enterprise|actions|copilot))\b/i;
+
+const COST_LABEL_AFTER_SUBJECT =
+  /\b(vps|servers?|machines?|hosting|hosted|vendors?|providers?|suppliers?|accounts?|licen[cs]es?|budgets?|hetzner|cloudflare|backblaze|aws|azure|gcp|google cloud|digitalocean|resend|agentmail|anthropic|openai|claude|github (team|enterprise|actions|copilot))\b[^.?!]{0,40}[.?!] costs?:/i;
+
+const COST_LABEL =
+  /\bcosts?: [^.?!]{0,30}\b(ongoing|recurring|monthly|annual|yearly|hourly|doubles?|twice|triples?|higher|rises?|managed)\b/i;
+
+const REGISTRATION = /\b(annual|yearly|monthly) (registrations?|renewals?)\b/i;
 
 const COST_PERIOD =
   /\b(costs?|costing|costly)\b[^.?!]{0,20}\b(per|an?|each|every) (hour|day|month|quarter|year|seat|user)\b/i;
@@ -82,6 +90,9 @@ const PATTERNS: readonly RegExp[] = [
   COST_KIND,
   COST_AFTER_SUBJECT,
   COST_BEFORE_SUBJECT,
+  COST_LABEL_AFTER_SUBJECT,
+  COST_LABEL,
+  REGISTRATION,
   COST_PERIOD,
   COST_NUMBER,
   COST_PHRASE,
