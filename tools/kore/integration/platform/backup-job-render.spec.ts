@@ -94,6 +94,20 @@ function render(
   );
 }
 
+function renderAsKore(repository: Repository, extra: string[]): string {
+  const component = repository.catalog.components.find(
+    (c) => c.name === "kore-platform-config",
+  )!;
+  return execFileSync(
+    "helm",
+    withAbsoluteChart(repository, component, [
+      ...helmTemplateArgs(repository, component),
+      ...extra,
+    ]),
+    { cwd: repository.root, encoding: "utf8" },
+  );
+}
+
 function withoutKoreJob(args: string[]): string[] {
   const index = args.findIndex((arg) => arg.startsWith("backupJob="));
   return index < 0
@@ -271,4 +285,19 @@ test("with database-backups off, no job renders, and a render handed a backupJob
   const without = render(off, undefined);
   expect(without).not.toMatch(/kind: CronJob/);
   expect(render(off, contractJob)).toBe(without);
+});
+
+test("through the values kore itself hands, the job takes the overlay's target and each service's claim databases with their password copies", async () => {
+  const repository = await vpsRepository(true, copyFacts);
+  const job = cronJob(
+    renderAsKore(repository, ["--show-only", "templates/backup-job.yaml"]),
+  );
+  const args = programOf(job).args;
+  const databasesAt = args.indexOf("--databases");
+  assert.ok(databasesAt > 0, "kore hands the job its databases");
+  expect(JSON.parse(args[databasesAt + 1]!)).toEqual(databases);
+  expect(programOf(job).env).toContainEqual({
+    name: "KORE_BACKUP_KIND",
+    value: "interim",
+  });
 });
