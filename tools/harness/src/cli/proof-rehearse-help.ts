@@ -28,7 +28,7 @@ export const proofRehearseHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused before anything ran (no --test, a test that reaches a cluster or the guard would block, a flag the manifest does not declare or that applies to no local environment, a flag not written false in local's overlay, uncommitted changes, a kore that is not built, no origin/main, or a platform lock that cannot be obtained), or a part failed: a test exited non-zero, the flag-off render differs from main, the two renders of main differ, or the flag-on render failed. A failed part is named, and the record is written when every part ran.",
+        "refused before anything ran (no --test, a test that reaches a cluster or the guard would block, a flag the manifest does not declare or that applies to no local environment, a flag not written false in local's overlay, uncommitted changes, a kore that is not built, a built kore CLI that cannot print its usage (rebuild with npm --prefix tools/kore run build), no origin/main, or a platform lock that cannot be obtained), or a part failed: a test exited non-zero, the flag-off render differs from main, the two renders of main differ, or the flag-on render failed. A failed part is named, and the record is written when every part ran.",
     },
   ],
   effects: {
