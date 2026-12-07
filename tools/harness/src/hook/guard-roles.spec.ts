@@ -3,6 +3,7 @@ import * as registry from "./guard-roles.js";
 import {
   DELIVERY_ROLES,
   GUARD_ROLES,
+  PAGE_ROLES,
   READ_ONLY_ROLES,
   REPORTING_ROLES,
 } from "./guard-roles.js";
@@ -19,6 +20,7 @@ const FACTORY = [
   "evidence-freshness",
   "release-gate",
   "goal-check",
+  "decision-page",
 ];
 
 describe("guard role registry", () => {
@@ -45,7 +47,7 @@ describe("guard role registry", () => {
 });
 
 describe("guard role registry: the groups", () => {
-  it("lists the fifteen guard roles once, in order", () => {
+  it("lists the sixteen guard roles once, in order", () => {
     expect(GUARD_ROLES).toEqual([
       "reader",
       "principles-review",
@@ -61,6 +63,7 @@ describe("guard role registry: the groups", () => {
       "release-gate",
       "goal-check",
       "judge",
+      "decision-page",
       "writer",
     ]);
     expect(new Set(GUARD_ROLES).size).toBe(GUARD_ROLES.length);
@@ -68,9 +71,15 @@ describe("guard role registry: the groups", () => {
 
   it("keeps every group inside the registry, so no group names a role the registry lacks", () => {
     const registered = new Set<string>(GUARD_ROLES);
-    for (const group of [READ_ONLY_ROLES, REPORTING_ROLES]) {
+    for (const group of [READ_ONLY_ROLES, REPORTING_ROLES, PAGE_ROLES]) {
       expect(group.filter((role) => !registered.has(role))).toEqual([]);
     }
+  });
+
+  it("names the decision-page role in its own group, never in the read-only or delivery groups", () => {
+    expect(PAGE_ROLES).toEqual(["decision-page"]);
+    expect(READ_ONLY_ROLES).not.toContain("decision-page");
+    expect([...DELIVERY_ROLES]).not.toContain("decision-page");
   });
 
   it("names the delivery roles: the reporting roles and the writer", () => {

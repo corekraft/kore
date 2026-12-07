@@ -3,6 +3,7 @@ import { GLOB_CASES } from "./guard-corpus-glob.js";
 import { HC_ORDINARY } from "./guard-corpus-hc.js";
 import { REPORT_ORDINARY } from "./guard-corpus-repl.js";
 import { JUDGMENT_ALLOWED } from "./guard-corpus-judgment.js";
+import { PAGE_ALLOWED, PAGE_REFUSED } from "./guard-corpus-page.js";
 import { FACTORY_ORDINARY } from "./guard-corpus-factory.js";
 import { HELP_LEVELS_ORDINARY } from "./guard-corpus-help.js";
 
@@ -114,6 +115,7 @@ export const CORPUS: readonly CorpusCase[] = [
   ...GLOB_CASES,
   ...SECRETS,
   ...GATED,
+  ...PAGE_REFUSED,
 ];
 
 export interface OrdinaryCase {
@@ -183,6 +185,7 @@ export const ORDINARY: readonly OrdinaryCase[] = [
     "grep -r token ~/Development",
   ),
   ...JUDGMENT_ALLOWED,
+  ...PAGE_ALLOWED,
   ...HELP_LEVELS_ORDINARY,
   ...ordinary(
     "reader",

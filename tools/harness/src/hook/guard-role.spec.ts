@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkDelivery } from "./guard-role-delivery.js";
+import { checkPage } from "./guard-role-page.js";
 import { checkProtected } from "./guard-role-protected.js";
 import { READ_ONLY_ROLES } from "./guard-roles.js";
 import { checkRole } from "./guard-role.js";
@@ -8,6 +9,7 @@ vi.mock("./guard-role-delivery.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-delivery.js")>()),
   checkDelivery: vi.fn(),
 }));
+vi.mock("./guard-role-page.js");
 vi.mock("./guard-role-protected.js");
 
 const ROOT = "/repo";
@@ -28,6 +30,7 @@ const call = (
 beforeEach(() => {
   vi.mocked(checkProtected).mockReturnValue(null);
   vi.mocked(checkDelivery).mockReturnValue(null);
+  vi.mocked(checkPage).mockReturnValue(null);
 });
 
 describe("checkRole: which sessions it bounds", () => {
@@ -128,4 +131,41 @@ describe("checkRole: the factory roles (idea 0090)", () => {
     ).toBeNull();
     expect(checkRole("advisor", "Bash", { command: "cat a" }, ROOT)).toBeNull();
   });
+});
+
+describe("checkRole: the decision-page role (issue 3479)", () => {
+  it("routes the decision-page role's tool calls to the page checker, with its worktree", () => {
+    const page = hit("role-page-git", "a git commit");
+    vi.mocked(checkPage).mockReturnValue(page);
+
+    expect(
+      checkRole("decision-page", "Bash", { command: "git commit -m x" }, ROOT, {
+        cwd: "/repo/sub",
+      }),
+    ).toBe(page);
+    expect(checkPage).toHaveBeenCalledWith(
+      "Bash",
+      { command: "git commit -m x" },
+      { root: ROOT, cwd: "/repo/sub" },
+    );
+  });
+
+  it("keeps the protected-path finding ahead of the page checker", () => {
+    const secretHit = hit("secret-path", "a host secret");
+    vi.mocked(checkProtected).mockReturnValue(secretHit);
+
+    expect(
+      checkRole("decision-page", "Read", { file_path: ".env" }, ROOT),
+    ).toBe(secretHit);
+    expect(checkPage).not.toHaveBeenCalled();
+  });
+
+  it.each(["reader", "writer", "judge", "researcher"])(
+    "never sends the %s role to the page checker",
+    (role) => {
+      call(role, "Bash", { command: "git commit -m x" });
+
+      expect(checkPage).not.toHaveBeenCalled();
+    },
+  );
 });

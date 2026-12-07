@@ -37,7 +37,7 @@ export function runsInline(segment: readonly string[]): boolean {
   );
 }
 
-const READS = [
+export const READS = [
   "plan active",
   "idea list",
   "idea show",
@@ -114,7 +114,7 @@ function escapes(
     .find((path) => outside(root, path, dir));
 }
 
-function leavesWorktree(
+export function leavesWorktree(
   segments: readonly (readonly string[])[],
   root: string,
   cwd: string,
