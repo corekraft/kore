@@ -76,7 +76,7 @@ function lackingMessage(lacking: readonly Lacking[]): string {
   const reasons = lacking
     .map((item) => `${item.database}: ${item.reason}`)
     .join("; ");
-  return `${destroySubject} is refused before any removal: ${names} ${verb} no restorable backup (${reasons}). The on-demand backup (kore data backup, #1649) is not built yet, so wait for the daily job to record a restorable backup of each one, then repeat. --purge-data also takes its final backup through #1649, so it refuses, with nothing removed, until that is built.`;
+  return `${destroySubject} is refused before any removal: ${names} ${verb} no restorable backup (${reasons}). The on-demand backup (kore data backup, #1649) is not built yet, so wait for the daily job to record a restorable backup of each one, then repeat. --purge-data also takes its final backup through that same on-demand backup, so it refuses, with nothing removed, until that is built.`;
 }
 
 async function takeFinalBackups(
