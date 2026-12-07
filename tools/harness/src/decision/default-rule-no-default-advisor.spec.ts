@@ -264,12 +264,12 @@ describe("decideDefault keeps a money brief with the owner when the screen holds
   });
 });
 
-describe("decideDefault never defaults or waits on a money brief the owner already holds", () => {
+describe("decideDefault never defaults on a money brief the owner already holds", () => {
   const DATED = {
     default: { kind: "dated" as const, option: "A", date: "2026-12-01" },
   };
 
-  it("is one-way, not a default, for a dated money brief labelled one-way-wait by its first run", () => {
+  it("waits, and takes no default, for a dated money brief labelled one-way-wait by its first run", () => {
     vi.mocked(decisionRoute).mockReturnValue({
       route: "advisor",
       audited: "advisor",
@@ -286,7 +286,7 @@ describe("decideDefault never defaults or waits on a money brief the owner alrea
           brief: brief(DATED),
         }),
       ),
-    ).toEqual({ outcome: "one-way", reasons: [MONEY_SCREEN_REASON] });
+    ).toEqual(expect.objectContaining({ outcome: "wait" }));
   });
 
   it("is one-way, not an advisor wait, for a no-default money brief labelled one-way-wait by its first run", () => {

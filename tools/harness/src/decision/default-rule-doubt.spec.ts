@@ -147,10 +147,10 @@ describe("decideDefault with decision-doubt-to-advisor", () => {
     expect(decisionRoute).not.toHaveBeenCalled();
   });
 
-  it("keeps a brief the owner has held as one-way with the owner, as no doubt route applies", () => {
+  it("waits, and takes no default, on a brief the owner has held, so no doubt route applies", () => {
     routes(true);
     const outcome = decideDefault(input({ oneWayWait: true }));
-    expect(outcome.outcome).toBe("one-way");
+    expect(outcome.outcome).toBe("wait");
     expect(doubtGatesPassed()).toBe(false);
   });
 

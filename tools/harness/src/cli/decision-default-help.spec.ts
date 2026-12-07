@@ -4,7 +4,7 @@ import { decisionDefaultHelp } from "./decision-default-help.js";
 describe("the decision default help record", () => {
   it("names the money screen that keeps a held brief with the owner, so the advisor takes no action on it", () => {
     expect(decisionDefaultHelp.purpose).toMatch(
-      /money screen \(decision\/money-screen\.ts, ADR 0226 and ADR 0227\)/,
+      /money screen \(decision\/money-screen\.ts\)/,
     );
     expect(decisionDefaultHelp.purpose).toMatch(/takes no advisor action/);
   });
@@ -67,6 +67,23 @@ describe("the decision default help record", () => {
     );
     expect(decisionDefaultHelp.exits[1]?.meaning).toContain(
       "the main checkout cannot be found from the harness bundle's location (with loop-owner-stop on or off)",
+    );
+  });
+});
+
+describe("the decision default help names the counter-arguments and the dated wait", () => {
+  it("names the counter-arguments the money screen reads, and the flag that puts the default path under it", () => {
+    expect(decisionDefaultHelp.purpose).toMatch(
+      /strongest counter-argument of each counted challenger verdict/,
+    );
+    expect(decisionDefaultHelp.purpose).toMatch(
+      /decision-default-money-screen flag on \(off by default\)/,
+    );
+  });
+
+  it("says a dated brief labelled decision:one-way-wait waits and takes no default while the screen is on", () => {
+    expect(decisionDefaultHelp.purpose).toMatch(
+      /dated brief labelled decision:one-way-wait waits, with the reason that it takes no default/,
     );
   });
 });

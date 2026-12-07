@@ -31,6 +31,7 @@ export type DefaultRun =
       readonly twoWayOn: boolean;
       readonly noDefaultAdvisorOn?: boolean;
       readonly doubtOn?: boolean;
+      readonly moneyScreenOn?: boolean;
       readonly env: Readonly<Record<string, string | undefined>>;
     }
   | {
@@ -39,6 +40,7 @@ export type DefaultRun =
       readonly off: AuditFlag;
       readonly noDefaultAdvisorOn?: boolean;
       readonly doubtOn?: boolean;
+      readonly moneyScreenOn?: boolean;
       readonly env: Readonly<Record<string, string | undefined>>;
     };
 
@@ -106,6 +108,7 @@ async function defaultOne(
     twoWayOn: run.defaultOn ? run.twoWayOn : true,
     ...(run.noDefaultAdvisorOn === true ? { noDefaultAdvisorOn: true } : {}),
     ...(run.doubtOn === true ? { doubtOn: true } : {}),
+    ...(run.moneyScreenOn === true ? { moneyScreenOn: true } : {}),
   });
   if (outcome.outcome === "advisor") {
     return { issue, action: "advisor", reasons: outcome.reasons };
