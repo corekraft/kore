@@ -10,6 +10,13 @@ import type { Runner } from "../../src/runtime/index.js";
 
 type Call = { command: string; args: readonly string[] };
 
+function messageOf(error: unknown): string {
+  if (!(error instanceof Error)) {
+    throw new TypeError(`expected an Error, got ${String(error)}`);
+  }
+  return error.message;
+}
+
 async function repositoryWithBackups(databaseBackups: boolean) {
   const base = withDriftListingMappingsOff(await loadRepository("local"));
   return {
@@ -106,7 +113,7 @@ test("with database-backups on, a destroy is refused before any removal, naming 
     ).catch((caught: unknown) => caught);
 
     expect(error).toMatchObject({ name: "DestroyBackupRefusedError" });
-    const message = (error as Error).message;
+    const message = messageOf(error);
     expect(message).toContain("app, keycloak-db have no restorable backup");
     expect(message).toContain("app: the freshness and drill records of app");
     expect(message).toContain(
@@ -134,7 +141,7 @@ test("with database-backups on and --purge-data, the destroy refuses with nothin
     ).catch((caught: unknown) => caught);
 
     expect(error).toMatchObject({ name: "DestroyBackupRefusedError" });
-    const message = (error as Error).message;
+    const message = messageOf(error);
     expect(message).toContain(
       "the on-demand backup (kore data backup) is not built yet",
     );
