@@ -1,3 +1,4 @@
+{{- if not (index (.Values.features | default dict) "service-listener-sets") }}
 {{- $signinRoutes := .Values.signin.enabled }}
 {{- with .Values.ingress }}
 {{- $ingress := . }}
@@ -94,6 +95,7 @@ spec:
         - {name: {{ $.Values.service }}-bff, port: 80}
     - backendRefs:
         - {name: {{ $.Values.service }}-frontend, port: 80}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}
