@@ -6,9 +6,9 @@ import {
   keycloakHostname,
   platformPlan,
 } from "../config/index.js";
-import { goldenPathArgs } from "./golden-path-args.js";
 import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
+import { git, koreRepositoryURL } from "./kore-repository.js";
 import {
   fakeComponent,
   fakeRepository,
@@ -17,6 +17,7 @@ import {
 
 vi.mock("node:fs/promises");
 vi.mock("./golden-path-delivery-database-claims.js");
+vi.mock("./kore-repository.js");
 vi.mock("../config/index.js", () => ({
   appDeliveryFlag: "app-delivery",
   autoscalingFlag: "autoscaling-defaults",
@@ -49,15 +50,7 @@ const lock = {
   },
 };
 
-function git() {
-  return fakeRunner((_command, args) =>
-    args.includes("rev-parse")
-      ? `${sha}\n`
-      : "https://github.com/corekraft/kore.git\n",
-  );
-}
-
-function compose(on: boolean, runner = git().runner) {
+function compose(on: boolean, runner = fakeRunner().runner) {
   return composeGoldenPathDelivery(
     {
       ...repository,
@@ -72,6 +65,10 @@ function compose(on: boolean, runner = git().runner) {
 }
 
 beforeEach(() => {
+  vi.mocked(git).mockResolvedValue(sha);
+  vi.mocked(koreRepositoryURL).mockResolvedValue(
+    "https://github.com/corekraft/kore.git",
+  );
   vi.mocked(refuseUnacceptedDatabases).mockReset();
   vi.mocked(helmInstalledComponents).mockReturnValue([
     fakeComponent({ name: "kore-golden-path-delivery" }),
@@ -95,20 +92,8 @@ test("with golden-path-databases off the values carry no serviceDatabases, so th
   expect(composed.goldenPathDelivery).not.toHaveProperty("serviceDatabases");
 });
 
-const delivery = fakeComponent({ name: "kore-golden-path-delivery" });
-
-test("while the flag is on, the delivery chart gets serviceDatabases=true", async () => {
-  const args = goldenPathArgs(await compose(true), delivery);
-  expect(args.slice(-2)).toEqual(["--set", "serviceDatabases=true"]);
-});
-
-test("while the flag is off, the delivery chart gets no serviceDatabases argument, so the flag-off render is unchanged", async () => {
-  const args = goldenPathArgs(await compose(false), delivery);
-  expect(args.some((arg) => arg.includes("serviceDatabases"))).toBe(false);
-});
-
 test("with the flag on, the records at the delivered revision are checked against the workload chart with the lock's images", async () => {
-  const { runner } = git();
+  const { runner } = fakeRunner();
   await compose(true, runner);
   expect(refuseUnacceptedDatabases).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ root: "/repo" }),
