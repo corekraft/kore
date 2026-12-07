@@ -113,6 +113,9 @@ test("with database-backups on, a destroy is refused before any removal, naming 
       "keycloak-db: the freshness and drill records of keycloak-db",
     );
     expect(message).toContain("--purge-data");
+    expect(message).toContain(
+      "Keep the environment, and repeat the destroy once the reason given for each database no longer holds",
+    );
     expect(message).toContain("Nothing was removed");
     expect(removedCluster(calls)).toBe(false);
   });
@@ -159,7 +162,7 @@ test("with database-backups off, the destroy removes the cluster as before, read
   });
 });
 
-test("no destroy branch deletes an object in the backup target: refusals delete nothing, and no HTTP DELETE is sent", async () => {
+test("a refused destroy, with or without --purge-data, deletes nothing in the backup target and sends no HTTP DELETE", async () => {
   await withIsolatedHome(async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     try {
@@ -170,12 +173,14 @@ test("no destroy branch deletes an object in the backup target: refusals delete 
       ] as const) {
         const repository = await repositoryWithBackups(databaseBackups);
         const { runner, calls } = destroyRunner(["app", "keycloak-db"]);
-        await platformDestroy(
-          repository,
-          runner,
-          { yes: true, purgeData },
-          { listProcesses: async () => [] },
-        ).catch(() => undefined);
+        await expect(
+          platformDestroy(
+            repository,
+            runner,
+            { yes: true, purgeData },
+            { listProcesses: async () => [] },
+          ),
+        ).rejects.toMatchObject({ name: "DestroyBackupRefusedError" });
         outcomes.push(calls);
       }
 
