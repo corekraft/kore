@@ -108,6 +108,7 @@ This note follows the dated note above. It adds five patterns to the money scree
 
 2. **Replay, read-only.** The screen ran over every decision issue, once with the old patterns and once with the new ones. A decision issue carries the label `shape:decision`, or a title that starts with "Decision:". 169 issues match. 133 parse. The old and new screens each hold 54 of those briefs, with the options read and without them. No brief is held only by a new pattern, so no past brief gains a hold. The replay script is a one-off and is not committed.
 3. **What stays.** Rule 8 still applies. A session that did not write the screen reads each brief that `ownerKeeps` does not keep, in full, as the replay pass mark asks, before either flag turns on. This change does not do that read, and it turns no flag on.
+4. **Three later patterns.** They hold a vendor add-on ("the Hetzner backup add-on"), an order to turn on Hetzner backups or snapshots, and "usage-based" or "pay-as-you-go". A challenge on [feat(harness): keep only money and charter briefs with the owner](https://github.com/corekraft/kore/pull/3813) found the first gap. A challenge on [feat(harness): hold a brief on "cost" only when it means spending](https://github.com/corekraft/kore/pull/3808) found the last one. They add holds only. Over the 133 past briefs that parse, the holds stay at 46, and no brief changes.
 
 ## Dated note, 2026-12-07, the default path
 
@@ -130,3 +131,20 @@ The owner approved this narrowing on 2026-12-07. The approval is a [comment on t
 2. **The reason.** Briefs use "Cost:" for the downside of a design option. Of the 80 past briefs that the screen held, challenger text included, 42 were held by this word alone.
 3. **The comparison.** It covers the 133 decision briefs that parse. The holds go from 80 to 46. On brief text alone they go from 54 to 33. No brief gains a hold. All eight briefs that the replay rule names stay held on brief text alone.
 4. **Known limit.** A brief that names a cost with no spending sign near it is not held by this word. The other patterns still read it.
+
+## Dated note, 2026-12-07: the owner keeps only money and charter briefs
+
+This note is the second change of the [final ruling on the keep rule](https://github.com/corekraft/kore/issues/3469#issuecomment-7475412684). The flag is `decision-keep-money-only`. It applies to `local` and it is off. Both advisor flags stay off.
+
+1. **The rule.** With the flag and `decision-charter-matcher` on, the owner keeps a brief when one of these holds:
+   - the charter matcher names a hard limit or a secret path;
+   - the pattern of the `external-and-spend` category matches, and a missing entry also keeps the brief;
+   - the text names a charter file, the charter gate or a charter decision;
+   - the money screen holds the screened text.
+
+   The rule reads neither the declared category nor the other reserved categories.
+
+2. **A second challenger.** A no-default or doubted brief that the old rule keeps and this rule releases is reported as `advisor-challenger`.
+3. **Flag off.** With this flag or `decision-charter-matcher` off, each outcome is as before. With both advisor flags off, this flag moves no brief.
+4. **Replay.** The [comparison of every past brief](https://github.com/corekraft/kore/issues/3754#issuecomment-7489280440) covers the 133 briefs that parse. On brief text the owner keeps 45, against 124 under the old rule. No brief that the old rule releases is kept. Two sessions on another model than the author read the 88 released briefs in full, and they found no money and no charter change.
+5. **Measurement.** [The owner keeps only money and charter briefs](../ideas/0137-keep-money-only.md) measures the change.

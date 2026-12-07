@@ -165,3 +165,25 @@ describe("inboxItemOf with decision-no-default-advisor off", () => {
     expect(item?.route).toBe("one-way");
   });
 });
+
+describe("inboxItemOf with decision-keep-money-only on", () => {
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    "with the charter matcher %s, hands the gates the money-only rule as %s",
+    (charterOn, expected) => {
+      inboxItemOf(decision(), true, charterOn, false, true, false, true);
+
+      expect(gatesOf).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        {
+          "decision-no-default-advisor": true,
+          "decision-doubt-to-advisor": false,
+          "decision-keep-money-only": expected,
+        },
+      );
+    },
+  );
+});

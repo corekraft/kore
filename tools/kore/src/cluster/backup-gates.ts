@@ -76,7 +76,7 @@ function lackingMessage(lacking: readonly Lacking[]): string {
   const reasons = lacking
     .map((item) => `${item.database}: ${item.reason}`)
     .join("; ");
-  return `${destroySubject} is refused before any removal: ${names} ${verb} no restorable backup (${reasons}). The on-demand backup (kore data backup, #1649) is not built yet, so wait for the daily job to record a restorable backup of each one, then repeat. --purge-data also takes its final backup through that same on-demand backup, so it refuses, with nothing removed, until that is built.`;
+  return `${destroySubject} is refused before any removal: ${names} ${verb} no restorable backup (${reasons}). Nothing was removed. Keep the environment, and repeat the destroy once the reason given for each database no longer holds. The on-demand backup (kore data backup, #1649) is not built yet, so --purge-data, which takes its final backup through it, refuses too, with nothing removed.`;
 }
 
 async function takeFinalBackups(
@@ -89,7 +89,7 @@ async function takeFinalBackups(
     if (!backup.ok) {
       return {
         outcome: "refused",
-        message: `${destroySubject} is refused before any removal: the final backup of ${database} failed (${backup.reason}). Nothing was removed. Fix that backup, then repeat.`,
+        message: `${destroySubject} is refused before any removal: the final backup of ${database} failed (${backup.reason}). Nothing was removed. Keep the environment, and repeat the destroy once that final backup can be taken.`,
       };
     }
     backedUp.push({ database, location: backup.location });

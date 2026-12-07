@@ -132,7 +132,15 @@ test("local down --prune forgets the digest and public key of the destroyed sign
       {} as never,
       { prune: true, purgeData: false },
       {
-        platformDestroy: async () => undefined,
+        platformDestroy: async (
+          _repository,
+          _runner,
+          _options,
+          _processes,
+          beforeRemoval,
+        ) => {
+          await beforeRemoval!();
+        },
       },
     );
     await expect(stat(join(state, "local-images.lock.json"))).rejects.toThrow(

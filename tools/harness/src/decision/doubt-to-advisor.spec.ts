@@ -74,6 +74,16 @@ describe("advisorTakesDoubt", () => {
     );
   });
 
+  it("hands the money-only rule to the keep rule when its flag is on", () => {
+    advisorTakesDoubt(routing({ moneyOnly: true }));
+    expect(ownerKeeps).toHaveBeenCalledWith({
+      category: "product-scope",
+      text: TEXT,
+      screened: SCREENED,
+      moneyOnly: true,
+    });
+  });
+
   it("is true for a doubted brief that the owner does not keep", () => {
     vi.mocked(ownerKeeps).mockReturnValue(false);
     expect(advisorTakesDoubt(routing())).toBe(true);
