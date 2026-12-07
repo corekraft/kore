@@ -26,6 +26,7 @@ spec:
           image: {{ $image | quote }}
           imagePullPolicy: IfNotPresent
           command: ["/nodejs/bin/node", "-e", "setInterval(() => {}, 3600000)"]
+          readinessProbe: {exec: {command: ["/nodejs/bin/node", "-e", "require('fs').readdirSync(process.argv[1])", {{ .Values.logDirectory | quote }}]}, periodSeconds: 10}
           volumeMounts:
             - {name: canary-prober-logs, mountPath: {{ .Values.logDirectory | quote }}, readOnly: true}
           resources:

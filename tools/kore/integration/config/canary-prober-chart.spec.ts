@@ -296,6 +296,21 @@ test("the log reader runs as a non-root user with a read-only root file system, 
   expect(reader).toContain("capabilities: {drop: [ALL]}");
 });
 
+test("the log reader is Ready only when node can list the log directory", async () => {
+  expect(deployment(await render(...valid))).toContain(
+    'readinessProbe: {exec: {command: ["/nodejs/bin/node", "-e", "require(\'fs\').readdirSync(process.argv[1])", "/var/lib/canary/logs"]}',
+  );
+});
+
+test("the CronJob's pod runs only on the node the log reader runs on, since the claim is ReadWriteOnce", async () => {
+  const job = cronJob(await render(...valid));
+  expect(job).toContain("requiredDuringSchedulingIgnoredDuringExecution:");
+  expect(job).toContain(
+    "labelSelector: {matchLabels: {app.kubernetes.io/name: canary-log-reader}}",
+  );
+  expect(job).toContain("topologyKey: kubernetes.io/hostname");
+});
+
 test("the log reader sets no PATH, since the prober image has no busybox shell", async () => {
   const reader = deployment(await render(...valid));
   expect(envValue(reader, "PATH")).toBeUndefined();
