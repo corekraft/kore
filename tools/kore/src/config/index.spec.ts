@@ -40,7 +40,10 @@ vi.mock("./keycloak-operator-probe.js", () => ({
 vi.mock("./prometheus-memory.js", () => ({
   prometheusPortalHelmArgs: vi.fn(),
 }));
-vi.mock("./approved.js", () => ({ approvedImageList: vi.fn() }));
+vi.mock("./approved.js", () => ({
+  approvedImageList: vi.fn(),
+  imageListErrors: vi.fn(),
+}));
 vi.mock("./chart-delivery.js", () => ({
   chartDeliveryValues: vi.fn(),
   chartRepositoryUrls: vi.fn(),
@@ -187,6 +190,7 @@ const entryPoints = [
   "gatewayRollbackOrderFlag",
   "helmInstalledComponents",
   "imageCopyFlag",
+  "imageListErrors",
   "ingressFlag",
   "internalGateway",
   "isAgeRecipient",
