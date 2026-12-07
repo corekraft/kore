@@ -19,6 +19,12 @@ const COST_LABEL_AFTER_SUBJECT =
 const COST_LABEL =
   /\bcosts?: [^.?!]{0,30}\b(ongoing|recurring|monthly|annual|yearly|hourly|doubles?|twice|triples?|higher|rises?|managed)\b/i;
 
+const COST_AMOUNT =
+  /\bcosts?\W{1,5}(?!of\b)(\w+ ){0,2}?(more|less|twice|half|double|triple|\w+ times|a few|a lot)\b/i;
+
+const COST_GROWTH =
+  /\bcosts?\W{1,5}(will |may |can )?(go(es)? up|rises?|grows?|increases?|doubles?|triples?|per \w+)\b/i;
+
 const REGISTRATION = /\b(annual|yearly|monthly) (registrations?|renewals?)\b/i;
 
 const COST_PERIOD =
@@ -92,6 +98,8 @@ const PATTERNS: readonly RegExp[] = [
   COST_BEFORE_SUBJECT,
   COST_LABEL_AFTER_SUBJECT,
   COST_LABEL,
+  COST_AMOUNT,
+  COST_GROWTH,
   REGISTRATION,
   COST_PERIOD,
   COST_NUMBER,

@@ -90,6 +90,12 @@ const HOLDS: readonly string[] = [
   "Take the larger class. Cost: roughly twice the present one.",
   "Cost: a public name and an annual registration.",
   "The ongoing cost is not known.",
+  "Resize the agents host to the next size up. It costs about twice as much as today.",
+  "Move kore-agents to the next size up. Cost: more than today.",
+  "Send it through Postmark. Cost: grows with the number of alerts.",
+  "Use Blacksmith runners. Cost: per minute of run time.",
+  "Move to the next size up. **Cost:** half as much again.",
+  "Take the managed one. The cost goes up with each tenant.",
   "Use a new vendor. Cost: not known.",
 ];
 
@@ -111,6 +117,9 @@ const CLEAN: readonly string[] = [
   "Which Hetzner box gets the proof run?",
   "Mount the config volume into the collector pod.",
   "Cost: one settings change by the owner.",
+  "The brief sets B aside for the cost of one more namespace.",
+  "Cap the lanes at six. Cost: fewer merged pull requests per hour.",
+  "Move half the lanes to the Mac. Cost: the Mac must stay awake.",
   "Cost: every app namespace could then write to the backup bucket.",
   "A monthly window halves the lost time, at the cost of a kernel fix waiting up to four weeks.",
   "Cost: up to one short outage a week, only in a week with a kernel update.",
