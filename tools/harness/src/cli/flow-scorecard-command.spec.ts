@@ -157,14 +157,6 @@ describe("flow scorecard refusals", () => {
       () => vi.mocked(ghJson).mockResolvedValue({}),
       "nameWithOwner",
     ],
-    [
-      "the owner-items read fails, and nothing is written",
-      () =>
-        vi
-          .mocked(readOwnerItemsWithoutPage)
-          .mockResolvedValue({ error: "gh decision pages failed: boom" }),
-      "gh decision pages failed: boom",
-    ],
   ])("fails with the cause when %s", async (_, arrange, cause) => {
     arrange();
     expect(await run()).toBe(1);
@@ -183,6 +175,15 @@ describe("flow scorecard owner list", () => {
   it("prints the owner items without a page as json, under a named key", async () => {
     expect(await run({}, true)).toBe(0);
     expect(JSON.parse(out)).toMatchObject({ ownerItemsWithoutPage: OWNER });
+  });
+
+  it("fails with the cause and writes nothing when the owner-items read fails", async () => {
+    vi.mocked(readOwnerItemsWithoutPage).mockResolvedValue({
+      error: "gh decision pages failed: boom",
+    });
+    expect(await run()).toBe(1);
+    expect(err).toContain("gh decision pages failed: boom");
+    expect(writeIssueBlocks).not.toHaveBeenCalled();
   });
 
   it("prints the owner list on a dry run and writes nothing", async () => {

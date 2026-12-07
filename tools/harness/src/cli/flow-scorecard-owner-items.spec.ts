@@ -101,7 +101,9 @@ describe("the open owner items that have no decision page", () => {
       what === "open owner items" ? [] : "gh decision pages failed: Not Found",
     );
     const found = await read();
-    expect(found).toEqual({ error: expect.stringContaining("Not Found") });
+    expect(found).toEqual({
+      error: expect.stringContaining("restore the owner-pages branch"),
+    });
   });
 
   it("refuses an open issue read of 1000 items, since the list may be short", async () => {
@@ -142,8 +144,11 @@ describe("the owner-items lines in the scorecard block", () => {
     );
   });
 
-  it("escapes each title before it reaches the block", () => {
-    renderOwnerItems({ count: 1, items: [item] }, false);
+  it("writes each title as escaped, never as the raw text", () => {
+    vi.mocked(inert).mockReturnValueOnce("ESCAPED TITLE");
+    const text = renderOwnerItems({ count: 1, items: [item] }, false);
     expect(inert).toHaveBeenCalledWith("Pick a bucket");
+    expect(text).toContain("ESCAPED TITLE");
+    expect(text).not.toContain("Pick a bucket");
   });
 });

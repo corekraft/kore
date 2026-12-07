@@ -49,6 +49,15 @@ function listOf<T>(value: unknown, what: string): T[] | string {
   return value as T[];
 }
 
+const NOT_FOUND = /Not Found|404/;
+
+function pagesFailure(cause: string): string {
+  if (!NOT_FOUND.test(cause)) {
+    return cause;
+  }
+  return `The owner-pages branch or its decisions directory is missing (gh answered Not Found), so nothing was written. Publish a first decision page with harness decision page publish, or restore the owner-pages branch, then rerun.`;
+}
+
 const ownsLabel = (issue: Listed) =>
   issue.labels.some(({ name }) => OWNER_LABELS.includes(name));
 
@@ -93,7 +102,7 @@ export async function readOwnerItemsWithoutPage(
     "decision pages",
   );
   if (typeof entries === "string") {
-    return { error: entries };
+    return { error: pagesFailure(entries) };
   }
   const paged = pagedNumbers(entries);
   const items = issues
