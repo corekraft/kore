@@ -46,7 +46,10 @@ function checkTimeout(timeoutMs: number): void {
 
 function errorText(error: unknown): string {
   if (error instanceof Error && error.message.length > 0) {
-    return error.message;
+    const cause = error.cause;
+    return cause instanceof Error && cause.message.length > 0
+      ? `${error.message}: ${cause.message}`
+      : error.message;
   }
   const text = String(error);
   return text.length > 0 ? text : "request failed without a message";
