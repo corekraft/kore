@@ -285,3 +285,41 @@ describe("a diagram panel is a flow with no ids and no links", () => {
     ]);
   });
 });
+
+describe("the optional bill is a table of plain strings", () => {
+  it("accepts a bill with a note and one without", () => {
+    expect(problemsOf()).toEqual([]);
+    expect(problemsOf(drop(["bill", "note"]))).toEqual([]);
+    expect(problemsOf(drop(["bill"]))).toEqual([]);
+  });
+
+  it("refuses an empty list of columns or of rows", () => {
+    expect(problemsOf(set(["bill", "columns"], []))).toContain(
+      "- bill.columns: needs at least 1 item. Add one.",
+    );
+    expect(problemsOf(set(["bill", "rows"], []))).toEqual([
+      "- bill.rows: needs at least 1 item. Add one.",
+    ]);
+  });
+
+  it("refuses a row whose cells do not match the columns, naming the row", () => {
+    expect(problemsOf(push(["bill", "rows"], ["only one"]))).toEqual([
+      "- bill.rows[2]: has 1 cell and the table has 2 columns. Give every row one cell per column.",
+    ]);
+    expect(problemsOf(push(["bill", "rows"], ["a", "b", "c"]))).toEqual([
+      "- bill.rows[2]: has 3 cells and the table has 2 columns. Give every row one cell per column.",
+    ]);
+  });
+
+  it("refuses a cell that is not a plain string, an empty note and an unknown field", () => {
+    expect(problemsOf(set(["bill", "rows", 0, 1], 5))).toEqual([
+      "- bill.rows[0][1]: must be a plain string. Write words, not a number.",
+    ]);
+    expect(problemsOf(set(["bill", "note"], " "))).toEqual([
+      "- bill.note: is empty. Write at least one word.",
+    ]);
+    expect(problemsOf(set(["bill", "total"], "x"))).toEqual([
+      "- bill.total: unknown field. Remove it; the page takes only the fields in the example.",
+    ]);
+  });
+});

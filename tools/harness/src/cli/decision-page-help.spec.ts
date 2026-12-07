@@ -17,6 +17,14 @@ describe("the decision page help record", () => {
     expect(pageHelp.purpose).toMatch(/pending is refused/);
   });
 
+  it("says the first box of a panel takes no linkLabel and names the optional bill", () => {
+    expect(pageHelp.purpose).toContain(
+      "the first box of a panel takes no linkLabel",
+    );
+    expect(pageHelp.purpose).not.toMatch(/box id/);
+    expect(pageHelp.purpose).toContain("bill");
+  });
+
   it("states its purpose, when and whenNot as text", () => {
     expect(pageHelp.when.trim()).not.toBe("");
     expect(pageHelp.whenNot.trim()).not.toBe("");

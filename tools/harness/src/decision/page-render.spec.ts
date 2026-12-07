@@ -30,6 +30,7 @@ describe("the page carries its sections in the order the owner reads them", () =
       "Intent",
       "Diagrams",
       "Research results",
+      "What the bill would be",
       "Your options",
       "Why this recommendation",
       "How to answer",
@@ -37,6 +38,11 @@ describe("the page carries its sections in the order the owner reads them", () =
       "What you are not asked",
       "Evidence",
     ]);
+  });
+
+  it("leaves out the bill section when the author gave none", () => {
+    const { bill: _dropped, ...rest } = validContent();
+    expect(headings(page(rest))).not.toContain("What the bill would be");
   });
 
   it("leaves out the not-asked section when the author gave none", () => {
@@ -121,6 +127,35 @@ describe("diagrams show today and after side by side as cards", () => {
   });
 });
 
+describe("the bill is a table that fits a phone", () => {
+  it("writes the columns as headers and each row as cells, every cell through the escape function", () => {
+    const html = page();
+    expect(html).toContain(
+      "<table>\n<thead><tr><th>«Backups a day»</th><th>«Monthly bill»</th></tr></thead>\n<tbody><tr><td>«300 MB»</td><td>«$0»</td></tr><tr><td>«5 GB»</td><td>«about $2.18»</td></tr></tbody>\n</table>",
+    );
+    expect(html).toContain(
+      '<p class="mute">«Real sizes are not measured yet.»</p>',
+    );
+  });
+
+  it("puts the bill after the research results and before the options", () => {
+    const html = page();
+    expect(html.indexOf("<h2>Research results</h2>")).toBeLessThan(
+      html.indexOf("<h2>What the bill would be</h2>"),
+    );
+    expect(html.indexOf("<h2>What the bill would be</h2>")).toBeLessThan(
+      html.indexOf("<h2>Your options</h2>"),
+    );
+  });
+
+  it("lets long cells wrap instead of scrolling the page sideways", () => {
+    page();
+    const css = vi.mocked(pageHead).mock.calls[0]?.[1] ?? "";
+    expect(css).toContain("table{width:100%;border-collapse:collapse}");
+    expect(css).not.toContain("min-width");
+  });
+});
+
 describe("research results show the answer first, then the source", () => {
   it("marks the result and links the source only as an href", () => {
     const html = page();
@@ -130,6 +165,34 @@ describe("research results show the answer first, then the source", () => {
     );
     expect(html).toContain("«2026-12-01»");
     expect(html).not.toMatch(/>https:\/\/example\.com\/docs</);
+  });
+});
+
+describe("a result badge is coloured by its result and reads as words", () => {
+  it("shows work needed with a space and keeps the hyphen only in the class", () => {
+    const content = validContent();
+    const first = content.research[0];
+    const html = page({
+      ...content,
+      research:
+        first === undefined ? [] : [{ ...first, result: "work-needed" }],
+    });
+    expect(html).toContain(
+      '<span class="badge «work-needed»">«work needed»</span>',
+    );
+  });
+
+  it("colours pass, work-needed and fail in both colour schemes", () => {
+    page();
+    const css = vi.mocked(pageHead).mock.calls[0]?.[1] ?? "";
+    expect(css).toContain(
+      ".badge.work-needed{border-color:var(--warn);color:var(--warn)}",
+    );
+    expect(css).toContain(
+      ".badge.fail{border-color:var(--bad);color:var(--bad)}",
+    );
+    expect(css.match(/--warn:/g)).toHaveLength(2);
+    expect(css.match(/--bad:/g)).toHaveLength(2);
   });
 });
 

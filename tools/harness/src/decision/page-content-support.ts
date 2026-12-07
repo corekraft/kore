@@ -71,6 +71,14 @@ const BASE: PageContent = {
       },
     ],
   },
+  bill: {
+    columns: ["Backups a day", "Monthly bill"],
+    rows: [
+      ["300 MB", "$0"],
+      ["5 GB", "about $2.18"],
+    ],
+    note: "Real sizes are not measured yet.",
+  },
   ownerSteps: ["Open an account at the provider and pay the first invoice."],
   notAsked: ["The bucket name was chosen by the factory."],
   evidence: [{ label: "Issue 3459", url: "https://example.com/issue" }],

@@ -1,4 +1,8 @@
-import { type Panel, type PageContent } from "./page-content-types.js";
+import {
+  type Bill,
+  type Panel,
+  type PageContent,
+} from "./page-content-types.js";
 import { PageError } from "./page-error.js";
 import { PAGE, type Shape } from "./page-shape.js";
 
@@ -175,6 +179,18 @@ function checkOptions(page: PageContent, problems: string[]): void {
   }
 }
 
+function checkBill(bill: Bill, problems: string[]): void {
+  const noun = (count: number, word: string): string =>
+    `${count} ${word}${count === 1 ? "" : "s"}`;
+  bill.rows.forEach((row, i) => {
+    if (row.length !== bill.columns.length) {
+      problems.push(
+        `bill.rows[${i}]: has ${noun(row.length, "cell")} and the table has ${noun(bill.columns.length, "column")}. Give every row one cell per column.`,
+      );
+    }
+  });
+}
+
 function checkAcross(page: PageContent): string[] {
   const problems: string[] = [];
   page.diagrams.forEach((diagram, i) => {
@@ -182,6 +198,9 @@ function checkAcross(page: PageContent): string[] {
     checkPanel(diagram.after, `diagrams[${i}].after`, problems);
   });
   checkOptions(page, problems);
+  if (page.bill !== undefined) {
+    checkBill(page.bill, problems);
+  }
   return problems;
 }
 

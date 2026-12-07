@@ -50,6 +50,12 @@ describe("the decision-page prompt has the agent write JSON and use the three pa
     expect(prompt).not.toContain("box ids");
   });
 
+  it("names the optional bill and the optional fields it lists, with no link label", () => {
+    expect(prompt).toContain("`bill`");
+    expect(prompt).toContain("a box's `linkLabel`");
+    expect(prompt).not.toContain("a link's `label`");
+  });
+
   it("names the four research results and says pending does not exist", () => {
     for (const result of ["pass", "work-needed", "fail", "unproven"]) {
       expect(prompt).toContain(`\`${result}\``);
@@ -68,7 +74,9 @@ describe("the decision-page prompt has the agent write JSON and use the three pa
     expect(prompt).toContain("an unknown field is refused");
     expect(prompt).toContain("https");
   });
+});
 
+describe("the decision-page prompt keeps its limits", () => {
   it("keeps the refusals: no merge, no label, no answer, no other comment path", () => {
     expect(prompt).toContain("Refuse anything outside this job");
     expect(prompt).toContain("merging, labelling, closing or editing an issue");

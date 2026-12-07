@@ -1,5 +1,6 @@
 import type {
   Diagram,
+  Bill,
   Finding,
   Option,
   PageContent,
@@ -12,8 +13,8 @@ import { renderPanel } from "./page-svg.js";
 const ISSUES = "https://github.com/corekraft/kore/issues";
 
 const STYLE = [
-  ":root{--bg:#fff;--fg:#1b1f24;--mute:#59636e;--card:#f6f8fa;--line:#d0d7de;--link:#0969da;--ok:#1a7f37}",
-  "@media (prefers-color-scheme: dark){:root{--bg:#0f1115;--fg:#e8eaf0;--mute:#9aa3b2;--card:#171a21;--line:#2b3140;--link:#6ea8fe;--ok:#3fb950}}",
+  ":root{--bg:#fff;--fg:#1b1f24;--mute:#59636e;--card:#f6f8fa;--line:#d0d7de;--link:#0969da;--ok:#1a7f37;--warn:#915800;--bad:#b3262e}",
+  "@media (prefers-color-scheme: dark){:root{--bg:#0f1115;--fg:#e8eaf0;--mute:#9aa3b2;--card:#171a21;--line:#2b3140;--link:#6ea8fe;--ok:#3fb950;--warn:#f5b04a;--bad:#ff7b80}}",
   "*{box-sizing:border-box}",
   'body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;overflow-wrap:anywhere}',
   "main{max-width:900px;margin:0 auto;padding:24px 16px}",
@@ -24,6 +25,11 @@ const STYLE = [
   ".option.recommended{border-color:var(--ok)}",
   ".tag,.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 .6em;font-size:.8rem}",
   ".tag,.badge.pass{border-color:var(--ok);color:var(--ok)}",
+  ".badge.work-needed{border-color:var(--warn);color:var(--warn)}",
+  ".badge.fail{border-color:var(--bad);color:var(--bad)}",
+  "table{width:100%;border-collapse:collapse}",
+  "th,td{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;text-align:left;vertical-align:top}",
+  "th{color:var(--mute)}",
   ".mute{color:var(--mute)}",
   ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:12px 0}",
   ".grid .card{padding:12px 16px}",
@@ -62,7 +68,15 @@ function diagram(entry: Diagram, index: number): string {
 }
 
 function finding(entry: Finding): string {
-  return `<article class="finding">\n<h3>${e(entry.check)}</h3>\n<p><span class="badge ${e(entry.result)}">${e(entry.result)}</span> ${e(entry.finding)}</p>\n<p class="mute">Source: ${link(entry.source)} · ${e(entry.date)}</p>\n</article>`;
+  return `<article class="finding">\n<h3>${e(entry.check)}</h3>\n<p><span class="badge ${e(entry.result)}">${e(entry.result.replace("-", " "))}</span> ${e(entry.finding)}</p>\n<p class="mute">Source: ${link(entry.source)} · ${e(entry.date)}</p>\n</article>`;
+}
+
+function bill(entry: Bill): string {
+  const cells = (tag: string, row: readonly string[]): string =>
+    `<tr>${row.map((cell) => `<${tag}>${e(cell)}</${tag}>`).join("")}</tr>`;
+  const note =
+    entry.note === undefined ? "" : `\n<p class="mute">${e(entry.note)}</p>`;
+  return `<table>\n<thead>${cells("th", entry.columns)}</thead>\n<tbody>${entry.rows.map((row) => cells("td", row)).join("")}</tbody>\n</table>${note}`;
 }
 
 function option(entry: Option): string {
@@ -87,6 +101,9 @@ export function renderPage(content: PageContent, issue: string): string {
     section("Intent", content.intent.map((p) => `<p>${e(p)}</p>`).join("\n")),
     section("Diagrams", content.diagrams.map(diagram).join("\n")),
     section("Research results", content.research.map(finding).join("\n")),
+    ...(content.bill === undefined
+      ? []
+      : [section("What the bill would be", bill(content.bill))]),
     section("Your options", content.options.map(option).join("\n")),
     section("Why this recommendation", why(content)),
     section(

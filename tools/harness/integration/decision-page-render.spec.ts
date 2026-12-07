@@ -35,6 +35,12 @@ const ALLOWED_TAGS = new Set([
   "rect",
   "section",
   "span",
+  "table",
+  "tbody",
+  "td",
+  "th",
+  "thead",
+  "tr",
   "strong",
   "style",
   "svg",
@@ -87,6 +93,13 @@ describe("the #3280 decision renders from its JSON through the real validator, l
     expect(html).toContain("encrypted copy");
   });
 
+  it("shows the bill as a table of its columns and rows", () => {
+    expect(html.match(/<table>/g)).toHaveLength(1);
+    expect(html.match(/<th>/g)).toHaveLength(3);
+    expect(html.match(/<td>/g)).toHaveLength(12);
+    expect(html).toContain("<td>about $2.18</td>");
+  });
+
   it("uses only the tags of the template, and no script", () => {
     expect(tagNames(html).filter((name) => !ALLOWED_TAGS.has(name))).toEqual(
       [],
@@ -124,6 +137,19 @@ describe("hostile strings in every field come out inert", () => {
     );
   });
 
+  it("escapes the bill's columns, cells and note", () => {
+    const cells = [...html.matchAll(/<(?:th|td)>(.*?)<\/(?:th|td)>/g)].map(
+      (m) => m[1] ?? "",
+    );
+    expect(cells).toHaveLength(15);
+    for (const cell of cells) {
+      expect(cell).toContain(ESCAPED);
+    }
+    expect(html).toMatch(
+      /<p class="mute">[^<]*We haven&#39;t measured[^<]*&lt;script&gt;/,
+    );
+  });
+
   it("keeps every link address inside its attribute, escaped and percent-encoded", () => {
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1] ?? "");
     expect(hrefs.length).toBeGreaterThan(5);
@@ -146,6 +172,7 @@ describe("hostile strings in every field come out inert", () => {
       "Intent",
       "Diagrams",
       "Research results",
+      "What the bill would be",
       "Your options",
       "Why this recommendation",
       "How to answer",

@@ -1,5 +1,3 @@
-export const RESULTS = ["pass", "work-needed", "fail", "unproven"] as const;
-
 export interface Box {
   readonly title: string;
   readonly detail?: string;
@@ -24,7 +22,7 @@ export interface Reference {
 }
 export interface Finding {
   readonly check: string;
-  readonly result: (typeof RESULTS)[number];
+  readonly result: "pass" | "work-needed" | "fail" | "unproven";
   readonly finding: string;
   readonly source: Reference;
   readonly date: string;
@@ -42,6 +40,11 @@ export interface Loss {
   readonly option: string;
   readonly reason: string;
 }
+export interface Bill {
+  readonly columns: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+  readonly note?: string;
+}
 export interface PageContent {
   readonly title: string;
   readonly question: string;
@@ -55,6 +58,7 @@ export interface PageContent {
     readonly reasons: readonly string[];
     readonly losses: readonly Loss[];
   };
+  readonly bill?: Bill;
   readonly ownerSteps: readonly string[];
   readonly notAsked?: readonly string[];
   readonly evidence: readonly Reference[];

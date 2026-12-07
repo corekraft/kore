@@ -1,4 +1,4 @@
-import { RESULTS } from "./page-content-types.js";
+export const RESULTS = ["pass", "work-needed", "fail", "unproven"] as const;
 
 export type Shape =
   | { kind: "text" }
@@ -76,9 +76,13 @@ export const PAGE: Shape = record(
       reasons: list(text, 1),
       losses: list(record({ option: text, reason: text }), 0),
     }),
+    bill: record(
+      { columns: list(text, 1), rows: list(list(text, 1), 1), note: text },
+      ["note"],
+    ),
     ownerSteps: list(text, 1),
     notAsked: list(text, 1),
     evidence: list(reference, 1),
   },
-  ["notAsked"],
+  ["notAsked", "bill"],
 );

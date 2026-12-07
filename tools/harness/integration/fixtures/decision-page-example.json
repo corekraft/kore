@@ -15,8 +15,13 @@
           {
             "label": "Your server",
             "boxes": [
-              { "title": "Databases" },
-              { "title": "Backups", "linkLabel": "encrypted copy" }
+              {
+                "title": "Databases"
+              },
+              {
+                "title": "Backups",
+                "linkLabel": "encrypted copy"
+              }
             ]
           }
         ],
@@ -25,7 +30,14 @@
       "after": {
         "title": "With the account",
         "groups": [
-          { "label": "Your server", "boxes": [{ "title": "Databases" }] },
+          {
+            "label": "Your server",
+            "boxes": [
+              {
+                "title": "Databases"
+              }
+            ]
+          },
           {
             "label": "Off your server",
             "boxes": [
@@ -123,6 +135,20 @@
       "date": "2026-12-06"
     }
   ],
+  "bill": {
+    "columns": [
+      "New backups per day, all databases",
+      "Stored (about 31 days)",
+      "Monthly bill"
+    ],
+    "rows": [
+      ["300 MB", "9.3 GB", "$0"],
+      ["1 GB", "31 GB", "about $0.32"],
+      ["5 GB", "155 GB", "about $2.18"],
+      ["11 GB", "341 GB", "about $5"]
+    ],
+    "note": "We haven't measured real backup sizes yet, because the backups aren't running."
+  },
   "options": [
     {
       "name": "Open it now",
