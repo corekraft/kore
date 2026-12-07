@@ -91,6 +91,9 @@ test("the connection's password is passed to pg_dump only through its environmen
   const [command, args] = run.mock.calls[0] ?? [];
   expect(command).toBe("pg_dump");
   expect(JSON.stringify(args)).not.toContain("the-cluster-password");
+  expect(process.env["PGPASSWORD"]).not.toBe("the-cluster-password");
+  expect(process.env["PGHOST"]).not.toBe("pg-main-dump.golden-path--vps.svc");
+  expect(process.env["PGUSER"]).not.toBe("app_backup");
 });
 
 test("the password of a cluster is the whole content of the file named by the cluster in the password directory", async () => {
@@ -108,7 +111,7 @@ test("a missing or unreadable password file is refused by its cluster, naming th
     }),
   );
   await expect(readPassword("/run/kore/passwords", "pg-main")).rejects.toThrow(
-    "password file for pg-main",
+    "mount the password key of Secret pg-main-backup as the file pg-main",
   );
 });
 
