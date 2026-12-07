@@ -265,7 +265,7 @@ describe("decision inbox ends the unreadable page warning with one full stop bef
       items: [],
       unknown: [{ number: 2307, cause: "gh failed: HTTP 502." }],
     });
-    vi.mocked(runDecisionInbox).mockResolvedValue(ok(false) as never);
+    vi.mocked(runDecisionInbox).mockResolvedValue(ok(false));
 
     await run()?.run(ctx);
 
@@ -292,7 +292,7 @@ describe("decision inbox acts on what its flags give for the page read", () => {
   it("with no page state, runs the inbox with no page read", async () => {
     const { ctx } = context({}, false);
     vi.mocked(inboxFlags).mockResolvedValue(FLAGS);
-    vi.mocked(runDecisionInbox).mockResolvedValue(ok(true) as never);
+    vi.mocked(runDecisionInbox).mockResolvedValue(ok(true));
 
     await expect(run()?.run(ctx)).resolves.toBe(0);
 
