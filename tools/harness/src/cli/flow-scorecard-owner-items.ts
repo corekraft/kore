@@ -1,0 +1,125 @@
+import { PAGES_BRANCH } from "../decision/index.js";
+import { inert } from "../goal/index.js";
+import { ghJson, OWNER_ITEMS_ISSUE } from "../ledger/index.js";
+import type { Runner } from "../runtime/index.js";
+
+const LIMIT = 1000;
+const OWNER_LABELS: readonly string[] = [
+  "decision:one-way-wait",
+  "ready-for-human",
+];
+const PAGE_NAME = /^(\d+)\.html$/;
+
+export interface OwnerItemLine {
+  readonly number: number;
+  readonly title: string;
+  readonly url: string;
+}
+
+export interface OwnerItemsWithoutPage {
+  readonly count: number;
+  readonly items: readonly OwnerItemLine[];
+}
+
+interface Listed {
+  readonly number: number;
+  readonly title: string;
+  readonly url: string;
+  readonly labels: readonly { readonly name: string }[];
+}
+
+interface Entry {
+  readonly name: string;
+}
+
+function refusal(what: string): string {
+  return `gh listed ${LIMIT} ${what}, the most one read takes, so the owner-items list could be short and nothing was written. Split the read or page it in tools/harness/src/cli/flow-scorecard-owner-items.ts, then rerun.`;
+}
+
+function listOf<T>(value: unknown, what: string): T[] | string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (!Array.isArray(value)) {
+    return `gh printed no list of ${what}, so nothing was written. Check gh auth status and gh --version, then rerun.`;
+  }
+  if (value.length >= LIMIT) {
+    return refusal(what);
+  }
+  return value as T[];
+}
+
+const ownsLabel = (issue: Listed) =>
+  issue.labels.some(({ name }) => OWNER_LABELS.includes(name));
+
+function pagedNumbers(entries: readonly Entry[]): Set<number> {
+  return new Set(
+    entries
+      .map((entry) => PAGE_NAME.exec(entry.name)?.[1])
+      .filter((number): number is string => number !== undefined)
+      .map(Number),
+  );
+}
+
+export async function readOwnerItemsWithoutPage(
+  runner: Runner,
+  repo: string,
+): Promise<OwnerItemsWithoutPage | { readonly error: string }> {
+  const issues = listOf<Listed>(
+    await ghJson(runner, "open owner items", [
+      "issue",
+      "list",
+      "--repo",
+      repo,
+      "--state",
+      "open",
+      "--limit",
+      String(LIMIT),
+      "--json",
+      "number,title,url,labels",
+    ]),
+    "open issues",
+  );
+  if (typeof issues === "string") {
+    return { error: issues };
+  }
+  const entries = listOf<Entry>(
+    await ghJson(runner, "decision pages on owner-pages", [
+      "api",
+      "--method",
+      "GET",
+      `repos/${repo}/contents/decisions?ref=${PAGES_BRANCH}`,
+    ]),
+    "decision pages",
+  );
+  if (typeof entries === "string") {
+    return { error: entries };
+  }
+  const paged = pagedNumbers(entries);
+  const items = issues
+    .filter(
+      (issue) =>
+        issue.number !== OWNER_ITEMS_ISSUE &&
+        ownsLabel(issue) &&
+        !paged.has(issue.number),
+    )
+    .map(({ number, title, url }) => ({ number, title, url }))
+    .sort((a, b) => a.number - b.number);
+  return { count: items.length, items };
+}
+
+export function renderOwnerItems(
+  found: OwnerItemsWithoutPage,
+  shorter: boolean,
+): string {
+  const header = `Open owner items with no decision page: ${found.count === 0 ? "none." : found.count}`;
+  if (found.count === 0) {
+    return header;
+  }
+  const lines = shorter
+    ? [`  - ${found.items.map(({ number }) => `#${number}`).join(", ")}`]
+    : found.items.map(
+        ({ number, title, url }) => `- #${number} ${inert(title)}: ${url}`,
+      );
+  return [header, ...lines].join("\n");
+}

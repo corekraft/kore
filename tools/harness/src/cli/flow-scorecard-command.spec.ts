@@ -10,8 +10,16 @@ import {
 import { ghJson } from "../ledger/index.js";
 import { contextWith } from "./command-support.js";
 import { scorecard } from "./flow-scorecard-command.js";
+import {
+  readOwnerItemsWithoutPage,
+  renderOwnerItems,
+} from "./flow-scorecard-owner-items.js";
 import { readScorecardSource } from "./flow-scorecard-reads.js";
 
+vi.mock("./flow-scorecard-owner-items.js", () => ({
+  readOwnerItemsWithoutPage: vi.fn(),
+  renderOwnerItems: vi.fn(),
+}));
 vi.mock("../decision/index.js", () => ({ writeIssueBlocks: vi.fn() }));
 vi.mock("../goal/index.js", () => ({
   loopScorecardOn: vi.fn(),
@@ -69,7 +77,16 @@ beforeEach(() => {
     what === "repo view" ? { nameWithOwner: "o/r" } : { body: BODY },
   );
   vi.mocked(writeIssueBlocks).mockResolvedValue({ ok: true, body: "" });
+  vi.mocked(readOwnerItemsWithoutPage).mockResolvedValue(OWNER);
+  vi.mocked(renderOwnerItems).mockImplementation((_, shorter) =>
+    shorter ? "short owner" : "owner list",
+  );
 });
+
+const OWNER = {
+  count: 1,
+  items: [{ number: 101, title: "Pick a bucket", url: "https://x/101" }],
+};
 
 describe("flow scorecard", () => {
   it("writes the block into the owner-items issue", async () => {
@@ -80,8 +97,8 @@ describe("flow scorecard", () => {
       [
         {
           name: "loop-scorecard",
-          content: "the block",
-          shorter: ["short block"],
+          content: "the block\nowner list",
+          shorter: ["short block\nshort owner"],
         },
       ],
     );
@@ -113,8 +130,11 @@ describe("flow scorecard", () => {
     expect(err).toContain("--dry-run");
     expect(writeIssueBlocks).not.toHaveBeenCalled();
     expect(ghJson).not.toHaveBeenCalled();
+    expect(readOwnerItemsWithoutPage).not.toHaveBeenCalled();
   });
+});
 
+describe("flow scorecard refusals", () => {
   it.each([
     [
       "the issue lacks the block's markers",
@@ -137,9 +157,37 @@ describe("flow scorecard", () => {
       () => vi.mocked(ghJson).mockResolvedValue({}),
       "nameWithOwner",
     ],
+    [
+      "the owner-items read fails, and nothing is written",
+      () =>
+        vi
+          .mocked(readOwnerItemsWithoutPage)
+          .mockResolvedValue({ error: "gh decision pages failed: boom" }),
+      "gh decision pages failed: boom",
+    ],
   ])("fails with the cause when %s", async (_, arrange, cause) => {
     arrange();
     expect(await run()).toBe(1);
     expect(err).toContain(cause);
+  });
+});
+
+describe("flow scorecard owner list", () => {
+  it("lists the open owner items without a page in the block, from the read", async () => {
+    expect(await run()).toBe(0);
+    expect(readOwnerItemsWithoutPage).toHaveBeenCalledWith({}, "o/r");
+    expect(renderOwnerItems).toHaveBeenCalledWith(OWNER, false);
+    expect(out).toContain("owner list");
+  });
+
+  it("prints the owner items without a page as json, under a named key", async () => {
+    expect(await run({}, true)).toBe(0);
+    expect(JSON.parse(out)).toMatchObject({ ownerItemsWithoutPage: OWNER });
+  });
+
+  it("prints the owner list on a dry run and writes nothing", async () => {
+    expect(await run({ "dry-run": true })).toBe(0);
+    expect(out).toContain("owner list");
+    expect(writeIssueBlocks).not.toHaveBeenCalled();
   });
 });

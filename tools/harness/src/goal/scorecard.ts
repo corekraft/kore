@@ -122,7 +122,7 @@ const cut = (title: string) =>
 
 const ZERO_WIDTH = String.fromCharCode(0x200b);
 
-const inert = (title: string) =>
+export const inert = (title: string) =>
   cut(title)
     .replaceAll("@", `@${ZERO_WIDTH}`)
     .replaceAll("<!--", `<!${ZERO_WIDTH}--`);
