@@ -94,7 +94,7 @@ test("the real vps overlay lists no harness flag, and every flag it lists applie
   }
 });
 
-const vpsFlags = [
+const vpsAppliedFlags = [
   "agentgateway-mesh-enrollment",
   "autoscaling-defaults",
   "gateway-class-change-release",
@@ -141,6 +141,7 @@ const vpsFlags = [
   "golden-path-safety-defaults",
   "golden-path-service-identity",
   "app-delivery",
+  "shadow-migration",
   "app-sizing",
   "workload-defaults-admission",
   "pvc-ownership-admission",
@@ -165,7 +166,7 @@ const vpsFlags = [
 
 test("the flags that apply to vps are the ones the manifest declares, pending flags excluded", async () => {
   const { flags } = await loadRepository("vps");
-  assert.deepEqual(appliedFlags(flags, "vps"), vpsFlags);
+  assert.deepEqual(appliedFlags(flags, "vps"), vpsAppliedFlags);
 });
 
 test("an environment flag marked never-retire is reported as never retiring, and a feature flag is not", async () => {

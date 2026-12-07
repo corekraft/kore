@@ -7,7 +7,7 @@ exit 1
 case "${1-}" in
   stop | restart) ;;
   *)
-    echo "kore-agent-panes: usage: kore-agent-panes stop --yes | kore-agent-panes restart" >&2
+    echo "kore-agent-panes: usage: kore-agent-panes stop [options] | kore-agent-panes restart" >&2
     exit 2
     ;;
 esac
