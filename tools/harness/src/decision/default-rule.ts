@@ -1,4 +1,5 @@
 import type { BriefResult, DecisionBrief } from "./brief.js";
+import type { DefaultInput, DefaultOutcome } from "./default-rule-types.js";
 import { repliesSince } from "./default-replies.js";
 import { screenedFor, screenHold, screenOn } from "./default-screen.js";
 import { matchedText } from "./matched-text.js";
@@ -7,8 +8,13 @@ import {
   advisorTakesNoDefault,
   NO_DEFAULT_ADVISOR_REASON,
 } from "./no-default-advisor.js";
-import { decisionRoute, type DoubtGate } from "./two-way-route.js";
-import type { Carried } from "./verdict-carry.js";
+import { decisionRoute, type NoDefaultGate } from "./two-way-route.js";
+
+export type {
+  DefaultInput,
+  DefaultOutcome,
+  OwnerComment,
+} from "./default-rule-types.js";
 
 const ONE_WAY_WAIT_TAKES_NO_DEFAULT =
   "the brief is labelled decision:one-way-wait, so it takes no default";
@@ -16,54 +22,6 @@ const ONE_WAY_WAIT_TAKES_NO_DEFAULT =
 export const DEFAULT_PERIOD_HOURS = 24;
 
 const HOUR_MS = 60 * 60 * 1000;
-
-export interface OwnerComment {
-  readonly body: string;
-  readonly at: string;
-  readonly issue: number;
-}
-
-export interface DefaultInput {
-  readonly issue: number;
-  readonly now: string;
-  readonly postedAt: string;
-  readonly body: string;
-  readonly brief: BriefResult | undefined;
-  readonly paused: boolean;
-  readonly comments: readonly OwnerComment[];
-  readonly matched: string | undefined;
-  readonly reserved: readonly string[];
-  readonly verdicts: readonly string[];
-  readonly author: string;
-  readonly twoWayOn: boolean;
-  readonly charterOn?: boolean;
-  readonly unreadableOn?: boolean;
-  readonly noDefaultAdvisorOn?: boolean;
-  readonly doubtOn?: boolean;
-  readonly moneyScreenOn?: boolean;
-  readonly oneWayWait?: boolean;
-  readonly carried?: Carried | undefined;
-}
-
-export type DefaultOutcome =
-  | {
-      readonly outcome: "default";
-      readonly option: string;
-      readonly reasons: readonly string[];
-    }
-  | { readonly outcome: "wait"; readonly reasons: readonly string[] }
-  | { readonly outcome: "advisor"; readonly reasons: readonly string[] }
-  | {
-      readonly outcome: "advisor-challenger";
-      readonly reasons: readonly string[];
-      readonly avoidModels: readonly string[];
-    }
-  | {
-      readonly outcome: "one-way";
-      readonly reasons: readonly string[];
-      readonly unlabelled?: true;
-      readonly money?: true;
-    };
 
 const wait = (reasons: readonly string[]): DefaultOutcome => ({
   outcome: "wait",
@@ -113,7 +71,7 @@ function routeNow(
   input: DefaultInput,
   brief: BriefResult,
   unreadableOn = input.unreadableOn === true,
-  doubt?: DoubtGate,
+  ...gates: [] | [NoDefaultGate] | [undefined, NoDefaultGate]
 ) {
   const { current, stale } = verdictsFor(input, briefDigest(input.body));
   const route = decisionRoute(
@@ -135,7 +93,7 @@ function routeNow(
       ...(input.carried && { carriedFrom: input.carried.from }),
     },
     input.twoWayOn,
-    ...(doubt === undefined ? [] : [undefined, doubt]),
+    ...gates,
   );
   return { route, current, stale };
 }
@@ -151,19 +109,27 @@ function labelledWait(
     : undefined;
 }
 
-function doubtChallenger(
+function gateOf(
   input: DefaultInput,
   brief: { readonly brief: DecisionBrief },
-): DefaultOutcome | undefined {
-  if (input.doubtOn !== true || input.oneWayWait === true) {
-    return undefined;
-  }
-  const gate = {
-    on: true,
+  on: boolean,
+): NoDefaultGate {
+  return {
+    on,
     text: matchedText(input.body, brief.brief, true),
     screened: screenedFor(input, brief, currentOf(input)),
+    ...(input.moneyOnlyOn === true && input.charterOn === true
+      ? { moneyOnly: true }
+      : {}),
   };
-  const { route } = routeNow(input, brief, undefined, gate);
+}
+
+function withChallenger(
+  input: DefaultInput,
+  brief: BriefResult,
+  ...gates: [NoDefaultGate] | [undefined, NoDefaultGate]
+): DefaultOutcome | undefined {
+  const { route } = routeNow(input, brief, undefined, ...gates);
   return route.challenger === undefined
     ? undefined
     : {
@@ -171,6 +137,16 @@ function doubtChallenger(
         reasons: route.reasons,
         avoidModels: route.challenger.avoidModels,
       };
+}
+
+function doubtChallenger(
+  input: DefaultInput,
+  brief: { readonly brief: DecisionBrief },
+): DefaultOutcome | undefined {
+  if (input.doubtOn !== true || input.oneWayWait === true) {
+    return undefined;
+  }
+  return withChallenger(input, brief, undefined, gateOf(input, brief, true));
 }
 
 function moneyHold(
@@ -235,16 +211,23 @@ function noDefault(
   input: DefaultInput,
   brief: { readonly brief: DecisionBrief },
 ): DefaultOutcome {
+  const gate = gateOf(
+    input,
+    brief,
+    input.noDefaultAdvisorOn === true && input.oneWayWait !== true,
+  );
   if (
     advisorTakesNoDefault({
-      on: input.noDefaultAdvisorOn === true && input.oneWayWait !== true,
+      ...gate,
       category: brief.brief.category,
       noDefault: true,
-      text: matchedText(input.body, brief.brief, true),
-      screened: screenedFor(input, brief, currentOf(input)),
     })
   ) {
-    return { outcome: "advisor", reasons: [NO_DEFAULT_ADVISOR_REASON] };
+    const released =
+      gate.moneyOnly === true ? withChallenger(input, brief, gate) : undefined;
+    return (
+      released ?? { outcome: "advisor", reasons: [NO_DEFAULT_ADVISOR_REASON] }
+    );
   }
   const hold = moneyHold(input, brief);
   if (hold !== undefined) {

@@ -150,6 +150,7 @@
       "decision-free-text-readback": true,
       "decision-no-default-advisor": false,
       "decision-doubt-to-advisor": false,
+      "decision-keep-money-only": false,
       "decision-default-money-screen": false,
       "owner-page-gate": false,
       "flag-activate-accepts-clearance": true,
