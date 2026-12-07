@@ -246,3 +246,50 @@ test("--purge-data asks for final backups and no restorable verdict", async () =
   expect(verdict).not.toHaveBeenCalled();
   expect(finalBackup.mock.calls).toEqual([["app"]]);
 });
+
+test("a destroy refused for a missing restorable backup says it repeats once each reason no longer holds, never waiting on the daily job, and names no flag to turn off", async () => {
+  const removal = vi.fn(async () => {});
+
+  const error = await guardDestroy(
+    options({
+      retained: ["app"],
+      restorable: notRestorable("no backup yet"),
+    }),
+    removal,
+  ).catch((caught: unknown) => caught);
+
+  expect(error).toBeInstanceOf(DestroyBackupRefusedError);
+  const message = (error as Error).message;
+  expect(message).toContain("Nothing was removed");
+  expect(message).toContain(
+    "once the reason given for each database no longer holds",
+  );
+  expect(message).not.toContain("daily job");
+  expect(message).not.toMatch(/database-backups off/);
+  expect(removal).not.toHaveBeenCalled();
+});
+
+test("--purge-data refused for a final backup that fails says it repeats once that backup can be taken, not to fix it, and names no flag to turn off", async () => {
+  const removal = vi.fn(async () => {});
+  const failed = (database: string): Promise<FinalBackup> =>
+    Promise.resolve({
+      ok: false,
+      reason: `the on-demand backup of ${database} is not built`,
+    });
+
+  const error = await guardDestroy(
+    options({
+      purgeData: true,
+      retained: ["app"],
+      takeFinalBackup: failed,
+    }),
+    removal,
+  ).catch((caught: unknown) => caught);
+
+  expect(error).toBeInstanceOf(DestroyBackupRefusedError);
+  const message = (error as Error).message;
+  expect(message).toContain("once that final backup can be taken");
+  expect(message).not.toContain("Fix that backup");
+  expect(message).not.toMatch(/database-backups off/);
+  expect(removal).not.toHaveBeenCalled();
+});

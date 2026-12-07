@@ -3,9 +3,11 @@ import { featureEnabled, type Repository } from "../config/index.js";
 import { backedUpDatabases } from "./backup-databases.js";
 import { commandLines, fakeRepository, fakeRunner } from "./cluster-support.js";
 
+const owned = vi.hoisted(() => ["keycloak-db"]);
+
 vi.mock("../config/index.js", () => ({
   featureEnabled: vi.fn(() => true),
-  platformOwnedDatabases: ["keycloak-db"],
+  platformOwnedDatabases: owned,
 }));
 
 const readQuery =
@@ -158,4 +160,32 @@ test("a service fact without a backed-up list refuses, naming the service, so an
     /service reference has no backedUpDatabases list/,
   );
   expect(run).not.toHaveBeenCalled();
+});
+
+test("a list whose backup facts are not built refuses with the declaration to make, and names no flag to turn off", async () => {
+  const failure = backedUpDatabases(
+    fakeRepository(),
+    fakeRunner(() => retainedClusters("keycloak-db")).runner,
+  );
+  await expect(failure).rejects.toThrow(
+    /declare backup\.target in the environment overlay \(ADR 0155\)$/,
+  );
+  await expect(failure).rejects.not.toThrow(/database-backups off/);
+});
+
+test("a list with no platform-owned and no backed-up retained database refuses with the declaration to make, and names no flag to turn off", async () => {
+  const saved = owned.splice(0);
+  try {
+    const repository = withFacts({
+      reference: { hasData: true, backedUpDatabases: [] },
+    });
+    const { runner } = fakeRunner(() => retainedClusters("reference-db"));
+    const failure = backedUpDatabases(repository, runner);
+    await expect(failure).rejects.toThrow(
+      /no database is backed up in local: .*declare backup: true on a database \(ADR 0155\)$/,
+    );
+    await expect(failure).rejects.not.toThrow(/database-backups off/);
+  } finally {
+    owned.push(...saved);
+  }
 });

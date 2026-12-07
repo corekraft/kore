@@ -72,7 +72,7 @@ export async function platformDestroy(
       takeFinalBackup: async () => ({
         ok: false,
         reason:
-          "the on-demand backup (kore data backup) is not built yet, so no final backup can be taken; wait for it to be built, then repeat",
+          "the on-demand backup (kore data backup) is not built yet, so no final backup can be taken",
       }),
     },
     removal,

@@ -110,7 +110,7 @@ test("platform destroy with database-backups on ends the registry forward and de
   ).toBeLessThan(vi.mocked(clusterDestroy).mock.invocationCallOrder[0]!);
 });
 
-test("platform destroy with database-backups on gives each retained database a restorable verdict that says its records are not read yet, and a final backup that waits for the on-demand backup", async () => {
+test("platform destroy with database-backups on gives each retained database a restorable verdict that says its records are not read yet, and a final backup that says why none can be taken, with no wait or flag to name", async () => {
   vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(clusterAbsent).mockResolvedValueOnce(false);
   vi.mocked(backedUpDatabases).mockResolvedValueOnce(["app"]);
@@ -133,7 +133,9 @@ test("platform destroy with database-backups on gives each retained database a r
   });
   expect(await guardOptions.takeFinalBackup("app")).toEqual({
     ok: false,
-    reason: expect.stringMatching(/kore data backup.*wait for it to be built/),
+    reason: expect.stringMatching(
+      /kore data backup.*so no final backup can be taken$/,
+    ),
   });
 });
 

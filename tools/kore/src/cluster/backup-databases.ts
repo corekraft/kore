@@ -33,7 +33,7 @@ function backupFactNames(repository: Repository): string[] {
   const facts = repository.backupFacts;
   if (facts === undefined) {
     throw new Error(
-      `the backup facts are not built for ${repository.environment.name}, so the databases to back up are unknown: declare backup.target in the environment overlay, or turn database-backups off (ADR 0155)`,
+      `the backup facts are not built for ${repository.environment.name}, so the databases to back up are unknown: declare backup.target in the environment overlay (ADR 0155)`,
     );
   }
   return Object.entries(facts.services).flatMap(([service, fact]) => {
@@ -113,7 +113,7 @@ export async function backedUpDatabases(
   ].sort();
   if (names.length === 0) {
     throw new Error(
-      `no database is backed up in ${environment.name}: nothing is declared platform-owned and no retained database is backed up, so the rollout gate would check nothing; declare backup: true on a database or turn database-backups off (ADR 0155)`,
+      `no database is backed up in ${environment.name}: nothing is declared platform-owned and no retained database is backed up, so the rollout gate would check nothing; declare backup: true on a database (ADR 0155)`,
     );
   }
   return names;
