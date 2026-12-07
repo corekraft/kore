@@ -215,8 +215,9 @@ test("in check mode the playbook lists the stop, reboot and readiness steps and 
   assert.match(list, /^ {2}when: ansible_check_mode$/m);
   assert.match(
     list,
-    /Would stop the agent panes: \{\{ kore_agent_panes_command \}\} stop --yes/,
+    /Would stop the agent panes: \{\{ kore_agent_panes_command \}\} stop"/,
   );
+  assert.doesNotMatch(list, /--yes/);
   for (const phrase of [
     "Would stop the agent panes",
     "Would reboot kore-vps",
@@ -254,8 +255,9 @@ test("the agent panes are stopped before the reboot and restarted after it, and 
   assert.doesNotMatch(refuse, /Factory delivery loop/);
   assert.match(
     taskNamed(tasks, STEP.stop),
-    /^ {2}ansible\.builtin\.command:\n {4}argv:\n {6}- "\{\{ kore_agent_panes_command \}\}"\n {6}- stop\n {6}- --yes$/m,
+    /^ {2}ansible\.builtin\.command:\n {4}argv:\n {6}- "\{\{ kore_agent_panes_command \}\}"\n {6}- stop$/m,
   );
+  assert.doesNotMatch(taskNamed(tasks, STEP.stop), /--yes/);
   assert.match(
     taskNamed(tasks, STEP.restart),
     /^ {6}ansible\.builtin\.command:\n {8}argv:\n {10}- "\{\{ kore_agent_panes_command \}\}"\n {10}- restart$/m,
