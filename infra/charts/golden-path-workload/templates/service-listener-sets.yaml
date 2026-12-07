@@ -36,7 +36,7 @@ spec:
     {{- range $publicNames }}
     - group: gateway.networking.k8s.io
       kind: ListenerSet
-      name: {{ printf "%s-%s" $service (replace "." "-" .) }}
+      name: {{ printf "%s-external-%s" $service (. | sha256sum | trunc 8) }}
       namespace: {{ $internalListenerSet.namespace }}
       sectionName: https
     {{- end }}
@@ -69,7 +69,7 @@ spec:
 apiVersion: gateway.networking.k8s.io/v1
 kind: ListenerSet
 metadata:
-  name: {{ printf "%s-%s" $service (replace "." "-" .) }}
+  name: {{ printf "%s-external-%s" $service (. | sha256sum | trunc 8) }}
   namespace: {{ $internalListenerSet.namespace }}
   labels:
     app.kubernetes.io/part-of: {{ $service }}

@@ -230,8 +230,8 @@ test("with the flag on each external route's parents include the ListenerSet of 
   const [route] = ofKind(rendered, "HTTPRoute");
   const parents = route!.slice(0, route!.indexOf("  hostnames:"));
   expect(parents).toContain("kind: ListenerSet\n");
-  expect(parents).toContain("name: auth-login-example-com\n");
-  expect(parents).toContain("name: auth-shop-example-com\n");
+  expect(parents).toContain("name: auth-external-0c6ca083\n");
+  expect(parents).toContain("name: auth-external-951623a2\n");
   expect(parents).toContain("kind: ListenerSet\n");
   expect(parents).toContain("name: internal\n");
   expect(parents.match(/sectionName: https\n/g)).toHaveLength(3);
@@ -267,7 +267,7 @@ test("with the flag on every route names its HTTPS listener as its section and a
   }
 });
 
-test("with the flag on a route's parents are the internal Gateway always, and the external Gateway only for an external service", async () => {
+test("with the flag on a route parents on the internal Gateway and never directly on the external Gateway, even for an external service", async () => {
   const internal = await render(
     ...workload,
     ...gateways,
@@ -303,11 +303,11 @@ test("with the flag on a ListenerSet, its external Certificate and its route's L
   const [certificate] = ofKind(rendered, "Certificate");
   const [route] = ofKind(rendered, "HTTPRoute");
   expect(listenerSet).toContain(
-    "metadata:\n  name: auth-auth-acme-example-com\n  namespace: acme\n",
+    "metadata:\n  name: auth-external-8468656c\n  namespace: acme\n",
   );
   expect(certificate).toMatch(/metadata:\n  name: \S+\n  namespace: acme\n/);
   expect(route).toContain(
-    "      name: auth-auth-acme-example-com\n      namespace: acme\n",
+    "      name: auth-external-8468656c\n      namespace: acme\n",
   );
   expect(rendered).not.toContain("namespace: auth--prod");
 });

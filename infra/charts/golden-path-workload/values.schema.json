@@ -159,12 +159,12 @@
       }
     },
     "features": {
-      "description": "The flags the chart gates on, by name. service-listener-sets (ADR 0159) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged.",
+      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged.",
       "type": "object",
       "additionalProperties": { "type": "boolean" }
     },
     "externalCertificates": {
-      "description": "The claimed foreign names on the external Gateway (ADR 0157, ADR 0159), each given one HTTP-01 Certificate in the suborg namespace, the namespace of internalListenerSet. Passed by the delivery only while service-listener-sets is on; with no issuer or no name, nothing renders.",
+      "description": "The claimed foreign names on the external Gateway (Services attach to the platform Gateways through ListenerSets and hostname claims; a name under another domain is served after an HTTP-01 proof), each given one HTTP-01 Certificate in the suborg namespace, the namespace of internalListenerSet. Passed by the delivery only while service-listener-sets is on; with no issuer or no name, nothing renders.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -225,7 +225,7 @@
           "enum": ["internal", "external"]
         },
         "names": {
-          "description": "The service's names from the one derivation (ADR 0159), read only while service-listener-sets is on: internal is the name every route carries; public is the names an external service's route also carries, each of which gets one ListenerSet listener.",
+          "description": "The service's names from the one derivation (Services attach to the platform Gateways through ListenerSets and hostname claims), read only while service-listener-sets is on: internal is the name every route carries; public is the names an external service's route also carries, each of which gets one ListenerSet listener.",
           "type": "object",
           "required": ["internal", "public"],
           "additionalProperties": false,
