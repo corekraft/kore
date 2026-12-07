@@ -107,3 +107,23 @@ Redis (Valkey).
 - A session still dies with its database. Deleting the Service deletes the claim.
 - A later move to Valkey is a swap of the template's session dependency and the
   chart's claim; it needs the Valkey component first.
+
+## Refinement: one claim for each database entry
+
+Dated 2026-12-07. The workload chart renders one `PostgreSQLInstance` for each
+entry of its `databases` value. Nothing passes the value yet, so the default
+render is unchanged. Each claim is named after its entry. Its connection Secret
+is `<name>-connection`, its owner Secret is `<name>-app`, and it carries the
+annotation `argocd.argoproj.io/sync-options: Prune=false,Delete=false`, so a
+sync never prunes it.
+
+The entry named `<service>-db` is the primary. Its variables reach the
+signed-in BFF whether sign-in is on or off. While the shared session is on, it
+replaces the session claim. Any other entry, such as `<service>-db-reports`,
+gets a claim and no BFF variable. The chart refuses an entry name that is
+neither the primary nor under it, a name over 50 characters, and a name listed
+twice, so a claim cannot take another object's name.
+
+"Sessions are not retained data" holds only for the session claim that renders
+when no entry is the primary. An entry's claim keeps the `retentionPolicy` the
+entry declares.
