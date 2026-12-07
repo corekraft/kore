@@ -142,6 +142,9 @@ function githubReason(result: { stdout: string; stderr: string }): string {
 const installedOn = (app: AppIdentity): string =>
   app.grant.repositories.map((name) => `corekraft/${name}`).join(" and ");
 
+const installationsPage = (app: AppIdentity): string =>
+  `https://github.com/organizations/corekraft/settings/apps/${app.app}/installations`;
+
 async function mintApp(deps: CliDeps, app: AppIdentity): Promise<RoleToken> {
   const { service, label } = app;
   const [appId, installationId, key] = [
@@ -207,7 +210,7 @@ async function mintApp(deps: CliDeps, app: AppIdentity): Promise<RoleToken> {
   return typeof token === "string" && token !== ""
     ? { token }
     : {
-        error: `Could not mint a ${app.app} installation token (${minted.code === 0 ? "the response carried no token" : reason}). Check the App is installed on ${installedOn(app)} and its key is current: \`bash ${WIZARD}\`.`,
+        error: `Could not mint a ${app.app} installation token (${minted.code === 0 ? "the response carried no token" : reason}). Check the App is installed on ${installedOn(app)} (set its repositories at ${installationsPage(app)}) and its key is current: \`bash ${WIZARD}\`.`,
       };
 }
 

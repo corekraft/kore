@@ -189,7 +189,7 @@ describe("roleToken for a judge with the owner-writer flag on", () => {
     });
 
     await expect(roleToken(deps, "judge")).resolves.toEqual({
-      error: `Could not mint a kore-judge installation token (curl: (22) The requested URL returned error: 403: Resource not accessible). Check the App is installed on corekraft/kore and corekraft/undercurrent and its key is current: \`bash ${WIZARD}\`.`,
+      error: `Could not mint a kore-judge installation token (curl: (22) The requested URL returned error: 403: Resource not accessible). Check the App is installed on corekraft/kore and corekraft/undercurrent (set its repositories at https://github.com/organizations/corekraft/settings/apps/kore-judge/installations) and its key is current: \`bash ${WIZARD}\`.`,
     });
   });
 

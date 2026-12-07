@@ -205,7 +205,7 @@ describe("roleToken signs and mints for a writer", () => {
     const result = await roleToken(deps, "writer");
 
     expect(result).toEqual({
-      error: `Could not mint a kore-writer installation token (curl: (22) The requested URL returned error: 403: Resource not accessible). Check the App is installed on corekraft/kore and its key is current: \`bash ${WIZARD}\`.`,
+      error: `Could not mint a kore-writer installation token (curl: (22) The requested URL returned error: 403: Resource not accessible). Check the App is installed on corekraft/kore (set its repositories at https://github.com/organizations/corekraft/settings/apps/kore-writer/installations) and its key is current: \`bash ${WIZARD}\`.`,
     });
     expect(JSON.stringify(result)).not.toContain("ghs_leak");
   });
@@ -214,7 +214,7 @@ describe("roleToken signs and mints for a writer", () => {
     answer(KEYCHAIN, { stdout: "not json" });
 
     await expect(roleToken(deps, "writer")).resolves.toEqual({
-      error: `Could not mint a kore-writer installation token (the response carried no token). Check the App is installed on corekraft/kore and its key is current: \`bash ${WIZARD}\`.`,
+      error: `Could not mint a kore-writer installation token (the response carried no token). Check the App is installed on corekraft/kore (set its repositories at https://github.com/organizations/corekraft/settings/apps/kore-writer/installations) and its key is current: \`bash ${WIZARD}\`.`,
     });
   });
 });
@@ -291,7 +291,7 @@ describe("roleToken gives the principles-review pane the Reviewer App's token", 
     const result = await roleToken(deps, "principles-review");
 
     expect(result).toEqual({
-      error: `Could not mint a kore-reviewer installation token (curl: (22) The requested URL returned error: 403: Resource not accessible). Check the App is installed on corekraft/kore and corekraft/undercurrent and its key is current: \`bash ${WIZARD}\`.`,
+      error: `Could not mint a kore-reviewer installation token (curl: (22) The requested URL returned error: 403: Resource not accessible). Check the App is installed on corekraft/kore and corekraft/undercurrent (set its repositories at https://github.com/organizations/corekraft/settings/apps/kore-reviewer/installations) and its key is current: \`bash ${WIZARD}\`.`,
     });
     expect(JSON.stringify(result)).not.toContain("ghs_leak");
   });
