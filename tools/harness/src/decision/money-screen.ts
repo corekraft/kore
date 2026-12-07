@@ -53,13 +53,24 @@ export function screenedText(
     .replace(/\s+/g, " ");
 }
 
-export function moneyScreenHolds(screened: string): boolean {
+function failureMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function moneyScreenReason(screened: string): string | undefined {
   try {
-    if (screened.trim() === "") {
-      return true;
+    if (
+      screened.trim() === "" ||
+      PATTERNS.some((pattern) => pattern.test(screened))
+    ) {
+      return MONEY_SCREEN_REASON;
     }
-    return PATTERNS.some((pattern) => pattern.test(screened));
-  } catch {
-    return true;
+    return undefined;
+  } catch (error) {
+    return `the money screen threw (${failureMessage(error)}), so the owner keeps it: money is the owner's (ADR 0222)`;
   }
+}
+
+export function moneyScreenHolds(screened: string): boolean {
+  return moneyScreenReason(screened) !== undefined;
 }

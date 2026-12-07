@@ -20,6 +20,7 @@ vi.mock("./two-way-check.js", () => ({
   checkRoute: vi.fn(),
   countedModels: vi.fn(),
 }));
+vi.mock("./money-screen.js", () => ({ moneyScreenReason: vi.fn() }));
 
 const TEXT = "the question and the options";
 const SCREENED = "the question, the recommendation and the reversibility";

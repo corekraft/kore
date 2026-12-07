@@ -6,9 +6,9 @@ import {
   PAUSED_LABEL,
 } from "./answer-labels.js";
 import { parseBrief } from "./brief.js";
+import { gatesOf, heldByOwner } from "./inbox-route-gates.js";
 import { inboxItemOf, type OpenDecision } from "./inbox-route.js";
 import { matchedText } from "./matched-text.js";
-import { screenedText } from "./money-screen.js";
 import { decisionRoute } from "./two-way-route.js";
 
 vi.mock("./brief.js", () => ({
@@ -21,7 +21,10 @@ vi.mock("./markers.js", () => ({
 }));
 vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
 vi.mock("./matcher.js", () => ({ matchedBy: vi.fn() }));
-vi.mock("./money-screen.js", () => ({ screenedText: vi.fn() }));
+vi.mock("./inbox-route-gates.js", () => ({
+  gatesOf: vi.fn(),
+  heldByOwner: vi.fn(),
+}));
 vi.mock("./two-way-route.js", () => ({
   decisionRoute: vi.fn(),
 }));
@@ -30,6 +33,7 @@ const ISSUE = 3268;
 const BODY = "the brief body";
 const MATCHED = "the question and the options";
 const SCREENED = "the question, the recommendation and the reversibility";
+const NO_DEFAULT_GATE = { on: true, text: MATCHED, screened: SCREENED };
 
 function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
   return {
@@ -69,7 +73,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(parseBrief).mockReturnValue(brief());
   vi.mocked(matchedText).mockReturnValue(MATCHED);
-  vi.mocked(screenedText).mockReturnValue(SCREENED);
+  vi.mocked(gatesOf).mockReturnValue([NO_DEFAULT_GATE]);
+  vi.mocked(heldByOwner).mockReturnValue(false);
   vi.mocked(decisionRoute).mockReturnValue({
     route: "one-way",
     audited: "one-way",
@@ -78,27 +83,19 @@ beforeEach(() => {
 });
 
 describe("inboxItemOf with decision-no-default-advisor on", () => {
-  it("routes the brief with the no-default gate on and its matched text", () => {
+  it("asks the gates for the no-default gate only, and passes the gate it returns to the router", () => {
     inboxItemOf(decision(), true, false, false, true);
 
-    expect(matchedText).toHaveBeenCalledWith(
-      BODY,
-      expect.objectContaining({ question: "Which store holds the backups?" }),
+    expect(gatesOf).toHaveBeenCalledWith(
+      expect.objectContaining({ labels: [] }),
+      brief(),
       true,
+      undefined,
     );
     expect(decisionRoute).toHaveBeenCalledWith(
       expect.objectContaining({ brief: brief() }),
       true,
-      { on: true, text: MATCHED, screened: SCREENED },
-    );
-  });
-
-  it("screens the brief's whole text, with the reversibility and tried lines, into the gate's screened field", () => {
-    inboxItemOf(decision(), true, false, false, true);
-
-    expect(screenedText).toHaveBeenCalledWith(
-      BODY,
-      expect.objectContaining({ reversibility: "Behind an off flag." }),
+      NO_DEFAULT_GATE,
     );
   });
 
@@ -126,19 +123,39 @@ describe("inboxItemOf with decision-no-default-advisor on", () => {
 
 describe("inboxItemOf keeps a held or paused brief with the owner", () => {
   it.each([ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL, PAUSED_LABEL])(
-    "passes no gate to the router for a brief labelled %s, so the owner's hold or question stands",
+    "asks the gates about a brief labelled %s with its labels, so the gates can still screen it",
     (label) => {
+      vi.mocked(heldByOwner).mockReturnValue(true);
+
       inboxItemOf({ ...decision(), labels: [label] }, true, false, false, true);
 
-      expect(decisionRoute).toHaveBeenCalledWith(expect.anything(), true);
+      expect(gatesOf).toHaveBeenCalledWith(
+        expect.objectContaining({ labels: [label] }),
+        expect.anything(),
+        true,
+        undefined,
+      );
+      expect(decisionRoute).toHaveBeenCalledWith(
+        expect.anything(),
+        true,
+        NO_DEFAULT_GATE,
+      );
     },
   );
 });
 
 describe("inboxItemOf with decision-no-default-advisor off", () => {
   it("calls the router with no gate, so the route and the listing are as before", () => {
+    vi.mocked(gatesOf).mockReturnValue([]);
+
     const item = inboxItemOf(decision(), true);
 
+    expect(gatesOf).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      undefined,
+      undefined,
+    );
     expect(decisionRoute).toHaveBeenCalledWith(
       expect.objectContaining({ brief: brief() }),
       true,

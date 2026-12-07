@@ -1,11 +1,7 @@
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import type { BriefResult, DecisionBrief } from "./brief.js";
 import { matchedText } from "./matched-text.js";
-import {
-  MONEY_SCREEN_REASON,
-  moneyScreenHolds,
-  screenedText,
-} from "./money-screen.js";
+import { moneyScreenReason, screenedText } from "./money-screen.js";
 import { briefDigest, parseVerdict } from "./markers.js";
 import {
   advisorTakesNoDefault,
@@ -190,13 +186,17 @@ function doubtChallenger(
       };
 }
 
-function moneyHeld(input: DefaultInput, brief: BriefResult): boolean {
-  return (
-    (input.noDefaultAdvisorOn === true || input.doubtOn === true) &&
-    input.oneWayWait !== true &&
-    !("missing" in brief) &&
-    moneyScreenHolds(screenedText(input.body, brief.brief))
-  );
+function moneyHold(
+  input: DefaultInput,
+  brief: BriefResult,
+): string | undefined {
+  if (
+    (input.noDefaultAdvisorOn !== true && input.doubtOn !== true) ||
+    "missing" in brief
+  ) {
+    return undefined;
+  }
+  return moneyScreenReason(screenedText(input.body, brief.brief));
 }
 
 function recheck(
@@ -205,8 +205,9 @@ function recheck(
   option: string,
 ): DefaultOutcome {
   const { route, current, stale } = routeNow(input, brief);
-  if (route.route === "advisor" && moneyHeld(input, brief)) {
-    return oneWay([MONEY_SCREEN_REASON]);
+  const hold = route.route === "advisor" ? moneyHold(input, brief) : undefined;
+  if (hold !== undefined) {
+    return oneWay([hold]);
   }
   if (
     route.route === "two-way" ||
@@ -253,8 +254,9 @@ function noDefault(
   ) {
     return { outcome: "advisor", reasons: [NO_DEFAULT_ADVISOR_REASON] };
   }
-  if (moneyHeld(input, brief)) {
-    return oneWay([MONEY_SCREEN_REASON]);
+  const hold = moneyHold(input, brief);
+  if (hold !== undefined) {
+    return oneWay([hold]);
   }
   if (input.charterOn === true) {
     const { route } = routeNow(input, brief);

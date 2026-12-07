@@ -6,7 +6,9 @@ import {
 } from "./no-default-advisor.js";
 import { checkRoute, type RouteInput } from "./two-way-check.js";
 import { decisionRoute } from "./two-way-route.js";
-import { MONEY_SCREEN_REASON, moneyScreenHolds } from "./money-screen.js";
+import { moneyScreenReason } from "./money-screen.js";
+
+const MONEY_SCREEN_REASON = "the money screen keeps the brief with the owner";
 
 vi.mock("./two-way-check.js", () => ({
   checkRoute: vi.fn(),
@@ -15,9 +17,10 @@ vi.mock("./no-default-advisor.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./no-default-advisor.js")>()),
   advisorTakesNoDefault: vi.fn(),
 }));
-vi.mock("./money-screen.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./money-screen.js")>()),
+vi.mock("./money-screen.js", () => ({
+  MONEY_SCREEN_REASON: "the money screen keeps the brief with the owner",
   moneyScreenHolds: vi.fn(),
+  moneyScreenReason: vi.fn(),
 }));
 
 const TEXT = "the question and the options";
@@ -200,8 +203,8 @@ describe("decisionRoute with the money screen on a brief the check routes to the
       route: "advisor",
       reasons: ["the brief touches no hard limit"],
     });
-    vi.mocked(moneyScreenHolds).mockImplementation((text) =>
-      text.includes("invoice"),
+    vi.mocked(moneyScreenReason).mockImplementation((text) =>
+      text.includes("invoice") ? MONEY_SCREEN_REASON : undefined,
     );
   });
 
@@ -211,7 +214,7 @@ describe("decisionRoute with the money screen on a brief the check routes to the
       text: TEXT,
       screened: "Pay the invoice before Friday.",
     });
-    expect(moneyScreenHolds).toHaveBeenCalledWith(
+    expect(moneyScreenReason).toHaveBeenCalledWith(
       "Pay the invoice before Friday.",
     );
   });
@@ -256,6 +259,46 @@ describe("decisionRoute with the money screen on a brief the check routes to the
 
   it("leaves the advisor route alone when no gate is passed, so the flags off stay as on main", () => {
     expect(decisionRoute(routeInput(), true)).toEqual({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+  });
+});
+
+describe("decisionRoute with a held gate, which is off but still screens", () => {
+  beforeEach(() => {
+    vi.mocked(checkRoute).mockReturnValue({
+      route: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+    vi.mocked(moneyScreenReason).mockImplementation((text) =>
+      text.includes("invoice") ? MONEY_SCREEN_REASON : undefined,
+    );
+  });
+
+  it("keeps a held money brief one-way, because the screen still reads its text behind an off gate", () => {
+    expect(
+      decisionRoute(routeInput(), true, {
+        on: false,
+        text: TEXT,
+        screened: "Pay the invoice before Friday.",
+      }),
+    ).toEqual({
+      route: "one-way",
+      audited: "one-way",
+      reasons: ["the brief touches no hard limit", MONEY_SCREEN_REASON],
+    });
+  });
+
+  it("leaves a held brief on the advisor route when its screened text names no money", () => {
+    expect(
+      decisionRoute(routeInput(), true, {
+        on: false,
+        text: TEXT,
+        screened: SCREENED,
+      }),
+    ).toEqual({
       route: "advisor",
       audited: "advisor",
       reasons: ["the brief touches no hard limit"],

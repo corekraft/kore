@@ -1,6 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { matchedText } from "./matched-text.js";
-import { moneyScreenHolds, screenedText } from "./money-screen.js";
+import {
+  MONEY_SCREEN_REASON,
+  moneyScreenHolds,
+  moneyScreenReason,
+  screenedText,
+} from "./money-screen.js";
 
 vi.mock("./matched-text.js", () => ({
   matchedText: vi.fn(),
@@ -37,6 +42,10 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe("moneyScreenHolds", () => {
   it.each(HOLDS)("holds the brief whose screened text is %s", (text) => {
     expect(moneyScreenHolds(text)).toBe(true);
@@ -57,8 +66,22 @@ describe("moneyScreenHolds", () => {
     expect(moneyScreenHolds("   \n\t  ")).toBe(true);
   });
 
-  it("holds when the screen throws, because it fails closed", () => {
-    expect(moneyScreenHolds(undefined as unknown as string)).toBe(true);
+  it("holds when the screen throws, because it fails closed, and names the caught error in the hold reason", () => {
+    vi.spyOn(String.prototype, "trim").mockImplementation(() => {
+      throw new Error("trim broke");
+    });
+
+    expect(moneyScreenHolds("Which store?")).toBe(true);
+    expect(moneyScreenReason("Which store?")).toBe(
+      "the money screen threw (trim broke), so the owner keeps it: money is the owner's (ADR 0222)",
+    );
+  });
+
+  it("gives the money reason when the screen holds, and no reason when it does not", () => {
+    expect(moneyScreenReason("Pay the invoice before Friday.")).toBe(
+      MONEY_SCREEN_REASON,
+    );
+    expect(moneyScreenReason("Which store holds the backups?")).toBeUndefined();
   });
 
   it("reads no negation, so a text that says money is spent is held", () => {

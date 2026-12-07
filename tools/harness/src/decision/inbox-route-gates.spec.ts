@@ -86,8 +86,21 @@ describe("gatesOf", () => {
     ]);
   });
 
-  it("gives no gate to a decision the owner holds, whatever the flags", () => {
-    expect(gatesOf(decision([PAUSED_LABEL]), brief(), true, true)).toEqual([]);
+  it.each([ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL, PAUSED_LABEL])(
+    "gives a decision labelled %s gates that are off, so the money screen still reads it but no advisor takes it",
+    (label) => {
+      expect(gatesOf(decision([label]), brief(), true, true)).toEqual([
+        { on: false, text: MATCHED, screened: SCREENED },
+        { on: false, text: MATCHED, screened: SCREENED },
+      ]);
+    },
+  );
+
+  it("gives no gate to a decision the owner holds when both flags are off, so the routes stay as on main", () => {
+    expect(
+      gatesOf(decision([PAUSED_LABEL]), brief(), undefined, undefined),
+    ).toEqual([]);
+    expect(screenedText).not.toHaveBeenCalled();
   });
 
   it("screens the decision body and its brief, so the money screen reads the whole text", () => {

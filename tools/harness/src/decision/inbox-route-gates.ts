@@ -26,9 +26,9 @@ function noDefaultGateOf(
   brief: { readonly brief: DecisionBrief },
   on: boolean | undefined,
 ): NoDefaultGate | undefined {
-  return on === true && !heldByOwner(decision)
+  return on === true
     ? {
-        on: true,
+        on: !heldByOwner(decision),
         text: matchedText(decision.body, brief.brief, true),
         screened: screenedText(decision.body, brief.brief),
       }
@@ -40,9 +40,9 @@ function doubtGateOf(
   brief: { readonly brief: DecisionBrief },
   on: boolean | undefined,
 ): DoubtGate | undefined {
-  return on === true && !heldByOwner(decision)
+  return on === true
     ? {
-        on: true,
+        on: !heldByOwner(decision),
         text: matchedText(decision.body, brief.brief, true),
         screened: screenedText(decision.body, brief.brief),
       }
