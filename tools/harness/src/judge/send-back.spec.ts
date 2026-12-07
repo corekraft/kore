@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PrView } from "./checks.js";
+
+vi.mock("../sender/index.js", () => ({
+  withoutSender: vi.fn((body: string) =>
+    body.replace(/^sender: [^\n]*\n/u, ""),
+  ),
+}));
 import {
   hasSentBack,
   sendBackBody,

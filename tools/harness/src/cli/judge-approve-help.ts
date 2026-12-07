@@ -16,7 +16,7 @@ export const approveHelp: CommandHelp = {
     {
       command: "harness judge approve 942",
       shows:
-        "PR 942 approved at its verified head, or already approved when this identity approved that commit",
+        "PR 942 approved at its verified head, or already approved when this identity's judge approval of that commit is newer than each send-back of it",
     },
     {
       command: "harness judge approve 942 --json",
@@ -33,12 +33,12 @@ export const approveHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "approved at the verified head, or already approved by this identity on it",
+        "approved at the verified head, or already approved by this identity on it, with no send-back of the head newer than that approval",
     },
     {
       code: 1,
       meaning:
-        "not approved: the precheck did not pass, the head moved, the PR is this identity's own, or gh could not report the login or post the review; stderr names the fix",
+        "not approved: the precheck did not pass, the head moved, the PR is this identity's own, gh could not report the login or post the review, the owner's login cannot be read, or the reviews and comments cannot be read; stderr names the fix",
     },
     {
       code: 2,
@@ -49,7 +49,7 @@ export const approveHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "re-runs the precheck and appends its precheck, guard.audit and guard.pass events to the shared ledger, as judge precheck does (the judge-charter-review and judge-loop-challenge results included), and nothing at all with --repo naming another repository; then posts one approving review on the PR, signed with the pane's sender line, only when this identity has not approved the verified head; nothing else changes",
+      "re-runs the precheck and appends its precheck, guard.audit and guard.pass events to the shared ledger, as judge precheck does (the judge-charter-review and judge-loop-challenge results included), and nothing at all with --repo naming another repository; then posts one approving review on the PR, signed with the pane's sender line, unless this identity's judge approval of the verified head is newer than each send-back of that head; nothing else changes",
   },
   seeAlso: ["judge precheck", "judge merge", "judge send-back"],
 };

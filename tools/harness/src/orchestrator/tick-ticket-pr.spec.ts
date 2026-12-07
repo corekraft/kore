@@ -19,8 +19,7 @@ import {
   ports,
 } from "./tick-ticket.fixtures.js";
 
-vi.mock("./idea-run.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./idea-run.js")>()),
+vi.mock("./idea-run.js", () => ({
   escalateStage: vi.fn(),
   judgeLaunch: vi.fn(),
   outcomeStage: vi.fn(),
@@ -28,6 +27,10 @@ vi.mock("./idea-run.js", async (importOriginal) => ({
   reviewStage: vi.fn(),
   sendBackStage: vi.fn(),
   writerLaunch: vi.fn(),
+}));
+vi.mock("./judge-read-rule.js", () => ({
+  judgeReadRule: (pr: number) =>
+    `Read each file of the pull request at its head, with \`node skills/bin/harness.mjs judge diff ${pr}\` or \`git show <head>:<path>\` (head is the PR's headRefOid), never from a checkout: the main checkout can be behind the head.`,
 }));
 
 beforeEach(() => {

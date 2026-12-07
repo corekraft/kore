@@ -265,7 +265,7 @@ export const sendBackHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused: no reason, both reason flags given, a missing or unknown category, gh could not post the comment, or the ledger rejected the event; stderr names the fix",
+        "refused: no reason, both reason flags given, a missing or unknown category, gh could not post the comment, the ledger rejected the event, or, on a repeated reason, the owner's login or the reviews and comments cannot be read; stderr names the fix",
     },
     {
       code: 2,
