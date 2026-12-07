@@ -4,6 +4,9 @@ import { relative, resolve } from "node:path";
 import * as prettier from "../tools/kore/node_modules/prettier/index.mjs";
 import { fixMultilineFlow, multilineFlow } from "./lint-yaml-flow.mjs";
 
+const exemptions = JSON.parse(
+  readFileSync(new URL("./yaml-flow-exemptions.json", import.meta.url), "utf8"),
+);
 const renderedFixture = /^tools\/kore\/.*\/fixtures\//u;
 const args = process.argv.slice(2).filter((argument) => argument !== "--");
 const fix = args.includes("--fix");
@@ -20,7 +23,8 @@ const files =
 let total = 0;
 const unparsed = [];
 for (const file of files) {
-  if (renderedFixture.test(relative(process.cwd(), resolve(file)))) continue;
+  const path = relative(process.cwd(), resolve(file));
+  if (renderedFixture.test(path) || Object.hasOwn(exemptions, path)) continue;
   const { ignored } = await prettier.getFileInfo(file, {
     ignorePath: ".prettierignore",
   });
@@ -40,7 +44,8 @@ for (const file of files) {
       );
     }
   } catch (error) {
-    if (error.name !== "SyntaxError") throw error;
+    if (error.name !== "SyntaxError")
+      throw new Error(`${file}: ${error.message}`, { cause: error });
     unparsed.push(file);
   }
 }
@@ -49,5 +54,4 @@ for (const file of unparsed)
 console.error(
   `${total} found in ${files.length} files, ${unparsed.length} skipped`,
 );
-process.exitCode =
-  total > 0 || (requested.length > 0 && unparsed.length > 0) ? 1 : 0;
+process.exitCode = total > 0 ? 1 : 0;

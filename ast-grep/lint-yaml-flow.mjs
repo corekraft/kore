@@ -18,7 +18,9 @@ async function findMultiline(text, options) {
   const flows = await parse(text, options);
   const formatted = await parse(await prettier.format(text, options), options);
   if (flows.length !== formatted.length)
-    throw new Error("formatting changed the number of {} and [] collections");
+    throw new Error(
+      "prettier changed the number of {} and [] collections, so they cannot be matched to their source lines; write this file's multi-line collections in block style by hand",
+    );
   return flows.filter(({ node, ancestors }, index) => {
     const { start, end } = formatted[index].node.position;
     const isRoot = ancestors[0].type === "documentBody";

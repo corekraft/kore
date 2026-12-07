@@ -501,3 +501,29 @@ test("the comment check gets exactly the staged files that still exist, through 
   );
   assert.doesNotMatch(result.calls, /gone\.sh/);
 });
+
+test("the YAML collection check gets only the staged YAML files that still exist", () => {
+  const result = commit(["a.sh", "b.yaml", "c.yml"], [], {
+    deleting: ["gone.yaml"],
+  });
+  assert.equal(result.status, 0);
+  assert.match(
+    result.calls,
+    /^mise exec -- mise run lint:yaml-flow -- b\.yaml c\.yml$/m,
+  );
+});
+
+test("a commit with no YAML file skips the YAML collection check", () => {
+  const result = commit(["a.sh"]);
+  assert.equal(result.status, 0);
+  assert.doesNotMatch(result.calls, /lint:yaml-flow/);
+});
+
+test("a staged multi-line YAML collection refuses the commit and names the fix", () => {
+  const result = commit(["b.yaml"], ["lint:yaml-flow"]);
+  assert.notEqual(result.status, 0);
+  assert.equal(
+    result.stderr,
+    "pre-commit: the YAML collection check failed; run 'mise run lint:yaml-flow --fix <files>' and stage the result\n",
+  );
+});

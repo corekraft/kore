@@ -26,6 +26,14 @@ if [ -n "$comment_files" ]; then
   }
 fi
 
+yaml_files="$(printf '%s\n' "$comment_files" | grep -E '\.ya?ml$')"
+if [ -n "$yaml_files" ]; then
+  (cd "$repo_root" && run_on_lines "$yaml_files" pinned mise run lint:yaml-flow --) || {
+    echo "pre-commit: the YAML collection check failed; run 'mise run lint:yaml-flow --fix <files>' and stage the result" >&2
+    exit 1
+  }
+fi
+
 sast_files=""
 if printf '%s\n' "$staged" | grep -qE '^(tools/kore/src/|tools/harness/src/|apps/|\.claude/).*\.(ts|mjs|js)$'; then
   sast_files="$(printf '%s\n' "$staged" | pinned node "$repo_root/tools/kore/.husky/sast-staged.mjs")" || {

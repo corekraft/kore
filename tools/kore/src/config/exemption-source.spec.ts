@@ -55,7 +55,7 @@ test("reads exempt namespaces, static pass namespaces and gate writers from bloc
   vi.mocked(readdir).mockResolvedValue(["a.yaml"] as never);
   files.set(
     "/r/infra/policies/gatekeeper/constraints/a.yaml",
-    "kind: KoreA\nmetadata: { name: kore-a }\nspec:\n  parameters:\n    exemptNamespaces:\n      - x\n      - y\n    other:\n      - z\n",
+    "kind: KoreA\nmetadata: { name: kore-a }\nspec:\n  parameters:\n    exemptNamespaces:\n      - x\n\n      - y\n    other:\n      - z\n",
   );
   files.set(
     "/r/infra/charts/image-policy/values.yaml",
@@ -63,7 +63,7 @@ test("reads exempt namespaces, static pass namespaces and gate writers from bloc
   );
   files.set(
     "/r/infra/charts/admission-gate/templates/rbac.yaml",
-    "rules:\n  - resources: [koreapplicationadmission]\n    resourceNames:\n      - g\n      - h\n    verbs: [get]\n",
+    "rules:\n  - resources: [koreapplicationadmission]\n    resourceNames:\n      - g\n      - h\n  - resources: [namespaces]\n",
   );
   const source = new FileExemptionSource("/r");
   expect(await source.constraints()).toEqual([

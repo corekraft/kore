@@ -38,15 +38,20 @@ interface AdrFile {
   number: string;
 }
 
-const LIST = /^\s*(?:\[([^\]]*)\]|((?:[ \t]*- .*(?:\n|$))+))/;
+const FLOW_LIST = /^\s*\[([^\]]*)\]/;
+const BLOCK_LIST =
+  /^[ \t]*\n(?:[ \t]*\n)*([ \t]*)- .*(?:\n(?:[ \t]*\n)*\1- .*)*/;
 
 function listAfter(text: string, key: RegExp): string[] {
   const start = key.exec(text);
   if (start === null) {
     return [];
   }
-  const found = LIST.exec(text.slice(start.index + start[0].length));
-  const items = found?.[1]?.split(",") ?? found?.[2]?.split("\n") ?? [];
+  const rest = text.slice(start.index + start[0].length);
+  const items =
+    FLOW_LIST.exec(rest)?.[1]?.split(",") ??
+    BLOCK_LIST.exec(rest)?.[0].split("\n") ??
+    [];
   return items.map((item) => item.trim().replace(/^- /, "")).filter(Boolean);
 }
 

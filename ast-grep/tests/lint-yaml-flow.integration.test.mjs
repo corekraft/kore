@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test from "../../.claude/hooks/node-test-shim.mjs";
 import { fixMultilineFlow, multilineFlow } from "../lint-yaml-flow.mjs";
 
 const long = "a".repeat(50);
