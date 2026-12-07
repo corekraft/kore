@@ -66,7 +66,19 @@ function addedFailures(hints: Hints): string[] {
   return added.length === 0
     ? []
     : [
-        `the diff adds or copies a file that is neither a test nor markdown: ${added.join(", ")}`,
+        `the diff adds, copies or renames a file that is neither a test nor markdown outside the prompt paths: ${added.join(", ")}. Declare a safety pattern that fits it, or take the file out of the change`,
+      ];
+}
+
+function uncheckedFailures(hints: Hints): string[] {
+  const unchecked = hints["uncheckedFiles"];
+  if (!Array.isArray(unchecked)) {
+    return [`the files the diff changes could not be read. ${RERUN}`];
+  }
+  return unchecked.length === 0
+    ? []
+    : [
+        `the diff changes a file that the none rule cannot read: ${unchecked.join(", ")}. None reads only TypeScript, JavaScript and markdown outside the prompt paths (.claude/, skills/, docs/agents/, CLAUDE.md, AGENTS.md). Declare a safety pattern that fits the file, or take it out of the change`,
       ];
 }
 
@@ -111,6 +123,7 @@ function noneMismatch(hints: Hints): string | undefined {
     ...titleFailures(hints),
     ...closesFailures(hints),
     ...addedFailures(hints),
+    ...uncheckedFailures(hints),
     ...overlayFailures(hints),
     ...sourceFailures(hints),
   ].filter((reason): reason is string => reason !== undefined);

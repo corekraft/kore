@@ -6,6 +6,7 @@ import { add, file } from "./tooling.fixtures.js";
 vi.mock("./tooling.js", () => ({
   isTooling: (f: { path: string }) => f.path.startsWith("tools/harness/"),
 }));
+vi.mock("./charter-paths.js", () => ({ isCharterPath: () => false }));
 
 const none = (files: ChangedFile[]) => hintsFor("none", files, [], []);
 
@@ -53,7 +54,7 @@ describe("hintsFor none: a rename that adds code is checked too", () => {
     ).toEqual(["tools/harness/src/judge/moved.ts"]);
   });
 
-  it("leaves out a rename that only moves a file and adds no line", () => {
+  it("names a rename that only moves a source file, since no move of code is a fix the rule can read", () => {
     expect(
       none([
         withStatus(
@@ -65,7 +66,7 @@ describe("hintsFor none: a rename that adds code is checked too", () => {
           "renamed",
         ),
       ]).addedSourceFiles,
-    ).toEqual([]);
+    ).toEqual(["tools/harness/src/judge/moved.ts"]);
   });
 });
 

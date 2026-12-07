@@ -1,102 +1,25 @@
 import type { CommandContext, FileSystem } from "../runtime/index.js";
-import { createHash } from "node:crypto";
 import { JudgeError } from "./errors.js";
+import type { ClosedIssue } from "./none-evidence.js";
+import {
+  REPLAY_WINDOW,
+  replayVerdict,
+  type ReplayInput,
+  type ReplayLabel,
+  type ReplayResult,
+} from "./none-replay-verdict.js";
+import { noneRuleOf } from "./none-rule.js";
+
+export * from "./none-replay-verdict.js";
 
 export const NONE_REPLAY_RECORD = ".kore/judge/none-replay.json";
 export const REPLAY_COMMAND = "harness judge replay-none";
-export const REPLAY_WINDOW = 300;
-export const REPLAY_MIN_MATCHES = 3;
-
-export type ReplayLabel = "fix" | "new-behaviour";
-export type ReplayResult = "pass" | "widen" | "fail";
-
-export interface ReplayInput {
-  scanned: number;
-  matches: readonly number[];
-  labels: Readonly<Record<number, ReplayLabel>>;
-  reverted: readonly number[];
-}
-
-export interface ReplayVerdict {
-  result: ReplayResult;
-  reasons: string[];
-}
 
 export interface NoneReplayRecord extends ReplayInput {
   generatedAt: string;
   result: ReplayResult;
   reasons: string[];
   rule: string;
-}
-
-export const NONE_RULE_SOURCES = [
-  "declaration.ts",
-  "hints.ts",
-  "manifest-source.ts",
-  "none-evidence.ts",
-  "none-replay.ts",
-  "precheck-pattern.ts",
-  "verdict.ts",
-] as const;
-
-const JUDGE_DIR = "tools/harness/src/judge";
-
-export async function noneRuleOf(
-  fs: FileSystem,
-  root: string,
-): Promise<string> {
-  const hash = createHash("sha256");
-  for (const name of NONE_RULE_SOURCES) {
-    hash.update(`${name}\0`);
-    hash.update(await fs.readFile(`${root}/${JUDGE_DIR}/${name}`));
-    hash.update("\0");
-  }
-  return hash.digest("hex");
-}
-
-function failures({ matches, labels, reverted }: ReplayInput): string[] {
-  const unread = matches.flatMap((pr) => {
-    const label = labels[pr];
-    if (label === undefined) {
-      return [
-        `pull request ${pr} has no challenger label, so no one has read it`,
-      ];
-    }
-    return label === "new-behaviour"
-      ? [`pull request ${pr} adds new behaviour`]
-      : [];
-  });
-  const undone = matches
-    .filter((pr) => reverted.includes(pr))
-    .map((pr) => `pull request ${pr} was undone by a revert`);
-  return [...unread, ...undone];
-}
-
-function widenings({ scanned, matches }: ReplayInput): string[] {
-  return [
-    ...(scanned < REPLAY_WINDOW
-      ? [
-          `only ${scanned} merged pull requests were read; the window is ${REPLAY_WINDOW}, so widen the range`,
-        ]
-      : []),
-    ...(matches.length < REPLAY_MIN_MATCHES
-      ? [
-          `only ${matches.length} matches; the rule needs ${REPLAY_MIN_MATCHES}, so widen the range`,
-        ]
-      : []),
-  ];
-}
-
-export function replayVerdict(input: ReplayInput): ReplayVerdict {
-  const fails = failures(input);
-  const widens = widenings(input);
-  const reasons = [...fails, ...widens];
-  if (fails.length > 0) {
-    return { result: "fail", reasons };
-  }
-  return widens.length > 0
-    ? { result: "widen", reasons }
-    : { result: "pass", reasons: [] };
 }
 
 const REVERT = /^(?:Revert "(.*)"|revert(?:\([^)]*\))?!?: (.*))$/;
@@ -171,9 +94,47 @@ export async function listMerged(
   return mergedOf(done.stdout);
 }
 
+const HARNESS_REVERT = /^revert\(harness\): undo refuted idea .+ \(#(\d+)\)$/;
+
 export function revertedNumbers(merged: readonly MergedPr[]): number[] {
   const undone = revertedTitles(merged.map((pr) => pr.title));
-  return merged.filter((pr) => undone.has(pr.title)).map((pr) => pr.number);
+  const quoted = merged
+    .filter((pr) => undone.has(pr.title))
+    .map((pr) => pr.number);
+  const numbered = merged.flatMap((pr) => {
+    const number = HARNESS_REVERT.exec(pr.title)?.[1];
+    return number === undefined ? [] : [Number(number)];
+  });
+  return [...new Set([...quoted, ...numbered])];
+}
+
+export function requireReadIssues(
+  pr: number,
+  hints: Readonly<Record<string, unknown>>,
+): void {
+  const unread = unreadIssues(
+    hints["closedIssues"] as ClosedIssue[] | undefined,
+  );
+  if (unread.length > 0) {
+    throw new JudgeError(
+      `pull request #${pr}: ${unread.join("; ")}. Check \`gh auth status\`, then rerun the replay.`,
+    );
+  }
+}
+
+export function unreadIssues(
+  closed: readonly ClosedIssue[] | undefined,
+): string[] {
+  if (closed === undefined) {
+    return ["the issues it closes could not be read"];
+  }
+  return closed.flatMap((issue) =>
+    issue.labels === undefined
+      ? [
+          `closed issue ${issue.ref} could not be read: ${issue.cause ?? "no reason was given"}`,
+        ]
+      : [],
+  );
 }
 
 const LABELS: readonly string[] = ["fix", "new-behaviour"];

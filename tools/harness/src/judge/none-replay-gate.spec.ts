@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { FileSystem } from "../runtime/index.js";
 import {
   NONE_REPLAY_RECORD,
-  NONE_RULE_SOURCES,
   noneReplayGate,
-  noneRuleOf,
   type NoneReplayRecord,
   type ReplayLabel,
   writeNoneReplay,
 } from "./none-replay.js";
+import { noneRuleOf } from "./none-rule.js";
 
 const fixes = (...prs: number[]): Record<number, ReplayLabel> =>
   Object.fromEntries(prs.map((pr) => [pr, "fix"])) as Record<
@@ -25,6 +24,11 @@ function memoryFileSystem(files: Map<string, string>): FileSystem {
       }
       return text;
     },
+    readdir: async (dir: string) =>
+      [...files.keys()]
+        .filter((path) => path.startsWith(`${dir}/`))
+        .map((path) => path.slice(dir.length + 1))
+        .filter((name) => !name.includes("/")),
     writeFile: async (path: string, content: string) => {
       files.set(path, content);
     },
@@ -33,9 +37,15 @@ function memoryFileSystem(files: Map<string, string>): FileSystem {
 
 const ROOT = "/checkout";
 const RULE_DIR = "tools/harness/src/judge";
+const RULE_NAMES = [
+  "charter-paths.ts",
+  "hints.ts",
+  "none-replay.ts",
+  "verdict.ts",
+];
 
 function withRule(files: Map<string, string>): Map<string, string> {
-  for (const name of NONE_RULE_SOURCES) {
+  for (const name of RULE_NAMES) {
     files.set(`${ROOT}/${RULE_DIR}/${name}`, `source ${name}`);
   }
   return files;

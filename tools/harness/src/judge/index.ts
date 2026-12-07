@@ -6,6 +6,7 @@ export {
 } from "./declaration.js";
 export { PATTERN_NONE_FLAG, patternNoneOn } from "./pattern-none-flag.js";
 export { runNoneReplay } from "./none-replay-run.js";
+export { bundledRuleSources } from "./rule-bundle.js";
 export {
   REPLAY_COMMAND,
   REPLAY_WINDOW,

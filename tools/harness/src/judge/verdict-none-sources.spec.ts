@@ -13,6 +13,7 @@ const proven = {
   provenAtBase: true,
   externalPaths: [],
   addedSourceFiles: [],
+  uncheckedFiles: [],
   unreadableOverlays: [],
   title: "fix(harness): stop the declaration gate",
   closedIssues: [{ ref: "corekraft/kore#3431", own: true, labels: ["bug"] }],

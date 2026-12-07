@@ -7,6 +7,7 @@ import {
   JudgeError,
   parseLabels,
   REPLAY_COMMAND,
+  bundledRuleSources,
   REPLAY_WINDOW,
   runNoneReplay,
   type NoneReplayRecord,
@@ -66,6 +67,7 @@ async function runReplay(context: CommandContext): Promise<number> {
       limit: limitOf(context.options),
       labels,
       generatedAt: deps.clock.now().toISOString(),
+      bundled: bundledRuleSources(),
     });
     deps.stdout(json ? `${JSON.stringify(record)}\n` : summaryOf(record, path));
     return record.result === "pass" ? 0 : FAILED;
@@ -75,7 +77,7 @@ async function runReplay(context: CommandContext): Promise<number> {
 }
 
 const replayHelp: CommandHelp = {
-  purpose: `Replays the none rule over the last merged pull requests, as the amended decision requires: the built rule runs on each, every match takes the challenger's label, and the verdict is recorded in .kore/judge/none-replay.json. The verdict is pass when at least ${REPLAY_WINDOW} pull requests were read, at least 3 match, each match is labelled fix, and no match was undone by a revert; widen when the window or the match count falls short; fail otherwise. flag activate judge-pattern-none refuses until the recorded verdict is pass.`,
+  purpose: `Replays the none rule over the last merged pull requests, as the decision "A change no pattern fits declares none, with one reason" (docs/decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md) requires: the built rule runs on each, every match takes the challenger's label, and the verdict is recorded in .kore/judge/none-replay.json. The verdict is pass when at least ${REPLAY_WINDOW} pull requests were read, at least 3 match, each match is labelled fix, and no match was undone by a revert; widen when the window or the match count falls short; fail otherwise. flag activate judge-pattern-none refuses until the recorded verdict is pass. The replay refuses when the checkout's none rule sources differ from the sources the built bundle was made from, so rebuild the bundle first.`,
   when: "After the amended decision changes the none rule, and before the judge-pattern-none flag is turned on in local: first with a labels file holding {} to list the matches, then once the challenger has read each match.",
   whenNot:
     "To check one pull request: use judge precheck. To turn the flag on: use flag activate, which reads the recorded verdict.",

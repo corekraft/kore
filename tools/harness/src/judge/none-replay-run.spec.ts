@@ -24,10 +24,13 @@ vi.mock("./pr-read.js", () => ({
   readPr: vi.fn(),
 }));
 vi.mock("./verdict.js", () => ({ assess: vi.fn() }));
+vi.mock("./none-rule.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./none-rule.js")>()),
+  ruleFilesOf: vi.fn(async () => ({})),
+}));
 vi.mock("./none-replay.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./none-replay.js")>()),
   listMerged: vi.fn(),
-  noneRuleOf: vi.fn(async () => "rule-1"),
   replayRecord: vi.fn(),
   writeNoneReplay: vi.fn(),
 }));
@@ -47,6 +50,7 @@ const OPTIONS = {
   limit: 300,
   labels: { 1: "fix" as const },
   generatedAt: "2026-12-07T00:00:00.000Z",
+  bundled: {},
 };
 
 const context = { deps: { fs: {} } } as unknown as CommandContext;
@@ -59,7 +63,7 @@ beforeEach(() => {
   vi.mocked(readPr).mockResolvedValue({ number: 1 } as never);
   vi.mocked(readDiff).mockResolvedValue({ local: false, text: "" } as never);
   vi.mocked(withManifestSides).mockImplementation(async (files) => [...files]);
-  vi.mocked(hintsOf).mockResolvedValue({});
+  vi.mocked(hintsOf).mockResolvedValue({ closedIssues: [] });
   vi.mocked(assess).mockReturnValue({
     patternMatches: true,
     clusterFacing: false,
@@ -90,7 +94,7 @@ describe("runNoneReplay lists the window and hands it to the replay", () => {
       matchOf: expect.any(Function),
       labels: { 1: "fix" },
       generatedAt: "2026-12-07T00:00:00.000Z",
-      rule: "rule-1",
+      rule: expect.any(String),
     });
   });
 });
@@ -110,7 +114,7 @@ describe("runNoneReplay asks the built none rule about each pull request", () =>
       },
       [],
     );
-    expect(assess).toHaveBeenCalledWith(NONE, {}, []);
+    expect(assess).toHaveBeenCalledWith(NONE, { closedIssues: [] }, []);
   });
 
   it("reports a pull request the none rule refuses as not a match", async () => {

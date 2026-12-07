@@ -2,6 +2,7 @@ import { isCharterPath } from "./charter-paths.js";
 import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { isTooling } from "./tooling.js";
+import { addsSource, CODE, TEST_FILE, unreadable } from "./none-files.js";
 
 export interface FlagChange {
   flag: string;
@@ -157,29 +158,11 @@ const TEST_CHANGE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 const EXTERNAL_ACTS =
   /^(\.github\/|\.claude\/|infra\/|.*\.sql$|.*\/migrations?\/)/;
 
-const TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
-const MARKDOWN = /\.md$/;
-const PROMPT = /^(\.claude\/|skills\/)/;
-
-const exemptPath = (path: string): boolean =>
-  TEST_FILE.test(path) || (MARKDOWN.test(path) && !PROMPT.test(path));
-
-const exemptFile = (f: ChangedFile) =>
-  [f.path, f.previousPath].every(exemptPath);
-
-const addsSource = (f: ChangedFile) =>
-  !exemptFile(f) &&
-  (f.status === "added" ||
-    f.status === "copied" ||
-    (f.status === "renamed" && f.added.length > 0));
-
 const OUTSIDE_CALL =
-  /\b(child_process|spawn|spawnSync|execFile|execFileSync|execSync|fork|fetch|homedir)\b|\brunner\.run\(|\bgh\(|\bapi\(|node:(net|http|https|tls|dgram)\b/;
-
-const EXECUTABLE = /\.(?:[cm]?[jt]sx?|sh)$/;
+  /\b(child_process|spawn|spawnSync|execFile|execFileSync|execSync|fork|fetch|homedir)\b|(?<![.\w])exec\(|\brunner\.run\(|\bgh\(|\bapi\(|node:(net|http|https|tls|dgram)\b|\benv(\.HOME\b|\[\s*["'`]HOME)|["'`]~\//;
 
 const actsOutside = (f: ChangedFile) =>
-  EXECUTABLE.test(f.path) &&
+  CODE.test(f.path) &&
   !TEST_FILE.test(f.path) &&
   !testSupport(f) &&
   f.added.some((line) => OUTSIDE_CALL.test(line));
@@ -322,6 +305,7 @@ const BUILDERS: Record<
       )
       .map(named),
     addedSourceFiles: files.filter(addsSource).map((f) => f.path),
+    uncheckedFiles: files.filter(unreadable).map(named),
     unreadableOverlays: overlays
       .filter((o) => o.features === null && o.environment !== "local")
       .map((o) => o.environment),
