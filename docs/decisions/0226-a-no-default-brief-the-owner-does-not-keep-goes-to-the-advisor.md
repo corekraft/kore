@@ -35,6 +35,7 @@ ADR 0191 and ADR 0222 both say that a one-way door never defaults on silence. Th
    - the brief declares the `other-reserved` category.
 
    The matched text is the question, the recommendation and the options. The inbox lists a kept brief as one-way, so it counts in the scorecard.
+
 3. **A one-way door never defaults on silence.** A no-default brief has no default to take. So the flag never acts on it. It posts nothing, records nothing, labels nothing and closes nothing. Its action is `advisor`. When the owner keeps it, the existing one-way route applies.
 4. **The flag is off in every overlay.** The catalog entry applies to `local` only. The loop turns the flag on in `local` after a confirmed outcome (ADR 0215 rule 7). With the flag off, every route stays as ADR 0222 and ADR 0191 state it.
 5. **The charter is not edited.** ADR 0215, ADR 0222, `decision/reserved.ts`, `decision/hard-limits.ts` and the charter gate stay as they are. ADR 0222 keeps its text. This ADR is the dated refinement of its consequence. ADR 0191 gets a dated note that points here.
@@ -44,8 +45,11 @@ ADR 0191 and ADR 0222 both say that a one-way door never defaults on silence. Th
 
    The first pattern covers money words: `money`, `spend`, `cost`, `invoice`, `pay`, `price`, `fee`, `subscription`, `purchase`, `buy`, `credit card`, and their forms. The second covers an amount, such as `$5` or `5 USD`. The third covers a paid plan, tier or trial. The fourth covers a domain registration or renewal. The fifth covers a server order or rental. The sixth covers a cloud bucket.
 
-   The screen also holds when the screened text is empty after trimming. It holds when the screen throws. It does not read negation, so it holds "costs nothing". The door tests, the declared category and the evidence are not screened. With the flag off, the screen does not run.
-7. **Only the owner removes or narrows a screen pattern.** The loop may add a pattern. The owner removes or narrows one (ADR 0222 rule 5).
+   The screen also holds when the screened text is empty after trimming. It holds when the screen throws. It does not read negation, so it holds "costs nothing".
+
+   The door tests, the declared category and the evidence are not screened. With the flag off, the screen does not run. With the flag on, the screen also keeps a brief that the check would route to the advisor on its own. The charter matcher finds no hard limit in such a brief. It stays one-way with the owner.
+
+7. **Only the owner removes or narrows a screen pattern.** The loop may add a pattern. The owner removes or narrows one (ADR 0222 rule 5). No gate enforces this yet. The charter gate protects `reserved.ts` and `hard-limits.ts` only. The owner decides whether `money-screen.ts` joins the gate.
 8. **The replay is the proof. It runs before the flag turns on.** The loop turns the flag on in `local` only after a replay on the commit that holds the screen. The replay fetches every issue that carries the label `shape:decision` or a title that starts with "Decision:". It evaluates every brief that parses, whatever its default, verdicts or hold labels.
 
    The replay passes when two things hold. First, the screen alone holds #2609, #3264, #3280, #3284, #3330, #3333, #3334 and #3336. Second, zero money briefs remain unkept over every parsed brief. A session that did not write the screen reads each brief that `ownerKeeps` does not keep, in full. None of these briefs may be money under ADR 0222 rule 1.

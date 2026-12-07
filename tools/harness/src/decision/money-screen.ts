@@ -28,6 +28,9 @@ const PATTERNS: readonly RegExp[] = [
   BUCKET,
 ];
 
+export const MONEY_SCREEN_REASON =
+  "the money screen holds the brief's text, so the owner keeps it: money is the owner's (ADR 0222)";
+
 export function screenedText(
   body: string,
   brief: Pick<

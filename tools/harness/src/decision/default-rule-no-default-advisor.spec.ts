@@ -6,7 +6,11 @@ import {
   NO_DEFAULT_ADVISOR_REASON,
 } from "./no-default-advisor.js";
 import { matchedText } from "./matched-text.js";
-import { screenedText } from "./money-screen.js";
+import {
+  MONEY_SCREEN_REASON,
+  moneyScreenHolds,
+  screenedText,
+} from "./money-screen.js";
 import { decisionRoute } from "./two-way-route.js";
 
 vi.mock("../ledger/index.js", () => ({
@@ -16,6 +20,8 @@ vi.mock("./matched-text.js", () => ({
   matchedText: vi.fn(),
 }));
 vi.mock("./money-screen.js", () => ({
+  MONEY_SCREEN_REASON: "the money screen keeps the brief with the owner",
+  moneyScreenHolds: vi.fn(),
   screenedText: vi.fn(),
 }));
 vi.mock("./no-default-advisor.js", () => ({
@@ -184,6 +190,25 @@ describe("decideDefault with decision-no-default-advisor off", () => {
         "the brief names no default, so it is a one-way door and never defaults",
       ],
     });
+  });
+});
+
+describe("decideDefault keeps a money brief with the owner when the screen holds it", () => {
+  it("is one-way, not an advisor wait, when the screen holds a no-default brief the charter check would send to the advisor", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+    vi.mocked(moneyScreenHolds).mockReturnValue(true);
+
+    expect(
+      decideDefault(input({ noDefaultAdvisorOn: true, charterOn: true })),
+    ).toEqual({ outcome: "one-way", reasons: [MONEY_SCREEN_REASON] });
+  });
+
+  it("reads the money screen only with the flag on, so the flag off route is as on main", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+
+    decideDefault(input({ charterOn: true }));
+
+    expect(moneyScreenHolds).not.toHaveBeenCalled();
   });
 });
 

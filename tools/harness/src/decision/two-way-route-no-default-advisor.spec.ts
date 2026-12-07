@@ -4,6 +4,7 @@ import {
   advisorTakesNoDefault,
   NO_DEFAULT_ADVISOR_REASON,
 } from "./no-default-advisor.js";
+import { MONEY_SCREEN_REASON } from "./money-screen.js";
 import { checkRoute, type RouteInput } from "./two-way-check.js";
 import { decisionRoute } from "./two-way-route.js";
 
@@ -186,5 +187,60 @@ describe("decisionRoute reads no predicate when no brief can take the advisor ro
       reasons: ["the brief names no default"],
     });
     expect(advisorTakesNoDefault).not.toHaveBeenCalled();
+  });
+});
+
+describe("decisionRoute with the money screen on a brief the check routes to the advisor", () => {
+  beforeEach(() => {
+    vi.mocked(checkRoute).mockReturnValue({
+      route: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+  });
+
+  it("keeps the brief with the owner as one-way when the screened text names money", () => {
+    expect(
+      decisionRoute(routeInput(), true, {
+        on: true,
+        text: TEXT,
+        screened: "Pay the invoice before Friday.",
+      }),
+    ).toEqual({
+      route: "one-way",
+      audited: "one-way",
+      reasons: ["the brief touches no hard limit", MONEY_SCREEN_REASON],
+    });
+  });
+
+  it("keeps the brief with the owner the same way when a doubt gate carries the money text", () => {
+    expect(
+      decisionRoute(routeInput(), true, undefined, {
+        on: true,
+        text: TEXT,
+        screened: "Pay the invoice before Friday.",
+      }),
+    ).toMatchObject({ route: "one-way", audited: "one-way" });
+  });
+
+  it("leaves the advisor route alone when the screened text names no money", () => {
+    expect(
+      decisionRoute(routeInput(), true, {
+        on: true,
+        text: TEXT,
+        screened: SCREENED,
+      }),
+    ).toEqual({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+  });
+
+  it("leaves the advisor route alone when no gate is passed, so the flags off stay as on main", () => {
+    expect(decisionRoute(routeInput(), true)).toEqual({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
   });
 });

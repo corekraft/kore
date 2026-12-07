@@ -1,7 +1,11 @@
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import type { BriefResult, DecisionBrief } from "./brief.js";
 import { matchedText } from "./matched-text.js";
-import { screenedText } from "./money-screen.js";
+import {
+  MONEY_SCREEN_REASON,
+  moneyScreenHolds,
+  screenedText,
+} from "./money-screen.js";
 import { briefDigest, parseVerdict } from "./markers.js";
 import {
   advisorTakesNoDefault,
@@ -236,6 +240,13 @@ function noDefault(
     })
   ) {
     return { outcome: "advisor", reasons: [NO_DEFAULT_ADVISOR_REASON] };
+  }
+  if (
+    input.noDefaultAdvisorOn === true &&
+    input.oneWayWait !== true &&
+    moneyScreenHolds(screenedText(input.body, brief.brief))
+  ) {
+    return oneWay([MONEY_SCREEN_REASON]);
   }
   if (input.charterOn === true) {
     const { route } = routeNow(input, brief);

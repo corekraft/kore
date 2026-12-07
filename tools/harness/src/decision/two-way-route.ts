@@ -1,4 +1,5 @@
 import { advisorTakesDoubt, DOUBT_ADVISOR_REASON } from "./doubt-to-advisor.js";
+import { MONEY_SCREEN_REASON, moneyScreenHolds } from "./money-screen.js";
 import {
   advisorTakesNoDefault,
   NO_DEFAULT_ADVISOR_REASON,
@@ -106,6 +107,18 @@ export function decisionRoute(
       route: "advisor",
       audited: "advisor",
       reasons: [NO_DEFAULT_ADVISOR_REASON],
+    };
+  }
+  const screen = noDefault ?? doubt;
+  if (
+    computed.route === "advisor" &&
+    screen !== undefined &&
+    moneyScreenHolds(screen.screened)
+  ) {
+    return {
+      route: "one-way",
+      audited: "one-way",
+      reasons: [...computed.reasons, MONEY_SCREEN_REASON],
     };
   }
   if (twoWayOn || computed.route !== "two-way") {
