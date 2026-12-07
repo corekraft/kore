@@ -91,3 +91,18 @@ This note closes the gaps that [Close the money-screen gaps before an advisor ro
    - Before this note, the replay kept 124 and held 52. The same 7 were not kept. No parsed brief changed its route.
    - The replay ran before the scheduled default path read the whole Options section. Rule 8 asks for a new run after a change to the screened text, so the replay runs again before either flag turns on.
 6. **What stays.** The replay reads brief text only, and the inbox routes in rule 4 read challenger text. The scheduled default path reads the whole Options section under either flag, as rule 2 says. Its doubt route reads the counter-arguments of counted challenger verdicts. Its no-default outcome and its dated-default recheck read brief text only. Neither advisor flag may turn on before a later change adds the challenger read to those two outcomes.
+
+## Dated note, 2026-12-07: the screen has sixteen patterns
+
+This note follows the dated note above. It adds five patterns to the money screen, so the screen has sixteen patterns now, not the eleven that rule 6 and the note above name. It is the first change of the final ruling on the keep rule, which is a comment on [A no-default brief the owner does not keep goes to the advisor](https://github.com/corekraft/kore/issues/3469#issuecomment-7475412684). It is built by [Add the five money-screen patterns from the keep-rule ruling](https://github.com/corekraft/kore/issues/3773). Both advisor flags stay off. No flag changes. The charter gate does not change.
+
+1. **Five more patterns.** Each new pattern has the `i` flag. The five hold these phrases:
+   - a second, another, extra or additional box, volume or disk, and a bigger or larger box, machine, volume or disk that is not followed by "of";
+   - a Hetzner volume, and block storage;
+   - a size in GB or TB before a volume or disk;
+   - an attached or rented volume or disk;
+   - a recurring, monthly, annual, yearly, hourly, extra, additional or one-off charge, and a charge that bills us or the owner.
+
+   The patterns add holds only. No existing pattern changed.
+2. **Replay, read-only.** The screen ran over every decision issue, once with the old patterns and once with the new ones. A decision issue carries the label `shape:decision`, or a title that starts with "Decision:". 169 issues match. 133 parse. The old and new screens each hold 54 of those briefs, with the options read and without them. No brief is held only by a new pattern, so no past brief gains a hold. The replay script is a one-off and is not committed.
+3. **What stays.** Rule 8 still applies. A session that did not write the screen reads each brief the owner keeps, as the replay pass mark asks, before either flag turns on. This change does not do that read, and it turns no flag on.

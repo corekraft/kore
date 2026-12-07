@@ -59,6 +59,12 @@ const HOLDS: readonly string[] = [
   "The overage charges start in May.",
   "Signed up for Resend this morning.",
   "Register with Resend before the release.",
+  "Attach a 200 GB Hetzner volume for the backups and issue its read-write API token.",
+  "Dispatch the live workflow that provisions a second Hetzner volume for backups.",
+  "Move the loop backups to a bigger Hetzner box in the same class.",
+  "Approve the idea to attach a 200 GB volume and add its API token.",
+  "Accept the recurring charge.",
+  "Add a second volume for the backups.",
 ];
 
 const CLEAN: readonly string[] = [
@@ -75,6 +81,9 @@ const CLEAN: readonly string[] = [
   "Keep the object store notes in the wiki.",
   "The seating chart for the workshop stays.",
   "The host keeps the budget it is already charged for the node.",
+  "Keep a larger volume of logs for the proof.",
+  "Which Hetzner box gets the proof run?",
+  "Mount the config volume into the collector pod.",
 ];
 
 beforeEach(() => {
