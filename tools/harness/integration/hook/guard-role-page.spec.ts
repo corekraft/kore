@@ -134,6 +134,17 @@ describe("checkPage: an unquoted heredoc body is not data, so the commands in it
   });
 });
 
+describe("checkPage: a wrapper, an expansion or a brace word that could hide a call is refused", () => {
+  it.each([
+    "/usr/bin/env NODE_OPTIONS=--require=/tmp/x.js node skills/bin/harness.mjs plan active",
+    "/usr/bin/time -o src/x.ts cat docs/index.md",
+    "cd ${X:-/tmp} && node skills/bin/harness.mjs plan active",
+    `${HARNESS} decision page render 3479 ${PAGE} --out ${HTML} {--out,src/x.ts}`,
+  ])("refuses %j under role-page-only", (command) => {
+    expect(ruleOf(bash(command))).toBe("role-page-only");
+  });
+});
+
 describe("checkPage: a cd that leaves the worktree is refused", () => {
   it("refuses cd to a path outside the worktree under role-worktree", () => {
     expect(ruleOf(bash("cd /etc"))).toBe("role-worktree");

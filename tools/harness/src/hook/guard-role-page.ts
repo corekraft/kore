@@ -1,4 +1,4 @@
-import { isAbsolute, relative, resolve } from "node:path";
+import { basename, isAbsolute, relative, resolve } from "node:path";
 import { readMayRun, reportShell, unquotedReport } from "./guard-role-allow.js";
 import { leavesWorktree, READS, type Place } from "./guard-role-delivery.js";
 import { expand, mergesPr, withSubstitutions } from "./guard-role-merge.js";
@@ -22,6 +22,7 @@ const PAGE_COMMANDS = [
 const SCRATCHPAD = ["/tmp/", "/private/tmp/"];
 const REPORT_FILE = /^\.kore\/report\/decision-page-\d+\.(?:json|html)$/;
 const SHELL_WORD = /[$`*?[\]{}~\\"']/;
+const WRAPPERS = new Set(["sudo", "env", "time", "command", "nohup", "exec"]);
 
 function within(root: string, dir: string): boolean {
   const from = relative(root, dir);
@@ -121,6 +122,20 @@ function writesOk(
   return offending === undefined ? null : file(offending);
 }
 
+function pageCommand(
+  line: readonly string[],
+  words: readonly string[],
+  root: string,
+  dir: string,
+  shown: string,
+): Finding {
+  if (line.some((word) => SHELL_WORD.test(word))) {
+    return only(shown);
+  }
+  const out = words[2] === "render" ? renderOut(commandOf(line).args) : [];
+  return writesOk(line, root, dir, out);
+}
+
 function lineFinding(
   line: readonly string[],
   root: string,
@@ -130,6 +145,9 @@ function lineFinding(
   const shown = `\`${line.join(" ")}\``;
   if (name !== "cd" && !within(root, dir)) {
     return outside(shown, root);
+  }
+  if (name === "cd" && args[0] !== undefined && SHELL_WORD.test(args[0])) {
+    return only(shown);
   }
   if (mergesPr(line)) {
     return git(shown);
@@ -148,8 +166,7 @@ function lineFinding(
     return gated(shown);
   }
   if (words !== undefined && isPageCommand(words)) {
-    const out = words[2] === "render" ? renderOut(args) : [];
-    return writesOk(line, root, dir, out);
+    return pageCommand(line, words, root, dir, shown);
   }
   if (readMayRun(line, READ_HARNESS)) {
     return writesOk(line, root, dir);
@@ -164,7 +181,7 @@ function checkPageBash(command: string, root: string, cwd: string): Finding {
   }
   const segments = withSubstitutions(reportShell(command));
   for (const segment of segments) {
-    if (setsEnvironment(segment)) {
+    if (setsEnvironment(segment) || WRAPPERS.has(basename(segment[0] ?? ""))) {
       return only(`\`${segment.join(" ")}\``);
     }
   }

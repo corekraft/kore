@@ -105,6 +105,13 @@ export const PAGE_REFUSED: readonly CorpusCase[] = [
     "echo x > /tmp/{a,../../etc}",
   ),
   ...bash(
+    "role-page-only",
+    "/usr/bin/env NODE_OPTIONS=--require=/tmp/x.js node skills/bin/harness.mjs plan active",
+    "/usr/bin/time -o src/x.ts cat docs/index.md",
+    "cd ${X:-/tmp} && node skills/bin/harness.mjs plan active",
+    `${HARNESS} decision page render 3479 ${PAGE} --out ${HTML} {--out,src/x.ts}`,
+  ),
+  ...bash(
     "role-worktree",
     "cd /etc",
     "cd /tmp && node skills/bin/harness.mjs plan active",

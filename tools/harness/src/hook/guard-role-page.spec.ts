@@ -6,6 +6,19 @@ import { expand, mergesPr, withSubstitutions } from "./guard-role-merge.js";
 import { redirectTargets, setsEnvironment } from "./guard-role-writes.js";
 import { block } from "./guard-verdict.js";
 
+vi.mock("./guard-shell.js", () => ({
+  commandOf: (tokens: readonly string[]) => ({
+    name: tokens[0] ?? "",
+    args: tokens.slice(1),
+  }),
+}));
+vi.mock("./guard-verdict.js", () => ({
+  block: (rule: string, message: string) => ({
+    action: "block",
+    rule,
+    message,
+  }),
+}));
 vi.mock("./guard-role-allow.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-allow.js")>()),
   readMayRun: vi.fn(),
@@ -127,6 +140,35 @@ describe("checkPage: the Bash wiring", () => {
     vi.mocked(leavesWorktree).mockReturnValue(["cd", "/etc"]);
 
     expect(bash("cd /etc")).toMatchObject({ rule: "role-worktree" });
+  });
+});
+
+describe("checkPage: the Bash expansions and wrappers", () => {
+  it("refuses a wrapper written as a path, which the expansion would strip, under role-page-only", () => {
+    expect(
+      bash(
+        "/usr/bin/env NODE_OPTIONS=--require=/tmp/x.js node skills/bin/harness.mjs plan active",
+      ),
+    ).toMatchObject({ rule: "role-page-only" });
+  });
+
+  it("refuses a cd whose operand a shell expansion sets, under role-page-only", () => {
+    vi.mocked(withSubstitutions).mockReturnValueOnce([
+      ["cd", "${X:-/tmp}"],
+      ["node", "skills/bin/harness.mjs", "plan", "active"],
+    ]);
+
+    expect(
+      bash("cd ${X:-/tmp} && node skills/bin/harness.mjs plan active"),
+    ).toMatchObject({ rule: "role-page-only" });
+  });
+
+  it("refuses a page command with a brace word that hides a second --out, under role-page-only", () => {
+    expect(
+      bash(
+        "node skills/bin/harness.mjs decision page render 3479 .kore/report/decision-page-3479.json --out .kore/report/decision-page-3479.html {--out,src/x.ts}",
+      ),
+    ).toMatchObject({ rule: "role-page-only" });
   });
 
   it("returns the unquoted heredoc finding ahead of every other check", () => {

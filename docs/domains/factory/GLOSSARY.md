@@ -637,9 +637,9 @@ are not defined here. They stay open for [#2573](https://github.com/corekraft/ko
   The role rules still in `.claude/guardrails.yaml` are role-worktree and
   role-no-merge (enforce) and role-hc-raw (audit only). The decision-page role's
   rules are role-page-git, role-page-github, role-page-gated, role-page-only and
-  role-page-file; they are listed in audit while their findings block, and
-  [ADR 0230](decisions/0230-the-decision-page-role-has-a-bounded-guard-group.md)
-  records why. The unquoted heredoc
+  role-page-file; they are listed in audit while their findings block, as
+  [The decision-page role has a bounded guard group](decisions/0230-the-decision-page-role-has-a-bounded-guard-group.md)
+  records. The unquoted heredoc
   tag refusal is its own enforced row, unquoted-heredoc-tag (idea 0106), and
   the role-read-only row is gone (#2916).
   `checkProtected` in `guard-role-protected.ts` refuses host secrets for every
