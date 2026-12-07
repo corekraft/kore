@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
+import { NONE } from "./declaration.js";
 import { requireReadIssues } from "./none-replay.js";
 import { matchesNone } from "./none-replay-match.js";
 import { readDiff, readPr } from "./pr-read.js";
@@ -49,6 +50,24 @@ describe("matchesNone: a pull request matches when the none rule assesses it so"
     vi.mocked(assess).mockReturnValue({ patternMatches: true } as never);
     await matchesNone(context, "/repo", "corekraft/kore", 7);
     expect(requireReadIssues).toHaveBeenCalledWith(7, HINTS);
+  });
+
+  it("gives the none pattern to the hints it reads for the pull request", async () => {
+    vi.mocked(assess).mockReturnValue({ patternMatches: true } as never);
+    await matchesNone(context, "/repo", "corekraft/kore", 7);
+    expect(hintsOf).toHaveBeenCalledWith(
+      NONE,
+      expect.any(Function),
+      "corekraft/kore",
+      { number: 7 },
+      [],
+    );
+  });
+
+  it("assesses the pull request against the none pattern", async () => {
+    vi.mocked(assess).mockReturnValue({ patternMatches: true } as never);
+    await matchesNone(context, "/repo", "corekraft/kore", 7);
+    expect(assess).toHaveBeenCalledWith(NONE, HINTS, []);
   });
 
   it("stops with the read failure, and reports no match, when an issue cannot be read", async () => {
