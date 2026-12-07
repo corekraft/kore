@@ -33,6 +33,8 @@ function fakeDeps(readFile: (path: string) => Promise<string>) {
   };
 }
 
+const fsError = (code: string) => Object.assign(new Error(code), { code });
+
 const JSON_TEXT = async () => '{"page":true}';
 
 function run(
@@ -134,7 +136,7 @@ describe("check validates a page and writes nothing", () => {
 
   it("refuses a file it cannot read, naming the reason", async () => {
     const { deps, result } = run("check", ["3459", "missing.json"], {}, () =>
-      Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" })),
+      Promise.reject(fsError("ENOENT")),
     );
     expect(await result).toBe(1);
     expect(deps.stderr.mock.calls.join("")).toContain("ENOENT");
@@ -171,10 +173,37 @@ describe("render names a file it cannot write", () => {
     const { deps, result } = run("render", ["3459", "page.json"], {
       out: "nodir/o.html",
     });
-    deps.fs.writeFile.mockRejectedValueOnce(new Error("ENOENT"));
+    deps.fs.writeFile.mockRejectedValueOnce(fsError("ENOENT"));
     expect(await result).toBe(1);
     expect(deps.stderr.mock.calls.join("")).toContain("nodir/o.html");
   });
+});
+
+describe("a file failure that no path fix would cure is not reported as a refusal", () => {
+  it("lets a read error of another kind through", async () => {
+    const { result } = run("check", ["3459", "page.json"], {}, () =>
+      Promise.reject(fsError("EIO")),
+    );
+    await expect(result).rejects.toThrow("EIO");
+  });
+
+  it("lets a write error of another kind through", async () => {
+    const { deps, result } = run("render", ["3459", "page.json"], {
+      out: "o.html",
+    });
+    deps.fs.writeFile.mockRejectedValueOnce(fsError("EIO"));
+    await expect(result).rejects.toThrow("EIO");
+  });
+
+  it.each(["EACCES", "EPERM", "EISDIR", "ENOTDIR"])(
+    "refuses a read that fails with %s",
+    async (code) => {
+      const { result } = run("check", ["3459", "page.json"], {}, () =>
+        Promise.reject(fsError(code)),
+      );
+      expect(await result).toBe(1);
+    },
+  );
 });
 
 describe("publish validates, renders and publishes the rendered page through the ports", () => {

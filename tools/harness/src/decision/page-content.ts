@@ -65,7 +65,7 @@ function checkRecord(
   const dotted = (key: string): string =>
     path === "" ? key : `${path}.${key}`;
   for (const key of Object.keys(given)) {
-    if (!(key in shape.fields)) {
+    if (!Object.hasOwn(shape.fields, key)) {
       problems.push(
         `${dotted(key)}: unknown field. Remove it; the page takes only the fields in the example.`,
       );

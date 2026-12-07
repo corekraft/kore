@@ -37,7 +37,7 @@ export const table = (() => {
       }),
       pair: command("take an action and two more operands", {
         operand: "action",
-        moreOperands: 2,
+        moreOperands: ["left", "right"],
         options: { out: "string" },
         help: tickHelp,
       }),

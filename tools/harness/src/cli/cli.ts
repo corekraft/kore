@@ -125,7 +125,7 @@ function addOperand(command: Command, found: Operands, token: string): boolean {
   }
   if (
     found.operand !== undefined &&
-    found.more.length < (command.moreOperands ?? 0)
+    found.more.length < (command.moreOperands?.length ?? 0)
   ) {
     found.more.push(token);
     return true;

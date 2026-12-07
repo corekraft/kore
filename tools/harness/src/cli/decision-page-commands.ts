@@ -16,6 +16,13 @@ const USAGE = 2;
 const FORM =
   "harness decision page (check | render | publish) <issue> <file.json> [--out <file.html>]";
 const WHOLE_NUMBER = /^[1-9]\d*$/;
+const PATH_FAILURES = new Set([
+  "ENOENT",
+  "EACCES",
+  "EPERM",
+  "EISDIR",
+  "ENOTDIR",
+]);
 
 function fail({ json, deps }: CommandContext, message: string, code: number) {
   deps.stderr(
@@ -64,6 +71,17 @@ function usage(context: CommandContext): string | undefined {
   return undefined;
 }
 
+function pathFailure(error: unknown): string {
+  if (
+    error instanceof Error &&
+    "code" in error &&
+    PATH_FAILURES.has(String(error.code))
+  ) {
+    return error.message;
+  }
+  throw error;
+}
+
 async function readPage(
   { deps }: CommandContext,
   file: string,
@@ -71,9 +89,8 @@ async function readPage(
   try {
     return await deps.fs.readFile(resolve(deps.cwd, file));
   } catch (error) {
-    const why = error instanceof Error ? error.message : String(error);
     throw new PageError(
-      `Cannot read the page file ${file}: ${why}. Give the path to a JSON file that exists.`,
+      `Cannot read the page file ${file}: ${pathFailure(error)}. Give the path to a JSON file that exists.`,
     );
   }
 }
@@ -86,9 +103,8 @@ async function writePage(
   try {
     await deps.fs.writeFile(resolve(deps.cwd, out), html);
   } catch (error) {
-    const why = error instanceof Error ? error.message : String(error);
     throw new PageError(
-      `Cannot write the page to ${out}: ${why}. Give a path in a directory that exists and can be written.`,
+      `Cannot write the page to ${out}: ${pathFailure(error)}. Give a path in a directory that exists and can be written.`,
     );
   }
 }
@@ -129,7 +145,7 @@ const page: Command = {
   summary:
     "check, render or publish an owner decision page (ADR 0223) from a JSON file: check validates and writes nothing, render writes the HTML locally, publish commits it to owner-pages and comments its link on the issue",
   operand: "action",
-  moreOperands: 2,
+  moreOperands: ["issue", "file.json"],
   options: { out: "string" },
   help: help.pageHelp,
   async run(context) {

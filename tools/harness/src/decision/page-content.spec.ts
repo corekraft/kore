@@ -141,6 +141,14 @@ describe("an unknown field is refused at every level", () => {
   });
 });
 
+describe("a name every object inherits is still an unknown field", () => {
+  it.each(["constructor", "toString"])("refuses %s", (name) => {
+    expect(problemsOf(set([name], "x"))).toEqual([
+      `- ${name}: unknown field. Remove it; the page takes only the fields in the example.`,
+    ]);
+  });
+});
+
 describe("a link address must be https", () => {
   it.each([
     "http://example.com/a",

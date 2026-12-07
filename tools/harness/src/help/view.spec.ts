@@ -197,11 +197,11 @@ describe("the usage line of a command with extra operands", () => {
       summary: "take three operands",
       options: { out: "string" },
       operand: "action",
-      moreOperands: 2,
+      moreOperands: ["issue", "file.json"],
       run: none,
     };
     expect(commandView("decision page", page, nextHelp).usage).toBe(
-      "harness decision page <action> <operand 2> <operand 3> [--out <value>]",
+      "harness decision page <action> <issue> <file.json> [--out <value>]",
     );
   });
 });

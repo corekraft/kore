@@ -69,7 +69,7 @@ export interface Command {
   summary: string;
   options?: Record<string, "string" | "boolean" | "list">;
   operand?: string;
-  moreOperands?: number;
+  moreOperands?: readonly string[];
   help: CommandHelp;
   run(context: CommandContext): Promise<number>;
 }
