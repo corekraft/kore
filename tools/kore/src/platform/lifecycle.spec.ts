@@ -1,5 +1,11 @@
 import { expect, test, vi } from "vitest";
-import { clusterDestroy, clusterStop, refuseGate } from "../cluster/index.js";
+import {
+  backedUpDatabases,
+  clusterDestroy,
+  clusterStop,
+  guardDestroy,
+  restorableBackup,
+} from "../cluster/index.js";
 import { featureEnabled } from "../config/index.js";
 import { stopRegistryForward } from "../images/index.js";
 import type { ProcessControl } from "../runtime/index.js";
@@ -56,13 +62,12 @@ test("platform destroy ends the registry forward before destroying the cluster",
   ).toBeLessThan(vi.mocked(clusterDestroy).mock.invocationCallOrder[0]!);
 });
 
-test("platform destroy with database-backups on asks the destroy gate first, so a refusal stops it before the registry forward or the cluster is touched", async () => {
+test("platform destroy with database-backups on hands the removal to the destroy guard, so a refusal stops it before the registry forward or the cluster is touched", async () => {
   const refusal = new Error(
-    "kore platform destroy is not built yet: it is gated by the flag database-backups",
+    "kore platform destroy is refused before any removal: app has no restorable backup",
   );
-  vi.mocked(refuseGate).mockImplementationOnce(() => {
-    throw refusal;
-  });
+  vi.mocked(guardDestroy).mockRejectedValueOnce(refusal);
+  vi.mocked(backedUpDatabases).mockResolvedValueOnce(["app"]);
   vi.mocked(featureEnabled).mockReturnValue(true);
   const { runner } = fakeRunner();
   await expect(
@@ -72,12 +77,104 @@ test("platform destroy with database-backups on asks the destroy gate first, so 
     withBackups.environment,
     "database-backups",
   );
-  expect(refuseGate).toHaveBeenCalledWith("destroy");
+  expect(guardDestroy).toHaveBeenCalledWith(
+    expect.objectContaining({
+      environment: withBackups.environment,
+      purgeData: false,
+      retained: ["app"],
+    }),
+    expect.any(Function),
+  );
   expect(stopRegistryForward).not.toHaveBeenCalled();
   expect(clusterDestroy).not.toHaveBeenCalled();
 });
 
-test("platform destroy with database-backups off never asks the destroy gate", async () => {
+test("platform destroy with database-backups on ends the registry forward and destroys the cluster only as the guard's removal", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(backedUpDatabases).mockResolvedValueOnce([]);
+  vi.mocked(guardDestroy).mockImplementationOnce(async (_options, removal) => {
+    await removal();
+    return { outcome: "passed", backedUp: [] };
+  });
+  const { runner } = fakeRunner();
+  const options = { yes: true, purgeData: false, force: true };
+  await platformDestroy(withBackups, runner, options, processes);
+  expect(stopRegistryForward).toHaveBeenCalledWith(
+    withBackups,
+    processes,
+    options,
+  );
+  expect(clusterDestroy).toHaveBeenCalledWith(withBackups, runner, options);
+  expect(
+    vi.mocked(stopRegistryForward).mock.invocationCallOrder[0],
+  ).toBeLessThan(vi.mocked(clusterDestroy).mock.invocationCallOrder[0]!);
+});
+
+test("platform destroy with database-backups on asks each retained database for its restorable verdict, and refuses a final backup until the on-demand backup is built", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(backedUpDatabases).mockResolvedValueOnce(["app"]);
+  vi.mocked(guardDestroy).mockResolvedValueOnce({
+    outcome: "passed",
+    backedUp: [],
+  });
+  const { runner } = fakeRunner();
+  await platformDestroy(withBackups, runner, {
+    yes: true,
+    purgeData: true,
+  });
+  const [guardOptions] = vi.mocked(guardDestroy).mock.calls[0]!;
+  await guardOptions.restorable("app");
+  expect(restorableBackup).toHaveBeenCalledWith(
+    "app",
+    expect.objectContaining({
+      environment: withBackups.environment,
+      freshness: undefined,
+      evidence: expect.objectContaining({ read: expect.any(Function) }),
+    }),
+  );
+  expect(await guardOptions.takeFinalBackup("app")).toEqual({
+    ok: false,
+    reason: expect.stringContaining("kore data backup"),
+  });
+});
+
+test("platform destroy with database-backups on refuses a destroy without --yes before the guard, the registry forward or the cluster is touched", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  const { runner } = fakeRunner();
+  await expect(
+    platformDestroy(withBackups, runner, { yes: false, purgeData: false }),
+  ).rejects.toThrow("destruction requires --yes");
+  expect(guardDestroy).not.toHaveBeenCalled();
+  expect(backedUpDatabases).not.toHaveBeenCalled();
+  expect(stopRegistryForward).not.toHaveBeenCalled();
+  expect(clusterDestroy).not.toHaveBeenCalled();
+});
+
+test("platform destroy with database-backups on and --purge-data writes each final backup location to stderr once the guard passes", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(backedUpDatabases).mockResolvedValueOnce(["app"]);
+  vi.mocked(guardDestroy).mockImplementationOnce(async (_options, removal) => {
+    await removal();
+    return {
+      outcome: "passed",
+      backedUp: [{ database: "app", location: "backups/app/2026-12-07.dump" }],
+    };
+  });
+  const write = vi
+    .spyOn(process.stderr, "write")
+    .mockImplementation(() => true);
+  const { runner } = fakeRunner();
+  await platformDestroy(withBackups, runner, { yes: true, purgeData: true });
+  expect(clusterDestroy).toHaveBeenCalledWith(withBackups, runner, {
+    yes: true,
+    purgeData: true,
+  });
+  expect(write).toHaveBeenCalledWith(
+    "final backup of app: backups/app/2026-12-07.dump\n",
+  );
+});
+
+test("platform destroy with database-backups off never asks the destroy guard or reads the backed-up databases", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
   const { runner } = fakeRunner();
   await platformDestroy(local, runner, { yes: true, purgeData: false });
@@ -85,7 +182,8 @@ test("platform destroy with database-backups off never asks the destroy gate", a
     local.environment,
     "database-backups",
   );
-  expect(refuseGate).not.toHaveBeenCalled();
+  expect(guardDestroy).not.toHaveBeenCalled();
+  expect(backedUpDatabases).not.toHaveBeenCalled();
   expect(clusterDestroy).toHaveBeenCalledWith(local, runner, {
     yes: true,
     purgeData: false,

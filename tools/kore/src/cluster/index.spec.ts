@@ -46,6 +46,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "decryptBackup",
     "encryptDump",
     "exportRetainedData",
+    "guardDestroy",
     "hasVerifiedExport",
     "k3dClusterInfo",
     "newestVerifiedExport",
