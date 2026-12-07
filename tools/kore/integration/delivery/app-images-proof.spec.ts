@@ -25,6 +25,17 @@ let log: string;
 let remote: string;
 let state: string;
 
+function cleanGitEnv(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && !entry[0].startsWith("GIT_"),
+    ),
+  );
+}
+
 function stub(name: string, lines: string[]): void {
   const path = join(bin, name);
   writeFileSync(path, `${lines.join("\n")}\n`);
@@ -84,10 +95,11 @@ const koreStub = [
 ];
 
 function proof(args: string[], env: Record<string, string> = {}) {
+  const path = `${bin}:${process.env["PATH"] ?? ""}`;
   return spawnSync("bash", [script, ...args], {
     encoding: "utf8",
-    env: {
-      PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+    env: cleanGitEnv({
+      PATH: path,
       HOME: dir,
       STUB_DIR: dir,
       STUB_LOG: log,
@@ -96,7 +108,7 @@ function proof(args: string[], env: Record<string, string> = {}) {
       KORE_PROOF_REMOTE: remote,
       KORE_PROOF_POLL_SECONDS: "0",
       ...env,
-    },
+    }),
   });
 }
 
@@ -109,6 +121,7 @@ function calls(): string[] {
 function remoteGit(...args: string[]): string {
   return spawnSync("git", ["--git-dir", remote, ...args], {
     encoding: "utf8",
+    env: cleanGitEnv(),
   }).stdout;
 }
 
@@ -123,7 +136,9 @@ beforeEach(() => {
   log = join(dir, "calls.log");
   state = join(dir, "state");
   remote = join(dir, "example-app-images.git");
-  spawnSync("git", ["init", "--bare", "--quiet", "-b", "main", remote]);
+  spawnSync("git", ["init", "--bare", "--quiet", "-b", "main", remote], {
+    env: cleanGitEnv(),
+  });
   stub("gh", ghStub);
   stub("docker", recorder("docker"));
   stub("cosign", recorder("cosign"));
