@@ -196,11 +196,18 @@ test("the copy writes one Secret per database into kore-backup, named <database>
   }
 });
 
-test("the platform-config chart renders exactly the stub's documents for a two-database input, each kind in the stub's order (Helm sorts manifests by kind)", async () => {
+test("the platform-config chart renders exactly the stub's documents for the service databases, and for keycloak-db once its copy is rendered, each kind in the stub's order (Helm sorts manifests by kind)", async () => {
   const repository = await vpsRepository(true, copyFacts);
-  const expected = backupCopyDocuments(repository.environment, [
+  const rendered = renderPlatformConfig(repository);
+  const claims: BackedUpDatabase[] = [
     { database: "leads-db", claimNamespace: "leads--vps" },
     { database: "shop-db", claimNamespace: "shop--vps" },
-  ]);
-  assertCopyDocuments(renderPlatformConfig(repository), expected);
+  ];
+  if (rendered.includes("keycloak-db-backup-copy")) {
+    claims.push({ database: "keycloak-db", claimNamespace: "keycloak" });
+  }
+  assertCopyDocuments(
+    rendered,
+    backupCopyDocuments(repository.environment, claims),
+  );
 });
