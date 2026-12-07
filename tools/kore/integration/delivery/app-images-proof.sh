@@ -82,7 +82,7 @@ evaluate() {
   elif [[ "$want" == fail && "$trailer" == missing && "$code" -ne 0 ]] && grep -q 'no Safety-pattern trailer' <<< "$reason"; then
     printf 'fail: head %s lacks a Safety-pattern trailer; kore eval refused it: %s\n' "${head:0:12}" "$reason"
   else
-    fail "rehearse: head ${head:0:12} did not behave as expected: trailer $trailer, kore eval exit $code, failures: $reason"
+    fail "rehearse: head ${head:0:12} did not behave as expected: trailer $trailer, kore eval exit $code, failures: $reason. Fix: read the kore eval report above and fix kore or the fixture, then rerun rehearse"
   fi
 }
 

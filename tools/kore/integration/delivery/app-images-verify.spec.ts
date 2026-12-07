@@ -64,8 +64,12 @@ const miseStub = ["#!/usr/bin/env bash", "shift 2", 'exec "$@"'];
 const ghStub = [
   "#!/usr/bin/env bash",
   'echo "gh $*" >> "$STUB_LOG"',
-  'if [[ -e "$STUB_DIR/log-unreadable" ]]; then echo "gh: unreadable" >&2; exit 1; fi',
-  'cat "$STUB_DIR/sign.log"',
+  'if [[ -e "$STUB_DIR/log-unreadable" && "$*" == *"/logs"* ]]; then echo "gh: unreadable" >&2; exit 1; fi',
+  'case "$1 $2" in',
+  '  "run view") echo "gh: run $3 is still in progress; its log is not available" >&2; exit 1 ;;',
+  '  "api "*) case "$*" in *"/jobs/"*"/logs"*) cat "$STUB_DIR/sign.log" ;; *"/jobs"*) cat "$STUB_DIR/jobs.json" ;; *) exit 1 ;; esac ;;',
+  "  *) exit 1 ;;",
+  "esac",
 ];
 
 function digestLine(name: string, digest: string): string {
@@ -79,6 +83,10 @@ function setup(options: {
   pushed?: string[];
   logUnreadable?: boolean;
 }): void {
+  writeFileSync(
+    join(dir, "jobs.json"),
+    '{"jobs":[{"id":11,"name":"app-images / sign","status":"completed","conclusion":"failure"},{"id":12,"name":"verify","status":"in_progress","conclusion":null}]}\n',
+  );
   writeFileSync(
     join(dir, "resolves"),
     `${(options.resolves ?? []).join("\n")}\n`,
@@ -157,6 +165,16 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+test("a failed sign job reads the completed sign job's log through the jobs API, because its own run's log is refused while it runs", () => {
+  setup({ pushed: pushedBoth(), resolves: resolvedBoth() });
+  const result = verify("failure");
+  expect(result.status).toBe(0);
+  expect(calls()).toContain(
+    "gh api repos/corekraft/example-app-images/actions/jobs/11/logs",
+  );
+  expect(calls().filter((call) => call.startsWith("gh run view"))).toEqual([]);
+});
+
 test("a failed sign job passes only when each pushed digest resolves and cosign reports no signature", () => {
   setup({ pushed: pushedBoth(), resolves: resolvedBoth() });
   const result = verify("failure");
@@ -226,7 +244,7 @@ test("a failed sign job fails when its log cannot be read, because the pushed di
   setup({ pushed: pushedBoth(), logUnreadable: true });
   const result = verify("failure");
   expect(result.status).toBe(1);
-  expect(result.stderr).toMatch(/could not read the log of run 7/);
+  expect(result.stderr).toMatch(/could not read the logs of run 7/);
 });
 
 test("a successful sign job fails when the version tag is missing", () => {

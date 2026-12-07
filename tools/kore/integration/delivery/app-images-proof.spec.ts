@@ -183,7 +183,7 @@ test("run creates only the repository the decision names and deletes nothing", (
   expect(remoteGit("rev-list", "--count", "main").trim()).toBe("3");
 });
 
-test("run pushes the three commits of Step 3 in order, the failing head first and the signed head last", () => {
+test("run pushes the fixture, caller and signed commits in order, the failing head first and the signed head last", () => {
   writeFileSync(join(dir, "conclusions"), "failure\nsuccess\n");
   const result = proof(["run", koreSha]);
   expect(result.status).toBe(0);

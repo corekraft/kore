@@ -26,7 +26,7 @@ lookup() {
     return 1
   fi
   cat "$ERR" >&2
-  fail "could not read $1 from the registry; check the registry login and that the job holds packages: read, then rerun this job"
+  fail "could not read $1 from the registry. Fix: check the registry login in this job and that it holds packages: read, then rerun this job"
 }
 
 verify_signed() {
@@ -35,31 +35,40 @@ verify_signed() {
   for name in "${names[@]}"; do
     local ref="$ref_base/$name"
     if ! lookup "$ref:$tag"; then
-      fail "$name: the sign job succeeded but $ref:$tag is missing"
+      fail "$name: the sign job succeeded but $ref:$tag is missing. Fix: read the tag step in the sign job log, then rerun the workflow"
     fi
     cosign_cmd verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$ref@$DIGEST" > /dev/null \
-      || fail "$name: $ref@$DIGEST has no valid signature from $IDENTITY"
+      || fail "$name: $ref@$DIGEST has no valid signature from $IDENTITY. Fix: read the signing step in the sign job log, then rerun the workflow"
     local type
     for type in urn:kore:eval-result:v1 urn:kore:flags-manifest:v1 urn:kore:migration-plan:v1; do
       cosign_cmd verify-attestation --type "$type" --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$ref@$DIGEST" > /dev/null \
-        || fail "$name: $ref@$DIGEST has no $type attestation from $IDENTITY"
+        || fail "$name: $ref@$DIGEST has no $type attestation from $IDENTITY. Fix: read the attestation step in the sign job log, then rerun the workflow"
     done
     echo "$name: $ref@$DIGEST is signed, with three attestations"
   done
 }
 
 verify_unsigned() {
-  local name names log candidates row ref digest
+  local name names jobs job_ids job_id job_log log candidates row ref digest
   mapfile -t names < <(jq -r '.[].name' "$APP/images.json")
   for name in "${names[@]}"; do
     if lookup "$ref_base/$name:$tag"; then
-      fail "$name: $ref_base/$name:$tag resolves, but the sign job ended $NEEDS_RESULT; a version tag is applied only after signing, so this run is not a valid proof"
+      fail "$name: $ref_base/$name:$tag resolves, but the sign job ended $NEEDS_RESULT; a version tag is applied only after signing, so this run is not a valid proof. Fix: find the earlier run that applied the tag and report it to the main session; do not rerun this job"
     fi
   done
-  if ! log="$(gh run view "$RUN_ID" --repo "$REPO" --log 2> "$ERR")"; then
+  if ! jobs="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" 2> "$ERR")"; then
     cat "$ERR" >&2
-    fail "could not read the log of run $RUN_ID, so the digests the build pushed are unknown; rerun this job"
+    fail "could not list the jobs of run $RUN_ID, so the digests the build pushed are unknown. Fix: rerun this job; if it keeps failing, check that the workflow grants actions: read"
   fi
+  mapfile -t job_ids < <(jq -r '.jobs[] | select(.name != "verify" and .status == "completed") | .id' <<< "$jobs")
+  log=""
+  for job_id in "${job_ids[@]}"; do
+    if ! job_log="$(gh api "repos/$REPO/actions/jobs/$job_id/logs" 2> "$ERR")"; then
+      cat "$ERR" >&2
+      fail "could not read the logs of run $RUN_ID, so the digests the build pushed are unknown. Fix: rerun this job; if it keeps failing, check that the workflow grants actions: read"
+    fi
+    log="$log"$'\n'"$job_log"
+  done
   candidates="$(grep -o '{"name":[^}]*}' <<< "$log" || true)"
   if [[ -z "$candidates" ]]; then
     echo "no digest was pushed by the build of run $RUN_ID, so there is no digest to check for a signature"
@@ -69,10 +78,10 @@ verify_unsigned() {
   for row in "${rows[@]}"; do
     read -r name ref digest <<< "$row"
     if ! lookup "$ref@$digest"; then
-      fail "$name: the build pushed $ref@$digest, but the registry does not have it"
+      fail "$name: the build pushed $ref@$digest, but the registry does not have it. Fix: read the push output of the build step in the sign job log, then rerun the workflow"
     fi
     if cosign_cmd verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$ref@$digest" > /dev/null 2> "$ERR"; then
-      fail "$name: $ref@$digest is signed, but the sign job ended $NEEDS_RESULT"
+      fail "$name: $ref@$digest is signed, but the sign job ended $NEEDS_RESULT. Fix: report it to the main session with this run's URL; this run is not a valid proof"
     fi
     if grep -q 'no matching signatures' "$ERR"; then
       echo "$name: $ref@$digest has no signature, because the sign job did not reach signing"
