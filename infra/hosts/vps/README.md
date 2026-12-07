@@ -150,8 +150,15 @@ override, `-e kernel_reboot_outside_window_override=true`, which is printed when
 used. It never bypasses the flag or the reboot-required check.
 
 Before the reboot it stops the agent panes with `kore-agent-panes stop`, and after
-it restarts them with `kore-agent-panes restart`. That interface is not delivered
-yet, so the run refuses before any change until it is installed. Success is
+it restarts them with `kore-agent-panes restart`. With a live pane the stop refuses, stops nothing,
+and the run ends before the reboot. Do not add `--yes` by hand, even though the refusal suggests it:
+let each pane's creator close it, then run the playbook again. Consent for the window waits on #3634.
+The `agent-panes` role installs that
+wrapper on kore-vps, and it runs `harness panes` as the agent inside the kore-agents VM
+through incus. Until `mise run vps-apply` has installed it, the run refuses before any change.
+The wrapper is rendered with the value of `kernel-reboot-in-window` at that apply, and while the
+flag is off it refuses every verb. After the flag is turned on, run `mise run vps-apply` again before
+the reboot playbook, so the installed wrapper accepts the calls. Success is
 reported only after the node and every release are Ready, by the node read and
 `kore platform status --environment vps --json`. Check mode lists the steps and
 changes nothing. Run it with `ansible-playbook --check --diff reboot.yaml` to see
