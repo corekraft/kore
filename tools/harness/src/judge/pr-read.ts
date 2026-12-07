@@ -1,6 +1,7 @@
 import type { CommandContext } from "../runtime/index.js";
 import { parsePrView, type PrView } from "./checks.js";
 import { JudgeError } from "./errors.js";
+import { closingOf, type PrClosing } from "./none-evidence.js";
 import { localApi } from "./local-api.js";
 import type { Api } from "./manifest-source.js";
 import { readPrDiff, type PrDiff } from "./pr-diff.js";
@@ -38,7 +39,7 @@ export async function readPr(
   root: string,
   repo: string,
   pr: number,
-): Promise<PrView> {
+): Promise<PrView & PrClosing> {
   const out = await gh(
     context,
     root,
@@ -48,7 +49,7 @@ export async function readPr(
       "view",
       String(pr),
       "--json",
-      "baseRefOid,body,comments,commits,headRefOid,statusCheckRollup",
+      "baseRefOid,body,closingIssuesReferences,comments,commits,headRefOid,statusCheckRollup,title",
     ],
     pr,
   );
@@ -56,7 +57,7 @@ export async function readPr(
   if (view === undefined) {
     throw new JudgeError(`gh returned unreadable output for PR #${pr}. ${FIX}`);
   }
-  return view;
+  return { ...view, ...closingOf(out) };
 }
 
 export function readDiff(

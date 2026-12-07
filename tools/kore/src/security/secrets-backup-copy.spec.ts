@@ -7,7 +7,10 @@ import {
   type BackedUpDatabase,
 } from "./secrets-backup-copy.js";
 
-vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
+vi.mock("../config/index.js", () => ({
+  backupCopyNamespace: "kore-backup",
+  featureEnabled: vi.fn(),
+}));
 
 const environment = { name: "vps", features: {} } as unknown as Environment;
 

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import {
+  databaseBackupsDeliveryArgs,
   databaseRoutesDeliveryArgs,
   enabledComponents,
   findRoot,
@@ -79,6 +80,18 @@ export async function withFlags(on: boolean): Promise<Repository> {
   };
 }
 
+export function withBackedUpDatabase(repository: Repository): Repository {
+  return {
+    ...repository,
+    backupFacts: {
+      targetKind: "interim",
+      services: {
+        "sample-app": { hasData: true, backedUpDatabases: ["orders"] },
+      },
+    },
+  };
+}
+
 export async function composed(repository: Repository): Promise<Repository> {
   const digest = `sha256:${"a".repeat(64)}`;
   const dir = await mkdtemp(join(tmpdir(), "kore-delivery-schema-"));
@@ -146,9 +159,7 @@ export async function renderDelivery(
     ...(chartDelivery.databaseRoleSplit === true
       ? ["--set", "databaseRoleSplit=true"]
       : []),
-    ...(chartDelivery.databaseBackups === true
-      ? ["--set", "databaseBackups=true"]
-      : []),
+    ...databaseBackupsDeliveryArgs(chartDelivery),
     ...(chartDelivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),
