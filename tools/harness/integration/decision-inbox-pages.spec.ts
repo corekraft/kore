@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { run } from "../src/cli/index.js";
-import { OWNER_PAGE_GATE_FLAG } from "../src/decision/index.js";
 import type { RunOptions, RunResult, Runner } from "../src/runtime/index.js";
 import { ledgerEvents, ledgerHarness } from "../src/testing/index.js";
 import { B903, B904, B906 } from "./decision-inbox-support.js";
@@ -134,7 +133,7 @@ async function inbox(scene: Scene, ...flags: readonly string[]) {
   const harness = ledgerHarness();
   harness.fs.files.set(
     "/repo/infra/environments/local/environment.yaml",
-    JSON.stringify({ features: { [OWNER_PAGE_GATE_FLAG]: scene.gate } }),
+    JSON.stringify({ features: { "owner-page-gate": scene.gate } }),
   );
   const written: string[] = [];
   const runner: Runner = {
