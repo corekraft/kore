@@ -25,6 +25,11 @@ spec:
         spec:
           restartPolicy: Never
           automountServiceAccountToken: false
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector: {matchLabels: {app.kubernetes.io/name: canary-log-reader}}
+                  topologyKey: kubernetes.io/hostname
           securityContext:
             runAsNonRoot: true
             runAsUser: 65534

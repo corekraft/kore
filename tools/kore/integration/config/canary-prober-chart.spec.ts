@@ -47,17 +47,29 @@ function claim(rendered: string): string {
   return claims[0]!;
 }
 
+function deployment(rendered: string): string {
+  const deployments = documents(rendered).filter((doc) =>
+    /^kind: Deployment$/m.test(doc),
+  );
+  assert.equal(
+    deployments.length,
+    1,
+    "the chart renders exactly one Deployment",
+  );
+  return deployments[0]!;
+}
+
 function mountPath(job: string, volume: string): string | undefined {
   return new RegExp(`\\{name: ${volume}, mountPath: "([^"]*)"\\}`).exec(
     job,
   )?.[1];
 }
 
-test("the chart renders a CronJob named canary-prober that runs each minute, and one claim for its logs", async () => {
+test("the chart renders a CronJob named canary-prober that runs each minute, a log reader, and one claim for its logs", async () => {
   const rendered = await render(...valid);
   assert.deepEqual(
     documents(rendered).map((doc) => /^kind: (\S+)$/m.exec(doc)?.[1]),
-    ["PersistentVolumeClaim", "CronJob"],
+    ["PersistentVolumeClaim", "Deployment", "CronJob"],
   );
   const job = cronJob(rendered);
   expect(job).toMatch(/^  name: canary-prober$/m);
@@ -165,12 +177,12 @@ test("the claim carries the label platform.kore.dev/retention=Retain, so the ret
 });
 
 test("logDirectory must be an absolute path, so an empty or relative value is refused before any apply", async () => {
-  await expect(
-    render(...valid, "--set", "logDirectory=logs"),
-  ).rejects.toThrow(/at '\/logDirectory': 'logs' does not match pattern/);
-  await expect(
-    render(...valid, "--set", "logDirectory="),
-  ).rejects.toThrow(/at '\/logDirectory': '' does not match pattern/);
+  await expect(render(...valid, "--set", "logDirectory=logs")).rejects.toThrow(
+    /at '\/logDirectory': 'logs' does not match pattern/,
+  );
+  await expect(render(...valid, "--set", "logDirectory=")).rejects.toThrow(
+    /at '\/logDirectory': '' does not match pattern/,
+  );
 });
 
 test("the claim asks for 1Gi by default, and logStorage.size sets another size", async () => {
@@ -226,6 +238,96 @@ test("the pod's fsGroup is the prober's user, so the non-root container can writ
   expect(cronJob(await render(...valid))).toMatch(
     /^            fsGroup: 65534$/m,
   );
+});
+
+test("the log reader is a Deployment named canary-log-reader with one replica", async () => {
+  const reader = deployment(await render(...valid));
+  expect(reader).toMatch(/^  name: canary-log-reader$/m);
+  expect(reader).toMatch(/^  replicas: 1$/m);
+});
+
+test("the log reader's label app.kubernetes.io/name is canary-log-reader, on the Deployment and on the pod it selects", async () => {
+  const reader = deployment(await render(...valid));
+  expect(reader).toMatch(
+    /^  labels: \{app\.kubernetes\.io\/name: canary-log-reader\}$/m,
+  );
+  expect(reader).toMatch(
+    /^  selector: \{matchLabels: \{app\.kubernetes\.io\/name: canary-log-reader\}\}$/m,
+  );
+  expect(reader).toMatch(
+    /^      labels: \{app\.kubernetes\.io\/name: canary-log-reader\}$/m,
+  );
+});
+
+test("the log reader mounts the claim read-only at the log directory", async () => {
+  const reader = deployment(await render(...valid));
+  expect(reader).toContain(
+    "{name: canary-prober-logs, persistentVolumeClaim: {claimName: canary-prober-logs}}",
+  );
+  expect(reader).toContain(
+    '{name: canary-prober-logs, mountPath: "/var/lib/canary/logs", readOnly: true}',
+  );
+});
+
+test("the log reader's mount follows a log directory override", async () => {
+  const reader = deployment(
+    await render(...valid, "--set", "logDirectory=/srv/canary"),
+  );
+  expect(reader).toContain(
+    '{name: canary-prober-logs, mountPath: "/srv/canary", readOnly: true}',
+  );
+});
+
+test("the log reader's memory request equals its memory limit", async () => {
+  const memory = [
+    ...deployment(await render(...valid)).matchAll(/memory: "([^"]+)"/g),
+  ].map((match) => match[1]);
+  expect(memory).toHaveLength(2);
+  expect(memory[0]).toMatch(/\S/);
+  expect(memory[1]).toBe(memory[0]);
+});
+
+test("the log reader runs as a non-root user with a read-only root file system, no privilege escalation and all capabilities dropped", async () => {
+  const reader = deployment(await render(...valid));
+  expect(reader).toContain("runAsNonRoot: true");
+  expect(reader).toContain("runAsUser: 65534");
+  expect(reader).toContain("readOnlyRootFilesystem: true");
+  expect(reader).toContain("allowPrivilegeEscalation: false");
+  expect(reader).toContain("capabilities: {drop: [ALL]}");
+});
+
+test("the log reader is Ready only when node can list the log directory", async () => {
+  expect(deployment(await render(...valid))).toContain(
+    'readinessProbe: {exec: {command: ["/nodejs/bin/node", "-e", "require(\'fs\').readdirSync(process.argv[1])", "/var/lib/canary/logs"]}',
+  );
+});
+
+test("the CronJob's pod runs only on the node the log reader runs on, since the claim is ReadWriteOnce", async () => {
+  const job = cronJob(await render(...valid));
+  expect(job).toContain("requiredDuringSchedulingIgnoredDuringExecution:");
+  expect(job).toContain(
+    "labelSelector: {matchLabels: {app.kubernetes.io/name: canary-log-reader}}",
+  );
+  expect(job).toContain("topologyKey: kubernetes.io/hostname");
+});
+
+test("the log reader sets no PATH, since the prober image has no busybox shell", async () => {
+  const reader = deployment(await render(...valid));
+  expect(envValue(reader, "PATH")).toBeUndefined();
+  expect(reader).not.toContain("/busybox");
+});
+
+test("the log reader runs node to wait and does nothing else", async () => {
+  expect(deployment(await render(...valid))).toContain(
+    'command: ["/nodejs/bin/node", "-e", "setInterval(() => {}, 3600000)"]',
+  );
+});
+
+test("the log reader runs the CronJob's image value, and the chart renders no second image value", async () => {
+  const rendered = await render(...valid);
+  expect(deployment(rendered)).toContain(`image: "${image}"`);
+  expect(cronJob(rendered)).toContain(`image: "${image}"`);
+  expect(rendered.match(/^\s*image: /gm)).toHaveLength(2);
 });
 
 test("the chart README states that the logs have no backup", async () => {
