@@ -158,6 +158,21 @@ test("the claim is a ReadWriteOnce claim named canary-prober-logs, in the retain
   expect(pvc).toMatch(/^  accessModes: \[ReadWriteOnce\]$/m);
 });
 
+test("the claim carries the label platform.kore.dev/retention=Retain, so the retained-data gates see it", async () => {
+  expect(claim(await render(...valid))).toMatch(
+    /^  labels:\n    app\.kubernetes\.io\/name: canary-prober\n    platform\.kore\.dev\/retention: Retain$/m,
+  );
+});
+
+test("logDirectory must be an absolute path, so an empty or relative value is refused before any apply", async () => {
+  await expect(
+    render(...valid, "--set", "logDirectory=logs"),
+  ).rejects.toThrow(/at '\/logDirectory': 'logs' does not match pattern/);
+  await expect(
+    render(...valid, "--set", "logDirectory="),
+  ).rejects.toThrow(/at '\/logDirectory': '' does not match pattern/);
+});
+
 test("the claim asks for 1Gi by default, and logStorage.size sets another size", async () => {
   expect(claim(await render(...valid))).toContain('requests: {storage: "1Gi"}');
   expect(
