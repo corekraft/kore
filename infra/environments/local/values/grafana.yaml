@@ -1,10 +1,8 @@
 persistence:
-  {
-    enabled: true,
-    size: 2Gi,
-    storageClassName: kore-standard,
-    extraPvcLabels: { platform.kore.dev/retention: Delete }
-  }
+  enabled: true
+  size: 2Gi
+  storageClassName: kore-standard
+  extraPvcLabels: { platform.kore.dev/retention: Delete }
 initChownData:
   enabled: false
 grafana.ini:
@@ -17,51 +15,35 @@ datasources:
   datasources.yaml:
     apiVersion: 1
     datasources:
-      - {
-          name: Prometheus,
-          type: prometheus,
-          uid: prometheus,
-          url: "http://prometheus-server",
-          access: proxy,
-          isDefault: true
-        }
-      - {
-          name: Loki,
-          type: loki,
-          uid: loki,
-          url: "http://loki:3100",
-          access: proxy,
-          jsonData:
-            {
-              derivedFields:
-                [
-                  {
-                    name: trace_id,
-                    datasourceUid: tempo,
-                    matcherType: label,
-                    matcherRegex: trace_id,
-                    url: "${__value.raw}"
-                  }
-                ]
-            }
-        }
-      - {
-          name: Tempo,
-          type: tempo,
-          uid: tempo,
-          url: "http://tempo:3200",
-          access: proxy,
-          jsonData:
-            {
-              tracesToLogsV2:
-                {
-                  datasourceUid: loki,
-                  filterByTraceID: true,
-                  spanStartTimeShift: "-5m",
-                  spanEndTimeShift: "5m"
-                }
-            }
-        }
+      - name: Prometheus
+        type: prometheus
+        uid: prometheus
+        url: "http://prometheus-server"
+        access: proxy
+        isDefault: true
+      - name: Loki
+        type: loki
+        uid: loki
+        url: "http://loki:3100"
+        access: proxy
+        jsonData:
+          derivedFields:
+            - name: trace_id
+              datasourceUid: tempo
+              matcherType: label
+              matcherRegex: trace_id
+              url: "${__value.raw}"
+      - name: Tempo
+        type: tempo
+        uid: tempo
+        url: "http://tempo:3200"
+        access: proxy
+        jsonData:
+          tracesToLogsV2:
+            datasourceUid: loki
+            filterByTraceID: true
+            spanStartTimeShift: "-5m"
+            spanEndTimeShift: "5m"
 dashboardProviders:
   providers.yaml:
     apiVersion: 1

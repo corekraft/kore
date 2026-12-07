@@ -88,6 +88,7 @@ test("check.yml runs the fast set and the scans only", () => {
   assert.deepEqual(runs, [
     ...installSteps,
     "mise run lint:comments",
+    "mise run lint:yaml-flow",
     "mise run scan",
   ]);
 });
