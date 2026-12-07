@@ -103,7 +103,21 @@ test("values.schema.json refuses an unknown key", async () => {
   );
 });
 
-test("the chart renders no volume or volume mount, since the log directory's volume comes in a later ticket", async () => {
-  const rendered = await render(...valid);
-  expect(rendered).not.toMatch(/volumeMounts|volumes:/);
+test("the Job has an active deadline shorter than the one-minute schedule, so a hung or unscheduled pod ends and the next run is not skipped forever", async () => {
+  const job = cronJob(await render(...valid));
+  const deadline = /^      activeDeadlineSeconds: (\d+)$/m.exec(job)?.[1];
+  assert.ok(deadline, "the Job sets activeDeadlineSeconds");
+  expect(Number(deadline)).toBeGreaterThan(0);
+  expect(Number(deadline)).toBeLessThan(60);
+});
+
+test("a base URL without an http or https scheme is refused, naming baseURL", async () => {
+  await expect(
+    render(
+      "--set",
+      `image=${image}`,
+      "--set",
+      "baseURL=service-page.kore.internal",
+    ),
+  ).rejects.toThrow(/baseURL/);
 });
