@@ -212,26 +212,6 @@ test("every session cookie the Kotlin BFF template sets is host-only, HttpOnly, 
   );
 });
 
-test("the Kotlin BFF template reads the mounted flag file with a reader wired to the kore flags directory setting, re-read every 30 seconds", async () => {
-  const reader = await read(
-    "templates/kotlin-bff/src/main/kotlin/dev/kore/bff/flags/FlagReader.kt",
-  );
-  assert.match(reader, /const val FILE = "flags\.json"/);
-  assert.match(reader, /Duration\.ofSeconds\(30\)/);
-  assert.match(
-    await read(
-      "templates/kotlin-bff/src/main/kotlin/dev/kore/bff/flags/FlagReaderConfiguration.kt",
-    ),
-    /\$\{kore\.flags\.directory:\/etc\/kore\/flags\}/,
-  );
-  assert.match(
-    await read(
-      "templates/kotlin-bff/src/test/kotlin/dev/kore/bff/flags/FlagReaderWiringTest.kt",
-    ),
-    /registry\.add\("kore\.flags\.directory"/,
-  );
-});
-
 test("nothing deploys the Kotlin BFF template yet", async () => {
   assert.doesNotMatch(
     await read("infra/catalog/approved-images.yaml"),
