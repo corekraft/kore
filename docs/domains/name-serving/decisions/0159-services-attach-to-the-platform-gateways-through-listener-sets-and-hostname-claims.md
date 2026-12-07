@@ -2,7 +2,7 @@
 status: accepted
 summary: A service attaches to the platform Gateways through a ListenerSet and a route in its own suborg namespace, rendered from its record; hostnames are claimed in the record, first merged wins and exclusive, checked by validation and the judge, by the Gateway's own listener match and conflict rule, and by a Gatekeeper constraint that reads claims from the Service object, with a reserved-name file the owner reviews.
 date: 2026-11-30
-last-verified: 2026-12-02
+last-verified: 2026-12-07
 ---
 
 # ADR 0159: Services attach to the platform Gateways through ListenerSets and hostname claims
@@ -25,7 +25,7 @@ Gateway API 1.7.0, which the platform pins, has `ListenerSet` in its standard ch
 
 ## Decision
 
-- **A ListenerSet replaces the per-service Gateway.** The workload chart renders, per service, one `HTTPRoute`, and per claimed external name one ListenerSet listener and one Certificate, all in the suborg namespace. The Organization composition renders the suborg's internal wildcard ListenerSet and wildcard Certificate. Each Gateway's `allowedListeners` admits only namespaces carrying `platform.kore.dev/shared-gateway`, and a ListenerSet listener admits routes from its own namespace only. Platform names (registry, databases, telemetry, portal, Keycloak, Argo CD) stay listeners on the Gateway objects, because bootstrap needs them before Crossplane exists. The external Gateway has no wildcard listener: a route can attach only to a name its record opted into.
+- **A ListenerSet replaces the per-service Gateway.** The workload chart renders, per service, one `HTTPRoute`, and per public name of each `gateway: external` service (its claimed names, or its default public name when its record lists none) one ListenerSet listener and one Certificate, all in the suborg namespace. The Organization composition renders the suborg's internal wildcard ListenerSet and wildcard Certificate. Each Gateway's `allowedListeners` admits only namespaces carrying `platform.kore.dev/shared-gateway`, and a ListenerSet listener admits routes from its own namespace only. Platform names (registry, databases, telemetry, portal, Keycloak, Argo CD) stay listeners on the Gateway objects, because bootstrap needs them before Crossplane exists. The external Gateway has no wildcard listener: a route can attach only to a name its record opted into.
 - **ADR 0133 changes.** Charts own routes and the ListenerSets for their own names; the platform owns the Gateway objects and the platform names.
 - **Route attachment.** One `HTTPRoute` per service, with the internal Gateway as parent, and the external Gateway too when the record says `gateway: external`. A route attaches only where a listener's hostname matches one of its own, so it needs no per-Gateway copy.
 - **Names.** Every service always has its internal name `<service>.<suborg>.<internalDomain>`. The default public name `<service>.<suborg>.<domain>` exists only for `gateway: external` and only when the record lists no hostnames; a `hostnames` list replaces the default public name, never the internal one, and may hold several names.
@@ -40,7 +40,18 @@ Gateway API 1.7.0, which the platform pins, has `ListenerSet` in its standard ch
 
 - Hostnames never need a human approval, so the reserved-name file is the one reviewed control: a pull request that edits it is a human-reviewed change.
 - Admission is not the only enforcement and is not fail closed on a Gatekeeper outage: layers 1 to 3 are. The owner accepted this on 2026-11-20 as a recorded exception to fail closed, for hostnames only: the Gatekeeper chart default `Ignore` stays and the global webhook is not set to `Fail`, because on one node `Fail` would block all admission whenever Gatekeeper is down. AGENTS.md says fail closed and ADR 0004 is a fail-closed gate, so the numbering ticket records the exception beside them.
-- A suborg that opts one service into the external Gateway still exposes only the names its records claim.
+- A suborg that opts one service into the external Gateway exposes only that service's public names: its claimed names, or its default public name when its record lists none. The [amendment of 2026-12-07](#amendment-2026-12-07-default-public-names-and-internal-claims) restates this rule.
 - An app that creates its own ListenerSet could squat a name by being older than the legitimate one: the suborg's Argo CD project allows only the Kore repository as a source and no app repository holds manifests, so only the platform workload chart renders a ListenerSet. The Gatekeeper constraint is the detector if that ever fails.
 - ADR 0042's rule that every host sits inside the organization's own zone no longer holds for names directly under the platform domain.
 - The `sandbox` attribute on a suborg is a field of the Organization API, added by a ticket of this concept and tied to the app model's sandbox suborgs; the owner accepted it on 2026-11-20.
+
+## Amendment, 2026-12-07: default public names and internal claims
+
+The owner approved option A of [Decision: (a) Does an external service's default public name get a ListenerSet listener? (b) What does a listed claim on a gateway: internal record do?](https://github.com/corekraft/kore/issues/3109) on 2026-12-03, and option E on 2026-12-06. The advisor recorded both answers on that issue. This amendment writes them into this ADR.
+
+- **Decision sentence.** The chart renders one ListenerSet listener and one Certificate for each public name of each `gateway: external` service, all in the suborg namespace. A public name is a claimed name, or the default public name `<service>.<suborg>.<domain>` when the record lists no hostnames. The Decision sentence before this amendment named claimed names only.
+- **Namespace.** The ListenerSets and their Certificates sit in the suborg namespace, which the chart reads from the internal ListenerSet's namespace. Before this amendment the chart rendered them in the release namespace, which the delivery sets to the service's own environment namespace while the suborg layout is off.
+- **Exposure.** A suborg serves names on the external Gateway only through the public names of its `gateway: external` services. The external Gateway keeps no wildcard listener.
+- **Internal claims.** Where an environment declares an external Gateway, `kore validate` refuses a `gateway: internal` record that lists a name under the platform domain. The remedy is `gateway: external`. An environment with no external Gateway keeps its behaviour, since its internal domain is the platform domain and nothing can expose such a name there. The refusal exists on main already, and this amendment records it. No tracked service record lists a name that it refuses.
+- **Certificates.** The domain does not yet decide the certificate path for a default or own-zone public name. [Names and certificates: certificates for the default and own-zone public names of an external service, in the suborg namespace](https://github.com/corekraft/kore/issues/3809) asks for that decision. Certificates issue only when `service-listener-sets` turns on.
+- **Not changed.** This amendment does not change route attachment or the sign-in host. A ListenerSet listener admits routes from its own namespace only, so a route and its ListenerSets must share a namespace. The suborg delivery provides that, and the flag does not yet require it. Attachment is proven only by the [agentgateway listener probe](../../../operations/agentgateway-listener-probe.md), which must pass before activation.
