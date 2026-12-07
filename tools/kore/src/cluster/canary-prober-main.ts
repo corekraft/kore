@@ -38,6 +38,13 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function isFileSystemError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    typeof (error as NodeJS.ErrnoException).code === "string"
+  );
+}
+
 async function runOnce(input: CanaryProberInput): Promise<void> {
   const baseUrl = requiredVariable(
     input.env,
@@ -62,6 +69,9 @@ async function runOnce(input: CanaryProberInput): Promise<void> {
       clock: input.clock,
     }).write(record);
   } catch (error) {
+    if (!isFileSystemError(error)) {
+      throw error;
+    }
     throw new Error(
       `canary prober cannot write its record under ${directory}: ${errorMessage(error)}. Check that a volume is mounted at CANARY_LOG_DIR and that the job's user can write to it`,
     );

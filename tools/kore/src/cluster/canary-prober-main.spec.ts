@@ -99,16 +99,33 @@ test("the probe reads the base URL and the writer reads the log directory from t
   );
 });
 
-test("a write error exits 1, names the log directory path and says how to fix it", async () => {
+test("a file system write error exits 1, names the log directory path and says how to fix it", async () => {
   vi.mocked(createCanaryLogWriter).mockReturnValue({
     write: vi.fn(async () => {
-      throw new Error("EACCES: permission denied");
+      throw Object.assign(new Error("EACCES: permission denied"), {
+        code: "EACCES",
+      });
     }),
   });
   await expect(run()).resolves.toBe(1);
   expect(output.error).toHaveBeenCalledWith(expect.stringContaining(DIRECTORY));
   expect(output.error).toHaveBeenCalledWith(
     expect.stringContaining("Check that a volume is mounted at CANARY_LOG_DIR"),
+  );
+});
+
+test("a refusal from the log writer exits 1 with its own message and no volume remedy", async () => {
+  const refusal =
+    "canary log: day 2026-12-06 is closed because the newer day file /var/lib/canary/logs/2026-12-07 exists.";
+  vi.mocked(createCanaryLogWriter).mockReturnValue({
+    write: vi.fn(async () => {
+      throw new Error(refusal);
+    }),
+  });
+  await expect(run()).resolves.toBe(1);
+  expect(output.error).toHaveBeenCalledWith(`error: ${refusal}`);
+  expect(output.error).not.toHaveBeenCalledWith(
+    expect.stringContaining("Check that a volume is mounted"),
   );
 });
 
