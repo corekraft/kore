@@ -150,8 +150,8 @@ async function atHead(
   deps: RehearseDeps,
   request: RehearseRequest,
   head: string,
-  locks: RehearsalLocks,
   password: string | undefined,
+  locks: RehearsalLocks,
 ): Promise<{ runs: Run[]; off: OfflineRender; on: OfflineRender }> {
   const kore = join(request.root, KORE_CLI);
   const { runner, fs } = deps;
@@ -198,8 +198,8 @@ async function atMain(
   deps: RehearseDeps,
   request: RehearseRequest,
   main: string,
-  locks: RehearsalLocks,
   password: string | undefined,
+  locks: RehearsalLocks,
 ): Promise<{ first: OfflineRender; again: OfflineRender }> {
   const kore = join(request.root, KORE_CLI);
   const { runner, fs } = deps;
@@ -246,8 +246,8 @@ export async function rehearseFlag(
       deps,
       request,
       head,
-      locks,
       password,
+      locks,
     );
     if (!off.ok) {
       throw new ProofError(
@@ -258,8 +258,8 @@ export async function rehearseFlag(
       deps,
       request,
       main,
-      locks,
       password,
+      locks,
     );
     if (!mainRender.ok) {
       throw new ProofError(

@@ -132,24 +132,23 @@ export async function offlineRender(
   }: OfflineRenderInput,
 ): Promise<OfflineRender> {
   try {
-    const renderArgs = [
-      kore,
-      "platform",
-      "render",
-      "--offline",
-      "--environment",
-      RENDER_ENVIRONMENT,
-      "--output",
-      outDir,
-      "--platform-chart-lock",
-      locks.chart,
-      "--platform-template-lock",
-      locks.template,
-      ...(throwawayAdminPassword === undefined ? [] : [THROWAWAY_FLAG]),
-    ];
     const done = await withStdinPipe(runner, throwawayAdminPassword).run(
       "node",
-      renderArgs,
+      [
+        kore,
+        "platform",
+        "render",
+        "--offline",
+        "--environment",
+        RENDER_ENVIRONMENT,
+        "--output",
+        outDir,
+        "--platform-chart-lock",
+        locks.chart,
+        "--platform-template-lock",
+        locks.template,
+        ...(throwawayAdminPassword === undefined ? [] : [THROWAWAY_FLAG]),
+      ],
       throwawayAdminPassword === undefined
         ? { cwd: checkout }
         : { cwd: checkout, input: throwawayAdminPassword },
