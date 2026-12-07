@@ -77,8 +77,16 @@ const DAY_MS = 86_400_000;
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const minutePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/;
 
+type CountedCall = { ok: boolean } | null;
+
+interface CountedLine {
+  minute: string;
+  results: Record<"page" | "tileWrite" | "tileRead" | "stream", CountedCall>;
+  gap: boolean;
+}
+
 interface ReadLines {
-  records: Map<string, CanaryLine>;
+  records: Map<string, CountedLine>;
   unreadable: UnreadableLine[];
   duplicates: DuplicateRecord[];
 }
@@ -90,7 +98,7 @@ function isCallOutcome(value: unknown): boolean {
   return value === null || (isObject(value) && typeof value.ok === "boolean");
 }
 
-function isCanaryLine(value: unknown): value is CanaryLine {
+function isCountedLine(value: unknown): value is CountedLine {
   if (!isObject(value)) {
     return false;
   }
@@ -105,7 +113,7 @@ function isCanaryLine(value: unknown): value is CanaryLine {
   );
 }
 
-function parseLine(text: string): CanaryLine | undefined {
+function parseLine(text: string): CountedLine | undefined {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -115,11 +123,11 @@ function parseLine(text: string): CanaryLine | undefined {
     }
     throw error;
   }
-  return isCanaryLine(value) ? value : undefined;
+  return isCountedLine(value) ? value : undefined;
 }
 
 function readLines(lines: readonly string[]): ReadLines {
-  const records = new Map<string, CanaryLine>();
+  const records = new Map<string, CountedLine>();
   const unreadable: UnreadableLine[] = [];
   const duplicates: DuplicateRecord[] = [];
   lines.forEach((text, index) => {
@@ -175,11 +183,11 @@ function exclusionFor(
   return exclusions.find((item) => item.start <= minute && minute <= item.end);
 }
 
-function failed(outcome: CallOutcome): boolean {
+function failed(outcome: CountedCall): boolean {
   return outcome !== null && !outcome.ok;
 }
 
-function downReason(record: CanaryLine | undefined): DownReason | undefined {
+function downReason(record: CountedLine | undefined): DownReason | undefined {
   if (record === undefined) {
     return "missing";
   }
