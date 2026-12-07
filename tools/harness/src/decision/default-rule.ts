@@ -190,12 +190,24 @@ function doubtChallenger(
       };
 }
 
+function moneyHeld(input: DefaultInput, brief: BriefResult): boolean {
+  return (
+    (input.noDefaultAdvisorOn === true || input.doubtOn === true) &&
+    input.oneWayWait !== true &&
+    !("missing" in brief) &&
+    moneyScreenHolds(screenedText(input.body, brief.brief))
+  );
+}
+
 function recheck(
   input: DefaultInput,
   brief: BriefResult,
   option: string,
 ): DefaultOutcome {
   const { route, current, stale } = routeNow(input, brief);
+  if (route.route === "advisor" && moneyHeld(input, brief)) {
+    return oneWay([MONEY_SCREEN_REASON]);
+  }
   if (
     route.route === "two-way" ||
     (input.charterOn === true && route.route === "advisor")
@@ -241,11 +253,7 @@ function noDefault(
   ) {
     return { outcome: "advisor", reasons: [NO_DEFAULT_ADVISOR_REASON] };
   }
-  if (
-    input.noDefaultAdvisorOn === true &&
-    input.oneWayWait !== true &&
-    moneyScreenHolds(screenedText(input.body, brief.brief))
-  ) {
+  if (moneyHeld(input, brief)) {
     return oneWay([MONEY_SCREEN_REASON]);
   }
   if (input.charterOn === true) {

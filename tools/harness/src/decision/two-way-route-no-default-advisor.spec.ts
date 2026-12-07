@@ -4,9 +4,9 @@ import {
   advisorTakesNoDefault,
   NO_DEFAULT_ADVISOR_REASON,
 } from "./no-default-advisor.js";
-import { MONEY_SCREEN_REASON } from "./money-screen.js";
 import { checkRoute, type RouteInput } from "./two-way-check.js";
 import { decisionRoute } from "./two-way-route.js";
+import { MONEY_SCREEN_REASON, moneyScreenHolds } from "./money-screen.js";
 
 vi.mock("./two-way-check.js", () => ({
   checkRoute: vi.fn(),
@@ -14,6 +14,10 @@ vi.mock("./two-way-check.js", () => ({
 vi.mock("./no-default-advisor.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./no-default-advisor.js")>()),
   advisorTakesNoDefault: vi.fn(),
+}));
+vi.mock("./money-screen.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./money-screen.js")>()),
+  moneyScreenHolds: vi.fn(),
 }));
 
 const TEXT = "the question and the options";
@@ -196,6 +200,20 @@ describe("decisionRoute with the money screen on a brief the check routes to the
       route: "advisor",
       reasons: ["the brief touches no hard limit"],
     });
+    vi.mocked(moneyScreenHolds).mockImplementation((text) =>
+      text.includes("invoice"),
+    );
+  });
+
+  it("hands the gate's screened text to the money screen", () => {
+    decisionRoute(routeInput(), true, {
+      on: true,
+      text: TEXT,
+      screened: "Pay the invoice before Friday.",
+    });
+    expect(moneyScreenHolds).toHaveBeenCalledWith(
+      "Pay the invoice before Friday.",
+    );
   });
 
   it("keeps the brief with the owner as one-way when the screened text names money", () => {

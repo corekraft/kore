@@ -47,7 +47,11 @@ ADR 0191 and ADR 0222 both say that a one-way door never defaults on silence. Th
 
    The screen also holds when the screened text is empty after trimming. It holds when the screen throws. It does not read negation, so it holds "costs nothing".
 
-   The door tests, the declared category and the evidence are not screened. With the flag off, the screen does not run. With the flag on, the screen also keeps a brief that the check would route to the advisor on its own. The charter matcher finds no hard limit in such a brief. It stays one-way with the owner.
+   The door tests, the declared category and the evidence are not screened.
+
+   With the flag off, the screen does not run.
+
+   With the flag on, the screen also keeps a brief that the check would route to the advisor on its own. The charter matcher finds no hard limit in such a brief. It stays one-way with the owner. The same holds on the default path. A dated brief that the screen holds takes no default on silence. The screen also applies when either flag is on, so a brief doubted under `decision-doubt-to-advisor` gets the same hold.
 
 7. **Only the owner removes or narrows a screen pattern.** The loop may add a pattern. The owner removes or narrows one (ADR 0222 rule 5). No gate enforces this yet. The charter gate protects `reserved.ts` and `hard-limits.ts` only. The owner decides whether `money-screen.ts` joins the gate.
 8. **The replay is the proof. It runs before the flag turns on.** The loop turns the flag on in `local` only after a replay on the commit that holds the screen. The replay fetches every issue that carries the label `shape:decision` or a title that starts with "Decision:". It evaluates every brief that parses, whatever its default, verdicts or hold labels.
