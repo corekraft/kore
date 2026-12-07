@@ -9,11 +9,16 @@ export interface DoubtRouting {
   readonly readable: boolean;
   readonly category: string;
   readonly text: string;
+  readonly screened: string;
 }
 
 export function advisorTakesDoubt(input: DoubtRouting): boolean {
   if (!input.on || !input.charterOn || !input.readable) {
     return false;
   }
-  return !ownerKeeps({ category: input.category, text: input.text });
+  return !ownerKeeps({
+    category: input.category,
+    text: input.text,
+    screened: input.screened,
+  });
 }

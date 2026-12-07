@@ -173,6 +173,18 @@ describe("silence broken by the owner", () => {
     expect(decisionRoute).not.toHaveBeenCalled();
   });
 
+  it("names the ceiling the owner set beside the option", () => {
+    vi.mocked(classifyDecisionReply).mockReturnValue({
+      kind: "option",
+      option: "1",
+      ceiling: "$5",
+    });
+
+    const outcome = decideDefault(input({ comments: [comment("reply")] }));
+
+    expect(JSON.stringify(outcome)).toContain("option 1, ceiling $5");
+  });
+
   it("reads each comment with its own body, issue and time, as the classifier takes them", () => {
     decideDefault(
       input({

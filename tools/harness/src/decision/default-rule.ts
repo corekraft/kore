@@ -1,6 +1,7 @@
 import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import type { BriefResult, DecisionBrief } from "./brief.js";
 import { matchedText } from "./matched-text.js";
+import { moneyScreenReason, screenedText } from "./money-screen.js";
 import { briefDigest, parseVerdict } from "./markers.js";
 import {
   advisorTakesNoDefault,
@@ -75,7 +76,9 @@ const oneWay = (
 function replyName(reply: DecisionReply): string {
   switch (reply.kind) {
     case "option":
-      return `option ${reply.option}`;
+      return reply.ceiling === undefined
+        ? `option ${reply.option}`
+        : `option ${reply.option}, ceiling ${reply.ceiling}`;
     case "approve-all":
       return "approve all";
     case "free-text":
@@ -173,6 +176,7 @@ function doubtChallenger(
   const gate = {
     on: true,
     text: matchedText(input.body, brief.brief, true),
+    screened: screenedText(input.body, brief.brief),
   };
   const { route } = routeNow(input, brief, undefined, gate);
   return route.challenger === undefined
@@ -184,12 +188,29 @@ function doubtChallenger(
       };
 }
 
+function moneyHold(
+  input: DefaultInput,
+  brief: BriefResult,
+): string | undefined {
+  if (
+    (input.noDefaultAdvisorOn !== true && input.doubtOn !== true) ||
+    "missing" in brief
+  ) {
+    return undefined;
+  }
+  return moneyScreenReason(screenedText(input.body, brief.brief));
+}
+
 function recheck(
   input: DefaultInput,
   brief: BriefResult,
   option: string,
 ): DefaultOutcome {
   const { route, current, stale } = routeNow(input, brief);
+  const hold = route.route === "advisor" ? moneyHold(input, brief) : undefined;
+  if (hold !== undefined) {
+    return oneWay([hold]);
+  }
   if (
     route.route === "two-way" ||
     (input.charterOn === true && route.route === "advisor")
@@ -230,9 +251,14 @@ function noDefault(
       category: brief.brief.category,
       noDefault: true,
       text: matchedText(input.body, brief.brief, true),
+      screened: screenedText(input.body, brief.brief),
     })
   ) {
     return { outcome: "advisor", reasons: [NO_DEFAULT_ADVISOR_REASON] };
+  }
+  const hold = moneyHold(input, brief);
+  if (hold !== undefined) {
+    return oneWay([hold]);
   }
   if (input.charterOn === true) {
     const { route } = routeNow(input, brief);

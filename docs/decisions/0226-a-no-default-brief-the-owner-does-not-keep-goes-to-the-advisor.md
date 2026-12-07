@@ -8,32 +8,61 @@ last-verified: 2026-12-06
 
 # ADR 0226: A no-default brief the owner does not keep goes to the advisor
 
-Refines: [ADR 0222](0222-the-owner-keeps-only-money.md) (its consequence that a brief naming no default still waits as one-way) and [ADR 0191](0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md) (its rule that a one-way door never defaults).
+Refines: [ADR 0222](0222-the-owner-keeps-only-money.md), in its consequence that a brief naming no default still waits as one-way. It also refines [ADR 0191](0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md), in its rule that a one-way door never defaults.
 
 ## Status
 
-Proposed on issue #3268 under ADR 0215 rule 4: the loop changes its own routing, so the change is a harness idea with a primary metric and a window ([idea 0133](../ideas/0133-no-default-brief-to-advisor.md)), and a Sonnet challenger on a different model than its author runs before it merges. The record becomes accepted when that challenger passes and the change merges. The flag it adds stays off, in every overlay, until the loop activates it in `local` after a recorded outcome (ADR 0215 rule 7).
+Proposed on issue #3268 under ADR 0215 rule 4. The loop changes its own routing. So the change is a harness idea with a primary metric and a window ([idea 0133](../ideas/0133-no-default-brief-to-advisor.md)).
+
+A Sonnet challenger on a different model than its author runs before the change merges. The record becomes accepted when that challenger passes and the change merges.
+
+The flag that the change adds stays off in every overlay. The loop turns it on in `local` only after a recorded outcome (ADR 0215 rule 7).
 
 ## Context
 
-ADR 0222 keeps money and the owner's stop with the owner, and sends every other question to the advisor or to a challenged brief. Its consequences name one gap: a brief that names no default still waits as a one-way door. On 2026-12-05 that gap held 35 decisions in the owner's inbox. A brief with no default cannot take one on silence, so it waits until the owner answers, even when nothing in it touches money, the charter, or a reserved category.
+ADR 0222 keeps money and the owner's stop with the owner. It sends every other question to the advisor or to a challenged brief. Its consequences name one gap. A brief that names no default still waits as a one-way door. On 2026-12-05 that gap held 35 decisions in the owner's inbox.
 
-ADR 0191 and ADR 0222 both say a one-way door never defaults on silence. That rule stays. What is wrong is the place such a brief waits: the owner, when the factory's advisor could decide it.
+A brief with no default cannot take one on silence. So it waits for the owner to answer, even when nothing in it touches money, the charter or a reserved category.
+
+ADR 0191 and ADR 0222 both say that a one-way door never defaults on silence. That rule stays. The problem is the place where such a brief waits. It waits for the owner, when the factory's advisor could decide it.
 
 ## Decision
 
-1. **A no-default brief the owner does not keep goes to the advisor.** Behind the local overlay's `decision-no-default-advisor` flag, a decision brief whose default is `none` is reported as the route `advisor` (the decision schedule's action is `advisor`, and the inbox does not list it). The lead spawns the advisor for it.
-2. **The owner keeps a no-default brief when any of these holds:**
+1. **A no-default brief that the owner does not keep goes to the advisor.** With `decision-no-default-advisor` on in `local`, the schedule routes a brief with no default to `advisor`. The inbox does not list it. The lead spawns the advisor for it.
+2. **The owner keeps a no-default brief when one of these holds:**
    - the charter matcher names a hard limit (money, the charter files, `hold all`) or a secret path (`matchedBy(text, true)`);
-   - the reserved matcher names a reserved category, other than `product-scope` and `architecture`, which ADR 0215 gives a default (`reservedCategory(text)`);
+   - the reserved matcher names a reserved category other than `product-scope` and `architecture`, which ADR 0215 gives a default (`reservedCategory(text)`);
    - the brief declares the `other-reserved` category.
-     The matched text is the question, the recommendation and the options. A kept brief is listed for the owner as one-way, so it counts in the scorecard.
-3. **A one-way door never defaults on silence.** A no-default brief has no default to take, so the flag never acts on it: it posts nothing, records nothing, labels nothing and closes nothing. Its action is `advisor` or, when the owner keeps it, the existing one-way route.
-4. **The flag is off in every overlay.** The catalog entry applies to `local` only. The loop activates it in `local` after a confirmed outcome (ADR 0215 rule 7). A `false` overlay value leaves every route exactly as ADR 0222 and ADR 0191 state it.
-5. **The charter is not edited.** ADR 0215, ADR 0222, `decision/reserved.ts`, `decision/hard-limits.ts` and the charter gate are unchanged. ADR 0222 keeps its text; this ADR is the dated refinement of its consequence, and ADR 0191 gets a dated note that points here.
+
+   The matched text is the question, the recommendation and the options. The inbox lists a kept brief as one-way, so it counts in the scorecard.
+
+3. **A one-way door never defaults on silence.** A no-default brief has no default to take. So the flag never acts on it. It posts nothing, records nothing, labels nothing and closes nothing. Its action is `advisor`. When the owner keeps it, the existing one-way route applies.
+4. **The flag is off in every overlay.** The catalog entry applies to `local` only. The loop turns the flag on in `local` after a confirmed outcome (ADR 0215 rule 7). With the flag off, every route stays as ADR 0222 and ADR 0191 state it.
+5. **The charter is not edited.** ADR 0215, ADR 0222, `decision/reserved.ts`, `decision/hard-limits.ts` and the charter gate stay as they are. ADR 0222 keeps its text. This ADR is the dated refinement of its consequence. ADR 0191 gets a dated note that points here.
+6. **The money screen adds holds, and only holds.** `ownerKeeps` in `decision/no-default-advisor.ts` also keeps a brief when `moneyScreenHolds` in `decision/money-screen.ts` holds the screened text. The screened text joins three parts with newlines. The parts are the matched text and the reversibility line. They also include each of the five tried lines (flag, split, staged, alternative, first step). Each whitespace run then becomes one space.
+
+   The screen holds when one of its six patterns matches.
+
+   The first pattern covers money words: `money`, `spend`, `cost`, `invoice`, `pay`, `price`, `fee`, `subscription`, `purchase`, `buy`, `credit card`, and their forms. The second covers an amount, such as `$5` or `5 USD`. The third covers a paid plan, tier or trial. The fourth covers a domain registration or renewal. The fifth covers a server order or rental. The sixth covers a cloud bucket.
+
+   The screen also holds when the screened text is empty after trimming. It holds when the screen throws. It does not read negation, so it holds "costs nothing".
+
+   The door tests, the declared category and the evidence are not screened.
+
+   With the flag off, the screen does not run.
+
+   With the flag on, the screen also keeps a brief that the check would route to the advisor on its own. The charter matcher finds no hard limit in such a brief. It stays one-way with the owner. The same holds on the default path. A dated brief that the screen holds takes no default on silence. The screen also applies when either flag is on, so a brief doubted under `decision-doubt-to-advisor` gets the same hold.
+
+7. **Only the owner removes or narrows a screen pattern.** The loop may add a pattern. The owner removes or narrows one (ADR 0222 rule 5). No gate enforces this yet. The charter gate protects `reserved.ts` and `hard-limits.ts` only. The owner decides whether `money-screen.ts` joins the gate.
+8. **The replay is the proof. It runs before the flag turns on.** The loop turns the flag on in `local` only after a replay on the commit that holds the screen. The replay fetches every issue that carries the label `shape:decision` or a title that starts with "Decision:". It evaluates every brief that parses, whatever its default, verdicts or hold labels.
+
+   The replay passes when two things hold. First, the screen alone holds #2609, #3264, #3280, #3284, #3330, #3333, #3334 and #3336. Second, zero money briefs remain unkept over every parsed brief. A session that did not write the screen reads each brief that `ownerKeeps` does not keep, in full. None of these briefs may be money under ADR 0222 rule 1.
+
+   A money brief fails the replay. The loop then adds a pattern and runs the replay again. A change to the screened text or to `ownerKeeps` needs a new run.
 
 ## Consequences
 
-- The owner's inbox lists fewer one-way briefs: a no-default brief whose text names no hard limit, secret path or reserved category no longer waits for the owner. The scorecard counts what the owner still keeps.
-- A challenger escalation or an unreadable verdict on such a brief no longer sends it to the owner while the flag is on. The advisor reads it and decides, as ADR 0222 already sends a doubted brief to the advisor. This is the one case where the flag widens the factory's decisions beyond the matcher, and the metric below watches it through the guard.
-- The idea that measures this is [idea 0133](../ideas/0133-no-default-brief-to-advisor.md): the primary metric is the owner-routed decision count over 14 days, which must go down, and the guard is the revert rate after merge, which must not go up.
+- The owner's inbox lists fewer one-way briefs. A no-default brief whose text names no hard limit, secret path or reserved category no longer waits for the owner. The scorecard counts what the owner still keeps.
+- A challenger escalation or an unreadable verdict on such a brief no longer sends it to the owner while the flag is on. The advisor reads it and decides, as ADR 0222 already sends a doubted brief to the advisor. This is the one case where the flag widens the factory's decisions beyond the matcher. The metric below watches it through the guard.
+- The idea that measures this is [idea 0133](../ideas/0133-no-default-brief-to-advisor.md). Its primary metric is the owner-routed decision count over 14 days, which must go down. Its guard is the revert rate after merge, which must not go up.
+- The money screen holds some briefs that are not money. Each one stays with the owner as one-way, and the metric counts it. False holds have no limit.

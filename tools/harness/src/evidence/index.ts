@@ -20,3 +20,4 @@ export {
   type EvidenceStatusRead,
   type MergedEvidenceInput,
 } from "./digest-link.js";
+export { FINDINGS_EXIT, SCAN_ARGS, findingsOf } from "./scan.js";

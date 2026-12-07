@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReadyItem } from "../queue/index.js";
-import { gatherChecks, readPr } from "../judge/index.js";
+import {
+  fullWorkflowPresent,
+  gatherAppChecks,
+  gatherChecks,
+  readPr,
+} from "../judge/index.js";
 import { contextWith } from "./command-support.js";
 import { reviewersOf } from "./judge-shared.js";
 import { bdPriorities } from "./queue-bd.js";
@@ -27,6 +32,8 @@ vi.mock("../judge/index.js", () => ({
   FULL_WORKFLOW: "full.yml",
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
+  gatherAppChecks: vi.fn(),
+  fullWorkflowPresent: vi.fn(),
 }));
 vi.mock("./judge-shared.js", () => ({ reviewersOf: vi.fn() }));
 
@@ -251,5 +258,29 @@ describe("readMergeQueue: the full dispatch facts of an unapproved pull request"
       fullRunInFlight: false,
     });
     expect(gatherChecks).not.toHaveBeenCalled();
+  });
+});
+
+describe("readMergeQueue: an app repository with no full.yml on its default branch", () => {
+  it("reads no full run list, so an unapproved pull request plans no dispatch", async () => {
+    vi.mocked(fullWorkflowPresent).mockResolvedValue(false);
+    vi.mocked(gatherAppChecks).mockResolvedValue({
+      checks: checksWith({ ci: "pass", coverage: "pass" }),
+      unverified: [],
+    });
+    rowsBy([{ databaseId: 9, headSha: HEAD, status: "in_progress" }]);
+    const [pr] = (
+      await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo, {
+        app: true,
+        platform: "corekraft/kore",
+      })
+    ).prs;
+    expect(
+      vi.mocked(listRows).mock.calls.some((call) => call[3][0] === "run"),
+    ).toBe(false);
+    expect(pr).toMatchObject({
+      readyExceptCoverage: false,
+      fullRunInFlight: false,
+    });
   });
 });

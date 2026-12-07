@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ONE_WAY_WAIT_LABEL } from "./answer-labels.js";
 import type { BriefResult, DecisionBrief } from "./brief.js";
 import { parseBrief } from "./brief.js";
+import { heldByOwner } from "./inbox-route-gates.js";
 import { inboxItemOf, type OpenDecision } from "./inbox-route.js";
 import { matchedBy } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
@@ -17,6 +18,10 @@ vi.mock("./markers.js", () => ({
 }));
 vi.mock("./matcher.js", () => ({
   matchedBy: vi.fn(),
+}));
+vi.mock("./inbox-route-gates.js", () => ({
+  gatesOf: vi.fn(() => []),
+  heldByOwner: vi.fn(() => false),
 }));
 vi.mock("./two-way-route.js", () => ({
   decisionRoute: vi.fn(),
@@ -217,6 +222,7 @@ describe("inboxItemOf gives a two-way or held row the counter too", () => {
   });
 
   it("gives a held row with a current verdict the verdict as its counter, and shows it one-way", () => {
+    vi.mocked(heldByOwner).mockReturnValue(true);
     vi.mocked(decisionRoute).mockReturnValue({
       route: "two-way",
       audited: "two-way",

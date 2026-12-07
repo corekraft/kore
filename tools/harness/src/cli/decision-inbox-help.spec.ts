@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { decisionInboxHelp } from "./decision-inbox-help.js";
 
 describe("the decision inbox help record", () => {
+  it("names the money screen that the no-default and doubt flags keep with the owner", () => {
+    expect(decisionInboxHelp.purpose).toMatch(
+      /money screen \(decision\/money-screen\.ts, ADR 0226 and ADR 0227\)/,
+    );
+    expect(decisionInboxHelp.purpose).toMatch(/one-way/);
+  });
+
   it("states its purpose, when and whenNot as text", () => {
     expect(decisionInboxHelp.purpose.trim()).not.toBe("");
     expect(decisionInboxHelp.when.trim()).not.toBe("");
