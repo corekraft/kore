@@ -134,3 +134,18 @@ retention `Delete` and no sync annotation, so a sync rewrites the retained claim
 and deleting the Service deletes its data. The producer of `databases` must
 refuse to remove a primary entry once it has been applied. That refusal belongs
 to the change that passes the value, not to this chart.
+
+Delivery passes the value while `golden-path-databases` is on, dated
+2026-12-07. Before a change applies, Kore renders each record's entries with the
+workload chart and refuses an entry the chart does not accept. While sign-in and
+the shared session are on, Kore also refuses an upgrade of the delivery release
+that no longer passes an applied primary entry. Turning
+`golden-path-databases` off counts as such a removal.
+
+One point is open for the live run. The composition picks the storage class from
+`retentionPolicy`, and Kubernetes does not let a volume claim change its storage
+class. So a `Retain` entry over an existing session claim leaves the volume on
+`kore-standard`, whose reclaim policy is `Delete`, while the claim says
+`Retain`. What CloudNativePG does with the changed cluster is not proven. The
+live run must show it before `golden-path-databases` turns on for a Service
+that has a session store.

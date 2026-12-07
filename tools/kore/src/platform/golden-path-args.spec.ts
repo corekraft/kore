@@ -188,3 +188,22 @@ test("with golden-path-signin off, the arguments carry no signin argument, so th
   );
   expect(args.some((arg) => arg.includes("signin"))).toBe(false);
 });
+
+test("with serviceDatabases on, the golden-path arguments end with the serviceDatabases pair, so the sync passes each record's databases", () => {
+  const args = goldenPathArgs(
+    {
+      ...fakeRepository(),
+      goldenPathDelivery: { ...golden, serviceDatabases: true },
+    },
+    goldenComponent,
+  );
+  expect(args.slice(-2)).toEqual(["--set", "serviceDatabases=true"]);
+});
+
+test("with serviceDatabases absent, the golden-path arguments carry no serviceDatabases argument, so the flag-off render is unchanged", () => {
+  const args = goldenPathArgs(
+    { ...fakeRepository(), goldenPathDelivery: golden },
+    goldenComponent,
+  );
+  expect(args.some((arg) => arg.includes("serviceDatabases"))).toBe(false);
+});

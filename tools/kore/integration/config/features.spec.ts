@@ -203,6 +203,27 @@ test("canary-prober is listed false in the tracked local overlay, so no prober r
   assert.equal(featureEnabled(repository.environment, "canary-prober"), false);
 });
 
+test("golden-path-databases is a feature in the manifest that applies to local, vps and managed-example", async () => {
+  const { flags } = await loadRepository("local");
+  assert.equal(flagEntry(flags, "golden-path-databases")?.kind, "feature");
+  assert.deepEqual(flagEntry(flags, "golden-path-databases")?.applies, [
+    "local",
+    "vps",
+    "managed-example",
+  ]);
+});
+
+test("golden-path-databases is listed false in every overlay, so delivery passes no databases to a workload until a recorded live outcome turns it on", async () => {
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["golden-path-databases"],
+      false,
+      `${name} overlay`,
+    );
+  }
+});
+
 test("the managed-example overlay validates with and without flags", async () => {
   const base = await loadRepository("managed-example");
   await validateRepository(base);
