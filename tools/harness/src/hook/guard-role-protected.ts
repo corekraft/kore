@@ -140,11 +140,11 @@ const hostSecret = (): Finding =>
       "Instead, use `gh` and `kubectl` as they are configured, or ask the user to handle the credential.",
   );
 
-const gated = (what: string): Finding =>
+const gated = (role: string, what: string): Finding =>
   block(
     "role-no-merge",
-    `${what} activates a flag, records an outcome or dispatches a workflow, which is the person's call, not a writer's. ` +
-      "Instead, report that it is ready, and the person runs it.",
+    `${what} activates a flag, records an outcome or dispatches a workflow, which the ${role} role may not do. ` +
+      "Instead, report that it is ready, and the person or the loop runs it.",
   );
 
 const linesOf = (command: string): string[][] =>
@@ -211,5 +211,5 @@ export function checkProtected(
     return null;
   }
   const gate = linesOf(command).find((line) => runsGated(line, helpExempt));
-  return gate === undefined ? null : gated(`\`${gate.join(" ")}\``);
+  return gate === undefined ? null : gated(role, `\`${gate.join(" ")}\``);
 }

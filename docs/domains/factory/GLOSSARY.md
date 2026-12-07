@@ -639,7 +639,8 @@ are not defined here. They stay open for [#2573](https://github.com/corekraft/ko
   tag refusal is its own enforced row, unquoted-heredoc-tag (idea 0106), and
   the role-read-only row is gone (#2916).
   `checkProtected` in `guard-role-protected.ts` refuses host secrets for every
-  role, and gated harness commands and workflow dispatch for the writer. ADR 0091
+  role, and gated harness commands and workflow dispatch for the writer and the
+  decision-page role. ADR 0091
   does not count a role guard as containment.
 - **Session**: an hc session and `session spawn`.
 - **Ledger**: the stage ledger here, and the rollout schema ledger in Platform
