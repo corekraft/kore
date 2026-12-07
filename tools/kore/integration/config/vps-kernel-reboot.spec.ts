@@ -1,40 +1,13 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { test } from "vitest";
-import { findRoot, flagEntry, loadRepository } from "../../src/config/index.js";
-
-const HOST_DIR = "infra/hosts/vps";
-const PLAYBOOK = `${HOST_DIR}/reboot.yaml`;
-
-async function readRoot(path: string): Promise<string> {
-  const root = await findRoot();
-  return readFile(join(root, path), "utf8");
-}
-
-type Task = { name: string; text: string };
-
-function tasksIn(playbook: string): Task[] {
-  const section = playbook.split("\n  tasks:\n")[1];
-  assert.ok(section, "the play declares its tasks");
-  const dedented = section
-    .split("\n")
-    .map((line) => line.replace(/^ {4}/, ""))
-    .join("\n");
-  return ("\n" + dedented)
-    .split("\n- name: ")
-    .slice(1)
-    .map((chunk) => {
-      const [name = "", ...body] = chunk.split("\n");
-      return { name, text: body.join("\n") };
-    });
-}
-
-function taskNamed(tasks: Task[], name: string): string {
-  const task = tasks.find((candidate) => candidate.name === name);
-  assert.ok(task, `task "${name}" exists`);
-  return task.text;
-}
+import { flagEntry, loadRepository } from "../../src/config/index.js";
+import {
+  HOST_DIR,
+  PLAYBOOK,
+  readRoot,
+  taskNamed,
+  tasksIn,
+} from "./vps-kernel-reboot-support.js";
 
 const STEP = {
   flagOff: "Refuse the reboot while kernel-reboot-in-window is off",
@@ -213,6 +186,11 @@ test("in check mode the playbook lists the stop, reboot and readiness steps and 
   const list = taskNamed(tasks, STEP.checkList);
   assert.match(list, /ansible\.builtin\.debug:/);
   assert.match(list, /^ {2}when: ansible_check_mode$/m);
+  assert.match(
+    list,
+    /Would stop the agent panes: \{\{ kore_agent_panes_command \}\} stop"/,
+  );
+  assert.doesNotMatch(list, /--yes/);
   for (const phrase of [
     "Would stop the agent panes",
     "Would reboot kore-vps",
@@ -245,15 +223,51 @@ test("the agent panes are stopped before the reboot and restarted after it, and 
     refuse,
     /^ {4}that:\n {6}- kernel_reboot_agent_panes\.stat\.exists$/m,
   );
-  assert.match(refuse, /Factory delivery loop/);
-  assert.match(refuse, /issue 1539/);
+  assert.match(refuse, /agent-panes/);
+  assert.match(refuse, /mise run vps-apply/);
+  assert.doesNotMatch(refuse, /Factory delivery loop/);
   assert.match(
     taskNamed(tasks, STEP.stop),
-    /^ {2}ansible\.builtin\.command:\n {4}argv:\n {6}- "\{\{ kore_agent_panes_command \}\}"\n {6}- stop$/m,
+    /^ {6}ansible\.builtin\.command:\n {8}argv:\n {10}- "\{\{ kore_agent_panes_command \}\}"\n {10}- stop\n {6}changed_when: true\n {2}rescue:\n/m,
+  );
+  assert.doesNotMatch(
+    taskNamed(tasks, STEP.stop).split(/^ {2}rescue:\n/m)[0] ?? "",
+    /--yes/,
   );
   assert.match(
     taskNamed(tasks, STEP.restart),
     /^ {6}ansible\.builtin\.command:\n {8}argv:\n {10}- "\{\{ kore_agent_panes_command \}\}"\n {10}- restart$/m,
+  );
+});
+
+test("a live pane makes the stop fail with a rescue that prints the pane names and says what to do next: no --yes, let each pane's creator close it, run the playbook again", async () => {
+  const playbook = await readRoot(PLAYBOOK);
+  const stop = taskNamed(tasksIn(playbook), STEP.stop);
+  assert.match(stop, /^ {2}block:\n/m);
+  const at = stop.search(/^ {2}rescue:\n/m);
+  assert.notEqual(at, -1, "the stop task has a rescue");
+  const rescue = stop.slice(at);
+  assert.match(
+    rescue,
+    /^ {4}- name: .+\n {6}ansible\.builtin\.fail:\n {8}msg: >-\n/m,
+  );
+  assert.match(
+    rescue,
+    /ansible_failed_result\.stderr \| default\('', true\) \| trim/,
+  );
+  assert.match(
+    rescue,
+    /Do not add --yes, let each pane's creator close it, then run the playbook again/,
+  );
+  assert.match(
+    rescue,
+    /https:\/\/github\.com\/corekraft\/kore\/issues\/3634/,
+    "the consent issue is linked",
+  );
+  assert.doesNotMatch(
+    rescue,
+    /#\d+/,
+    "new text names an issue by title, not number",
   );
 });
 
