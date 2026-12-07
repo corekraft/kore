@@ -60,27 +60,37 @@ describe("heldByOwner", () => {
   });
 });
 
+const NO_DEFAULT_ON = { "decision-no-default-advisor": true };
+const DOUBT_ON = { "decision-doubt-to-advisor": true };
+const BOTH_ON = { ...NO_DEFAULT_ON, ...DOUBT_ON };
+
 describe("gatesOf", () => {
-  it("gives no gate when both flags are off, so the routes stay as before", () => {
-    expect(gatesOf(decision(), brief(), undefined, undefined)).toEqual([]);
+  it("gives no gate when both named flags are off, so the routes stay as before", () => {
+    expect(gatesOf(decision(), brief(), {})).toEqual([]);
+    expect(
+      gatesOf(decision(), brief(), {
+        "decision-no-default-advisor": false,
+        "decision-doubt-to-advisor": false,
+      }),
+    ).toEqual([]);
     expect(screenedText).not.toHaveBeenCalled();
   });
 
   it("gives the no-default gate with its matched text and its screened text when only the no-default flag is on", () => {
-    expect(gatesOf(decision(), brief(), true, undefined)).toEqual([
+    expect(gatesOf(decision(), brief(), NO_DEFAULT_ON)).toEqual([
       { on: true, text: MATCHED, screened: SCREENED },
     ]);
   });
 
   it("gives the doubt gate with the same texts, after an undefined no-default gate, when the doubt flag is on", () => {
-    expect(gatesOf(decision(), brief(), undefined, true)).toEqual([
+    expect(gatesOf(decision(), brief(), DOUBT_ON)).toEqual([
       undefined,
       { on: true, text: MATCHED, screened: SCREENED },
     ]);
   });
 
   it("gives both gates when both flags are on", () => {
-    expect(gatesOf(decision(), brief(), true, true)).toEqual([
+    expect(gatesOf(decision(), brief(), BOTH_ON)).toEqual([
       { on: true, text: MATCHED, screened: SCREENED },
       { on: true, text: MATCHED, screened: SCREENED },
     ]);
@@ -89,7 +99,7 @@ describe("gatesOf", () => {
   it.each([ONE_WAY_WAIT_LABEL, PAUSED_DECISION_LABEL, PAUSED_LABEL])(
     "gives a decision labelled %s gates that are off, so the money screen still reads it but no advisor takes it",
     (label) => {
-      expect(gatesOf(decision([label]), brief(), true, true)).toEqual([
+      expect(gatesOf(decision([label]), brief(), BOTH_ON)).toEqual([
         { on: false, text: MATCHED, screened: SCREENED },
         { on: false, text: MATCHED, screened: SCREENED },
       ]);
@@ -97,14 +107,21 @@ describe("gatesOf", () => {
   );
 
   it("gives no gate to a decision the owner holds when both flags are off, so the routes stay as on main", () => {
-    expect(
-      gatesOf(decision([PAUSED_LABEL]), brief(), undefined, undefined),
-    ).toEqual([]);
+    expect(gatesOf(decision([PAUSED_LABEL]), brief(), {})).toEqual([]);
     expect(screenedText).not.toHaveBeenCalled();
   });
 
   it("screens the decision body and its brief, reading every option after a subheading, when the no-default flag is on", () => {
-    gatesOf(decision(), brief(), true, undefined);
+    gatesOf(decision(), brief(), NO_DEFAULT_ON);
+    expect(screenedText).toHaveBeenCalledWith(
+      BODY,
+      expect.objectContaining({ category: "product-scope" }),
+      true,
+    );
+  });
+
+  it("screens every option after a subheading when only the doubt flag is on, so the money screen reads the same options", () => {
+    gatesOf(decision(), brief(), DOUBT_ON);
     expect(screenedText).toHaveBeenCalledWith(
       BODY,
       expect.objectContaining({ category: "product-scope" }),
@@ -113,7 +130,7 @@ describe("gatesOf", () => {
   });
 
   it("keeps the hard-limit text as on main, cut at a subheading, whichever advisor flag is on", () => {
-    gatesOf(decision(), brief(), true, true);
+    gatesOf(decision(), brief(), BOTH_ON);
     expect(matchedText).toHaveBeenCalledWith(BODY, expect.anything(), true);
     expect(matchedText).not.toHaveBeenCalledWith(
       BODY,
