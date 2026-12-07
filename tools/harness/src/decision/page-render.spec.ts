@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PageContent } from "./page-content-types.js";
+import type { PageContent } from "./page-shape.js";
 import { validContent } from "./page-content-support.js";
 import { escapeHtml } from "./page-escape.js";
 import { renderPage } from "./page-render.js";

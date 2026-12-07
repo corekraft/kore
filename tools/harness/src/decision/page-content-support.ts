@@ -1,4 +1,4 @@
-import type { PageContent } from "./page-content-types.js";
+import type { PageContent } from "./page-shape.js";
 
 const BASE: PageContent = {
   title: "Keep the backup bucket off-host",

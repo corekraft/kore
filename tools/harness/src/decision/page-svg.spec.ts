@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Panel } from "./page-content-types.js";
+import type { Panel } from "./page-shape.js";
 import { escapeHtml } from "./page-escape.js";
 import { layoutPanel, type Layout } from "./page-layout.js";
 import { renderPanel } from "./page-svg.js";

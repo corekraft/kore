@@ -1,12 +1,13 @@
-import {
-  type Bill,
-  type Panel,
-  type PageContent,
-} from "./page-content-types.js";
 import { PageError } from "./page-error.js";
-import { PAGE, type Shape } from "./page-shape.js";
+import {
+  PAGE,
+  type Bill,
+  type PageContent,
+  type Panel,
+  type Shape,
+} from "./page-shape.js";
 
-export type { PageContent } from "./page-content-types.js";
+export type { PageContent } from "./page-shape.js";
 
 const NOUNS: Readonly<Record<Shape["kind"], string>> = {
   text: "a plain string",

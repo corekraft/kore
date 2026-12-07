@@ -1,4 +1,4 @@
-import type { Panel } from "./page-content-types.js";
+import type { Panel } from "./page-shape.js";
 import { escapeHtml } from "./page-escape.js";
 import {
   layoutPanel,

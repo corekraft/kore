@@ -5,7 +5,7 @@ import type {
   Option,
   PageContent,
   Reference,
-} from "./page-content-types.js";
+} from "./page-shape.js";
 import { escapeHtml as e } from "./page-escape.js";
 import { pageHead } from "./page-shell.js";
 import { renderPanel } from "./page-svg.js";

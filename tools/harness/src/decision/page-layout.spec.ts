@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Box, Panel } from "./page-content-types.js";
+import type { Box, Panel } from "./page-shape.js";
 import {
   CHAR_WIDTH,
   LINE_HEIGHT,

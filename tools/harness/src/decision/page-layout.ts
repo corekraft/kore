@@ -1,4 +1,4 @@
-import type { Box, Panel } from "./page-content-types.js";
+import type { Box, Panel } from "./page-shape.js";
 
 export const CHAR_WIDTH = 8;
 export const LINE_HEIGHT = 16;
