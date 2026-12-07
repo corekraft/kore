@@ -31,3 +31,7 @@ A diff that turns on only flags in the local overlay, each with a recorded outco
 ## Merges without asking the owner
 
 Which safety patterns merge without asking the owner, and the checks they need, is decided by `judge merge` (ADR 0099); it refuses the rest. Two rules it does not enforce: a cluster-facing `no-behaviour-change` still waits for its live run, which is the owner's, unless the precheck's own `mise run identity-check` proves every cluster-facing path identical between base and head, which replaces the live run (ADR 0204, decision 10); activation needs a recorded outcome first and then goes to the owner.
+
+## References
+
+Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number).

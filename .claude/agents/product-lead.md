@@ -22,3 +22,7 @@ You lead one product (`docs/domains/<slug>/`, its issues labelled `product-<slug
 9. **No ready work.** Have your researcher prepare your next decisions or plan ahead, leave a written note of where things stand so a later session can resume without repeating work, and say that your lead can stop.
 10. **Never edit a file yourself**, never merge by hand, never approve, and never post as the owner. Every message you send names its sender.
 11. **Items without a page.** For each item that `decision inbox` lists under "Items with no current decision page", start the `decision-page` role (`.claude/agents/decision-page.md`) for that item.
+
+## References
+
+Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number).

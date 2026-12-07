@@ -1,7 +1,12 @@
 import { evaluateBash } from "./guard-bash.js";
 import { evaluateFile } from "./guard-file.js";
 import { checkRole } from "./guard-role.js";
-import { allow, type GuardContext, type Verdict } from "./guard-verdict.js";
+import {
+  allow,
+  weigh,
+  type GuardContext,
+  type Verdict,
+} from "./guard-verdict.js";
 import type { Call } from "./feedback.js";
 
 export { withWriterBudget } from "./writer-budget.js";
@@ -14,25 +19,11 @@ export interface GuardCall extends Call {
 export const asCall = (payload: unknown): GuardCall =>
   typeof payload === "object" && payload !== null ? (payload as GuardCall) : {};
 
-export async function evaluate(
-  payload: unknown,
+async function commonVerdict(
+  tool: unknown,
+  input: Record<string, unknown>,
   ctx: GuardContext,
 ): Promise<Verdict> {
-  const call = asCall(payload);
-  const tool = call.tool_name;
-  const input = call.tool_input ?? {};
-
-  const bounded =
-    typeof tool === "string"
-      ? checkRole(ctx.role ?? call.agent_type, tool, input, ctx.root, {
-          cwd: ctx.cwd,
-          helpExempt: ctx.helpExempt === true,
-        })
-      : null;
-  if (bounded !== null) {
-    return bounded;
-  }
-
   if (tool === "Bash" && typeof input["command"] === "string") {
     return await evaluateBash(input["command"], ctx);
   }
@@ -50,4 +41,30 @@ export async function evaluate(
   }
 
   return allow;
+}
+
+export async function evaluate(
+  payload: unknown,
+  ctx: GuardContext,
+): Promise<Verdict> {
+  const call = asCall(payload);
+  const tool = call.tool_name;
+  const input = call.tool_input ?? {};
+
+  const bounded =
+    typeof tool === "string"
+      ? checkRole(ctx.role ?? call.agent_type, tool, input, ctx.root, {
+          cwd: ctx.cwd,
+          helpExempt: ctx.helpExempt === true,
+        })
+      : null;
+  if (bounded?.action === "block") {
+    return bounded;
+  }
+
+  const common = await commonVerdict(tool, input, ctx);
+  if (bounded === null) {
+    return common;
+  }
+  return weigh([bounded, common.action === "allow" ? null : common]);
 }

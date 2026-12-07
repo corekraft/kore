@@ -94,6 +94,25 @@ describe("weigh", () => {
     });
   });
 
+  it("keeps every rule of a verdict it merges, not only the first, so the audit record loses none", () => {
+    const merged = {
+      action: "warn" as const,
+      rule: "role-hc-raw",
+      message: "[guard:role-hc-raw] a\n[guard:bare-agent-start-hc] b",
+      rules: ["role-hc-raw", "bare-agent-start-hc"],
+    };
+
+    const verdict = weigh([merged, warning("role-no-merge", "c")]);
+
+    expect(verdict).toEqual({
+      action: "warn",
+      rule: "role-hc-raw",
+      message:
+        "[guard:role-hc-raw] a\n[guard:bare-agent-start-hc] b\n[guard:role-no-merge] c",
+      rules: ["role-hc-raw", "bare-agent-start-hc", "role-no-merge"],
+    });
+  });
+
   it("keeps one warning per rule, the first one it sees", () => {
     const verdict = weigh([
       warning("append-only", "first"),

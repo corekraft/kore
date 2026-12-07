@@ -6,7 +6,7 @@ date: 2026-12-07
 last-verified: 2026-12-07
 ---
 
-# ADR 0231: The owner page gate exempts a default hold label, records a charter review as an open gap, and leaves triage reporting only
+# ADR 0232: The owner page gate exempts a default hold label, records a charter review as an open gap, and leaves triage reporting only
 
 Source: [Every owner decision comes as a self-contained page with intent, diagrams and options](https://github.com/corekraft/kore/issues/3459)
 
