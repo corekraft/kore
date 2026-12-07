@@ -1,12 +1,12 @@
 {{- if index (.Values.features | default dict) "database-backups" }}
-{{- $_ := required "backupFacts must be handed in by kore while database-backups is on: declare backup.target in the environment overlay, or turn database-backups off (ADR 0155)" .Values.backupFacts }}
-{{- $job := required "backupJob must be handed in by kore while database-backups is on: declare backup.target and the backed-up databases in the environment overlay, or turn database-backups off (ADR 0155)" .Values.backupJob }}
-{{- $_ := required "backupJob.target must be handed in by kore while database-backups is on: declare backup.target in the environment overlay, or turn database-backups off (ADR 0155)" $job.target }}
-{{- $schedule := regexSplit ":" (required "backupJob.schedule must be handed in by kore while database-backups is on: set backup.schedule in the environment overlay, for example 03:30, or turn database-backups off (ADR 0155)" $job.schedule) -1 }}
-{{- $_ := required "backupJobs.namespace must be set in the platform-config values while database-backups is on, for example kore-backup, or turn database-backups off (ADR 0155)" .Values.backupJobs.namespace }}
-{{- $name := required "backupJobs.dailyCronJob must be set in the platform-config values while database-backups is on, for example kore-backup-daily, or turn database-backups off (ADR 0155)" .Values.backupJobs.dailyCronJob }}
-{{- $cpu := required "backupJobs.resources.cpu must be set in the platform-config values while database-backups is on, for example 250m, or turn database-backups off (ADR 0155)" .Values.backupJobs.resources.cpu }}
-{{- $memory := required "backupJobs.resources.memory must be set in the platform-config values while database-backups is on, for example 384Mi, or turn database-backups off (ADR 0155)" .Values.backupJobs.resources.memory }}
+{{- $_ := required "backupFacts must be handed in by kore while database-backups is on: declare backup.target in the environment overlay, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupFacts }}
+{{- $job := required "backupJob must be handed in by kore while database-backups is on: declare backup.target and the backed-up databases in the environment overlay, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJob }}
+{{- $_ := required "backupJob.target must be handed in by kore while database-backups is on: declare backup.target in the environment overlay, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" $job.target }}
+{{- $schedule := regexSplit ":" (required "backupJob.schedule must be handed in by kore while database-backups is on: set backup.schedule in the environment overlay, for example 03:30, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" $job.schedule) -1 }}
+{{- $_ := required "backupJobs.namespace must be set in the platform-config values while database-backups is on, for example kore-backup, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.namespace }}
+{{- $name := required "backupJobs.dailyCronJob must be set in the platform-config values while database-backups is on, for example kore-backup-daily, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.dailyCronJob }}
+{{- $cpu := required "backupJobs.resources.cpu must be set in the platform-config values while database-backups is on, for example 250m, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.resources.cpu }}
+{{- $memory := required "backupJobs.resources.memory must be set in the platform-config values while database-backups is on, for example 384Mi, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.resources.memory }}
 {{- $databases := $job.databases | default list }}
 {{- $passwords := "/var/run/kore-backup/passwords" }}
 apiVersion: batch/v1
@@ -33,7 +33,7 @@ spec:
             seccompProfile: {type: RuntimeDefault}
           containers:
             - name: backup
-              image: {{ required "backupJob.image must be handed in by kore while database-backups is on: approve the kore-backup digest in infra/catalog/approved-images.yaml, or turn database-backups off (ADR 0155)" $job.image | quote }}
+              image: {{ required "backupJob.image must be handed in by kore while database-backups is on: approve the kore-backup digest in infra/catalog/approved-images.yaml, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" $job.image | quote }}
               args:
                 - --environment
                 - {{ .Values.environment | quote }}
@@ -71,9 +71,9 @@ spec:
                 sources:
                   {{- range $database := $databases }}
                   - secret:
-                      name: {{ required "backupJob.databases must name each database's passwordSecret while database-backups is on: the copy Secret in the backup namespace, for example leads-db-backup (ADR 0155)" $database.passwordSecret | quote }}
+                      name: {{ required "backupJob.databases must name each database's passwordSecret while database-backups is on: the copy Secret in the backup namespace, for example leads-db-backup (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" $database.passwordSecret | quote }}
                       items:
-                        - {key: password, path: {{ required "backupJob.databases must name each database's cluster while database-backups is on: the CNPG Cluster, for example leads-db (ADR 0155)" $database.cluster | quote }}}
+                        - {key: password, path: {{ required "backupJob.databases must name each database's cluster while database-backups is on: the CNPG Cluster, for example leads-db (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" $database.cluster | quote }}}
                       optional: true
                   {{- end }}
           {{- end }}
