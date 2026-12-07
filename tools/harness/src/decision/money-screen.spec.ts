@@ -69,6 +69,22 @@ const HOLDS: readonly string[] = [
   "Attach a volume for the backups.",
   "Use block storage.",
   "The vendor charges us.",
+  "The saving has a ceiling of about 10 percent of all-in cost.",
+  "The running costs go up in May.",
+  "Accept the cost of the Resend account.",
+  "Hetzner lists the cost on its site.",
+  "The cost per month is not known.",
+  "The cost is 40.",
+  "The bigger machine is more costly to host.",
+  "How much does the mail service cost?",
+  "The brief does not say what the mail relay costs.",
+  "Approve the cost.",
+  "The second option costs more.",
+  "It costs us a fortune.",
+  "It costs the owner a fortune.",
+  "The model costs rise with each review.",
+  "The cost of the server is open.",
+  "The extra cost starts in May.",
 ];
 
 const CLEAN: readonly string[] = [
@@ -88,6 +104,16 @@ const CLEAN: readonly string[] = [
   "Keep a larger volume of logs for the proof.",
   "Which Hetzner box gets the proof run?",
   "Mount the config volume into the collector pod.",
+  "Cost: one settings change by the owner.",
+  "Cost: every app namespace could then write to the backup bucket.",
+  "A monthly window halves the lost time, at the cost of a kernel fix waiting up to four weeks.",
+  "Cost: up to one short outage a week, only in a week with a kernel update.",
+  "This deserves attention more than the token cost the brief names.",
+  "It costs: OpenTofu becomes a second writer of OpenBao config.",
+  "Rotation has an operator and a recovery cost.",
+  "That costs little owner time and keeps the destructive steps with a person.",
+  "It should cost the owner as little time as possible.",
+  "The cost is a capability request to a dormant domain.",
 ];
 
 beforeEach(() => {

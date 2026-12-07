@@ -81,6 +81,7 @@ This note closes the gaps that [Close the money-screen gaps before an advisor ro
    - a vendor sign-up: "sign up", "signed up", "register with".
 
    The bucket pattern also holds object storage and storage boxes. The words pattern also holds bill, overage and surcharge. An upgrade to a paid tier or to a team plan holds the brief.
+
 4. **Challenger text on the advisor routes.** The doubt route and the no-default route in the inbox path also screen the text of the challengers. The screen reads the strongest counter-argument of each counted challenger verdict. It reads the body of each unreadable verdict that the route counts as doubt. If that text names money, the owner keeps the brief. The money hold on those routes reads the same text.
 5. **Replay, 2026-12-07.** A one-off script ran the replay. The script only reads, and it lives outside the repository. It covered every decision issue. The label `shape:decision`, or a title that starts with "Decision:", marks one. Any state counts.
    - 168 issues matched. 131 parse. 37 do not parse.
@@ -104,5 +105,15 @@ This note follows the dated note above. It adds five patterns to the money scree
    - a recurring, monthly, annual, yearly, hourly, extra, additional or one-off charge, and a charge that bills us or the owner.
 
    The patterns add holds only. No existing pattern changed.
+
 2. **Replay, read-only.** The screen ran over every decision issue, once with the old patterns and once with the new ones. A decision issue carries the label `shape:decision`, or a title that starts with "Decision:". 169 issues match. 133 parse. The old and new screens each hold 54 of those briefs, with the options read and without them. No brief is held only by a new pattern, so no past brief gains a hold. The replay script is a one-off and is not committed.
 3. **What stays.** Rule 8 still applies. A session that did not write the screen reads each brief that `ownerKeeps` does not keep, in full, as the replay pass mark asks, before either flag turns on. This change does not do that read, and it turns no flag on.
+
+## Dated note, 2026-12-07: "cost" holds a brief only when it means spending
+
+The owner approved this narrowing on 2026-12-07. The approval is a [comment on the issue of this decision](https://github.com/corekraft/kore/issues/3469#issuecomment-7488207680). Only the owner can narrow a screen pattern, so this note needs that approval. No other money word changes. Both advisor flags stay off.
+
+1. **The change.** `cost`, `costs`, `costing` and `costly` leave the words pattern. Nine new patterns, named `COST_...`, hold them only near a spending sign. The signs are a kind of spend ("running costs"), a paid subject (a server, a vendor, an account), a period, a number, or a phrase such as "how much", "costs more", "costs nothing" or "approve the cost".
+2. **The reason.** Briefs use "Cost:" for the downside of a design option. Of the 80 past briefs that the screen held, challenger text included, 42 were held by this word alone.
+3. **The comparison.** It covers the 133 decision briefs that parse. The holds go from 80 to 46. On brief text alone they go from 54 to 33. No brief gains a hold. All eight briefs that the replay rule names stay held on brief text alone.
+4. **Known limit.** A brief that names a cost with no spending sign near it is not held by this word. The other patterns still read it.
