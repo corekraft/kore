@@ -23,7 +23,7 @@ Read each file of the pull request at its head. Use `judge diff`, or `git show <
 Your shell takes the writer's checks, with no read allowlist (#2859). A write, `cd` or `git -C` that leaves the worktree is refused, and so is a merge, a push to main or a push that tracks main, or a route past the ruleset, other than your own `judge` tools. Scratch space in `/tmp` is allowed. The reads below are the ones to reach for first.
 
 - `node skills/bin/harness.mjs judge diff <pr>` (with `--path` or `--stat`): the pull request's diff.
-- `git diff`, `git log`, `git status`, `git blame`, `git ls-files`, `git grep`, `git rev-parse`: read-only git on the checked-out tree, which may be behind the head. For a pull request's file, use `git show <head>:<path>`. Get the head from `gh pr view <pr> --json headRefOid`. Never read the checkout for that file.
+- `git diff`, `git log`, `git status`, `git blame`, `git ls-files`, `git grep`, `git rev-parse`, `git show`: read-only git on the checked-out tree, which may be behind the head. For a pull request's file, use `git show <head>:<path>`. Get the head from `gh pr view <pr> --json headRefOid`. Never read the checkout for that file.
 - `gh pr view`, `gh pr list`, `gh pr checks`, `gh pr diff`, `gh issue view`, `gh issue list`, `gh label list`: pull requests, issues and labels.
 - `cat`, `head`, `tail`, `ls`, `grep`, `rg`, `wc`, `sort`, `diff`, `stat`, `file`, `tree`, `jq`: files and their contents on the checkout, for the repository's own files (AGENTS.md, the charters); not for a file the pull request changes.
 - `node skills/bin/harness.mjs plan active`, `idea list`, `idea show`, `flow report`, `ledger list`, `guardrail status`, `flag audit`, `skill audit`, `session tier`: harness status.
