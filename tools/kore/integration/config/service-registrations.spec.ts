@@ -109,7 +109,7 @@ async function organizationError(
       return undefined;
     }
   }
-  return `${file}: spec.organization ${JSON.stringify(organization)} is neither platform nor a suborg declared for every environment in spec.environments`;
+  return `${file}: spec.organization ${JSON.stringify(organization)} is neither platform nor a suborg declared for every environment in spec.environments: set spec.organization to platform, or add infra/environments/<environment>/organizations/<name>.json for every environment in spec.environments`;
 }
 
 async function registrations(): Promise<
@@ -216,7 +216,7 @@ test("the organization check refuses an organization that is neither platform no
       spec: { organization, environments },
     });
   const message = (organization: string) =>
-    `${undercurrentFile}: spec.organization ${JSON.stringify(organization)} is neither platform nor a suborg declared for every environment in spec.environments`;
+    `${undercurrentFile}: spec.organization ${JSON.stringify(organization)} is neither platform nor a suborg declared for every environment in spec.environments: set spec.organization to platform, or add infra/environments/<environment>/organizations/<name>.json for every environment in spec.environments`;
   assert.equal(await refusal("acme", ["local"]), message("acme"));
   assert.equal(
     await refusal("canary", ["local", "staging"]),
