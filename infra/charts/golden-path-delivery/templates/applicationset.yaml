@@ -30,6 +30,9 @@ spec:
         targetRevision: {{ .Values.revision | quote }}
         path: {{ .Values.workloadPath | quote }}
         helm:
+{{- if .Values.serviceDatabases }}
+          values: '{{`{{ dict "databases" (dig "databases" (list) .spec) | toJson }}`}}'
+{{- end }}
           parameters:
             - name: service
               value: '{{`{{ .metadata.name }}`}}'

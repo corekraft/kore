@@ -182,6 +182,37 @@
         "rpoMinutes": 1440,
         "rtoMinutes": 480,
         "reason": "Whole-box loss is not the no-hand promise: the provider OS install and the Tailscale sign-in are by hand (ADR 0141), and the box serves nothing until its data is restored (ADR 0156)."
+      },
+      {
+        "name": "canary-prober-logs",
+        "components": ["kore-canary-prober"],
+        "data": "The canary prober's daily uptime logs in the canary-prober-logs claim on local",
+        "environment": "local",
+        "protection": "rebuild",
+        "schedule":
+          {
+            "kind": "on-demand",
+            "trigger": "kore local up reinstalls the prober (behind canary-prober), and it writes new records"
+          },
+        "rpoMinutes": null,
+        "rtoMinutes": 15,
+        "reason": "The uptime window is measured on kore-vps only, so a local log is never evidence. Nothing copies the claim, and a lost local log is not recovered."
+      },
+      {
+        "name": "vps-canary-prober-logs",
+        "components": ["kore-canary-prober"],
+        "data": "The canary prober's daily uptime logs in the canary-prober-logs claim on vps, the evidence of the Undercurrent plan's 14-day window",
+        "environment": "vps",
+        "status": "planned",
+        "protection": "rebuild",
+        "schedule":
+          {
+            "kind": "on-demand",
+            "trigger": "the platform rollout reinstalls the prober from git (behind canary-prober), and a new window starts"
+          },
+        "rpoMinutes": null,
+        "rtoMinutes": 30,
+        "reason": "No backup covers this claim, so a lost log is not recovered. A minute with no record counts as down, so a loss can fail the window but never pass it, and the window is measured again. The records hold no user data."
       }
     ]
 }

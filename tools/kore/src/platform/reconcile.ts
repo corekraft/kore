@@ -13,6 +13,7 @@ import {
   envOption,
   helmEnv,
   manifestSource,
+  refuseRemovedPrimaryDatabase,
   releaseGatewayClassChange,
   withAbsoluteChart,
 } from "./helm.js";
@@ -66,6 +67,7 @@ async function applyComponent(
   }
   assertChartDelivery(repository, component);
   assertGoldenPathDelivery(repository, component);
+  await refuseRemovedPrimaryDatabase(repository, runner, component);
   await assertAcmeTokenSecret(repository, runner, component);
   await releaseGatewayClassChange(repository, runner, component);
   const runtime = await helmRuntime(repository, runner, component);
