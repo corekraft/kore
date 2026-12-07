@@ -1,14 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { QueueError } from "./queue-error.js";
+import { repoFlagOf, rerunOf, short } from "./queue-error.js";
 
-describe("QueueError", () => {
-  it("is an Error that keeps the message the queue command prints", () => {
-    const error = new QueueError("gh could not tell which repository this is");
-    expect(error).toBeInstanceOf(Error);
-    expect(error.message).toBe("gh could not tell which repository this is");
+describe("rerunOf", () => {
+  it("names the bare command when no repository was given", () => {
+    expect(rerunOf(undefined)).toBe("harness queue merge");
   });
 
-  it("is told apart from a plain Error, so the command reports only its own failures", () => {
-    expect(new Error("unrelated")).not.toBeInstanceOf(QueueError);
+  it("names the repository given, so a rerun lands the same repository", () => {
+    expect(rerunOf("corekraft/undercurrent")).toBe(
+      "harness queue merge --repo corekraft/undercurrent",
+    );
+  });
+});
+
+describe("repoFlagOf", () => {
+  it("adds nothing when no repository was given", () => {
+    expect(repoFlagOf(undefined)).toBe("");
+  });
+
+  it("adds the --repo flag for the repository given", () => {
+    expect(repoFlagOf("corekraft/undercurrent")).toBe(
+      " --repo corekraft/undercurrent",
+    );
+  });
+});
+
+describe("short", () => {
+  it("shortens a commit to its first seven characters", () => {
+    expect(short("0123456789abcdef")).toBe("0123456");
   });
 });

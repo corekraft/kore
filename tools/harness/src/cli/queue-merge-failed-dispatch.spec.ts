@@ -12,6 +12,7 @@ import { fakeContext } from "./command-support.js";
 import { repoName } from "./queue-gh.js";
 import { dispatchFull } from "./queue-merge-full.js";
 import { readMergeQueue } from "./queue-merge-read.js";
+import { rerunOf } from "./queue-error.js";
 
 vi.mock("../queue/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -23,10 +24,20 @@ vi.mock("./queue-merge-full.js", () => ({
   runFullSuites: vi.fn(),
   dispatchFull: vi.fn(),
 }));
+vi.mock("./queue-merge-land.js", () => ({ land: vi.fn() }));
 vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
-vi.mock("./judge-merge-commands.js", () => ({
-  mergeCommand: { summary: "merge", run: vi.fn() },
-}));
+vi.mock("./queue-error.js", async () => {
+  const actual = await vi.importActual<{ QueueError: typeof Error }>(
+    "./queue-error.js",
+  );
+  return {
+    QueueError: actual.QueueError,
+    rerunOf: vi.fn((named: string | undefined) => `RERUN ${named ?? "bare"}`),
+    repoFlagOf: vi.fn(
+      (named: string | undefined) => ` FLAG ${named ?? "bare"}`,
+    ),
+  };
+});
 
 const DISPATCH: QueueStep = {
   pr: 2150,
@@ -114,5 +125,6 @@ describe("queue merge, a failed full dispatch is reported and the run goes on", 
     expect(result).not.toMatchObject({
       error: expect.stringContaining("422"),
     });
+    expect(rerunOf).toHaveBeenCalledWith(undefined);
   });
 });

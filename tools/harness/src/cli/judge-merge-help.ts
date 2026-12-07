@@ -5,7 +5,7 @@ export const mergeHelp: CommandHelp = {
     "Squash-merges a PR's head commit on GitHub, but only after it re-runs the precheck and every enforced result passes on that same commit. It is the one merge a judge pane may run, and it refuses a head that moved after the verdict. With the loop-merge-charter-guard flag on in the local overlay and the judge-charter-review rule in enforce, the precheck and the merge both refuse a change to a file the owner charter protects (ADR 0215), naming the file, until the owner approves that head with an APPROVED review or an untagged comment with the line `approve charter` that names `head <sha>`. While the rule is in audit, both only list such a change as audited. A failing audit gate is logged and never blocks the merge.",
   when: "For the judge, as the last step on a passing origin PR, after judge approve. For another repository, pass the same --repo to judge approve and to judge merge.",
   whenNot:
-    "When the precheck does not pass on origin, send the change back with judge send-back. That command takes no --repo and is for origin only: for another repository, fix what is reported in that repository and rerun judge merge with --repo. When the PR is behind main the command refuses it and names the next step. Do not run gh pr merge by hand: a role-bound pane is refused it.",
+    "When the precheck does not pass, send the change back with judge send-back. For another repository, pass the same --repo to judge send-back, or fix what is reported in that repository and rerun judge merge with --repo. When the PR is behind main the command refuses it and names the next step. Do not run gh pr merge by hand: a role-bound pane is refused it.",
   flags: {
     reviewer:
       "A login, or several separated by commas, whose principles-review verdicts count; it replaces the reviewerLogins of .claude/harness.json, and without it those logins, else the repository owner's, are used.",
@@ -52,7 +52,7 @@ export const mergeHelp: CommandHelp = {
 
 export const sendBackHelp: CommandHelp = {
   purpose:
-    "Returns a change to its writer: posts the reason as a comment on the PR, where the orchestrator reads its queue, and records a send-back event with its category at the shared ledger. It merges and approves nothing.",
+    "Returns a change to its writer: posts the reason as a comment on the PR, where the orchestrator reads its queue, and records a send-back event with its category at the shared ledger, for origin only. It merges and approves nothing.",
   when: "For the judge, when the precheck fails or the change should not merge, with a reason the writer can act on.",
   whenNot:
     "When the change passes, approve and merge it instead. A pane that is not the judge reports to the judge, which sends the change back.",
@@ -63,6 +63,7 @@ export const sendBackHelp: CommandHelp = {
       "A file to read the reason from, by path; giving it together with --reason is refused.",
     category:
       "The category the send-back counts under, one of: declaration, pattern-mismatch, failed-check, conflict, missing-proof, rule-break, scope, wrong-statement, other.",
+    repo: "The owner/name of the repository whose PR is sent back, such as corekraft/undercurrent; without it, the main checkout's origin repository is named. For another repository (app mode) the reason is posted on that PR and no send-back event is recorded.",
   },
   operand: "The pull request number, a positive whole number.",
   examples: [
@@ -77,11 +78,18 @@ export const sendBackHelp: CommandHelp = {
         "harness judge send-back 942 --reason-file reason.md --category failed-check",
       shows: "the same, with the reason read from reason.md",
     },
+    {
+      command:
+        'harness judge send-back 5 --reason "The full run is red." --category failed-check --repo corekraft/undercurrent',
+      shows:
+        "PR 5 of corekraft/undercurrent sent back: the reason is posted on that PR, and no send-back event is recorded",
+    },
   ],
   exits: [
     {
       code: 0,
-      meaning: "the reason is on the PR and the send-back is recorded",
+      meaning:
+        "the reason is on the PR, and the send-back is recorded for origin only",
     },
     {
       code: 1,
@@ -97,7 +105,7 @@ export const sendBackHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "posts one comment on the PR with the reason, signed with the pane's sender line, unless the same reason is already on that head; then appends one send-back event to the shared ledger, unless the newest send-back on the PR already has this reason and category; nothing is merged or approved",
+      "posts one comment on the PR with the reason, signed with the pane's sender line, unless the same reason is already on that head; then appends one send-back event to the shared ledger, unless the newest send-back on the PR already has this reason and category or --repo names another repository (app mode), where no event is appended; nothing is merged or approved",
   },
   seeAlso: ["judge precheck", "judge merge", "queue escalate"],
 };

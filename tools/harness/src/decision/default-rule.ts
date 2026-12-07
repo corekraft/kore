@@ -76,7 +76,9 @@ const oneWay = (
 function replyName(reply: DecisionReply): string {
   switch (reply.kind) {
     case "option":
-      return `option ${reply.option}`;
+      return reply.ceiling === undefined
+        ? `option ${reply.option}`
+        : `option ${reply.option}, ceiling ${reply.ceiling}`;
     case "approve-all":
       return "approve all";
     case "free-text":
