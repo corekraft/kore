@@ -14,6 +14,7 @@ export { prometheusPortalHelmArgs } from "./prometheus-memory.js";
 export {
   loadServiceRegistrations,
   registeredServiceHelmArgs,
+  serviceRegistrationsDirectory,
 } from "./service-registrations.js";
 export { committedEnvironment, isLocalProvider } from "./provider.js";
 export {
@@ -111,7 +112,7 @@ export type {
   Versions,
 } from "./config.js";
 export { patchableKinds, probeFields, probeNames } from "./patch-validation.js";
-export { approvedImageList } from "./approved.js";
+export { approvedImageList, imageListErrors } from "./approved.js";
 export type { ApprovedEntry } from "./approved.js";
 export {
   agentgatewayMeshEnrollmentFlag,
@@ -127,6 +128,7 @@ export {
   gatewayClassChangeFlag,
   gatewayRollbackOrderFlag,
   gatewayClassName,
+  goldenPathDatabasesFlag,
   ingressFlag,
   keycloakRealmWaitFlag,
   keycloakWaitFlag,

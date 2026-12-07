@@ -203,6 +203,11 @@
         "requires": ["golden-path-signin"]
       },
       {
+        "name": "golden-path-databases",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "golden-path-template-admission",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -390,6 +395,11 @@
         "kind": "feature",
         "applies": ["vps", "managed-example"]
       },
+      {
+        "name": "canary-prober",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
@@ -506,10 +516,16 @@
         "applies": ["local"]
       },
       {
-        "name": "owner-page-gate",
+        "name": "decision-keep-money-only",
         "kind": "harness",
         "applies": ["local"]
       },
+      {
+        "name": "decision-default-money-screen",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "owner-page-gate", "kind": "harness", "applies": ["local"] },
       { "name": "loop-triage", "kind": "harness", "applies": ["local"] },
       {
         "name": "kore-delivery-parent",

@@ -8,13 +8,16 @@ import {
   fullWorkflowPresent,
   gatherAppChecks,
   gatherChecks,
+  approvedHead,
+  sendBackStanding,
   JudgeError,
   readPr,
+  trailFromRecord,
   type AppChecks,
   type PrView,
 } from "../judge/index.js";
+import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
 import type { CommandContext } from "../runtime/index.js";
-import { reviewersOf } from "./judge-shared.js";
 import { bdPriorities } from "./queue-bd.js";
 import { QueueError } from "./queue-error.js";
 import { gh, listRows } from "./queue-gh.js";
@@ -27,7 +30,7 @@ import {
 
 const EVIDENCE_CONTEXT = "kore/evidence";
 const REFERENCE = /Refs #(\d+)/;
-const PULL_FIELDS = "number,headRefOid,mergeStateStatus,body,reviews";
+const PULL_FIELDS = "number,headRefOid,mergeStateStatus,body,reviews,comments";
 
 export type ReadMode =
   | { readonly app: false; readonly platform?: string }
@@ -62,16 +65,12 @@ function referencedIssue(body: unknown, mode: ReadMode): number | undefined {
   return match === null ? undefined : Number(match[1]);
 }
 
-function approvesHead(review: unknown, head: string): boolean {
-  const { state, commit } = recordOf(review);
-  return state === "APPROVED" && recordOf(commit)["oid"] === head;
-}
-
 interface ReadScope {
   readonly context: CommandContext;
   readonly repo: string;
   readonly root: string;
   readonly mode: ReadMode;
+  readonly owner: string;
 }
 
 function parsedStatus(text: string, head: string): unknown {
@@ -205,14 +204,17 @@ async function queuedOf(
   row: Record<string, unknown>,
   { number, head }: { number: number; head: string },
 ): Promise<QueuedPr> {
-  const approved = (Array.isArray(row["reviews"]) ? row["reviews"] : []).some(
-    (review) => approvesHead(review, head),
+  const trail = await judgeRead(async () =>
+    trailFromRecord(row, number, scope.owner),
   );
+  const approved = approvedHead(trail, head);
+  const held = sendBackStanding(trail, head) !== undefined;
   const behindMain = row["mergeStateStatus"] === "BEHIND";
   return {
     number,
     head,
     approved,
+    held,
     behindMain,
     evidenceHead: await evidenceHeadOf(scope, head, approved, behindMain),
     issue: referencedIssue(row["body"], scope.mode),
@@ -255,7 +257,8 @@ export async function readMergeQueue(
     ["pr", "list", "--state", "open", "--json", PULL_FIELDS],
     "PR list",
   );
-  const scope = { context, repo, root, mode };
+  const owner = await judgeRead(() => ownerLoginFor(context, repo));
+  const scope = { context, repo, root, mode, owner };
   let trusted: Promise<string[]> | undefined;
   const reviewers: Reviewers = () => {
     trusted ??= reviewersOf(context, repo);

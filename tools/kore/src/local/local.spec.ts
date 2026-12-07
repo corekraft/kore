@@ -231,7 +231,13 @@ test("local down with prune destroys the cluster and keeps its data unless purge
   await localDown(repository, runner, { prune: true, purgeData: false });
 
   expect(vi.mocked(platformDestroy).mock.calls).toEqual([
-    [repository, runner, { yes: true, purgeData: false, force: false }],
+    [
+      repository,
+      runner,
+      { yes: true, purgeData: false, force: false },
+      {},
+      expect.any(Function),
+    ],
   ]);
   expect(platformStop).not.toHaveBeenCalled();
 });
@@ -242,12 +248,24 @@ test("local down with prune and purge data destroys the data along with the clus
   await localDown(repository, runner, { prune: true, purgeData: true });
 
   expect(vi.mocked(platformDestroy).mock.calls).toEqual([
-    [repository, runner, { yes: true, purgeData: true, force: false }],
+    [
+      repository,
+      runner,
+      { yes: true, purgeData: true, force: false },
+      {},
+      expect.any(Function),
+    ],
   ]);
 });
 
-test("local down with prune forgets the digest and public key of the destroyed signing key before it destroys the cluster", async () => {
+test("local down with prune forgets the digest and public key of the destroyed signing key as the destroy's removal, so a refusal forgets neither", async () => {
   const { runner } = fakeRunner();
+  vi.mocked(platformDestroy).mockImplementationOnce(
+    async (_repository, _runner, _options, _processes, beforeRemoval) => {
+      expect(rm).not.toHaveBeenCalled();
+      await beforeRemoval!();
+    },
+  );
 
   await localDown(repository, runner, { prune: true, purgeData: false });
 
@@ -255,9 +273,21 @@ test("local down with prune forgets the digest and public key of the destroyed s
     [localLockPath(), { force: true }],
     [localPublicKeyPath(), { force: true }],
   ]);
-  expect(
-    vi.mocked(platformDestroy).mock.invocationCallOrder[0],
-  ).toBeGreaterThan(vi.mocked(rm).mock.invocationCallOrder[1]!);
+});
+
+test("local down with prune keeps both files when the destroy refuses, so nothing is removed before the refusal", async () => {
+  const { runner } = fakeRunner();
+  vi.mocked(platformDestroy).mockRejectedValueOnce(
+    new Error(
+      "kore platform destroy is refused before any removal: app has no restorable backup. Nothing was removed.",
+    ),
+  );
+
+  await expect(
+    localDown(repository, runner, { prune: true, purgeData: false }),
+  ).rejects.toThrow("refused before any removal");
+
+  expect(rm).not.toHaveBeenCalled();
 });
 
 test("local down --force reaches the registry forward stop, with or without prune", async () => {
@@ -278,7 +308,13 @@ test("local down --force reaches the registry forward stop, with or without prun
     [repository, runner, {}, { force: true }],
   ]);
   expect(vi.mocked(platformDestroy).mock.calls).toEqual([
-    [repository, runner, { yes: true, purgeData: false, force: true }],
+    [
+      repository,
+      runner,
+      { yes: true, purgeData: false, force: true },
+      {},
+      expect.any(Function),
+    ],
   ]);
 });
 

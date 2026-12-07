@@ -15,6 +15,8 @@ database:
   storageSize: 1Gi
   compatibilityVersion: 17
 
+databases: []
+
 safetyDefaults: false
 
 serviceIdentity: false

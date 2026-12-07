@@ -1274,7 +1274,10 @@ a failing `audit` gate never does: the merge goes ahead, lists the gate (an
 `audit:` line, or `audited` in the JSON form) and the precheck's ledger write records
 its `guard.audit` event, and for the two tracked rules their `guard.audit` or
 `guard.pass` events. An unreadable inventory or an unknown mode refuses
-the merge before anything is read or merged.
+the merge before anything is read or merged. The merge also refuses a head
+with no judge or owner approval on it, and a head whose judge send-back
+stands (no approval of the head is newer than it), and it refuses when the
+head's reviews or comments cannot be read.
 
 With `--repo` naming another repository, `harness judge merge` runs the precheck
 in app mode: it appends no ledger event, needs the full run green for the head (or,

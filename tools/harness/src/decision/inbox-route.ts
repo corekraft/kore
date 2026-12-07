@@ -78,6 +78,7 @@ export type RouteFlags = [
   unreadableOn?: boolean,
   noDefaultAdvisorOn?: boolean,
   doubtToAdvisorOn?: boolean,
+  moneyOnlyOn?: boolean,
 ];
 
 export function inboxItemOf(
@@ -90,6 +91,7 @@ export function inboxItemOf(
     unreadableOn = false,
     noDefaultAdvisorOn,
     doubtToAdvisorOn,
+    moneyOnlyOn,
   ] = flags;
   const parsed = parseBrief(decision.body);
   const shown = {
@@ -119,7 +121,11 @@ export function inboxItemOf(
       ...(decision.carried && { carriedFrom: decision.carried.from }),
     },
     twoWayOn,
-    ...gatesOf(decision, parsed, noDefaultAdvisorOn, doubtToAdvisorOn),
+    ...gatesOf(decision, parsed, {
+      "decision-no-default-advisor": noDefaultAdvisorOn,
+      "decision-doubt-to-advisor": doubtToAdvisorOn,
+      "decision-keep-money-only": moneyOnlyOn && charterOn,
+    }),
   );
   if (routed.route === "advisor") {
     return undefined;

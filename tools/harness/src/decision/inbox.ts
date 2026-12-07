@@ -36,6 +36,15 @@ export const INBOX_BLOCK = "decision-inbox";
 export const DIGEST_BLOCK = "two-way-digest";
 
 function routeFlagsOf(input: DecisionInboxInput): RouteFlags {
+  if (input.moneyOnlyOn === true) {
+    return [
+      input.charterOn === true,
+      input.unreadableOn === true,
+      input.noDefaultAdvisorOn === true,
+      input.doubtToAdvisorOn === true,
+      true,
+    ];
+  }
   if (input.doubtToAdvisorOn === true) {
     return [
       input.charterOn === true,
@@ -63,6 +72,7 @@ export interface DecisionInboxInput {
   readonly unreadableOn?: boolean;
   readonly noDefaultAdvisorOn?: boolean;
   readonly doubtToAdvisorOn?: boolean;
+  readonly moneyOnlyOn?: boolean;
   readonly recheckOn: boolean;
   readonly counterOn: boolean;
   readonly dryRun: boolean;

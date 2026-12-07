@@ -111,3 +111,9 @@ test("a suborg name of 52 characters is refused, naming the flag, the limit and 
     `api.json.metadata.name: "${name}" is 52 characters, too long for its source namespace kore-suborg-${name} while suborg-secret-store is on: a namespace name is at most 63 characters, so a suborg name is at most 51 with that flag; choose a shorter name, for example "${"a".repeat(51)}", or turn suborg-secret-store off`,
   ]);
 });
+
+test("canary is not a reserved suborg name, so the canary suborg record passes the reserved-name rule", () => {
+  const reserved = reservedSuborgNames(["argocd", "keycloak", "kore-system"]);
+  expect(reserved.has("canary")).toBe(false);
+  expect(reservedNameErrors("canary", "canary.json", reserved)).toEqual([]);
+});

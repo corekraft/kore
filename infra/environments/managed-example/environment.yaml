@@ -85,6 +85,7 @@
       "portal-staged-install": false,
       "golden-path-signin": false,
       "golden-path-bff-shared-session": false,
+      "golden-path-databases": false,
       "golden-path-template-admission": false,
       "golden-path-signin-after-portal": false,
       "postgresql-service-class-instances": false,
@@ -97,7 +98,8 @@
       "app-delivery": false,
       "app-sizing": false,
       "workload-defaults-admission": false,
-      "pvc-ownership-admission": false
+      "pvc-ownership-admission": false,
+      "canary-prober": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

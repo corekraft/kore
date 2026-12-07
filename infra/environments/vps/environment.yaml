@@ -89,6 +89,7 @@
       "portal-staged-install": false,
       "golden-path-signin": false,
       "golden-path-bff-shared-session": false,
+      "golden-path-databases": false,
       "golden-path-template-admission": false,
       "golden-path-signin-after-portal": false,
       "postgresql-service-class-instances": false,
@@ -105,7 +106,8 @@
       "openbao": false,
       "database-backups": false,
       "openbao-snapshots": false,
-      "dynamic-ddl-credential": false
+      "dynamic-ddl-credential": false,
+      "canary-prober": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

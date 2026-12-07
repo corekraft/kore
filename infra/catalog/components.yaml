@@ -594,6 +594,19 @@
         "readiness": ["deployment/kore-event-push-target"]
       },
       {
+        "name": "kore-canary-prober",
+        "phase": "observability",
+        "namespace": "canary-prober",
+        "kind": "local-chart",
+        "chart": "infra/charts/canary-prober",
+        "version": "local",
+        "featureFlag": "canary-prober",
+        "ownsCRDs": [],
+        "dependencies": ["kore-storage"],
+        "timeout": "3m",
+        "readiness": ["deployment/canary-log-reader"]
+      },
+      {
         "name": "prometheus",
         "phase": "observability",
         "namespace": "observability",

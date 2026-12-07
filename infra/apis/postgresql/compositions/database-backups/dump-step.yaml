@@ -1,0 +1,28 @@
+    - step: compose-dump-service
+      functionRef: { name: function-go-templating }
+      input:
+        apiVersion: gotemplating.fn.crossplane.io/v1beta1
+        kind: GoTemplate
+        source: Inline
+        inline:
+          template: |
+            {{- $serviceClassInstances := __SERVICE_CLASS_INSTANCES__ }}
+            {{- $standard := eq (default "development" .observed.composite.resource.spec.serviceClass) "standard" }}
+            {{- $name := .observed.composite.resource.metadata.name }}
+            {{- $namespace := .observed.composite.resource.metadata.namespace }}
+            apiVersion: v1
+            kind: Service
+            metadata:
+              name: {{ $name }}-dump
+              namespace: {{ $namespace }}
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: dump-service
+                gotemplating.fn.crossplane.io/ready: "True"
+            spec:
+              selector:
+                cnpg.io/cluster: {{ $name }}
+                cnpg.io/instanceRole: {{ ternary "replica" "primary" (and $serviceClassInstances $standard) }}
+              ports:
+                - name: postgres
+                  port: 5432
+                  targetPort: 5432

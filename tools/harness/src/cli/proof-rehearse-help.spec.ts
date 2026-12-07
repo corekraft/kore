@@ -40,6 +40,12 @@ describe("proof rehearse's help record", () => {
     expect(proofRehearseHelp.flags["test"]).toMatch(/runs nothing/);
   });
 
+  it("names, among its refusals, a built kore CLI that cannot print its usage, with the rebuild that fixes it", () => {
+    expect(proofRehearseHelp.exits[1]?.meaning).toMatch(
+      /cannot print its usage.*npm --prefix tools\/kore run build/,
+    );
+  });
+
   it("documents exit 0 for a pass and exit 1 for a refusal or a failed part", () => {
     const codes = proofRehearseHelp.exits.map((exit) => exit.code);
     expect(codes).toEqual([0, 1]);

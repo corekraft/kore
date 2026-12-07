@@ -1,6 +1,7 @@
 import type { SendBackCategory } from "../ledger/index.js";
 import type { OUTCOME_SOURCES } from "../outcome/index.js";
 import type { QueueItem } from "../queue/index.js";
+import { judgeReadRule } from "./judge-read-rule.js";
 
 export const MAX_ROUNDS = 6;
 
@@ -105,7 +106,7 @@ export function judgeLaunch(
   pr: number,
   issue: number,
   name: string = `idea-${idea}-judge`,
-  brief: string = `Judge PR #${pr} for idea ${idea} (issue #${issue}): run the precheck, then approve and merge it, or send it back with the reason.`,
+  brief: string = `Judge PR #${pr} for idea ${idea} (issue #${issue}): run the precheck, then approve and merge it, or send it back with the reason. ${judgeReadRule(pr)}`,
 ): Launch {
   return {
     role: "judge",
