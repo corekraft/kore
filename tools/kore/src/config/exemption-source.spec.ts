@@ -51,6 +51,28 @@ test("reads each constraint's kind, name and exempt namespaces, flow or block st
   ]);
 });
 
+test("reads exempt namespaces, static pass namespaces and gate writers from block lists, and stops at the end of each list", async () => {
+  vi.mocked(readdir).mockResolvedValue(["a.yaml"] as never);
+  files.set(
+    "/r/infra/policies/gatekeeper/constraints/a.yaml",
+    "kind: KoreA\nmetadata: { name: kore-a }\nspec:\n  parameters:\n    exemptNamespaces:\n      - x\n\n      - y\n    other:\n      - z\n",
+  );
+  files.set(
+    "/r/infra/charts/image-policy/values.yaml",
+    "staticPassNamespaces:\n  - a\n  - b\nother: [c]\n",
+  );
+  files.set(
+    "/r/infra/charts/admission-gate/templates/rbac.yaml",
+    "rules:\n  - resources: [koreapplicationadmission]\n    resourceNames:\n      - g\n      - h\n  - resources: [namespaces]\n",
+  );
+  const source = new FileExemptionSource("/r");
+  expect(await source.constraints()).toEqual([
+    { kind: "KoreA", name: "kore-a", exemptNamespaces: ["x", "y"] },
+  ]);
+  expect(await source.staticPassNamespaces()).toEqual(["a", "b"]);
+  expect(await source.gateWriters()).toEqual(["g", "h"]);
+});
+
 test("a constraint without exemptNamespaces exempts nothing", async () => {
   vi.mocked(readdir).mockResolvedValue(["a.yaml"] as never);
   files.set(
