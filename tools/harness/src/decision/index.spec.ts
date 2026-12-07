@@ -29,6 +29,9 @@ import * as answerLabels from "./answer-labels.js";
 import * as answerReject from "./answer-reject.js";
 import * as answerRoute from "./answer-route.js";
 import * as approveAll from "./approve-all.js";
+import * as pageContent from "./page-content.js";
+import * as pagePublish from "./page-publish.js";
+import * as pageRender from "./page-render.js";
 
 vi.mock("./decision.js", () => ({
   CATEGORY_NAME: /^x$/,
@@ -102,6 +105,12 @@ vi.mock("./owner-stop.js", () => ({
   loopOwnerStopOn: vi.fn(),
   standingHoldOf: vi.fn(),
 }));
+vi.mock("./page-content.js", () => ({ parsePage: vi.fn() }));
+vi.mock("./page-publish.js", () => ({
+  PAGES_BRANCH: "PAGES_BRANCH",
+  publishPage: vi.fn(),
+}));
+vi.mock("./page-render.js", () => ({ renderPage: vi.fn() }));
 vi.mock("./post.js", () => ({}));
 vi.mock("./post-brief.js", () => ({}));
 vi.mock("./post-dedupe.js", () => ({}));
@@ -147,7 +156,9 @@ const PUBLIC_NAMES = [
   "INBOX_BLOCK",
   "ONE_WAY_WAIT_LABEL",
   "OWNER_STOP_FLAG",
+  "PAGES_BRANCH",
   "PAUSED_DECISION_LABEL",
+  "PageError",
   "READING_COMMAND",
   "READY_LABEL",
   "RESERVED_CATEGORIES",
@@ -196,16 +207,19 @@ const PUBLIC_NAMES = [
   "openOwnerQuestions",
   "ownerApproved",
   "parseBrief",
+  "parsePage",
   "parseVerdict",
   "parseVerdictInput",
   "parseWriterMarker",
   "postBrief",
   "postReading",
   "postVerdict",
+  "publishPage",
   "recordVerdictRoute",
   "refuseThirdRound",
   "renderBrief",
   "renderInbox",
+  "renderPage",
   "renderTwoWayDigest",
   "renderVerdict",
   "renderWriterMarker",
@@ -282,5 +296,9 @@ describe("the decision barrel's re-exports", () => {
     expect(barrel.approveAllsOf).toBe(approveAll.approveAllsOf);
     expect(barrel.bodyAt).toBe(approveAll.bodyAt);
     expect(barrel.targetsOf).toBe(approveAll.targetsOf);
+    expect(barrel.parsePage).toBe(pageContent.parsePage);
+    expect(barrel.publishPage).toBe(pagePublish.publishPage);
+    expect(barrel.PAGES_BRANCH).toBe(pagePublish.PAGES_BRANCH);
+    expect(barrel.renderPage).toBe(pageRender.renderPage);
   });
 });

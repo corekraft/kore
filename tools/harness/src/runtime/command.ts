@@ -34,6 +34,7 @@ export interface CommandContext {
   options: Record<string, string | boolean>;
   lists?: Record<string, string[]>;
   operand?: string | undefined;
+  more?: string[];
   deps: CliDeps;
 }
 
@@ -68,6 +69,7 @@ export interface Command {
   summary: string;
   options?: Record<string, "string" | "boolean" | "list">;
   operand?: string;
+  moreOperands?: readonly string[];
   help: CommandHelp;
   run(context: CommandContext): Promise<number>;
 }

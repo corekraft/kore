@@ -310,9 +310,11 @@ export function decideAnswer(input: AnswerInput): AnswerAction {
         `The reply names option ${reply.option}, which is not one of #${issue}'s options (${letters}): reply with one of them.`,
       );
     }
+    const ceiling =
+      reply.ceiling === undefined ? "" : `, ceiling ${reply.ceiling}`;
     return closeWith(
       input,
-      `Answered: option ${optionNameOf(found, labelOf)}, so the decision closes on ${found}.`,
+      `Answered: option ${optionNameOf(found, labelOf)}${ceiling}, so the decision closes on ${found}.`,
     );
   }
   return otherReplyOf(input, brief, reply, latest);

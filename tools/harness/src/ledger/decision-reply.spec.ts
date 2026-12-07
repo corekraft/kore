@@ -79,6 +79,40 @@ describe("classifyDecisionReply: keywords on a decision issue", () => {
   });
 });
 
+describe("classifyDecisionReply: an option with a spending ceiling", () => {
+  it("reads option X, ceiling $N as that option with the amount as written", () => {
+    expect(
+      classifyDecisionReply("option 1, ceiling $5", DECISION, AT),
+    ).toStrictEqual({ kind: "option", option: "1", ceiling: "$5" });
+    expect(
+      classifyDecisionReply("Option B, Ceiling $12.50.", DECISION, AT),
+    ).toStrictEqual({ kind: "option", option: "B", ceiling: "$12.50" });
+  });
+
+  it("gives an option alone no ceiling", () => {
+    expect(classifyDecisionReply("option 1", DECISION, AT)).toStrictEqual({
+      kind: "option",
+      option: "1",
+    });
+  });
+
+  it.each([
+    "option 1, ceiling $5.5",
+    "option 1, ceiling 5",
+    "option 1, ceiling $1,000",
+    "option 1, ceiling $5 a month",
+    "option 1 ceiling $5",
+    "option 1, budget $5",
+    "option 1, ceiling $5 or $10",
+    "option 1, 2, ceiling $5",
+    "option 1, ceiling $5, but not yet",
+  ])("reads %s as free text", (text) => {
+    expect(classifyDecisionReply(text, DECISION, AT)).toStrictEqual({
+      kind: "free-text",
+    });
+  });
+});
+
 describe("classifyDecisionReply: questions, free text and approve all", () => {
   it("reads text ending in a question mark as a question, even when it names a keyword", () => {
     expect(

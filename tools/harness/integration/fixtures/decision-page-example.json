@@ -1,0 +1,229 @@
+{
+  "title": "Open a Cloudflare account for off-host backups?",
+  "question": "Do you open a Cloudflare account, and accept its bill, so backups are stored somewhere other than the server?",
+  "recommendation": "Yes, open it now, with a spending ceiling of $5 a month.",
+  "cost": "$0 up to 10 GB stored, then $0.015 per GB each month. It needs a payment method and about 15 minutes of your time (our estimate). If the bill heads past your ceiling, we come back to you before storing more.",
+  "intent": [
+    "The planned backups would sit on the same machine as the data, so losing that machine would lose both. Your rule is that no service holding user data goes public until its backups are stored somewhere else.",
+    "You already chose Cloudflare R2, its file storage service. Opening an account and accepting a bill is money, so that part is yours."
+  ],
+  "diagrams": [
+    {
+      "today": {
+        "title": "Without the account",
+        "groups": [
+          {
+            "label": "Your server",
+            "boxes": [
+              {
+                "title": "Databases"
+              },
+              {
+                "title": "Backups",
+                "linkLabel": "encrypted copy"
+              }
+            ]
+          }
+        ],
+        "caption": "Lose the server and you lose both."
+      },
+      "after": {
+        "title": "With the account",
+        "groups": [
+          {
+            "label": "Your server",
+            "boxes": [
+              {
+                "title": "Databases"
+              }
+            ]
+          },
+          {
+            "label": "Off your server",
+            "boxes": [
+              {
+                "title": "Cloudflare R2, EU",
+                "detail": "locked for 30 days",
+                "linkLabel": "encrypted copy"
+              }
+            ]
+          }
+        ],
+        "caption": "Lose the server and the backups survive."
+      }
+    }
+  ],
+  "research": [
+    {
+      "check": "Backups that can't be deleted early",
+      "result": "pass",
+      "finding": "A bucket rule blocks deleting and overwriting for a set time. An administrator key can remove the rule, so that key stays off the server.",
+      "source": {
+        "label": "Bucket locks",
+        "url": "https://developers.cloudflare.com/r2/buckets/bucket-locks/"
+      },
+      "date": "2026-12-06"
+    },
+    {
+      "check": "A server key that can only add backups",
+      "result": "work-needed",
+      "finding": "R2 has no permanent add-only key. The server's key can also read, but backups are encrypted and the lock stops early deletion.",
+      "source": {
+        "label": "Keys",
+        "url": "https://developers.cloudflare.com/r2/api/tokens/"
+      },
+      "date": "2026-12-06"
+    },
+    {
+      "check": "Damaged uploads refused",
+      "result": "work-needed",
+      "finding": "R2 checks an upload against a checksum that our code doesn't send yet.",
+      "source": {
+        "label": "Error codes",
+        "url": "https://developers.cloudflare.com/r2/api/error-codes/"
+      },
+      "date": "2026-12-06"
+    },
+    {
+      "check": "Existing backups never overwritten",
+      "result": "pass",
+      "finding": "R2 supports the \"only if it doesn't exist\" upload we use.",
+      "source": {
+        "label": "S3 compatibility",
+        "url": "https://developers.cloudflare.com/r2/api/s3/api/"
+      },
+      "date": "2026-12-06"
+    },
+    {
+      "check": "Deleted data really goes",
+      "result": "pass",
+      "finding": "R2 doesn't keep old versions of files.",
+      "source": {
+        "label": "S3 compatibility",
+        "url": "https://developers.cloudflare.com/r2/api/s3/api/"
+      },
+      "date": "2026-12-06"
+    },
+    {
+      "check": "Private, with a guaranteed location",
+      "result": "pass",
+      "finding": "Buckets are private by default, and EU storage can be guaranteed.",
+      "source": {
+        "label": "Data location",
+        "url": "https://developers.cloudflare.com/r2/reference/data-location/"
+      },
+      "date": "2026-12-06"
+    },
+    {
+      "check": "A small, predictable bill",
+      "result": "pass",
+      "finding": "Downloads are free, so restore tests add almost nothing.",
+      "source": {
+        "label": "Pricing",
+        "url": "https://developers.cloudflare.com/r2/pricing/"
+      },
+      "date": "2026-12-06"
+    },
+    {
+      "check": "A hard spending cap",
+      "result": "fail",
+      "finding": "Cloudflare can email you at a dollar threshold, but that doesn't stop R2 usage.",
+      "source": {
+        "label": "Budget alerts",
+        "url": "https://developers.cloudflare.com/billing/manage/budget-alerts/"
+      },
+      "date": "2026-12-06"
+    }
+  ],
+  "bill": {
+    "columns": [
+      "New backups per day, all databases",
+      "Stored (about 31 days)",
+      "Monthly bill"
+    ],
+    "rows": [
+      ["300 MB", "9.3 GB", "$0"],
+      ["1 GB", "31 GB", "about $0.32"],
+      ["5 GB", "155 GB", "about $2.18"],
+      ["11 GB", "341 GB", "about $5"]
+    ],
+    "note": "We haven't measured real backup sizes yet, because the backups aren't running."
+  },
+  "options": [
+    {
+      "name": "Open it now",
+      "summary": "Open the account now, with a spending ceiling of $5 a month.",
+      "gains": [
+        "We can test the open questions on a real bucket before building around them.",
+        "It costs nothing while we store under 10 GB."
+      ],
+      "costs": ["One more account to secure, before any service needs it."],
+      "undo": "Empty the bucket and close the account.",
+      "reply": "option 1, ceiling $5",
+      "recommended": true
+    },
+    {
+      "name": "Not yet",
+      "summary": "Do not open an account yet.",
+      "gains": ["No account and nothing for you to do."],
+      "costs": [
+        "The R2 tests wait, and any problem they find turns up later.",
+        "No service with user data can go public."
+      ],
+      "undo": "Say yes at any time.",
+      "reply": "option 2",
+      "recommended": false
+    },
+    {
+      "name": "Use Amazon S3 instead",
+      "summary": "We research Amazon S3 and bring you a new page with its price.",
+      "gains": ["It offers permanent add-only keys and a stricter lock."],
+      "costs": [
+        "Its lock keeps old versions of files, so removing deleted data takes extra setup."
+      ],
+      "undo": "Nothing is bought at this step.",
+      "reply": "option 3",
+      "recommended": false
+    }
+  ],
+  "why": {
+    "reasons": [
+      "It settles the unknowns cheaply. Three things can only be proven on a real bucket: that removing a lock frees its backups, that damaged uploads are refused, and that the server's key can't change the lock."
+    ],
+    "losses": [
+      {
+        "option": "Not yet",
+        "reason": "This is the closest call. Nothing can go public today anyway: the backup job isn't finished and there's no domain yet. But waiting saves almost no money and delays those tests."
+      },
+      {
+        "option": "Use Amazon S3 instead",
+        "reason": "Its add-only key is better. With R2, the lock and encryption cover most of that gap, and you avoid managing old versions."
+      }
+    ]
+  },
+  "ownerSteps": [
+    "Sign up at Cloudflare and turn on two-factor login.",
+    "Add a payment method and turn on R2.",
+    "Set a budget alert at your ceiling.",
+    "Don't post any key on GitHub. We'll give you a safe way to hand one over."
+  ],
+  "notAsked": [
+    "Location: EU, because it's a guarantee and backups can hold personal data.",
+    "How long: each backup is locked for 30 days, then deleted about a day later. That leaves a month to notice a problem. If backups stop for over 7 days, the last copies are to be kept until they resume.",
+    "Server key: limited to this one bucket. An add-only key would have to be renewed by another machine, and backups would stop whenever that machine was off."
+  ],
+  "evidence": [
+    {
+      "label": "#3280: the full check and the decisions above",
+      "url": "https://github.com/corekraft/kore/issues/3280"
+    },
+    {
+      "label": "#1610: the backup specification and the rule about going public",
+      "url": "https://github.com/corekraft/kore/issues/1610"
+    },
+    {
+      "label": "Amazon S3 Object Lock: why its lock keeps old versions",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html"
+    }
+  ]
+}
