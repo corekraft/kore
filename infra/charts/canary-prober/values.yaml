@@ -1,0 +1,5 @@
+image: ""
+baseURL: ""
+logDirectory: /var/lib/canary/logs
+resources:
+  memory: 64Mi
