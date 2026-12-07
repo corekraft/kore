@@ -71,7 +71,11 @@ interface CronJob {
     schedule: string;
     concurrencyPolicy: string;
     jobTemplate: {
-      spec: { backoffLimit: number; template: { spec: PodSpec } };
+      spec: {
+        backoffLimit: number;
+        activeDeadlineSeconds: number;
+        template: { spec: PodSpec };
+      };
     };
   };
 }
@@ -123,7 +127,7 @@ function cronJob(text: string): CronJob {
   const found = json
     .split("\n")
     .filter((line) => line.trim() !== "" && line !== "null")
-    .map((line) => JSON.parse(line) as CronJob);
+    .map((line): CronJob => JSON.parse(line));
   assert.equal(found.length, 1, "the job renders exactly one document");
   return found[0]!;
 }
@@ -161,6 +165,24 @@ test("with database-backups on, the render holds one daily CronJob in kore-backu
     automountServiceAccountToken: false,
   });
   expect(programOf(job).image).toBe(contractJob.image);
+});
+
+test("the job's pod takes its deadline from the chart values, so a pod that cannot start or a hung dump fails and the next daily run is not held back", async () => {
+  const job = await jobOf();
+  expect(job.spec.jobTemplate.spec.activeDeadlineSeconds).toBe(3600);
+  const shorter = await jobOf(contractJob, [
+    "--set",
+    "backupJobs.deadlineSeconds=900",
+  ]);
+  expect(shorter.spec.jobTemplate.spec.activeDeadlineSeconds).toBe(900);
+});
+
+test("with database-backups on and a blank backupJobs.deadlineSeconds, the render refuses, naming the value and its flag", async () => {
+  await expect(
+    jobOf(contractJob, ["--set-string", "backupJobs.deadlineSeconds="]),
+  ).rejects.toThrow(
+    /backupJobs\.deadlineSeconds must be set in the platform-config values while database-backups is on/,
+  );
 });
 
 test("the overlay's HH:MM schedule becomes the cron minute, then the hour, keeping its digits", async () => {

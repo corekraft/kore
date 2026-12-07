@@ -7,6 +7,7 @@
 {{- $name := required "backupJobs.dailyCronJob must be set in the platform-config values while database-backups is on, for example kore-backup-daily, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.dailyCronJob }}
 {{- $cpu := required "backupJobs.resources.cpu must be set in the platform-config values while database-backups is on, for example 250m, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.resources.cpu }}
 {{- $memory := required "backupJobs.resources.memory must be set in the platform-config values while database-backups is on, for example 384Mi, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.resources.memory }}
+{{- $deadline := required "backupJobs.deadlineSeconds must be set in the platform-config values while database-backups is on, for example 3600, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.deadlineSeconds }}
 {{- $databases := $job.databases | default list }}
 {{- $passwords := "/var/run/kore-backup/passwords" }}
 apiVersion: batch/v1
@@ -21,6 +22,7 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 0
+      activeDeadlineSeconds: {{ $deadline }}
       template:
         metadata:
           labels: {app.kubernetes.io/name: {{ $name }}}
