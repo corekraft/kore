@@ -17,6 +17,12 @@ describe("the decision page help record", () => {
     expect(pageHelp.purpose).toMatch(/pending is refused/);
   });
 
+  it("says only an unproven finding takes settledBy, which names the live run", () => {
+    expect(pageHelp.purpose).toContain(
+      "an unproven finding needs settledBy, which names the live run that settles it, and no other result takes it",
+    );
+  });
+
   it("says the first box of a panel takes no linkLabel and names the optional bill", () => {
     expect(pageHelp.purpose).toContain(
       "the first box of a panel takes no linkLabel",

@@ -124,3 +124,20 @@ describe("the bill is a table of plain strings", () => {
     expect(list(rows.item).min).toBe(1);
   });
 });
+
+describe("a finding may name the live run that settles it", () => {
+  const finding = record(list(page.fields["research"]).item);
+
+  it("takes settledBy as a plain string beside the finding's other fields", () => {
+    expect(Object.keys(finding.fields).sort()).toEqual([
+      "check",
+      "date",
+      "finding",
+      "result",
+      "settledBy",
+      "source",
+    ]);
+    expect(finding.fields["settledBy"]).toEqual({ kind: "text" });
+    expect(finding.optional).toEqual(["settledBy"]);
+  });
+});

@@ -180,6 +180,21 @@ function checkOptions(page: PageContent, problems: string[]): void {
   }
 }
 
+function checkResearch(page: PageContent, problems: string[]): void {
+  page.research.forEach(({ result, settledBy }, i) => {
+    const path = `research[${i}].settledBy`;
+    if (result === "unproven" && settledBy === undefined) {
+      problems.push(
+        `${path}: missing. Name the live run that settles this finding. If no live run can settle it, finish the check; write no page until then.`,
+      );
+    } else if (result !== "unproven" && settledBy !== undefined) {
+      problems.push(
+        `${path}: only an unproven finding takes it, and this one is ${result}. Remove it.`,
+      );
+    }
+  });
+}
+
 function checkBill(bill: Bill, problems: string[]): void {
   const noun = (count: number, word: string): string =>
     `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -198,6 +213,7 @@ function checkAcross(page: PageContent): string[] {
     checkPanel(diagram.today, `diagrams[${i}].today`, problems);
     checkPanel(diagram.after, `diagrams[${i}].after`, problems);
   });
+  checkResearch(page, problems);
   checkOptions(page, problems);
   if (page.bill !== undefined) {
     checkBill(page.bill, problems);

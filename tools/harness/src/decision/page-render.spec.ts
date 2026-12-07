@@ -168,6 +168,27 @@ describe("research results show the answer first, then the source", () => {
   });
 });
 
+describe("an unproven finding names the live run that settles it", () => {
+  const withFirst = (extra: object): PageContent => {
+    const content = validContent();
+    return {
+      ...content,
+      research: content.research.map((entry) => ({ ...entry, ...extra })),
+    };
+  };
+
+  it("shows the run, escaped, after the words Settled by", () => {
+    const html = page(
+      withFirst({ result: "unproven", settledBy: "A live restore run" }),
+    );
+    expect(html).toContain("<p>Settled by: «A live restore run»</p>");
+  });
+
+  it("says nothing about it on a finding without one", () => {
+    expect(page()).not.toContain("Settled by");
+  });
+});
+
 describe("a result badge is coloured by its result and reads as words", () => {
   it("shows work needed with a space and keeps the hyphen only in the class", () => {
     const content = validContent();

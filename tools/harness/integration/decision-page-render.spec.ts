@@ -112,8 +112,18 @@ describe("the #3280 decision renders from its JSON through the real validator, l
   });
 });
 
+function withUnproven(): unknown {
+  const content = JSON.parse(EXAMPLE) as { research: object[] };
+  content.research.push({
+    ...content.research[0],
+    result: "unproven",
+    settledBy: "A live restore run",
+  });
+  return content;
+}
+
 describe("hostile strings in every field come out inert", () => {
-  const source = JSON.stringify(hostile(JSON.parse(EXAMPLE)));
+  const source = JSON.stringify(hostile(withUnproven()));
   const html = renderPage(parsePage(source), "3459");
 
   it("accepts the hostile page as plain text, so only the renderer stands between it and the browser", () => {
@@ -135,6 +145,10 @@ describe("hostile strings in every field come out inert", () => {
     expect(prose.split(ESCAPED).join("")).not.toMatch(
       /alert\(1\)|onerror|<script/,
     );
+  });
+
+  it("escapes the live run that settles an unproven finding", () => {
+    expect(html).toContain(`<p>Settled by: A live restore run ${ESCAPED}</p>`);
   });
 
   it("escapes the bill's columns, cells and note", () => {

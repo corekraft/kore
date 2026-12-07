@@ -28,6 +28,7 @@ export interface Finding {
   readonly finding: string;
   readonly source: Reference;
   readonly date: string;
+  readonly settledBy?: string;
 }
 export interface Option {
   readonly name: string;
@@ -117,13 +118,17 @@ export const PAGE: Shape = record(
     intent: list(text, 1),
     diagrams: list(record({ today: panel, after: panel }), 1),
     research: list(
-      record({
-        check: text,
-        result: { kind: "choice", values: RESULTS },
-        finding: text,
-        source: reference,
-        date: text,
-      }),
+      record(
+        {
+          check: text,
+          result: { kind: "choice", values: RESULTS },
+          finding: text,
+          source: reference,
+          date: text,
+          settledBy: text,
+        },
+        ["settledBy"],
+      ),
       1,
     ),
     options: list(

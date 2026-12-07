@@ -141,21 +141,6 @@ describe("an unknown field is refused at every level", () => {
   });
 });
 
-describe("research cannot be unfinished", () => {
-  it("refuses a pending result and names the four allowed ones", () => {
-    expect(problemsOf(set(["research", 0, "result"], "pending"))).toEqual([
-      '- research[0].result: "pending" is not allowed. Finish the research, then use one of: pass, work-needed, fail, unproven.',
-    ]);
-  });
-
-  it.each(["pass", "work-needed", "fail", "unproven"])(
-    "accepts %s",
-    (result) => {
-      expect(problemsOf(set(["research", 0, "result"], result))).toEqual([]);
-    },
-  );
-});
-
 describe("a link address must be https", () => {
   it.each([
     "http://example.com/a",

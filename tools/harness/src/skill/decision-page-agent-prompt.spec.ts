@@ -63,6 +63,23 @@ describe("the decision-page prompt has the agent write JSON and use the three pa
     expect(prompt).toContain("There is no `pending`");
   });
 
+  it("has the agent write no page while a check is not complete, and return the item", () => {
+    expect(prompt).toContain(
+      "When a check is not complete, stop and write no page.",
+    );
+    expect(prompt).toContain("Return the item to the factory");
+    expect(prompt).toContain("name each missing check");
+    expect(prompt).not.toContain("If you cannot finish a check");
+  });
+
+  it("keeps unproven for a finding only a live run can settle, and has it name the run", () => {
+    expect(prompt).toContain(
+      "`unproven` is only for a finding that only a live run can settle.",
+    );
+    expect(prompt).toContain("`settledBy` names that live run");
+    expect(prompt).toContain("a finding's `settledBy`");
+  });
+
   it("names every top-level field of the page, so none is left for the agent to guess", () => {
     const fields = Object.keys(JSON.parse(example) as Record<string, unknown>);
     for (const field of fields) {
