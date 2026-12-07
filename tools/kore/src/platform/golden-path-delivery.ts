@@ -4,6 +4,7 @@ import {
   autoscalingFlag,
   committedEnvironment,
   gatewayClassName,
+  goldenPathDatabasesFlag,
   helmInstalledComponents,
   keycloakHostname,
   organizationServiceApisFlag,
@@ -14,6 +15,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 
 export const goldenPathDeliveryRelease = "kore-golden-path-delivery";
@@ -48,6 +50,26 @@ function templateImages(lock: unknown) {
     throw new Error(errors.join("\n"));
   }
   return result;
+}
+
+async function lockedTemplateImages(
+  repository: Repository,
+  lockPath: string | undefined,
+) {
+  if (lockPath === undefined) {
+    throw new Error(
+      `--platform-template-lock <file> is required while platform-argocd-delivery is on in ${repository.environment.name}; pass the template-images.lock.json attached to the release`,
+    );
+  }
+  let lock: unknown;
+  try {
+    lock = JSON.parse(await readFile(lockPath, "utf8"));
+  } catch (error) {
+    throw new Error(
+      `--platform-template-lock ${lockPath} must be the template-images.lock.json of a release: ${String(error)}`,
+    );
+  }
+  return templateImages(lock);
 }
 
 function previewValues(
@@ -102,6 +124,19 @@ function bffSharedSessionValues(repository: Repository): {
     : {};
 }
 
+async function checkedServiceDatabasesValues(
+  repository: Repository,
+  runner: Runner,
+  revision: string,
+  templates: ReturnType<typeof templateImages>,
+): Promise<{ serviceDatabases?: true }> {
+  if (repository.environment.features?.[goldenPathDatabasesFlag] !== true) {
+    return {};
+  }
+  await refuseUnacceptedDatabases(repository, runner, revision, templates);
+  return { serviceDatabases: true };
+}
+
 function workloadFlagValues(repository: Repository) {
   return {
     ...safetyDefaultsValues(repository),
@@ -123,31 +158,25 @@ export async function composeGoldenPathDelivery(
   ) {
     return repository;
   }
-  if (lockPath === undefined) {
-    throw new Error(
-      `--platform-template-lock <file> is required while platform-argocd-delivery is on in ${repository.environment.name}; pass the template-images.lock.json attached to the release`,
-    );
-  }
-  let lock: unknown;
-  try {
-    lock = JSON.parse(await readFile(lockPath, "utf8"));
-  } catch (error) {
-    throw new Error(
-      `--platform-template-lock ${lockPath} must be the template-images.lock.json of a release: ${String(error)}`,
-    );
-  }
-  const templates = templateImages(lock);
+  const templates = await lockedTemplateImages(repository, lockPath);
   const previewRequest = previewValues(repository, preview);
   const repoURL = await koreRepositoryURL(
     repository,
     runner,
     "the golden-path ApplicationSet needs",
   );
+  const revision = await git(repository, runner, ["rev-parse", "HEAD"]);
+  const databases = await checkedServiceDatabasesValues(
+    repository,
+    runner,
+    revision,
+    templates,
+  );
   return {
     ...repository,
     goldenPathDelivery: {
       repoURL,
-      revision: await git(repository, runner, ["rev-parse", "HEAD"]),
+      revision,
       environment: committedEnvironment(repository.environment),
       templateImages: templates,
       ingress: {
@@ -161,6 +190,7 @@ export async function composeGoldenPathDelivery(
         true,
       autoscaling: repository.environment.features?.[autoscalingFlag] === true,
       ...workloadFlagValues(repository),
+      ...databases,
       ...appDeliveryValues(repository),
       ...previewRequest,
       serviceRecords:
