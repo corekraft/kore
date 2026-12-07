@@ -545,7 +545,7 @@ jobs:
           if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx canary-prober-image.lock.json; then
             gh release download "$TAG" --pattern canary-prober-image.lock.json --dir published
             cmp published/canary-prober-image.lock.json canary-prober-image.lock.json || {
-              echo "release $TAG already has a different canary-prober-image.lock.json; refusing to replace it" >&2
+              echo "release $TAG already has a different canary-prober-image.lock.json; refusing to replace it: keep the published lock, and to ship a new image, release a new tag" >&2
               exit 1
             }
             echo "release $TAG already carries this lock"

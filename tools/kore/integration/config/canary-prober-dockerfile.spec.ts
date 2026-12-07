@@ -98,3 +98,8 @@ test("the context ignores everything but the program's build inputs", async () =
   assert.match(ignore, /^!src\/\*\*$/m);
   assert.match(ignore, /^!integration\/\*\*$/m);
 });
+
+test("the canary-prober Dockerfile is linted by the hadolint task beside the other Dockerfiles", async () => {
+  const mise = await readFile(join(await findRoot(), ".mise.toml"), "utf8");
+  assert.match(mise, /hadolint [^"\n]*images\/canary-prober\/Dockerfile/);
+});

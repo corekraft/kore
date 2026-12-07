@@ -182,7 +182,7 @@ run = ["actionlint .github/workflows/check.yml .github/workflows/full.yml .githu
 
 [tasks.scan-dockerfiles]
 description = "Lint Dockerfiles with hadolint"
-run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile"
+run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile"
 
 [tasks.scan]
 description = "Run every security and quality scan"
