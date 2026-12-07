@@ -50,7 +50,7 @@ async function throwawayRepository(
   };
 }
 
-test("with database-backups on and no restorable backup, platform up refuses naming #1649 after one read-only list of the retained databases, and never applies the rollout", async () => {
+test("with database-backups on and no restorable backup, platform up refuses naming #1649, the issue Take a backup on demand with kore data backup, after one read-only list of the retained databases, and never applies the rollout", async () => {
   const calls: RecordedCall[] = [];
   const up = vi.fn(async () => {});
   const attempt = platformUpGated({
