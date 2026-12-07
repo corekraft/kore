@@ -9,24 +9,26 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vitest";
-
-const script = fileURLToPath(
-  new URL("./app-images-verify.sh", import.meta.url),
-);
-const repo = "corekraft/example-app-images";
-const registry = "ghcr.io";
-const base = `${registry}/${repo}`;
-const sha = "c".repeat(40);
-const tag = `1.2.3_${"c".repeat(12)}`;
-const identity =
-  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@" +
-  "a".repeat(40);
-const digests = {
-  web: `sha256:${"a".repeat(64)}`,
-  api: `sha256:${"b".repeat(64)}`,
-};
+import {
+  base,
+  cosignStub,
+  digestLine,
+  digests,
+  dockerStub,
+  ghStub,
+  identity,
+  miseStub,
+  pushedBoth,
+  registry,
+  repo,
+  resolvedBoth,
+  script,
+  sha,
+  signedBoth,
+  tag,
+  tagsBoth,
+} from "./app-images-verify-support.js";
 
 let dir: string;
 let bin: string;
@@ -38,48 +40,16 @@ function stub(name: string, lines: string[]): void {
   chmodSync(path, 0o755);
 }
 
-const dockerStub = [
-  "#!/usr/bin/env bash",
-  'echo "docker $*" >> "$STUB_LOG"',
-  'ref="$4"',
-  'if grep -qxF "$ref" "$STUB_DIR/docker-broken"; then echo "ERROR: connection refused" >&2; exit 1; fi',
-  'digest="$(awk -v r="$ref" \'$1 == r { print $2 }\' "$STUB_DIR/resolves")"',
-  'if [[ -n "$digest" ]]; then echo "$digest"; exit 0; fi',
-  'echo "ERROR: $ref: not found" >&2',
-  "exit 1",
-];
-
-const cosignStub = [
-  "#!/usr/bin/env bash",
-  'echo "cosign $*" >> "$STUB_LOG"',
-  'ref="${*: -1}"',
-  'if grep -qxF "$ref" "$STUB_DIR/cosign-broken"; then echo "Error: connection reset" >&2; exit 1; fi',
-  'if grep -qxF "$ref" "$STUB_DIR/signed"; then exit 0; fi',
-  'echo "Error: no matching signatures:" >&2',
-  "exit 1",
-];
-
-const miseStub = ["#!/usr/bin/env bash", "shift 2", 'exec "$@"'];
-
-const ghStub = [
-  "#!/usr/bin/env bash",
-  'echo "gh $*" >> "$STUB_LOG"',
-  'if [[ -e "$STUB_DIR/log-unreadable" && "$*" == *"/logs"* ]]; then echo "gh: unreadable" >&2; exit 1; fi',
-  'case "$1 $2" in',
-  '  "run view") echo "gh: run $3 is still in progress; its log is not available" >&2; exit 1 ;;',
-  '  "api "*) case "$*" in *"/jobs/"*"/logs"*) cat "$STUB_DIR/sign.log" ;; *"/jobs"*) cat "$STUB_DIR/jobs.json" ;; *) exit 1 ;; esac ;;',
-  "  *) exit 1 ;;",
-  "esac",
-];
-
-function digestLine(name: string, digest: string): string {
-  return `{"name":"${name}","ref":"${base}/${name}","digest":"${digest}","carriesPlan":false}`;
+function list(name: string, items: string[] = []): void {
+  writeFileSync(join(dir, name), `${items.join("\n")}\n`);
 }
 
 function setup(options: {
   resolves?: string[];
   signed?: string[];
   cosignBroken?: string[];
+  cosignMismatch?: string[];
+  attestationMissing?: string[];
   pushed?: string[];
   logUnreadable?: boolean;
 }): void {
@@ -87,15 +57,11 @@ function setup(options: {
     join(dir, "jobs.json"),
     '{"jobs":[{"id":11,"name":"app-images / sign","status":"completed","conclusion":"failure"},{"id":12,"name":"verify","status":"in_progress","conclusion":null}]}\n',
   );
-  writeFileSync(
-    join(dir, "resolves"),
-    `${(options.resolves ?? []).join("\n")}\n`,
-  );
-  writeFileSync(join(dir, "signed"), `${(options.signed ?? []).join("\n")}\n`);
-  writeFileSync(
-    join(dir, "cosign-broken"),
-    `${(options.cosignBroken ?? []).join("\n")}\n`,
-  );
+  list("resolves", options.resolves);
+  list("signed", options.signed);
+  list("cosign-broken", options.cosignBroken);
+  list("cosign-mismatch", options.cosignMismatch);
+  list("attestation-missing", options.attestationMissing);
   writeFileSync(
     join(dir, "sign.log"),
     (options.pushed ?? [])
@@ -129,17 +95,6 @@ function verify(needs = "failure") {
 
 function calls(): string[] {
   return readFileSync(log, "utf8").split("\n").filter(Boolean);
-}
-
-function resolvedBoth(): string[] {
-  return [
-    `${base}/web@${digests.web} ${digests.web}`,
-    `${base}/api@${digests.api} ${digests.api}`,
-  ];
-}
-
-function pushedBoth(): string[] {
-  return [digestLine("web", digests.web), digestLine("api", digests.api)];
 }
 
 beforeEach(() => {
@@ -221,6 +176,18 @@ test("a failed sign job never says a digest has no signature when cosign fails f
   expect(result.stderr).toMatch(/cosign could not check/);
 });
 
+test("a failed sign job fails when cosign reports a signature that does not match the identity, because a signature then exists", () => {
+  setup({
+    pushed: pushedBoth(),
+    resolves: resolvedBoth(),
+    cosignMismatch: [`${base}/web@${digests.web}`],
+  });
+  const result = verify("failure");
+  expect(result.status).toBe(1);
+  expect(result.stdout).not.toMatch(/has no signature/);
+  expect(result.stderr).toMatch(/cosign could not check/);
+});
+
 test("a failed sign job fails when a pushed digest is signed after all", () => {
   setup({
     pushed: pushedBoth(),
@@ -261,6 +228,53 @@ test("a successful sign job fails when the version tag is missing", () => {
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(/the sign job succeeded but .* is missing/);
 });
+
+const notFixedByRerun: Array<
+  [string, string, Parameters<typeof setup>[0], RegExp]
+> = [
+  ["a missing version tag", "success", { pushed: pushedBoth() }, /is missing/],
+  [
+    "a digest with no signature",
+    "success",
+    { pushed: pushedBoth(), resolves: tagsBoth },
+    /has no valid signature/,
+  ],
+  [
+    "a digest with no attestation",
+    "success",
+    {
+      pushed: pushedBoth(),
+      resolves: tagsBoth,
+      signed: signedBoth,
+      attestationMissing: [`${base}/web@${digests.web}`],
+    },
+    /has no urn:kore:eval-result:v1 attestation/,
+  ],
+  [
+    "a pushed image with no digest",
+    "failure",
+    { pushed: [digestLine("web", digests.web)], resolves: resolvedBoth() },
+    /pushed no digest for api/,
+  ],
+  [
+    "a pushed digest the registry lacks",
+    "failure",
+    { pushed: pushedBoth() },
+    /does not have it/,
+  ],
+];
+
+test.each(notFixedByRerun)(
+  "%s says a new kore commit is the fix, not a rerun, because a rerun keeps the pinned SHA",
+  (_name, needs, options, message) => {
+    setup(options);
+    const result = verify(needs);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(message);
+    expect(result.stderr).toMatch(/new kore commit/);
+    expect(result.stderr).not.toMatch(/rerun the workflow|then rerun/);
+  },
+);
 
 test("a successful sign job passes when each tag resolves to a digest that cosign verifies with three attestations", () => {
   setup({

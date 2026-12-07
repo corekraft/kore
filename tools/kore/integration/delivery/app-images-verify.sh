@@ -8,6 +8,8 @@ ERR="$TMP/err"
 DIGEST=""
 ref_base="$REGISTRY/${REPO,,}"
 tag="$(tr -d '[:space:]' < "$APP/VERSION")_${SHA:0:12}"
+TRANSIENT="A rerun of this job helps only with a transient failure, such as a network or runner error."
+NEW_COMMIT="Any other fix needs a new kore commit: move the proof state file aside, then run with that commit's 40-character SHA."
 
 fail() {
   printf 'app-images-verify: %s\n' "$*" >&2
@@ -26,7 +28,7 @@ lookup() {
     return 1
   fi
   cat "$ERR" >&2
-  fail "could not read $1 from the registry. Fix: check the registry login in this job and that it holds packages: read, then rerun this job"
+  fail "could not read $1 from the registry. Fix: check the registry login in this job and that it holds packages: read. $TRANSIENT $NEW_COMMIT"
 }
 
 verify_signed() {
@@ -35,14 +37,14 @@ verify_signed() {
   for name in "${names[@]}"; do
     local ref="$ref_base/$name"
     if ! lookup "$ref:$tag"; then
-      fail "$name: the sign job succeeded but $ref:$tag is missing. Fix: read the tag step in the sign job log, then rerun the workflow"
+      fail "$name: the sign job succeeded but $ref:$tag is missing. Fix: read the tag step in the sign job log. $TRANSIENT $NEW_COMMIT"
     fi
     cosign_cmd verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$ref@$DIGEST" > /dev/null \
-      || fail "$name: $ref@$DIGEST has no valid signature from $IDENTITY. Fix: read the signing step in the sign job log, then rerun the workflow"
+      || fail "$name: $ref@$DIGEST has no valid signature from $IDENTITY. Fix: read the signing step in the sign job log. A rerun cannot add a signature to an applied tag. $NEW_COMMIT"
     local type
     for type in urn:kore:eval-result:v1 urn:kore:flags-manifest:v1 urn:kore:migration-plan:v1; do
       cosign_cmd verify-attestation --type "$type" --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$ref@$DIGEST" > /dev/null \
-        || fail "$name: $ref@$DIGEST has no $type attestation from $IDENTITY. Fix: read the attestation step in the sign job log, then rerun the workflow"
+        || fail "$name: $ref@$DIGEST has no $type attestation from $IDENTITY. Fix: read the attestation step in the sign job log. A rerun cannot add an attestation to an applied tag. $NEW_COMMIT"
     done
     echo "$name: $ref@$DIGEST is signed, with three attestations"
   done
@@ -58,14 +60,14 @@ verify_unsigned() {
   done
   if ! jobs="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" 2> "$ERR")"; then
     cat "$ERR" >&2
-    fail "could not list the jobs of run $RUN_ID, so the digests the build pushed are unknown. Fix: rerun this job; if it keeps failing, check that the workflow grants actions: read"
+    fail "could not list the jobs of run $RUN_ID, so the digests the build pushed are unknown. Fix: check that the workflow grants actions: read. $TRANSIENT $NEW_COMMIT"
   fi
   mapfile -t job_ids < <(jq -r '.jobs[] | select(.name != "verify" and .status == "completed") | .id' <<< "$jobs")
   log=""
   for job_id in "${job_ids[@]}"; do
     if ! job_log="$(gh api "repos/$REPO/actions/jobs/$job_id/logs" 2> "$ERR")"; then
       cat "$ERR" >&2
-      fail "could not read the logs of run $RUN_ID, so the digests the build pushed are unknown. Fix: rerun this job; if it keeps failing, check that the workflow grants actions: read"
+      fail "could not read the logs of run $RUN_ID, so the digests the build pushed are unknown. Fix: check that the workflow grants actions: read. $TRANSIENT $NEW_COMMIT"
     fi
     log="$log"$'\n'"$job_log"
   done
@@ -83,22 +85,22 @@ verify_unsigned() {
       fi
     done
     if [[ "$pushed" -eq 0 ]]; then
-      fail "$name: the build pushed no digest for $name in run $RUN_ID, so no signature can be ruled out. Fix: read the build step in the sign job log; if it failed before pushing, fix that step and rerun the workflow"
+      fail "$name: the build pushed no digest for $name in run $RUN_ID, so no signature can be ruled out. Fix: read the build step in the sign job log. $TRANSIENT $NEW_COMMIT"
     fi
   done
   for row in "${rows[@]}"; do
     read -r name ref digest <<< "$row"
     if ! lookup "$ref@$digest"; then
-      fail "$name: the build pushed $ref@$digest, but the registry does not have it. Fix: read the push output of the build step in the sign job log, then rerun the workflow"
+      fail "$name: the build pushed $ref@$digest, but the registry does not have it. Fix: read the push output of the build step in the sign job log. $TRANSIENT $NEW_COMMIT"
     fi
     if cosign_cmd verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$ref@$digest" > /dev/null 2> "$ERR"; then
       fail "$name: $ref@$digest is signed, but the sign job ended $NEEDS_RESULT. Fix: report it to the main session with this run's URL; this run is not a valid proof"
     fi
-    if grep -q 'no matching signatures' "$ERR"; then
+    if grep -q 'no signatures found' "$ERR"; then
       echo "$name: $ref@$digest has no signature, because the sign job did not reach signing"
     else
       cat "$ERR" >&2
-      fail "$name: cosign could not check $ref@$digest, so its signature is unknown; read the error above, then rerun this job"
+      fail "$name: cosign could not check $ref@$digest, so its signature is unknown; read the error above. $TRANSIENT $NEW_COMMIT"
     fi
   done
 }
