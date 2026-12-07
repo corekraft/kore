@@ -221,7 +221,7 @@ test("a run whose databases all backed up reports one outcome line each and exit
     { log, error },
   );
   expect(code).toBe(0);
-  expect(log.mock.calls.map(([line]) => JSON.parse(line as string))).toEqual([
+  expect(log.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
     expect.objectContaining({ namespace: "leads--vps", cluster: "leads-db" }),
     expect.objectContaining({ namespace: "orders--vps", cluster: "orders-db" }),
   ]);

@@ -61,12 +61,11 @@ const batchFields = [
 ] as const;
 
 function batchDatabaseOf(entry: unknown, index: number): BatchDatabase {
-  const record: Record<string, unknown> =
-    typeof entry === "object" && entry !== null
-      ? (entry as Record<string, unknown>)
-      : {};
   const field = (name: (typeof batchFields)[number]): string => {
-    const value = record[name];
+    const value: unknown =
+      typeof entry === "object" && entry !== null
+        ? Reflect.get(entry, name)
+        : undefined;
     if (typeof value !== "string" || value === "") {
       throw new Error(
         `--databases entry ${index} needs a non-empty ${name}, as the platform-config backup job values give it`,

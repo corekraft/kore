@@ -93,7 +93,12 @@ function batch(
     runner,
     now: NOW,
     clock,
-  }) as Promise<BackupBatch>;
+  }).then((outcome) => {
+    if (!("backups" in outcome)) {
+      throw new Error("the program reported one database, not a batch");
+    }
+    return outcome;
+  });
 }
 
 function program(args: readonly string[] = argv) {
