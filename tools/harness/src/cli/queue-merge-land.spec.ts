@@ -2,10 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
 import { fullWorkflowPresent } from "../judge/index.js";
 import { fakeContext } from "./command-support.js";
+import { rerunOf } from "./queue-error.js";
 import type { FullScope } from "./queue-merge-full.js";
 import { runFullSuites } from "./queue-merge-full.js";
 import { land } from "./queue-merge-land.js";
 
+vi.mock("./queue-error.js", async () => {
+  const actual = await vi.importActual<{ QueueError: typeof Error }>(
+    "./queue-error.js",
+  );
+  return {
+    QueueError: actual.QueueError,
+    rerunOf: vi.fn((named: string | undefined) => `RERUN ${named ?? "bare"}`),
+  };
+});
 vi.mock("../judge/index.js", () => ({ fullWorkflowPresent: vi.fn() }));
 vi.mock("./queue-merge-full.js", () => ({ runFullSuites: vi.fn() }));
 const judgeRun = vi.hoisted(() =>
@@ -83,12 +93,13 @@ describe("land with --repo", () => {
     expect(judgeRun).not.toHaveBeenCalled();
   });
 
-  it("names the repository in the rerun when the planned head is missing, and runs nothing", async () => {
+  it("asks for the rerun of the named repository when the planned head is missing, and runs nothing", async () => {
     const result = await land(scopeOf(REPO), 7, undefined);
     expect(result).toMatchObject({
       ok: false,
-      error: expect.stringContaining(`harness queue merge --repo ${REPO}`),
+      error: expect.stringContaining(`RERUN ${REPO}`),
     });
+    expect(rerunOf).toHaveBeenCalledWith(REPO);
     expect(runFullSuites).not.toHaveBeenCalled();
     expect(judgeRun).not.toHaveBeenCalled();
   });
