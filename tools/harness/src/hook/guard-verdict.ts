@@ -65,6 +65,6 @@ export function weigh(findings: readonly Finding[]): Verdict {
   return {
     ...first,
     message: warnings.map((hit) => hit.message).join("\n"),
-    rules: warnings.map((hit) => hit.rule),
+    rules: [...new Set(hits.flatMap((hit) => hit.rules ?? [hit.rule]))],
   };
 }

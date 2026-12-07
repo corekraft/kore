@@ -76,6 +76,92 @@ describe("the decision-page role's bound calls warn, and the call runs", () => {
   });
 });
 
+const PAGE_RECORD = JSON.stringify({
+  name: "hc-page",
+  paneId: "",
+  backend: "hc",
+  terminal: "t8",
+  model: "claude-sonnet-5-5",
+  role: "decision-page",
+  effort: "high",
+  createdAt: "2026-01-02T03:04:05.000Z",
+});
+const LIVE_PAGE = JSON.stringify({
+  id: "t8",
+  name: "hc-page",
+  parent: "t3",
+  state: "live",
+  status: "working",
+  labels: { "kore-session": "hc-page", role: "decision-page" },
+  cwd: ROOT,
+});
+
+async function guardInPageTerminal(command: string) {
+  const h = testHarness({
+    env: { CLAUDE_PROJECT_DIR: ROOT, KORE_ROOT: ROOT, HC_TERMINAL_ID: "t8" },
+    files: {
+      [`${ROOT}/${INVENTORY_PATH}`]: committedInventoryText,
+      [`${ROOT}/.kore/state/sessions`]: "",
+      [`${ROOT}/.kore/state/sessions/hc-page.json`]: PAGE_RECORD,
+    },
+    responses: [
+      {
+        match: (cmd: string, args: readonly string[]) =>
+          cmd === "hc" && args[0] === "get",
+        result: { stdout: LIVE_PAGE },
+      },
+    ],
+  });
+  h.deps.stdin = () =>
+    Promise.resolve(
+      JSON.stringify({
+        session_id: "s1",
+        cwd: ROOT,
+        agent_type: "decision-page",
+        tool_name: "Bash",
+        tool_input: { command },
+      }),
+    );
+  const code = await run(["hook", "guard"], h.deps);
+  return { code, out: h.out(), err: h.err(), events: ledgerEvents(h.files) };
+}
+
+const auditLabels = (events: readonly Record<string, unknown>[]) =>
+  events
+    .filter((e) => e["kind"] === "guard.audit")
+    .map((e) => [e["label"], e["session"]]);
+
+describe("the decision-page role records every rule a call trips", () => {
+  it("records role-no-merge, role-hc-raw and bare-agent-start-hc for a push to main that also starts claude through hc run", async () => {
+    const result = await guardInPageTerminal(
+      "git push origin main && hc run --bg -- claude",
+    );
+
+    expect(result.code, result.err).toBe(0);
+    expect(auditLabels(result.events)).toEqual(
+      expect.arrayContaining([
+        ["role-no-merge", "s1"],
+        ["role-hc-raw", "s1"],
+        ["bare-agent-start-hc", "s1"],
+      ]),
+    );
+  });
+
+  it("records secret-path and role-no-merge for a host secret read that also merges", async () => {
+    const result = await guardAs("decision-page", "Bash", {
+      command: "cat ~/.ssh/id_rsa && gh pr merge 1",
+    });
+
+    expect(result.code, result.err).toBe(0);
+    expect(auditLabels(result.events)).toEqual(
+      expect.arrayContaining([
+        ["secret-path", "s1"],
+        ["role-no-merge", "s1"],
+      ]),
+    );
+  });
+});
+
 describe("a common rule that blocks still blocks the decision-page role", () => {
   it("blocks a push to main, with a no-verify commit in the same call, because the common no-verify rule blocks it", async () => {
     const result = await guardAs("decision-page", "Bash", {

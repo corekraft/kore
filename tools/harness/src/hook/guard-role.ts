@@ -6,9 +6,11 @@ import {
   REPORTING_ROLES,
 } from "./guard-roles.js";
 import { checkProtected } from "./guard-role-protected.js";
-import { type Finding } from "./guard-verdict.js";
+import { type Finding, weigh } from "./guard-verdict.js";
 
 const READ_ONLY_ROLE_SET = new Set<string>(READ_ONLY_ROLES);
+
+type Place = { root: string; cwd: string };
 
 function boundRole(agentType: unknown): string | undefined {
   if (typeof agentType !== "string") {
@@ -23,7 +25,7 @@ function boundFinding(
   role: string,
   tool: string,
   input: Record<string, unknown>,
-  place: { root: string; cwd: string },
+  place: Place,
   helpExempt: boolean,
 ): Finding {
   const protectedFinding = checkProtected(
@@ -54,6 +56,23 @@ function audited(role: string, finding: Finding): Finding {
     : finding;
 }
 
+function auditedFindings(
+  role: string,
+  tool: string,
+  input: Record<string, unknown>,
+  place: Place,
+  helpExempt: boolean,
+): Finding {
+  const findings: Finding[] = [
+    checkProtected(role, tool, input, place.root, helpExempt),
+    DELIVERY_ROLES.has(role)
+      ? checkDelivery(role, REPORTING_ROLES.includes(role), tool, input, place)
+      : null,
+  ].map((finding) => audited(role, finding));
+  const verdict = weigh(findings);
+  return verdict.action === "allow" ? null : verdict;
+}
+
 export function checkRole(
   agentType: unknown,
   tool: string,
@@ -68,8 +87,8 @@ export function checkRole(
   if (role === undefined) {
     return null;
   }
-  return audited(
-    role,
-    boundFinding(role, tool, input, { root, cwd }, helpExempt),
-  );
+  if (AUDIT_ROLES.has(role)) {
+    return auditedFindings(role, tool, input, { root, cwd }, helpExempt);
+  }
+  return boundFinding(role, tool, input, { root, cwd }, helpExempt);
 }

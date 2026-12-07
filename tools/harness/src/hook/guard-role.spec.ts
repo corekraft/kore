@@ -136,23 +136,44 @@ describe("checkRole: the audit role warns on a bound block, and the writer and t
       hit("secret-path", "a host secret"),
     );
 
-    expect(call("decision-page", "Read", { file_path: ".env" })).toEqual({
+    expect(call("decision-page", "Read", { file_path: ".env" })).toMatchObject({
       action: "warn",
       rule: "secret-path",
       message: "a host secret",
     });
   });
 
-  it("warns on a merge or an outside write from the decision-page role under its rule", () => {
+  it.each([
+    ["a merge", "role-no-merge", "Bash", { command: "gh pr merge 1" }],
+    ["an outside write", "role-worktree", "Write", { file_path: "/etc/a" }],
+  ])(
+    "warns on %s from the decision-page role under %s",
+    (message, rule, tool, input) => {
+      vi.mocked(checkDelivery).mockReturnValue(hit(rule, message));
+
+      expect(call("decision-page", tool, input)).toMatchObject({
+        action: "warn",
+        rule,
+        message,
+        rules: [rule],
+      });
+    },
+  );
+
+  it("records each finding of the decision-page role, so a host secret read and a merge both warn", () => {
+    vi.mocked(checkProtected).mockReturnValue(
+      hit("secret-path", "a host secret"),
+    );
     vi.mocked(checkDelivery).mockReturnValue(hit("role-no-merge", "a merge"));
 
-    expect(call("decision-page", "Bash", { command: "gh pr merge 1" })).toEqual(
-      {
-        action: "warn",
-        rule: "role-no-merge",
-        message: "a merge",
-      },
-    );
+    expect(
+      call("decision-page", "Bash", {
+        command: "cat ~/.ssh/id_rsa && gh pr merge 1",
+      }),
+    ).toMatchObject({
+      action: "warn",
+      rules: ["secret-path", "role-no-merge"],
+    });
   });
 
   it("keeps the writer's delivery block", () => {
