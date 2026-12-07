@@ -11,13 +11,13 @@ import {
 import {
   bootstrapControllers,
   closeGateIfDegraded,
-  composeChartDelivery,
-  composeSuborgDelivery,
+  composePlatformDelivery,
   platformClaimsStatus,
   platformDestroy,
   platformStatusReport,
   platformStop,
   platformUp,
+  platformUpGated,
   readinessFailureSummary,
 } from "../platform/index.js";
 import {
@@ -100,15 +100,28 @@ test.each(platformStatusCases)("%s", async (_title, rows, exitCode) => {
   expect(print).toHaveBeenCalledWith(rows, false);
 });
 
-test("platform bootstrap and up run as environment mutations on their own handlers, up with the release's chart lock", async () => {
+test("platform bootstrap and up run as environment mutations on their own handlers, up through the rollout gate with the release's chart lock", async () => {
   flags({ "platform-chart-lock": "l.json" });
-  vi.mocked(composeSuborgDelivery).mockResolvedValue(repository);
+  vi.mocked(composePlatformDelivery).mockResolvedValue(repository);
+  vi.mocked(platformUpGated).mockImplementation(async ({ up }) => {
+    await up();
+  });
   const context = fakeContext({ command: "platform", action: "up" });
   await platformCommand(context);
   await actionsOf().bootstrap!(context, runner);
   await actionsOf().up!(context, runner);
   expect(bootstrapControllers).toHaveBeenCalledWith(repository, runner);
-  expect(composeChartDelivery).toHaveBeenCalledWith(repository, "l.json");
+  expect(platformUpGated).toHaveBeenCalledWith(
+    expect.objectContaining({
+      repository,
+      runner,
+      locks: { chartLock: "l.json", templateLock: undefined },
+    }),
+  );
+  expect(composePlatformDelivery).toHaveBeenCalledWith(repository, runner, {
+    chartLock: "l.json",
+    templateLock: undefined,
+  });
   expect(platformUp).toHaveBeenCalledWith(repository, runner);
 });
 

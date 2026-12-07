@@ -159,6 +159,9 @@ export const platformModule = () => ({
   ),
   platformStop: vi.fn(async () => void dispatch.push("platformStop")),
   platformUp: vi.fn(async () => void dispatch.push("platformUp")),
+  platformUpGated: vi.fn(
+    async ({ up }: { up: () => Promise<void> }) => await up(),
+  ),
   composeChartDelivery: vi.fn(async (given: unknown) => given),
   platformPreflight: vi.fn(async () => undefined),
   upChartLockDrift: vi.fn(async (): Promise<unknown[]> => []),
