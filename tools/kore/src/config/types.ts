@@ -265,6 +265,7 @@ export interface GoldenPathDeliveryValues {
   appDelivery?: boolean;
   autoscaling?: boolean;
   serviceRecords?: boolean;
+  suborgTenancy?: boolean;
   signin?: { issuerUri: string } | undefined;
   preview?: GoldenPathPreviewValues | undefined;
 }

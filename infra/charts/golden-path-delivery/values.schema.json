@@ -94,6 +94,10 @@
       "type": "string",
       "minLength": 1
     },
+    "suborgTenancy": {
+      "description": "Set by kore only while suborg-tenancy is on, with serviceRecords. The workload ApplicationSet merges each service's spec file with its release file by metadata.name, deploys each service into the namespace and Argo CD project of its record's suborg, and creates no namespace; the records Application syncs the environment's own services directory and never a release file.",
+      "type": "boolean"
+    },
     "sharedGateway": {
       "description": "Labels each app namespace the sync creates with the platform-owned shared-gateway label, so the shared Gateway admits its routes (ADR 0133). Off, the sync sets no namespace metadata.",
       "type": "boolean"

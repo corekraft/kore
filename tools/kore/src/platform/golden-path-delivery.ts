@@ -145,6 +145,12 @@ function undercurrentDeliveryValues(repository: Repository): {
     : {};
 }
 
+function suborgTenancyValues(repository: Repository): { suborgTenancy?: true } {
+  return repository.environment.features?.["suborg-tenancy"] === true
+    ? { suborgTenancy: true }
+    : {};
+}
+
 function workloadFlagValues(repository: Repository) {
   return {
     ...safetyDefaultsValues(repository),
@@ -201,6 +207,7 @@ export async function composeGoldenPathDelivery(
       ...databases,
       ...undercurrentDeliveryValues(repository),
       ...appDeliveryValues(repository),
+      ...suborgTenancyValues(repository),
       ...previewRequest,
       serviceRecords:
         repository.environment.features?.[platformPortalFlag] === true &&
