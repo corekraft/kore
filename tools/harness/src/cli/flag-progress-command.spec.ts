@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FlagError,
+  outcomeEnvironments,
   progressOf,
   readManifest,
   readOverlay,
@@ -20,6 +21,7 @@ vi.mock("./ledger-commands.js");
 vi.mock("./flag-command-helpers.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
+  outcomeEnvironments: vi.fn(),
   progressOf: vi.fn(),
   readManifest: vi.fn(),
   readOverlay: vi.fn(),
@@ -70,6 +72,7 @@ function stringOption(options: CommandContext["options"], key: string) {
 
 beforeEach(() => {
   vi.mocked(guarded).mockImplementation((_context, action) => action());
+  vi.mocked(outcomeEnvironments).mockReturnValue(["vps"]);
   vi.mocked(root).mockResolvedValue("/repo");
   vi.mocked(text).mockImplementation(stringOption);
   vi.mocked(releaseLock).mockResolvedValue(undefined);
@@ -193,6 +196,7 @@ describe("flag progress registration", () => {
 
 describe("flag progress reads a kore-vps live run for the vps overlay", () => {
   it("reads the proofs under the overlay's name and its kubeContext", async () => {
+    vi.mocked(outcomeEnvironments).mockReturnValue(["vps", "kore-vps"]);
     vi.mocked(readOverlay).mockResolvedValue({
       environment: "vps",
       path: PATH,

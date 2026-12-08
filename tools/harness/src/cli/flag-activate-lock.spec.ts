@@ -1,23 +1,34 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  FlagError,
   activationProof,
+  clearanceAccepted,
+  clearanceProof,
   flagRequires,
   isWaiverRefusal,
-  parseReleaseLock,
-  readOverlay,
+  outcomeEnvironments,
   proofAudit,
+  readOverlay,
   unprovenLine,
   waivedLine,
   withFlagOn,
 } from "../flag/index.js";
-import type { Command } from "../runtime/index.js";
+import type { Command, CommandContext } from "../runtime/index.js";
+import {
+  assertCanTurnOn,
+  guarded,
+  releaseLock,
+  root,
+  text,
+} from "./flag-command-helpers.js";
 import { openLedger } from "./ledger-commands.js";
 import { flagCommands } from "./flag-commands.js";
 import { provenanceOn } from "./outcome-provenance.js";
-import type { CommandContext } from "../runtime/index.js";
 import { fakeContext, fakeLedger } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
+vi.mock("./flag-activate-messages.js");
+vi.mock("./flag-command-helpers.js");
 vi.mock("./ledger-commands.js");
 vi.mock("./flag-activate-owner-stop.js", () => ({
   underOwnerStop: <T>(wrapped: T): T => wrapped,
@@ -26,9 +37,11 @@ vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   activationProof: vi.fn(),
+  clearanceAccepted: vi.fn(),
+  clearanceProof: vi.fn(),
   flagRequires: vi.fn(),
   isWaiverRefusal: vi.fn(),
-  parseReleaseLock: vi.fn(),
+  outcomeEnvironments: vi.fn(),
   readOverlay: vi.fn(),
   proofAudit: vi.fn(),
   unprovenLine: vi.fn(),
@@ -70,7 +83,35 @@ function overlay(on: boolean) {
   };
 }
 
+function stringOption(options: CommandContext["options"], key: string) {
+  const value = options[key];
+  return typeof value === "string" ? value : undefined;
+}
+
+async function refusalAsExit(
+  context: CommandContext,
+  action: () => Promise<number>,
+): Promise<number> {
+  try {
+    return await action();
+  } catch (error) {
+    if (!(error instanceof FlagError)) {
+      throw error;
+    }
+    context.deps.stderr(`${error.message}\n`);
+    return FAILED;
+  }
+}
+
 beforeEach(() => {
+  vi.mocked(guarded).mockImplementation(refusalAsExit);
+  vi.mocked(root).mockResolvedValue("/repo");
+  vi.mocked(text).mockImplementation(stringOption);
+  vi.mocked(releaseLock).mockResolvedValue(undefined);
+  vi.mocked(assertCanTurnOn).mockResolvedValue(undefined);
+  vi.mocked(outcomeEnvironments).mockReturnValue(["local"]);
+  vi.mocked(clearanceAccepted).mockResolvedValue(false);
+  vi.mocked(clearanceProof).mockResolvedValue(undefined);
   vi.mocked(flagRequires).mockResolvedValue([]);
   vi.mocked(readOverlay).mockResolvedValue(overlay(false));
   vi.mocked(activationProof).mockResolvedValue({ proof: PROOF, refused: [] });
@@ -85,28 +126,16 @@ beforeEach(() => {
 
 describe("flag activate compares a main-lock proof with the release chart lock", () => {
   const RELEASE = { cilium: { version: "1.0.0", digest: "sha256:a" } };
-  const repoReleaseLock = "/repo/release.lock.json";
+  const LOCK_OPTIONS = {
+    environment: "local",
+    "chart-lock": "release.lock.json",
+  };
 
-  function withLockFile(text: string | Error) {
-    const run = flagContext({
-      options: { environment: "local", "chart-lock": "release.lock.json" },
-    });
-    const readFile = vi.fn(() =>
-      text instanceof Error ? Promise.reject(text) : Promise.resolve(text),
-    );
-    Object.assign(run.deps.fs, { readFile });
-    return { ...run, readFile };
-  }
-
-  it("reads the release lock named by --chart-lock and judges the proof against it", async () => {
-    vi.mocked(parseReleaseLock).mockReturnValue(RELEASE);
-    const { context, readFile } = withLockFile("LOCK TEXT");
+  it("judges the proof against the release lock that the helper reads for --chart-lock", async () => {
+    vi.mocked(releaseLock).mockResolvedValue(RELEASE);
+    const { context } = flagContext({ options: LOCK_OPTIONS });
     expect(await command("activate").run(context)).toBe(0);
-    expect(readFile).toHaveBeenCalledWith(repoReleaseLock);
-    expect(parseReleaseLock).toHaveBeenCalledWith(
-      "LOCK TEXT",
-      "release.lock.json",
-    );
+    expect(releaseLock).toHaveBeenCalledWith(context, "/repo");
     expect(activationProof).toHaveBeenCalledWith(
       expect.anything(),
       FLAG,
@@ -116,7 +145,7 @@ describe("flag activate compares a main-lock proof with the release chart lock",
     );
   });
 
-  it("judges against no release lock, and reads no file, when --chart-lock is not given", async () => {
+  it("judges against no release lock when the helper finds none to read", async () => {
     const { context } = flagContext();
     expect(await command("activate").run(context)).toBe(0);
     expect(activationProof).toHaveBeenCalledWith(
@@ -126,33 +155,25 @@ describe("flag activate compares a main-lock proof with the release chart lock",
       undefined,
       false,
     );
-    expect(parseReleaseLock).not.toHaveBeenCalled();
   });
 
   it("refuses when every matching live run was refused, naming each reason, leaving the overlay unchanged and saying to re-prove", async () => {
-    vi.mocked(parseReleaseLock).mockReturnValue(RELEASE);
+    vi.mocked(releaseLock).mockResolvedValue(RELEASE);
     vi.mocked(activationProof).mockResolvedValue({
       proof: undefined,
       refused: [
         "docs/ideas/0001-proof.md: its main-lock charts differ from the release lock: cilium (version 9.9.9, release lock 1.0.0)",
       ],
     });
-    const { context, err, writeFile } = withLockFile("LOCK TEXT");
+    const { context, err, writeFile } = flagContext({
+      options: LOCK_OPTIONS,
+    });
     expect(await command("activate").run(context)).toBe(FAILED);
     expect(err()).toBe(
       `No live run of ${FLAG} in local counts, so ${OVERLAY} is unchanged: docs/ideas/0001-proof.md: its main-lock charts differ from the release lock: cilium (version 9.9.9, release lock 1.0.0). Re-prove it live on charts equal to the release chart lock, then record a new verification outcome with --lock and --charts.\n`,
     );
     expect(writeFile).not.toHaveBeenCalled();
     expect(openLedger).not.toHaveBeenCalled();
-  });
-
-  it("refuses with a message that names the file when the release lock cannot be read", async () => {
-    const { context, err, writeFile } = withLockFile(new Error("ENOENT"));
-    expect(await command("activate").run(context)).toBe(FAILED);
-    expect(err()).toBe(
-      "Cannot read the release chart lock release.lock.json: ENOENT. Pass --chart-lock <platform-charts.lock.json> attached to the release.\n",
-    );
-    expect(writeFile).not.toHaveBeenCalled();
   });
 });
 
@@ -166,14 +187,14 @@ describe("flag activate's lock refusal names --path while proof-provenance is on
   const RELEASE = { cilium: { version: "1.0.0", digest: "sha256:a" } };
 
   it("says the new verification outcome needs --path <flagged path> too, reading proof-provenance from the local overlay in the root", async () => {
-    vi.mocked(parseReleaseLock).mockReturnValue(RELEASE);
+    vi.mocked(releaseLock).mockResolvedValue(RELEASE);
     vi.mocked(activationProof).mockResolvedValue(REFUSAL);
     vi.mocked(provenanceOn).mockResolvedValue(true);
-    const { context, deps, err } = flagContext({
-      options: { environment: "local", "chart-lock": "release.lock.json" },
-    });
-    Object.assign(deps.fs, {
-      readFile: vi.fn(() => Promise.resolve("LOCK TEXT")),
+    const { context, err } = flagContext({
+      options: {
+        environment: "local",
+        "chart-lock": "release.lock.json",
+      },
     });
     expect(await command("activate").run(context)).toBe(FAILED);
     expect(provenanceOn).toHaveBeenCalledWith(expect.anything(), "/repo");

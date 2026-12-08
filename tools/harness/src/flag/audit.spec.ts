@@ -25,6 +25,7 @@ vi.mock("./overlay.js", async (importOriginal) => ({
   readOverlay: vi.fn(),
 }));
 vi.mock("./proof.js");
+vi.mock("./clearance.js");
 
 const BASE = "/repo";
 const fs: FileSystem = fakeFileSystem();

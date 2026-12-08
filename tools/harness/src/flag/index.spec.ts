@@ -8,11 +8,25 @@ import { activationProof, findProof, isWaiverRefusal } from "./proof.js";
 import { parseCharts, renderCharts } from "./recorded-lock.js";
 import { parseReleaseLock } from "./release-lock.js";
 
+vi.mock("./app-window-store.js");
+vi.mock("./app-window-writer.js");
 vi.mock("./audit.js");
+vi.mock("./clearance.js");
+vi.mock("./dated-proofs.js");
+vi.mock("./manifest.js");
 vi.mock("./overlay.js");
+vi.mock("./progress.js");
+vi.mock("./progress-text.js");
 vi.mock("./proof.js");
 vi.mock("./recorded-lock.js");
 vi.mock("./release-lock.js");
+vi.mock("./requirements.js");
+vi.mock("./retire-manifest.js");
+vi.mock("./retire-overlay.js");
+vi.mock("./retire-references.js");
+vi.mock("./retire-verdict.js");
+vi.mock("./verdict-configmap.js");
+vi.mock("./verdict-manifest-file.js");
 
 test("the flag barrel exposes exactly the overlay, proof, audit, app window, verdict ConfigMap and retirement entry points", () => {
   expect(Object.keys(flag).sort()).toEqual(

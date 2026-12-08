@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeSection } from "../idea/index.js";
 import { fakeRepository, type FakeIdea } from "./flag-support.js";
 import type { ProofSources, WindowRecord } from "./app-windows.js";
+import { namedBy, namesOf } from "./environment-names.js";
 import { findProof } from "./proof.js";
 
 vi.mock("../idea/index.js");
+vi.mock("./environment-names.js");
 
 const APP_FLAG = "leads.new-checkout";
 const PLATFORM_FLAG = "automatic-revert";
@@ -52,6 +54,12 @@ const idea = (number: string, body: string): FakeIdea => ({
 beforeEach(() => {
   vi.mocked(outcomeSection).mockImplementation((text) =>
     text === "" ? undefined : text,
+  );
+  vi.mocked(namesOf).mockImplementation((environment) =>
+    typeof environment === "string" ? [environment] : environment,
+  );
+  vi.mocked(namedBy).mockImplementation(
+    (value, candidates) => value !== undefined && candidates.includes(value),
   );
 });
 
