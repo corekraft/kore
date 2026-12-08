@@ -118,6 +118,7 @@
       "review-at-open": false,
       "review-delta": true,
       "judge-evidence-valid": true,
+      "pr-declaration-blocks": true,
       "golden-path-signin": true,
       "golden-path-bff-shared-session": false,
       "golden-path-databases": false,
