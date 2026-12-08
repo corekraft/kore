@@ -158,6 +158,7 @@ const vpsAppliedFlags = [
   "in-cluster-ca",
   "k3s-registry-trust",
   "k3s-kubelet-reserves",
+  "k3s-packaged-addons-off",
   "k3s-upgrade-window",
   "kernel-reboot-in-window",
   "registry-tailnet-forward",

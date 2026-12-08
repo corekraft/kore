@@ -75,6 +75,8 @@ k3s_registry_address: "{{ k3s_vps_environment.registry.address }}"
 
 k3s_registry_trust: "{{ k3s_vps_environment.features['k3s-registry-trust'] | default(false) }}"
 
+k3s_packaged_addons_off: "{{ k3s_vps_environment.features['k3s-packaged-addons-off'] | default(false) }}"
+
 k3s_registry_namespace: kore-registry
 k3s_registry_secret_name: oci-registry-tls
 k3s_registry_ca_path: /etc/rancher/k3s/registry-ca.crt
