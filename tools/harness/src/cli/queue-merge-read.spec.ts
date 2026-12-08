@@ -36,6 +36,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
   FULL_WORKFLOW: "full.yml",
+  releaseProofOn: vi.fn(),
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
   gatherAppChecks: vi.fn(),

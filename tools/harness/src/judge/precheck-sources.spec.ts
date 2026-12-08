@@ -28,6 +28,7 @@ vi.mock("./declaration.js");
 vi.mock("./diff.js");
 vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
+vi.mock("./release-evidence.js");
 vi.mock("./pr-read.js");
 vi.mock("./verdict.js");
 
@@ -108,10 +109,11 @@ describe("precheck gives a feature-flagged diff its base overlays and flag const
       FILES,
       OVERLAYS,
       CONSTANTS,
+      undefined,
     );
     expect(assess).toHaveBeenCalledExactlyOnceWith(
       "feature-flagged",
-      HINTS,
+      { ...HINTS, upstreamMode: "audit" },
       FILES,
       false,
       undefined,
@@ -127,6 +129,7 @@ describe("precheck gives a feature-flagged diff its base overlays and flag const
       FILES,
       [],
       [],
+      expect.anything(),
     );
   });
 });

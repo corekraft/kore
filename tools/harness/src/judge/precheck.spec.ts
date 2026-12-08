@@ -27,6 +27,7 @@ vi.mock("./declaration.js");
 vi.mock("./diff.js");
 vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
+vi.mock("./release-evidence.js");
 vi.mock("./pr-read.js");
 vi.mock("./verdict.js");
 
@@ -123,7 +124,7 @@ describe("precheck is ready only when the pattern matches and every check passes
       idea: "#10",
       declaration: { ok: true },
       checks: PASSING,
-      hints: HINTS,
+      hints: { ...HINTS, upstreamMode: "audit" },
       patternMatches: true,
       clusterFacing: false,
       unverified: [],

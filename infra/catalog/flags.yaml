@@ -266,6 +266,17 @@
         "requires": ["platform-argocd-delivery"]
       },
       {
+        "name": "golden-path-image-digest-env",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "golden-path-app-images",
+        "kind": "feature",
+        "applies": ["local"],
+        "requires": ["platform-argocd-delivery"]
+      },
+      {
         "name": "app-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -434,6 +445,11 @@
       { "name": "gated-help-exempt", "kind": "harness", "applies": ["local"] },
       { "name": "judge-pattern-none", "kind": "harness", "applies": ["local"] },
       {
+        "name": "judge-release-proof",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "workflow-permissions-unreadable-on",
         "kind": "harness",
         "applies": ["local"]
@@ -596,6 +612,16 @@
         "kind": "harness",
         "applies": ["local"]
       },
-      { "name": "ledger-archive", "kind": "harness", "applies": ["local"] }
+      { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "judge-evidence-valid",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "pr-declaration-blocks",
+        "kind": "harness",
+        "applies": ["local"]
+      }
     ]
 }

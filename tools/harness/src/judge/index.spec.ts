@@ -12,9 +12,15 @@ import * as freshness from "./freshness.js";
 import * as judge from "./index.js";
 import * as hostnameValidate from "./hostname-claims-validate.js";
 import * as precheck from "./precheck.js";
+import * as precheckSummary from "./precheck-summary.js";
 import * as prDiff from "./pr-diff.js";
 import * as prRead from "./pr-read.js";
 import * as prBody from "./pr-body.js";
+import * as releaseGate from "./release-gate.js";
+import * as releaseGather from "./release-gather.js";
+import * as releaseOrigin from "./release-origin.js";
+import * as releaseProof from "./release-proof.js";
+import * as releaseProofFlag from "./release-proof-flag.js";
 import * as reviewFindings from "./review-findings.js";
 import * as reviewPost from "./review-post.js";
 import * as reviewRun from "./review-run.js";
@@ -36,9 +42,15 @@ vi.mock("./freshness.js");
 vi.mock("./diff-select.js");
 vi.mock("./errors.js");
 vi.mock("./precheck.js");
+vi.mock("./precheck-summary.js");
 vi.mock("./pr-diff.js");
 vi.mock("./pr-read.js");
 vi.mock("./pr-body.js");
+vi.mock("./release-gate.js");
+vi.mock("./release-gather.js");
+vi.mock("./release-origin.js");
+vi.mock("./release-proof-flag.js");
+vi.mock("./release-proof.js");
 vi.mock("./review-findings.js");
 vi.mock("./review-post.js");
 vi.mock("./review-run.js");
@@ -60,9 +72,14 @@ const EXPORTED: readonly string[] = [
   "NONE",
   "PATTERNS",
   "PATTERN_NONE_FLAG",
+  "RELEASE_BRANCH",
+  "RELEASE_LABEL",
   "REPLAY_COMMAND",
   "REPLAY_WINDOW",
   "ReviewRun",
+  "UPSTREAM_RULE",
+  "activeReleaseRun",
+  "apiFor",
   "applyChecklist",
   "approvalFor",
   "approvalText",
@@ -82,6 +99,7 @@ const EXPORTED: readonly string[] = [
   "gateFor",
   "gatherAppChecks",
   "gatherChecks",
+  "gatherReleaseFacts",
   "guardCharter",
   "harnessFreshness",
   "hasJudgeApproval",
@@ -97,10 +115,15 @@ const EXPORTED: readonly string[] = [
   "patternNoneOn",
   "postReview",
   "precheck",
+  "proveRelease",
   "readAuthor",
   "readPr",
   "readPrDiff",
+  "readReleasePull",
   "readTrail",
+  "releaseCheckGaps",
+  "releaseContentProof",
+  "releaseProofOn",
   "renderPrBody",
   "reviewBody",
   "reviewCheck",
@@ -116,6 +139,7 @@ const EXPORTED: readonly string[] = [
   "summary",
   "trailFromRecord",
   "trailOf",
+  "upstreamGateModeOf",
 ];
 
 it("the judge barrel exposes exactly the names its callers import", () => {
@@ -137,8 +161,18 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.precheck).toBe(precheck.precheck);
   expect(judge.renderPrBody).toBe(prBody.renderPrBody);
   expect(judge.readPr).toBe(prRead.readPr);
+  expect(judge.activeReleaseRun).toBe(releaseGather.activeReleaseRun);
+  expect(judge.gatherReleaseFacts).toBe(releaseGather.gatherReleaseFacts);
+  expect(judge.proveRelease).toBe(releaseProof.proveRelease);
+  expect(judge.apiFor).toBe(prRead.apiFor);
+  expect(judge.readReleasePull).toBe(releaseGate.readReleasePull);
+  expect(judge.releaseCheckGaps).toBe(releaseGate.releaseCheckGaps);
+  expect(judge.releaseContentProof).toBe(releaseGate.releaseContentProof);
+  expect(judge.RELEASE_LABEL).toBe(releaseGate.RELEASE_LABEL);
+  expect(judge.RELEASE_BRANCH).toBe(releaseOrigin.RELEASE_BRANCH);
+  expect(judge.releaseProofOn).toBe(releaseProofFlag.releaseProofOn);
   expect(judge.readPrDiff).toBe(prDiff.readPrDiff);
-  expect(judge.summary).toBe(precheck.summary);
+  expect(judge.summary).toBe(precheckSummary.summary);
   expect(judge.findingsFrom).toBe(reviewFindings.findingsFrom);
   expect(judge.postReview).toBe(reviewPost.postReview);
   expect(judge.ReviewRun).toBe(reviewRun.ReviewRun);

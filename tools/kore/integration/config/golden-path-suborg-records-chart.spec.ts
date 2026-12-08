@@ -66,17 +66,32 @@ test("with suborgTenancy off the delivery render is byte-identical to the render
   );
 });
 
-test("with suborgTenancy on the ApplicationSet merges each service's spec files with its release files by metadata.name", async () => {
+test("with suborgTenancy on the ApplicationSet takes each service's spec file from one git files generator that excludes release files, with no merge generator", async () => {
   const set = applicationSet(await render(tenancy));
-  assert.match(set, /^ {4}- merge:$/m);
-  assert.match(set, /mergeKeys: \["metadata\.name"\]/);
+  assert.doesNotMatch(set, /merge:/);
+  assert.doesNotMatch(set, /mergeKeys/);
   assert.match(
     set,
-    /path: "infra\/environments\/local\/services\/\*\.json"\n\s+- path: "infra\/environments\/local\/services\/\*\.release\.json"\n\s+exclude: true/,
+    /- git:\n\s+repoURL: "https:\/\/github\.com\/corekraft\/kore\.git"\n\s+revision: "c+"\n\s+files:\n\s+- path: "infra\/environments\/local\/services\/\*\.json"\n\s+- path: "infra\/environments\/local\/services\/\*\.release\.json"\n\s+exclude: true/,
+  );
+});
+
+test("with suborgTenancy on and app-delivery off the workload's valueFiles carry its release file, ignored when missing, and no flags file", async () => {
+  const set = applicationSet(await render(tenancy));
+  assert.match(
+    set,
+    /ignoreMissingValueFiles: true\n\s+valueFiles:\n\s+- "(\.\.\/)+infra\/environments\/local\/services\/\{\{ \.metadata\.name \}\}\.release\.json"\n\s+destination:/,
+  );
+  assert.doesNotMatch(set, /flags\//);
+});
+
+test("with suborgTenancy and app-delivery on the workload's valueFiles carry its release file and its flags file", async () => {
+  const set = applicationSet(
+    await render([...tenancy, "--set", "appDelivery=true"]),
   );
   assert.match(
     set,
-    /- git:\n\s+repoURL: "https:\/\/github\.com\/corekraft\/kore\.git"\n\s+revision: "c+"\n\s+files:\n\s+- path: "infra\/environments\/local\/services\/\*\.release\.json"/,
+    /valueFiles:\n\s+- "(\.\.\/)+infra\/environments\/local\/services\/\{\{ \.metadata\.name \}\}\.release\.json"\n\s+- "(\.\.\/)+infra\/environments\/local\/flags\/\{\{ \.metadata\.name \}\}\.json"/,
   );
 });
 
@@ -121,21 +136,21 @@ test("with suborgTenancy on the records and the workload read only their own env
   assert.doesNotMatch(stdout, /infra\/environments\/local\/services/);
 });
 
-test("with suborgTenancy on the release file reaches only the two template image digests, never its commit or attestations", async () => {
+test("with suborgTenancy on and app-delivery off the image parameters are the image lock's digests, so no record's digest overrides the lock", async () => {
   const set = applicationSet(await render(tenancy));
   assert.match(
     set,
     new RegExp(
-      `name: frontend\\.image\\n\\s+value: '\\{\\{ printf "%s@%s" "ghcr\\.io/corekraft/kore/static-frontend-template" \\(dig "spec" "components" "frontend" "digest" "sha256:${"a".repeat(64)}" \\.\\) \\}\\}'`,
+      `name: frontend\\.image\\n\\s+value: "ghcr\\.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}"`,
     ),
   );
   assert.match(
     set,
     new RegExp(
-      `name: bff\\.image\\n\\s+value: '\\{\\{ printf "%s@%s" "ghcr\\.io/corekraft/kore/kotlin-bff-template" \\(dig "spec" "components" "bff" "digest" "sha256:${"b".repeat(64)}" \\.\\) \\}\\}'`,
+      `name: bff\\.image\\n\\s+value: "ghcr\\.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}"`,
     ),
   );
-  assert.doesNotMatch(set, /attestation|"commit"/);
+  assert.doesNotMatch(set, /dig "spec"|attestation|"commit"/);
 });
 
 test("with suborgTenancy on the workload prunes a deleted record and the records Application keeps every object it applied", async () => {

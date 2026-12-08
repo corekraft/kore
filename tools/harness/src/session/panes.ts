@@ -1,8 +1,11 @@
 import { mainRoot, type CliDeps, type Command } from "../runtime/index.js";
 import { terminalsFor } from "./backend.js";
 import {
+  kernelRebootOn,
+  readMaintenance,
   restartPanes,
   stopPanes,
+  type MaintenanceRead,
   type PaneFailure,
   type RestartPorts,
   type StopPorts,
@@ -47,6 +50,17 @@ function failedStop(failure: PaneFailure) {
   return { ...named(failure.pane), cause: failure.cause };
 }
 
+function stopFailureLine(
+  failed: PaneFailure,
+  stoppedCount: number,
+  windowed: boolean,
+): string {
+  const cannotStop = `cannot stop ${failed.pane.name} (${failed.pane.terminal}): ${failed.cause}.`;
+  return windowed && stoppedCount === 0
+    ? `${cannotStop} Nothing was stopped: fix the cause, then rerun harness panes stop --window.\n`
+    : `${cannotStop} ${stoppedCount} pane(s) before it are stopped and recorded; fix the cause, then run harness panes restart to start them again.\n`;
+}
+
 export async function runStop(
   output: PaneOutput,
   json: boolean,
@@ -56,7 +70,7 @@ export async function runStop(
   if ("refused" in outcome) {
     return refusal(output, json, outcome.refused);
   }
-  const { stopped, kept, failed } = outcome;
+  const { stopped, kept, failed, notified = [], finished = [] } = outcome;
   const manual = held(stopped);
   if (json) {
     const body = {
@@ -66,12 +80,23 @@ export async function runStop(
         ...named(pane),
         cause,
       })),
+      ...(outcome.notified === undefined
+        ? {}
+        : { notified: notified.map(named), finished: finished.map(named) }),
       ...(failed === undefined ? {} : { failed: failedStop(failed) }),
     };
     output.stdout(`${JSON.stringify(body)}\n`);
   } else {
+    for (const pane of notified) {
+      output.stdout(`notified ${pane.name} (${pane.terminal})\n`);
+    }
     for (const pane of stopped) {
       output.stdout(`stopped ${pane.name} (${pane.terminal})\n`);
+    }
+    for (const pane of finished) {
+      output.stdout(
+        `finished during the grace period: ${pane.name} (${pane.terminal}), so it was not stopped\n`,
+      );
     }
     for (const pane of kept) {
       output.stdout(
@@ -91,7 +116,7 @@ export async function runStop(
     return 0;
   }
   output.stderr(
-    `cannot stop ${failed.pane.name} (${failed.pane.terminal}): ${failed.cause}. ${stopped.length} pane(s) before it are stopped and recorded; fix the cause, then run harness panes restart to start them again.\n`,
+    stopFailureLine(failed, stopped.length, outcome.notified !== undefined),
   );
   return FAILED;
 }
@@ -172,10 +197,25 @@ async function storeFor(deps: CliDeps): Promise<PaneStore | string> {
     : fileStopStore(deps.fs, stopRecordPath(main));
 }
 
+async function maintenanceFor(deps: CliDeps): Promise<MaintenanceRead> {
+  const main = await mainRoot(deps);
+  return main === undefined
+    ? {
+        unreadable:
+          "cannot find the main checkout that holds the window inventory",
+      }
+    : readMaintenance((path) => deps.fs.readFile(path), main);
+}
+
+async function rebootWindowFor(deps: CliDeps): Promise<boolean> {
+  const main = await mainRoot(deps);
+  return main !== undefined && (await kernelRebootOn(deps.fs, main));
+}
+
 const stop: Command = {
   summary:
-    "stop every live agent pane before a host reboot, recording each so restart can start it again",
-  options: { yes: "boolean" },
+    "stop agent panes before a host reboot, recording each so restart can start it again. With --yes and the kernel-reboot-in-window flag off (the default), it stops every live agent pane except its own terminal, as on main. With the flag on, --yes stops only the panes this session created and refuses while another session's pane is live, and --window stops every live agent pane in the scheduled reboot window; with the flag off, --window refuses.",
+  options: { yes: "boolean", window: "boolean" },
   help: stopHelp,
   run: async (context) => {
     const store = await storeFor(context.deps);
@@ -187,6 +227,10 @@ const stop: Command = {
       store,
       now: () => context.deps.clock.now().toISOString(),
       consent: consentOf(context.options),
+      window: context.options["window"] === true,
+      rebootWindow: await rebootWindowFor(context.deps),
+      maintenance: () => maintenanceFor(context.deps),
+      pause: (ms) => context.deps.clock.sleep(ms),
     });
   },
 };
@@ -203,7 +247,10 @@ const restart: Command = {
     const registry = await SessionRegistry.open(context.deps);
     return runRestart(context.deps, context.json, {
       store,
-      relaunch: relaunchOn(terminalsFor(context.deps)),
+      relaunch: relaunchOn(
+        terminalsFor(context.deps),
+        await rebootWindowFor(context.deps),
+      ),
       rebind: (name, terminal) => registry.rebind(name, terminal),
     });
   },

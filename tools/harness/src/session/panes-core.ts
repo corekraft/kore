@@ -1,20 +1,18 @@
 import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
-import {
-  causeOf,
-  labelsOf,
-  launchOf,
-  type Relaunched,
-} from "./panes-launch.js";
+import { causeOf, labelsOf, launchOf } from "./panes-launch.js";
 import {
   STOP_RECORD_VERSION,
   type PaneRef,
   type PaneStore,
-  type StopRecord,
 } from "./panes-record.js";
+import { windowRefusal, type MaintenanceRead } from "./panes-window-check.js";
+
+export { readMaintenance, type MaintenanceRead } from "./panes-window-check.js";
+export { KERNEL_REBOOT_FLAG, kernelRebootOn } from "./panes-flag.js";
 
 export type TerminalPorts = Pick<
   Terminals,
-  "self" | "list" | "kill" | "remove"
+  "self" | "list" | "kill" | "remove" | "send" | "wait"
 >;
 
 export interface PaneFailure {
@@ -22,32 +20,42 @@ export interface PaneFailure {
   cause: string;
 }
 
+export const WINDOW_GRACE_MS = 300_000;
+
+export const WINDOW_PAUSE_MS = 1_000;
+
+export const WINDOW_NOTICE =
+  "sender: the reboot window (harness panes stop --window). The host reboots in the scheduled window. Finish your work and report now with harness session report; this pane is stopped when the grace period of five minutes ends.";
+
 export interface StopPorts {
   terminals: TerminalPorts;
   store: PaneStore;
   now: () => string;
   consent: boolean;
+  window?: boolean;
+  rebootWindow?: boolean;
+  maintenance?: () => Promise<MaintenanceRead>;
+  pause?: (ms: number) => Promise<void>;
 }
+
+export const WINDOW_FLAG_REFUSAL =
+  "harness panes stop --window is off: the kernel-reboot-in-window flag is off in the vps overlay (infra/environments/vps/environment.yaml), so no agent pane was notified or stopped. Leave out --window until that flag is on.";
 
 export type StopOutcome =
   | { refused: string }
-  | { stopped: PaneRef[]; kept: PaneRef[]; failed?: PaneFailure };
-
-export interface RestartPorts {
-  store: PaneStore;
-  relaunch: (pane: PaneRef, parent: string | undefined) => Promise<Relaunched>;
-  rebind: (name: string, terminal: string) => Promise<void>;
-}
-
-export type RestartOutcome =
-  | { refused: string }
   | {
-      started: PaneRef[];
-      manual: PaneRef[];
-      unparented: PaneFailure[];
+      stopped: PaneRef[];
+      kept: PaneRef[];
       failed?: PaneFailure;
-      remaining: PaneRef[];
+      notified?: PaneRef[];
+      finished?: PaneRef[];
     };
+
+export {
+  restartPanes,
+  type RestartOutcome,
+  type RestartPorts,
+} from "./panes-restart-core.js";
 
 const SESSION_LABEL = "kore-session";
 
@@ -88,6 +96,19 @@ async function saveRecord(
 }
 
 export async function stopPanes(ports: StopPorts): Promise<StopOutcome> {
+  if (ports.window === true && ports.rebootWindow !== true) {
+    return { refused: WINDOW_FLAG_REFUSAL };
+  }
+  if (ports.window === true) {
+    const refused = windowRefusal(
+      ports.maintenance === undefined ? undefined : await ports.maintenance(),
+      ports.now(),
+      WINDOW_GRACE_MS,
+    );
+    if (refused !== undefined) {
+      return { refused };
+    }
+  }
   const read = await ports.store.read();
   if (read.state === "unreadable") {
     return { refused: read.error };
@@ -105,11 +126,164 @@ export async function stopPanes(ports: StopPorts): Promise<StopOutcome> {
     return pane === undefined ? [] : [pane];
   });
   const kept = live.filter((pane) => pane.terminal === self);
-  const panes = live.filter((pane) => pane.terminal !== self);
-  if (panes.length > 0 && !ports.consent) {
-    return { refused: consentMessage(panes) };
+  const others = live.filter((pane) => pane.terminal !== self);
+  if (ports.window === true) {
+    return stopInWindow(ports, carried, self, kept, others);
   }
-  return { ...(await stopEach(ports, carried, panes)), kept };
+  return stopOutside(ports, carried, self, kept, others);
+}
+
+async function stopOutside(
+  ports: StopPorts,
+  carried: PaneRef[],
+  self: string | undefined,
+  kept: PaneRef[],
+  others: PaneRef[],
+): Promise<StopOutcome> {
+  if (ports.rebootWindow !== true) {
+    if (others.length > 0 && !ports.consent) {
+      return { refused: consentMessage(others) };
+    }
+    return { ...(await stopEach(ports, carried, others)), kept };
+  }
+  const own = others.filter(
+    (pane) => self !== undefined && pane.parent === self,
+  );
+  const foreign = others.filter((pane) => !own.includes(pane));
+  if (foreign.length > 0) {
+    return { refused: foreignMessage(foreign) };
+  }
+  if (own.length > 0 && !ports.consent) {
+    return { refused: consentMessage(own) };
+  }
+  return { ...(await stopEach(ports, carried, own)), kept };
+}
+
+function foreignMessage(panes: PaneRef[]): string {
+  const names = panes.map((pane) => `${pane.name} (${pane.terminal})`);
+  return `stop would stop ${names.join(", ")}, which this session did not create; nothing was stopped. Outside the scheduled window a session closes only the panes it created, so let each pane's creator close it. The scheduled window stops every live pane: run harness panes stop --window in the window`;
+}
+
+function isGone(error: TerminalError): boolean {
+  return error.error.kind === "not-found" || error.error.kind === "not-live";
+}
+
+async function waitForGrace(
+  ports: StopPorts,
+  panes: PaneRef[],
+): Promise<PaneFailure | undefined> {
+  const deadline = Date.parse(ports.now()) + WINDOW_GRACE_MS;
+  for (const pane of panes) {
+    for (;;) {
+      const remaining = deadline - Date.parse(ports.now());
+      if (remaining <= 0) {
+        break;
+      }
+      const waited = await ports.terminals.wait(
+        { terminal: pane.terminal },
+        remaining,
+      );
+      if ("error" in waited) {
+        if (waited.error.kind === "timeout" || isGone(waited)) {
+          break;
+        }
+        if (waited.error.kind !== "woke") {
+          return {
+            pane,
+            cause: `cannot wait out the grace period: ${causeOf(waited)}; nothing was stopped`,
+          };
+        }
+        continue;
+      }
+      if (
+        waited.finished.some(
+          (item) => item.id === pane.terminal && item.state === "finished",
+        )
+      ) {
+        break;
+      }
+      if (ports.pause === undefined) {
+        return {
+          pane,
+          cause:
+            "its wait ended while the pane is still live, and no pause is set to wait again; nothing was stopped",
+        };
+      }
+      await ports.pause(Math.min(WINDOW_PAUSE_MS, remaining));
+    }
+  }
+  return undefined;
+}
+
+async function stopInWindow(
+  ports: StopPorts,
+  carried: PaneRef[],
+  self: string | undefined,
+  kept: PaneRef[],
+  others: PaneRef[],
+): Promise<StopOutcome> {
+  const notified: PaneRef[] = [];
+  for (const pane of others) {
+    const sent = await ports.terminals.send(pane.terminal, WINDOW_NOTICE);
+    if ("error" in sent && isGone(sent)) {
+      continue;
+    }
+    if ("error" in sent) {
+      return {
+        stopped: [],
+        kept,
+        notified,
+        finished: [],
+        failed: {
+          pane,
+          cause: `cannot send the notice: ${causeOf(sent)}; nothing was stopped`,
+        },
+      };
+    }
+    notified.push(pane);
+  }
+  const waitFailure = await waitForGrace(ports, notified);
+  if (waitFailure !== undefined) {
+    return { stopped: [], kept, notified, finished: [], failed: waitFailure };
+  }
+  const listed = await ports.terminals.list();
+  if ("error" in listed) {
+    return {
+      refused: `cannot list the agent panes after the grace period: ${causeOf(listed)}. The notice was sent and nothing was stopped; check that hc runs (hc ls --all), then rerun harness panes stop --window.`,
+    };
+  }
+  const live = listed.flatMap((terminal) => {
+    const pane = paneOf(terminal);
+    return pane !== undefined && pane.terminal !== self ? [pane] : [];
+  });
+  const unnoticed = live.find(
+    (pane) => !others.some((other) => other.terminal === pane.terminal),
+  );
+  if (unnoticed !== undefined) {
+    return {
+      stopped: [],
+      kept,
+      notified,
+      finished: [],
+      failed: {
+        pane: unnoticed,
+        cause:
+          "it started after the notice, so it was not told to finish; nothing was stopped",
+      },
+    };
+  }
+  const stillLive = live.filter((pane) =>
+    notified.some((item) => item.terminal === pane.terminal),
+  );
+  const finished = others.filter(
+    (pane) => !stillLive.some((item) => item.terminal === pane.terminal),
+  );
+  return {
+    ...(await stopEach(ports, carried, stillLive)),
+    kept,
+    notified,
+    finished,
+  };
 }
 
 async function stopEach(
@@ -141,93 +315,4 @@ async function stopEach(
     }
   }
   return { stopped };
-}
-
-interface Progress {
-  started: PaneRef[];
-  manual: PaneRef[];
-  unparented: PaneFailure[];
-  remaining: PaneRef[];
-  failed?: PaneFailure;
-}
-
-function repoint(panes: PaneRef[], from: string, to: string): PaneRef[] {
-  return panes.map((item) =>
-    item.parent === from ? { ...item, parent: to } : item,
-  );
-}
-
-function parentOf(
-  pane: PaneRef,
-  moved: Map<string, string>,
-): string | undefined {
-  return pane.parent === undefined
-    ? undefined
-    : (moved.get(pane.parent) ?? pane.parent);
-}
-
-async function startEach(
-  ports: RestartPorts,
-  record: StopRecord,
-): Promise<Progress> {
-  const progress: Progress = {
-    started: [],
-    manual: [],
-    unparented: [],
-    remaining: record.panes,
-  };
-  const moved = new Map<string, string>();
-  for (const pane of record.panes) {
-    if (!("argv" in pane.launch)) {
-      progress.manual.push(pane);
-      continue;
-    }
-    const outcome = await ports.relaunch(pane, parentOf(pane, moved));
-    if (!outcome.ok) {
-      return { ...progress, failed: { pane, cause: outcome.cause } };
-    }
-    moved.set(pane.terminal, outcome.terminal);
-    await ports.rebind(pane.name, outcome.terminal);
-    progress.started.push(pane);
-    if (outcome.unparented !== undefined) {
-      progress.unparented.push({ pane, cause: outcome.unparented });
-    }
-    progress.remaining = repoint(
-      progress.remaining.filter((item) => item.name !== pane.name),
-      pane.terminal,
-      outcome.terminal,
-    );
-    await settle(ports.store, record, progress.remaining);
-  }
-  return progress;
-}
-
-export async function restartPanes(
-  ports: RestartPorts,
-): Promise<RestartOutcome> {
-  const read = await ports.store.read();
-  if (read.state === "unreadable") {
-    return { refused: read.error };
-  }
-  if (read.state === "absent") {
-    return { started: [], manual: [], unparented: [], remaining: [] };
-  }
-  const { record } = read;
-  const progress = await startEach(ports, record);
-  if (progress.started.length === 0) {
-    await settle(ports.store, record, progress.remaining);
-  }
-  return progress;
-}
-
-async function settle(
-  store: PaneStore,
-  record: StopRecord,
-  remaining: PaneRef[],
-): Promise<void> {
-  if (remaining.length === 0) {
-    await store.clear();
-    return;
-  }
-  await store.write({ ...record, panes: remaining });
 }

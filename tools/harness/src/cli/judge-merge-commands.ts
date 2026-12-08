@@ -25,6 +25,11 @@ import {
 import { ownerLoginFor } from "./judge-owner.js";
 import { appModeOf } from "./judge-target.js";
 import { mergeHelp } from "./judge-merge-help.js";
+import {
+  mergeRelease,
+  refuseMerged,
+  type ReleaseMerge,
+} from "./judge-merge-release.js";
 import { sendBackCommand } from "./judge-send-back-commands.js";
 
 const MERGE_USAGE =
@@ -134,6 +139,34 @@ function behindMessage(pr: number, hint: string): string {
   return `PR #${pr} was not merged: its branch is behind main. Next step: the orchestrator tells the writer to merge origin/main into its branch (never rebase or force-push), or run \`gh pr update-branch ${pr}${hint}\`; then rerun \`harness judge merge ${pr}${hint}\` once its checks pass.`;
 }
 
+async function squashMerge(
+  { context, root, repo, pr, head }: ReleaseMerge,
+  app: boolean,
+): Promise<void> {
+  const done = await context.deps.runner.run(
+    "gh",
+    [
+      "pr",
+      "merge",
+      String(pr),
+      "--repo",
+      repo,
+      "--squash",
+      "--match-head-commit",
+      head,
+    ],
+    { cwd: root },
+  );
+  if (done.code !== 0) {
+    if ((await mergeStateOf(context, root, repo, pr)) === "BEHIND") {
+      throw new JudgeError(behindMessage(pr, repoHint(app, repo)));
+    }
+    throw new JudgeError(
+      `gh pr merge failed for PR #${pr}: ${done.stderr.trim()}. If the head moved, rerun \`harness judge merge ${pr}${repoHint(app, repo)}\` to verify the new commit.`,
+    );
+  }
+}
+
 async function runMerge(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {
@@ -148,6 +181,9 @@ async function runMerge(context: CommandContext): Promise<number> {
     if (!app) {
       await record(context, report);
     }
+    if (report.releaseProof !== undefined) {
+      await refuseMerged({ context, root, repo, pr });
+    }
     if (!report.ok || report.head === undefined || report.head === "") {
       return refused(context, report, pr, app, repo);
     }
@@ -155,28 +191,10 @@ async function runMerge(context: CommandContext): Promise<number> {
       { context, root, repo, pr, app },
       report.head,
     );
-    const done = await deps.runner.run(
-      "gh",
-      [
-        "pr",
-        "merge",
-        String(pr),
-        "--repo",
-        repo,
-        "--squash",
-        "--match-head-commit",
-        report.head,
-      ],
-      { cwd: root },
-    );
-    if (done.code !== 0) {
-      if ((await mergeStateOf(context, root, repo, pr)) === "BEHIND") {
-        throw new JudgeError(behindMessage(pr, repoHint(app, repo)));
-      }
-      throw new JudgeError(
-        `gh pr merge failed for PR #${pr}: ${done.stderr.trim()}. If the head moved, rerun \`harness judge merge ${pr}${repoHint(app, repo)}\` to verify the new commit.`,
-      );
-    }
+    const scope = { context, root, repo, pr, head: report.head };
+    await (report.releaseProof === undefined
+      ? squashMerge(scope, app)
+      : mergeRelease(scope));
     const { audited, unverified } = resultsOf(report, app);
     deps.stdout(
       json

@@ -4,6 +4,7 @@ import {
   type Environment,
   isAgeRecipient,
   PLACEHOLDER_RECIPIENT,
+  platformOwnedClaims,
   type Repository,
   serviceNamespace,
 } from "../config/index.js";
@@ -38,7 +39,7 @@ export interface BackupJobInputs {
 
 export type BackupJobSources = Pick<
   Repository,
-  "environment" | "sopsRecipients" | "approved" | "backupFacts"
+  "catalog" | "environment" | "sopsRecipients" | "approved" | "backupFacts"
 >;
 
 const jobImageName = "kore-backup";
@@ -85,30 +86,38 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
       pathStyle: target.pathStyle,
       kind: target.kind,
     },
-    databases: backedUpDatabases(environment.name, backupFacts),
+    databases: backedUpDatabases(sources, backupFacts),
   };
 }
 
 function backedUpDatabases(
-  environmentName: string,
+  sources: Pick<Repository, "catalog" | "environment">,
   backupFacts: BackupFacts | undefined,
 ): BackedUpDatabase[] {
-  return Object.entries(backupFacts?.services ?? {}).flatMap(
+  const serviceClaims = Object.entries(backupFacts?.services ?? {}).flatMap(
     ([service, record]) =>
-      (record.backedUpDatabases ?? []).map((cluster) => {
-        const namespace = serviceNamespace(service, environmentName);
-        return {
-          service,
-          database: cluster,
-          namespace,
-          cluster,
-          postgresDatabase: dumpPostgresDatabase,
-          host: `${cluster}-dump.${namespace}.svc`,
-          user: dumpUser,
-          passwordSecret: `${cluster}-backup`,
-        };
-      }),
+      (record.backedUpDatabases ?? []).map((cluster) => ({
+        service,
+        cluster,
+        namespace: serviceNamespace(service, sources.environment.name),
+      })),
   );
+  return [
+    ...serviceClaims,
+    ...platformOwnedClaims(
+      sources,
+      serviceClaims.map((claim) => claim.cluster),
+    ),
+  ].map(({ service, cluster, namespace }) => ({
+    service,
+    database: cluster,
+    namespace,
+    cluster,
+    postgresDatabase: dumpPostgresDatabase,
+    host: `${cluster}-dump.${namespace}.svc`,
+    user: dumpUser,
+    passwordSecret: `${cluster}-backup`,
+  }));
 }
 
 function databaseRefusals(

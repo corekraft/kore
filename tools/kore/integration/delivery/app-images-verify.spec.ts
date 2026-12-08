@@ -125,7 +125,7 @@ test("a failed sign job reads the completed sign job's log through the jobs API,
   const result = verify("failure");
   expect(result.status).toBe(0);
   expect(calls()).toContain(
-    "gh api repos/corekraft/example-app-images/actions/jobs/11/logs",
+    "gh api repos/corekraft/example-app-images/actions/jobs/11/logs --allow-escape-sequences",
   );
   expect(calls().filter((call) => call.startsWith("gh run view"))).toEqual([]);
 });

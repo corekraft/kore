@@ -12,6 +12,8 @@ import {
   sendBackStanding,
   JudgeError,
   readPr,
+  RELEASE_BRANCH,
+  releaseProofOn,
   trailFromRecord,
   type AppChecks,
   type PrView,
@@ -31,6 +33,7 @@ import {
 const EVIDENCE_CONTEXT = "kore/evidence";
 const REFERENCE = /Refs #(\d+)/;
 const PULL_FIELDS = "number,headRefOid,mergeStateStatus,body,reviews,comments";
+const RELEASE_FIELDS = `${PULL_FIELDS},headRefName,isCrossRepository`;
 
 export type ReadMode =
   | { readonly app: false; readonly platform?: string }
@@ -71,6 +74,7 @@ interface ReadScope {
   readonly root: string;
   readonly mode: ReadMode;
   readonly owner: string;
+  readonly releaseGate: boolean;
 }
 
 function parsedStatus(text: string, head: string): unknown {
@@ -198,6 +202,14 @@ async function evidenceHeadOf(
   return approved && !behindMain ? evidenceAt(scope, head) : undefined;
 }
 
+const releaseRow = (
+  { releaseGate }: ReadScope,
+  row: Record<string, unknown>,
+): boolean =>
+  releaseGate &&
+  row["headRefName"] === RELEASE_BRANCH &&
+  row["isCrossRepository"] === false;
+
 async function queuedOf(
   scope: ReadScope,
   reviewers: Reviewers,
@@ -210,13 +222,20 @@ async function queuedOf(
   const approved = approvedHead(trail, head);
   const held = sendBackStanding(trail, head) !== undefined;
   const behindMain = row["mergeStateStatus"] === "BEHIND";
+  const release = releaseRow(scope, row);
   return {
     number,
     head,
     approved,
     held,
     behindMain,
-    evidenceHead: await evidenceHeadOf(scope, head, approved, behindMain),
+    ...(release ? { release } : {}),
+    evidenceHead: await evidenceHeadOf(
+      scope,
+      head,
+      approved,
+      behindMain && !release,
+    ),
     issue: referencedIssue(row["body"], scope.mode),
     ...(approved
       ? NO_FULL_FACTS
@@ -250,15 +269,18 @@ export async function readMergeQueue(
     ranking,
     products: productsOf(graph),
   });
+  const releaseGate =
+    !mode.app && (await judgeRead(() => releaseProofOn(context.deps)));
+  const fields = releaseGate ? RELEASE_FIELDS : PULL_FIELDS;
   const rows = await listRows(
     context,
     repo,
     root,
-    ["pr", "list", "--state", "open", "--json", PULL_FIELDS],
+    ["pr", "list", "--state", "open", "--json", fields],
     "PR list",
   );
   const owner = await judgeRead(() => ownerLoginFor(context, repo));
-  const scope = { context, repo, root, mode, owner };
+  const scope = { context, repo, root, mode, owner, releaseGate };
   let trusted: Promise<string[]> | undefined;
   const reviewers: Reviewers = () => {
     trusted ??= reviewersOf(context, repo);

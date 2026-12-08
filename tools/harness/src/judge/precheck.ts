@@ -21,6 +21,9 @@ import {
   frictionOf,
   hintsOf,
   parseDeclaration,
+  verdictReport,
+  withMode,
+  releaseEvidence,
   type Declaration,
   type Friction,
   type Hints,
@@ -33,6 +36,7 @@ import { assess } from "./verdict.js";
 
 export interface PrecheckOptions {
   app?: boolean;
+  upstreamGate?: "audit" | "enforce";
 }
 
 export interface Report {
@@ -45,6 +49,7 @@ export interface Report {
   declaration: { ok: boolean; reason?: string };
   checks?: Checks;
   charter?: Check;
+  releaseProof?: Check;
   checklist?: ItemVerdict[];
   audited?: ItemVerdict[];
   hints?: Hints;
@@ -55,6 +60,7 @@ export interface Report {
   guardrailChanges?: string[];
   audits?: AuditFinding[];
   evidence?: AuditFinding[];
+  evidenceReview?: true;
   hostnames?: HostnameClaimReport;
   friction?: Friction[];
 }
@@ -88,10 +94,12 @@ const readyOf = (
   verdict: { patternMatches: boolean },
   checks: Checks,
   hostnames: HostnameClaimReport,
+  release: Check | undefined,
 ): boolean =>
   verdict.patternMatches &&
   Object.values(checks).every((c) => c.result === "pass") &&
-  hostnames.refusals.length === 0;
+  hostnames.refusals.length === 0 &&
+  release?.result !== "fail";
 
 const claimsOf = (read: {
   context: CommandContext;
@@ -134,6 +142,22 @@ const readExpandStep = (read: {
         },
       });
 
+async function expandedOf(
+  read: Parameters<typeof readExpandStep>[0],
+  gathered: Checks,
+  verdictFor: (expandProven: boolean) => ReturnType<typeof assess>,
+) {
+  const unproven = verdictFor(false);
+  const expand = unproven.patternMatches
+    ? undefined
+    : await readExpandStep(read);
+  const verdict =
+    expand === undefined ? unproven : verdictFor(expand.result === "pass");
+  const checks: Checks =
+    expand === undefined ? gathered : { ...gathered, expandStep: expand };
+  return { verdict, checks };
+}
+
 const invalidReport = (
   pr: number,
   reviewers: readonly string[],
@@ -173,6 +197,37 @@ async function appPrecheck(
   };
 }
 
+async function provenOf(read: {
+  context: CommandContext;
+  root: string;
+  repo: string;
+  pr: number;
+  pattern: Pattern;
+  view: PrView;
+  files: ChangedFile[];
+}) {
+  const { context, root, repo, pr, pattern, view, files } = read;
+  const unavailable: string[] = [];
+  const identical = await readIdentity(
+    { runner: context.deps.runner, root, pattern },
+    view,
+    files,
+    (note) => unavailable.push(note),
+  );
+  const release = await releaseEvidence(
+    context.deps,
+    () => apiFor(context, root, repo, pr, false),
+    repo,
+    pr,
+    view.headSha,
+  );
+  const proven =
+    pattern === "no-behaviour-change" && release !== undefined
+      ? new Set([...identical, ...release.proven])
+      : identical;
+  return { proven, unavailable, releaseProof: release?.check };
+}
+
 type PrecheckArgs = [
   context: CommandContext,
   root: string,
@@ -181,6 +236,11 @@ type PrecheckArgs = [
   reviewers: readonly string[],
   options?: PrecheckOptions,
 ];
+
+const frictionFields = (body: string) => {
+  const friction = frictionOf(body);
+  return friction.length === 0 ? {} : { friction };
+};
 
 export async function precheck(...args: PrecheckArgs): Promise<Report> {
   const [context, root, repo, pr, reviewers, options = {}] = args;
@@ -204,105 +264,43 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     view.baseSha,
     view.headSha,
   );
-  const hints = await hintsOf(declaration.pattern, api, repo, view, files);
-  const unavailable: string[] = [];
-  const proven = await readIdentity(
-    { runner, root, pattern: declaration.pattern },
+  const hints = withMode(
+    await hintsOf(declaration.pattern, api, repo, view, files),
+    options.upstreamGate,
+    declaration.pattern,
+  );
+  const { proven, unavailable, releaseProof } = await provenOf({
+    context,
+    root,
+    repo,
+    pr,
+    pattern: declaration.pattern,
     view,
     files,
-    (note) => unavailable.push(note),
-  );
+  });
   const verdictFor = (expandProven: boolean) =>
     assess(declaration.pattern, hints, files, expandProven, proven);
-  const unproven = verdictFor(false);
   const hostnames = await claimsOf({ context, api, root, repo, view, files });
-  const expand = unproven.patternMatches
-    ? undefined
-    : await readExpandStep({
-        context,
-        root,
-        repo,
-        pr,
-        view,
-        reviewers,
-        declaration,
-      });
-  const verdict =
-    expand === undefined ? unproven : verdictFor(expand.result === "pass");
-  const checks: Checks =
-    expand === undefined ? gathered : { ...gathered, expandStep: expand };
-  const friction = frictionOf(view.body);
+  const { verdict, checks } = await expandedOf(
+    { context, root, repo, pr, view, reviewers, declaration },
+    gathered,
+    verdictFor,
+  );
+  const changes = await diffChanges(api, repo, files, view, declaration.idea);
   return {
     pr,
     head: view.headSha,
     reviewers: [...reviewers],
-    ok: readyOf(verdict, checks, hostnames),
+    ok: readyOf(verdict, checks, hostnames, releaseProof),
     pattern: declaration.pattern,
     idea: declaration.idea,
     declaration: { ok: true },
     checks,
+    ...(releaseProof === undefined ? {} : { releaseProof }),
     hints,
-    ...verdict,
+    ...verdictReport(verdict, changes),
     unverified: [...verdict.unverified, ...unavailable],
     ...(hostnames.touches ? { hostnames } : {}),
-    ...(friction.length === 0 ? {} : { friction }),
-    ...(await diffChanges(api, repo, files, view, declaration.idea)),
+    ...frictionFields(view.body),
   };
-}
-
-const hostnameLines = (report: Report): string[] => {
-  if (report.hostnames === undefined) {
-    return [];
-  }
-  return report.hostnames.refusals.length === 0
-    ? ["hostnames: the claims hold against main"]
-    : report.hostnames.refusals.map((r) => `hostnames refused: ${r}`);
-};
-
-export function summary(report: Report): string {
-  const head = `PR #${report.pr}: ${report.ok ? "ready for the judge" : "not ready"}`;
-  if (report.checks === undefined) {
-    return `${head}\n${report.declaration.reason ?? ""}\n`;
-  }
-  const checks = Object.entries(report.checks).map(
-    ([name, c]) =>
-      `${name}: ${c.result}${c.detail === undefined ? "" : ` (${c.detail})`}`,
-  );
-  const hints = Object.entries(report.hints ?? {}).map(
-    ([k, v]) => `${k}: ${JSON.stringify(v)}`,
-  );
-  const charter =
-    report.charter === undefined
-      ? []
-      : [
-          `charter-review: ${report.charter.result}${report.charter.detail === undefined ? "" : ` (${report.charter.detail})`}`,
-        ];
-  const mismatch =
-    report.patternMismatch === undefined
-      ? []
-      : [`pattern mismatch: ${report.patternMismatch}`];
-  const audited = (report.audited ?? []).map(
-    (a) =>
-      `audit: ${a.item} ${a.result}${a.detail === undefined || a.detail === "" ? "" : ` (${a.detail})`}; reported, not sent back`,
-  );
-  const found = (report.audits ?? []).map(
-    (a) =>
-      `audit: ${a.item} ${a.file}${a.line === undefined ? "" : `:${a.line}`}: ${a.detail}; fix: ${a.fix}; reported, not sent back`,
-  );
-  const unverified = (report.unverified ?? []).map((u) => `unverified: ${u}`);
-  return [
-    head,
-    `pattern: ${report.pattern ?? "none"}${report.idea === undefined ? "" : ` (idea ${report.idea})`}`,
-    `reviewers: ${report.reviewers.join(", ")}`,
-    ...checks,
-    ...charter,
-    ...audited,
-    ...found,
-    ...hints.map((h) => `hint ${h}`),
-    ...mismatch,
-    ...hostnameLines(report),
-    `cluster-facing: ${report.clusterFacing === true}`,
-    ...unverified,
-    "",
-  ].join("\n");
 }

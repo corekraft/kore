@@ -1,18 +1,24 @@
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type {
   ApprovedImageManifest,
   BackupFacts,
   Environment,
   Repository,
 } from "../config/index.js";
+import { platformOwnedClaims } from "../config/index.js";
 import { backupJobInputs } from "./backup-job-inputs.js";
 
 vi.mock("../config/index.js", () => ({
   isAgeRecipient: (value: string) => value.startsWith("age1"),
   PLACEHOLDER_RECIPIENT: "AGE-RECIPIENT-MUST-BE-CONFIGURED",
+  platformOwnedClaims: vi.fn(),
   serviceNamespace: (service: string, environment: string) =>
     `${service}--${environment}`,
 }));
+
+beforeEach(() => {
+  vi.mocked(platformOwnedClaims).mockReturnValue([]);
+});
 
 const vpsRecipient =
   "age12mqechtl4xrs0mtl9ase7ayup36t8ad7f3ut85v7hgcnwm9f0p6sgg8hrx";
@@ -56,9 +62,10 @@ function repository(options: {
   backupFacts?: BackupFacts | undefined;
 }): Pick<
   Repository,
-  "environment" | "sopsRecipients" | "approved" | "backupFacts"
+  "catalog" | "environment" | "sopsRecipients" | "approved" | "backupFacts"
 > {
   return {
+    catalog: { components: [] } as unknown as Repository["catalog"],
     environment: {
       name: "vps",
       backup: "backup" in options ? options.backup : declared,
@@ -270,6 +277,40 @@ test("a kore-backup image that is not pinned by digest is refused by name, since
       }),
     ),
   ).toThrow("digest");
+});
+
+test("a platform-owned database is handed to the job after the services' databases, with its claim namespace, its dump host and its password Secret", () => {
+  vi.mocked(platformOwnedClaims).mockReturnValue([
+    { service: "keycloak", cluster: "keycloak-db", namespace: "keycloak" },
+  ]);
+  expect(backupJobInputs(repository({})).databases).toEqual([
+    {
+      service: "leads",
+      database: "leads-db",
+      namespace: "leads--vps",
+      cluster: "leads-db",
+      postgresDatabase: "app",
+      host: "leads-db-dump.leads--vps.svc",
+      user: "app_backup",
+      passwordSecret: "leads-db-backup",
+    },
+    {
+      service: "keycloak",
+      database: "keycloak-db",
+      namespace: "keycloak",
+      cluster: "keycloak-db",
+      postgresDatabase: "app",
+      host: "keycloak-db-dump.keycloak.svc",
+      user: "app_backup",
+      passwordSecret: "keycloak-db-backup",
+    },
+  ]);
+  expect(platformOwnedClaims).toHaveBeenCalledWith(
+    expect.objectContaining({
+      environment: expect.objectContaining({ name: "vps" }),
+    }),
+    ["leads-db"],
+  );
 });
 
 test("every missing input is named in one refusal, so one fix clears them all", () => {

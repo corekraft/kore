@@ -51,7 +51,23 @@ export { cliBuilt, KORE_CLI } from "./hostname-claims-validate.js";
 export type { ChangedFile } from "./diff.js";
 export type { AuditFinding } from "./file-length.js";
 export { renderPrBody, type PrBody, type PrBodyInput } from "./pr-body.js";
-export { precheck, summary, type Report } from "./precheck.js";
+export { precheck, type Report } from "./precheck.js";
+export { summary } from "./precheck-summary.js";
+export { apiFor } from "./pr-read.js";
+export {
+  readReleasePull,
+  releaseCheckGaps,
+  releaseContentProof,
+  RELEASE_LABEL,
+  type ReleasePull,
+} from "./release-gate.js";
+export { RELEASE_BRANCH } from "./release-origin.js";
+export { releaseProofOn } from "./release-proof-flag.js";
+export {
+  UPSTREAM_RULE,
+  upstreamGateModeOf,
+  type UpstreamMode,
+} from "./upstream-gate.js";
 export {
   authorCheck,
   type AuthorCategory,
@@ -90,6 +106,16 @@ export {
 export { reviewersFor, type ReviewerSources } from "./reviewers.js";
 export { diffStat, selectDiff, type FileStat } from "./diff-select.js";
 export { readPr } from "./pr-read.js";
+export {
+  activeReleaseRun,
+  gatherReleaseFacts,
+  type ReleaseRun,
+} from "./release-gather.js";
+export {
+  proveRelease,
+  type ReleaseFacts,
+  type ReleaseProof,
+} from "./release-proof.js";
 export {
   readPrDiff,
   type PrCommits,

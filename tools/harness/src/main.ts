@@ -10,6 +10,7 @@ import {
   type HookRequest,
 } from "./hook/index.js";
 import {
+  GitLocationCache,
   ProcessRunner,
   nodeFileSystem,
   nodeLinks,
@@ -37,10 +38,12 @@ const cpuMsSince = (base?: NodeJS.CpuUsage): number => {
   return (usage.user + usage.system) / 1000;
 };
 
+const runner = new GitLocationCache(new ProcessRunner(), () => process.env);
+
 function depsFor(call: Call): CliDeps {
   let root: Promise<string> | undefined;
   return {
-    runner: new ProcessRunner(),
+    runner,
     clock: systemClock,
     fs: nodeFileSystem,
     ids: systemIds,

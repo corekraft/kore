@@ -22,7 +22,7 @@ function withProber(repository: Repository, image: string): Repository {
     approved: {
       ...repository.approved,
       images: [
-        ...repository.approved.images,
+        ...repository.approved.images.filter((entry) => entry.name !== PROBER),
         { ...template, name: PROBER, image },
       ],
     },

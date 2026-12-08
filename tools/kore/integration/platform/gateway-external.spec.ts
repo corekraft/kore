@@ -62,7 +62,10 @@ test.each([
       repository.environment.features?.["service-listener-sets"],
       false,
     );
-    assert.equal(render(repository), await golden(file));
+    assert.equal(
+      render(withFeatures(repository, { "suborg-gateway-listeners": false })),
+      await golden(file),
+    );
   },
 );
 

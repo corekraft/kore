@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Checks } from "./checks.js";
-import { summary, type Report } from "./precheck.js";
+import { summary } from "./precheck-summary.js";
+import type { Report } from "./precheck.js";
 
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
@@ -206,5 +207,30 @@ describe("summary of a report with a file over the length limit", () => {
     expect(summary(report)).toContain(
       "audit: type-cast tools/harness/src/a.ts:7: as never; fix: replace the cast with a type guard or a corrected declared type; reported, not sent back\n",
     );
+  });
+});
+
+describe("summary of a release pull request", () => {
+  it.each([
+    [
+      { result: "pass", detail: "CHANGELOG.md" },
+      "release content proof: pass (CHANGELOG.md)",
+    ],
+    [
+      { result: "fail", detail: "rule 17: the title" },
+      "release content proof: fail (rule 17: the title)",
+    ],
+  ] as const)("names the evidence and its result, %j", (releaseProof, line) => {
+    const report: Report = {
+      pr: 42,
+      ok: false,
+      reviewers: REVIEWERS,
+      pattern: "no-behaviour-change",
+      idea: undefined,
+      declaration: { ok: true },
+      checks: CHECKS,
+      releaseProof,
+    };
+    expect(summary(report).split("\n")).toContain(line);
   });
 });

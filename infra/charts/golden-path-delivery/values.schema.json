@@ -41,6 +41,10 @@
       "description": "Set by kore only while golden-path-safety-defaults is on (ADR 0154). The sync then passes safetyDefaults=true to each workload, so its chart renders the workload safety defaults. Off, the sync sets no such parameter.",
       "type": "boolean"
     },
+    "imageDigestEnv": {
+      "description": "Set by kore only while golden-path-image-digest-env is on. The sync then passes imageDigestEnv=true to each workload, so its chart sets KORE_IMAGE_DIGEST on each container. Off, the sync sets no such parameter.",
+      "type": "boolean"
+    },
     "serviceIdentity": {
       "description": "Set by kore only while golden-path-service-identity is on (issue 1551). The sync then passes serviceIdentity=true to each workload, so its chart renders a Service and a ServiceAccount named after the service and runs each Deployment as that account. Off, the sync sets no such parameter.",
       "type": "boolean"
@@ -128,6 +132,16 @@
         }
       }
     },
+    "appImages": {
+      "description": "Maps a Service's name to the signed app image references its frontend and bff run in place of the template images. Absent, every Service runs the template images.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/appImage"
+      }
+    },
     "ingress": {
       "description": "HTTPS for each Service's default host. Without it the Applications carry no ingress parameter.",
       "type": "object",
@@ -182,6 +196,20 @@
           "pattern": "^[a-z0-9][a-z0-9.:-]*(/[a-z0-9._-]+)+@sha256:[0-9a-f]{64}$"
         }
       }
+    },
+    "appImage": {
+      "type": "object",
+      "required": ["frontend", "bff"],
+      "additionalProperties": false,
+      "properties": {
+        "frontend": { "$ref": "#/definitions/appReference" },
+        "bff": { "$ref": "#/definitions/appReference" }
+      }
+    },
+    "appReference": {
+      "description": "A signed image reference: a repository, then the sha256 digest, never a tag.",
+      "type": "string",
+      "pattern": "^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)+@sha256:[0-9a-f]{64}$"
     },
     "entry": {
       "type": "object",

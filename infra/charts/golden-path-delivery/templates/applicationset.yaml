@@ -1,5 +1,11 @@
 {{- $frontend := index .Values.templateImages "static-frontend" }}
 {{- $bff := index .Values.templateImages "kotlin-bff" }}
+{{- $frontendRef := printf "%s@%s" $frontend.image $frontend.digest }}
+{{- $bffRef := printf "%s@%s" $bff.image $bff.digest }}
+{{- range $service, $components := .Values.appImages }}
+{{- $frontendRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $components.frontend $frontendRef }}
+{{- $bffRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $components.bff $bffRef }}
+{{- end }}
 {{- if and .Values.signin (not .Values.ingress) }}
 {{- fail "signin needs ingress: the Keycloak client's redirect URI is the Service's HTTPS host, which the ingress parameters set" }}
 {{- end }}
@@ -17,21 +23,13 @@ spec:
   goTemplateOptions: ["missingkey=error"]
   generators:
 {{- if .Values.suborgTenancy }}
-    - merge:
-        mergeKeys: ["metadata.name"]
-        generators:
-          - git:
-              repoURL: {{ .Values.repoURL | quote }}
-              revision: {{ .Values.revision | quote }}
-              files:
-                - path: {{ printf "%s/*.json" $services | quote }}
-                - path: {{ printf "%s/*.release.json" $services | quote }}
-                  exclude: true
-          - git:
-              repoURL: {{ .Values.repoURL | quote }}
-              revision: {{ .Values.revision | quote }}
-              files:
-                - path: {{ printf "%s/*.release.json" $services | quote }}
+    - git:
+        repoURL: {{ .Values.repoURL | quote }}
+        revision: {{ .Values.revision | quote }}
+        files:
+          - path: {{ printf "%s/*.json" $services | quote }}
+          - path: {{ printf "%s/*.release.json" $services | quote }}
+            exclude: true
 {{- if not .Values.undercurrentDelivery }}
       selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [undercurrent]}]}
 {{- end }}
@@ -68,23 +66,20 @@ spec:
           parameters:
             - name: service
               value: '{{`{{ .metadata.name }}`}}'
-{{- if .Values.suborgTenancy }}
             - name: frontend.image
-              value: '{{`{{ printf "%s@%s" `}}{{ $frontend.image | quote }}{{` (dig "spec" "components" "frontend" "digest" `}}{{ $frontend.digest | quote }}{{` .) }}`}}'
+              value: {{ $frontendRef | quote }}
             - name: bff.image
-              value: '{{`{{ printf "%s@%s" `}}{{ $bff.image | quote }}{{` (dig "spec" "components" "bff" "digest" `}}{{ $bff.digest | quote }}{{` .) }}`}}'
-{{- else }}
-            - name: frontend.image
-              value: {{ printf "%s@%s" $frontend.image $frontend.digest | quote }}
-            - name: bff.image
-              value: {{ printf "%s@%s" $bff.image $bff.digest | quote }}
-{{- end }}
+              value: {{ $bffRef | quote }}
             {{- if .Values.autoscaling }}
             - name: autoscaling.enabled
               value: "true"
             {{- end }}
             {{- if .Values.safetyDefaults }}
             - name: safetyDefaults
+              value: "true"
+            {{- end }}
+            {{- if .Values.imageDigestEnv }}
+            - name: imageDigestEnv
               value: "true"
             {{- end }}
             {{- if .Values.serviceIdentity }}
@@ -117,7 +112,7 @@ spec:
             - name: signin.issuerUri
               value: {{ .issuerUri | quote }}
             {{- end }}
-            {{- if and .Values.appDelivery (not .Values.suborgTenancy) }}
+            {{- if or .Values.appDelivery .Values.suborgTenancy }}
             {{- $up := "" }}
             {{- range splitList "/" .Values.workloadPath }}
             {{- $up = printf "%s../" $up }}
@@ -125,7 +120,9 @@ spec:
           ignoreMissingValueFiles: true
           valueFiles:
             - "{{ $up }}infra/environments/{{ .Values.environment }}/services/{{`{{ .metadata.name }}`}}.release.json"
+            {{- if .Values.appDelivery }}
             - "{{ $up }}infra/environments/{{ .Values.environment }}/flags/{{`{{ .metadata.name }}`}}.json"
+            {{- end }}
             {{- end }}
       destination:
         server: https://kubernetes.default.svc

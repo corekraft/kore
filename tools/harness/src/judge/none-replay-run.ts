@@ -8,6 +8,7 @@ import {
   type ReplayLabel,
 } from "./none-replay.js";
 import { matchesNone } from "./none-replay-match.js";
+import { retryingRunner } from "./none-replay-retry.js";
 import { checkedRule } from "./rule-bundle.js";
 
 export async function runNoneReplay(
@@ -21,11 +22,20 @@ export async function runNoneReplay(
     bundled: Readonly<Record<string, string>> | undefined;
   },
 ): Promise<{ record: NoneReplayRecord; path: string }> {
+  const reading: CommandContext = {
+    ...context,
+    deps: {
+      ...context.deps,
+      runner: retryingRunner(context.deps.runner, (ms) =>
+        context.deps.clock.sleep(ms),
+      ),
+    },
+  };
   const rule = await checkedRule(context.deps.fs, root, options.bundled);
-  const merged = await listMerged(context, root, repo, options.limit);
+  const merged = await listMerged(reading, root, repo, options.limit);
   const record = await replayRecord({
     merged,
-    matchOf: (pr) => matchesNone(context, root, repo, pr),
+    matchOf: (pr) => matchesNone(reading, root, repo, pr),
     labels: options.labels,
     generatedAt: options.generatedAt,
     rule,

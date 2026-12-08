@@ -15,7 +15,10 @@ vi.mock("./declaration.js", async (original) => ({
   gateNone: vi.fn(),
 }));
 vi.mock("./hints.js", () => ({ hintsFor: vi.fn() }));
-vi.mock("./manifest-source.js", () => ({ flagSources: vi.fn() }));
+vi.mock("./manifest-source.js", () => ({
+  flagSources: vi.fn(),
+  gateTextsOf: vi.fn(),
+}));
 vi.mock("./pattern-none-flag.js", () => ({ patternNoneOn: vi.fn() }));
 vi.mock("./proof-at-base.js", () => ({ provesAtBase: vi.fn() }));
 vi.mock("./none-evidence.js", () => ({ closedIssues: vi.fn() }));
@@ -161,7 +164,13 @@ describe("hintsOf adds the merge-base proof for none", () => {
   it("reads the flag sources for none, as for feature-flagged", async () => {
     await hintsOf("none", {} as never, "repo", VIEW, []);
     expect(flagSources).toHaveBeenCalledWith({}, "repo", "base0", "head1");
-    expect(hintsFor).toHaveBeenCalledWith("none", [], [], []);
+    expect(hintsFor).toHaveBeenCalledWith(
+      "none",
+      [],
+      [],
+      [],
+      expect.anything(),
+    );
   });
 
   it("leaves another pattern's hints alone, with no proof and no flag sources for expand-contract", async () => {
