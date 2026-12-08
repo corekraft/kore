@@ -88,11 +88,23 @@ export function setup(options: SetupOptions): void {
   }
 }
 
+function cleanGitEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && !entry[0].startsWith("GIT_"),
+    ),
+  );
+}
+
 export function verify(needs = "failure", appEnv: Record<string, string> = {}) {
+  const path = `${bin}:${process.env["PATH"] ?? ""}`;
   return spawnSync("bash", [script], {
     encoding: "utf8",
-    env: {
-      PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+    env: cleanGitEnv({
+      PATH: path,
       STUB_DIR: dir,
       STUB_LOG: log,
       NEEDS_RESULT: needs,
@@ -107,7 +119,7 @@ export function verify(needs = "failure", appEnv: Record<string, string> = {}) {
       APP: join(dir, "app"),
       PLATFORM: join(dir, "platform"),
       ...appEnv,
-    },
+    }),
   });
 }
 
