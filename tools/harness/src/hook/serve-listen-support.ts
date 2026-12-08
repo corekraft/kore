@@ -91,5 +91,7 @@ export function owned(...answers: Array<TrustEntry | undefined | Error>) {
     }),
     exit: vi.fn(),
     onRequest: vi.fn(),
+    now: vi.fn(() => 0),
+    staleMs: 2000,
   };
 }
