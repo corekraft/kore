@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { askServer, socketFor } from "./serve-client.js";
+import { askServer, sessionOf, socketFor } from "./serve-client.js";
 import { socketDirFor, trustSocket, type TrustEntry } from "./socket-trust.js";
 import { clientMain, type ClientIo } from "./client-main.js";
 
 vi.mock("./serve-client.js", () => ({
   askServer: vi.fn(),
+  sessionOf: vi.fn(),
   socketFor: vi.fn(),
 }));
 vi.mock("./socket-trust.js", () => ({
@@ -59,8 +60,22 @@ const OUTPUT = { code: 0, stdout: "served\n", stderr: "" };
 beforeEach(() => {
   vi.mocked(socketDirFor).mockReturnValue(DIR);
   vi.mocked(socketFor).mockReturnValue(SOCKET);
+  vi.mocked(sessionOf).mockReturnValue("");
   vi.mocked(trustSocket).mockReturnValue({ kind: "trusted", entry: PROBED });
   vi.mocked(askServer).mockResolvedValue({ kind: "unavailable" });
+});
+
+describe("the client's server per session", () => {
+  it("asks the server of the session its hook input names, so sessions do not queue behind each other", async () => {
+    vi.mocked(sessionOf).mockReturnValue("s-1");
+    const stdin = '{"session_id":"s-1"}';
+    await clientMain(
+      [BUNDLE, "hook", "guard"],
+      ioWith({ readStdin: () => Promise.resolve(stdin) }),
+    );
+    expect(sessionOf).toHaveBeenCalledWith(stdin);
+    expect(socketFor).toHaveBeenCalledWith(BUNDLE, DIR, "s-1");
+  });
 });
 
 describe("the client when the server answers", () => {
@@ -76,7 +91,7 @@ describe("the client when the server answers", () => {
     vi.mocked(askServer).mockResolvedValue({ kind: "output", output: OUTPUT });
     await clientMain([BUNDLE, "hook", "feedback", "post-edit"], ioWith());
     expect(socketDirFor).toHaveBeenCalledWith("/run/user/1001", 1001, "/tmp");
-    expect(socketFor).toHaveBeenCalledWith(BUNDLE, DIR);
+    expect(socketFor).toHaveBeenCalledWith(BUNDLE, DIR, "");
     expect(askServer).toHaveBeenCalledWith(
       {
         argv: ["hook", "feedback", "post-edit"],
