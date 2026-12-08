@@ -504,7 +504,31 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0150-judge-pattern-none-works-in-local.md`](ideas/0150-judge-pattern-none-works-in-local.md) — judge-pattern-none works in local
 - [`docs/ideas/0151-move-judge-evidence-to-enforce-after-the-evidence-unproven-a.md`](ideas/0151-move-judge-evidence-to-enforce-after-the-evidence-unproven-a.md) — Move judge-evidence to enforce after the evidence-unproven audit window
 - [`docs/ideas/0152-send-back-friction-cause.md`](ideas/0152-send-back-friction-cause.md) — A send-back is friction: the judge names whether a deterministic check or clearer instructions could have prevented it, and the retro files each one as an idea
-- [`docs/ideas/0153-in-cluster-ca-proves-in-vps.md`](ideas/0153-in-cluster-ca-proves-in-vps.md) — One live run on kore-vps proves that cert-manager makes the vps CA inside the cluster
+- [`docs/ideas/0153-unit-spec-mock-lint.md`](ideas/0153-unit-spec-mock-lint.md) — An ESLint rule flags a unit spec that leaves a behaving dependency real, so the writer fixes it before the judge sees it
+- [`docs/ideas/0154-writer-done-gate.md`](ideas/0154-writer-done-gate.md) — The session report refuses a writer's done outcome while harness pr check fails for the head, so no judge starts on a failing change.
+- [`docs/ideas/0155-pr-declaration-blocks.md`](ideas/0155-pr-declaration-blocks.md) — The pr-declaration workflow turns red on a missing or invalid safety pattern line, and skips release pull requests
+- [`docs/ideas/0156-judge-starts-on-current-branch.md`](ideas/0156-judge-starts-on-current-branch.md) — The judge spawn and the queue bring a branch up to main before a judge starts. So a merge is not refused for a moved main.
+- [`docs/ideas/0157-outcome-record-refuses-false-live-run.md`](ideas/0157-outcome-record-refuses-false-live-run.md) — An outcome claims a live run but says that no live run happened. harness outcome record refuses it. The two merged records with that fault need correction.
+- [`docs/ideas/0158-bba-needs-a-caller.md`](ideas/0158-bba-needs-a-caller.md) — An audit item names a branch-by-abstraction change whose new modules no existing file imports
+- [`docs/ideas/0159-nbc-unwired-module-policy.md`](ideas/0159-nbc-unwired-module-policy.md) — The judge sent back the same shape of change both ways, so the rule for unwired modules under no-behaviour-change needs one decision
+- [`docs/ideas/0160-judge-no-repeat-send-back.md`](ideas/0160-judge-no-repeat-send-back.md) — Judge send-back refuses a second send-back at an unchanged head. A stale bundle, a red main or a flaky budget is a hold, not a send-back.
+- [`docs/ideas/0161-pattern-match-tooling-false-positives.md`](ideas/0161-pattern-match-tooling-false-positives.md) — The precheck path classifier stops reading harmless edits as behaviour
+- [`docs/ideas/0162-judge-rule-audit-of-merged.md`](ideas/0162-judge-rule-audit-of-merged.md) — A scheduled read-only audit names merged pull requests with no principles-review verdict for the head, no safety pattern line or an invalid one
+- [`docs/ideas/0163-writer-checks-docs-against-code.md`](ideas/0163-writer-checks-docs-against-code.md) — Clearer writer instructions for the largest send-back family: docs, help or ADR text that contradicts the code
+- [`docs/ideas/0164-writer-actionable-errors.md`](ideas/0164-writer-actionable-errors.md) — Clearer writer instructions for errors that drop the cause, name no fix or advise a command that does not exist
+- [`docs/ideas/0165-writer-declares-behaviour-change.md`](ideas/0165-writer-declares-behaviour-change.md) — Clearer writer instructions: a passing pattern-match is not proof of no behaviour change
+- [`docs/ideas/0166-writer-records-decisions-and-scope.md`](ideas/0166-writer-records-decisions-and-scope.md) — Clearer writer instructions: list each choice and each acceptance line before opening, record new choices, add and drop no scope
+- [`docs/ideas/0167-writer-body-matches-diff.md`](ideas/0167-writer-body-matches-diff.md) — Clearer writer instructions: after the last push, check the pull request body against git diff and rewrite it
+- [`docs/ideas/0168-writer-self-review-list.md`](ideas/0168-writer-self-review-list.md) — A self-review list in writer.md for the faults a reviewer finds most: reruns, validation order, capped reads, time windows, one owner
+- [`docs/ideas/0169-tdd-break-the-line.md`](ideas/0169-tdd-break-the-line.md) — Clearer test instructions: break the guarded line, see the assertion fail, and name only what the test asserts
+- [`docs/ideas/0170-writer-tests-flag-off.md`](ideas/0170-writer-tests-flag-off.md) — Clearer writer instructions for flagged and guard changes: a flag-off equality test and a test for each input the old guard refused
+- [`docs/ideas/0171-charter-edits-checked-against-context-map.md`](ideas/0171-charter-edits-checked-against-context-map.md) — Clearer domain instructions: one owner, only this domain's rules, an accepted ADR cited, shared terms placed as the map says
+- [`docs/ideas/0172-lint-catch-narrows-error.md`](ideas/0172-lint-catch-narrows-error.md) — An added catch must narrow on the error or rethrow on some path, so unexpected errors are not swallowed
+- [`docs/ideas/0173-render-invariant-policy-tests.md`](ideas/0173-render-invariant-policy-tests.md) — Policy tests over rendered output: RBAC for composed kinds, no name collisions, pinned workflow images, CronJob deadlines, satisfiable flag requirements
+- [`docs/ideas/0174-new-surface-reaches-the-guides.md`](ideas/0174-new-surface-reaches-the-guides.md) — Each command or option newly registered in the harness or kore registry must appear in its guide
+- [`docs/ideas/0175-changed-line-coverage.md`](ideas/0175-changed-line-coverage.md) — Changed-line coverage in CI check, so new code arrives with its own test
+- [`docs/ideas/0176-type-cast-enforce.md`](ideas/0176-type-cast-enforce.md) — The existing type-cast audit reports added casts but does not block; 5 send-backs were for added casts
+- [`docs/ideas/0177-in-cluster-ca-proves-in-vps.md`](ideas/0177-in-cluster-ca-proves-in-vps.md) — One live run on kore-vps proves that cert-manager makes the vps CA inside the cluster
 
 ## Operations and Guides
 
