@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { test } from "vitest";
 import {
@@ -14,7 +15,12 @@ import {
   overlayPorts,
   render,
 } from "./gateway-service-support.js";
-import { withGatewayFlagsOff } from "../../src/testing/index.js";
+import { helmTemplateArgs } from "../../src/platform/index.js";
+import {
+  withAbsoluteChart,
+  withGatewayFlagsOff,
+} from "../../src/testing/index.js";
+import { escapeRegExp, localPlatform } from "../local-platform-support.js";
 
 const databaseRoutesFlag = "database-routes";
 
@@ -179,4 +185,108 @@ test("the platform chart names no k3d and no host address for the database liste
       /k3d|127\.0\.0\.1/i,
     );
   }
+});
+
+function renderWith(repository: Repository, ...set: string[]): string {
+  const component = repository.catalog.components.find(
+    (c) => c.name === "kore-platform-config",
+  )!;
+  return execFileSync(
+    "helm",
+    [
+      ...withAbsoluteChart(
+        repository,
+        component,
+        helmTemplateArgs(repository, component),
+      ),
+      ...set,
+    ],
+    { cwd: repository.root, encoding: "utf8" },
+  );
+}
+
+function declare(names: string[], domain: string): string[] {
+  return ["--set-json", `suborgListeners=${JSON.stringify({ names, domain })}`];
+}
+
+function listenerNames(output: string): string[] {
+  return [...output.matchAll(/^ {4}- name: (\S+)$/gm)].map((m) => m[1]!);
+}
+
+function suborgListener(name: string, domain: string, port: number): RegExp {
+  return new RegExp(
+    [
+      `    - name: https-suborg-${name}`,
+      `      hostname: "\\*\\.${name}\\.${escapeRegExp(domain)}"`,
+      `      port: ${port}`,
+      "      protocol: HTTPS",
+      "      tls:",
+      "        mode: Terminate",
+      "        certificateRefs:",
+      `          - \\{kind: Secret, name: suborg-listener-${name}-tls\\}`,
+      "      allowedRoutes:",
+      `        namespaces: \\{from: Selector, selector: \\{matchLabels: \\{platform\\.kore\\.dev/shared-gateway: "true", platform\\.kore\\.dev/organization: "${name}"\\}\\}\\}`,
+    ].join("\\n"),
+  );
+}
+
+test("with no suborg declared, the shared Gateway renders no suborg listener", async () => {
+  const repository = await loadRepository("local");
+  const output = renderWith(repository);
+  assert.deepEqual(
+    listenerNames(output).filter((n) => n.startsWith("https-suborg-")),
+    [],
+  );
+  assert.doesNotMatch(output, /suborg-listener/);
+});
+
+test("each declared suborg gets one listener on the shared Gateway for its wildcard, terminating TLS with its own Secret and admitting only routes labelled for its organization", async () => {
+  const repository = await loadRepository("local");
+  const { domain } = await localPlatform();
+  const { port } = internalGateway(repository.environment);
+  const output = renderWith(repository, ...declare(["canary"], domain));
+  assert.match(output, suborgListener("canary", domain, port));
+});
+
+test("two declared suborgs get two listeners, each with its own hostname, Secret and selector, in the declared order, and the other listeners stay as they are", async () => {
+  const repository = await loadRepository("local");
+  const { domain } = await localPlatform();
+  const { port } = internalGateway(repository.environment);
+  const base = renderWith(repository);
+  const output = renderWith(repository, ...declare(["canary", "shop"], domain));
+  assert.match(output, suborgListener("canary", domain, port));
+  assert.match(output, suborgListener("shop", domain, port));
+  const names = listenerNames(output);
+  assert.deepEqual(
+    names.filter((n) => n.startsWith("https-suborg-")),
+    ["https-suborg-canary", "https-suborg-shop"],
+  );
+  assert.deepEqual(
+    names.filter((n) => !n.startsWith("https-suborg-")),
+    listenerNames(base),
+  );
+});
+
+test("with service-listener-sets on, no suborg listener renders even when suborgs are declared, since the ListenerSets own those names", async () => {
+  const repository = await loadRepository("local");
+  const { domain } = await localPlatform();
+  const output = renderWith(
+    repository,
+    "--set",
+    "features.service-listener-sets=true",
+    ...declare(["canary"], domain),
+  );
+  assert.deepEqual(
+    listenerNames(output).filter((n) => n.startsWith("https-suborg-")),
+    [],
+  );
+  assert.doesNotMatch(output, /suborg-listener/);
+});
+
+test("a declared suborg without the platform domain fails the render, naming suborgListeners.domain", async () => {
+  const repository = await loadRepository("local");
+  assert.throws(
+    () => renderWith(repository, ...declare(["canary"], "")),
+    /suborgListeners\.domain/,
+  );
 });
