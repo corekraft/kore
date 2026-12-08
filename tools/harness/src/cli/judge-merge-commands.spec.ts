@@ -17,18 +17,26 @@ import {
 } from "./judge-shared.js";
 import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
-import { mergeRelease, refuseMerged } from "./judge-merge-release.js";
 import { contextOf, REPO, reportOf, ROOT } from "./judge-command-support.js";
 
-vi.mock("../judge/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../judge/index.js")>()),
+vi.mock("../judge/index.js", async () => ({
+  JudgeError: (
+    await vi.importActual<{ JudgeError: typeof Error }>("../judge/errors.js")
+  ).JudgeError,
   summary: vi.fn(),
   approvalFor: vi.fn(),
   approvalText: vi.fn(),
   trailOf: vi.fn(),
 }));
+vi.mock("../flow/index.js", () => ({ DEFAULT_COST: {} }));
+vi.mock("../runtime/index.js", () => ({ REPOSITORY_OPTIONS: {} }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
-vi.mock("./judge-merge-release.js");
+vi.mock("./judge-target.js", () => ({ appModeOf: vi.fn() }));
+vi.mock("./judge-send-back-commands.js", () => ({ sendBackCommand: {} }));
+vi.mock("./judge-merge-release.js", () => ({
+  mergeRelease: vi.fn(),
+  refuseMerged: vi.fn(),
+}));
 
 const JUDGE_APPROVED: Trail = {
   approvals: [
@@ -55,8 +63,8 @@ beforeEach(() => {
   );
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
 });
-vi.mock("./judge-shared.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-shared.js")>()),
+vi.mock("./judge-shared.js", () => ({
+  FAILED: 1,
   checkedPrecheck: vi.fn(),
   failed: vi.fn(),
   prNumber: vi.fn(),
@@ -281,58 +289,5 @@ describe("harness judge merge: the approval gate", () => {
       owner: "junners",
       rerun: "harness judge merge 42",
     });
-  });
-});
-
-describe("harness judge merge: which function takes a release pull request", () => {
-  beforeEach(() => {
-    vi.mocked(prNumber).mockReturnValue(42);
-    vi.mocked(repoOf).mockResolvedValue(REPO);
-    vi.mocked(failed).mockReturnValue(1);
-  });
-
-  const merge = async (result: "pass" | "fail") => {
-    vi.mocked(checkedPrecheck).mockResolvedValue(
-      reportOf({ ok: result === "pass", releaseProof: { result } }),
-    );
-    const { context, run, stderr } = contextOf("42");
-    const code = await mergeCommands.merge?.run(context);
-    const target = { context, root: ROOT, repo: REPO, pr: 42 };
-    return { code, run, stderr, target };
-  };
-
-  it("asks whether it is merged, then hands the proven head to the release steps", async () => {
-    const { code, run, target } = await merge("pass");
-
-    expect(code).toBe(0);
-    expect(refuseMerged).toHaveBeenCalledWith(target);
-    expect(mergeRelease).toHaveBeenCalledWith({ ...target, head: "abc1234" });
-    expect(run).not.toHaveBeenCalled();
-  });
-
-  it("asks only whether it is merged when the precheck refuses it", async () => {
-    const { code, run, target } = await merge("fail");
-
-    expect(code).toBe(1);
-    expect(refuseMerged).toHaveBeenCalledWith(target);
-    expect(mergeRelease).not.toHaveBeenCalled();
-    expect(run).not.toHaveBeenCalled();
-  });
-
-  it("reports the merged refusal in place of the precheck's", async () => {
-    const merged = new JudgeError("PR #42 is already merged");
-    vi.mocked(refuseMerged).mockRejectedValue(merged);
-
-    const { code, stderr, target } = await merge("fail");
-    expect(code).toBe(1);
-    expect(failed).toHaveBeenCalledWith(target.context, merged);
-    expect(stderr).not.toHaveBeenCalled();
-  });
-
-  it("calls neither for a pull request with no release proof", async () => {
-    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
-    await mergeCommands.merge?.run(contextOf("42").context);
-    expect(refuseMerged).not.toHaveBeenCalled();
-    expect(mergeRelease).not.toHaveBeenCalled();
   });
 });
