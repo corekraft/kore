@@ -111,7 +111,7 @@ describe("retryingRunner does not try again after a client error or a read that 
   it("does not try again a server error from a command other than gh", async () => {
     const { run, inner } = readsOf(failure("HTTP 500"), OK);
     const sleep = sleeps();
-    await retryingRunner(inner, sleep).run("git", ["fetch"]);
+    await retryingRunner(inner, sleep).run("node", ["--version"]);
     expect(run).toHaveBeenCalledTimes(1);
     expect(sleep).not.toHaveBeenCalled();
   });
