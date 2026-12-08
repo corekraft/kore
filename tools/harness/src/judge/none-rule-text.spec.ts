@@ -16,6 +16,18 @@ describe("the judge definition says what it checks for a none declaration", () =
     expect(rule).toContain("does not describe");
     expect(rule).toContain("send");
   });
+
+  it("sends back a none diff whose only failure at the merge base is an unrelated test, and one that closes its issue by accident", () => {
+    const rule = paragraphs(repo(".claude/agents/judge.md")).find((p) =>
+      p.includes("Safety pattern: none"),
+    );
+    expect(rule).toContain(
+      "an unrelated or flaky test fails there, send it back with category `missing-proof`",
+    );
+    expect(rule).toContain(
+      "does not mean to close the issue, send it back with category `pattern-mismatch`",
+    );
+  });
 });
 
 describe("the dated note in the none decision names who turns the flag off", () => {
