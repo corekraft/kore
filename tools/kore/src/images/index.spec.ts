@@ -26,6 +26,7 @@ import * as imageCopy from "./image-copy.js";
 import * as imageCopyPlan from "./image-copy-plan.js";
 import * as appImageLock from "./app-image-lock.js";
 import * as appImageReferenceModule from "./app-image-reference.js";
+import * as appImageVerify from "./app-image-verify.js";
 
 vi.mock("./image-lock.js");
 vi.mock("./platform-image-lock.js");
@@ -51,6 +52,7 @@ vi.mock("./release-image.js");
 vi.mock("./image-copy.js");
 vi.mock("./app-image-lock.js");
 vi.mock("./app-image-reference.js");
+vi.mock("./app-image-verify.js");
 
 test("the images barrel exposes exactly the public surface, each name from the module that owns it", () => {
   const owners: Record<string, unknown> = {
@@ -106,6 +108,7 @@ test("the images barrel exposes exactly the public surface, each name from the m
     writeAppImageService: appImageLock.writeAppImageService,
     removeAppImageLock: appImageLock.removeAppImageLock,
     appImageReference: appImageReferenceModule.appImageReference,
+    verifyAppImageService: appImageVerify.verifyAppImageService,
   };
 
   expect(Object.keys(images).sort()).toEqual(Object.keys(owners).sort());
