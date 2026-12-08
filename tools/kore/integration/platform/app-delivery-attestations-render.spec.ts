@@ -107,6 +107,37 @@ test("with app-delivery on, the attestation policy's rule reads the attestations
   assert.match(policy, /"repository":"github\.com\/example-org\/checkout"/);
 });
 
+const platformWorkflowSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@0123456789abcdef0123456789abcdef01234567";
+
+test("a platform workflow SHA subject trusts app images only: the platform image policies never list it", () => {
+  const trust = {
+    ...keylessTrust,
+    subjects: [...keylessTrust.subjects, platformWorkflowSubject],
+  };
+  for (const on of [true, false]) {
+    const rendered = render(trust, ...onWithAppDelivery(on));
+    for (const name of ["kore-platform-images", "kore-template-images"]) {
+      const policy = named(rendered, name);
+      assert.ok(policy, `${name} renders`);
+      assert.doesNotMatch(policy, /app-images\.yml/);
+    }
+  }
+});
+
+test("a platform workflow SHA subject still trusts the app image policy it is for", () => {
+  const trust = {
+    ...keylessTrust,
+    subjects: [...keylessTrust.subjects, platformWorkflowSubject],
+  };
+  const policy = named(
+    render(trust, ...onWithAppDelivery(true)),
+    "kore-app-checkout",
+  );
+  assert.ok(policy, "kore-app-checkout renders");
+  assert.match(policy, /app-images\.yml@0123456789abcdef/);
+});
+
 test("with app-delivery off, no attestation policy renders", () => {
   assert.equal(
     named(
