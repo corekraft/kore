@@ -76,6 +76,28 @@ test("with safetyDefaults off, the golden-path arguments carry no safetyDefaults
   expect(args.some((arg) => arg.includes("safetyDefaults"))).toBe(false);
 });
 
+test("with imageDigestEnv on, the golden-path arguments end with the imageDigestEnv pair, so the sync passes each workload the flag", () => {
+  const args = goldenPathArgs(
+    {
+      ...fakeRepository(),
+      goldenPathDelivery: { ...golden, imageDigestEnv: true },
+    },
+    goldenComponent,
+  );
+  expect(args.slice(-2)).toEqual(["--set", "imageDigestEnv=true"]);
+});
+
+test("with imageDigestEnv off, the golden-path arguments carry no imageDigestEnv argument, so the flag-off render is unchanged", () => {
+  const args = goldenPathArgs(
+    {
+      ...fakeRepository(),
+      goldenPathDelivery: { ...golden, imageDigestEnv: false },
+    },
+    goldenComponent,
+  );
+  expect(args.some((arg) => arg.includes("imageDigestEnv"))).toBe(false);
+});
+
 test("with serviceIdentity on, the golden-path arguments end with the serviceIdentity pair, so the sync sets each workload's service identity (issue 1551)", () => {
   const args = goldenPathArgs(
     {

@@ -106,6 +106,15 @@ function safetyDefaultsValues(repository: Repository): {
     : {};
 }
 
+function imageDigestEnvValues(repository: Repository): {
+  imageDigestEnv?: true;
+} {
+  return repository.environment.features?.["golden-path-image-digest-env"] ===
+    true
+    ? { imageDigestEnv: true }
+    : {};
+}
+
 function serviceIdentityValues(repository: Repository): {
   serviceIdentity?: true;
 } {
@@ -148,6 +157,7 @@ function undercurrentDeliveryValues(repository: Repository): {
 function workloadFlagValues(repository: Repository) {
   return {
     ...safetyDefaultsValues(repository),
+    ...imageDigestEnvValues(repository),
     ...serviceIdentityValues(repository),
     ...bffSharedSessionValues(repository),
   };
