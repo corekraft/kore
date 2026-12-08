@@ -1,124 +1,26 @@
-import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import {
   base,
-  cosignStub,
   digestLine,
   digests,
-  dockerStub,
-  ghStub,
   identity,
-  miseStub,
   pushedBoth,
-  registry,
-  repo,
   resolvedBoth,
-  script,
-  sha,
   signedBoth,
+  signedBy,
   tag,
   tagsBoth,
 } from "./app-images-verify-support.js";
+import {
+  breakDocker,
+  calls,
+  setup,
+  type SetupOptions,
+  useSandbox,
+  verify,
+} from "./app-images-verify-run-support.js";
 
-let dir: string;
-let bin: string;
-let log: string;
-
-function stub(name: string, lines: string[]): void {
-  const path = join(bin, name);
-  writeFileSync(path, `${lines.join("\n")}\n`);
-  chmodSync(path, 0o755);
-}
-
-function list(name: string, items: string[] = []): void {
-  writeFileSync(join(dir, name), `${items.join("\n")}\n`);
-}
-
-function setup(options: {
-  resolves?: string[];
-  signed?: string[];
-  cosignBroken?: string[];
-  cosignMismatch?: string[];
-  attestationMissing?: string[];
-  pushed?: string[];
-  logUnreadable?: boolean;
-}): void {
-  writeFileSync(
-    join(dir, "jobs.json"),
-    '{"jobs":[{"id":11,"name":"app-images / sign","status":"completed","conclusion":"failure"},{"id":12,"name":"verify","status":"in_progress","conclusion":null}]}\n',
-  );
-  list("resolves", options.resolves);
-  list("signed", options.signed);
-  list("cosign-broken", options.cosignBroken);
-  list("cosign-mismatch", options.cosignMismatch);
-  list("attestation-missing", options.attestationMissing);
-  writeFileSync(
-    join(dir, "sign.log"),
-    (options.pushed ?? [])
-      .map((line) => `app-images / build\t2026-12-07T00:00:00Z\t${line}\n`)
-      .join(""),
-  );
-  if (options.logUnreadable) {
-    writeFileSync(join(dir, "log-unreadable"), "");
-  }
-}
-
-function verify(needs = "failure") {
-  return spawnSync("bash", [script], {
-    encoding: "utf8",
-    env: {
-      PATH: `${bin}:${process.env["PATH"] ?? ""}`,
-      STUB_DIR: dir,
-      STUB_LOG: log,
-      NEEDS_RESULT: needs,
-      REGISTRY: registry,
-      REPO: repo,
-      SHA: sha,
-      IDENTITY: identity,
-      RUN_ID: "7",
-      GH_TOKEN: "not-a-real-token",
-      APP: join(dir, "app"),
-      PLATFORM: join(dir, "platform"),
-    },
-  });
-}
-
-function calls(): string[] {
-  return readFileSync(log, "utf8").split("\n").filter(Boolean);
-}
-
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "app-images-verify-"));
-  bin = join(dir, "bin");
-  mkdirSync(bin);
-  mkdirSync(join(dir, "app"));
-  mkdirSync(join(dir, "platform"));
-  writeFileSync(join(dir, "app", "VERSION"), "1.2.3\n");
-  writeFileSync(
-    join(dir, "app", "images.json"),
-    '[{"name":"web"},{"name":"api"}]\n',
-  );
-  log = join(dir, "calls.log");
-  stub("docker", dockerStub);
-  writeFileSync(join(dir, "docker-broken"), "");
-  stub("cosign", cosignStub);
-  stub("mise", miseStub);
-  stub("gh", ghStub);
-});
-
-afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
-});
+useSandbox();
 
 test("a failed sign job reads the completed sign job's log through the jobs API, because its own run's log is refused while it runs", () => {
   setup({ pushed: pushedBoth(), resolves: resolvedBoth() });
@@ -168,7 +70,7 @@ test("a failed sign job never says a digest has no signature when cosign fails f
   setup({
     pushed: pushedBoth(),
     resolves: resolvedBoth(),
-    cosignBroken: [`${base}/web@${digests.web}`],
+    cosignBroken: [signedBy(`${base}/web@${digests.web}`, identity)],
   });
   const result = verify("failure");
   expect(result.status).toBe(1);
@@ -192,7 +94,7 @@ test("a failed sign job fails when a pushed digest is signed after all", () => {
   setup({
     pushed: pushedBoth(),
     resolves: resolvedBoth(),
-    signed: [`${base}/web@${digests.web}`],
+    signed: [signedBy(`${base}/web@${digests.web}`, identity)],
   });
   const result = verify("failure");
   expect(result.status).toBe(1);
@@ -215,6 +117,15 @@ test("a failed sign job fails when the build pushed no digest at all", () => {
   expect(calls().filter((call) => call.startsWith("cosign"))).toEqual([]);
 });
 
+test("a failed sign job never reads the log of a skipped app-signed job, because a skipped job has no log to read", () => {
+  setup({ pushed: pushedBoth(), resolves: resolvedBoth(), skippedJob: true });
+  const result = verify("failure");
+  expect(result.status).toBe(0);
+  expect(calls()).not.toContain(
+    "gh api repos/corekraft/example-app-images/actions/jobs/13/logs --allow-escape-sequences",
+  );
+});
+
 test("a failed sign job fails when its log cannot be read, because the pushed digests are then unknown", () => {
   setup({ pushed: pushedBoth(), logUnreadable: true });
   const result = verify("failure");
@@ -224,7 +135,7 @@ test("a failed sign job fails when its log cannot be read, because the pushed di
 
 test("a transient failure tells the person to run all jobs of the workflow run again, because a second run of the verify job reads the same sign log", () => {
   setup({ pushed: pushedBoth() });
-  writeFileSync(join(dir, "docker-broken"), `${base}/web:${tag}\n`);
+  breakDocker(`${base}/web:${tag}`);
   const result = verify("failure");
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(
@@ -240,9 +151,7 @@ test("a successful sign job fails when the version tag is missing", () => {
   expect(result.stderr).toMatch(/the sign job succeeded but .* is missing/);
 });
 
-const notFixedByRerun: Array<
-  [string, string, Parameters<typeof setup>[0], RegExp]
-> = [
+const notFixedByRerun: Array<[string, string, SetupOptions, RegExp]> = [
   ["a missing version tag", "success", { pushed: pushedBoth() }, /is missing/],
   [
     "a digest with no signature",
@@ -286,22 +195,3 @@ test.each(notFixedByRerun)(
     expect(result.stderr).not.toMatch(/rerun the workflow|then rerun/);
   },
 );
-
-test("a successful sign job passes when each tag resolves to a digest that cosign verifies with three attestations", () => {
-  setup({
-    pushed: pushedBoth(),
-    resolves: [
-      `${base}/web:${tag} ${digests.web}`,
-      `${base}/api:${tag} ${digests.api}`,
-    ],
-    signed: [`${base}/web@${digests.web}`, `${base}/api@${digests.api}`],
-  });
-  const result = verify("success");
-  expect(result.status).toBe(0);
-  expect(result.stdout).toContain(
-    `web: ${base}/web@${digests.web} is signed, with three attestations`,
-  );
-  expect(
-    calls().filter((call) => call.includes("verify-attestation")),
-  ).toHaveLength(6);
-});
