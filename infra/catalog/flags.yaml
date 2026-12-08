@@ -210,7 +210,7 @@
       {
         "name": "undercurrent-delivery",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local"],
         "requires": ["platform-argocd-delivery"]
       },
       {
