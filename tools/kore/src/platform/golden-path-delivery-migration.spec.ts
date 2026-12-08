@@ -1,0 +1,112 @@
+import { readFile } from "node:fs/promises";
+import { beforeEach, expect, test, vi } from "vitest";
+import {
+  gatewayClassName,
+  helmInstalledComponents,
+  keycloakHostname,
+  platformPlan,
+} from "../config/index.js";
+import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
+import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
+import { git, koreRepositoryURL } from "./kore-repository.js";
+import {
+  fakeComponent,
+  fakeRepository,
+  fakeRunner,
+} from "./platform-support.js";
+
+vi.mock("node:fs/promises");
+vi.mock("./golden-path-delivery-database-claims.js");
+vi.mock("./kore-repository.js");
+vi.mock("../config/index.js", () => ({
+  appDeliveryFlag: "app-delivery",
+  autoscalingFlag: "autoscaling-defaults",
+  goldenPathDatabasesFlag: "golden-path-databases",
+  organizationServiceApisFlag: "platform-organization-service-apis",
+  platformArgocdDeliveryFlag: "platform-argocd-delivery",
+  platformPortalFlag: "platform-portal",
+  committedEnvironment: vi.fn(),
+  gatewayClassName: vi.fn(),
+  helmInstalledComponents: vi.fn(),
+  keycloakHostname: vi.fn(),
+  platformPlan: vi.fn(),
+}));
+
+const sha = "a".repeat(40);
+const digest = (c: string) => `sha256:${c.repeat(64)}`;
+const base = fakeRepository();
+const repository = {
+  ...base,
+  environment: {
+    ...base.environment,
+    platform: { domain: "kore.internal", organizationId: "platform" },
+    gateway: { namespace: "g", name: "g", port: 8443 },
+  },
+};
+const lock = {
+  entries: {
+    "static-frontend": { image: "ghcr.io/o/fe", digest: digest("1") },
+    "kotlin-bff": { image: "ghcr.io/o/bff", digest: digest("2") },
+  },
+};
+const allOn = {
+  "golden-path-databases": true,
+  "app-delivery": true,
+  "database-backups": true,
+};
+
+function compose(features: Record<string, boolean>) {
+  return composeGoldenPathDelivery(
+    {
+      ...repository,
+      environment: { ...repository.environment, features },
+    },
+    fakeRunner().runner,
+    "template.lock.json",
+  );
+}
+
+beforeEach(() => {
+  vi.mocked(git).mockResolvedValue(sha);
+  vi.mocked(koreRepositoryURL).mockResolvedValue(
+    "https://github.com/corekraft/kore.git",
+  );
+  vi.mocked(helmInstalledComponents).mockReturnValue([
+    fakeComponent({ name: "kore-golden-path-delivery" }),
+  ]);
+  vi.mocked(gatewayClassName).mockReturnValue("agentgateway");
+  vi.mocked(keycloakHostname).mockReturnValue("keycloak.kore.internal");
+  vi.mocked(platformPlan).mockReturnValue({
+    domain: "kore.internal",
+    organizationId: "platform",
+  });
+  vi.mocked(readFile).mockResolvedValue(JSON.stringify(lock));
+});
+
+test("with golden-path-databases, app-delivery and database-backups all on, the values carry migrationHook, so the sync passes each record's migration to its workload", async () => {
+  const composed = await compose(allOn);
+  expect(composed.goldenPathDelivery?.migrationHook).toBe(true);
+});
+
+test.each(Object.keys(allOn))(
+  "with %s off the values carry no migrationHook, so the sync passes no migration value",
+  async (flag) => {
+    const composed = await compose({ ...allOn, [flag]: false });
+    expect(composed.goldenPathDelivery).not.toHaveProperty("migrationHook");
+  },
+);
+
+test("with every flag off the values carry no migrationHook, so the flag-off ApplicationSet is unchanged", async () => {
+  const composed = await compose({});
+  expect(composed.goldenPathDelivery).not.toHaveProperty("migrationHook");
+});
+
+test("with all three flags on, the records are checked as the databases flag already checks them, so the migration adds no second check", async () => {
+  await compose(allOn);
+  expect(refuseUnacceptedDatabases).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ root: "/repo" }),
+    expect.anything(),
+    sha,
+    lock.entries,
+  );
+});

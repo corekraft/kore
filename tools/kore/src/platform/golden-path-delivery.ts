@@ -146,6 +146,17 @@ async function checkedServiceDatabasesValues(
   return { serviceDatabases: true };
 }
 
+function migrationHookValues(repository: Repository): {
+  migrationHook?: true;
+} {
+  const features = repository.environment.features;
+  return features?.[goldenPathDatabasesFlag] === true &&
+    features?.[appDeliveryFlag] === true &&
+    features?.["database-backups"] === true
+    ? { migrationHook: true }
+    : {};
+}
+
 function undercurrentDeliveryValues(repository: Repository): {
   undercurrentDelivery?: true;
 } {
@@ -209,6 +220,7 @@ export async function composeGoldenPathDelivery(
       autoscaling: repository.environment.features?.[autoscalingFlag] === true,
       ...workloadFlagValues(repository),
       ...databases,
+      ...migrationHookValues(repository),
       ...undercurrentDeliveryValues(repository),
       ...appDeliveryValues(repository),
       ...previewRequest,
