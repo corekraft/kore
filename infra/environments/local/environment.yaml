@@ -119,6 +119,7 @@
       "review-delta": true,
       "unit-spec-mock-lint": false,
       "judge-evidence-valid": true,
+      "pr-declaration-blocks": true,
       "golden-path-signin": true,
       "golden-path-bff-shared-session": false,
       "golden-path-databases": false,

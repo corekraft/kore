@@ -401,6 +401,11 @@
         "applies": ["vps", "managed-example"],
         "neverRetire": true
       },
+      {
+        "name": "k3s-packaged-addons-off",
+        "kind": "environment",
+        "applies": ["vps", "managed-example"]
+      },
       { "name": "k3s-upgrade-window", "kind": "feature", "applies": ["vps"] },
       {
         "name": "kernel-reboot-in-window",
@@ -620,6 +625,11 @@
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-evidence-valid",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "pr-declaration-blocks",
         "kind": "harness",
         "applies": ["local"]
       }

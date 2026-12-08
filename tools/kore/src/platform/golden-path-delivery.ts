@@ -142,8 +142,25 @@ async function checkedServiceDatabasesValues(
   if (repository.environment.features?.[goldenPathDatabasesFlag] !== true) {
     return {};
   }
-  await refuseUnacceptedDatabases(repository, runner, revision, templates);
+  await refuseUnacceptedDatabases(
+    repository,
+    runner,
+    revision,
+    templates,
+    migrationHookValues(repository).migrationHook === true,
+  );
   return { serviceDatabases: true };
+}
+
+function migrationHookValues(repository: Repository): {
+  migrationHook?: true;
+} {
+  const features = repository.environment.features;
+  return features?.[goldenPathDatabasesFlag] === true &&
+    features?.[appDeliveryFlag] === true &&
+    features?.["database-backups"] === true
+    ? { migrationHook: true }
+    : {};
 }
 
 function undercurrentDeliveryValues(repository: Repository): {
@@ -184,13 +201,7 @@ export async function composeGoldenPathDelivery(
     "the golden-path ApplicationSet needs",
   );
   const revision = await git(repository, runner, ["rev-parse", "HEAD"]);
-  const databases = await checkedServiceDatabasesValues(
-    repository,
-    runner,
-    revision,
-    templates,
-  );
-  return {
+  const composed = {
     ...repository,
     goldenPathDelivery: {
       repoURL,
@@ -208,7 +219,7 @@ export async function composeGoldenPathDelivery(
         true,
       autoscaling: repository.environment.features?.[autoscalingFlag] === true,
       ...workloadFlagValues(repository),
-      ...databases,
+      ...migrationHookValues(repository),
       ...undercurrentDeliveryValues(repository),
       ...appDeliveryValues(repository),
       ...previewRequest,
@@ -225,5 +236,15 @@ export async function composeGoldenPathDelivery(
           }
         : {}),
     },
+  };
+  const databases = await checkedServiceDatabasesValues(
+    composed,
+    runner,
+    revision,
+    templates,
+  );
+  return {
+    ...composed,
+    goldenPathDelivery: { ...composed.goldenPathDelivery, ...databases },
   };
 }
