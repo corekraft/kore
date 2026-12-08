@@ -38,6 +38,7 @@ describe("buildReport advisor figures (ADR 0120)", () => {
     const figures = {
       advisorQuality: {
         made: 1,
+        scheduled: 0,
         overturned: 0,
         perMade: 0,
         refutingShare: 0.07,

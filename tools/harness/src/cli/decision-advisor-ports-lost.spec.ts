@@ -27,6 +27,7 @@ const RECENT = "2026-12-08T02:00:00.000Z";
 const OLD = "2026-12-08T00:30:00.000Z";
 const NAME = "advise-12-abcdef";
 const terminals = { get: vi.fn(), list: vi.fn() };
+const ledger = { listOfKind: vi.fn(), record: vi.fn() };
 const registry = { read: vi.fn() };
 
 function portsWith() {
@@ -35,7 +36,9 @@ function portsWith() {
     clock: { now: () => new Date(NOW) },
     stderr: vi.fn(),
   };
-  return { ports: advisorPortsOf(deps as never, "/repo", "o/r") };
+  return {
+    ports: advisorPortsOf(deps as never, "/repo", "o/r", ledger as never),
+  };
 }
 
 function recorded(record: Record<string, unknown>): void {
@@ -97,5 +100,28 @@ describe("the sweep", () => {
     expect(vi.mocked(openSessionTarget).mock.calls.map(([, n]) => n)).toEqual([
       NAME,
     ]);
+  });
+});
+
+describe("the event of a decision that the schedule got made", () => {
+  it("is recorded once for each issue", async () => {
+    ledger.listOfKind.mockResolvedValue([{ number: 9 }]);
+    ledger.record.mockResolvedValue({ ok: true });
+    const { ports } = portsWith();
+    expect(await ports.record(9)).toBeUndefined();
+    expect(ledger.record).not.toHaveBeenCalled();
+    expect(await ports.record(12)).toBeUndefined();
+    expect(ledger.record).toHaveBeenCalledExactlyOnceWith({
+      source: "claude",
+      kind: "decision.scheduled",
+      occurredAt: NOW,
+      number: 12,
+    });
+  });
+
+  it("gives the cause when the ledger refuses it", async () => {
+    ledger.listOfKind.mockResolvedValue([]);
+    ledger.record.mockResolvedValue({ ok: false, message: "locked" });
+    expect(await portsWith().ports.record(12)).toContain("locked");
   });
 });

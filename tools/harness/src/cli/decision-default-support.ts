@@ -7,7 +7,11 @@ import {
 } from "../decision/index.js";
 import { contextWith } from "./command-support.js";
 import { decisionDefaultCommands } from "./decision-default-commands.js";
-import { dryRunnerOf, ledgerPortOf } from "./decision-default-ports.js";
+import {
+  dryRunnerOf,
+  ledgerPortOf,
+  startAdvisors,
+} from "./decision-default-ports.js";
 import { readDueDecisions, repoOf } from "./decision-default-reads.js";
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
@@ -62,5 +66,6 @@ export function arrangeDefaults(): void {
   });
   vi.mocked(ledgerPortOf).mockReturnValue(PORT as never);
   vi.mocked(dryRunnerOf).mockReturnValue(DRY_RUNNER as never);
+  vi.mocked(startAdvisors).mockResolvedValue(true);
   vi.mocked(defaultDecisions).mockResolvedValue([]);
 }
