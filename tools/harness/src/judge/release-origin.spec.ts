@@ -30,6 +30,26 @@ describe("the origin of a release pull request", () => {
   });
 });
 
+describe("rule 1, the state of the pull request", () => {
+  it("holds for an open pull request", () => {
+    expect(refusal(pullWith({ state: "open", merged: false }))).toBeUndefined();
+  });
+
+  it("holds for a merged pull request, which GitHub reports as closed", () => {
+    expect(
+      refusal(pullWith({ state: "closed", merged: true })),
+    ).toBeUndefined();
+  });
+
+  it("refuses a closed pull request that was never merged", () => {
+    expect(refusal(pullWith({ state: "closed", merged: false }))).toEqual({
+      rule: 1,
+      reason:
+        'the pull request is "closed" and not merged; only an open or a merged one can pass',
+    });
+  });
+});
+
 describe("rule 1, the release pull request", () => {
   it("refuses another base", () => {
     expect(refusal(pullWith({ base: "dev" }))).toEqual({

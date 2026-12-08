@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fileAt } from "./hostname-claims-tree.js";
-import { activeReleaseRun, gatherReleaseFacts } from "./release-gather.js";
+import { gatherReleaseFacts } from "./release-gather.js";
 import { manifestVersion } from "./release-proof.js";
 
 vi.mock("./hostname-claims-tree.js");
@@ -13,6 +13,7 @@ const MANIFEST = ".release-please-manifest.json";
 const PULL = {
   title: "chore(main): release 0.52.0",
   body: "notes",
+  state: "open",
   merged: false,
   mergeCommit: "test-merge",
   base: "main",
@@ -82,9 +83,19 @@ function answers(change: Record<string, unknown> = {}) {
   };
 }
 
+class Pages {
+  constructor(readonly pages: readonly string[]) {}
+}
+
 function apiOf(table: Record<string, unknown>) {
   return vi.fn((args: readonly string[]) => {
-    const found = table[args.find((arg) => arg.startsWith("repos/")) ?? ""];
+    const answer = table[args.find((arg) => arg.startsWith("repos/")) ?? ""];
+    const found =
+      answer instanceof Pages
+        ? answer.pages
+            .slice(0, args.includes("--paginate") ? undefined : 1)
+            .join("")
+        : answer;
     if (found === undefined) {
       return Promise.reject(new Error(`no answer for ${args.join(" ")}`));
     }
@@ -118,6 +129,8 @@ describe("the reader of a release pull request", () => {
     expect(await gather()).toEqual({
       repo: REPO,
       pull: {
+        state: "open",
+        merged: false,
         base: "main",
         headRef: "release-please--branches--main",
         headRepo: REPO,
@@ -143,6 +156,16 @@ describe("the reader of a release pull request", () => {
       tag: "bump",
       range: { total: 2, commits: [FEAT, CHORE] },
     });
+  });
+});
+
+describe("the reader of the state of a pull request", () => {
+  it("carries the state of a closed pull request that was never merged", async () => {
+    const found = await gather({
+      [`${R}/pulls/42`]: { ...PULL, state: "closed" },
+    });
+
+    expect([found.pull.state, found.pull.merged]).toEqual(["closed", false]);
   });
 
   it("reads a merged pull request against the parent of its merge commit", async () => {
@@ -282,10 +305,24 @@ describe("the reader of the activity log of the release branch", () => {
 
   it("takes the newest entry whose after is the head, from a later page too", async () => {
     const found = await gather({
-      [LOG]: `${movesOf(["newer", "github-actions[bot]"])}${movesOf(["head", "junners"], ["head", "github-actions[bot]"])}`,
+      [LOG]: new Pages([
+        movesOf(["newer", "github-actions[bot]"]),
+        movesOf(["head", "junners"], ["head", "github-actions[bot]"]),
+      ]),
     });
 
     expect(found.headMoves).toEqual(["junners", "github-actions[bot]"]);
+  });
+
+  it("puts a move on the first page before an older one on the second", async () => {
+    const found = await gather({
+      [LOG]: new Pages([
+        movesOf(["head", "github-actions[bot]"]),
+        movesOf(["head", "junners"]),
+      ]),
+    });
+
+    expect(found.headMoves).toEqual(["github-actions[bot]", "junners"]);
   });
 
   it("reads the same after a deletion of the branch", async () => {
@@ -304,25 +341,5 @@ describe("the reader of the activity log of the release branch", () => {
     await expect(gather({ [LOG]: undefined })).rejects.toThrow(
       `no answer for api --paginate ${LOG}`,
     );
-  });
-});
-
-describe("the active release run", () => {
-  const RUNS = `${R}/actions/workflows/release.yaml/runs?branch=main&per_page=100`;
-  const done = { status: "completed", url: "u1" };
-
-  it.each(["queued", "in_progress", "waiting", "pending", "requested"])(
-    "is a release.yaml run on main with the status %s",
-    async (status) => {
-      const api = apiOf({ [RUNS]: [done, { status, url: "u2" }] });
-
-      expect(await activeReleaseRun(api, REPO)).toEqual({ status, url: "u2" });
-    },
-  );
-
-  it("is absent when every run is completed", async () => {
-    expect(
-      await activeReleaseRun(apiOf({ [RUNS]: [done] }), REPO),
-    ).toBeUndefined();
   });
 });

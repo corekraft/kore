@@ -53,6 +53,17 @@ describe("the release content proof on the recorded 0.52.0 pull request", () => 
     expect(facts.range.commits.at(-1)?.sha).toBe(H);
   });
 
+  it("refuses the same facts for a closed pull request that was never merged", async () => {
+    const facts = await release();
+    const pull = { ...facts.pull, merged: false };
+
+    expect([facts.pull.state, facts.pull.merged]).toEqual(["closed", true]);
+    expect(proveRelease({ ...facts, pull })).toMatchObject({
+      ok: false,
+      rule: 1,
+    });
+  });
+
   it("passes with its real committer, message and activity entries", async () => {
     const facts = await release();
 

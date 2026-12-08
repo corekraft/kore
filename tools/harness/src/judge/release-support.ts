@@ -78,6 +78,8 @@ export function facts(overrides: Partial<ReleaseFacts> = {}): ReleaseFacts {
   return {
     repo: REPO,
     pull: {
+      state: "open",
+      merged: false,
       base: "main",
       headRef: "release-please--branches--main",
       headRepo: REPO,

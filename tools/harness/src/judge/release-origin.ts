@@ -9,6 +9,11 @@ const CHANGELOG_FILE = "CHANGELOG.md";
 
 function provePull({ repo, pull }: ReleaseFacts): void {
   ReleaseRefusal.unless(
+    pull.state === "open" || pull.merged,
+    1,
+    `the pull request is "${pull.state}" and not merged; only an open or a merged one can pass`,
+  );
+  ReleaseRefusal.unless(
     pull.base === "main",
     1,
     `the base is "${pull.base}", not main`,

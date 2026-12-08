@@ -17,6 +17,8 @@ export interface ReleaseFiles {
 export interface ReleaseFacts {
   readonly repo: string;
   readonly pull: {
+    readonly state: string;
+    readonly merged: boolean;
     readonly base: string;
     readonly headRef: string;
     readonly headRepo: string | null;

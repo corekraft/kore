@@ -13,6 +13,7 @@ const RELEASE_REF = "refs/heads/release-please--branches--main";
 interface ReadPull {
   readonly title: string;
   readonly body: string | null;
+  readonly state: string;
   readonly merged: boolean;
   readonly mergeCommit: string;
   readonly base: string;
@@ -180,16 +181,17 @@ class Reader {
     const pull = await json<ReadPull>(
       this.api,
       `repos/${this.repo}/pulls/${pr}`,
-      "{title,body,merged,mergeCommit:.merge_commit_sha,base:.base.ref,headRef:.head.ref,headRepo:.head.repo.full_name,headSha:.head.sha,author:{login:.user.login,type:.user.type}}",
+      "{title,body,state,merged,mergeCommit:.merge_commit_sha,base:.base.ref,headRef:.head.ref,headRepo:.head.repo.full_name,headSha:.head.sha,author:{login:.user.login,type:.user.type}}",
     );
     const main = await this.mainAt(pull);
     const head = await this.head(pull.headSha);
     const parent = head.parents[0] ?? head.sha;
     const atMain = await this.files(main);
-    const { base, headRef, headRepo, author, title, body } = pull;
+    const { state, merged, base, headRef, headRepo, author, title, body } =
+      pull;
     return {
       repo: this.repo,
-      pull: { base, headRef, headRepo, author, title, body },
+      pull: { state, merged, base, headRef, headRepo, author, title, body },
       head,
       ahead: await json(
         this.api,
