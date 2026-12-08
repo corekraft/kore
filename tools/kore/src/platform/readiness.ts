@@ -7,6 +7,7 @@ import {
   assertIssuerReady,
   foreignCertificateResources,
   namedForeignFailure,
+  suborgListenerCertificates,
   trustRemedy,
 } from "./readiness-issuer.js";
 import {
@@ -267,7 +268,8 @@ async function runChecks(
   });
   const crds = component.ownsCRDs.map((crd) => `crd/${crd}`);
   const foreign = foreignCertificateResources(repository, component);
-  const waited = [...component.readiness, ...crds, ...foreign].filter(
+  const wild = suborgListenerCertificates(repository, component);
+  const waited = [...component.readiness, ...crds, ...foreign, ...wild].filter(
     (resource) =>
       !readinessGatedOff(repository.environment, component, resource),
   );

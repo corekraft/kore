@@ -1,0 +1,64 @@
+name: app-images
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  app-images:
+    uses: corekraft/kore/.github/workflows/app-images.yml@@KORE_SHA@
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+
+  verify:
+    needs: app-images
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+    env:
+      NEEDS_RESULT: ${{ needs.app-images.result }}
+      REGISTRY: ghcr.io
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      RUN_ID: ${{ github.run_id }}
+      IDENTITY: https://github.com/corekraft/kore/.github/workflows/app-images.yml@@KORE_SHA@
+    steps:
+      - name: Check out the platform at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: "@KORE_SHA@"
+          path: platform
+          persist-credentials: false
+      - name: Install cosign from the platform's pinned tools
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          working_directory: platform
+          install: true
+          install_args: cosign
+          cache: false
+      - name: Check out the application at the caller's commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          persist-credentials: false
+      - name: Log in to the registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" --username "$ACTOR" --password-stdin
+      - name: Check each version tag and each pushed digest for its signature and attestations
+        working-directory: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ github.workspace }}/platform
+          APP: ${{ github.workspace }}/app
+        run: bash "$PLATFORM/tools/kore/integration/delivery/app-images-verify.sh"

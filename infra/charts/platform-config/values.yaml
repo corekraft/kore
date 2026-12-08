@@ -20,6 +20,7 @@ externalGateway:
   port: 80
   service: { nodePort: null }
 issuer: { name: kore-local-ca }
+suborgListeners: { names: [], domain: "" }
 secrets: { sourceNamespace: kore-secret-source, storeName: platform-secrets }
 backupJobs:
   namespace: kore-backup

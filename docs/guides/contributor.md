@@ -393,6 +393,7 @@ samples says so (`samples` 0, no levels).
 The advisor's figures ([ADR 0120](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md),
 #862) read `decision.made`, `decision.routed` and `advisor.overturned` events.
 `advisorQuality` in the JSON form gives the decisions made and overturned in the range,
+`scheduled` (the issues that an advisor started by the decision schedule decided, each counted once),
 `perMade` (overturned over made, to four places, `null` when none was made), the
 `refutingShare` (a placeholder, 0.07) and `refuted`. `ownerRoutes` gives the owner
 and advisor route counts and the owner-routed questions per signal, every owner

@@ -90,3 +90,32 @@ test("the image policy and suborg delivery arguments are given the repository an
     [repository, "kore-platform-apis"],
   ]);
 });
+
+function withUndercurrentFlag(on: boolean, names: string[]): Repository {
+  return {
+    environment: {
+      name: "local",
+      features: { "undercurrent-delivery": on },
+    },
+    suborgs: [],
+    registeredServices: names,
+  } as unknown as Repository;
+}
+
+test("with undercurrent-delivery off, the observability chart is handed no undercurrent name, so the held Service record gets no dashboard", () => {
+  markers();
+  const repo = withUndercurrentFlag(false, ["checkout", "undercurrent"]);
+  trailingArgs(repo, component);
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", ["checkout"]],
+  ]);
+});
+
+test("with undercurrent-delivery on, the observability chart keeps the undercurrent name with the others", () => {
+  markers();
+  const repo = withUndercurrentFlag(true, ["checkout", "undercurrent"]);
+  trailingArgs(repo, component);
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", ["checkout", "undercurrent"]],
+  ]);
+});

@@ -12,6 +12,7 @@ import {
   checkEvidenceStatus,
   checkIdeaIssueBody,
   checkIdeaIssueClose,
+  checkKubectlExec,
   checkNoVerify,
   checkHcWrite,
 } from "./guard-commands.js";
@@ -42,6 +43,7 @@ vi.mock("./guard-commands.js", () => ({
   checkEvidenceStatus: vi.fn(),
   checkIdeaIssueBody: vi.fn(),
   checkIdeaIssueClose: vi.fn(),
+  checkKubectlExec: vi.fn(),
   checkNoVerify: vi.fn(),
 }));
 vi.mock("./guard-secrets.js", async (importOriginal) => ({
@@ -90,6 +92,7 @@ beforeEach(() => {
     checkEvidenceStatus,
     checkIdeaIssueBody,
     checkIdeaIssueClose,
+    checkKubectlExec,
     checkNoVerify,
   ]) {
     vi.mocked(check).mockReturnValue(null);
@@ -190,5 +193,13 @@ describe("checkBashSegment rules", () => {
     expect(sopsBlock).not.toHaveBeenCalled();
     await checkBashSegment(["sops", "infra/secrets.enc.yaml"], ctx);
     expect(loadSopsPatterns).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs the kubectl exec rule with the command's name and arguments, and returns its finding", async () => {
+    vi.mocked(checkKubectlExec).mockReturnValue(hit("kubectl-exec"));
+    const segment = ["kubectl", "exec", "deploy/x", "--", "sh"];
+    const findings = await checkBashSegment(segment, ctx);
+    expect(checkKubectlExec).toHaveBeenCalledWith("kubectl", segment.slice(1));
+    expect(findings).toContainEqual(hit("kubectl-exec"));
   });
 });

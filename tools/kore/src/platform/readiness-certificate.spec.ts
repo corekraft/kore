@@ -4,6 +4,7 @@ import {
   assertIssuerReady,
   foreignCertificateResources,
   namedForeignFailure,
+  suborgListenerCertificates,
 } from "./readiness-issuer.js";
 import {
   BASE,
@@ -31,6 +32,25 @@ vi.mock("./readiness-poll.js", async (importOriginal) => ({
 beforeEach(primeReadinessFakes);
 beforeEach(() => {
   vi.mocked(foreignCertificateResources).mockReturnValue([]);
+  vi.mocked(suborgListenerCertificates).mockReturnValue([]);
+});
+
+test("a suborg listener Certificate is waited on after the declared checks, so the step is not done before it issues", async () => {
+  vi.mocked(suborgListenerCertificates).mockReturnValue([
+    "certificate/suborg-listener-canary",
+  ]);
+  const { run, wait } = waitOn(["certificate/gateway-tls"]);
+
+  await wait();
+
+  expect(tails(run)).toEqual([
+    ["--for=condition=Ready", "certificate/gateway-tls", "--timeout=10m"],
+    [
+      "--for=condition=Ready",
+      "certificate/suborg-listener-canary",
+      "--timeout=10m",
+    ],
+  ]);
 });
 
 test("a certificate's issuer is checked before its Ready wait, and a failed issuer check means no wait", async () => {

@@ -100,6 +100,7 @@ describe("the committed inventory", () => {
       "judge-guardrail-activation",
       "judge-loop-challenge",
       "judge-upstream-gate",
+      "kubectl-exec",
       "platform-domain-leak",
       "role-hc-raw",
       "writer-token-budget",

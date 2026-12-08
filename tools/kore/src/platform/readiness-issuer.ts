@@ -6,6 +6,7 @@ import {
 } from "./foreign-certificate.js";
 
 export { foreignCertificateResources } from "./foreign-certificate.js";
+export { suborgListenerCertificates } from "./suborg-listeners.js";
 
 const CA_SECRET_NAMESPACE = "cert-manager";
 const NOT_FOUND = /NotFound|not found/i;
