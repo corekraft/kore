@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   environments,
   FlagError,
+  overlaysClaiming,
   readOverlay,
   type Overlay,
 } from "../flag/index.js";
@@ -75,24 +76,11 @@ async function commitOf(runner: Runner, root: string): Promise<string> {
   return commit;
 }
 
-function kubeContextOf(overlay: Overlay): string | undefined {
-  const manifest: unknown = JSON.parse(overlay.text);
-  if (
-    typeof manifest === "object" &&
-    manifest !== null &&
-    "kubeContext" in manifest &&
-    typeof manifest.kubeContext === "string"
-  ) {
-    return manifest.kubeContext;
-  }
-  return undefined;
-}
-
 function describeOverlays(overlays: Overlay[]): string {
   return overlays
     .map(
       (overlay) =>
-        `${overlay.environment} (kubeContext ${kubeContextOf(overlay) ?? "none"})`,
+        `${overlay.environment} (kubeContext ${overlay.kubeContext ?? "none"})`,
     )
     .join(", ");
 }
@@ -109,9 +97,7 @@ async function overlayNamed(
   const overlays = await Promise.all(
     names.map((name) => readOverlay(fs, root, name)),
   );
-  const matches = overlays.filter(
-    (overlay) => kubeContextOf(overlay) === environment,
-  );
+  const matches = overlaysClaiming(environment, overlays);
   const [only, ...rest] = matches;
   if (only !== undefined && rest.length === 0) {
     return only;

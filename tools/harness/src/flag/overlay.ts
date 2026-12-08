@@ -13,15 +13,6 @@ export interface Overlay {
   kubeContext?: string;
 }
 
-export function outcomeEnvironments(
-  overlay: Pick<Overlay, "environment" | "kubeContext">,
-): string[] {
-  const context = overlay.kubeContext;
-  return context === undefined || context === ""
-    ? [overlay.environment]
-    : [overlay.environment, context];
-}
-
 function parse(path: string, text: string): Record<string, unknown> {
   try {
     const value: unknown = JSON.parse(text);

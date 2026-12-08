@@ -6,6 +6,7 @@ import {
   isWaiverRefusal,
   outcomeEnvironments,
   readOverlay,
+  readOverlays,
   proofAudit,
   unprovenLine,
   waivedLine,
@@ -43,6 +44,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   isWaiverRefusal: vi.fn(),
   outcomeEnvironments: vi.fn(),
   readOverlay: vi.fn(),
+  readOverlays: vi.fn(() => Promise.resolve([])),
   proofAudit: vi.fn(),
   unprovenLine: vi.fn(),
   waivedLine: vi.fn(),
@@ -206,8 +208,15 @@ describe("flag activate reads a kore-vps live run for the vps overlay", () => {
       kubeContext: "kore-vps",
     });
     vi.mocked(outcomeEnvironments).mockReturnValue(["vps", "kore-vps"]);
+    const all = [vpsOverlay()];
+    vi.mocked(readOverlays).mockResolvedValue(all);
     const { context, writeFile } = vpsContext();
     expect(await command("activate").run(context)).toBe(0);
+    expect(readOverlays).toHaveBeenCalledWith(context.deps.fs, "/repo");
+    expect(outcomeEnvironments).toHaveBeenCalledWith(
+      { ...vpsOverlay(), kubeContext: "kore-vps" },
+      all,
+    );
     expect(activationProof).toHaveBeenCalledWith(
       expect.anything(),
       FLAG,

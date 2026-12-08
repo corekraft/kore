@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   environments,
   FlagError,
+  overlaysClaiming,
   readOverlay,
   type Overlay,
 } from "../flag/index.js";
@@ -22,6 +23,7 @@ vi.mock("node:crypto", () => ({ createHash: hashes.create }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   environments: vi.fn(),
+  overlaysClaiming: vi.fn(),
   readOverlay: vi.fn(),
 }));
 vi.mock("../outcome/index.js", () => ({
@@ -76,12 +78,7 @@ function overlayAt(
   kubeContext: string,
   features: Record<string, boolean>,
 ): Overlay {
-  return {
-    environment,
-    path: `infra/environments/${environment}/environment.yaml`,
-    text: JSON.stringify({ name: environment, kubeContext, features }),
-    features,
-  };
+  return { ...overlayWith(features), environment, kubeContext };
 }
 
 function overlaysNamed(overlays: Overlay[]): void {
@@ -110,6 +107,9 @@ beforeEach(() => {
     overlayWith({ "proof-provenance": true }),
   );
   vi.mocked(wiringValue).mockReturnValue("wired");
+  vi.mocked(overlaysClaiming).mockImplementation((name, overlays) =>
+    overlays.filter((overlay) => overlay.kubeContext === name),
+  );
 });
 
 describe("liveProofReaders gives a live proof's outcome reader, and a reader for proof-provenance, in the root", () => {

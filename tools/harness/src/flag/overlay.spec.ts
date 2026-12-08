@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   environments,
   FlagError,
-  outcomeEnvironments,
   readOverlay,
   withFlagOn,
   type Overlay,
@@ -170,24 +169,6 @@ describe("readOverlay reads the kubeContext an overlay names", () => {
   ])("reads no kubeContext for %s", async (_, body) => {
     const fs = fakeFileSystem({ [overlayPath("local")]: body });
     expect((await readOverlay(fs, ROOT, "local")).kubeContext).toBeUndefined();
-  });
-});
-
-describe("outcomeEnvironments", () => {
-  it("names an overlay by its own name and its kubeContext", () => {
-    expect(
-      outcomeEnvironments({ environment: "vps", kubeContext: "kore-vps" }),
-    ).toEqual(["vps", "kore-vps"]);
-  });
-
-  it("names an overlay only by its own name when it names no kubeContext, so no outcome matches an unset name", () => {
-    expect(outcomeEnvironments({ environment: "vps" })).toEqual(["vps"]);
-  });
-
-  it("names an overlay only by its own name when its kubeContext is empty", () => {
-    expect(
-      outcomeEnvironments({ environment: "vps", kubeContext: "" }),
-    ).toEqual(["vps"]);
   });
 });
 

@@ -43,6 +43,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   isWaiverRefusal: vi.fn(),
   outcomeEnvironments: vi.fn(),
   readOverlay: vi.fn(),
+  readOverlays: vi.fn(() => Promise.resolve([])),
   proofAudit: vi.fn(),
   unprovenLine: vi.fn(),
   waivedLine: vi.fn(),

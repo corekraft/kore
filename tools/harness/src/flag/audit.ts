@@ -3,12 +3,8 @@ import type { Clock, FileSystem } from "../runtime/index.js";
 import { UNRECORDED_WINDOWS, type ProofSources } from "./app-windows.js";
 import { clearanceAccepted } from "./clearance.js";
 import { clearanceProof, findProof } from "./proof.js";
-import {
-  environments,
-  outcomeEnvironments,
-  readOverlay,
-  type Overlay,
-} from "./overlay.js";
+import { outcomeEnvironments } from "./outcome-environments.js";
+import { readOverlays } from "./read-overlays.js";
 
 export interface UnprovenFlag {
   flag: string;
@@ -37,10 +33,7 @@ export async function proofAudit(
 ): Promise<ProofAudit> {
   const repo = new IdeaRepository(fs, clock, base);
   const audit: ProofAudit = { unproven: [], waived: [] };
-  const overlays: Overlay[] = [];
-  for (const name of await environments(fs, base)) {
-    overlays.push(await readOverlay(fs, base, name));
-  }
+  const overlays = await readOverlays(fs, base);
   const platform = new Set(overlays.flatMap((o) => Object.keys(o.features)));
   const sources: ProofSources = {
     isAppFlag: (flag) => !platform.has(flag),
@@ -58,7 +51,7 @@ export async function proofAudit(
         (await findProof(
           repo,
           flag,
-          outcomeEnvironments(overlay),
+          outcomeEnvironments(overlay, overlays),
           sources,
           overlay.production,
         )) ??

@@ -23,7 +23,9 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   clearanceAccepted: vi.fn(),
   clearanceProof: vi.fn(),
   flagRequires: vi.fn(),
+  outcomeEnvironments: vi.fn(() => ["managed-example"]),
   readOverlay: vi.fn(),
+  readOverlays: vi.fn(() => Promise.resolve([])),
   withFlagOn: vi.fn(),
 }));
 
