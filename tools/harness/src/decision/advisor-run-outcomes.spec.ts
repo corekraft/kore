@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readSender } from "../sender/index.js";
+import { advisorStep } from "./advisor-plan.js";
+import { runAdvisors } from "./advisor-run.js";
+import {
+  ADVISE,
+  due,
+  result,
+  portsWith,
+  ended,
+} from "./advisor-run-support.js";
+import { briefDigest } from "./markers.js";
+
+vi.mock("./advisor-plan.js", () => ({ advisorStep: vi.fn() }));
+vi.mock("./markers.js", () => ({
+  briefDigest: vi.fn(),
+  parseVerdict: vi.fn(),
+  parseWriterMarker: vi.fn(),
+}));
+vi.mock("../sender/index.js", () => ({ readSender: vi.fn() }));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(briefDigest).mockReturnValue("abcdef0123456789");
+  vi.mocked(advisorStep).mockReturnValue({ kind: "advisor" });
+});
+
+describe("a decided brief", () => {
+  const decidedBy = (role: string, name: string, command = "decision make") =>
+    vi.mocked(readSender).mockReturnValue({ command, session: { role, name } });
+
+  it.each([ADVISE, `${ADVISE}-retry`])(
+    "closes once %s has recorded its decision, on a busy host too",
+    async (name) => {
+      decidedBy("advisor", name);
+      const ports = portsWith({ [name]: ended("done") });
+      ports.refusal.mockResolvedValue("busy");
+      const lines = await runAdvisors(
+        ports,
+        [due(12, ["decided"])],
+        [result()],
+      );
+      expect(ports.state).toHaveBeenCalledWith(name);
+      expect(ports.comment).toHaveBeenCalledTimes(1);
+      expect(ports.close).toHaveBeenCalledWith(12);
+      expect(ports.start).not.toHaveBeenCalled();
+      expect(lines).toEqual([
+        { text: "#12 closed: the advisor decided it", failed: false },
+      ]);
+    },
+  );
+
+  it.each([
+    ["advisor", "advise-12-000000", "decision make"],
+    ["challenger", ADVISE, "decision make"],
+    ["advisor", ADVISE, "gh issue comment"],
+  ])(
+    "does not close on a comment from %s %s (%s)",
+    async (role, name, command) => {
+      decidedBy(role, name, command);
+      const ports = portsWith();
+      await runAdvisors(ports, [due(12, ["other"])], [result()]);
+      expect(ports.close).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("failures", () => {
+  it("says once on the brief that a session cannot start, and reports the run as failed each time", async () => {
+    const ports = portsWith();
+    ports.start.mockResolvedValue("no parent");
+    const [line] = await runAdvisors(ports, [due()], [result()]);
+    expect(line).toEqual({
+      text: `#12 could not start ${ADVISE}: no parent`,
+      failed: true,
+    });
+    const body = ports.comment.mock.calls[0]?.[1] ?? "";
+    expect(body).toContain("> no parent");
+    expect(ports.label).not.toHaveBeenCalled();
+
+    ports.comment.mockClear();
+    const [again] = await runAdvisors(ports, [due(12, [body])], [result()]);
+    expect(again?.failed).toBe(true);
+    expect(ports.start).toHaveBeenCalledTimes(2);
+    expect(ports.comment).not.toHaveBeenCalled();
+  });
+
+  it("adds no label when the hand-over comment fails, so the owner never gets it without its reason", async () => {
+    const ports = portsWith({ [ADVISE]: ended("blocked") });
+    ports.comment.mockResolvedValue("gh is down");
+    expect(await runAdvisors(ports, [due()], [result()])).toEqual([
+      {
+        text: "#12 could not be handed to the owner: gh is down",
+        failed: true,
+      },
+    ]);
+    expect(ports.label).not.toHaveBeenCalled();
+  });
+
+  it("reports a close that fails", async () => {
+    vi.mocked(readSender).mockReturnValue({
+      command: "decision make",
+      session: { role: "advisor", name: ADVISE },
+    });
+    const ports = portsWith();
+    ports.close.mockResolvedValue("gh is down");
+    expect(
+      await runAdvisors(ports, [due(12, ["decided"])], [result()]),
+    ).toEqual([{ text: "#12 could not be closed: gh is down", failed: true }]);
+  });
+});

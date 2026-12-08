@@ -7,6 +7,8 @@ export const decisionDefaultHelp: CommandHelp = {
   whenNot:
     "When the owner has a decision to answer: that is decision answer, which closes or labels one on the owner's reply. When the owner only wants the due decisions listed without posting or closing anything: decision inbox writes them into #1923 and posts nothing.",
   flags: {
+    "start-advisors":
+      "for the hourly decision schedule on kore-agents only, and only while the local overlay's decision-start-advisor flag is on (off by default) and the run acts. For each decision reported advisor it starts one advisor session. For each one reported advisor-challenger it first starts challengers, until two different models have given a verdict on the brief's current text or the challenger rounds are spent. The second challenger runs on Opus only when the brief's author and the first challenger use Haiku and Sonnet. It starts at most two sessions in a run, and none while a live run holds the host lease or the 1-minute load is above KORE_SPAWN_MAX_LOAD (twice the host's CPUs when that is unset). It closes a brief once its advisor has recorded a decision. A session that ends with no result, or gives no report in 2 hours, gets one retry. When that fails too, or the advisor reports blocked, the brief gets a comment with the reason and decision:one-way-wait, so it returns to the owner. A session that cannot start is named in one comment on the brief, and the next run tries again. With --dry-run it does nothing.",
     "dry-run":
       "decides each due decision and prints what it would do, and writes nothing: no comment is posted, no issue is closed or relabelled, and no decision.defaulted is recorded. The reads are the same as a real run's.",
   },
