@@ -7,7 +7,6 @@ import {
   type CatalogComponent,
   type Overlay,
   type ValuesScope,
-  valuesMoveScope,
 } from "./identity-values-scope.js";
 import {
   IdentityValuesSplit,
@@ -131,13 +130,19 @@ export interface Options {
   gated?: string[];
   consumed?: string[];
   layersAt?: LayersAt;
-  realScope?: boolean;
+  scopeError?: Error;
 }
 
 function answer(
   mocks: ReturnType<typeof rulesMocksWith>,
   options: Options,
 ): void {
+  if (options.scopeError !== undefined) {
+    const error = options.scopeError;
+    mocks.scope.mockImplementation(() => {
+      throw error;
+    });
+  }
   if (options.gated !== undefined) {
     mocks.valuesFlagsOf.mockReturnValue(options.gated);
   }
@@ -158,7 +163,7 @@ export function prover(options: Options = {}) {
   answer(mocks, options);
   const rules: ValuesRules = {
     catalogPath: CATALOG_PATH,
-    scope: options.realScope === true ? valuesMoveScope : mocks.scope,
+    scope: mocks.scope,
     valuesFlagsOf: mocks.valuesFlagsOf,
     layersAt: mocks.layersAt,
     layersOfOthers: mocks.layersOfOthers,

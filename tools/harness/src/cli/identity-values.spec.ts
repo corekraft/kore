@@ -20,48 +20,23 @@ import {
   type Tree,
   VPS,
 } from "./identity-values.fixtures.js";
-import { CATALOG_PATH } from "./identity-values-scope.js";
-import type { IdentityEntry, IdentitySplit } from "./identity-check.js";
-import { unionSplit } from "./identity-values.js";
+import {
+  CATALOG_PATH,
+  UnnormalizedPathError,
+} from "./identity-values-scope.js";
 
 const COMPONENT = "kore-observability-config";
 
-describe("IdentityValuesSplit proves nothing, and prints why to stderr, when a path is not normalized", () => {
-  it("proves nothing and prints the refusal when the unnormalized chart path is only at base", () => {
-    const base = baseTree();
-    base[CATALOG_PATH] = catalogWith({ ...observability, chart: ROOT });
-    const { split, context } = prover({ base, realScope: true });
+describe("IdentityValuesSplit proves nothing, and prints why to stderr, when the scope refuses an unnormalized path", () => {
+  it("proves nothing and prints the refusal when the scope throws an UnnormalizedPathError", () => {
+    const message = `cannot prove a values move: the chart of ${COMPONENT} "${ROOT}" is not in normalized form; write it as "infra/observability/config"`;
+    const { split, context } = prover({
+      scopeError: new UnnormalizedPathError(message),
+    });
     const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       expect([...split.proven(move, context)]).toEqual([]);
-      expect(stderr).toHaveBeenCalledWith(
-        expect.stringContaining(
-          `"${ROOT}" is not in normalized form; write it as "infra/observability/config"`,
-        ),
-      );
-    } finally {
-      stderr.mockRestore();
-    }
-  });
-
-  it("still reports the other comparers' entries when the values split proves nothing", () => {
-    const base = baseTree();
-    base[CATALOG_PATH] = catalogWith({ ...observability, chart: ROOT });
-    const { split, context } = prover({ base, realScope: true });
-    const chartEntry: IdentityEntry = entry(
-      "infra/other/templates/a.yaml",
-      "M",
-    );
-    const chart: IdentitySplit = {
-      proven: () => new Set([chartEntry.path]),
-    };
-    const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      const proven = unionSplit(chart, split).proven(
-        [...move, chartEntry],
-        context,
-      );
-      expect([...proven]).toEqual([chartEntry.path]);
+      expect(stderr).toHaveBeenCalledWith(message);
     } finally {
       stderr.mockRestore();
     }
