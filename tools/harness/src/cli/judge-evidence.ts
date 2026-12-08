@@ -2,6 +2,7 @@ import { judgeEvidence, MISSING_ITEM } from "../evidence/index.js";
 import { JudgeError, type AuditFinding, type Report } from "../judge/index.js";
 import type { Kind, Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { judgeEvidenceValidOn } from "./judge-evidence-valid-flag.js";
 
 const UNREADABLE_ITEM = "evidence-unreadable";
 const IDEA = /^[\w.:/#@-]{1,128}$/;
@@ -16,6 +17,7 @@ export async function withEvidence(
   if (report.checks === undefined || head === undefined) {
     return report;
   }
+  const valid = await judgeEvidenceValidOn(context);
   let evidence: AuditFinding[];
   try {
     evidence = await judgeEvidence(context.deps.runner, {
@@ -23,6 +25,7 @@ export async function withEvidence(
       repo,
       root,
       head,
+      ...(valid ? { valid } : {}),
     });
   } catch (error) {
     if (!(error instanceof JudgeError)) {
@@ -37,7 +40,9 @@ export async function withEvidence(
       },
     ];
   }
-  return { ...report, evidence };
+  return valid
+    ? { ...report, evidence, evidenceReview: true }
+    : { ...report, evidence };
 }
 
 async function recordOnce(
