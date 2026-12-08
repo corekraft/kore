@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Clock, CommandContext, Runner } from "../runtime/index.js";
+import type { CommandContext } from "../runtime/index.js";
 import {
   listMerged,
   recordPath,
@@ -9,10 +9,11 @@ import {
 } from "./none-replay.js";
 import { matchesNone } from "./none-replay-match.js";
 import { runNoneReplay } from "./none-replay-run.js";
-import { READ_WAITS_MS } from "./none-replay-retry.js";
+import { retryingRunner } from "./none-replay-retry.js";
 import { checkedRule } from "./rule-bundle.js";
 
 vi.mock("./none-replay-match.js", () => ({ matchesNone: vi.fn() }));
+vi.mock("./none-replay-retry.js", () => ({ retryingRunner: vi.fn() }));
 vi.mock("./rule-bundle.js", () => ({ checkedRule: vi.fn() }));
 vi.mock("./none-replay.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./none-replay.js")>()),
@@ -39,7 +40,12 @@ const OPTIONS = {
   bundled: {},
 };
 
-const context = { deps: { fs: {} } } as unknown as CommandContext;
+const sleep = vi.fn();
+const context = {
+  deps: { fs: {}, runner: { run: vi.fn() }, clock: { sleep } },
+} as unknown as CommandContext;
+const retrying = { run: vi.fn() };
+const reading = { ...context, deps: { ...context.deps, runner: retrying } };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -49,6 +55,7 @@ beforeEach(() => {
   vi.mocked(replayRecord).mockResolvedValue(RECORD);
   vi.mocked(checkedRule).mockResolvedValue("rule-1");
   vi.mocked(matchesNone).mockResolvedValue(true);
+  vi.mocked(retryingRunner).mockReturnValue(retrying);
 });
 
 async function matchOfThePassedRule(pr: number): Promise<boolean> {
@@ -60,9 +67,7 @@ describe("runNoneReplay lists the window and hands it to the replay", () => {
   it("lists the merged pull requests of the repository up to the limit", async () => {
     await runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS);
     expect(listMerged).toHaveBeenCalledWith(
-      expect.objectContaining({
-        deps: expect.objectContaining({ fs: context.deps.fs }),
-      }),
+      reading,
       "/repo",
       "corekraft/kore",
       300,
@@ -86,9 +91,7 @@ describe("runNoneReplay asks the match check about each pull request", () => {
     await runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS);
     expect(await matchOfThePassedRule(1)).toBe(true);
     expect(matchesNone).toHaveBeenCalledWith(
-      expect.objectContaining({
-        deps: expect.objectContaining({ fs: context.deps.fs }),
-      }),
+      reading,
       "/repo",
       "corekraft/kore",
       1,
@@ -114,94 +117,30 @@ describe("runNoneReplay checks the rule before it reads GitHub", () => {
   });
 });
 
-function readingContext(inner: Runner["run"], sleep: Clock["sleep"]) {
-  return {
-    deps: {
-      fs: {},
-      runner: { run: inner },
-      clock: { now: () => new Date(0), sleep },
-    },
-  } as unknown as CommandContext;
-}
-
-describe("runNoneReplay tries a GitHub read again after a server error", () => {
-  it("reads the merged pull requests through a runner that tries again after HTTP 502, waiting on the clock", async () => {
-    const inner = vi
-      .fn<Runner["run"]>()
-      .mockResolvedValueOnce({ code: 1, stdout: "", stderr: "HTTP 502" })
-      .mockResolvedValueOnce({ code: 0, stdout: "[]", stderr: "" });
-    const sleep = vi.fn<Clock["sleep"]>(async () => undefined);
-    await runNoneReplay(
-      readingContext(inner, sleep),
-      "/repo",
-      "corekraft/kore",
-      OPTIONS,
+describe("runNoneReplay reads GitHub through the retrying runner", () => {
+  it("wraps the runner it was given and waits on the clock", async () => {
+    await runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS);
+    expect(retryingRunner).toHaveBeenCalledExactlyOnceWith(
+      context.deps.runner,
+      expect.any(Function),
     );
-    const listed = vi.mocked(listMerged).mock.calls[0]?.[0];
-    const answer = await listed?.deps.runner.run("gh", ["pr", "list"]);
-    expect(answer?.code).toBe(0);
-    expect(inner).toHaveBeenCalledTimes(2);
-    expect(sleep).toHaveBeenCalledWith(READ_WAITS_MS[0]);
+    await vi.mocked(retryingRunner).mock.calls[0]?.[1](5);
+    expect(sleep).toHaveBeenCalledExactlyOnceWith(5);
   });
 
-  it("gives the match check the same runner that tries again, so its reads retry too", async () => {
-    await runNoneReplay(
-      readingContext(vi.fn<Runner["run"]>(), vi.fn<Clock["sleep"]>()),
-      "/repo",
-      "corekraft/kore",
-      OPTIONS,
-    );
-    await matchOfThePassedRule(1);
-    const listed = vi.mocked(listMerged).mock.calls[0]?.[0];
-    const checked = vi.mocked(matchesNone).mock.calls[0]?.[0];
-    expect(checked?.deps.runner).toBe(listed?.deps.runner);
-  });
-});
-
-describe("runNoneReplay stops reading GitHub after the fixed count", () => {
-  it("does not try again a client error", async () => {
-    const inner = vi.fn<Runner["run"]>().mockResolvedValue({
-      code: 1,
-      stdout: "",
-      stderr: "HTTP 404: Not Found",
-    });
-    const sleep = vi.fn<Clock["sleep"]>(async () => undefined);
-    await runNoneReplay(
-      readingContext(inner, sleep),
-      "/repo",
-      "corekraft/kore",
-      OPTIONS,
-    );
-    const listed = vi.mocked(listMerged).mock.calls[0]?.[0];
-    await listed?.deps.runner.run("gh", ["pr", "list"]);
-    expect(inner).toHaveBeenCalledTimes(1);
-    expect(sleep).not.toHaveBeenCalled();
-  });
-});
-
-describe("runNoneReplay records nothing when the server error never clears", () => {
-  it("stops after the last try and records nothing", async () => {
-    const actual =
-      await vi.importActual<typeof import("./none-replay.js")>(
-        "./none-replay.js",
-      );
-    vi.mocked(listMerged).mockImplementationOnce(actual.listMerged);
-    const inner = vi.fn<Runner["run"]>().mockResolvedValue({
-      code: 1,
-      stdout: "",
-      stderr: "HTTP 503: Service Unavailable",
-    });
-    const sleep = vi.fn<Clock["sleep"]>(async () => undefined);
+  it("writes no record when the merged pull requests cannot be read", async () => {
+    vi.mocked(listMerged).mockRejectedValue(new Error("HTTP 503"));
     await expect(
-      runNoneReplay(
-        readingContext(inner, sleep),
-        "/repo",
-        "corekraft/kore",
-        OPTIONS,
-      ),
-    ).rejects.toThrow("could not list the merged pull requests");
-    expect(inner).toHaveBeenCalledTimes(READ_WAITS_MS.length + 1);
-    expect(sleep).toHaveBeenCalledTimes(READ_WAITS_MS.length);
+      runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS),
+    ).rejects.toThrow("HTTP 503");
+    expect(writeNoneReplay).not.toHaveBeenCalled();
+  });
+
+  it("writes no record when the replay stops on a failed read", async () => {
+    vi.mocked(replayRecord).mockRejectedValue(new Error("HTTP 500"));
+    await expect(
+      runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS),
+    ).rejects.toThrow("HTTP 500");
     expect(writeNoneReplay).not.toHaveBeenCalled();
   });
 });
