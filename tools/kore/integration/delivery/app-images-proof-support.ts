@@ -1,0 +1,79 @@
+import { execFileSync } from "node:child_process";
+
+export const ghStub = [
+  "#!/usr/bin/env bash",
+  'echo "$*" >> "$STUB_LOG"',
+  'if [[ -n "${GH_FAIL_ON:-}" && "$*" == *"$GH_FAIL_ON"* && ! -e "$STUB_DIR/failed-once" ]]; then',
+  '  touch "$STUB_DIR/failed-once"',
+  '  echo "gh: simulated failure" >&2',
+  "  exit 1",
+  "fi",
+  'case "$1 $2" in',
+  '  "repo view")',
+  '    if [[ -e "$STUB_DIR/repo" ]]; then echo \'{"name":"example-app-images"}\'; exit 0; fi',
+  "    exit 1",
+  "    ;;",
+  '  "repo create")',
+  '    touch "$STUB_DIR/repo"',
+  "    exit 0",
+  "    ;;",
+  '  "run list")',
+  '    n=$(( $(cat "$STUB_DIR/runs" 2>/dev/null || echo 0) + 1 ))',
+  '    echo "$n" > "$STUB_DIR/runs"',
+  '    conclusion="$(sed -n "${n}p" "$STUB_DIR/conclusions")"',
+  '    echo "$conclusion" > "$STUB_DIR/run-$n"',
+  '    printf \'[{"databaseId":%s,"status":"completed","conclusion":"%s","url":"https://github.com/corekraft/example-app-images/actions/runs/%s"}]\\n\' "$n" "$conclusion" "$n"',
+  "    exit 0",
+  "    ;;",
+  '  "run view")',
+  '    if [[ "$*" == *--log-failed* ]]; then echo "${GH_FAILED_LOG:-the head commit has no Safety-pattern trailer}"; exit 0; fi',
+  '    conclusion="$(cat "$STUB_DIR/run-$3")"',
+  '    if [[ "$conclusion" == "success" ]]; then',
+  '      steps=\'[{"name":"Evaluate each image; a failing eval stops the run before any signature","conclusion":"success"},{"name":"Sign each image digest, keylessly","conclusion":"success"}]\'',
+  "    else",
+  '      steps=\'[{"name":"Evaluate each image; a failing eval stops the run before any signature","conclusion":"failure"},{"name":"Sign each image digest, keylessly","conclusion":"skipped"}]\'',
+  "    fi",
+  '    printf \'{"conclusion":"%s","jobs":[{"name":"app-images / sign","conclusion":"%s","steps":%s},{"name":"verify","conclusion":"%s","steps":[]}]}\\n\' "$conclusion" "$conclusion" "$steps" "${GH_VERIFY_CONCLUSION:-success}"',
+  "    exit 0",
+  "    ;;",
+  "esac",
+  "exit 1",
+];
+
+export function cleanGitEnv(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && !entry[0].startsWith("GIT_"),
+    ),
+  );
+}
+
+export function recorder(name: string): string[] {
+  return ["#!/usr/bin/env bash", `echo "${name} $*" >> "$STUB_LOG"`, "exit 1"];
+}
+
+export const koreStub = [
+  "#!/usr/bin/env bash",
+  'if [[ "$1" == "app-images" ]]; then echo \'{"version":"1.2.3"}\'; exit 0; fi',
+  "if git -C \"$2\" log -1 --format=%B | grep -q '^Safety-pattern: '; then echo '{\"failures\":[]}'; exit 0; fi",
+  'echo \'{"failures":["the registry could not be read"]}\'',
+  "exit 1",
+];
+
+const realGit = execFileSync("which", ["git"], {
+  encoding: "utf8",
+  env: cleanGitEnv(),
+}).trim();
+
+export const gitStub = [
+  "#!/usr/bin/env bash",
+  'echo "$*" >> "$STUB_GIT_LOG"',
+  'if [[ -n "${STUB_GIT_FAIL_ON:-}" && "$*" == *"$STUB_GIT_FAIL_ON"* ]]; then',
+  '  echo "fatal: the remote cannot be read" >&2',
+  "  exit 128",
+  "fi",
+  `exec ${realGit} "$@"`,
+];
