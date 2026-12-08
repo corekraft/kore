@@ -39,7 +39,7 @@ export async function verifyAppImageService(
       .map((name) => `${name} at ${referenceOf(entry.components[name])}`)
       .join(", ");
     throw new Error(
-      `app image service ${service} has ${listed} missing from its registry while the other component is present, so the service is half published and not ready. To fix: build and push both components again from commit ${entry.commit}, then rerun the check`,
+      `app image service ${service} has ${listed} missing from its registry while the other component is present, so the service is half published and not ready. To fix: publish the service again from a new commit (the version tag may already be applied to ${entry.commit}), write the new commit and digests to the app image lock, then rerun the check`,
     );
   }
   const repositoryName = sourceRepository(service, source);
@@ -166,12 +166,12 @@ async function verifyAgainst(
   const signature = {
     label: "signature",
     args: ["verify", ...flags, reference],
-    fix: `the platform image workflow must sign ${reference} from commit ${entry.commit}; rebuild and sign the service, then rerun the check`,
+    fix: `if the cosign output above is a network or registry-auth error, correct it and rerun the check; otherwise publish the service again from a new commit so the platform workflow signs its new digests, write the new commit and digests to the app image lock, then rerun the check`,
   };
   const attestations = attestationTypes.map((type) => ({
     label: `attestation ${type}`,
     args: ["verify-attestation", "--type", type, ...flags, reference],
-    fix: `the platform image workflow must record ${type} for ${reference}; rebuild the service so every attestation is written, then rerun the check`,
+    fix: `if the cosign output above is a network or registry-auth error, correct it and rerun the check; otherwise publish the service again from a new commit so the platform workflow records ${type} for its new digests, write the new commit and digests to the app image lock, then rerun the check`,
   }));
   const failures: string[] = [];
   for (const { label, args, fix } of [signature, ...attestations]) {
