@@ -146,16 +146,43 @@ function javaMajorVersion(output: string): number | undefined {
   return major === undefined ? undefined : Number(major);
 }
 
+function javaUnavailable(error: unknown): boolean {
+  return (
+    error instanceof CommandError ||
+    (error instanceof Error &&
+      (error as NodeJS.ErrnoException).code === "ENOENT")
+  );
+}
+
+async function javaVersionOutput(
+  runner: Runner,
+  java: string,
+): Promise<string | undefined> {
+  try {
+    const result = await runner.run(java, ["-version"]);
+    return `${result.stdout}\n${result.stderr}`;
+  } catch (error) {
+    if (javaUnavailable(error)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
 async function checkJava(
   runner: Runner,
   env: NodeJS.ProcessEnv,
 ): Promise<void> {
   const java = env["JAVA_HOME"] ? `${env["JAVA_HOME"]}/bin/java` : "java";
-  const result = await runner.run(java, ["-version"]);
-  const major = javaMajorVersion(`${result.stdout}\n${result.stderr}`);
+  const output = await javaVersionOutput(runner, java);
+  const major = output === undefined ? undefined : javaMajorVersion(output);
   if (major !== requiredJavaMajor) {
+    const found =
+      output === undefined
+        ? `${java} did not run`
+        : `${java} reports Java ${major ?? "no version"}`;
     throw refuse(
-      `${java} reports Java ${major ?? "no version"}, and the app build needs Java ${requiredJavaMajor}`,
+      `${found}, and the app build needs Java ${requiredJavaMajor}`,
       `run kore images build under ${javaFix}, then run again`,
     );
   }
