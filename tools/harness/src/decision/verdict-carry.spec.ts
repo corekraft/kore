@@ -72,6 +72,7 @@ describe("carriedRound", () => {
     await expect(carriedRound(reads, 10)).resolves.toEqual({
       from: 10,
       verdicts: ["last"],
+      spent: true,
     });
     expect(pastRoundCap).toHaveBeenCalledWith(
       reads,

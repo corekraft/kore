@@ -146,8 +146,8 @@ kore-<n> -l lane-<lane>,gh-<n> --deps <blocker ids>`, so the sync keeps it in
 
 ### Bounds
 
-- **Load:** run `uptime` before each spawn. If the 1-minute load is above 12 (2x
-  the 6 CPUs, owner 2026-11-29), or less than 8 GB of memory is available, wait.
+- **Load:** run `uptime` before each spawn. If the 1-minute load is above 14 (2x
+  the 7 CPUs, owner 2026-11-29; 7 CPUs since 2026-12-07), or less than 8 GB of memory is available, wait.
   A live run kore-lanes has queued outranks new spawns: while kore-lanes says one
   is waiting for load, start nothing new. Otherwise wait: `hc wait kore-lanes
 --timeout 600`, then re-check.
@@ -220,7 +220,7 @@ merge` by hand and never `--admin`.
    kore-vps slot on 2026-11-28: a kore-vps proof or apply is a live run like any
    other, one at a time, through the same lease, and never two at once on either
    host. Lane factory gets the first slot. Run one at a time, only when the
-   1-minute load is below 4.8 (80% of the 6 CPUs, owner rule 2026-11-24), at
+   1-minute load is below 5.6 (80% of the 7 CPUs, owner rule 2026-11-24; 7 CPUs since 2026-12-07), at
    least 8 GB of memory is available (`free -g`), and no live run holds the
    lease.
    - Take the oldest open `live-proof` ticket for which the main checkout holds

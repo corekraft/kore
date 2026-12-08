@@ -59,8 +59,7 @@ the right place for "none of them".
    - its title matches `^fix(\([^)]*\))?:` and has no `!` before the colon;
    - it closes at least one issue in its own repository, and every issue it
      closes carries the label `bug`;
-   - no file that is neither a test file (`*.spec.*` or `*.test.*`) nor a `.md`
-     file has change status added or copied.
+   - every changed file is one the rule can read (see the note below), and no file that is neither a test file (`*.spec.*` or `*.test.*`) nor markdown outside the prompt paths is added, copied or renamed.
      The existing checks still apply: a green full run for the head, current
      evidence, and the reviewers the precheck names. A change that fails any of
      them keeps its pattern mismatch and stays with the judge. These conditions
@@ -141,3 +140,20 @@ failure.
 - Until `judge-pattern-none` turns on, the judge refuses none. A writer who declares it gets the unknown-pattern message and the same behaviour as today. As decision 6 says, the precheck records only `pattern-false` for it.
   It records no `none-declared` event for a refused none.
 - The pull request template and the glossary name the sixth value.
+
+## Note 2026-12-07: the gaps in the none rule close before the flag turns on
+
+Recorded under [Close the gaps in the none rule before judge-pattern-none turns on](https://github.com/corekraft/kore/issues/3650). Reviews of [match none only for a fix that closes a bug issue](https://github.com/corekraft/kore/pull/3625) found six gaps. This note closes them. It does not turn the flag on.
+
+- **The judge checks behaviour, not only paths.** The judge definition sends back a `none` diff that adds behaviour the closed bug issue does not describe, even when every path check passes (decision 3).
+- **Only a file the rule can read passes.** The rule reads a TypeScript or JavaScript file, and markdown outside the prompt paths: `.claude/`, `skills/`, `docs/agents/`, and any `CLAUDE.md` or `AGENTS.md`. Any other changed file, such as a shell file, a hook file with no extension, a task file, a configuration file or a prompt file, is named as unreadable, whatever its status: added, modified, renamed or deleted (decision 3).
+- **A file that is added, copied or renamed must be a test or markdown outside the prompt paths.** A rename is checked by its old path and its new path. So a rename into a prompt path, and a rename of a test or markdown file into a source file, are named as added source files. A pure move of a source file is named too, since the rule cannot tell a move from a new file (decision 3).
+- **Tooling that acts outside the repository fails the path checks.** A TypeScript or JavaScript file whose added lines start a process, call the network, read the home directory (through `homedir()`, `process.env.HOME` or a `~/` path), call a bare `exec`, or call the runner, the gh helper or the api reader, is named in the external paths. The rule checks the added lines only. A changed line that names none of these calls, such as a continuation line in an existing call's argument list, is not matched. A shell file reaches this check no longer: it is named as unreadable.
+- **A missing flag source is a refusal.** A flag constants file that cannot be read is named as unreadable, and the none rule refuses it. It never reads as a file that sets no flags (decision 5). An overlay with no `features` map still declares no flag on, as it did before this note.
+- **The replay reads every closed issue, and a failed read stops it.** `harness judge replay-none --labels <file>` throws when a closed issue cannot be read, or when the closing references cannot be read. It then records nothing, so a failed read never reads as no match.
+- **The replay finds the reverts the harness writes.** A revert titled `revert(harness): undo refuted idea <n> (#<pr>)` names the pull request it undoes. A git revert whose subject quotes the title of a merged pull request names it too.
+- **The replay runs the bundle's rule, and the activation checks the record.** `harness judge replay-none` runs the built rule over the last 300 merged pull requests and records the verdict and a hash in `.kore/judge/none-replay.json`. The hash covers every non-test TypeScript file in `tools/harness/src/judge/`, the folder the rule lives in, not a fixed list. The replay refuses when the checkout's judge sources differ from the sources the built bundle was made from, so it records the rule that ran. Turning `judge-pattern-none` on in local refuses until a pass is recorded under the current hash, so a change to any of those sources voids the pass. The check runs at activation only; a change made after the flag is on is not checked again.
+
+**Who turns the flag off.** The judge turns `judge-pattern-none` off. When a turn-off rule in decision 7 fires, the judge decides the turn-off and names a writer to open the pull request that sets the flag to `false` in the local overlay. The judge then approves and merges that pull request under the usual rules. The judge does not edit files itself, so the writer carries out the change. The owner does not turn it off, since the owner keeps only money ([The owner keeps only money](0222-the-owner-keeps-only-money.md)).
+
+**What is still open.** The replay has not run over live history. Its match labels come from a challenger, after the run. A revert counts only when it merged inside the same window. The activation checks the recorded verdict; it does not check that the labels are right.
