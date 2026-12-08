@@ -104,5 +104,8 @@ describe("listDayFiles", () => {
     await expect(failure).rejects.toThrow("exit code 1");
     await expect(failure).rejects.toThrow("not running");
     await expect(failure).rejects.toThrow("canary-prober");
+    await expect(failure).rejects.toThrow(
+      "describe pod -l app.kubernetes.io/name=canary-log-reader",
+    );
   });
 });
