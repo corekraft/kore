@@ -24,6 +24,7 @@ import * as registryRotation from "./registry-rotation.js";
 import * as releaseImage from "./release-image.js";
 import * as imageCopy from "./image-copy.js";
 import * as imageCopyPlan from "./image-copy-plan.js";
+import * as appImageLock from "./app-image-lock.js";
 
 vi.mock("./image-lock.js");
 vi.mock("./platform-image-lock.js");
@@ -98,6 +99,9 @@ test("the images barrel exposes exactly the public surface, each name from the m
     forwardAddress: registryName.forwardAddress,
     copyImages: imageCopy.copyImages,
     ghcrOrganization: imageCopyPlan.ghcrOrganization,
+    readAppImageLock: appImageLock.readAppImageLock,
+    writeAppImageService: appImageLock.writeAppImageService,
+    removeAppImageLock: appImageLock.removeAppImageLock,
   };
 
   expect(Object.keys(images).sort()).toEqual(Object.keys(owners).sort());

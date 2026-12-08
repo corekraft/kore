@@ -178,6 +178,7 @@ export const otlpRouteFlag = "otlp-route";
 export const goldenPathSafetyDefaultsFlag = "golden-path-safety-defaults";
 
 export const goldenPathServiceIdentityFlag = "golden-path-service-identity";
+export const goldenPathAppImagesFlag = "golden-path-app-images";
 export const goldenPathDatabasesFlag = "golden-path-databases";
 export const workloadDefaultsAdmissionFlag = "workload-defaults-admission";
 
