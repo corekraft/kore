@@ -1,42 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activeReleaseRun,
-  approvalFor,
-  approvalText,
   readReleasePull,
   releaseCheckGaps,
   releaseContentProof,
-  summary,
 } from "../judge/index.js";
-import { checkedPrecheck, prNumber, repoOf } from "./judge-shared.js";
-import { mergeCommands } from "./judge-merge-commands.js";
-import { REPO, reportOf, ROOT } from "./judge-command-support.js";
-import {
-  LABEL,
-  RECORD,
-  releaseMerge,
-  releaseReport,
-} from "./judge-merge-release-support.js";
+import { mergeRelease } from "./judge-merge-release.js";
+import { REPO, ROOT } from "./judge-command-support.js";
+import { LABEL, RECORD, releaseMerge } from "./judge-merge-release-support.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
-  summary: vi.fn(),
-  approvalFor: vi.fn(),
-  approvalText: vi.fn(),
-  trailOf: vi.fn(),
   activeReleaseRun: vi.fn(),
+  apiFor: vi.fn(),
   readReleasePull: vi.fn(),
   releaseCheckGaps: vi.fn(),
   releaseContentProof: vi.fn(),
-}));
-vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
-vi.mock("./judge-shared.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-shared.js")>()),
-  checkedPrecheck: vi.fn(),
-  prNumber: vi.fn(),
-  record: vi.fn(),
-  repoOf: vi.fn(),
-  reviewersOf: vi.fn(),
 }));
 
 const WARNING =
@@ -46,24 +25,29 @@ const DISPATCH = "gh workflow run release.yaml --ref main";
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(prNumber).mockReturnValue(42);
-  vi.mocked(repoOf).mockResolvedValue(REPO);
-  vi.mocked(checkedPrecheck).mockResolvedValue(releaseReport());
-  vi.mocked(approvalFor).mockReturnValue({
-    kind: "judge",
-    login: "kore-judge",
-    commit: "abc1234",
-    at: "2026-01-02T03:00:00Z",
-  });
-  vi.mocked(approvalText).mockReturnValue("the judge approval");
-  vi.mocked(summary).mockReturnValue("SUMMARY");
 });
 
 type Release = ReturnType<typeof releaseMerge>;
 
-const merge = (release: Release) => mergeCommands.merge?.run(release.context);
-const errorOf = (release: Release): string =>
-  String(release.stderr.mock.calls[0]?.[0]);
+const errors = new WeakMap<Release, string>();
+
+async function merge(release: Release): Promise<"merged" | "refused"> {
+  try {
+    await mergeRelease({
+      context: release.context,
+      root: ROOT,
+      repo: REPO,
+      pr: 42,
+      head: "abc1234",
+    });
+    return "merged";
+  } catch (error) {
+    errors.set(release, (error as Error).message);
+    return "refused";
+  }
+}
+
+const errorOf = (release: Release): string => errors.get(release) ?? "";
 
 function unreadableAfterTheCall(release: Release): void {
   release.mergeFails({ merged: false });
@@ -76,7 +60,7 @@ describe("judge merge holds the pending label across a release merge", () => {
   it("takes the label off, merges the pinned head, proves the merged pull request, then puts the label back", async () => {
     const release = releaseMerge();
 
-    expect(await merge(release)).toBe(0);
+    expect(await merge(release)).toBe("merged");
     expect(release.log).toEqual([
       "--remove-label",
       "merge",
@@ -97,9 +81,6 @@ describe("judge merge holds the pending label across a release merge", () => {
       ],
       ["pr", "edit", "42", "--repo", REPO, "--add-label", LABEL],
     ]);
-    expect(release.stdout).toHaveBeenCalledWith(
-      "PR #42: squash-merged at abc1234 on the judge approval\n",
-    );
     expect(releaseCheckGaps).toHaveBeenCalledWith(
       release.context,
       ROOT,
@@ -113,7 +94,7 @@ describe("judge merge holds the pending label across a release merge", () => {
     const release = releaseMerge();
     release.mergeFails({ merged: false });
 
-    expect(await merge(release)).toBe(1);
+    expect(await merge(release)).toBe("refused");
     expect(release.log).toEqual(["--remove-label", "merge", "--add-label"]);
     expect(release.github.labels).toEqual([LABEL]);
     expect(errorOf(release)).toContain(
@@ -127,7 +108,7 @@ describe("judge merge holds the pending label across a release merge", () => {
     const release = releaseMerge();
     release.mergeFails({ merged: true });
 
-    expect(await merge(release)).toBe(0);
+    expect(await merge(release)).toBe("merged");
     expect(release.log).toEqual([
       "--remove-label",
       "merge",
@@ -143,7 +124,7 @@ describe("judge merge holds the pending label across a release merge", () => {
     const release = releaseMerge();
     release.onMerge(() => Object.assign(release.github, change));
 
-    expect(await merge(release)).toBe(1);
+    expect(await merge(release)).toBe("refused");
     expect(release.github.labels).toEqual([]);
     expect(errorOf(release)).toContain(`merged, not released: ${rule}`);
   });
@@ -178,7 +159,7 @@ describe("judge merge warns at each exit that leaves the label off", () => {
     const release = releaseMerge();
     arrange(release);
 
-    expect(await merge(release)).toBe(1);
+    expect(await merge(release)).toBe("refused");
     expect(release.github.labels).toEqual([]);
     expect(errorOf(release)).toContain(cause);
     expect(errorOf(release)).toContain(WARNING);
@@ -203,7 +184,7 @@ describe("judge merge names the command when a label write fails", () => {
     const release = releaseMerge();
     release.failing.add("--remove-label");
 
-    expect(await merge(release)).toBe(1);
+    expect(await merge(release)).toBe("refused");
     expect(release.log).toEqual(["--remove-label"]);
     expect(errorOf(release)).toContain("PR #42 was not merged");
     expect(errorOf(release)).toContain(ADD);
@@ -214,23 +195,13 @@ describe("judge merge names the command when a label write fails", () => {
     release.mergeFails({ merged: false });
     release.failing.add("--add-label");
 
-    expect(await merge(release)).toBe(1);
+    expect(await merge(release)).toBe("refused");
     expect(errorOf(release)).toContain(ADD);
     expect(errorOf(release)).not.toContain(DISPATCH);
   });
 });
 
 describe("judge merge writes nothing for a release pull request it refuses", () => {
-  it("refuses when the proof fails, from the precheck", async () => {
-    const release = releaseMerge();
-    vi.mocked(checkedPrecheck).mockResolvedValue(
-      reportOf({ ok: false, releaseProof: { result: "fail" } }),
-    );
-
-    expect(await merge(release)).toBe(1);
-    expect(release.log).toEqual([]);
-  });
-
   it.each<[string, string, () => void]>([
     [
       "a check did not succeed on the head",
@@ -260,7 +231,7 @@ describe("judge merge writes nothing for a release pull request it refuses", () 
     const release = releaseMerge();
     arrange();
 
-    expect(await merge(release)).toBe(1);
+    expect(await merge(release)).toBe("refused");
     expect(release.log).toEqual([]);
     expect(errorOf(release)).toContain("PR #42 was not merged");
     expect(errorOf(release)).toContain(cause);
@@ -268,15 +239,44 @@ describe("judge merge writes nothing for a release pull request it refuses", () 
   });
 });
 
-describe("judge merge of a pull request with no release proof", () => {
-  it("merges as before: one squash merge, no label write and no release read", async () => {
+describe("judge merge run again on a merged release pull request", () => {
+  const merged = (labels: string[]) => {
     const release = releaseMerge();
-    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
+    vi.mocked(readReleasePull).mockResolvedValue({
+      release: true,
+      merged: true,
+      labels,
+    });
+    return release;
+  };
 
-    expect(await merge(release)).toBe(0);
-    expect(release.log).toEqual(["merge"]);
-    expect(releaseCheckGaps).not.toHaveBeenCalled();
-    expect(readReleasePull).not.toHaveBeenCalled();
-    expect(releaseContentProof).not.toHaveBeenCalled();
+  it.each([
+    ["still pending", [LABEL]],
+    ["already tagged", ["autorelease: tagged"]],
+  ])(
+    "writes nothing and never says to add the label when it is %s",
+    async (_name, labels) => {
+      const release = merged(labels);
+
+      expect(await merge(release)).toBe("refused");
+      expect(release.log).toEqual([]);
+      expect(errorOf(release)).toContain("PR #42 is already merged");
+      expect(errorOf(release)).toContain(RECORD);
+      expect(errorOf(release)).not.toContain("was not merged");
+      expect(errorOf(release)).not.toContain(ADD);
+      expect(errorOf(release)).not.toContain(WARNING);
+    },
+  );
+
+  it("warns, and sends the person to the recovery steps, when the label is off", async () => {
+    const release = merged([]);
+
+    expect(await merge(release)).toBe("refused");
+    expect(release.log).toEqual([]);
+    expect(errorOf(release)).toContain("PR #42 is already merged");
+    expect(errorOf(release)).toContain(WARNING);
+    expect(errorOf(release)).toContain("`harness judge release-proof 42`");
+    expect(errorOf(release)).toContain(RECORD);
+    expect(errorOf(release)).not.toContain(ADD);
   });
 });

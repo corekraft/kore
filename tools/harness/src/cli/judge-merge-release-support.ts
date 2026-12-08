@@ -62,6 +62,7 @@ export function releaseMerge() {
   const log: string[] = [];
   const failing = new Set<string>();
   let atMerge = () => {};
+  let failedCallMerges = false;
   const writes: Record<string, () => void> = {
     "--remove-label": () => {
       github.labels = [];
@@ -79,6 +80,7 @@ export function releaseMerge() {
     const step = (args[1] === "edit" ? args[5] : args[1]) ?? "";
     log.push(step);
     if (failing.has(step)) {
+      github.merged ||= step === "merge" && failedCallMerges;
       return Promise.resolve(FAILURE);
     }
     writes[step]?.();
@@ -98,7 +100,7 @@ export function releaseMerge() {
     },
     mergeFails: ({ merged }: { merged: boolean }) => {
       failing.add("merge");
-      github.merged = merged;
+      failedCallMerges = merged;
     },
   };
 }

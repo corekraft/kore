@@ -304,4 +304,14 @@ describe("harness judge merge: a release pull request", () => {
       "merged, not released: rule 17: the title changed",
     );
   });
+
+  it("writes nothing when the precheck refuses it for a failed release proof", async () => {
+    const release = releaseMerge();
+    vi.mocked(checkedPrecheck).mockResolvedValue(
+      reportOf({ ok: false, releaseProof: { result: "fail" } }),
+    );
+
+    expect(await mergeCommands.merge?.run(release.context)).toBe(1);
+    expect(release.log).toEqual([]);
+  });
 });

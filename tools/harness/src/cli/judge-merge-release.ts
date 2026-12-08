@@ -22,6 +22,10 @@ export interface ReleaseMerge {
 const RECORD =
   "docs/domains/factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md";
 
+const RECOVERY = `the recovery steps in the decision "A release pull request lands through the judge on a release content proof" (${RECORD})`;
+
+const TAGGED_LABEL = "autorelease: tagged";
+
 const WARNING =
   "A release run that finds this label off opens a second release pull request. Do not merge it.";
 
@@ -33,8 +37,17 @@ const addCommand = (pr: number): string =>
 
 function stranded(pr: number, what: string): JudgeError {
   return new JudgeError(
-    `${what}\nThe label ${RELEASE_LABEL} is left off PR #${pr}. ${WARNING}\nCheck it with \`harness judge release-proof ${pr}\`, and follow the recovery steps in the decision "A release pull request lands through the judge on a release content proof" (${RECORD}).`,
+    `${what}\nThe label ${RELEASE_LABEL} is left off PR #${pr}. ${WARNING}\nCheck it with \`harness judge release-proof ${pr}\`, and follow ${RECOVERY}.`,
   );
+}
+
+function alreadyMerged(pr: number, labels: readonly string[]): JudgeError {
+  const what = `PR #${pr} is already merged, so judge merge changed nothing`;
+  return labels.includes(RELEASE_LABEL) || labels.includes(TAGGED_LABEL)
+    ? new JudgeError(
+        `${what}. If the tag of its release does not appear, follow ${RECOVERY}.`,
+      )
+    : stranded(pr, what);
 }
 
 async function failureOf(
@@ -76,6 +89,10 @@ async function refuseUnready(merge: ReleaseMerge): Promise<void> {
   const rerun = `rerun \`harness judge merge ${pr}\``;
   const refusal = (why: string) =>
     new JudgeError(`PR #${pr} was not merged: ${why}`);
+  const pull = await pullOf(merge);
+  if (pull.merged) {
+    throw alreadyMerged(pr, pull.labels);
+  }
   const gaps = await releaseCheckGaps(context, root, repo, pr, head);
   if (gaps.length > 0) {
     throw refusal(
@@ -88,7 +105,7 @@ async function refuseUnready(merge: ReleaseMerge): Promise<void> {
       `a release run on main is ${run.status} (${run.url}). Wait until it completes, then ${rerun}.`,
     );
   }
-  if (!(await pullOf(merge)).labels.includes(RELEASE_LABEL)) {
+  if (!pull.labels.includes(RELEASE_LABEL)) {
     throw refusal(
       `the label ${RELEASE_LABEL} is absent. Run \`${addCommand(pr)}\`, then ${rerun}.`,
     );
