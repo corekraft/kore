@@ -5,7 +5,13 @@ import {
   gatingFlagsIn,
   identicalModuloBaseNoise,
 } from "./identity-values-render.ts";
-import { CATALOG_PATH, valuesMoveScope } from "./identity-values-scope.ts";
+import {
+  CATALOG_PATH,
+  layersAt,
+  layersOfOthers,
+  valuesFlagsOf,
+  valuesMoveScope,
+} from "./identity-values-scope.ts";
 import {
   committedFileReader,
   IdentityValuesSplit,
@@ -16,6 +22,9 @@ import {
 const rules = {
   catalogPath: CATALOG_PATH,
   scope: valuesMoveScope,
+  valuesFlagsOf,
+  layersAt,
+  layersOfOthers,
   featureSetArgs,
   identicalModuloBaseNoise,
 };

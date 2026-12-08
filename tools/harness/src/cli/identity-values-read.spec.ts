@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IdentityContext } from "./identity-check.js";
 import { IdentityValuesSplit } from "./identity-values.js";
+import {
+  layersAt,
+  layersOfOthers,
+  valuesFlagsOf,
+} from "./identity-values-scope.js";
 
 const context: IdentityContext = {
   base: "a".repeat(40),
@@ -11,6 +16,9 @@ const context: IdentityContext = {
 const rules = {
   catalogPath: "infra/catalog/components.yaml",
   scope: vi.fn(() => undefined),
+  valuesFlagsOf,
+  layersAt,
+  layersOfOthers,
   featureSetArgs: () => [],
   identicalModuloBaseNoise: () => true,
 };

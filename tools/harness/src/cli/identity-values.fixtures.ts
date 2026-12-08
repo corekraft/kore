@@ -1,7 +1,13 @@
 import { vi } from "vitest";
 import type { IdentityContext, IdentityEntry } from "./identity-check.js";
 import type { RenderLines } from "./identity-values-render.js";
-import { CATALOG_PATH, type ValuesScope } from "./identity-values-scope.js";
+import {
+  CATALOG_PATH,
+  layersAt,
+  layersOfOthers,
+  type ValuesScope,
+  valuesFlagsOf,
+} from "./identity-values-scope.js";
 import {
   IdentityValuesSplit,
   type ValuesChartRender,
@@ -108,6 +114,9 @@ export function prover(options: Options = {}) {
   const rules: ValuesRules = {
     catalogPath: CATALOG_PATH,
     scope: mocks.scope,
+    valuesFlagsOf,
+    layersAt,
+    layersOfOthers,
     featureSetArgs: mocks.featureSetArgs,
     identicalModuloBaseNoise: mocks.identicalModuloBaseNoise,
   };

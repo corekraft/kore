@@ -5,13 +5,11 @@ import type {
   IdentitySplit,
 } from "./identity-check.js";
 import type { RenderLines } from "./identity-values-render.js";
-import {
-  type Catalog,
-  layersAt,
-  layersOfOthers,
-  type Overlay,
-  valuesFlagsOf,
-  type ValuesScope,
+import type {
+  Catalog,
+  CatalogComponent,
+  Overlay,
+  ValuesScope,
 } from "./identity-values-scope.js";
 
 export interface ValuesChartRender {
@@ -36,6 +34,18 @@ export interface ValuesRules {
     base: Catalog,
     head: Catalog,
   ): ValuesScope | undefined;
+  valuesFlagsOf(catalog: Catalog, name: string): string[];
+  layersAt(
+    component: CatalogComponent,
+    overlayValues: readonly string[],
+    features: Readonly<Record<string, boolean>>,
+    root: string,
+  ): string[] | undefined;
+  layersOfOthers(
+    name: string,
+    catalogs: readonly Catalog[],
+    overlays: readonly Overlay[],
+  ): Set<string>;
   featureSetArgs(
     features: Readonly<Record<string, boolean>>,
     on?: readonly string[],
@@ -148,7 +158,7 @@ export class IdentityValuesSplit implements IdentitySplit {
     const overlays = [context.base, context.head].flatMap((commit) =>
       ENVIRONMENTS.map((environment) => overlayAt(commit, environment, io)),
     );
-    const consumed = layersOfOthers(
+    const consumed = this.rules.layersOfOthers(
       scope.component,
       [baseCatalog, headCatalog],
       overlays,
@@ -157,8 +167,8 @@ export class IdentityValuesSplit implements IdentitySplit {
       return NONE;
     }
     const gated = [
-      ...valuesFlagsOf(baseCatalog, scope.component),
-      ...valuesFlagsOf(headCatalog, scope.component),
+      ...this.rules.valuesFlagsOf(baseCatalog, scope.component),
+      ...this.rules.valuesFlagsOf(headCatalog, scope.component),
     ];
     return this.sameRenders(scope, gated, context, io)
       ? new Set(claimed)
@@ -235,7 +245,7 @@ export class IdentityValuesSplit implements IdentitySplit {
       ...overlay.features,
       ...Object.fromEntries(on.map((flag) => [flag, true])),
     };
-    const layers = layersAt(
+    const layers = this.rules.layersAt(
       component,
       overlay.componentValues?.[scope.component] ?? [],
       features,
