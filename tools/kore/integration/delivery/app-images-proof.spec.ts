@@ -33,7 +33,7 @@ let remote: string;
 let state: string;
 let gitLog: string;
 
-function stub(name: string, lines: string[], _options?: object): void {
+function stub(name: string, lines: string[]): void {
   const path = join(bin, name);
   writeFileSync(path, `${lines.join("\n")}\n`);
   chmodSync(path, 0o755);
@@ -101,7 +101,7 @@ beforeEach(() => {
     env: cleanGitEnv(),
   });
   stub("gh", ghStub);
-  stub("git", gitStub, { env: cleanGitEnv() });
+  stub("git", gitStub);
   stub("docker", recorder("docker"));
   stub("cosign", recorder("cosign"));
   writeFileSync(join(dir, "conclusions"), "failure\nsuccess\n");
