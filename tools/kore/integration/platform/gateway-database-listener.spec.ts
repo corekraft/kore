@@ -213,6 +213,13 @@ function listenerNames(output: string): string[] {
   return [...output.matchAll(/^ {4}- name: (\S+)$/gm)].map((m) => m[1]!);
 }
 
+function withoutSuborgListeners(output: string): string {
+  return output
+    .split(/\n(?=    - name: )/)
+    .filter((piece) => !piece.startsWith("    - name: https-suborg-"))
+    .join("\n");
+}
+
 function suborgListener(name: string, domain: string, port: number): RegExp {
   return new RegExp(
     [
@@ -265,6 +272,7 @@ test("two declared suborgs get two listeners, each with its own hostname, Secret
     names.filter((n) => !n.startsWith("https-suborg-")),
     listenerNames(base),
   );
+  assert.equal(withoutSuborgListeners(output), base);
 });
 
 test("with service-listener-sets on, no suborg listener renders even when suborgs are declared, since the ListenerSets own those names", async () => {
