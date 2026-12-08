@@ -66,6 +66,7 @@ describe("stopPanes in the window waits out the whole grace period", () => {
       store: memory.store,
       now: clock.now,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });
@@ -92,6 +93,7 @@ describe("stopPanes in the window waits out the whole grace period", () => {
       store: memory.store,
       now: elapsedClock().now,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });
@@ -125,6 +127,7 @@ describe("stopPanes in the window does not stop a pane it never noticed", () => 
       store: memory.store,
       now: elapsedClock().now,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });
@@ -160,6 +163,7 @@ describe("stopPanes in the window treats a pane gone at the notice as finished",
       store: memory.store,
       now: elapsedClock().now,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });
@@ -188,6 +192,7 @@ describe("stopPanes outside the window names the outside-window fix", () => {
       store: memory.store,
       now: elapsedClock().now,
       consent: true,
+      rebootWindow: true,
     });
 
     expect(outcome).toEqual({
@@ -216,6 +221,7 @@ describe("stopPanes in the window keeps the grace period when a wait ends early"
       store: memory.store,
       now: clock.now,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
       pause: (ms) => {
@@ -252,6 +258,7 @@ describe("stopPanes in the window fails closed when it cannot wait again", () =>
       store: memory.store,
       now: elapsedClock().now,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });

@@ -53,6 +53,7 @@ describe("stopPanes with --window takes the window check's refusal before it sen
       store: memory.store,
       now: clock,
       consent: true,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });
@@ -78,6 +79,7 @@ describe("stopPanes with --window takes the window check's refusal before it sen
       store: memory.store,
       now: windowClock,
       consent: true,
+      rebootWindow: true,
       window: true,
       maintenance: () => Promise.resolve(unreadable),
     });
@@ -101,6 +103,7 @@ describe("stopPanes with --window takes the window check's refusal before it sen
       store: memory.store,
       now: windowClock,
       consent: true,
+      rebootWindow: true,
       window: true,
     });
 

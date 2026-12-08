@@ -147,12 +147,13 @@ async function liveOf(
 
 export function relaunchOn(
   terminals: Pick<Terminals, "run" | "get" | "list">,
+  reuseLive = false,
 ): (pane: PaneRef, parent: string | undefined) => Promise<Relaunched> {
   return async (pane, parent) => {
     if (!("argv" in pane.launch)) {
       return { ok: false, cause: pane.launch.manual };
     }
-    const live = await liveOf(terminals, pane);
+    const live = reuseLive ? await liveOf(terminals, pane) : undefined;
     if (live !== undefined && "error" in live) {
       return { ok: false, cause: live.error };
     }

@@ -222,11 +222,14 @@ describe("relaunchOn reports what hc refuses and what it never runs", () => {
 describe("relaunchOn does not start a recorded pane that is already live", () => {
   it("runs nothing when the pane's terminal is live, and reports it started on that terminal", async () => {
     const spy = runSpy({ id: "t9" });
-    const relaunch = relaunchOn({
-      run: spy.run,
-      get: noGet,
-      list: () => Promise.resolve([liveTerminal("t7")]),
-    });
+    const relaunch = relaunchOn(
+      {
+        run: spy.run,
+        get: noGet,
+        list: () => Promise.resolve([liveTerminal("t7")]),
+      },
+      true,
+    );
 
     expect(await relaunch(pane, undefined)).toEqual({
       ok: true,
@@ -252,14 +255,17 @@ describe("relaunchOn does not start a recorded pane that is already live", () =>
 
   it("refuses to start the pane when hc cannot say whether it is live, and names the cause", async () => {
     const spy = runSpy({ id: "t9" });
-    const relaunch = relaunchOn({
-      run: spy.run,
-      get: noGet,
-      list: () =>
-        Promise.resolve({
-          error: { kind: "unavailable", message: "hc is not running" },
-        }),
-    });
+    const relaunch = relaunchOn(
+      {
+        run: spy.run,
+        get: noGet,
+        list: () =>
+          Promise.resolve({
+            error: { kind: "unavailable", message: "hc is not running" },
+          }),
+      },
+      true,
+    );
 
     expect(await relaunch(pane, undefined)).toEqual({
       ok: false,

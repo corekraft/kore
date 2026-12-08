@@ -156,12 +156,12 @@ override, `-e kernel_reboot_outside_window_override=true`, which is printed when
 used. It never bypasses the flag or the reboot-required check.
 
 Before the reboot it stops the agent panes with `kore-agent-panes stop`, and after
-it restarts them with `kore-agent-panes restart`. With a live pane another session created, the stop refuses, stops nothing,
-and the run ends before the reboot. Do not add `--yes` by hand: it does not stop another session's
+it restarts them with `kore-agent-panes restart`. While `kernel-reboot-in-window` is on, with a live pane another session created, the stop refuses, stops nothing,
+and the run ends before the reboot. While the flag is on, do not add `--yes` by hand: it does not stop another session's
 pane, and the refusal does not suggest it. Let each pane's creator close it, then run the playbook
-again. Consent for stopping panes in the reboot window is recorded in
-[The scheduled reboot window stops other sessions' terminals after a notice and a grace period](../../../docs/domains/factory/decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md).
-The playbook does not pass `--window` yet; wiring it is its own change behind its flag.
+again. The consent for stopping panes in the reboot window is recorded in
+[The scheduled reboot window stops other sessions' terminals after a notice and a grace period](../../../docs/domains/factory/decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md),
+behind the same flag. The playbook does not pass `--window` yet; wiring it is its own change behind its flag.
 The `agent-panes` role installs that
 wrapper on kore-vps, and it runs `harness panes` as the agent inside the kore-agents VM
 through incus. Until `mise run vps-apply` has installed it, the run refuses before any change.

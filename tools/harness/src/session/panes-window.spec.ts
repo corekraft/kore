@@ -46,6 +46,7 @@ describe("stopPanes in the scheduled window tells each live pane first", () => {
       store: memory.store,
       now: windowClock,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });
@@ -73,6 +74,7 @@ describe("stopPanes in the scheduled window tells each live pane first", () => {
       store: memory.store,
       now: windowClock,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });
@@ -82,7 +84,9 @@ describe("stopPanes in the scheduled window tells each live pane first", () => {
     });
     expect(terminals.killed).toEqual(["t1"]);
   });
+});
 
+describe("stopPanes in the scheduled window waits one grace period from one deadline", () => {
   it("waits the fixed grace period on each live pane, from one deadline", async () => {
     const terminals = fakeTerminals(
       [agentPane("t1", "issue-1"), agentPane("t2", "issue-2")],
@@ -97,6 +101,7 @@ describe("stopPanes in the scheduled window tells each live pane first", () => {
       store: memory.store,
       now: windowClock,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });
@@ -125,6 +130,7 @@ describe("stopPanes in the scheduled window stops only the panes still live afte
       store: memory.store,
       now: windowClock,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });
@@ -161,6 +167,7 @@ describe("stopPanes in the scheduled window fails the call when it cannot finish
       store: memory.store,
       now: windowClock,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });
@@ -189,6 +196,7 @@ describe("stopPanes in the scheduled window fails the call when it cannot finish
       store: memory.store,
       now: windowClock,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });
@@ -221,6 +229,7 @@ describe("stopPanes outside the window stops only the panes its session created"
       store: memory.store,
       now: clock,
       consent: true,
+      rebootWindow: true,
     });
 
     expect(outcome).toEqual({
@@ -248,6 +257,7 @@ describe("stopPanes outside the window stops only the panes its session created"
       store: memory.store,
       now: clock,
       consent: true,
+      rebootWindow: true,
     });
 
     expect(outcome).toMatchObject({
@@ -269,6 +279,7 @@ describe("stopPanes outside the window stops only the panes its session created"
       store: memory.store,
       now: clock,
       consent: true,
+      rebootWindow: true,
     });
 
     expect(outcome).toEqual({

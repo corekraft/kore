@@ -60,6 +60,7 @@ describe("stopPanes in the scheduled window spends one grace period across every
       store: memory.store,
       now: clockAt.now,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });
@@ -94,6 +95,7 @@ describe("stopPanes in the scheduled window spends one grace period across every
       store: memory.store,
       now: clockAt.now,
       consent: false,
+      rebootWindow: true,
       window: true,
       maintenance: openWindow,
     });

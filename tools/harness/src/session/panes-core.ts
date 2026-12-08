@@ -8,6 +8,7 @@ import {
 import { windowRefusal, type MaintenanceRead } from "./panes-window-check.js";
 
 export { readMaintenance, type MaintenanceRead } from "./panes-window-check.js";
+export { KERNEL_REBOOT_FLAG, kernelRebootOn } from "./panes-flag.js";
 
 export type TerminalPorts = Pick<
   Terminals,
@@ -32,9 +33,13 @@ export interface StopPorts {
   now: () => string;
   consent: boolean;
   window?: boolean;
+  rebootWindow?: boolean;
   maintenance?: () => Promise<MaintenanceRead>;
   pause?: (ms: number) => Promise<void>;
 }
+
+export const WINDOW_FLAG_REFUSAL =
+  "harness panes stop --window is off: the kernel-reboot-in-window flag is off in the vps overlay (infra/environments/vps/environment.yaml), so no agent pane was notified or stopped. Leave out --window until that flag is on.";
 
 export type StopOutcome =
   | { refused: string }
@@ -91,6 +96,9 @@ async function saveRecord(
 }
 
 export async function stopPanes(ports: StopPorts): Promise<StopOutcome> {
+  if (ports.window === true && ports.rebootWindow !== true) {
+    return { refused: WINDOW_FLAG_REFUSAL };
+  }
   if (ports.window === true) {
     const refused = windowRefusal(
       ports.maintenance === undefined ? undefined : await ports.maintenance(),
@@ -121,6 +129,22 @@ export async function stopPanes(ports: StopPorts): Promise<StopOutcome> {
   const others = live.filter((pane) => pane.terminal !== self);
   if (ports.window === true) {
     return stopInWindow(ports, carried, self, kept, others);
+  }
+  return stopOutside(ports, carried, self, kept, others);
+}
+
+async function stopOutside(
+  ports: StopPorts,
+  carried: PaneRef[],
+  self: string | undefined,
+  kept: PaneRef[],
+  others: PaneRef[],
+): Promise<StopOutcome> {
+  if (ports.rebootWindow !== true) {
+    if (others.length > 0 && !ports.consent) {
+      return { refused: consentMessage(others) };
+    }
+    return { ...(await stopEach(ports, carried, others)), kept };
   }
   const own = others.filter(
     (pane) => self !== undefined && pane.parent === self,

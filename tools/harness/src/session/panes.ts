@@ -1,6 +1,7 @@
 import { mainRoot, type CliDeps, type Command } from "../runtime/index.js";
 import { terminalsFor } from "./backend.js";
 import {
+  kernelRebootOn,
   readMaintenance,
   restartPanes,
   stopPanes,
@@ -206,6 +207,11 @@ async function maintenanceFor(deps: CliDeps): Promise<MaintenanceRead> {
     : readMaintenance((path) => deps.fs.readFile(path), main);
 }
 
+async function rebootWindowFor(deps: CliDeps): Promise<boolean> {
+  const main = await mainRoot(deps);
+  return main !== undefined && (await kernelRebootOn(deps.fs, main));
+}
+
 const stop: Command = {
   summary:
     "stop this session's agent panes before a host reboot, recording each so restart can start it again; with --window, every live agent pane in the scheduled reboot window",
@@ -222,6 +228,7 @@ const stop: Command = {
       now: () => context.deps.clock.now().toISOString(),
       consent: consentOf(context.options),
       window: context.options["window"] === true,
+      rebootWindow: await rebootWindowFor(context.deps),
       maintenance: () => maintenanceFor(context.deps),
       pause: (ms) => context.deps.clock.sleep(ms),
     });
@@ -240,7 +247,10 @@ const restart: Command = {
     const registry = await SessionRegistry.open(context.deps);
     return runRestart(context.deps, context.json, {
       store,
-      relaunch: relaunchOn(terminalsFor(context.deps)),
+      relaunch: relaunchOn(
+        terminalsFor(context.deps),
+        await rebootWindowFor(context.deps),
+      ),
       rebind: (name, terminal) => registry.rebind(name, terminal),
     });
   },
