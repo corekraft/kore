@@ -1,3 +1,4 @@
+import { replayNoneCommands } from "./judge-replay-none-command.js";
 import {
   auditDeclaration,
   JudgeError,
@@ -174,4 +175,7 @@ export async function recordDeclaration(
   }
 }
 
-export const declarationCommands: Record<string, Command> = { declaration };
+export const declarationCommands: Record<string, Command> = {
+  declaration,
+  ...replayNoneCommands,
+};

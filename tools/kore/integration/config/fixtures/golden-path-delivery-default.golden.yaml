@@ -14,6 +14,7 @@ spec:
         revision: "cccccccccccccccccccccccccccccccccccccccc"
         files:
           - path: "infra/services/*.yaml"
+      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [undercurrent]}]}
   template:
     metadata:
       name: 'golden-path-{{ .metadata.name }}'

@@ -6,6 +6,7 @@ export const REFUTING_SHARE = 0.07;
 
 export interface AdvisorQuality {
   made: number;
+  scheduled: number;
   overturned: number;
   perMade: number | null;
   refutingShare: number;
@@ -23,9 +24,13 @@ export function advisorQuality(
   const overturned = inSpan.filter(
     (e) => e.kind === "advisor.overturned",
   ).length;
+  const scheduled = new Set(
+    inSpan.filter((e) => e.kind === "decision.scheduled").map((e) => e.number),
+  ).size;
   const perMade = made === 0 ? null : round(overturned / made);
   return {
     made,
+    scheduled,
     overturned,
     perMade,
     refutingShare: REFUTING_SHARE,

@@ -43,6 +43,12 @@ asks for a password; the key stays on the VM. It also adds a `kore-dns` link tha
 sends only `platform.kore.internal` names to the platform DNS on `127.0.0.1:1053`,
 so `kore local up` profiles with `platform-dns` resolve, and installs `lsof`.
 
+The VM gets `incus_agents_cpus` vCPUs, 7 of the host's 8 threads, and k3s keeps
+its CPU weight over it. A run sets a changed limit on the running VM too. Incus
+adds a new vCPU offline in the guest: bring it online with
+`ssh debian@kore-vps sudo incus exec kore-agents -- sh -c 'echo 1 > /sys/devices/system/cpu/cpu<n>/online'`,
+or restart the VM.
+
 With `TAILSCALE_AUTH_KEY` set, the playbook signs the VM in too. Without it,
 the run stops at the VM's sign-in check: run
 `ssh debian@kore-vps sudo incus exec kore-agents -- tailscale up --hostname=kore-agents`,

@@ -12,6 +12,7 @@ import {
   type ListenOptions,
   type Listening,
 } from "./serve-listen.js";
+import { CLIENT_WAIT_MS } from "./serve-protocol.js";
 
 export interface ServeIo {
   net: ListenNet;
@@ -20,6 +21,7 @@ export interface ServeIo {
   exit: ListenOptions["exit"];
   timers: Timers;
   checkoutExists: () => boolean;
+  now: () => number;
 }
 
 export async function serveHooks(socket: string, io: ServeIo): Promise<void> {
@@ -33,6 +35,8 @@ export async function serveHooks(socket: string, io: ServeIo): Promise<void> {
       lstat: io.lstat,
       exit: io.exit,
       onRequest: () => lifetime?.touch(),
+      now: io.now,
+      staleMs: CLIENT_WAIT_MS,
     });
   } catch (error) {
     if ((error as { code?: unknown }).code !== "EADDRINUSE") {

@@ -16,6 +16,8 @@ export interface ListenOptions {
   lstat: (path: string) => TrustEntry | undefined;
   exit: () => void;
   onRequest: () => void;
+  now: () => number;
+  staleMs: number;
 }
 
 export interface Listening {
@@ -67,8 +69,13 @@ export function listenForHooks(options: ListenOptions): Promise<Listening> {
       connection.destroy();
     });
     connection.on("end", () => {
+      const received = options.now();
       queue = queue
         .then(async () => {
+          if (options.now() - received >= options.staleMs) {
+            connection.destroy();
+            return;
+          }
           const { reply, close } = await answer(text);
           connection.end(reply);
           if (close) {

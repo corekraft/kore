@@ -18,6 +18,7 @@ type Waits = FlowReport["waitingOnPerson"];
 
 const QUALITY: Quality = {
   made: 10,
+  scheduled: 0,
   overturned: 1,
   perMade: 0.1,
   refutingShare: 0.07,
@@ -58,6 +59,7 @@ describe("advisorLines: the overturn figure (ADR 0120, #862)", () => {
     expect(
       advisorLines({
         made: 0,
+        scheduled: 0,
         overturned: 0,
         perMade: null,
         refutingShare: 0.07,

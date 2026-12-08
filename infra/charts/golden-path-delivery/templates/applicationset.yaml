@@ -17,6 +17,9 @@ spec:
         revision: {{ .Values.revision | quote }}
         files:
           - path: {{ .Values.registrationsPath | quote }}
+{{- if not .Values.undercurrentDelivery }}
+      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [undercurrent]}]}
+{{- end }}
   template:
     metadata:
       name: 'golden-path-{{`{{ .metadata.name }}`}}'

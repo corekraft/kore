@@ -80,3 +80,14 @@ high-availability claims wait for the live runs on issue 1841.
 
 Pinned sign-in dependencies and their evidence are in
 [`infra/catalog/compatibility.md`](../../infra/catalog/compatibility.md).
+
+## App flags
+
+The workload chart mounts the service's flag state as the directory
+`/etc/kore/flags`, holding `flags.json`, a JSON object of flag name to boolean
+([App flags](../../docs/domains/app-flags/CHARTER.md)). The BFF reads it through
+`FlagReader`, a Spring bean whose directory is `kore.flags.directory`. It re-reads
+the file at most every 30 seconds, so a change reaches a flag in up to that
+long. A missing file, a malformed file, a file that is not a JSON object, a flag
+it does not name and a value that is not `true` all read as off. The reader
+never writes the file.
