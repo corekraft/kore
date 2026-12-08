@@ -1,62 +1,23 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
-
-const run = promisify(execFile);
-const digest = `sha256:${"0".repeat(64)}`;
-const image = `ghcr.io/corekraft/kore/canary-prober@${digest}`;
-const baseURL = "http://service-page.kore.internal";
-const valid = ["--set", `image=${image}`, "--set", `baseURL=${baseURL}`];
-
-async function render(...args: string[]): Promise<string> {
-  const root = await findRoot();
-  const { stdout } = await run("helm", [
-    "template",
-    "canary-prober",
-    join(root, "infra/charts/canary-prober"),
-    ...args,
-  ]);
-  return stdout;
-}
-
-function documents(rendered: string): string[] {
-  return rendered.split(/^---$/m).filter((doc) => /^kind: /m.test(doc));
-}
-
-function cronJob(rendered: string): string {
-  const jobs = documents(rendered).filter((doc) =>
-    /^kind: CronJob$/m.test(doc),
-  );
-  assert.equal(jobs.length, 1, "the chart renders exactly one CronJob");
-  return jobs[0]!;
-}
-
-function envValue(job: string, name: string): string | undefined {
-  return new RegExp(`name: ${name}, value: "([^"]*)"`).exec(job)?.[1];
-}
+import {
+  baseURL,
+  cronJob,
+  deployment,
+  digest,
+  documents,
+  envValue,
+  image,
+  onlyDocument,
+  render,
+  valid,
+} from "./canary-prober-chart-support.js";
 
 function claim(rendered: string): string {
-  const claims = documents(rendered).filter((doc) =>
-    /^kind: PersistentVolumeClaim$/m.test(doc),
-  );
-  assert.equal(claims.length, 1, "the chart renders exactly one claim");
-  return claims[0]!;
-}
-
-function deployment(rendered: string): string {
-  const deployments = documents(rendered).filter((doc) =>
-    /^kind: Deployment$/m.test(doc),
-  );
-  assert.equal(
-    deployments.length,
-    1,
-    "the chart renders exactly one Deployment",
-  );
-  return deployments[0]!;
+  return onlyDocument(rendered, "PersistentVolumeClaim");
 }
 
 function mountPath(job: string, volume: string): string | undefined {

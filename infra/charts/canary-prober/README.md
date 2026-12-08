@@ -12,17 +12,24 @@ This chart renders the CronJob that runs the canary prober once a minute, and th
 
 ## Values
 
-| Value              | Default                | Meaning                                                                             |
-| ------------------ | ---------------------- | ----------------------------------------------------------------------------------- |
-| `image`            | none, required         | The prober image by digest, with no tag.                                            |
-| `baseURL`          | none, required         | The service page URL that each probe calls. It starts with `http://` or `https://`. |
-| `logDirectory`     | `/var/lib/canary/logs` | The directory the prober writes its records to, and where the claim is mounted.     |
-| `logStorage.size`  | `1Gi`                  | The size of the log claim: a whole number of `Mi` or `Gi`.                          |
-| `resources.memory` | `64Mi`                 | The memory request and limit, the same value.                                       |
+| Value               | Default                | Meaning                                                                              |
+| ------------------- | ---------------------- | ------------------------------------------------------------------------------------ |
+| `image`             | none, required         | The prober image by digest, with no tag.                                             |
+| `baseURL`           | none, required         | The service page URL that each probe calls. It starts with `http://` or `https://`.  |
+| `logDirectory`      | `/var/lib/canary/logs` | The directory the prober writes its records to, and where the claim is mounted.      |
+| `logStorage.size`   | `1Gi`                  | The size of the log claim: a whole number of `Mi` or `Gi`.                           |
+| `resources.memory`  | `64Mi`                 | The memory request and limit, the same value.                                        |
+| `localCa.configMap` | none                   | A ConfigMap whose `bundle.crt` the CronJob's node process trusts, mounted read-only. |
 
 ## Known gap: the logs have no backup
 
 The logs have no backup. The claim `canary-prober-logs` is not covered by [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../../../docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), which backs up PostgreSQL and OpenBao only. If the volume is lost, its logs are lost with it, and each minute with no record counts as down in the canary report.
+
+## When the local CA ConfigMap appears
+
+While `platform-dns` is on, `kore` passes `localCa.configMap=kore-local-ca`, and the CronJob mounts that ConfigMap. `kore platform up`, which `kore local up` runs, installs the chart early and creates the ConfigMap in the namespace `canary-prober` later, after the Argo CD delivery. It cannot do it earlier: with `in-cluster-ca` on, a delivered release creates the CA.
+
+On a new cluster, the prober pod cannot start until the ConfigMap is there. It writes no record in that time, and the canary report counts those minutes as down. `kore platform bootstrap` alone does not create the ConfigMap.
 
 ## Open risk: a missing log reader stops the prober without an alert
 
