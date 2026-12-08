@@ -116,6 +116,7 @@ describe("hintsFor none: the charter, cluster, test and outside-effect paths", (
       testChanged: true,
       externalPaths: [],
       addedSourceFiles: [],
+      uncheckedFiles: [],
       unreadableOverlays: [],
     });
   });
@@ -126,8 +127,8 @@ const withStatus = (
   status: ChangedFile["status"],
 ): ChangedFile => ({ ...changed, status });
 
-describe("hintsFor none: a file the diff adds or copies that is neither a test nor markdown", () => {
-  it("names each added or copied file that is not a test or markdown, and no other", () => {
+describe("hintsFor none: a file the diff adds, copies or renames that is neither a test nor markdown", () => {
+  it("names each added, copied or renamed file that is not a test or markdown, and no other", () => {
     expect(
       none([
         withStatus(file("tools/harness/src/judge/new-gate.ts"), "added"),
@@ -147,6 +148,7 @@ describe("hintsFor none: a file the diff adds or copies that is neither a test n
     ).toEqual([
       "tools/harness/src/judge/new-gate.ts",
       "tools/harness/src/judge/copy.ts",
+      "tools/harness/src/judge/moved.ts",
     ]);
   });
 });
