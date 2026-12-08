@@ -37,9 +37,9 @@ each other's cursors and an activity feed. It is built on the golden path and
 nothing else:
 
 - A static frontend and a Kotlin BFF from the golden-path template.
-- The frontend is React with strict TypeScript, built to static files. ESLint
-  checks it with the SonarJS and De Morgan rules, and a warning fails the check
-  (owner, 2026-12-07).
+- The frontend is React with strict TypeScript, built to static files. TanStack
+  Query holds its server state. ESLint checks it with the SonarJS and De Morgan
+  rules, and a warning fails the check (owner, 2026-12-07).
 - One PostgreSQL claim. Fan-out across replicas uses `LISTEN/NOTIFY` or a
   sequence table, never in-memory state.
 - Server-sent events with `Last-Event-ID`. Every event carries a sequence
