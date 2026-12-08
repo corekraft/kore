@@ -62,6 +62,22 @@ test("the committed Undercurrent record passes the Service schema that the chart
   expect(await f.check()).toEqual({ errors: [], warnings: [] });
 });
 
+test("the claim stays dark: golden-path-databases, which renders it, is off in every overlay", async () => {
+  const overlays = await Promise.all(
+    [
+      "../../../../infra/environments/local/environment.yaml",
+      "../../../../infra/environments/vps/environment.yaml",
+      "../../../../infra/environments/managed-example/environment.yaml",
+    ].map(async (path) => {
+      const overlay = JSON.parse(
+        await readFile(new URL(path, import.meta.url), "utf8"),
+      ) as { features: Record<string, boolean> };
+      return overlay.features["golden-path-databases"];
+    }),
+  );
+  expect(overlays).toEqual([false, false, false]);
+});
+
 test("a database entry without size fails the Service schema, and the error names size", async () => {
   const { spec } = await committedRecord();
   const withoutSize = {
