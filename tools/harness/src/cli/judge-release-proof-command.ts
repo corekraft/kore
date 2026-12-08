@@ -8,7 +8,8 @@ import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
 const USAGE = "Run `harness judge release-proof <pr> [--json]`.";
-const DECISIONS = "https://github.com/corekraft/kore/issues/3481";
+const DECISIONS =
+  "Plan 21: Undercurrent, the canary tenant (tracking) (https://github.com/corekraft/kore/issues/3481)";
 
 const rerun = (pr: number): string =>
   `rerun \`harness judge release-proof ${pr}\``;

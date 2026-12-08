@@ -66,7 +66,7 @@ describe("harness judge release-proof", () => {
 
     expect(await command?.run(context)).toBe(1);
     expect(stdout).toHaveBeenCalledExactlyOnceWith(
-      "fail: PR #42, rule 7: the tag is gone\nnext: do not merge it, and do not edit it to fit the proof. Correct the cause, or ask for a decision on https://github.com/corekraft/kore/issues/3481, then rerun `harness judge release-proof 42`.\n",
+      "fail: PR #42, rule 7: the tag is gone\nnext: do not merge it, and do not edit it to fit the proof. Correct the cause, or ask for a decision on Plan 21: Undercurrent, the canary tenant (tracking) (https://github.com/corekraft/kore/issues/3481), then rerun `harness judge release-proof 42`.\n",
     );
   });
 
