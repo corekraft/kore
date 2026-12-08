@@ -89,7 +89,7 @@ test("with golden-path-signin and bffSharedSession=true only the BFF reads its d
 `);
   }
   expect(bffDeployment).toContain(
-    `            - name: SPRING_DATASOURCE_URL\n              value: "${driver}://$(SESSION_DB_HOST):$(SESSION_DB_PORT)/$(SESSION_DB_NAME)?sslmode=$(SESSION_DB_SSLMODE)"\n`,
+    `            - name: SPRING_DATASOURCE_URL\n              value: "${driver}://$(SESSION_DB_HOST):$(SESSION_DB_PORT)/$(SESSION_DB_NAME)?sslmode=$(SESSION_DB_SSLMODE)" # trufflehog:ignore\n`,
   );
   expect(named(docs, "Deployment", "auth-frontend")).not.toMatch(
     /SESSION_DB|SPRING_DATASOURCE/,
