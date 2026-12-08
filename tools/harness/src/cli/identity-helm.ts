@@ -116,8 +116,9 @@ export class IdentityHelmComparer implements IdentityComparer {
     root: string,
     values: readonly string[],
     readBlob: (id: string) => string,
+    layers: readonly string[] = [],
   ): string {
-    return this.helm(this.chartFiles(commit, root, readBlob), values);
+    return this.helm(this.chartFiles(commit, root, readBlob), values, layers);
   }
 
   private render(
@@ -143,7 +144,11 @@ export class IdentityHelmComparer implements IdentityComparer {
     }
   }
 
-  private helm(files: ChartFile[], values: readonly string[]): string {
+  private helm(
+    files: ChartFile[],
+    values: readonly string[],
+    layers: readonly string[] = [],
+  ): string {
     const workspace = this.charts.materialize(files);
     try {
       return this.run("helm", [
@@ -152,6 +157,7 @@ export class IdentityHelmComparer implements IdentityComparer {
         workspace.dir,
         "--namespace",
         "identity-check",
+        ...layers.flatMap((layer) => ["--values", join(workspace.dir, layer)]),
         ...values,
       ]);
     } finally {
@@ -278,7 +284,7 @@ export class IdentityHelmComparer implements IdentityComparer {
     return null;
   }
 
-  private chartFiles(
+  chartFiles(
     commit: string,
     root: string,
     readBlob: (id: string) => string,

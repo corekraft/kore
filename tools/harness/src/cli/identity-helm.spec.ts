@@ -125,3 +125,33 @@ it.each([
   }
   expect(dispose).toHaveBeenCalledTimes(disposed);
 });
+
+it("renders a chart with each layer as a values file in its workspace, ahead of the set arguments", () => {
+  const { materialize, runner } = setup(["", ""]);
+  const comparer = new IdentityHelmComparer(runner, { materialize }, vi.fn());
+  const out = comparer.renderChart(
+    base,
+    "charts/app/",
+    ["--set", "features.x-flag=true"],
+    vi.fn(() => "x: 1\n"),
+    ["values-alerts.yaml"],
+  );
+  const args = runner.mock.calls.find(([command]) => command === "helm")?.[1];
+  expect(out).toBe("rendered");
+  expect(args?.[args.indexOf("--values") + 1]).toBe(
+    "/tmp/chart/values-alerts.yaml",
+  );
+  expect(args?.indexOf("--values")).toBeLessThan(args?.indexOf("--set") ?? 0);
+});
+
+it("removes a chart's workspace after the render, even when the chart has no layers", () => {
+  const { materialize, runner, dispose } = setup(["", ""]);
+  const comparer = new IdentityHelmComparer(runner, { materialize }, vi.fn());
+  comparer.renderChart(
+    base,
+    "charts/app/",
+    [],
+    vi.fn(() => "x: 1\n"),
+  );
+  expect(dispose).toHaveBeenCalledTimes(1);
+});
