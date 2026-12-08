@@ -2,7 +2,7 @@
 summary: The Organization and Service APIs install on kore-vps and the kore-platform-apis row reports ready
 hypothesis: With platform-organization-service-apis on, kore platform up installs the Organization and Service APIs on kore-vps, and the kore-platform-apis row reports ready.
 expected-outcome: Both CRDs exist, kore status stops reporting gated-off, and the kore-platform-apis row reports ready.
-measurement: From the Mac, in order: kore status --environment vps --json; kubectl --context kore-vps get crd organizations.platform.kore.dev services.platform.kore.dev; kore platform up --environment vps --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>; kubectl --context kore-vps get crd organizations.platform.kore.dev services.platform.kore.dev; kore platform status --environment vps --json. Each prints what the body names.
+measurement: From the Mac, in order: kore status --environment vps --json; kubectl --context kore-vps get crd organizations.platform.kore.dev services.platform.kore.dev; kore platform up --environment vps --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>; kubectl --context kore-vps get crd organizations.platform.kore.dev services.platform.kore.dev; kore status --environment vps --json; kore platform status --environment vps --json. Each prints what the body names.
 safety-pattern: feature-flagged
 date: 2026-12-08
 issue: https://github.com/corekraft/kore/issues/4030
@@ -34,9 +34,10 @@ Run every command from the Mac.
 2. `kubectl --context kore-vps get crd organizations.platform.kore.dev services.platform.kore.dev`, before the install. It prints `NotFound` for both names.
 3. `kore platform up --environment vps --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>`, on the proof branch with the flag on. The preflight checks both locks first. It exits 0.
 4. `kubectl --context kore-vps get crd organizations.platform.kore.dev services.platform.kore.dev`, after the install. It prints both names with their age.
-5. `kore platform status --environment vps --json`, after the install. The row `kore-platform-apis` reports status `ready`. It exits 0.
+5. `kore status --environment vps --json`, after the install. It prints status `ready` with an empty `claims` list, so it no longer prints `gated-off`. This flag alone renders no Organization claim, so the list is empty. It exits 0.
+6. `kore platform status --environment vps --json`, after the install. The row `kore-platform-apis` reports status `ready`. It exits 0.
 
-Fail: step 3 exits non-zero, or step 5 shows the row `kore-platform-apis` not ready.
+Fail: step 3 exits non-zero, step 5 prints `gated-off` or any status other than `ready`, or step 6 shows the row `kore-platform-apis` not ready.
 
 This idea does not check the platform Organization claim. The chart that renders it, `infra/charts/platform-keycloak`, is on only while `platform-portal` is on, so with this flag alone no claim exists to check. The [Prove platform-portal on kore-vps](0183-prove-platform-portal-on-kore-vps.md) idea checks it.
 

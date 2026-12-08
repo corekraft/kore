@@ -2,7 +2,7 @@
 summary: Keycloak and Backstage install on kore-vps and reach ready, the portal the suborg tenancy realms need
 hypothesis: With platform-portal on, kore platform up installs the Keycloak operator, the Keycloak provider, the platform Keycloak and Backstage on kore-vps, and they reach ready.
 expected-outcome: The four portal rows report ready, the Keycloak CRD exists, the keycloak statefulset runs 1/1, and the platform Organization claim is Ready in kore status.
-measurement: From the Mac, in order: kore platform status --environment vps --json; kubectl --context kore-vps get crd keycloaks.k8s.keycloak.org; kore platform up --environment vps --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>; kubectl --context kore-vps --namespace keycloak get statefulset keycloak; kubectl --context kore-vps get organization.platform.kore.dev/platform; kore status --environment vps --json; kore platform status --environment vps --json. Each prints what the body names.
+measurement: From the Mac, in order: kore platform status --environment vps --json; kubectl --context kore-vps get crd keycloaks.k8s.keycloak.org; kore platform up --environment vps --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>; kubectl --context kore-vps get crd keycloaks.k8s.keycloak.org; kubectl --context kore-vps --namespace keycloak get statefulset keycloak; kubectl --context kore-vps get organization.platform.kore.dev/platform; kore status --environment vps --json; kore platform status --environment vps --json. Each prints what the body names.
 safety-pattern: feature-flagged
 date: 2026-12-08
 issue: https://github.com/corekraft/kore/issues/4031

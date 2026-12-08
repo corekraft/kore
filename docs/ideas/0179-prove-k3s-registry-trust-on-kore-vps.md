@@ -2,7 +2,7 @@
 summary: k3s on kore-vps trusts the in-cluster registry CA through the k3s role, so a pull from the registry needs no by-hand CA copy
 hypothesis: With k3s-registry-trust on, the k3s role writes the registry's public CA and the registries file on kore-vps, so k3s pulls an image from the in-cluster registry with no certificate error.
 expected-outcome: One vps-apply writes the CA file and the registries file, restarts k3s once, and a second vps-check changes nothing; a pull of a registry image on kore-vps succeeds with no x509 event.
-measurement: From the Mac, in order: mise run vps-check; mise run vps-apply; mise run vps-check; kubectl --context kore-vps --namespace kore-registry get secret oci-registry-tls --output=name; kore platform status --environment vps --json; kubectl --context kore-vps get events --all-namespaces --field-selector reason=Pulled. Each prints what the body names.
+measurement: From the Mac, in order: mise run vps-check; mise run vps-apply; mise run vps-check; kubectl --context kore-vps --namespace kore-registry get secret oci-registry-tls --output=name; kore platform status --environment vps --json; kubectl --context kore-vps get events --all-namespaces --field-selector reason=Pulled; kubectl --context kore-vps get events --all-namespaces --field-selector reason=Failed. Each prints what the body names.
 safety-pattern: feature-flagged
 date: 2026-12-08
 issue: https://github.com/corekraft/kore/issues/4027
@@ -31,7 +31,7 @@ Run every command from the Mac. `kubectl` takes the `kore-vps` context.
 
 1. `mise run vps-check` on the proof branch, before the apply. It runs Ansible in check mode with a diff. It must show two new files, `/etc/rancher/k3s/registry-ca.crt` and `/etc/rancher/k3s/registries.yaml`, and its PLAY RECAP line for `kore-vps` must show `failed=0`.
 2. `mise run vps-apply`. Its PLAY RECAP line for `kore-vps` must show `failed=0`, and the handler `Restart k3s` runs once.
-3. `mise run vps-check` again, after the apply. Its PLAY RECAP line for `kore-vps` must show `changed=0` and `failed=0`. The task `Trust the registry's CA in k3s` reports ok, not changed.
+3. `mise run vps-check` again, after the apply. Its PLAY RECAP line for `kore-vps` must show `changed=0` and `failed=0`. The task `Trust the registry's CA in k3s` reports ok, not changed. Its diff shows no change to `/etc/rancher/k3s/registry-ca.crt` or `/etc/rancher/k3s/registries.yaml`, so both files exist on the node with the content the role writes.
 4. `kubectl --context kore-vps --namespace kore-registry get secret oci-registry-tls --output=name`. It must print `secret/oci-registry-tls`. The role reads only the `ca.crt` key of this Secret.
 5. `kore platform status --environment vps --json`. It must print a row named `registry-trust` with status `ready` and detail `registry CA present; every client verifies it`. This row reads the CA from the cluster, not from the node, so it cannot prove the node trusts the CA. Step 6 does that.
 6. `kubectl --context kore-vps get events --all-namespaces --field-selector reason=Pulled`. It must list a Pulled event for a pod that runs an image at `10.43.0.50:5000`. Then `kubectl --context kore-vps get events --all-namespaces --field-selector reason=Failed` must list no event for that image whose message holds `x509`. The kubelet's wording is not in this repository, so check the first run's wording and record it.
