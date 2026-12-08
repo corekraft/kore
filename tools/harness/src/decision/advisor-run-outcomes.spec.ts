@@ -99,6 +99,7 @@ describe("a decided brief", () => {
       );
       expect(ports.state).toHaveBeenCalledWith(name);
       expect(ports.comment).toHaveBeenCalledTimes(1);
+      expect(ports.record).toHaveBeenCalledWith(12);
       expect(ports.close).toHaveBeenCalledWith(12);
       expect(ports.start).not.toHaveBeenCalled();
       expect(lines).toEqual([
@@ -152,6 +153,21 @@ describe("failures", () => {
       },
     ]);
     expect(ports.label).not.toHaveBeenCalled();
+  });
+
+  it("does not close a decided brief whose event is not recorded, so the next run records it", async () => {
+    vi.mocked(readSender).mockReturnValue({
+      command: "decision make",
+      session: { role: "advisor", name: ADVISE },
+    });
+    const ports = portsWith();
+    ports.record.mockResolvedValue("the ledger is locked");
+    expect(
+      await runAdvisors(ports, [due(12, ["decided"])], [result()]),
+    ).toEqual([
+      { text: "#12 could not be closed: the ledger is locked", failed: true },
+    ]);
+    expect(ports.close).not.toHaveBeenCalled();
   });
 
   it("reports a close that fails", async () => {

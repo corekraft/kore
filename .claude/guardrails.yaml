@@ -7,6 +7,7 @@
     { "rule": "destructive", "kind": "bash", "mode": "enforce", "owner": "tools/harness/src/hook/guard-commands.ts" },
     { "rule": "kubectl-context", "kind": "bash", "mode": "enforce", "owner": "tools/harness/src/hook/guard-commands.ts" },
     { "rule": "helm-context", "kind": "bash", "mode": "enforce", "owner": "tools/harness/src/hook/guard-commands.ts" },
+    { "rule": "kubectl-exec", "kind": "bash", "mode": "audit", "owner": "tools/harness/src/hook/guard-commands.ts", "note": "Starts in audit (AGENTS.md, Audit before enforce): a kubectl exec outside the read-only form, cat or ls under /var/lib/canary/logs, warns and still runs. Enforce is a later guardrail activation." },
     { "rule": "no-verify", "kind": "bash", "mode": "enforce", "owner": "tools/harness/src/hook/guard-commands.ts" },
     { "rule": "coverage-threshold", "kind": "file", "mode": "enforce", "owner": "tools/harness/src/hook/guard-file.ts" },
     { "rule": "role-hc-raw", "kind": "bash", "mode": "audit", "owner": "tools/harness/src/hook/guard-role-hc.ts", "note": "Audit mode (ADR 0080): the writer's and the decision-page role's raw hc send, label, run or exec, and an HC_TERMINAL_ID prefix, warn only. Promotion to enforce is a later owner-approved guardrail activation (plan 16, Step 4; ticket #1776)." },

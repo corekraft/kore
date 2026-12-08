@@ -40,6 +40,8 @@ nothing else:
 - The frontend is React with strict TypeScript, built to static files. TanStack
   Query holds its server state. ESLint checks it with the SonarJS and De Morgan
   rules, and a warning fails the check (owner, 2026-12-07).
+- Vitest runs the frontend tests. The BFF tests use Kotest with MockK (owner,
+  2026-12-07).
 - One PostgreSQL claim. Fan-out across replicas uses `LISTEN/NOTIFY` or a
   sequence table, never in-memory state.
 - Server-sent events with `Last-Event-ID`. Every event carries a sequence

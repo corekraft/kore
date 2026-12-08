@@ -131,6 +131,12 @@
         "requires": ["platform-shared-gateway", "platform-hostname-ownership"]
       },
       {
+        "name": "suborg-gateway-listeners",
+        "kind": "feature",
+        "applies": ["local"],
+        "requires": ["platform-shared-gateway"]
+      },
+      {
         "name": "external-gateway",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],

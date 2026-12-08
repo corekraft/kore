@@ -44,6 +44,26 @@ describe("advisorQuality: the overturn figure (ADR 0120)", () => {
     expect(quality).toMatchObject({ made: 1, overturned: 1 });
   });
 
+  it("counts each issue once that the schedule's advisor decided inside the window, apart from the decisions made", () => {
+    const scheduled = (ms: number, number: number) => ({
+      ...event(ms, "decision.scheduled"),
+      number,
+    });
+    const events = [
+      event(11, "decision.made"),
+      event(12, "decision.made"),
+      scheduled(5, 1),
+      scheduled(13, 2),
+      scheduled(14, 2),
+      scheduled(15, 3),
+    ];
+
+    expect(advisorQuality(events, WINDOW)).toMatchObject({
+      made: 2,
+      scheduled: 2,
+    });
+  });
+
   it("gives overturned over made, to four places", () => {
     const events = [
       ...many(10, 3, "decision.made"),

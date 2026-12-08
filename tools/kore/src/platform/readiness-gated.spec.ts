@@ -1,7 +1,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { readinessGatedOff } from "../config/index.js";
 import { waitFor } from "./readiness.js";
-import { foreignCertificateResources } from "./readiness-issuer.js";
+import {
+  foreignCertificateResources,
+  suborgListenerCertificates,
+} from "./readiness-issuer.js";
 import {
   component,
   fakeRunner,
@@ -31,6 +34,7 @@ vi.mock("./readiness-poll.js", async (importOriginal) => ({
 beforeEach(primeReadinessFakes);
 beforeEach(() => {
   vi.mocked(foreignCertificateResources).mockReturnValue([]);
+  vi.mocked(suborgListenerCertificates).mockReturnValue([]);
 });
 
 const gated = "clusterimagepolicy.policy.sigstore.dev/kore-template-images";
