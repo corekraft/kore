@@ -25,7 +25,7 @@ the plans and ADRs record why. Find them through
   ([ADR 0211](docs/decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md),
   [ADR 0173](docs/domains/evidence-activation/decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md)). A cluster-facing
   `no-behaviour-change` has no flag, so it needs a live run before merge, unless a
-  green identity check proves its output identical ([ADR 0204, decision 10](docs/decisions/0204-code-and-config-carry-no-comments.md)). When a
+  green identity check proves its output identical (the identity-check decision of [Code and config carry no comments](docs/decisions/0204-code-and-config-carry-no-comments.md#decision)). When a
   run does fail, it fails fast and names the cause, never just a timeout.
   _Audited: `flag-activation`; kb-check reports `harness flag audit`._
 - **Desired state lives in the repository.** Catalogs, environment overlays,
@@ -117,7 +117,7 @@ the plans and ADRs record why. Find them through
 - **Live tests are opt-in.** Anything that creates or destroys a cluster runs
   only when requested, never in ordinary runs. A cluster-facing `no-behaviour-change`
   still needs a live run before merge, unless a green identity check proves its
-  output identical ([ADR 0204, decision 10](docs/decisions/0204-code-and-config-carry-no-comments.md)); any other needs one before its flag turns
+  output identical (the identity-check decision of [Code and config carry no comments](docs/decisions/0204-code-and-config-carry-no-comments.md#decision)); any other needs one before its flag turns
   on (see _It just works_).
 - **Coverage only goes up,** measured by the full suites in CI `full`, once per
   landing. _Enforced: `coverage-threshold`._
