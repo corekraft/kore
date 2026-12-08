@@ -16,10 +16,8 @@ spec:
         url: https://fulcio.sigstore.dev
         identities:
           {{- range $template.subjects }}
-          {{- if not (contains "/.github/workflows/app-images.yml@" .) }}
           - issuer: {{ $template.issuer | quote }}
             subject: {{ . | quote }}
-          {{- end }}
           {{- end }}
       ctlog:
         url: https://rekor.sigstore.dev

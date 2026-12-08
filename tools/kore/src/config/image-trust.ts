@@ -1,7 +1,7 @@
 import { applicationImageErrors } from "./application-images.js";
 import { enrollmentExemptionErrors } from "./enrollment.js";
 import {
-  appDeliveryFlag,
+  appImageTrustFlag,
   featureEnabled,
   goldenPathTemplateAdmissionFlag,
 } from "./features.js";
@@ -24,35 +24,7 @@ const isTrust = (value: unknown): value is Trust =>
 const isText = (value: unknown): value is string =>
   typeof value === "string" && value.trim() !== "";
 
-const platformWorkflowPath = "/.github/workflows/app-images.yml";
-
-const isReleaseSubject = (subject: unknown): boolean =>
-  typeof subject === "string" && exactReleaseSubject.test(subject);
-
-function subjectError(
-  subject: unknown,
-  setting: string,
-  platformOn: boolean,
-): string | undefined {
-  if (isReleaseSubject(subject)) {
-    return undefined;
-  }
-  if (
-    platformOn &&
-    typeof subject === "string" &&
-    subject.includes(platformWorkflowPath)
-  ) {
-    const reason = platformSubjectError(subject);
-    return reason === undefined ? undefined : `${setting}: ${reason}`;
-  }
-  return `${setting}: subject ${String(subject)} must be the exact corekraft/kore release workflow on a release tag (https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/vX.Y.Z); wildcards, branches, and pull requests are not allowed`;
-}
-
-function keylessErrors(
-  trust: Trust,
-  setting = "image trust",
-  platformOn = false,
-): string[] {
+function keylessErrors(trust: Trust, setting = "image trust"): string[] {
   const subjects = Array.isArray(trust.subjects) ? trust.subjects : [];
   return [
     ...(trust.issuer === githubIssuer
@@ -63,19 +35,37 @@ function keylessErrors(
       : [
           `${setting}: keyless needs at least one exact subject (the release workflow identity)`,
         ]),
-    ...subjects.flatMap((s) => {
-      const error = subjectError(s, setting, platformOn);
-      return error === undefined ? [] : [error];
-    }),
-    ...(subjects.length && !subjects.some(isReleaseSubject)
-      ? [
-          `${setting}: keyless needs a release workflow subject (the exact release workflow on a release tag, https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/vX.Y.Z) in subjects; add it. A platform workflow subject is not the release identity, so a list with only platform subjects leaves Policy Controller no identity to render`,
-        ]
-      : []),
+    ...subjects
+      .filter((s) => typeof s !== "string" || !exactReleaseSubject.test(s))
+      .map(
+        (s) =>
+          `${setting}: subject ${String(s)} must be the exact corekraft/kore release workflow on a release tag (https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/vX.Y.Z); wildcards, branches, and pull requests are not allowed`,
+      ),
     ...(trust.keyRef === undefined
       ? []
       : [`${setting}: keyless authority must not also set keyRef`]),
   ];
+}
+
+function appSubjectErrors(trust: Trust): string[] {
+  const { appSubjects } = trust;
+  if (appSubjects === undefined) {
+    return [];
+  }
+  if (trust.type !== "keyless") {
+    return [
+      "image trust: appSubjects needs a keyless authority; remove it, or set trust.type keyless",
+    ];
+  }
+  if (!Array.isArray(appSubjects)) {
+    return [
+      "image trust: appSubjects must be a list of exact app images workflow subjects",
+    ];
+  }
+  return appSubjects.flatMap((subject) => {
+    const reason = platformSubjectError(subject);
+    return reason === undefined ? [] : [`image trust: appSubjects: ${reason}`];
+  });
 }
 
 function keyErrors(trust: Trust, repository: Repository): string[] {
@@ -212,6 +202,15 @@ export function trustedSigners(repository: Repository): string[] {
     : [];
 }
 
+export function trustedAppSubjects(repository: Repository): string[] {
+  const trust = repository.imageTrustValues?.trust as Trust | undefined;
+  return featureEnabled(repository.environment, appImageTrustFlag) &&
+    trust?.type === "keyless" &&
+    Array.isArray(trust.appSubjects)
+    ? trust.appSubjects.filter(isText)
+    : [];
+}
+
 function trustValueErrors(repository: Repository): string[] {
   const hasComponent = repository.catalog.components?.some(
     (c) => c.name === imagePolicyComponent,
@@ -247,12 +246,9 @@ function trustValueErrors(repository: Repository): string[] {
           "image trust: mode must be warn or enforce (new environments start at warn; audit before enforce)",
         ]),
     ...(trust.type === "keyless"
-      ? keylessErrors(
-          trust,
-          "image trust",
-          featureEnabled(repository.environment, appDeliveryFlag),
-        )
+      ? keylessErrors(trust)
       : keyErrors(trust, repository)),
+    ...appSubjectErrors(trust),
     ...imageErrors(trust, repository),
   ];
 }

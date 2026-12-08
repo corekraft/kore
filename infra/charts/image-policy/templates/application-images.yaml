@@ -6,9 +6,13 @@
 {{- $rules := .Files.Get "policies/application-images.rego" }}
 {{- $attestations := .Files.Get "policies/application-attestations.rego" }}
 {{- $binding := .Files.Get "policies/application-attestation-binding.rego" }}
-{{- $appDelivery := index $features "app-delivery" }}
+{{- $appImageTrust := index $features "app-image-trust" }}
+{{- $subjects := .Values.trust.subjects }}
+{{- if $appImageTrust }}
+{{- $subjects = concat $subjects (.Values.trust.appSubjects | default list) }}
+{{- end }}
 {{- range .Values.applicationImages }}
-{{- $record := dict "repository" (required "applicationImages[].repository is required: the record's repository that signs its images" .repository) "issuer" $.Values.trust.issuer "subjects" $.Values.trust.subjects }}
+{{- $record := dict "repository" (required "applicationImages[].repository is required: the record's repository that signs its images" .repository) "issuer" $.Values.trust.issuer "subjects" $subjects }}
 ---
 apiVersion: policy.sigstore.dev/v1beta1
 kind: ClusterImagePolicy
@@ -26,7 +30,7 @@ spec:
       keyless:
         url: https://fulcio.sigstore.dev
         identities:
-          {{- range $.Values.trust.subjects }}
+          {{- range $subjects }}
           - issuer: {{ $.Values.trust.issuer | quote }}
             subject: {{ . | quote }}
           {{- end }}
@@ -41,7 +45,7 @@ spec:
     type: rego
     data: |
 {{ printf "%s\nrecord := %s\n" $rules (toJson $record) | indent 6 }}
-{{- if $appDelivery }}
+{{- if $appImageTrust }}
 ---
 apiVersion: policy.sigstore.dev/v1beta1
 kind: ClusterImagePolicy
@@ -59,7 +63,7 @@ spec:
       keyless:
         url: https://fulcio.sigstore.dev
         identities:
-          {{- range $.Values.trust.subjects }}
+          {{- range $subjects }}
           - issuer: {{ $.Values.trust.issuer | quote }}
             subject: {{ . | quote }}
           {{- end }}

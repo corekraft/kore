@@ -79,6 +79,14 @@ test("a subject from another repository is refused, naming corekraft/kore", () =
   expect(error).toMatch(/corekraft\/kore/);
 });
 
+test("another workflow of this repository is refused, naming the app images workflow and not another repository", () => {
+  const error = platformSubjectError(
+    "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v1.2.3",
+  );
+  expect(error).toMatch(/app-images\.yml@<40-character commit SHA>/);
+  expect(error).not.toMatch(/another repository/);
+});
+
 test("a subject that is not text is refused", () => {
   expect(platformSubjectError(42)).toMatch(/must be text/);
 });

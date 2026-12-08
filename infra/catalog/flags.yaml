@@ -282,6 +282,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "app-image-trust",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "shadow-migration",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],

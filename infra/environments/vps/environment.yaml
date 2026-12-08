@@ -101,6 +101,7 @@
       "golden-path-service-identity": false,
       "golden-path-image-digest-env": false,
       "app-delivery": false,
+      "app-image-trust": false,
       "shadow-migration": false,
       "app-sizing": false,
       "workload-defaults-admission": false,

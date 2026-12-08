@@ -13,6 +13,7 @@ export function platformSubjectError(subject: unknown): string | undefined {
   if (!subject.startsWith(platformWorkflowSubjectPrefix)) {
     if (
       prefix.startsWith("https://github.com/") &&
+      !prefix.startsWith("https://github.com/corekraft/kore/") &&
       prefix.includes("/.github/workflows/")
     ) {
       return `platform workflow subject ${subject} must name this repository: corekraft/kore; another repository's workflow is never trusted`;
