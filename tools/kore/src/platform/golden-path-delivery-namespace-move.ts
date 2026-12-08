@@ -7,9 +7,18 @@ import { CommandError, type Runner } from "../runtime/index.js";
 import {
   claimsKeptThroughSync,
   serviceRecords,
+  type ServiceRecord,
 } from "./golden-path-delivery-database-claims.js";
 
 const partOf = "app.kubernetes.io/part-of";
+
+function deliveredNamespace(
+  record: ServiceRecord,
+  environment: string,
+  suborgTenancy: boolean,
+): string {
+  return suborgTenancy ? record.organization : `${record.name}--${environment}`;
+}
 
 interface Resource {
   metadata: {
@@ -79,18 +88,20 @@ export async function refuseMovedServiceNamespace(
   const suborgs = featureEnabled(repository.environment, "suborg-tenancy");
   const refused: string[] = [];
   for (const record of records) {
-    const desired =
-      suborgs && record.organization !== "platform"
-        ? record.organization
-        : `${record.name}--${golden.environment}`;
+    const desired = deliveredNamespace(record, golden.environment, suborgs);
     const held = new Set([
       ...placements
         .filter(({ service }) => service === record.name)
         .map(({ namespace }) => namespace),
       ...claims
-        .filter(({ metadata }) => metadata.name === `${record.name}-db`)
+        .filter(
+          ({ metadata }) =>
+            metadata.name === `${record.name}-db` ||
+            metadata.labels?.[partOf] === record.name,
+        )
         .map(({ metadata }) => metadata.namespace),
     ]);
+    held.delete(`${record.organization}--preview`);
     for (const old of held) {
       if (old !== desired) {
         refused.push(

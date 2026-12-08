@@ -113,6 +113,7 @@ export interface Claim {
   metadata: {
     name: string;
     namespace: string;
+    labels?: Record<string, string>;
     annotations?: Record<string, string>;
   };
 }

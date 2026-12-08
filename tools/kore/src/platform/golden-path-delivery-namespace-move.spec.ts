@@ -1,6 +1,12 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import { featureEnabled } from "../config/index.js";
 import { CommandError } from "../runtime/index.js";
-import { git } from "./kore-repository.js";
+import {
+  claimsKeptThroughSync,
+  serviceRecords,
+  type Claim,
+  type ServiceRecord,
+} from "./golden-path-delivery-database-claims.js";
 import { refuseMovedServiceNamespace } from "./golden-path-delivery-namespace-move.js";
 import {
   fakeComponent,
@@ -9,17 +15,19 @@ import {
 } from "./platform-support.js";
 
 vi.mock("../config/index.js", () => ({
-  serviceRegistrationsDirectory: "infra/services",
-  featureEnabled: (
-    environment: { features?: Record<string, unknown> },
-    flag: string,
-  ) => environment.features?.[flag] === true,
+  featureEnabled: vi.fn(
+    (environment: { features?: Record<string, unknown> }, flag: string) =>
+      environment.features?.[flag] === true,
+  ),
 }));
-vi.mock("./kore-repository.js");
+vi.mock("./golden-path-delivery-database-claims.js", () => ({
+  serviceRecords: vi.fn(),
+  claimsKeptThroughSync: vi.fn(),
+}));
 
 const revision = "a".repeat(40);
 const deliveryComponent = fakeComponent({ name: "kore-golden-path-delivery" });
-const keep = "Prune=false,Delete=false";
+const partOf = "app.kubernetes.io/part-of";
 
 function delivering(suborgTenancy: boolean) {
   return {
@@ -36,20 +44,21 @@ function delivering(suborgTenancy: boolean) {
   };
 }
 
-function committed(records: Record<string, object>) {
-  vi.mocked(git).mockImplementation(async (_repository, _runner, args) => {
-    if (args[0] === "ls-tree") {
-      return Object.keys(records)
-        .map((name) => `infra/services/${name}.yaml`)
-        .join("\n");
-    }
-    const name = /infra\/services\/(.*)\.yaml$/.exec(args[1]!)![1]!;
-    return JSON.stringify({
-      kind: "Service",
-      metadata: { name },
-      spec: records[name],
-    });
-  });
+function record(name: string, organization: string): ServiceRecord {
+  return {
+    file: `infra/services/${name}.yaml`,
+    name,
+    databases: undefined,
+    organization,
+  };
+}
+
+function committed(records: ServiceRecord[]) {
+  vi.mocked(serviceRecords).mockResolvedValue(records);
+}
+
+function keptClaims(claims: Claim[]) {
+  vi.mocked(claimsKeptThroughSync).mockResolvedValue(claims);
 }
 
 function resource(service: string, namespace: string) {
@@ -57,48 +66,44 @@ function resource(service: string, namespace: string) {
     metadata: {
       name: service,
       namespace,
-      labels: { "app.kubernetes.io/part-of": service },
+      labels: { [partOf]: service },
     },
   };
 }
 
-function claim(name: string, namespace: string) {
+function claim(name: string, namespace: string, service?: string): Claim {
   return {
     metadata: {
       name,
       namespace,
-      annotations: { "argocd.argoproj.io/sync-options": keep },
+      ...(service === undefined ? {} : { labels: { [partOf]: service } }),
+      annotations: {
+        "argocd.argoproj.io/sync-options": "Prune=false,Delete=false",
+      },
     },
   };
 }
 
-function cluster(resources: object[] = [], claims: object[] = []) {
-  return fakeRunner((_command, args) =>
-    JSON.stringify({
-      items: args.includes("postgresqlinstances.platform.kore.dev")
-        ? claims
-        : resources,
-    }),
-  );
+function cluster(resources: object[] = []) {
+  return fakeRunner(() => JSON.stringify({ items: resources }));
 }
 
 function unreadable(stderr: string) {
   const fake = fakeRunner();
   fake.run.mockImplementation(async (command, args) => {
-    if (args.includes("deployments.apps,services,serviceaccounts")) {
-      throw new CommandError(command, args, { stdout: "", stderr, code: 1 });
-    }
-    return { stdout: JSON.stringify({ items: [] }), stderr: "", code: 0 };
+    throw new CommandError(command, args, { stdout: "", stderr, code: 1 });
   });
   return fake;
 }
 
 beforeEach(() => {
-  vi.mocked(git).mockReset();
+  vi.mocked(featureEnabled).mockClear();
+  committed([]);
+  keptClaims([]);
 });
 
 test("with suborg-tenancy on, a record that moves a service into a suborg is refused while its resources stay in the old namespace, naming the service, the namespace and the fix", async () => {
-  committed({ auth: { organization: "canary" } });
+  committed([record("auth", "canary")]);
   const { runner } = cluster([resource("auth", "auth--local")]);
   const outcome = refuseMovedServiceNamespace(
     delivering(true),
@@ -112,24 +117,59 @@ test("with suborg-tenancy on, a record that moves a service into a suborg is ref
   await expect(outcome).rejects.toThrow("kore moves and deletes nothing");
 });
 
-test("with suborg-tenancy on, a database claim left in the old namespace also refuses the move", async () => {
-  committed({ auth: { organization: "canary" } });
-  const { runner } = cluster([], [claim("auth-db", "auth--local")]);
+test("with suborg-tenancy on, a primary database claim named <service>-db left in the old namespace refuses the move", async () => {
+  committed([record("auth", "canary")]);
+  keptClaims([claim("auth-db", "auth--local")]);
+  const { runner } = cluster();
   await expect(
     refuseMovedServiceNamespace(delivering(true), runner, deliveryComponent),
   ).rejects.toThrow("a database claim in auth--local");
 });
 
+test("with suborg-tenancy on, a claim that is not the primary database but whose part-of label names the service also refuses the move", async () => {
+  committed([record("auth", "canary")]);
+  keptClaims([claim("auth-cache", "auth--local", "auth")]);
+  const { runner } = cluster();
+  await expect(
+    refuseMovedServiceNamespace(delivering(true), runner, deliveryComponent),
+  ).rejects.toThrow("a database claim in auth--local");
+});
+
+test("a claim whose part-of label names another service does not refuse this service's move", async () => {
+  committed([record("auth", "canary")]);
+  keptClaims([claim("billing-cache", "auth--local", "billing")]);
+  const { runner } = cluster();
+  await expect(
+    refuseMovedServiceNamespace(delivering(true), runner, deliveryComponent),
+  ).resolves.toBeUndefined();
+});
+
+test("with suborg-tenancy on, a platform record places its service in the platform namespace, so a service still in <service>--<env> is refused", async () => {
+  committed([record("auth", "platform")]);
+  const { runner } = cluster([resource("auth", "auth--local")]);
+  await expect(
+    refuseMovedServiceNamespace(delivering(true), runner, deliveryComponent),
+  ).rejects.toThrow("would place it in platform");
+});
+
+test("with suborg-tenancy on, a platform record whose service already runs in the platform namespace is accepted", async () => {
+  committed([record("auth", "platform")]);
+  const { runner } = cluster([resource("auth", "platform")]);
+  await expect(
+    refuseMovedServiceNamespace(delivering(true), runner, deliveryComponent),
+  ).resolves.toBeUndefined();
+});
+
 test("with suborg-tenancy on, a record that moves a service back from a suborg to platform is refused while its resources stay in the suborg", async () => {
-  committed({ auth: { organization: "platform" } });
+  committed([record("auth", "platform")]);
   const { runner } = cluster([resource("auth", "canary")]);
   await expect(
     refuseMovedServiceNamespace(delivering(true), runner, deliveryComponent),
-  ).rejects.toThrow("auth--local");
+  ).rejects.toThrow("would place it in platform");
 });
 
 test("with suborg-tenancy turned off after a move, the service is refused while its resources stay in the suborg the record still names", async () => {
-  committed({ auth: { organization: "canary" } });
+  committed([record("auth", "canary")]);
   const { runner } = cluster([resource("auth", "canary")]);
   await expect(
     refuseMovedServiceNamespace(delivering(false), runner, deliveryComponent),
@@ -137,7 +177,7 @@ test("with suborg-tenancy turned off after a move, the service is refused while 
 });
 
 test("a service already in its own namespace is accepted, with suborg-tenancy on or off", async () => {
-  committed({ auth: { organization: "canary" } });
+  committed([record("auth", "canary")]);
   const on = cluster([resource("auth", "canary")]);
   await expect(
     refuseMovedServiceNamespace(delivering(true), on.runner, deliveryComponent),
@@ -152,8 +192,28 @@ test("a service already in its own namespace is accepted, with suborg-tenancy on
   ).resolves.toBeUndefined();
 });
 
+test("with suborg-tenancy on, a preview in <suborg>--preview is not a moved service, so its resources and claims are not counted", async () => {
+  committed([record("auth", "canary")]);
+  keptClaims([claim("auth-db", "canary--preview")]);
+  const { runner } = cluster([resource("auth", "canary--preview")]);
+  await expect(
+    refuseMovedServiceNamespace(delivering(true), runner, deliveryComponent),
+  ).resolves.toBeUndefined();
+});
+
+test("with suborg-tenancy off, a preview in <suborg>--preview next to the service's own namespace is not counted as a moved service", async () => {
+  committed([record("auth", "canary")]);
+  const { runner } = cluster([
+    resource("auth", "auth--local"),
+    resource("auth", "canary--preview"),
+  ]);
+  await expect(
+    refuseMovedServiceNamespace(delivering(false), runner, deliveryComponent),
+  ).resolves.toBeUndefined();
+});
+
 test("with suborg-tenancy off and no earlier move, the cluster is read and nothing is refused, as on main", async () => {
-  committed({ auth: {} });
+  committed([record("auth", "platform")]);
   const { runner, run } = cluster([resource("auth", "auth--local")]);
   await expect(
     refuseMovedServiceNamespace(delivering(false), runner, deliveryComponent),
@@ -176,7 +236,7 @@ test("with suborg-tenancy off and no earlier move, the cluster is read and nothi
 });
 
 test("when the resources of the old namespace cannot be read, the apply stops and names the context and the reason", async () => {
-  committed({ auth: { organization: "canary" } });
+  committed([record("auth", "canary")]);
   const { runner } = unreadable("Unable to connect to the server");
   const outcome = refuseMovedServiceNamespace(
     delivering(true),
@@ -188,7 +248,7 @@ test("when the resources of the old namespace cannot be read, the apply stops an
 });
 
 test("the same unreadable cluster stops the apply with suborg-tenancy off too, so a move earlier than this flag state is never missed", async () => {
-  committed({ auth: {} });
+  committed([record("auth", "platform")]);
   const { runner } = unreadable("Unable to connect to the server");
   await expect(
     refuseMovedServiceNamespace(delivering(false), runner, deliveryComponent),
@@ -196,7 +256,7 @@ test("the same unreadable cluster stops the apply with suborg-tenancy off too, s
 });
 
 test("another component is not checked", async () => {
-  committed({ auth: { organization: "canary" } });
+  committed([record("auth", "canary")]);
   const { runner, run } = cluster([resource("auth", "auth--local")]);
   await refuseMovedServiceNamespace(
     delivering(true),
@@ -204,4 +264,5 @@ test("another component is not checked", async () => {
     fakeComponent({ name: "kore-platform-config" }),
   );
   expect(run).not.toHaveBeenCalled();
+  expect(featureEnabled).not.toHaveBeenCalled();
 });
