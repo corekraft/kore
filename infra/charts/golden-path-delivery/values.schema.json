@@ -136,6 +136,12 @@
         }
       }
     },
+    "appImagePullSecret": {
+      "description": "The name of the registry Secret a Service in appImages pulls its app images with. Passed to the workload as imagePullSecret for that Service only; without appImages it renders nothing.",
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$"
+    },
     "appImages": {
       "description": "Maps a Service's name to the signed app image references its frontend and bff run in place of the template images. Absent, every Service runs the template images.",
       "type": "object",

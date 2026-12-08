@@ -2,9 +2,12 @@
 {{- $bff := index .Values.templateImages "kotlin-bff" }}
 {{- $frontendRef := printf "%s@%s" $frontend.image $frontend.digest }}
 {{- $bffRef := printf "%s@%s" $bff.image $bff.digest }}
+{{- $pullSecret := .Values.appImagePullSecret }}
+{{- $pullSecretRef := "" }}
 {{- range $service, $components := .Values.appImages }}
 {{- $frontendRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $components.frontend $frontendRef }}
 {{- $bffRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $components.bff $bffRef }}
+{{- $pullSecretRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $pullSecret $pullSecretRef }}
 {{- end }}
 {{- if and .Values.signin (not .Values.ingress) }}
 {{- fail "signin needs ingress: the Keycloak client's redirect URI is the Service's HTTPS host, which the ingress parameters set" }}
@@ -72,6 +75,10 @@ spec:
               value: {{ $frontendRef | quote }}
             - name: bff.image
               value: {{ $bffRef | quote }}
+            {{- if and .Values.appImagePullSecret .Values.appImages }}
+            - name: imagePullSecret
+              value: {{ $pullSecretRef | quote }}
+            {{- end }}
             {{- if .Values.autoscaling }}
             - name: autoscaling.enabled
               value: "true"

@@ -58,6 +58,8 @@ export {
 } from "./k3d-registry-trust.js";
 export { withRegistryClient } from "./registry-client.js";
 export { copyAndVerifyCandidate } from "./registry-copy.js";
+export { verifyAppImageService } from "./app-image-verify.js";
+export type { AppImageVerdict } from "./app-image-verify.js";
 export type { CopyCandidate, CopyVerdict } from "./registry-copy.js";
 export {
   publishedDigest,

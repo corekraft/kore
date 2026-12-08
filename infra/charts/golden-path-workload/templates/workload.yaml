@@ -93,6 +93,10 @@ spec:
         app.kubernetes.io/name: {{ $.Values.service }}-{{ $name }}
         app.kubernetes.io/part-of: {{ $.Values.service }}
     spec:
+{{- if $.Values.imagePullSecret }}
+      imagePullSecrets:
+        - name: {{ $.Values.imagePullSecret }}
+{{- end }}
 {{- if $.Values.serviceIdentity }}
       serviceAccountName: {{ $.Values.service }}
       automountServiceAccountToken: false
