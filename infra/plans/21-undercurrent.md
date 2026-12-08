@@ -303,8 +303,8 @@ All on kore-vps, read from the canary report and GitHub:
   plan's work.
 - **Visible:** an engineer and an operator both see Undercurrent in Backstage,
   and its team has turned a capability on from there.
-- **Demand-driven:** for each capability request Undercurrent filed, the
-  platform closes it or the request carries a decision.
+- **Demand-driven:** every capability request Undercurrent filed ends closed or
+  carries a decision.
 - **Small writers:** every ticket of this plan passed ticket review for one
   Haiku or Sonnet writer.
 
