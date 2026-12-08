@@ -207,3 +207,22 @@ test("with serviceDatabases absent, the golden-path arguments carry no serviceDa
   );
   expect(args.some((arg) => arg.includes("serviceDatabases"))).toBe(false);
 });
+
+test("with undercurrentDelivery on, the golden-path arguments end with the undercurrentDelivery pair, so the sync delivers the Undercurrent record", () => {
+  const args = goldenPathArgs(
+    {
+      ...fakeRepository(),
+      goldenPathDelivery: { ...golden, undercurrentDelivery: true },
+    },
+    goldenComponent,
+  );
+  expect(args.slice(-2)).toEqual(["--set", "undercurrentDelivery=true"]);
+});
+
+test("with undercurrentDelivery absent, the golden-path arguments carry no undercurrentDelivery argument, so the Undercurrent record stays held", () => {
+  const args = goldenPathArgs(
+    { ...fakeRepository(), goldenPathDelivery: golden },
+    goldenComponent,
+  );
+  expect(args.some((arg) => arg.includes("undercurrentDelivery"))).toBe(false);
+});

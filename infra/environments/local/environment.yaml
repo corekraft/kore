@@ -67,6 +67,7 @@
       "registry-revert-keep": true,
       "platform-organization-service-apis": true,
       "platform-argocd-delivery": true,
+      "undercurrent-delivery": false,
       "suborg-tenancy": false,
       "suborg-network-policy": false,
       "suborg-delivery-project": false,

@@ -40,6 +40,7 @@ export interface AdvisorPorts {
   readonly start: (session: AdvisorSession) => Promise<Failure>;
   readonly comment: (issue: number, body: string) => Promise<Failure>;
   readonly label: (issue: number) => Promise<Failure>;
+  readonly record: (issue: number) => Promise<Failure>;
   readonly close: (issue: number) => Promise<Failure>;
 }
 
@@ -179,7 +180,9 @@ async function closeDecided(
       due,
       "decided",
       `Decided by the advisor session ${name} in its decision comment above. The decision schedule closes this brief.`,
-    )) ?? (await run.ports.close(issue));
+    )) ??
+    (await run.ports.record(issue)) ??
+    (await run.ports.close(issue));
   return failure === undefined
     ? line(`#${issue} closed: the advisor decided it`)
     : line(`#${issue} could not be closed: ${failure}`, true);

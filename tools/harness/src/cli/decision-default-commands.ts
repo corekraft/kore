@@ -5,7 +5,7 @@ import {
   defaultDecisions,
   type AuditFlag,
   type DefaultResult,
-  type DueDecision,
+  type DefaultRun,
   decisionCharterMatcherOn,
   decisionDefaultMoneyScreenOn,
   decisionDoubtToAdvisorOn,
@@ -216,20 +216,22 @@ async function targetOf(
   return typeof owner === "string" ? { repo: repo.value, owner } : owner;
 }
 
-async function finish(
-  context: CommandContext,
-  repo: string,
-  acting: boolean,
-  due: readonly DueDecision[],
-  results: readonly DefaultResult[],
-): Promise<number> {
-  const { options } = context;
-  const wanted =
-    options[START_ADVISORS] === true && options["dry-run"] !== true && acting;
-  const started = !wanted || (await startAdvisors(context, repo, due, results));
-  return started && results.every((result) => result.error === undefined)
-    ? 0
-    : FAILED;
+function runOf(
+  mode: ReturnType<typeof modeOf>,
+  flags: Flags,
+  env: DefaultRun["env"],
+): DefaultRun {
+  return {
+    ...(mode.acting
+      ? { defaultOn: true, twoWayOn: flags.twoWayOn, env }
+      : {
+          defaultOn: false,
+          off: mode.off,
+          twoWayOn: flags.twoWayOn,
+          env,
+        }),
+    ...routeFlagsOf(flags),
+  };
 }
 
 const decisionDefault: Command = {
@@ -238,8 +240,8 @@ const decisionDefault: Command = {
   options: { "dry-run": "boolean", [START_ADVISORS]: "boolean" },
   help: decisionDefaultHelp,
   async run(context) {
-    const { deps, options } = context;
-    const dryRun = options["dry-run"] === true;
+    const { deps } = context;
+    const dryRun = context.options["dry-run"] === true;
     const opened = await openLedger(context);
     if ("error" in opened) {
       return fail(context, opened.error, FAILED);
@@ -254,10 +256,7 @@ const decisionDefault: Command = {
     if ("error" in flags) {
       return fail(context, flags.error, FAILED);
     }
-    const stopped = await stoppedExit(context, dryRun, {
-      repo,
-      owner,
-    });
+    const stopped = await stoppedExit(context, dryRun, target);
     if (stopped !== undefined) {
       return stopped;
     }
@@ -283,17 +282,7 @@ const decisionDefault: Command = {
         target: { repo, cwd: root },
         ledger: ledgerPortOf(opened.ledger, dryRun),
       },
-      {
-        ...(mode.acting
-          ? { defaultOn: true, twoWayOn: flags.twoWayOn, env: deps.env }
-          : {
-              defaultOn: false,
-              off: mode.off,
-              twoWayOn: flags.twoWayOn,
-              env: deps.env,
-            }),
-        ...routeFlagsOf(flags),
-      },
+      runOf(mode, flags, deps.env),
       read.value.due,
     );
     await reportDefaultPages(context, dryRun, opened.ledger, repo, results);
@@ -304,7 +293,17 @@ const decisionDefault: Command = {
       results,
       read.value.skipped,
     );
-    return finish(context, repo, mode.acting, read.value.due, results);
+    return (!mode.acting ||
+      (await startAdvisors(
+        context,
+        repo,
+        opened.ledger,
+        read.value.due,
+        results,
+      ))) &&
+      results.every((result) => result.error === undefined)
+      ? 0
+      : FAILED;
   },
 };
 

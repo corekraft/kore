@@ -99,7 +99,7 @@ const signinOn = [
   `signin.issuerUri=${issuer}`,
 ];
 
-test("with golden-path-signin off the delivery renders byte-identical to the render taken from main", async () => {
+test("with golden-path-signin off the delivery renders byte-identical to its golden render, which holds the Undercurrent record back in the ApplicationSet", async () => {
   const rendered = await render("golden-path-delivery", ...delivery);
   assert.equal(
     rendered.trimEnd(),
