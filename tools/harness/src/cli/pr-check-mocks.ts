@@ -6,6 +6,19 @@ import type { CliDeps } from "../runtime/index.js";
 const ITEM = "unit-spec-mock";
 const BASE = "origin/main";
 
+async function fetchMain(deps: CliDeps, root: string): Promise<void> {
+  const fetched = await deps.runner.run(
+    "git",
+    ["fetch", "--quiet", "origin", "main"],
+    { cwd: root },
+  );
+  if (fetched.code !== 0) {
+    throw new MockLintError(
+      `\`git fetch origin main\` failed: ${fetched.stderr.trim()}. Restore access to origin, then rerun`,
+    );
+  }
+}
+
 export async function mockAudits(
   deps: CliDeps,
   root: string,
@@ -18,9 +31,7 @@ export async function mockAudits(
     if (!(await mockLintOn(deps.fs, root))) {
       return [];
     }
-    await deps.runner.run("git", ["fetch", "--quiet", "origin", "main"], {
-      cwd: root,
-    });
+    await fetchMain(deps, root);
     const found = await mockFindings(deps, root, { base: BASE, head });
     return found.map(({ file, line, key, detail }) => ({
       item: ITEM,

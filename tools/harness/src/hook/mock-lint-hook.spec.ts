@@ -38,10 +38,12 @@ describe("harness hook unit-spec-mocks", () => {
     });
   });
 
-  it("asks for both commits", async () => {
+  it("lints nothing, and asks for both commits, when one is missing", async () => {
+    vi.mocked(mockFindings).mockClear();
     const result = await run(true, { base: "b" });
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("--base <sha> --head <sha>");
+    expect(mockFindings).not.toHaveBeenCalled();
   });
 
   it("reads and reports nothing while the flag is off", async () => {

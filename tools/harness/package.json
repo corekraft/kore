@@ -16,8 +16,7 @@
     "test:specs": "../../.claude/hooks/harness.sh hook unit-specs --package tools/harness",
     "test:related": "vitest related --run --passWithNoTests --maxWorkers=2",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "test:barrel-rule": "node --test --test-concurrency=1 tests/barrel-rule.test.mjs",
-    "test:unit-spec-mock-rule": "node --test --test-concurrency=1 lint/unit-spec-mock/rule.test.mjs"
+    "test:barrel-rule": "node --test --test-concurrency=1 tests/barrel-rule.test.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

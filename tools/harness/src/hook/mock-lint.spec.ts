@@ -166,21 +166,27 @@ describe("mockFindings: what it reads and refuses", () => {
   it("names the command that failed, and still removes its copies", async () => {
     const { deps, calls } = arrange({ fail: "git archive" });
     await expect(find(deps)).rejects.toThrow(
-      new MockLintError("`git archive` failed: boom"),
+      new MockLintError(
+        "`git archive` failed: boom. Fix that command's cause, then rerun",
+      ),
     );
     expect(calls.at(-1)).toBe(`rm -rf ${TMP}`);
   });
 
   it("fails rather than report clean when oxlint prints no diagnostics list", async () => {
     const { deps } = arrange({ lint: "Failed to load JS plugin" });
-    await expect(find(deps)).rejects.toThrow("Failed to load JS plugin");
+    await expect(find(deps)).rejects.toThrow(
+      "Failed to load JS plugin. Run `npm ci --prefix tools/harness`, then rerun",
+    );
   });
 
   it("fails rather than report clean when a diagnostic is not the rule's", async () => {
     const { deps } = arrange({
       lint: JSON.stringify({ diagnostics: [{ message: "Unexpected token" }] }),
     });
-    await expect(find(deps)).rejects.toThrow("Unexpected token");
+    await expect(find(deps)).rejects.toThrow(
+      "Unexpected token. Fix that file so it parses, then rerun",
+    );
   });
 });
 

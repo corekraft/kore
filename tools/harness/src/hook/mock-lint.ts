@@ -62,7 +62,9 @@ const runIn =
     const result = await runner.run(command, args, { cwd: root, ...options });
     if (result.code !== 0) {
       const name = command === "git" ? `git ${args[0]}` : command;
-      throw new MockLintError(`\`${name}\` failed: ${result.stderr.trim()}`);
+      throw new MockLintError(
+        `\`${name}\` failed: ${result.stderr.trim()}. Fix that command's cause, then rerun`,
+      );
     }
     return result.stdout;
   };
@@ -108,14 +110,19 @@ function parsed(stdout: string, stderr: string): Diagnostic[] {
     };
     const other = diagnostics.find((d) => d.code !== RULE_CODE);
     if (other) {
-      throw new MockLintError(`oxlint could not lint: ${other.message}`);
+      throw new MockLintError(
+        `oxlint could not lint: ${other.message}. Fix that file so it parses, then rerun`,
+      );
     }
     return diagnostics;
   } catch (error) {
     if (!(error instanceof SyntaxError)) {
       throw error;
     }
-    throw new MockLintError(`oxlint failed: ${`${stdout}${stderr}`.trim()}`);
+    const output = `${stdout}${stderr}`.trim();
+    throw new MockLintError(
+      `oxlint failed: ${output}. Run \`npm ci --prefix tools/harness\`, then rerun`,
+    );
   }
 }
 

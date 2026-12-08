@@ -69,6 +69,17 @@ describe("the pr check mock audit", () => {
     },
   );
 
+  it("reports a failed fetch of main, and lints nothing against a stale one", async () => {
+    run.mockResolvedValue({ stdout: "", stderr: "no network\n", code: 128 });
+    expect(await audits()).toEqual([
+      expect.objectContaining({
+        detail:
+          "did not run: `git fetch origin main` failed: no network. Restore access to origin, then rerun",
+      }),
+    ]);
+    expect(mockFindings).not.toHaveBeenCalled();
+  });
+
   it("rethrows a fault it does not expect", async () => {
     vi.mocked(mockFindings).mockRejectedValue(new TypeError("bug"));
     await expect(audits()).rejects.toThrow("bug");
