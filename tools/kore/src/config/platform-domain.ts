@@ -1,4 +1,10 @@
-import { externalGateway, gatewayArgs, internalGateway } from "./gateways.js";
+import {
+  externalGateway,
+  gatewayArgs,
+  internalGateway,
+  sharedGatewayArgs,
+  suborgListenerArgs,
+} from "./gateways.js";
 import {
   databaseRoutesFlag,
   featureEnabled,
@@ -155,12 +161,6 @@ const wildcardValueKeys: Record<string, string | undefined> = {
   "kore-platform-config": "gateway.platformHostname",
 };
 
-const sharedGatewayValueKeys: Record<string, string | undefined> = {
-  "kore-platform-backstage": "sharedGateway",
-  "kore-platform-keycloak": "sharedGateway",
-  "kore-golden-path-delivery": "ingress.sharedGateway",
-};
-
 export function keycloakHostname(
   environment: Environment,
   env: NodeJS.ProcessEnv = process.env,
@@ -207,28 +207,6 @@ function keycloakHostArgs(
   return keycloakHostComponents.includes(component)
     ? ["--set-string", `keycloakHostname=${keycloakHostname(environment, env)}`]
     : [];
-}
-
-function sharedGatewayArgs(
-  environment: Environment,
-  component: string,
-  env: NodeJS.ProcessEnv,
-): string[] {
-  const key = sharedGatewayValueKeys[component];
-  if (
-    key === undefined ||
-    !featureEnabled(environment, platformSharedGatewayFlag)
-  ) {
-    return [];
-  }
-  const { domain, organizationId } = platformPlan(environment, env);
-  return [
-    ["name", internalGateway(environment).name],
-    ["namespace", internalGateway(environment).namespace],
-    ...(component === "kore-platform-backstage"
-      ? []
-      : [["domain", `${organizationId}.${domain}`]]),
-  ].flatMap(([field, value]) => ["--set-string", `${key}.${field}=${value}`]);
 }
 
 function databaseRoutesArgs(
@@ -300,12 +278,13 @@ export function platformHelmArgs(
 ): string[] {
   const key = domainValueKeys[component];
   const wildcard = wildcardValueKeys[component];
+  const plan = () => platformPlan(environment, env);
   const shared = [
     ...backstageHostArgs(environment, component, env),
     ...keycloakHostArgs(environment, component, env),
     ...keycloakWaitArgs(environment, component),
     ...zoneArgs(environment, component, env),
-    ...sharedGatewayArgs(environment, component, env),
+    ...sharedGatewayArgs(environment, component, plan),
     ...gatewayArgs(environment, component),
     ...clusterResolutionArgs(environment, component),
     ...databaseRoutesArgs(environment, component, env),
@@ -313,6 +292,7 @@ export function platformHelmArgs(
     ...suborgNetworkArgs(environment, component),
     ...otlpRouteArgs(environment, component, env),
     ...dnsHelmArgs(environment, component, env, suborgs, foreignNames),
+    ...suborgListenerArgs(environment, component, suborgs, plan),
   ];
   if (key === undefined && wildcard === undefined) {
     return shared;
