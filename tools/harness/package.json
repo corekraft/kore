@@ -7,16 +7,17 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
-    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"integration/**/*.ts\" package.json tsconfig.json .oxlintrc.json .prettierrc.json vitest.config.ts vitest.integration.config.ts",
-    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"integration/**/*.ts\" package.json tsconfig.json .oxlintrc.json .prettierrc.json vitest.config.ts vitest.integration.config.ts",
-    "lint": "oxlint --type-aware --deny-warnings src tests integration",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"integration/**/*.ts\" \"lint/**/*.mjs\" package.json tsconfig.json .oxlintrc.json .prettierrc.json vitest.config.ts vitest.integration.config.ts",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"integration/**/*.ts\" \"lint/**/*.mjs\" package.json tsconfig.json .oxlintrc.json .prettierrc.json vitest.config.ts vitest.integration.config.ts",
+    "lint": "oxlint --type-aware --deny-warnings src tests integration lint",
     "test": "vitest run --coverage && npm run test:budget && npm run test:specs",
     "test:unit": "vitest run && npm run test:budget && npm run test:specs",
     "test:budget": "../../.claude/hooks/harness.sh hook test-budget --package tools/harness --report test-results/unit.json",
     "test:specs": "../../.claude/hooks/harness.sh hook unit-specs --package tools/harness",
     "test:related": "vitest related --run --passWithNoTests --maxWorkers=2",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "test:barrel-rule": "node --test --test-concurrency=1 tests/barrel-rule.test.mjs"
+    "test:barrel-rule": "node --test --test-concurrency=1 tests/barrel-rule.test.mjs",
+    "test:unit-spec-mock-rule": "node --test --test-concurrency=1 lint/unit-spec-mock/rule.test.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.6",
@@ -25,6 +26,7 @@
     "oxlint": "1.94.0",
     "oxlint-tsgolint": "7.0.2007",
     "prettier": "3.10.1",
+    "rolldown": "1.2.19",
     "typescript": "7.0.2",
     "vitest": "5.1.0"
   },

@@ -117,6 +117,7 @@
       "hook-server": true,
       "review-at-open": false,
       "review-delta": true,
+      "unit-spec-mock-lint": false,
       "judge-evidence-valid": true,
       "golden-path-signin": true,
       "golden-path-bff-shared-session": false,

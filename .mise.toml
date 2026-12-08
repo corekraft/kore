@@ -110,13 +110,17 @@ description = "Report YAML {} and [] that format to more than one line, and exit
 run = "node ast-grep/lint-yaml-flow-main.mjs"
 
 [tasks.test-hooks]
-description = "Check skill links and workflow permissions with the harness hooks, and that the settings deny list is the one the inventory generates. full.yml static-checks runs kb-check --strict, dispatched once per landing by harness queue merge. The hook and eval tests are integration tests (#373), run by test-integration and the integration merge check. Runs the kore barrel-rule test first, so full.yml static-checks covers it until integration tests have their own step (#418)"
-depends = ["test-barrel-rule"]
+description = "Check skill links and workflow permissions with the harness hooks, and that the settings deny list is the one the inventory generates. full.yml static-checks runs kb-check --strict, dispatched once per landing by harness queue merge. The hook and eval tests are integration tests (#373), run by test-integration and the integration merge check. Runs the kore barrel-rule test first, so full.yml static-checks covers it until integration tests have their own step (#418), and the unit spec mock rule fixtures with it"
+depends = ["test-barrel-rule", "test-unit-spec-mock-rule"]
 run = [".claude/hooks/harness.sh hook skill-links --strict", ".claude/hooks/harness.sh hook workflow-permissions --strict", ".claude/hooks/harness.sh guardrail deny --check"]
 
 [tasks.test-barrel-rule]
 description = "Run the barrel-rule tests of tools/kore and tools/harness: oxlint over scratch fixtures, the domain list against src/, and the testing ban (integration tests, so they are outside the unit run and the commit hook)"
 run = ["npm --prefix tools/kore run test:barrel-rule", "npm --prefix tools/harness run test:barrel-rule"]
+
+[tasks.test-unit-spec-mock-rule]
+description = "Run the fixtures of the kore/unit-spec-mock lint rule: oxlint over scratch trees, one case per finding and exemption (integration tests, outside the unit run)"
+run = "npm --prefix tools/harness run test:unit-spec-mock-rule"
 
 [tasks.kb-check]
 description = "Check knowledge-base links, index, frontmatter, and Docs: markers, then print the skill budget audit (never fails); pass -- --strict to fail on findings"
