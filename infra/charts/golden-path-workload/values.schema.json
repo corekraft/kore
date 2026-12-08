@@ -223,7 +223,7 @@
           "minLength": 1
         },
         "sharedGateway": {
-          "description": "Set by the ApplicationSet only while platform-shared-gateway is on (ADR 0133): the shared platform Gateway and the organization's domain its wildcard listener serves. A host under that domain also gets a route on it; any other host does not.",
+          "description": "Set by the ApplicationSet only while platform-shared-gateway is on (ADR 0133): the shared platform Gateway and the organization's domain its wildcard listener serves, or the platform domain while suborg-gateway-listeners is on and service-listener-sets is off. A host under that domain also gets a route on it; any other host does not.",
           "type": "object",
           "required": ["name", "namespace", "domain"],
           "additionalProperties": false,
@@ -231,7 +231,7 @@
             "name": { "type": "string", "minLength": 1 },
             "namespace": { "type": "string", "minLength": 1 },
             "domain": {
-              "description": "The platform organization's domain, <organizationId>.<platformDomain>, which the shared Gateway's wildcard listener serves.",
+              "description": "The platform organization's domain, <organizationId>.<platformDomain>, which the shared Gateway's wildcard listener serves. While suborg-gateway-listeners is on and service-listener-sets is off, it is the platform domain, so that a suborg host also takes a route on the shared Gateway.",
               "type": "string",
               "minLength": 1,
               "maxLength": 190

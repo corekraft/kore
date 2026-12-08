@@ -1,7 +1,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { errorMessage } from "./probe.js";
 import { primeReadinessFakes, waitOn } from "./readiness-support.js";
-import { foreignCertificateResources } from "./readiness-issuer.js";
+import {
+  foreignCertificateResources,
+  suborgListenerCertificates,
+} from "./readiness-issuer.js";
 import {
   controlPlaneRestartCause,
   isControlPlaneDrop,
@@ -26,6 +29,7 @@ vi.mock("./readiness-poll.js", async (importOriginal) => ({
 beforeEach(() => {
   primeReadinessFakes();
   vi.mocked(foreignCertificateResources).mockReturnValue([]);
+  vi.mocked(suborgListenerCertificates).mockReturnValue([]);
   vi.mocked(isControlPlaneDrop).mockReturnValue(false);
   vi.mocked(controlPlaneRestartCause).mockReturnValue("CAUSE");
 });
