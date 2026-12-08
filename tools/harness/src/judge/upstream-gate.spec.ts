@@ -62,6 +62,56 @@ describe("upstreamGates matches a diff that calls a refusal on a flag declared o
   });
 });
 
+const CALLER = "tools/kore/src/cli/commands-backup-routes.ts";
+const IMPORTED =
+  'import { dataBackupCommand } from "./commands-backup-data.js";';
+const OTHER_MODULE = 'import { dataBackupCommand } from "./commands-other.js";';
+const ALIASED =
+  'import { dataBackupCommand as backup } from "./commands-backup-data.js";';
+const ROUTE_CALL = "    backup: async () => backup(),";
+
+const callerTexts = (caller: string): GateTexts => ({
+  before: new Map([[PATH, REFUSING]]),
+  after: new Map([
+    [PATH, REFUSING],
+    [CALLER, `${caller}\nconst actions = {\n${ROUTED}\n};\n`],
+  ]),
+});
+
+describe("upstreamGates matches a call only to the gate it names, never to a same-named function in another file", () => {
+  it("is empty when another changed file calls a name that the gate file refuses on, with no import of it", () => {
+    const caller = file(CALLER, [[ctx("const actions = {"), add(ROUTED)]]);
+    const gate = file(PATH, []);
+    expect(
+      upstreamGates([caller, gate], OFF, callerTexts("const unrelated = 1;")),
+    ).toEqual([]);
+  });
+
+  it("matches a call in another changed file that imports the name from the gate file", () => {
+    const caller = file(CALLER, [[ctx("const actions = {"), add(ROUTED)]]);
+    const gate = file(PATH, []);
+    expect(upstreamGates([caller, gate], OFF, callerTexts(IMPORTED))).toEqual([
+      { name: "dataBackupCommand", path: PATH, flags: ["database-backups"] },
+    ]);
+  });
+
+  it("is empty when the same name is imported from another module", () => {
+    const caller = file(CALLER, [[ctx("const actions = {"), add(ROUTED)]]);
+    const gate = file(PATH, []);
+    expect(
+      upstreamGates([caller, gate], OFF, callerTexts(OTHER_MODULE)),
+    ).toEqual([]);
+  });
+
+  it("matches a call through an alias that imports the name from the gate file", () => {
+    const caller = file(CALLER, [[ctx("const actions = {"), add(ROUTE_CALL)]]);
+    const gate = file(PATH, []);
+    expect(upstreamGates([caller, gate], OFF, callerTexts(ALIASED))).toEqual([
+      { name: "dataBackupCommand", path: PATH, flags: ["database-backups"] },
+    ]);
+  });
+});
+
 describe("upstreamGates refuses a refusal that is not a plain first-statement refusal of a changed file", () => {
   it("is empty when the refusal is not the first statement of the function", () => {
     const later = REFUSING.replace(

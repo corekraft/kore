@@ -52,7 +52,11 @@ export type { ChangedFile } from "./diff.js";
 export type { AuditFinding } from "./file-length.js";
 export { renderPrBody, type PrBody, type PrBodyInput } from "./pr-body.js";
 export { precheck, summary, type Report } from "./precheck.js";
-export { upstreamGateModeOf, type UpstreamMode } from "./upstream-gate.js";
+export {
+  UPSTREAM_RULE,
+  upstreamGateModeOf,
+  type UpstreamMode,
+} from "./upstream-gate.js";
 export {
   authorCheck,
   type AuthorCategory,

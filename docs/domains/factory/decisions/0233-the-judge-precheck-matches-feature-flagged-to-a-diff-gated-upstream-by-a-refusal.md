@@ -21,22 +21,22 @@ No code adds a flag read for this rule. The check reads a refusal that already e
 
 ## Decision
 
-For `feature-flagged` only, when the precheck finds no overlay flag line in the diff, the match below applies. It is read after the two rules that [ADR 0209](0209-the-judge-precheck-matches-feature-flagged-to-code-that-reads-a-declared-off-flag.md) and [ADR 0210](0210-the-judge-precheck-matches-feature-flagged-to-code-that-reads-a-declared-off-flag-through-its-constant.md) already apply, and it runs only when they do not match.
+For `feature-flagged` only, when the precheck finds no overlay flag line in the diff, the match below applies. It is read after the two rules that [The judge precheck matches feature-flagged to code that reads a declared off flag](0209-the-judge-precheck-matches-feature-flagged-to-code-that-reads-a-declared-off-flag.md) and [The judge precheck matches feature-flagged to code that reads a declared off flag through its exported constant](0210-the-judge-precheck-matches-feature-flagged-to-code-that-reads-a-declared-off-flag-through-its-constant.md) already apply, and it runs only when they do not match.
 
-1. **No overlay is edited, and every overlay is readable.** The rules 1 and 2 of ADR 0209 still hold.
+1. **No overlay is edited, and every overlay is readable.** Rules 1 and 2 of [The judge precheck matches feature-flagged to code that reads a declared off flag](0209-the-judge-precheck-matches-feature-flagged-to-code-that-reads-a-declared-off-flag.md) still hold.
 2. **The gate is a function the diff changes.** The gate is a function declared exactly once, as `function NAME(` or `export function NAME(`, in a non-test source file that the diff changes. Its source is read at the merge base and at the head, through the contents API.
-3. **The diff calls the gate.** An added line of non-test source calls `NAME(` as a whole identifier. A call after a dot does not count, and a line that declares `function NAME(` does not count.
+3. **The diff calls the gate.** An added line of non-test source calls `NAME(` as a whole identifier. A call after a dot does not count, and a line that declares `function NAME(` does not count. A call counts for a gate in one of two ways only: the call sits in the gate's own file, or the caller imports the name from the gate's file. An import is a relative `import { ... } from "<path>"` in the caller's head text, and its path, without its extension, resolves to the gate's file without its extension. An alias counts by the name it imports. A call to a function of the same name in another file does not count, and neither does a name the caller imports from another module.
 4. **The gate refuses first.** At the base, the body of the gate is found by matching the parentheses of its signature, then the braces of its body. Its first statement is a `throw`. That statement runs to its first `;`. Inside it, the check takes each quoted name (`"x"`, `'x'`, or a template literal with no `${`) and keeps those that name a flag declared in an overlay.
-5. **The flag is off everywhere.** At least one kept name is declared by an overlay, and every overlay that declares it gives `false`. This is ADR 0209's rule 4.
+5. **The flag is off everywhere.** At least one kept name is declared by an overlay, and every overlay that declares it gives `false`. This is rule 4 of [The judge precheck matches feature-flagged to code that reads a declared off flag](0209-the-judge-precheck-matches-feature-flagged-to-code-that-reads-a-declared-off-flag.md).
 6. **The refusal holds at the head.** At the head, the same function is declared once and its first statement is a `throw` that names the same flags. A diff that removes the refusal, or changes its flags, does not match.
 
-The match states the gate and its flags in the hint `upstreamGates`. Both the match and the mismatch list `gating not verified` for the judge, as ADR 0209 does.
+The match states the gate and its flags in the hint `upstreamGates`. Both the match and the mismatch list `gating not verified` for the judge, as [The judge precheck matches feature-flagged to code that reads a declared off flag](0209-the-judge-precheck-matches-feature-flagged-to-code-that-reads-a-declared-off-flag.md) does.
 
 ### How the check proves the upstream gate
 
 The check does not run the code. It reads the text of the gate from the base and from the head, and it proves four facts from that text:
 
-- The added call reaches the gate. Rules 2 and 3 find a call that the diff adds, to a function the same diff's file declares once.
+- The added call reaches the gate. Rules 2 and 3 find a call that the diff adds to a function that the gate's own file declares once, either from that file or through an import of the name from it. A same-named function in another file is not the gate.
 - The gate refuses before it does anything else. Rule 4 takes the first statement of the gate. A `throw` that comes first ends the function, so no later statement runs.
 - The refusal names a flag, and that flag is off wherever it is declared. Rule 5 reads the overlays at the base.
 - The refusal survives the change. Rule 6 reads the gate again at the head and requires the same flags.
@@ -61,6 +61,7 @@ Each of these is a mismatch, and none of them writes an audit finding:
 - the diff adds an overlay flag line, which the existing overlay rule decides alone;
 - the gate is not in a file the diff changes, or it is declared twice, or it is declared in no file;
 - no added line calls the gate, or every call is on a removed line, a context line, a test, or a declaration;
+- the only calls are to a same-named function in another file, or to a name the caller does not import from the gate's file, including a caller that is a new file, whose import is not read;
 - the body does not close, or its first statement is not a `throw`;
 - the first statement names no flag that is off in every overlay, or names one that is on in any overlay;
 - the head does not refuse on the same flags as the base.
@@ -70,10 +71,11 @@ The owner's rule for a flag read with no function still holds. This record adds 
 ## Limits
 
 - **The check does not prove placement.** It proves that the call refuses, not that the rest of the added code runs after the call. The judge reads the diff for placement.
-- **A refusal that names a flag does not read it.** The gate in pull request 3197 names `database-backups` in its message and never reads the flag. It refuses whatever the flag's value is. The rule accepts such a gate only because it refuses first. Turning the flag on is a later change with its own ticket and its own live proof, and this rule does not cover it.
+- **A refusal that names a flag does not read it.** The gate in [feat(cli): wire data backup, clone and openbao-restore into the data command](https://github.com/corekraft/kore/pull/3197) names `database-backups` in its message and never reads the flag. It refuses whatever the flag's value is. The rule accepts such a gate only because it refuses first. Turning the flag on is a later change with its own ticket and its own live proof, and this rule does not cover it.
+- **Only a direct import counts.** A caller that reaches the gate through a re-export, such as a barrel file, is not followed, so it stays a mismatch.
 - **Only a gate in a changed file counts.** A gate in an unchanged file is not read. The check then reports a mismatch, which is the fail-closed choice.
 - **A gate that reads a flag and refuses later is not matched.** The registry copy in [the pull request that adds the legacy signature tags](https://github.com/corekraft/kore/pull/3179) reads its flag inside an `if` before its `throw`, in a caller that the diff does not call. That shape stays a mismatch until a later record reads it.
-- **Quoted names only.** A flag named through a constant is not read by this rule, as ADR 0210 reads constants only in the added lines.
+- **Quoted names only.** A flag named through a constant is not read by this rule, as [The judge precheck matches feature-flagged to code that reads a declared off flag through its exported constant](0210-the-judge-precheck-matches-feature-flagged-to-code-that-reads-a-declared-off-flag-through-its-constant.md) reads constants only in the added lines.
 - **Strings can cut the reading short.** A brace or a semicolon inside a string can end the body or the statement early. A cut can only drop a name, so the check still fails closed, and the judge reads the diff.
 - **No merge permission and no flag turned on.** The match grants no merge. Only `harness flag activate` turns a flag on, under [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md).
 
@@ -83,6 +85,6 @@ This record changes the advisor's matcher, which [The delivery loop improves its
 
 ## Consequences
 
-- A change that sits behind a flag already declared off in every overlay, and calls a refusal that names that flag first, reports a would-pass in audit mode. Once the row is enforced, it passes the pattern, as PR 3197 would have.
+- A change that sits behind a flag already declared off in every overlay, and calls a refusal that names that flag first, reports a would-pass in audit mode. Once the row is enforced, it passes the pattern, as [feat(cli): wire data backup, clone and openbao-restore into the data command](https://github.com/corekraft/kore/pull/3197) would have.
 - The precheck reads each changed non-test source file at the merge base and at the head for each `feature-flagged` precheck, which adds up to two contents reads per such file.
 - No verdict changes until the row is enforced. Until then the owner's approval is still needed for a merge of such a change.

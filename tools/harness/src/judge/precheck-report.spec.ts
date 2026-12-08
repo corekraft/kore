@@ -28,6 +28,15 @@ describe("verdictReport reports an upstream gate as an audit finding, never as a
     ]);
   });
 
+  it("says the loop, not the owner, moves the rule to enforce, and names both guardrail commands", () => {
+    const [audit] =
+      verdictReport({ ...VERDICT, upstreamAudit: UPSTREAM }, {}).audits ?? [];
+    expect(audit?.fix).toContain("the loop moves the rule to enforce");
+    expect(audit?.fix).toContain("guardrail request");
+    expect(audit?.fix).toContain("guardrail activate");
+    expect(audit?.fix).not.toContain("owner");
+  });
+
   it("keeps the change's own audits in front of the upstream one", () => {
     const own = {
       item: "file-length",

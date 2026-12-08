@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import type { ChangedFile } from "./diff.js";
 
 export const UPSTREAM_RULE = "judge-upstream-gate";
@@ -131,13 +132,62 @@ function refusesOn(
   return flags.length > 0 ? flags : undefined;
 }
 
-const calledNames = (sources: readonly ChangedFile[]): Set<string> =>
+const IMPORT =
+  /\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']([^"'\n]+)["']/g;
+const NAMED = /^\s*([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?\s*$/;
+
+const withoutExtension = (path: string): string =>
+  path.replace(/\.(ts|tsx|js|mjs)$/, "");
+
+function importedFrom(
+  text: string,
+  caller: string,
+  gate: string,
+): Map<string, string> {
+  const target = withoutExtension(gate);
+  const named = new Map<string, string>();
+  for (const [, list = "", spec = ""] of text.matchAll(IMPORT)) {
+    if (
+      !spec.startsWith(".") ||
+      withoutExtension(posix.join(posix.dirname(caller), spec)) !== target
+    ) {
+      continue;
+    }
+    for (const part of list.split(",")) {
+      const m = NAMED.exec(part);
+      if (m?.[1] !== undefined) {
+        named.set(m[2] ?? m[1], m[1]);
+      }
+    }
+  }
+  return named;
+}
+
+const calledIn = (file: ChangedFile): Set<string> =>
   new Set(
-    sources
-      .flatMap((f) => f.addedLines.map((l) => l.text))
+    file.addedLines
+      .map((l) => l.text)
       .filter((text) => !DECLARATION_LINE.test(text))
       .flatMap((text) => [...text.matchAll(CALL)].map((m) => m[1] ?? "")),
   );
+
+function callsGate(
+  caller: ChangedFile,
+  gate: string,
+  name: string,
+  texts: GateTexts,
+): boolean {
+  const calls = calledIn(caller);
+  if (caller.path === gate) {
+    return calls.has(name);
+  }
+  const named = importedFrom(
+    texts.after.get(caller.path) ?? "",
+    caller.path,
+    gate,
+  );
+  return [...calls].some((local) => named.get(local) === name);
+}
 
 const sameFlags = (a: string[], b: string[]): boolean =>
   a.length === b.length && a.every((flag, i) => flag === b[i]);
@@ -150,7 +200,6 @@ export function upstreamGates(
   if (off.size === 0) {
     return [];
   }
-  const called = calledNames(sources);
   return sources
     .filter((f) => !f.deleted && f.previousPath === f.path)
     .flatMap((f) => {
@@ -159,16 +208,15 @@ export function upstreamGates(
       if (before === undefined || after === undefined) {
         return [];
       }
-      return declaredNames(before)
-        .filter((name) => called.has(name))
-        .flatMap((name) => {
-          const flags = refusesOn(before, name, off);
-          const head = refusesOn(after, name, off);
-          return flags !== undefined &&
-            head !== undefined &&
-            sameFlags(flags, head)
-            ? [{ name, path: f.path, flags }]
-            : [];
-        });
+      return declaredNames(before).flatMap((name) => {
+        const flags = refusesOn(before, name, off);
+        const head = refusesOn(after, name, off);
+        return flags !== undefined &&
+          head !== undefined &&
+          sameFlags(flags, head) &&
+          sources.some((caller) => callsGate(caller, f.path, name, texts))
+          ? [{ name, path: f.path, flags }]
+          : [];
+      });
     });
 }

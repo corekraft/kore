@@ -63,6 +63,7 @@ const EXPORTED: readonly string[] = [
   "REPLAY_COMMAND",
   "REPLAY_WINDOW",
   "ReviewRun",
+  "UPSTREAM_RULE",
   "applyChecklist",
   "approvalFor",
   "approvalText",

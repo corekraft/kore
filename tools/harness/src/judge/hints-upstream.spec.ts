@@ -1,27 +1,33 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hintsFor, type BaseOverlay } from "./hints.js";
-import type { GateTexts } from "./upstream-gate.js";
+import { nonTestSources } from "./source-kind.js";
+import {
+  offEverywhere,
+  upstreamGates,
+  type GateTexts,
+} from "./upstream-gate.js";
 import { add, ctx, del, file } from "./tooling.fixtures.js";
+
+vi.mock("./upstream-gate.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./upstream-gate.js")>()),
+  offEverywhere: vi.fn(),
+  upstreamGates: vi.fn(),
+}));
 
 const PATH = "tools/kore/src/cli/commands-backup-data.ts";
 const SPEC = "tools/kore/src/cli/commands-backup-data.spec.ts";
 const ROUTED = "    backup: async () => dataBackupCommand(),";
 const OVERLAY = "infra/environments/vps/environment.yaml";
-
-const REFUSING = [
-  "function notBuilt(subject: string, flag: string, ticket: number): Error {",
-  "  return new Error(`${subject} is not built yet, gated by ${flag}, built by #${ticket}`);",
-  "}",
-  "",
-  "export function dataBackupCommand(): never {",
-  '  throw notBuilt("kore data backup", "database-backups", 1649);',
-  "}",
-  "",
-].join("\n");
+const OFF = new Set(["database-backups"]);
+const GATE = {
+  name: "dataBackupCommand",
+  path: PATH,
+  flags: ["database-backups"],
+};
 
 const GATES: GateTexts = {
-  before: new Map([[PATH, REFUSING]]),
-  after: new Map([[PATH, REFUSING]]),
+  before: new Map([[PATH, "before"]]),
+  after: new Map([[PATH, "after"]]),
 };
 
 const base = (
@@ -36,52 +42,50 @@ const DECLARED_OFF: BaseOverlay[] = [
 
 const routing = file(PATH, [[ctx("const actions = {"), add(ROUTED)]]);
 
-describe("hintsFor feature-flagged reports an upstream gate for a diff that calls a refusal", () => {
-  it("lists the gate and keeps flagPresentAndOff false, so the verdict decides", () => {
+beforeEach(() => {
+  vi.mocked(offEverywhere).mockReturnValue(OFF);
+  vi.mocked(upstreamGates).mockReturnValue([]);
+});
+
+describe("hintsFor feature-flagged asks the upstream gate reader for the diff's non-test sources", () => {
+  it("passes the flags off everywhere and only the non-test sources, with the gate texts", () => {
+    const fromSpec = file(SPEC, [[ctx("const actions = {"), add(ROUTED)]]);
+    hintsFor("feature-flagged", [routing, fromSpec], DECLARED_OFF, [], GATES);
+    expect(offEverywhere).toHaveBeenCalledWith(DECLARED_OFF);
+    expect(upstreamGates).toHaveBeenCalledWith(
+      nonTestSources([routing, fromSpec]),
+      OFF,
+      GATES,
+    );
+    expect(upstreamGates).toHaveBeenCalledWith([routing], OFF, GATES);
+  });
+
+  it("reports the gates the reader returns, and keeps flagPresentAndOff false so the verdict decides", () => {
+    vi.mocked(upstreamGates).mockReturnValue([GATE]);
     expect(
       hintsFor("feature-flagged", [routing], DECLARED_OFF, [], GATES),
     ).toEqual({
       flags: [],
       flagPresentAndOff: false,
-      upstreamGates: [
-        { name: "dataBackupCommand", path: PATH, flags: ["database-backups"] },
-      ],
+      upstreamGates: [GATE],
     });
   });
 
-  it("reports no gate when the call comes from a test file", () => {
-    const fromSpec = file(SPEC, [[ctx("const actions = {"), add(ROUTED)]]);
+  it("reports no gate hint when the reader finds no gate", () => {
     expect(
-      hintsFor(
-        "feature-flagged",
-        [file(PATH, [[ctx("x")]]), fromSpec],
-        DECLARED_OFF,
-        [],
-        GATES,
-      ),
+      hintsFor("feature-flagged", [routing], DECLARED_OFF, [], GATES),
     ).toEqual({ flags: [], flagPresentAndOff: false });
   });
 
-  it("reports no gate when the flag is on in an overlay", () => {
-    expect(
-      hintsFor(
-        "feature-flagged",
-        [routing],
-        [base("local", {}), base("vps", { "database-backups": true })],
-        [],
-        GATES,
-      ),
-    ).toEqual({ flags: [], flagPresentAndOff: false });
-  });
-
-  it("reports no gate when an overlay is edited, which the overlay rules decide alone", () => {
+  it("does not consult the gate reader when an overlay is edited, which the overlay rules decide alone", () => {
     const edited = file(OVERLAY, [[ctx("features:"), del('  "x": 1,')]]);
     expect(
       hintsFor("feature-flagged", [routing, edited], DECLARED_OFF, [], GATES),
     ).toEqual({ flags: [], flagPresentAndOff: false });
+    expect(upstreamGates).not.toHaveBeenCalled();
   });
 
-  it("reports no gate when an overlay's features cannot be read", () => {
+  it("does not consult the gate reader when an overlay's features cannot be read", () => {
     expect(
       hintsFor(
         "feature-flagged",
@@ -91,14 +95,16 @@ describe("hintsFor feature-flagged reports an upstream gate for a diff that call
         GATES,
       ),
     ).toEqual({ flags: [], flagPresentAndOff: false });
+    expect(upstreamGates).not.toHaveBeenCalled();
   });
 
-  it("keeps the overlay-line rule when the diff itself adds a flag line", () => {
+  it("keeps the overlay-line rule when the diff itself adds a flag line, without consulting the gate reader", () => {
     const flagLine = file(OVERLAY, [
       [ctx('  "features": {'), add('  "database-backups": false,')],
     ]);
     expect(
       hintsFor("feature-flagged", [routing, flagLine], DECLARED_OFF, [], GATES),
     ).toMatchObject({ flagPresentAndOff: true });
+    expect(upstreamGates).not.toHaveBeenCalled();
   });
 });

@@ -74,7 +74,7 @@ type Changes = {
   }[];
 };
 const UPSTREAM_FIX =
-  "the gate is in audit mode, so the verdict stays a mismatch; the owner moves the rule to enforce through guardrail request and guardrail activate";
+  "the gate is in audit mode, so the verdict stays a mismatch; the loop moves the rule to enforce through guardrail request and guardrail activate, once the audit window shows no false positive";
 export function withMode(
   hints: Hints,
   mode: Mode | undefined,

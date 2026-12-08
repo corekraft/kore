@@ -6,6 +6,7 @@ import { recordEvidence, withEvidence } from "./judge-evidence.js";
 import { guardSelfChange } from "./judge-self-change.js";
 import {
   JudgeError,
+  UPSTREAM_RULE,
   applyChecklist,
   charterGuardOn,
   guardCharter,
@@ -131,9 +132,16 @@ async function recordAudits(
   ledger: Ledger,
   report: Report,
 ): Promise<void> {
-  const failing = (report.audited ?? []).filter(
-    ({ rule }) => !TRACKED.includes(rule),
-  );
+  const failing = [
+    ...new Set([
+      ...(report.audited ?? [])
+        .map(({ rule }) => rule)
+        .filter((rule) => !TRACKED.includes(rule)),
+      ...(report.audits ?? [])
+        .map(({ item }) => item)
+        .filter((item) => item === UPSTREAM_RULE),
+    ]),
+  ];
   if (failing.length === 0 || report.head === undefined) {
     return;
   }
@@ -141,7 +149,7 @@ async function recordAudits(
     (await ledger.list({ kind: "guard.audit" })).events.map((e) => e.id),
   );
   const idea = report.idea;
-  for (const { rule } of failing) {
+  for (const rule of failing) {
     const id = `judge.audit:${report.pr}:${report.head}:${rule}`;
     if (logged.has(id)) {
       continue;
