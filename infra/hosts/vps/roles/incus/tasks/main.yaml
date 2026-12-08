@@ -55,6 +55,21 @@
   when: incus_agents_info.rc != 0
   changed_when: true
 
+- name: Read the agents VM CPU limit
+  ansible.builtin.command: incus config get {{ incus_agents_name }} limits.cpu
+  register: incus_agents_cpu_limit
+  changed_when: false
+  check_mode: false
+  when: incus_agents_info.rc == 0
+
+- name: Set the agents VM CPU limit
+  ansible.builtin.command: >-
+    incus config set {{ incus_agents_name }} limits.cpu={{ incus_agents_cpus }}
+  when:
+    - incus_agents_info.rc == 0
+    - incus_agents_cpu_limit.stdout | trim != incus_agents_cpus | string
+  changed_when: true
+
 - name: Wait for SSH in the agents VM
   ansible.builtin.wait_for:
     host: "{{ incus_agents_address }}"
