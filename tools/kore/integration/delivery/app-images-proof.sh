@@ -108,6 +108,13 @@ ensure_work() {
   if [[ ! -d "$WORK/.git" ]]; then
     mkdir -p "$WORK"
     gitc "$WORK" init -q -b main
+    local heads
+    heads="$(gitc "$WORK" ls-remote --heads "$REMOTE" main)" \
+      || fail "git could not read branch main of $REPO, so nothing was pushed; a failed read is not an empty repository. Fix: check the network and the gh login, then rerun run with the same SHA"
+    if [[ -n "$heads" ]]; then
+      gitc "$WORK" fetch -q "$REMOTE" main
+      gitc "$WORK" reset -q --hard FETCH_HEAD
+    fi
   fi
 }
 
