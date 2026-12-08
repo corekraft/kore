@@ -105,6 +105,7 @@ describe("hintsOf reads the title and the closed issues for none only", () => {
       provenAtBase: true,
       title: "fix: stop the gate",
       closedIssues: CLOSED,
+      unreadableFlagSources: [],
     });
   });
 
@@ -138,7 +139,23 @@ describe("hintsOf adds the merge-base proof for none", () => {
     vi.mocked(provesAtBase).mockReturnValue(false);
     const hints = await hintsOf("none", {} as never, "repo", VIEW, []);
     expect(provesAtBase).toHaveBeenCalledWith("the body", "head1");
-    expect(hints).toEqual({ flags: [], provenAtBase: false });
+    expect(hints).toEqual({
+      flags: [],
+      provenAtBase: false,
+      unreadableFlagSources: [],
+    });
+  });
+
+  it("names each flag source that cannot be read, for none", async () => {
+    vi.mocked(flagSources).mockResolvedValue({
+      overlays: [],
+      constants: [],
+      unreadable: ["tools/kore/src/config/features.ts"],
+    });
+    const hints = await hintsOf("none", vi.fn<Api>(), "repo", VIEW, []);
+    expect(hints.unreadableFlagSources).toEqual([
+      "tools/kore/src/config/features.ts",
+    ]);
   });
 
   it("reads the flag sources for none, as for feature-flagged", async () => {
