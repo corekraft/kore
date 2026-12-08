@@ -100,6 +100,7 @@ test("with the flag on, the records at the delivered revision are checked agains
     runner,
     sha,
     lock.entries,
+    false,
   );
 });
 
