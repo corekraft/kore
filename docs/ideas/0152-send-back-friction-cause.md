@@ -33,3 +33,14 @@ On 2026-12-08 the shared ledger holds 102 send-back events. By category: wrong-s
 ## Out of scope
 
 The judge does not build the check or change the instructions. The retro files an idea, and the delivery loop builds it.
+
+## Analysis before capture
+
+On 2026-12-08 an analysis read all 449 judge send-backs on 1,937 pull requests. It merged them into 25 root-cause families. It then replayed a prototype of each top check at the sent-back heads and at 60 clean heads. The report is on [the issue of this idea](https://github.com/corekraft/kore/issues/3956#issuecomment-7529009211). Each finding is a child idea of this one: its parent field names this idea.
+
+Two changes to the design come from it:
+
+- The cause that a send-back records uses the 25 families as its vocabulary, not free text.
+- Before the factory builds a check that a cause names, it replays the check on past send-back heads and on clean heads. It builds the check only when the check catches at least half of its family and flags at most 3 of 60 clean pull requests.
+
+Capture starts after the first checks of the analysis are on, so the baseline shows what remains.
