@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import { checkCrossFileRules } from "./cross-file-check.js";
@@ -45,7 +45,24 @@ beforeEach(() => {
     }
     return files[path];
   }) as never);
+  vi.mocked(access).mockImplementation(async (path) => {
+    if (!(String(path) in files)) {
+      throw Object.assign(new Error("missing"), { code: "ENOENT" });
+    }
+  });
   vi.mocked(crossFileRules).mockReturnValue({ errors: [], warnings: [] });
+});
+
+test("a registration whose organization its environment does not declare is refused, and the error names spec.organization", async () => {
+  files[join(root, "infra/services/orphan.yaml")] = JSON.stringify({
+    kind: "Service",
+    metadata: { name: "orphan" },
+    spec: { organization: "acme", environments: ["local"] },
+  });
+  const report = await checkCrossFileRules({ root, environment });
+  expect(report.errors).toEqual([
+    'infra/services/orphan.yaml: spec.organization "acme" is neither platform nor a suborg declared for every environment in spec.environments: set spec.organization to platform, or add infra/environments/<environment>/organizations/<name>.json for every environment in spec.environments',
+  ]);
 });
 
 test("an environment with no services and no suborgs is checked with nothing, and reports nothing", async () => {
