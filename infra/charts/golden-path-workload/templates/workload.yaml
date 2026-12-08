@@ -173,7 +173,7 @@ spec:
                   name: {{ printf "%s-db-connection" $.Values.service }}
                   key: sslmode
             - name: SPRING_DATASOURCE_URL
-              value: {{ printf "jdbc:postgresql:%s" "//$(SESSION_DB_HOST):$(SESSION_DB_PORT)/$(SESSION_DB_NAME)?sslmode=$(SESSION_DB_SSLMODE)" | quote }}
+              value: {{ printf "jdbc:postgresql:%s" "//$(SESSION_DB_HOST):$(SESSION_DB_PORT)/$(SESSION_DB_NAME)?sslmode=$(SESSION_DB_SSLMODE)" | quote }} # trufflehog:ignore
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -326,6 +326,10 @@ metadata:
   name: {{ $.Values.service }}-db
   labels:
     app.kubernetes.io/part-of: {{ $.Values.service }}
+  {{- if $.Values.migration.enabled }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-6"
+  {{- end }}
 spec:
   serviceClass: standard
   storageSize: {{ $.Values.database.storageSize }}
@@ -396,6 +400,9 @@ metadata:
     app.kubernetes.io/part-of: {{ $.Values.service }}
   annotations:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    {{- if and $.Values.migration.enabled (eq .name $primaryName) }}
+    argocd.argoproj.io/sync-wave: "-6"
+    {{- end }}
 spec:
   serviceClass: standard
   storageSize: {{ .size }}
