@@ -11,10 +11,21 @@ export const tag = `1.2.3_${"c".repeat(12)}`;
 export const identity =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@" +
   "a".repeat(40);
+export const unlistedIdentity =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@" +
+  "0".repeat(40);
+export const appIdentity =
+  "https://github.com/corekraft/example-app-images/.github/workflows/app-images.yml@refs/heads/main";
 export const digests = {
   web: `sha256:${"a".repeat(64)}`,
   api: `sha256:${"b".repeat(64)}`,
 };
+export const appDigest = `sha256:${"e".repeat(64)}`;
+export const appSigned = `${base}/app-signed@${appDigest}`;
+
+export function signedBy(ref: string, signer: string): string {
+  return `${ref} ${signer}`;
+}
 
 export const dockerStub = [
   "#!/usr/bin/env bash",
@@ -31,13 +42,17 @@ export const cosignStub = [
   "#!/usr/bin/env bash",
   'echo "cosign $*" >> "$STUB_LOG"',
   'ref="${*: -1}"',
-  'if grep -qxF "$ref" "$STUB_DIR/cosign-broken"; then echo "Error: connection reset" >&2; exit 1; fi',
+  'id=""',
+  'prev=""',
+  'for arg in "$@"; do if [[ "$prev" == "--certificate-identity" ]]; then id="$arg"; fi; prev="$arg"; done',
+  'if grep -qxF "$ref $id" "$STUB_DIR/cosign-broken"; then echo "Error: connection reset" >&2; exit 1; fi',
   'if [[ "$1" == "verify-attestation" ]]; then',
-  '  grep -qxF "$ref" "$STUB_DIR/signed" && ! grep -qxF "$ref" "$STUB_DIR/attestation-missing" && exit 0',
+  '  grep -qxF "$ref $id" "$STUB_DIR/signed" && ! grep -qxF "$ref" "$STUB_DIR/attestation-missing" && exit 0',
   '  echo "Error: no matching attestations: " >&2; exit 1',
   "fi",
   'if grep -qxF "$ref" "$STUB_DIR/cosign-mismatch"; then echo "Error: no matching signatures:" >&2; exit 1; fi',
-  'grep -qxF "$ref" "$STUB_DIR/signed" && exit 0',
+  'grep -qxF "$ref $id" "$STUB_DIR/signed" && exit 0',
+  'if cut -d" " -f1 "$STUB_DIR/signed" | grep -qxF "$ref"; then echo "Error: none of the expected identities: $id" >&2; exit 1; fi',
   'echo "Error: no signatures found" >&2',
   'echo "error during command execution: no signatures found" >&2',
   "exit 10",
@@ -78,6 +93,6 @@ export const tagsBoth = [
 ];
 
 export const signedBoth = [
-  `${base}/web@${digests.web}`,
-  `${base}/api@${digests.api}`,
+  signedBy(`${base}/web@${digests.web}`, identity),
+  signedBy(`${base}/api@${digests.api}`, identity),
 ];

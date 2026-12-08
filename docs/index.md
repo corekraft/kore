@@ -528,6 +528,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0174-new-surface-reaches-the-guides.md`](ideas/0174-new-surface-reaches-the-guides.md) — Each command or option newly registered in the harness or kore registry must appear in its guide
 - [`docs/ideas/0175-changed-line-coverage.md`](ideas/0175-changed-line-coverage.md) — Changed-line coverage in CI check, so new code arrives with its own test
 - [`docs/ideas/0176-type-cast-enforce.md`](ideas/0176-type-cast-enforce.md) — The existing type-cast audit reports added casts but does not block; 5 send-backs were for added casts
+- [`docs/ideas/0177-pr-declaration-blocks-works-in-local-live-run.md`](ideas/0177-pr-declaration-blocks-works-in-local-live-run.md) — pr-declaration-blocks works in local (live run)
 - [`docs/ideas/0178-k3s-packaged-addons-off.md`](ideas/0178-k3s-packaged-addons-off.md) — Kore owns metrics-server and the Gateway API CRDs on kore-vps, so k3s packaged add-ons turn off behind k3s-packaged-addons-off
 - [`docs/ideas/0179-prove-k3s-registry-trust-on-kore-vps.md`](ideas/0179-prove-k3s-registry-trust-on-kore-vps.md) — k3s on kore-vps trusts the in-cluster registry CA through the k3s role, so a pull from the registry needs no by-hand CA copy
 - [`docs/ideas/0180-prove-registry-tailnet-forward-on-kore-vps.md`](ideas/0180-prove-registry-tailnet-forward-on-kore-vps.md) — The controller reaches the kore-vps registry through a port-forward over the kore-vps context, so an image copied there verifies from the Mac
