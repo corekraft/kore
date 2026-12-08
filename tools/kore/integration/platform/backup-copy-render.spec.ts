@@ -31,11 +31,24 @@ test("with database-backups on and no copy documents handed in, the render refus
   );
 });
 
-test("with database-backups on the render holds exactly the stub's documents for each backed-up database, each in its service's claim namespace", async () => {
+test("with database-backups on and platform-portal off, the render holds the stub's documents for each service's backed-up database, and keycloak-db appears nowhere: no copy, no dump host, since that cluster does not exist there", async () => {
   const on = await vpsRepository(true, copyFacts);
+  const rendered = renderPlatformConfig(on);
+  expect(rendered).toMatch(/kind: CronJob/);
+  expect(rendered).not.toMatch(/keycloak-db/);
   const expected = backupCopyDocuments(on.environment, [
     { database: "leads-db", claimNamespace: "leads--vps" },
     { database: "shop-db", claimNamespace: "shop--vps" },
+  ]);
+  assertCopyDocuments(rendered, expected);
+});
+
+test("with database-backups and platform-portal on, the render also holds the stub's document for the platform-owned keycloak-db in its keycloak namespace", async () => {
+  const on = await vpsRepository(true, copyFacts, true);
+  const expected = backupCopyDocuments(on.environment, [
+    { database: "leads-db", claimNamespace: "leads--vps" },
+    { database: "shop-db", claimNamespace: "shop--vps" },
+    { database: "keycloak-db", claimNamespace: "keycloak" },
   ]);
   assertCopyDocuments(renderPlatformConfig(on), expected);
 });

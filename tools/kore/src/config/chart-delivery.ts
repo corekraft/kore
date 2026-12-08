@@ -1,3 +1,4 @@
+import { platformOwnedClaims } from "./backup-claims.js";
 import { internalGateway } from "./gateways.js";
 import {
   databaseBackupsFlag,
@@ -114,7 +115,14 @@ function copyNamespaces(repository: Repository): string[] {
   const claims = Object.entries(services)
     .filter(([, fact]) => (fact.backedUpDatabases ?? []).length > 0)
     .map(([service]) => serviceNamespace(service, repository.environment.name));
-  return [...new Set([backupCopyNamespace, ...claims])].sort();
+  const listed = Object.values(services).flatMap(
+    (fact) => fact.backedUpDatabases ?? [],
+  );
+  const platform =
+    repository.backupFacts === undefined
+      ? []
+      : platformOwnedClaims(repository, listed).map((claim) => claim.namespace);
+  return [...new Set([backupCopyNamespace, ...claims, ...platform])].sort();
 }
 
 export function chartDeliveryValues(
