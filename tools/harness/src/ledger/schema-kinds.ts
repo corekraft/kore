@@ -205,7 +205,6 @@ export const LABEL_KINDS: readonly Kind[] = [
   "decision.brief-posted",
   "decision.defaulted",
   "decision.page-warned",
-  "decision.scheduled",
   "retro.dropped",
   "spawn.unstamped",
   "evidence.would-refuse",

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ledgerPortOf } from "../src/cli/index.js";
+import { advisorPortsOf, ledgerPortOf } from "../src/cli/index.js";
 import {
   defaultDecisions,
   type DefaultRun,
@@ -7,6 +7,7 @@ import {
 } from "../src/decision/index.js";
 import { Ledger } from "../src/ledger/index.js";
 import type {
+  CliDeps,
   Clock,
   FileSystem,
   IdSource,
@@ -162,4 +163,23 @@ describe("a plain paused decision whose default is already posted is held", () =
       ).toEqual([]);
     },
   );
+});
+
+describe("the schedule's advisor port writes decision.scheduled through the ledger's real parser", () => {
+  it("appends one event the ledger accepts for an issue, however often it is asked", async () => {
+    const { lines, ledger } = realLedger();
+    const deps = { clock: { now: () => new Date(OCCURRED) } } as CliDeps;
+    const port = advisorPortsOf(deps, "/repo", TARGET.repo, ledger);
+
+    expect(await port.record(7)).toBeUndefined();
+    expect(await port.record(7)).toBeUndefined();
+
+    expect(lines.map((line) => JSON.parse(line))).toEqual([
+      expect.objectContaining({
+        kind: "decision.scheduled",
+        source: "claude",
+        number: 7,
+      }),
+    ]);
+  });
 });
