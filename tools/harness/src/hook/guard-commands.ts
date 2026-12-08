@@ -185,9 +185,12 @@ function execOptionsAreValid(options: string[]): boolean {
   );
 }
 
+const LOG_PATH_CHARACTERS = /^[A-Za-z0-9._/-]+$/;
+
 function isLogPath(path: string): boolean {
   return (
     (path === LOG_DIRECTORY || path.startsWith(`${LOG_DIRECTORY}/`)) &&
+    LOG_PATH_CHARACTERS.test(path) &&
     !path.split("/").includes("..")
   );
 }
