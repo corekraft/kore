@@ -60,7 +60,9 @@ spec:
         targetRevision: {{ .Values.revision | quote }}
         path: {{ .Values.workloadPath | quote }}
         helm:
-{{- if .Values.serviceDatabases }}
+{{- if .Values.migrationHook }}
+          values: '{{`{{ $v := dict "databases" (dig "databases" (list) .spec) }}{{ with dig "migration" "command" (list) .spec }}{{ $_ := set $v "migration" (dict "enabled" true "command" . "connectionSecret" (dict "name" (printf "%s-db-connection" $.metadata.name)) "credentialSecret" (dict "name" (printf "%s-db-app" $.metadata.name))) }}{{ $_ := set $v "features" (dict "app-delivery" true "database-backups" true) }}{{ end }}{{ toJson $v }}`}}'
+{{- else if .Values.serviceDatabases }}
           values: '{{`{{ dict "databases" (dig "databases" (list) .spec) | toJson }}`}}'
 {{- end }}
           parameters:
