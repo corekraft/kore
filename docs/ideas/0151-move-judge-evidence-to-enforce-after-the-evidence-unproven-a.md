@@ -5,7 +5,7 @@ expected-outcome: After the move, no pull request merges with a Proof part that 
 measurement: Count the evidence.would-refuse events that name evidence-unproven for 14 days from 2026-12-08. The advisor reads each one and decides if it is true or false. Move judge-evidence to enforce with guardrail request and guardrail activate only when at most 1 in 10 is false.
 safety-pattern: feature-flagged
 date: 2026-12-08
-parent: https://github.com/corekraft/kore/issues/3039
+parent: 0109
 issue: https://github.com/corekraft/kore/issues/3951
 ---
 
