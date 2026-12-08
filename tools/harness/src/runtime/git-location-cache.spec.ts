@@ -70,9 +70,7 @@ describe("git location cache: what it always asks git", () => {
     const { inner, cache } = cacheWith();
     const error = new Error("spawn git ENOENT");
     inner.run.mockRejectedValueOnce(error);
-    await expect(cache.run(GIT, COMMON, { cwd: "/repo" })).rejects.toBe(
-      error,
-    );
+    await expect(cache.run(GIT, COMMON, { cwd: "/repo" })).rejects.toBe(error);
     await cache.run(GIT, COMMON, { cwd: "/repo" });
     expect(inner.run).toHaveBeenCalledTimes(2);
   });
