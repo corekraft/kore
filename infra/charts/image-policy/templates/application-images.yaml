@@ -5,6 +5,7 @@
 {{- end }}
 {{- $rules := .Files.Get "policies/application-images.rego" }}
 {{- $attestations := .Files.Get "policies/application-attestations.rego" }}
+{{- $binding := .Files.Get "policies/application-attestation-binding.rego" }}
 {{- $appDelivery := index $features "app-delivery" }}
 {{- range .Values.applicationImages }}
 {{- $record := dict "repository" (required "applicationImages[].repository is required: the record's repository that signs its images" .repository) "issuer" $.Values.trust.issuer "subjects" $.Values.trust.subjects }}
@@ -15,7 +16,7 @@ metadata:
   name: {{ printf "kore-app-%s" (required "applicationImages[].service is required" .service) }}
   labels: {app.kubernetes.io/managed-by: Helm}
 spec:
-  mode: {{ if $appDelivery }}warn{{ else }}enforce{{ end }}
+  mode: enforce
   images:
     {{- range .digests }}
     - glob: {{ printf "**@%s" . | quote }}
@@ -36,7 +37,39 @@ spec:
         - signaturePullSecrets:
             - name: {{ . | quote }}
       {{- end }}
-      {{- if $appDelivery }}
+  policy:
+    type: rego
+    data: |
+{{ printf "%s\nrecord := %s\n" $rules (toJson $record) | indent 6 }}
+{{- if $appDelivery }}
+---
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: {{ printf "kore-app-attestations-%s" .service }}
+  labels: {app.kubernetes.io/managed-by: Helm}
+spec:
+  mode: warn
+  images:
+    {{- range .digests }}
+    - glob: {{ printf "**@%s" . | quote }}
+    {{- end }}
+  authorities:
+    - name: platform-attestations
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          {{- range $.Values.trust.subjects }}
+          - issuer: {{ $.Values.trust.issuer | quote }}
+            subject: {{ . | quote }}
+          {{- end }}
+      ctlog:
+        url: https://rekor.sigstore.dev
+      {{- with $.Values.trust.signaturePullSecret }}
+      source:
+        - signaturePullSecrets:
+            - name: {{ . | quote }}
+      {{- end }}
       attestations:
         {{- range $predicate := list "urn:kore:eval-result:v1" "urn:kore:flags-manifest:v1" "urn:kore:migration-plan:v1" }}
         - name: {{ $predicate | quote }}
@@ -46,10 +79,10 @@ spec:
             data: |
 {{ printf "%s\nisCompliant := attestationCompliant\n" $attestations | indent 14 }}
         {{- end }}
-      {{- end }}
   policy:
     type: rego
     data: |
-{{ printf "%s\nrecord := %s\n" $rules (toJson $record) | indent 6 }}
+{{ printf "%s\nrecord := %s\nisCompliant := bindingCompliant\n" $binding (toJson $record) | indent 6 }}
+{{- end }}
 {{- end }}
 {{- end }}

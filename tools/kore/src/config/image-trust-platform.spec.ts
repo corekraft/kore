@@ -3,6 +3,7 @@ import { applicationImageErrors } from "./application-images.js";
 import { enrollmentExemptionErrors } from "./enrollment.js";
 import { imageTrustErrors, trustedSigners } from "./image-trust.js";
 import { featureEnabled } from "./features.js";
+import { platformSubjectError } from "./platform-subject.js";
 import { registryPlan, type RegistryPlan } from "./registry-address.js";
 import {
   fakeCatalog,
@@ -16,6 +17,7 @@ import type { Repository } from "./types.js";
 vi.mock("./enrollment.js", () => ({ enrollmentExemptionErrors: vi.fn() }));
 vi.mock("./application-images.js", () => ({ applicationImageErrors: vi.fn() }));
 vi.mock("./registry-address.js", () => ({ registryPlan: vi.fn() }));
+vi.mock("./platform-subject.js", () => ({ platformSubjectError: vi.fn() }));
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
   appDeliveryFlag: "app-delivery",
@@ -57,10 +59,12 @@ beforeEach(() => {
   vi.mocked(registryPlan).mockReturnValue({
     address: "registry.example:5000",
   } as RegistryPlan);
+  vi.mocked(platformSubjectError).mockReset();
+  vi.mocked(platformSubjectError).mockReturnValue(undefined);
   appDeliveryOn(false);
 });
 
-test("with app-delivery on, a keyless authority accepts the exact platform workflow SHA subject", () => {
+test("with app-delivery on, a keyless authority accepts a platform workflow subject the platform-subject check accepts", () => {
   appDeliveryOn(true);
   const trust = { ...keylessTrust, subjects: [release, platformSubject] };
   expect(imageTrustErrors(repositoryWith(trust))).toEqual([]);
@@ -68,28 +72,24 @@ test("with app-delivery on, a keyless authority accepts the exact platform workf
     release,
     platformSubject,
   ]);
+  expect(platformSubjectError).toHaveBeenCalledWith(platformSubject);
 });
 
-test("with app-delivery on, a platform subject with a wildcard, a branch ref or a short SHA is refused with its reason", () => {
+test("with app-delivery on, the reason the platform-subject check gives reaches the error under the trust setting", () => {
   appDeliveryOn(true);
-  const cases: [string, RegExp][] = [
-    [platformSubject.replace(platformSha, "*"), /wildcard/],
-    [platformSubject.replace(platformSha, "refs/heads/main"), /branch ref/],
-    [platformSubject.replace(platformSha, "0123456"), /40-character/],
-  ];
-  for (const [subject, reason] of cases) {
-    const errors = imageTrustErrors(
-      repositoryWith({ ...keylessTrust, subjects: [subject] }),
-    );
-    expect(errors.join("\n")).toMatch(reason);
-  }
+  vi.mocked(platformSubjectError).mockReturnValue("reason text from the check");
+  const errors = imageTrustErrors(
+    repositoryWith({ ...keylessTrust, subjects: [platformSubject] }),
+  );
+  expect(errors).toEqual(["image trust: reason text from the check"]);
 });
 
-test("with app-delivery off, the platform SHA subject is refused as on main, so nothing changes", () => {
+test("with app-delivery off, the platform-subject check is never consulted, and the platform SHA subject is refused as on main", () => {
   appDeliveryOn(false);
   const errors = imageTrustErrors(
     repositoryWith({ ...keylessTrust, subjects: [platformSubject] }),
   );
+  expect(platformSubjectError).not.toHaveBeenCalled();
   expect(errors).toEqual([
     `image trust: subject ${platformSubject} must be the exact corekraft/kore release workflow on a release tag (https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/vX.Y.Z); wildcards, branches, and pull requests are not allowed`,
   ]);

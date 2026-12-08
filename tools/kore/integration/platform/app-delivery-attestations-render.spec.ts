@@ -35,6 +35,12 @@ const onWithAppDelivery = (on: boolean): string[] => [
   ...records([checkout]),
 ];
 
+const renderedPolicy = (on: boolean, name: string): string => {
+  const policy = named(render(keylessTrust, ...onWithAppDelivery(on)), name);
+  assert.ok(policy, `${name} renders`);
+  return policy;
+};
+
 const withoutComments = (text: string): string =>
   text
     .split("\n")
@@ -48,12 +54,24 @@ test("with app-delivery off, the rendered objects equal main's snapshot, comment
   );
 });
 
-test("with app-delivery on, the application image policy requires all three attestations", () => {
-  const policy = named(
-    render(keylessTrust, ...onWithAppDelivery(true)),
-    "kore-app-checkout",
-  );
-  assert.ok(policy, "kore-app-checkout renders");
+test("with app-delivery on, the signature policy's authority carries no attestations", () => {
+  const policy = renderedPolicy(true, "kore-app-checkout");
+  assert.doesNotMatch(policy, /attestations:/);
+  assert.doesNotMatch(policy, /predicateType:/);
+  assert.doesNotMatch(policy, /urn:kore:/);
+  assert.match(policy, /^    - name: platform-workflow$/m);
+});
+
+test("with app-delivery on or off, the signature policy stays in enforce mode, and the flag changes none of its object", () => {
+  const on = renderedPolicy(true, "kore-app-checkout");
+  const off = renderedPolicy(false, "kore-app-checkout");
+  assert.equal(on, off);
+  assert.match(on, /^  mode: enforce$/m);
+  assert.doesNotMatch(on, /^  mode: warn$/m);
+});
+
+test("with app-delivery on, a separate attestation policy requires all three attestations", () => {
+  const policy = renderedPolicy(true, "kore-app-attestations-checkout");
   for (const predicateType of predicateTypes) {
     assert.match(policy, new RegExp(`predicateType: "${predicateType}"`));
   }
@@ -63,25 +81,38 @@ test("with app-delivery on, the application image policy requires all three atte
   );
 });
 
-test("with app-delivery on, the attested application policy starts in warn mode, the audit mode of a new policy", () => {
-  const policy = named(
-    render(keylessTrust, ...onWithAppDelivery(true)),
-    "kore-app-checkout",
-  );
-  assert.ok(policy, "kore-app-checkout renders");
+test("with app-delivery on, the attestation policy starts in warn mode, the audit mode of a new policy", () => {
+  const policy = renderedPolicy(true, "kore-app-attestations-checkout");
   assert.match(policy, /^  mode: warn$/m);
   assert.doesNotMatch(policy, /^  mode: enforce$/m);
 });
 
-test("with app-delivery on, the attestation policy keeps the signature identities the authority already lists", () => {
-  const policy = named(
-    render(keylessTrust, ...onWithAppDelivery(true)),
-    "kore-app-checkout",
-  );
-  assert.ok(policy, "kore-app-checkout renders");
+test("with app-delivery on, the attestation policy's authority keeps the signature identities and names its own authority", () => {
+  const policy = renderedPolicy(true, "kore-app-attestations-checkout");
   assert.equal(
     (policy.match(/subject: "https:\/\/github\.com\/corekraft\/kore/g) ?? [])
       .length,
     keylessTrust.subjects.length,
+  );
+  assert.match(policy, /^    - name: platform-attestations$/m);
+  assert.doesNotMatch(policy, /^    - name: platform-workflow$/m);
+});
+
+test("with app-delivery on, the attestation policy's rule reads the attestations shape and binds them to the record's repository", () => {
+  const policy = renderedPolicy(true, "kore-app-attestations-checkout");
+  assert.match(
+    policy,
+    /input\.authorityMatches\["platform-attestations"\]\.attestations/,
+  );
+  assert.match(policy, /"repository":"github\.com\/example-org\/checkout"/);
+});
+
+test("with app-delivery off, no attestation policy renders", () => {
+  assert.equal(
+    named(
+      render(keylessTrust, ...onWithAppDelivery(false)),
+      "kore-app-attestations-checkout",
+    ),
+    undefined,
   );
 });

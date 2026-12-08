@@ -25,11 +25,14 @@ export function platformSubjectError(subject: unknown): string | undefined {
   if (/[\\^$+?()[\]{}|]/.test(ref)) {
     return `platform workflow subject ${subject} looks like a regular expression; list the exact 40-character commit SHA of one platform release`;
   }
-  if (ref.startsWith("refs/")) {
+  if (ref.startsWith("refs/heads/")) {
     return `platform workflow subject ${subject} is a branch ref; a branch can move, so list the exact 40-character commit SHA of one platform release`;
   }
+  if (ref.startsWith("refs/")) {
+    return `platform workflow subject ${subject} is a git ref (branch or tag); a ref can move, so list the exact 40-character commit SHA of one platform release`;
+  }
   if (!exactSha.test(ref)) {
-    return `platform workflow subject ${subject} must end in an exact 40-character commit SHA; ${ref.length} characters is not enough to pin one release`;
+    return `platform workflow subject ${subject} must be exactly 40 lowercase hex characters; got ${ref}`;
   }
   return undefined;
 }
