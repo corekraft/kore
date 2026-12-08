@@ -1,5 +1,10 @@
+import { resolve } from "node:path";
 import type { Repository } from "../config/index.js";
-import { CommandError, type Runner } from "../runtime/index.js";
+import {
+  CommandError,
+  CommandTimeoutError,
+  type Runner,
+} from "../runtime/index.js";
 import {
   k3dImageImportArgs,
   localDockerBuildArgs,
@@ -116,6 +121,14 @@ async function checkCheckout(
   }
 }
 
+function isNotAncestor(error: unknown): boolean {
+  return (
+    error instanceof CommandError &&
+    !(error instanceof CommandTimeoutError) &&
+    error.result.code === 1
+  );
+}
+
 async function checkOnMain(
   runner: Runner,
   source: string,
@@ -131,7 +144,7 @@ async function checkOnMain(
       "FETCH_HEAD",
     ]);
   } catch (error) {
-    if (!(error instanceof CommandError)) {
+    if (!isNotAncestor(error)) {
       throw error;
     }
     throw refuse(
@@ -192,11 +205,12 @@ export async function buildAppImages({
   repository,
   runner,
   service,
-  source,
+  source: requestedSource,
   commit,
   env,
 }: AppImageBuildOptions): Promise<AppImageTags> {
   checkInputs(service, commit);
+  const source = resolve(requestedSource);
   const cluster = requireK3d(repository);
   checkNodeCount(
     cluster.clusterName,
