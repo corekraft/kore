@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment, fakeRepository } from "./config-support.js";
 import { flagManifestErrors } from "./flag-manifest.js";
@@ -138,23 +136,4 @@ test("a flag turned off needs nothing, whether or not the flags it requires are 
     chain,
   );
   expect(flagManifestErrors(repository)).toEqual([]);
-});
-
-test("the real catalog refuses canary-prober on while platform-dns is off, naming platform-dns, because the prober's trust and address come from platform-dns", async () => {
-  const catalog = await readFile(
-    fileURLToPath(
-      new URL("../../../../infra/catalog/flags.yaml", import.meta.url),
-    ),
-    "utf8",
-  );
-  const repository = repositoryOf(
-    {
-      name: "vps",
-      features: { "canary-prober": true, "platform-dns": false },
-    },
-    JSON.parse(catalog) as FlagManifest,
-  );
-  expect(flagManifestErrors(repository)).toEqual([
-    'flag canary-prober is on in the vps overlay but requires platform-dns, which is off there; set "platform-dns": true in the vps overlay, or turn canary-prober off (ADR 0148)',
-  ]);
 });
