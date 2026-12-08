@@ -192,6 +192,7 @@ describe("judge precheck reads the overlay's features object", () => {
         { flag: "ingress-agentgateway", environment: "local", value: false },
       ],
       flagPresentAndOff: true,
+      upstreamMode: "audit",
     });
   });
 

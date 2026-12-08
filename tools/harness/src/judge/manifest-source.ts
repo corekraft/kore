@@ -1,9 +1,46 @@
 import type { ChangedFile } from "./diff.js";
 import type { BaseOverlay, FlagConstant } from "./hints.js";
+import { nonTestSources } from "./source-kind.js";
+import type { GateTexts } from "./upstream-gate.js";
 import { fileAt } from "./hostname-claims-tree.js";
 import { MANIFEST, VERSIONS } from "./tooling.js";
 
 export type Api = (args: readonly string[]) => Promise<string>;
+
+const readable = (f: ChangedFile): boolean =>
+  !f.deleted &&
+  f.status !== "added" &&
+  f.status !== "copied" &&
+  f.previousPath === f.path;
+
+export async function gateTextsOf(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+  files: readonly ChangedFile[],
+): Promise<GateTexts> {
+  const before = new Map<string, string>();
+  const after = new Map<string, string>();
+  const touched = nonTestSources(files).filter(readable);
+  if (touched.length === 0) {
+    return { before, after };
+  }
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  await Promise.all(
+    touched.map(async (f) => {
+      const base = await fileAt(api, repo, f.path, mergeBase);
+      if (base !== undefined) {
+        before.set(f.path, base);
+      }
+      const head = await fileAt(api, repo, f.path, headSha);
+      if (head !== undefined) {
+        after.set(f.path, head);
+      }
+    }),
+  );
+  return { before, after };
+}
 
 export interface ManifestSides {
   before: string;
@@ -31,7 +68,7 @@ export async function manifestSides(
   return { before, after };
 }
 
-async function mergeBaseOf(
+export async function mergeBaseOf(
   api: Api,
   repo: string,
   baseSha: string,

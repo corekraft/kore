@@ -16,7 +16,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
 }));
 vi.mock("../guardrail/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../guardrail/index.js")>()),
-  readInventory: vi.fn(),
+  readInventory: vi.fn(() => Promise.resolve({ guardrails: [] })),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
@@ -36,6 +36,9 @@ describe("judge checked precheck and the self-change gate", () => {
     const c = contextWith({ fs: {} }, {}, false);
 
     expect(await checkedPrecheck(c, "/r", "o/k", 42, ["bot"])).toBe(guarded);
+    expect(precheck).toHaveBeenCalledWith(c, "/r", "o/k", 42, ["bot"], {
+      upstreamGate: "audit",
+    });
     expect(guardSelfChange).toHaveBeenCalledWith(
       c,
       { root: "/r", repo: "o/k", reviewers: ["bot"] },
