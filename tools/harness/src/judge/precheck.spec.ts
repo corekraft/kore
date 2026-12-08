@@ -124,7 +124,7 @@ describe("precheck is ready only when the pattern matches and every check passes
       idea: "#10",
       declaration: { ok: true },
       checks: PASSING,
-      hints: HINTS,
+      hints: { ...HINTS, upstreamMode: "audit" },
       patternMatches: true,
       clusterFacing: false,
       unverified: [],

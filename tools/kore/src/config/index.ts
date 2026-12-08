@@ -129,6 +129,7 @@ export {
   gatewayClassChangeFlag,
   gatewayRollbackOrderFlag,
   gatewayClassName,
+  goldenPathAppImagesFlag,
   goldenPathDatabasesFlag,
   ingressFlag,
   keycloakRealmWaitFlag,

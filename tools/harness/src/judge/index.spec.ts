@@ -77,6 +77,7 @@ const EXPORTED: readonly string[] = [
   "REPLAY_COMMAND",
   "REPLAY_WINDOW",
   "ReviewRun",
+  "UPSTREAM_RULE",
   "activeReleaseRun",
   "apiFor",
   "applyChecklist",
@@ -138,6 +139,7 @@ const EXPORTED: readonly string[] = [
   "summary",
   "trailFromRecord",
   "trailOf",
+  "upstreamGateModeOf",
 ];
 
 it("the judge barrel exposes exactly the names its callers import", () => {

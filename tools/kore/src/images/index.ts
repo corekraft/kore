@@ -1,5 +1,15 @@
 export { imageForApplication, loadImageLock } from "./image-lock.js";
 export type { ImageLockEntry, LockedImage } from "./image-lock.js";
+export {
+  readAppImageLock,
+  removeAppImageLock,
+  writeAppImageService,
+} from "./app-image-lock.js";
+export type {
+  AppImageComponent,
+  AppImageLock,
+  AppImageService,
+} from "./app-image-lock.js";
 export { platformImageLockErrors } from "./platform-image-lock.js";
 export { managedLockErrors } from "./managed-lock.js";
 export { renderedImages, unapprovedImages } from "./rendered-images.js";

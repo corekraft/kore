@@ -21,6 +21,8 @@ import {
   frictionOf,
   hintsOf,
   parseDeclaration,
+  verdictReport,
+  withMode,
   releaseEvidence,
   type Declaration,
   type Friction,
@@ -34,6 +36,7 @@ import { assess } from "./verdict.js";
 
 export interface PrecheckOptions {
   app?: boolean;
+  upstreamGate?: "audit" | "enforce";
 }
 
 export interface Report {
@@ -139,6 +142,22 @@ const readExpandStep = (read: {
         },
       });
 
+async function expandedOf(
+  read: Parameters<typeof readExpandStep>[0],
+  gathered: Checks,
+  verdictFor: (expandProven: boolean) => ReturnType<typeof assess>,
+) {
+  const unproven = verdictFor(false);
+  const expand = unproven.patternMatches
+    ? undefined
+    : await readExpandStep(read);
+  const verdict =
+    expand === undefined ? unproven : verdictFor(expand.result === "pass");
+  const checks: Checks =
+    expand === undefined ? gathered : { ...gathered, expandStep: expand };
+  return { verdict, checks };
+}
+
 const invalidReport = (
   pr: number,
   reviewers: readonly string[],
@@ -218,6 +237,11 @@ type PrecheckArgs = [
   options?: PrecheckOptions,
 ];
 
+const frictionFields = (body: string) => {
+  const friction = frictionOf(body);
+  return friction.length === 0 ? {} : { friction };
+};
+
 export async function precheck(...args: PrecheckArgs): Promise<Report> {
   const [context, root, repo, pr, reviewers, options = {}] = args;
   const view = await readPr(context, root, repo, pr);
@@ -240,7 +264,11 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     view.baseSha,
     view.headSha,
   );
-  const hints = await hintsOf(declaration.pattern, api, repo, view, files);
+  const hints = withMode(
+    await hintsOf(declaration.pattern, api, repo, view, files),
+    options.upstreamGate,
+    declaration.pattern,
+  );
   const { proven, unavailable, releaseProof } = await provenOf({
     context,
     root,
@@ -252,24 +280,13 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
   });
   const verdictFor = (expandProven: boolean) =>
     assess(declaration.pattern, hints, files, expandProven, proven);
-  const unproven = verdictFor(false);
   const hostnames = await claimsOf({ context, api, root, repo, view, files });
-  const expand = unproven.patternMatches
-    ? undefined
-    : await readExpandStep({
-        context,
-        root,
-        repo,
-        pr,
-        view,
-        reviewers,
-        declaration,
-      });
-  const verdict =
-    expand === undefined ? unproven : verdictFor(expand.result === "pass");
-  const checks: Checks =
-    expand === undefined ? gathered : { ...gathered, expandStep: expand };
-  const friction = frictionOf(view.body);
+  const { verdict, checks } = await expandedOf(
+    { context, root, repo, pr, view, reviewers, declaration },
+    gathered,
+    verdictFor,
+  );
+  const changes = await diffChanges(api, repo, files, view, declaration.idea);
   return {
     pr,
     head: view.headSha,
@@ -281,10 +298,9 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     checks,
     ...(releaseProof === undefined ? {} : { releaseProof }),
     hints,
-    ...verdict,
+    ...verdictReport(verdict, changes),
     unverified: [...verdict.unverified, ...unavailable],
     ...(hostnames.touches ? { hostnames } : {}),
-    ...(friction.length === 0 ? {} : { friction }),
-    ...(await diffChanges(api, repo, files, view, declaration.idea)),
+    ...frictionFields(view.body),
   };
 }
