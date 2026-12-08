@@ -11,7 +11,7 @@ hypothesis-direction: down
 hypothesis-window: 14d
 guard-metric: rework.frictionPerIdea
 issue: 2049
-parent: 3183
+parent: #3183
 ---
 
 # Idea 0142: The judge precheck passes a diff gated upstream by a refusal on a declared off flag
