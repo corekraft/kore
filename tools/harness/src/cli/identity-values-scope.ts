@@ -38,6 +38,10 @@ function valuesOf(component: CatalogComponent | undefined): string {
   return canonical(component?.values ?? []);
 }
 
+function ownedByArgoCd(component: CatalogComponent): boolean {
+  return component.owner === "argocd";
+}
+
 function withoutValues(component: CatalogComponent): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(component).filter(([key]) => key !== "values"),
@@ -92,6 +96,65 @@ function namesOwningChanges(
   return [...names];
 }
 
+export function valuesFlagsOf(catalog: Catalog, name: string): string[] {
+  const component = catalog.components.find(
+    (candidate) => candidate.name === name,
+  );
+  return Object.values(component?.valuesFlags ?? {});
+}
+
+export interface Overlay {
+  readonly features: Readonly<Record<string, boolean>>;
+  readonly componentValues?: Readonly<Record<string, readonly string[]>>;
+}
+
+export function layersAt(
+  component: CatalogComponent,
+  overlayValues: readonly string[],
+  features: Readonly<Record<string, boolean>>,
+  root: string,
+): string[] | undefined {
+  const flags: Readonly<Record<string, string>> = component.valuesFlags ?? {};
+  const layers = [...(component.values ?? []), ...overlayValues].filter(
+    (path) => {
+      const flag = flags[path];
+      return flag === undefined || features[flag] === true;
+    },
+  );
+  return layers.every((path) => path.startsWith(root))
+    ? layers.map((path) => path.slice(root.length))
+    : undefined;
+}
+
+export function layersOfOthers(
+  name: string,
+  catalogs: readonly Catalog[],
+  overlays: readonly Overlay[],
+): Set<string> {
+  const consumed = new Set<string>();
+  for (const catalog of catalogs) {
+    for (const component of catalog.components) {
+      if (component.name !== name) {
+        for (const layer of component.values ?? []) {
+          consumed.add(layer);
+        }
+      }
+    }
+  }
+  for (const overlay of overlays) {
+    for (const [other, layers] of Object.entries(
+      overlay.componentValues ?? {},
+    )) {
+      if (other !== name) {
+        for (const layer of layers) {
+          consumed.add(layer);
+        }
+      }
+    }
+  }
+  return consumed;
+}
+
 export function valuesMoveScope(
   changed: readonly string[],
   base: Catalog,
@@ -108,6 +171,9 @@ export function valuesMoveScope(
   const before = byName(base, name);
   const after = byName(head, name);
   if (before === undefined || after === undefined) {
+    return undefined;
+  }
+  if (ownedByArgoCd(before) || ownedByArgoCd(after)) {
     return undefined;
   }
   if (

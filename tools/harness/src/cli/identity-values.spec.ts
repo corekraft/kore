@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ALERTS,
   BASE,
+  baseTree,
   catalogWith,
   entry,
   FLAG,
   HEAD,
   headTree,
+  LOCAL,
   move,
   observability,
   prover,
@@ -184,5 +186,52 @@ describe("IdentityValuesSplit renders the way kore does, for each overlay and ea
     expect(layersAt(BASE).every((layers) => layers.length === 0)).toBe(true);
     expect(layersAt(HEAD).every((layers) => layers.length === 1)).toBe(true);
     expect(layersAt(HEAD)[0]).toEqual(["values-alerts.yaml"]);
+  });
+});
+
+describe("IdentityValuesSplit proves nothing when a changed file has a second consumer", () => {
+  const prometheus = { name: "prometheus", kind: "helm", chart: "prometheus" };
+  const catalogOf = (...components: object[]): string =>
+    JSON.stringify({ components });
+  const overlayOf = (componentValues: Record<string, string[]>): string =>
+    JSON.stringify({ features: { [FLAG]: false }, componentValues });
+
+  it("proves nothing when another component lists the changed file in its values at the base", () => {
+    const base = baseTree();
+    base[CATALOG_PATH] = catalogOf(observability, {
+      ...prometheus,
+      values: [ALERTS],
+    });
+    const head = headTree();
+    head[CATALOG_PATH] = catalogOf(
+      { ...observability, values: [ALERTS] },
+      prometheus,
+    );
+    const { split, context } = prover({ base, head });
+    expect([...split.proven(move, context)]).toEqual([]);
+  });
+
+  it("proves nothing when another component lists the changed file in its values at the head", () => {
+    const head = headTree();
+    head[CATALOG_PATH] = catalogOf(
+      { ...observability, values: [ALERTS] },
+      { ...prometheus, values: [ALERTS] },
+    );
+    const { split, context } = prover({ head });
+    expect([...split.proven(move, context)]).toEqual([]);
+  });
+
+  it("proves nothing when an overlay at the base lists the changed file under another component", () => {
+    const base = baseTree();
+    base[VPS] = overlayOf({ prometheus: [ALERTS] });
+    const { split, context } = prover({ base });
+    expect([...split.proven(move, context)]).toEqual([]);
+  });
+
+  it("proves nothing when an overlay at the head lists the changed file under another component", () => {
+    const head = headTree();
+    head[LOCAL] = overlayOf({ prometheus: [ALERTS] });
+    const { split, context } = prover({ head });
+    expect([...split.proven(move, context)]).toEqual([]);
   });
 });

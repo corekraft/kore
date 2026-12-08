@@ -50,3 +50,15 @@ describe("valuesMoveScope refuses a catalog change outside the values key", () =
     ).toBeUndefined();
   });
 });
+
+describe("valuesMoveScope refuses a component that Argo CD owns", () => {
+  it("is out of scope when the base component already has the argocd owner", () => {
+    const owned = { ...component, owner: "argocd" };
+    const head = {
+      components: [{ ...owned, values: [layer] }],
+    };
+    expect(
+      valuesMoveScope([CATALOG_PATH], { components: [owned] }, head),
+    ).toBeUndefined();
+  });
+});

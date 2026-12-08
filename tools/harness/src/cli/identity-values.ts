@@ -5,10 +5,13 @@ import type {
   IdentitySplit,
 } from "./identity-check.js";
 import type { RenderLines } from "./identity-values-render.js";
-import type {
-  Catalog,
-  CatalogComponent,
-  ValuesScope,
+import {
+  type Catalog,
+  layersAt,
+  layersOfOthers,
+  type Overlay,
+  valuesFlagsOf,
+  type ValuesScope,
 } from "./identity-values-scope.js";
 
 export interface ValuesChartRender {
@@ -47,11 +50,6 @@ export class ValuesUnreadableError extends Error {}
 const NONE: ReadonlySet<string> = new Set();
 const ENVIRONMENTS = ["local", "vps"] as const;
 
-interface Overlay {
-  readonly features: Readonly<Record<string, boolean>>;
-  readonly componentValues?: Readonly<Record<string, readonly string[]>>;
-}
-
 type Read = (commit: string, path: string) => string;
 type ReadBlob = (id: string) => string;
 
@@ -87,29 +85,14 @@ function parsed<T>(text: string): T {
   }
 }
 
-function valuesFlagsOf(catalog: Catalog, name: string): string[] {
-  const component = catalog.components.find(
-    (candidate) => candidate.name === name,
+function overlayAt(
+  commit: string,
+  environment: (typeof ENVIRONMENTS)[number],
+  io: Io,
+): Overlay {
+  return parsed<Overlay>(
+    io.read(commit, `infra/environments/${environment}/environment.yaml`),
   );
-  return Object.values(component?.valuesFlags ?? {});
-}
-
-function layersAt(
-  component: CatalogComponent,
-  overlayValues: readonly string[],
-  features: Readonly<Record<string, boolean>>,
-  root: string,
-): string[] | undefined {
-  const flags: Readonly<Record<string, string>> = component.valuesFlags ?? {};
-  const layers = [...(component.values ?? []), ...overlayValues].filter(
-    (path) => {
-      const flag = flags[path];
-      return flag === undefined || features[flag] === true;
-    },
-  );
-  return layers.every((path) => path.startsWith(root))
-    ? layers.map((path) => path.slice(root.length))
-    : undefined;
 }
 
 export class IdentityValuesSplit implements IdentitySplit {
@@ -161,12 +144,24 @@ export class IdentityValuesSplit implements IdentitySplit {
     if (scope === undefined) {
       return NONE;
     }
+    const claimed = changed.filter((path) => this.inScope(path, scope));
+    const overlays = [context.base, context.head].flatMap((commit) =>
+      ENVIRONMENTS.map((environment) => overlayAt(commit, environment, io)),
+    );
+    const consumed = layersOfOthers(
+      scope.component,
+      [baseCatalog, headCatalog],
+      overlays,
+    );
+    if (claimed.some((path) => consumed.has(path))) {
+      return NONE;
+    }
     const gated = [
       ...valuesFlagsOf(baseCatalog, scope.component),
       ...valuesFlagsOf(headCatalog, scope.component),
     ];
     return this.sameRenders(scope, gated, context, io)
-      ? new Set(changed.filter((path) => this.inScope(path, scope)))
+      ? new Set(claimed)
       : NONE;
   }
 
@@ -229,9 +224,7 @@ export class IdentityValuesSplit implements IdentitySplit {
     scope: ValuesScope,
     io: Io,
   ): string | undefined {
-    const overlay = parsed<Overlay>(
-      io.read(commit, `infra/environments/${environment}/environment.yaml`),
-    );
+    const overlay = overlayAt(commit, environment, io);
     const component = parsed<Catalog>(
       io.read(commit, this.rules.catalogPath),
     ).components.find((candidate) => candidate.name === scope.component);

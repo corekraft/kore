@@ -91,6 +91,7 @@ export function rulesMocksWith(scope: ValuesScope | undefined) {
 
 export interface Options {
   scope?: ValuesScope | null;
+  base?: Tree;
   head?: Tree;
   headText?: string;
   headWhenFlagOn?: string;
@@ -99,7 +100,7 @@ export interface Options {
 }
 
 export function prover(options: Options = {}) {
-  const base = baseTree();
+  const base = options.base ?? baseTree();
   const head = options.head ?? headTree();
   const scope =
     options.scope === null ? undefined : (options.scope ?? CHART_SCOPE);
