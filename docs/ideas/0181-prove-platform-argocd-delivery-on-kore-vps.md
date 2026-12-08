@@ -8,14 +8,14 @@ date: 2026-12-08
 issue: https://github.com/corekraft/kore/issues/4029
 ---
 
-# Idea 0179: Prove platform-argocd-delivery on kore-vps
+# Idea 0181: Prove platform-argocd-delivery on kore-vps
 
 Argo CD delivers the cluster part of the platform. The catalog entries are `argocd` in the `core` phase, and `kore-config-delivery` and `kore-golden-path-delivery` in the `configuration` phase, all in `infra/catalog/components.yaml`, each gated by `platform-argocd-delivery`. The flag is off in `infra/environments/vps/environment.yaml`, and the vps environment is an empty k3s with no Kore release.
 
 ## Before the run
 
 1. The shared items of the vps proof ideas are true: the [istio-cni values file](https://github.com/corekraft/kore/issues/3960), the [Gateway API and metrics-server owners](https://github.com/corekraft/kore/issues/3961), the [in-cluster CA proof](https://github.com/corekraft/kore/issues/3962), the [name mapping ticket](https://github.com/corekraft/kore/issues/3174), the `kore platform bootstrap --environment vps` run, and the proof branch that holds only this flag on.
-2. [Prove platform-organization-service-apis on kore-vps](0180-prove-platform-organization-service-apis-on-kore-vps.md) is proven first. `kore-config-delivery` depends on `kore-platform-apis`, and the Organization flag turns that on. The catalog states the dependency; nothing else in the flag catalog requires it.
+2. [Prove platform-organization-service-apis on kore-vps](0182-prove-platform-organization-service-apis-on-kore-vps.md) is proven first. `kore-config-delivery` depends on `kore-platform-apis`, and the Organization flag turns that on. The catalog states the dependency; nothing else in the flag catalog requires it.
 3. Two release locks exist, and `kore platform up` refuses without both. The chart lock, `platform-charts.lock.json`, comes from `kore local fetch-lock --output <file> --commit <sha>`. That command downloads the charts artifact of the commit with `gh`, and the artifact is kept 30 days. The image lock, `template-images.lock.json`, is the one the release attaches. **This repository has no command that produces the template lock.** It must come from the release.
 4. The vps preflight passes. It needs the tailnet reachable, the sops recipient, and no diff from `mise run vps-check`.
 

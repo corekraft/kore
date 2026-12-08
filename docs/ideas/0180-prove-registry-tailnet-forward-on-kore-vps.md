@@ -8,14 +8,14 @@ date: 2026-12-08
 issue: https://github.com/corekraft/kore/issues/4028
 ---
 
-# Idea 0178: Prove registry-tailnet-forward on kore-vps
+# Idea 0180: Prove registry-tailnet-forward on kore-vps
 
 This idea is the third gap of [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404). The design is the [registry forward over the tailnet](../domains/images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md) decision. The forward code is `tools/kore/src/images/registry.ts`, and the flag is `registry-tailnet-forward` in `infra/environments/vps/environment.yaml`, off today. The forward starts only when the flag is on and the environment is managed with an in-cluster registry.
 
 ## Before the run
 
 1. The shared items of the vps proof ideas are true: the [istio-cni values file](https://github.com/corekraft/kore/issues/3960), the [Gateway API and metrics-server owners](https://github.com/corekraft/kore/issues/3961), the [in-cluster CA proof](https://github.com/corekraft/kore/issues/3962), the [name mapping ticket](https://github.com/corekraft/kore/issues/3174), the `kore platform bootstrap --environment vps` run, and the proof branch that holds only this flag on.
-2. The node trusts the registry, so the [k3s registry trust idea](0177-prove-k3s-registry-trust-on-kore-vps.md) is proven first. The verify step needs no node pull, but `kore app up` installs workloads that the node then pulls from the registry.
+2. The node trusts the registry, so the [k3s registry trust idea](0179-prove-k3s-registry-trust-on-kore-vps.md) is proven first. The verify step needs no node pull, but `kore app up` installs workloads that the node then pulls from the registry.
 3. An app image is in the vps registry, with its signature, at a digest the release's `images.lock.json` names. **No command puts one there today.** The copy command, [Add a command that copies a candidate image through the registry forward and verifies it](https://github.com/corekraft/kore/issues/3959), is not built, and its three blockers are open. The [registry forward ADR](../domains/images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md) says the copy runs from the agents host. The tailnet policy blocks that host from kore-vps. **Where the copy runs is an open owner decision**, made through the copy ticket.
 4. Nothing else holds `127.0.0.1:30500` on the Mac. A forward from another context, such as the k3d forward, makes this one fail closed, which is the intended behaviour.
 

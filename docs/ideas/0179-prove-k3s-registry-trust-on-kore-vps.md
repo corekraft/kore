@@ -8,7 +8,7 @@ date: 2026-12-08
 issue: https://github.com/corekraft/kore/issues/4027
 ---
 
-# Idea 0177: Prove k3s-registry-trust on kore-vps
+# Idea 0179: Prove k3s-registry-trust on kore-vps
 
 This idea is the second gap of [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404). The role that reads the flag is in `infra/hosts/vps/roles/k3s`, and the flag is `k3s-registry-trust` in `infra/environments/vps/environment.yaml`, off today. The vps environment is a healthy empty k3s with no Kore release, and every vps flag is off.
 

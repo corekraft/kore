@@ -8,7 +8,7 @@ date: 2026-12-08
 issue: https://github.com/corekraft/kore/issues/4030
 ---
 
-# Idea 0180: Prove platform-organization-service-apis on kore-vps
+# Idea 0182: Prove platform-organization-service-apis on kore-vps
 
 The Organization and Service APIs come from the `kore-platform-apis` chart, `infra/charts/platform-apis`. Its catalog entry is in the `configuration` phase, after Crossplane and `kore-crossplane-functions`, and it owns the two CRDs `organizations.platform.kore.dev` and `services.platform.kore.dev`. The flag is off in `infra/environments/vps/environment.yaml`, and the vps environment is an empty k3s with no Kore release.
 
@@ -17,7 +17,7 @@ The Organization and Service APIs come from the `kore-platform-apis` chart, `inf
 1. The shared items of the vps proof ideas are true: the [istio-cni values file](https://github.com/corekraft/kore/issues/3960), the [Gateway API and metrics-server owners](https://github.com/corekraft/kore/issues/3961), the [in-cluster CA proof](https://github.com/corekraft/kore/issues/3962), the [name mapping ticket](https://github.com/corekraft/kore/issues/3174), the `kore platform bootstrap --environment vps` run, and the proof branch that holds only this flag on.
 2. Crossplane and `kore-crossplane-functions` are installed. Both are in the vps overlay: Crossplane has mirror values, and the functions have a component source.
 3. Nothing in the flag catalog requires another flag for this one. The flag is `platform-organization-service-apis`, which applies to vps.
-4. The [Argo CD delivery idea](0179-prove-platform-argocd-delivery-on-kore-vps.md) needs this flag first, so this idea runs before it.
+4. The [Argo CD delivery idea](0181-prove-platform-argocd-delivery-on-kore-vps.md) needs this flag first, so this idea runs before it.
 
 ## Commands and what each must print
 

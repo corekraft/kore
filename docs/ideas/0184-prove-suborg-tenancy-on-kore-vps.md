@@ -8,14 +8,14 @@ date: 2026-12-08
 issue: https://github.com/corekraft/kore/issues/4032
 ---
 
-# Idea 0182: Prove suborg-tenancy on kore-vps
+# Idea 0184: Prove suborg-tenancy on kore-vps
 
 Suborg tenancy makes each suborg an Organization claim with its own namespace and quota. The composition is `infra/charts/platform-apis/templates/organization-composition.yaml`, and under this flag it composes a Namespace named for the suborg and a ResourceQuota named `suborg-quota`. The catalog requires three flags first: `platform-organization-service-apis`, `platform-argocd-delivery` and `platform-portal`. The flag is off in `infra/environments/vps/environment.yaml`, and the vps environment is an empty k3s with no Kore release.
 
 ## Before the run
 
 1. The shared items of the vps proof ideas are true: the [istio-cni values file](https://github.com/corekraft/kore/issues/3960), the [Gateway API and metrics-server owners](https://github.com/corekraft/kore/issues/3961), the [in-cluster CA proof](https://github.com/corekraft/kore/issues/3962), the [name mapping ticket](https://github.com/corekraft/kore/issues/3174), the `kore platform bootstrap --environment vps` run, and the proof branch that holds only this flag on.
-2. These three ideas are proven first, because the catalog requires their flags: [Prove platform-organization-service-apis on kore-vps](0180-prove-platform-organization-service-apis-on-kore-vps.md), [Prove platform-argocd-delivery on kore-vps](0179-prove-platform-argocd-delivery-on-kore-vps.md) and [Prove platform-portal on kore-vps](0181-prove-platform-portal-on-kore-vps.md).
+2. These three ideas are proven first, because the catalog requires their flags: [Prove platform-organization-service-apis on kore-vps](0182-prove-platform-organization-service-apis-on-kore-vps.md), [Prove platform-argocd-delivery on kore-vps](0181-prove-platform-argocd-delivery-on-kore-vps.md) and [Prove platform-portal on kore-vps](0183-prove-platform-portal-on-kore-vps.md).
 3. A suborg record exists for vps: `infra/environments/vps/organizations/<suborg>.json`. **Today no such record exists**, and no command creates one. Only the local environment has one, a record named `canary`. The record is a commit, written by hand like that one. The owner names the suborg. Its parent is `platform`, and its quota is set by the owner.
 4. The vps overlay records `cluster.serviceCidr`, which this flag needs only with the network policy flag. The vps overlay records `10.43.0.0/16`.
 
