@@ -26,6 +26,12 @@ The command reads existing records only. It shows a missing link as `unknown` an
 
 The name is lineage, because the glossary already gives provenance a narrower meaning.
 
+## Related idea
+
+[Per-environment settings are a platform capability](0147-per-environment-settings.md) gives this command a second source. A behavior comes from the code, from a flag or from an environment setting. The command shows which one, and for a setting it shows the value, the commit and the decision.
+
+Flags are temporary after the decision to [retire a feature or harness flag as soon as it is proven in local](https://github.com/corekraft/kore/issues/3894). A retired flag has no flag state. The command then follows the `flag.retired` event and the retirement pull request to the proof.
+
 ## Growth requirements
 
 The owner set three requirements on 2026-12-06: lineage must be compressible, retrievable and durable. The stage ledger shows why. It reached 178 MB in three weeks, and one filtered read took 18 seconds (#3366, #3368).

@@ -36,6 +36,9 @@ not temporary, and today they use the same on or off flags.
   or off.
 - A command shows the settings of one environment and where each value comes
   from.
+- Each setting names the decision behind it, and each value has a commit.
+  [Trace a running behavior back to the decision behind it](0148-behavior-lineage.md)
+  uses these links to show why two environments differ.
 - Applications do not read these settings. They stay provider-neutral.
 
 ## Questions for the grilling
