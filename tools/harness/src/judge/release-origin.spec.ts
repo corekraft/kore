@@ -12,7 +12,7 @@ import {
 } from "./release-support.js";
 
 const refusal = (overrides: Partial<ReleaseFacts>) =>
-  refusalOf(() => proveOrigin(facts(overrides)));
+  refusalOf(() => proveOrigin(facts(overrides), "0.52.0"));
 
 const pullWith = (change: Partial<ReleaseFacts["pull"]>) => ({
   pull: { ...facts().pull, ...change },
@@ -25,7 +25,7 @@ const headWith = (change: Partial<ReleaseFacts["head"]>) => ({
 const files = facts().head.files;
 
 describe("the origin of a release pull request", () => {
-  it("holds for one signed bot commit that changes the two files", () => {
+  it("holds for one commit that web-flow signed, that the bot authored and moved the branch to", () => {
     expect(refusal({})).toBeUndefined();
   });
 });
@@ -82,22 +82,57 @@ describe("rule 2, the one commit of the head", () => {
       `the parent ${P_SHA} of the head commit is not on main`,
     ],
     [
-      "another author",
+      "the author junners",
       headWith({ author: "junners" }),
       'the head commit author is "junners", not "github-actions[bot]"',
     ],
     [
-      "the committer web-flow",
-      headWith({ committer: "web-flow" }),
-      'the head commit committer is "web-flow", not "github-actions[bot]"',
+      "the committer junners",
+      headWith({ committer: "junners" }),
+      'the head commit committer is "junners", not "web-flow"',
+    ],
+    [
+      "the committer github-actions[bot]",
+      headWith({ committer: BOT }),
+      'the head commit committer is "github-actions[bot]", not "web-flow"',
     ],
     [
       "no valid signature",
       headWith({ verified: false }),
       "GitHub reports no valid signature on the head commit",
     ],
+    [
+      "another message",
+      headWith({ message: "chore(main): release 0.53.0" }),
+      'the head commit message is not exactly "chore(main): release 0.52.0"',
+    ],
+    [
+      "the right first line with an added body",
+      headWith({ message: "chore(main): release 0.52.0\n\nand more" }),
+      'the head commit message is not exactly "chore(main): release 0.52.0"',
+    ],
+    [
+      "a branch that junners moved to the head after the bot did",
+      { headMoves: ["junners", BOT] },
+      '"junners" moved refs/heads/release-please--branches--main to the head commit, not "github-actions[bot]"',
+    ],
+    [
+      "a head that no entry moved the branch to",
+      { headMoves: [] },
+      "the activity log of refs/heads/release-please--branches--main shows no move to the head commit",
+    ],
   ])("refuses %s", (_, overrides, reason) => {
     expect(refusal(overrides)).toEqual({ rule: 2, reason });
+  });
+});
+
+describe("rule 2, a head manifest with no version", () => {
+  it("refuses, because no commit message can match it", () => {
+    expect(refusalOf(() => proveOrigin(facts(), undefined))).toEqual({
+      rule: 2,
+      reason:
+        'the head commit message is not exactly "chore(main): release <new>"',
+    });
   });
 });
 

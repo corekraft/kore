@@ -17,7 +17,7 @@ const recorded = JSON.parse(
 ) as Record<string, string>;
 
 const replay = (args: readonly string[]): Promise<string> => {
-  const path = (args[1] === "-H" ? args[3] : args[1]) ?? "";
+  const path = args.find((arg) => arg.startsWith("repos/")) ?? "";
   const answer = recorded[path];
   return answer === undefined
     ? Promise.reject(new Error(`not recorded: ${args.join(" ")}`))
@@ -26,14 +26,6 @@ const replay = (args: readonly string[]): Promise<string> => {
 
 const release = (): Promise<ReleaseFacts> =>
   gatherReleaseFacts(replay, REPO, 3802);
-
-const signedAs = (facts: ReleaseFacts, committer: string): ReleaseFacts => ({
-  ...facts,
-  head: { ...facts.head, committer },
-});
-
-const asRuleTwoAsks = async () =>
-  signedAs(await release(), "github-actions[bot]");
 
 const PASS = {
   ok: true,
@@ -61,21 +53,17 @@ describe("the release content proof on the recorded 0.52.0 pull request", () => 
     expect(facts.range.commits.at(-1)?.sha).toBe(H);
   });
 
-  it("stops at rule 2 alone, because GitHub names web-flow as the committer", async () => {
-    expect(proveRelease(await release())).toEqual({
-      ok: false,
-      rule: 2,
-      reason:
-        'the head commit committer is "web-flow", not "github-actions[bot]"',
-    });
-  });
+  it("passes with its real committer, message and activity entries", async () => {
+    const facts = await release();
 
-  it("passes every other rule when only the committer is replaced", async () => {
-    expect(proveRelease(await asRuleTwoAsks())).toEqual(PASS);
+    expect([facts.head.committer, facts.head.message, facts.headMoves]).toEqual(
+      ["web-flow", "chore(main): release 0.52.0", ["github-actions[bot]"]],
+    );
+    expect(proveRelease(facts)).toEqual(PASS);
   });
 
   it("fails on a feat after the parent of the head", async () => {
-    const facts = afterParent(await asRuleTwoAsks(), "feat: arrive late");
+    const facts = afterParent(await release(), "feat: arrive late");
 
     expect(proveRelease(facts)).toEqual({
       ok: false,
@@ -85,7 +73,7 @@ describe("the release content proof on the recorded 0.52.0 pull request", () => 
   });
 
   it("passes a chore after the parent of the head that has no marker", async () => {
-    const facts = afterParent(await asRuleTwoAsks(), "chore: arrive late");
+    const facts = afterParent(await release(), "chore: arrive late");
 
     expect(proveRelease(facts)).toEqual(PASS);
   });

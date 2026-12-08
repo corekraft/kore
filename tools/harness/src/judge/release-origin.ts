@@ -3,6 +3,7 @@ import { ReleaseRefusal } from "./release-refusal.js";
 
 const RELEASE_BRANCH = "release-please--branches--main";
 const ACTIONS_BOT = "github-actions[bot]";
+const SIGNED_COMMITTER = "web-flow";
 const MANIFEST_FILE = ".release-please-manifest.json";
 const CHANGELOG_FILE = "CHANGELOG.md";
 
@@ -40,17 +41,43 @@ function proveCommit({ head, ahead, parentOnMain }: ReleaseFacts): void {
     2,
     `the parent ${head.parents[0]} of the head commit is not on main`,
   );
-  for (const role of ["author", "committer"] as const) {
+  for (const [role, login] of [
+    ["author", ACTIONS_BOT],
+    ["committer", SIGNED_COMMITTER],
+  ] as const) {
     ReleaseRefusal.unless(
-      head[role] === ACTIONS_BOT,
+      head[role] === login,
       2,
-      `the head commit ${role} is "${head[role]}", not "${ACTIONS_BOT}"`,
+      `the head commit ${role} is "${head[role]}", not "${login}"`,
     );
   }
   ReleaseRefusal.unless(
     head.verified,
     2,
     "GitHub reports no valid signature on the head commit",
+  );
+}
+
+function proveMessage({ head }: ReleaseFacts, next: string | undefined): void {
+  const message = `chore(main): release ${next ?? "<new>"}`;
+  ReleaseRefusal.unless(
+    next !== undefined && head.message === message,
+    2,
+    `the head commit message is not exactly "${message}"`,
+  );
+}
+
+function proveMove({ headMoves }: ReleaseFacts): void {
+  const log = `refs/heads/${RELEASE_BRANCH}`;
+  ReleaseRefusal.unless(
+    headMoves.length > 0,
+    2,
+    `the activity log of ${log} shows no move to the head commit`,
+  );
+  ReleaseRefusal.unless(
+    headMoves[0] === ACTIONS_BOT,
+    2,
+    `"${headMoves[0]}" moved ${log} to the head commit, not "${ACTIONS_BOT}"`,
   );
 }
 
@@ -87,8 +114,13 @@ function proveFiles({ head, atParent, atMain }: ReleaseFacts): void {
   }
 }
 
-export function proveOrigin(facts: ReleaseFacts): void {
+export function proveOrigin(
+  facts: ReleaseFacts,
+  next: string | undefined,
+): void {
   provePull(facts);
   proveCommit(facts);
+  proveMessage(facts, next);
+  proveMove(facts);
   proveFiles(facts);
 }

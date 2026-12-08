@@ -8,6 +8,7 @@ import {
 } from "./release-proof.js";
 
 const MANIFEST_FILE = ".release-please-manifest.json";
+const RELEASE_REF = "refs/heads/release-please--branches--main";
 
 interface ReadPull {
   readonly title: string;
@@ -57,7 +58,7 @@ class Reader {
     const commit = await json<ReleaseFacts["head"]>(
       this.api,
       `repos/${this.repo}/commits/${sha}`,
-      "{sha,parents:[.parents[].sha],author:.author.login,committer:.committer.login,verified:.commit.verification.verified,committedAt:.commit.committer.date,files:[.files[]|{path:.filename,status}]}",
+      "{sha,parents:[.parents[].sha],author:.author.login,committer:.committer.login,message:.commit.message,verified:.commit.verification.verified,committedAt:.commit.committer.date,files:[.files[]|{path:.filename,status}]}",
     );
     const tree = await json<{ path: string; mode: string }[]>(
       this.api,
@@ -81,6 +82,24 @@ class Reader {
           ".parents[0].sha",
         )
       : line(this.api, `repos/${this.repo}/git/ref/heads/main`, ".object.sha");
+  }
+
+  private async headMoves(head: string): Promise<(string | null)[]> {
+    const log = await this.api([
+      "api",
+      "--paginate",
+      `repos/${this.repo}/activity?ref=${RELEASE_REF}&direction=desc&per_page=100`,
+      "--jq",
+      ".[]|{after,actor:.actor.login}",
+    ]);
+    return log
+      .split("\n")
+      .filter((entry) => entry !== "")
+      .map(
+        (entry) => JSON.parse(entry) as { after: string; actor: string | null },
+      )
+      .filter(({ after }) => after === head)
+      .map(({ actor }) => actor);
   }
 
   private async releaseBase(
@@ -184,6 +203,7 @@ class Reader {
           ".status",
         ),
       ),
+      headMoves: await this.headMoves(head.sha),
       atParent: await this.files(parent),
       atMain,
       atHead: await this.files(head.sha),

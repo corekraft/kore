@@ -56,7 +56,7 @@ beforeEach(() => {
 describe("the release content proof", () => {
   it("proves both files when the version, title, body and section match the commits since the last release", () => {
     expect(proveRelease(facts())).toEqual(PASS);
-    expect(proveOrigin).toHaveBeenCalledWith(facts());
+    expect(proveOrigin).toHaveBeenCalledWith(facts(), "0.52.0");
     expect(readReleaseConfig).toHaveBeenCalledWith(facts().config);
     expect(proveVersion).toHaveBeenCalledWith(
       [CHORE, FEAT],

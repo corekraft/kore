@@ -27,6 +27,7 @@ const COMMIT = {
   parents: ["parent"],
   author: "github-actions[bot]",
   committer: "web-flow",
+  message: "chore(main): release 0.52.0",
   verified: true,
   committedAt: "2026-12-07T22:22:31Z",
   files: [
@@ -34,6 +35,14 @@ const COMMIT = {
     { path: "CHANGELOG.md", status: "modified" },
   ],
 };
+
+const BRANCH = "refs/heads/release-please--branches--main";
+const LOG = `${R}/activity?ref=${BRANCH}&direction=desc&per_page=100`;
+
+const movesOf = (...entries: [after: string, actor: string | null][]) =>
+  entries
+    .map(([after, actor]) => `${JSON.stringify({ after, actor })}\n`)
+    .join("");
 
 const FEAT = { sha: "p", message: "feat: x" };
 const CHORE = { sha: "c", message: "chore: y" };
@@ -43,6 +52,7 @@ function answers(change: Record<string, unknown> = {}) {
     [`${R}/pulls/42`]: PULL,
     [`${R}/git/ref/heads/main`]: "main1\n",
     [`${R}/commits/head`]: COMMIT,
+    [LOG]: movesOf(["head", "github-actions[bot]"]),
     [`${R}/compare/main1...head?per_page=2`]: {
       total: 1,
       commits: ["head"],
@@ -74,7 +84,7 @@ function answers(change: Record<string, unknown> = {}) {
 
 function apiOf(table: Record<string, unknown>) {
   return vi.fn((args: readonly string[]) => {
-    const found = table[args[1] ?? ""];
+    const found = table[args.find((arg) => arg.startsWith("repos/")) ?? ""];
     if (found === undefined) {
       return Promise.reject(new Error(`no answer for ${args.join(" ")}`));
     }
@@ -124,6 +134,7 @@ describe("the reader of a release pull request", () => {
       },
       ahead: { total: 1, commits: ["head"] },
       parentOnMain: true,
+      headMoves: ["github-actions[bot]"],
       atParent: { manifest: "0.51.0", changelog: "CHANGELOG.md at parent" },
       atMain: { manifest: "0.51.0", changelog: "CHANGELOG.md at main1" },
       atHead: { manifest: "0.52.0", changelog: "CHANGELOG.md at head" },
@@ -154,7 +165,10 @@ describe("the reader of a release pull request", () => {
     await gatherReleaseFacts(api, REPO, 42);
 
     for (const [args] of api.mock.calls) {
-      expect([args[0], args[2], args.length]).toEqual(["api", "--jq", 4]);
+      expect([
+        args[0],
+        args.filter((arg) => arg.startsWith("-") && arg !== "--paginate"),
+      ]).toEqual(["api", ["--jq"]]);
     }
   });
 
@@ -246,6 +260,50 @@ describe("the reader of the last release", () => {
       undefined,
       { total: 0, commits: [] },
     ]);
+  });
+});
+
+describe("the reader of the activity log of the release branch", () => {
+  const ZERO = "0".repeat(40);
+
+  it("asks for every page of the log", async () => {
+    const api = apiOf(answers());
+
+    await gatherReleaseFacts(api, REPO, 42);
+
+    expect(api).toHaveBeenCalledWith([
+      "api",
+      "--paginate",
+      LOG,
+      "--jq",
+      ".[]|{after,actor:.actor.login}",
+    ]);
+  });
+
+  it("takes the newest entry whose after is the head, from a later page too", async () => {
+    const found = await gather({
+      [LOG]: `${movesOf(["newer", "github-actions[bot]"])}${movesOf(["head", "junners"], ["head", "github-actions[bot]"])}`,
+    });
+
+    expect(found.headMoves).toEqual(["junners", "github-actions[bot]"]);
+  });
+
+  it("reads the same after a deletion of the branch", async () => {
+    const found = await gather({
+      [LOG]: movesOf([ZERO, "junners"], ["head", "github-actions[bot]"]),
+    });
+
+    expect(found.headMoves).toEqual(["github-actions[bot]"]);
+  });
+
+  it("reads no move from an empty log", async () => {
+    expect((await gather({ [LOG]: "" })).headMoves).toEqual([]);
+  });
+
+  it("fails, so the command prints no pass, when the log cannot be read", async () => {
+    await expect(gather({ [LOG]: undefined })).rejects.toThrow(
+      `no answer for api --paginate ${LOG}`,
+    );
   });
 });
 

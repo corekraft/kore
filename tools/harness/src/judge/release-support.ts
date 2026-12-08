@@ -89,7 +89,8 @@ export function facts(overrides: Partial<ReleaseFacts> = {}): ReleaseFacts {
       sha: HEAD_SHA,
       parents: [P_SHA],
       author: BOT,
-      committer: BOT,
+      committer: "web-flow",
+      message: "chore(main): release 0.52.0",
       verified: true,
       committedAt: "2026-12-07T22:22:31Z",
       files: [
@@ -99,6 +100,7 @@ export function facts(overrides: Partial<ReleaseFacts> = {}): ReleaseFacts {
     },
     ahead: { total: 1, commits: [HEAD_SHA] },
     parentOnMain: true,
+    headMoves: [BOT],
     atParent: before,
     atMain: before,
     atHead: {

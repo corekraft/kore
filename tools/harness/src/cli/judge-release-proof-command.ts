@@ -86,7 +86,7 @@ const releaseProofHelp: CommandHelp = {
   effects: {
     kind: "read-only",
     detail:
-      "reads the pull request, its commits, files, tag and main from GitHub through gh api; it writes nothing, on GitHub or locally",
+      "reads the pull request, its commits, files, tag and main, and the activity log of the release branch, from GitHub through gh api; it writes nothing, on GitHub or locally",
   },
   seeAlso: ["judge precheck", "judge diff"],
 };

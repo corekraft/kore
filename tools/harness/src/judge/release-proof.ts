@@ -29,6 +29,7 @@ export interface ReleaseFacts {
     readonly parents: readonly string[];
     readonly author: string | null;
     readonly committer: string | null;
+    readonly message: string;
     readonly verified: boolean;
     readonly committedAt: string;
     readonly files: readonly {
@@ -42,6 +43,7 @@ export interface ReleaseFacts {
     readonly commits: readonly string[];
   };
   readonly parentOnMain: boolean;
+  readonly headMoves: readonly (string | null)[];
   readonly atParent: ReleaseFiles;
   readonly atMain: ReleaseFiles;
   readonly atHead: ReleaseFiles;
@@ -158,7 +160,7 @@ function proveText(
 }
 
 function prove(facts: ReleaseFacts): void {
-  proveOrigin(facts);
+  proveOrigin(facts, manifestVersion(facts.atHead.manifest));
   const { old, next } = proveManifest(facts);
   const section = insertedSection(facts);
   proveBase(facts, old);
