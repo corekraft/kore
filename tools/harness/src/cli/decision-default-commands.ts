@@ -5,7 +5,6 @@ import {
   defaultDecisions,
   type AuditFlag,
   type DefaultResult,
-  type DueDecision,
   decisionCharterMatcherOn,
   decisionDefaultMoneyScreenOn,
   decisionDoubtToAdvisorOn,
@@ -216,20 +215,16 @@ async function targetOf(
   return typeof owner === "string" ? { repo: repo.value, owner } : owner;
 }
 
-async function finish(
-  context: CommandContext,
-  repo: string,
-  acting: boolean,
-  due: readonly DueDecision[],
-  results: readonly DefaultResult[],
-): Promise<number> {
-  const { options } = context;
-  const wanted =
-    options[START_ADVISORS] === true && options["dry-run"] !== true && acting;
-  const started = !wanted || (await startAdvisors(context, repo, due, results));
-  return started && results.every((result) => result.error === undefined)
-    ? 0
-    : FAILED;
+function readOptionsOf(
+  flags: Flags,
+  ledger: Parameters<typeof startAdvisors>[2],
+): Parameters<typeof readDueDecisions>[4] {
+  return {
+    chains: flags.dedupeOn ? ledger : undefined,
+    charterOn: flags.charterOn,
+    ...(flags.unreadableOn ? { unreadableOn: true } : {}),
+    ...(flags.trust === undefined ? {} : { trust: flags.trust }),
+  };
 }
 
 const decisionDefault: Command = {
@@ -267,12 +262,7 @@ const decisionDefault: Command = {
       repo,
       owner,
       deps.clock.now().toISOString(),
-      {
-        chains: flags.dedupeOn ? opened.ledger : undefined,
-        charterOn: flags.charterOn,
-        ...(flags.unreadableOn ? { unreadableOn: true } : {}),
-        ...(flags.trust === undefined ? {} : { trust: flags.trust }),
-      },
+      readOptionsOf(flags, opened.ledger),
     );
     if ("error" in read) {
       return fail(context, read.error, FAILED);
@@ -304,7 +294,17 @@ const decisionDefault: Command = {
       results,
       read.value.skipped,
     );
-    return finish(context, repo, mode.acting, read.value.due, results);
+    return (!mode.acting ||
+      (await startAdvisors(
+        context,
+        repo,
+        opened.ledger,
+        read.value.due,
+        results,
+      ))) &&
+      results.every((result) => result.error === undefined)
+      ? 0
+      : FAILED;
   },
 };
 

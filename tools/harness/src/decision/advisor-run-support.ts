@@ -47,6 +47,7 @@ export function portsWith(states: Record<string, SessionState> = {}) {
     start: vi.fn<AdvisorPorts["start"]>(async () => undefined),
     comment: vi.fn<AdvisorPorts["comment"]>(async () => undefined),
     label: vi.fn<AdvisorPorts["label"]>(async () => undefined),
+    record: vi.fn<AdvisorPorts["record"]>(async () => undefined),
     close: vi.fn<AdvisorPorts["close"]>(async () => undefined),
   };
 }

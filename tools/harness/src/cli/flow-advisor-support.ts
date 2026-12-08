@@ -12,6 +12,7 @@ export const EMPTY_ADVISOR: AdvisorFields &
   mainSessionSetups: { status: "insufficient", reason: "no setup source" },
   advisorQuality: {
     made: 0,
+    scheduled: 0,
     overturned: 0,
     perMade: null,
     refutingShare: 0.07,
@@ -48,6 +49,7 @@ export const EMPTY_ADVISOR: AdvisorFields &
 export const POPULATED_ADVISOR: AdvisorFields = {
   advisorQuality: {
     made: 10,
+    scheduled: 0,
     overturned: 1,
     perMade: 0.1,
     refutingShare: 0.07,

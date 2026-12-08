@@ -51,7 +51,10 @@ function portsWith(env: Record<string, string> = {}) {
     fs: {},
     stderr: vi.fn(),
   };
-  return { deps, ports: advisorPortsOf(deps as never, "/repo", "o/r") };
+  return {
+    deps,
+    ports: advisorPortsOf(deps as never, "/repo", "o/r", {} as never),
+  };
 }
 
 function recorded(record: Record<string, unknown>, after = record): void {
