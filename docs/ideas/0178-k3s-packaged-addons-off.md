@@ -8,4 +8,4 @@ date: 2026-12-08
 issue: 3961
 ---
 
-# Idea 0160: Turn off the k3s packaged metrics-server and Gateway CRDs on kore-vps behind a flag
+# Idea 0178: Turn off the k3s packaged metrics-server and Gateway CRDs on kore-vps behind a flag
