@@ -1,7 +1,7 @@
 ---
 status: active
 summary: Accepted 2026-12-06. Undercurrent, a live shared board in corekraft/undercurrent, is refined by a grilling pair, rewritten in STE100 and sliced for Haiku and Sonnet writers on kore-agents, then built side by side with the platform and run on kore-vps as its canary tenant; an in-cluster prober logs one record a minute into one log per day, and the plan is done when 14 daily logs show no down minute across 10 platform activations and 10 app releases.
-last-verified: 2026-12-07
+last-verified: 2026-12-08
 ---
 
 # Undercurrent Plan
@@ -21,9 +21,10 @@ the app changes, and a prober counts every minute that was down.
 
 The plan has three goals:
 
-1. **A working app, end to end.** A team's repository becomes a signed digest,
-   a Service in its suborg, an HTTPS address, sign-in, a default dashboard and
-   a Backstage entity, with no hand edit.
+1. **A working app, end to end.** A team's repository becomes a signed digest
+   and a Service in its suborg. The platform then gives it an HTTPS address,
+   sign-in, a default dashboard and a Backstage entity. No person edits a file
+   by hand.
 2. **A canary.** Every platform change that reaches kore-vps runs under live
    traffic, and the prober decides whether it kept its promise.
 3. **Demand-driven platform work.** When the app needs something, it files a
@@ -33,8 +34,8 @@ The plan has three goals:
 ## The App
 
 Undercurrent is a real-time shared board: signed-in people place tiles, see
-each other's cursors and an activity feed. It is built on the golden path and
-nothing else:
+each other's cursors and an activity feed. The factory builds it on the golden
+path and nothing else:
 
 - A static frontend and a Kotlin BFF from the golden-path template.
 - The frontend is React with strict TypeScript, built to static files. TanStack
@@ -46,8 +47,9 @@ nothing else:
   sequence table, never in-memory state.
 - Server-sent events with `Last-Event-ID`. Every event carries a sequence
   number, so a gap is detectable by the client and by the prober.
-- A platform ribbon in the page: the digest and pod serving the request, the
-  number of deploys seen since the page opened, and the lost-event counter.
+- A platform ribbon in the page shows the digest and pod that serve the request.
+  It also shows the number of deploys seen since the page opened and the
+  lost-event counter.
 - Migrations are expand-contract only.
 - `preStop` drain and a termination grace period long enough for a client to
   reconnect to another pod.
@@ -64,18 +66,19 @@ repository boundary enforces the boundary the plan is testing.
 "Nothing goes down" is a measured claim. The prober decides it.
 
 - **The prober** is a recurring call inside the cluster, once a minute. Each
-  call opens an SSE connection with the last sequence number it saw, writes a
-  tile, reads it back, and writes one record: the minute, the HTTP results, the
-  sequence numbers received, any gap, and the digest and pod that served it. It
-  is delivered like any other workload, in its own namespace.
+  call opens an SSE connection with the last sequence number it saw. It writes a
+  tile, reads it back, and writes one record. The record holds the minute, the
+  HTTP results, the sequence numbers received, any gap, and the digest and pod
+  that served it. The platform delivers it like any other workload, in its own
+  namespace.
 - **One log per day.** Records go to one log per UTC day, named `<yyyy-mm-dd>`,
   so a full day holds 1440 records. A day's log closes at midnight UTC and is
   never rewritten. The canary report reads one day or a range of days and
   prints the counters as JSON.
 - **Down** is a minute with a failed request, a sequence gap, or no record at
   all. A reconnect with no gap is not down.
-- **Measured on kore-vps only.** Local clusters are created and destroyed by
-  live proofs, so local never counts.
+- **Measured on kore-vps only.** Live proofs create and destroy local clusters,
+  so local never counts.
 - **The prober shares the cluster.** When the cluster or the host is down, the
   prober is down too, and that minute has no record. A missing record counts
   as down, so an outage cannot hide.
@@ -85,61 +88,62 @@ repository boundary enforces the boundary the plan is testing.
     kore-vps is the host, so this exclusion stays.
   - A change already documented as causing an outage, such as
     `gateway-class-change-release`. Before such a change runs on kore-vps, the
-    owning lane files a zero-downtime variant or records the outage as a
-    planned exclusion with its expected length.
+    owning lane files a zero-downtime variant. Or the lane records the outage as
+    a planned exclusion with its expected length.
 
 ## Owner Items
 
 None are open. The owner settled the money and account questions on
 2026-12-06:
 
-1. The repository `corekraft/undercurrent` is created, public like kore.
+1. The repository `corekraft/undercurrent` exists, public like kore.
 2. kore-vps is the host. No second node.
 3. No outside uptime service. The prober runs inside the cluster.
 
-The factory decides, through the advisor and with its gates: the Backstage
-GitHub App and its credential, activation of each flag on kore-vps, the
-engineers' read policy, and every API change below.
+The factory decides these items, through the advisor and with its gates. They
+are the Backstage GitHub App and its credential, activation of each flag on
+kore-vps, the engineers' read policy, and every API change below.
 
 ## Refinement Route
 
-Every step below is refined before any writer starts on it. All of it runs on
-kore-agents.
+Each step below goes through the Refinement Route before any writer starts on
+it. All of it runs on kore-agents.
 
 1. **Grilling pair.** A griller and an answerer take the step through
    `/grill-with-docs` and `/to-spec`. The answerer settles domain questions
    from the glossary, the code and version-matched sources. The advisor settles
    a product choice the evidence cannot.
 2. **STE100.** The spec and each ticket are rewritten with the `asd-ste100`
-   skill, so a small model cannot misread an instruction, an acceptance
+   skill. This way a small model cannot misread an instruction, an acceptance
    criterion or a command.
 3. **Slicing.** `/to-tickets` cuts the spec. Ticket review returns any ticket
-   that one Haiku or Sonnet writer cannot finish in one pull request, with a
-   smaller slice. Slicing repeats until every ticket passes.
+   that one Haiku or Sonnet writer cannot finish in one pull request. Each
+   returned ticket gets a smaller slice. Slicing repeats until every ticket
+   passes.
 4. **Side by side.** Undercurrent's tickets and the platform tickets they need
    go into one frontier, joined by blocking edges. A capability request blocks
-   the app ticket that needs it, never the other way round, so the platform and
-   the app advance in the same weeks.
+   the app ticket that needs it. The app ticket never blocks the capability
+   request, so the platform and the app advance in the same weeks.
 
 The default writer is Haiku at high effort. A ticket sent back twice moves to
 Sonnet.
 
 ## Who Does What
 
-| Role                         | Does                                                                                           |
-| ---------------------------- | ---------------------------------------------------------------------------------------------- |
-| Owner                        | `hold all`. Nothing else is open.                                                              |
-| Main session                 | Starts the Refinement Route on kore-agents for each step, in step order.                       |
-| Griller and answerer         | The grilling pair of the Refinement Route.                                                     |
-| Ticket review                | Returns any ticket too large for one Haiku or Sonnet writer.                                   |
-| Advisor                      | Decides each decision item and each routed question.                                           |
-| Researcher and challenger    | Write and test a brief where the advisor asks for one.                                         |
-| `product-ship-an-app` lead   | Picks Undercurrent's ready tickets in tier order, starts writers and judges, lands pull requests. |
-| Platform product leads       | Treat an Undercurrent capability request like any ranked ticket of their product.              |
-| Writers                      | Haiku or Sonnet. Change files in one repository per ticket: kore or undercurrent.              |
-| Judge                        | Merges by checklist. App bumps and reverts use the existing deterministic checklist.           |
-| Live runner                  | Runs live proofs. Never runs one on kore-vps unless the proof names kore-vps.                  |
-| Goal-check                   | Reads the canary report for each idea that names kore-vps.                                     |
+| Role                       | Does                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------- |
+| Owner                      | `hold all`. Nothing else is open.                                                                 |
+| Main session               | Starts the Refinement Route on kore-agents for each step, in step order.                          |
+| Griller and answerer       | The grilling pair of the Refinement Route.                                                        |
+| Ticket review              | Returns any ticket too large for one Haiku or Sonnet writer.                                      |
+| Advisor                    | Decides each decision item and each routed question.                                              |
+| Researcher and challenger  | Write and test a brief where the advisor asks for one.                                            |
+| `product-ship-an-app` lead | Picks Undercurrent's ready tickets in tier order, starts writers and judges, lands pull requests. |
+| Platform product leads     | Treat an Undercurrent capability request like any ranked ticket of their product.                 |
+| Writers                    | Haiku or Sonnet. Change files in one repository per ticket: kore or undercurrent.                 |
+| Judge                      | Merges by checklist. App bumps and reverts use the existing deterministic checklist.              |
+| Live runner                | Runs live proofs. Never runs one on kore-vps unless the proof names kore-vps.                     |
+| Goal-check                 | Reads the canary report for each idea that names kore-vps.                                        |
 
 No new role and no new lane. Undercurrent's tickets carry the existing
 `product-ship-an-app` label (value 13, urgent), so they rank first and count
@@ -150,30 +154,36 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
 1. **Walking skeleton first.** Nothing past step 2 starts before the canary is
    live on kore-vps and the prober writes its daily log. A feature with no
    canary under it is inventory.
+
+   **Exception (2026-12-08).** The three board tickets of
+   [the advisor ruling on the board path](https://github.com/corekraft/kore/issues/3481#issuecomment-7522192462)
+   may start now. They work in `local` only, behind `golden-path-app-images`.
+   They add no app feature. No other work gets this exception.
+
 2. **The app pulls the platform.** When an Undercurrent ticket needs a
-   capability the platform does not offer, its writer stops and files a
+   capability the platform does not offer, its writer stops. The writer files a
    `Capability request:` issue against the owning product, linked as a blocking
    edge. It never works around the gap in app code.
-3. **Every step is shaped per ADR 0192:** decision, contract, implementation
+3. **Each step follows ADR 0192:** decision, contract, implementation
    behind a flag, live proof, activation.
 4. **Switches open git changes.** No Backstage action, no app and no prober
    writes to the cluster. A switch opens a pull request to a record; the judge
    merges it; Argo and the compositions reconcile it.
-5. **Turning off is fast, turning on is gated.** A capability or flag turned
-   off goes first in its queue and needs no live proof. Turning one on needs
-   its recorded outcome. Removing a capability that holds data needs a second
+5. **Turning off is fast. Turning on must pass its gate.** A capability or flag
+   turned off goes first in its queue and needs no live proof. Turning one on
+   needs its recorded outcome. Removing a capability that holds data needs a second
    opt-in and a backup that restored.
 6. **Canary gates start in audit.** The first canary gate only reports a down
-   minute on the activation it overlapped. It moves to enforce, holding
-   kore-vps activations after a down minute, only after its audit window shows
-   no false positive (AGENTS.md, Audit before enforce).
+   minute on the activation it overlapped. The gate moves to enforce only after
+   its audit window shows no false positive (AGENTS.md, Audit before enforce).
+   It then holds kore-vps activations after a down minute.
 7. **Factory work stays inside its budget.** The canary report, the canary
-   gate and any harness change in this plan are `product-factory` and count
+   gate and any harness change in this plan are `product-factory`. They count
    against the 30 percent limit. Product tickets on this plan's critical path
    start first.
 8. **One repository per pull request.** A change that touches both kore and
-   undercurrent is two pull requests, kore first, with the app's pull request
-   blocked on the platform's.
+   undercurrent takes two pull requests. Kore's pull request comes first. The
+   platform's pull request blocks the app's pull request.
 
 ## Live Runs
 
@@ -196,16 +206,17 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
 - Rank #1404 (deliver kore onto vps) and #1580's open blockers (#1565, #1568,
   #1571, #1572, #1578, #1586, #1587) as this plan's critical path.
 - Decision: whether the skeleton waits for the whole of #1580 (shadow and
-  break-glass migrations), or ships first on the delivery already on in local
-  (`platform-argocd-delivery`, a Service delivered by signed digest from the
-  release lock) and moves to `app-delivery` when #1580 lands.
+  break-glass migrations). Or the skeleton ships first on the delivery already
+  on in local (`platform-argocd-delivery`). That delivery sends a Service by
+  signed digest from the release lock. The skeleton then moves to `app-delivery`
+  when #1580 lands.
 - Done when: the advisor has decided both, and the critical path carries
   `tier:0`.
 
 ### Step 2: The canary is live
 
-- The golden-path skeleton of the board with SSE and its sequence numbers, the
-  platform ribbon, one PostgreSQL claim, and the `Service` record
+- The golden-path skeleton of the board, with SSE and its sequence numbers. It
+  includes the platform ribbon, one PostgreSQL claim, and the `Service` record
   `undercurrent` in a suborg of `platform`.
 - The per-minute prober, its daily logs, and the canary report.
 - Live proof in local, then on kore-vps once #1404 lands.
@@ -219,7 +230,8 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
   app repository.
 - An app flag (`undercurrent-reactions`) turned on by the platform under a
   controlled rollout.
-- A deliberately failing release that never takes traffic and is reverted.
+- A deliberately failing release that never takes traffic and that the platform
+  reverts.
 - Done when: the outcome on #1581 names Undercurrent, and the canary report for
   the window shows no down minute.
 
@@ -247,9 +259,9 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
 
 - Contract: `spec.capabilities` on `Service`, versioned. The first capability
   is `database`. Each later one exists only when its composition does.
-- Decision: the Backstage GitHub App, allowed only to open pull requests that
-  change records, and the judge checklist for record pull requests, with
-  turning off and data removal on separate, stricter routes.
+- Decision: the Backstage GitHub App and the judge checklist for record pull
+  requests. The App may only open pull requests that change records.
+  Turning off and data removal take separate, stricter routes.
 - The switch menu comes from the flag manifest: on here, built but off here
   (greyed, with its proof), or hidden. `requires` edges become switch
   dependencies.
@@ -268,8 +280,8 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
 - An activation request that starts the existing proof path and shows where it
   is. It never activates by itself.
 - `hold all` shown as status only.
-- Done when: an operator turns a capability off on kore-vps from Backstage, the
-  services that used it degrade as their tickets say, and the canary report
+- Done when: an operator turns a capability off on kore-vps from Backstage, and
+  the services that used it degrade as their tickets say. The canary report
   names the window.
 
 ### Step 8: The canary gate, enforce
@@ -291,8 +303,8 @@ All on kore-vps, read from the canary report and GitHub:
   plan's work.
 - **Visible:** an engineer and an operator both see Undercurrent in Backstage,
   and its team has turned a capability on from there.
-- **Demand-driven:** every capability request Undercurrent filed is closed or
-  carries a decision.
+- **Demand-driven:** for each capability request Undercurrent filed, the
+  platform closes it or the request carries a decision.
 - **Small writers:** every ticket of this plan passed ticket review for one
   Haiku or Sonnet writer.
 
@@ -314,5 +326,5 @@ These are baselines, not targets:
   horizon stays Then.
 - A Backstage per tenant (ADR 0041 stays proposed).
 - Zero downtime through host maintenance on one node.
-- A homemade portal. If the Backstage frontend is rejected, steps 5 to 7 are
+- A homemade portal. If anyone rejects the Backstage frontend, steps 5 to 7 are
   re-planned, not rebuilt outside Backstage.
