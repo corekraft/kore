@@ -90,7 +90,9 @@ describe("listDayFiles", () => {
     ).rejects.toThrow("--context <name>");
     expect(run).not.toHaveBeenCalled();
   });
+});
 
+describe("listDayFiles when kubectl fails", () => {
   it("gives an error with the command name and the exit code when kubectl fails, saying the pod and the flag", async () => {
     const { runner } = fakeRunner({
       code: 1,
@@ -102,10 +104,25 @@ describe("listDayFiles", () => {
 
     await expect(failure).rejects.toThrow("kubectl");
     await expect(failure).rejects.toThrow("exit code 1");
-    await expect(failure).rejects.toThrow("not running");
-    await expect(failure).rejects.toThrow("canary-prober");
+    await expect(failure).rejects.toThrow(
+      "If the log reader pod is not running, the flag canary-prober must be on in this environment.",
+    );
     await expect(failure).rejects.toThrow(
       "describe pod -l app.kubernetes.io/name=canary-log-reader",
     );
+  });
+
+  it("leads the error with kubectl's own stderr, and keeps the command name and exit code, when the failure is not about the pod", async () => {
+    const { runner } = fakeRunner({
+      code: 1,
+      stderr: "Unable to connect to the server: dial tcp: i/o timeout",
+    });
+
+    const failure = listDayFiles(runner, RANGE);
+
+    await expect(failure).rejects.toThrow(
+      /^Unable to connect to the server: dial tcp: i\/o timeout/,
+    );
+    await expect(failure).rejects.toThrow("kubectl failed with exit code 1");
   });
 });
