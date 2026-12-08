@@ -2,11 +2,11 @@ import { vi } from "vitest";
 import type { IdentityContext, IdentityEntry } from "./identity-check.js";
 import type { RenderLines } from "./identity-values-render.js";
 import {
+  type Catalog,
   CATALOG_PATH,
-  layersAt,
-  layersOfOthers,
+  type CatalogComponent,
+  type Overlay,
   type ValuesScope,
-  valuesFlagsOf,
 } from "./identity-values-scope.js";
 import {
   IdentityValuesSplit,
@@ -83,9 +83,33 @@ export function readerOf(tree: Tree): (path: string) => string {
   };
 }
 
+export function parsedTree<T>(tree: Tree, path: string): T {
+  return JSON.parse(tree[path] ?? "") as T;
+}
+
+export type LayersAt = (
+  component: CatalogComponent,
+  overlayValues: readonly string[],
+  features: Readonly<Record<string, boolean>>,
+  root: string,
+) => string[] | undefined;
+
 export function rulesMocksWith(scope: ValuesScope | undefined) {
   return {
     scope: vi.fn(() => scope),
+    valuesFlagsOf: vi.fn((_catalog: Catalog, _name: string): string[] => []),
+    layersAt: vi.fn<LayersAt>((component, overlayValues, _features, root) =>
+      [...(component.values ?? []), ...overlayValues].map((path) =>
+        path.slice(root.length),
+      ),
+    ),
+    layersOfOthers: vi.fn(
+      (
+        _name: string,
+        _catalogs: readonly Catalog[],
+        _overlays: readonly Overlay[],
+      ): Set<string> => new Set<string>(),
+    ),
     featureSetArgs: vi.fn((_features, on: readonly string[] = []) => [
       `on=${on.join(",")}`,
     ]),
@@ -103,6 +127,24 @@ export interface Options {
   headWhenFlagOn?: string;
   headError?: Error;
   templateFlags?: string[];
+  gated?: string[];
+  consumed?: string[];
+  layersAt?: LayersAt;
+}
+
+function answer(
+  mocks: ReturnType<typeof rulesMocksWith>,
+  options: Options,
+): void {
+  if (options.gated !== undefined) {
+    mocks.valuesFlagsOf.mockReturnValue(options.gated);
+  }
+  if (options.consumed !== undefined) {
+    mocks.layersOfOthers.mockReturnValue(new Set(options.consumed));
+  }
+  if (options.layersAt !== undefined) {
+    mocks.layersAt.mockImplementation(options.layersAt);
+  }
 }
 
 export function prover(options: Options = {}) {
@@ -111,12 +153,13 @@ export function prover(options: Options = {}) {
   const scope =
     options.scope === null ? undefined : (options.scope ?? CHART_SCOPE);
   const mocks = rulesMocksWith(scope);
+  answer(mocks, options);
   const rules: ValuesRules = {
     catalogPath: CATALOG_PATH,
     scope: mocks.scope,
-    valuesFlagsOf,
-    layersAt,
-    layersOfOthers,
+    valuesFlagsOf: mocks.valuesFlagsOf,
+    layersAt: mocks.layersAt,
+    layersOfOthers: mocks.layersOfOthers,
     featureSetArgs: mocks.featureSetArgs,
     identicalModuloBaseNoise: mocks.identicalModuloBaseNoise,
   };

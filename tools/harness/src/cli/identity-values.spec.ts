@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   ALERTS,
   BASE,
@@ -11,6 +11,7 @@ import {
   LOCAL,
   move,
   observability,
+  parsedTree,
   prover,
   RENDER_FAILURE,
   ROOT,
@@ -20,6 +21,8 @@ import {
   VPS,
 } from "./identity-values.fixtures.js";
 import { CATALOG_PATH } from "./identity-values-scope.js";
+
+const COMPONENT = "kore-observability-config";
 
 describe("IdentityValuesSplit proves a values-file move when the scope names one chart and the renders match", () => {
   it("proves the catalog, the chart's values and the new values file, and claims no other entry", () => {
@@ -93,6 +96,7 @@ describe("IdentityValuesSplit fails closed on a values layer gated by a valuesFl
     const { split, context, renderLayers } = prover({
       head: gatedHead(),
       templateFlags: [],
+      gated: [FLAG],
       headWhenFlagOn: "base-without-threshold",
     });
     expect([...split.proven(move, context)]).toEqual([]);
@@ -109,8 +113,26 @@ describe("IdentityValuesSplit fails closed on a values layer gated by a valuesFl
     const { split, context } = prover({
       head: gatedHead(),
       templateFlags: [],
+      gated: [FLAG],
     });
     expect([...split.proven(move, context)]).toContain(ALERTS);
+  });
+
+  it("asks valuesFlagsOf for the component's flags at the base and at the head", () => {
+    const { split, context, mocks } = prover({
+      head: gatedHead(),
+      templateFlags: [],
+      gated: [FLAG],
+    });
+    split.proven(move, context);
+    expect(mocks.valuesFlagsOf).toHaveBeenCalledWith(
+      parsedTree(baseTree(), CATALOG_PATH),
+      COMPONENT,
+    );
+    expect(mocks.valuesFlagsOf).toHaveBeenCalledWith(
+      parsedTree(gatedHead(), CATALOG_PATH),
+      COMPONENT,
+    );
   });
 });
 
@@ -143,17 +165,28 @@ describe("IdentityValuesSplit fails closed on a render or read it cannot prove",
     expect([...split.proven(move, context)]).toEqual([]);
   });
 
-  it("is different when an overlay names a values file outside the chart it renders", () => {
+  it("is different when layersAt cannot place an overlay's values file under the chart root", () => {
     const head = headTree();
     head[VPS] = JSON.stringify({
       features: { "acme-dns01": true, [FLAG]: false },
       componentValues: {
-        "kore-observability-config": ["infra/environments/vps/values/x.yaml"],
+        [COMPONENT]: ["infra/environments/vps/values/x.yaml"],
       },
     });
     head["infra/environments/vps/values/x.yaml"] = "disk.volumeFillPercent=1";
-    const { split, context } = prover({ head });
+    const outside = "infra/environments/vps/values/x.yaml";
+    const { split, context, mocks } = prover({
+      head,
+      layersAt: (_component, overlayValues) =>
+        overlayValues.includes(outside) ? undefined : [],
+    });
     expect([...split.proven(move, context)]).toEqual([]);
+    expect(mocks.layersAt).toHaveBeenCalledWith(
+      expect.objectContaining({ name: COMPONENT }),
+      [outside],
+      { "acme-dns01": true, [FLAG]: false },
+      ROOT,
+    );
   });
 });
 
@@ -175,63 +208,57 @@ describe("IdentityValuesSplit renders the way kore does, for each overlay and ea
     );
   });
 
-  it("passes each commit's catalog layers relative to the chart root", () => {
-    const { split, context, renderLayers } = prover();
+  it("hands the layers that layersAt returns for each commit to the chart render", () => {
+    const { split, context, renderLayers, mocks } = prover();
     split.proven(move, context);
-    const layersAt = (commit: string) =>
-      vi
-        .mocked(renderLayers)
-        .mock.calls.filter(([at]) => at === commit)
-        .map(([, , layers]) => layers);
-    expect(layersAt(BASE).every((layers) => layers.length === 0)).toBe(true);
-    expect(layersAt(HEAD).every((layers) => layers.length === 1)).toBe(true);
-    expect(layersAt(HEAD)[0]).toEqual(["values-alerts.yaml"]);
+    expect(mocks.layersAt).toHaveBeenCalledWith(
+      expect.objectContaining({ name: COMPONENT }),
+      [],
+      expect.objectContaining({ [FLAG]: false }),
+      ROOT,
+    );
+    expect(renderLayers).toHaveBeenCalledWith(
+      BASE,
+      ROOT,
+      [],
+      expect.any(Array),
+      expect.any(Function),
+    );
+    expect(renderLayers).toHaveBeenCalledWith(
+      HEAD,
+      ROOT,
+      ["values-alerts.yaml"],
+      expect.any(Array),
+      expect.any(Function),
+    );
   });
 });
 
-describe("IdentityValuesSplit proves nothing when a changed file has a second consumer", () => {
-  const prometheus = { name: "prometheus", kind: "helm", chart: "prometheus" };
-  const catalogOf = (...components: object[]): string =>
-    JSON.stringify({ components });
-  const overlayOf = (componentValues: Record<string, string[]>): string =>
-    JSON.stringify({ features: { [FLAG]: false }, componentValues });
-
-  it("proves nothing when another component lists the changed file in its values at the base", () => {
-    const base = baseTree();
-    base[CATALOG_PATH] = catalogOf(observability, {
-      ...prometheus,
-      values: [ALERTS],
+describe("IdentityValuesSplit proves nothing when layersOfOthers reports the changed file as consumed", () => {
+  it("is different, and renders nothing, when another component consumes a changed file", () => {
+    const { split, context, renderLayers, mocks } = prover({
+      consumed: [ALERTS],
     });
-    const head = headTree();
-    head[CATALOG_PATH] = catalogOf(
-      { ...observability, values: [ALERTS] },
-      prometheus,
+    expect([...split.proven(move, context)]).toEqual([]);
+    expect(renderLayers).not.toHaveBeenCalled();
+    expect(mocks.layersOfOthers).toHaveBeenCalledWith(
+      COMPONENT,
+      [
+        parsedTree(baseTree(), CATALOG_PATH),
+        parsedTree(headTree(), CATALOG_PATH),
+      ],
+      [
+        parsedTree(baseTree(), LOCAL),
+        parsedTree(baseTree(), VPS),
+        parsedTree(headTree(), LOCAL),
+        parsedTree(headTree(), VPS),
+      ],
     );
-    const { split, context } = prover({ base, head });
-    expect([...split.proven(move, context)]).toEqual([]);
   });
 
-  it("proves nothing when another component lists the changed file in its values at the head", () => {
-    const head = headTree();
-    head[CATALOG_PATH] = catalogOf(
-      { ...observability, values: [ALERTS] },
-      { ...prometheus, values: [ALERTS] },
-    );
-    const { split, context } = prover({ head });
-    expect([...split.proven(move, context)]).toEqual([]);
-  });
-
-  it("proves nothing when an overlay at the base lists the changed file under another component", () => {
-    const base = baseTree();
-    base[VPS] = overlayOf({ prometheus: [ALERTS] });
-    const { split, context } = prover({ base });
-    expect([...split.proven(move, context)]).toEqual([]);
-  });
-
-  it("proves nothing when an overlay at the head lists the changed file under another component", () => {
-    const head = headTree();
-    head[LOCAL] = overlayOf({ prometheus: [ALERTS] });
-    const { split, context } = prover({ head });
-    expect([...split.proven(move, context)]).toEqual([]);
+  it("proves the changed file when layersOfOthers reports no other consumer", () => {
+    const { split, context, mocks } = prover();
+    expect([...split.proven(move, context)]).toContain(ALERTS);
+    expect(mocks.layersOfOthers).toHaveBeenCalledTimes(1);
   });
 });

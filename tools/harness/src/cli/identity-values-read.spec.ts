@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IdentityContext } from "./identity-check.js";
-import { IdentityValuesSplit } from "./identity-values.js";
-import {
-  layersAt,
-  layersOfOthers,
-  valuesFlagsOf,
-} from "./identity-values-scope.js";
+import { rulesMocksWith } from "./identity-values.fixtures.js";
+import { IdentityValuesSplit, type ValuesRules } from "./identity-values.js";
+import { CATALOG_PATH } from "./identity-values-scope.js";
 
 const context: IdentityContext = {
   base: "a".repeat(40),
@@ -13,14 +10,11 @@ const context: IdentityContext = {
   readBlob: () => "",
 };
 
-const rules = {
-  catalogPath: "infra/catalog/components.yaml",
-  scope: vi.fn(() => undefined),
-  valuesFlagsOf,
-  layersAt,
-  layersOfOthers,
-  featureSetArgs: () => [],
-  identicalModuloBaseNoise: () => true,
+const mocks = rulesMocksWith(undefined);
+
+const rules: ValuesRules = {
+  catalogPath: CATALOG_PATH,
+  ...mocks,
 };
 
 const render = {
@@ -29,7 +23,7 @@ const render = {
 };
 
 describe("IdentityValuesSplit reports only a missing file as unreadable and rethrows the rest", () => {
-  it("rethrows a failure that is not git reporting a missing path", () => {
+  it("rethrows a failure that is not git reporting a missing path, before any helper runs", () => {
     const split = new IdentityValuesSplit(
       render,
       () => {
@@ -39,5 +33,9 @@ describe("IdentityValuesSplit reports only a missing file as unreadable and reth
       () => false,
     );
     expect(() => split.proven([], context)).toThrow("spawn git ENOENT");
+    expect(mocks.scope).not.toHaveBeenCalled();
+    expect(mocks.valuesFlagsOf).not.toHaveBeenCalled();
+    expect(mocks.layersAt).not.toHaveBeenCalled();
+    expect(mocks.layersOfOthers).not.toHaveBeenCalled();
   });
 });
