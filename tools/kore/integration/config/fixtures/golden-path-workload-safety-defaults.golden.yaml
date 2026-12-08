@@ -98,6 +98,9 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          env:
+            - name: KORE_IMAGE_DIGEST
+              value: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
           lifecycle:
             preStop:
               sleep:
@@ -153,6 +156,9 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          env:
+            - name: KORE_IMAGE_DIGEST
+              value: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           lifecycle:
             preStop:
               sleep:

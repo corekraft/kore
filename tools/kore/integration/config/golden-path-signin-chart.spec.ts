@@ -219,9 +219,7 @@ test("with golden-path-signin on only the BFF gets the sign-in variables, and it
                   name: auth-oidc
                   key: clientSecret
 `);
-  expect(deployment("auth-frontend")).not.toMatch(
-    /env:|GOLDEN_PATH_SIGNIN|OIDC_/,
-  );
+  expect(deployment("auth-frontend")).not.toMatch(/GOLDEN_PATH_SIGNIN|OIDC_/);
 });
 
 test("the rendered sign-in output carries no client secret value, only the reference to it", async () => {

@@ -118,6 +118,8 @@ spec:
                 secretKeyRef:
                   name: auth-db-app
                   key: password
+            - name: KORE_IMAGE_DIGEST
+              value: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
           startupProbe:
             httpGet: { path: /actuator/health, port: http }
             periodSeconds: 5
@@ -160,6 +162,9 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          env:
+            - name: KORE_IMAGE_DIGEST
+              value: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           startupProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 5

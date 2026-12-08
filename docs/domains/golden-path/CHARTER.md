@@ -35,6 +35,7 @@ owns:
     "tools/kore/integration/config/golden-path-migration-chart.spec.ts",
     "tools/kore/integration/config/golden-path-shadow-migration-chart.spec.ts",
     "tools/kore/integration/config/golden-path-safety-defaults-chart.spec.ts",
+    "tools/kore/integration/config/golden-path-image-digest-chart.spec.ts",
     "tools/kore/integration/config/golden-path-service-identity-chart.spec.ts",
     "tools/kore/integration/config/golden-path-signin-*",
     "tools/kore/integration/config/golden-path-bff-ca-chart.spec.ts",
