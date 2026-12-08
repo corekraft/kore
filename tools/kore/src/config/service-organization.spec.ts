@@ -29,12 +29,13 @@ beforeEach(() => {
       throw Object.assign(new Error("missing"), { code: "ENOENT" });
     }
   });
-  vi.mocked(readFile).mockImplementation((async (path: string) => {
-    if (!(path in records)) {
+  vi.mocked(readFile).mockImplementation(async (path) => {
+    const key = typeof path === "string" ? path : "";
+    if (!(key in records)) {
       throw Object.assign(new Error("missing"), { code: "ENOENT" });
     }
-    return records[path];
-  }) as never);
+    return records[key] ?? "";
+  });
 });
 
 const declare = (environment: string, organization: string): void => {
