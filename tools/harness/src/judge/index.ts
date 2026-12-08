@@ -64,6 +64,11 @@ export {
 export { RELEASE_BRANCH } from "./release-origin.js";
 export { releaseProofOn } from "./release-proof-flag.js";
 export {
+  UPSTREAM_RULE,
+  upstreamGateModeOf,
+  type UpstreamMode,
+} from "./upstream-gate.js";
+export {
   authorCheck,
   type AuthorCategory,
   type AuthorCheck,

@@ -271,6 +271,12 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "golden-path-app-images",
+        "kind": "feature",
+        "applies": ["local"],
+        "requires": ["platform-argocd-delivery"]
+      },
+      {
         "name": "app-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

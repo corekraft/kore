@@ -7,6 +7,7 @@ import {
   buildAndSignLocalImage,
   loadImageLock,
   pruneStaleImageTags,
+  removeAppImageLock,
 } from "../images/index.js";
 import {
   platformDestroy,
@@ -223,6 +224,7 @@ test("local down without prune stops the cluster, keeps the signed digests and d
   ]);
   expect(platformDestroy).not.toHaveBeenCalled();
   expect(rm).not.toHaveBeenCalled();
+  expect(removeAppImageLock).not.toHaveBeenCalled();
 });
 
 test("local down with prune destroys the cluster and keeps its data unless purge is asked", async () => {
@@ -288,6 +290,20 @@ test("local down with prune keeps both files when the destroy refuses, so nothin
   ).rejects.toThrow("refused before any removal");
 
   expect(rm).not.toHaveBeenCalled();
+  expect(removeAppImageLock).not.toHaveBeenCalled();
+});
+
+test("local down with prune removes the app image lock as the destroy's removal", async () => {
+  const { runner } = fakeRunner();
+  vi.mocked(platformDestroy).mockImplementationOnce(
+    async (_repository, _runner, _options, _processes, beforeRemoval) => {
+      await beforeRemoval!();
+    },
+  );
+
+  await localDown(repository, runner, { prune: true, purgeData: false });
+
+  expect(removeAppImageLock).toHaveBeenCalledWith(repository.root, "local");
 });
 
 test("local down --force reaches the registry forward stop, with or without prune", async () => {

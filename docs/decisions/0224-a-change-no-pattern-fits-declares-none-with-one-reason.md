@@ -157,3 +157,10 @@ Recorded under [Close the gaps in the none rule before judge-pattern-none turns 
 **Who turns the flag off.** The judge turns `judge-pattern-none` off. When a turn-off rule in decision 7 fires, the judge decides the turn-off and names a writer to open the pull request that sets the flag to `false` in the local overlay. The judge then approves and merges that pull request under the usual rules. The judge does not edit files itself, so the writer carries out the change. The owner does not turn it off, since the owner keeps only money ([The owner keeps only money](0222-the-owner-keeps-only-money.md)).
 
 **What is still open.** The replay has not run over live history. Its match labels come from a challenger, after the run. A revert counts only when it merged inside the same window. The activation checks the recorded verdict; it does not check that the labels are right.
+
+## Note 2026-12-08: the replay passed, and the judge makes two more checks
+
+The [replay passed](https://github.com/corekraft/kore/issues/3650#issuecomment-7522459828) over the last 600 merged pull requests, with four matches. It showed two limits of the rule. The judge definition now tells the judge to check both for each `none` declaration.
+
+- **A flaky test can count as a proof.** One match is [name the hostname claims by label in the judge spec](https://github.com/corekraft/kore/pull/3316). At its merge base, only an unrelated timing test fails. The judge sends back such a `none` declaration.
+- **The words "does not close" count as a closing link.** One match is [group stalled-pane checks by session and pane once](https://github.com/corekraft/kore/pull/2775). Its body has those words before an issue number, and GitHub closed that issue. The judge sends back a `none` declaration whose body does not mean to close the issue.

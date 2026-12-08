@@ -128,6 +128,16 @@
         }
       }
     },
+    "appImages": {
+      "description": "Maps a Service's name to the signed app image references its frontend and bff run in place of the template images. Absent, every Service runs the template images.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/appImage"
+      }
+    },
     "ingress": {
       "description": "HTTPS for each Service's default host. Without it the Applications carry no ingress parameter.",
       "type": "object",
@@ -182,6 +192,20 @@
           "pattern": "^[a-z0-9][a-z0-9.:-]*(/[a-z0-9._-]+)+@sha256:[0-9a-f]{64}$"
         }
       }
+    },
+    "appImage": {
+      "type": "object",
+      "required": ["frontend", "bff"],
+      "additionalProperties": false,
+      "properties": {
+        "frontend": { "$ref": "#/definitions/appReference" },
+        "bff": { "$ref": "#/definitions/appReference" }
+      }
+    },
+    "appReference": {
+      "description": "A signed image reference: a repository, then the sha256 digest, never a tag.",
+      "type": "string",
+      "pattern": "^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)+@sha256:[0-9a-f]{64}$"
     },
     "entry": {
       "type": "object",
