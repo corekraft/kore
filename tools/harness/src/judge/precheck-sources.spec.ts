@@ -108,10 +108,11 @@ describe("precheck gives a feature-flagged diff its base overlays and flag const
       FILES,
       OVERLAYS,
       CONSTANTS,
+      undefined,
     );
     expect(assess).toHaveBeenCalledExactlyOnceWith(
       "feature-flagged",
-      HINTS,
+      { ...HINTS, upstreamMode: "audit" },
       FILES,
       false,
       undefined,
@@ -127,6 +128,7 @@ describe("precheck gives a feature-flagged diff its base overlays and flag const
       FILES,
       [],
       [],
+      expect.anything(),
     );
   });
 });

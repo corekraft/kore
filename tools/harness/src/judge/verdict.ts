@@ -3,6 +3,7 @@ import type { Pattern } from "./declaration.js";
 import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
 import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
 import { isFixTitle, type ClosedIssue } from "./none-evidence.js";
+import { UPSTREAM_RULE, type UpstreamGate } from "./upstream-gate.js";
 
 export { clusterFacing };
 
@@ -11,6 +12,18 @@ export interface Assessment {
   patternMismatch?: string;
   clusterFacing: boolean;
   unverified: string[];
+  upstreamAudit?: { file: string; detail: string; rule: string };
+}
+
+const upstreamGatesOf = (hints: Hints): UpstreamGate[] =>
+  (hints["upstreamGates"] as UpstreamGate[] | undefined) ?? [];
+
+function upstreamAuditOf(gates: readonly UpstreamGate[]) {
+  return {
+    file: gates.map((g) => g.path).join(", "),
+    rule: UPSTREAM_RULE,
+    detail: `would pass: ${gates.map((g) => `${g.name} refuses on ${g.flags.join(", ")} before any other statement`).join("; ")}; reported, not sent back`,
+  };
 }
 
 const listed = (hints: Hints, key: string): string[] =>
@@ -178,7 +191,11 @@ export function assess(
 ): Assessment {
   const excused = expandProven && pattern === "expand-contract";
   const effective = afterIdentity(pattern, hints, identityProven);
-  const mismatch = excused ? undefined : MISMATCH[pattern](effective);
+  const found = excused ? undefined : MISMATCH[pattern](effective);
+  const gates = pattern === "feature-flagged" ? upstreamGatesOf(effective) : [];
+  const held = found !== undefined && gates.length > 0;
+  const enforced = effective["upstreamMode"] === "enforce";
+  const mismatch = held && enforced ? undefined : found;
   const unproven =
     pattern === "no-behaviour-change"
       ? files.filter((f) => !identityProven.has(f.path))
@@ -200,5 +217,6 @@ export function assess(
       ...(equivalenceProven ? [] : UNVERIFIED[pattern]),
       ...(cluster ? [live] : []),
     ],
+    ...(held && !enforced ? { upstreamAudit: upstreamAuditOf(gates) } : {}),
   };
 }

@@ -21,6 +21,8 @@ import {
   frictionOf,
   hintsOf,
   parseDeclaration,
+  verdictReport,
+  withMode,
   type Declaration,
   type Friction,
   type Hints,
@@ -33,6 +35,7 @@ import { assess } from "./verdict.js";
 
 export interface PrecheckOptions {
   app?: boolean;
+  upstreamGate?: "audit" | "enforce";
 }
 
 export interface Report {
@@ -182,6 +185,11 @@ type PrecheckArgs = [
   options?: PrecheckOptions,
 ];
 
+const frictionFields = (body: string) => {
+  const friction = frictionOf(body);
+  return friction.length === 0 ? {} : { friction };
+};
+
 export async function precheck(...args: PrecheckArgs): Promise<Report> {
   const [context, root, repo, pr, reviewers, options = {}] = args;
   const view = await readPr(context, root, repo, pr);
@@ -204,7 +212,11 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     view.baseSha,
     view.headSha,
   );
-  const hints = await hintsOf(declaration.pattern, api, repo, view, files);
+  const hints = withMode(
+    await hintsOf(declaration.pattern, api, repo, view, files),
+    options.upstreamGate,
+    declaration.pattern,
+  );
   const unavailable: string[] = [];
   const proven = await readIdentity(
     { runner, root, pattern: declaration.pattern },
@@ -231,7 +243,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     expand === undefined ? unproven : verdictFor(expand.result === "pass");
   const checks: Checks =
     expand === undefined ? gathered : { ...gathered, expandStep: expand };
-  const friction = frictionOf(view.body);
+  const changes = await diffChanges(api, repo, files, view, declaration.idea);
   return {
     pr,
     head: view.headSha,
@@ -242,67 +254,11 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     declaration: { ok: true },
     checks,
     hints,
-    ...verdict,
+    ...verdictReport(verdict, changes),
     unverified: [...verdict.unverified, ...unavailable],
     ...(hostnames.touches ? { hostnames } : {}),
-    ...(friction.length === 0 ? {} : { friction }),
-    ...(await diffChanges(api, repo, files, view, declaration.idea)),
+    ...frictionFields(view.body),
   };
 }
 
-const hostnameLines = (report: Report): string[] => {
-  if (report.hostnames === undefined) {
-    return [];
-  }
-  return report.hostnames.refusals.length === 0
-    ? ["hostnames: the claims hold against main"]
-    : report.hostnames.refusals.map((r) => `hostnames refused: ${r}`);
-};
-
-export function summary(report: Report): string {
-  const head = `PR #${report.pr}: ${report.ok ? "ready for the judge" : "not ready"}`;
-  if (report.checks === undefined) {
-    return `${head}\n${report.declaration.reason ?? ""}\n`;
-  }
-  const checks = Object.entries(report.checks).map(
-    ([name, c]) =>
-      `${name}: ${c.result}${c.detail === undefined ? "" : ` (${c.detail})`}`,
-  );
-  const hints = Object.entries(report.hints ?? {}).map(
-    ([k, v]) => `${k}: ${JSON.stringify(v)}`,
-  );
-  const charter =
-    report.charter === undefined
-      ? []
-      : [
-          `charter-review: ${report.charter.result}${report.charter.detail === undefined ? "" : ` (${report.charter.detail})`}`,
-        ];
-  const mismatch =
-    report.patternMismatch === undefined
-      ? []
-      : [`pattern mismatch: ${report.patternMismatch}`];
-  const audited = (report.audited ?? []).map(
-    (a) =>
-      `audit: ${a.item} ${a.result}${a.detail === undefined || a.detail === "" ? "" : ` (${a.detail})`}; reported, not sent back`,
-  );
-  const found = (report.audits ?? []).map(
-    (a) =>
-      `audit: ${a.item} ${a.file}${a.line === undefined ? "" : `:${a.line}`}: ${a.detail}; fix: ${a.fix}; reported, not sent back`,
-  );
-  const unverified = (report.unverified ?? []).map((u) => `unverified: ${u}`);
-  return [
-    head,
-    `pattern: ${report.pattern ?? "none"}${report.idea === undefined ? "" : ` (idea ${report.idea})`}`,
-    `reviewers: ${report.reviewers.join(", ")}`,
-    ...checks,
-    ...charter,
-    ...audited,
-    ...found,
-    ...hints.map((h) => `hint ${h}`),
-    ...mismatch,
-    ...hostnameLines(report),
-    `cluster-facing: ${report.clusterFacing === true}`,
-    ...unverified,
-    "",
-  ].join("\n");
-}
+export { summary } from "./precheck-summary.js";

@@ -2,6 +2,19 @@ import { isCharterPath } from "./charter-paths.js";
 import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { isTooling } from "./tooling.js";
+import {
+  allQuiet,
+  NOT_BEHAVIOUR,
+  nonTestSources,
+  testSupport,
+} from "./source-kind.js";
+export { NOT_BEHAVIOUR };
+import {
+  NO_GATE_TEXTS,
+  offEverywhere,
+  upstreamGates,
+  type GateTexts,
+} from "./upstream-gate.js";
 
 export interface FlagChange {
   flag: string;
@@ -28,9 +41,6 @@ const OPEN = /^\s*"?features"?\s*:\s*\{(.*)$/;
 const KEY_ONLY = /^\s*"?features"?\s*:\s*$/;
 const BRACE = /^\s*\{(.*)$/;
 const CLOSE = /^[^"]*\}/;
-export const NOT_BEHAVIOUR =
-  /(\.md$|\.spec\.[cm]?[jt]sx?$|\.test\.[cm]?[jt]sx?$|^docs\/)/;
-
 const CLUSTER = /^(apps|infra|catalog)\/|(^|\/)charts?\//;
 
 export function clusterFacing(files: readonly ChangedFile[]): boolean {
@@ -139,19 +149,6 @@ const netRemovedLines = (files: readonly ChangedFile[]) =>
 const named = (f: ChangedFile) =>
   f.path === f.previousPath ? f.path : `${f.previousPath} -> ${f.path}`;
 
-const allQuiet = (f: ChangedFile) =>
-  [f.path, f.previousPath].every((p) => NOT_BEHAVIOUR.test(p));
-
-const TEST_SUPPORT =
-  /(\.fixtures\.[cm]?[jt]sx?$|-fixtures\.[cm]?[jt]sx?$|-support\.[cm]?[jt]sx?$|\.live\.[cm]?[jt]sx?$)/;
-
-const TESTING_DIR = /(^|\/)testing\//;
-
-const testSupport = (f: ChangedFile) =>
-  [f.path, f.previousPath].every(
-    (p) => TEST_SUPPORT.test(p) || TESTING_DIR.test(p),
-  );
-
 const TEST_CHANGE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 
 const EXTERNAL_ACTS =
@@ -205,19 +202,20 @@ function readsFlag(
   };
 }
 
+const overlaysReadable = (
+  files: readonly ChangedFile[],
+  overlays: readonly BaseOverlay[],
+): boolean =>
+  !files.some((f) => [f.path, f.previousPath].some((p) => OVERLAY.test(p))) &&
+  overlays.length > 0 &&
+  overlays.every((o) => o.features !== null);
+
 function existingFlags(
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[],
   constants: readonly FlagConstant[],
 ): string[] {
-  const edited = files.some((f) =>
-    [f.path, f.previousPath].some((p) => OVERLAY.test(p)),
-  );
-  if (
-    edited ||
-    overlays.length === 0 ||
-    overlays.some((o) => o.features === null)
-  ) {
+  if (!overlaysReadable(files, overlays)) {
     return [];
   }
   const values = new Map<string, unknown[]>();
@@ -233,14 +231,14 @@ function existingFlags(
     : [];
 }
 
-const BUILDERS: Record<
-  Pattern,
-  (
-    files: readonly ChangedFile[],
-    overlays: readonly BaseOverlay[],
-    constants: readonly FlagConstant[],
-  ) => Hints
-> = {
+type Builder = (
+  files: readonly ChangedFile[],
+  overlays: readonly BaseOverlay[],
+  constants: readonly FlagConstant[],
+  gates: GateTexts,
+) => Hints;
+
+const BUILDERS: Record<Pattern, Builder> = {
   "no-behaviour-change": (files) => {
     const toolingPaths = files.filter(isTooling).map(named);
     const exempt = clusterFacing(files) ? () => false : imageQuiet;
@@ -253,14 +251,20 @@ const BUILDERS: Record<
       noBehaviouralDiff: behaviouralPaths.length === 0,
     };
   },
-  "feature-flagged": (files, overlays, constants) => {
+  "feature-flagged": (files, overlays, constants, gates) => {
     const flags = flagChanges(files);
     if (flags.length > 0) {
       return { flags, flagPresentAndOff: flags.every((f) => !f.value) };
     }
     const read = existingFlags(files, overlays, constants);
-    return read.length > 0
-      ? { flags, flagPresentAndOff: true, existingFlags: read }
+    if (read.length > 0) {
+      return { flags, flagPresentAndOff: true, existingFlags: read };
+    }
+    const upstream = overlaysReadable(files, overlays)
+      ? upstreamGates(nonTestSources(files), offEverywhere(overlays), gates)
+      : [];
+    return upstream.length > 0
+      ? { flags, flagPresentAndOff: false, upstreamGates: upstream }
       : { flags, flagPresentAndOff: false };
   },
   "dark-launched": (files) => {
@@ -310,6 +314,7 @@ export function hintsFor(
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[] = [],
   constants: readonly FlagConstant[] = [],
+  gates: GateTexts = NO_GATE_TEXTS,
 ): Hints {
-  return BUILDERS[pattern](files, overlays, constants);
+  return BUILDERS[pattern](files, overlays, constants, gates);
 }

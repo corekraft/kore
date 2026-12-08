@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { NONE_PROVEN } from "./identity.js";
+import { assess } from "./verdict.js";
+
+const PATH = "tools/kore/src/cli/commands-backup-data.ts";
+const GATED = {
+  flags: [],
+  flagPresentAndOff: false,
+  upstreamGates: [
+    { name: "dataBackupCommand", path: PATH, flags: ["database-backups"] },
+  ],
+};
+const MISMATCH =
+  "feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay";
+
+describe("assess feature-flagged passes an upstream gate only in enforce mode", () => {
+  it("passes the pattern when the upstream rule is enforced", () => {
+    expect(
+      assess(
+        "feature-flagged",
+        { ...GATED, upstreamMode: "enforce" },
+        [],
+        false,
+        NONE_PROVEN,
+      ),
+    ).toMatchObject({ patternMatches: true });
+  });
+
+  it("keeps gating not verified for the judge when the upstream rule passes", () => {
+    expect(
+      assess(
+        "feature-flagged",
+        { ...GATED, upstreamMode: "enforce" },
+        [],
+        false,
+        NONE_PROVEN,
+      ).unverified,
+    ).toContain("gating not verified");
+  });
+
+  it("keeps the mismatch in audit mode, and reports what enforce would pass", () => {
+    const found = assess(
+      "feature-flagged",
+      { ...GATED, upstreamMode: "audit" },
+      [],
+      false,
+      NONE_PROVEN,
+    );
+    expect(found).toMatchObject({
+      patternMatches: false,
+      patternMismatch: MISMATCH,
+    });
+    expect(found.upstreamAudit?.file).toBe(PATH);
+    expect(found.upstreamAudit?.detail).toContain("would pass");
+    expect(found.upstreamAudit?.detail).toContain("dataBackupCommand");
+    expect(found.upstreamAudit?.detail).toContain("database-backups");
+  });
+
+  it("is audit mode when the mode is not given, so an omitted mode blocks nothing new", () => {
+    expect(assess("feature-flagged", GATED, [])).toMatchObject({
+      patternMatches: false,
+    });
+  });
+
+  it("reports no upstream audit when no gate was found", () => {
+    expect(
+      assess(
+        "feature-flagged",
+        { flags: [], flagPresentAndOff: false, upstreamMode: "audit" },
+        [],
+      ).upstreamAudit,
+    ).toBeUndefined();
+  });
+
+  it("matches on the existing rule without an audit note when the flag is already off", () => {
+    expect(
+      assess(
+        "feature-flagged",
+        {
+          flags: [],
+          flagPresentAndOff: true,
+          existingFlags: ["a"],
+          upstreamMode: "audit",
+        },
+        [],
+      ),
+    ).toMatchObject({ patternMatches: true });
+  });
+});
