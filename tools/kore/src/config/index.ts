@@ -179,7 +179,6 @@ export { findRoot } from "./config.js";
 export {
   appliedFlags,
   flagEntry,
-  flagManifestErrors,
   neverRetires,
   notApplicableReason,
   requiredFlags,

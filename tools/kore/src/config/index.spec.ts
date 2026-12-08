@@ -24,7 +24,9 @@ vi.mock("./alert-email.js", () => ({
   smtpSecretName: "grafana-smtp",
   smtpSecretNamespace: "observability",
 }));
-vi.mock("./alert-forwarding.js", () => ({ alertForwardingHelmArgs: vi.fn() }));
+vi.mock("./alert-forwarding.js", () => ({
+  alertForwardingHelmArgs: vi.fn(),
+}));
 vi.mock("./dashboard-sidecar.js", () => ({
   dashboardSidecarHelmArgs: vi.fn(),
 }));
@@ -182,7 +184,6 @@ const entryPoints = [
   "featureHelmArgs",
   "findRoot",
   "flagEntry",
-  "flagManifestErrors",
   "foreignCertificateName",
   "gatewayClassChangeFlag",
   "gatewayClassName",

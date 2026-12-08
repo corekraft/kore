@@ -8,7 +8,6 @@ import {
   enabledComponents,
   featureHelmArgs,
   findRoot,
-  flagManifestErrors,
   loadRepository,
   type Repository,
 } from "../../src/config/index.js";
@@ -123,19 +122,4 @@ test("the prober chart accepts a features map that is handed in, with image and 
   ]);
   assert.match(stdout, /^kind: CronJob$/m);
   assert.match(stdout, /^kind: Deployment$/m);
-});
-
-test("the real catalog refuses canary-prober on while platform-dns is off, naming platform-dns, before any cluster work", async () => {
-  const base = await loadRepository("local");
-  const repository: Repository = {
-    ...base,
-    environment: {
-      ...base.environment,
-      name: "vps",
-      features: { [proberFlag]: true, "platform-dns": false },
-    },
-  };
-  assert.deepEqual(flagManifestErrors(repository), [
-    'flag canary-prober is on in the vps overlay but requires platform-dns, which is off there; set "platform-dns": true in the vps overlay, or turn canary-prober off (ADR 0148)',
-  ]);
 });

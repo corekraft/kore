@@ -416,8 +416,7 @@
       {
         "name": "canary-prober",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
-        "requires": ["platform-dns"]
+        "applies": ["local", "vps", "managed-example"]
       },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
