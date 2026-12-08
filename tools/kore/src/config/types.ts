@@ -261,6 +261,7 @@ export interface GoldenPathDeliveryValues {
   serviceIdentity?: boolean;
   bffSharedSession?: boolean;
   serviceDatabases?: boolean;
+  undercurrentDelivery?: boolean;
   appDelivery?: boolean;
   autoscaling?: boolean;
   serviceRecords?: boolean;
