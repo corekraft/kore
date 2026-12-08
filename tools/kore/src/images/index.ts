@@ -10,6 +10,8 @@ export type {
   AppImageLock,
   AppImageService,
 } from "./app-image-lock.js";
+export { buildAppImages } from "./app-image-build.js";
+export type { AppImageBuildOptions, AppImageTags } from "./app-image-build.js";
 export { platformImageLockErrors } from "./platform-image-lock.js";
 export { managedLockErrors } from "./managed-lock.js";
 export { renderedImages, unapprovedImages } from "./rendered-images.js";
