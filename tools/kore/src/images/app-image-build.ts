@@ -54,7 +54,7 @@ function checkNodeCount(clusterName: string, nodes: number): void {
   if (nodes > 1) {
     throw refuse(
       `k3d cluster ${clusterName} has ${nodes} nodes, and an app image is imported on server-0 only`,
-      "set environment.k3d.servers to 1 and environment.k3d.agents to 0, then run again",
+      "set environment.k3d.servers to 1 and environment.k3d.agents to 0, recreate the cluster with `kore local down --prune` then `kore local up`, then run again",
     );
   }
 }

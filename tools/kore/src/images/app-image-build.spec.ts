@@ -48,6 +48,9 @@ test("a k3d cluster with more than one node is refused before git or any build t
   const { runner, calls } = fakeRunner(healthyReplies());
 
   await expect(build(runner)).rejects.toThrow("has 2 nodes");
+  await expect(build(runner)).rejects.toThrow(
+    "set environment.k3d.servers to 1 and environment.k3d.agents to 0, recreate the cluster with `kore local down --prune` then `kore local up`, then run again",
+  );
   expect(calls).toEqual([]);
 });
 
