@@ -116,6 +116,22 @@ describe("judge merge holds the pending label across a release merge", () => {
       "--add-label",
     ]);
   });
+});
+
+describe("judge merge when the pull request changes during the merge", () => {
+  it("leaves the pending label off when the title of a release pull request changes during the merge", async () => {
+    const release = releaseMerge();
+    release.onMerge(() => {
+      release.github.title = "chore(main): release 9.9.9";
+    });
+
+    expect(await merge(release)).toBe("refused");
+    expect(release.github.merged).toBe(true);
+    expect(release.github.labels).toEqual([]);
+    expect(errorOf(release)).toContain(
+      "PR #42 is merged, not released: rule 17: the title changed",
+    );
+  });
 
   it.each([
     ["the body changed", "rule 18", { body: "edited" }],

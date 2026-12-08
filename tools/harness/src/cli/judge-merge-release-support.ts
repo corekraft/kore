@@ -6,19 +6,13 @@ import {
   releaseContentProof,
   type ReleaseProof,
 } from "../judge/index.js";
-import { contextOf, OK, reportOf } from "./judge-command-support.js";
+import { contextOf, OK } from "./judge-command-support.js";
 
 export const LABEL = "autorelease: pending";
 export const TITLE = "chore(main): release 0.52.0";
 export const BODY = "the release body";
 export const RECORD =
   "docs/domains/factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md";
-
-export const releaseReport = () =>
-  reportOf({ releaseProof: { result: "pass" } });
-
-export const refusedReport = () =>
-  reportOf({ ok: false, releaseProof: { result: "fail" } });
 
 const FAILURE = { code: 1, stdout: "", stderr: "GitHub said no\n" };
 

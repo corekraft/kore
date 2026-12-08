@@ -10,23 +10,26 @@ import {
   type Checks,
   type PrView,
 } from "./checks.js";
-import { parseDeclaration, type Pattern } from "./declaration.js";
 import { parseDiff } from "./diff.js";
-import { hintsFor, type Hints } from "./hints.js";
-import { flagSources, withManifestSides } from "./manifest-source.js";
+import { withManifestSides } from "./manifest-source.js";
+import {
+  declarationOf,
+  frictionOf,
+  hintsOf,
+  releaseEvidence,
+  type Hints,
+  type Pattern,
+} from "./precheck-pattern.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { apiFor, readDiff, readPr } from "./pr-read.js";
-import { releaseEvidence } from "./release-evidence.js";
 import { assess } from "./verdict.js";
 
 vi.mock("./checks.js");
-vi.mock("./declaration.js");
 vi.mock("./diff.js");
-vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
 vi.mock("./pr-read.js");
-vi.mock("./release-evidence.js");
+vi.mock("./precheck-pattern.js");
 vi.mock("./verdict.js");
 
 const REPO = "corekraft/kore";
@@ -47,7 +50,7 @@ const context: CommandContext = { json: false, options: {}, deps };
 const run = () => precheck(context, "/repo", REPO, 42, ["reviewer-bot"]);
 
 function declares(pattern: Pattern): void {
-  vi.mocked(parseDeclaration).mockReturnValue({
+  vi.mocked(declarationOf).mockResolvedValue({
     ok: true,
     pattern,
     idea: undefined,
@@ -67,8 +70,8 @@ beforeEach(() => {
   vi.mocked(apiFor).mockReturnValue(API);
   vi.mocked(parseDiff).mockReturnValue([]);
   vi.mocked(withManifestSides).mockResolvedValue([]);
-  vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
-  vi.mocked(hintsFor).mockReturnValue({} as Hints);
+  vi.mocked(hintsOf).mockResolvedValue({} as Hints);
+  vi.mocked(frictionOf).mockReturnValue([]);
   vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);
