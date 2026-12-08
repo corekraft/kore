@@ -10,6 +10,8 @@ import { pageStateReader } from "./decision-page-state.js";
 import type { Ledger, LedgerEvent } from "../ledger/index.js";
 import type { CommandContext, Runner, RunResult } from "../runtime/index.js";
 
+export { START_ADVISORS, startAdvisors } from "./decision-default-advisors.js";
+
 const DEFAULTED = "decision.defaulted";
 const ROUTED = "decision.routed";
 const MONEY_SCREEN = "money-screen";
