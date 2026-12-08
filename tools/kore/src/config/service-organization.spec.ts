@@ -35,6 +35,9 @@ const registration = (spec: unknown): unknown => ({
   spec,
 });
 
+const malformedWith = (organization: string): string =>
+  `${file}: spec.organization ${JSON.stringify(organization)} is not platform and not a lowercase suborg label: set spec.organization to platform, or to the lowercase name of a suborg declared for every environment in spec.environments`;
+
 const refusedWith = (organization: string): string =>
   `${file}: spec.organization ${JSON.stringify(organization)} is neither platform nor a suborg declared for every environment in spec.environments: set spec.organization to platform, or add infra/environments/<environment>/organizations/<name>.json for every environment in spec.environments`;
 
@@ -108,7 +111,7 @@ test("a registration whose organization is a path that leaves the organizations 
       file,
       registration({ organization: "../platform", environments: ["local"] }),
     ),
-  ).toBe(refusedWith("../platform"));
+  ).toBe(malformedWith("../platform"));
   expect(access).not.toHaveBeenCalled();
 });
 
@@ -131,7 +134,7 @@ test("a registration whose organization is not a lowercase label is refused with
       file,
       registration({ organization: "Acme", environments: ["local"] }),
     ),
-  ).toBe(refusedWith("Acme"));
+  ).toBe(malformedWith("Acme"));
   expect(access).not.toHaveBeenCalled();
 });
 

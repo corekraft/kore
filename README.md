@@ -307,6 +307,9 @@ commit and flag state. An existing service's `organization` is immutable,
 compared with `origin/main` or with `--record-base <ref>`; a base that does not
 resolve is a warning, or a failure when the flag names it
 ([ADR 0166](docs/decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md)).
+Every Service registration in `infra/services/` must name `platform` as its
+`organization`, or a lowercase suborg declared in every environment of its
+`spec.environments`; `kore validate` refuses a registration that does not.
 
 The catalog and environment files intentionally use JSON-compatible YAML. This
 makes schema failures deterministic before any cluster mutation while remaining
