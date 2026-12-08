@@ -76,7 +76,7 @@ verify_app_signed() {
   fi
   local app_ref="$ref_base/app-signed@$APP_SIGNED_DIGEST"
   cosign_cmd verify --certificate-identity "$APP_IDENTITY" --certificate-oidc-issuer "$ISSUER" "$app_ref" > /dev/null \
-    || fail "app-signed: $app_ref has no valid signature from $APP_IDENTITY. Fix: correct the signing step of the app-signed job so that it signs its digest keylessly. $NEW_COMMIT"
+    || fail "app-signed: cosign did not verify $app_ref for $APP_IDENTITY (cause shown above). Fix: correct the cause shown above; if the signing step of the app-signed job did not sign its digest keylessly, correct that step. $TRANSIENT $NEW_COMMIT"
   refusal "$app_ref" "$IDENTITY"
 }
 

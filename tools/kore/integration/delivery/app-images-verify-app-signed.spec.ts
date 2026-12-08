@@ -60,7 +60,27 @@ test("a successful sign job fails when the app identity does not sign the app-si
   });
   const result = verify("success");
   expect(result.status).toBe(1);
-  expect(result.stderr).toMatch(/has no valid signature from/);
+  expect(result.stderr).toMatch(/cosign did not verify/);
+  expect(result.stderr).toContain("none of the expected identities");
+  expect(result.stderr).not.toMatch(/has no valid signature/);
+});
+
+test("a successful sign job fails with the cause shown and a rerun offer when cosign cannot verify the app-signed image, because a network error may pass on a rerun", () => {
+  setup({
+    pushed: pushedBoth(),
+    resolves: tagsBoth,
+    signed: [...signedBoth, appSignedByApp],
+    cosignBroken: [appSignedByApp],
+  });
+  const result = verify("success");
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("connection reset");
+  expect(result.stderr).toMatch(/cosign did not verify/);
+  expect(result.stderr).not.toMatch(/has no valid signature/);
+  expect(result.stderr).toMatch(
+    /Run all jobs of the workflow run again, only for a transient failure/,
+  );
+  expect(result.stderr).toMatch(/new kore commit/);
 });
 
 test("a successful sign job fails when the app-signed job produced no digest, because its image cannot be checked", () => {
