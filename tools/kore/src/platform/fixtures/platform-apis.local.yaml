@@ -255,7 +255,11 @@ spec:
                           description: "the database's name, a DNS label"
                         }
                       version:
-                        { type: integer, enum: [16, 17, 18], description: "the PostgreSQL major" }
+                        {
+                          type: integer,
+                          enum: [16, 17, 18],
+                          description: "the PostgreSQL major"
+                        }
                       size:
                         {
                           type: string,
