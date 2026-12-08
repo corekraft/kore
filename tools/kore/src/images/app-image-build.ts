@@ -79,7 +79,7 @@ async function checkOrigin(
       await git(runner, source, ["remote", "get-url", "origin"])
     ).trim();
   } catch (error) {
-    if (!(error instanceof CommandError)) {
+    if (!exitedWith(error, 2)) {
       throw error;
     }
     throw refuse(
@@ -121,11 +121,11 @@ async function checkCheckout(
   }
 }
 
-function isNotAncestor(error: unknown): boolean {
+function exitedWith(error: unknown, code: number): boolean {
   return (
     error instanceof CommandError &&
     !(error instanceof CommandTimeoutError) &&
-    error.result.code === 1
+    error.result.code === code
   );
 }
 
@@ -144,7 +144,7 @@ async function checkOnMain(
       "FETCH_HEAD",
     ]);
   } catch (error) {
-    if (!isNotAncestor(error)) {
+    if (!exitedWith(error, 1)) {
       throw error;
     }
     throw refuse(
@@ -160,10 +160,12 @@ function javaMajorVersion(output: string): number | undefined {
 }
 
 function javaUnavailable(error: unknown): boolean {
+  if (error instanceof CommandTimeoutError) {
+    return false;
+  }
   return (
     error instanceof CommandError ||
-    (error instanceof Error &&
-      (error as NodeJS.ErrnoException).code === "ENOENT")
+    (error instanceof Error && "code" in error && error.code === "ENOENT")
   );
 }
 

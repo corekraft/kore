@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError, CommandTimeoutError } from "../runtime/index.js";
+
 import { localDockerBuildArgs } from "./local-image-args.js";
 import { requireK3d } from "./local-publish.js";
 import {
@@ -90,6 +91,37 @@ test("a failure to read the origin that is not a failing git command is rethrown
   });
 
   await expect(build(runner)).rejects.toBe(unexpected);
+});
+
+test("a git fatal error while reading the origin, such as an unsafe repository, is rethrown and not reported as a missing remote", async () => {
+  const fatal = new CommandError(
+    "git",
+    ["-C", source, "remote", "get-url", "origin"],
+    { stdout: "", stderr: "fatal: unsafe repository", code: 128 },
+  );
+  const { runner, calls } = fakeRunner({
+    ...healthyReplies(),
+    [`git -C ${source} remote get-url origin`]: fatal,
+  });
+
+  await expect(build(runner)).rejects.toBe(fatal);
+  expect(startedBuildTool(calls)).toBe(false);
+});
+
+test("a timeout while reading the origin is rethrown and not reported as a missing remote", async () => {
+  const timedOut = new CommandTimeoutError(
+    "git",
+    ["-C", source, "remote", "get-url", "origin"],
+    { stdout: "", stderr: "", code: 2 },
+    1000,
+    false,
+  );
+  const { runner } = fakeRunner({
+    ...healthyReplies(),
+    [`git -C ${source} remote get-url origin`]: timedOut,
+  });
+
+  await expect(build(runner)).rejects.toBe(timedOut);
 });
 
 test("a dirty tree is refused, and no docker process starts", async () => {
