@@ -7,6 +7,8 @@ vi.mock("./gateways.js", () => ({
   externalGateway: vi.fn(),
   gatewayArgs: vi.fn(),
   internalGateway: vi.fn(),
+  sharedGatewayArgs: vi.fn(() => []),
+  suborgListenerArgs: vi.fn(() => []),
 }));
 
 const gateway = { name: "kore-gateway", namespace: "kore-system", port: 443 };

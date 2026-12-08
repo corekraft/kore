@@ -80,6 +80,7 @@
       "drift-listing-mappings": true,
       "platform-shared-gateway": true,
       "service-listener-sets": false,
+      "suborg-gateway-listeners": false,
       "external-gateway": false,
       "external-gateway-limits": false,
       "external-dns": false,

@@ -311,3 +311,17 @@ test("with platform-hostname-ownership off or omitted the Organization API is ha
     ).toEqual(["--set-string", "platformDomain=kore.internal"]);
   }
 });
+
+test("with suborg-gateway-listeners on the certificate chart is handed the declared suborgs and the delivery the platform domain", () => {
+  const features = {
+    "platform-shared-gateway": true,
+    "suborg-gateway-listeners": true,
+  };
+  const on = fakeEnvironment({ ...sharedGateway, features });
+  const tls = platformHelmArgs(on, "kore-local-tls", {}, ["canary"]);
+  expect(tls.join(" ")).toBe(
+    '--set-string gateway.hostname=kore.internal --set-json suborgListeners.names=["canary"] --set-string suborgListeners.domain=kore.internal',
+  );
+  const delivery = platformHelmArgs(on, "kore-golden-path-delivery");
+  expect(delivery.at(-1)).toBe("ingress.sharedGateway.domain=kore.internal");
+});

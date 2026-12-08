@@ -11,10 +11,27 @@ import {
 import { describeSigners, isReleaseLock } from "./release-lock.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { backupFactsValueText } from "./backup-facts-values.js";
+import { platformChartArgs } from "./platform-chart-args.js";
+
+function suborgListenersValueText(
+  repository: Repository,
+  component: Component,
+  domain: string,
+): string | undefined {
+  const handed = platformChartArgs(repository, component).some((arg) =>
+    arg.startsWith("suborgListeners."),
+  );
+  return handed
+    ? JSON.stringify({
+        suborgListeners: { names: repository.suborgs ?? [], domain },
+      })
+    : undefined;
+}
 
 async function valuesTexts(
   repository: Repository,
   component: Component,
+  domain: string,
 ): Promise<string[]> {
   const texts: string[] = [];
   for (const file of componentValues(repository, component)) {
@@ -39,19 +56,24 @@ async function valuesTexts(
   if (facts !== undefined) {
     texts.push(facts);
   }
+  const listeners = suborgListenersValueText(repository, component, domain);
+  if (listeners !== undefined) {
+    texts.push(listeners);
+  }
   return texts;
 }
 
 async function releaseValues(
   repository: Repository,
   releases: string[],
+  domain: string,
 ): Promise<Record<string, string[]>> {
   const values: Record<string, string[]> = {};
   for (const component of repository.catalog.components) {
     if (!releases.includes(component.name)) {
       continue;
     }
-    const texts = await valuesTexts(repository, component);
+    const texts = await valuesTexts(repository, component, domain);
     if (texts.length > 0) {
       values[component.name] = texts;
     }
@@ -113,6 +135,7 @@ export async function composeChartDelivery(
       releaseValues: await releaseValues(
         repository,
         Object.keys(delivery.charts),
+        delivery.platformDomain,
       ),
     },
   };

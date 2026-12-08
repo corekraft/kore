@@ -490,6 +490,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0138-decision-keep-money-only-works-in-local-owner-waiver.md`](ideas/0138-decision-keep-money-only-works-in-local-owner-waiver.md) — decision-keep-money-only works in local (owner waiver)
 - [`docs/ideas/0139-decision-no-default-advisor-works-in-local-owner-waiver.md`](ideas/0139-decision-no-default-advisor-works-in-local-owner-waiver.md) — decision-no-default-advisor works in local (owner waiver)
 - [`docs/ideas/0140-decision-doubt-to-advisor-works-in-local-owner-waiver.md`](ideas/0140-decision-doubt-to-advisor-works-in-local-owner-waiver.md) — decision-doubt-to-advisor works in local (owner waiver)
+- [`docs/ideas/0144-a-suborg-host-answers-through-the-shared-gateway-in-local.md`](ideas/0144-a-suborg-host-answers-through-the-shared-gateway-in-local.md) — A suborg host answers through the shared gateway in local
 
 ## Operations and Guides
 

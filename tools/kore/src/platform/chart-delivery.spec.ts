@@ -9,12 +9,14 @@ import {
 import { isReleaseAutomationSigner } from "../images/index.js";
 import { backupFactsValueText } from "./backup-facts-values.js";
 import { composeChartDelivery } from "./chart-delivery.js";
+import { platformChartArgs } from "./platform-chart-args.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
 
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
 vi.mock("../images/index.js");
 vi.mock("./backup-facts-values.js");
+vi.mock("./platform-chart-args.js");
 
 const repository = { ...fakeRepository(), catalog: { components: [] } };
 const values = {
@@ -69,6 +71,7 @@ beforeEach(() => {
   vi.mocked(chartDeliveryValues).mockReturnValue(values);
   vi.mocked(componentValues).mockReturnValue([]);
   vi.mocked(backupFactsValueText).mockReset();
+  vi.mocked(platformChartArgs).mockReturnValue([]);
   vi.mocked(absolute).mockImplementation((_, path) => `/repo/${path}`);
 });
 
@@ -178,6 +181,29 @@ test("a delivered platform-config release takes the backup facts text last, afte
       "gateway: {}\n",
       '{"features":{"database-backups":true}}',
       '{"backupFacts":{}}',
+    ],
+  });
+});
+
+test("a delivered release the Helm path hands suborg listener values takes them too, since Argo CD never reads Helm arguments", async () => {
+  const repo = {
+    ...withComponents(
+      undefined,
+      fakeComponent({ name: "kore-platform-config", kind: "local-chart" }),
+      fakeComponent({ name: "opa-authorizer", kind: "manifest" }),
+    ),
+    suborgs: ["canary"],
+  };
+  vi.mocked(chartDeliveryValues).mockReturnValue(delivered);
+  vi.mocked(platformChartArgs).mockImplementation((_, component) =>
+    component.name === "kore-platform-config"
+      ? ["--set-string", "suborgListeners.domain=kore.internal"]
+      : ["--set-string", "gateway.hostname=kore.internal"],
+  );
+  const composed = await composeChartDelivery(repo, "lock.json");
+  expect(composed.chartDelivery?.releaseValues).toEqual({
+    "kore-platform-config": [
+      '{"suborgListeners":{"names":["canary"],"domain":"kore.internal"}}',
     ],
   });
 });

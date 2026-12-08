@@ -1,0 +1,18 @@
+{{- with .Values.suborgListeners }}
+{{- $domain := .domain }}
+{{- range .names }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: suborg-listener-{{ . }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  secretName: suborg-listener-{{ . }}-tls
+  dnsNames:
+    - {{ printf "*.%s.%s" . (required "set suborgListeners.domain, which kore passes as the platform domain while suborg-gateway-listeners is on" $domain) | quote }}
+  issuerRef:
+    kind: ClusterIssuer
+    name: {{ $.Values.issuer.name }}
+{{- end }}
+{{- end }}
