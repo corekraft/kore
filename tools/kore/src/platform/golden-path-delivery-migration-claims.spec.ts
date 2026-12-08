@@ -4,7 +4,8 @@ import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claim
 import { git } from "./kore-repository.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 
-vi.mock("../config/index.js", () => ({
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
   serviceRegistrationsDirectory: "infra/services",
 }));
 vi.mock("./kore-repository.js");
@@ -108,12 +109,30 @@ test("with the migration hook on, a migration whose command is a string is rende
   );
 });
 
-test("with the migration hook on, a migration with an empty command is not rendered, as the ApplicationSet passes it no migration", async () => {
-  committed({ auth: { migration: { command: [] } } });
-  const { runner, run } = fakeRunner();
-  await refuseUnacceptedDatabases(repository, runner, revision, images, true);
-  expect(run).not.toHaveBeenCalled();
-});
+test.each([
+  ["is null", null],
+  ["is a string", "node --experimental-strip-types src/migrate-main.ts"],
+  ["is an empty map", {}],
+  ["has an empty command", { command: [] }],
+])(
+  "with the migration hook on, a spec.migration that %s is refused before anything is applied, naming the record and the fix",
+  async (_name, migration) => {
+    committed({ auth: { migration } });
+    const { runner, run } = fakeRunner();
+    const outcome = refuseUnacceptedDatabases(
+      repository,
+      runner,
+      revision,
+      images,
+      true,
+    );
+    await expect(outcome).rejects.toThrow("infra/services/auth.yaml");
+    await expect(outcome).rejects.toThrow(
+      "spec.migration must be an object with a non-empty command",
+    );
+    expect(run).not.toHaveBeenCalled();
+  },
+);
 
 test("a migration the chart refuses for its missing backup command says that delivery does not pass that command yet", async () => {
   committed({
@@ -153,3 +172,90 @@ test("a record with spec.migration and no database that the chart refuses stops 
   await expect(outcome).rejects.toThrow("infra/services/auth.yaml");
   await expect(outcome).rejects.toThrow("needs the database auth-db");
 });
+
+function withFlags(features: Record<string, boolean>) {
+  return fakeRepository({
+    platform: { domain: "kore.internal", organizationId: "platform" },
+    features,
+  });
+}
+
+test("with sign-in and the shared session on, a migrating record with no spec.databases entry is rendered with the values the ApplicationSet passes, so the workload chart claims its primary and nothing is refused", async () => {
+  committed({
+    auth: {
+      organization: "platform",
+      migration: { command: migrationCommand },
+    },
+  });
+  const { runner, run } = fakeRunner();
+  await refuseUnacceptedDatabases(
+    withFlags({
+      "golden-path-signin": true,
+      "golden-path-bff-shared-session": true,
+    }),
+    runner,
+    revision,
+    images,
+    true,
+  );
+  expect(run).toHaveBeenCalledExactlyOnceWith(
+    "helm",
+    [
+      "template",
+      "golden-path-workload",
+      "/repo/infra/charts/golden-path-workload",
+      "--set-string",
+      "service=auth",
+      "--set-string",
+      "frontend.image=ghcr.io/o/fe@sha256:1",
+      "--set-string",
+      "bff.image=ghcr.io/o/bff@sha256:2",
+      "--set-string",
+      "ingress.host=auth.platform.kore.internal",
+      "--set-string",
+      "ingress.gatewayClassName=istio",
+      "--set",
+      "signin.enabled=true",
+      "--set-string",
+      "signin.issuerUri=https://keycloak.kore.internal/realms/platform",
+      "--set",
+      "bffSharedSession=true",
+      "--set-json",
+      `migration=${JSON.stringify({
+        enabled: true,
+        command: migrationCommand,
+        connectionSecret: { name: "auth-db-connection" },
+        credentialSecret: { name: "auth-db-app" },
+      })}`,
+      "--set-json",
+      `features=${JSON.stringify({ "app-delivery": true, "database-backups": true })}`,
+    ],
+    { capture: true },
+  );
+});
+
+test.each([
+  ["sign-in", { "golden-path-signin": true }],
+  ["the shared session", { "golden-path-bff-shared-session": true }],
+])(
+  "with only %s on, the render carries no claim values, so the workload chart does not claim the primary for it",
+  async (_name, features) => {
+    committed({
+      auth: {
+        organization: "platform",
+        migration: { command: migrationCommand },
+      },
+    });
+    const { runner, run } = fakeRunner();
+    await refuseUnacceptedDatabases(
+      withFlags(features),
+      runner,
+      revision,
+      images,
+      true,
+    );
+    const args = run.mock.calls[0]![1] as string[];
+    expect(args).not.toContain("signin.enabled=true");
+    expect(args).not.toContain("bffSharedSession=true");
+  },
+);

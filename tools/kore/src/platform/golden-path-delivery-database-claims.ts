@@ -1,5 +1,8 @@
 import { join } from "node:path";
 import {
+  gatewayClassName,
+  keycloakHostname,
+  platformPlan,
   serviceRegistrationsDirectory,
   type Component,
   type Repository,
@@ -12,6 +15,7 @@ type TemplateImages = Record<string, { image: string; digest: string }>;
 interface ServiceRecord {
   file: string;
   name: string;
+  organization: string | undefined;
   databases: unknown;
   migration: unknown;
 }
@@ -29,6 +33,31 @@ function templateTruthy(value: unknown): boolean {
 function migrationCommand(record: ServiceRecord): unknown {
   const command = (record.migration as { command?: unknown } | null)?.command;
   return templateTruthy(command) ? command : undefined;
+}
+
+function claimedPrimaryArguments(
+  repository: Repository,
+  record: ServiceRecord,
+): string[] {
+  const features = repository.environment.features;
+  if (
+    features?.["golden-path-signin"] !== true ||
+    features?.["golden-path-bff-shared-session"] !== true
+  ) {
+    return [];
+  }
+  return [
+    "--set-string",
+    `ingress.host=${record.name}.${record.organization}.${platformPlan(repository.environment).domain}`,
+    "--set-string",
+    `ingress.gatewayClassName=${gatewayClassName(repository.environment)}`,
+    "--set",
+    "signin.enabled=true",
+    "--set-string",
+    `signin.issuerUri=https://${keycloakHostname(repository.environment)}/realms/platform`,
+    "--set",
+    "bffSharedSession=true",
+  ];
 }
 
 function migrationArguments(record: ServiceRecord, command: unknown): string[] {
@@ -54,7 +83,7 @@ async function serviceRecord(
   const text = await git(repository, runner, ["show", `${revision}:${file}`]);
   let manifest: {
     metadata: { name: string };
-    spec?: { databases?: unknown; migration?: unknown };
+    spec?: { organization?: string; databases?: unknown; migration?: unknown };
   };
   try {
     manifest = JSON.parse(text) as typeof manifest;
@@ -66,6 +95,7 @@ async function serviceRecord(
   return {
     file,
     name: manifest.metadata.name,
+    organization: manifest.spec?.organization,
     databases: manifest.spec?.databases,
     migration: manifest.spec?.migration,
   };
@@ -104,6 +134,16 @@ export async function refuseUnacceptedDatabases(
   const refused: string[] = [];
   for (const record of await serviceRecords(repository, runner, revision)) {
     const command = migrationHook ? migrationCommand(record) : undefined;
+    if (
+      migrationHook &&
+      record.migration !== undefined &&
+      command === undefined
+    ) {
+      refused.push(
+        `${record.file}: spec.migration must be an object with a non-empty command, the migrate command the Job runs, for example ["node", "--experimental-strip-types", "src/migrate-main.ts"]; fix the record, commit and rerun, or remove spec.migration`,
+      );
+      continue;
+    }
     const databases =
       record.databases === undefined || record.databases === null
         ? []
@@ -124,6 +164,7 @@ export async function refuseUnacceptedDatabases(
           `frontend.image=${reference("static-frontend")}`,
           "--set-string",
           `bff.image=${reference("kotlin-bff")}`,
+          ...claimedPrimaryArguments(repository, record),
           ...databases,
           ...(command === undefined ? [] : migrationArguments(record, command)),
         ],
