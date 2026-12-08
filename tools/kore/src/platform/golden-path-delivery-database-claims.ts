@@ -1,8 +1,5 @@
 import { join } from "node:path";
 import {
-  gatewayClassName,
-  keycloakHostname,
-  platformPlan,
   serviceRegistrationsDirectory,
   type Component,
   type Repository,
@@ -39,22 +36,19 @@ function claimedPrimaryArguments(
   repository: Repository,
   record: ServiceRecord,
 ): string[] {
-  const features = repository.environment.features;
-  if (
-    features?.["golden-path-signin"] !== true ||
-    features?.["golden-path-bff-shared-session"] !== true
-  ) {
+  const golden = repository.goldenPathDelivery;
+  if (!golden?.signin || !golden.bffSharedSession) {
     return [];
   }
   return [
     "--set-string",
-    `ingress.host=${record.name}.${record.organization}.${platformPlan(repository.environment).domain}`,
+    `ingress.host=${record.name}.${record.organization}.${golden.ingress.platformDomain}`,
     "--set-string",
-    `ingress.gatewayClassName=${gatewayClassName(repository.environment)}`,
+    `ingress.gatewayClassName=${golden.ingress.gatewayClassName}`,
     "--set",
     "signin.enabled=true",
     "--set-string",
-    `signin.issuerUri=https://${keycloakHostname(repository.environment)}/realms/platform`,
+    `signin.issuerUri=${golden.signin.issuerUri}`,
     "--set",
     "bffSharedSession=true",
   ];

@@ -201,47 +201,47 @@ export async function composeGoldenPathDelivery(
     "the golden-path ApplicationSet needs",
   );
   const revision = await git(repository, runner, ["rev-parse", "HEAD"]);
+  const delivery = {
+    repoURL,
+    revision,
+    environment: committedEnvironment(repository.environment),
+    templateImages: templates,
+    ingress: {
+      platformDomain: platformPlan(repository.environment).domain,
+      gatewayClassName: gatewayClassName(repository.environment),
+    },
+    sharedGateway:
+      repository.environment.features?.["platform-shared-gateway"] === true,
+    templateAdmission:
+      repository.environment.features?.["golden-path-template-admission"] ===
+      true,
+    autoscaling: repository.environment.features?.[autoscalingFlag] === true,
+    ...workloadFlagValues(repository),
+    ...migrationHookValues(repository),
+    ...undercurrentDeliveryValues(repository),
+    ...appDeliveryValues(repository),
+    ...previewRequest,
+    serviceRecords:
+      repository.environment.features?.[platformPortalFlag] === true &&
+      repository.environment.features?.[organizationServiceApisFlag] === true &&
+      repository.environment.features?.[platformArgocdDeliveryFlag] === true,
+    ...(repository.environment.features?.["golden-path-signin"] === true
+      ? {
+          signin: {
+            issuerUri: `https://${keycloakHostname(repository.environment)}/realms/platform`,
+          },
+        }
+      : {}),
+  };
+  const composed = { ...repository, goldenPathDelivery: delivery };
   const databases = await checkedServiceDatabasesValues(
-    repository,
+    composed,
     runner,
     revision,
     templates,
   );
   return {
-    ...repository,
-    goldenPathDelivery: {
-      repoURL,
-      revision,
-      environment: committedEnvironment(repository.environment),
-      templateImages: templates,
-      ingress: {
-        platformDomain: platformPlan(repository.environment).domain,
-        gatewayClassName: gatewayClassName(repository.environment),
-      },
-      sharedGateway:
-        repository.environment.features?.["platform-shared-gateway"] === true,
-      templateAdmission:
-        repository.environment.features?.["golden-path-template-admission"] ===
-        true,
-      autoscaling: repository.environment.features?.[autoscalingFlag] === true,
-      ...workloadFlagValues(repository),
-      ...databases,
-      ...migrationHookValues(repository),
-      ...undercurrentDeliveryValues(repository),
-      ...appDeliveryValues(repository),
-      ...previewRequest,
-      serviceRecords:
-        repository.environment.features?.[platformPortalFlag] === true &&
-        repository.environment.features?.[organizationServiceApisFlag] ===
-          true &&
-        repository.environment.features?.[platformArgocdDeliveryFlag] === true,
-      ...(repository.environment.features?.["golden-path-signin"] === true
-        ? {
-            signin: {
-              issuerUri: `https://${keycloakHostname(repository.environment)}/realms/platform`,
-            },
-          }
-        : {}),
-    },
+    ...composed,
+    goldenPathDelivery: { ...delivery, ...databases },
   };
 }

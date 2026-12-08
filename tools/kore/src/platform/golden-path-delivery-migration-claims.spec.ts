@@ -4,8 +4,7 @@ import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claim
 import { git } from "./kore-repository.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 
-vi.mock("../config/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../config/index.js")>()),
+vi.mock("../config/index.js", () => ({
   serviceRegistrationsDirectory: "infra/services",
 }));
 vi.mock("./kore-repository.js");
@@ -173,11 +172,25 @@ test("a record with spec.migration and no database that the chart refuses stops 
   await expect(outcome).rejects.toThrow("needs the database auth-db");
 });
 
-function withFlags(features: Record<string, boolean>) {
-  return fakeRepository({
-    platform: { domain: "kore.internal", organizationId: "platform" },
-    features,
-  });
+function delivering(values: { signin: boolean; bffSharedSession: boolean }) {
+  return {
+    ...repository,
+    goldenPathDelivery: {
+      repoURL: "https://github.com/corekraft/kore.git",
+      revision,
+      environment: "local",
+      templateImages: images,
+      ingress: { platformDomain: "kore.internal", gatewayClassName: "istio" },
+      ...(values.signin
+        ? {
+            signin: {
+              issuerUri: "https://keycloak.kore.internal/realms/platform",
+            },
+          }
+        : {}),
+      ...(values.bffSharedSession ? { bffSharedSession: true } : {}),
+    },
+  };
 }
 
 test("with sign-in and the shared session on, a migrating record with no spec.databases entry is rendered with the values the ApplicationSet passes, so the workload chart claims its primary and nothing is refused", async () => {
@@ -189,10 +202,7 @@ test("with sign-in and the shared session on, a migrating record with no spec.da
   });
   const { runner, run } = fakeRunner();
   await refuseUnacceptedDatabases(
-    withFlags({
-      "golden-path-signin": true,
-      "golden-path-bff-shared-session": true,
-    }),
+    delivering({ signin: true, bffSharedSession: true }),
     runner,
     revision,
     images,
@@ -235,11 +245,11 @@ test("with sign-in and the shared session on, a migrating record with no spec.da
 });
 
 test.each([
-  ["sign-in", { "golden-path-signin": true }],
-  ["the shared session", { "golden-path-bff-shared-session": true }],
+  ["sign-in", { signin: true, bffSharedSession: false }],
+  ["the shared session", { signin: false, bffSharedSession: true }],
 ])(
   "with only %s on, the render carries no claim values, so the workload chart does not claim the primary for it",
-  async (_name, features) => {
+  async (_name, values) => {
     committed({
       auth: {
         organization: "platform",
@@ -248,7 +258,7 @@ test.each([
     });
     const { runner, run } = fakeRunner();
     await refuseUnacceptedDatabases(
-      withFlags(features),
+      delivering(values),
       runner,
       revision,
       images,
