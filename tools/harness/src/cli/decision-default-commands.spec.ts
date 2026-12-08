@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   decisionBriefDedupeOn,
   decisionCharterMatcherOn,
+  decisionDefaultMoneyScreenOn,
+  decisionKeepMoneyOnlyOn,
   decisionDefaultOn,
   decisionTwoWayCheckOn,
   decisionUnreadableVerdictOn,
@@ -23,12 +25,16 @@ import {
   ROOT,
   RUNNER,
 } from "./decision-default-support.js";
+import { startAdvisors } from "./decision-default-ports.js";
 import { readDueDecisions } from "./decision-default-reads.js";
 import { markerTrustOf } from "./poll-helpers.js";
 
 vi.mock("../decision/index.js", () => ({
+  ownerPageGateOn: vi.fn(async () => false),
   decisionNoDefaultAdvisorOn: vi.fn(),
   decisionDoubtToAdvisorOn: vi.fn(),
+  decisionKeepMoneyOnlyOn: vi.fn(),
+  decisionDefaultMoneyScreenOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),
   markerAuthorsOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
@@ -43,6 +49,9 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
 }));
 vi.mock("./decision-default-help.js", () => ({ decisionDefaultHelp: {} }));
 vi.mock("./decision-default-ports.js", () => ({
+  START_ADVISORS: "start-advisors",
+  startAdvisors: vi.fn(),
+  reportDefaultPages: vi.fn(),
   dryRunnerOf: vi.fn(),
   ledgerPortOf: vi.fn(),
 }));
@@ -168,6 +177,49 @@ describe("decision default reads the charter matcher flag", () => {
   });
 });
 
+describe("decision default hands the default run the money-only flag", () => {
+  it.each([
+    [true, true],
+    [false, undefined],
+  ])(
+    "with decision-keep-money-only %s, hands the run the rule as %s",
+    async (on, expected) => {
+      vi.mocked(decisionKeepMoneyOnlyOn).mockResolvedValue(on);
+      const { ctx } = context();
+
+      await command()?.run(ctx);
+
+      expect(vi.mocked(defaultDecisions).mock.calls[0]?.[1].moneyOnlyOn).toBe(
+        expected,
+      );
+    },
+  );
+});
+
+describe("decision default hands the default run the money screen flag", () => {
+  it("hands the run money screen on while decision-default-money-screen is on", async () => {
+    vi.mocked(decisionDefaultMoneyScreenOn).mockResolvedValue(true);
+    const { ctx } = context();
+
+    await command()?.run(ctx);
+
+    expect(vi.mocked(defaultDecisions).mock.calls[0]?.[1]).toMatchObject({
+      moneyScreenOn: true,
+    });
+  });
+
+  it("hands the run no money screen flag while decision-default-money-screen is off", async () => {
+    vi.mocked(decisionDefaultMoneyScreenOn).mockResolvedValue(false);
+    const { ctx } = context();
+
+    await command()?.run(ctx);
+
+    expect(vi.mocked(defaultDecisions).mock.calls[0]?.[1]).not.toHaveProperty(
+      "moneyScreenOn",
+    );
+  });
+});
+
 describe("decision default reads the marker-known-authors trust", () => {
   it("has the due decisions read with the configured owner as the trusted author while marker-known-authors is on", async () => {
     vi.mocked(markerAuthorsOn).mockResolvedValue(true);
@@ -220,5 +272,29 @@ describe("decision default with decision-brief-dedupe", () => {
     expect(
       vi.mocked(readDueDecisions).mock.calls[0]?.[4]?.chains,
     ).toBeUndefined();
+  });
+});
+
+describe("decision default --start-advisors", () => {
+  const started = { "start-advisors": true };
+
+  beforeEach(() => {
+    vi.mocked(decisionDefaultOn).mockResolvedValue(true);
+  });
+
+  it("hands the due decisions and their results to the advisors, and exits by their outcome", async () => {
+    vi.mocked(startAdvisors).mockResolvedValueOnce(true);
+    const { ctx } = context(started);
+    expect(await command()?.run(ctx)).toBe(0);
+    expect(startAdvisors).toHaveBeenCalledWith(ctx, REPO, LEDGER, DUE, []);
+
+    vi.mocked(startAdvisors).mockResolvedValueOnce(false);
+    expect(await command()?.run(ctx)).toBe(1);
+  });
+
+  it("starts nothing while the run only audits", async () => {
+    vi.mocked(decisionDefaultOn).mockResolvedValue(false);
+    await command()?.run(context(started).ctx);
+    expect(startAdvisors).not.toHaveBeenCalled();
   });
 });

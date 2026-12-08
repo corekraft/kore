@@ -101,6 +101,10 @@ run = "node tools/harness/src/cli/identity-check-main.mjs"
 description = "Report comments in code and config as JSON and exit non-zero on a match: mise run lint:comments [files...]. Matches per language and per file, and the tracked files no rule covers and no exemption names. ast-grep/lint-comments.mjs holds the enforce switch"
 run = "node ast-grep/lint-comments-main.mjs"
 
+[tasks."lint:yaml-flow"]
+description = "Report YAML {} and [] that format to more than one line, and exit non-zero on a match: mise run lint:yaml-flow [--fix] [files...]. --fix rewrites them in block style. A document that is JSON from its root and the rendered fixtures of tools/kore are allowed"
+run = "node ast-grep/lint-yaml-flow-main.mjs"
+
 [tasks.test-hooks]
 description = "Check skill links and workflow permissions with the harness hooks, and that the settings deny list is the one the inventory generates. full.yml static-checks runs kb-check --strict, dispatched once per landing by harness queue merge. The hook and eval tests are integration tests (#373), run by test-integration and the integration merge check. Runs the kore barrel-rule test first, so full.yml static-checks covers it until integration tests have their own step (#418)"
 depends = ["test-barrel-rule"]
@@ -178,7 +182,7 @@ run = ["actionlint .github/workflows/check.yml .github/workflows/full.yml .githu
 
 [tasks.scan-dockerfiles]
 description = "Lint Dockerfiles with hadolint"
-run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile"
+run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile"
 
 [tasks.scan]
 description = "Run every security and quality scan"

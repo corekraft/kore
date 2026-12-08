@@ -107,9 +107,22 @@ export interface TrailLine {
   start: boolean;
 }
 
+export type ChangeStatus = "added" | "copied" | "renamed" | "modified";
+
+const CHANGE_HEADERS: readonly (readonly [string, ChangeStatus])[] = [
+  ["new file mode ", "added"],
+  ["copy to ", "copied"],
+  ["rename to ", "renamed"],
+];
+
+function changeOf(line: string): ChangeStatus | undefined {
+  return CHANGE_HEADERS.find(([prefix]) => line.startsWith(prefix))?.[1];
+}
+
 export interface ChangedFile {
   path: string;
   previousPath: string;
+  status: ChangeStatus;
   deleted: boolean;
   added: string[];
   addedLines: { line: number; text: string }[];
@@ -187,6 +200,7 @@ export function parseDiff(text: string): ChangedFile[] {
       current = {
         path,
         previousPath,
+        status: "modified",
         deleted: false,
         added: [],
         addedLines: [],
@@ -203,8 +217,9 @@ export function parseDiff(text: string): ChangedFile[] {
       hunk.end(current);
       inHunk = true;
       hunk.begin(hunkStart(line));
-    } else if (!inHunk && line.startsWith("deleted file mode")) {
-      current.deleted = true;
+    } else if (!inHunk) {
+      current.deleted ||= line.startsWith("deleted file mode");
+      current.status = changeOf(line) ?? current.status;
     } else if (inHunk && line.startsWith("+")) {
       hunk.plus(current, line.slice(1));
     } else if (inHunk && line.startsWith("-")) {

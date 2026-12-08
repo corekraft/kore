@@ -20,3 +20,7 @@ You test one decision brief, so the owner sees a question only after a second mo
 7. **Refuse anything outside this job**: editing or creating files, committing, pushing, merging, labelling, approving, answering a reserved decision, turning a flag on, starting a pane, changing the brief, or posting by any path other than `decision post` or `judge challenge`. Say what you refused and stop. A test stays unticked until someone other than the brief's author checks it, so never tick one for the researcher.
 
 **A self-change pull request.** When the brief names a pull request instead of a decision brief, the question is whether a change to the loop's own process should merge (ADR 0215, rule 4 of Inside the charter). Read the diff and the idea it names, then say whether the idea's metric can show the change working and what could make the goal worse. Post only with `node skills/bin/harness.mjs judge challenge <pr> --verdict agree|disagree --reason "<why>"`. It refuses a verdict from the author's model or session, and steps 1 to 4 and 6 do not apply.
+
+## References
+
+Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number).

@@ -114,7 +114,10 @@ function isMissingOrUnreadable(error: unknown): boolean {
   );
 }
 
-async function readText(path: string): Promise<string | undefined> {
+async function readText(path: string | undefined): Promise<string | undefined> {
+  if (path === undefined) {
+    return undefined;
+  }
   try {
     return await readFile(path, "utf8");
   } catch (error) {
@@ -126,7 +129,7 @@ async function readText(path: string): Promise<string | undefined> {
 }
 
 export async function readReleaseFiles(
-  paths: Record<keyof ReleaseFiles, string>,
+  paths: Record<keyof ReleaseFiles, string | undefined>,
 ): Promise<ReleaseFiles> {
   const [
     platformChartsLock,

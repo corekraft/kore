@@ -20,6 +20,7 @@ import {
   type TriedQuote,
 } from "./ask-research.js";
 import { classify } from "./classify.js";
+import { pageRefusalOf, type PageState } from "./page-gate.js";
 import { reservedCategory } from "./reserved.js";
 
 export const ASK_LABEL = "needs-info";
@@ -43,6 +44,8 @@ export interface AskPorts {
   readonly read: (target: IssueTarget) => Promise<IssueRead>;
   readonly label: (target: IssueTarget, label: string) => Promise<void>;
   readonly post: (target: IssueTarget, body: string) => Promise<string>;
+  readonly page?: (target: IssueTarget) => Promise<PageState>;
+  readonly pageGateOn?: () => Promise<boolean>;
   readonly record: (event: {
     idea?: string;
     label: string;
@@ -75,6 +78,21 @@ function checked(input: AskInput): void {
       );
     }
   }
+}
+
+async function refuseUnlessPaged(
+  ports: AskPorts,
+  target: IssueTarget,
+): Promise<void> {
+  const page = ports.page === undefined ? undefined : await ports.page(target);
+  if (
+    page === undefined ||
+    page.state === "current" ||
+    (await ports.pageGateOn?.()) !== true
+  ) {
+    return;
+  }
+  throw new DecisionError(pageRefusalOf(Number(target.number), page));
 }
 
 interface BriefQuotes {
@@ -176,6 +194,7 @@ export async function askOwner(
       ? await ports.issue((input.issue ?? "").trim())
       : await ports.target((input.idea ?? "").trim());
   const brief = await briefQuotesFor(ports, target);
+  await refuseUnlessPaged(ports, target);
   const signed = signedBody(
     ports.env,
     "decision ask",

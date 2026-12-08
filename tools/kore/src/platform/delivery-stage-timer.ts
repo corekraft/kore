@@ -1,3 +1,4 @@
+import { serviceNamespace } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
   mergedMilliseconds,
@@ -76,7 +77,7 @@ export class DeliveryStageTimer {
 
   private async stageEnds(): Promise<StageEnds> {
     const { service, environment } = this.options;
-    const namespace = `${service}--${environment}`;
+    const namespace = serviceNamespace(service, environment);
     const nsCreated = await this.namespaceEnd(namespace);
     const synced = await this.syncEnd(service);
     const admitted = await this.admissionEnd(service, namespace);

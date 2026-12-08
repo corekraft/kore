@@ -16,6 +16,11 @@ vi.mock("./delivery-stage-timeline.js", async (importOriginal) => ({
   stageTimes: vi.fn(),
 }));
 
+vi.mock("../config/index.js", () => ({
+  serviceNamespace: (service: string, environment: string) =>
+    `${service}--${environment}`,
+}));
+
 beforeEach(() => {
   vi.mocked(mergedMilliseconds).mockReset();
   vi.mocked(stageTimes).mockReset();

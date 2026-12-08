@@ -6,7 +6,7 @@ import {
   type RepositoryFlag,
 } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
-import { repoOf, targetOf } from "./judge-target.js";
+import { appModeOf, repoOf, targetOf } from "./judge-target.js";
 
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
@@ -110,6 +110,31 @@ describe("judge targetOf names the repository, its mode and the platform origin"
   it("refuses a flag the helper rejects, with the helper's message", async () => {
     const { context } = contextOf(refused);
     const failure = await targetOf(context).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(JudgeError);
+    expect((failure as JudgeError).message).toBe(HELPER_MESSAGE);
+  });
+});
+
+describe("judge appModeOf is true only for a named repository other than origin", () => {
+  it("is false without reading the origin remote when no flag is given", async () => {
+    const { context, run } = contextOf(absent);
+    expect(await appModeOf(context)).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("is false when the flag names the origin repository, in any letter case", async () => {
+    const { context } = contextOf(named("Corekraft/KORE"));
+    expect(await appModeOf(context)).toBe(false);
+  });
+
+  it("is true when the flag names another repository", async () => {
+    const { context } = contextOf(named("corekraft/undercurrent"));
+    expect(await appModeOf(context)).toBe(true);
+  });
+
+  it("refuses a flag the helper rejects, with the helper's message", async () => {
+    const { context } = contextOf(refused);
+    const failure = await appModeOf(context).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(JudgeError);
     expect((failure as JudgeError).message).toBe(HELPER_MESSAGE);
   });

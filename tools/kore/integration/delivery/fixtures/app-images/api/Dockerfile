@@ -1,2 +1,2 @@
 FROM scratch
-COPY api /api
+COPY . /api

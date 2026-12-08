@@ -5,12 +5,26 @@ export {
   type Pattern,
 } from "./declaration.js";
 export { PATTERN_NONE_FLAG, patternNoneOn } from "./pattern-none-flag.js";
+export { runNoneReplay } from "./none-replay-run.js";
+export { bundledRuleSources } from "./rule-bundle.js";
+export {
+  REPLAY_COMMAND,
+  REPLAY_WINDOW,
+  noneReplayGate,
+  parseLabels,
+  type NoneReplayRecord,
+  type ReplayLabel,
+} from "./none-replay.js";
 export { charterGuardOn } from "./charter-flag.js";
 export { guardCharter } from "./charter-gather.js";
 export { applyChecklist, modesFrom, type ItemModes } from "./checklist.js";
 export type { ItemVerdict } from "./checks.js";
 export { JudgeError } from "./errors.js";
-export { gatherAppChecks, type AppChecks } from "./checks-app.js";
+export {
+  fullWorkflowPresent,
+  gatherAppChecks,
+  type AppChecks,
+} from "./checks-app.js";
 export {
   FULL_JOB,
   FULL_WORKFLOW,
@@ -56,10 +70,36 @@ export {
 } from "./review-run.js";
 export { reviewerBrief } from "./review-run.js";
 export { BranchReview, type BranchReviewPorts } from "./review-branch.js";
-export { hasSentBack, sendBackBody } from "./send-back.js";
+export { hasSentBack, sendBackBody, sentBackAt } from "./send-back.js";
+export {
+  approvalFor,
+  approvalText,
+  gateFor,
+  hasJudgeApproval,
+  approvedAfter,
+  approvedHead,
+  readTrail,
+  sendBackStanding,
+  trailFromRecord,
+  trailOf,
+  type Approval,
+  type Gate,
+  type Rerun,
+  type Trail,
+} from "./verdict-trail.js";
 export { reviewersFor, type ReviewerSources } from "./reviewers.js";
 export { diffStat, selectDiff, type FileStat } from "./diff-select.js";
 export { readPr } from "./pr-read.js";
+export {
+  activeReleaseRun,
+  gatherReleaseFacts,
+  type ReleaseRun,
+} from "./release-gather.js";
+export {
+  proveRelease,
+  type ReleaseFacts,
+  type ReleaseProof,
+} from "./release-proof.js";
 export {
   readPrDiff,
   type PrCommits,

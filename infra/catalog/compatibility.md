@@ -285,3 +285,20 @@ Pinned by digest: `mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550
 - **Evidence (2026-11-21).** `docker pull` by digest succeeded; `node` reported v26.13.1 and no global `playwright` package. The driver ran the generated sign-in program against a local HTTPS fixture on this host: the positive case passed both assertions, and the negative case, with content served to a request with no sign-in, failed the refusal assertion. The live proof against the platform host is owed on #1115.
 - **Release notes (read 2026-11-21).** Playwright v1.65.1 (published 2026-11-13) lists two bug fixes, neither on the driver's path: a decorated class with a static field failing to load under `useDefineForClassFields: false`, and test locations under Bun. It bundles Chromium 159.0.8154.6, Firefox 159.0 and WebKit 27.2. The image's headless shell reports `Google Chrome for Testing 159.0.8154.6`, which matches. The notes say nothing about headless mode, so the headless behaviour the driver relies on (`--headless`, `--remote-debugging-port=0`, the `DevToolsActivePort` file) rests on the fixture run, not on the notes. The base image is `mcr.microsoft.com/playwright:v1.65.1-noble`, Ubuntu 24.04.5 LTS (noble). The driver depends on the DevTools commands in `chromium-program.ts`, so a change to those is the thing to re-check.
 - **Upgrades.** Re-probe the new digest (Node version, the `chromium_headless_shell-*` directory, and the fixture run) before changing the pin here and in `pinnedBrowserImage`.
+
+## Canary prober runtime ([Build, sign and lock the prober image in the release pipeline](https://github.com/corekraft/kore/issues/3507))
+
+Pinned by digest: `gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1d736cf8b5716c07a245301f92717143215d248fd55771ee1936ef4b3302e531`, the same base the [kore-backup image](../../images/kore-backup/Dockerfile) pins, recorded as `canary-prober-runtime` in `versions.yaml` and used by `images/canary-prober/Dockerfile`.
+
+- **Contract.** The image runs as uid 65532, its entrypoint is `/nodejs/bin/node`, and it carries no shell. The builder stage copies `/usr/bin/cat` and `/usr/bin/ls`, with their shared libraries other than glibc, into the runtime, as the kore-backup image does for `pg_dump`. The log reader needs them for its `kubectl exec` reads (the exec rule of [Plan 21: Undercurrent, the canary tenant](https://github.com/corekraft/kore/issues/3481)). The base is not the debug variant, so no shell is present, and the [distroless runtime rule](../../docs/domains/images/decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md) is met without an exception.
+- **Evidence (2026-12-07).** The base digest is the one the kore-backup Dockerfile pins. The image was built locally from `tools/kore`, with the context the release pipeline uses. The commands and their results:
+  - `docker build --progress plain --file images/canary-prober/Dockerfile --tag kore-canary-prober:proof-prober-image-bullet tools/kore`: exits 0.
+  - `docker image inspect --format 'user={{.Config.User}} entrypoint={{json .Config.Entrypoint}}' kore-canary-prober:proof-prober-image-bullet`: `user=65532:65532 entrypoint=["/nodejs/bin/node","/app/dist/src/cluster/canary-prober-main.js"]`.
+  - `docker run --rm --entrypoint /usr/bin/ls kore-canary-prober:proof-prober-image-bullet -l /app`: lists `dist` and `package.json`, exits 0.
+  - `docker run --rm --entrypoint /usr/bin/cat kore-canary-prober:proof-prober-image-bullet /app/package.json`: prints the package file, exits 0.
+  - `docker run --rm --entrypoint /bin/sh kore-canary-prober:proof-prober-image-bullet -c "echo shell"`: fails, `/bin/sh` does not exist, exits 127.
+  - `docker run --rm --entrypoint /busybox/sh kore-canary-prober:proof-prober-image-bullet -c "echo shell"`: fails, `/busybox/sh` does not exist, exits 127.
+
+  So `ls` and `cat` run in the image, and no shell is present. The same record is in the pull request body, under Image build proof.
+
+- **Upgrades.** Re-read the digest and the file list before changing the pin here, in `versions.yaml` and in the Dockerfile.

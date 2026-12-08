@@ -205,6 +205,12 @@
         "step": 11,
         "capability": "endpoint",
         "components": ["kore-event-push-target"]
+      },
+      {
+        "name": "canary-prober",
+        "step": 11,
+        "capability": "endpoint",
+        "components": ["kore-canary-prober"]
       }
     ]
 }

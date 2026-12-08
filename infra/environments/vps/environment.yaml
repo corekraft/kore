@@ -89,6 +89,7 @@
       "portal-staged-install": false,
       "golden-path-signin": false,
       "golden-path-bff-shared-session": false,
+      "golden-path-databases": false,
       "golden-path-template-admission": false,
       "golden-path-signin-after-portal": false,
       "postgresql-service-class-instances": false,
@@ -99,13 +100,15 @@
       "golden-path-safety-defaults": false,
       "golden-path-service-identity": false,
       "app-delivery": false,
+      "shadow-migration": false,
       "app-sizing": false,
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "openbao": false,
       "database-backups": false,
       "openbao-snapshots": false,
-      "dynamic-ddl-credential": false
+      "dynamic-ddl-credential": false,
+      "canary-prober": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

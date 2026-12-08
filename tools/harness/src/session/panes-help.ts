@@ -2,23 +2,30 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const stopHelp: CommandHelp = {
   purpose:
-    "Stops every live agent pane on this host, a terminal labelled kore-session, before a host reboot. It needs --yes: without it the command names each live agent pane it would stop, stops none, and exits 1. For each pane, before it kills the terminal, it writes the pane's terminal id, name, folder, labels, parent and launch to the stop record under the main checkout's .kore/state/agent-panes/stop.json. Only a launch of the known session exec shape, whose brief is in its brief file, records its argv, so restart can run it again; every other launch is recorded with its reason and no argv. That pane is still stopped, and restart reports it for a manual step. A record that an earlier stop left is carried forward, so a rerun stops only the panes still live. A pane that cannot be killed stops the run with its cause and exit 1, and is taken back out of the record, since it is still running. A pane that is killed but cannot be removed stays recorded and counted as stopped, and the run stops there with its cause and exit 1. The panes stopped before it stay stopped and recorded. A pane that is already gone when it is killed counts as stopped. It refuses, with exit 1 and nothing stopped, when the stop record cannot be read or a live pane cannot be listed.",
-  when: "Before a kernel reboot of kore-vps, with --yes. The host playbook infra/hosts/vps/reboot.yaml is not wired to this command yet: it calls kore-agent-panes, which is not delivered, and passes no --yes. Until that is wired, its reboot does not stop panes through this command.",
+    "Stops live agent panes on this host, a terminal labelled kore-session, before a host reboot, with --yes. While the kernel-reboot-in-window flag is off in the vps overlay, it stops every live agent pane except its own terminal, as it did before the flag existed. While the flag is on, outside the scheduled reboot window a session stops only the panes it created, the ones whose parent is its own terminal; while any other session's pane is live it refuses and stops nothing, so the reboot does not start over it, and --yes does not stop it. With --window, which only the scheduled reboot window uses and which refuses while the flag is off, it first checks that the clock is inside the window that infra/hosts/vps/inventory.yaml names (the weekday and hour_utc of k3s_maintenance_window under kore-vps, in UTC), and refuses, sending nothing, outside that window, when the grace period would end after it, or when the window cannot be read. Inside it, it stops every live agent pane: it sends each one a one-line finish-or-report notice, through the same hc send that session send uses, waits a fixed grace period of five minutes, and stops the panes still live; a pane that finished during the grace period is named and not stopped. --window needs no --yes. Without --yes outside the window, the command names each pane it would stop, stops none, and exits 1. For each pane, before it kills the terminal, it writes the pane's terminal id, name, folder, labels, parent and launch to the stop record under the main checkout's .kore/state/agent-panes/stop.json. Only a launch of the known session exec shape, whose brief is in its brief file, records its argv, so restart can run it again; every other launch is recorded with its reason and no argv. That pane is still stopped, and restart reports it for a manual step. A record that an earlier stop left is carried forward, so a rerun stops only the panes still live. A pane that cannot be killed stops the run with its cause and exit 1, and is taken back out of the record, since it is still running. A pane that is killed but cannot be removed stays recorded and counted as stopped, and the run stops there with its cause and exit 1. The panes stopped before it stay stopped and recorded. A pane that is already gone when it is killed counts as stopped. It refuses, with exit 1 and nothing stopped, when the stop record cannot be read or a live pane cannot be listed.",
+  when: "Before a kernel reboot of kore-vps. With --window, while the flag is on, in the scheduled reboot window: the stop that the host playbook infra/hosts/vps/reboot.yaml is meant to call through kore-agent-panes. The playbook has not yet been changed to pass --window, so it still runs the stop without it. While the flag is on and outside the window, with --yes, a session stops only the panes it created, and while a live pane that another session created exists, the stop without --yes refuses, stops none, and the reboot does not start. While the flag is off, the stop works as it did before the flag existed.",
   whenNot:
-    "To stop one pane, or a pane you did not start: use hc kill and hc rm on its terminal. To bring stopped panes back, use harness panes restart.",
+    "To stop one pane outside the window: a pane you did not start is left for its creator to close, and hc kill and hc rm are for your own panes only. To bring stopped panes back, use harness panes restart.",
   flags: {
-    yes: "Confirms the stop. Without it nothing is stopped, and the command names the panes it would stop and exits 1.",
+    yes: "Confirms a stop outside the window. Without it nothing is stopped, and the command names the panes it would stop and exits 1.",
+    window:
+      "Runs the scheduled reboot window's stop: notice every live agent pane, wait the grace period, then stop the panes still live. It is the consent, so --yes is not needed. It refuses, and sends nothing, while the kernel-reboot-in-window flag is off, outside the window that infra/hosts/vps/inventory.yaml names, or when that window cannot be read. Leave it out outside the window.",
   },
   examples: [
     {
       command: "harness panes stop --yes",
       shows:
-        "each live agent pane named as stopped and its terminal removed, each pane that has no relaunchable launch named with its reason and manual step, and the stop record written; exit 0. With no live agent pane it prints that none were stopped and writes no record.",
+        "with the kernel-reboot-in-window flag off (the default), each live agent pane except this session's own terminal named as stopped and its terminal removed; with the flag on, each pane this session created named as stopped, and while another session's pane is live, a refusal that stops nothing and exits 1. Each pane with no relaunchable launch is named with its reason and manual step, and the stop record is written; exit 0. With no live agent pane it prints that none were stopped and writes no record.",
     },
     {
       command: "harness panes stop --yes --json",
       shows:
         "one object with the stopped panes, each with its terminal and name, the notRelaunchable panes with their cause, and a failed entry when a pane could not be stopped; exit 0 when every pane stopped, 1 otherwise",
+    },
+    {
+      command: "harness panes stop --window",
+      shows:
+        "each live agent pane named as notified, each pane still live after the grace period named as stopped and recorded, and each pane that finished during it named as not stopped; exit 0. A pane that will not stop stops the run with its cause and exit 1.",
     },
   ],
   exits: [
@@ -26,21 +33,21 @@ export const stopHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "consent was not given, a pane could not be stopped, or the stop was refused (an unreadable record, or panes that cannot be listed); the cause is printed",
+        "consent was not given, a pane could not be stopped, or the stop was refused (an unreadable record, panes that cannot be listed, or --window outside the window or with a window that cannot be read); the cause is printed",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "kills and removes each live agent pane terminal, and writes .kore/state/agent-panes/stop.json in the main checkout",
+      "with --window, sends a notice to each live agent pane and waits the grace period; kills and removes each agent pane it stops, and writes .kore/state/agent-panes/stop.json in the main checkout",
   },
   seeAlso: ["panes restart", "session prune"],
 };
 
 export const restartHelp: CommandHelp = {
   purpose:
-    "Starts again each agent pane that the stop record lists, in the order they were stopped. For each pane it runs the recorded launch with hc run under the recorded name, folder and labels. The launch runs from its start, so the pane begins a new session from the same brief; it does not resume the conversation it had. A pane whose launch was recorded for a manual step is not run: restart names it with the reason and the step, and keeps it in the record. That covers a held launch, one that waits for its brief after a model check, which a restart does not repeat. The record is rewritten after each pane starts, so an interrupted restart does not start a pane again. A pane that cannot start stops the run with its cause and exit 1; the record keeps that pane and every pane after it, so a later restart starts exactly those. The record is removed once every pane has started. Restart never starts a pane the record does not list, and exits 1 while any pane is left in the record.",
-  when: "After a kernel reboot, once the host is back, before the node and the releases are checked. The host playbook infra/hosts/vps/reboot.yaml is not wired to this command yet (see panes stop).",
+    "Starts again each agent pane that the stop record lists, in the order they were stopped. For each pane it runs the recorded launch with hc run under the recorded name, folder and labels. The launch runs from its start, so the pane begins a new session from the same brief; it does not resume the conversation it had. A pane whose launch was recorded for a manual step is not run: restart names it with the reason and the step, and keeps it in the record. That covers a held launch, one that waits for its brief after a model check, which a restart does not repeat. The record is rewritten after each pane starts, so an interrupted restart does not start a pane again. A pane that cannot start stops the run with its cause and exit 1; the record keeps that pane and every pane after it, so a later restart starts exactly those. The record is removed once every pane has started. While the kernel-reboot-in-window flag is on, before it runs a recorded pane, restart checks whether a live terminal with that name and folder already holds it; if one does, restart runs nothing and counts the pane as started on that terminal. Restart never starts a pane the record does not list, and exits 1 while any pane is left in the record.",
+  when: "After a kernel reboot, once the host is back, before the node and the releases are checked. The host playbook infra/hosts/vps/reboot.yaml calls kore-agent-panes restart after the reboot, which runs this command (see panes stop).",
   whenNot:
     "To start a session that was never stopped by panes stop: use session spawn. To discard a stop record without starting its panes, remove the file by hand on the host, and only after checking the panes it lists.",
   flags: {},

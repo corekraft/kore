@@ -26,6 +26,17 @@ export { decisionInboxCounterOn } from "./inbox-counter-flag.js";
 export { decisionInboxRecheckOn } from "./inbox-recheck-flag.js";
 export { decisionNoDefaultAdvisorOn } from "./no-default-advisor-flag.js";
 export { decisionDoubtToAdvisorOn } from "./doubt-to-advisor-flag.js";
+export { decisionKeepMoneyOnlyOn } from "./keep-money-only-flag.js";
+export { decisionStartAdvisorOn } from "./start-advisor-flag.js";
+export {
+  ADVISOR_SESSION,
+  runAdvisors,
+  type AdvisorLine,
+  type AdvisorPorts,
+  type AdvisorSession,
+  type SessionState,
+} from "./advisor-run.js";
+export { decisionDefaultMoneyScreenOn } from "./default-money-screen-flag.js";
 export { heldLines, type HeldBrief } from "./inbox-recheck.js";
 export { decisionFreeTextReadbackOn } from "./free-text-readback-flag.js";
 export { classify } from "./classify.js";
@@ -179,6 +190,7 @@ export { READY_LABEL, TRIAGE_LABEL, isRejectNotice } from "./answer-reject.js";
 export type { AnswerLabels } from "./answer-hold.js";
 export type { AnswerSpawn } from "./answer-reading.js";
 export type { ResearcherPort, ResearcherStart } from "./answer-researcher.js";
+export { editLabels } from "./answer-hold-apply.js";
 export {
   ONE_WAY_WAIT_LABEL,
   PAUSED_DECISION_LABEL,
@@ -221,3 +233,29 @@ export {
   type StandingHold,
   type StopComment,
 } from "./owner-stop.js";
+export { parsePage, type PageContent } from "./page-content.js";
+export { PageError } from "./page-error.js";
+export type { OwnerItem } from "./page-index.js";
+export {
+  PAGES_BRANCH,
+  publishPage,
+  type PagePorts,
+  type PublishResult,
+} from "./page-publish.js";
+export { renderPage } from "./page-render.js";
+export {
+  pageFixOf,
+  pageLabelOf,
+  pageLinkOf,
+  pageWarning,
+  type PageCheck,
+  type PageState,
+  type PageStateOf,
+} from "./page-gate.js";
+export { ownerPageGateOn, OWNER_PAGE_GATE_FLAG } from "./page-gate-flag.js";
+export {
+  ledgerPageRecord,
+  reportIncompleteBriefs,
+  reportPageChecks,
+  type PageReportPorts,
+} from "./page-report.js";

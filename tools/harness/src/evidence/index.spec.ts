@@ -6,13 +6,20 @@ describe("the evidence barrel exposes the cluster check and the writer", () => {
     expect(Object.keys(evidence).sort()).toEqual([
       "BODY_LIMIT",
       "CLUSTER_TOOLS",
+      "FINDINGS_EXIT",
       "MISSING_ITEM",
+      "NO_THROWAWAY_NOTE",
+      "SCAN_ARGS",
+      "THROWAWAY_FLAG",
       "evidenceAudits",
       "evidenceLinkOf",
       "evidenceStatusOf",
+      "findingsOf",
       "judgeEvidence",
       "reachesCluster",
       "runCommands",
+      "throwawayPasswordFor",
+      "withStdinPipe",
       "writeEvidence",
     ]);
     expect(evidence.BODY_LIMIT).toBe(65_536);

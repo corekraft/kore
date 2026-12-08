@@ -110,6 +110,7 @@ describe("runDecisionInbox holds a stale brief out of the owner's list when the 
       today: "2026-11-30",
       items: [expect.objectContaining({ issue: 2301 })],
       counterOn: false,
+      withheld: 0,
     });
   });
 
@@ -148,6 +149,7 @@ describe("runDecisionInbox holds nothing and reads no main head when the re-chec
         expect.objectContaining({ issue: 2301 }),
       ],
       counterOn: false,
+      withheld: 0,
     });
     expect(outcome).toMatchObject({ ok: true, run: { held: [] } });
   });

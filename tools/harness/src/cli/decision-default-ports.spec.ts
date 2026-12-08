@@ -216,3 +216,58 @@ describe("the dry-run runner answers every write without running it", () => {
     },
   );
 });
+
+describe("the ledger port records a money hold as an owner route", () => {
+  const HOLD = { number: 7, occurredAt: OCCURRED, label: "product-scope" };
+  const ROUTED = {
+    kind: "decision.routed",
+    number: 7,
+    route: "owner",
+    signal: "money-screen",
+  };
+
+  it("records decision.routed to the owner with the money-screen signal, and then finds it held", async () => {
+    const ledger = fakeLedger();
+    ledger.record.mockResolvedValue({ ok: true, event: ROUTED });
+    const port = ledgerPortOf(ledger as unknown as Ledger, false);
+
+    expect(await port.held(7)).toBe(false);
+    expect(await port.hold(HOLD)).toEqual({ ok: true });
+
+    expect(ledger.record).toHaveBeenCalledWith({
+      ...ROUTED,
+      source: "claude",
+      occurredAt: OCCURRED,
+      label: "product-scope",
+    });
+    expect(await port.held(7)).toBe(true);
+    expect(await port.held(8)).toBe(false);
+    expect(ledger.listOfKind).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not count a question routed to the owner by another signal as a money hold", async () => {
+    const ledger = fakeLedger([{ ...ROUTED, signal: "matched" }]);
+    const port = ledgerPortOf(ledger as unknown as Ledger, false);
+
+    expect(await port.held(7)).toBe(false);
+  });
+
+  it("records no hold on a dry run", async () => {
+    const ledger = fakeLedger();
+    const port = ledgerPortOf(ledger as unknown as Ledger, true);
+
+    expect(await port.hold(HOLD)).toEqual({ ok: true });
+    expect(ledger.record).not.toHaveBeenCalled();
+  });
+
+  it("returns the ledger's refusal with its message", async () => {
+    const ledger = fakeLedger();
+    ledger.record.mockResolvedValue({ ok: false, message: "ledger is locked" });
+    const port = ledgerPortOf(ledger as unknown as Ledger, false);
+
+    expect(await port.hold(HOLD)).toEqual({
+      ok: false,
+      message: "ledger is locked",
+    });
+  });
+});

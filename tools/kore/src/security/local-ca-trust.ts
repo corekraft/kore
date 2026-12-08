@@ -18,7 +18,7 @@ function localCaProblem(repository: Repository, reason: string): Error {
 
 function clusterCaMissing(repository: Repository): Error {
   return new Error(
-    `the cluster CA is missing (ConfigMap ${clusterCaNamespace}/${clusterCaConfigMap}, key ca.crt); the portal's trust bundle needs it beside the local CA, so check access to the cluster ${repository.environment.kubeContext}, then rerun`,
+    `the cluster CA is missing (ConfigMap ${clusterCaNamespace}/${clusterCaConfigMap}, key ca.crt); the trust bundle that the portal and the canary prober mount needs it beside the local CA, so check access to the cluster ${repository.environment.kubeContext}, then rerun`,
   );
 }
 

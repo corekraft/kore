@@ -144,6 +144,8 @@ export const platformSharedGatewayFlag = "platform-shared-gateway";
 
 export const serviceListenerSetsFlag = "service-listener-sets";
 
+export const suborgGatewayListenersFlag = "suborg-gateway-listeners";
+
 export const externalGatewayFlag = "external-gateway";
 
 export const externalGatewayLimitsFlag = "external-gateway-limits";
@@ -174,6 +176,7 @@ export const otlpRouteFlag = "otlp-route";
 export const goldenPathSafetyDefaultsFlag = "golden-path-safety-defaults";
 
 export const goldenPathServiceIdentityFlag = "golden-path-service-identity";
+export const goldenPathDatabasesFlag = "golden-path-databases";
 export const workloadDefaultsAdmissionFlag = "workload-defaults-admission";
 
 export const pvcOwnershipAdmissionFlag = "pvc-ownership-admission";

@@ -2,7 +2,13 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { buildBackupManifest, type BackupManifest } from "./backup-manifest.js";
 import { backupObject, backupStamp } from "./backup-layout.js";
 import { backupRecipients } from "./backup-recipients.js";
-import { runBackup, type BackupDeps, type BackupJob } from "./backup-run.js";
+import {
+  parseBatchDatabases,
+  runBackup,
+  runBackupBatch,
+  type BackupDeps,
+  type BackupJob,
+} from "./backup-run.js";
 import { ObjectExistsError } from "./backup-s3.js";
 
 vi.mock("./backup-layout.js");
@@ -172,4 +178,106 @@ test("a failed manifest write fails the run, so no success is reported for an ob
   await expect(runBackup(collaborators, job)).rejects.toThrow(
     "manifest write refused",
   );
+});
+
+const LEADS = {
+  namespace: "leads--vps",
+  cluster: "leads-db",
+  postgresDatabase: "app",
+  host: "leads-db-dump.leads--vps.svc",
+  user: "app_backup",
+};
+const ORDERS = {
+  namespace: "orders--vps",
+  cluster: "orders-db",
+  postgresDatabase: "app",
+  host: "orders-db-dump.orders--vps.svc",
+  user: "app_backup",
+};
+
+const listed = (entries: readonly unknown[]) => JSON.stringify(entries);
+
+test("the databases list parses into its entries in the order it lists them", () => {
+  expect(parseBatchDatabases(listed([ORDERS, LEADS]))).toEqual([ORDERS, LEADS]);
+});
+
+test("a list that is not JSON is refused by name before any database is dumped", () => {
+  expect(() => parseBatchDatabases("[{namespace:")).toThrow(
+    "--databases must be a JSON list of databases",
+  );
+});
+
+test("a list that is not an array, or names no database, is refused by name", () => {
+  expect(() => parseBatchDatabases('{"namespace":"leads--vps"}')).toThrow(
+    "--databases must be a JSON list of databases",
+  );
+  expect(() => parseBatchDatabases("[]")).toThrow(
+    "--databases must list at least one database",
+  );
+});
+
+test("an entry without its namespace, cluster, PostgreSQL database, host or user is refused by its index and field", () => {
+  expect(() =>
+    parseBatchDatabases(listed([LEADS, { ...ORDERS, host: "" }])),
+  ).toThrow("--databases entry 1 needs a non-empty host");
+  expect(() =>
+    parseBatchDatabases(listed([{ ...LEADS, namespace: undefined }])),
+  ).toThrow("--databases entry 0 needs a non-empty namespace");
+  expect(() => parseBatchDatabases(listed([null]))).toThrow(
+    "--databases entry 0 needs a non-empty namespace",
+  );
+});
+
+test("a namespace and cluster listed twice is refused by name, since each database is dumped once per run", () => {
+  expect(() => parseBatchDatabases(listed([LEADS, LEADS]))).toThrow(
+    "--databases lists leads--vps/leads-db twice",
+  );
+});
+
+test("the batch runs its databases one at a time, sorted by namespace then cluster, each after the one before it has finished", async () => {
+  const log: string[] = [];
+  const batch = await runBackupBatch([ORDERS, LEADS], async (database) => {
+    log.push(`start:${database.namespace}/${database.cluster}`);
+    await Promise.resolve();
+    log.push(`end:${database.namespace}/${database.cluster}`);
+    return {
+      object: `o/${database.cluster}`,
+      manifest: `m/${database.cluster}`,
+    };
+  });
+  expect(log).toEqual([
+    "start:leads--vps/leads-db",
+    "end:leads--vps/leads-db",
+    "start:orders--vps/orders-db",
+    "end:orders--vps/orders-db",
+  ]);
+  expect(batch.backups.map((b) => `${b.namespace}/${b.cluster}`)).toEqual([
+    "leads--vps/leads-db",
+    "orders--vps/orders-db",
+  ]);
+  expect(batch.failures).toEqual([]);
+});
+
+test("a database that fails is recorded by its namespace, cluster and error, and the run goes on to the rest", async () => {
+  const batch = await runBackupBatch([LEADS, ORDERS], async (database) => {
+    if (database.cluster === "leads-db") {
+      throw new Error("pg_dump refused the connection");
+    }
+    return { object: "o", manifest: "m" };
+  });
+  expect(batch.failures).toEqual([
+    {
+      namespace: "leads--vps",
+      cluster: "leads-db",
+      error: "pg_dump refused the connection",
+    },
+  ]);
+  expect(batch.backups).toEqual([
+    {
+      namespace: "orders--vps",
+      cluster: "orders-db",
+      object: "o",
+      manifest: "m",
+    },
+  ]);
 });

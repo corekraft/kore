@@ -2,6 +2,7 @@ export { loopScorecardOn, LOOP_SCORECARD_FLAG } from "./scorecard-flag.js";
 export {
   renderScorecard,
   scorecardOf,
+  inert,
   SCORECARD_BLOCK,
   ScorecardError,
   shorterScorecard,

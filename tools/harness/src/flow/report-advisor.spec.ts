@@ -38,6 +38,7 @@ describe("buildReport advisor figures (ADR 0120)", () => {
     const figures = {
       advisorQuality: {
         made: 1,
+        scheduled: 0,
         overturned: 0,
         perMade: 0,
         refutingShare: 0.07,
@@ -52,6 +53,7 @@ describe("buildReport advisor figures (ADR 0120)", () => {
           "advisor-files": 0,
           escalated: 0,
           unclassifiable: 0,
+          "money-screen": 0,
         },
       },
       waitingOnPerson: {

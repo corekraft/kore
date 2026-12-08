@@ -18,6 +18,7 @@ const gh = vi.fn<(args: string[]) => Promise<string>>();
 const file = (path: string, more: Partial<ChangedFile> = {}): ChangedFile => ({
   path,
   previousPath: path,
+  status: "modified",
   deleted: false,
   added: [],
   addedLines: [],

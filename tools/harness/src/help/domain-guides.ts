@@ -43,8 +43,8 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   },
   panes: {
     purpose:
-      "Stops every live agent pane on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards.",
-    flow: "Run panes stop --yes before the reboot, and panes restart after the host is back. Stop carries an earlier record forward and stops only the panes still live. Restart reruns each recorded launch and names any pane it cannot run.",
+      "Stops live agent panes on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards. While the kernel-reboot-in-window flag is on, a session stops only the panes it created outside the scheduled reboot window, and the window stop, behind the same flag, notifies every live pane and stops the rest after a grace period.",
+    flow: "Run panes stop --yes before the reboot, and panes restart after the host is back. While kernel-reboot-in-window is on, run panes stop --window in the scheduled reboot window instead, which notifies each live pane, waits a grace period and stops the rest; outside the window, panes stop --yes stops only the panes this session created. Stop carries an earlier record forward and stops only the panes still live. Restart reruns each recorded launch and names any pane it cannot run.",
     seeAlso: ["session spawn", "session prune"],
   },
   triage: {
@@ -110,7 +110,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   judge: {
     purpose:
       "The judge's gate on a pull request: its verdict, its diff and its body audit, and the approve, merge and send-back that only the judge pane runs.",
-    flow: "Run judge precheck to read a PR's verdict, judge diff to read its change and judge declaration to audit a body on stdin; once the precheck passes, judge approve then judge merge, and judge send-back returns a failing change to its writer.",
+    flow: "Run judge precheck to read a PR's verdict, judge diff to read its change, judge release-proof to prove that a release pull request holds only its release, and judge declaration to audit a body on stdin, or with a PR number and --repo that PR's body; once the precheck passes, judge approve then judge merge, and judge send-back returns a failing change to its writer.",
   },
   review: {
     purpose:

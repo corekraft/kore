@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { decisionDefaultHelp } from "./decision-default-help.js";
 
 describe("the decision default help record", () => {
+  it("names the money screen that keeps a held brief with the owner, so the advisor takes no action on it", () => {
+    expect(decisionDefaultHelp.purpose).toMatch(
+      /money screen \(decision\/money-screen\.ts\)/,
+    );
+    expect(decisionDefaultHelp.purpose).toMatch(/takes no advisor action/);
+  });
+
   it("states its purpose, when and whenNot as text", () => {
     expect(decisionDefaultHelp.purpose.trim()).not.toBe("");
     expect(decisionDefaultHelp.when.trim()).not.toBe("");
@@ -60,6 +67,43 @@ describe("the decision default help record", () => {
     );
     expect(decisionDefaultHelp.exits[1]?.meaning).toContain(
       "the main checkout cannot be found from the harness bundle's location (with loop-owner-stop on or off)",
+    );
+  });
+});
+
+describe("the decision default help names the counter-arguments and the dated wait", () => {
+  it("names the counter-arguments the money screen reads, and the flag that puts the default path under it", () => {
+    expect(decisionDefaultHelp.purpose).toMatch(
+      /strongest counter-argument of each counted challenger verdict/,
+    );
+    expect(decisionDefaultHelp.purpose).toMatch(
+      /decision-default-money-screen flag, off by default/,
+    );
+  });
+
+  it("says a held no-default brief and a held brief in doubt both take no advisor action", () => {
+    expect(decisionDefaultHelp.purpose).toContain(
+      "With either advisor flag on, a no-default brief or a brief in doubt that the screen holds takes no advisor action",
+    );
+  });
+
+  it("says a money hold is recorded as an owner route with the money-screen signal", () => {
+    expect(decisionDefaultHelp.effects.detail).toContain(
+      "It records one decision.routed event, to the owner with the money-screen signal, for each decision it hands over on the money screen; a dated decision whose route is already one-way records none",
+    );
+  });
+
+  it("says a dated brief labelled decision:one-way-wait waits and takes no default while the screen is on", () => {
+    expect(decisionDefaultHelp.purpose).toMatch(
+      /dated brief labelled decision:one-way-wait waits, with the reason that it takes no default/,
+    );
+  });
+});
+
+describe("the decision default help names the money-only keep rule", () => {
+  it("says what the owner keeps with decision-keep-money-only on", () => {
+    expect(decisionDefaultHelp.purpose).toContain(
+      "only for a hard limit, a secret path, the external-and-spend words, a charter file or the money screen",
     );
   });
 });

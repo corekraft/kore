@@ -15,6 +15,8 @@ import * as precheck from "./precheck.js";
 import * as prDiff from "./pr-diff.js";
 import * as prRead from "./pr-read.js";
 import * as prBody from "./pr-body.js";
+import * as releaseGather from "./release-gather.js";
+import * as releaseProof from "./release-proof.js";
 import * as reviewFindings from "./review-findings.js";
 import * as reviewPost from "./review-post.js";
 import * as reviewRun from "./review-run.js";
@@ -39,6 +41,8 @@ vi.mock("./precheck.js");
 vi.mock("./pr-diff.js");
 vi.mock("./pr-read.js");
 vi.mock("./pr-body.js");
+vi.mock("./release-gather.js");
+vi.mock("./release-proof.js");
 vi.mock("./review-findings.js");
 vi.mock("./review-post.js");
 vi.mock("./review-run.js");
@@ -48,58 +52,81 @@ vi.mock("./self-change.js");
 vi.mock("./self-change-flag.js");
 vi.mock("./send-back.js");
 
+const EXPORTED: readonly string[] = [
+  "BranchReview",
+  "CHALLENGE_VERDICTS",
+  "FULL_JOB",
+  "FULL_WORKFLOW",
+  "JudgeError",
+  "KORE_CLI",
+  "LOOP_SELF_CHANGE_FLAG",
+  "MAX_REVIEW_RUNS",
+  "NONE",
+  "PATTERNS",
+  "PATTERN_NONE_FLAG",
+  "REPLAY_COMMAND",
+  "REPLAY_WINDOW",
+  "ReviewRun",
+  "activeReleaseRun",
+  "applyChecklist",
+  "approvalFor",
+  "approvalText",
+  "approvedAfter",
+  "approvedHead",
+  "auditDeclaration",
+  "authorCheck",
+  "authorMarker",
+  "bundledRuleSources",
+  "challengeMarker",
+  "charterGuardOn",
+  "cliBuilt",
+  "diffStat",
+  "findingsFrom",
+  "frictionOf",
+  "fullWorkflowPresent",
+  "gateFor",
+  "gatherAppChecks",
+  "gatherChecks",
+  "gatherReleaseFacts",
+  "guardCharter",
+  "harnessFreshness",
+  "hasJudgeApproval",
+  "hasSentBack",
+  "hostnameClaims",
+  "koreBuildRefusal",
+  "localFlagOn",
+  "loopSelfChangeOn",
+  "modesFrom",
+  "noneReplayGate",
+  "parseDeclaration",
+  "parseLabels",
+  "patternNoneOn",
+  "postReview",
+  "precheck",
+  "proveRelease",
+  "readAuthor",
+  "readPr",
+  "readPrDiff",
+  "readTrail",
+  "renderPrBody",
+  "reviewBody",
+  "reviewCheck",
+  "reviewerBrief",
+  "reviewersFor",
+  "ruleLabels",
+  "runNoneReplay",
+  "selectDiff",
+  "selfChangeCheck",
+  "sendBackBody",
+  "sendBackStanding",
+  "sentBackAt",
+  "summary",
+  "trailFromRecord",
+  "trailOf",
+];
+
 it("the judge barrel exposes exactly the names its callers import", () => {
-  expect(Object.keys(judge).sort()).toEqual([
-    "BranchReview",
-    "CHALLENGE_VERDICTS",
-    "FULL_JOB",
-    "FULL_WORKFLOW",
-    "JudgeError",
-    "KORE_CLI",
-    "LOOP_SELF_CHANGE_FLAG",
-    "MAX_REVIEW_RUNS",
-    "NONE",
-    "PATTERNS",
-    "PATTERN_NONE_FLAG",
-    "ReviewRun",
-    "applyChecklist",
-    "auditDeclaration",
-    "authorCheck",
-    "authorMarker",
-    "challengeMarker",
-    "charterGuardOn",
-    "cliBuilt",
-    "diffStat",
-    "findingsFrom",
-    "frictionOf",
-    "gatherAppChecks",
-    "gatherChecks",
-    "guardCharter",
-    "harnessFreshness",
-    "hasSentBack",
-    "hostnameClaims",
-    "koreBuildRefusal",
-    "localFlagOn",
-    "loopSelfChangeOn",
-    "modesFrom",
-    "parseDeclaration",
-    "patternNoneOn",
-    "postReview",
-    "precheck",
-    "readAuthor",
-    "readPr",
-    "readPrDiff",
-    "renderPrBody",
-    "reviewBody",
-    "reviewCheck",
-    "reviewerBrief",
-    "reviewersFor",
-    "ruleLabels",
-    "selectDiff",
-    "selfChangeCheck",
-    "sendBackBody",
-    "summary",
-  ]);
+  expect(Object.keys(judge).sort()).toEqual(EXPORTED);
 });
 
 it("each export is the unit's own export, not a copy or a wrapper", () => {
@@ -117,6 +144,9 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.precheck).toBe(precheck.precheck);
   expect(judge.renderPrBody).toBe(prBody.renderPrBody);
   expect(judge.readPr).toBe(prRead.readPr);
+  expect(judge.activeReleaseRun).toBe(releaseGather.activeReleaseRun);
+  expect(judge.gatherReleaseFacts).toBe(releaseGather.gatherReleaseFacts);
+  expect(judge.proveRelease).toBe(releaseProof.proveRelease);
   expect(judge.readPrDiff).toBe(prDiff.readPrDiff);
   expect(judge.summary).toBe(precheck.summary);
   expect(judge.findingsFrom).toBe(reviewFindings.findingsFrom);

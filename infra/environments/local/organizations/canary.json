@@ -1,0 +1,19 @@
+{
+  "apiVersion": "platform.kore.dev/v1alpha1",
+  "kind": "Organization",
+  "metadata": {
+    "name": "canary"
+  },
+  "spec": {
+    "tenant": "platform",
+    "parent": "platform",
+    "quota": {
+      "requests": {
+        "cpu": "2",
+        "memory": "4Gi"
+      },
+      "pods": 10,
+      "storage": "20Gi"
+    }
+  }
+}

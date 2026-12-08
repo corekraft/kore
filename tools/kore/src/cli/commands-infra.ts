@@ -17,19 +17,21 @@ import {
   platformRender,
   platformStatusReport,
   platformStop,
-  composeChartDelivery,
-  composeGoldenPathDelivery,
-  composeSuborgDelivery,
   composePlatformDelivery,
-  platformPreflight,
   platformUp,
+  platformUpGated,
   readinessFailureSummary,
   uninstallGatedRelease,
 } from "../platform/index.js";
 import type { Runner } from "../runtime/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
-import { boolFlag, scratchDatabaseFlag, stringFlag } from "./flags.js";
+import {
+  boolFlag,
+  scratchDatabaseFlag,
+  stringFlag,
+  throwawayAdminPasswordOption,
+} from "./flags.js";
 import { imageLockFlag } from "./image-lock-flag.js";
 import { print } from "./output.js";
 
@@ -67,6 +69,7 @@ async function platformRenderCommand(context: CommandContext): Promise<number> {
   const output = stringFlag(context.parsed, "output");
   await platformRender(context.repository, context.runner, output, {
     offline: boolFlag(context.parsed, "offline"),
+    ...(await throwawayAdminPasswordOption(context.parsed)),
   });
   print(
     { status: "valid", output: output ?? "stdout discarded" },
@@ -81,34 +84,28 @@ export async function statusCommand(context: CommandContext): Promise<number> {
   return report.status === "degraded" ? 1 : 0;
 }
 
-async function platformUpRepository(context: CommandContext, runner: Runner) {
-  const charts = await composeChartDelivery(
-    context.repository,
-    stringFlag(context.parsed, "platform-chart-lock"),
-  );
-  const golden = await composeGoldenPathDelivery(
-    charts,
-    runner,
-    stringFlag(context.parsed, "platform-template-lock"),
-  );
-  return await composeSuborgDelivery(golden, runner);
-}
-
 async function platformUpAction(
   context: CommandContext,
   mutationRunner: Runner,
 ): Promise<void> {
-  const { repository } = context;
-  const chartLock = stringFlag(context.parsed, "platform-chart-lock");
-  const templateLock = stringFlag(context.parsed, "platform-template-lock");
-  await platformPreflight(repository, mutationRunner, {
-    chartLock,
-    templateLock,
+  const locks = {
+    chartLock: stringFlag(context.parsed, "platform-chart-lock"),
+    templateLock: stringFlag(context.parsed, "platform-template-lock"),
+  };
+  await platformUpGated({
+    repository: context.repository,
+    runner: mutationRunner,
+    locks,
+    up: async () =>
+      await platformUp(
+        await composePlatformDelivery(
+          context.repository,
+          mutationRunner,
+          locks,
+        ),
+        mutationRunner,
+      ),
   });
-  await platformUp(
-    await platformUpRepository(context, mutationRunner),
-    mutationRunner,
-  );
 }
 
 function renderLocksGiven(context: CommandContext): boolean {
@@ -122,6 +119,7 @@ async function platformRenderWithLocks(
   context: CommandContext,
 ): Promise<number> {
   const output = stringFlag(context.parsed, "output");
+  const admin = await throwawayAdminPasswordOption(context.parsed);
   const composed = await composePlatformDelivery(
     context.repository,
     context.runner,
@@ -132,6 +130,7 @@ async function platformRenderWithLocks(
   );
   await platformRender(composed, context.runner, output, {
     offline: boolFlag(context.parsed, "offline"),
+    ...admin,
   });
   print(
     { status: "valid", output: output ?? "stdout discarded" },

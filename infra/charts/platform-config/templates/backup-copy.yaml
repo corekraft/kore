@@ -1,0 +1,7 @@
+{{- if index (.Values.features | default dict) "database-backups" }}
+{{- $documents := required "backupCopyDocuments must be handed in by kore while database-backups is on: the copy is built from the backup facts, so declare backup.target in the environment overlay, or turn database-backups off (ADR 0155)" .Values.backupCopyDocuments }}
+{{- range $document := $documents }}
+---
+{{ toYaml $document }}
+{{- end }}
+{{- end }}

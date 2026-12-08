@@ -1,4 +1,5 @@
 export const SERVE_FLAG = "--serve-hooks";
+export const CLIENT_WAIT_MS = 2000;
 
 export interface HookRequest {
   argv: string[];

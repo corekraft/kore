@@ -9,6 +9,12 @@ import {
   backupCopyDocuments,
   type BackedUpDatabase,
 } from "../../../src/security/index.js";
+import {
+  assertCopyDocuments,
+  copyFacts,
+  renderPlatformConfig,
+  vpsRepository,
+} from "./backup-copy-support.js";
 
 const databases: BackedUpDatabase[] = [
   { database: "orders", claimNamespace: "orders-app" },
@@ -188,4 +194,20 @@ test("the copy writes one Secret per database into kore-backup, named <database>
       ["password"],
     );
   }
+});
+
+test("the platform-config chart renders exactly the stub's documents for the service databases, and for keycloak-db once its copy is rendered, each kind in the stub's order (Helm sorts manifests by kind)", async () => {
+  const repository = await vpsRepository(true, copyFacts);
+  const rendered = renderPlatformConfig(repository);
+  const claims: BackedUpDatabase[] = [
+    { database: "leads-db", claimNamespace: "leads--vps" },
+    { database: "shop-db", claimNamespace: "shop--vps" },
+  ];
+  if (rendered.includes("keycloak-db-backup-copy")) {
+    claims.push({ database: "keycloak-db", claimNamespace: "keycloak" });
+  }
+  assertCopyDocuments(
+    rendered,
+    backupCopyDocuments(repository.environment, claims),
+  );
 });

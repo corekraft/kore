@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BriefResult, DecisionBrief } from "./brief.js";
 import { decideDefault, type DefaultInput } from "./default-rule.js";
+import { repliesSince } from "./default-replies.js";
+import { screenedFor, screenHold, screenOn } from "./default-screen.js";
 import { DOUBT_ADVISOR_REASON } from "./doubt-to-advisor.js";
 import { matchedText } from "./matched-text.js";
 import { decisionRoute } from "./two-way-route.js";
 
-vi.mock("../ledger/index.js", () => ({
-  classifyDecisionReply: vi.fn(),
+vi.mock("./default-replies.js", () => ({ repliesSince: vi.fn() }));
+vi.mock("./default-screen.js", () => ({
+  screenOn: vi.fn(),
+  screenedFor: vi.fn(),
+  screenHold: vi.fn(),
 }));
 vi.mock("./matched-text.js", () => ({
   matchedText: vi.fn(),
@@ -30,6 +35,7 @@ const POSTED = "2026-12-01T10:00:00.000Z";
 const NOW = "2026-12-06T10:00:00.000Z";
 const BODY = "the brief body";
 const MATCHED = "the question and the options";
+const SCREENED = "the question, the recommendation and the reversibility";
 const MODELS = ["haiku-5-5", "gpt-sonnet-5"];
 
 function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
@@ -101,6 +107,8 @@ function routes(doubtGateOn: boolean) {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(matchedText).mockReturnValue(MATCHED);
+  vi.mocked(repliesSince).mockReturnValue([]);
+  vi.mocked(screenedFor).mockReturnValue(SCREENED);
 });
 
 describe("decideDefault with decision-doubt-to-advisor", () => {
@@ -140,10 +148,11 @@ describe("decideDefault with decision-doubt-to-advisor", () => {
     expect(decisionRoute).not.toHaveBeenCalled();
   });
 
-  it("keeps a brief the owner has held as one-way with the owner, as no doubt route applies", () => {
+  it("waits, and takes no default, on a brief the owner has held, so no doubt route applies", () => {
     routes(true);
+    vi.mocked(screenOn).mockReturnValue(true);
     const outcome = decideDefault(input({ oneWayWait: true }));
-    expect(outcome.outcome).toBe("one-way");
+    expect(outcome.outcome).toBe("wait");
     expect(doubtGatesPassed()).toBe(false);
   });
 
@@ -165,10 +174,13 @@ describe("decideDefault with decision-doubt-to-advisor", () => {
     expect(vi.mocked(decisionRoute).mock.calls[0]?.[3]).toStrictEqual({
       on: true,
       text: MATCHED,
+      screened: SCREENED,
     });
   });
+});
 
-  it("leaves a brief that is not doubted to its existing route", () => {
+describe("decideDefault with a brief that is not in doubt", () => {
+  it("leaves it to its existing route", () => {
     vi.mocked(decisionRoute).mockReturnValue({
       route: "two-way",
       audited: "two-way",
@@ -178,5 +190,23 @@ describe("decideDefault with decision-doubt-to-advisor", () => {
       decideDefault(input({ doubtOn: true, now: "2026-12-30T10:00:00.000Z" }))
         .outcome,
     ).toBe("default");
+  });
+});
+
+describe("decideDefault screens the doubted brief's text with decision-doubt-to-advisor on", () => {
+  it("asks for the screened text of the decision it was given, with the doubt flag on", () => {
+    routes(true);
+    const given = input();
+    decideDefault(given);
+    expect(screenedFor).toHaveBeenCalledWith(given, given.brief, []);
+  });
+
+  it("asks the money screen about a dated brief on its default recheck", () => {
+    vi.mocked(decisionRoute).mockImplementation((_input, _two, _none, doubt) =>
+      doubt === undefined ? CHALLENGER : ONE_WAY,
+    );
+    const given = input({ now: "2026-12-30T10:00:00.000Z" });
+    decideDefault(given);
+    expect(screenHold).toHaveBeenCalledWith(given, given.brief, []);
   });
 });

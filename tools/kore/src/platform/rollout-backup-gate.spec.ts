@@ -320,6 +320,19 @@ test.each(["ENOENT", "EACCES", "EISDIR"])(
   },
 );
 
+test("a release file with no path given is read as absent, with no read of that path, and the other files are still read", async () => {
+  vi.mocked(readFile).mockResolvedValue("content");
+  const files = await readReleaseFiles({
+    ...paths,
+    platformChartsLock: undefined,
+  });
+
+  expect(files.platformChartsLock).toBeUndefined();
+  expect(files.catalogVersions).toBe("content");
+  expect(readFile).not.toHaveBeenCalledWith(undefined, "utf8");
+  expect(readFile).toHaveBeenCalledWith(paths.catalogVersions, "utf8");
+});
+
 test("a release file whose read fails with any other code is rethrown, not read as absent", async () => {
   const error = fileError("EIO");
   readFailsFor(paths.catalogVersions, error);

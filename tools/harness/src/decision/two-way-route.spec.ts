@@ -7,7 +7,11 @@ import {
 } from "./two-way-check.js";
 import { decisionRoute } from "./two-way-route.js";
 
-vi.mock("./two-way-check.js", () => ({ checkRoute: vi.fn() }));
+vi.mock("./two-way-check.js", () => ({
+  challengerTextOf: () => [],
+  checkRoute: vi.fn(),
+}));
+vi.mock("./money-screen.js", () => ({ moneyScreenReason: vi.fn() }));
 
 const INPUT: RouteInput = {
   brief: { brief: briefFixture() },

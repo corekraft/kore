@@ -1,4 +1,9 @@
-import { featureEnabled, serviceListenerSetsFlag } from "./features.js";
+import {
+  featureEnabled,
+  platformSharedGatewayFlag,
+  serviceListenerSetsFlag,
+  suborgGatewayListenersFlag,
+} from "./features.js";
 import type { Environment, GatewayEntry, GatewayRef } from "./types.js";
 
 const dnsLabel = /^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$/;
@@ -46,6 +51,68 @@ export function gatewayArgs(
     ...(issuer === undefined
       ? []
       : ["--set-string", `internalGateway.issuer=${issuer}`]),
+  ];
+}
+
+const sharedGatewayValueKeys: Record<string, string | undefined> = {
+  "kore-platform-backstage": "sharedGateway",
+  "kore-platform-keycloak": "sharedGateway",
+  "kore-golden-path-delivery": "ingress.sharedGateway",
+};
+
+const suborgListenerComponents = ["kore-local-tls", "kore-platform-config"];
+
+type Plan = () => { domain: string; organizationId: string };
+
+function suborgGatewayListenersOn(environment: Environment): boolean {
+  return (
+    featureEnabled(environment, suborgGatewayListenersFlag) &&
+    !featureEnabled(environment, serviceListenerSetsFlag)
+  );
+}
+
+export function sharedGatewayArgs(
+  environment: Environment,
+  component: string,
+  plan: Plan,
+): string[] {
+  const key = sharedGatewayValueKeys[component];
+  if (
+    key === undefined ||
+    !featureEnabled(environment, platformSharedGatewayFlag)
+  ) {
+    return [];
+  }
+  const { domain, organizationId } = plan();
+  const servesSuborgs =
+    component === "kore-golden-path-delivery" &&
+    suborgGatewayListenersOn(environment);
+  return [
+    ["name", internalGateway(environment).name],
+    ["namespace", internalGateway(environment).namespace],
+    ...(component === "kore-platform-backstage"
+      ? []
+      : [["domain", servesSuborgs ? domain : `${organizationId}.${domain}`]]),
+  ].flatMap(([field, value]) => ["--set-string", `${key}.${field}=${value}`]);
+}
+
+export function suborgListenerArgs(
+  environment: Environment,
+  component: string,
+  suborgs: readonly string[],
+  plan: Plan,
+): string[] {
+  if (
+    !suborgListenerComponents.includes(component) ||
+    !suborgGatewayListenersOn(environment)
+  ) {
+    return [];
+  }
+  return [
+    "--set-json",
+    `suborgListeners.names=${JSON.stringify(suborgs)}`,
+    "--set-string",
+    `suborgListeners.domain=${plan().domain}`,
   ];
 }
 

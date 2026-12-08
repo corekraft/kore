@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BriefResult, DecisionBrief } from "./brief.js";
 import { decideDefault, type DefaultInput } from "./default-rule.js";
+import { repliesSince } from "./default-replies.js";
+import { screenedFor, screenHold, screenOn } from "./default-screen.js";
 import {
   advisorTakesNoDefault,
   NO_DEFAULT_ADVISOR_REASON,
@@ -8,8 +10,11 @@ import {
 import { matchedText } from "./matched-text.js";
 import { decisionRoute } from "./two-way-route.js";
 
-vi.mock("../ledger/index.js", () => ({
-  classifyDecisionReply: vi.fn(),
+vi.mock("./default-replies.js", () => ({ repliesSince: vi.fn() }));
+vi.mock("./default-screen.js", () => ({
+  screenOn: vi.fn(),
+  screenedFor: vi.fn(),
+  screenHold: vi.fn(),
 }));
 vi.mock("./matched-text.js", () => ({
   matchedText: vi.fn(),
@@ -27,12 +32,14 @@ vi.mock("./two-way-route.js", () => ({
   decisionRoute: vi.fn(),
 }));
 
+const MONEY_SCREEN_REASON = "the money screen keeps the brief with the owner";
 const ISSUE = 3268;
 const AUTHOR = "decide-3268";
 const POSTED = "2026-12-01T10:00:00.000Z";
 const NOW = "2026-12-06T10:00:00.000Z";
 const BODY = "the brief body";
 const MATCHED = "the question and the options";
+const SCREENED = "the question, the recommendation and the reversibility";
 
 function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
   return {
@@ -77,6 +84,8 @@ function input(overrides: Partial<DefaultInput> = {}): DefaultInput {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(matchedText).mockReturnValue(MATCHED);
+  vi.mocked(repliesSince).mockReturnValue([]);
+  vi.mocked(screenedFor).mockReturnValue(SCREENED);
   vi.mocked(decisionRoute).mockReturnValue({
     route: "one-way",
     audited: "one-way",
@@ -109,6 +118,7 @@ describe("decideDefault with decision-no-default-advisor on", () => {
       category: "product-scope",
       noDefault: true,
       text: MATCHED,
+      screened: SCREENED,
     });
   });
 
@@ -176,6 +186,128 @@ describe("decideDefault with decision-no-default-advisor off", () => {
       reasons: [
         "the brief names no default, so it is a one-way door and never defaults",
       ],
+    });
+  });
+});
+
+describe("decideDefault keeps a money brief with the owner when the screen holds it", () => {
+  it("is one-way, not an advisor wait, when the screen holds a no-default brief the charter check would send to the advisor", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+    vi.mocked(screenHold).mockReturnValue(MONEY_SCREEN_REASON);
+
+    expect(
+      decideDefault(input({ noDefaultAdvisorOn: true, charterOn: true })),
+    ).toEqual({
+      outcome: "one-way",
+      reasons: [MONEY_SCREEN_REASON],
+      money: true,
+    });
+  });
+
+  it("is one-way, not a default, for a dated brief the screen holds that the check would send to the advisor", () => {
+    vi.mocked(decisionRoute).mockReturnValue({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+    vi.mocked(screenHold).mockReturnValue(MONEY_SCREEN_REASON);
+
+    expect(
+      decideDefault(
+        input({
+          noDefaultAdvisorOn: true,
+          charterOn: true,
+          brief: brief({
+            default: { kind: "dated", option: "A", date: "2026-12-01" },
+          }),
+        }),
+      ),
+    ).toEqual({
+      outcome: "one-way",
+      reasons: [MONEY_SCREEN_REASON],
+      money: true,
+    });
+  });
+
+  it("holds a no-default brief the screen holds when only the doubt flag is on", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+    vi.mocked(screenHold).mockReturnValue(MONEY_SCREEN_REASON);
+
+    expect(decideDefault(input({ doubtOn: true, charterOn: true }))).toEqual({
+      outcome: "one-way",
+      reasons: [MONEY_SCREEN_REASON],
+      money: true,
+    });
+  });
+
+  it("still defaults a dated brief the screen does not hold, as before", () => {
+    vi.mocked(decisionRoute).mockReturnValue({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+    vi.mocked(screenHold).mockReturnValue(undefined);
+
+    expect(
+      decideDefault(
+        input({
+          noDefaultAdvisorOn: true,
+          charterOn: true,
+          brief: brief({
+            default: { kind: "dated", option: "A", date: "2026-12-01" },
+          }),
+        }),
+      ).outcome,
+    ).toBe("default");
+  });
+
+  it("reads the money screen only with the flag on, so the flag off route is as on main", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+
+    decideDefault(input({ charterOn: true }));
+
+    expect(screenHold).not.toHaveBeenCalled();
+  });
+});
+
+describe("decideDefault never defaults on a money brief the owner already holds", () => {
+  const DATED = {
+    default: { kind: "dated" as const, option: "A", date: "2026-12-01" },
+  };
+
+  it("waits, and takes no default, for a dated money brief labelled one-way-wait by its first run", () => {
+    vi.mocked(decisionRoute).mockReturnValue({
+      route: "advisor",
+      audited: "advisor",
+      reasons: ["the brief touches no hard limit"],
+    });
+    vi.mocked(screenOn).mockReturnValue(true);
+    vi.mocked(screenHold).mockReturnValue(MONEY_SCREEN_REASON);
+
+    expect(
+      decideDefault(
+        input({
+          noDefaultAdvisorOn: true,
+          charterOn: true,
+          oneWayWait: true,
+          brief: brief(DATED),
+        }),
+      ),
+    ).toEqual(expect.objectContaining({ outcome: "wait" }));
+  });
+
+  it("is one-way, not an advisor wait, for a no-default money brief labelled one-way-wait by its first run", () => {
+    vi.mocked(advisorTakesNoDefault).mockReturnValue(false);
+    vi.mocked(screenHold).mockReturnValue(MONEY_SCREEN_REASON);
+
+    expect(
+      decideDefault(
+        input({ noDefaultAdvisorOn: true, charterOn: true, oneWayWait: true }),
+      ),
+    ).toEqual({
+      outcome: "one-way",
+      reasons: [MONEY_SCREEN_REASON],
+      money: true,
     });
   });
 });

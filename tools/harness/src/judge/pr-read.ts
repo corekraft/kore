@@ -1,23 +1,29 @@
 import type { CommandContext } from "../runtime/index.js";
 import { parsePrView, type PrView } from "./checks.js";
 import { JudgeError } from "./errors.js";
+import { closingOf, type PrClosing } from "./none-evidence.js";
 import { localApi } from "./local-api.js";
 import type { Api } from "./manifest-source.js";
 import { readPrDiff, type PrDiff } from "./pr-diff.js";
 
-const FIX =
-  "Check `gh auth status` and the PR number, then rerun `harness judge precheck <pr>`.";
+function fixFor(rerun: string): string {
+  return `Check \`gh auth status\` and the PR number, then rerun \`${rerun}\`.`;
+}
+
+const PRECHECK = "harness judge precheck <pr>";
+const FIX = fixFor(PRECHECK);
 
 export async function run(
   { deps }: CommandContext,
   root: string,
   args: readonly string[],
   pr: number,
+  fix = FIX,
 ): Promise<string> {
   const done = await deps.runner.run("gh", args, { cwd: root });
   if (done.code !== 0) {
     throw new JudgeError(
-      `gh ${args.slice(0, 2).join(" ")} failed for PR #${pr}: ${done.stderr.trim()}. ${FIX}`,
+      `gh ${args.slice(0, 2).join(" ")} failed for PR #${pr}: ${done.stderr.trim()}. ${fix}`,
     );
   }
   return done.stdout;
@@ -38,25 +44,29 @@ export async function readPr(
   root: string,
   repo: string,
   pr: number,
-): Promise<PrView> {
-  const out = await gh(
+  rerun = PRECHECK,
+): Promise<PrView & PrClosing> {
+  const fix = fixFor(rerun);
+  const out = await run(
     context,
     root,
-    repo,
     [
       "pr",
       "view",
       String(pr),
       "--json",
-      "baseRefOid,body,comments,commits,headRefOid,statusCheckRollup",
+      "baseRefOid,body,closingIssuesReferences,comments,commits,headRefOid,statusCheckRollup,title",
+      "--repo",
+      repo,
     ],
     pr,
+    fix,
   );
   const view = parsePrView(out);
   if (view === undefined) {
-    throw new JudgeError(`gh returned unreadable output for PR #${pr}. ${FIX}`);
+    throw new JudgeError(`gh returned unreadable output for PR #${pr}. ${fix}`);
   }
-  return view;
+  return { ...view, ...closingOf(out) };
 }
 
 export function readDiff(

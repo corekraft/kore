@@ -6,12 +6,16 @@ import {
   type AskPorts,
   type IssueRead,
   decisionCharterMatcherOn,
+  ledgerPageRecord,
+  ownerPageGateOn,
+  reportPageChecks,
 } from "../decision/index.js";
 import { IdeaRepository, issueTarget, numberedIssue } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { authoredCommentsOf } from "./authored-comments.js";
 import { readIssue } from "./decision-ask-read.js";
+import { pageStateReader } from "./decision-page-state.js";
 
 async function readBrief(
   context: CommandContext,
@@ -35,6 +39,26 @@ async function readBrief(
       };
 }
 
+function pageOf(
+  context: CommandContext,
+  ledger: Ledger,
+): NonNullable<AskPorts["page"]> {
+  const { deps } = context;
+  return async (target) => {
+    const number = Number(target.number);
+    const page = await pageStateReader(deps.runner, target.repo)(number);
+    await reportPageChecks(
+      {
+        stderr: (text) => deps.stderr(text),
+        record: ledgerPageRecord(ledger, deps.clock.now().toISOString()),
+      },
+      "decision ask",
+      [{ issue: number, page }],
+    );
+    return page;
+  };
+}
+
 export function askPorts(
   context: CommandContext,
   root: string,
@@ -47,6 +71,8 @@ export function askPorts(
     charterMatcherOn: () => decisionCharterMatcherOn(deps.fs, root),
     researchFirstOn: () => decisionResearchFirstOn(deps.fs, root),
     outsideProductOn: () => askOutsideProductOn(deps.fs, root),
+    pageGateOn: () => ownerPageGateOn(deps.fs, root),
+    page: pageOf(context, ledger),
     read: (target) => readBrief(context, root, target),
     async target(ref) {
       const record = await new IdeaRepository(deps.fs, deps.clock, root).get(

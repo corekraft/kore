@@ -15,6 +15,7 @@ const gatedOffReleases = [
   "agentgateway",
   "agentgateway-crds",
   "kore-event-push-target",
+  "kore-canary-prober",
   "external-dns",
   "openbao",
   "metrics-server",

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "image": {
+      "type": "string",
+      "description": "The prober image by digest, with no tag, for example ghcr.io/corekraft/kore/canary-prober@sha256:<64 hex digits>."
+    },
+    "baseURL": {
+      "type": "string",
+      "description": "The service page URL that each probe calls."
+    },
+    "logDirectory": {
+      "type": "string",
+      "pattern": "^/[^:]*$",
+      "description": "The absolute directory the prober writes its records to; the claim for its logs is mounted here."
+    },
+    "logStorage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(Mi|Gi)$",
+          "description": "The size of the claim that keeps the prober's logs, a whole number of Mi or Gi. The claim is in the kore-retained storage class, so its volume is kept when the claim is deleted."
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "memory": {
+          "type": "string",
+          "description": "The memory request and limit, the same value, so the pod is Guaranteed for memory."
+        }
+      }
+    },
+    "localCa": {
+      "type": "object",
+      "description": "The ConfigMap, in this namespace, that carries the local CA the prober trusts (key bundle.crt), which kore passes only while platform-dns is on. Without it nothing is mounted.",
+      "required": ["configMap"],
+      "additionalProperties": false,
+      "properties": {
+        "configMap": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "features": {
+      "type": "object",
+      "description": "Flags by name. kore passes none to this chart; a map that is handed in is accepted, and the prober renders the same whatever it holds.",
+      "additionalProperties": { "type": "boolean" }
+    }
+  }
+}

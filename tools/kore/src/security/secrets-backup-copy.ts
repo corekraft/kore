@@ -1,7 +1,11 @@
-import { featureEnabled, type Environment } from "../config/index.js";
+import {
+  backupCopyNamespace,
+  featureEnabled,
+  type Environment,
+} from "../config/index.js";
 
+export { backupCopyNamespace };
 export const backupCopyFlag = "database-backups";
-export const backupCopyNamespace = "kore-backup";
 export const backupCopyServiceAccount = "kore-backup-copy";
 export const backupCopyPasswordKey = "password";
 

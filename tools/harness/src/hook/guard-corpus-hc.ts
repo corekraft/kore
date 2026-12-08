@@ -67,7 +67,7 @@ export const HC_ORDINARY: readonly OrdinaryCase[] = READ_ONLY.flatMap((role) =>
 );
 
 export const HC_AUDIT: readonly CorpusCase[] = forRoles(
-  ["writer"],
+  ["writer", "decision-page"],
   "role-hc-raw",
   [
     "hc send t1 hi",

@@ -1,4 +1,5 @@
 export {
+  clusterAbsent,
   clusterDestroy,
   clusterStatus,
   clusterStop,
@@ -18,7 +19,8 @@ export type {
   TargetRestoreResult,
 } from "./restore-target.js";
 export { hasVerifiedExport, newestVerifiedExport } from "./export-manifest.js";
-export { refuseGate } from "./backup-gates.js";
+export { guardDestroy, refuseGate } from "./backup-gates.js";
+export type { DestroyBackupOutcome, FinalBackup } from "./backup-gates.js";
 export { backupObject, backupStamp } from "./backup-layout.js";
 export { buildBackupManifest } from "./backup-manifest.js";
 export { decryptBackup } from "./backup-restore.js";
@@ -28,6 +30,8 @@ export type {
   RestoreDrill,
   RestoreDrillInputs,
 } from "./backup-drill-record.js";
+export { backedUpDatabases } from "./backup-databases.js";
+export { restorable } from "./backup-records.js";
 export { restorableBackup } from "./backup-restorable.js";
 export type { RestorableInputs } from "./backup-restorable.js";
 export type {
@@ -60,3 +64,10 @@ export {
   canaryRecordErrors,
   serializeCanaryRecord,
 } from "./canary-record.js";
+export { runCanaryProbe } from "./canary-probe.js";
+export type {
+  CanaryProbeClock,
+  CanaryProbeFetch,
+  CanaryProbeOptions,
+  CanaryProbeResponse,
+} from "./canary-probe.js";

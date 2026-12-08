@@ -9,6 +9,7 @@ import {
   type Repository,
 } from "../../../src/config/index.js";
 import { helmTemplateArgs } from "../../../src/platform/index.js";
+import { backupCopyDocuments } from "../../../src/security/index.js";
 import { withAbsoluteChart } from "../../../src/testing/index.js";
 
 const run = promisify(execFile);
@@ -26,6 +27,23 @@ const contractNames: Record<string, string> = {
 const backupFactsArgs = [
   "--set-json",
   `backupFacts=${JSON.stringify({ targetKind: "off-host", services: {} })}`,
+  "--set-json",
+  `backupCopyDocuments=${JSON.stringify(backupCopyDocuments({ features: { "database-backups": true } }, []))}`,
+  "--set-json",
+  `backupJob=${JSON.stringify({
+    schedule: "03:30",
+    credentialSecret: "kore-backup-target-test",
+    recipients: [],
+    image: `registry.example/kore-backup@sha256:${"0".repeat(64)}`,
+    target: {
+      endpoint: "https://s3.example.com",
+      bucket: "kore-backup-test",
+      region: "local",
+      pathStyle: true,
+      kind: "off-host",
+    },
+    databases: [],
+  })}`,
 ];
 
 const blankJobArgs = Object.keys(contractNames).flatMap((key) => [
@@ -90,6 +108,26 @@ test("the platform-config values name the backup jobs, their namespace, the fres
         "infra/charts/platform-config",
         "--jsonpath",
         `{.backupJobs.${key}}`,
+      ],
+      { cwd: root },
+    );
+    assert.equal(stdout, expected, key);
+  }
+});
+
+const jobSizing: Record<string, string> = { cpu: "250m", memory: "384Mi" };
+
+test("the platform-config values declare the backup job's CPU request and memory request once, as 250m and 384Mi", async () => {
+  const root = await findRoot();
+  for (const [key, expected] of Object.entries(jobSizing)) {
+    const { stdout } = await run(
+      "helm",
+      [
+        "show",
+        "values",
+        "infra/charts/platform-config",
+        "--jsonpath",
+        `{.backupJobs.resources.${key}}`,
       ],
       { cwd: root },
     );

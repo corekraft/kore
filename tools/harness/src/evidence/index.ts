@@ -1,6 +1,13 @@
 export { reachesCluster, CLUSTER_TOOLS } from "./cluster.js";
 export { runCommands } from "./checkout.js";
 export {
+  NO_THROWAWAY_NOTE,
+  THROWAWAY_FLAG,
+  throwawayPasswordFor,
+  withStdinPipe,
+  type ThrowawayPasswordFor,
+} from "./throwaway-admin.js";
+export {
   BODY_LIMIT,
   writeEvidence,
   type EvidenceInput,
@@ -20,3 +27,4 @@ export {
   type EvidenceStatusRead,
   type MergedEvidenceInput,
 } from "./digest-link.js";
+export { FINDINGS_EXIT, SCAN_ARGS, findingsOf } from "./scan.js";

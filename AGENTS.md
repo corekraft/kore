@@ -147,6 +147,14 @@ the plans and ADRs record why. Find them through
   _Audited: `decision post brief` runs the same check._
 - **Record significant decisions** as ADRs; when a step refines an earlier
   decision, record why.
+- **Refer to things by name, not number.** Name an ADR, a plan, a step, an
+  issue or a pull request by its title, with a link: write
+  "[Code and config carry no comments](docs/decisions/0204-code-and-config-carry-no-comments.md)",
+  never "ADR 0204", "plan 20" or "#2947" alone. A reader who has never seen
+  the number must still know what it is. Issue and pull request numbers are
+  not exempt. New text follows this now; older text keeps its numbers until
+  the [Canonical References Plan](infra/plans/22-canonical-references.md)
+  changes it.
 
 ## Agent skills
 

@@ -73,6 +73,10 @@
             "message": "import from the approve barrel (approve/index.js), not one of its files"
           },
           {
+            "group": ["**/canary/**", "!**/canary/index.js"],
+            "message": "import from the canary barrel (canary/index.js), not one of its files"
+          },
+          {
             "group": ["**/capability/**", "!**/capability/index.js"],
             "message": "import from the capability barrel (capability/index.js), not one of its files"
           },
@@ -250,6 +254,10 @@
               {
                 "group": ["**/approve/**", "!**/approve/index.js"],
                 "message": "import from the approve barrel (approve/index.js), not one of its files"
+              },
+              {
+                "group": ["**/canary/**", "!**/canary/index.js"],
+                "message": "import from the canary barrel (canary/index.js), not one of its files"
               },
               {
                 "group": ["**/capability/**", "!**/capability/index.js"],

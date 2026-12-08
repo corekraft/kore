@@ -85,6 +85,42 @@ describe("harness dispatch: flags and operands", () => {
   });
 });
 
+describe("harness dispatch: a command that declares more operands", () => {
+  it("passes the operands after the first to the command, in order, beside the flags", async () => {
+    const deps = depsOf();
+    await run(
+      ["plan", "pair", "check", "3459", "page.json", "--out", "x"],
+      deps,
+    );
+    expect(table.plan.pair.run.mock.calls).toEqual([
+      [
+        {
+          json: false,
+          options: { out: "x" },
+          operand: "check",
+          more: ["3459", "page.json"],
+          deps,
+        },
+      ],
+    ]);
+  });
+
+  it("refuses an operand beyond the number the command declares, and runs nothing", async () => {
+    await refused(
+      ["plan", "pair", "check", "3459", "page.json", "extra"],
+      'Unexpected argument "extra".',
+      "command",
+    );
+    expect(table.plan.pair.run).not.toHaveBeenCalled();
+  });
+
+  it("passes no more operands when none were given", async () => {
+    const deps = depsOf();
+    await run(["plan", "pair", "check"], deps);
+    expect(table.plan.pair.run.mock.calls[0]?.[0]).not.toHaveProperty("more");
+  });
+});
+
 describe("harness dispatch: refused words run nothing", () => {
   it("refuses an unknown flag, shows the command's guide, and runs nothing", async () => {
     await refused(

@@ -1,3 +1,4 @@
+import { replayNoneCommands } from "./judge-replay-none-command.js";
 import {
   auditDeclaration,
   JudgeError,
@@ -8,24 +9,38 @@ import {
 } from "../judge/index.js";
 import {
   bundleMainRoot,
+  readRepository,
+  REPOSITORY_OPTIONS,
   type Command,
   type CommandContext,
   type CommandHelp,
 } from "../runtime/index.js";
-import { openJudgeLedger } from "./judge-shared.js";
+import { failed, openJudgeLedger, prNumber } from "./judge-shared.js";
+
+const DECLARATION_USAGE =
+  "Run `harness judge declaration`, or `harness judge declaration <pr> --repo <owner/name>` to read one PR's body.";
 
 const declarationHelp: CommandHelp = {
   purpose:
-    "Audits a PR body read from stdin: it must declare exactly one valid Safety pattern line, naming one of the five patterns, and that line must be the last line of the body. A body declaring none also needs exactly one Reason line, and none is accepted only while the judge-pattern-none flag is on in the local overlay of the main checkout. CI's audit job pipes each PR body through it.",
-  when: "When a PR body is written or edited, before the PR is opened, to see whether its declaration will pass the precheck.",
+    "Audits a PR body: it must declare exactly one valid Safety pattern line, naming one of the five patterns, and that line must be the last line of the body. A body declaring none also needs exactly one Reason line, and none is accepted only while the judge-pattern-none flag is on in the local overlay of the main checkout. The body is read from stdin, or, with a PR number and --repo, from that PR's body in the named repository. CI's audit job pipes each PR body through it.",
+  when: "When a PR body is written or edited, before the PR is opened, to see whether its declaration will pass the precheck; or, for another repository's PR, with its number and --repo.",
   whenNot:
-    "When you need the verdict on the whole PR, use judge precheck. This reads only the body it is given, never GitHub.",
-  flags: {},
+    "When you need the verdict on the whole PR, use judge precheck. This reads only the one body it is given, never the PR's diff or checks.",
+  flags: {
+    repo: "The owner/name of the repository whose PR body is audited, such as corekraft/undercurrent. It needs a PR number; without a PR number the body is read from stdin.",
+  },
+  operand:
+    "The pull request number whose body is read from --repo; without it the body comes from stdin.",
   examples: [
     {
       command: "harness judge declaration",
       shows:
         "PR body declaration: ok when the body on stdin ends with one valid Safety pattern line, else the reason and its fix",
+    },
+    {
+      command: "harness judge declaration 5 --repo corekraft/undercurrent",
+      shows:
+        "PR body declaration: ok when the body of PR 5 in corekraft/undercurrent ends with one valid Safety pattern line, else the reason and its fix",
     },
   ],
   exits: [
@@ -33,7 +48,7 @@ const declarationHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the declaration is missing, repeated, blank, not a known pattern, or not the last line; stderr names the fix",
+        "the declaration is missing, repeated, blank, not a known pattern, or not the last line; the PR number or --repo is invalid; a PR number has no --repo; gh pr view fails; or gh's output is unreadable. stderr names the fix",
     },
     {
       code: 2,
@@ -44,7 +59,7 @@ const declarationHelp: CommandHelp = {
   effects: {
     kind: "read-only",
     detail:
-      "reads stdin, the local overlay's judge-pattern-none flag when the body declares none, and prints one line; no GitHub call and no write",
+      "reads the body from stdin, or with a PR number and --repo reads that PR's body through gh pr view; reads the local overlay's judge-pattern-none flag when the body declares none, and prints one line; no write and no ledger event",
   },
   seeAlso: ["judge precheck", "pr open"],
 };
@@ -59,19 +74,74 @@ async function noneOnFor(
     : false;
 }
 
+async function bodyOf(context: CommandContext): Promise<string> {
+  if (context.operand === undefined) {
+    return context.deps.stdin();
+  }
+  const pr = prNumber(context.operand, DECLARATION_USAGE);
+  const flag = readRepository(context.options);
+  if (!flag.ok) {
+    throw new JudgeError(flag.error);
+  }
+  if (flag.value === undefined) {
+    throw new JudgeError(
+      `A PR number reads that PR's body from its repository, so it needs --repo owner/name. ${DECLARATION_USAGE}`,
+    );
+  }
+  const repo = flag.value;
+  const root = await context.deps.root();
+  const done = await context.deps.runner.run(
+    "gh",
+    ["pr", "view", String(pr), "--repo", repo, "--json", "body"],
+    { cwd: root },
+  );
+  if (done.code !== 0) {
+    throw new JudgeError(
+      `gh pr view failed for PR #${pr} in ${repo}: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun \`harness judge declaration ${pr} --repo ${repo}\`.`,
+    );
+  }
+  const body = bodyFieldOf(done.stdout);
+  if (body === undefined) {
+    throw new JudgeError(
+      `gh returned unreadable output for PR #${pr} in ${repo}. Rerun \`harness judge declaration ${pr} --repo ${repo}\`.`,
+    );
+  }
+  return body;
+}
+
+function bodyFieldOf(stdout: string): string | undefined {
+  let reply: { body?: unknown } | null;
+  try {
+    reply = JSON.parse(stdout) as { body?: unknown } | null;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return undefined;
+    }
+    throw error;
+  }
+  const body = reply?.body;
+  return typeof body === "string" ? body : undefined;
+}
+
 const declaration: Command = {
   summary:
-    "audit a PR body on stdin for one valid Safety pattern line, as its last line",
+    "audit a PR body, read from stdin or with --repo from that PR, for one valid Safety pattern line, as its last line",
+  operand: "pr",
+  options: REPOSITORY_OPTIONS,
   help: declarationHelp,
   run: async (context) => {
-    const body = await context.deps.stdin();
-    const result = auditDeclaration(body, await noneOnFor(context, body));
-    if (result.ok) {
-      context.deps.stdout("PR body declaration: ok\n");
-      return 0;
+    try {
+      const body = await bodyOf(context);
+      const result = auditDeclaration(body, await noneOnFor(context, body));
+      if (result.ok) {
+        context.deps.stdout("PR body declaration: ok\n");
+        return 0;
+      }
+      context.deps.stderr(`PR body declaration: ${result.reason}\n`);
+      return 1;
+    } catch (error) {
+      return failed(context, error);
     }
-    context.deps.stderr(`PR body declaration: ${result.reason}\n`);
-    return 1;
   },
 };
 
@@ -105,4 +175,7 @@ export async function recordDeclaration(
   }
 }
 
-export const declarationCommands: Record<string, Command> = { declaration };
+export const declarationCommands: Record<string, Command> = {
+  declaration,
+  ...replayNoneCommands,
+};

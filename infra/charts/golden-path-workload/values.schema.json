@@ -65,6 +65,25 @@
         "compatibilityVersion": { "type": "integer", "enum": [16, 17, 18] }
       }
     },
+    "databases": {
+      "description": "One PostgreSQL claim for each entry, named after it, with the connection Secret <name>-connection and the owner Secret <name>-app. The entry named <service>-db is the primary: its variables reach the BFF. Each claim carries the annotation that keeps a sync from pruning it.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "version", "size", "retentionPolicy"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "version": { "type": "integer", "enum": [16, 17, 18] },
+          "size": { "type": "string", "pattern": "^[1-9][0-9]*Gi$" },
+          "retentionPolicy": { "type": "string", "enum": ["Delete", "Retain"] },
+          "backup": { "type": "boolean" }
+        }
+      }
+    },
     "safetyDefaults": {
       "description": "Set by the golden-path ApplicationSet only while golden-path-safety-defaults is on (ADR 0154). Then each workload renders the safety defaults; off, every render is unchanged.",
       "type": "boolean"
@@ -93,7 +112,7 @@
       }
     },
     "migration": {
-      "description": "The PreSync migration hook (ADR 0171, issue 1570). While enabled, a Job runs the migrate command from the BFF image as the DDL credential; off, nothing renders.",
+      "description": "The Sync-phase migration hook (ADR 0171, issue 1570). While enabled, a Job runs the migrate command from the BFF image as the DDL credential, and the render is refused unless the app-delivery feature is on; off, nothing renders.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -109,9 +128,16 @@
             "name": { "type": "string" }
           }
         },
+        "connectionSecret": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" }
+          }
+        },
         "activeDeadlineSeconds": { "type": "integer", "minimum": 1 },
         "backup": {
-          "description": "The on-demand backup the PreSync hook runs before a release that carries a migration (ADR 0155, issue 2719). It renders only while migration.enabled is on and the database-backups and app-delivery features are both on; its command comes from the backup contract (issue 2534), not from this chart.",
+          "description": "The on-demand backup the Sync-phase hook runs before a release that carries a migration (ADR 0155, issue 2719). It renders only while migration.enabled is on and the database-backups and app-delivery features are both on; its command comes from the backup contract (issue 2534), not from this chart.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -123,7 +149,7 @@
           }
         },
         "shadow": {
-          "description": "The shadow run the PreSync hook runs before the migration hook (ADR 0171, issue 2506). It renders only while migration.enabled and the app-delivery feature are both on and enabled is true. The Job runs its command from the BFF image as the DDL credential, against the shadow database the platform hands it, a copy cloned from the live primary (ADR 0155); while it renders the migration hook moves to a later sync wave.",
+          "description": "The shadow run the Sync-phase hook runs before the migration hook (ADR 0171, issue 2506). It renders only while migration.enabled and the app-delivery feature are both on and enabled is true. The Job runs its command from the BFF image as the DDL credential, against the shadow database the platform hands it, a copy cloned from the live primary (ADR 0155), in an earlier sync wave than the migration hook.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -159,12 +185,12 @@
       }
     },
     "features": {
-      "description": "The flags the chart gates on, by name. service-listener-sets renders each claimed foreign name's Certificate; off, every render is unchanged.",
+      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged.",
       "type": "object",
       "additionalProperties": { "type": "boolean" }
     },
     "externalCertificates": {
-      "description": "The claimed foreign names on the external Gateway (ADR 0157, ADR 0159), each given one HTTP-01 Certificate in the release namespace. Passed by the delivery only while service-listener-sets is on; with no issuer or no name, nothing renders.",
+      "description": "The claimed foreign names on the external Gateway (Services attach to the platform Gateways through ListenerSets and hostname claims; a name under another domain is served after an HTTP-01 proof), each given one HTTP-01 Certificate in the release namespace, which while service-listener-sets is on must be the suborg namespace of internalListenerSet. Passed by the delivery only while service-listener-sets is on; with no issuer or no name, nothing renders.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -204,7 +230,7 @@
           "minLength": 1
         },
         "sharedGateway": {
-          "description": "Set by the ApplicationSet only while platform-shared-gateway is on (ADR 0133): the shared platform Gateway and the organization's domain its wildcard listener serves. A host under that domain also gets a route on it; any other host does not.",
+          "description": "Set by the ApplicationSet only while platform-shared-gateway is on (ADR 0133): the shared platform Gateway and the organization's domain its wildcard listener serves, or the platform domain while suborg-gateway-listeners is on and service-listener-sets is off. A host under that domain also gets a route on it; any other host does not.",
           "type": "object",
           "required": ["name", "namespace", "domain"],
           "additionalProperties": false,
@@ -212,11 +238,58 @@
             "name": { "type": "string", "minLength": 1 },
             "namespace": { "type": "string", "minLength": 1 },
             "domain": {
-              "description": "The platform organization's domain, <organizationId>.<platformDomain>, which the shared Gateway's wildcard listener serves.",
+              "description": "The platform organization's domain, <organizationId>.<platformDomain>, which the shared Gateway's wildcard listener serves. While suborg-gateway-listeners is on and service-listener-sets is off, it is the platform domain, so that a suborg host also takes a route on the shared Gateway.",
               "type": "string",
               "minLength": 1,
               "maxLength": 190
             }
+          }
+        },
+        "gateway": {
+          "description": "The service record's gateway, read only while service-listener-sets is on: internal parents the route on the internal Gateway and its suborg's internal ListenerSet; external also parents it on each public name's ListenerSet.",
+          "type": "string",
+          "enum": ["internal", "external"]
+        },
+        "names": {
+          "description": "The service's names from the one derivation (Services attach to the platform Gateways through ListenerSets and hostname claims), read only while service-listener-sets is on: internal is the name every route carries; public is the names an external service's route also carries, each of which gets one ListenerSet listener.",
+          "type": "object",
+          "required": ["internal", "public"],
+          "additionalProperties": false,
+          "properties": {
+            "internal": { "type": "string", "minLength": 1, "maxLength": 253 },
+            "public": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 253 }
+            }
+          }
+        },
+        "internalListenerSet": {
+          "description": "The suborg namespace. Its internal ListenerSet, whose listener named internal holds the internal name, is in it, and so is each external ListenerSet and its Certificate the chart renders for the service (Services attach to the platform Gateways through ListenerSets and hostname claims). Read only while service-listener-sets is on. Every route parents on the internal ListenerSet, since a Gateway parent never attaches to a ListenerSet listener.",
+          "type": "object",
+          "required": ["namespace"],
+          "additionalProperties": false,
+          "properties": {
+            "namespace": { "type": "string", "minLength": 1 }
+          }
+        },
+        "internalGateway": {
+          "description": "The internal platform Gateway the route is parented on, read only while service-listener-sets is on.",
+          "type": "object",
+          "required": ["name", "namespace"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "namespace": { "type": "string", "minLength": 1 }
+          }
+        },
+        "externalGateway": {
+          "description": "The external platform Gateway, read only while service-listener-sets is on: each public name's ListenerSet attaches to it. A route parents on the ListenerSets, not on this Gateway, which has no https listener.",
+          "type": "object",
+          "required": ["name", "namespace"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "namespace": { "type": "string", "minLength": 1 }
           }
         }
       }
