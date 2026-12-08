@@ -71,6 +71,8 @@ test("with the flag off the config template renders exactly today's file: every 
       "disable:",
       "  - traefik",
       "  - servicelb",
+      "  - metrics-server",
+      "  - gateway-api-crd",
       "# The API is reached over the tailnet only; the firewall drops 6443 publicly.",
       "tls-san:",
       "  - {{ inventory_hostname }}",
