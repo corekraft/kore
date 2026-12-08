@@ -57,10 +57,16 @@ const both = [
 const migrationOn = [
   "--set",
   "migration.enabled=true",
+  "--set",
+  "features.app-delivery=true",
   "--set-json",
   `migration.command=${JSON.stringify(command)}`,
   "--set",
   `migration.credentialSecret.name=${credential}`,
+  "--set-json",
+  'databases=[{"name":"auth-db","version":17,"size":"1Gi","retentionPolicy":"Retain"}]',
+  "--set",
+  "migration.connectionSecret.name=auth-db-connection",
 ];
 const appDelivery = ["--set", "features.app-delivery=true"];
 const shadowOn = [
@@ -90,21 +96,13 @@ const serviceAccountNamed = (docs: string[], name: string) =>
     doc.includes(`\n  name: ${name}\n`),
   ) ?? "";
 const migrateJob = (docs: string[]) => jobNamed(docs, "auth-migrate");
-const backupJob = (docs: string[]) => jobNamed(docs, "auth-backup");
 const shadowJob = (docs: string[]) => jobNamed(docs, "auth-shadow");
 const shadowServiceAccount = (docs: string[]) =>
   serviceAccountNamed(docs, "auth-shadow");
-const syncWave = (doc: string) =>
-  Number(/argocd\.argoproj\.io\/sync-wave: "(-?\d+)"/.exec(doc)?.[1] ?? 0);
 
-test("the shadow hook with app-delivery and the migration on renders as its golden fixture, so its order, image, credential and database are checked", async () => {
+test("the shadow hook with the migration on renders as its golden fixture, so its order, image, credential and database are checked", async () => {
   const root = await findRoot();
-  const docs = await render(
-    ...both,
-    ...migrationOn,
-    ...appDelivery,
-    ...shadowOn,
-  );
+  const docs = await render(...both, ...migrationOn, ...shadowOn);
   const golden = withoutSourceHeaders(
     await readFile(
       join(
@@ -120,12 +118,7 @@ test("the shadow hook with app-delivery and the migration on renders as its gold
 });
 
 test("the shadow Job runs the shadow command from the migration hook's image digest, so the shadow run tests the image the migration runs", async () => {
-  const docs = await render(
-    ...both,
-    ...migrationOn,
-    ...appDelivery,
-    ...shadowOn,
-  );
+  const docs = await render(...both, ...migrationOn, ...shadowOn);
   expect(shadowJob(docs)).toContain(
     `          command: ${JSON.stringify(shadowCommand)}\n`,
   );
@@ -133,42 +126,79 @@ test("the shadow Job runs the shadow command from the migration hook's image dig
   expect(migrateJob(docs)).toContain(`          image: "${bff}"\n`);
 });
 
-test("the shadow Job reads the DDL credential as the migration hook does, and takes its database from the name the platform hands it", async () => {
-  const docs = await render(
-    ...both,
-    ...migrationOn,
-    ...appDelivery,
-    ...shadowOn,
-  );
-  const found = shadowJob(docs);
-  expect(found).toContain(
-    `            - {name: PGUSER, valueFrom: {secretKeyRef: {name: ${credential}, key: username}}}\n`,
-  );
-  expect(found).toContain(
-    `            - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: ${credential}, key: password}}}\n`,
-  );
-  expect(found).toContain(
-    `            - {name: PGDATABASE, value: "${shadowDatabase}"}\n`,
-  );
-  expect(found).not.toContain("PGDATABASE, valueFrom");
+const from = (name: string, secret: string, key: string) =>
+  `{name: ${name}, valueFrom: {secretKeyRef: {name: ${secret}, key: ${key}}}}`;
+const environment = (doc: string) =>
+  [...doc.matchAll(/^ {12}- (\{name: PG.*\})$/gm)].map((match) => match[1]);
+
+test("the shadow Job reads the connection and DDL credential Secrets as the migration hook does, and takes its database from the name the platform hands it", async () => {
+  const docs = await render(...both, ...migrationOn, ...shadowOn);
+  expect(environment(shadowJob(docs))).toEqual([
+    from("PGHOST", "auth-db-connection", "host"),
+    from("PGPORT", "auth-db-connection", "port"),
+    `{name: PGDATABASE, value: "${shadowDatabase}"}`,
+    from("PGUSER", credential, "username"),
+    from("PGSSLMODE", "auth-db-connection", "sslmode"),
+    from("PGPASSWORD", credential, "password"),
+  ]);
 });
 
-test("the shadow hook runs before the migration hook, which moves to a later sync wave, so a failed shadow run stops the real migration", async () => {
-  const docs = await render(
-    ...both,
-    ...migrationOn,
-    ...appDelivery,
-    ...shadowOn,
-  );
-  expect(shadowJob(docs)).toContain("    argocd.argoproj.io/hook: PreSync\n");
-  expect(syncWave(shadowJob(docs))).toBeLessThan(syncWave(migrateJob(docs)));
-});
+const annotation = (doc: string, key: string) =>
+  new RegExp(`^ {4}argocd\\.argoproj\\.io/${key}: "?([^"\\n]+)"?$`, "m").exec(
+    doc,
+  )?.[1];
+const hooks = (docs: string[]) =>
+  docs
+    .filter((doc) => annotation(doc, "hook") !== undefined)
+    .map((doc) =>
+      [
+        /^kind: (.+)$/m.exec(doc)?.[1],
+        /^ {2}name: (.+)$/m.exec(doc)?.[1],
+        annotation(doc, "hook"),
+        annotation(doc, "sync-wave"),
+        annotation(doc, "hook-delete-policy"),
+      ].join(" "),
+    )
+    .sort();
+const onSuccess = "BeforeHookCreation,HookSucceeded";
+const migrateHooks = [
+  `Job auth-migrate Sync -1 ${onSuccess}`,
+  `ServiceAccount auth-migrate Sync -1 ${onSuccess}`,
+];
+const shadowHooks = [
+  `Job auth-shadow Sync -3 ${onSuccess}`,
+  `ServiceAccount auth-shadow Sync -3 ${onSuccess}`,
+];
+const backupHooks = [
+  `Job auth-backup Sync -4 ${onSuccess}`,
+  "ServiceAccount auth-backup Sync -5 BeforeHookCreation",
+];
 
-test("with the backup hook on too, the backup hook runs before the shadow hook, so a failed backup stops the release before the shadow run", async () => {
-  const docs = await render(...both, ...migrationOn, ...backupOn, ...shadowOn);
-  expect(syncWave(backupJob(docs))).toBeLessThan(syncWave(shadowJob(docs)));
-  expect(syncWave(shadowJob(docs))).toBeLessThan(syncWave(migrateJob(docs)));
-});
+test.each([
+  { name: "alone", set: [], expected: migrateHooks },
+  {
+    name: "with the shadow hook",
+    set: shadowOn,
+    expected: [...migrateHooks, ...shadowHooks],
+  },
+  {
+    name: "with the backup hook",
+    set: backupOn,
+    expected: [...migrateHooks, ...backupHooks],
+  },
+  {
+    name: "with the backup and shadow hooks",
+    set: [...backupOn, ...shadowOn],
+    expected: [...migrateHooks, ...shadowHooks, ...backupHooks],
+  },
+])(
+  "the migration $name renders each hook in the Sync phase in its wave, so backup, shadow and migration run in that order, and none as PreSync",
+  async ({ set, expected }) => {
+    const docs = await render(...both, ...migrationOn, ...set);
+    expect(hooks(docs)).toEqual([...expected].sort());
+    expect(docs.join("\n")).not.toContain("PreSync");
+  },
+);
 
 test("the backup, shadow and migration hooks together render as their golden fixture, so the backup hook is ordered before both the shadow and the migration hooks", async () => {
   const root = await findRoot();
@@ -188,12 +218,7 @@ test("the backup, shadow and migration hooks together render as their golden fix
 });
 
 test("the shadow Job has a finite backoff, a deadline, its own ServiceAccount and the hardened security context", async () => {
-  const docs = await render(
-    ...both,
-    ...migrationOn,
-    ...appDelivery,
-    ...shadowOn,
-  );
+  const docs = await render(...both, ...migrationOn, ...shadowOn);
   const found = shadowJob(docs);
   expect(found).toContain("  backoffLimit: 3\n");
   expect(found).toContain("  activeDeadlineSeconds: 1800\n");
@@ -210,18 +235,10 @@ test("the shadow Job has a finite backoff, a deadline, its own ServiceAccount an
   );
 });
 
-test("the shadow hook's ServiceAccount is a PreSync hook that mounts no API token, in a wave no later than its Job's", async () => {
-  const docs = await render(
-    ...both,
-    ...migrationOn,
-    ...appDelivery,
-    ...shadowOn,
-  );
-  const serviceAccount = shadowServiceAccount(docs);
-  expect(serviceAccount).toContain("    argocd.argoproj.io/hook: PreSync\n");
-  expect(serviceAccount).toContain("automountServiceAccountToken: false\n");
-  expect(syncWave(serviceAccount)).toBeLessThanOrEqual(
-    syncWave(shadowJob(docs)),
+test("the shadow hook's ServiceAccount mounts no API token", async () => {
+  const docs = await render(...both, ...migrationOn, ...shadowOn);
+  expect(shadowServiceAccount(docs)).toContain(
+    "automountServiceAccountToken: false\n",
   );
 });
 
@@ -232,11 +249,25 @@ test("a release with no migration renders no shadow hook, so the shadow is named
   expect(docs.join("\n")).not.toContain("auth-shadow");
 });
 
-test("with app-delivery off the shadow hook renders nothing, and the render is byte-identical to the migration hook alone", async () => {
-  const alone = await render(...both, ...migrationOn);
-  const named = await render(...both, ...migrationOn, ...shadowOn);
-  expect(named.join("\n---\n")).toBe(alone.join("\n---\n"));
-});
+test.each([
+  { name: "alone", set: [] },
+  { name: "with the shadow hook", set: shadowOn },
+])(
+  "the migration $name is refused while app-delivery is off, so no release rolls out without its migration",
+  async ({ set }) => {
+    expect(
+      await refusal(
+        ...both,
+        ...migrationOn,
+        ...set,
+        "--set",
+        "features.app-delivery=false",
+      ),
+    ).toContain(
+      "migration.enabled needs the app-delivery feature: the migration hooks ship behind it",
+    );
+  },
+);
 
 test("with the migration off the render is byte-identical to the default workload, even with app-delivery and the shadow named", async () => {
   const alone = await render(...both);
@@ -244,23 +275,11 @@ test("with the migration off the render is byte-identical to the default workloa
   expect(named.join("\n---\n")).toBe(alone.join("\n---\n"));
 });
 
-test("with app-delivery on and the shadow hook off the render is byte-identical to the migration hook alone, so the flag by itself changes nothing", async () => {
-  const alone = await render(...both, ...migrationOn);
-  const flagged = await render(...both, ...migrationOn, ...appDelivery);
-  expect(flagged.join("\n---\n")).toBe(alone.join("\n---\n"));
-});
-
-test("the migration hook keeps its default sync wave while the shadow hook is off, so the hook order is unchanged", async () => {
-  const docs = await render(...both, ...migrationOn, ...appDelivery);
-  expect(migrateJob(docs)).not.toContain("sync-wave");
-});
-
 test("a shadow hook with no shadow database is refused, so the shadow run never reaches an unnamed database", async () => {
   expect(
     await refusal(
       ...both,
       ...migrationOn,
-      ...appDelivery,
       "--set",
       "migration.shadow.enabled=true",
       "--set-json",
@@ -274,7 +293,6 @@ test("a shadow hook with no shadow command is refused, so the shadow Job never r
     await refusal(
       ...both,
       ...migrationOn,
-      ...appDelivery,
       "--set",
       "migration.shadow.enabled=true",
       "--set",
