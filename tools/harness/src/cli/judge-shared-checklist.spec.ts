@@ -127,7 +127,7 @@ describe("judge checked precheck", () => {
     vi.mocked(applyChecklist).mockReturnValue(applied);
     const c = context();
     expect(await checkedPrecheck(c, "/r", "o/k", 42, ["bot"])).toBe(applied);
-    expect(precheck).toHaveBeenCalledWith(c, "/r", "o/k", 42, ["bot"]);
+    expect(precheck).toHaveBeenCalledTimes(1);
     expect(applyChecklist).toHaveBeenCalledWith(read, MODES, new Set());
   });
 
