@@ -37,7 +37,7 @@ async function contentsOf(dir: string): Promise<Record<string, string>> {
 }
 
 test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
-  "two offline renders of one commit, given one throwaway admin password, write the same files, byte for byte",
+  "two offline renders of the grafana component, given one throwaway admin password, write the same file, byte for byte",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "kore-render-identity-"));
     const password = randomBytes(32).toString("base64url");
