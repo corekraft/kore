@@ -214,7 +214,7 @@ async function rebootWindowFor(deps: CliDeps): Promise<boolean> {
 
 const stop: Command = {
   summary:
-    "stop this session's agent panes before a host reboot, recording each so restart can start it again; with --window, every live agent pane in the scheduled reboot window",
+    "stop agent panes before a host reboot, recording each so restart can start it again. With --yes and the kernel-reboot-in-window flag off (the default), it stops every live agent pane except its own terminal, as on main. With the flag on, --yes stops only the panes this session created and refuses while another session's pane is live, and --window stops every live agent pane in the scheduled reboot window; with the flag off, --window refuses.",
   options: { yes: "boolean", window: "boolean" },
   help: stopHelp,
   run: async (context) => {

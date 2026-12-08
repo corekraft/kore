@@ -15,7 +15,7 @@ export const stopHelp: CommandHelp = {
     {
       command: "harness panes stop --yes",
       shows:
-        "each live agent pane this session created named as stopped and its terminal removed, each pane that has no relaunchable launch named with its reason and manual step, and the stop record written; exit 0. With no live agent pane it prints that none were stopped and writes no record.",
+        "with the kernel-reboot-in-window flag off (the default), each live agent pane except this session's own terminal named as stopped and its terminal removed; with the flag on, each pane this session created named as stopped, and while another session's pane is live, a refusal that stops nothing and exits 1. Each pane with no relaunchable launch is named with its reason and manual step, and the stop record is written; exit 0. With no live agent pane it prints that none were stopped and writes no record.",
     },
     {
       command: "harness panes stop --yes --json",

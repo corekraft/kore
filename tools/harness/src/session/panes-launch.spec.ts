@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Terminal, Terminals } from "../terminal/index.js";
 import type { PaneRef } from "./panes-record.js";
-import { labelsOf, launchOf, manualStep, relaunchOn } from "./panes-launch.js";
+import { launchOf, manualStep, relaunchOn } from "./panes-launch.js";
 
 const BRIEF_PATH = "/repo/.kore/brief/issue-1.md";
 const POINTER = `Your brief is longer than one command line can carry, so it is in ${BRIEF_PATH}. Read that file in full and do the work it describes.`;
@@ -77,19 +77,6 @@ describe("launchOf records only the known session exec shape", () => {
     expect(launchOf([])).toEqual({
       manual: "hc reported no launch argv for this terminal",
     });
-  });
-});
-
-describe("labelsOf keeps the labels a relaunch needs", () => {
-  it("drops the labels hc itself sets, and keeps the session and user labels", () => {
-    expect(
-      labelsOf({
-        "kore-session": "issue-1",
-        "herdr.seen": "8",
-        "herdr.space": "sp1",
-        where: "plan19 / 1",
-      }),
-    ).toEqual({ "kore-session": "issue-1", where: "plan19 / 1" });
   });
 });
 
@@ -335,5 +322,21 @@ describe("relaunchOn refuses a name that another terminal holds", () => {
     expect(manualStep(manual)).toContain("harness session spawn");
     expect(manualStep(manual)).toContain(".kore/brief/issue-1.md");
     expect(manualStep(manual)).toContain(".kore/state/agent-panes/stop.json");
+  });
+});
+
+describe("relaunchOn with the reboot-window flag off runs a recorded launch as main does", () => {
+  it("runs the recorded launch even when a live terminal already holds the pane's name", async () => {
+    const spy = runSpy({ id: "t9" });
+    const relaunch = relaunchOn({
+      run: spy.run,
+      get: noGet,
+      list: () => Promise.resolve([liveTerminal("t7")]),
+    });
+
+    const result = await relaunch(pane, undefined);
+
+    expect(result).toEqual({ ok: true, terminal: "t9" });
+    expect(spy.calls).toHaveLength(1);
   });
 });

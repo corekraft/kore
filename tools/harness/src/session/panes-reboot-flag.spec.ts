@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Terminal, Terminals } from "../terminal/index.js";
 import { stopPanes } from "./panes-core.js";
-import { relaunchOn } from "./panes-launch.js";
-import { paneOf } from "./panes-core-support.js";
 import {
   agentPane,
   clock,
@@ -12,26 +9,13 @@ import {
   windowClock,
 } from "./panes-support.js";
 
+vi.mock("./panes-launch.js", () => ({
+  causeOf: vi.fn(() => "cause"),
+  labelsOf: vi.fn((labels: Record<string, string>) => labels),
+  launchOf: vi.fn((argv: string[]) => ({ argv })),
+}));
+
 const FLAG = "kernel-reboot-in-window";
-
-const liveTerminal = (id: string): Terminal => ({
-  id,
-  state: "live",
-  labels: { "kore-session": "issue-1" },
-  cwd: "/repo/.claude/worktrees/issue-1",
-});
-
-const noGet: Terminals["get"] = () =>
-  Promise.resolve({ error: { kind: "not-found", message: "no terminal" } });
-
-function runSpy() {
-  const calls: unknown[] = [];
-  const run: Terminals["run"] = (spec) => {
-    calls.push(spec);
-    return Promise.resolve({ id: "t9" });
-  };
-  return { calls, run };
-}
 
 describe("with kernel-reboot-in-window off, the window stop refuses and names the flag", () => {
   it("refuses before it sends, waits, kills or records anything", async () => {
@@ -130,22 +114,5 @@ describe("with kernel-reboot-in-window off, stop behaves as it does on main", ()
 
     expect(outcome).toMatchObject({ stopped: [{ terminal: "t1" }] });
     expect(terminals.killed).toEqual(["t1"]);
-  });
-});
-
-describe("with kernel-reboot-in-window off, restart starts a recorded pane as main does", () => {
-  it("runs the recorded launch even when a live terminal already holds the name", async () => {
-    const spy = runSpy();
-    const relaunch = relaunchOn({
-      run: spy.run,
-      get: noGet,
-      list: () => Promise.resolve([liveTerminal("t7")]),
-    });
-
-    expect(await relaunch(paneOf("issue-1", "t7"), undefined)).toEqual({
-      ok: true,
-      terminal: "t9",
-    });
-    expect(spy.calls).toHaveLength(1);
   });
 });
