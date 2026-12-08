@@ -13,6 +13,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
+import {
+  cleanGitEnv,
+  ghStub,
+  gitStub,
+  koreStub,
+  recorder,
+} from "./app-images-proof-support.js";
 
 const script = fileURLToPath(new URL("./app-images-proof.sh", import.meta.url));
 const koreRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -24,75 +31,13 @@ let bin: string;
 let log: string;
 let remote: string;
 let state: string;
-
-function cleanGitEnv(
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(env).filter(
-      (entry): entry is [string, string] =>
-        entry[1] !== undefined && !entry[0].startsWith("GIT_"),
-    ),
-  );
-}
+let gitLog: string;
 
 function stub(name: string, lines: string[]): void {
   const path = join(bin, name);
   writeFileSync(path, `${lines.join("\n")}\n`);
   chmodSync(path, 0o755);
 }
-
-const ghStub = [
-  "#!/usr/bin/env bash",
-  'echo "$*" >> "$STUB_LOG"',
-  'if [[ -n "${GH_FAIL_ON:-}" && "$*" == *"$GH_FAIL_ON"* && ! -e "$STUB_DIR/failed-once" ]]; then',
-  '  touch "$STUB_DIR/failed-once"',
-  '  echo "gh: simulated failure" >&2',
-  "  exit 1",
-  "fi",
-  'case "$1 $2" in',
-  '  "repo view")',
-  '    if [[ -e "$STUB_DIR/repo" ]]; then echo \'{"name":"example-app-images"}\'; exit 0; fi',
-  "    exit 1",
-  "    ;;",
-  '  "repo create")',
-  '    touch "$STUB_DIR/repo"',
-  "    exit 0",
-  "    ;;",
-  '  "run list")',
-  '    n=$(( $(cat "$STUB_DIR/runs" 2>/dev/null || echo 0) + 1 ))',
-  '    echo "$n" > "$STUB_DIR/runs"',
-  '    conclusion="$(sed -n "${n}p" "$STUB_DIR/conclusions")"',
-  '    echo "$conclusion" > "$STUB_DIR/run-$n"',
-  '    printf \'[{"databaseId":%s,"status":"completed","conclusion":"%s","url":"https://github.com/corekraft/example-app-images/actions/runs/%s"}]\\n\' "$n" "$conclusion" "$n"',
-  "    exit 0",
-  "    ;;",
-  '  "run view")',
-  '    if [[ "$*" == *--log-failed* ]]; then echo "${GH_FAILED_LOG:-the head commit has no Safety-pattern trailer}"; exit 0; fi',
-  '    conclusion="$(cat "$STUB_DIR/run-$3")"',
-  '    if [[ "$conclusion" == "success" ]]; then',
-  '      steps=\'[{"name":"Evaluate each image; a failing eval stops the run before any signature","conclusion":"success"},{"name":"Sign each image digest, keylessly","conclusion":"success"}]\'',
-  "    else",
-  '      steps=\'[{"name":"Evaluate each image; a failing eval stops the run before any signature","conclusion":"failure"},{"name":"Sign each image digest, keylessly","conclusion":"skipped"}]\'',
-  "    fi",
-  '    printf \'{"conclusion":"%s","jobs":[{"name":"app-images / sign","conclusion":"%s","steps":%s},{"name":"verify","conclusion":"%s","steps":[]}]}\\n\' "$conclusion" "$conclusion" "$steps" "${GH_VERIFY_CONCLUSION:-success}"',
-  "    exit 0",
-  "    ;;",
-  "esac",
-  "exit 1",
-];
-
-function recorder(name: string): string[] {
-  return ["#!/usr/bin/env bash", `echo "${name} $*" >> "$STUB_LOG"`, "exit 1"];
-}
-
-const koreStub = [
-  "#!/usr/bin/env bash",
-  'if [[ "$1" == "app-images" ]]; then echo \'{"version":"1.2.3"}\'; exit 0; fi',
-  "if git -C \"$2\" log -1 --format=%B | grep -q '^Safety-pattern: '; then echo '{\"failures\":[]}'; exit 0; fi",
-  'echo \'{"failures":["the registry could not be read"]}\'',
-  "exit 1",
-];
 
 function proof(args: string[], env: Record<string, string> = {}) {
   const path = `${bin}:${process.env["PATH"] ?? ""}`;
@@ -103,6 +48,7 @@ function proof(args: string[], env: Record<string, string> = {}) {
       HOME: dir,
       STUB_DIR: dir,
       STUB_LOG: log,
+      STUB_GIT_LOG: gitLog,
       KORE_PROOF_STATE: state,
       KORE_PROOF_DIR: join(dir, "rehearse"),
       KORE_PROOF_REMOTE: remote,
@@ -118,11 +64,25 @@ function calls(): string[] {
     : [];
 }
 
+function gitCalls(): string[] {
+  return existsSync(gitLog)
+    ? readFileSync(gitLog, "utf8").split("\n").filter(Boolean)
+    : [];
+}
+
 function remoteGit(...args: string[]): string {
   return spawnSync("git", ["--git-dir", remote, ...args], {
     encoding: "utf8",
     env: cleanGitEnv(),
   }).stdout;
+}
+
+function publishThenForget(): string {
+  expect(proof(["run", koreSha]).status).toBe(0);
+  const before = remoteGit("rev-parse", "main").trim();
+  renameSync(state, `${state}.old`);
+  rmSync(join(dir, "app-images-proof-work"), { recursive: true, force: true });
+  return before;
 }
 
 beforeAll(() => {
@@ -134,12 +94,14 @@ beforeEach(() => {
   bin = join(dir, "bin");
   mkdirSync(bin);
   log = join(dir, "calls.log");
+  gitLog = join(dir, "git.log");
   state = join(dir, "state");
   remote = join(dir, "example-app-images.git");
   spawnSync("git", ["init", "--bare", "--quiet", "-b", "main", remote], {
     env: cleanGitEnv(),
   });
   stub("gh", ghStub);
+  stub("git", gitStub);
   stub("docker", recorder("docker"));
   stub("cosign", recorder("cosign"));
   writeFileSync(join(dir, "conclusions"), "failure\nsuccess\n");
@@ -297,4 +259,71 @@ test("run continues after a first try that stopped, without creating the reposit
     1,
   );
   expect(remoteGit("rev-list", "--count", "main").trim()).toBe("3");
+});
+
+test("run with a new kore SHA, with the state and the work folder gone, adds commits on top of the repository that exists", () => {
+  writeFileSync(
+    join(dir, "conclusions"),
+    "failure\nsuccess\nfailure\nsuccess\n",
+  );
+  expect(proof(["run", koreSha]).status).toBe(0);
+  const before = remoteGit("rev-parse", "main").trim();
+  renameSync(state, `${state}.old`);
+  rmSync(join(dir, "app-images-proof-work"), { recursive: true, force: true });
+  const result = proof(["run", "b".repeat(40)]);
+  expect(result.status).toBe(0);
+  expect(remoteGit("rev-list", "main").split("\n")).toContain(before);
+  expect(remoteGit("rev-list", "--count", `${before}..main`).trim()).toBe("3");
+  expect(
+    gitCalls().filter((call) => /push.*(--force|-f |\+)/.test(call)),
+  ).toEqual([]);
+  expect(result.stdout).toMatch(/actions\/runs\/3/);
+  expect(result.stdout).toMatch(/actions\/runs\/4/);
+});
+
+test("run stops before any push when git cannot read branch main of the remote, and says how to fix it", () => {
+  const before = publishThenForget();
+  rmSync(gitLog, { force: true });
+  const result = proof(["run", "b".repeat(40)], {
+    STUB_GIT_FAIL_ON: "ls-remote",
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/could not read branch main/);
+  expect(result.stderr).toMatch(/Fix:/);
+  expect(gitCalls().filter((call) => / push /.test(call))).toEqual([]);
+  expect(remoteGit("rev-parse", "main").trim()).toBe(before);
+});
+
+test("run after a failed read of the remote still syncs the work folder before its first push", () => {
+  writeFileSync(
+    join(dir, "conclusions"),
+    "failure\nsuccess\nfailure\nsuccess\n",
+  );
+  const before = publishThenForget();
+  const newSha = "b".repeat(40);
+  expect(proof(["run", newSha], { STUB_GIT_FAIL_ON: "ls-remote" }).status).toBe(
+    1,
+  );
+  expect(proof(["run", newSha]).status).toBe(0);
+  expect(remoteGit("rev-list", "main").split("\n")).toContain(before);
+});
+
+test("run stops before any push when git cannot fetch branch main, and says how to fix it", () => {
+  const before = publishThenForget();
+  rmSync(gitLog, { force: true });
+  const result = proof(["run", "b".repeat(40)], { STUB_GIT_FAIL_ON: "fetch" });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/could not fetch branch main/);
+  expect(result.stderr).toMatch(/Fix:/);
+  expect(gitCalls().filter((call) => / push /.test(call))).toEqual([]);
+  expect(remoteGit("rev-parse", "main").trim()).toBe(before);
+});
+
+test("run keeps refusing a new kore SHA while the state holds another one, and pushes nothing", () => {
+  writeFileSync(state, `kore=${"c".repeat(40)}\n`);
+  const result = proof(["run", koreSha]);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/the proof state holds kore/);
+  expect(calls()).toEqual([]);
+  expect(remoteGit("for-each-ref", "refs/heads").trim()).toBe("");
 });
