@@ -57,7 +57,36 @@ describe("planAppImages refuses a Jib entry it cannot read, naming the fix", () 
       );
     },
   );
+});
 
+describe("planAppImages checks a Jib context that is not a directory", () => {
+  test("names a Jib context that is a file, and does not stat inside it", async () => {
+    const images = JSON.stringify([JIB]);
+    const fileContext = (path: string) => {
+      if (path === "bff") {
+        return Promise.resolve("file" as const);
+      }
+      if (path.startsWith("bff/")) {
+        return Promise.reject(
+          Object.assign(new Error("ENOTDIR"), { code: "ENOTDIR" }),
+        );
+      }
+      return Promise.resolve(PATHS[path]);
+    };
+    await expect(
+      planAppImages({
+        versionText: "1.2.3\n",
+        imagesText: images,
+        migrations: true,
+        kindOf: fileContext,
+      }),
+    ).rejects.toThrow(
+      "images.json[0] context bff is not a directory in the app",
+    );
+  });
+});
+
+describe("planAppImages numbers each Jib problem by its images.json position", () => {
   test("names the position in images.json of a Jib entry that follows a refused entry", async () => {
     const images = JSON.stringify([
       {

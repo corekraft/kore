@@ -210,7 +210,9 @@ async function pathProblems(
   problems: string[],
 ): Promise<void> {
   const at = `images.json[${index}]`;
-  if ((await input.kindOf(image.context)) !== "directory") {
+  const contextIsDirectory =
+    (await input.kindOf(image.context)) === "directory";
+  if (!contextIsDirectory) {
     problems.push(
       `${at} context ${image.context} is not a directory in the app`,
     );
@@ -221,6 +223,9 @@ async function pathProblems(
         `${at} dockerfile ${image.dockerfile} is not a file in the app`,
       );
     }
+    return;
+  }
+  if (!contextIsDirectory) {
     return;
   }
   for (const file of JIB_FILES) {
