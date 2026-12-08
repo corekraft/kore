@@ -73,7 +73,7 @@ spec:
 {{- if and (not (include "platform-config.serviceListenerSets" .)) .Values.suborgListeners.names }}
 {{- range $name := .Values.suborgListeners.names }}
     - name: https-suborg-{{ $name }}
-      hostname: {{ printf "*.%s.%s" $name (required "set suborgListeners.domain, or render through kore, which derives it from the environment's platform domain, while suborgListeners.names is set" $.Values.suborgListeners.domain) | quote }}
+      hostname: {{ printf "*.%s.%s" $name (required "set suborgListeners.domain to the platform domain, for example kore.internal, while suborgListeners.names is set" $.Values.suborgListeners.domain) | quote }}
       port: {{ $.Values.gateway.port }}
       protocol: HTTPS
       tls:

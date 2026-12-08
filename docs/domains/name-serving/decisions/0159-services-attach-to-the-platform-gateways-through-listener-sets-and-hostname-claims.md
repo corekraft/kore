@@ -64,7 +64,7 @@ Source: [the way-in ruling](https://github.com/corekraft/kore/issues/3481#issuec
 - **Decision sentence.** While `suborg-gateway-listeners` is on and `service-listener-sets` is off, `kore-gateway` has one listener for each suborg name. The listener for a name is `https-suborg-<name>`.
 - **Hostname and Secret.** The listener serves `*.<name>.<suborgListeners.domain>` on the HTTPS port. It uses the Secret `suborg-listener-<name>-tls` in mode `Terminate`.
 - **Route admission.** The listener admits routes from namespaces that carry both `platform.kore.dev/shared-gateway: "true"` and `platform.kore.dev/organization: <name>`. The other listeners do not check the organization label.
-- **Temporary step.** While `service-listener-sets` is off, these listeners are the way in for a suborg wildcard. When `service-listener-sets` is on, the ListenerSet route of the Decision section serves the wildcard instead.
+- **Temporary step.** While `service-listener-sets` is off, these listeners are the way in for a suborg wildcard. When `service-listener-sets` is on, the suborg's internal ListenerSet in the Decision section serves the suborg's internal wildcard instead.
 - **Removal.** Turning `service-listener-sets` on removes these listeners. The cleanup of the flag goes with that activation.
 - **No overlap.** The listeners render only while `service-listener-sets` is off. A suborg wildcard never has both a Gateway listener and a ListenerSet.
 - **Certificate.** The platform certificate chart renders one wildcard Certificate for each name. The ticket is [Names and certificates: a wildcard certificate for each declared suborg on the shared Gateway, behind suborg-gateway-listeners](https://github.com/corekraft/kore/issues/3852).
