@@ -36,7 +36,7 @@ When the precheck report has `evidenceReview: true`, the `judge-evidence-valid` 
 - the Diagram part shows something the diff does not change.
 - a Run part shows a command that does not touch the changed paths, and it is the only run.
 
-Find the mode of the `evidence` item in the precheck's `checklist`. In `audit`, name each of these in your report, and do not send the change back for them; the precheck records them as `evidence.would-refuse` events. In `enforce`, send the change back with category `missing-proof` and quote the finding in the reason.
+Find the mode of the `evidence` item in the precheck's `checklist`. In `audit`, name each of these in your report, and do not send the change back for them. The precheck records only `evidence-unproven` as an `evidence.would-refuse` event; your Diagram and Run findings are in your report only. In `enforce`, send the change back with category `missing-proof` and quote the finding in the reason.
 
 ## Local-only flags are a dark launch
 
