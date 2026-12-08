@@ -137,6 +137,14 @@ async function checkedServiceDatabasesValues(
   return { serviceDatabases: true };
 }
 
+function undercurrentDeliveryValues(repository: Repository): {
+  undercurrentDelivery?: true;
+} {
+  return repository.environment.features?.["undercurrent-delivery"] === true
+    ? { undercurrentDelivery: true }
+    : {};
+}
+
 function workloadFlagValues(repository: Repository) {
   return {
     ...safetyDefaultsValues(repository),
@@ -191,6 +199,7 @@ export async function composeGoldenPathDelivery(
       autoscaling: repository.environment.features?.[autoscalingFlag] === true,
       ...workloadFlagValues(repository),
       ...databases,
+      ...undercurrentDeliveryValues(repository),
       ...appDeliveryValues(repository),
       ...previewRequest,
       serviceRecords:

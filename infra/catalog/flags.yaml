@@ -214,6 +214,12 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "undercurrent-delivery",
+        "kind": "feature",
+        "applies": ["local"],
+        "requires": ["platform-argocd-delivery"]
+      },
+      {
         "name": "golden-path-template-admission",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -529,6 +535,11 @@
       },
       {
         "name": "decision-keep-money-only",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-start-advisor",
         "kind": "harness",
         "applies": ["local"]
       },

@@ -491,6 +491,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0139-decision-no-default-advisor-works-in-local-owner-waiver.md`](ideas/0139-decision-no-default-advisor-works-in-local-owner-waiver.md) — decision-no-default-advisor works in local (owner waiver)
 - [`docs/ideas/0140-decision-doubt-to-advisor-works-in-local-owner-waiver.md`](ideas/0140-decision-doubt-to-advisor-works-in-local-owner-waiver.md) — decision-doubt-to-advisor works in local (owner waiver)
 - [`docs/ideas/0144-a-suborg-host-answers-through-the-shared-gateway-in-local.md`](ideas/0144-a-suborg-host-answers-through-the-shared-gateway-in-local.md) — A suborg host answers through the shared gateway in local
+- [`docs/ideas/0141-decision-schedule-starts-the-advisor.md`](ideas/0141-decision-schedule-starts-the-advisor.md) — The hourly decision schedule starts the advisor and its challengers, so no session has to read the lines
+- [`docs/ideas/0145-argo-cd-delivers-undercurrent-in-local.md`](ideas/0145-argo-cd-delivers-undercurrent-in-local.md) — Argo CD delivers the Undercurrent Service record in local, behind the undercurrent-delivery flag
 
 ## Operations and Guides
 
