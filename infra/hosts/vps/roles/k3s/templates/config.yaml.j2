@@ -5,8 +5,10 @@ write-kubeconfig-mode: "0600"
 disable:
   - traefik
   - servicelb
+{% if k3s_packaged_addons_off | bool %}
   - metrics-server
   - gateway-api-crd
+{% endif %}
 # The API is reached over the tailnet only; the firewall drops 6443 publicly.
 tls-san:
   - {{ inventory_hostname }}

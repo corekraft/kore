@@ -89,14 +89,14 @@ live suite and `kore local up` on k3d 5.9.0 with this k3s image on
 table and machine load). A live bootstrap is still required before a release is
 tagged:
 
-| Component         | Version | Evidence against k3s v1.37.2                                                                                                      |
-| ----------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| kubectl           | 1.37.2  | Identical Kubernetes version, so well inside kubectl's one-minor skew policy                                                      |
-| Helm              | 4.3.1   | Chart rendering and release client; Kubernetes API version is the same as the k3s image                                           |
-| Gateway API       | 1.7.0   | Standard-channel CRDs are applied by Kore; the k3s v1.37.2+k3s1 release ships its own at v1.6.3, which the k3s host role disables |
-| cert-manager      | 1.21.3  | Uses stable core APIs only; no distribution-specific dependency                                                                   |
-| Gatekeeper        | 3.23.1  | Admission webhooks and `templates.gatekeeper.sh/v1` are distribution-independent                                                  |
-| Policy Controller | 0.10.8  | `policy.sigstore.dev` webhooks and CRDs are distribution-independent                                                              |
+| Component         | Version | Evidence against k3s v1.37.2                                                                                                                                                        |
+| ----------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| kubectl           | 1.37.2  | Identical Kubernetes version, so well inside kubectl's one-minor skew policy                                                                                                        |
+| Helm              | 4.3.1   | Chart rendering and release client; Kubernetes API version is the same as the k3s image                                                                                             |
+| Gateway API       | 1.7.0   | Standard-channel CRDs are applied by Kore; the k3s v1.37.2+k3s1 release ships its own at v1.6.3, which the k3s host role disables only while the k3s-packaged-addons-off flag is on |
+| cert-manager      | 1.21.3  | Uses stable core APIs only; no distribution-specific dependency                                                                                                                     |
+| Gatekeeper        | 3.23.1  | Admission webhooks and `templates.gatekeeper.sh/v1` are distribution-independent                                                                                                    |
+| Policy Controller | 0.10.8  | `policy.sigstore.dev` webhooks and CRDs are distribution-independent                                                                                                                |
 
 k3s bundles Traefik, ServiceLB, metrics-server and local-path storage; the
 cluster lifecycle step (plan 9 Step 2) disables the bundled ones Kore owns,

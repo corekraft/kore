@@ -504,6 +504,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0150-judge-pattern-none-works-in-local.md`](ideas/0150-judge-pattern-none-works-in-local.md) — judge-pattern-none works in local
 - [`docs/ideas/0151-move-judge-evidence-to-enforce-after-the-evidence-unproven-a.md`](ideas/0151-move-judge-evidence-to-enforce-after-the-evidence-unproven-a.md) — Move judge-evidence to enforce after the evidence-unproven audit window
 - [`docs/ideas/0152-send-back-friction-cause.md`](ideas/0152-send-back-friction-cause.md) — A send-back is friction: the judge names whether a deterministic check or clearer instructions could have prevented it, and the retro files each one as an idea
+- [`docs/ideas/0160-k3s-packaged-addons-off.md`](ideas/0160-k3s-packaged-addons-off.md) — Kore owns metrics-server and the Gateway API CRDs on kore-vps, so k3s packaged add-ons turn off behind k3s-packaged-addons-off
 
 ## Operations and Guides
 
