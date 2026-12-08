@@ -39,20 +39,24 @@ export async function planAppImages(
   const problems: string[] = [];
   const version = versionOf(input.versionText, problems);
   const entries = entriesOf(input.imagesText, problems);
-  const images: AppImage[] = [];
-  let valid = 0;
+  const placed: { index: number; image: AppImage }[] = [];
   for (const [index, entry] of (entries ?? []).entries()) {
-    const image = imageOf(entry, index, images, problems);
+    const image = imageOf(
+      entry,
+      index,
+      placed.map((p) => p.image),
+      problems,
+    );
     if (image !== undefined) {
-      valid += 1;
-      images.push(image);
+      placed.push({ index, image });
     }
   }
+  const images = placed.map((p) => p.image);
   if (entries !== undefined) {
-    for (const [index, image] of images.entries()) {
+    for (const { index, image } of placed) {
       await pathProblems(input, image, index, problems);
     }
-    if (valid === entries.length) {
+    if (placed.length === entries.length) {
       carrierProblems(images, input.migrations, problems);
     }
   }

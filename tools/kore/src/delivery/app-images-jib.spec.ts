@@ -58,6 +58,21 @@ describe("planAppImages refuses a Jib entry it cannot read, naming the fix", () 
     },
   );
 
+  test("names the position in images.json of a Jib entry that follows a refused entry", async () => {
+    const images = JSON.stringify([
+      {
+        name: "Bad Name",
+        context: "web",
+        dockerfile: "web/Dockerfile",
+        carriesPlan: false,
+      },
+      JIB,
+    ]);
+    await expect(planJib(images, "bff/gradlew")).rejects.toThrow(
+      "images.json[1] context bff has no gradlew",
+    );
+  });
+
   test("names the index of a Jib entry that follows a Dockerfile entry", async () => {
     const images = JSON.stringify([
       {
