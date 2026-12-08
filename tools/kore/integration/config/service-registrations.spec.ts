@@ -50,6 +50,15 @@ const undercurrentSpec = {
   environments: ["local"],
   gateway: "internal",
   components: { frontend: {}, bff: {} },
+  databases: [
+    {
+      name: "undercurrent-db",
+      version: 18,
+      size: "1Gi",
+      retentionPolicy: "Retain",
+      backup: false,
+    },
+  ],
 };
 
 const undercurrent = {
