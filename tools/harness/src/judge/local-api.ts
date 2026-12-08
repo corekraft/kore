@@ -89,7 +89,7 @@ export function localApi(
     resource: string,
     args: readonly string[],
   ): Promise<string | undefined> => {
-    if (resource.startsWith(contentsPrefix)) {
+    if (resource.startsWith(contentsPrefix) && !args.includes("--jq")) {
       return contentsAt(resource);
     }
     if (resource.startsWith(comparePrefix)) {
