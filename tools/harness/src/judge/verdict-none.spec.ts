@@ -26,6 +26,7 @@ const proven = {
   provenAtBase: true,
   externalPaths: [],
   addedSourceFiles: [],
+  uncheckedFiles: [],
   unreadableOverlays: [],
   title: "fix(harness): stop the declaration gate",
   closedIssues: [BUG_FIX],
@@ -120,7 +121,7 @@ const TITLE_FAIL = (title: string) =>
 const NO_OWN =
   "none, but the pull request closes no issue in its own repository";
 const ADDED = (paths: string) =>
-  `none, but the diff adds or copies a file that is neither a test nor markdown: ${paths}`;
+  `none, but the diff adds, copies or renames a file that is neither a test nor markdown outside the prompt paths: ${paths}. Declare a safety pattern that fits it, or take the file out of the change`;
 
 describe("assess none: the title must be a fix title with no breaking-change marker", () => {
   it("fails a feat title, naming the title", () => {
@@ -243,7 +244,7 @@ describe("assess none: the diff may only change files that are tests, markdown o
         addedSourceFiles: ["a.ts"],
       }).patternMismatch,
     ).toBe(
-      'none, but the title "feat: x" is not a fix title (type fix, no !); the pull request closes no issue in its own repository; the diff adds or copies a file that is neither a test nor markdown: a.ts',
+      'none, but the title "feat: x" is not a fix title (type fix, no !); the pull request closes no issue in its own repository; the diff adds, copies or renames a file that is neither a test nor markdown outside the prompt paths: a.ts. Declare a safety pattern that fits it, or take the file out of the change',
     );
   });
 

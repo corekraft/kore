@@ -38,16 +38,17 @@ export async function hintsOf(
   view: PrClosing & { baseSha: string; body: string; headSha: string },
   files: readonly ChangedFile[],
 ): Promise<Hints> {
-  const { overlays, constants } =
+  const { overlays, constants, unreadable } =
     pattern === "feature-flagged" || pattern === NONE
       ? await flagSources(api, repo, view.baseSha, view.headSha)
-      : { overlays: [], constants: [] };
+      : { overlays: [], constants: [], unreadable: [] };
   const hints = hintsFor(pattern, files, overlays, constants);
   if (pattern !== NONE) {
     return hints;
   }
   return {
     ...hints,
+    unreadableFlagSources: unreadable ?? [],
     provenAtBase: provesAtBase(view.body, view.headSha),
     title: view.title,
     closedIssues:

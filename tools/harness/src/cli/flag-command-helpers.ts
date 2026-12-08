@@ -1,5 +1,12 @@
-import type { CommandContext } from "../runtime/index.js";
-import { FlagError, parseReleaseLock } from "../flag/index.js";
+import type { CommandContext, FileSystem } from "../runtime/index.js";
+import {
+  assertMayTurnOn,
+  FlagError,
+  flagRequires,
+  parseReleaseLock,
+  type Overlay,
+} from "../flag/index.js";
+import { noneReplayGate, PATTERN_NONE_FLAG } from "../judge/index.js";
 
 export const FAILED = 1;
 
@@ -45,4 +52,28 @@ export async function releaseLock(context: CommandContext, base: string) {
       );
     });
   return parseReleaseLock(lockText, path);
+}
+
+export async function assertReplayed(
+  fs: FileSystem,
+  base: string,
+  flag: string,
+): Promise<void> {
+  if (flag !== PATTERN_NONE_FLAG) {
+    return;
+  }
+  const blocked = await noneReplayGate(fs, base);
+  if (blocked !== undefined) {
+    throw new FlagError(blocked);
+  }
+}
+
+export async function assertCanTurnOn(
+  fs: FileSystem,
+  base: string,
+  overlay: Overlay,
+  flag: string,
+): Promise<void> {
+  assertMayTurnOn(overlay, flag, await flagRequires(fs, base, flag));
+  await assertReplayed(fs, base, flag);
 }
