@@ -2,13 +2,7 @@ import { posix } from "node:path";
 
 export const CATALOG_PATH = "infra/catalog/components.yaml";
 
-export function normalizedPath(path: string): string {
-  return posix.normalize(path);
-}
-
-function layerPaths(component: CatalogComponent | undefined): string[] {
-  return (component?.values ?? []).map(normalizedPath);
-}
+export class UnnormalizedPathError extends Error {}
 
 export interface CatalogComponent {
   readonly name: string;
@@ -28,6 +22,50 @@ export interface ValuesScope {
   readonly root: string;
   readonly catalogMoved: boolean;
   readonly layers: readonly string[];
+}
+
+export function isNormalized(path: string): boolean {
+  return posix.normalize(path) === path && !path.endsWith("/");
+}
+
+function requireNormalized(path: string, role: string): string {
+  if (isNormalized(path)) {
+    return path;
+  }
+  const normalized = posix.normalize(path).replace(/\/+$/u, "");
+  throw new UnnormalizedPathError(
+    `cannot prove a values move: the ${role} "${path}" is not in normalized form; write it as "${normalized}"`,
+  );
+}
+
+function requireComponentNormalized(component: CatalogComponent): void {
+  if (typeof component.chart === "string") {
+    requireNormalized(component.chart, `chart of ${component.name}`);
+  }
+  for (const layer of component.values ?? []) {
+    requireNormalized(layer, `values path of ${component.name}`);
+  }
+  for (const key of Object.keys(component.valuesFlags ?? {})) {
+    requireNormalized(key, `valuesFlags key of ${component.name}`);
+  }
+}
+
+function requireCatalogNormalized(catalog: Catalog): void {
+  for (const component of catalog.components) {
+    requireComponentNormalized(component);
+  }
+}
+
+function requireOverlayNormalized(overlay: Overlay): void {
+  for (const [name, layers] of Object.entries(overlay.componentValues ?? {})) {
+    for (const layer of layers) {
+      requireNormalized(layer, `overlay values path of ${name}`);
+    }
+  }
+}
+
+function layerPaths(component: CatalogComponent | undefined): string[] {
+  return [...(component?.values ?? [])];
 }
 
 function canonical(value: unknown): string {
@@ -124,15 +162,13 @@ export function layersAt(
   features: Readonly<Record<string, boolean>>,
   root: string,
 ): string[] | undefined {
-  const flags = Object.fromEntries(
-    Object.entries(component.valuesFlags ?? {}).map(([path, flag]) => [
-      normalizedPath(path),
-      flag,
-    ]),
-  );
+  requireComponentNormalized(component);
+  const flags = component.valuesFlags ?? {};
   const layers = [
     ...layerPaths(component),
-    ...overlayValues.map(normalizedPath),
+    ...overlayValues.map((layer) =>
+      requireNormalized(layer, `overlay values path of ${component.name}`),
+    ),
   ].filter((path) => {
     const flag = flags[path];
     return flag === undefined || features[flag] === true;
@@ -148,7 +184,11 @@ export function layersOfOthers(
   overlays: readonly Overlay[],
 ): Set<string> {
   const consumed = new Set<string>();
+  for (const overlay of overlays) {
+    requireOverlayNormalized(overlay);
+  }
   for (const catalog of catalogs) {
+    requireCatalogNormalized(catalog);
     for (const component of catalog.components) {
       if (component.name !== name) {
         for (const layer of layerPaths(component)) {
@@ -162,7 +202,7 @@ export function layersOfOthers(
       overlay.componentValues ?? {},
     )) {
       if (other !== name) {
-        for (const layer of layers.map(normalizedPath)) {
+        for (const layer of layers) {
           consumed.add(layer);
         }
       }
@@ -183,6 +223,15 @@ function chartReadByOthers(
 }
 
 export function valuesMoveScope(
+  changed: readonly string[],
+  base: Catalog,
+  head: Catalog,
+): ValuesScope | undefined {
+  [base, head].forEach((catalog) => requireCatalogNormalized(catalog));
+  return movedValuesScope(changed, base, head);
+}
+
+function movedValuesScope(
   changed: readonly string[],
   base: Catalog,
   head: Catalog,
