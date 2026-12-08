@@ -201,7 +201,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
   backoffLimit: 6
-  activeDeadlineSeconds: 600
+  activeDeadlineSeconds: 900
   template:
     metadata:
       labels:

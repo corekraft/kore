@@ -1,8 +1,8 @@
 ---
 status: accepted
-summary: An application's migrations run as an Argo CD PreSync hook Job from the new image with a DDL-only credential, after a shadow run on a copy of the data; a normal release carries only expand migrations, checked by a fail-closed DDL allowlist and an N-1 test, and a contract ships alone after a per-rollout soak window and against a restorable backup, with a recorded break-glass bypass of the shadow run.
+summary: An application's migrations run as an Argo CD Sync-phase hook Job from the new image with a DDL-only credential, after a shadow run on a copy of the data; a normal release carries only expand migrations, checked by a fail-closed DDL allowlist and an N-1 test, and a contract ships alone after a per-rollout soak window and against a restorable backup, with a recorded break-glass bypass of the shadow run.
 date: 2026-11-20
-last-verified: 2026-12-02
+last-verified: 2026-12-08
 ---
 
 # ADR 0171: App migrations run before the rollout, expand first and contract after the soak
@@ -17,6 +17,8 @@ Accepted on 2026-12-02 by the owner on issue #2505 (answered 2026-11-30: approve
 
 Refined 2026-12-02 (#2505): the shadow run runs the release's migrations on a copy of the data cloned from the live primary (ADR 0155, the scratch clone of #1657), not on a restored backup, so no hook in the cluster decrypts a backup. An application without a backup still has no contract release: the restorable-backup precondition is unchanged.
 
+Refined 2026-12-08 ([the migration hooks ticket](https://github.com/corekraft/kore/issues/3787)): the migration, shadow and backup hooks run in the Argo CD Sync phase, not PreSync, in negative sync waves after the database claim `<service>-db`. A PreSync hook runs before Argo CD applies the claim, so a first sync could never finish. Workloads stay in wave 0, so a failed hook still stops the rollout and the old pods keep serving. The chart refuses `migration.enabled` while the `app-delivery` feature is off. Where this decision, [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), [The platform bumps the app record and the judge merges it dark](../../app-release/decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md) or [The migration DDL credential is issued on demand by OpenBao's database engine, behind dynamic-ddl-credential](../../secrets/decisions/0218-the-migration-ddl-credential-is-issued-on-demand-by-openbao-s-database-engine-behind-dynamic-ddl-credential.md) says PreSync for these hooks, read Sync-phase hook.
+
 ## Context
 
 ADR 0024 runs the reference application's migration as a Helm `pre-install,pre-upgrade`
@@ -30,7 +32,7 @@ soak (record 7).
 
 ## Decision
 
-- **A PreSync hook Job in the platform chart.** The Argo-delivered workload chart
+- **A PreSync hook Job in the platform chart.** (refined 2026-12-08, see Status) The Argo-delivered workload chart
   gains the hook, with ADR 0024's shape: its own ServiceAccount, a deadline, the
   hardened security context, and the hook delete policies `before-hook-creation` and
   `hook-succeeded`. It runs from the new image before pods roll. A failure fails the

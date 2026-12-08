@@ -110,7 +110,7 @@ test("the migration Job runs the migrate command from the BFF image, so a releas
 test("the migration Job has a deadline, its own ServiceAccount and the hardened security context", async () => {
   const docs = await render(undefined, ...both, ...migrationOn);
   const found = job(docs);
-  expect(found).toContain("  activeDeadlineSeconds: 600\n");
+  expect(found).toContain("  activeDeadlineSeconds: 900\n");
   expect(found).toContain("      serviceAccountName: auth-migrate\n");
   expect(found).toContain("      automountServiceAccountToken: false\n");
   expect(found).toContain("        runAsNonRoot: true\n");
