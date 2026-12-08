@@ -98,7 +98,7 @@ async function evaluate(spec: object): Promise<unknown> {
   return JSON.parse(JSON.parse(quoted) as string) as unknown;
 }
 
-test("with serviceDatabases off the ApplicationSet renders as the golden render taken from main", async () => {
+test("with serviceDatabases off the ApplicationSet renders as its golden render, which holds the Undercurrent record back", async () => {
   const root = await findRoot();
   const golden = await readFile(
     join(
