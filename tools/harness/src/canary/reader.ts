@@ -37,7 +37,7 @@ export async function listDayFiles(
   if (result.code !== 0) {
     const detail = result.stderr.trim();
     throw new Error(
-      `kubectl failed with exit code ${result.code} listing ${LOG_DIRECTORY}${detail === "" ? "" : `: ${detail}`}. The canary log reader pod (deploy/canary-log-reader) is not running in this environment. The flag canary-prober must be on in this environment.`,
+      `kubectl failed with exit code ${result.code} listing ${LOG_DIRECTORY}${detail === "" ? "" : `: ${detail}`}. If the canary log reader pod (deploy/canary-log-reader) is not running, turn the flag canary-prober on in this environment. If it is running, correct the cause that kubectl reports (context, namespace or access).`,
     );
   }
   return result.stdout

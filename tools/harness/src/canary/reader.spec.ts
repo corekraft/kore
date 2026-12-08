@@ -46,7 +46,7 @@ describe("listDayFiles", () => {
     expect(args?.indexOf("--context")).toBeLessThan(args?.indexOf("exec") ?? 0);
   });
 
-  it("makes only the read-only exec form of ticket 14a, an ls of the log directory", async () => {
+  it("makes only one call, a read-only ls of the log directory", async () => {
     const { runner, run } = fakeRunner();
 
     await listDayFiles(runner, RANGE);
