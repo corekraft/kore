@@ -116,6 +116,7 @@
       "hook-server": true,
       "review-at-open": false,
       "review-delta": true,
+      "judge-evidence-valid": false,
       "golden-path-signin": true,
       "golden-path-bff-shared-session": false,
       "golden-path-databases": false,
