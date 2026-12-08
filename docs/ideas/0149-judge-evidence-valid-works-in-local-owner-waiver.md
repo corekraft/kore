@@ -21,4 +21,4 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/issues/3039#issuecomment-7517953768
 - Recorded: 2026-12-08
 
-The owner waived live verification for judge-evidence-valid in local ("I waive local run so get it active", 2026-12-08) so the measurement on #3039 can start; it is harness-only with no cluster facet, and its unit specs on main (#3903) cover it.
+The owner waived live verification for judge-evidence-valid in local ("I waive local run so get it active", 2026-12-08) so the measurement on [The judge checks that a PR's evidence is valid, not only present](https://github.com/corekraft/kore/issues/3039) can start; it is harness-only with no cluster facet, and its unit specs on main, from [feat(harness): list evidence whose named tests do not prove the change behind judge-evidence-valid](https://github.com/corekraft/kore/pull/3903), cover it.
