@@ -29,7 +29,7 @@ function ghIn(context: CommandContext, root: string, pr: number) {
 function textOf(pr: number, proof: ReleaseProof): string {
   return proof.ok
     ? `pass: PR #${pr} holds only its release in ${proof.paths.join(" and ")}\n`
-    : `fail: PR #${pr}, rule ${proof.rule}: ${proof.reason}\nnext: do not merge it, and do not edit it to fit the proof. Correct the cause, or ask for a decision on ${DECISIONS}, then ${rerun(pr)}.\n`;
+    : `fail: PR #${pr}, rule ${proof.rule}: ${proof.reason}\nnext: do not merge or release it, and do not edit it to fit the proof. Correct the cause, or ask for a decision on ${DECISIONS}, then ${rerun(pr)}.\n`;
 }
 
 async function runReleaseProof(context: CommandContext): Promise<number> {
