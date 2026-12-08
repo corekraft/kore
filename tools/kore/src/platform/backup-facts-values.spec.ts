@@ -159,7 +159,9 @@ test("a platform-owned database is copied after the services' databases, into it
   ]);
   backupFactsValueText(repository(backedUp), platformConfig);
   expect(platformOwnedClaims).toHaveBeenCalledWith(
-    { name: "vps", features: { "database-backups": true } },
+    expect.objectContaining({
+      environment: { name: "vps", features: { "database-backups": true } },
+    }),
     ["leads-db"],
   );
   expect(backupCopyDocuments).toHaveBeenCalledWith(

@@ -62,9 +62,10 @@ function repository(options: {
   backupFacts?: BackupFacts | undefined;
 }): Pick<
   Repository,
-  "environment" | "sopsRecipients" | "approved" | "backupFacts"
+  "catalog" | "environment" | "sopsRecipients" | "approved" | "backupFacts"
 > {
   return {
+    catalog: { components: [] } as unknown as Repository["catalog"],
     environment: {
       name: "vps",
       backup: "backup" in options ? options.backup : declared,
@@ -305,7 +306,9 @@ test("a platform-owned database is handed to the job after the services' databas
     },
   ]);
   expect(platformOwnedClaims).toHaveBeenCalledWith(
-    expect.objectContaining({ name: "vps" }),
+    expect.objectContaining({
+      environment: expect.objectContaining({ name: "vps" }),
+    }),
     ["leads-db"],
   );
 });

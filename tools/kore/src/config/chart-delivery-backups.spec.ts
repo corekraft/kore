@@ -111,7 +111,7 @@ test("with database-backups on the values carry kore-backup, each backed-up data
         "orders--local",
       ],
     });
-    expect(platformOwnedClaims).toHaveBeenCalledWith(backedUp.environment, [
+    expect(platformOwnedClaims).toHaveBeenCalledWith(backedUp, [
       "orders-db",
       "leads-db",
       "leads-queue",

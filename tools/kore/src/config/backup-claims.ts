@@ -1,6 +1,6 @@
 import { platformOwnedDatabases } from "./database-backup.js";
-import { featureEnabled, platformPortalFlag } from "./features.js";
-import type { Environment } from "./types.js";
+import { enabledComponents } from "./features.js";
+import type { Repository } from "./types.js";
 
 export interface PlatformOwnedClaim {
   service: string;
@@ -9,13 +9,17 @@ export interface PlatformOwnedClaim {
 }
 
 const claimTable: Readonly<
-  Record<string, { service: string; namespace: string }>
+  Record<string, { service: string; namespace: string; component: string }>
 > = {
-  "keycloak-db": { service: "keycloak", namespace: "keycloak" },
+  "keycloak-db": {
+    service: "keycloak",
+    namespace: "keycloak",
+    component: "kore-platform-keycloak",
+  },
 };
 
 export function platformOwnedClaims(
-  environment: Pick<Environment, "features">,
+  repository: Pick<Repository, "catalog" | "environment">,
   listed: readonly string[],
 ): PlatformOwnedClaim[] {
   for (const cluster of platformOwnedDatabases) {
@@ -25,16 +29,28 @@ export function platformOwnedClaims(
       );
     }
   }
-  if (!featureEnabled(environment, platformPortalFlag)) {
-    return [];
-  }
-  return platformOwnedDatabases.map((cluster) => {
+  const enabled = new Set(
+    enabledComponents(repository).map((component) => component.name),
+  );
+  return platformOwnedDatabases.flatMap((cluster) => {
     const claim = claimTable[cluster];
     if (claim === undefined) {
       throw new Error(
         `platform-owned database ${cluster} has no claim namespace in the backup job's table, so its copy cannot be placed: name its service and namespace in config/backup-claims.ts (decision: Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller, docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)`,
       );
     }
-    return { service: claim.service, cluster, namespace: claim.namespace };
+    if (
+      !repository.catalog.components.some(
+        ({ name }) => name === claim.component,
+      )
+    ) {
+      throw new Error(
+        `platform-owned database ${cluster} is claimed by ${claim.component}, which the component catalog does not declare: restore that component in infra/catalog/components.yaml, or name the component that creates ${cluster} in config/backup-claims.ts`,
+      );
+    }
+    if (!enabled.has(claim.component)) {
+      return [];
+    }
+    return [{ service: claim.service, cluster, namespace: claim.namespace }];
   });
 }

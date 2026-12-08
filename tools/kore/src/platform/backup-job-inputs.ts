@@ -39,7 +39,7 @@ export interface BackupJobInputs {
 
 export type BackupJobSources = Pick<
   Repository,
-  "environment" | "sopsRecipients" | "approved" | "backupFacts"
+  "catalog" | "environment" | "sopsRecipients" | "approved" | "backupFacts"
 >;
 
 const jobImageName = "kore-backup";
@@ -86,12 +86,12 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
       pathStyle: target.pathStyle,
       kind: target.kind,
     },
-    databases: backedUpDatabases(environment, backupFacts),
+    databases: backedUpDatabases(sources, backupFacts),
   };
 }
 
 function backedUpDatabases(
-  environment: Environment,
+  sources: Pick<Repository, "catalog" | "environment">,
   backupFacts: BackupFacts | undefined,
 ): BackedUpDatabase[] {
   const serviceClaims = Object.entries(backupFacts?.services ?? {}).flatMap(
@@ -99,13 +99,13 @@ function backedUpDatabases(
       (record.backedUpDatabases ?? []).map((cluster) => ({
         service,
         cluster,
-        namespace: serviceNamespace(service, environment.name),
+        namespace: serviceNamespace(service, sources.environment.name),
       })),
   );
   return [
     ...serviceClaims,
     ...platformOwnedClaims(
-      environment,
+      sources,
       serviceClaims.map((claim) => claim.cluster),
     ),
   ].map(({ service, cluster, namespace }) => ({
