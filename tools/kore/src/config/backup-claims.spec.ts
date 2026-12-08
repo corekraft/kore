@@ -21,8 +21,10 @@ test("a platform-owned database that no service lists is claimed in its own name
   ]);
 });
 
-test("a platform-owned database that a service already lists is not claimed twice, so the service's claim stands", () => {
-  expect(platformOwnedClaims(["keycloak-db"])).toEqual([]);
+test("a service that lists a platform-owned database is refused by name, so the platform claim is never dropped without an error", () => {
+  expect(() => platformOwnedClaims(["keycloak-db"])).toThrow(
+    "service lists platform-owned database keycloak-db",
+  );
 });
 
 test("a platform-owned database with no namespace in the table is refused by name, since its copy cannot be placed", () => {
