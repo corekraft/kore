@@ -6,6 +6,7 @@ export interface QueuedPr {
   readonly approved: boolean;
   readonly held?: boolean;
   readonly behindMain: boolean;
+  readonly release?: boolean;
   readonly evidenceHead: string | undefined;
   readonly issue: number | undefined;
   readonly readyExceptCoverage: boolean;
@@ -56,7 +57,7 @@ function actionOf(pr: QueuedPr): { action: QueueAction; reason: string } {
   if (!pr.approved) {
     return unapprovedActionOf(pr);
   }
-  if (pr.behindMain) {
+  if (pr.behindMain && pr.release !== true) {
     return {
       action: "merge-main",
       reason: "behind main: merge origin/main in, then rerun the evidence",

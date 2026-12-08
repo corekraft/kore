@@ -208,3 +208,28 @@ describe("planMergeQueue: approval and evidence", () => {
     ).toEqual({ steps: [], landing: undefined });
   });
 });
+
+describe("planMergeQueue: a release pull request behind main", () => {
+  const plan = (overrides: Partial<QueuedPr>) =>
+    planMergeQueue({
+      prs: [pr(1, { behindMain: true, ...overrides })],
+      priorities: priorities(),
+      ranked: false,
+    }).steps;
+
+  it("lands it as a current one, and never merges main into it", () => {
+    expect(plan({ release: true })).toEqual([
+      { pr: 1, action: "land", reason: LANDS },
+    ]);
+  });
+
+  it("still waits for its evidence at the head, as for a current one", () => {
+    expect(plan({ release: true, evidenceHead: OLD })).toMatchObject([
+      { action: "wait-evidence" },
+    ]);
+  });
+
+  it("still merges main into any other pull request behind main", () => {
+    expect(plan({})).toMatchObject([{ action: "merge-main" }]);
+  });
+});
