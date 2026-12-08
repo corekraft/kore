@@ -25,7 +25,11 @@ import {
 import { ownerLoginFor } from "./judge-owner.js";
 import { appModeOf } from "./judge-target.js";
 import { mergeHelp } from "./judge-merge-help.js";
-import { mergeRelease, type ReleaseMerge } from "./judge-merge-release.js";
+import {
+  mergeRelease,
+  refuseMerged,
+  type ReleaseMerge,
+} from "./judge-merge-release.js";
 import { sendBackCommand } from "./judge-send-back-commands.js";
 
 const MERGE_USAGE =
@@ -176,6 +180,9 @@ async function runMerge(context: CommandContext): Promise<number> {
       : await checkedPrecheck(context, root, repo, pr, reviewers);
     if (!app) {
       await record(context, report);
+    }
+    if (report.releaseProof !== undefined) {
+      await refuseMerged({ context, root, repo, pr });
     }
     if (!report.ok || report.head === undefined || report.head === "") {
       return refused(context, report, pr, app, repo);

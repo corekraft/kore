@@ -17,6 +17,9 @@ export const RECORD =
 export const releaseReport = () =>
   reportOf({ releaseProof: { result: "pass" } });
 
+export const refusedReport = () =>
+  reportOf({ ok: false, releaseProof: { result: "fail" } });
+
 const FAILURE = { code: 1, stdout: "", stderr: "GitHub said no\n" };
 
 const openRelease = () => ({

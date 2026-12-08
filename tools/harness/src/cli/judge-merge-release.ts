@@ -19,6 +19,8 @@ export interface ReleaseMerge {
   readonly head: string;
 }
 
+type ReleaseTarget = Omit<ReleaseMerge, "head">;
+
 const RECORD =
   "docs/domains/factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md";
 
@@ -78,21 +80,24 @@ function labelWrite(
   ]);
 }
 
-const apiOf = ({ context, root, repo, pr }: ReleaseMerge) =>
+const apiOf = ({ context, root, repo, pr }: ReleaseTarget) =>
   apiFor(context, root, repo, pr, false);
 
-const pullOf = (merge: ReleaseMerge): Promise<ReleasePull> =>
+const pullOf = (merge: ReleaseTarget): Promise<ReleasePull> =>
   readReleasePull(apiOf(merge), merge.repo, merge.pr);
+
+export async function refuseMerged(target: ReleaseTarget): Promise<void> {
+  const pull = await pullOf(target);
+  if (pull.merged) {
+    throw alreadyMerged(target.pr, pull.labels);
+  }
+}
 
 async function refuseUnready(merge: ReleaseMerge): Promise<void> {
   const { context, root, repo, pr, head } = merge;
   const rerun = `rerun \`harness judge merge ${pr}\``;
   const refusal = (why: string) =>
     new JudgeError(`PR #${pr} was not merged: ${why}`);
-  const pull = await pullOf(merge);
-  if (pull.merged) {
-    throw alreadyMerged(pr, pull.labels);
-  }
   const gaps = await releaseCheckGaps(context, root, repo, pr, head);
   if (gaps.length > 0) {
     throw refusal(
@@ -105,7 +110,7 @@ async function refuseUnready(merge: ReleaseMerge): Promise<void> {
       `a release run on main is ${run.status} (${run.url}). Wait until it completes, then ${rerun}.`,
     );
   }
-  if (!pull.labels.includes(RELEASE_LABEL)) {
+  if (!(await pullOf(merge)).labels.includes(RELEASE_LABEL)) {
     throw refusal(
       `the label ${RELEASE_LABEL} is absent. Run \`${addCommand(pr)}\`, then ${rerun}.`,
     );

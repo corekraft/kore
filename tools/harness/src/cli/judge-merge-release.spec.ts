@@ -5,7 +5,7 @@ import {
   releaseCheckGaps,
   releaseContentProof,
 } from "../judge/index.js";
-import { mergeRelease } from "./judge-merge-release.js";
+import { mergeRelease, refuseMerged } from "./judge-merge-release.js";
 import { REPO, ROOT } from "./judge-command-support.js";
 import { LABEL, RECORD, releaseMerge } from "./judge-merge-release-support.js";
 
@@ -240,14 +240,23 @@ describe("judge merge writes nothing for a release pull request it refuses", () 
 });
 
 describe("judge merge run again on a merged release pull request", () => {
-  const merged = (labels: string[]) => {
+  const rerun = async (merged: boolean, labels: string[]) => {
     const release = releaseMerge();
     vi.mocked(readReleasePull).mockResolvedValue({
       release: true,
-      merged: true,
+      merged,
       labels,
     });
-    return release;
+    const error = await refuseMerged({
+      context: release.context,
+      root: ROOT,
+      repo: REPO,
+      pr: 42,
+    }).then(
+      () => "",
+      (refusal: Error) => refusal.message,
+    );
+    return { error, log: release.log };
   };
 
   it.each([
@@ -256,27 +265,29 @@ describe("judge merge run again on a merged release pull request", () => {
   ])(
     "writes nothing and never says to add the label when it is %s",
     async (_name, labels) => {
-      const release = merged(labels);
+      const { error, log } = await rerun(true, labels);
 
-      expect(await merge(release)).toBe("refused");
-      expect(release.log).toEqual([]);
-      expect(errorOf(release)).toContain("PR #42 is already merged");
-      expect(errorOf(release)).toContain(RECORD);
-      expect(errorOf(release)).not.toContain("was not merged");
-      expect(errorOf(release)).not.toContain(ADD);
-      expect(errorOf(release)).not.toContain(WARNING);
+      expect(log).toEqual([]);
+      expect(error).toContain("PR #42 is already merged");
+      expect(error).toContain(RECORD);
+      expect(error).not.toContain("was not merged");
+      expect(error).not.toContain(ADD);
+      expect(error).not.toContain(WARNING);
     },
   );
 
   it("warns, and sends the person to the recovery steps, when the label is off", async () => {
-    const release = merged([]);
+    const { error, log } = await rerun(true, []);
 
-    expect(await merge(release)).toBe("refused");
-    expect(release.log).toEqual([]);
-    expect(errorOf(release)).toContain("PR #42 is already merged");
-    expect(errorOf(release)).toContain(WARNING);
-    expect(errorOf(release)).toContain("`harness judge release-proof 42`");
-    expect(errorOf(release)).toContain(RECORD);
-    expect(errorOf(release)).not.toContain(ADD);
+    expect(log).toEqual([]);
+    expect(error).toContain("PR #42 is already merged");
+    expect(error).toContain(WARNING);
+    expect(error).toContain("`harness judge release-proof 42`");
+    expect(error).toContain(RECORD);
+    expect(error).not.toContain(ADD);
+  });
+
+  it("refuses nothing while the pull request is open", async () => {
+    expect((await rerun(false, [])).error).toBe("");
   });
 });

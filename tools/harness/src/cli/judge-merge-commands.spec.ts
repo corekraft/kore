@@ -18,7 +18,11 @@ import {
 import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
 import { contextOf, REPO, reportOf, ROOT } from "./judge-command-support.js";
-import { releaseMerge, releaseReport } from "./judge-merge-release-support.js";
+import {
+  refusedReport,
+  releaseMerge,
+  releaseReport,
+} from "./judge-merge-release-support.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
@@ -288,30 +292,46 @@ describe("harness judge merge: the approval gate", () => {
 });
 
 describe("harness judge merge: a release pull request", () => {
+  beforeEach(() => {
+    vi.mocked(prNumber).mockReturnValue(42);
+    vi.mocked(repoOf).mockResolvedValue(REPO);
+    vi.mocked(checkedPrecheck).mockResolvedValue(releaseReport());
+    vi.mocked(failed).mockReturnValue(1);
+  });
+
+  const lastError = (): string =>
+    String(vi.mocked(failed).mock.calls.at(-1)?.[1]);
+
   it("leaves the pending label off when the title of a release pull request changes during the merge", async () => {
     const release = releaseMerge();
     release.onMerge(() => {
       release.github.title = "chore(main): release 9.9.9";
     });
-    vi.mocked(checkedPrecheck).mockResolvedValue(releaseReport());
-    vi.mocked(failed).mockReturnValue(1);
 
     expect(await mergeCommands.merge?.run(release.context)).toBe(1);
     expect(release.github.merged).toBe(true);
     expect(release.github.labels).toEqual([]);
-    const [, error] = vi.mocked(failed).mock.calls.at(-1) ?? [];
-    expect((error as Error).message).toContain(
-      "merged, not released: rule 17: the title changed",
+    expect(lastError()).toContain(
+      "PR #42 is merged, not released: rule 17: the title changed",
     );
   });
 
   it("writes nothing when the precheck refuses it for a failed release proof", async () => {
     const release = releaseMerge();
-    vi.mocked(checkedPrecheck).mockResolvedValue(
-      reportOf({ ok: false, releaseProof: { result: "fail" } }),
-    );
+    vi.mocked(checkedPrecheck).mockResolvedValue(refusedReport());
 
     expect(await mergeCommands.merge?.run(release.context)).toBe(1);
+    expect(release.log).toEqual([]);
+  });
+
+  it("says a merged one is already merged, not unmerged, when a rerun's proof fails", async () => {
+    const release = releaseMerge();
+    release.github.merged = true;
+    vi.mocked(checkedPrecheck).mockResolvedValue(refusedReport());
+
+    expect(await mergeCommands.merge?.run(release.context)).toBe(1);
+    expect(lastError()).toContain("PR #42 is already merged");
+    expect(release.stderr).not.toHaveBeenCalled();
     expect(release.log).toEqual([]);
   });
 });
