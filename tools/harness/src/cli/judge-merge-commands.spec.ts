@@ -18,6 +18,7 @@ import {
 import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
 import { contextOf, REPO, reportOf, ROOT } from "./judge-command-support.js";
+import { releaseMerge, releaseReport } from "./judge-merge-release-support.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
@@ -25,6 +26,10 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   approvalFor: vi.fn(),
   approvalText: vi.fn(),
   trailOf: vi.fn(),
+  activeReleaseRun: vi.fn(),
+  readReleasePull: vi.fn(),
+  releaseCheckGaps: vi.fn(),
+  releaseContentProof: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
 
@@ -279,5 +284,24 @@ describe("harness judge merge: the approval gate", () => {
       owner: "junners",
       rerun: "harness judge merge 42",
     });
+  });
+});
+
+describe("harness judge merge: a release pull request", () => {
+  it("leaves the pending label off when the title of a release pull request changes during the merge", async () => {
+    const release = releaseMerge();
+    release.onMerge(() => {
+      release.github.title = "chore(main): release 9.9.9";
+    });
+    vi.mocked(checkedPrecheck).mockResolvedValue(releaseReport());
+    vi.mocked(failed).mockReturnValue(1);
+
+    expect(await mergeCommands.merge?.run(release.context)).toBe(1);
+    expect(release.github.merged).toBe(true);
+    expect(release.github.labels).toEqual([]);
+    const [, error] = vi.mocked(failed).mock.calls.at(-1) ?? [];
+    expect((error as Error).message).toContain(
+      "merged, not released: rule 17: the title changed",
+    );
   });
 });

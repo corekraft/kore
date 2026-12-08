@@ -42,6 +42,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   trailFromRecord: vi.fn(),
   approvedHead: vi.fn(),
   sendBackStanding: vi.fn(),
+  releaseProofOn: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({
   ownerLoginFor: vi.fn(),

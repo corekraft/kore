@@ -14,7 +14,8 @@ import { parseDeclaration, type Declaration } from "./declaration.js";
 import { parseDiff } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { flagSources, withManifestSides } from "./manifest-source.js";
-import { precheck, summary } from "./precheck.js";
+import { summary } from "./precheck-summary.js";
+import { precheck } from "./precheck.js";
 import { fakeDeps } from "./precheck-support.js";
 import { assess } from "./verdict.js";
 
