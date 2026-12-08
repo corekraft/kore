@@ -108,6 +108,9 @@ test("with golden-path-signin on the BFF builds a truststore of the JDK roots pl
               cp "$JAVA_HOME/lib/security/cacerts" /truststore/cacerts
               chmod u+w /truststore/cacerts
               keytool -importcert -noprompt -alias kore-local-ca -file /ca/ca.crt -keystore /truststore/cacerts -storepass changeit
+          env:
+            - name: KORE_IMAGE_DIGEST
+              value: "${bff.split("@")[1]}"
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
