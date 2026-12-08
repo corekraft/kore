@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ALERTS,
   BASE,
@@ -21,8 +21,52 @@ import {
   VPS,
 } from "./identity-values.fixtures.js";
 import { CATALOG_PATH } from "./identity-values-scope.js";
+import type { IdentityEntry, IdentitySplit } from "./identity-check.js";
+import { unionSplit } from "./identity-values.js";
 
 const COMPONENT = "kore-observability-config";
+
+describe("IdentityValuesSplit proves nothing, and prints why to stderr, when a path is not normalized", () => {
+  it("proves nothing and prints the refusal when the unnormalized chart path is only at base", () => {
+    const base = baseTree();
+    base[CATALOG_PATH] = catalogWith({ ...observability, chart: ROOT });
+    const { split, context } = prover({ base, realScope: true });
+    const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect([...split.proven(move, context)]).toEqual([]);
+      expect(stderr).toHaveBeenCalledWith(
+        expect.stringContaining(
+          `"${ROOT}" is not in normalized form; write it as "infra/observability/config"`,
+        ),
+      );
+    } finally {
+      stderr.mockRestore();
+    }
+  });
+
+  it("still reports the other comparers' entries when the values split proves nothing", () => {
+    const base = baseTree();
+    base[CATALOG_PATH] = catalogWith({ ...observability, chart: ROOT });
+    const { split, context } = prover({ base, realScope: true });
+    const chartEntry: IdentityEntry = entry(
+      "infra/other/templates/a.yaml",
+      "M",
+    );
+    const chart: IdentitySplit = {
+      proven: () => new Set([chartEntry.path]),
+    };
+    const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const proven = unionSplit(chart, split).proven(
+        [...move, chartEntry],
+        context,
+      );
+      expect([...proven]).toEqual([chartEntry.path]);
+    } finally {
+      stderr.mockRestore();
+    }
+  });
+});
 
 describe("IdentityValuesSplit proves a values-file move when the scope names one chart and the renders match", () => {
   it("proves the catalog, the chart's values and the new values file, and claims no other entry", () => {

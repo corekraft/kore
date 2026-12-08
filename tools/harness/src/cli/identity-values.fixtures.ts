@@ -7,6 +7,7 @@ import {
   type CatalogComponent,
   type Overlay,
   type ValuesScope,
+  valuesMoveScope,
 } from "./identity-values-scope.js";
 import {
   IdentityValuesSplit,
@@ -130,6 +131,7 @@ export interface Options {
   gated?: string[];
   consumed?: string[];
   layersAt?: LayersAt;
+  realScope?: boolean;
 }
 
 function answer(
@@ -156,7 +158,7 @@ export function prover(options: Options = {}) {
   answer(mocks, options);
   const rules: ValuesRules = {
     catalogPath: CATALOG_PATH,
-    scope: mocks.scope,
+    scope: options.realScope === true ? valuesMoveScope : mocks.scope,
     valuesFlagsOf: mocks.valuesFlagsOf,
     layersAt: mocks.layersAt,
     layersOfOthers: mocks.layersOfOthers,
