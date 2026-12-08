@@ -309,7 +309,7 @@ describe("vpsLine", () => {
   });
 });
 
-describe("proof lookup under the overlay's kubeContext (#3174)", () => {
+describe("proof lookup under the overlay's kubeContext", () => {
   it("looks for a vps flag's proof under its name and its kubeContext", async () => {
     overlays({
       vps: {

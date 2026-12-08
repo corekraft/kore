@@ -162,7 +162,7 @@ describe("flag activate in a production environment (ADR 0147)", () => {
   });
 });
 
-describe("flag activate reads a kore-vps live run for the vps overlay (#3174)", () => {
+describe("flag activate reads a kore-vps live run for the vps overlay", () => {
   it("asks for proof under the overlay's name and its kubeContext, and turns the flag on when a run counts", async () => {
     vi.mocked(readOverlay).mockResolvedValue({
       ...vpsOverlay(),

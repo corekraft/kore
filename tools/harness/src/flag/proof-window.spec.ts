@@ -102,6 +102,30 @@ describe("findProof counts a platform window for an app flag", () => {
   });
 });
 
+describe("findProof counts a platform window under the overlay's name or kubeContext", () => {
+  const names = ["vps", "kore-vps"];
+
+  it("counts a confirmed window recorded under the kubeContext", async () => {
+    const found = await findProof(
+      fakeRepository([]),
+      APP_FLAG,
+      names,
+      sources(true, [window({ environment: "kore-vps" })]),
+    );
+    expect(found).toEqual({ source: "platform-window", path: WINDOW_PATH });
+  });
+
+  it("refuses a confirmed window recorded under another environment's kubeContext", async () => {
+    const found = await findProof(
+      fakeRepository([]),
+      APP_FLAG,
+      names,
+      sources(true, [window({ environment: "k3d-kore-local" })]),
+    );
+    expect(found).toBeUndefined();
+  });
+});
+
 describe("findProof orders a platform window beneath a live run and a waiver", () => {
   it("returns a live run over a platform window", async () => {
     const repo = fakeRepository([

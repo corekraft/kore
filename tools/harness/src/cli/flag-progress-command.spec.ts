@@ -177,6 +177,12 @@ describe("flag progress registration", () => {
     expect(flagCommands["progress"]).toBe(progress);
   });
 
+  it("says in its help that an outcome is matched by the overlay's name or kubeContext", () => {
+    expect(progress.help.purpose).toMatch(
+      /matched by the overlay's name or its kubeContext \(vps by kore-vps\)/,
+    );
+  });
+
   it("takes --environment and --chart-lock as strings, so the parser accepts them", () => {
     expect(progress.options).toEqual({
       environment: "string",
@@ -185,7 +191,7 @@ describe("flag progress registration", () => {
   });
 });
 
-describe("flag progress reads a kore-vps live run for the vps overlay (#3174)", () => {
+describe("flag progress reads a kore-vps live run for the vps overlay", () => {
   it("reads the proofs under the overlay's name and its kubeContext", async () => {
     vi.mocked(readOverlay).mockResolvedValue({
       environment: "vps",
