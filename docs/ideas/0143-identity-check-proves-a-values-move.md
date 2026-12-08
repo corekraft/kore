@@ -14,7 +14,7 @@ issue: https://github.com/corekraft/kore/issues/3820
 parent: https://github.com/corekraft/kore/issues/2737
 ---
 
-# Idea 0141: The identity check proves a values-file move by rendering
+# Idea 0143: The identity check proves a values-file move by rendering
 
 ## Source
 
