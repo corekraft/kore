@@ -2,6 +2,7 @@ import { isCharterPath } from "./charter-paths.js";
 import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { isTooling } from "./tooling.js";
+import { addsSource, CODE, TEST_FILE, unreadable } from "./none-files.js";
 import {
   allQuiet,
   NOT_BEHAVIOUR,
@@ -154,11 +155,13 @@ const TEST_CHANGE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 const EXTERNAL_ACTS =
   /^(\.github\/|\.claude\/|infra\/|.*\.sql$|.*\/migrations?\/)/;
 
-const TEST_OR_MARKDOWN = /\.(spec|test)\.[^/]*$|\.md$/;
+const OUTSIDE_CALL =
+  /\b(child_process|spawn|spawnSync|execFile|execFileSync|execSync|fork|fetch|homedir)\b|(?<![.\w])exec\(|(?<![\w$.])run\(|\brunner\.run\(|\brm(?:Sync)?\(|\bgh\(|\bapi\(|node:(?:net|http2|https|http|tls|dgram)\b|(?:\bfrom\s+|\brequire\(\s*|\bimport\(\s*)["'`](?:node:)?(?:net|http2|https|http|tls|dgram)["'`]|\{[^}]*\bHOME\b[^}]*\}\s*=\s*(?:process\.)?env\b|\benv(\.HOME\b|\[\s*["'`]HOME)|["'`]~\//;
 
-const addsSource = (f: ChangedFile) =>
-  (f.status === "added" || f.status === "copied") &&
-  !TEST_OR_MARKDOWN.test(f.path);
+const actsOutside = (f: ChangedFile) =>
+  CODE.test(f.path) &&
+  !TEST_FILE.test(f.path) &&
+  f.added.some((line) => OUTSIDE_CALL.test(line));
 
 function flagsOutsideLocal(
   files: readonly ChangedFile[],
@@ -298,11 +301,14 @@ const BUILDERS: Record<Pattern, Builder> = {
     clusterFacing: clusterFacing(files),
     testChanged: files.some((f) => TEST_CHANGE.test(f.path)),
     externalPaths: files
-      .filter((f) =>
-        [f.path, f.previousPath].some((p) => EXTERNAL_ACTS.test(p)),
+      .filter(
+        (f) =>
+          [f.path, f.previousPath].some((p) => EXTERNAL_ACTS.test(p)) ||
+          actsOutside(f),
       )
       .map(named),
     addedSourceFiles: files.filter(addsSource).map((f) => f.path),
+    uncheckedFiles: files.filter(unreadable).map(named),
     unreadableOverlays: overlays
       .filter((o) => o.features === null && o.environment !== "local")
       .map((o) => o.environment),

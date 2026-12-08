@@ -122,15 +122,26 @@ function flagConstants(text: string): FlagConstant[] {
   );
 }
 
+async function flagConstantsOf(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+): Promise<{ constants: FlagConstant[]; unreadable: string[] }> {
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  const text = await fileAt(api, repo, FEATURES, mergeBase);
+  return text === undefined
+    ? { constants: [], unreadable: [FEATURES] }
+    : { constants: flagConstants(text), unreadable: [] };
+}
+
 export async function baseFlagConstants(
   api: Api,
   repo: string,
   baseSha: string,
   headSha: string,
 ): Promise<FlagConstant[]> {
-  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
-  const text = await fileAt(api, repo, FEATURES, mergeBase);
-  return text === undefined ? [] : flagConstants(text);
+  return (await flagConstantsOf(api, repo, baseSha, headSha)).constants;
 }
 
 export async function baseOverlays(
@@ -174,6 +185,7 @@ export async function baseOverlays(
 export interface FlagSources {
   overlays: BaseOverlay[];
   constants: FlagConstant[];
+  unreadable?: string[];
 }
 
 export async function flagSources(
@@ -182,11 +194,11 @@ export async function flagSources(
   baseSha: string,
   headSha: string,
 ): Promise<FlagSources> {
-  const [overlays, constants] = await Promise.all([
+  const [overlays, found] = await Promise.all([
     baseOverlays(api, repo, baseSha, headSha),
-    baseFlagConstants(api, repo, baseSha, headSha),
+    flagConstantsOf(api, repo, baseSha, headSha),
   ]);
-  return { overlays, constants };
+  return { overlays, constants: found.constants, unreadable: found.unreadable };
 }
 
 export async function withManifestSides(

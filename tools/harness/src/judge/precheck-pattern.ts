@@ -39,10 +39,10 @@ export async function hintsOf(
   view: PrClosing & { baseSha: string; body: string; headSha: string },
   files: readonly ChangedFile[],
 ): Promise<Hints> {
-  const { overlays, constants } =
+  const { overlays, constants, unreadable } =
     pattern === "feature-flagged" || pattern === NONE
       ? await flagSources(api, repo, view.baseSha, view.headSha)
-      : { overlays: [], constants: [] };
+      : { overlays: [], constants: [], unreadable: [] };
   const gates =
     pattern === "feature-flagged"
       ? await gateTextsOf(api, repo, view.baseSha, view.headSha, files)
@@ -53,6 +53,7 @@ export async function hintsOf(
   }
   return {
     ...hints,
+    unreadableFlagSources: unreadable ?? [],
     provenAtBase: provesAtBase(view.body, view.headSha),
     title: view.title,
     closedIssues:
