@@ -8,13 +8,17 @@ import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
 const USAGE = "Run `harness judge release-proof <pr> [--json]`.";
+const DECISIONS = "https://github.com/corekraft/kore/issues/3481";
+
+const rerun = (pr: number): string =>
+  `rerun \`harness judge release-proof ${pr}\``;
 
 function ghIn(context: CommandContext, root: string, pr: number) {
   return async (args: readonly string[]): Promise<string> => {
     const done = await context.deps.runner.run("gh", args, { cwd: root });
     if (done.code !== 0) {
       throw new JudgeError(
-        `gh ${args.slice(0, 2).join(" ")} failed: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun \`harness judge release-proof ${pr}\`.`,
+        `gh api ${args.find((arg) => arg.startsWith("repos/"))} failed: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then ${rerun(pr)}.`,
       );
     }
     return done.stdout;
@@ -24,7 +28,7 @@ function ghIn(context: CommandContext, root: string, pr: number) {
 function textOf(pr: number, proof: ReleaseProof): string {
   return proof.ok
     ? `pass: PR #${pr} holds only its release in ${proof.paths.join(" and ")}\n`
-    : `fail: PR #${pr}, rule ${proof.rule}: ${proof.reason}\n`;
+    : `fail: PR #${pr}, rule ${proof.rule}: ${proof.reason}\nnext: do not merge it, and do not edit it to fit the proof. Correct the cause, or ask for a decision on ${DECISIONS}, then ${rerun(pr)}.\n`;
 }
 
 async function runReleaseProof(context: CommandContext): Promise<number> {

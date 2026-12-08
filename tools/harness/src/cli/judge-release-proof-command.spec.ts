@@ -60,13 +60,13 @@ describe("harness judge release-proof", () => {
     );
   });
 
-  it("prints the first rule that fails and exits 1", async () => {
+  it("prints the first rule that fails, the next step, and exits 1", async () => {
     vi.mocked(proveRelease).mockReturnValue(FAIL);
     const { context, stdout } = contextOf("42");
 
     expect(await command?.run(context)).toBe(1);
     expect(stdout).toHaveBeenCalledExactlyOnceWith(
-      "fail: PR #42, rule 7: the tag is gone\n",
+      "fail: PR #42, rule 7: the tag is gone\nnext: do not merge it, and do not edit it to fit the proof. Correct the cause, or ask for a decision on https://github.com/corekraft/kore/issues/3481, then rerun `harness judge release-proof 42`.\n",
     );
   });
 
@@ -82,7 +82,9 @@ describe("harness judge release-proof", () => {
       `${JSON.stringify({ pr: 42, ...proof })}\n`,
     );
   });
+});
 
+describe("the reads of harness judge release-proof", () => {
   it("reads through gh in the repository root and writes nothing itself", async () => {
     const { api, run } = await apiGiven();
     expect(run).not.toHaveBeenCalled();
@@ -107,6 +109,24 @@ describe("harness judge release-proof", () => {
     await expect(api?.(["api", "repos/x"])).rejects.toThrow(
       new JudgeError(
         "gh api repos/x failed: gh: Not Found (HTTP 404). Check `gh auth status` and the PR number, then rerun `harness judge release-proof 42`.",
+      ),
+    );
+  });
+
+  it("names the path of a failed raw file read, not its header flag", async () => {
+    const { api, run } = await apiGiven();
+    run.mockResolvedValueOnce({ code: 1, stdout: "", stderr: "HTTP 502\n" });
+
+    await expect(
+      api?.([
+        "api",
+        "-H",
+        "Accept: application/vnd.github.raw",
+        "repos/x/contents/CHANGELOG.md?ref=abc",
+      ]),
+    ).rejects.toThrow(
+      new JudgeError(
+        "gh api repos/x/contents/CHANGELOG.md?ref=abc failed: HTTP 502. Check `gh auth status` and the PR number, then rerun `harness judge release-proof 42`.",
       ),
     );
   });
