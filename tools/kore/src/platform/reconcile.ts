@@ -13,6 +13,7 @@ import {
   envOption,
   helmEnv,
   manifestSource,
+  refuseMovedServiceNamespace,
   refuseRemovedPrimaryDatabase,
   releaseGatewayClassChange,
   withAbsoluteChart,
@@ -67,6 +68,7 @@ async function applyComponent(
   }
   assertChartDelivery(repository, component);
   assertGoldenPathDelivery(repository, component);
+  await refuseMovedServiceNamespace(repository, runner, component);
   await refuseRemovedPrimaryDatabase(repository, runner, component);
   await assertAcmeTokenSecret(repository, runner, component);
   await releaseGatewayClassChange(repository, runner, component);

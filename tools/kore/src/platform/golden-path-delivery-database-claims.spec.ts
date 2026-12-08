@@ -216,6 +216,14 @@ test("keeping only a non-primary entry still removes the applied primary, so it 
   ).rejects.toThrow("auth-db in auth--local");
 });
 
+test("a primary claim in the record's suborg namespace is an applied entry, so removing it is refused naming that namespace", async () => {
+  committed({ auth: { organization: "canary" } });
+  const { runner } = claims(claim("auth-db", "canary", keep));
+  await expect(
+    refuseRemovedPrimaryDatabase(delivering({}), runner, deliveryComponent),
+  ).rejects.toThrow("auth-db in canary");
+});
+
 test("turning golden-path-databases off removes every entry, so an applied primary is refused even though the record still lists it", async () => {
   committed({ auth: { databases: [entry] } });
   const { runner } = claims(applied);
