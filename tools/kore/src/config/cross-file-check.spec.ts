@@ -1,12 +1,14 @@
-import { access, readdir, readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import { checkCrossFileRules } from "./cross-file-check.js";
 import { crossFileRules } from "./cross-file-rules.js";
+import { registrationOrganizationErrors } from "./service-organization.js";
 import type { Environment } from "./types.js";
 
 vi.mock("node:fs/promises");
 vi.mock("./cross-file-rules.js");
+vi.mock("./service-organization.js");
 vi.mock("./app-records.js", () => ({
   servicesDirectory: (environment: string) =>
     `infra/environments/${environment}/services`,
@@ -45,24 +47,17 @@ beforeEach(() => {
     }
     return files[path];
   }) as never);
-  vi.mocked(access).mockImplementation(async (path) => {
-    if (!(String(path) in files)) {
-      throw Object.assign(new Error("missing"), { code: "ENOENT" });
-    }
-  });
   vi.mocked(crossFileRules).mockReturnValue({ errors: [], warnings: [] });
+  vi.mocked(registrationOrganizationErrors).mockResolvedValue([]);
 });
 
-test("a registration whose organization its environment does not declare is refused, and the error names spec.organization", async () => {
-  files[join(root, "infra/services/orphan.yaml")] = JSON.stringify({
-    kind: "Service",
-    metadata: { name: "orphan" },
-    spec: { organization: "acme", environments: ["local"] },
-  });
+test("an organization error found for a registration is reported with the cross-file errors", async () => {
+  const refusal =
+    'infra/services/orphan.yaml: spec.organization "acme" is neither platform nor a suborg declared for every environment in spec.environments: set spec.organization to platform, or add infra/environments/<environment>/organizations/<name>.json for every environment in spec.environments';
+  vi.mocked(registrationOrganizationErrors).mockResolvedValue([refusal]);
   const report = await checkCrossFileRules({ root, environment });
-  expect(report.errors).toEqual([
-    'infra/services/orphan.yaml: spec.organization "acme" is neither platform nor a suborg declared for every environment in spec.environments: set spec.organization to platform, or add infra/environments/<environment>/organizations/<name>.json for every environment in spec.environments',
-  ]);
+  expect(registrationOrganizationErrors).toHaveBeenCalledWith(root);
+  expect(report.errors).toEqual([refusal]);
 });
 
 test("an environment with no services and no suborgs is checked with nothing, and reports nothing", async () => {
