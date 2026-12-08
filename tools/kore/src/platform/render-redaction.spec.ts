@@ -90,3 +90,45 @@ test("redaction leaves secret references and ordinary keys readable even when th
 
   expect(redactManifest(manifest)).toBe(manifest);
 });
+
+test("redaction keeps the line break after a Secret's data block so the next document stays separate", () => {
+  const manifest =
+    "apiVersion: v1\nkind: Secret\nmetadata:\n  name: ldap\ndata:\n  ldap-toml: fixture-ldap-value\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: settings\n";
+
+  const out = redactManifest(manifest);
+
+  expect(out).toBe(
+    "apiVersion: v1\nkind: Secret\nmetadata:\n  name: ldap\ndata:\n  ldap-toml: <redacted>\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: settings\n",
+  );
+  expect(out).not.toContain("fixture-ldap-value");
+});
+
+test("redaction keeps the line break after a Secret's block-scalar data before the next document", () => {
+  const manifest =
+    "kind: Secret\ndata:\n  config: |\n    fixture-config-line\n---\nkind: ConfigMap\n";
+
+  const out = redactManifest(manifest);
+
+  expect(out).toBe(
+    "kind: Secret\ndata:\n  config: <redacted>\n---\nkind: ConfigMap\n",
+  );
+  expect(out).not.toContain("fixture-config-line");
+});
+
+test("redaction keeps the final line break of a Secret whose data block ends the document", () => {
+  expect(
+    redactManifest("kind: Secret\ndata:\n  password: fixture-value\n"),
+  ).toBe("kind: Secret\ndata:\n  password: <redacted>\n");
+});
+
+test("redaction keeps the line break after a sensitive block scalar outside Secrets before the next document", () => {
+  const manifest =
+    "kind: Deployment\nenv:\n  token: |\n    fixture-token-line\n---\nkind: Service\n";
+
+  const out = redactManifest(manifest);
+
+  expect(out).toBe(
+    "kind: Deployment\nenv:\n  token: <redacted>\n---\nkind: Service\n",
+  );
+  expect(out).not.toContain("fixture-token-line");
+});
