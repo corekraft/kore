@@ -4,12 +4,11 @@ import type {
   IdentitySplit,
 } from "./identity-check.js";
 import type { RenderLines } from "./identity-values-render.js";
-import {
-  type Catalog,
-  type CatalogComponent,
-  type Overlay,
-  UnnormalizedPathError,
-  type ValuesScope,
+import type {
+  Catalog,
+  CatalogComponent,
+  Overlay,
+  ValuesScope,
 } from "./identity-values-scope.js";
 
 export interface ValuesChartRender {
@@ -57,6 +56,14 @@ export type ReadFile = (commit: string, path: string) => string;
 export type OverlayPaths = (commit: string) => readonly string[];
 
 export class ValuesUnreadableError extends Error {}
+
+function isUnnormalized(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    "unnormalized" in error &&
+    error.unnormalized === true
+  );
+}
 
 const NONE: ReadonlySet<string> = new Set();
 const ENVIRONMENTS = ["local", "vps"] as const;
@@ -134,7 +141,7 @@ export class IdentityValuesSplit implements IdentitySplit {
     try {
       return this.provenMove(entries, context);
     } catch (error) {
-      if (error instanceof UnnormalizedPathError) {
+      if (isUnnormalized(error)) {
         console.error(error.message);
         return NONE;
       }

@@ -2,7 +2,9 @@ import { posix } from "node:path";
 
 export const CATALOG_PATH = "infra/catalog/components.yaml";
 
-export class UnnormalizedPathError extends Error {}
+export class UnnormalizedPathError extends Error {
+  readonly unnormalized = true;
+}
 
 export interface CatalogComponent {
   readonly name: string;
