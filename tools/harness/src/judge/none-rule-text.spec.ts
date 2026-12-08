@@ -21,8 +21,12 @@ describe("the judge definition says what it checks for a none declaration", () =
     const rule = paragraphs(repo(".claude/agents/judge.md")).find((p) =>
       p.includes("Safety pattern: none"),
     );
-    expect(rule).toContain("an unrelated or flaky test");
-    expect(rule).toContain("does not close");
+    expect(rule).toContain(
+      "an unrelated or flaky test fails there, send it back with category `missing-proof`",
+    );
+    expect(rule).toContain(
+      "does not mean to close the issue, send it back with category `pattern-mismatch`",
+    );
   });
 });
 
