@@ -237,8 +237,22 @@ function suborgListener(name: string, domain: string, port: number): RegExp {
   );
 }
 
-test("with no suborg declared, the shared Gateway renders no suborg listener", async () => {
+async function localWithNoSuborgDeclared(): Promise<Repository> {
   const repository = await loadRepository("local");
+  return {
+    ...repository,
+    environment: {
+      ...repository.environment,
+      features: {
+        ...repository.environment.features,
+        "suborg-gateway-listeners": false,
+      },
+    },
+  };
+}
+
+test("with no suborg declared, the shared Gateway renders no suborg listener", async () => {
+  const repository = await localWithNoSuborgDeclared();
   const output = renderWith(repository);
   assert.deepEqual(
     listenerNames(output).filter((n) => n.startsWith("https-suborg-")),
@@ -248,7 +262,7 @@ test("with no suborg declared, the shared Gateway renders no suborg listener", a
 });
 
 test("each declared suborg gets one listener on the shared Gateway for its wildcard, terminating TLS with its own Secret and admitting only routes labelled for its organization", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localWithNoSuborgDeclared();
   const { domain } = await localPlatform();
   const { port } = internalGateway(repository.environment);
   const output = renderWith(repository, ...declare(["canary"], domain));
@@ -256,7 +270,7 @@ test("each declared suborg gets one listener on the shared Gateway for its wildc
 });
 
 test("two declared suborgs get two listeners, each with its own hostname, Secret and selector, in the declared order, and the other listeners stay as they are", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localWithNoSuborgDeclared();
   const { domain } = await localPlatform();
   const { port } = internalGateway(repository.environment);
   const base = renderWith(repository);
@@ -276,7 +290,7 @@ test("two declared suborgs get two listeners, each with its own hostname, Secret
 });
 
 test("with service-listener-sets on, no suborg listener renders even when suborgs are declared, since the ListenerSets own those names", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localWithNoSuborgDeclared();
   const { domain } = await localPlatform();
   const output = renderWith(
     repository,
@@ -292,7 +306,7 @@ test("with service-listener-sets on, no suborg listener renders even when suborg
 });
 
 test("a declared suborg without the platform domain fails the render, naming suborgListeners.domain", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localWithNoSuborgDeclared();
   assert.throws(
     () => renderWith(repository, ...declare(["canary"], "")),
     /suborgListeners\.domain/,

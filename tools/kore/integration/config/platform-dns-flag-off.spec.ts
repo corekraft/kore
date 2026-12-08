@@ -23,7 +23,11 @@ async function withPlatformDns(platformDns: boolean): Promise<Repository> {
     ...base,
     environment: {
       ...base.environment,
-      features: { ...base.environment.features, "platform-dns": platformDns },
+      features: {
+        ...base.environment.features,
+        "platform-dns": platformDns,
+        "suborg-gateway-listeners": false,
+      },
     },
   };
 }

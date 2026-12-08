@@ -22,6 +22,7 @@ const flag = "suborg-gateway-listeners";
 const certificateRelease = "kore-local-tls";
 const local = await loadRepository("local");
 const on = withFeatures({ [flag]: true });
+const off = withFeatures({ [flag]: false });
 const withListenerSets = withFeatures({
   [flag]: true,
   "service-listener-sets": true,
@@ -164,7 +165,7 @@ function renderSuborgService(repository: Repository): string[] {
   );
 }
 
-test("suborg-gateway-listeners is a local feature that needs the shared Gateway, and the tracked local overlay keeps it off", () => {
+test("suborg-gateway-listeners is a local feature that needs the shared Gateway, and the tracked local overlay turns it on", () => {
   expect(flagEntry(local.flags, flag)).toEqual({
     name: flag,
     kind: "feature",
@@ -172,11 +173,11 @@ test("suborg-gateway-listeners is a local feature that needs the shared Gateway,
     requires: ["platform-shared-gateway"],
   });
   expect(requiredFlags(local.flags, flag)).toEqual(["platform-shared-gateway"]);
-  expect(local.environment.features?.[flag]).toBe(false);
+  expect(local.environment.features?.[flag]).toBe(true);
 });
 
 test("with the flag off the platform certificate release renders its one Certificate and none for a suborg", () => {
-  expect(renderCertificates(local).map(nameOf)).toEqual(["kore-local"]);
+  expect(renderCertificates(off).map(nameOf)).toEqual(["kore-local"]);
 });
 
 test("with the flag on the declared suborg canary gets one wildcard Certificate in kore-system from the local issuer", () => {
@@ -196,7 +197,7 @@ test("with service-listener-sets also on no suborg listener Certificate renders"
 
 test("the release Argo CD delivers renders the same Certificate with the flag on, and none with it off or with service-listener-sets on", async () => {
   expect((await renderDelivered(on))[1]).toBe(canaryCertificate);
-  expect((await renderDelivered(local)).map(nameOf)).toEqual(["kore-local"]);
+  expect((await renderDelivered(off)).map(nameOf)).toEqual(["kore-local"]);
   expect((await renderDelivered(withListenerSets)).map(nameOf)).toEqual([
     "kore-local",
   ]);
@@ -233,7 +234,7 @@ test("with the flag on a canary service takes a route on the shared Gateway and 
 });
 
 test("with the flag off the same canary service keeps its own Gateway, route and Certificate", () => {
-  const rendered = renderSuborgService(local);
+  const rendered = renderSuborgService(off);
   expect(
     rendered
       .filter((document) =>
