@@ -15,6 +15,8 @@ import * as precheck from "./precheck.js";
 import * as prDiff from "./pr-diff.js";
 import * as prRead from "./pr-read.js";
 import * as prBody from "./pr-body.js";
+import * as releaseGather from "./release-gather.js";
+import * as releaseProof from "./release-proof.js";
 import * as reviewFindings from "./review-findings.js";
 import * as reviewPost from "./review-post.js";
 import * as reviewRun from "./review-run.js";
@@ -39,6 +41,8 @@ vi.mock("./precheck.js");
 vi.mock("./pr-diff.js");
 vi.mock("./pr-read.js");
 vi.mock("./pr-body.js");
+vi.mock("./release-gather.js");
+vi.mock("./release-proof.js");
 vi.mock("./review-findings.js");
 vi.mock("./review-post.js");
 vi.mock("./review-run.js");
@@ -63,6 +67,7 @@ const EXPORTED: readonly string[] = [
   "REPLAY_COMMAND",
   "REPLAY_WINDOW",
   "ReviewRun",
+  "activeReleaseRun",
   "applyChecklist",
   "approvalFor",
   "approvalText",
@@ -82,6 +87,7 @@ const EXPORTED: readonly string[] = [
   "gateFor",
   "gatherAppChecks",
   "gatherChecks",
+  "gatherReleaseFacts",
   "guardCharter",
   "harnessFreshness",
   "hasJudgeApproval",
@@ -97,6 +103,7 @@ const EXPORTED: readonly string[] = [
   "patternNoneOn",
   "postReview",
   "precheck",
+  "proveRelease",
   "readAuthor",
   "readPr",
   "readPrDiff",
@@ -137,6 +144,9 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.precheck).toBe(precheck.precheck);
   expect(judge.renderPrBody).toBe(prBody.renderPrBody);
   expect(judge.readPr).toBe(prRead.readPr);
+  expect(judge.activeReleaseRun).toBe(releaseGather.activeReleaseRun);
+  expect(judge.gatherReleaseFacts).toBe(releaseGather.gatherReleaseFacts);
+  expect(judge.proveRelease).toBe(releaseProof.proveRelease);
   expect(judge.readPrDiff).toBe(prDiff.readPrDiff);
   expect(judge.summary).toBe(precheck.summary);
   expect(judge.findingsFrom).toBe(reviewFindings.findingsFrom);

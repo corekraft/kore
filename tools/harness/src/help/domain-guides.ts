@@ -110,7 +110,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   judge: {
     purpose:
       "The judge's gate on a pull request: its verdict, its diff and its body audit, and the approve, merge and send-back that only the judge pane runs.",
-    flow: "Run judge precheck to read a PR's verdict, judge diff to read its change and judge declaration to audit a body on stdin, or with a PR number and --repo that PR's body; once the precheck passes, judge approve then judge merge, and judge send-back returns a failing change to its writer.",
+    flow: "Run judge precheck to read a PR's verdict, judge diff to read its change, judge release-proof to prove that a release pull request holds only its release, and judge declaration to audit a body on stdin, or with a PR number and --repo that PR's body; once the precheck passes, judge approve then judge merge, and judge send-back returns a failing change to its writer.",
   },
   review: {
     purpose:
