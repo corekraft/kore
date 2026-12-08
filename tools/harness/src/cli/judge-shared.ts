@@ -97,7 +97,7 @@ async function charterOwnerOf(
   return config?.ownerLogin ?? ownerOf(repo);
 }
 
-async function harnessConfigOf(
+export async function harnessConfigOf(
   { deps }: CommandContext,
   main: string,
   fix: string,
@@ -112,14 +112,24 @@ async function harnessConfigOf(
   return config;
 }
 
-export async function checkedPrecheck(
+type CheckedArgs = [
   context: CommandContext,
   root: string,
   repo: string,
   pr: number,
   reviewers: readonly string[],
-): Promise<Report> {
+  app?: boolean,
+];
+
+export async function checkedPrecheck(...args: CheckedArgs): Promise<Report> {
+  const [context, root, repo, pr, reviewers, app = false] = args;
   const modes = await checklistModes(context);
+  if (app) {
+    const read = await precheck(context, root, repo, pr, reviewers, {
+      app: true,
+    });
+    return applyChecklist(read, modes, await activatedBy(context, read));
+  }
   const owner = await charterOwnerOf(context, repo);
   const read = await precheck(context, root, repo, pr, reviewers);
   const report = await withEvidence(
@@ -222,7 +232,11 @@ export async function recordTracked(
 export async function record(
   context: CommandContext,
   report: Report,
+  app = false,
 ): Promise<void> {
+  if (app) {
+    return;
+  }
   const ledger = await openJudgeLedger(context);
   await recordVerdict(context, ledger, report);
   await recordAudits(context, ledger, report);
@@ -258,7 +272,7 @@ async function recordVerdict(
   }
 }
 
-const ownerOf = (repo: string): string => repo.split("/")[0] ?? repo;
+export const ownerOf = (repo: string): string => repo.split("/")[0] ?? repo;
 
 export async function reviewersOf(
   context: CommandContext,
@@ -296,23 +310,9 @@ export function failed(context: CommandContext, error: unknown): number {
   return FAILED;
 }
 
-const REMOTE = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
-
-export async function repoOf({ deps }: CommandContext): Promise<string> {
-  const main = await bundleMainRoot(deps);
-  if (main === undefined) {
-    throw new JudgeError(
-      "Cannot find the main checkout from the harness bundle's location, so there is no repository to name. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.",
-    );
-  }
-  const done = await deps.runner.run("git", ["remote", "get-url", "origin"], {
-    cwd: main,
-  });
-  const repo = REMOTE.exec(done.stdout.trim())?.[1];
-  if (done.code !== 0 || repo === undefined) {
-    throw new JudgeError(
-      `The main checkout's origin remote is not a GitHub repository (${done.stdout.trim() || done.stderr.trim() || "no origin"}). Set it with \`git remote set-url origin <url>\`, then rerun.`,
-    );
-  }
-  return repo;
-}
+export {
+  repoOf,
+  targetOf,
+  type RepositoryMode,
+  type RepositoryTarget,
+} from "./judge-target.js";

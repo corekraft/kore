@@ -13,8 +13,18 @@ import { contextWith } from "./command-support.js";
 import { authoredIssueView } from "./decision-carry.js";
 import { readDueDecisions } from "./decision-default-reads.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
+vi.mock("../decision/index.js", () => ({
+  ONE_WAY_WAIT_LABEL: "decision:one-way-wait",
+  decisionNoDefaultAdvisorOn: vi.fn(),
+  decisionDoubtToAdvisorOn: vi.fn(),
+  decisionKeepMoneyOnlyOn: vi.fn(),
+  decisionDefaultMoneyScreenOn: vi.fn(),
+  BRIEF_LABEL: "shape:decision",
+  PAUSED_DECISION_LABEL: "decision:paused",
+  RESERVED_CATEGORIES: [
+    { category: "destruction" },
+    { category: "credentials" },
+  ],
   matchedBy: vi.fn(),
   matchedText: vi.fn(),
   parseBrief: vi.fn(),
@@ -22,18 +32,18 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
   parseWriterMarker: vi.fn(),
   unreadableVerdicts: vi.fn(),
 }));
-vi.mock("../ledger/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ledger/index.js")>()),
-  ghJson: vi.fn(),
-}));
-vi.mock("../plan/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../plan/index.js")>()),
+vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
+vi.mock("../ledger/index.js", () => ({ ghJson: vi.fn() }));
+vi.mock("../plan/index.js", () => ({
+  GraphReadError: class extends Error {},
   readGraphIssues: vi.fn(),
 }));
+vi.mock("../queue/index.js", () => ({ PAUSED_LABEL: "paused" }));
 vi.mock("./decision-carry.js", () => ({
   authoredIssueView: vi.fn(),
   carriedOfPort: vi.fn(),
 }));
+vi.mock("./owner-stop-gate.js", () => ({ ownerStopOf: vi.fn() }));
 
 const REPO = "corekraft/kore";
 const OWNER = "corekraft-owner";

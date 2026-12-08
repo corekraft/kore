@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { loadRepository, validateRepository } from "../../src/config/index.js";
-import { featureEnabled, featureHelmArgs } from "../../src/config/index.js";
+import {
+  featureEnabled,
+  featureHelmArgs,
+  flagEntry,
+} from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import type { Repository } from "../../src/config/index.js";
 
@@ -128,6 +132,17 @@ test("app-delivery is listed false in every overlay, so no record is delivered u
   }
 });
 
+test("golden-path-image-digest-env is listed false in every overlay, so no workload changes until a recorded live outcome turns it on", async () => {
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["golden-path-image-digest-env"],
+      false,
+      `${name} overlay`,
+    );
+  }
+});
+
 test("golden-path-safety-defaults is listed false in every overlay, so no workload changes until a recorded live outcome turns it on (ADR 0154)", async () => {
   for (const name of ["local", "vps", "managed-example"]) {
     const repository = await loadRepository(name);
@@ -172,6 +187,54 @@ test("pvc-ownership-admission is listed false in every overlay, so the PVC-owner
   }
 });
 
+test("canary-prober is a feature in the manifest that applies to local, vps and managed-example", async () => {
+  const { flags } = await loadRepository("local");
+  assert.equal(flagEntry(flags, "canary-prober")?.kind, "feature");
+  assert.deepEqual(flagEntry(flags, "canary-prober")?.applies, [
+    "local",
+    "vps",
+    "managed-example",
+  ]);
+});
+
+test("canary-prober is listed false in the vps and managed-example overlays, so no prober runs there until a recorded live outcome turns it on", async () => {
+  for (const name of ["vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["canary-prober"],
+      false,
+      `${name} overlay`,
+    );
+  }
+});
+
+test("canary-prober is listed false in the tracked local overlay, so no prober runs there until a recorded outcome exists, and the live proof flips it only in a throwaway copy", async () => {
+  const repository = await loadRepository("local");
+  assert.equal(repository.environment.features?.["canary-prober"], false);
+  assert.equal(featureEnabled(repository.environment, "canary-prober"), false);
+});
+
+test("golden-path-databases is a feature in the manifest that applies to local, vps and managed-example", async () => {
+  const { flags } = await loadRepository("local");
+  assert.equal(flagEntry(flags, "golden-path-databases")?.kind, "feature");
+  assert.deepEqual(flagEntry(flags, "golden-path-databases")?.applies, [
+    "local",
+    "vps",
+    "managed-example",
+  ]);
+});
+
+test("golden-path-databases is listed false in every overlay, so delivery passes no databases to a workload until a recorded live outcome turns it on", async () => {
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["golden-path-databases"],
+      false,
+      `${name} overlay`,
+    );
+  }
+});
+
 test("the managed-example overlay validates with and without flags", async () => {
   const base = await loadRepository("managed-example");
   await validateRepository(base);
@@ -197,6 +260,7 @@ test("the managed-example overlay validates with and without flags", async () =>
         "platform-shared-gateway": false,
         "workload-defaults-admission": false,
         "pvc-ownership-admission": false,
+        "canary-prober": false,
       },
     },
   });

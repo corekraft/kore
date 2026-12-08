@@ -29,8 +29,13 @@ export function goldenPathArgs(
       ? ["--set-string", `signin.issuerUri=${golden.signin.issuerUri}`]
       : []),
     ...(golden.safetyDefaults ? ["--set", "safetyDefaults=true"] : []),
+    ...(golden.imageDigestEnv ? ["--set", "imageDigestEnv=true"] : []),
     ...(golden.appDelivery ? ["--set", "appDelivery=true"] : []),
     ...(golden.serviceIdentity ? ["--set", "serviceIdentity=true"] : []),
     ...(golden.bffSharedSession ? ["--set", "bffSharedSession=true"] : []),
+    ...(golden.serviceDatabases ? ["--set", "serviceDatabases=true"] : []),
+    ...(golden.undercurrentDelivery
+      ? ["--set", "undercurrentDelivery=true"]
+      : []),
   ];
 }

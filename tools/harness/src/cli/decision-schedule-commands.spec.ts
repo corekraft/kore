@@ -18,6 +18,9 @@ vi.mock("./decision-answer-commands.js", () => ({
 vi.mock("./decision-inbox-commands.js", () => ({
   decisionInboxCommands: { inbox: { run: vi.fn() } },
 }));
+vi.mock("./decision-default-advisors.js", () => ({
+  START_ADVISORS: "start-advisors",
+}));
 vi.mock("./decision-default-commands.js", () => ({
   decisionDefaultCommands: { default: { run: vi.fn() } },
 }));
@@ -82,7 +85,7 @@ describe("decision schedule", () => {
     expect(dflt.run).not.toHaveBeenCalled();
   });
 
-  it("runs decision answer, then decision inbox, then decision default, each with no flags, and exits 0", async () => {
+  it("runs decision answer, then decision inbox, then decision default with --start-advisors, and exits 0", async () => {
     vi.mocked(decisionScheduleOn).mockResolvedValue(true);
     const deps = makeDeps();
     const order: string[] = [];
@@ -100,7 +103,7 @@ describe("decision schedule", () => {
     });
     dflt.run.mockImplementation(async (ctx) => {
       order.push("default");
-      expect(ctx.options).toEqual({});
+      expect(ctx.options).toEqual({ "start-advisors": true });
       expect(ctx.json).toBe(false);
       return 0;
     });

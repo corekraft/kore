@@ -1,6 +1,8 @@
+import { isCharterPath } from "./charter-paths.js";
 import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { isTooling } from "./tooling.js";
+import { addsSource, CODE, TEST_FILE, unreadable } from "./none-files.js";
 
 export interface FlagChange {
   flag: string;
@@ -151,11 +153,60 @@ const testSupport = (f: ChangedFile) =>
     (p) => TEST_SUPPORT.test(p) || TESTING_DIR.test(p),
   );
 
+const TEST_CHANGE = /\.(spec|test)\.[cm]?[jt]sx?$/;
+
+const EXTERNAL_ACTS =
+  /^(\.github\/|\.claude\/|infra\/|.*\.sql$|.*\/migrations?\/)/;
+
+const OUTSIDE_CALL =
+  /\b(child_process|spawn|spawnSync|execFile|execFileSync|execSync|fork|fetch|homedir)\b|(?<![.\w])exec\(|(?<![\w$.])run\(|\brunner\.run\(|\brm(?:Sync)?\(|\bgh\(|\bapi\(|node:(?:net|http2|https|http|tls|dgram)\b|(?:\bfrom\s+|\brequire\(\s*|\bimport\(\s*)["'`](?:node:)?(?:net|http2|https|http|tls|dgram)["'`]|\{[^}]*\bHOME\b[^}]*\}\s*=\s*(?:process\.)?env\b|\benv(\.HOME\b|\[\s*["'`]HOME)|["'`]~\//;
+
+const actsOutside = (f: ChangedFile) =>
+  CODE.test(f.path) &&
+  !TEST_FILE.test(f.path) &&
+  f.added.some((line) => OUTSIDE_CALL.test(line));
+
+function flagsOutsideLocal(
+  files: readonly ChangedFile[],
+  overlays: readonly BaseOverlay[],
+  constants: readonly FlagConstant[],
+): string[] {
+  const reads = readsFlag(files, constants);
+  const added = flagChanges(files)
+    .filter((f) => f.value && f.environment !== "local")
+    .map((f) => `${f.flag} in ${f.environment}`);
+  const read = overlays
+    .filter((o) => o.environment !== "local")
+    .flatMap((o) =>
+      Object.entries(o.features ?? {})
+        .filter(([name, value]) => value === true && reads(name))
+        .map(([name]) => `${name} in ${o.environment}`),
+    );
+  return [...new Set([...added, ...read])];
+}
+
 const quoted = (name: string) => [`"${name}"`, `'${name}'`, `\`${name}\``];
 
 const IDENTIFIER = /[\w$]+/g;
 
 const identifiersIn = (line: string): string[] => line.match(IDENTIFIER) ?? [];
+
+function readsFlag(
+  files: readonly ChangedFile[],
+  constants: readonly FlagConstant[],
+): (name: string) => boolean {
+  const source = files
+    .filter((f) => !allQuiet(f) && !testSupport(f))
+    .flatMap((f) => f.added);
+  return (name) => {
+    const names = constants.filter((c) => c.flag === name).map((c) => c.name);
+    return source.some(
+      (line) =>
+        quoted(name).some((q) => line.includes(q)) ||
+        identifiersIn(line).some((id) => names.includes(id)),
+    );
+  };
+}
 
 function existingFlags(
   files: readonly ChangedFile[],
@@ -178,18 +229,7 @@ function existingFlags(
       values.set(name, [...(values.get(name) ?? []), value]);
     }
   }
-  const source = files
-    .filter((f) => !allQuiet(f) && !testSupport(f))
-    .flatMap((f) => f.added);
-  const usesFlag = (name: string) => {
-    const names = constants.filter((c) => c.flag === name).map((c) => c.name);
-    return source.some(
-      (line) =>
-        quoted(name).some((q) => line.includes(q)) ||
-        identifiersIn(line).some((id) => names.includes(id)),
-    );
-  };
-  const read = [...values.keys()].filter(usesFlag);
+  const read = [...values.keys()].filter(readsFlag(files, constants));
   return read.length > 0 &&
     read.every((name) => values.get(name)?.every((v) => v === false))
     ? read
@@ -249,6 +289,26 @@ const BUILDERS: Record<
       additiveOnly: net === 0 && deleted.length === 0,
     };
   },
+  none: (files, overlays, constants) => ({
+    flagsOutsideLocal: flagsOutsideLocal(files, overlays, constants),
+    charterPaths: files
+      .filter((f) => [f.path, f.previousPath].some(isCharterPath))
+      .map(named),
+    clusterFacing: clusterFacing(files),
+    testChanged: files.some((f) => TEST_CHANGE.test(f.path)),
+    externalPaths: files
+      .filter(
+        (f) =>
+          [f.path, f.previousPath].some((p) => EXTERNAL_ACTS.test(p)) ||
+          actsOutside(f),
+      )
+      .map(named),
+    addedSourceFiles: files.filter(addsSource).map((f) => f.path),
+    uncheckedFiles: files.filter(unreadable).map(named),
+    unreadableOverlays: overlays
+      .filter((o) => o.features === null && o.environment !== "local")
+      .map((o) => o.environment),
+  }),
 };
 
 export function hintsFor(

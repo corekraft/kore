@@ -189,3 +189,19 @@ describe("the help record", () => {
     }>().not.toExtend<Command>();
   });
 });
+
+describe("the usage line of a command with extra operands", () => {
+  it("shows each extra operand a command declares after its first, so the usage line is whole", () => {
+    const page: Command = {
+      help: stubHelp,
+      summary: "take three operands",
+      options: { out: "string" },
+      operand: "action",
+      moreOperands: ["issue", "file.json"],
+      run: none,
+    };
+    expect(commandView("decision page", page, nextHelp).usage).toBe(
+      "harness decision page <action> <issue> <file.json> [--out <value>]",
+    );
+  });
+});

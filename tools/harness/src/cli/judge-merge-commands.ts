@@ -1,50 +1,89 @@
 import {
+  approvalFor,
+  approvalText,
   JudgeError,
-  hasSentBack,
-  readPr,
-  sendBackBody,
   summary,
+  trailOf,
+  type Approval,
   type ItemVerdict,
+  type Report,
 } from "../judge/index.js";
 import {
-  SEND_BACK_CATEGORIES,
-  type SendBackCategory,
-} from "../ledger/index.js";
-import type { Command, CommandContext } from "../runtime/index.js";
-import { signedBody } from "../sender/index.js";
+  REPOSITORY_OPTIONS,
+  type Command,
+  type CommandContext,
+} from "../runtime/index.js";
 import {
   FAILED,
   failed,
-  openJudgeLedger,
   prNumber,
   record,
   repoOf,
   reviewersOf,
   checkedPrecheck,
 } from "./judge-shared.js";
-import { readTextOption } from "./text-option.js";
-import { mergeHelp, sendBackHelp } from "./judge-merge-help.js";
+import { ownerLoginFor } from "./judge-owner.js";
+import { appModeOf } from "./judge-target.js";
+import { mergeHelp } from "./judge-merge-help.js";
+import {
+  mergeRelease,
+  refuseMerged,
+  type ReleaseMerge,
+} from "./judge-merge-release.js";
+import { sendBackCommand } from "./judge-send-back-commands.js";
 
 const MERGE_USAGE =
-  "Run `harness judge merge <pr> [--json] [--reviewer <login>[,<login>]]`.";
-const SEND_BACK_USAGE =
-  'Run `harness judge send-back <pr> --reason "<why>" --category <category>`.';
-const CATEGORY_LIST = SEND_BACK_CATEGORIES.join(", ");
-const LABEL_MAX = 100;
+  "Run `harness judge merge <pr> [--json] [--reviewer <login>[,<login>]] [--repo <owner/name>]`.";
 
-function categoryOf(value: string | boolean | undefined): SendBackCategory {
-  if (value === undefined || value === "" || value === true) {
-    throw new JudgeError(
-      `A send-back needs a --category. Use one of: ${CATEGORY_LIST}. ${SEND_BACK_USAGE}`,
-    );
-  }
-  const found = SEND_BACK_CATEGORIES.find((c) => c === value);
-  if (found === undefined) {
-    throw new JudgeError(
-      `"${value}" is not a send-back category. Use one of: ${CATEGORY_LIST}. ${SEND_BACK_USAGE}`,
-    );
-  }
-  return found;
+function approvalJson(approval: Approval) {
+  return { kind: approval.kind, by: approval.login, at: approval.at };
+}
+
+interface Scope {
+  readonly context: CommandContext;
+  readonly root: string;
+  readonly repo: string;
+  readonly pr: number;
+  readonly app: boolean;
+}
+
+async function approvalOf(scope: Scope, head: string): Promise<Approval> {
+  const { context, root, repo, pr, app } = scope;
+  const hint = repoHint(app, repo);
+  const trail = await trailOf(context, {
+    root,
+    repo,
+    pr,
+    owner: await ownerLoginFor(context, repo),
+    rerun: `harness judge merge ${pr}${hint}`,
+  });
+  return approvalFor(trail, head, pr, {
+    merge: `harness judge merge ${pr}${hint}`,
+  });
+}
+
+function refused(
+  context: CommandContext,
+  report: Report,
+  pr: number,
+  app: boolean,
+  repo: string,
+): number {
+  const { deps, json } = context;
+  deps.stdout(
+    json
+      ? `${JSON.stringify({ ...report, merged: false })}\n`
+      : summary(report),
+  );
+  deps.stderr(`${refusalOf(pr, app, repo)}\n`);
+  return FAILED;
+}
+
+function resultsOf(report: Report, app: boolean) {
+  return {
+    audited: report.audited ?? [],
+    unverified: app ? (report.unverified ?? []) : [],
+  };
 }
 
 function auditLines(audited: readonly ItemVerdict[]): string {
@@ -53,6 +92,12 @@ function auditLines(audited: readonly ItemVerdict[]): string {
       (a) =>
         `audit: ${a.item} ${a.result}${a.detail === undefined || a.detail === "" ? "" : ` (${a.detail})`}; logged, did not block the merge\n`,
     )
+    .join("");
+}
+
+function unverifiedLines(unverified: readonly string[]): string {
+  return unverified
+    .map((item) => `unverified: ${item}; did not block the merge\n`)
     .join("");
 }
 
@@ -79,8 +124,47 @@ async function mergeStateOf(
   }
 }
 
-function behindMessage(pr: number): string {
-  return `PR #${pr} was not merged: its branch is behind main. Next step: the orchestrator tells the writer to merge origin/main into its branch (never rebase or force-push), or run \`gh pr update-branch ${pr}\`; then rerun \`harness judge merge ${pr}\` once its checks pass.`;
+function refusalOf(pr: number, app: boolean, repo: string): string {
+  if (app) {
+    return `PR #${pr} was not merged: the precheck did not pass. Fix what it reports in ${repo}, then rerun \`harness judge merge ${pr} --repo ${repo}\`.`;
+  }
+  return `PR #${pr} was not merged: the precheck did not pass. Fix what it reports, or send the change back with \`harness judge send-back ${pr} --reason <why> --category <category>\`.`;
+}
+
+function repoHint(app: boolean, repo: string): string {
+  return app ? ` --repo ${repo}` : "";
+}
+
+function behindMessage(pr: number, hint: string): string {
+  return `PR #${pr} was not merged: its branch is behind main. Next step: the orchestrator tells the writer to merge origin/main into its branch (never rebase or force-push), or run \`gh pr update-branch ${pr}${hint}\`; then rerun \`harness judge merge ${pr}${hint}\` once its checks pass.`;
+}
+
+async function squashMerge(
+  { context, root, repo, pr, head }: ReleaseMerge,
+  app: boolean,
+): Promise<void> {
+  const done = await context.deps.runner.run(
+    "gh",
+    [
+      "pr",
+      "merge",
+      String(pr),
+      "--repo",
+      repo,
+      "--squash",
+      "--match-head-commit",
+      head,
+    ],
+    { cwd: root },
+  );
+  if (done.code !== 0) {
+    if ((await mergeStateOf(context, root, repo, pr)) === "BEHIND") {
+      throw new JudgeError(behindMessage(pr, repoHint(app, repo)));
+    }
+    throw new JudgeError(
+      `gh pr merge failed for PR #${pr}: ${done.stderr.trim()}. If the head moved, rerun \`harness judge merge ${pr}${repoHint(app, repo)}\` to verify the new commit.`,
+    );
+  }
 }
 
 async function runMerge(context: CommandContext): Promise<number> {
@@ -89,163 +173,34 @@ async function runMerge(context: CommandContext): Promise<number> {
     const pr = prNumber(context.operand, MERGE_USAGE);
     const root = await deps.root();
     const repo = await repoOf(context);
-    const report = await checkedPrecheck(
-      context,
-      root,
-      repo,
-      pr,
-      await reviewersOf(context, repo),
-    );
-    await record(context, report);
+    const app = await appModeOf(context);
+    const reviewers = await reviewersOf(context, repo);
+    const report = app
+      ? await checkedPrecheck(context, root, repo, pr, reviewers, true)
+      : await checkedPrecheck(context, root, repo, pr, reviewers);
+    if (!app) {
+      await record(context, report);
+    }
+    if (report.releaseProof !== undefined) {
+      await refuseMerged({ context, root, repo, pr });
+    }
     if (!report.ok || report.head === undefined || report.head === "") {
-      deps.stdout(
-        json
-          ? `${JSON.stringify({ ...report, merged: false })}\n`
-          : summary(report),
-      );
-      deps.stderr(
-        `PR #${pr} was not merged: the precheck did not pass. Fix what it reports, or send the change back with \`harness judge send-back ${pr} --reason <why> --category <category>\`.\n`,
-      );
-      return FAILED;
+      return refused(context, report, pr, app, repo);
     }
-    const done = await deps.runner.run(
-      "gh",
-      [
-        "pr",
-        "merge",
-        String(pr),
-        "--repo",
-        repo,
-        "--squash",
-        "--match-head-commit",
-        report.head,
-      ],
-      { cwd: root },
+    const approval = await approvalOf(
+      { context, root, repo, pr, app },
+      report.head,
     );
-    if (done.code !== 0) {
-      if ((await mergeStateOf(context, root, repo, pr)) === "BEHIND") {
-        throw new JudgeError(behindMessage(pr));
-      }
-      throw new JudgeError(
-        `gh pr merge failed for PR #${pr}: ${done.stderr.trim()}. If the head moved, rerun \`harness judge merge ${pr}\` to verify the new commit.`,
-      );
-    }
-    const audited = report.audited ?? [];
+    const scope = { context, root, repo, pr, head: report.head };
+    await (report.releaseProof === undefined
+      ? squashMerge(scope, app)
+      : mergeRelease(scope));
+    const { audited, unverified } = resultsOf(report, app);
     deps.stdout(
       json
-        ? `${JSON.stringify({ pr, merged: true, head: report.head, ...(audited.length === 0 ? {} : { audited }) })}\n`
-        : `PR #${pr}: squash-merged at ${report.head}\n${auditLines(audited)}`,
+        ? `${JSON.stringify({ pr, merged: true, head: report.head, approval: approvalJson(approval), ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }) })}\n`
+        : `PR #${pr}: squash-merged at ${report.head} on ${approvalText(approval)}\n${auditLines(audited)}${unverifiedLines(unverified)}`,
     );
-    return 0;
-  } catch (error) {
-    return failed(context, error);
-  }
-}
-
-function labelFor(reason: string, head: string): string {
-  const tail = ` @${head.slice(0, 7)}`;
-  const line = reason
-    .split("")
-    .map((ch) =>
-      ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f ? " " : ch,
-    )
-    .join("")
-    .replace(/\s+/g, " ")
-    .trim();
-  const room = LABEL_MAX - tail.length;
-  return `${line.length <= room ? line : `${line.slice(0, room - 1)}…`}${tail}`;
-}
-
-async function recordSendBack(
-  context: CommandContext,
-  ledger: Awaited<ReturnType<typeof openJudgeLedger>>,
-  pr: number,
-  label: string,
-  category: SendBackCategory,
-): Promise<void> {
-  const logged = await ledger.list({ kind: "send-back" });
-  const newest = logged.events.filter((e) => e.number === pr).at(-1);
-  if (newest?.label === label && newest?.category === category) {
-    return;
-  }
-  const event = await ledger.record({
-    source: "github",
-    kind: "send-back",
-    occurredAt: context.deps.clock.now().toISOString(),
-    number: pr,
-    label,
-    category,
-  });
-  if (!event.ok) {
-    throw new JudgeError(
-      `The reason is on PR #${pr}, but its ledger event was rejected: ${event.message} Fix the ledger, then rerun \`harness judge send-back ${pr}\`; the comment is not posted twice.`,
-    );
-  }
-}
-
-async function reasonOf(context: CommandContext, pr: number): Promise<string> {
-  const { deps } = context;
-  const read = await readTextOption(
-    {
-      name: "reason",
-      value: "<why>",
-      noun: "reason",
-      rerun: `\`harness judge send-back ${pr}\``,
-    },
-    {
-      inline: context.options["reason"],
-      file: context.options["reason-file"],
-    },
-    { fs: deps.fs, cwd: deps.cwd },
-  );
-  if ("error" in read) {
-    throw new JudgeError(read.error);
-  }
-  const reason = read.text.trim();
-  if (reason === "") {
-    throw new JudgeError(`A send-back needs a reason. ${SEND_BACK_USAGE}`);
-  }
-  return reason;
-}
-
-async function runSendBack(context: CommandContext): Promise<number> {
-  const { deps } = context;
-  try {
-    const pr = prNumber(context.operand, SEND_BACK_USAGE);
-    const reason = await reasonOf(context, pr);
-    const category = categoryOf(context.options["category"]);
-    const root = await deps.root();
-    const repo = await repoOf(context);
-    const ledger = await openJudgeLedger(context);
-    const view = await readPr(context, root, repo, pr);
-    if (!hasSentBack(view, reason)) {
-      const signed = signedBody(
-        deps.env,
-        "judge send-back",
-        sendBackBody(reason, view.headSha),
-      );
-      if ("error" in signed) {
-        throw new JudgeError(signed.error);
-      }
-      const done = await deps.runner.run(
-        "gh",
-        ["pr", "comment", String(pr), "--repo", repo, "--body", signed.body],
-        { cwd: root },
-      );
-      if (done.code !== 0) {
-        throw new JudgeError(
-          `gh pr comment failed for PR #${pr}: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun \`harness judge send-back ${pr}\`.`,
-        );
-      }
-    }
-    await recordSendBack(
-      context,
-      ledger,
-      pr,
-      labelFor(reason, view.headSha),
-      category,
-    );
-    deps.stdout(`PR #${pr}: sent back with the reason on the queue\n`);
     return 0;
   } catch (error) {
     return failed(context, error);
@@ -255,19 +210,12 @@ async function runSendBack(context: CommandContext): Promise<number> {
 export const mergeCommand: Command = {
   summary: "squash-merge a PR's verified head, if the precheck passes",
   operand: "pr",
-  options: { reviewer: "string" },
+  options: { reviewer: "string", ...REPOSITORY_OPTIONS },
   help: mergeHelp,
   run: runMerge,
 };
 
 export const mergeCommands: Record<string, Command> = {
   merge: mergeCommand,
-  "send-back": {
-    summary:
-      "post the reason on a PR for its writer and record a send-back event",
-    operand: "pr",
-    options: { reason: "string", "reason-file": "string", category: "string" },
-    help: sendBackHelp,
-    run: runSendBack,
-  },
+  "send-back": sendBackCommand,
 };

@@ -57,6 +57,7 @@ describe("ownerRoutes: owner-routed questions per signal (ADR 0120)", () => {
         "advisor-files": 0,
         escalated: 1,
         unclassifiable: 0,
+        "money-screen": 0,
       },
     });
   });

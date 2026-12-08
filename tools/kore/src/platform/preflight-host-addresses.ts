@@ -1,0 +1,59 @@
+import type { Repository } from "../config/index.js";
+import type { Runner } from "../runtime/index.js";
+import { reasonOf, type MissingPrerequisite } from "./preflight-message.js";
+
+const NAMESPACE = "kore-system";
+const CONFIG_MAP = "kore-host-addresses";
+const NAME = "host addresses";
+const BOUND = "10s";
+const FIX =
+  "run mise run vps-apply from kore-agents with host-published-ports on in the vps overlay, which publishes the host's addresses to the cluster, then rerun the preflight";
+
+export async function hostAddressProblems(
+  repository: Repository,
+  runner: Runner,
+): Promise<MissingPrerequisite[]> {
+  if (repository.environment.features?.["external-gateway"] !== true) {
+    return [];
+  }
+  const context = repository.environment.kubeContext;
+  let reply: string;
+  try {
+    const result = await runner.run(
+      "kubectl",
+      [
+        "--context",
+        context,
+        "--namespace",
+        NAMESPACE,
+        "get",
+        "configmap",
+        CONFIG_MAP,
+        "--ignore-not-found",
+        `--request-timeout=${BOUND}`,
+        "-o",
+        "name",
+      ],
+      { capture: true },
+    );
+    reply = result.stdout.trim();
+  } catch (error) {
+    return [
+      {
+        name: NAME,
+        problem: `kubectl --context ${context} get configmap ${CONFIG_MAP} did not succeed: ${reasonOf(error)}`,
+        fix: FIX,
+      },
+    ];
+  }
+  if (reply === `configmap/${CONFIG_MAP}`) {
+    return [];
+  }
+  return [
+    {
+      name: NAME,
+      problem: `the ConfigMap ${CONFIG_MAP} in ${NAMESPACE} of ${context} is absent, so the external Gateway has no host address to publish`,
+      fix: FIX,
+    },
+  ];
+}

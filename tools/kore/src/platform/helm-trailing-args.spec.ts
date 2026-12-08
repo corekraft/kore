@@ -12,6 +12,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import { backupFactsHelmArgs } from "./backup-facts-values.js";
+import { canaryProberHelmArgs } from "./canary-prober-values.js";
 import { goldenPathArgs } from "./golden-path-args.js";
 import { trailingArgs } from "./helm-trailing-args.js";
 import { platformChartArgs } from "./platform-chart-args.js";
@@ -27,6 +28,7 @@ vi.mock("../config/index.js", () => ({
   suborgDeliveryArgs: vi.fn(),
 }));
 vi.mock("./backup-facts-values.js", () => ({ backupFactsHelmArgs: vi.fn() }));
+vi.mock("./canary-prober-values.js", () => ({ canaryProberHelmArgs: vi.fn() }));
 vi.mock("./golden-path-args.js", () => ({ goldenPathArgs: vi.fn() }));
 vi.mock("./platform-chart-args.js", () => ({ platformChartArgs: vi.fn() }));
 
@@ -46,12 +48,13 @@ function markers(): void {
   vi.mocked(alertForwardingHelmArgs).mockReturnValue(["alert-forwarding"]);
   vi.mocked(registeredServiceHelmArgs).mockReturnValue(["registered"]);
   vi.mocked(backupFactsHelmArgs).mockReturnValue(["backup"]);
+  vi.mocked(canaryProberHelmArgs).mockReturnValue(["canary-prober"]);
   vi.mocked(dashboardSidecarHelmArgs).mockReturnValue(["dashboard"]);
   vi.mocked(prometheusPortalHelmArgs).mockReturnValue(["prometheus"]);
   vi.mocked(keycloakOperatorProbeHelmArgs).mockReturnValue(["keycloak"]);
 }
 
-test("a component's trailing arguments are appended in order: golden-path, platform, suborg, image policy, alert, registered Service, backup, dashboard, Prometheus, then keycloak", () => {
+test("a component's trailing arguments are appended in order: golden-path, platform, suborg, image policy, alert, registered Service, backup, canary prober, dashboard, Prometheus, then keycloak", () => {
   markers();
   expect(trailingArgs(repository, component)).toStrictEqual([
     "golden",
@@ -62,6 +65,7 @@ test("a component's trailing arguments are appended in order: golden-path, platf
     "alert-forwarding",
     "registered",
     "backup",
+    "canary-prober",
     "dashboard",
     "prometheus",
     "keycloak",
@@ -88,5 +92,56 @@ test("the image policy and suborg delivery arguments are given the repository an
   ]);
   expect(vi.mocked(suborgDeliveryArgs).mock.calls).toStrictEqual([
     [repository, "kore-platform-apis"],
+  ]);
+});
+
+test("the canary prober arguments are given the repository and the component", () => {
+  markers();
+  vi.mocked(canaryProberHelmArgs).mockClear();
+  trailingArgs(repository, component);
+  expect(vi.mocked(canaryProberHelmArgs).mock.calls).toStrictEqual([
+    [repository, component],
+  ]);
+});
+
+function withUndercurrentFlag(on: boolean, names: string[]): Repository {
+  return {
+    root: "/repo",
+    versions: { tools: {}, kubernetes: "1.34", components: {}, images: {} },
+    seeds: { seeds: [] },
+    readiness: { version: 1, requirements: [] },
+    approved: { images: [] },
+    catalog: { components: [] },
+    flags: { flags: [] },
+    environment: {
+      name: "local",
+      provider: "k3d",
+      kubeContext: "k3d-kore-local",
+      registry: { address: "localhost:5000" },
+      platform: { domain: "kore.internal", organizationId: "kore" },
+      secrets: { storeName: "openbao", sourceNamespace: "secrets" },
+      telemetry: { otlpEndpoint: "http://otel.kore.internal:4317" },
+      features: { "undercurrent-delivery": on },
+    },
+    suborgs: [],
+    registeredServices: names,
+  };
+}
+
+test("with undercurrent-delivery off, the observability chart is handed no undercurrent name, so the held Service record gets no dashboard", () => {
+  markers();
+  const repo = withUndercurrentFlag(false, ["checkout", "undercurrent"]);
+  trailingArgs(repo, component);
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", ["checkout"]],
+  ]);
+});
+
+test("with undercurrent-delivery on, the observability chart keeps the undercurrent name with the others", () => {
+  markers();
+  const repo = withUndercurrentFlag(true, ["checkout", "undercurrent"]);
+  trailingArgs(repo, component);
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", ["checkout", "undercurrent"]],
   ]);
 });

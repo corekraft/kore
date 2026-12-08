@@ -18,6 +18,7 @@ type Waits = FlowReport["waitingOnPerson"];
 
 const QUALITY: Quality = {
   made: 10,
+  scheduled: 0,
   overturned: 1,
   perMade: 0.1,
   refutingShare: 0.07,
@@ -38,6 +39,7 @@ const NONE_BY_SIGNAL: Routes["bySignal"] = {
   "advisor-files": 0,
   escalated: 0,
   unclassifiable: 0,
+  "money-screen": 0,
 };
 
 describe("advisorLines: the overturn figure (ADR 0120, #862)", () => {
@@ -57,6 +59,7 @@ describe("advisorLines: the overturn figure (ADR 0120, #862)", () => {
     expect(
       advisorLines({
         made: 0,
+        scheduled: 0,
         overturned: 0,
         perMade: null,
         refutingShare: 0.07,
@@ -77,7 +80,7 @@ describe("routeLines: owner-routed questions per signal (ADR 0120, #862)", () =>
         bySignal: { ...NONE_BY_SIGNAL, matched: 2, escalated: 1 },
       }),
     ).toEqual([
-      "Owner-routed questions: 3 (advisor-routed 4); by signal: reserved-category 0, matched 2, advisor-files 0, escalated 1, unclassifiable 0",
+      "Owner-routed questions: 3 (advisor-routed 4); by signal: reserved-category 0, matched 2, advisor-files 0, escalated 1, unclassifiable 0, money-screen 0",
     ]);
   });
 });

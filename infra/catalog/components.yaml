@@ -594,6 +594,19 @@
         "readiness": ["deployment/kore-event-push-target"]
       },
       {
+        "name": "kore-canary-prober",
+        "phase": "observability",
+        "namespace": "canary-prober",
+        "kind": "local-chart",
+        "chart": "infra/charts/canary-prober",
+        "version": "local",
+        "featureFlag": "canary-prober",
+        "ownsCRDs": [],
+        "dependencies": ["kore-storage"],
+        "timeout": "3m",
+        "readiness": ["deployment/canary-log-reader"]
+      },
+      {
         "name": "prometheus",
         "phase": "observability",
         "namespace": "observability",
@@ -613,11 +626,13 @@
         "values":
           [
             "infra/environments/common/values/prometheus.yaml",
-            "infra/environments/common/values/prometheus-collector-health-reload.yaml"
+            "infra/environments/common/values/prometheus-collector-health-reload.yaml",
+            "infra/environments/common/values/prometheus-event-push-reload.yaml"
           ],
         "valuesFlags":
           {
             "infra/environments/common/values/prometheus-collector-health-reload.yaml": "collector-health-alerts",
+            "infra/environments/common/values/prometheus-event-push-reload.yaml": "event-push-target",
             "infra/environments/local/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
             "infra/environments/vps/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
             "infra/environments/vps/values/prometheus-disk-alerts.yaml": "prometheus-disk-alerts"

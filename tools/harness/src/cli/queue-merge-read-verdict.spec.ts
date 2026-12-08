@@ -1,0 +1,201 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReadyItem } from "../queue/index.js";
+import {
+  approvedHead,
+  JudgeError,
+  gatherChecks,
+  readPr,
+  sendBackStanding,
+  trailFromRecord,
+} from "../judge/index.js";
+import { contextWith } from "./command-support.js";
+import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
+import { bdPriorities } from "./queue-bd.js";
+import { gh, listRows } from "./queue-gh.js";
+import {
+  graphOf,
+  openIssues,
+  productsOf,
+  rankingOf,
+} from "./queue-lanes-ready.js";
+import { readMergeQueue } from "./queue-merge-read.js";
+import { QueueError } from "./queue-error.js";
+import { itemsOf } from "../queue/index.js";
+
+vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
+vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
+vi.mock("./queue-lanes-ready.js", () => ({
+  openIssues: vi.fn(),
+  graphOf: vi.fn(),
+  productsOf: vi.fn(),
+  rankingOf: vi.fn(),
+}));
+vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn() }));
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
+    .JudgeError,
+  FULL_WORKFLOW: "full.yml",
+  readPr: vi.fn(),
+  gatherChecks: vi.fn(),
+  gatherAppChecks: vi.fn(),
+  fullWorkflowPresent: vi.fn(),
+  trailFromRecord: vi.fn(),
+  approvedHead: vi.fn(),
+  sendBackStanding: vi.fn(),
+  releaseProofOn: vi.fn(),
+}));
+vi.mock("./judge-owner.js", () => ({
+  ownerLoginFor: vi.fn(),
+  reviewersOf: vi.fn(),
+}));
+
+const HEAD = "a".repeat(40);
+const OLD = "b".repeat(40);
+const SENT = {
+  head: HEAD,
+  reason: "the diff is empty",
+  login: "kore-judge",
+  at: "2026-01-02T04:00:00Z",
+};
+const TRAIL = { approvals: [], sendBacks: [] };
+const ITEMS = new Map<number, ReadyItem>([
+  [
+    2230,
+    { number: 2230, priority: 1, unblocks: 0, class: "standard", score: 0 },
+  ],
+]);
+
+const row = (overrides: Record<string, unknown> = {}) => ({
+  number: 7,
+  headRefOid: HEAD,
+  mergeStateStatus: "CLEAN",
+  body: "Summary.\n\nRefs #2230\n",
+  reviews: [],
+  comments: [],
+  ...overrides,
+});
+
+const statusAt = () =>
+  JSON.stringify({
+    state: "pending",
+    statuses: [{ context: "kore/evidence", state: "success" }],
+  });
+
+const repoRead = { context: contextWith({}), root: "/repo", repo: "o/r" };
+const read = () =>
+  readMergeQueue(repoRead.context, repoRead.root, repoRead.repo);
+
+const passing = {
+  ci: { result: "pass" },
+  scan: { result: "pass" },
+  coverage: { result: "pass" },
+  principlesReview: { result: "pass" },
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(openIssues).mockResolvedValue([]);
+  vi.mocked(graphOf).mockReturnValue({ nodes: new Map(), edges: [] });
+  vi.mocked(productsOf).mockReturnValue(new Map());
+  vi.mocked(rankingOf).mockResolvedValue(null);
+  vi.mocked(bdPriorities).mockResolvedValue(new Map());
+  vi.mocked(itemsOf).mockReturnValue(ITEMS);
+  vi.mocked(readPr).mockResolvedValue({
+    baseSha: OLD,
+    body: "",
+    comments: [],
+    headCommittedAt: undefined,
+    headSha: HEAD,
+    rollup: [],
+  });
+  vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
+  vi.mocked(ownerLoginFor).mockResolvedValue("junners");
+  vi.mocked(gatherChecks).mockResolvedValue(passing as never);
+  vi.mocked(gh).mockResolvedValue(statusAt());
+  vi.mocked(trailFromRecord).mockReturnValue(TRAIL);
+  vi.mocked(approvedHead).mockReturnValue(true);
+  vi.mocked(sendBackStanding).mockReturnValue(undefined);
+});
+
+describe("readMergeQueue: the verdict a row is read with", () => {
+  it("reads each row's trail with the owner's login, through the verdict reader", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    await read();
+    expect(trailFromRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ number: 7 }),
+      7,
+      "junners",
+    );
+  });
+
+  it("takes approved from the verdict rule on the row's trail and head", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    const [pr] = (await read()).prs;
+    expect(approvedHead).toHaveBeenCalledWith(TRAIL, HEAD);
+    expect(pr?.approved).toBe(true);
+  });
+
+  it("marks a head held, and not approved, when a send-back stands", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    vi.mocked(approvedHead).mockReturnValue(false);
+    vi.mocked(sendBackStanding).mockReturnValue(SENT);
+    const [pr] = (await read()).prs;
+    expect(sendBackStanding).toHaveBeenCalledWith(TRAIL, HEAD);
+    expect(pr).toMatchObject({ approved: false, held: true });
+  });
+
+  it("does not mark a head held when no send-back stands", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    const [pr] = (await read()).prs;
+    expect(pr).toMatchObject({ held: false });
+  });
+
+  it("reads the full-run facts of a sent-back head as the queue does for any unapproved head", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    vi.mocked(approvedHead).mockReturnValue(false);
+    vi.mocked(sendBackStanding).mockReturnValue(SENT);
+    await read();
+    expect(gatherChecks).toHaveBeenCalled();
+  });
+
+  it("names a refusal for a head whose review data cannot be read, instead of an unhandled error", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    vi.mocked(trailFromRecord).mockImplementation(() => {
+      throw new JudgeError(
+        "gh returned unreadable reviews or comments for PR #7, so the judge's approvals and send-backs cannot be read.",
+      );
+    });
+    await expect(read()).rejects.toThrow(
+      /unreadable reviews or comments for PR #7/,
+    );
+  });
+});
+
+describe("readMergeQueue: the owner's login", () => {
+  it("names a refusal, as a queue error, when the owner's login cannot be read from the config", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    vi.mocked(ownerLoginFor).mockRejectedValue(
+      new JudgeError("the harness config names no valid owner"),
+    );
+    await expect(read()).rejects.toBeInstanceOf(QueueError);
+    await expect(read()).rejects.toThrow(
+      "the harness config names no valid owner",
+    );
+  });
+
+  it("passes the first head over and reads the next one as approved, when the first is sent back", async () => {
+    vi.mocked(listRows).mockResolvedValue([
+      row({ number: 7 }),
+      row({ number: 8, headRefOid: OLD }),
+    ]);
+    vi.mocked(approvedHead).mockImplementation((_trail, head) => head === OLD);
+    vi.mocked(sendBackStanding).mockImplementation((_trail, head) =>
+      head === HEAD ? SENT : undefined,
+    );
+    const prs = (await read()).prs;
+    expect(prs.map((pr) => [pr.number, pr.approved, pr.held])).toEqual([
+      [7, false, true],
+      [8, true, false],
+    ]);
+  });
+});

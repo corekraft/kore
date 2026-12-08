@@ -58,6 +58,7 @@ test("the platform barrel exposes exactly the runtime names its callers use", ()
       "platformStatusReport",
       "platformStop",
       "platformUp",
+      "platformUpGated",
       "readAdmissionGate",
       "readEvidence",
       "readinessFailureSummary",

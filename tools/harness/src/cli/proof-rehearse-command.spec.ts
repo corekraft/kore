@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rehearseFlag, type RehearseResult } from "../proof/index.js";
+import { NO_THROWAWAY_NOTE, throwawayPasswordFor } from "../evidence/index.js";
 import type { CommandContext, Runner } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { refusalsOf } from "./pr-evidence-command.js";
@@ -63,6 +64,7 @@ function passed(): RehearseResult {
       leftOut: [],
     },
     onRender: { ok: true, text: "" },
+    throwawayGiven: true,
   };
 }
 
@@ -115,7 +117,10 @@ describe("harness proof rehearse: refusals before anything runs", () => {
     await proofRehearseRun(context);
 
     expect(rehearseFlag).toHaveBeenCalledWith(
-      expect.objectContaining({ runner: context.deps.runner }),
+      expect.objectContaining({
+        runner: context.deps.runner,
+        throwawayPassword: throwawayPasswordFor,
+      }),
       { flag: "flag-x", tests: [TEST], root: "/repo", at: AT },
     );
   });
@@ -183,6 +188,40 @@ describe("harness proof rehearse: what it prints", () => {
     await expect(proofRehearseRun(contextOf([TEST]).context)).rejects.toThrow(
       TypeError,
     );
+  });
+});
+
+describe("harness proof rehearse: the throwaway admin password it reports", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(refusalsOf).mockResolvedValue([]);
+  });
+
+  it("says the throwaway admin password was given to every render, when the rehearsal gave one", async () => {
+    vi.mocked(rehearseFlag).mockResolvedValue({
+      ...passed(),
+      throwawayGiven: true,
+    });
+    const { context, stdout } = contextOf([TEST]);
+
+    await proofRehearseRun(context);
+    const text = stdout.mock.calls.map(([line]) => line).join("");
+    expect(text).toMatch(
+      /throwaway admin password: given on stdin to every render/,
+    );
+    expect(text).not.toContain(NO_THROWAWAY_NOTE);
+  });
+
+  it("says why the renders were given no throwaway admin password, when the built CLI has no such flag", async () => {
+    vi.mocked(rehearseFlag).mockResolvedValue({
+      ...passed(),
+      throwawayGiven: false,
+    });
+    const { context, stdout } = contextOf([TEST]);
+
+    await proofRehearseRun(context);
+    const text = stdout.mock.calls.map(([line]) => line).join("");
+    expect(text).toContain(NO_THROWAWAY_NOTE);
   });
 });
 

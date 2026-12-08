@@ -45,6 +45,21 @@ function flowList(body: string | undefined): string[] {
     .filter(Boolean);
 }
 
+const BLOCK_LIST =
+  /^[ \t]*\n(?:[ \t]*\n)*([ \t]*)- .*(?:\n(?:[ \t]*\n)*\1- .*)*/;
+
+function blockList(text: string, key: RegExp): string[] {
+  const start = key.exec(text);
+  if (start === null) {
+    return [];
+  }
+  const rest = text.slice(start.index + start[0].length);
+  return (BLOCK_LIST.exec(rest)?.[0] ?? "")
+    .split("\n")
+    .map((item) => item.trim().replace(/^- /, ""))
+    .filter(Boolean);
+}
+
 export class FileExemptionSource implements ExemptionSource {
   constructor(private readonly root: string) {}
 
@@ -63,7 +78,8 @@ export class FileExemptionSource implements ExemptionSource {
           exemptNamespaces: list
             .split(",")
             .map((ns) => ns.trim())
-            .filter(Boolean),
+            .filter(Boolean)
+            .concat(blockList(text, /exemptNamespaces:/)),
         };
       }),
     );
@@ -138,7 +154,9 @@ export class FileExemptionSource implements ExemptionSource {
   async staticPassNamespaces(): Promise<string[]> {
     const path = join(this.root, "infra/charts/image-policy/values.yaml");
     const text = await reading(path, () => readFile(path, "utf8"));
-    return flowList(/^staticPassNamespaces:\s*\[([^\]]*)\]/m.exec(text)?.[1]);
+    return flowList(
+      /^staticPassNamespaces:\s*\[([^\]]*)\]/m.exec(text)?.[1],
+    ).concat(blockList(text, /^staticPassNamespaces:/m));
   }
 
   async gateWriters(): Promise<string[]> {
@@ -151,6 +169,11 @@ export class FileExemptionSource implements ExemptionSource {
       /resources:\s*\[koreapplicationadmission\]\s*resourceNames:\s*\[([^\]]*)\]/.exec(
         text,
       )?.[1],
+    ).concat(
+      blockList(
+        text,
+        /resources:\s*\[koreapplicationadmission\]\s*resourceNames:/,
+      ),
     );
   }
 }

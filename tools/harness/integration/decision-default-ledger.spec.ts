@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ledgerPortOf } from "../src/cli/index.js";
+import { advisorPortsOf, ledgerPortOf } from "../src/cli/index.js";
 import {
   defaultDecisions,
   type DefaultRun,
@@ -7,6 +7,7 @@ import {
 } from "../src/decision/index.js";
 import { Ledger } from "../src/ledger/index.js";
 import type {
+  CliDeps,
   Clock,
   FileSystem,
   IdSource,
@@ -20,6 +21,9 @@ const POSTED_DEFAULT =
 
 function realLedger(): { lines: string[]; ledger: Ledger } {
   const lines: string[] = [];
+  const side = new Map<string, string>();
+  const enoent = (path: string) =>
+    Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
   const fs = {
     appendFile: async (_path: string, text: string) => {
       lines.push(...text.split("\n").filter((line) => line !== ""));
@@ -27,8 +31,29 @@ function realLedger(): { lines: string[]; ledger: Ledger } {
     readLines: async function* () {
       yield* lines;
     },
+    createFile: async (path: string, text: string) => {
+      if (side.has(path)) {
+        throw Object.assign(new Error(`EEXIST: ${path}`), { code: "EEXIST" });
+      }
+      side.set(path, text);
+    },
+    remove: async (path: string) => {
+      side.delete(path);
+    },
+    exists: async (path: string) => side.has(path),
+    readFile: async (path: string) => {
+      const text = side.get(path);
+      if (text === undefined) {
+        throw enoent(path);
+      }
+      return text;
+    },
+    readdir: async () => [],
   } as unknown as FileSystem;
-  const clock = { now: () => new Date(OCCURRED) } as unknown as Clock;
+  const clock = {
+    now: () => new Date(OCCURRED),
+    sleep: async () => undefined,
+  } as unknown as Clock;
   const ids = { next: () => "event-1" } as unknown as IdSource;
   return {
     lines,
@@ -138,4 +163,23 @@ describe("a plain paused decision whose default is already posted is held", () =
       ).toEqual([]);
     },
   );
+});
+
+describe("the schedule's advisor port writes decision.scheduled through the ledger's real parser", () => {
+  it("appends one event the ledger accepts for an issue, however often it is asked", async () => {
+    const { lines, ledger } = realLedger();
+    const deps = { clock: { now: () => new Date(OCCURRED) } } as CliDeps;
+    const port = advisorPortsOf(deps, "/repo", TARGET.repo, ledger);
+
+    expect(await port.record(7)).toBeUndefined();
+    expect(await port.record(7)).toBeUndefined();
+
+    expect(lines.map((line) => JSON.parse(line))).toEqual([
+      expect.objectContaining({
+        kind: "decision.scheduled",
+        source: "claude",
+        number: 7,
+      }),
+    ]);
+  });
 });

@@ -2,6 +2,7 @@ import {
   absolute,
   componentValues,
   componentVersion,
+  databaseBackupsDeliveryArgs,
   databaseRoutesDeliveryArgs,
   expandVersions,
   featureHelmArgs,
@@ -19,6 +20,7 @@ import { trailingArgs } from "./helm-trailing-args.js";
 
 export { assertAcmeTokenSecret } from "./acme-dns01-token.js";
 export { releaseGatewayClassChange } from "./gateway-class-change.js";
+export { refuseRemovedPrimaryDatabase } from "./golden-path-delivery-database-claims.js";
 
 const PATCH_PLUGIN = "kore-patch";
 
@@ -86,6 +88,10 @@ function chartDeliveryArgs(
       : []),
     ...(delivery.databaseRoleSplit === true
       ? ["--set", "databaseRoleSplit=true"]
+      : []),
+    ...databaseBackupsDeliveryArgs(delivery),
+    ...(delivery.dynamicDdlCredential === true
+      ? ["--set", "dynamicDdlCredential=true"]
       : []),
     ...(delivery.releaseValues === undefined
       ? []
@@ -202,6 +208,7 @@ export function helmUpgradeArgs(
 export function helmTemplateArgs(
   repository: Repository,
   component: Component,
+  stdinValues = false,
 ): string[] {
   return [
     "template",
@@ -210,6 +217,7 @@ export function helmTemplateArgs(
     "--namespace",
     component.namespace,
     "--include-crds",
+    ...(stdinValues ? ["--values", "-"] : []),
     ...chartSelectionArgs(repository, component),
   ];
 }

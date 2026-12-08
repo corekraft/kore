@@ -1,5 +1,10 @@
 import { readOverlay } from "../flag/index.js";
-import type { FileSystem } from "../runtime/index.js";
+import {
+  nodeArchiveFiles,
+  type ArchiveFiles,
+  type FileSystem,
+} from "../runtime/index.js";
+import { historyText } from "./ledger-archive.js";
 import { DEFAULT_LEDGER } from "./ledger.js";
 
 export const BACKUP_FLAG = "database-backups";
@@ -21,10 +26,14 @@ function declaresTarget(text: string): boolean {
   return isRecord(backup) && backup["target"] !== undefined;
 }
 
-async function readLedger(fs: FileSystem, root: string): Promise<string> {
+async function readLedger(
+  fs: FileSystem,
+  files: ArchiveFiles,
+  root: string,
+): Promise<string> {
   const path = `${root}/${DEFAULT_LEDGER}`;
   try {
-    return await fs.readFile(path);
+    return await historyText(fs, files, path);
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       throw new Error(
@@ -40,6 +49,7 @@ export async function copyStageLedger(
   root: string,
   environment: string,
   copy: LedgerCopy,
+  files: ArchiveFiles = nodeArchiveFiles,
 ): Promise<StageLedgerCopy> {
   const overlay = await readOverlay(fs, root, environment);
   if (overlay.features[BACKUP_FLAG] !== true) {
@@ -54,6 +64,6 @@ export async function copyStageLedger(
       message: `backup.target is not declared in ${environment}; declare it in the overlay, or turn ${BACKUP_FLAG} off, so the stage ledger copy has nowhere to write and nothing was read or copied`,
     };
   }
-  await copy.copy(await readLedger(fs, root));
+  await copy.copy(await readLedger(fs, files, root));
   return { status: "copied" };
 }

@@ -149,3 +149,84 @@ test("the kore-backup image is listed in the approved catalog at the v0.26.0 rel
     /kore-backup/,
   );
 });
+
+function stepText(release: string, heading: string): string {
+  const start = release.indexOf(`- name: ${heading}`);
+  assert.ok(start >= 0, `step "${heading}" exists`);
+  const next = release.slice(start + 1).search(/\n {6}- /);
+  return next < 0
+    ? release.slice(start)
+    : release.slice(start, start + 1 + next);
+}
+
+test("the release job builds, pushes, signs and verifies the canary-prober image from the program's context with its own Dockerfile, by digest", async () => {
+  const release = job(await workflow(), "release");
+  const build = stepText(
+    release,
+    "Build, push, sign and verify the canary-prober image",
+  );
+  assert.match(
+    build,
+    /CANARY_PROBER_IMAGE: ghcr\.io\/corekraft\/kore\/canary-prober/,
+  );
+  assert.match(
+    build,
+    /docker build --file images\/canary-prober\/Dockerfile --tag "\$CANARY_PROBER_IMAGE:\$TAG" tools\/kore/,
+  );
+  assert.match(build, /docker push "\$CANARY_PROBER_IMAGE:\$TAG"/);
+  assert.match(
+    build,
+    /echo "CANARY_PROBER_DIGEST=\$CANARY_PROBER_DIGEST" >> "\$GITHUB_ENV"/,
+  );
+  assert.match(
+    build,
+    /cosign sign --yes "\$\{CANARY_PROBER_IMAGE\}@\$\{CANARY_PROBER_DIGEST\}"/,
+  );
+  assert.match(build, /--certificate-identity "\$IDENTITY"/);
+  assert.match(build, /--certificate-oidc-issuer "\$ISSUER"/);
+});
+
+test("the canary-prober lock is its own file, names one image by digest and the one release signer, and the platform lock gains no key", async () => {
+  const release = job(await workflow(), "release");
+  const write = stepText(release, "Write the canary-prober image lock");
+  assert.match(write, /canary-prober-image\.lock\.json/);
+  assert.match(write, /authorizedSigners: \[\$signer\]/);
+  assert.match(
+    write,
+    /"canary-prober": \{image: \$image, digest: \$digest, signer: \$signer\}/,
+  );
+  assert.doesNotMatch(
+    stepText(job(await workflow(), "mirror"), "Write the platform image lock"),
+    /canary-prober/,
+  );
+});
+
+test("the canary-prober lock is verified entry by entry before upload and written after the kore-backup lock", async () => {
+  const release = job(await workflow(), "release");
+  const write = release.indexOf("- name: Write the canary-prober image lock");
+  const verify = release.indexOf(
+    "- name: Verify every canary-prober lock entry",
+  );
+  const upload = release.indexOf("name: canary-prober-image.lock.json");
+  assert.ok(
+    write > release.indexOf("- name: Write the kore-backup image lock"),
+  );
+  assert.ok(verify > write && upload > verify);
+  const check = stepText(release, "Verify every canary-prober lock entry");
+  assert.match(check, /cosign verify/);
+  assert.match(check, /--certificate-oidc-issuer "\$ISSUER"/);
+});
+
+test("a separate job attaches the canary-prober lock with only the write-assets scope and never replaces a different one", async () => {
+  const attach = job(await workflow(), "attach-canary-prober-lock");
+  assert.match(attach, /needs: release/);
+  assert.match(attach, /if: github\.ref_type == 'tag'/);
+  assert.match(attach, /permissions:\n\s+contents: write\n\s+env:/);
+  assert.doesNotMatch(attach, /id-token|packages:/);
+  assert.match(
+    attach,
+    /gh release upload "\$TAG" canary-prober-image\.lock\.json/,
+  );
+  assert.match(attach, /cmp published\/canary-prober-image\.lock\.json/);
+  assert.match(attach, /refusing to replace it/);
+});

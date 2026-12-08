@@ -15,7 +15,11 @@ database:
   storageSize: 1Gi
   compatibilityVersion: 17
 
+databases: []
+
 safetyDefaults: false
+
+imageDigestEnv: false
 
 serviceIdentity: false
 
@@ -32,8 +36,15 @@ migration:
   command: []
   credentialSecret:
     name: ""
-  activeDeadlineSeconds: 600
+  connectionSecret:
+    name: ""
+  activeDeadlineSeconds: 900
   backup:
+    command: []
+    activeDeadlineSeconds: 1800
+  shadow:
+    enabled: false
+    database: ""
     command: []
     activeDeadlineSeconds: 1800
   contract:

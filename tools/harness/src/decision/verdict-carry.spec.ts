@@ -16,7 +16,7 @@ vi.mock("./verdict-rounds.js", () => ({
 function ports(earlier: number[] = [9]): CarryPorts {
   return {
     comments: vi.fn(),
-    supersededBy: vi.fn().mockResolvedValue(earlier),
+    supersededBriefs: vi.fn().mockResolvedValue(earlier),
     body: vi.fn((issue: number) => Promise.resolve(`author-of-${issue}:x`)),
   };
 }
@@ -72,6 +72,7 @@ describe("carriedRound", () => {
     await expect(carriedRound(reads, 10)).resolves.toEqual({
       from: 10,
       verdicts: ["last"],
+      spent: true,
     });
     expect(pastRoundCap).toHaveBeenCalledWith(
       reads,

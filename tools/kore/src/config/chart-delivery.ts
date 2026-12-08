@@ -1,5 +1,7 @@
+import { platformOwnedClaims } from "./backup-claims.js";
 import { internalGateway } from "./gateways.js";
 import {
+  databaseBackupsFlag,
   databaseRoleSplitFlag,
   databaseRoutesFlag,
   enabledComponents,
@@ -12,7 +14,10 @@ import {
   workloadDefaultsAdmissionFlag,
 } from "./features.js";
 import { platformPlan, platformWildcard } from "./platform-domain.js";
+import { serviceNamespace } from "./service-namespace.js";
 import type { Repository } from "./types.js";
+
+export const backupCopyNamespace = "kore-backup";
 
 export interface ChartDeliveryValues {
   charts: Record<string, { chart: string; digest: string }>;
@@ -24,6 +29,9 @@ export interface ChartDeliveryValues {
   databaseRoutes?: true;
   serviceClassInstances?: true;
   databaseRoleSplit?: true;
+  databaseBackups?: true;
+  backupNamespaces?: string[];
+  dynamicDdlCredential?: true;
   inClusterCa?: true;
   workloadDefaults?: true;
   pvcOwnership?: true;
@@ -33,6 +41,7 @@ export interface ChartDeliveryValues {
   gatewayNamespace?: string;
 }
 
+const dynamicDdlCredentialFlag = "dynamic-ddl-credential";
 const imagePolicy = "kore-image-policy";
 const digestPattern = /^sha256:[0-9a-f]{64}$/;
 const chartPattern = /^[^@:\s/]+(:[0-9]+)?(\/[^@:\s/]+)+$/;
@@ -101,6 +110,21 @@ export function chartDeliveryErrors(
   ];
 }
 
+function copyNamespaces(repository: Repository): string[] {
+  const services = repository.backupFacts?.services ?? {};
+  const claims = Object.entries(services)
+    .filter(([, fact]) => (fact.backedUpDatabases ?? []).length > 0)
+    .map(([service]) => serviceNamespace(service, repository.environment.name));
+  const listed = Object.values(services).flatMap(
+    (fact) => fact.backedUpDatabases ?? [],
+  );
+  const platform =
+    repository.backupFacts === undefined
+      ? []
+      : platformOwnedClaims(repository, listed).map((claim) => claim.namespace);
+  return [...new Set([backupCopyNamespace, ...claims, ...platform])].sort();
+}
+
 export function chartDeliveryValues(
   repository: Repository,
   lock: unknown,
@@ -122,6 +146,15 @@ export function chartDeliveryValues(
       : {}),
     ...(featureEnabled(repository.environment, databaseRoleSplitFlag)
       ? { databaseRoleSplit: true as const }
+      : {}),
+    ...(featureEnabled(repository.environment, databaseBackupsFlag)
+      ? {
+          databaseBackups: true as const,
+          backupNamespaces: copyNamespaces(repository),
+        }
+      : {}),
+    ...(featureEnabled(repository.environment, dynamicDdlCredentialFlag)
+      ? { dynamicDdlCredential: true as const }
       : {}),
     ...(featureEnabled(repository.environment, inClusterCaFlag)
       ? { inClusterCa: true as const }
@@ -177,6 +210,20 @@ export function databaseRoutesDeliveryArgs(
         `gatewayName=${delivery.gatewayName}`,
         "--set-string",
         `gatewayNamespace=${delivery.gatewayNamespace}`,
+      ]
+    : [];
+}
+
+export function databaseBackupsDeliveryArgs(
+  delivery: ChartDeliveryValues,
+): string[] {
+  return delivery.databaseBackups === true &&
+    delivery.backupNamespaces !== undefined
+    ? [
+        "--set",
+        "databaseBackups=true",
+        "--set-json",
+        `backupNamespaces=${JSON.stringify(delivery.backupNamespaces)}`,
       ]
     : [];
 }

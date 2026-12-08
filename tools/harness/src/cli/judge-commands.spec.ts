@@ -12,16 +12,18 @@ import {
   FAILED,
   prNumber,
   record,
-  repoOf,
   reviewersOf,
+  targetOf,
 } from "./judge-shared.js";
 import { REPO, reportOf, ROOT } from "./judge-command-support.js";
 import { requireFreshBundle } from "./judge-freshness.js";
+import { recordDeclaration } from "./judge-declaration-command.js";
 
 vi.mock("../judge/index.js");
 vi.mock("./judge-freshness.js");
 vi.mock("./judge-declaration-command.js", () => ({
   declarationCommands: { declaration: { summary: "declaration" } },
+  recordDeclaration: vi.fn(),
 }));
 vi.mock("./judge-diff-command.js", () => ({
   diffCommands: { diff: { summary: "diff" } },
@@ -38,26 +40,31 @@ vi.mock("./judge-shared.js", async (importOriginal) => ({
   failed: vi.fn(),
   prNumber: vi.fn(),
   record: vi.fn(),
-  repoOf: vi.fn(),
   reviewersOf: vi.fn(),
+  targetOf: vi.fn(),
 }));
 
 const REPORT = reportOf();
+const UNDERCURRENT = "corekraft/undercurrent";
 
-function contextOf(json = false, operand: string | undefined = "42") {
+function contextOf(
+  json = false,
+  operand: string | undefined = "42",
+  options: Record<string, string> = { reviewer: "bot" },
+) {
   const stdout = vi.fn();
   const context = contextWith(
     { root: vi.fn().mockResolvedValue(ROOT), stdout },
-    { reviewer: "bot" },
+    options,
     json,
     operand,
   );
   return { context, stdout };
 }
 
-function ready() {
+function ready(target = { repo: REPO, mode: "platform", origin: REPO }) {
   vi.mocked(prNumber).mockReturnValue(42);
-  vi.mocked(repoOf).mockResolvedValue(REPO);
+  vi.mocked(targetOf).mockResolvedValue(target as never);
   vi.mocked(reviewersOf).mockResolvedValue(["bot"]);
   vi.mocked(summary).mockReturnValue("SUMMARY");
 }
@@ -73,13 +80,62 @@ describe("harness judge precheck", () => {
       "42",
       expect.stringContaining("Run `harness judge precheck <pr>"),
     );
-    expect(checkedPrecheck).toHaveBeenCalledWith(context, ROOT, REPO, 42, [
-      "bot",
-    ]);
+    expect(checkedPrecheck).toHaveBeenCalledWith(
+      context,
+      ROOT,
+      REPO,
+      42,
+      ["bot"],
+      false,
+    );
     expect(stdout).toHaveBeenCalledWith("SUMMARY");
-    expect(record).toHaveBeenCalledWith(context, REPORT);
+    expect(record).toHaveBeenCalledWith(context, REPORT, false);
+    expect(recordDeclaration).toHaveBeenCalledWith(context, REPORT, false);
+  });
+});
+
+describe("harness judge precheck with --repo", () => {
+  it("checks the freshness of the bundle against the platform origin, not the named repository", async () => {
+    const { context } = contextOf(false, "42", { repo: UNDERCURRENT });
+    ready({ repo: UNDERCURRENT, mode: "app", origin: REPO });
+    vi.mocked(checkedPrecheck).mockResolvedValue(REPORT);
+
+    await judgeCommands.precheck?.run(context);
+    expect(requireFreshBundle).toHaveBeenCalledWith(context, ROOT, REPO);
   });
 
+  it("runs the checked precheck, its writes and the summary in app mode for a named repository", async () => {
+    const { context, stdout } = contextOf(false, "42", { repo: UNDERCURRENT });
+    ready({ repo: UNDERCURRENT, mode: "app", origin: REPO });
+    vi.mocked(checkedPrecheck).mockResolvedValue(REPORT);
+
+    expect(await judgeCommands.precheck?.run(context)).toBe(0);
+    expect(checkedPrecheck).toHaveBeenCalledWith(
+      context,
+      ROOT,
+      UNDERCURRENT,
+      42,
+      ["bot"],
+      true,
+    );
+    expect(record).toHaveBeenCalledWith(context, REPORT, true);
+    expect(recordDeclaration).toHaveBeenCalledWith(context, REPORT, true);
+    expect(stdout).toHaveBeenCalledWith(`repository: ${UNDERCURRENT}\nSUMMARY`);
+  });
+
+  it("names the repository in the JSON report in app mode", async () => {
+    const { context, stdout } = contextOf(true, "42", { repo: UNDERCURRENT });
+    ready({ repo: UNDERCURRENT, mode: "app", origin: REPO });
+    vi.mocked(checkedPrecheck).mockResolvedValue(REPORT);
+
+    await judgeCommands.precheck?.run(context);
+    expect(stdout).toHaveBeenCalledWith(
+      `${JSON.stringify({ ...REPORT, repo: UNDERCURRENT })}\n`,
+    );
+  });
+});
+
+describe("harness judge precheck verdict and failures", () => {
   it("checks the harness bundle is fresh before it reads the PR", async () => {
     const { context } = contextOf();
     ready();
@@ -157,9 +213,13 @@ describe("judge command table", () => {
     expect(judgeCommands["send-back"]).toBe(mergeCommands["send-back"]);
   });
 
-  it("declares the precheck's operand and its reviewer flag", () => {
+  it("declares the precheck's operand, its reviewer flag and the repo flag", () => {
     expect(judgeCommands.precheck?.operand).toBe("pr");
-    expect(judgeCommands.precheck?.options).toEqual({ reviewer: "string" });
+    expect(judgeCommands.precheck?.options).toEqual({
+      reviewer: "string",
+      repo: "string",
+    });
+    expect(judgeCommands.precheck?.help?.flags["repo"]).toContain("owner/name");
     expect(judgeCommands.precheck?.summary).toBe(
       "read a PR's verdict: its declared pattern and every gate's result",
     );

@@ -1,8 +1,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import { backedUpDatabases } from "./database-backup.js";
 import { backupFacts } from "./backup-facts.js";
 import { serviceHasData } from "./service-data.js";
 
 vi.mock("./service-data.js", () => ({ serviceHasData: vi.fn(() => false) }));
+vi.mock("./database-backup.js", () => ({ backedUpDatabases: vi.fn() }));
 
 const leads = { spec: { databases: [{ name: "leads-db" }] } };
 const shop = { spec: { organization: "platform" } };
@@ -10,6 +12,8 @@ const shop = { spec: { organization: "platform" } };
 beforeEach(() => {
   vi.mocked(serviceHasData).mockReset();
   vi.mocked(serviceHasData).mockReturnValue(false);
+  vi.mocked(backedUpDatabases).mockReset();
+  vi.mocked(backedUpDatabases).mockReturnValue([]);
 });
 
 test("the facts publish the target kind the overlay declares, interim or off-host", () => {
@@ -27,23 +31,43 @@ test("the facts publish, for each service, the answer of the has-data rule to it
   ]);
   expect(serviceHasData).toHaveBeenNthCalledWith(1, leads);
   expect(serviceHasData).toHaveBeenNthCalledWith(2, shop);
+  expect(facts.services.leads).toMatchObject({ hasData: true });
+  expect(facts.services.shop).toMatchObject({ hasData: false });
+});
+
+test("the facts publish, for each service, the names of the databases the backup rule selects from its own spec file, and only the names", () => {
+  vi.mocked(backedUpDatabases)
+    .mockReturnValueOnce([
+      { name: "leads-db", version: 16, size: "1Gi", retentionPolicy: "Retain" },
+    ])
+    .mockReturnValueOnce([]);
+  const facts = backupFacts("interim", [
+    { name: "leads", manifest: leads },
+    { name: "shop", manifest: shop },
+  ]);
+  expect(backedUpDatabases).toHaveBeenNthCalledWith(1, {
+    databases: leads.spec.databases,
+  });
   expect(facts.services).toEqual({
-    leads: { hasData: true },
-    shop: { hasData: false },
+    leads: { hasData: false, backedUpDatabases: ["leads-db"] },
+    shop: { hasData: false, backedUpDatabases: [] },
   });
 });
 
-test("a record whose manifest cannot be read is handed to the has-data rule as it is, and the rule's answer is published", () => {
+test("a record whose spec cannot be read publishes no database list, so the job can refuse it while it has data", () => {
   vi.mocked(serviceHasData).mockReturnValueOnce(true);
   const facts = backupFacts("interim", [{ name: "shop", manifest: undefined }]);
   expect(serviceHasData).toHaveBeenCalledWith(undefined);
+  expect(backedUpDatabases).not.toHaveBeenCalled();
   expect(facts.services).toEqual({ shop: { hasData: true } });
+  expect(facts.services.shop).not.toHaveProperty("backedUpDatabases");
 });
 
-test("with no service records the facts carry the kind and no services, and the has-data rule is not asked", () => {
+test("with no service records the facts carry the kind and no services, and neither rule is asked", () => {
   expect(backupFacts("off-host", [])).toEqual({
     targetKind: "off-host",
     services: {},
   });
   expect(serviceHasData).not.toHaveBeenCalled();
+  expect(backedUpDatabases).not.toHaveBeenCalled();
 });

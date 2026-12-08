@@ -1,10 +1,6 @@
-import {
-  ONE_WAY_WAIT_LABEL,
-  PAUSED_DECISION_LABEL,
-  PAUSED_LABEL,
-} from "./answer-labels.js";
 import { parseBrief } from "./brief.js";
 import type { Counter, InboxItem } from "./inbox-render.js";
+import { gatesOf, heldByOwner } from "./inbox-route-gates.js";
 import { matchedText } from "./matched-text.js";
 import { matchedBy } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
@@ -77,12 +73,26 @@ function unreadableInputOf(decision: OpenDecision, unreadableOn: boolean) {
     : {};
 }
 
+export type RouteFlags = [
+  charterOn?: boolean,
+  unreadableOn?: boolean,
+  noDefaultAdvisorOn?: boolean,
+  doubtToAdvisorOn?: boolean,
+  moneyOnlyOn?: boolean,
+];
+
 export function inboxItemOf(
   decision: OpenDecision,
   twoWayOn: boolean,
-  charterOn = false,
-  unreadableOn = false,
+  ...flags: RouteFlags
 ): InboxItem | undefined {
+  const [
+    charterOn = false,
+    unreadableOn = false,
+    noDefaultAdvisorOn,
+    doubtToAdvisorOn,
+    moneyOnlyOn,
+  ] = flags;
   const parsed = parseBrief(decision.body);
   const shown = {
     issue: decision.issue,
@@ -111,15 +121,17 @@ export function inboxItemOf(
       ...(decision.carried && { carriedFrom: decision.carried.from }),
     },
     twoWayOn,
+    ...gatesOf(decision, parsed, {
+      "decision-no-default-advisor": noDefaultAdvisorOn,
+      "decision-doubt-to-advisor": doubtToAdvisorOn,
+      "decision-keep-money-only": moneyOnlyOn && charterOn,
+    }),
   );
   if (routed.route === "advisor") {
     return undefined;
   }
   const counter = counterOf(current);
-  const held =
-    decision.labels.includes(ONE_WAY_WAIT_LABEL) ||
-    decision.labels.includes(PAUSED_DECISION_LABEL) ||
-    decision.labels.includes(PAUSED_LABEL);
+  const held = heldByOwner(decision);
   const onSilence = parsed.brief.default;
   if (routed.route === "one-way" || held || onSilence.kind !== "dated") {
     return {

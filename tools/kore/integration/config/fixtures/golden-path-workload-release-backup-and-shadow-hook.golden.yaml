@@ -1,0 +1,333 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: auth-migrate
+  labels:
+    app.kubernetes.io/name: auth-migrate
+    app.kubernetes.io/part-of: auth
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "-1"
+automountServiceAccountToken: false
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: auth-shadow
+  labels:
+    app.kubernetes.io/name: auth-shadow
+    app.kubernetes.io/part-of: auth
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "-3"
+automountServiceAccountToken: false
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: auth-backup
+  labels:
+    app.kubernetes.io/name: auth-backup
+    app.kubernetes.io/part-of: auth
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "-5"
+automountServiceAccountToken: false
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-bff
+  labels:
+    app.kubernetes.io/part-of: auth
+spec:
+  selector:
+    app.kubernetes.io/name: auth-bff
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-frontend
+  labels:
+    app.kubernetes.io/part-of: auth
+spec:
+  selector:
+    app.kubernetes.io/name: auth-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-bff
+  labels:
+    app.kubernetes.io/name: auth-bff
+    app.kubernetes.io/part-of: auth
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: auth-bff
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: auth-bff
+        app.kubernetes.io/part-of: auth
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: bff
+          image: "ghcr.io/corekraft/kore/kotlin-bff-template@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: SESSION_DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-connection
+                  key: host
+            - name: SESSION_DB_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-connection
+                  key: port
+            - name: SESSION_DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-connection
+                  key: database
+            - name: SESSION_DB_SSLMODE
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-connection
+                  key: sslmode
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:postgresql://$(SESSION_DB_HOST):$(SESSION_DB_PORT)/$(SESSION_DB_NAME)?sslmode=$(SESSION_DB_SSLMODE)" # trufflehog:ignore
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-connection
+                  key: username
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db-app
+                  key: password
+          startupProbe:
+            httpGet: { path: /actuator/health, port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /actuator/health, port: http }
+          livenessProbe:
+            httpGet: { path: /actuator/health, port: http }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-frontend
+  labels:
+    app.kubernetes.io/name: auth-frontend
+    app.kubernetes.io/part-of: auth
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: auth-frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: auth-frontend
+        app.kubernetes.io/part-of: auth
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: frontend
+          image: "ghcr.io/corekraft/kore/static-frontend-template@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: auth-migrate
+  labels:
+    app.kubernetes.io/name: auth-migrate
+    app.kubernetes.io/part-of: auth
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  backoffLimit: 6
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: auth-migrate
+        app.kubernetes.io/part-of: auth
+    spec:
+      serviceAccountName: auth-migrate
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: "ghcr.io/corekraft/kore/kotlin-bff-template@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          command: ["node","--experimental-strip-types","src/migrate-main.ts"]
+          env:
+            - {name: PGHOST, valueFrom: {secretKeyRef: {name: auth-db-connection, key: host}}}
+            - {name: PGPORT, valueFrom: {secretKeyRef: {name: auth-db-connection, key: port}}}
+            - {name: PGDATABASE, valueFrom: {secretKeyRef: {name: auth-db-connection, key: database}}}
+            - {name: PGUSER, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: username}}}
+            - {name: PGSSLMODE, valueFrom: {secretKeyRef: {name: auth-db-connection, key: sslmode}}}
+            - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: password}}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: auth-shadow
+  labels:
+    app.kubernetes.io/name: auth-shadow
+    app.kubernetes.io/part-of: auth
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: auth-shadow
+        app.kubernetes.io/part-of: auth
+    spec:
+      serviceAccountName: auth-shadow
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: shadow
+          image: "ghcr.io/corekraft/kore/kotlin-bff-template@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          command: ["node","--experimental-strip-types","src/shadow-main.ts"]
+          env:
+            - {name: PGHOST, valueFrom: {secretKeyRef: {name: auth-db-connection, key: host}}}
+            - {name: PGPORT, valueFrom: {secretKeyRef: {name: auth-db-connection, key: port}}}
+            - {name: PGDATABASE, value: "auth_shadow"}
+            - {name: PGUSER, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: username}}}
+            - {name: PGSSLMODE, valueFrom: {secretKeyRef: {name: auth-db-connection, key: sslmode}}}
+            - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: auth-db-ddl, key: password}}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: auth-backup
+  labels:
+    app.kubernetes.io/name: auth-backup
+    app.kubernetes.io/part-of: auth
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "-4"
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: auth-backup
+        app.kubernetes.io/part-of: auth
+    spec:
+      serviceAccountName: auth-backup
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backup
+          image: "ghcr.io/corekraft/kore/kotlin-bff-template@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          command: ["kore-backup","--mode","backup"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+
+---
+apiVersion: platform.kore.dev/v1alpha1
+kind: PostgreSQLInstance
+metadata:
+  name: auth-db
+  labels:
+    app.kubernetes.io/part-of: auth
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "-6"
+spec:
+  serviceClass: standard
+  storageSize: 1Gi
+  compatibilityVersion: 17
+  connectionSecretName: auth-db-connection
+  retentionPolicy: Retain

@@ -18,6 +18,7 @@ const gh = vi.fn<(args: string[]) => Promise<string>>();
 const file = (path: string, more: Partial<ChangedFile> = {}): ChangedFile => ({
   path,
   previousPath: path,
+  status: "modified",
   deleted: false,
   added: [],
   addedLines: [],
@@ -99,15 +100,29 @@ describe("a pull request that touches no charter file", () => {
 
     expect(await review([file("AGENTS.md")])).toEqual({ result: "pass" });
   });
+
+  it.each([
+    "AGENTS.md",
+    "tools/harness/src/goal/goal-metrics.ts",
+    "tools/harness/src/cli/flow-scorecard-reads.ts",
+  ])(
+    "includes %s, which the factory owns since only money stays with the owner",
+    async (path) => {
+      sides(agents("old", "same"), agents("new", "same"));
+
+      expect(await review([file(path)])).toEqual({ result: "pass" });
+      expect(api).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("a pull request that touches a charter file without the owner", () => {
   it.each([
     "docs/decisions/0215-the-delivery-loop.md",
     "docs/domains/factory/decisions/0215-the-delivery-loop.md",
+    "docs/decisions/0222-the-owner-keeps-only-money.md",
     MATCHER,
-    "tools/harness/src/goal/goal-metrics.ts",
-    "tools/harness/src/cli/flow-scorecard-reads.ts",
+    "tools/harness/src/decision/hard-limits.ts",
     "tools/harness/src/judge/charter.ts",
   ])("is refused, naming %s", async (path) => {
     const check = await review([file(path)]);
@@ -123,31 +138,6 @@ describe("a pull request that touches a charter file without the owner", () => {
     ]);
 
     expect(check.detail).toContain(MATCHER);
-  });
-
-  it("is refused when the Safety section of AGENTS.md changes", async () => {
-    sides(agents("old", "same"), agents("new", "same"));
-
-    const check = await review([file("AGENTS.md")]);
-
-    expect(check.result).toBe("fail");
-    expect(check.detail).toContain("AGENTS.md (Safety)");
-    expect(api).toHaveBeenCalledWith(
-      expect.arrayContaining(["repos/o/r/contents/AGENTS.md?ref=mergebase"]),
-    );
-  });
-
-  it("is refused when AGENTS.md is deleted, without reading the head", async () => {
-    const check = await review([file("AGENTS.md", { deleted: true })]);
-
-    expect(check.result).toBe("fail");
-    expect(api).not.toHaveBeenCalled();
-  });
-
-  it("lets a failed read through, so an unreadable AGENTS.md never passes", async () => {
-    api.mockRejectedValue(new JudgeError("gh failed"));
-
-    await expect(review([file("AGENTS.md")])).rejects.toThrow("gh failed");
   });
 });
 

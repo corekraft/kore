@@ -43,6 +43,12 @@ asks for a password; the key stays on the VM. It also adds a `kore-dns` link tha
 sends only `platform.kore.internal` names to the platform DNS on `127.0.0.1:1053`,
 so `kore local up` profiles with `platform-dns` resolve, and installs `lsof`.
 
+The VM gets `incus_agents_cpus` vCPUs, 7 of the host's 8 threads, and k3s keeps
+its CPU weight over it. A run sets a changed limit on the running VM too. Incus
+adds a new vCPU offline in the guest: bring it online with
+`ssh debian@kore-vps sudo incus exec kore-agents -- sh -c 'echo 1 > /sys/devices/system/cpu/cpu<n>/online'`,
+or restart the VM.
+
 With `TAILSCALE_AUTH_KEY` set, the playbook signs the VM in too. Without it,
 the run stops at the VM's sign-in check: run
 `ssh debian@kore-vps sudo incus exec kore-agents -- tailscale up --hostname=kore-agents`,
@@ -111,15 +117,13 @@ changed. A run with the flag off changes nothing here.
 ### Upgrading k3s
 
 The window is checked only while the overlay's `k3s-upgrade-window` flag is on, and
-the flag is off until the owner confirms the window and a check-mode run on kore-vps
-is recorded. With the flag off a run is today's run: it neither reads the window nor
+the flag is off until a check-mode run on kore-vps is recorded. With the flag off a run is today's run: it neither reads the window nor
 refuses a pin change.
 
 With the flag on, a run that changes the `k3s_version` pin upgrades k3s only inside
 the maintenance window, which is repository data: `k3s_maintenance_window` in
-`infra/hosts/vps/inventory.yaml`, a day of the month, a weekday and an hour in UTC.
-The window proposed in ADR 0151 (the first Sunday of the month at 03:00 UTC) is not
-confirmed by the owner yet, and the refusal says so. A k3s that is installed but
+`infra/hosts/vps/inventory.yaml`, a weekday and an hour in UTC, which recur every week.
+The window is every Sunday at 03:00 UTC, as the owner confirmed on #2594. A k3s that is installed but
 prints a version the role cannot read (`vX.Y.Z+k3sN`) stops the run before any host
 change, and says what to check, rather than skipping the window. Outside the window the run
 stops before it changes the host, and names the window and the override. A run
@@ -152,8 +156,18 @@ override, `-e kernel_reboot_outside_window_override=true`, which is printed when
 used. It never bypasses the flag or the reboot-required check.
 
 Before the reboot it stops the agent panes with `kore-agent-panes stop`, and after
-it restarts them with `kore-agent-panes restart`. That interface is not delivered
-yet, so the run refuses before any change until it is installed. Success is
+it restarts them with `kore-agent-panes restart`. While `kernel-reboot-in-window` is on, with a live pane another session created, the stop refuses, stops nothing,
+and the run ends before the reboot. While the flag is on, do not add `--yes` by hand: it does not stop another session's
+pane, and the refusal does not suggest it. Let each pane's creator close it, then run the playbook
+again. The consent for stopping panes in the reboot window is recorded in
+[The scheduled reboot window stops other sessions' terminals after a notice and a grace period](../../../docs/domains/factory/decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md),
+behind the same flag. The playbook does not pass `--window` yet; wiring it is its own change behind its flag.
+The `agent-panes` role installs that
+wrapper on kore-vps, and it runs `harness panes` as the agent inside the kore-agents VM
+through incus. Until `mise run vps-apply` has installed it, the run refuses before any change.
+The wrapper is rendered with the value of `kernel-reboot-in-window` at that apply, and while the
+flag is off it refuses every verb. After the flag is turned on, run `mise run vps-apply` again before
+the reboot playbook, so the installed wrapper accepts the calls. Success is
 reported only after the node and every release are Ready, by the node read and
 `kore platform status --environment vps --json`. Check mode lists the steps and
 changes nothing. Run it with `ansible-playbook --check --diff reboot.yaml` to see

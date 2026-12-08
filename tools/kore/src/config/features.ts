@@ -58,7 +58,9 @@ export function valuesGatedOff(
   return flag !== undefined && !featureEnabled(environment, flag);
 }
 
-export function enabledComponents(repository: Repository): Component[] {
+export function enabledComponents(
+  repository: Pick<Repository, "catalog" | "environment">,
+): Component[] {
   return orderedComponents(repository.catalog).filter(
     (component) => !componentGatedOff(repository.environment, component),
   );
@@ -144,6 +146,8 @@ export const platformSharedGatewayFlag = "platform-shared-gateway";
 
 export const serviceListenerSetsFlag = "service-listener-sets";
 
+export const suborgGatewayListenersFlag = "suborg-gateway-listeners";
+
 export const externalGatewayFlag = "external-gateway";
 
 export const externalGatewayLimitsFlag = "external-gateway-limits";
@@ -160,6 +164,8 @@ export const databaseRoutesFlag = "database-routes";
 
 export const databaseRoleSplitFlag = "database-role-split";
 
+export const databaseBackupsFlag = "database-backups";
+
 export const postgresqlServiceClassInstancesFlag =
   "postgresql-service-class-instances";
 
@@ -172,6 +178,7 @@ export const otlpRouteFlag = "otlp-route";
 export const goldenPathSafetyDefaultsFlag = "golden-path-safety-defaults";
 
 export const goldenPathServiceIdentityFlag = "golden-path-service-identity";
+export const goldenPathDatabasesFlag = "golden-path-databases";
 export const workloadDefaultsAdmissionFlag = "workload-defaults-admission";
 
 export const pvcOwnershipAdmissionFlag = "pvc-ownership-admission";

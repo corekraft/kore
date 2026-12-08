@@ -18,12 +18,10 @@ loki:
 singleBinary:
   replicas: 1
   persistence:
-    {
-      enabled: true,
-      size: 5Gi,
-      storageClass: kore-standard,
-      labels: { platform.kore.dev/retention: Delete }
-    }
+    enabled: true
+    size: 5Gi
+    storageClass: kore-standard
+    labels: { platform.kore.dev/retention: Delete }
   resources:
     requests: { cpu: 100m, memory: 256Mi }
     limits: { cpu: 500m, memory: 1Gi }

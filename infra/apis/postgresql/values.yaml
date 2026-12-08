@@ -1,6 +1,8 @@
 databaseRoutes: false
 serviceClassInstances: false
 databaseRoleSplit: false
+dynamicDdlCredential: false
+databaseBackups: false
 databaseRoles:
   rotationPeriod: 720h
 platformDomain: ""

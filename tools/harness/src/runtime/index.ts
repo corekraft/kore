@@ -9,7 +9,9 @@ export {
 } from "./host-load.js";
 export { readPower, type Power } from "./host-power.js";
 export { nodeFileSystem, type FileSystem } from "./filesystem.js";
+export { nodeArchiveFiles, type ArchiveFiles } from "./archive-files.js";
 export { nodeLinks, type Links } from "./links.js";
+export { GitLocationCache } from "./git-location-cache.js";
 export {
   ProcessRunner,
   type RunOptions,
@@ -35,3 +37,9 @@ export type {
 export { bundleMainRoot, mainRoot } from "./main-root.js";
 export { resolveRoot } from "./root.js";
 export { readStdin, type StdinStream } from "./stdin.js";
+export {
+  DEFAULT_REPOSITORY,
+  REPOSITORY_OPTIONS,
+  readRepository,
+  type RepositoryFlag,
+} from "./repository.js";

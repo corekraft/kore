@@ -13,6 +13,7 @@ import {
   checkEvidenceStatus,
   checkIdeaIssueBody,
   checkIdeaIssueClose,
+  checkKubectlExec,
   checkNoVerify,
 } from "./guard-commands.js";
 import {
@@ -70,6 +71,7 @@ export async function checkBashSegment(
     await sopsWrite(name, segment, text, ctx),
     checkDestructive(name, args),
     checkContext(name, args),
+    checkKubectlExec(name, args),
     checkNoVerify(name, args),
     checkIdeaIssueBody(name, args),
     checkIdeaIssueClose(name, args),

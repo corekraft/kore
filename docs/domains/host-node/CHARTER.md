@@ -97,7 +97,7 @@ Refinements of 2026-11-29). #2594 asks for the decision on
 [ADR 0151](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
 and
 [ADR 0152](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
-and on the one maintenance window's day and hour. Much of it is built behind
+and on the one maintenance window's day and hour, which the owner answered on #2594 as every Sunday at 03:00 UTC. Much of it is built behind
 flags that are off everywhere, and
 [CAPABILITIES.md](CAPABILITIES.md#not-yet-a-capability) lists each with its
 items.
@@ -360,10 +360,10 @@ Filed while drafting this charter:
 
 - **Two windows in the data.** The owner settled one maintenance window owned
   by this domain (plan 18, Domain map decisions, closing #1501). The k3s
-  window in `infra/hosts/vps/inventory.yaml` is the first Sunday of the month
-  at 03:00 UTC, `confirmed: false` (#1500). The kernel reboot ticket #1539
-  says weekly, Sunday 04:00 in the owner's time. Which one is the window is
-  the owner's, and #2594 asks it.
+  window in `infra/hosts/vps/inventory.yaml` is every Sunday at 03:00 UTC,
+  `confirmed: true`, as the owner answered on #2594 (#1500). The kernel reboot
+  ticket #1539 proposed Sunday 04:00 in the owner's time; the inventory's
+  window is the one both the upgrade and the reboot read.
 - **Who owns the suborg quota render?** `config/app-sizing*` renders each
   suborg's ResourceQuota and LimitRange from the same sums the budget judges
   (ADR 0152 and ADR 0165). This charter leaves it to Suborg tenancy, which

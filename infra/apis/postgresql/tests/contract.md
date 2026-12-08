@@ -37,6 +37,16 @@ through its `cnpg.io/reload` label. The connection Secret still names the app ro
 chart renders byte-identical to its golden renders (`integration/platform/fixtures/`). The flag is
 declared off in every overlay (`integration/config/database-role-split-flag.spec.ts`).
 
+With dynamic-ddl-credential on (ADR 0218), `platform.postgresql-dynamic-ddl.spec.ts` asserts that
+the composition declares no DDL password generator, no DDL ExternalSecret and no `<database>-ddl`
+Secret, so no long-lived DDL password is declared for the application namespace. The DDL role stays
+a member of the owner with `disablePassword: true`, so CloudNativePG clears the password already
+stored in PostgreSQL, and the DML role is unchanged. The value
+`dynamicDdlCredential` takes effect only with database-role-split on; off, or without the role
+split, the chart renders byte-identical to its golden renders. Kore does not pass the value yet:
+that wiring is requested in #3425. The flag is declared false in every
+overlay (`integration/config/dynamic-ddl-credential-flag.spec.ts`).
+
 `kore app down` leaves the claim and database intact and reports retained
 resources (`tools/kore/src/app/app-lifecycle.spec.ts`). Live tests must still
 show the same against a real cluster.

@@ -1,0 +1,68 @@
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: orders-db
+  namespace: orders
+  annotations:
+    gotemplating.fn.crossplane.io/composition-resource-name: database
+  labels:
+    platform.kore.dev/retention: Delete
+spec:
+  instances: 1
+  inheritedMetadata:
+    labels:
+      platform.kore.dev/retention: Delete
+      istio.io/dataplane-mode: none
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.4@sha256:3c0ba08ea353c9705a755c113e4ae395be76553e0ed68076e5410cb09b9d17d9
+  storage:
+    size: 5Gi
+    storageClass: kore-standard
+  bootstrap: {initdb: {database: app, owner: app}}
+  managed:
+    roles:
+      - name: app_backup
+        ensure: present
+        login: true
+        inRoles: [pg_read_all_data]
+        passwordSecret: {name: orders-db-backup}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: orders-db-backup
+  namespace: orders
+  annotations:
+    gotemplating.fn.crossplane.io/composition-resource-name: backup-secret
+spec:
+  refreshInterval: 720h
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: orders-db-backup-password
+  target:
+    name: orders-db-backup
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/basic-auth
+      metadata:
+        labels:
+          cnpg.io/reload: "true"
+      data:
+        username: app_backup
+        password: "{{ .password }}"
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: orders-db-backup-password
+  namespace: orders
+  annotations:
+    gotemplating.fn.crossplane.io/composition-resource-name: backup-password
+    gotemplating.fn.crossplane.io/ready: "True"
+spec:
+  length: 48
+  digits: 12
+  symbols: 0

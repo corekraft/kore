@@ -1,13 +1,13 @@
 ---
 status: active
-summary: The rule that code and config carry no comments, with its scope, its exemptions, the check that enforces it and the identity check that stands in for a live run.
+summary: The rule that code and config carry no comments, with its scope, its exemptions, the check that enforces it and the identity check that stands in for a live run, and the rule that text refers to things by name, not number.
 last-verified: 2026-12-01
 ---
 
 # Contributing
 
 [AGENTS.md](AGENTS.md) holds the principles for working here. This file holds
-the rule on code text.
+the rule on code text and the rule on references.
 
 ## Code and config carry no comments
 
@@ -15,8 +15,8 @@ Names, types and tests carry intent. The why lives in domain docs and ADRs, in
 the domain's own terms; code does not link to them. A charter's `owns` globs map
 a file to its domain.
 
-Decided in [ADR 0204](docs/decisions/0204-code-and-config-carry-no-comments.md),
-planned in [plan 20](infra/plans/20-no-code-comments.md).
+Decided in [Code and config carry no comments](docs/decisions/0204-code-and-config-carry-no-comments.md),
+planned in the [No Code Comments Plan](infra/plans/20-no-code-comments.md).
 
 - A [Comment](docs/domains/factory/GLOSSARY.md#code-text) is any text the
   language ignores that a writer could use to record a justification. Doc
@@ -69,6 +69,18 @@ files no rule covers and no exemption names. It runs in three places:
 Fix a match by deleting the comment, moving a suppression into its tool's
 config, or fixing the code. Do not add an exemption to pass the check.
 
+### YAML collections
+
+A YAML `{}` or `[]` that prettier formats to more than one line is written in
+block style; one that fits on one line may stay. `mise run lint:yaml-flow
+[files…]` reports each one that breaks the rule, on the commit hook's staged
+files and on the whole tree in CI `check`. `--fix` rewrites them, except a
+collection that holds a comment, a tag or an anchor.
+
+Not checked: a document that is JSON from its root, the rendered fixtures of
+`tools/kore`, a Helm template that does not parse as YAML, and the exact paths
+in `ast-grep/yaml-flow-exemptions.json`, each with its reason.
+
 ### Identity check
 
 A change whose parsed, rendered or compiled output is identical to its base needs
@@ -77,3 +89,29 @@ no live run before merge, cluster-facing or not.
 commits, per language. On a `no-behaviour-change` pull request the judge's
 precheck runs the identity check itself, and a path it proves identical needs no
 live run.
+
+## Refer to things by name, not number
+
+A number tells a reader nothing. Name each ADR, plan, plan step, idea, issue and
+pull request by its title, with a link.
+
+- Write
+  `[Code and config carry no comments](docs/decisions/0204-code-and-config-carry-no-comments.md)`,
+  not `ADR 0204`.
+- Write
+  `[Spec: refer to things by name, not number](https://github.com/corekraft/kore/issues/3645)`,
+  not `#3645`.
+- A title link after a number does not make the number correct. Remove the
+  number.
+- An ADR name is its title without the `ADR nnnn:` prefix. A plan step name is
+  the plan title and the step heading.
+- In a heading, a front matter summary, a commit subject, or an issue or pull
+  request title, write the name in words, with no link.
+- In a code or config string, remove the reference unless the reader needs that
+  document to act. A kept reference gives the title and the repository path.
+- Numbers stay in data: lines that tools read, such as `Refs #n` and
+  `Closes #n`, commit trailers, front matter fields, file names and URLs. They
+  also stay in code, in quotes and in append-only records.
+
+New text follows this rule now. Old text keeps its numbers until the
+[Canonical References Plan](infra/plans/22-canonical-references.md) changes it.

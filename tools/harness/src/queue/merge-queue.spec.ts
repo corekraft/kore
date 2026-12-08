@@ -128,6 +128,38 @@ describe("planMergeQueue: what may land", () => {
   });
 });
 
+describe("planMergeQueue: a head the judge sent back", () => {
+  const HELD =
+    "the judge sent this head back: the judge must judge the head again, and approve it only if it passes";
+
+  it("gives a sent-back head its own skip reason, which says the judge must judge the head again", () => {
+    const plan = planMergeQueue({
+      prs: [pr(1, { approved: false, held: true })],
+      priorities: priorities(item(101, 0)),
+      ranked: false,
+    });
+
+    expect(plan.steps).toEqual([{ pr: 1, action: "skip", reason: HELD }]);
+    expect(plan.landing).toBeUndefined();
+  });
+
+  it("dispatches the full run for a sent-back head that is ready except coverage, as for any unapproved head", () => {
+    const plan = planMergeQueue({
+      prs: [pr(1, { approved: false, held: true, readyExceptCoverage: true })],
+      priorities: priorities(item(101, 0)),
+      ranked: false,
+    });
+
+    expect(plan.steps).toEqual([
+      {
+        pr: 1,
+        action: "dispatch-full",
+        reason: expect.stringContaining("dispatch full.yml's full job"),
+      },
+    ]);
+  });
+});
+
 describe("planMergeQueue: approval and evidence", () => {
   it("waits for evidence on a PR that has none yet", () => {
     const plan = planMergeQueue({
@@ -174,5 +206,30 @@ describe("planMergeQueue: approval and evidence", () => {
     expect(
       planMergeQueue({ prs: [], priorities: new Map(), ranked: false }),
     ).toEqual({ steps: [], landing: undefined });
+  });
+});
+
+describe("planMergeQueue: a release pull request behind main", () => {
+  const plan = (overrides: Partial<QueuedPr>) =>
+    planMergeQueue({
+      prs: [pr(1, { behindMain: true, ...overrides })],
+      priorities: priorities(),
+      ranked: false,
+    }).steps;
+
+  it("lands it as a current one, and never merges main into it", () => {
+    expect(plan({ release: true })).toEqual([
+      { pr: 1, action: "land", reason: LANDS },
+    ]);
+  });
+
+  it("still waits for its evidence at the head, as for a current one", () => {
+    expect(plan({ release: true, evidenceHead: OLD })).toMatchObject([
+      { action: "wait-evidence" },
+    ]);
+  });
+
+  it("still merges main into any other pull request behind main", () => {
+    expect(plan({})).toMatchObject([{ action: "merge-main" }]);
   });
 });

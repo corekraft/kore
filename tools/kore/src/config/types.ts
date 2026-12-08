@@ -120,7 +120,10 @@ export interface BackupTargetDeclaration {
 
 export interface BackupFacts {
   targetKind: BackupTargetDeclaration["kind"];
-  services: Record<string, { hasData: boolean }>;
+  services: Record<
+    string,
+    { hasData: boolean; backedUpDatabases?: readonly string[] | undefined }
+  >;
 }
 
 export interface BackupDeclaration {
@@ -255,8 +258,11 @@ export interface GoldenPathDeliveryValues {
   sharedGateway?: boolean;
   templateAdmission?: boolean;
   safetyDefaults?: boolean;
+  imageDigestEnv?: boolean;
   serviceIdentity?: boolean;
   bffSharedSession?: boolean;
+  serviceDatabases?: boolean;
+  undercurrentDelivery?: boolean;
   appDelivery?: boolean;
   autoscaling?: boolean;
   serviceRecords?: boolean;

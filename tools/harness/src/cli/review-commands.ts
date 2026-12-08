@@ -5,23 +5,35 @@ import {
   ruleLabels,
   type ReviewPosted,
 } from "../judge/index.js";
-import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
+import {
+  REPOSITORY_OPTIONS,
+  type Command,
+  type CommandContext,
+  type CommandHelp,
+} from "../runtime/index.js";
 import { senderFrom } from "../sender/index.js";
 import { failed, prNumber } from "./judge-shared.js";
+import { targetOf } from "./judge-target.js";
 import { ghReviewIo, type ReviewIo } from "./review-gh.js";
 import { reviewRunRun } from "./review-run-command.js";
 
 const POST_USAGE =
-  "Run `harness review post <pr> [--none] [--dry-run] [--json]`, with findings one per line on stdin.";
+  "Run `harness review post <pr> [--none] [--dry-run] [--json] [--repo owner/name]`, with findings one per line on stdin.";
 
-function summaryOf(done: ReviewPosted, dryRun: boolean): string {
+function summaryOf(
+  done: ReviewPosted,
+  dryRun: boolean,
+  repo: string | undefined,
+): string {
+  const head = repo === undefined ? "" : `head ${done.head} of ${repo}\n`;
   if (dryRun) {
-    return `${done.body}\n`;
+    return `${done.body}\n${head}`;
   }
   const verdict = `principles-review: ${done.verdict} (head ${done.head})`;
-  return done.posted
+  const line = done.posted
     ? `PR #${done.pr}: posted ${verdict} at ${done.url ?? ""}\n`
     : `PR #${done.pr}: ${verdict} is already on this head; nothing posted\n`;
+  return `${line}${head}`;
 }
 
 export async function reviewPostRun(
@@ -38,16 +50,24 @@ export async function reviewPostRun(
     if ("error" in sender) {
       throw new JudgeError(sender.error);
     }
+    const target =
+      context.options["repo"] === undefined
+        ? undefined
+        : await targetOf(context);
     const io = await load();
     const done = await postReview(
       { pr, findings, dryRun, sender },
       await io.view(pr),
       (body) => io.comment(pr, body),
     );
-    if (done.posted) {
+    if (done.posted && target?.mode !== "app") {
       await io.record(done.pr, done.head, done.count, ruleLabels(findings));
     }
-    deps.stdout(json ? `${JSON.stringify(done)}\n` : summaryOf(done, dryRun));
+    deps.stdout(
+      json
+        ? `${JSON.stringify(done)}\n`
+        : summaryOf(done, dryRun, target?.repo),
+    );
     return 0;
   } catch (error) {
     return failed(context, error);
@@ -56,7 +76,7 @@ export async function reviewPostRun(
 
 const postHelp: CommandHelp = {
   purpose:
-    "Posts a principles-review verdict on a PR's head as a comment, in the format the judge's precheck reads: the findings, one per line on stdin, or --none for a clean review. It posts nothing when the identical verdict is already on that head.",
+    "Posts a principles-review verdict on a PR's head as a comment, in the format the judge's precheck reads: the findings, one per line on stdin, or --none for a clean review. It posts nothing when the identical verdict is already on that head. With --repo, it posts to the pull request of that repository and prints one head line after the verdict.",
   when: "After a principles-review Reviewer reports on a PR and the caller holds its findings, so a tool formats and posts the verdict.",
   whenNot:
     "When no Reviewer has run yet, use review run, which runs the Reviewer and posts its verdict itself. Do not write a verdict comment with gh by hand.",
@@ -64,6 +84,7 @@ const postHelp: CommandHelp = {
     none: "Post the clean review, with no violations. Refused when findings also come on stdin, and when stdin is empty without this flag.",
     "dry-run":
       "Print the exact comment that would be posted, sender line first, and post nothing.",
+    repo: "The repository the pull request is in, as owner/name. Its verdict is posted there. Omit it for the kore origin. With an app repository (any repository other than the kore origin) the run records no review.run event. With it, the text output ends with a `head <sha> of <repo>` line; --json prints its one object as before.",
   },
   operand: "The pull request number, a positive whole number.",
   examples: [
@@ -76,6 +97,11 @@ const postHelp: CommandHelp = {
       command: "harness review post 942 --dry-run --none",
       shows:
         "the exact comment the clean verdict would post, with nothing posted",
+    },
+    {
+      command: "harness review post 5 --none --repo corekraft/undercurrent",
+      shows:
+        "the clean verdict posted to PR 5 of corekraft/undercurrent, with no ledger event and a head line",
     },
   ],
   exits: [
@@ -98,14 +124,14 @@ const postHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "posts one comment on the PR's head unless the identical verdict is already on it or --dry-run is set; a comment it posts is recorded as a review.run event at the shared ledger, with the PR, the head, the finding count and the rule labels, never the verdict text",
+      "posts one comment on the PR's head unless the identical verdict is already on it or --dry-run is set; a comment it posts is recorded as a review.run event at the shared ledger, with the PR, the head, the finding count and the rule labels, never the verdict text; a comment on an app repository named with --repo records no event",
   },
   seeAlso: ["review run", "judge precheck"],
 };
 
 const runHelp: CommandHelp = {
   purpose:
-    "Run harness review run <pr> [--json] to review and post on a PR, harness review run --branch <ref> [--json] to review a committed branch against main, or harness review run --worktree <path> [--json] to review that worktree's HEAD. All use the same principles-review pane through session spawn. Branch forms print the verdict and findings, post nothing, and record review.run keyed by the full commit in its branch:<sha> label. The PR form retries moving heads up to three times. With the review-delta flag on in the local overlay, the PR form briefs a re-review with the last principles-review verdict on an earlier head (its findings and the judge's newest send-back reason) and only the change since that head, read as `git diff <earlier> <head>` limited to the PR's own files so main's merged commits stay out: the Reviewer says whether each earlier finding is fixed or still present and reports new violations only on changed lines. The verdict format is unchanged. With the flag off, or with no earlier verdict, the brief is a full review.",
+    "Run harness review run <pr> [--repo owner/name] [--json] to review and post on a PR, harness review run --branch <ref> [--json] to review a committed branch against main, or harness review run --worktree <path> [--json] to review that worktree's HEAD. All use the same principles-review pane through session spawn. Branch forms print the verdict and findings, post nothing, and record review.run keyed by the full commit in its branch:<sha> label. The PR form retries moving heads up to three times. With --repo naming an app repository (any repository other than the kore origin), the PR form reads that repository's diff and AGENTS.md at the head, posts the verdict there, starts a full review, and records no review.run event. With the review-delta flag on in the local overlay, the PR form briefs a re-review with the last principles-review verdict on an earlier head (its findings and the judge's newest send-back reason) and only the change since that head, read as `git diff <earlier> <head>` limited to the PR's own files so main's merged commits stay out: the Reviewer says whether each earlier finding is fixed or still present and reports new violations only on changed lines. The verdict format is unchanged. With the flag off, or with no earlier verdict, the brief is a full review.",
   when: "Before a writer opens a PR, use --branch HEAD, fix findings and rerun up to MAX_REVIEW_RUNS (3). For an open PR with no principles-review verdict, the orchestrator runs the PR form. The judge pane may not run this command.",
   whenNot:
     "When a Reviewer has already reported and you hold its findings, use review post, which posts them without spawning a pane.",
@@ -114,6 +140,7 @@ const runHelp: CommandHelp = {
       "Review a committed ref against main; print the verdict without posting a PR comment.",
     worktree:
       "Review HEAD in this worktree against main; print the verdict without posting.",
+    repo: "The PR form only: the repository the pull request is in, as owner/name. Its verdict is posted there and its AGENTS.md is the rules. Omit it for the kore origin. Refused with --branch or --worktree.",
   },
   operand:
     "The pull request number, a positive whole number; omit with --branch or --worktree.",
@@ -122,6 +149,11 @@ const runHelp: CommandHelp = {
       command: "harness review run 942",
       shows:
         "the verdict posted for PR 942's head, with how many reviews it took when the head moved",
+    },
+    {
+      command: "harness review run 5 --repo corekraft/undercurrent",
+      shows:
+        "the verdict for PR 5 of corekraft/undercurrent, posted to that repository and judged by its own AGENTS.md",
     },
     {
       command: "harness review run --branch HEAD --json",
@@ -167,13 +199,13 @@ export const reviewCommands: Record<string, Command> = {
       "post a principles-review verdict on a PR's head, in the precheck's format",
     operand: "pr",
     help: postHelp,
-    options: { none: "boolean", "dry-run": "boolean" },
+    options: { none: "boolean", "dry-run": "boolean", ...REPOSITORY_OPTIONS },
     run: (context) => reviewPostRun(context, () => ghReviewIo(context)),
   },
   run: {
     summary:
       "review a PR's head, --branch <ref>, or --worktree <path> with a Reviewer pane",
-    options: { branch: "string", worktree: "string" },
+    options: { branch: "string", worktree: "string", ...REPOSITORY_OPTIONS },
     operand: "pr",
     help: runHelp,
     run: reviewRunRun,

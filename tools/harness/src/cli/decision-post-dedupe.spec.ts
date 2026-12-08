@@ -174,7 +174,7 @@ describe("roundPorts", () => {
       { number: 11, supersedes: 7 },
     ] as never);
 
-    expect(await roundPorts(ledger, vi.fn()).supersededBy(10)).toEqual([9]);
+    expect(await roundPorts(ledger, vi.fn()).supersededBriefs(10)).toEqual([9]);
     expect(supersessionEvents).toHaveBeenCalledWith(ledger);
   });
 });

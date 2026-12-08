@@ -17,6 +17,9 @@ spec:
         revision: {{ .Values.revision | quote }}
         files:
           - path: {{ .Values.registrationsPath | quote }}
+{{- if not .Values.undercurrentDelivery }}
+      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [undercurrent]}]}
+{{- end }}
   template:
     metadata:
       name: 'golden-path-{{`{{ .metadata.name }}`}}'
@@ -30,6 +33,9 @@ spec:
         targetRevision: {{ .Values.revision | quote }}
         path: {{ .Values.workloadPath | quote }}
         helm:
+{{- if .Values.serviceDatabases }}
+          values: '{{`{{ dict "databases" (dig "databases" (list) .spec) | toJson }}`}}'
+{{- end }}
           parameters:
             - name: service
               value: '{{`{{ .metadata.name }}`}}'
@@ -43,6 +49,10 @@ spec:
             {{- end }}
             {{- if .Values.safetyDefaults }}
             - name: safetyDefaults
+              value: "true"
+            {{- end }}
+            {{- if .Values.imageDigestEnv }}
+            - name: imageDigestEnv
               value: "true"
             {{- end }}
             {{- if .Values.serviceIdentity }}

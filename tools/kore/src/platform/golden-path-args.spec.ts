@@ -76,6 +76,28 @@ test("with safetyDefaults off, the golden-path arguments carry no safetyDefaults
   expect(args.some((arg) => arg.includes("safetyDefaults"))).toBe(false);
 });
 
+test("with imageDigestEnv on, the golden-path arguments end with the imageDigestEnv pair, so the sync passes each workload the flag", () => {
+  const args = goldenPathArgs(
+    {
+      ...fakeRepository(),
+      goldenPathDelivery: { ...golden, imageDigestEnv: true },
+    },
+    goldenComponent,
+  );
+  expect(args.slice(-2)).toEqual(["--set", "imageDigestEnv=true"]);
+});
+
+test("with imageDigestEnv off, the golden-path arguments carry no imageDigestEnv argument, so the flag-off render is unchanged", () => {
+  const args = goldenPathArgs(
+    {
+      ...fakeRepository(),
+      goldenPathDelivery: { ...golden, imageDigestEnv: false },
+    },
+    goldenComponent,
+  );
+  expect(args.some((arg) => arg.includes("imageDigestEnv"))).toBe(false);
+});
+
 test("with serviceIdentity on, the golden-path arguments end with the serviceIdentity pair, so the sync sets each workload's service identity (issue 1551)", () => {
   const args = goldenPathArgs(
     {
@@ -187,4 +209,42 @@ test("with golden-path-signin off, the arguments carry no signin argument, so th
     goldenComponent,
   );
   expect(args.some((arg) => arg.includes("signin"))).toBe(false);
+});
+
+test("with serviceDatabases on, the golden-path arguments end with the serviceDatabases pair, so the sync passes each record's databases", () => {
+  const args = goldenPathArgs(
+    {
+      ...fakeRepository(),
+      goldenPathDelivery: { ...golden, serviceDatabases: true },
+    },
+    goldenComponent,
+  );
+  expect(args.slice(-2)).toEqual(["--set", "serviceDatabases=true"]);
+});
+
+test("with serviceDatabases absent, the golden-path arguments carry no serviceDatabases argument, so the flag-off render is unchanged", () => {
+  const args = goldenPathArgs(
+    { ...fakeRepository(), goldenPathDelivery: golden },
+    goldenComponent,
+  );
+  expect(args.some((arg) => arg.includes("serviceDatabases"))).toBe(false);
+});
+
+test("with undercurrentDelivery on, the golden-path arguments end with the undercurrentDelivery pair, so the sync delivers the Undercurrent record", () => {
+  const args = goldenPathArgs(
+    {
+      ...fakeRepository(),
+      goldenPathDelivery: { ...golden, undercurrentDelivery: true },
+    },
+    goldenComponent,
+  );
+  expect(args.slice(-2)).toEqual(["--set", "undercurrentDelivery=true"]);
+});
+
+test("with undercurrentDelivery absent, the golden-path arguments carry no undercurrentDelivery argument, so the Undercurrent record stays held", () => {
+  const args = goldenPathArgs(
+    { ...fakeRepository(), goldenPathDelivery: golden },
+    goldenComponent,
+  );
+  expect(args.some((arg) => arg.includes("undercurrentDelivery"))).toBe(false);
 });

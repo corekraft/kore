@@ -58,6 +58,14 @@ test("usage lists a mutating command with the --environment it requires", () => 
   );
 });
 
+test("usage says what platform destroy does with database-backups on, and that it refuses while the cluster exists", () => {
+  expect(usage).toContain('"destroy" requires --yes first');
+  expect(usage).toContain(
+    "skips the backup guard only when the k3d cluster is proven absent",
+  );
+  expect(usage).toContain("refuses whenever the cluster exists");
+});
+
 test("usage states that every mutation requires --environment and that reads default to local", () => {
   expect(usage).toContain("Every mutation requires --environment");
   expect(usage).toContain("are read-only and default to local.");
@@ -106,6 +114,15 @@ test("usage names the locks platform render may be given, and says that neither 
   );
   expect(usage).toContain(
     "with neither lock the render is unchanged; a given lock is composed the way platform up composes it",
+  );
+});
+
+test("usage names platform render's throwaway admin password flag, which reads stdin and needs --offline", () => {
+  expect(usage).toContain(
+    "kore platform render --offline [--platform-chart-lock <platform-charts.lock.json>] [--platform-template-lock <template-images.lock.json>] [--throwaway-admin-password-stdin]",
+  );
+  expect(usage).toContain(
+    "--throwaway-admin-password-stdin reads a throwaway Grafana admin password from stdin, drops one trailing newline and needs --offline; the password is never written to argv, disk or the output, and with none the render is unchanged",
   );
 });
 

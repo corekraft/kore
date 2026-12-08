@@ -1,7 +1,7 @@
 ---
 status: active
-summary: The capabilities Host and node offers, each with its status written by harness capability status from its evidence; the host playbook, tailnet-only access, the one k3s node, the agents VM, the vps overlay and the node's registry trust are decided, and the windowed, capacity, rehearsal, port and backup-target capabilities wait on #2594's decision on ADRs 0151 and 0152 and on their neighbours' ADRs.
-last-verified: 2026-11-29
+summary: The capabilities Host and node offers, each with its status written by harness capability status from its evidence; the host playbook, tailnet-only access, the one k3s node, the agents VM, the vps overlay and the node's registry trust are decided, the windowed and capacity capabilities are decided by ADRs 0151 and 0152, accepted on #2594, and the rehearsal, port and backup-target capabilities wait on their neighbours' ADRs.
+last-verified: 2026-12-06
 capabilities:
   [
     {
@@ -70,6 +70,79 @@ capabilities:
       decided-by: [142],
       environments: {},
     },
+    {
+      id: host-check-mode-preflight,
+      title: "The vps preflight of kore platform up runs the host playbook in check mode and refuses unless no task would change, fail or go unreachable",
+      status: decided,
+      flag: none,
+      flag-reason: "A read-only check before any mutation, so it needs no flag (ADR 0151)",
+      products: [host-node, platform-releases],
+      items: [],
+      decided-by: [151],
+      environments: {},
+    },
+    {
+      id: k3s-version-agreement,
+      title: "kore validate fails when the k3s role's k3s_version and the vps overlay's kubernetesVersion disagree",
+      status: decided,
+      flag: none,
+      flag-reason: "A validation before any mutation, so it needs no flag (ADR 0151)",
+      products: [host-node, platform-releases],
+      items: [],
+      decided-by: [151],
+      environments: {},
+    },
+    {
+      id: k3s-upgrade-window,
+      title: "A k3s upgrade runs only inside the maintenance window held in the vps inventory, one minor version at a time, after a datastore snapshot, restarting k3s in place and never draining, unless the run names the override the playbook prints",
+      status: decided,
+      flag: k3s-upgrade-window,
+      products: [host-node, host-maintenance],
+      items: [1500],
+      decided-by: [151],
+      environments: {},
+    },
+    {
+      id: kernel-reboot-in-window,
+      title: "unattended-upgrades keeps installing and never reboots; a playbook run in the window reboots only when a reboot is required, after stopping the agent panes, and waits until every release is Ready",
+      status: decided,
+      flag: kernel-reboot-in-window,
+      products: [host-node, host-maintenance],
+      items: [1539],
+      decided-by: [151],
+      environments: {},
+    },
+    {
+      id: kubelet-reserves,
+      title: "The k3s config carries kube-reserved, system-reserved, one eviction-hard memory floor, image garbage collection thresholds and graceful node shutdown, all from the overlay's cluster.kubelet",
+      status: decided,
+      flag: k3s-kubelet-reserves,
+      products: [host-node, host-maintenance, platform-releases],
+      items: [1537, 1542],
+      decided-by: [152],
+      environments: {},
+    },
+    {
+      id: agents-vm-oom-priority,
+      title: "The agents VM carries an Incus limits.memory.oom_priority, so the kernel takes it before a pod, and a read-only check prints the cgroup of a pod and of the k3s unit",
+      status: decided,
+      flag: agents-vm-oom-priority,
+      products: [host-node, factory],
+      items: [1538],
+      decided-by: [152],
+      environments: {},
+    },
+    {
+      id: node-capacity-budget,
+      title: "The budget is the overlay's allocatable less the kubelet's reserves and the platform's pod requests; the suborg quotas together may commit 80 percent of it, and the verdict refuses to judge while a platform pod has no request",
+      status: decided,
+      flag: none,
+      flag-reason: "A validation before any mutation, so it needs no flag (ADR 0152)",
+      products: [host-node, suborgs, platform-releases],
+      items: [1542],
+      decided-by: [152],
+      environments: {},
+    },
   ]
 ---
 
@@ -81,11 +154,11 @@ from its evidence, never by hand
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
-The six below are decided by accepted ADRs. The windowed and capacity
-capabilities rest on ADRs 0151 and 0152, which are `proposed`, and the rest on
-neighbours' proposed ADRs. They are listed under
-[Not yet a capability](#not-yet-a-capability) until #2594 and those ADRs'
-decisions decide them.
+The thirteen below are decided by accepted ADRs: six host-layer capabilities
+by ADRs 0141 and 0142, and seven windowed and capacity capabilities by ADRs 0151
+and 0152, accepted on #2594. The three still waiting rest on neighbours'
+proposed ADRs and are listed under
+[Not yet a capability](#not-yet-a-capability).
 
 ## vps-host-playbook
 
@@ -209,7 +282,7 @@ is not deployed yet. With the flag off it changes nothing.
 - **Decided by**
   [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)
   (accepted). The owner's answer of 2026-11-20 on #1479, which removed the
-  by-hand export, is recorded in ADR 0151 (`proposed`); ADR 0142's
+  by-hand export, is recorded in ADR 0151 (`accepted`); ADR 0142's
   Consequences already state it.
 - **Flag:** `k3s-registry-trust`, an environment flag for vps and
   managed-example, never retired.
@@ -219,67 +292,125 @@ is not deployed yet. With the flag off it changes nothing.
   kubeconfig.
 - **Environments:** none activated.
 
+## host-check-mode-preflight
+
+The vps preflight of `kore platform up` runs the host playbook in check mode
+and refuses unless it changed, failed and left unreachable zero tasks, without
+echoing the diff (`preflight-host.ts`). It is a read-only check before any
+mutation.
+
+- **Decided by**
+  [ADR 0151](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)
+  (accepted). ADR 0147, which also names it, is still proposed.
+- **Flag:** none. It is a read-only check before any mutation.
+- **Products:** Host and node itself; Platform releases, whose
+  `kore platform up` runs it.
+- **Items:** none open.
+- **Environments:** none activated; it has no flag.
+
+## k3s-version-agreement
+
+`kore validate` fails when the k3s role's `k3s_version` and the vps overlay's
+`kubernetesVersion` disagree (`k3s-pin.ts`).
+
+- **Decided by**
+  [ADR 0151](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)
+  (accepted).
+- **Flag:** none. It is a validation before any mutation.
+- **Products:** Host and node itself; Platform releases.
+- **Items:** none open.
+- **Environments:** none activated; it has no flag.
+
+## k3s-upgrade-window
+
+A k3s upgrade runs only inside the maintenance window held in the vps
+inventory, one minor version at a time, after a datastore snapshot, restarting
+k3s in place and never draining, unless the run names the override the
+playbook prints. The window is every Sunday at 03:00 UTC, confirmed on
+[#2594](https://github.com/corekraft/kore/issues/2594).
+
+- **Decided by**
+  [ADR 0151](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)
+  (accepted).
+- **Flag:** `k3s-upgrade-window`, off in the vps overlay.
+- **Products:** Host and node itself; Host maintenance with no hand.
+- **Items:** #1500 (built by PR #2136; the kore-vps check-mode run is owed).
+- **Environments:** none activated.
+
+## kernel-reboot-in-window
+
+`unattended-upgrades` keeps installing and never reboots. When a kernel update
+leaves `/var/run/reboot-required`, a playbook run in the window stops the
+delivery tick and the agent panes, reboots, and waits until every release is
+Ready. The reboot is Ansible-run, as ADR 0151 was refined on 2026-12-06.
+
+- **Decided by**
+  [ADR 0151](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)
+  (accepted).
+- **Flag:** `kernel-reboot-in-window`, off in the vps overlay.
+- **Products:** Host and node itself; Host maintenance with no hand.
+- **Items:** #1539 (Host maintenance with no hand's integration ticket, which
+  #2303 splits). The playbook is #2700, built by PR #3218; a run on kore-vps
+  is owed.
+- **Environments:** none activated.
+
+## kubelet-reserves
+
+The k3s config carries `kube-reserved`, `system-reserved`, one `eviction-hard`
+with a memory floor above the kubelet's 100Mi default, image garbage collection
+thresholds and graceful node shutdown, all from the overlay's
+`cluster.kubelet`. A missing figure stops the run before it writes the config.
+
+- **Decided by**
+  [ADR 0152](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md#decision)
+  (accepted).
+- **Flag:** `k3s-kubelet-reserves`, off in the vps overlay.
+- **Products:** Host and node itself; Host maintenance with no hand; Platform
+  releases.
+- **Items:** #1537 (built by PR #2124); #1542 (the measurement on kore-vps).
+- **Environments:** none activated.
+
+## agents-vm-oom-priority
+
+The agents VM carries an Incus `limits.memory.oom_priority`, so the kernel
+takes it before a pod, and a read-only check prints the cgroup of a pod and of
+the k3s unit.
+
+- **Decided by**
+  [ADR 0152](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md#decision)
+  (accepted).
+- **Flag:** `agents-vm-oom-priority`, a new host flag that the vps overlay does
+  not declare yet; #1538 adds it.
+- **Products:** Host and node itself; Factory delivery loop, whose panes run in
+  the agents VM.
+- **Items:** #1538.
+- **Environments:** none activated.
+
+## node-capacity-budget
+
+The budget is the overlay's allocatable, less the kubelet's reserves and the
+platform's own pod requests read from the rendered releases. The suborg quotas
+together may commit 80 percent of it, and the verdict refuses to judge while a
+platform pod has no request (`node-capacity.ts`, `capacity-fit.ts`,
+`platform-requests.ts`).
+
+- **Decided by**
+  [ADR 0152](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md#decision)
+  (accepted).
+- **Flag:** none. It is a validation before any mutation.
+- **Products:** Host and node itself; Suborgs; Platform releases.
+- **Items:** #1542 (the measurement that fills the reserves).
+- **Environments:** none activated; it has no flag.
+
 ## Not yet a capability
 
 These rest on ADRs that are `proposed`. A capability enters the list above
-only once an accepted ADR or a closed `shape:decision` item decides it.
-#2594 asks for the decision on
-[ADR 0151](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
-and
-[ADR 0152](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
-and on the one window's day and hour. ADR 0152's platform-pod memory line
-alone was accepted by the owner on 2026-11-30 in
-[#2526](https://github.com/corekraft/kore/issues/2526); its budget, quota,
-kubelet and app-sizing decisions remain proposed. Platform releases tracks
-that accepted line separately. The last three wait on their own
-domains' ADRs. Once each is decided, it is added with its `decided-by`, and
-the status command writes its rung.
+only once an accepted ADR or a closed `shape:decision` item decides it. ADRs
+0151 and 0152 were accepted on #2594 on 2026-11-30, so the seven capabilities
+they decide are listed above. The three below wait on their neighbours' ADRs.
+Once each is decided, it is added with its `decided-by`, and the status command
+writes its rung.
 
-- **`host-check-mode-preflight`**: the vps preflight of `kore platform up`
-  runs the host playbook in check mode and refuses unless it changed,
-  failed and left unreachable zero tasks, without echoing the diff
-  (`preflight-host.ts`). ADR 0151 (and ADR 0147). No flag: it is a read-only
-  check before any mutation. Products: host-node, platform-releases. Items:
-  none open; built.
-- **`k3s-version-agreement`**: `kore validate` fails when the k3s role's
-  `k3s_version` and the vps overlay's `kubernetesVersion` disagree
-  (`k3s-pin.ts`). ADR 0151. No flag: it is a validation before any mutation.
-  Products: host-node, platform-releases. Items: none open; built.
-- **`k3s-upgrade-window`**: a k3s upgrade runs only inside the maintenance
-  window held in the vps inventory, one minor version at a time, after a
-  datastore snapshot, restarting k3s in place and never draining, unless the
-  run names the override the playbook prints. ADR 0151. Flag
-  `k3s-upgrade-window`. Products: host-node, host-maintenance. Items: #1500
-  (built by PR #2136; the window is unconfirmed and the kore-vps check-mode
-  run is owed).
-- **`kernel-reboot-in-window`**: unattended-upgrades keeps installing and
-  never reboots. When a kernel update leaves `/var/run/reboot-required`, a
-  playbook run in the window stops the delivery tick and the agent panes,
-  reboots, and waits until every release is Ready. ADR 0151, whose
-  `Automatic-Reboot` line #2594 asks to refine. A new host flag. Products:
-  host-node, host-maintenance. Items: #1539 (Host maintenance with no hand's
-  integration ticket, which #2303 splits); the base role already installs
-  `reboot-notifier`.
-- **`kubelet-reserves`**: the k3s config carries `kube-reserved`,
-  `system-reserved`, one `eviction-hard` with a memory floor above the
-  kubelet's 100Mi default, image garbage collection thresholds and graceful
-  node shutdown, all from the overlay's `cluster.kubelet`. A missing figure
-  stops the run before it writes the config. ADR 0152. Flag
-  `k3s-kubelet-reserves`. Products: host-node, host-maintenance,
-  platform-releases. Items: #1537 (built by PR #2124), #1542 (the
-  measurement on kore-vps).
-- **`agents-vm-oom-priority`**: the agents VM carries an Incus
-  `limits.memory.oom_priority`, so the kernel takes it before a pod, and a
-  read-only check prints the cgroup of a pod and of the k3s unit. ADR 0152. A
-  new host flag. Products: host-node, factory. Items: #1538.
-- **`node-capacity-budget`**: the budget is the overlay's allocatable, less
-  the kubelet's reserves and the platform's own pod requests read from the
-  rendered releases; the suborg quotas together may commit 80 percent of it,
-  and the verdict refuses to judge while a platform pod has no request
-  (`node-capacity.ts`, `capacity-fit.ts`, `platform-requests.ts`). ADR 0152.
-  No flag: it is a validation before any mutation. Products: host-node,
-  suborgs, platform-releases. Items: #1542 (the measurement that fills the
-  reserves).
 - **`rehearsal-k3s`**: the same k3s role and pin in an Incus VM on the host,
   built only while rehearsing and removed after, sized by shrinking the
   agents VM, with its own kube context. ADR 0147 (`proposed`) and ADR 0156

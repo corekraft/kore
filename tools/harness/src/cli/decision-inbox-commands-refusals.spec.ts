@@ -8,7 +8,17 @@ import { context } from "./decision-two-way-digest-support.js";
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
+vi.mock("./decision-page-state.js", () => ({
+  listedPagesOf: async () => ({
+    pageState: async () => ({ state: "current" }),
+    pageless: async () => ({ items: [], unknown: [] }),
+  }),
+}));
 vi.mock("../decision/index.js", () => ({
+  ownerPageGateOn: vi.fn(async () => false),
+  decisionNoDefaultAdvisorOn: vi.fn(),
+  decisionDoubtToAdvisorOn: vi.fn(),
+  decisionKeepMoneyOnlyOn: vi.fn(),
   markerAuthorsOn: vi.fn(() => Promise.resolve(false)),
   decisionBriefDedupeOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),

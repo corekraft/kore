@@ -2,6 +2,23 @@
 {{- $signin := .Values.signin }}
 {{- $safety := .Values.safetyDefaults }}
 {{- $rollout := .Values.rolloutDefaults }}
+{{- $digestEnv := .Values.imageDigestEnv }}
+{{- $primaryName := printf "%s-db" $.Values.service }}
+{{- $primary := false }}
+{{- $seenDatabases := dict }}
+{{- range .Values.databases }}
+{{- if not (or (eq .name $primaryName) (hasPrefix (printf "%s-" $primaryName) .name)) }}
+{{- fail (printf "databases entry %q must be named %q or start with %q; rename it to one of those" .name $primaryName (printf "%s-" $primaryName)) }}
+{{- end }}
+{{- if gt (len .name) 50 }}
+{{- fail (printf "databases entry name %q is %d characters; the limit is 50, the PostgreSQL cluster name limit. Shorten the entry name to 50 characters or fewer; the primary is the service name plus -db, so the service name must be 47 characters or fewer" .name (len .name)) }}
+{{- end }}
+{{- if hasKey $seenDatabases .name }}
+{{- fail (printf "databases lists %q twice; give each entry its own name" .name) }}
+{{- end }}
+{{- $_ := set $seenDatabases .name true }}
+{{- if eq .name $primaryName }}{{- $primary = true }}{{- end }}
+{{- end }}
 {{- if $safety }}
 {{- if le (int $rollout.terminationGracePeriodSeconds) (int $rollout.preStopSleepSeconds) }}
 {{- fail "rolloutDefaults.terminationGracePeriodSeconds must be longer than rolloutDefaults.preStopSleepSeconds, so a pod is not killed during its preStop sleep; raise terminationGracePeriodSeconds" }}
@@ -33,7 +50,9 @@
 {{- with $.Values.spec }}{{- with .components }}{{- with (index . $name) }}{{- with .digest }}
 {{- $image = printf "%s@%s" (splitList "@" $workload.image | first) . }}
 {{- end }}{{- end }}{{- end }}{{- end }}
+{{- $digest := splitList "@" $image | last }}
 {{- $singleBff := and $signin.enabled (eq $name "bff") (not $.Values.bffSharedSession) }}
+{{- $datasource := and (eq $name "bff") (or $primary (and $signin.enabled $.Values.bffSharedSession)) }}
 {{- $flagsMount := and (kindIs "map" $.Values.flags) (eq $name "bff") }}
 {{- $readinessPath := $path }}
 {{- $livenessPath := $path }}
@@ -97,6 +116,11 @@ spec:
               cp "$JAVA_HOME/lib/security/cacerts" /truststore/cacerts
               chmod u+w /truststore/cacerts
               keytool -importcert -noprompt -alias kore-local-ca -file /ca/ca.crt -keystore /truststore/cacerts -storepass changeit
+          {{- if $digestEnv }}
+          env:
+            - name: KORE_IMAGE_DIGEST
+              value: {{ $digest | quote }}
+          {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -111,8 +135,9 @@ spec:
           ports:
             - name: http
               containerPort: 8080
-          {{- if and $signin.enabled (eq $name "bff") }}
+          {{- if or (and $signin.enabled (eq $name "bff")) $datasource $digestEnv }}
           env:
+          {{- if and $signin.enabled (eq $name "bff") }}
             - name: GOLDEN_PATH_SIGNIN
               value: "true"
             - name: OIDC_ISSUER_URI
@@ -131,6 +156,9 @@ spec:
           {{- if $.Values.bffSharedSession }}
             - name: GOLDEN_PATH_BFF_SHARED_SESSION
               value: "true"
+          {{- end }}
+          {{- end }}
+          {{- if $datasource }}
             - name: SESSION_DB_HOST
               valueFrom:
                 secretKeyRef:
@@ -152,7 +180,7 @@ spec:
                   name: {{ printf "%s-db-connection" $.Values.service }}
                   key: sslmode
             - name: SPRING_DATASOURCE_URL
-              value: {{ printf "jdbc:postgresql:%s" "//$(SESSION_DB_HOST):$(SESSION_DB_PORT)/$(SESSION_DB_NAME)?sslmode=$(SESSION_DB_SSLMODE)" | quote }}
+              value: {{ printf "jdbc:postgresql:%s" "//$(SESSION_DB_HOST):$(SESSION_DB_PORT)/$(SESSION_DB_NAME)?sslmode=$(SESSION_DB_SSLMODE)" | quote }} # trufflehog:ignore
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -164,6 +192,12 @@ spec:
                   name: {{ printf "%s-db-app" $.Values.service }}
                   key: password
           {{- end }}
+          {{- if $digestEnv }}
+            - name: KORE_IMAGE_DIGEST
+              value: {{ $digest | quote }}
+          {{- end }}
+          {{- end }}
+          {{- if and $signin.enabled (eq $name "bff") }}
           volumeMounts:
             - {name: truststore, mountPath: /truststore, readOnly: true}
           {{- if $flagsMount }}
@@ -295,7 +329,7 @@ spec:
       targetPort: http
 {{- end }}
 {{- if $signin.enabled }}
-{{- if $.Values.bffSharedSession }}
+{{- if and $.Values.bffSharedSession (not $primary) }}
 ---
 apiVersion: platform.kore.dev/v1alpha1
 kind: PostgreSQLInstance
@@ -303,6 +337,10 @@ metadata:
   name: {{ $.Values.service }}-db
   labels:
     app.kubernetes.io/part-of: {{ $.Values.service }}
+  {{- if $.Values.migration.enabled }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-6"
+  {{- end }}
 spec:
   serviceClass: standard
   storageSize: {{ $.Values.database.storageSize }}
@@ -362,4 +400,24 @@ metadata:
     app.kubernetes.io/part-of: {{ .Values.service }}
 data:
   flags.json: {{ toJson .Values.flags | quote }}
+{{- end }}
+{{- range .Values.databases }}
+---
+apiVersion: platform.kore.dev/v1alpha1
+kind: PostgreSQLInstance
+metadata:
+  name: {{ .name }}
+  labels:
+    app.kubernetes.io/part-of: {{ $.Values.service }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    {{- if and $.Values.migration.enabled (eq .name $primaryName) }}
+    argocd.argoproj.io/sync-wave: "-6"
+    {{- end }}
+spec:
+  serviceClass: standard
+  storageSize: {{ .size }}
+  compatibilityVersion: {{ .version }}
+  connectionSecretName: {{ printf "%s-connection" .name }}
+  retentionPolicy: {{ .retentionPolicy }}
 {{- end }}

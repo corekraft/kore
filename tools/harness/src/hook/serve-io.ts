@@ -14,6 +14,7 @@ export function serveIo(bundleUrl: string): Omit<ServeIo, "answer"> {
         clearTimeout(handle as NodeJS.Timeout);
       },
     },
+    now: () => performance.now(),
     checkoutExists: () =>
       existsSync(fileURLToPath(new URL("../..", bundleUrl))),
   };

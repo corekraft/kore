@@ -15,11 +15,20 @@ import {
   type IssueInput,
 } from "../plan/index.js";
 import { contextWith } from "./command-support.js";
-import { carriedOfPort } from "./decision-carry.js";
 import { readDueDecisions, repoOf } from "./decision-default-reads.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
+vi.mock("../decision/index.js", () => ({
+  ONE_WAY_WAIT_LABEL: "decision:one-way-wait",
+  decisionNoDefaultAdvisorOn: vi.fn(),
+  decisionDoubtToAdvisorOn: vi.fn(),
+  decisionKeepMoneyOnlyOn: vi.fn(),
+  decisionDefaultMoneyScreenOn: vi.fn(),
+  BRIEF_LABEL: "shape:decision",
+  PAUSED_DECISION_LABEL: "decision:paused",
+  RESERVED_CATEGORIES: [
+    { category: "destruction" },
+    { category: "credentials" },
+  ],
   matchedBy: vi.fn(),
   matchedText: vi.fn(),
   parseBrief: vi.fn(),
@@ -27,16 +36,19 @@ vi.mock("../decision/index.js", async (importOriginal) => ({
   parseWriterMarker: vi.fn(),
   unreadableVerdicts: vi.fn(),
 }));
-vi.mock("../ledger/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ledger/index.js")>()),
-  ghJson: vi.fn(),
-}));
-vi.mock("../plan/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../plan/index.js")>()),
+vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
+vi.mock("../ledger/index.js", () => ({ ghJson: vi.fn() }));
+vi.mock("../plan/index.js", () => ({
+  GraphReadError: class extends Error {},
   readGraphIssues: vi.fn(),
 }));
+vi.mock("../queue/index.js", () => ({ PAUSED_LABEL: "paused" }));
 
-vi.mock("./decision-carry.js", () => ({ carriedOfPort: vi.fn() }));
+vi.mock("./decision-carry.js", () => ({
+  authoredIssueView: vi.fn(),
+  carriedOfPort: vi.fn(),
+}));
+vi.mock("./owner-stop-gate.js", () => ({ ownerStopOf: vi.fn() }));
 
 const REPO = "corekraft/kore";
 const OWNER = "corekraft-owner";
@@ -218,72 +230,6 @@ describe("readDueDecisions builds each rule input and refuses a partial read", (
   });
 });
 
-describe("readDueDecisions with the charter matcher on", () => {
-  it("matches with the flag on and hands the rule charterOn: true", async () => {
-    vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
-    vi.mocked(matchedText).mockReturnValue("the matched text");
-
-    const read = await readDueDecisions(context(), REPO, OWNER, NOW, {
-      charterOn: true,
-    });
-
-    expect(matchedText).toHaveBeenCalledWith("B7", BRIEF, true);
-    expect(matchedBy).toHaveBeenCalledWith("the matched text", true);
-    expect(read).toMatchObject({
-      value: { due: [{ rule: { charterOn: true } }] },
-    });
-  });
-});
-
-describe("readDueDecisions keeps a challenger verdict comment that cannot be read", () => {
-  it("keeps the unreadable verdict among the rule's verdicts, and drops a comment with no verdict marker", async () => {
-    const unreadable = '<!-- decision-verdict {"brief":7,"door":"maybe"} -->';
-    vi.mocked(unreadableVerdicts).mockImplementation((bodies) =>
-      bodies.filter((body) => body === unreadable),
-    );
-    vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
-    vi.mocked(ghJson).mockResolvedValue({
-      createdAt: "2026-11-25T08:00:00Z",
-      comments: [
-        {
-          author: { login: "some-pane" },
-          body: unreadable,
-          createdAt: "2026-11-28T09:00:00Z",
-        },
-        {
-          author: { login: "some-pane" },
-          body: "a note",
-          createdAt: "2026-11-27T09:00:00Z",
-        },
-      ],
-    } as never);
-
-    const read = await readDueDecisions(context(), REPO, OWNER, NOW);
-
-    expect(read).toMatchObject({
-      value: { due: [{ rule: { verdicts: [unreadable] } }] },
-    });
-  });
-});
-
-describe("readDueDecisions with the unreadable verdict flag on", () => {
-  it("hands the rule unreadableOn: true while the flag is on, and nothing while it is off", async () => {
-    vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
-
-    const on = await readDueDecisions(context(), REPO, OWNER, NOW, {
-      unreadableOn: true,
-    });
-    const off = await readDueDecisions(context(), REPO, OWNER, NOW);
-
-    expect(on).toMatchObject({
-      value: { due: [{ rule: { unreadableOn: true } }] },
-    });
-    expect(off).not.toMatchObject({
-      value: { due: [{ rule: { unreadableOn: true } }] },
-    });
-  });
-});
-
 describe("readDueDecisions holds a decision under either pause label", () => {
   it.each([
     ["the plain paused label", "paused"],
@@ -304,40 +250,5 @@ describe("readDueDecisions holds a decision under either pause label", () => {
     expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toMatchObject({
       value: { due: [{ rule: { paused: false } }] },
     });
-  });
-});
-
-describe("readDueDecisions with the ledger's supersession chains", () => {
-  const LEDGER = { listOfKind: vi.fn() };
-  const carriedOf = vi.fn();
-  const read = (chains?: typeof LEDGER) =>
-    readDueDecisions(context(), REPO, OWNER, NOW, { chains });
-
-  beforeEach(() => {
-    carriedOf.mockReset();
-    vi.mocked(carriedOfPort).mockReturnValue(carriedOf);
-    vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
-  });
-
-  it("puts the round carried to a decision into its rule", async () => {
-    const carried = { from: 5, verdicts: ["v"] };
-    carriedOf.mockResolvedValue({ value: carried });
-
-    await expect(read(LEDGER)).resolves.toMatchObject({
-      value: { due: [{ rule: { issue: 7, carried } }] },
-    });
-    expect(carriedOf).toHaveBeenCalledWith(7);
-  });
-
-  it("fails the read when a chain cannot be read", async () => {
-    carriedOf.mockResolvedValue({ error: "gh failed" });
-
-    await expect(read(LEDGER)).resolves.toEqual({ error: "gh failed" });
-  });
-
-  it("reads no chain without a ledger", async () => {
-    await read();
-
-    expect(carriedOfPort).not.toHaveBeenCalled();
   });
 });

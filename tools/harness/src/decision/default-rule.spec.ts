@@ -1,17 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { classifyDecisionReply, type DecisionReply } from "../ledger/index.js";
 import type { BriefResult, DecisionBrief } from "./brief.js";
 import {
   DEFAULT_PERIOD_HOURS,
   decideDefault,
   type DefaultInput,
-  type OwnerComment,
 } from "./default-rule.js";
+import { repliesSince } from "./default-replies.js";
 import { briefDigest, parseVerdict, type Verdict } from "./markers.js";
 import { decisionRoute, type GatedRoute } from "./two-way-route.js";
 
-vi.mock("../ledger/index.js", () => ({
-  classifyDecisionReply: vi.fn(),
+vi.mock("./default-replies.js", () => ({ repliesSince: vi.fn() }));
+vi.mock("./default-screen.js", () => ({
+  screenOn: vi.fn(),
+  screenedFor: vi.fn(),
+  screenHold: vi.fn(),
 }));
 vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
@@ -20,6 +22,10 @@ vi.mock("./markers.js", async (importOriginal) => ({
 }));
 vi.mock("./two-way-route.js", () => ({
   decisionRoute: vi.fn(),
+}));
+vi.mock("./no-default-advisor.js", () => ({
+  advisorTakesNoDefault: vi.fn(() => false),
+  NO_DEFAULT_ADVISOR_REASON: "the advisor decides it",
 }));
 
 const ISSUE = 2263;
@@ -53,14 +59,6 @@ function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
       ...overrides,
     },
   };
-}
-
-function comment(
-  body: string,
-  at = "2026-11-29T12:00:00.000Z",
-  issue = ISSUE,
-): OwnerComment {
-  return { body, at, issue };
 }
 
 function input(overrides: Partial<DefaultInput> = {}): DefaultInput {
@@ -108,7 +106,7 @@ function readVerdict(digest: string) {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(briefDigest).mockReturnValue(CURRENT);
-  vi.mocked(classifyDecisionReply).mockReturnValue(undefined);
+  vi.mocked(repliesSince).mockReturnValue([]);
   vi.mocked(decisionRoute).mockReturnValue(PASS);
   vi.mocked(parseVerdict).mockReturnValue(undefined);
 });
@@ -152,60 +150,28 @@ describe("a decision that is not yet due", () => {
 });
 
 describe("silence broken by the owner", () => {
-  it.each<[string, DecisionReply]>([
-    ["an approval", { kind: "approve" }],
-    ["a rejection", { kind: "reject" }],
-    ["a hold", { kind: "hold" }],
-    ["an option", { kind: "option", option: "B" }],
-    ["approve all", { kind: "approve-all", at: "2026-11-30T09:00:00.000Z" }],
-    ["a question", { kind: "question" }],
-    ["free text", { kind: "free-text" }],
-  ])("waits when the owner's untagged reply is %s", (_, reply) => {
-    vi.mocked(classifyDecisionReply).mockReturnValue(reply);
+  const REPLY = "the owner replied on #2263: approve";
 
-    const outcome = decideDefault(input({ comments: [comment("reply")] }));
+  it("waits, with each owner reply as a reason, and asks no route", () => {
+    vi.mocked(repliesSince).mockReturnValue([REPLY]);
 
-    expect(outcome.outcome).toBe("wait");
+    expect(decideDefault(input())).toEqual({
+      outcome: "wait",
+      reasons: [REPLY],
+    });
     expect(decisionRoute).not.toHaveBeenCalled();
   });
 
-  it("reads each comment with its own body, issue and time, as the classifier takes them", () => {
-    decideDefault(
-      input({
-        comments: [comment("approve all", "2026-11-29T12:00:00.000Z", 1923)],
-      }),
-    );
+  it("reads the replies from the decision's own comments and posting time", () => {
+    const given = input({
+      comments: [
+        { body: "approve", at: "2026-11-29T12:00:00.000Z", issue: ISSUE },
+      ],
+    });
 
-    expect(classifyDecisionReply).toHaveBeenCalledWith(
-      "approve all",
-      1923,
-      "2026-11-29T12:00:00.000Z",
-    );
-  });
+    decideDefault(given);
 
-  it("does not let a comment from before the brief was posted break silence", () => {
-    vi.mocked(classifyDecisionReply).mockReturnValue({ kind: "approve" });
-
-    const outcome = decideDefault(
-      input({ comments: [comment("approve", "2026-11-28T12:00:00.000Z")] }),
-    );
-
-    expect(outcome.outcome).toBe("default");
-  });
-
-  it("keeps the decision silent when a comment is a reaction or tagged, which the classifier reads as nothing", () => {
-    vi.mocked(classifyDecisionReply).mockReturnValue(undefined);
-
-    const outcome = decideDefault(
-      input({
-        comments: [
-          comment(""),
-          comment("sender: the main session (gh issue comment)\n\napprove"),
-        ],
-      }),
-    );
-
-    expect(outcome.outcome).toBe("default");
+    expect(repliesSince).toHaveBeenCalledWith(given);
   });
 
   it("waits while paused, even when due and silent", () => {

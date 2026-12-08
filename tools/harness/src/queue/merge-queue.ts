@@ -4,7 +4,9 @@ export interface QueuedPr {
   readonly number: number;
   readonly head: string;
   readonly approved: boolean;
+  readonly held?: boolean;
   readonly behindMain: boolean;
+  readonly release?: boolean;
   readonly evidenceHead: string | undefined;
   readonly issue: number | undefined;
   readonly readyExceptCoverage: boolean;
@@ -35,13 +37,15 @@ const LANDS = "approved, current, and proven at the head";
 const DISPATCH =
   "CI, scan, principles review and kore/evidence pass and coverage is missing: dispatch full.yml's full job for the head";
 const IN_FLIGHT = "full run already in flight for the head: no second dispatch";
+const HELD =
+  "the judge sent this head back: the judge must judge the head again, and approve it only if it passes";
 
 function unapprovedActionOf(pr: QueuedPr): {
   action: QueueAction;
   reason: string;
 } {
   if (!pr.readyExceptCoverage) {
-    return { action: "skip", reason: "not approved" };
+    return { action: "skip", reason: pr.held === true ? HELD : "not approved" };
   }
   if (pr.fullRunInFlight) {
     return { action: "skip", reason: IN_FLIGHT };
@@ -53,7 +57,7 @@ function actionOf(pr: QueuedPr): { action: QueueAction; reason: string } {
   if (!pr.approved) {
     return unapprovedActionOf(pr);
   }
-  if (pr.behindMain) {
+  if (pr.behindMain && pr.release !== true) {
     return {
       action: "merge-main",
       reason: "behind main: merge origin/main in, then rerun the evidence",

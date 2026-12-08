@@ -407,7 +407,8 @@ ADR comes first; that ADR is 0218, proposed on 2026-12-05.
 - **Products:** Secrets itself; Database change safety, which owns the role
   split it follows.
 - **Items:** #1605, still open. Its ADR is 0218, still proposed. The migration
-  and the composition are not yet changed, and the contract is #3222.
+  and the composition are not yet changed. The contract is #3222's, written
+  in [the migration DDL credential contract](contracts/migration-ddl-credential.md).
 - **Environments:** none activated.
 
 ## app-repository-plaintext-scan
@@ -420,9 +421,11 @@ application repository holds a secret value, plaintext or encrypted.
   (accepted on #2588, 2026-11-30).
 - **Flag:** `app-repository-plaintext-scan`, off. A failing check can fail an
   existing candidate, so the scan runs only with `kore eval --plaintext-scan`;
-  the platform workflow hook that passes it is a follow-up request.
+  app-images passes that flag when `features.app-repository-plaintext-scan` is
+  `true` in the vps overlay, read at the platform commit the caller pinned.
 - **Products:** Secrets itself; App release; Ship an app.
-- **Items:** #2589. Built behind its flag; the workflow hook is still to come.
+- **Items:** #2589. Built behind its flag; the workflow hook is built and off in
+  every overlay, and its live GitHub run is still owed on #2879.
 - **Environments:** none activated.
 
 ## Not yet a capability

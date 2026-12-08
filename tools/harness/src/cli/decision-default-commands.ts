@@ -5,14 +5,25 @@ import {
   defaultDecisions,
   type AuditFlag,
   type DefaultResult,
+  type DefaultRun,
   decisionCharterMatcherOn,
+  decisionDefaultMoneyScreenOn,
+  decisionDoubtToAdvisorOn,
+  decisionKeepMoneyOnlyOn,
+  decisionNoDefaultAdvisorOn,
   decisionUnreadableVerdictOn,
   markerAuthorsOn,
 } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { decisionDefaultHelp } from "./decision-default-help.js";
-import { dryRunnerOf, ledgerPortOf } from "./decision-default-ports.js";
+import {
+  dryRunnerOf,
+  ledgerPortOf,
+  reportDefaultPages,
+  START_ADVISORS,
+  startAdvisors,
+} from "./decision-default-ports.js";
 import {
   readDueDecisions,
   readOwnerStop,
@@ -37,6 +48,10 @@ interface Flags {
   readonly twoWayOn: boolean;
   readonly charterOn: boolean;
   readonly unreadableOn?: boolean;
+  readonly noDefaultAdvisorOn?: boolean;
+  readonly doubtOn?: boolean;
+  readonly moneyScreenOn?: boolean;
+  readonly moneyOnlyOn?: boolean;
   readonly dedupeOn: boolean;
   readonly trust?: { readonly owner: string };
 }
@@ -107,6 +122,20 @@ function printRun(
   }
 }
 
+function routeFlagsOf(flags: Flags): {
+  readonly noDefaultAdvisorOn?: true;
+  readonly doubtOn?: true;
+  readonly moneyScreenOn?: true;
+  readonly moneyOnlyOn?: true;
+} {
+  return {
+    ...(flags.noDefaultAdvisorOn === true ? { noDefaultAdvisorOn: true } : {}),
+    ...(flags.doubtOn === true ? { doubtOn: true } : {}),
+    ...(flags.moneyScreenOn === true ? { moneyScreenOn: true } : {}),
+    ...(flags.moneyOnlyOn === true ? { moneyOnlyOn: true } : {}),
+  };
+}
+
 async function flagsOf(
   context: CommandContext,
   root: string,
@@ -126,6 +155,16 @@ async function flagsOf(
       charterOn: await decisionCharterMatcherOn(fs, root),
       ...((await decisionUnreadableVerdictOn(fs, root))
         ? { unreadableOn: true }
+        : {}),
+      ...((await decisionNoDefaultAdvisorOn(fs, root))
+        ? { noDefaultAdvisorOn: true }
+        : {}),
+      ...((await decisionDoubtToAdvisorOn(fs, root)) ? { doubtOn: true } : {}),
+      ...((await decisionDefaultMoneyScreenOn(fs, root))
+        ? { moneyScreenOn: true }
+        : {}),
+      ...((await decisionKeepMoneyOnlyOn(fs, root))
+        ? { moneyOnlyOn: true }
         : {}),
       dedupeOn: await decisionBriefDedupeOn(fs, root),
       ...(trust.value === undefined ? {} : { trust: trust.value }),
@@ -177,14 +216,32 @@ async function targetOf(
   return typeof owner === "string" ? { repo: repo.value, owner } : owner;
 }
 
+function runOf(
+  mode: ReturnType<typeof modeOf>,
+  flags: Flags,
+  env: DefaultRun["env"],
+): DefaultRun {
+  return {
+    ...(mode.acting
+      ? { defaultOn: true, twoWayOn: flags.twoWayOn, env }
+      : {
+          defaultOn: false,
+          off: mode.off,
+          twoWayOn: flags.twoWayOn,
+          env,
+        }),
+    ...routeFlagsOf(flags),
+  };
+}
+
 const decisionDefault: Command = {
   summary:
     "take the default on silence for each due two-way shape:decision issue: acts only when decision-default-on-silence and decision-two-way-check are both on, closing each with a sender-lined comment; otherwise it audits and says why; --dry-run decides and prints, writing nothing; with loop-owner-stop on, a standing owner hold all makes it decide and write nothing",
-  options: { "dry-run": "boolean" },
+  options: { "dry-run": "boolean", [START_ADVISORS]: "boolean" },
   help: decisionDefaultHelp,
   async run(context) {
-    const { deps, options } = context;
-    const dryRun = options["dry-run"] === true;
+    const { deps } = context;
+    const dryRun = context.options["dry-run"] === true;
     const opened = await openLedger(context);
     if ("error" in opened) {
       return fail(context, opened.error, FAILED);
@@ -199,10 +256,7 @@ const decisionDefault: Command = {
     if ("error" in flags) {
       return fail(context, flags.error, FAILED);
     }
-    const stopped = await stoppedExit(context, dryRun, {
-      repo,
-      owner,
-    });
+    const stopped = await stoppedExit(context, dryRun, target);
     if (stopped !== undefined) {
       return stopped;
     }
@@ -228,16 +282,10 @@ const decisionDefault: Command = {
         target: { repo, cwd: root },
         ledger: ledgerPortOf(opened.ledger, dryRun),
       },
-      mode.acting
-        ? { defaultOn: true, twoWayOn: flags.twoWayOn, env: deps.env }
-        : {
-            defaultOn: false,
-            off: mode.off,
-            twoWayOn: flags.twoWayOn,
-            env: deps.env,
-          },
+      runOf(mode, flags, deps.env),
       read.value.due,
     );
+    await reportDefaultPages(context, dryRun, opened.ledger, repo, results);
     printRun(
       context,
       dryRun,
@@ -245,7 +293,17 @@ const decisionDefault: Command = {
       results,
       read.value.skipped,
     );
-    return results.some((result) => result.error !== undefined) ? FAILED : 0;
+    return (!mode.acting ||
+      (await startAdvisors(
+        context,
+        repo,
+        opened.ledger,
+        read.value.due,
+        results,
+      ))) &&
+      results.every((result) => result.error === undefined)
+      ? 0
+      : FAILED;
   },
 };
 

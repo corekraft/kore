@@ -1,17 +1,26 @@
 import {
   heldLines,
+  ledgerPageRecord,
+  reportIncompleteBriefs,
+  reportPageChecks,
   runDecisionInbox,
   type InboxOutcome,
 } from "../decision/index.js";
-import { ghJson } from "../ledger/index.js";
+import { ghJson, type Ledger } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
-import { inboxFlags } from "./decision-inbox-flags.js";
+import { inboxFlags, type InboxFlags } from "./decision-inbox-flags.js";
 import { decisionInboxHelp } from "./decision-inbox-help.js";
 import { readDigestSource } from "./decision-two-way-digest-reads.js";
 import { openLedger } from "./ledger-commands.js";
 import { ownerLogin } from "./poll-helpers.js";
 
+type PagelessRead = Awaited<ReturnType<InboxFlags["pageless"]>>;
+type PagelessItem = Extract<PagelessRead, { items: unknown }>["items"][number];
+
+type InboxRunOf = Extract<InboxOutcome, { ok: true }>["run"];
+
 const FAILED = 1;
+const INBOX_COMMAND = "decision inbox";
 const WRITTEN =
   "Wrote the decision inbox and the two-way digest into the owner-items issue.\n";
 const DRY_RUN = "Dry run: nothing written.\n";
@@ -36,17 +45,62 @@ function nameWithOwnerOf(view: unknown): string {
   return typeof view.nameWithOwner === "string" ? view.nameWithOwner : "";
 }
 
-function printOutcome(
+function listedItemOf({ number, label, incomplete }: PagelessItem): string {
+  const marks = [
+    ...(label === undefined ? [] : [label]),
+    ...(incomplete === true ? ["incomplete"] : []),
+  ];
+  return marks.length === 0 ? `#${number}` : `#${number} (${marks.join(", ")})`;
+}
+
+function listedLineOf(pageless: PagelessRead): string {
+  if ("error" in pageless || pageless.items.length === 0) {
+    return "";
+  }
+  const list = pageless.items.map(listedItemOf).join(", ");
+  return `Items with no current decision page: ${list}. A researcher completes each incomplete brief first; the decision-page role writes the page for each other item.\n`;
+}
+
+function warnUnlisted(
+  { deps }: CommandContext,
+  pageless: PagelessRead,
+  checks: NonNullable<InboxRunOf["checks"]>,
+): void {
+  if ("error" in pageless) {
+    deps.stderr(
+      `The items with no current decision page could not be listed: ${pageless.error}\n`,
+    );
+    return;
+  }
+  const warned = new Set(checks.map(({ issue }) => issue));
+  for (const { number, cause } of pageless.unknown) {
+    if (!warned.has(number)) {
+      deps.stderr(
+        `The decision page of #${number} cannot be read, so #${number} is not in the list of items with no current decision page: ${cause.replace(/\.$/, "")}. Fix that read, then rerun harness decision inbox.\n`,
+      );
+    }
+  }
+}
+
+async function printOutcome(
   context: CommandContext,
   dryRun: boolean,
   recheckOn: boolean,
   outcome: InboxOutcome,
-): number {
+  pagelessOf: InboxFlags["pageless"],
+): Promise<number> {
   if (!outcome.ok) {
     return fail(context, outcome.error, FAILED);
   }
   const { deps, json } = context;
   const { run } = outcome;
+  const checks = run.checks ?? [];
+  const pageless = await pagelessOf({
+    checks,
+    withheld: run.withheld ?? [],
+    incomplete: run.incomplete ?? [],
+  });
+  warnUnlisted(context, pageless, checks);
   if (json) {
     const object = {
       dryRun,
@@ -54,6 +108,8 @@ function printOutcome(
       since: run.since,
       inbox: run.inbox,
       digest: run.digest.model,
+      withoutPage: "error" in pageless ? null : pageless.items,
+      unknownPage: "error" in pageless ? null : pageless.unknown,
     };
     deps.stdout(
       `${JSON.stringify(recheckOn ? { ...object, held: run.held } : object)}\n`,
@@ -62,9 +118,46 @@ function printOutcome(
   }
   const status = run.written ? WRITTEN : DRY_RUN;
   deps.stdout(
-    `${run.inbox}\n${heldLines(run.held)}${run.digest.text}\n${status}`,
+    `${run.inbox}\n${heldLines(run.held)}${run.digest.text}\n${listedLineOf(pageless)}${status}`,
   );
   return 0;
+}
+
+interface PageWarnings {
+  readonly ledger: Ledger;
+  readonly dryRun: boolean;
+  readonly outcome: InboxOutcome;
+}
+
+async function warnPages(
+  { deps }: CommandContext,
+  { ledger, dryRun, outcome }: PageWarnings,
+): Promise<void> {
+  if (!outcome.ok || outcome.run.checks === undefined) {
+    return;
+  }
+  const ports = {
+    stderr: (text: string) => deps.stderr(text),
+    ...(dryRun
+      ? {}
+      : { record: ledgerPageRecord(ledger, deps.clock.now().toISOString()) }),
+  };
+  await reportPageChecks(ports, INBOX_COMMAND, outcome.run.checks);
+  await reportIncompleteBriefs(
+    ports,
+    INBOX_COMMAND,
+    outcome.run.wouldWithhold ?? [],
+  );
+}
+
+function advisorFlagsOf(
+  flags: InboxFlags,
+): Pick<InboxFlags, "noDefaultAdvisorOn" | "doubtToAdvisorOn" | "moneyOnlyOn"> {
+  return {
+    ...(flags.noDefaultAdvisorOn ? { noDefaultAdvisorOn: true } : {}),
+    ...(flags.doubtToAdvisorOn ? { doubtToAdvisorOn: true } : {}),
+    ...(flags.moneyOnlyOn ? { moneyOnlyOn: true } : {}),
+  };
 }
 
 const decisionInbox: Command = {
@@ -114,15 +207,20 @@ const decisionInbox: Command = {
       counterOn,
       carriedOf,
       authored,
+      pageState,
+      pageGateOn,
     } = flags;
     const outcome = await runDecisionInbox(deps.runner, {
       repo,
       cwd: root,
       owner,
       now: deps.clock.now().toISOString(),
+      ...(pageState === undefined ? {} : { pageState }),
+      ...(pageGateOn === true ? { pageGateOn: true } : {}),
       twoWayOn,
       ...(charterOn ? { charterOn } : {}),
       ...(unreadableOn ? { unreadableOn } : {}),
+      ...advisorFlagsOf(flags),
       recheckOn,
       counterOn,
       dryRun,
@@ -131,7 +229,8 @@ const decisionInbox: Command = {
       readDigest: (since) =>
         readDigestSource(context, ledger, repo, since, LIMIT_HINT),
     });
-    return printOutcome(context, dryRun, recheckOn, outcome);
+    await warnPages(context, { ledger, dryRun, outcome });
+    return printOutcome(context, dryRun, recheckOn, outcome, flags.pageless);
   },
 };
 

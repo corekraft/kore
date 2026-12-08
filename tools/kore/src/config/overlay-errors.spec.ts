@@ -9,6 +9,7 @@ import {
 } from "./config-support.js";
 import { alertEmailErrors, alertEmailWarnings } from "./alert-email.js";
 import { backupTargetErrors } from "./backup-target.js";
+import { canaryProberImageErrors } from "./canary-prober-image.js";
 import { componentGatedOff } from "./features.js";
 import { exists } from "./files.js";
 import { providerFlagErrors } from "./provider-flag-errors.js";
@@ -19,6 +20,9 @@ import { hostPortTableErrors } from "./overlay-port-table.js";
 vi.mock("node:path");
 vi.mock("./alert-email.js");
 vi.mock("./backup-target.js", () => ({ backupTargetErrors: vi.fn() }));
+vi.mock("./canary-prober-image.js", () => ({
+  canaryProberImageErrors: vi.fn(),
+}));
 vi.mock("./features.js");
 vi.mock("./files.js");
 vi.mock("./provider-flag-errors.js");
@@ -37,6 +41,7 @@ beforeEach(() => {
   vi.mocked(providerFlagErrors).mockReturnValue([]);
   vi.mocked(flagManifestErrors).mockReturnValue([]);
   vi.mocked(backupTargetErrors).mockReturnValue([]);
+  vi.mocked(canaryProberImageErrors).mockReturnValue([]);
   vi.mocked(hostPortTableErrors).mockResolvedValue([]);
 });
 
@@ -60,6 +65,11 @@ test("the backup declaration is checked against the repository, and its errors j
   expect(await overlayErrors(repository([]))).toEqual([
     "backup.target.kind bad",
   ]);
+});
+
+test("a canary-prober that cannot be installed is refused with the overlay's errors, before any cluster work", async () => {
+  vi.mocked(canaryProberImageErrors).mockReturnValue(["no approved image"]);
+  expect(await overlayErrors(repository([]))).toEqual(["no approved image"]);
 });
 
 test("the vps overlay's Kubernetes version must match the k3s pin, so a move of one is made with the other", async () => {

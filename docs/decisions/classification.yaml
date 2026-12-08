@@ -1022,4 +1022,64 @@
       "home": "secrets",
       "why": "The migration's DDL credential is a secret Secrets issues from OpenBao, and its flag and request path are Secrets' (ADR 0167).",
     },
+  "0219":
+    {
+      "home": "factory",
+      "why": "A challenger verdict comment that cannot be read counts as doubt in a brief's routing: the factory's routing of a brief (ADR 0215 rule 1).",
+    },
+  "0220":
+    {
+      "home": "factory",
+      "why": "Harness readers take a marker only from known accounts: the factory's reading of its own comments (ADR 0215).",
+    },
+  "0222":
+    {
+      "home": "platform",
+      "why": "The owner keeps only money and the stop; every other former hard limit of ADR 0215 is the factory's (AGENTS.md rules for every domain).",
+    },
+  "0223":
+    {
+      "home": "platform",
+      "why": "How every item that waits on the owner is presented: a self-contained decision page with intent, diagrams and options (AGENTS.md rules for every domain).",
+    },
+  "0225":
+    {
+      "home": "platform",
+      "why": "Every spec, plan and brief is checked against ASD-STE100 before it is issued, on every host (AGENTS.md rules for every domain).",
+    },
+  "0226":
+    {
+      "home": "platform",
+      "why": "Where a decision brief that names no default waits, for every domain that issues briefs: the owner, or the advisor behind decision-no-default-advisor.",
+    },
+  "0227":
+    {
+      "home": "platform",
+      "why": "Where a decision brief whose door is in doubt waits, for every domain that issues briefs: the owner, or the advisor and a second challenger behind decision-doubt-to-advisor.",
+    },
+  "0228":
+    {
+      "home": "evidence-activation",
+      "why": "The judge writes no cluster object: a refuted or inconclusive verdict's ConfigMap manifest is committed to git, and Argo creates it.",
+    },
+  "0229":
+    {
+      "home": "platform",
+      "why": "What every owner decision page must show and how it is made, for every domain that asks the owner: finished research, a justified recommendation and one renderer.",
+    },
+  "0230":
+    {
+      "home": "factory",
+      "why": "Which repositories the judge and reviewer App tokens cover: kore and corekraft/undercurrent, with their permissions unchanged.",
+    },
+  "0231":
+    {
+      "home": "platform",
+      "why": "How the judge takes a pull request of another repository through --repo for the whole factory: app mode, its checks, the full-run exception and the ruleset order.",
+    },
+  "0232":
+    {
+      "home": "platform",
+      "why": "The owner page gate's rules: a default hold label needs no page, a charter review is an open gap, triage only reports the page state, an incomplete brief or an unreadable page withholds only its own row from the inbox block, and a failed page listing stops the inbox when the gate is on.",
+    },
 }

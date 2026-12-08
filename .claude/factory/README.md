@@ -47,7 +47,8 @@ the principles review verdict (0092, #2021), `flag activate` accepting a
 clearance (0093, #2022), goal check's outcomes (0094, #2023), the writer's
 100K cumulative token budget (0088, #1988) and the provenance evidence
 freshness needs (0089, #1989). Idea 0090 comes first; 0093 needs 0089.
-Griller runs only on the owner's machine, where the
+Griller runs on the owner's machine or an agent host with the
+`mattpocock-skills` plugin, where the
 `/mattpocock:grill-with-docs`, `/mattpocock:to-spec` and
 `/mattpocock:to-tickets` skills are installed; it chains every ticket to
 ticket review.

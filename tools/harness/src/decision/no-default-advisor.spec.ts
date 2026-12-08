@@ -1,0 +1,117 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  advisorTakesNoDefault,
+  NO_DEFAULT_ADVISOR_REASON,
+} from "./no-default-advisor.js";
+import { matchedBy } from "./matcher.js";
+import { moneyScreenHolds } from "./money-screen.js";
+import { reservedCategory } from "./reserved.js";
+
+vi.mock("./matcher.js", () => ({
+  matchedBy: vi.fn(),
+}));
+vi.mock("./money-screen.js", () => ({
+  moneyScreenHolds: vi.fn(),
+}));
+vi.mock("./reserved.js", () => ({
+  reservedCategory: vi.fn(),
+}));
+
+const TEXT = "Which store holds the backups?";
+const SCREENED = "Which store? Use S3. Reversible by a flag.";
+
+function routing(
+  overrides: Partial<Parameters<typeof advisorTakesNoDefault>[0]> = {},
+) {
+  return {
+    on: true,
+    category: "product-scope",
+    noDefault: true,
+    text: TEXT,
+    screened: SCREENED,
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(moneyScreenHolds).mockReturnValue(false);
+});
+
+describe("advisorTakesNoDefault", () => {
+  it("names the reason the advisor decides a no-default brief", () => {
+    expect(NO_DEFAULT_ADVISOR_REASON).toBe(
+      "the brief names no default and touches no hard limit, secret path or owner-reserved category, so the advisor decides it",
+    );
+  });
+
+  it("is false and reads no matcher when the flag is off, so the brief keeps its owner route", () => {
+    expect(advisorTakesNoDefault(routing({ on: false }))).toBe(false);
+    expect(matchedBy).not.toHaveBeenCalled();
+    expect(reservedCategory).not.toHaveBeenCalled();
+  });
+
+  it("is false for a brief that names a default, whatever the matchers say", () => {
+    expect(advisorTakesNoDefault(routing({ noDefault: false }))).toBe(false);
+    expect(matchedBy).not.toHaveBeenCalled();
+  });
+
+  it("is true for a no-default brief that no matcher or declared category keeps with the owner", () => {
+    expect(advisorTakesNoDefault(routing())).toBe(true);
+  });
+
+  it("is false when the charter matcher names a hard limit, so the owner still decides", () => {
+    vi.mocked(matchedBy).mockReturnValue("spend");
+    expect(advisorTakesNoDefault(routing())).toBe(false);
+    expect(matchedBy).toHaveBeenCalledWith(TEXT, true);
+  });
+
+  it("is false when the charter matcher names a secret path", () => {
+    vi.mocked(matchedBy).mockReturnValue("secret-path");
+    expect(advisorTakesNoDefault(routing())).toBe(false);
+  });
+
+  it("is false when the reserved matcher names an owner category such as destruction", () => {
+    vi.mocked(reservedCategory).mockReturnValue("destruction");
+    expect(advisorTakesNoDefault(routing())).toBe(false);
+    expect(reservedCategory).toHaveBeenCalledWith(TEXT);
+  });
+
+  it("is true when the reserved matcher names only product scope or architecture (ADR 0215 gives them a default)", () => {
+    vi.mocked(reservedCategory).mockReturnValue("architecture");
+    expect(advisorTakesNoDefault(routing())).toBe(true);
+    vi.mocked(reservedCategory).mockReturnValue("product-scope");
+    expect(advisorTakesNoDefault(routing())).toBe(true);
+  });
+
+  it("is false when the brief declares the other-reserved category, whatever its text says", () => {
+    expect(advisorTakesNoDefault(routing({ category: "other-reserved" }))).toBe(
+      false,
+    );
+  });
+
+  it("is false when the money screen holds the screened text, so the owner keeps money", () => {
+    vi.mocked(moneyScreenHolds).mockReturnValue(true);
+    expect(advisorTakesNoDefault(routing())).toBe(false);
+    expect(moneyScreenHolds).toHaveBeenCalledWith(SCREENED);
+  });
+
+  it("reads the screened text, not the matcher text, through the money screen", () => {
+    advisorTakesNoDefault(
+      routing({ text: "Which store?", screened: "Pay 5." }),
+    );
+    expect(moneyScreenHolds).toHaveBeenCalledWith("Pay 5.");
+  });
+
+  it("reads the money screen only after the matchers keep nothing, so a kept brief is not screened again", () => {
+    vi.mocked(matchedBy).mockReturnValue("spend");
+    expect(advisorTakesNoDefault(routing())).toBe(false);
+    expect(moneyScreenHolds).not.toHaveBeenCalled();
+  });
+
+  it("is false when the screened text is held even though the reserved matcher names only product scope", () => {
+    vi.mocked(reservedCategory).mockReturnValue("product-scope");
+    vi.mocked(moneyScreenHolds).mockReturnValue(true);
+    expect(advisorTakesNoDefault(routing())).toBe(false);
+  });
+});

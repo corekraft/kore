@@ -60,10 +60,15 @@ vi.mock("../orchestrator/index.js", async () => ({
   runTicks: vi.fn(),
   tickFlagOn: vi.fn(),
 }));
+vi.mock("../ledger/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ledger/index.js")>()),
+  Ledger: vi.fn(),
+}));
 vi.mock("../runtime/index.js", () => ({
   ProcessLineStream: vi.fn(),
   hostLocksDirectory: vi.fn(),
   mainRoot: vi.fn(),
+  nodeArchiveFiles: {},
 }));
 
 const NOW = new Date("2026-11-16T12:00:00.000Z");

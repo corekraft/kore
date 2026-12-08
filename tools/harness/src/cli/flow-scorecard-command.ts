@@ -11,6 +11,11 @@ import {
 import { ghJson, OWNER_ITEMS_ISSUE } from "../ledger/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { scorecardHelp } from "./flow-scorecard-help.js";
+import {
+  readOwnerItemsWithoutPage,
+  renderOwnerItems,
+  type OwnerItemsWithoutPage,
+} from "./flow-scorecard-owner-items.js";
 import { readScorecardSource } from "./flow-scorecard-reads.js";
 
 const FAILED = 1;
@@ -37,9 +42,15 @@ interface Target {
   readonly cwd: string;
 }
 
+interface Measured {
+  readonly target: Target;
+  readonly card: Scorecard;
+  readonly owner: OwnerItemsWithoutPage;
+}
+
 async function measure(
   context: CommandContext,
-): Promise<{ target: Target; card: Scorecard } | { error: string }> {
+): Promise<Measured | { error: string }> {
   const { deps } = context;
   const view = await ghJson(deps.runner, "repo view", [
     "repo",
@@ -73,8 +84,16 @@ async function measure(
   if ("error" in source) {
     return source;
   }
+  const owner = await readOwnerItemsWithoutPage(deps.runner, repo);
+  if ("error" in owner) {
+    return owner;
+  }
   const target = { repo, issue: OWNER_ITEMS_ISSUE, cwd: await deps.root() };
-  return { target, card: scorecardOf(source, field(issue, "body"), now) };
+  return {
+    target,
+    card: scorecardOf(source, field(issue, "body"), now),
+    owner,
+  };
 }
 
 export const scorecard: Command = {
@@ -93,14 +112,16 @@ export const scorecard: Command = {
       if ("error" in measured) {
         return fail(context, measured.error);
       }
-      const { target, card } = measured;
-      const block = renderScorecard(card);
+      const { target, card, owner } = measured;
+      const block = `${renderScorecard(card)}\n${renderOwnerItems(owner, false)}`;
       if (!dryRun) {
         const written = await writeIssueBlocks(deps.runner, target, [
           {
             name: SCORECARD_BLOCK,
             content: block,
-            shorter: [shorterScorecard(card)],
+            shorter: [
+              `${shorterScorecard(card)}\n${renderOwnerItems(owner, true)}`,
+            ],
           },
         ]);
         if (!written.ok) {
@@ -109,7 +130,7 @@ export const scorecard: Command = {
       }
       deps.stdout(
         json
-          ? `${JSON.stringify({ ...card, dryRun, written: !dryRun })}\n`
+          ? `${JSON.stringify({ ...card, ownerItemsWithoutPage: owner, dryRun, written: !dryRun })}\n`
           : `${block}\n${dryRun ? DRY_RUN : WRITTEN}\n`,
       );
       return 0;

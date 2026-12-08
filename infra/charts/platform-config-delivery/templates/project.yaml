@@ -7,6 +7,16 @@
 {{- if .Values.inClusterCa }}
 {{- $_ := set $spaces "cert-manager" true }}
 {{- end }}
+{{- with .Values.windowVerdicts }}
+{{- $_ := set $repos .repoURL true }}
+{{- $_ := set $spaces "observability" true }}
+{{- end }}
+{{- if .Values.databaseBackups }}
+{{- $namespaces := required "backupNamespaces must be handed in while databaseBackups is on: kore passes kore-backup and each backed-up database's claim namespace (ADR 0155, #3465), or turn database-backups off" .Values.backupNamespaces }}
+{{- range $namespace := $namespaces }}
+{{- $_ := set $spaces $namespace true }}
+{{- end }}
+{{- end }}
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:

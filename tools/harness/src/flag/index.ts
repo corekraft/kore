@@ -21,6 +21,21 @@ export { platformWindows } from "./app-window-store.js";
 export { recordAppFlagWindow } from "./app-window-writer.js";
 export type { AppWindowInput } from "./app-window-writer.js";
 export {
+  renderVerdictConfigMap,
+  VERDICT_CONFIGMAP_NAMESPACE,
+} from "./verdict-configmap.js";
+export type {
+  ConfigMapManifest,
+  VerdictConfigMapInput,
+} from "./verdict-configmap.js";
+export { writeVerdictManifest } from "./verdict-manifest-file.js";
+export type {
+  VerdictManifestInput,
+  VerdictManifestResult,
+  VerdictManifestStore,
+  VerdictManifestWriter,
+} from "./verdict-manifest-file.js";
+export {
   activationProof,
   clearanceProof,
   datedProofs,

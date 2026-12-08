@@ -73,6 +73,10 @@
             "message": "import from the approve barrel (approve/index.js), not one of its files"
           },
           {
+            "group": ["**/canary/**", "!**/canary/index.js"],
+            "message": "import from the canary barrel (canary/index.js), not one of its files"
+          },
+          {
             "group": ["**/capability/**", "!**/capability/index.js"],
             "message": "import from the capability barrel (capability/index.js), not one of its files"
           },
@@ -201,6 +205,10 @@
             "message": "import from the skill barrel (skill/index.js), not one of its files"
           },
           {
+            "group": ["**/ste/**", "!**/ste/index.js"],
+            "message": "import from the ste barrel (ste/index.js), not one of its files"
+          },
+          {
             "group": ["**/terminal/**", "!**/terminal/index.js"],
             "message": "import from the terminal barrel (terminal/index.js), not one of its files"
           },
@@ -246,6 +254,10 @@
               {
                 "group": ["**/approve/**", "!**/approve/index.js"],
                 "message": "import from the approve barrel (approve/index.js), not one of its files"
+              },
+              {
+                "group": ["**/canary/**", "!**/canary/index.js"],
+                "message": "import from the canary barrel (canary/index.js), not one of its files"
               },
               {
                 "group": ["**/capability/**", "!**/capability/index.js"],
@@ -376,6 +388,10 @@
                 "message": "import from the skill barrel (skill/index.js), not one of its files"
               },
               {
+                "group": ["**/ste/**", "!**/ste/index.js"],
+                "message": "import from the ste barrel (ste/index.js), not one of its files"
+              },
+              {
                 "group": ["**/terminal/**", "!**/terminal/index.js"],
                 "message": "import from the terminal barrel (terminal/index.js), not one of its files"
               },
@@ -399,7 +415,10 @@
       }
     },
     {
-      "files": ["integration/cli/capability-status.spec.ts"],
+      "files": [
+        "integration/cli/capability-status.spec.ts",
+        "integration/cli/queue-merge-app.spec.ts"
+      ],
       "rules": {
         "no-restricted-imports": "off"
       }

@@ -1,16 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { classifyDecisionReply } from "../ledger/index.js";
 import { briefFixture } from "./brief-support.js";
 import { decideDefault, type DefaultInput } from "./default-rule.js";
+import { repliesSince } from "./default-replies.js";
 import { briefDigest, parseVerdict } from "./markers.js";
 import { decisionRoute } from "./two-way-route.js";
 
-vi.mock("../ledger/index.js", () => ({ classifyDecisionReply: vi.fn() }));
+vi.mock("./default-replies.js", () => ({ repliesSince: vi.fn() }));
+vi.mock("./default-screen.js", () => ({
+  screenOn: vi.fn(),
+  screenedFor: vi.fn(),
+  screenHold: vi.fn(),
+}));
 vi.mock("./markers.js", () => ({
   parseVerdict: vi.fn(),
   briefDigest: vi.fn(),
 }));
 vi.mock("./two-way-route.js", () => ({ decisionRoute: vi.fn() }));
+vi.mock("./no-default-advisor.js", () => ({
+  advisorTakesNoDefault: vi.fn(() => false),
+  NO_DEFAULT_ADVISOR_REASON: "the advisor decides it",
+}));
 
 const UNREADABLE = '<!-- decision-verdict {"brief":3359,"door":"maybe"} -->';
 
@@ -46,7 +55,7 @@ beforeEach(() => {
   });
   vi.mocked(briefDigest).mockReturnValue("c".repeat(64));
   vi.mocked(parseVerdict).mockReturnValue(undefined);
-  vi.mocked(classifyDecisionReply).mockReturnValue(undefined);
+  vi.mocked(repliesSince).mockReturnValue([]);
 });
 
 describe("decideDefault passes a challenger verdict comment that cannot be read to the router", () => {

@@ -131,6 +131,12 @@
         "requires": ["platform-shared-gateway", "platform-hostname-ownership"]
       },
       {
+        "name": "suborg-gateway-listeners",
+        "kind": "feature",
+        "applies": ["local"],
+        "requires": ["platform-shared-gateway"]
+      },
+      {
         "name": "external-gateway",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -203,6 +209,17 @@
         "requires": ["golden-path-signin"]
       },
       {
+        "name": "golden-path-databases",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "undercurrent-delivery",
+        "kind": "feature",
+        "applies": ["local"],
+        "requires": ["platform-argocd-delivery"]
+      },
+      {
         "name": "golden-path-template-admission",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -249,9 +266,20 @@
         "requires": ["platform-argocd-delivery"]
       },
       {
+        "name": "golden-path-image-digest-env",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "app-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "shadow-migration",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["app-delivery"]
       },
       {
         "name": "app-sizing",
@@ -335,6 +363,12 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-dns-host-address",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["platform-dns"]
+      },
+      {
         "name": "registry-by-name",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -384,6 +418,11 @@
         "kind": "feature",
         "applies": ["vps", "managed-example"]
       },
+      {
+        "name": "canary-prober",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
@@ -398,6 +437,17 @@
         "applies": ["local"]
       },
       { "name": "gated-help-exempt", "kind": "harness", "applies": ["local"] },
+      { "name": "judge-pattern-none", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "judge-release-proof",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "workflow-permissions-unreadable-on",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       {
         "name": "main-session-figures",
         "kind": "harness",
@@ -483,6 +533,32 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      {
+        "name": "decision-no-default-advisor",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-doubt-to-advisor",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-keep-money-only",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-start-advisor",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-default-money-screen",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "owner-page-gate", "kind": "harness", "applies": ["local"] },
       { "name": "loop-triage", "kind": "harness", "applies": ["local"] },
       {
         "name": "kore-delivery-parent",
@@ -527,6 +603,12 @@
       },
       {
         "name": "kore-scorecard-timer",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "judge-evidence-valid",
         "kind": "harness",
         "applies": ["local"]
       }

@@ -69,6 +69,24 @@ test("platform up bootstraps the controllers before anything else", async () => 
   expect(order[0]).toBe("bootstrap");
 });
 
+test("platform up with recover set hands it to the controller bootstrap, which asks the recover gate before anything else", async () => {
+  const { runner } = fakeRunner();
+  await platformUp(local, runner, { recover: true });
+  expect(bootstrapControllers).toHaveBeenCalledWith(local, runner, {
+    orphanCheck: "caller",
+    recover: true,
+  });
+});
+
+test("platform up with recover unset hands the controller bootstrap no recover, so up runs as before", async () => {
+  const { runner } = fakeRunner();
+  await platformUp(local, runner);
+  expect(bootstrapControllers).toHaveBeenCalledWith(local, runner, {
+    orphanCheck: "caller",
+  });
+  expect(order[0]).toBe("bootstrap");
+});
+
 test("a local environment installs local trust once its controllers are bootstrapped", async () => {
   await platformUp(local, fakeRunner().runner);
   expect(order.indexOf("trust")).toBe(1);

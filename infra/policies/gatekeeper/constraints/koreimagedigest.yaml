@@ -6,20 +6,16 @@ spec:
   match:
     kinds:
       - { apiGroups: [""], kinds: [Pod] }
-      - {
-          apiGroups: [apps, batch],
-          kinds: [Deployment, StatefulSet, DaemonSet, Job, CronJob]
-        }
+      - apiGroups: [apps, batch]
+        kinds: [Deployment, StatefulSet, DaemonSet, Job, CronJob]
   parameters:
     exemptNamespaces:
-      [
-        kube-system,
-        cert-manager,
-        gatekeeper-system,
-        istio-system,
-        crossplane-system,
-        external-secrets,
-        cnpg-system,
-        opentelemetry-operator-system,
-        observability
-      ]
+      - kube-system
+      - cert-manager
+      - gatekeeper-system
+      - istio-system
+      - crossplane-system
+      - external-secrets
+      - cnpg-system
+      - opentelemetry-operator-system
+      - observability

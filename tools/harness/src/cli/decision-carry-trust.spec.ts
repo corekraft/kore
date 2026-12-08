@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(roundPorts).mockImplementation((_ledger, comments) => ({
     comments,
-    supersededBy: vi.fn(),
+    supersededBriefs: vi.fn(),
   }));
 });
 

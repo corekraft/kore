@@ -1,7 +1,11 @@
 import { JudgeError, type AuditFinding } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 import { evidenceAudits } from "./audit.js";
-import { PROFILE_ITEM, profileFindings } from "./profile-match.js";
+import {
+  PROFILE_ITEM,
+  profileFindings,
+  unprovenFindings,
+} from "./profile-match.js";
 import { changeOf, profileOf, type Change, type Profile } from "./profile.js";
 import { sectionIn } from "./section.js";
 
@@ -10,6 +14,7 @@ export interface JudgeEvidenceInput {
   repo: string;
   root: string;
   head: string;
+  valid?: boolean;
 }
 
 const FIX = "Check `gh auth status`, then rerun.";
@@ -101,7 +106,9 @@ export async function judgeEvidence(
   }
   const change = await changeOf(runner, input, paths);
   const profile = profileFor(input.pr, labels, body, change);
+  const unproven =
+    input.valid === true ? unprovenFindings(input.pr, section) : [];
   return "item" in profile
-    ? [...audits, profile]
-    : [...audits, ...profileFindings(input.pr, profile, section)];
+    ? [...audits, profile, ...unproven]
+    : [...audits, ...profileFindings(input.pr, profile, section), ...unproven];
 }

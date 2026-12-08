@@ -22,9 +22,11 @@ vi.mock("../decision/index.js", () => ({
   parseBrief: vi.fn(),
   twoWayOf: vi.fn(),
 }));
-vi.mock("../ledger/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ledger/index.js")>()),
-  ghJson: vi.fn(),
+vi.mock("../ledger/index.js", () => ({ ghJson: vi.fn() }));
+vi.mock("./decision-carry.js", () => ({ carriedOfPort: vi.fn() }));
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./marker-author-reads.js", () => ({
+  trustedIssueComments: vi.fn(),
 }));
 vi.mock("./poll-helpers.js", () => ({
   markerTrustOf: vi.fn(() => Promise.resolve({ value: undefined })),

@@ -2,6 +2,7 @@ import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
 import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
+import { isFixTitle, type ClosedIssue } from "./none-evidence.js";
 
 export { clusterFacing };
 
@@ -12,7 +13,125 @@ export interface Assessment {
   unverified: string[];
 }
 
+const listed = (hints: Hints, key: string): string[] =>
+  (hints[key] as string[] | undefined) ?? [];
+
+const RERUN = "Check `gh auth status`, then rerun the precheck.";
+
+function titleFailures(hints: Hints): string[] {
+  const title = hints["title"];
+  if (typeof title !== "string") {
+    return [`the pull request title could not be read. ${RERUN}`];
+  }
+  return isFixTitle(title)
+    ? []
+    : [`the title "${title}" is not a fix title (type fix, no !)`];
+}
+
+const isClosedIssues = (value: unknown): value is ClosedIssue[] =>
+  Array.isArray(value) &&
+  value.every(
+    (issue: unknown) =>
+      typeof issue === "object" &&
+      issue !== null &&
+      "own" in issue &&
+      typeof issue.own === "boolean",
+  );
+
+function closesFailures(hints: Hints): string[] {
+  const issues = hints["closedIssues"];
+  if (!isClosedIssues(issues)) {
+    return [`the issues it closes could not be read. ${RERUN}`];
+  }
+  if (!issues.some((issue) => issue.own)) {
+    return ["the pull request closes no issue in its own repository"];
+  }
+  return issues.flatMap((issue) => {
+    if (issue.labels === undefined) {
+      return [
+        `closed issue ${issue.ref} could not be read, so its labels are unknown: ${issue.cause ?? "no reason was given"}`,
+      ];
+    }
+    return issue.labels.includes("bug")
+      ? []
+      : [`closed issue ${issue.ref} does not carry label bug`];
+  });
+}
+
+function addedFailures(hints: Hints): string[] {
+  const added = hints["addedSourceFiles"];
+  if (!Array.isArray(added)) {
+    return [`the files the diff adds could not be read. ${RERUN}`];
+  }
+  return added.length === 0
+    ? []
+    : [
+        `the diff adds, copies or renames a file that is neither a test nor markdown outside the prompt paths: ${added.join(", ")}. Declare a safety pattern that fits it, or take the file out of the change`,
+      ];
+}
+
+function uncheckedFailures(hints: Hints): string[] {
+  const unchecked = hints["uncheckedFiles"];
+  if (!Array.isArray(unchecked)) {
+    return [`the files the diff changes could not be read. ${RERUN}`];
+  }
+  return unchecked.length === 0
+    ? []
+    : [
+        `the diff changes a file that the none rule cannot read: ${unchecked.join(", ")}. None reads only TypeScript, JavaScript and markdown outside the prompt paths (.claude/, skills/, docs/agents/, CLAUDE.md, AGENTS.md). Declare a safety pattern that fits the file, or take it out of the change`,
+      ];
+}
+
+function overlayFailures(hints: Hints): string[] {
+  const unreadable = hints["unreadableOverlays"];
+  if (!Array.isArray(unreadable)) {
+    return [
+      "the overlays could not be read. Check that each environment.yaml parses, then rerun the precheck",
+    ];
+  }
+  return unreadable.map(
+    (environment: string) =>
+      `the features of the ${environment} overlay could not be read, so its flags are unknown. Check that infra/environments/${environment}/environment.yaml has a features map, then rerun the precheck`,
+  );
+}
+
+function sourceFailures(hints: Hints): string[] {
+  return listed(hints, "unreadableFlagSources").map(
+    (path) =>
+      `the flag source ${path} could not be read, so the flags it names are unknown. Check that it exists at the merge base, then rerun the precheck`,
+  );
+}
+
+function noneMismatch(hints: Hints): string | undefined {
+  const flags = listed(hints, "flagsOutsideLocal");
+  const charter = listed(hints, "charterPaths");
+  const external = listed(hints, "externalPaths");
+  const failed = [
+    flags.length > 0
+      ? `the diff turns on ${flags.join(", ")}, which is an activation: a flag on outside local needs a recorded outcome`
+      : undefined,
+    charter.length > 0
+      ? `the diff changes the owner charter (ADR 0222 rule 5): ${charter.join(", ")}`
+      : undefined,
+    hints["clusterFacing"] === true ? "the diff is cluster-facing" : undefined,
+    hints["testChanged"] === true && hints["provenAtBase"] === true
+      ? undefined
+      : "the diff carries no test change that fails at the merge base",
+    external.length > 0
+      ? `the diff acts outside the repository or cannot be reverted by git revert: ${external.join(", ")}`
+      : undefined,
+    ...titleFailures(hints),
+    ...closesFailures(hints),
+    ...addedFailures(hints),
+    ...uncheckedFailures(hints),
+    ...overlayFailures(hints),
+    ...sourceFailures(hints),
+  ].filter((reason): reason is string => reason !== undefined);
+  return failed.length === 0 ? undefined : `none, but ${failed.join("; ")}`;
+}
+
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
+  none: noneMismatch,
   "no-behaviour-change": (h) =>
     h["noBehaviouralDiff"] === true
       ? undefined
@@ -42,6 +161,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
 };
 
 const UNVERIFIED: Record<Pattern, string[]> = {
+  none: ["no safety pattern declared; revertable fix proven by its test"],
   "no-behaviour-change": ["behaviour equivalence not verified"],
   "feature-flagged": ["gating not verified"],
   "dark-launched": ["gating not verified"],

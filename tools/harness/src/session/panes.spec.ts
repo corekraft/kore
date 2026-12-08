@@ -26,6 +26,19 @@ vi.mock("./panes-launch.js", () => ({
   manualStep: vi.fn(),
 }));
 
+vi.mock("../runtime/index.js", () => ({ mainRoot: vi.fn() }));
+
+vi.mock("./backend.js", () => ({ terminalsFor: vi.fn(() => ({})) }));
+
+vi.mock("./panes-record.js", () => ({
+  fileStopStore: vi.fn(() => ({})),
+  stopRecordPath: vi.fn(() => "/repo/.kore/state/agent-panes/stop.json"),
+}));
+
+vi.mock("./registry.js", () => ({
+  SessionRegistry: { open: vi.fn(() => Promise.resolve({ rebind: vi.fn() })) },
+}));
+
 const relaunchable = (name: string): PaneRef => ({
   terminal: `${name}-id`,
   name,
@@ -330,7 +343,7 @@ describe("the panes commands", () => {
   });
 
   it("make stop take a --yes consent flag, and document it", () => {
-    expect(panes.stop.options).toEqual({ yes: "boolean" });
+    expect(panes.stop.options).toEqual({ yes: "boolean", window: "boolean" });
     expect(panes.stop.help.flags).toHaveProperty("yes");
   });
 });

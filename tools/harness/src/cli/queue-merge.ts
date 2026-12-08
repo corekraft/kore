@@ -8,12 +8,21 @@ import {
   type StepOutcome,
   type WriteResult,
 } from "../queue/index.js";
-import type { Command, CommandContext } from "../runtime/index.js";
-import { mergeCommand } from "./judge-merge-commands.js";
-import { QueueError } from "./queue-error.js";
+import {
+  readRepository,
+  type Command,
+  type CommandContext,
+} from "../runtime/index.js";
+import { originOf } from "./judge-target.js";
+import { QueueError, repoFlagOf, rerunOf } from "./queue-error.js";
 import { repoName } from "./queue-gh.js";
-import { dispatchFull, runFullSuites } from "./queue-merge-full.js";
-import { readMergeQueue } from "./queue-merge-read.js";
+import { dispatchFull, type FullScope } from "./queue-merge-full.js";
+import { land } from "./queue-merge-land.js";
+import {
+  judgeRead,
+  readMergeQueue,
+  type ReadMode,
+} from "./queue-merge-read.js";
 
 const FAILED = 1;
 
@@ -37,29 +46,33 @@ async function guarded(
 const CONFLICT = /conflict/i;
 const AUTH = /\bauth|401|403|credentials|not logged/i;
 
-function updateFailure(pr: number, stderr: string): string {
+function updateFailure(
+  pr: number,
+  stderr: string,
+  named: string | undefined,
+): string {
   const detail = stderr.trim() || "no output";
+  const rerun = rerunOf(named);
   if (CONFLICT.test(stderr)) {
-    return `PR #${pr} conflicts with main, so gh pr update-branch could not merge main in. Next step: merge origin/main into its branch by hand (never rebase or force-push), or remove its approval so the queue skips it; then rerun \`harness queue merge\`.`;
+    return `PR #${pr} conflicts with main, so gh pr update-branch could not merge main in. Next step: merge origin/main into its branch by hand (never rebase or force-push), or remove its approval so the queue skips it; then rerun \`${rerun}\`.`;
   }
   if (AUTH.test(stderr)) {
-    return `gh pr update-branch failed for PR #${pr}: ${detail}. Check \`gh auth status\`, then rerun \`harness queue merge\`.`;
+    return `gh pr update-branch failed for PR #${pr}: ${detail}. Check \`gh auth status\`, then rerun \`${rerun}\`.`;
   }
-  return `gh pr update-branch failed for PR #${pr}: ${detail}. Then rerun \`harness queue merge\`.`;
+  return `gh pr update-branch failed for PR #${pr}: ${detail}. Then rerun \`${rerun}\`.`;
 }
 
 const NO_DISPATCH_TRIGGER = /'workflow_dispatch' trigger/;
 
-function staleBranch(pr: number): string {
-  return `PR #${pr}'s branch predates full.yml's workflow_dispatch trigger, so its full job cannot be dispatched: needs update-branch. Next step: gh pr update-branch it (a merge, never a rebase), rerun its pr evidence, then rerun \`harness queue merge\`.`;
+function staleBranch(pr: number, named: string | undefined): string {
+  return `PR #${pr}'s branch predates full.yml's workflow_dispatch trigger, so its full job cannot be dispatched: needs update-branch. Next step: gh pr update-branch ${pr}${repoFlagOf(named)} (a merge, never a rebase), rerun its pr evidence, then rerun \`${rerunOf(named)}\`.`;
 }
 
 async function updateBranch(
-  context: CommandContext,
-  root: string,
-  repo: string,
+  scope: FullScope,
   pr: number,
 ): Promise<WriteResult> {
+  const { context, root, repo, named } = scope;
   const done = await context.deps.runner.run(
     "gh",
     ["pr", "update-branch", String(pr), "--repo", repo],
@@ -67,72 +80,35 @@ async function updateBranch(
   );
   return done.code === 0
     ? { ok: true }
-    : { ok: false, error: updateFailure(pr, done.stderr) };
-}
-
-async function land(
-  context: CommandContext,
-  root: string,
-  repo: string,
-  pr: number,
-  head: string | undefined,
-): Promise<WriteResult> {
-  if (head === undefined) {
-    return {
-      ok: false,
-      error: `PR #${pr} is not in this run's read, so it has no planned head to test. Rerun \`harness queue merge\`.`,
-    };
-  }
-  const full = await runFullSuites({ context, root, repo }, pr, head);
-  if (!full.ok) {
-    return full;
-  }
-  const printed: string[] = [];
-  const code = await mergeCommand.run({
-    json: false,
-    options: {},
-    operand: String(pr),
-    deps: {
-      ...context.deps,
-      stdout: (text: string) => printed.push(text),
-      stderr: (text: string) => printed.push(text),
-    },
-  });
-  return code === 0
-    ? { ok: true }
-    : { ok: false, error: printed.join("").trim() };
+    : { ok: false, error: updateFailure(pr, done.stderr, named) };
 }
 
 async function fullDispatch(
-  context: CommandContext,
-  root: string,
-  repo: string,
+  scope: FullScope,
   pr: number,
   head: string | undefined,
 ): Promise<WriteResult> {
   if (head === undefined) {
     return {
       ok: false,
-      error: `PR #${pr} is not in this run's read, so it has no planned head to dispatch for. Rerun \`harness queue merge\`.`,
+      error: `PR #${pr} is not in this run's read, so it has no planned head to dispatch for. Rerun \`${rerunOf(scope.named)}\`.`,
     };
   }
-  const result = await dispatchFull({ context, root, repo }, pr, head);
+  const result = await dispatchFull(scope, pr, head);
   if (!result.ok && NO_DISPATCH_TRIGGER.test(result.error)) {
-    return { ok: false, error: staleBranch(pr) };
+    return { ok: false, error: staleBranch(pr, scope.named) };
   }
   return result;
 }
 
 function actionsOf(
-  context: CommandContext,
-  root: string,
-  repo: string,
+  scope: FullScope,
   heads: ReadonlyMap<number, string>,
 ): MergeQueueActions {
   return {
-    updateBranch: (pr) => updateBranch(context, root, repo, pr),
-    dispatchFull: (pr) => fullDispatch(context, root, repo, pr, heads.get(pr)),
-    land: (pr) => land(context, root, repo, pr, heads.get(pr)),
+    updateBranch: (pr) => updateBranch(scope, pr),
+    dispatchFull: (pr) => fullDispatch(scope, pr, heads.get(pr)),
+    land: (pr) => land(scope, pr, heads.get(pr)),
   };
 }
 
@@ -174,18 +150,44 @@ function renderRun(
   return `${lines.join("")}${verdict}\n`;
 }
 
+function namedRepoOf(options: CommandContext["options"]): string | undefined {
+  const flag = readRepository(options);
+  if (!flag.ok) {
+    throw new QueueError(flag.error);
+  }
+  return flag.value;
+}
+
+async function readModeOf(
+  context: CommandContext,
+  named: string,
+): Promise<ReadMode> {
+  const platform = await judgeRead(() => originOf(context));
+  return named.toLowerCase() === platform.toLowerCase()
+    ? { app: false, platform }
+    : { app: true, platform };
+}
+
 async function queueMerge(context: CommandContext): Promise<number> {
   const { deps, json, options } = context;
+  const named = namedRepoOf(options);
   const root = await deps.root();
-  const repo = await repoName(context, root);
-  const input = await readMergeQueue(context, root, repo);
+  const repo = named ?? (await repoName(context, root));
+  const mode: ReadMode =
+    named === undefined
+      ? { app: false, platform: repo }
+      : await readModeOf(context, named);
+  const input = await readMergeQueue(context, root, repo, mode);
   const plan = planMergeQueue(input);
   if (options["dry-run"] === true) {
     deps.stdout(renderPlan(plan, json));
     return 0;
   }
   const heads = new Map(input.prs.map((pull) => [pull.number, pull.head]));
-  const run = await runMergeQueue(plan, actionsOf(context, root, repo, heads));
+  const run = await runMergeQueue(
+    plan,
+    actionsOf({ context, root, repo, named }, heads),
+  );
   deps.stdout(renderRun(plan, run, json));
   if (run.failed !== undefined) {
     deps.stderr(
@@ -199,6 +201,6 @@ async function queueMerge(context: CommandContext): Promise<number> {
 export const queueMergeCommand = {
   summary:
     "Lands the approved pull requests one at a time, in computed priority order: brings a pull request behind main up to main, dispatches the full job for an unapproved one whose precheck is ready except coverage, and lands the first that is approved, current and proven at its head through judge merge.",
-  options: { "dry-run": "boolean" },
+  options: { "dry-run": "boolean", repo: "string" },
   run: (context: CommandContext) => guarded(context, () => queueMerge(context)),
 } satisfies Omit<Command, "help">;

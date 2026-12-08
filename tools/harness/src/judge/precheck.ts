@@ -15,21 +15,26 @@ import {
   type ItemVerdict,
   type PrView,
 } from "./checks.js";
-import {
-  parseDeclaration,
-  type Declaration,
-  type Pattern,
-} from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
-import { hintsFor, type Hints } from "./hints.js";
 import {
-  flagSources,
-  withManifestSides,
-  type Api,
-  type FlagSources,
-} from "./manifest-source.js";
+  declarationOf,
+  frictionOf,
+  hintsOf,
+  parseDeclaration,
+  releaseEvidence,
+  type Declaration,
+  type Friction,
+  type Hints,
+  type Pattern,
+} from "./precheck-pattern.js";
+import { readAppChecks, type AppTarget } from "./precheck-app.js";
+import { withManifestSides, type Api } from "./manifest-source.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
+
+export interface PrecheckOptions {
+  app?: boolean;
+}
 
 export interface Report {
   pr: number;
@@ -41,6 +46,7 @@ export interface Report {
   declaration: { ok: boolean; reason?: string };
   checks?: Checks;
   charter?: Check;
+  releaseProof?: Check;
   checklist?: ItemVerdict[];
   audited?: ItemVerdict[];
   hints?: Hints;
@@ -51,7 +57,9 @@ export interface Report {
   guardrailChanges?: string[];
   audits?: AuditFinding[];
   evidence?: AuditFinding[];
+  evidenceReview?: true;
   hostnames?: HostnameClaimReport;
+  friction?: Friction[];
 }
 
 async function diffChanges(
@@ -83,10 +91,12 @@ const readyOf = (
   verdict: { patternMatches: boolean },
   checks: Checks,
   hostnames: HostnameClaimReport,
+  release: Check | undefined,
 ): boolean =>
   verdict.patternMatches &&
   Object.values(checks).every((c) => c.result === "pass") &&
-  hostnames.refusals.length === 0;
+  hostnames.refusals.length === 0 &&
+  release?.result !== "fail";
 
 const claimsOf = (read: {
   context: CommandContext;
@@ -142,36 +152,79 @@ const invalidReport = (
   declaration: { ok: false, reason },
 });
 
-const sourcesFor = (
-  pattern: Pattern,
-  api: Api,
-  repo: string,
-  view: { baseSha: string; headSha: string },
-): Promise<FlagSources> =>
-  pattern === "feature-flagged"
-    ? flagSources(api, repo, view.baseSha, view.headSha)
-    : Promise.resolve({ overlays: [], constants: [] });
+async function appPrecheck(
+  context: CommandContext,
+  target: AppTarget,
+): Promise<Report> {
+  const { pr, reviewers, view } = target;
+  const declaration = parseDeclaration(view.body);
+  if (!declaration.ok) {
+    return invalidReport(pr, reviewers, declaration.reason);
+  }
+  const read = await readAppChecks(context, target);
+  const friction = frictionOf(view.body);
+  return {
+    pr,
+    head: view.headSha,
+    reviewers: [...reviewers],
+    ok: Object.values(read.checks).every((c) => c.result === "pass"),
+    pattern: declaration.pattern,
+    idea: declaration.idea,
+    declaration: { ok: true },
+    checks: read.checks,
+    patternMatches: true,
+    unverified: read.unverified,
+    ...(friction.length === 0 ? {} : { friction }),
+  };
+}
 
-const hintsFrom = async (
-  pattern: Pattern,
-  api: Api,
-  repo: string,
-  view: { baseSha: string; headSha: string },
-  files: readonly ChangedFile[],
-): Promise<Hints> => {
-  const { overlays, constants } = await sourcesFor(pattern, api, repo, view);
-  return hintsFor(pattern, files, overlays, constants);
-};
+async function provenOf(read: {
+  context: CommandContext;
+  root: string;
+  repo: string;
+  pr: number;
+  pattern: Pattern;
+  view: PrView;
+  files: ChangedFile[];
+}) {
+  const { context, root, repo, pr, pattern, view, files } = read;
+  const unavailable: string[] = [];
+  const identical = await readIdentity(
+    { runner: context.deps.runner, root, pattern },
+    view,
+    files,
+    (note) => unavailable.push(note),
+  );
+  const release = await releaseEvidence(
+    context.deps,
+    () => apiFor(context, root, repo, pr, false),
+    repo,
+    pr,
+    view.headSha,
+  );
+  const proven =
+    pattern === "no-behaviour-change" && release !== undefined
+      ? new Set([...identical, ...release.proven])
+      : identical;
+  return { proven, unavailable, releaseProof: release?.check };
+}
 
-export async function precheck(
+type PrecheckArgs = [
   context: CommandContext,
   root: string,
   repo: string,
   pr: number,
   reviewers: readonly string[],
-): Promise<Report> {
+  options?: PrecheckOptions,
+];
+
+export async function precheck(...args: PrecheckArgs): Promise<Report> {
+  const [context, root, repo, pr, reviewers, options = {}] = args;
   const view = await readPr(context, root, repo, pr);
-  const declaration = parseDeclaration(view.body);
+  if (options.app === true) {
+    return appPrecheck(context, { root, repo, pr, reviewers, view });
+  }
+  const declaration = await declarationOf(context.deps, view.body);
   if (!declaration.ok) {
     return invalidReport(pr, reviewers, declaration.reason);
   }
@@ -187,14 +240,16 @@ export async function precheck(
     view.baseSha,
     view.headSha,
   );
-  const hints = await hintsFrom(declaration.pattern, api, repo, view, files);
-  const unavailable: string[] = [];
-  const proven = await readIdentity(
-    { runner, root, pattern: declaration.pattern },
+  const hints = await hintsOf(declaration.pattern, api, repo, view, files);
+  const { proven, unavailable, releaseProof } = await provenOf({
+    context,
+    root,
+    repo,
+    pr,
+    pattern: declaration.pattern,
     view,
     files,
-    (note) => unavailable.push(note),
-  );
+  });
   const verdictFor = (expandProven: boolean) =>
     assess(declaration.pattern, hints, files, expandProven, proven);
   const unproven = verdictFor(false);
@@ -214,76 +269,22 @@ export async function precheck(
     expand === undefined ? unproven : verdictFor(expand.result === "pass");
   const checks: Checks =
     expand === undefined ? gathered : { ...gathered, expandStep: expand };
+  const friction = frictionOf(view.body);
   return {
     pr,
     head: view.headSha,
     reviewers: [...reviewers],
-    ok: readyOf(verdict, checks, hostnames),
+    ok: readyOf(verdict, checks, hostnames, releaseProof),
     pattern: declaration.pattern,
     idea: declaration.idea,
     declaration: { ok: true },
     checks,
+    ...(releaseProof === undefined ? {} : { releaseProof }),
     hints,
     ...verdict,
     unverified: [...verdict.unverified, ...unavailable],
     ...(hostnames.touches ? { hostnames } : {}),
+    ...(friction.length === 0 ? {} : { friction }),
     ...(await diffChanges(api, repo, files, view, declaration.idea)),
   };
-}
-
-const hostnameLines = (report: Report): string[] => {
-  if (report.hostnames === undefined) {
-    return [];
-  }
-  return report.hostnames.refusals.length === 0
-    ? ["hostnames: the claims hold against main"]
-    : report.hostnames.refusals.map((r) => `hostnames refused: ${r}`);
-};
-
-export function summary(report: Report): string {
-  const head = `PR #${report.pr}: ${report.ok ? "ready for the judge" : "not ready"}`;
-  if (report.checks === undefined) {
-    return `${head}\n${report.declaration.reason ?? ""}\n`;
-  }
-  const checks = Object.entries(report.checks).map(
-    ([name, c]) =>
-      `${name}: ${c.result}${c.detail === undefined ? "" : ` (${c.detail})`}`,
-  );
-  const hints = Object.entries(report.hints ?? {}).map(
-    ([k, v]) => `${k}: ${JSON.stringify(v)}`,
-  );
-  const charter =
-    report.charter === undefined
-      ? []
-      : [
-          `charter-review: ${report.charter.result}${report.charter.detail === undefined ? "" : ` (${report.charter.detail})`}`,
-        ];
-  const mismatch =
-    report.patternMismatch === undefined
-      ? []
-      : [`pattern mismatch: ${report.patternMismatch}`];
-  const audited = (report.audited ?? []).map(
-    (a) =>
-      `audit: ${a.item} ${a.result}${a.detail === undefined || a.detail === "" ? "" : ` (${a.detail})`}; reported, not sent back`,
-  );
-  const found = (report.audits ?? []).map(
-    (a) =>
-      `audit: ${a.item} ${a.file}${a.line === undefined ? "" : `:${a.line}`}: ${a.detail}; fix: ${a.fix}; reported, not sent back`,
-  );
-  const unverified = (report.unverified ?? []).map((u) => `unverified: ${u}`);
-  return [
-    head,
-    `pattern: ${report.pattern ?? "none"}${report.idea === undefined ? "" : ` (idea ${report.idea})`}`,
-    `reviewers: ${report.reviewers.join(", ")}`,
-    ...checks,
-    ...charter,
-    ...audited,
-    ...found,
-    ...hints.map((h) => `hint ${h}`),
-    ...mismatch,
-    ...hostnameLines(report),
-    `cluster-facing: ${report.clusterFacing === true}`,
-    ...unverified,
-    "",
-  ].join("\n");
 }

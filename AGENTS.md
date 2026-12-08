@@ -15,8 +15,10 @@ the plans and ADRs record why. Find them through
   clearance of local proof (when the clearance path is enabled), or an owner
   waiver ([ADR 0188](docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
   Inside the owner's charter, the loop runs it itself after a confirmed
-  outcome, never in a production environment
-  ([ADR 0215](docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)). The one exception is a
+  outcome, in a production environment too once the advisor or a challenged
+  brief decides it
+  ([ADR 0215](docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md),
+  [ADR 0222](docs/decisions/0222-the-owner-keeps-only-money.md)). The one exception is a
   platform-owned app flag, which the platform turns on itself under a controlled
   rollout (a feature flag or a dark launch) once the criteria its manifest
   pre-registered hold and an outcome is recorded
@@ -46,13 +48,20 @@ the plans and ADRs record why. Find them through
   ([ADR 0168](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
   _Enforced: `secret-path`, `sops-plaintext`._
 - **Audit before enforce.** New policies start in audit mode. The loop may
-  move a guardrail to enforce. Only the owner moves one back
-  ([ADR 0215](docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)).
+  move a guardrail to enforce. It moves one back only when the advisor or a
+  challenged brief decides it
+  ([ADR 0215](docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md),
+  [ADR 0222](docs/decisions/0222-the-owner-keeps-only-money.md)).
 - **Fail closed.** Admission stays closed until every prerequisite proves
   ready. A step isn't done until its readiness checks pass.
 
 ## Safety
 
+- **The owner keeps only money.** Spend, purchases, sign-ups and accounts,
+  and the owner's `hold all` stop, are the owner's. Where a rule here names
+  the owner's consent for anything else, the factory's decision through the
+  advisor or a challenged brief gives it, and every gate still runs
+  ([ADR 0222](docs/decisions/0222-the-owner-keeps-only-money.md)).
 - **Read-only by default, explicit to mutate.** Status, validation, and
   rendering never mutate. Every mutation names its environment and configured
   context, never the current one. _Enforced: `kubectl-context`,
@@ -60,7 +69,7 @@ the plans and ADRs record why. Find them through
 - **Destruction requires consent, data destruction requires more.** Confirm
   destructive operations; retained data needs a second opt-in. Preserve these
   gates. Eval history, operation journals and the stage ledger are append-only: write
-  them through their owning script, never by hand. _Enforced: `destructive`, deny
+  them through their owning script, never by hand. The stage ledger's `ledger archive` and `ledger restore` commands are the one exception, moving archived tool events; a real archive run needs the `ledger-archive` flag on ([ADR 0221](docs/domains/factory/decisions/0221-the-stage-ledger-archives-tool-events-reversibly-behind-an-owner-command.md)). _Enforced: `destructive`, deny
   rules. Audited: `append-only`._
 - **Idempotent and resumable.** Reconciliation reruns safely and recovers from
   partial failure. Mutations are serialized per environment.
@@ -130,8 +139,22 @@ the plans and ADRs record why. Find them through
   When unsure, use `Refs`.
 - **Change evidence matches its head and profile.** A pull request's Evidence section names the checks run on its current head, with the Diagram and Proof parts its profile needs; a missing or stale one is only listed for the judge, never sent back. _Audited: `judge-evidence`_.
 - **Scans pass before merge:** `mise run scan`. Ignore narrowly, with a reason.
+- **Specs, plans and briefs are written in ASD-STE100.** Before you issue a
+  spec, a plan or a brief, on any host, kore-agents included, run
+  `node skills/bin/harness.mjs ste check <file>` (or pipe it on stdin), fix
+  each finding and run it again until it passes
+  ([ADR 0225](docs/decisions/0225-specs-plans-and-briefs-are-checked-against-asd-ste100.md)).
+  _Audited: `decision post brief` runs the same check._
 - **Record significant decisions** as ADRs; when a step refines an earlier
   decision, record why.
+- **Refer to things by name, not number.** Name an ADR, a plan, a step, an
+  issue or a pull request by its title, with a link: write
+  "[Code and config carry no comments](docs/decisions/0204-code-and-config-carry-no-comments.md)",
+  never "ADR 0204", "plan 20" or "#2947" alone. A reader who has never seen
+  the number must still know what it is. Issue and pull request numbers are
+  not exempt. New text follows this now; older text keeps its numbers until
+  the [Canonical References Plan](infra/plans/22-canonical-references.md)
+  changes it.
 
 ## Agent skills
 
