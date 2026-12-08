@@ -19,6 +19,7 @@ vi.mock("./enrollment.js", () => ({ enrollmentExemptionErrors: vi.fn() }));
 vi.mock("./registry-address.js", () => ({ registryPlan: vi.fn() }));
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
+  appImageTrustFlag: "app-image-trust",
   goldenPathTemplateAdmissionFlag: "golden-path-template-admission",
 }));
 
