@@ -62,7 +62,7 @@ test("the contract names the response fields the consumer relies on, and says th
   );
 });
 
-test("the contract fixes the lease at 900 seconds with no renewal, and states the migration deadline of 600 seconds", async () => {
+test("the contract fixes the lease at 900 seconds with no renewal, and states the migration deadline of 900 seconds", async () => {
   const text = await contract();
   assert.ok(
     text.includes(
@@ -71,7 +71,7 @@ test("the contract fixes the lease at 900 seconds with no renewal, and states th
     "the lease lifetime and that it is never renewed",
   );
   assert.ok(
-    text.includes("`activeDeadlineSeconds` is 600"),
+    text.includes("`activeDeadlineSeconds` is 900"),
     "the migration deadline the lease covers",
   );
 });

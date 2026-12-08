@@ -9,11 +9,30 @@
 {{- if not (($migration.credentialSecret | default dict).name) }}
 {{- fail "migration.enabled needs migration.credentialSecret.name: the DDL migration credential Secret that #1584 emits" }}
 {{- end }}
+{{- if not (($migration.connectionSecret | default dict).name) }}
+{{- fail "migration.enabled needs migration.connectionSecret.name: the connection Secret of the database claim, for example \"auth-db-connection\"" }}
+{{- end }}
+{{- $connectionName := printf "%s-db-connection" .Values.service }}
+{{- if ne $migration.connectionSecret.name $connectionName }}
+{{- fail (printf "migration.connectionSecret.name must be %s, the connection Secret of the database claim %s-db" $connectionName .Values.service) }}
+{{- end }}
+{{- if not (index (.Values.features | default dict) "app-delivery") }}
+{{- fail "migration.enabled needs the app-delivery feature: the migration hooks ship behind it" }}
+{{- end }}
+{{- $primaryName := printf "%s-db" .Values.service }}
+{{- $claimed := and .Values.signin.enabled .Values.bffSharedSession }}
+{{- range .Values.databases }}
+{{- if eq .name $primaryName }}{{- $claimed = true }}{{- end }}
+{{- end }}
+{{- if not $claimed }}
+{{- fail (printf "migration.enabled needs the database %s: add a spec.databases entry named %s" $primaryName $primaryName) }}
+{{- end }}
 {{- $image := .Values.bff.image }}
 {{- with .Values.spec }}{{- with .components }}{{- with .bff }}{{- with .digest }}
 {{- $image = printf "%s@%s" (splitList "@" $.Values.bff.image | first) . }}
 {{- end }}{{- end }}{{- end }}{{- end }}
 {{- $credential := $migration.credentialSecret.name }}
+{{- $connection := $migration.connectionSecret.name }}
 {{- $backupOn := and (index (.Values.features | default dict) "database-backups") (index (.Values.features | default dict) "app-delivery") }}
 {{- $shadow := $migration.shadow }}
 {{- $shadowOn := and (index (.Values.features | default dict) "app-delivery") $shadow.enabled }}
@@ -33,8 +52,9 @@ metadata:
     app.kubernetes.io/name: {{ $.Values.service }}-migrate
     app.kubernetes.io/part-of: {{ $.Values.service }}
   annotations:
-    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "-1"
 automountServiceAccountToken: false
 ---
 apiVersion: batch/v1
@@ -45,13 +65,11 @@ metadata:
     app.kubernetes.io/name: {{ $.Values.service }}-migrate
     app.kubernetes.io/part-of: {{ $.Values.service }}
   annotations:
-    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
-{{- if $shadowOn }}
-    argocd.argoproj.io/sync-wave: "1"
-{{- end }}
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
-  backoffLimit: 3
+  backoffLimit: 6
   activeDeadlineSeconds: {{ $migration.activeDeadlineSeconds }}
   template:
     metadata:
@@ -71,11 +89,11 @@ spec:
           image: {{ $image | quote }}
           command: {{ toJson $migration.command }}
           env:
-            - {name: PGHOST, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: host}}}
-            - {name: PGPORT, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: port}}}
-            - {name: PGDATABASE, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: database}}}
+            - {name: PGHOST, valueFrom: {secretKeyRef: {name: {{ $connection }}, key: host}}}
+            - {name: PGPORT, valueFrom: {secretKeyRef: {name: {{ $connection }}, key: port}}}
+            - {name: PGDATABASE, valueFrom: {secretKeyRef: {name: {{ $connection }}, key: database}}}
             - {name: PGUSER, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: username}}}
-            - {name: PGSSLMODE, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: sslmode}}}
+            - {name: PGSSLMODE, valueFrom: {secretKeyRef: {name: {{ $connection }}, key: sslmode}}}
             - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: password}}}
           securityContext:
             allowPrivilegeEscalation: false
@@ -92,9 +110,9 @@ metadata:
     app.kubernetes.io/name: {{ $.Values.service }}-shadow
     app.kubernetes.io/part-of: {{ $.Values.service }}
   annotations:
-    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
-    argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/sync-wave: "-3"
 automountServiceAccountToken: false
 ---
 apiVersion: batch/v1
@@ -105,9 +123,9 @@ metadata:
     app.kubernetes.io/name: {{ $.Values.service }}-shadow
     app.kubernetes.io/part-of: {{ $.Values.service }}
   annotations:
-    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
-    argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/sync-wave: "-3"
 spec:
   backoffLimit: 3
   activeDeadlineSeconds: {{ $shadow.activeDeadlineSeconds }}
@@ -129,11 +147,11 @@ spec:
           image: {{ $image | quote }}
           command: {{ toJson $shadow.command }}
           env:
-            - {name: PGHOST, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: host}}}
-            - {name: PGPORT, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: port}}}
+            - {name: PGHOST, valueFrom: {secretKeyRef: {name: {{ $connection }}, key: host}}}
+            - {name: PGPORT, valueFrom: {secretKeyRef: {name: {{ $connection }}, key: port}}}
             - {name: PGDATABASE, value: {{ $shadow.database | quote }}}
             - {name: PGUSER, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: username}}}
-            - {name: PGSSLMODE, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: sslmode}}}
+            - {name: PGSSLMODE, valueFrom: {secretKeyRef: {name: {{ $connection }}, key: sslmode}}}
             - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: {{ $credential }}, key: password}}}
           securityContext:
             allowPrivilegeEscalation: false
@@ -143,7 +161,7 @@ spec:
 {{- end }}
 {{- if $backupOn }}
 {{- if not $migration.backup.command }}
-{{- fail "migration.backup.command needs the backup command: the on-demand backup the PreSync hook runs, taken from the backup contract (issue 2534), for example [\"kore-backup\", \"--mode\", \"backup\"]" }}
+{{- fail "migration.backup.command needs the backup command: the on-demand backup the Sync-phase hook runs, taken from the backup contract (issue 2534), for example [\"kore-backup\", \"--mode\", \"backup\"]" }}
 {{- end }}
 ---
 apiVersion: v1
@@ -154,9 +172,9 @@ metadata:
     app.kubernetes.io/name: {{ $.Values.service }}-backup
     app.kubernetes.io/part-of: {{ $.Values.service }}
   annotations:
-    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
-    argocd.argoproj.io/sync-wave: "-2"
+    argocd.argoproj.io/sync-wave: "-5"
 automountServiceAccountToken: false
 ---
 apiVersion: batch/v1
@@ -167,9 +185,9 @@ metadata:
     app.kubernetes.io/name: {{ $.Values.service }}-backup
     app.kubernetes.io/part-of: {{ $.Values.service }}
   annotations:
-    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
-    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/sync-wave: "-4"
 spec:
   backoffLimit: 3
   activeDeadlineSeconds: {{ $migration.backup.activeDeadlineSeconds }}
