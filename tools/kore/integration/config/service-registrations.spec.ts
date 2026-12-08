@@ -4,7 +4,11 @@ import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
-import { findRoot, loadRepository } from "../../src/config/index.js";
+import {
+  findRoot,
+  loadRepository,
+  loadServiceRegistrations,
+} from "../../src/config/index.js";
 import { localPlatform } from "../local-platform-support.js";
 
 const run = promisify(execFile);
@@ -40,7 +44,10 @@ const undercurrentSpec = {
 const undercurrent = {
   apiVersion: "platform.kore.dev/v1alpha1",
   kind: "Service",
-  metadata: { name: "undercurrent" },
+  metadata: {
+    name: "undercurrent",
+    annotations: { "argocd.argoproj.io/compare-options": "IgnoreExtraneous" },
+  },
   spec: undercurrentSpec,
 };
 
@@ -187,6 +194,12 @@ test("the undercurrent record is the canary tenant's Service in local, with its 
     await organizationError(root, undercurrentFile, record),
     undefined,
   );
+});
+
+test("the Service record validation accepts the undercurrent record with its compare-options annotation, so the registration is loaded", async () => {
+  const root = await findRoot();
+  const names = await loadServiceRegistrations(root, "local");
+  assert.ok(names.includes("undercurrent"), names.join(", "));
 });
 
 test("the organization check refuses a copy of the undercurrent record without spec.organization, and the error names spec.organization", async () => {

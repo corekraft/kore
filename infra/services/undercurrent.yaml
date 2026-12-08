@@ -1,7 +1,12 @@
 {
   "apiVersion": "platform.kore.dev/v1alpha1",
   "kind": "Service",
-  "metadata": { "name": "undercurrent" },
+  "metadata":
+    {
+      "name": "undercurrent",
+      "annotations":
+        { "argocd.argoproj.io/compare-options": "IgnoreExtraneous" }
+    },
   "spec":
     {
       "organization": "canary",
