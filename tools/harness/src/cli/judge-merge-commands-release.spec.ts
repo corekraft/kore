@@ -5,10 +5,8 @@ import { mergeCommands } from "./judge-merge-commands.js";
 import { mergeRelease, refuseMerged } from "./judge-merge-release.js";
 import { contextOf, REPO, reportOf, ROOT } from "./judge-command-support.js";
 
-vi.mock("../judge/index.js", async () => ({
-  JudgeError: (
-    await vi.importActual<{ JudgeError: typeof Error }>("../judge/errors.js")
-  ).JudgeError,
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class extends Error {},
   summary: vi.fn(),
   approvalFor: vi.fn(),
   approvalText: vi.fn(),
