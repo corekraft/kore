@@ -3,11 +3,15 @@ import { judgeEvidence } from "../evidence/index.js";
 import { JudgeError, type AuditFinding } from "../judge/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { CLOCK, reportOf } from "./judge-command-support.js";
+import { judgeEvidenceValidOn } from "./judge-evidence-valid-flag.js";
 import { recordEvidence, withEvidence } from "./judge-evidence.js";
 
 vi.mock("../evidence/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../evidence/index.js")>()),
   judgeEvidence: vi.fn(),
+}));
+vi.mock("./judge-evidence-valid-flag.js", () => ({
+  judgeEvidenceValidOn: vi.fn(),
 }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
@@ -35,6 +39,7 @@ const written = (fake: ReturnType<typeof fakeLedger>) =>
 
 beforeEach(() => {
   vi.mocked(judgeEvidence).mockResolvedValue([]);
+  vi.mocked(judgeEvidenceValidOn).mockResolvedValue(false);
 });
 
 describe("withEvidence reads the change evidence onto the judge's report", () => {
@@ -78,6 +83,44 @@ describe("withEvidence reads the change evidence onto the judge's report", () =>
     await expect(withEvidence(context(), "/r", "o/k", CHECKED)).rejects.toBe(
       bug,
     );
+  });
+});
+
+describe("withEvidence under the judge-evidence-valid flag", () => {
+  it("asks for the proof check and marks the report for an evidence review when the flag is on", async () => {
+    vi.mocked(judgeEvidenceValidOn).mockResolvedValue(true);
+    const c = context();
+    expect(await withEvidence(c, "/r", "o/k", CHECKED)).toEqual({
+      ...CHECKED,
+      evidence: [],
+      evidenceReview: true,
+    });
+    expect(judgeEvidenceValidOn).toHaveBeenCalledWith(c);
+    expect(judgeEvidence).toHaveBeenCalledWith(runner, {
+      pr: 42,
+      repo: "o/k",
+      root: "/r",
+      head: HEAD,
+      valid: true,
+    });
+  });
+
+  it("neither asks for the proof check nor marks the report when the flag is off", async () => {
+    const out = await withEvidence(context(), "/r", "o/k", CHECKED);
+    expect(out).not.toHaveProperty("evidenceReview");
+    expect(vi.mocked(judgeEvidence).mock.calls[0]?.[1]).not.toHaveProperty(
+      "valid",
+    );
+  });
+
+  it("reads no flag for a report that stopped at its declaration", async () => {
+    await withEvidence(
+      context(),
+      "/r",
+      "o/k",
+      reportOf({ declaration: { ok: false } }),
+    );
+    expect(judgeEvidenceValidOn).not.toHaveBeenCalled();
   });
 });
 
@@ -149,6 +192,44 @@ describe("recordEvidence writes the would-refuse and would-pass-missing events",
     await recordEvidence(context(), fake.ledger, reportOf({ head: HEAD }));
     expect(fake.write).not.toHaveBeenCalled();
     expect(fake.list).not.toHaveBeenCalled();
+  });
+});
+
+describe("withEvidence under the judge-evidence-valid flag", () => {
+  it("asks for the proof check and marks the report for an evidence review when the flag is on", async () => {
+    vi.mocked(judgeEvidenceValidOn).mockResolvedValue(true);
+    const c = context();
+    expect(await withEvidence(c, "/r", "o/k", CHECKED)).toEqual({
+      ...CHECKED,
+      evidence: [],
+      evidenceReview: true,
+    });
+    expect(judgeEvidenceValidOn).toHaveBeenCalledWith(c);
+    expect(judgeEvidence).toHaveBeenCalledWith(runner, {
+      pr: 42,
+      repo: "o/k",
+      root: "/r",
+      head: HEAD,
+      valid: true,
+    });
+  });
+
+  it("neither asks for the proof check nor marks the report when the flag is off", async () => {
+    const out = await withEvidence(context(), "/r", "o/k", CHECKED);
+    expect(out).not.toHaveProperty("evidenceReview");
+    expect(vi.mocked(judgeEvidence).mock.calls[0]?.[1]).not.toHaveProperty(
+      "valid",
+    );
+  });
+
+  it("reads no flag for a report that stopped at its declaration", async () => {
+    await withEvidence(
+      context(),
+      "/r",
+      "o/k",
+      reportOf({ declaration: { ok: false } }),
+    );
+    expect(judgeEvidenceValidOn).not.toHaveBeenCalled();
   });
 });
 

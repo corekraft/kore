@@ -3,7 +3,11 @@ import { JudgeError, type AuditFinding } from "../judge/index.js";
 import { FakeRunner } from "../testing/index.js";
 import { evidenceAudits } from "./audit.js";
 import { judgeEvidence } from "./judge-evidence.js";
-import { PROFILE_ITEM, profileFindings } from "./profile-match.js";
+import {
+  PROFILE_ITEM,
+  profileFindings,
+  unprovenFindings,
+} from "./profile-match.js";
 import { changeOf, profileOf, type Profile } from "./profile.js";
 import { sectionIn } from "./section.js";
 
@@ -12,6 +16,7 @@ vi.mock("./profile.js");
 vi.mock("./profile-match.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./profile-match.js")>()),
   profileFindings: vi.fn(),
+  unprovenFindings: vi.fn(),
 }));
 vi.mock("./section.js");
 
@@ -58,6 +63,7 @@ beforeEach(() => {
   vi.mocked(changeOf).mockResolvedValue(NONE);
   vi.mocked(profileOf).mockReturnValue(CODE);
   vi.mocked(profileFindings).mockReturnValue([]);
+  vi.mocked(unprovenFindings).mockReturnValue([]);
 });
 
 describe("judgeEvidence", () => {
@@ -140,5 +146,38 @@ describe("judgeEvidence reads the change its changed paths make", () => {
     const runner = github({ ...VIEW, files: [{ path: "README.md" }] });
     await judgeEvidence(runner, INPUT);
     expect(changeOf).toHaveBeenCalledWith(runner, INPUT, ["README.md"]);
+  });
+});
+
+describe("judgeEvidence checks that the evidence proves the change only when asked", () => {
+  const UNPROVEN: AuditFinding = {
+    item: "evidence-unproven",
+    file: "PR body",
+    detail: "no named test proves it",
+    fix: "--test",
+  };
+
+  it("adds the unproven finding after the profile findings when valid is set", async () => {
+    vi.mocked(profileFindings).mockReturnValue([SKIPPED]);
+    vi.mocked(unprovenFindings).mockReturnValue([UNPROVEN]);
+    expect(
+      await judgeEvidence(github(VIEW), { ...INPUT, valid: true }),
+    ).toEqual([SKIPPED, UNPROVEN]);
+    expect(unprovenFindings).toHaveBeenCalledWith(12, "## Evidence");
+  });
+
+  it("never checks the proof when valid is not set, so the audit stays as it was", async () => {
+    vi.mocked(unprovenFindings).mockReturnValue([UNPROVEN]);
+    expect(await judgeEvidence(github(VIEW), INPUT)).toEqual([]);
+    expect(unprovenFindings).not.toHaveBeenCalled();
+  });
+
+  it("checks the proof even when no profile can be chosen", async () => {
+    vi.mocked(profileOf).mockImplementation(() => {
+      throw new JudgeError("two shapes");
+    });
+    vi.mocked(unprovenFindings).mockReturnValue([UNPROVEN]);
+    const found = await judgeEvidence(github(VIEW), { ...INPUT, valid: true });
+    expect(found.map((f) => f.item)).toEqual([PROFILE_ITEM, "evidence-unproven"]);
   });
 });
