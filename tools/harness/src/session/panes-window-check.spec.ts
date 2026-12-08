@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   INVENTORY_PATH,
   InventoryError,
@@ -10,6 +10,10 @@ import {
   type BlockMap,
   type MaintenanceRead,
 } from "./panes-window-check.js";
+
+vi.mock("node:path", () => ({
+  join: vi.fn((...parts: string[]) => parts.join("/")),
+}));
 
 const INVENTORY = `all:
   hosts:

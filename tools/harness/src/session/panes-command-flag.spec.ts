@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CliDeps, CommandContext } from "../runtime/index.js";
+import {
+  mainRoot,
+  type CliDeps,
+  type CommandContext,
+} from "../runtime/index.js";
 import { kernelRebootOn, restartPanes, stopPanes } from "./panes-core.js";
 import { relaunchOn } from "./panes-launch.js";
 import { panes } from "./panes.js";
@@ -15,6 +19,13 @@ vi.mock("./panes-launch.js", () => ({
   manualStep: vi.fn(),
   relaunchOn: vi.fn(),
 }));
+
+vi.mock("./panes-record.js", () => ({
+  fileStopStore: vi.fn(() => ({})),
+  stopRecordPath: vi.fn(() => "/repo/.kore/state/agent-panes/stop.json"),
+}));
+
+vi.mock("../runtime/index.js", () => ({ mainRoot: vi.fn() }));
 
 vi.mock("./backend.js", () => ({ terminalsFor: vi.fn(() => ({})) }));
 
@@ -45,6 +56,8 @@ function contextWith(options: CommandContext["options"] = {}): CommandContext {
 }
 
 beforeEach(() => {
+  vi.mocked(mainRoot).mockReset();
+  vi.mocked(mainRoot).mockResolvedValue("/repo");
   vi.mocked(kernelRebootOn).mockReset();
   vi.mocked(stopPanes).mockReset();
   vi.mocked(restartPanes).mockReset();

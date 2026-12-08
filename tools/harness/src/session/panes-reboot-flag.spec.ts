@@ -15,6 +15,10 @@ vi.mock("./panes-launch.js", () => ({
   launchOf: vi.fn((argv: string[]) => ({ argv })),
 }));
 
+vi.mock("./panes-window-check.js", () => ({
+  windowRefusal: vi.fn(() => undefined),
+}));
+
 const FLAG = "kernel-reboot-in-window";
 
 describe("with kernel-reboot-in-window off, the window stop refuses and names the flag", () => {

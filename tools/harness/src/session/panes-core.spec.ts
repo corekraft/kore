@@ -26,6 +26,10 @@ vi.mock("./panes-record.js", async (importOriginal) => ({
   stopRecordPath: vi.fn(),
 }));
 
+vi.mock("./panes-window-check.js", () => ({
+  windowRefusal: vi.fn(() => undefined),
+}));
+
 beforeEach(() => {
   vi.mocked(launchOf).mockReset();
   vi.mocked(launchOf).mockReturnValue({ argv: SESSION_ARGV });

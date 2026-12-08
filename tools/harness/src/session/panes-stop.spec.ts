@@ -17,6 +17,10 @@ vi.mock("./panes-launch.js", () => ({
   causeOf: vi.fn(),
 }));
 
+vi.mock("./panes-window-check.js", () => ({
+  windowRefusal: vi.fn(() => undefined),
+}));
+
 beforeEach(() => {
   vi.mocked(launchOf).mockReset();
   vi.mocked(launchOf).mockReturnValue({ argv: SESSION_ARGV });
