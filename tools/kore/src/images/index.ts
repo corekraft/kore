@@ -10,6 +10,7 @@ export type {
   AppImageLock,
   AppImageService,
 } from "./app-image-lock.js";
+export { appImageReference } from "./app-image-reference.js";
 export { platformImageLockErrors } from "./platform-image-lock.js";
 export { managedLockErrors } from "./managed-lock.js";
 export { renderedImages, unapprovedImages } from "./rendered-images.js";
