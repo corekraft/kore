@@ -1301,8 +1301,9 @@ generates and the writer does not edit.
 With the `pr-declaration-blocks` flag off in the local overlay, a failed audit
 names its reason in the job log and the job stays green. With the flag on, a
 missing or invalid declaration fails the job. The job gets no secrets and no
-write access, and it is not a required status: only `check` is required.
-Making it required is a ruleset change for the owner.
+write access, and it is not a required status: the required statuses are
+`check`, `scan` and `integration`. Making it required is a ruleset change for
+the owner.
 
 A contract step (`expand-contract`, a diff that removes lines) passes once its
 expand step is proven (ADR 0107). The PR body names the merged expand PR on
