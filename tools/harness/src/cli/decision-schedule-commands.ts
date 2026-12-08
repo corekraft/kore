@@ -2,6 +2,7 @@ import { decisionScheduleOn } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import { decisionAnswerCommands } from "./decision-answer-commands.js";
+import { START_ADVISORS } from "./decision-default-advisors.js";
 import { decisionDefaultCommands } from "./decision-default-commands.js";
 import { decisionInboxCommands } from "./decision-inbox-commands.js";
 import { decisionScheduleHelp } from "./decision-schedule-help.js";
@@ -13,6 +14,7 @@ const OFF =
 interface Step {
   readonly name: string;
   readonly command: Command;
+  readonly options?: CommandContext["options"];
 }
 
 const STEPS: readonly Step[] = [
@@ -27,6 +29,7 @@ const STEPS: readonly Step[] = [
   {
     name: "decision default",
     command: decisionDefaultCommands["default"] as Command,
+    options: { [START_ADVISORS]: true },
   },
 ];
 
@@ -51,11 +54,11 @@ function logStep(context: CommandContext, line: string): void {
   }
 }
 
-function stepContext(context: CommandContext): CommandContext {
+function stepContext(context: CommandContext, step: Step): CommandContext {
   const { deps } = context;
   return {
     ...context,
-    options: {},
+    options: step.options ?? {},
     json: false,
     deps: context.json
       ? { ...deps, stdout: (text: string) => deps.stderr(text) }
@@ -67,7 +70,7 @@ async function runOne(
   context: CommandContext,
   step: Step,
 ): Promise<{ readonly result: StepResult; readonly thrown?: unknown }> {
-  const plain = stepContext(context);
+  const plain = stepContext(context, step);
   try {
     const exitCode = await step.command.run(plain);
     if (exitCode !== 0) {
@@ -150,7 +153,7 @@ async function scheduleRun(context: CommandContext): Promise<number> {
 export const decisionScheduleCommands: Record<string, Command> = {
   schedule: {
     summary:
-      "run decision answer, decision inbox and decision default in that order, each with no flags, while the local overlay's decision-schedule flag is on; with it off, it does nothing",
+      "run decision answer, decision inbox and decision default in that order, decision default with --start-advisors, while the local overlay's decision-schedule flag is on; with it off, it does nothing",
     help: decisionScheduleHelp,
     run: scheduleRun,
   },
