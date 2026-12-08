@@ -30,13 +30,13 @@ Your shell takes the writer's checks, with no read allowlist (#2859). A write, `
 
 ## Evidence that proves the change
 
-When the precheck report has `evidenceReview: true`, the `judge-evidence-valid` flag is on. Then check that the Evidence section proves the change, not only that it is there. Send the change back with category `missing-proof` when:
+When the precheck report has `evidenceReview: true`, the `judge-evidence-valid` flag is on. Then check that the Evidence section proves the change, not only that it is there. The evidence does not prove the change when:
 
-- the precheck's `evidence` list has an `evidence-unproven` item: no named test in the Proof part fails at the merge base on an assertion. Quote its detail in the reason.
+- the precheck's `evidence` list has an `evidence-unproven` item: no named test in the Proof part fails at the merge base on an assertion.
 - the Diagram part shows something the diff does not change.
 - a Run part shows a command that does not touch the changed paths, and it is the only run.
 
-Do this even while the `judge-evidence` checklist item is in audit, because you decide the send-back, not the checklist. Without `evidenceReview`, the precheck only lists the evidence findings, and you do not send a change back for them.
+Find the mode of the `evidence` item in the precheck's `checklist`. In `audit`, name each of these in your report, and do not send the change back for them; the precheck records them as `evidence.would-refuse` events. In `enforce`, send the change back with category `missing-proof` and quote the finding in the reason.
 
 ## Local-only flags are a dark launch
 

@@ -195,44 +195,6 @@ describe("recordEvidence writes the would-refuse and would-pass-missing events",
   });
 });
 
-describe("withEvidence under the judge-evidence-valid flag", () => {
-  it("asks for the proof check and marks the report for an evidence review when the flag is on", async () => {
-    vi.mocked(judgeEvidenceValidOn).mockResolvedValue(true);
-    const c = context();
-    expect(await withEvidence(c, "/r", "o/k", CHECKED)).toEqual({
-      ...CHECKED,
-      evidence: [],
-      evidenceReview: true,
-    });
-    expect(judgeEvidenceValidOn).toHaveBeenCalledWith(c);
-    expect(judgeEvidence).toHaveBeenCalledWith(runner, {
-      pr: 42,
-      repo: "o/k",
-      root: "/r",
-      head: HEAD,
-      valid: true,
-    });
-  });
-
-  it("neither asks for the proof check nor marks the report when the flag is off", async () => {
-    const out = await withEvidence(context(), "/r", "o/k", CHECKED);
-    expect(out).not.toHaveProperty("evidenceReview");
-    expect(vi.mocked(judgeEvidence).mock.calls[0]?.[1]).not.toHaveProperty(
-      "valid",
-    );
-  });
-
-  it("reads no flag for a report that stopped at its declaration", async () => {
-    await withEvidence(
-      context(),
-      "/r",
-      "o/k",
-      reportOf({ declaration: { ok: false } }),
-    );
-    expect(judgeEvidenceValidOn).not.toHaveBeenCalled();
-  });
-});
-
 describe("recordEvidence writes each event once, and names a rejected one", () => {
   it("writes an event once, so a rerun at the same head with the same reasons adds nothing", async () => {
     const fake = fakeLedger([

@@ -1681,6 +1681,13 @@ verdict that passes with the evidence missing is also an
 again. A failed evidence read is an `evidence-unreadable` reason, never an
 error that stops the judge. `pr check` shows the same findings as audit items.
 
+With the `judge-evidence-valid` flag on in the local overlay, the item also
+finds evidence that does not prove the change: an `evidence-unproven` reason
+when the Proof part names tests and none fails at the merge base on an
+assertion. The precheck report then carries `evidenceReview: true`, and the
+judge also reads the Diagram and Run parts against the diff. In audit mode the
+judge names what it finds in its report and never sends the change back for it.
+
 The advisor judges each would-refuse real or false with `harness decision make`
 under the `evidence-verdict` category: the question names the pull request and
 head of one `evidence.would-refuse` event, and the decision starts with `REAL:`
