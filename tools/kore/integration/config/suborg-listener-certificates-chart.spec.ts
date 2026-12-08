@@ -32,6 +32,8 @@ kind: Certificate
 metadata:
   name: suborg-listener-canary
   namespace: kore-system
+  annotations:
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
 spec:
   secretName: suborg-listener-canary-tls
   dnsNames:

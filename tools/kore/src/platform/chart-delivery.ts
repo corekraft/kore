@@ -11,22 +11,7 @@ import {
 import { describeSigners, isReleaseLock } from "./release-lock.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { backupFactsValueText } from "./backup-facts-values.js";
-import { platformChartArgs } from "./platform-chart-args.js";
-
-function suborgListenersValueText(
-  repository: Repository,
-  component: Component,
-  domain: string,
-): string | undefined {
-  const handed = platformChartArgs(repository, component).some((arg) =>
-    arg.startsWith("suborgListeners."),
-  );
-  return handed
-    ? JSON.stringify({
-        suborgListeners: { names: repository.suborgs ?? [], domain },
-      })
-    : undefined;
-}
+import { suborgListenersValueText } from "./suborg-listeners.js";
 
 async function valuesTexts(
   repository: Repository,

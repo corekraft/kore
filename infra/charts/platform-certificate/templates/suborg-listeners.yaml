@@ -7,6 +7,8 @@ kind: Certificate
 metadata:
   name: suborg-listener-{{ . }}
   namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
 spec:
   secretName: suborg-listener-{{ . }}-tls
   dnsNames:
