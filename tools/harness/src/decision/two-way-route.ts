@@ -2,9 +2,12 @@ import { advisorTakesDoubt, DOUBT_ADVISOR_REASON } from "./doubt-to-advisor.js";
 import { moneyScreenReason } from "./money-screen.js";
 import {
   advisorTakesNoDefault,
+  MONEY_ONLY_ADVISOR_REASON,
   NO_DEFAULT_ADVISOR_REASON,
+  releasedByMoneyOnly,
 } from "./no-default-advisor.js";
 import {
+  challengerTextOf,
   checkRoute,
   countedModels,
   type Route,
@@ -28,12 +31,14 @@ export interface NoDefaultGate {
   readonly on: boolean;
   readonly text: string;
   readonly screened: string;
+  readonly moneyOnly?: boolean;
 }
 
 export interface DoubtGate {
   readonly on: boolean;
   readonly text: string;
   readonly screened: string;
+  readonly moneyOnly?: boolean;
 }
 
 const TWO_WAY_OFF =
@@ -41,6 +46,13 @@ const TWO_WAY_OFF =
 
 const NO_READABLE_MODEL =
   "no readable verdict names the first challenger's model, so read it from its comment";
+
+function withChallengerText(input: RouteInput, screened: string): string {
+  const said = challengerTextOf(input);
+  return said.length === 0
+    ? screened
+    : [screened, ...said].join("\n").replace(/\s+/g, " ");
+}
 
 function noDefaultToAdvisor(input: RouteInput, gate: NoDefaultGate): boolean {
   const brief = input.brief;
@@ -52,8 +64,25 @@ function noDefaultToAdvisor(input: RouteInput, gate: NoDefaultGate): boolean {
       category: brief.brief.category,
       noDefault: brief.brief.default.kind === "none",
       text: gate.text,
-      screened: gate.screened,
+      screened: withChallengerText(input, gate.screened),
+      ...(gate.moneyOnly === true ? { moneyOnly: true } : {}),
     })
+  );
+}
+
+function newlyReleased(input: RouteInput, gate: NoDefaultGate): boolean {
+  const brief = input.brief;
+  return (
+    gate.moneyOnly === true &&
+    brief !== undefined &&
+    !("missing" in brief) &&
+    releasedByMoneyOnly({
+      category: brief.brief.category,
+      text: gate.text,
+      screened: withChallengerText(input, gate.screened),
+      moneyOnly: true,
+    }) &&
+    noDefaultToAdvisor(input, gate)
   );
 }
 
@@ -66,17 +95,22 @@ function doubtToAdvisor(input: RouteInput, gate: DoubtGate): boolean {
     readable,
     category: readable ? brief.brief.category : "",
     text: gate.text,
-    screened: gate.screened,
+    screened: withChallengerText(input, gate.screened),
+    ...(gate.moneyOnly === true ? { moneyOnly: true } : {}),
   });
 }
 
-function doubtRoute(input: RouteInput, reasons: readonly string[]): GatedRoute {
+function challengerRoute(
+  input: RouteInput,
+  reason: string,
+  reasons: readonly string[],
+): GatedRoute {
   const models = countedModels(input);
   return {
     route: "advisor",
     audited: "advisor",
     reasons: [
-      DOUBT_ADVISOR_REASON,
+      reason,
       ...reasons,
       ...(models.length === 0 ? [NO_READABLE_MODEL] : []),
     ],
@@ -96,7 +130,14 @@ export function decisionRoute(
     computed.route === "one-way" &&
     doubtToAdvisor(input, doubt)
   ) {
-    return doubtRoute(input, computed.reasons);
+    return challengerRoute(input, DOUBT_ADVISOR_REASON, computed.reasons);
+  }
+  if (
+    noDefault !== undefined &&
+    computed.route !== "two-way" &&
+    newlyReleased(input, noDefault)
+  ) {
+    return challengerRoute(input, MONEY_ONLY_ADVISOR_REASON, computed.reasons);
   }
   if (
     noDefault !== undefined &&
@@ -112,7 +153,7 @@ export function decisionRoute(
   const screen = noDefault ?? doubt;
   const moneyHold =
     computed.route === "advisor" && screen !== undefined
-      ? moneyScreenReason(screen.screened)
+      ? moneyScreenReason(withChallengerText(input, screen.screened))
       : undefined;
   if (moneyHold !== undefined) {
     return {

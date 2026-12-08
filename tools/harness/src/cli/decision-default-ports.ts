@@ -10,7 +10,11 @@ import { pageStateReader } from "./decision-page-state.js";
 import type { Ledger, LedgerEvent } from "../ledger/index.js";
 import type { CommandContext, Runner, RunResult } from "../runtime/index.js";
 
+export { START_ADVISORS, startAdvisors } from "./decision-default-advisors.js";
+
 const DEFAULTED = "decision.defaulted";
+const ROUTED = "decision.routed";
+const MONEY_SCREEN = "money-screen";
 const DONE: RunResult = { stdout: "", stderr: "", code: 0 };
 
 export function ledgerPortOf(ledger: Ledger, dryRun: boolean): DefaultLedger {
@@ -19,7 +23,39 @@ export function ledgerPortOf(ledger: Ledger, dryRun: boolean): DefaultLedger {
     defaulted ??= ledger.listOfKind(DEFAULTED);
     return defaulted;
   };
+  let routed: Promise<LedgerEvent[]> | undefined;
+  const routes = () => {
+    routed ??= ledger.listOfKind(ROUTED);
+    return routed;
+  };
   return {
+    held: async (number) =>
+      (await routes()).some(
+        (event) =>
+          event.number === number &&
+          event.route === "owner" &&
+          event.signal === MONEY_SCREEN,
+      ),
+    hold: async (event) => {
+      if (dryRun) {
+        return { ok: true };
+      }
+      const seen = await routes();
+      const written = await ledger.record({
+        kind: ROUTED,
+        source: "claude",
+        occurredAt: event.occurredAt,
+        number: event.number,
+        label: event.label,
+        route: "owner",
+        signal: MONEY_SCREEN,
+      });
+      if (!written.ok) {
+        return { ok: false, message: written.message };
+      }
+      seen.push(written.event);
+      return { ok: true };
+    },
     recorded: async (number, wouldDefault) =>
       (await known()).some(
         (event) =>

@@ -26,6 +26,7 @@ export const EMPTY_ADVISOR: AdvisorFields &
       "advisor-files": 0,
       escalated: 0,
       unclassifiable: 0,
+      "money-screen": 0,
     },
   },
   waitingOnPerson: {
@@ -61,6 +62,7 @@ export const POPULATED_ADVISOR: AdvisorFields = {
       "advisor-files": 0,
       escalated: 1,
       unclassifiable: 0,
+      "money-screen": 0,
     },
   },
   waitingOnPerson: {

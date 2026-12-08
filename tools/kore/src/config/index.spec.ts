@@ -41,7 +41,10 @@ vi.mock("./keycloak-operator-probe.js", () => ({
 vi.mock("./prometheus-memory.js", () => ({
   prometheusPortalHelmArgs: vi.fn(),
 }));
-vi.mock("./approved.js", () => ({ approvedImageList: vi.fn() }));
+vi.mock("./approved.js", () => ({
+  approvedImageList: vi.fn(),
+  imageListErrors: vi.fn(),
+}));
 vi.mock("./chart-delivery.js", () => ({
   chartDeliveryValues: vi.fn(),
   chartRepositoryUrls: vi.fn(),
@@ -78,6 +81,7 @@ vi.mock("./features.js", () => ({
   gatewayClassChangeFlag: "gateway-class-change-release",
   gatewayClassName: vi.fn(),
   gatewayRollbackOrderFlag: "gateway-rollback-order",
+  goldenPathDatabasesFlag: "golden-path-databases",
   imageCopyFlag: "image-copy",
   ingressFlag: "ingress-agentgateway",
   keycloakRealmWaitFlag: "platform-keycloak-realm-wait",
@@ -188,8 +192,10 @@ const entryPoints = [
   "gatewayClassName",
   "gatewayEntryPort",
   "gatewayRollbackOrderFlag",
+  "goldenPathDatabasesFlag",
   "helmInstalledComponents",
   "imageCopyFlag",
+  "imageListErrors",
   "ingressFlag",
   "internalGateway",
   "isAgeRecipient",
@@ -257,6 +263,7 @@ const entryPoints = [
   "runTimeNeededBy",
   "runTimeValues",
   "serviceNamespace",
+  "serviceRegistrationsDirectory",
   "servicesDirectory",
   "sessionCookieViolations",
   "signinAwaitsPortal",

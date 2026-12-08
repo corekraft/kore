@@ -4,6 +4,7 @@ import { ClusterUnavailableError as ErrorFromModule } from "./cluster-unavailabl
 import {
   assertExpectedCluster,
   ClusterUnavailableError,
+  clusterAbsent,
   clusterDestroy,
   clusterStatus,
   clusterStop,
@@ -132,6 +133,34 @@ test("a managed destroy is refused before any check or deletion", async () => {
   ).rejects.toThrow("cluster destroy is only available for k3d environments");
   expect(k3dDestroyIsNoop).not.toHaveBeenCalled();
   expect(deleteK3dCluster).not.toHaveBeenCalled();
+});
+
+test("a k3d cluster the read-only list does not show is proven absent", async () => {
+  const { runner } = fakeRunner();
+  vi.mocked(k3dDestroyIsNoop).mockResolvedValueOnce(true);
+  expect(await clusterAbsent(repository, runner)).toBe(true);
+  expect(k3dDestroyIsNoop).toHaveBeenCalledWith(repository, runner);
+  expect(deleteK3dCluster).not.toHaveBeenCalled();
+});
+
+test("a k3d cluster the list shows is not absent", async () => {
+  const { runner } = fakeRunner();
+  vi.mocked(k3dDestroyIsNoop).mockResolvedValueOnce(false);
+  expect(await clusterAbsent(repository, runner)).toBe(false);
+});
+
+test("a k3d cluster whose list cannot be read is not proven absent: the check fails, and nothing is decided", async () => {
+  const { runner } = fakeRunner();
+  const unreachable = new ClusterUnavailableError("k3d is not available");
+  vi.mocked(k3dDestroyIsNoop).mockRejectedValueOnce(unreachable);
+  await expect(clusterAbsent(repository, runner)).rejects.toBe(unreachable);
+  expect(deleteK3dCluster).not.toHaveBeenCalled();
+});
+
+test("a managed cluster is never proven absent by a k3d list, so the destroy guard is asked", async () => {
+  const { runner } = fakeRunner();
+  expect(await clusterAbsent(managed, runner)).toBe(false);
+  expect(k3dDestroyIsNoop).not.toHaveBeenCalled();
 });
 
 test("destroying an absent cluster is a no-op: no retained data is searched and nothing is deleted", async () => {

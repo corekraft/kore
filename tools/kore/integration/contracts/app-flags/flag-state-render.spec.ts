@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -67,6 +67,23 @@ const flagsJson = (configMap: string) => {
 };
 
 const stateText = (flags: Record<string, boolean>) => JSON.stringify({ flags });
+
+const goldenFile =
+  "tools/kore/integration/contracts/app-flags/fixtures/flag-state-render.golden.yaml";
+
+const documents = (text: string) =>
+  text
+    .split(/^---$/m)
+    .map((doc) => doc.replace(/^# Source: .*\n/m, "").trim())
+    .filter((doc) => /^kind:/m.test(doc));
+
+test("a state file of declared flags renders exactly its golden file: the ConfigMap, the directory mount and no subPath", async () => {
+  const root = await findRoot();
+  const docs = await workload(await stateFile(stateText(flagsOn)));
+  const golden = await readFile(join(root, goldenFile), "utf8");
+  expect(documents(docs.join("\n---\n"))).toEqual(documents(golden));
+  expect(golden).not.toContain("subPath");
+});
 
 test("a state file of declared flags renders a ConfigMap holding exactly those flags", async () => {
   const docs = await workload(await stateFile(stateText(flagsOn)));

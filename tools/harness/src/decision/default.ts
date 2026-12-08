@@ -31,6 +31,8 @@ export type DefaultRun =
       readonly twoWayOn: boolean;
       readonly noDefaultAdvisorOn?: boolean;
       readonly doubtOn?: boolean;
+      readonly moneyScreenOn?: boolean;
+      readonly moneyOnlyOn?: boolean;
       readonly env: Readonly<Record<string, string | undefined>>;
     }
   | {
@@ -39,6 +41,8 @@ export type DefaultRun =
       readonly off: AuditFlag;
       readonly noDefaultAdvisorOn?: boolean;
       readonly doubtOn?: boolean;
+      readonly moneyScreenOn?: boolean;
+      readonly moneyOnlyOn?: boolean;
       readonly env: Readonly<Record<string, string | undefined>>;
     };
 
@@ -50,6 +54,12 @@ export interface DefaultLedger {
   readonly record: (event: {
     number: number;
     wouldDefault: boolean;
+    occurredAt: string;
+    label: string | undefined;
+  }) => Promise<{ ok: true } | { ok: false; message: string }>;
+  readonly held: (number: number) => Promise<boolean>;
+  readonly hold: (event: {
+    number: number;
     occurredAt: string;
     label: string | undefined;
   }) => Promise<{ ok: true } | { ok: false; message: string }>;
@@ -106,6 +116,8 @@ async function defaultOne(
     twoWayOn: run.defaultOn ? run.twoWayOn : true,
     ...(run.noDefaultAdvisorOn === true ? { noDefaultAdvisorOn: true } : {}),
     ...(run.doubtOn === true ? { doubtOn: true } : {}),
+    ...(run.moneyScreenOn === true ? { moneyScreenOn: true } : {}),
+    ...(run.moneyOnlyOn === true ? { moneyOnlyOn: true } : {}),
   });
   if (outcome.outcome === "advisor") {
     return { issue, action: "advisor", reasons: outcome.reasons };
@@ -177,6 +189,7 @@ async function handOver(
       : { kind: "one-way", reasons };
   const failure =
     (await postComment(ports, run, decision, comment)) ??
+    (outcome.money === true ? await recordHold(ports, decision) : undefined) ??
     (outcome.unlabelled === true
       ? undefined
       : await editLabels(
@@ -195,6 +208,25 @@ async function handOver(
     reasons,
     ...(outcome.unlabelled === true ? {} : { labelled: true as const }),
   };
+}
+
+async function recordHold(
+  ports: DefaultPorts,
+  decision: DueDecision,
+): Promise<string | undefined> {
+  const { issue, now } = decision.rule;
+  if (await ports.ledger.held(issue)) {
+    return undefined;
+  }
+  const written = await ports.ledger.hold({
+    number: issue,
+    occurredAt: now,
+    label: categoryOf(decision.rule),
+  });
+  if (written.ok) {
+    return undefined;
+  }
+  return `The money hold for #${issue} was posted, but decision.routed was not recorded: ${written.message}. Fix the cause, then rerun \`harness decision default\`: it posts nothing twice, records the event and adds the label.`;
 }
 
 function unblockFor(

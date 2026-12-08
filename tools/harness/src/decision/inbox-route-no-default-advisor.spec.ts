@@ -89,8 +89,10 @@ describe("inboxItemOf with decision-no-default-advisor on", () => {
     expect(gatesOf).toHaveBeenCalledWith(
       expect.objectContaining({ labels: [] }),
       brief(),
-      true,
-      undefined,
+      {
+        "decision-no-default-advisor": true,
+        "decision-doubt-to-advisor": undefined,
+      },
     );
     expect(decisionRoute).toHaveBeenCalledWith(
       expect.objectContaining({ brief: brief() }),
@@ -132,8 +134,10 @@ describe("inboxItemOf keeps a held or paused brief with the owner", () => {
       expect(gatesOf).toHaveBeenCalledWith(
         expect.objectContaining({ labels: [label] }),
         expect.anything(),
-        true,
-        undefined,
+        {
+          "decision-no-default-advisor": true,
+          "decision-doubt-to-advisor": undefined,
+        },
       );
       expect(decisionRoute).toHaveBeenCalledWith(
         expect.anything(),
@@ -150,16 +154,36 @@ describe("inboxItemOf with decision-no-default-advisor off", () => {
 
     const item = inboxItemOf(decision(), true);
 
-    expect(gatesOf).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      undefined,
-      undefined,
-    );
+    expect(gatesOf).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+      "decision-no-default-advisor": undefined,
+      "decision-doubt-to-advisor": undefined,
+    });
     expect(decisionRoute).toHaveBeenCalledWith(
       expect.objectContaining({ brief: brief() }),
       true,
     );
     expect(item?.route).toBe("one-way");
   });
+});
+
+describe("inboxItemOf with decision-keep-money-only on", () => {
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    "with the charter matcher %s, hands the gates the money-only rule as %s",
+    (charterOn, expected) => {
+      inboxItemOf(decision(), true, charterOn, false, true, false, true);
+
+      expect(gatesOf).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        {
+          "decision-no-default-advisor": true,
+          "decision-doubt-to-advisor": false,
+          "decision-keep-money-only": expected,
+        },
+      );
+    },
+  );
 });

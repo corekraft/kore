@@ -11,6 +11,7 @@ export const DECISION_ROUTE_SIGNALS = [
   "advisor-files",
   "escalated",
   "unclassifiable",
+  "money-screen",
   "agreed",
 ] as const;
 export type DecisionRouteSignal = (typeof DECISION_ROUTE_SIGNALS)[number];

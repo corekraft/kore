@@ -53,3 +53,17 @@ ADR 0191 and ADR 0222 both say that a one-way door never defaults on silence. Th
 - Like the advisor action of ADR 0226, the action repeats on each decision default run until the brief closes. The lead keeps one advisor and one second challenger per brief.
 - With `decision-no-default-advisor` and `decision-doubt-to-advisor` both on, a doubted brief that names no default gets `advisor-challenger`. A brief that is not doubted gets `advisor`, as ADR 0226 says.
 - The money screen holds some doubted briefs that are not money. Each one stays with the owner, and the metric counts it. False holds have no limit.
+
+## Dated note, 2026-12-07: the decision schedule starts the sessions
+
+Before this note, no code started the advisor or the second challenger. A lead had to read the lines of `decision default`. The flag `decision-start-advisor` moves that work to the hourly decision schedule on kore-agents. It applies to `local` and it is off. The change is [The decision schedule starts the advisor itself](https://github.com/corekraft/kore/issues/3816).
+
+1. **What starts.** An `advisor` line starts one advisor. An `advisor-challenger` line first starts challengers, one in each run. The advisor starts after two different models give a verdict on the current text of the brief. It also starts when the challenger rounds are spent. This is the procedure of the [activation ruling](https://github.com/corekraft/kore/issues/3469#issuecomment-7474128407).
+2. **The models.** A challenger never uses the model of the brief's author or of an earlier verdict. Opus runs only when Haiku and Sonnet are both used, as the [owner decided](https://github.com/corekraft/kore/issues/3469#issuecomment-7484875151).
+3. **One session for each text.** The session name holds the issue number and the digest of the brief. A session that ends with no result gets one retry.
+4. **Money.** The advisor checks money first. If the work costs money, or if the advisor is not sure, it decides nothing and reports blocked.
+5. **No brief is lost.** A blocked advisor or a failed retry sends the brief back to the owner. The brief gets a comment with the reason and the label `decision:one-way-wait`.
+6. **The close.** The schedule closes a brief after its own advisor session records a decision. Before, a lead did this.
+7. **The host.** A run starts at most two sessions. It starts none while a live run holds the host lease. It also starts none while the load is above `KORE_SPAWN_MAX_LOAD`, or above twice the CPUs when that is not set.
+8. **The parent terminal.** A systemd run has no terminal. So the schedule keeps one terminal with the label `kore-decision-parent=1`, which runs `sleep infinity`. It does not use the `kore-delivery` terminal, because that terminal also starts the waiting triage sessions.
+9. **Measurement.** [The decision schedule starts the advisor](../ideas/0141-decision-schedule-starts-the-advisor.md) measures the change.

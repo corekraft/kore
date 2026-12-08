@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import * as cluster from "./index.js";
 import {
   assertExpectedCluster,
+  clusterAbsent,
   clusterDestroy,
   clusterStatus,
   clusterStop,
@@ -38,6 +39,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "buildBackupManifest",
     "buildCanaryRecord",
     "canaryRecordErrors",
+    "clusterAbsent",
     "clusterDestroy",
     "clusterStatus",
     "clusterStop",
@@ -46,6 +48,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "decryptBackup",
     "encryptDump",
     "exportRetainedData",
+    "guardDestroy",
     "hasVerifiedExport",
     "k3dClusterInfo",
     "newestVerifiedExport",
@@ -58,6 +61,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "restoreFromTarget",
     "restoreRetainedData",
     "retainedResources",
+    "runCanaryProbe",
     "s3ObjectAdmin",
     "s3ObjectStore",
     "serializeCanaryRecord",
@@ -70,6 +74,7 @@ test("each cluster barrel entry is the function or class its module exports", ()
   expect(cluster.assertRunningK3dMatchesOverlay).toBe(
     assertRunningK3dMatchesOverlay,
   );
+  expect(cluster.clusterAbsent).toBe(clusterAbsent);
   expect(cluster.clusterDestroy).toBe(clusterDestroy);
   expect(cluster.clusterStatus).toBe(clusterStatus);
   expect(cluster.clusterStop).toBe(clusterStop);

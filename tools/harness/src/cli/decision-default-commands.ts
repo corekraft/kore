@@ -5,8 +5,11 @@ import {
   defaultDecisions,
   type AuditFlag,
   type DefaultResult,
+  type DueDecision,
   decisionCharterMatcherOn,
+  decisionDefaultMoneyScreenOn,
   decisionDoubtToAdvisorOn,
+  decisionKeepMoneyOnlyOn,
   decisionNoDefaultAdvisorOn,
   decisionUnreadableVerdictOn,
   markerAuthorsOn,
@@ -18,6 +21,8 @@ import {
   dryRunnerOf,
   ledgerPortOf,
   reportDefaultPages,
+  START_ADVISORS,
+  startAdvisors,
 } from "./decision-default-ports.js";
 import {
   readDueDecisions,
@@ -45,6 +50,8 @@ interface Flags {
   readonly unreadableOn?: boolean;
   readonly noDefaultAdvisorOn?: boolean;
   readonly doubtOn?: boolean;
+  readonly moneyScreenOn?: boolean;
+  readonly moneyOnlyOn?: boolean;
   readonly dedupeOn: boolean;
   readonly trust?: { readonly owner: string };
 }
@@ -115,13 +122,17 @@ function printRun(
   }
 }
 
-function advisorRouteFlagsOf(flags: Flags): {
+function routeFlagsOf(flags: Flags): {
   readonly noDefaultAdvisorOn?: true;
   readonly doubtOn?: true;
+  readonly moneyScreenOn?: true;
+  readonly moneyOnlyOn?: true;
 } {
   return {
     ...(flags.noDefaultAdvisorOn === true ? { noDefaultAdvisorOn: true } : {}),
     ...(flags.doubtOn === true ? { doubtOn: true } : {}),
+    ...(flags.moneyScreenOn === true ? { moneyScreenOn: true } : {}),
+    ...(flags.moneyOnlyOn === true ? { moneyOnlyOn: true } : {}),
   };
 }
 
@@ -149,6 +160,12 @@ async function flagsOf(
         ? { noDefaultAdvisorOn: true }
         : {}),
       ...((await decisionDoubtToAdvisorOn(fs, root)) ? { doubtOn: true } : {}),
+      ...((await decisionDefaultMoneyScreenOn(fs, root))
+        ? { moneyScreenOn: true }
+        : {}),
+      ...((await decisionKeepMoneyOnlyOn(fs, root))
+        ? { moneyOnlyOn: true }
+        : {}),
       dedupeOn: await decisionBriefDedupeOn(fs, root),
       ...(trust.value === undefined ? {} : { trust: trust.value }),
     };
@@ -199,10 +216,26 @@ async function targetOf(
   return typeof owner === "string" ? { repo: repo.value, owner } : owner;
 }
 
+async function finish(
+  context: CommandContext,
+  repo: string,
+  acting: boolean,
+  due: readonly DueDecision[],
+  results: readonly DefaultResult[],
+): Promise<number> {
+  const { options } = context;
+  const wanted =
+    options[START_ADVISORS] === true && options["dry-run"] !== true && acting;
+  const started = !wanted || (await startAdvisors(context, repo, due, results));
+  return started && results.every((result) => result.error === undefined)
+    ? 0
+    : FAILED;
+}
+
 const decisionDefault: Command = {
   summary:
     "take the default on silence for each due two-way shape:decision issue: acts only when decision-default-on-silence and decision-two-way-check are both on, closing each with a sender-lined comment; otherwise it audits and says why; --dry-run decides and prints, writing nothing; with loop-owner-stop on, a standing owner hold all makes it decide and write nothing",
-  options: { "dry-run": "boolean" },
+  options: { "dry-run": "boolean", [START_ADVISORS]: "boolean" },
   help: decisionDefaultHelp,
   async run(context) {
     const { deps, options } = context;
@@ -259,7 +292,7 @@ const decisionDefault: Command = {
               twoWayOn: flags.twoWayOn,
               env: deps.env,
             }),
-        ...advisorRouteFlagsOf(flags),
+        ...routeFlagsOf(flags),
       },
       read.value.due,
     );
@@ -271,7 +304,7 @@ const decisionDefault: Command = {
       results,
       read.value.skipped,
     );
-    return results.some((result) => result.error !== undefined) ? FAILED : 0;
+    return finish(context, repo, mode.acting, read.value.due, results);
   },
 };
 

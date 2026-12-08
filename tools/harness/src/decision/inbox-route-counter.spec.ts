@@ -8,7 +8,8 @@ import { matchedBy } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { decisionRoute } from "./two-way-route.js";
 
-vi.mock("./brief.js", () => ({
+vi.mock("./brief.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./brief.js")>()),
   parseBrief: vi.fn(),
 }));
 vi.mock("./markers.js", () => ({

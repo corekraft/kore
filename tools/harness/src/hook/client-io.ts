@@ -5,9 +5,8 @@ import { tmpdir } from "node:os";
 import { hookEnv } from "./client-env.js";
 import type { ClientIo } from "./client-main.js";
 import type { ClientSocket } from "./serve-client.js";
-import { SERVE_FLAG } from "./serve-protocol.js";
+import { CLIENT_WAIT_MS, SERVE_FLAG } from "./serve-protocol.js";
 
-const TIMEOUT_MS = 2000;
 const OUTPUT_LIMIT = 64 * 1024 * 1024;
 
 async function readAll(input: AsyncIterable<unknown>): Promise<string> {
@@ -46,7 +45,7 @@ export function clientIo(): ClientIo {
         clearTimeout(handle as NodeJS.Timeout);
       },
     },
-    timeoutMs: TIMEOUT_MS,
+    timeoutMs: CLIENT_WAIT_MS,
     tmpdir: tmpdir(),
     runtimeDir: process.env["XDG_RUNTIME_DIR"],
     uid: process.getuid?.(),

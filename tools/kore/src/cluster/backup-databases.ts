@@ -20,9 +20,12 @@ function errorText(error: unknown): string {
   return String(error);
 }
 
-function unreadable(context: string, detail: string): Error {
+const rolloutRemedy =
+  "Check the cluster with kubectl before rolling out. On a first install, turn database-backups off in the environment overlay and rerun platform up.";
+
+function unreadable(context: string, detail: string, remedy: string): Error {
   return new Error(
-    `could not read the retained databases in ${context}: ${detail}. Check the cluster with kubectl before rolling out. On a first install, turn database-backups off in the environment overlay and rerun platform up.`,
+    `could not read the retained databases in ${context}: ${detail}. ${remedy}`,
   );
 }
 
@@ -30,7 +33,7 @@ function backupFactNames(repository: Repository): string[] {
   const facts = repository.backupFacts;
   if (facts === undefined) {
     throw new Error(
-      `the backup facts are not built for ${repository.environment.name}, so the databases to back up are unknown: declare backup.target in the environment overlay, or turn database-backups off (ADR 0155)`,
+      `the backup facts are not built for ${repository.environment.name}, so the databases to back up are unknown: declare backup.target in the environment overlay (ADR 0155)`,
     );
   }
   return Object.entries(facts.services).flatMap(([service, fact]) => {
@@ -46,6 +49,7 @@ function backupFactNames(repository: Repository): string[] {
 async function retainedClusterNames(
   repository: Repository,
   runner: Runner,
+  remedy: string,
 ): Promise<string[]> {
   const context = repository.environment.kubeContext;
   let stdout: string;
@@ -66,13 +70,13 @@ async function retainedClusterNames(
       { capture: true },
     ));
   } catch (error) {
-    throw unreadable(context, errorText(error));
+    throw unreadable(context, errorText(error), remedy);
   }
   let list: ClusterList;
   try {
     list = JSON.parse(stdout || "{}");
   } catch (error) {
-    throw unreadable(context, errorText(error));
+    throw unreadable(context, errorText(error), remedy);
   }
   const names = (list.items ?? [])
     .map((item) => item.metadata?.name ?? "")
@@ -83,6 +87,7 @@ async function retainedClusterNames(
 export async function backedUpDatabases(
   repository: Repository,
   runner: Runner,
+  remedy: string = rolloutRemedy,
 ): Promise<string[]> {
   const environment = repository.environment;
   if (!featureEnabled(environment, "database-backups")) {
@@ -91,12 +96,12 @@ export async function backedUpDatabases(
     );
   }
   const backedUp = new Set(backupFactNames(repository));
-  const retained = await retainedClusterNames(repository, runner);
+  const retained = await retainedClusterNames(repository, runner, remedy);
   const context = environment.kubeContext;
   for (const name of platformOwnedDatabases) {
     if (!retained.includes(name)) {
       throw new Error(
-        `platform-owned database ${name} is not in the retained databases of ${context}, so the rollout gate would not back it up: check that its claim exists with retentionPolicy: Retain (ADR 0155). On a first install, turn database-backups off in the environment overlay and rerun platform up.`,
+        `platform-owned database ${name} is not in the retained databases of ${context}, so its backup would be skipped: check that its claim exists with retentionPolicy: Retain (ADR 0155). ${remedy}`,
       );
     }
   }
@@ -108,7 +113,7 @@ export async function backedUpDatabases(
   ].sort();
   if (names.length === 0) {
     throw new Error(
-      `no database is backed up in ${environment.name}: nothing is declared platform-owned and no retained database is backed up, so the rollout gate would check nothing; declare backup: true on a database or turn database-backups off (ADR 0155)`,
+      `no database is backed up in ${environment.name}: nothing is declared platform-owned and no retained database is backed up, so the rollout gate would check nothing; declare backup: true on a database (ADR 0155)`,
     );
   }
   return names;

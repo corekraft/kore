@@ -74,3 +74,33 @@ test("with serviceRecords on the ApplicationSet sets no CreateNamespace, because
   assert.doesNotMatch(set, /syncOptions/);
   assert.match(set, /prune: true/);
 });
+
+test("with undercurrentDelivery off the ApplicationSet selects every record except undercurrent, so the golden-path-example delivery still renders and the Undercurrent record is held", async () => {
+  const set = applicationSet(await delivery());
+  assert.match(
+    set,
+    /selector: \{matchExpressions: \[\{key: metadata\.name, operator: NotIn, values: \[undercurrent\]\}\]\}/,
+  );
+});
+
+test("with undercurrentDelivery off the records Application excludes the undercurrent file, so the Service record is held in both places", async () => {
+  const apps = applications(await delivery("--set", "serviceRecords=true"));
+  assert.equal(apps.length, 1);
+  assert.match(
+    apps[0]!,
+    /include: "\*\.yaml"\n\s+exclude: "undercurrent\.yaml"/,
+  );
+});
+
+test("with undercurrentDelivery on neither the ApplicationSet nor the records Application filters out the undercurrent record", async () => {
+  const docs = await delivery(
+    "--set",
+    "serviceRecords=true",
+    "--set",
+    "undercurrentDelivery=true",
+  );
+  assert.doesNotMatch(applicationSet(docs), /NotIn/);
+  const apps = applications(docs);
+  assert.equal(apps.length, 1);
+  assert.doesNotMatch(apps[0]!, /undercurrent\.yaml/);
+});

@@ -100,8 +100,10 @@ describe("inboxItemOf with decision-doubt-to-advisor", () => {
     expect(gatesOf).toHaveBeenCalledWith(
       expect.objectContaining({ labels: [] }),
       expect.anything(),
-      false,
-      true,
+      {
+        "decision-no-default-advisor": false,
+        "decision-doubt-to-advisor": true,
+      },
     );
     expect(decisionRoute).toHaveBeenCalledWith(
       expect.objectContaining({ charterOn: true }),
