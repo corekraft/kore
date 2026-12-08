@@ -80,6 +80,7 @@
       "in-cluster-ca": false,
       "k3s-registry-trust": false,
       "k3s-kubelet-reserves": false,
+      "k3s-packaged-addons-off": false,
       "platform-hostname-ownership": false,
       "platform-portal": false,
       "portal-staged-install": false,

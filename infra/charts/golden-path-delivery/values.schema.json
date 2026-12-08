@@ -57,6 +57,10 @@
       "description": "Set by kore only while golden-path-databases is on (The golden-path BFF keeps its session in the platform PostgreSQL database: docs/domains/golden-path/decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md). The sync then passes each Service record's spec.databases to its workload as a Helm value, so the chart renders one PostgreSQL claim for each entry. Off, the sync passes no such value.",
       "type": "boolean"
     },
+    "migrationHook": {
+      "description": "Set by kore only while golden-path-databases, app-delivery and database-backups are all on. The sync then passes each record's spec.migration to its workload as a migration value, and the databases value with it, so the workload chart renders the migration hooks. Off, the sync passes no migration and no features value.",
+      "type": "boolean"
+    },
     "undercurrentDelivery": {
       "description": "Set by kore only while undercurrent-delivery is on. The sync then selects the Undercurrent Service record in the ApplicationSet and applies its file with the records Application. Absent, both hold that record back.",
       "type": "boolean"
