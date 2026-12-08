@@ -1,12 +1,22 @@
 const VERSION = /^\d+\.\d+\.\d+$/;
 const IMAGE_NAME = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
+const JIB_FILES = ["gradlew", "build.gradle.kts"] as const;
 
-export interface AppImage {
+interface ImageEntry {
   name: string;
   context: string;
-  dockerfile: string;
   carriesPlan: boolean;
 }
+
+export interface DockerfileImage extends ImageEntry {
+  dockerfile: string;
+}
+
+export interface JibImage extends ImageEntry {
+  builder: "jib";
+}
+
+export type AppImage = DockerfileImage | JibImage;
 
 export interface AppImagesPlan {
   version: string;
@@ -106,11 +116,11 @@ function imageOf(
   const at = `images.json[${index}]`;
   if (!isRecord(entry)) {
     problems.push(
-      `${at} must be an object with name, context, dockerfile and carriesPlan`,
+      `${at} must be an object with name, context, carriesPlan and either dockerfile or builder "jib"`,
     );
     return undefined;
   }
-  const { name, context, dockerfile, carriesPlan } = entry;
+  const { name, context, dockerfile, builder, carriesPlan } = entry;
   const before = problems.length;
   if (typeof name !== "string") {
     problems.push(`${at} needs a name`);
@@ -126,9 +136,7 @@ function imageOf(
   if (!isInsideApp(context)) {
     problems.push(`${at} context must be a relative path inside the app`);
   }
-  if (!isInsideApp(dockerfile)) {
-    problems.push(`${at} dockerfile must be a relative path inside the app`);
-  }
+  const form = formOf(dockerfile, builder, at, problems);
   if (typeof carriesPlan !== "boolean") {
     problems.push(`${at} needs carriesPlan: true or false`);
   }
@@ -136,12 +144,46 @@ function imageOf(
     problems.length > before ||
     typeof name !== "string" ||
     !isInsideApp(context) ||
-    !isInsideApp(dockerfile) ||
+    form === undefined ||
     typeof carriesPlan !== "boolean"
   ) {
     return undefined;
   }
-  return { name, context, dockerfile, carriesPlan };
+  return { name, context, ...form, carriesPlan };
+}
+
+type ImageForm = { builder: "jib" } | { dockerfile: string };
+
+function formOf(
+  dockerfile: unknown,
+  builder: unknown,
+  at: string,
+  problems: string[],
+): ImageForm | undefined {
+  if (builder === undefined && dockerfile === undefined) {
+    problems.push(`${at} needs a dockerfile, or builder "jib" for a Jib image`);
+    return undefined;
+  }
+  if (builder !== undefined && dockerfile !== undefined) {
+    problems.push(
+      `${at} has both builder and dockerfile; remove one: builder "jib" for a Jib image, or dockerfile for a Dockerfile image`,
+    );
+    return undefined;
+  }
+  if (builder !== undefined) {
+    if (builder !== "jib") {
+      problems.push(
+        `${at} builder ${JSON.stringify(builder)} is not supported; the only builder is "jib"`,
+      );
+      return undefined;
+    }
+    return { builder: "jib" };
+  }
+  if (!isInsideApp(dockerfile)) {
+    problems.push(`${at} dockerfile must be a relative path inside the app`);
+    return undefined;
+  }
+  return { dockerfile };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -169,10 +211,20 @@ async function pathProblems(
       `${at} context ${image.context} is not a directory in the app`,
     );
   }
-  if ((await input.kindOf(image.dockerfile)) !== "file") {
-    problems.push(
-      `${at} dockerfile ${image.dockerfile} is not a file in the app`,
-    );
+  if ("dockerfile" in image) {
+    if ((await input.kindOf(image.dockerfile)) !== "file") {
+      problems.push(
+        `${at} dockerfile ${image.dockerfile} is not a file in the app`,
+      );
+    }
+    return;
+  }
+  for (const file of JIB_FILES) {
+    if ((await input.kindOf(`${image.context}/${file}`)) !== "file") {
+      problems.push(
+        `${at} context ${image.context} has no ${file}; a Jib image needs gradlew and build.gradle.kts in its context`,
+      );
+    }
   }
 }
 
