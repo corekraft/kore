@@ -16,6 +16,7 @@ export interface Carried {
   readonly from: number;
   readonly verdicts: readonly string[];
   readonly unreadable?: readonly string[];
+  readonly spent?: true;
 }
 
 export type CarriedOf = (
@@ -29,8 +30,9 @@ export async function carriedRound(
 ): Promise<Carried | undefined> {
   const digest = briefDigest(await ports.body(issue));
   const unreadable = unreadableOn ? await unreadableAlong(ports, issue) : [];
+  const spent = await pastRoundCap(ports, issue, digest);
   const ownRound =
-    !(await pastRoundCap(ports, issue, digest)) &&
+    !spent &&
     ((await ports.supersededBriefs(issue)).length === 0 ||
       (await hasOwnVerdict(ports, issue)));
   if (ownRound) {
@@ -56,5 +58,6 @@ export async function carriedRound(
       .filter((given) => given.session !== author)
       .map((given) => given.body),
     ...(unreadable.length > 0 && { unreadable }),
+    ...(spent && { spent }),
   };
 }
