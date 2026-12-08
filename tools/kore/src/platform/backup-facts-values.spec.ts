@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { BackupFacts, Component, Repository } from "../config/index.js";
+import { platformOwnedClaims } from "../config/index.js";
 import { backupCopyDocuments } from "../security/index.js";
 import { backupJobInputs } from "./backup-job-inputs.js";
 import {
@@ -10,6 +11,8 @@ import {
 vi.mock("./backup-job-inputs.js", () => ({ backupJobInputs: vi.fn() }));
 vi.mock("../security/index.js", () => ({ backupCopyDocuments: vi.fn() }));
 vi.mock("../config/index.js", () => ({
+  databaseBackupsFlag: "database-backups",
+  platformOwnedClaims: vi.fn(() => []),
   serviceNamespace: vi.fn(
     (service: string, environment: string) => `${service}--${environment}`,
   ),
@@ -66,6 +69,8 @@ beforeEach(() => {
   vi.mocked(backupJobInputs).mockReturnValue(jobInputs);
   vi.mocked(backupCopyDocuments).mockReset();
   vi.mocked(backupCopyDocuments).mockReturnValue(copyDocuments);
+  vi.mocked(platformOwnedClaims).mockReset();
+  vi.mocked(platformOwnedClaims).mockReturnValue([]);
 });
 
 test("the chart takes the facts, the job's inputs and the copy documents as one values document, only for kore-platform-config while the facts are loaded", () => {
@@ -141,6 +146,30 @@ test("a service with no backed-up database list contributes no copy, and a stub 
   });
   expect(() => backupFactsValueText(repository(facts), platformConfig)).toThrow(
     'two backed-up databases are named "orders"',
+  );
+});
+
+test("a platform-owned database is copied after the services' databases, into its own claim namespace, with the listed databases named to the claims", () => {
+  const backedUp: BackupFacts = {
+    targetKind: "interim",
+    services: { leads: { hasData: true, backedUpDatabases: ["leads-db"] } },
+  };
+  vi.mocked(platformOwnedClaims).mockReturnValue([
+    { service: "keycloak", cluster: "keycloak-db", namespace: "keycloak" },
+  ]);
+  backupFactsValueText(repository(backedUp), platformConfig);
+  expect(platformOwnedClaims).toHaveBeenCalledWith(
+    expect.objectContaining({
+      environment: { name: "vps", features: { "database-backups": true } },
+    }),
+    ["leads-db"],
+  );
+  expect(backupCopyDocuments).toHaveBeenCalledWith(
+    { name: "vps", features: { "database-backups": true } },
+    [
+      { database: "leads-db", claimNamespace: "leads--vps" },
+      { database: "keycloak-db", claimNamespace: "keycloak" },
+    ],
   );
 });
 
