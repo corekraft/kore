@@ -2,6 +2,7 @@
 {{- $signin := .Values.signin }}
 {{- $safety := .Values.safetyDefaults }}
 {{- $rollout := .Values.rolloutDefaults }}
+{{- $digestEnv := .Values.imageDigestEnv }}
 {{- $primaryName := printf "%s-db" $.Values.service }}
 {{- $primary := false }}
 {{- $seenDatabases := dict }}
@@ -115,9 +116,11 @@ spec:
               cp "$JAVA_HOME/lib/security/cacerts" /truststore/cacerts
               chmod u+w /truststore/cacerts
               keytool -importcert -noprompt -alias kore-local-ca -file /ca/ca.crt -keystore /truststore/cacerts -storepass changeit
+          {{- if $digestEnv }}
           env:
             - name: KORE_IMAGE_DIGEST
               value: {{ $digest | quote }}
+          {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -132,6 +135,7 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          {{- if or (and $signin.enabled (eq $name "bff")) $datasource $digestEnv }}
           env:
           {{- if and $signin.enabled (eq $name "bff") }}
             - name: GOLDEN_PATH_SIGNIN
@@ -188,8 +192,11 @@ spec:
                   name: {{ printf "%s-db-app" $.Values.service }}
                   key: password
           {{- end }}
+          {{- if $digestEnv }}
             - name: KORE_IMAGE_DIGEST
               value: {{ $digest | quote }}
+          {{- end }}
+          {{- end }}
           {{- if and $signin.enabled (eq $name "bff") }}
           volumeMounts:
             - {name: truststore, mountPath: /truststore, readOnly: true}

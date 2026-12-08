@@ -266,6 +266,11 @@
         "requires": ["platform-argocd-delivery"]
       },
       {
+        "name": "golden-path-image-digest-env",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "app-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

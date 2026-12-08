@@ -51,6 +51,10 @@ spec:
             - name: safetyDefaults
               value: "true"
             {{- end }}
+            {{- if .Values.imageDigestEnv }}
+            - name: imageDigestEnv
+              value: "true"
+            {{- end }}
             {{- if .Values.serviceIdentity }}
             - name: serviceIdentity
               value: "true"

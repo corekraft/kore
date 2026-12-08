@@ -132,6 +132,7 @@
       "platform-apiserver-ready": false,
       "golden-path-safety-defaults": false,
       "golden-path-service-identity": false,
+      "golden-path-image-digest-env": false,
       "app-delivery": false,
       "shadow-migration": false,
       "app-sizing": false,
