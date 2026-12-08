@@ -14,6 +14,9 @@ import {
 } from "./identity-values-scope.ts";
 import {
   committedFileReader,
+  committedOverlayPaths,
+} from "./identity-values-committed.ts";
+import {
   IdentityValuesSplit,
   unionSplit,
   valuesRenderOf,
@@ -38,6 +41,7 @@ export function identitySplitOf(helm, run) {
     new IdentityValuesSplit(
       valuesRenderOf(helm, gatingFlagsIn),
       committedFileReader(run),
+      committedOverlayPaths(run),
       rules,
       unrenderable,
     ),

@@ -191,6 +191,10 @@ export function prover(options: Options = {}) {
     templateFlags: vi.fn(() => options.templateFlags ?? [FLAG]),
   };
   const readOf = (commit: string) => readerOf(commit === BASE ? base : head);
+  const overlayPaths = (commit: string): string[] =>
+    Object.keys(commit === BASE ? base : head).filter((path) =>
+      /^infra\/environments\/[^/]+\/environment\.yaml$/.test(path),
+    );
   const context: IdentityContext = {
     base: BASE,
     head: HEAD,
@@ -206,6 +210,7 @@ export function prover(options: Options = {}) {
   const split = new IdentityValuesSplit(
     render,
     (commit, path) => readOf(commit)(path),
+    overlayPaths,
     rules,
     unrenderable,
   );

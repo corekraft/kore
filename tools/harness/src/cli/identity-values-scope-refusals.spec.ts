@@ -51,6 +51,35 @@ describe("valuesMoveScope refuses a catalog change outside the values key", () =
   });
 });
 
+describe("valuesMoveScope refuses a chart that a second release also reads", () => {
+  const tenant: CatalogComponent = {
+    name: "kore-observability-tenant",
+    kind: "local-chart",
+    chart: "infra/observability/config",
+  };
+
+  it("is out of scope when another component at the base and the head uses the same chart directory", () => {
+    const base = { components: [component, tenant] };
+    const head = {
+      components: [{ ...component, values: [layer] }, tenant],
+    };
+    expect(valuesMoveScope([CATALOG_PATH], base, head)).toBeUndefined();
+  });
+
+  it("is out of scope when another component at the head uses the same chart directory under another kind", () => {
+    const helmTenant: CatalogComponent = {
+      name: "kore-observability-mirror",
+      kind: "helm",
+      chart: "infra/observability/config",
+    };
+    const base = { components: [component, helmTenant] };
+    const head = {
+      components: [{ ...component, values: [layer] }, helmTenant],
+    };
+    expect(valuesMoveScope([CATALOG_PATH], base, head)).toBeUndefined();
+  });
+});
+
 describe("valuesMoveScope refuses a component that Argo CD owns", () => {
   it("is out of scope when the base component already has the argocd owner", () => {
     const owned = { ...component, owner: "argocd" };

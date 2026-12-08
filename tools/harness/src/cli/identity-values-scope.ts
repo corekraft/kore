@@ -1,4 +1,14 @@
+import { posix } from "node:path";
+
 export const CATALOG_PATH = "infra/catalog/components.yaml";
+
+export function normalizedPath(path: string): string {
+  return posix.normalize(path);
+}
+
+function layerPaths(component: CatalogComponent | undefined): string[] {
+  return (component?.values ?? []).map(normalizedPath);
+}
 
 export interface CatalogComponent {
   readonly name: string;
@@ -35,7 +45,7 @@ function byName(catalog: Catalog, name: string): CatalogComponent | undefined {
 }
 
 function valuesOf(component: CatalogComponent | undefined): string {
-  return canonical(component?.values ?? []);
+  return canonical(layerPaths(component));
 }
 
 function ownedByArgoCd(component: CatalogComponent): boolean {
@@ -79,7 +89,7 @@ function ownsChangedFile(
     component.kind === "local-chart" &&
     typeof chart === "string" &&
     (changed.includes(`${chart}/values.yaml`) ||
-      (component.values ?? []).some((layer) => changed.includes(layer)))
+      layerPaths(component).some((layer) => changed.includes(layer)))
   );
 }
 
@@ -114,13 +124,19 @@ export function layersAt(
   features: Readonly<Record<string, boolean>>,
   root: string,
 ): string[] | undefined {
-  const flags: Readonly<Record<string, string>> = component.valuesFlags ?? {};
-  const layers = [...(component.values ?? []), ...overlayValues].filter(
-    (path) => {
-      const flag = flags[path];
-      return flag === undefined || features[flag] === true;
-    },
+  const flags = Object.fromEntries(
+    Object.entries(component.valuesFlags ?? {}).map(([path, flag]) => [
+      normalizedPath(path),
+      flag,
+    ]),
   );
+  const layers = [
+    ...layerPaths(component),
+    ...overlayValues.map(normalizedPath),
+  ].filter((path) => {
+    const flag = flags[path];
+    return flag === undefined || features[flag] === true;
+  });
   return layers.every((path) => path.startsWith(root))
     ? layers.map((path) => path.slice(root.length))
     : undefined;
@@ -135,7 +151,7 @@ export function layersOfOthers(
   for (const catalog of catalogs) {
     for (const component of catalog.components) {
       if (component.name !== name) {
-        for (const layer of component.values ?? []) {
+        for (const layer of layerPaths(component)) {
           consumed.add(layer);
         }
       }
@@ -146,13 +162,24 @@ export function layersOfOthers(
       overlay.componentValues ?? {},
     )) {
       if (other !== name) {
-        for (const layer of layers) {
+        for (const layer of layers.map(normalizedPath)) {
           consumed.add(layer);
         }
       }
     }
   }
   return consumed;
+}
+
+function chartReadByOthers(
+  name: string,
+  chart: string,
+  base: Catalog,
+  head: Catalog,
+): boolean {
+  return [...base.components, ...head.components].some(
+    (component) => component.name !== name && component.chart === chart,
+  );
 }
 
 export function valuesMoveScope(
@@ -188,10 +215,11 @@ export function valuesMoveScope(
   if (!RENDERED_CHARTS.has(name) || after.patches !== undefined) {
     return undefined;
   }
+  if (chartReadByOthers(name, after.chart, base, head)) {
+    return undefined;
+  }
   const root = `${after.chart}/`;
-  const layers = [
-    ...new Set([...(before.values ?? []), ...(after.values ?? [])]),
-  ];
+  const layers = [...new Set([...layerPaths(before), ...layerPaths(after)])];
   if (!layers.every((layer) => layer.startsWith(root))) {
     return undefined;
   }

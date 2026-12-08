@@ -1,5 +1,4 @@
 import type {
-  IdentityCommand,
   IdentityContext,
   IdentityEntry,
   IdentitySplit,
@@ -54,6 +53,7 @@ export interface ValuesRules {
 }
 
 export type ReadFile = (commit: string, path: string) => string;
+export type OverlayPaths = (commit: string) => readonly string[];
 
 export class ValuesUnreadableError extends Error {}
 
@@ -108,17 +108,20 @@ function overlayAt(
 export class IdentityValuesSplit implements IdentitySplit {
   private readonly render: ValuesChartRender;
   private readonly readFile: ReadFile;
+  private readonly overlayPaths: OverlayPaths;
   private readonly rules: ValuesRules;
   private readonly unrenderable: (error: unknown) => boolean;
 
   constructor(
     render: ValuesChartRender,
     readFile: ReadFile,
+    overlayPaths: OverlayPaths,
     rules: ValuesRules,
     unrenderable: (error: unknown) => boolean,
   ) {
     this.render = render;
     this.readFile = readFile;
+    this.overlayPaths = overlayPaths;
     this.rules = rules;
     this.unrenderable = unrenderable;
   }
@@ -156,7 +159,9 @@ export class IdentityValuesSplit implements IdentitySplit {
     }
     const claimed = changed.filter((path) => this.inScope(path, scope));
     const overlays = [context.base, context.head].flatMap((commit) =>
-      ENVIRONMENTS.map((environment) => overlayAt(commit, environment, io)),
+      unreadable(() => [...this.overlayPaths(commit)]).map((path) =>
+        parsed<Overlay>(io.read(commit, path)),
+      ),
     );
     const consumed = this.rules.layersOfOthers(
       scope.component,
@@ -262,16 +267,6 @@ export class IdentityValuesSplit implements IdentitySplit {
       io.readBlob,
     );
   }
-}
-
-export function committedFileReader(run: IdentityCommand): ReadFile {
-  return (commit, path) =>
-    run("git", [
-      "--no-replace-objects",
-      "cat-file",
-      "blob",
-      `${commit}:${path}`,
-    ]);
 }
 
 export function valuesRenderOf(

@@ -29,6 +29,7 @@ describe("IdentityValuesSplit reports only a missing file as unreadable and reth
       () => {
         throw new Error("spawn git ENOENT");
       },
+      () => [],
       rules,
       () => false,
     );
