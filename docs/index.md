@@ -494,6 +494,9 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0144-a-suborg-host-answers-through-the-shared-gateway-in-local.md`](ideas/0144-a-suborg-host-answers-through-the-shared-gateway-in-local.md) — A suborg host answers through the shared gateway in local
 - [`docs/ideas/0141-decision-schedule-starts-the-advisor.md`](ideas/0141-decision-schedule-starts-the-advisor.md) — The hourly decision schedule starts the advisor and its challengers, so no session has to read the lines
 - [`docs/ideas/0145-argo-cd-delivers-undercurrent-in-local.md`](ideas/0145-argo-cd-delivers-undercurrent-in-local.md) — Argo CD delivers the Undercurrent Service record in local, behind the undercurrent-delivery flag
+- [`docs/ideas/0146-decision-start-advisor-works-live-in-local.md`](ideas/0146-decision-start-advisor-works-live-in-local.md) — decision-start-advisor works live in local
+- [`docs/ideas/0147-per-environment-settings.md`](ideas/0147-per-environment-settings.md) — Each environment declares typed, validated settings for how it is built, in place of the environment flags that can never retire.
+- [`docs/ideas/0148-behavior-lineage.md`](ideas/0148-behavior-lineage.md) — A read-only why command shows cause and effect, from a running behavior back to its decision, and from a flag or setting change to what it changed
 
 ## Operations and Guides
 

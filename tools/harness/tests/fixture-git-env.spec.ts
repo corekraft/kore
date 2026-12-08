@@ -15,7 +15,13 @@ const FIXTURE_FILE =
   /(\.spec\.ts|\.test\.mjs|-support\.ts|\.fixtures\.ts|eval\.mjs)$/;
 const THIS_FILE = "tools/harness/tests/fixture-git-env.spec.ts";
 
+const FAKE_RUNNER_CALLS: Readonly<Record<string, number>> = {
+  'tools/harness/src/runtime/git-location-cache.spec.ts run("git"': 19,
+  'tools/harness/src/runtime/git-location-cache.spec.ts toHaveBeenCalledWith("git"': 1,
+};
+
 const KNOWN_UNSAFE: Readonly<Record<string, number>> = {
+  ...FAKE_RUNNER_CALLS,
   '.claude/hooks/harness-launcher.test.mjs spawnSync("sh"': 1,
   '.claude/hooks/pre-commit.test.mjs spawnSync("which"': 1,
 };
@@ -54,7 +60,7 @@ describe("fixture git commands", () => {
     expect(files).toContain(".claude/evals/eval.mjs");
   });
 
-  it("gives every call that may run git a clean env in its own options, but the named #440 calls", () => {
+  it("gives every call that may run git a clean env in its own options, but the named #440 calls and the named calls to a fake runner", () => {
     expect(unexcused(findings(), KNOWN_UNSAFE)).toEqual([]);
   });
 

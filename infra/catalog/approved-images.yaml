@@ -681,6 +681,23 @@
                 "identity": "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.26.0"
               }
           }
+      },
+      {
+        "image": "ghcr.io/corekraft/kore/canary-prober@sha256:c8577494c38d5771672bebd52a4054ac6df0e90c5d8082fcc0fbd6832fe9ce41",
+        "name": "canary-prober",
+        "component": "kore-canary-prober",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "Built, pushed and signed by the release workflow of the v0.52.0 tag (release.yaml, the canary-prober image step). canary-prober-image.lock.json on the v0.52.0 release records this digest and the signer identity; cosign verify with that tag's release identity passes. Nothing deploys it yet: no chart value or environment sets this digest. The mirror job of the next release tag copies it.",
+            "checked": "2026-12-08",
+            "provenance":
+              {
+                "signed": true,
+                "issuer": "https://token.actions.githubusercontent.com",
+                "identity": "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.52.0"
+              }
+          }
       }
     ]
 }

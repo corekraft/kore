@@ -76,12 +76,20 @@ test("with platform-dns off, no component takes a resolution argument", () => {
     [],
   );
   expect(clusterResolutionArgs(environment, "kore-platform-dns")).toEqual([]);
+  expect(clusterResolutionArgs(environment, "kore-canary-prober")).toEqual([]);
 });
 
 test("with platform-dns on, the portal is handed the CA ConfigMap it trusts", () => {
   expect(clusterResolutionArgs(environment, "kore-platform-backstage")).toEqual(
     ["--set-string", "localCa.configMap=kore-local-ca"],
   );
+});
+
+test("with platform-dns on, the canary prober is handed the CA ConfigMap it trusts", () => {
+  expect(clusterResolutionArgs(environment, "kore-canary-prober")).toEqual([
+    "--set-string",
+    "localCa.configMap=kore-local-ca",
+  ]);
 });
 
 test("with platform-dns on, platform-dns is handed the Gateway whose Service the zone rewrites to", () => {

@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.53.0](https://github.com/corekraft/kore/compare/v0.52.0...v0.53.0) (2026-12-08)
+
+
+### Features
+
+* **canary:** hand the prober chart its image, page address and local ca ([#3841](https://github.com/corekraft/kore/issues/3841)) ([c347d2b](https://github.com/corekraft/kore/commit/c347d2bfc32371c79d474694fa47ba7fa930a18a))
+* **config:** refuse a Service record whose organization an environment does not declare ([#3879](https://github.com/corekraft/kore/issues/3879)) ([f3c1b5a](https://github.com/corekraft/kore/commit/f3c1b5a00a8fbae352eef024203a20866ba4e50b))
+* **golden-path:** read the mounted flag file in the kotlin-bff template ([#3810](https://github.com/corekraft/kore/issues/3810)) ([bdd3310](https://github.com/corekraft/kore/commit/bdd33108505088a84342e634994ee5dae57259bb))
+* **golden-path:** run the migration hooks after the database claim ([#3836](https://github.com/corekraft/kore/issues/3836)) ([3eb25ec](https://github.com/corekraft/kore/commit/3eb25ec28d9edf702690ba7f2017fb0a2bb4a815))
+* **guard:** audit kubectl exec outside its read-only form ([#3839](https://github.com/corekraft/kore/issues/3839)) ([cf9762e](https://github.com/corekraft/kore/commit/cf9762e165a12d572e4b7b7bd59b5226b03f9e6e))
+* **harness:** count the decisions that the decision schedule gets made ([#3862](https://github.com/corekraft/kore/issues/3862)) ([c7d8a77](https://github.com/corekraft/kore/commit/c7d8a77203bd085e68c429124ba23c81cf1b4d5f))
+* **harness:** prove the content of a release pull request ([#3885](https://github.com/corekraft/kore/issues/3885)) ([c391532](https://github.com/corekraft/kore/commit/c391532bbe7fbd8be754babe17715e647b618044))
+* **harness:** start the advisor from the decision schedule ([#3855](https://github.com/corekraft/kore/issues/3855)) ([ee30391](https://github.com/corekraft/kore/commit/ee30391ed9be87184d694615f7acd1d7fcc1e4c9))
+* **harness:** stop agent panes in the reboot window, behind a flag ([#3764](https://github.com/corekraft/kore/issues/3764)) ([302b846](https://github.com/corekraft/kore/commit/302b846d562fe0e7cbec50868664afd45c7892a0))
+* **images:** add the app images proof script with rehearse and run modes ([#3798](https://github.com/corekraft/kore/issues/3798)) ([a699672](https://github.com/corekraft/kore/commit/a699672f55da76934e7db76e2f46545af6843afa))
+* **images:** record the canary prober image in the approved list ([#3889](https://github.com/corekraft/kore/issues/3889)) ([03bd6f9](https://github.com/corekraft/kore/commit/03bd6f9c9f062d99a60ba2407bd21a452a65fc94))
+* **platform:** add a shared Gateway listener for each declared suborg ([#3877](https://github.com/corekraft/kore/issues/3877)) ([6ff0e67](https://github.com/corekraft/kore/commit/6ff0e6777d5d4bf34b24f0f6e92a6eb65cf6b425)), closes [#3853](https://github.com/corekraft/kore/issues/3853) [#3481](https://github.com/corekraft/kore/issues/3481)
+* **platform:** add a wildcard certificate for each declared suborg on the shared gateway ([#3856](https://github.com/corekraft/kore/issues/3856)) ([acdccf2](https://github.com/corekraft/kore/commit/acdccf2970e03e12498a0e20104d8ec713a4d832))
+* **platform:** add the undercurrent Service record in the suborg canary ([#3840](https://github.com/corekraft/kore/issues/3840)) ([34fd4f0](https://github.com/corekraft/kore/commit/34fd4f0ed3b6344889e294f6420f1a8d3e3a6c2f))
+
+
+### Bug fixes
+
+* **harness:** drop stale hook requests and give the agents vm 7 cpus ([#3843](https://github.com/corekraft/kore/issues/3843)) ([bcd4735](https://github.com/corekraft/kore/commit/bcd47356914b8b84c051caff579ad7a0a634e93c))
+* **judge:** close the gaps in the none rule before judge-pattern-none turns on ([#3829](https://github.com/corekraft/kore/issues/3829)) ([873723d](https://github.com/corekraft/kore/commit/873723d4f7a2f2ff8aa1902f572258f3bfb556d9))
+
+
+### Performance
+
+* **harness:** remember git checkout locations and give each session its own hook server ([#3897](https://github.com/corekraft/kore/issues/3897)) ([0ddf5e3](https://github.com/corekraft/kore/commit/0ddf5e3c98ef9e750181f249f8a0c84130d65247))
+
+
+### Documentation
+
+* **plans:** build the undercurrent frontend with react and typescript ([#3860](https://github.com/corekraft/kore/issues/3860)) ([f3e1a92](https://github.com/corekraft/kore/commit/f3e1a92a94a870f274243861c7407a8cc2207789))
+* **plans:** name vitest and mockk as the undercurrent test tools ([#3873](https://github.com/corekraft/kore/issues/3873)) ([7c1fc88](https://github.com/corekraft/kore/commit/7c1fc8830e6a5f727feffd56394f0144c6398e22))
+
 ## [0.52.0](https://github.com/corekraft/kore/compare/v0.51.0...v0.52.0) (2026-12-07)
 
 

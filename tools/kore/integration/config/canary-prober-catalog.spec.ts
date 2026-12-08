@@ -107,7 +107,7 @@ test("the readiness manifest requires the prober at step 11 with the endpoint ca
   assert.deepEqual(requirement.components, [proberName]);
 });
 
-test("the prober chart accepts the features map kore passes to every local chart, with image and baseURL handed in", async () => {
+test("the prober chart accepts a features map that is handed in, with image and baseURL, though kore passes it none", async () => {
   const repository = await withProber(true);
   const root = await findRoot();
   const { stdout } = await run("helm", [
