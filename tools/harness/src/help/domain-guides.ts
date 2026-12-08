@@ -43,8 +43,8 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   },
   panes: {
     purpose:
-      "Stops every live agent pane on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards.",
-    flow: "Run panes stop --yes before the reboot, and panes restart after the host is back. Stop carries an earlier record forward and stops only the panes still live. Restart reruns each recorded launch and names any pane it cannot run.",
+      "Stops live agent panes on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards. While the kernel-reboot-in-window flag is on, a session stops only the panes it created outside the scheduled reboot window, and the window stop, behind the same flag, notifies every live pane and stops the rest after a grace period.",
+    flow: "Run panes stop --yes before the reboot, and panes restart after the host is back. While kernel-reboot-in-window is on, run panes stop --window in the scheduled reboot window instead, which notifies each live pane, waits a grace period and stops the rest; outside the window, panes stop --yes stops only the panes this session created. Stop carries an earlier record forward and stops only the panes still live. Restart reruns each recorded launch and names any pane it cannot run.",
     seeAlso: ["session spawn", "session prune"],
   },
   triage: {
