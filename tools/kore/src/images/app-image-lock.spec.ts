@@ -197,7 +197,7 @@ test("a write with no lock yet creates the file with that one service, readable 
   expect(options).toEqual({ mode: 0o600 });
 });
 
-test("a write of a bad entry refuses before it touches the file, so a lock is never left half written", async () => {
+test("a write of a bad entry refuses before it touches the file, so the file is not changed", async () => {
   vi.mocked(readFile).mockRejectedValue(missingFile());
 
   await expect(
