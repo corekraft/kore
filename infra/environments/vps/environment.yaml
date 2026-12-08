@@ -167,7 +167,11 @@
       "metrics-server":
         ["infra/environments/vps/values/mirror/metrics-server.yaml"],
       "istiod": ["infra/environments/vps/values/mirror/istiod.yaml"],
-      "istio-cni": ["infra/environments/vps/values/mirror/istio-cni.yaml"],
+      "istio-cni":
+        [
+          "infra/environments/vps/values/mirror/istio-cni.yaml",
+          "infra/environments/vps/values/istio-cni.yaml"
+        ],
       "ztunnel": ["infra/environments/vps/values/mirror/ztunnel.yaml"],
       "loki":
         [
