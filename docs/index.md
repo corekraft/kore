@@ -491,7 +491,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0138-decision-keep-money-only-works-in-local-owner-waiver.md`](ideas/0138-decision-keep-money-only-works-in-local-owner-waiver.md) — decision-keep-money-only works in local (owner waiver)
 - [`docs/ideas/0139-decision-no-default-advisor-works-in-local-owner-waiver.md`](ideas/0139-decision-no-default-advisor-works-in-local-owner-waiver.md) — decision-no-default-advisor works in local (owner waiver)
 - [`docs/ideas/0140-decision-doubt-to-advisor-works-in-local-owner-waiver.md`](ideas/0140-decision-doubt-to-advisor-works-in-local-owner-waiver.md) — decision-doubt-to-advisor works in local (owner waiver)
-- [`docs/ideas/0141-judge-upstream-gate-enforced.md`](ideas/0141-judge-upstream-gate-enforced.md) — judge-upstream-gate enforced after its audit window
+- [`docs/ideas/0142-judge-upstream-gate-enforced.md`](ideas/0142-judge-upstream-gate-enforced.md) — judge-upstream-gate enforced after its audit window
 
 ## Operations and Guides
 

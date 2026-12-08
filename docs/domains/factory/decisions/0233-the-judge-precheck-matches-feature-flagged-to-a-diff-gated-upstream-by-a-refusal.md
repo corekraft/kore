@@ -51,7 +51,7 @@ The rule is a new guardrail row, `judge-upstream-gate`, in [`.claude/guardrails.
 - In enforce mode, the match counts as the pattern matching, and the verdict passes the pattern.
 - A missing row, or a mode other than `enforce`, reads as audit. A rule that is not listed blocks nothing new.
 
-The loop may move the row to enforce once its audit window shows no false positive ([The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md), rule 5). Its primary metric and window are in [the idea that enforces it](../../../../docs/ideas/0141-judge-upstream-gate-enforced.md).
+The loop may move the row to enforce once its audit window shows no false positive ([The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md), rule 5). Its primary metric and window are in [the idea that enforces it](../../../../docs/ideas/0142-judge-upstream-gate-enforced.md).
 
 ### Fail closed
 
@@ -79,7 +79,7 @@ The owner's rule for a flag read with no function still holds. This record adds 
 
 ## Loop change
 
-This record changes the advisor's matcher, which [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) (rule 4) treats as the loop's own process. Its change is a harness idea with a primary metric and a window, [the idea that enforces it](../../../../docs/ideas/0141-judge-upstream-gate-enforced.md). Its author and a challenger on a different model must agree before the change merges.
+This record changes the advisor's matcher, which [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) (rule 4) treats as the loop's own process. Its change is a harness idea with a primary metric and a window, [the idea that enforces it](../../../../docs/ideas/0142-judge-upstream-gate-enforced.md). Its author and a challenger on a different model must agree before the change merges.
 
 ## Consequences
 

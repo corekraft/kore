@@ -15,8 +15,17 @@ export interface Assessment {
   upstreamAudit?: { file: string; detail: string; rule: string };
 }
 
-const upstreamGatesOf = (hints: Hints): UpstreamGate[] =>
-  (hints["upstreamGates"] as UpstreamGate[] | undefined) ?? [];
+const isUpstreamGate = (value: unknown): value is UpstreamGate =>
+  typeof value === "object" &&
+  value !== null &&
+  "name" in value &&
+  "path" in value &&
+  "flags" in value;
+
+const upstreamGatesOf = (hints: Hints): UpstreamGate[] => {
+  const gates = hints["upstreamGates"];
+  return Array.isArray(gates) && gates.every(isUpstreamGate) ? gates : [];
+};
 
 function upstreamAuditOf(gates: readonly UpstreamGate[]) {
   return {

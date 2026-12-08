@@ -87,3 +87,23 @@ describe("assess feature-flagged passes an upstream gate only in enforce mode", 
     ).toMatchObject({ patternMatches: true });
   });
 });
+
+describe("assess reads an upstream gate hint only when it is a list of gates", () => {
+  it("keeps the mismatch and reports no audit when the gate hint is not a list", () => {
+    const found = assess(
+      "feature-flagged",
+      {
+        flags: [],
+        flagPresentAndOff: false,
+        upstreamGates: "not-a-list",
+        upstreamMode: "audit",
+      },
+      [],
+    );
+    expect(found).toMatchObject({
+      patternMatches: false,
+      patternMismatch: MISMATCH,
+    });
+    expect(found.upstreamAudit).toBeUndefined();
+  });
+});
