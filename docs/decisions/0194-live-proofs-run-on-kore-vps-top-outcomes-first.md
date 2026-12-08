@@ -97,3 +97,27 @@ render today, so an exact comparison could not detect such a change now either.
 
 The contract profile of `pr evidence`, which also compares offline renders, is
 not covered by this refinement.
+
+## Refinement, 2026-12-08: live runs go only to kore-vps, never to kore-agents
+
+The owner decided on 2026-12-08 that live runs happen only on kore-vps. The
+local cluster used CPU that the agents need. The owner wrote:
+
+> modify the instructions. I think it becomes a bottleneck Because of the CPU. I think it should only be live against core VPS. And then we continue delivering changes on Core VPS.
+
+This ends the 2026-12-01 exception above. No live run runs on kore-agents, and
+no cluster starts there. The tailnet blocks agents on kore-agents from
+kore-vps. No agent works around that block.
+
+- **Where a live run runs.** Only against kore-vps. The main session on the
+  Mac runs each command against kore-vps, one at a time. A lane queues a
+  kore-vps run with the `live-proof` label and a comment that names
+  `Environment: vps`.
+- **Until kore-vps accepts deploys,** a live run that needs kore-vps waits on
+  [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404).
+- **Offline rehearsals and unit tests stay on kore-agents.** The local
+  rehearsal of this decision's first bullet is unchanged.
+- **The rules that followed the 2026-12-01 exception** are changed with this
+  refinement: [Capability Tiers Plan](../../infra/plans/19-capability-tiers.md),
+  [Lane protocol](../agents/lanes.md) and
+  [Undercurrent](../../infra/plans/21-undercurrent.md).

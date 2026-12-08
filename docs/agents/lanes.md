@@ -92,8 +92,8 @@ ask --idea <n>`, or `H decision ask --issue <n>` for a plain ticket with no
      idea record. That labels the issue, and you skip it.
      2b. **Owner-gated (ready-for-human) prep.** Do every step short of the owner's
      act and post it on the issue: a ready-to-run wizard script for a kore-vps
-     apply or proof (the coordinator runs kore-vps proofs, see Coordinator step
-     4), a one-page choice with the advisor's recommendation for a reserved
+     apply or proof (the Mac main session runs kore-vps proofs, see Coordinator
+     step 4), a one-page choice with the advisor's recommendation for a reserved
      decision, or a pinned-head summary for a pattern ruling. Then `bd update <id>
 --status blocked` and tell the coordinator.
 3. **Spawn the writer** from the main checkout:
@@ -132,8 +132,12 @@ conflicts, push, run pr check"`.
 6. **After the merge.** End your panes: `hc kill <terminal>`, then `hc rm <terminal>`, with the terminal from `hc ls --label kore-session=<name>`. Then:
    - **Unit proof is enough** (no flag to prove live, no host): close the issue
      with a comment citing the PR.
-   - **Needs a local live run:** add the `live-proof` label, leave it open, and
-     `hc send kore-lanes "<lane>: #N live proof owed (<what to run>)"`.
+   - **Needs a live run:** queue it for kore-vps. Post a comment with the line
+     `Environment: vps`, the command to run and the head commit, add the
+     `live-proof` label, leave the issue open, and
+     `hc send kore-lanes "<lane>: #N live proof owed on kore-vps (<what to run>)"`.
+     The main session on the Mac runs it, one at a time. No live run runs on
+     kore-agents ([ADR 0194, refinement of 2026-12-08](../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
    - **Needs kore-vps or the owner:** comment exactly what the owner must run,
      add `ready-for-human`, and tell the coordinator.
 7. **bd.** `bd close <id> --reason "<PR or proof>"` once GitHub closed or merged
@@ -148,11 +152,7 @@ kore-<n> -l lane-<lane>,gh-<n> --deps <blocker ids>`, so the sync keeps it in
 
 - **Load:** run `uptime` before each spawn. If the 1-minute load is above 14 (2x
   the 7 CPUs, owner 2026-11-29; 7 CPUs since 2026-12-07), or less than 8 GB of memory is available, wait.
-  A live run kore-lanes has queued outranks new spawns: while kore-lanes says one
-  is waiting for load, start nothing new. Otherwise wait: `hc wait kore-lanes
---timeout 600`, then re-check.
-- **Host lease:** a writer spawn refused because a live run holds it is not an
-  error; retry after the wait above.
+  Otherwise wait: `hc wait kore-lanes --timeout 600`, then re-check.
 - **Nothing startable in your lane:** wait on the PR that blocks you (`H harness
 wait <pr>`). If no PR exists yet, run `hc wait kore-lanes --timeout 1800` and
   re-check the frontier.
@@ -162,9 +162,11 @@ wait <pr>`). If no PR exists yet, run `hc wait kore-lanes --timeout 1800` and
 ### Never
 
 - Run `harness flag activate`, merge by hand, or push to `main`.
-- Run `kore local up` or any live run (the coordinator does them).
-- Reach `kore-vps` (only the coordinator does, one slot at a time), or dispatch
-  `live.yml`, the nightly or a release.
+- Run any live run, or start a cluster, on kore-agents. Queue a kore-vps run
+  instead (step 6).
+- Reach `kore-vps` from kore-agents. The tailnet blocks it. Only the Mac main
+  session reaches kore-vps, one run at a time, or dispatch `live.yml`, the
+  nightly or a release.
 - Touch another lane's tickets.
 - Edit `AGENTS.md` or ADR 0120 outside a ticket that says so.
 - Stop or restart the hc core, or close a terminal you did not start.
@@ -216,33 +218,19 @@ merge` by hand and never `--admin`.
      the lane your child.
    - **A lane is `blocked`:** read its screen and report to the owner. Never
      answer a permission prompt yourself.
-4. **Live proofs (local and kore-vps).** The owner granted the coordinator a
-   kore-vps slot on 2026-11-28: a kore-vps proof or apply is a live run like any
-   other, one at a time, through the same lease, and never two at once on either
-   host. Lane factory gets the first slot. Run one at a time, only when the
-   1-minute load is below 5.6 (80% of the 7 CPUs, owner rule 2026-11-24; 7 CPUs since 2026-12-07), at
-   least 8 GB of memory is available (`free -g`), and no live run holds the
-   lease.
-   - Take the oldest open `live-proof` ticket for which the main checkout holds
-     no session record `.kore/state/sessions/live-proof-N.json`. A ticket with a
-     record has had its run or is running; run it again only by hand, when you
-     decide to. Then spawn
-     `H session spawn --role writer --worktree --model claude-sonnet-5-5 --idea N
---name live-proof-N --brief "<the brief below>"`.
-   - The brief follows `liveProofBrief` in
-     `tools/harness/src/orchestrator/tick-live-proof.ts`:
-     - run `kore local up`, then the test task the issue names;
-     - end with `session report` holding each flag's result (its idea, confirmed
-       or refuted, commit, evidence, summary, and the flagged path while
-       proof-provenance is on in the local overlay); record no outcome, since a
-       writer pane is refused that record;
-     - never run `harness flag activate`; reach `kore-vps` only when the ticket
-       is a kore-vps proof, and then only with the commands its issue names.
-   - **Every live run on the host goes through you, t4's included (owner rule
-     2026-11-24).** t4 asks for a slot with hc send; reply "go" or "hold" and fit
-     it into the one-at-a-time queue.
-   - The outcome is not recorded automatically yet, so the pane's session report
-     is the result for now. Keep `live-proof` on the ticket until its outcome is
+4. **Live proofs run on kore-vps only, from the Mac main session.** No live run
+   runs on kore-agents, and the coordinator starts none there. The main session
+   on the Mac runs each live run against kore-vps, one at a time (owner,
+   2026-12-08). A lane queues a run as step 6 of the lane loop says. The
+   coordinator starts no live-proof writer and runs no `kore local up`.
+   - The coordinator does not spawn a live-proof writer, and does not hold a
+     host lease for one. A live run that a lane queued waits for the Mac main
+     session. Keep `live-proof` on the ticket until its run is recorded.
+   - The brief of a live proof, and what it reports, is the Mac main session's
+     to write. The coordinator reads its outcome only.
+   - Never run `harness flag activate`. The coordinator never does.
+   - The outcome is not recorded automatically yet, so the Mac main session's
+     report is the result for now. Keep `live-proof` on the ticket until its outcome is
      recorded and the issue is closed, so `tick-ticket-queue` never picks the
      ticket up as a plain one. Close the issue only once the outcome is recorded
      by whoever records it, if the run passed and nothing else is owed; then
@@ -273,8 +261,6 @@ merge` by hand and never `--admin`.
      `decision.defaulted` with the audit flag, and closes and relabels nothing.
      Only `harness flag activate` turns a flag on, after the owner's act; the
      coordinator never does.
-7. **Docker.** After every 3 live runs, run `kore local stop` (data kept) before
-   the next one.
-8. **End.** When all ten lanes have reported DONE and no `live-proof` ticket is
+7. **End.** When all ten lanes have reported DONE and no `live-proof` ticket is
    runnable: post the final summary in the `lanes-status` block of #1923, close
    your own panes, and stop.

@@ -9,8 +9,8 @@ last-verified: 2026-12-04
 ## Purpose
 
 On 2026-12-01 the backlog held 320 open issues across 16 domains, five dormant
-domains and the factory. About 120 were paused or held behind `horizon:then`,
-and the plan 18 lanes worked whatever their product's queue offered, so the
+domains and the factory. A pause or a `horizon:then` hold kept about 120 of them
+waiting. The plan 18 lanes worked whatever their product's queue offered. So the
 capabilities the owner ranked highest were not the ones moving.
 
 This plan puts the plan 18 lanes on hold and works the backlog by tier. A tier
@@ -28,9 +28,9 @@ The owner agreed the tiering on 2026-12-01.
 - The judge approves and merges one pull request, or sends it back.
 - The researcher and the challengers do the steps of the owner-item route.
 - The advisor decides each question that is not in a reserved category.
-- The live runner is one session on kore-agents. The live runner does live runs
-  only, one at a time ([ADR 0194, refinement of
-  2026-12-01](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
+- The live runner does live runs only, one at a time, and only against kore-vps.
+  No live run runs on kore-agents ([ADR 0194, refinement of
+  2026-12-08](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
 - The owner answers only the one-way doors that #1923 lists. Only the owner
   activates a flag.
 - `.claude/agents/challenger.md`, rule 1, defines a one-way door and a two-way
@@ -82,7 +82,7 @@ is an absolute token count. This value overrides `/autocompact`, `--autocompact`
 
 - Plan 19 is the lead's plan.
 - Pass `--plan 19` to each `plan` command.
-- Plan 20 is closed (owner, 2026-12-03). The open plan 20 tickets #2947 and
+- On 2026-12-03 the owner closed plan 20. The open plan 20 tickets #2947 and
   #3076 are not plan 19 work unless the owner gives them a tier.
 - A tier ticket is a ticket with a label from `tier:0` to `tier:10`. Each tier
   ticket carries exactly one such label.
@@ -182,14 +182,14 @@ node skills/bin/harness.mjs queue escalate <pr> --check
 
 ### Done
 
-An item is done for the queue when one of these is true:
+The queue counts an item as done when one of these is true:
 
-- The pull request is merged.
-- The pull request is approved and handed to `harness queue merge`.
-- The decision is recorded.
-- The item is parked, with the reason in a comment.
+- The pull request merged into main.
+- The judge approved the pull request and handed it to `harness queue merge`.
+- A recorded decision exists.
+- The lead parks the item, with the reason in a comment.
 
-An issue is done when `gh issue view <n> --json state --jq .state` prints
+An issue counts as done when `gh issue view <n> --json state --jq .state` prints
 `CLOSED`.
 
 Park a pull request that needs a live run before merge. Add the `live-proof`
@@ -207,7 +207,7 @@ after the runner records the outcome. A cluster-facing
 - Add `paused` to each other new ticket. Add a comment on #1923 that names the
   ticket. Never edit the body of #1923.
 - A child of a spec or concept is a GitHub sub-issue of that spec or concept.
-- Close a spec or concept when each sub-issue is closed and each live-proof
+- Close a spec or concept when the last sub-issue closes and each live-proof
   sub-issue has a recorded outcome. List the sub-issues in the closing
   comment.
 - Close a concept that a spec replaced. Name the spec in the closing comment.
@@ -240,12 +240,11 @@ many writers run.
 - An item with a running writer is not free, even before its writer opens a
   pull request. Check `hc ls` for a terminal named `issue-<n>-*` before you
   start one.
-- File rule: start no writer for an item whose change touches a file that a
-  running writer or an open pull request of yours also changes. When you
-  cannot tell from the issue, start it; a conflict is resolved by the later
-  writer rebasing on `main`.
+- File rule: start no writer for an item that touches a file a running writer or
+  your open pull request also changes. When you cannot tell from the issue,
+  start it. The later writer resolves a conflict by rebasing on `main`.
 - When a ticket is too big for one Haiku writer (about 100K of session size),
-  split it into vertical slices first, as "New tickets and specs" says. A
+  split it into vertical slices first. "New tickets and specs" tells how. A
   split gets the tier of its ticket. Each slice is one writer and one pull
   request.
 
@@ -268,7 +267,7 @@ many writers run.
 
 **Item step 2: Check the host.**
 
-- Start when: item step 1 is done.
+- Start when: item step 1 has finished.
 - Do: run these three commands in this order.
 
   ```sh
@@ -285,7 +284,7 @@ many writers run.
 
 **Item step 3: Comment, when the queue entry gives a comment.**
 
-- Start when: item step 2 is done.
+- Start when: item step 2 has finished.
 - Do: post the comment. Put your sender line first in the comment.
 
   ```sh
@@ -300,7 +299,7 @@ many writers run.
 
 **Item step 4: Start the writer.**
 
-- Start when: item steps 1 to 3 are done.
+- Start when: item steps 1 to 3 have finished.
 - Do: start the writer. Put no single quote inside the brief.
 
   ```sh
@@ -359,11 +358,11 @@ many writers run.
 - Done when: `review run` prints no violation. The `gh run list` command prints
   `completed` and `success`.
 - If not: send a finding or the name of the failing job to the writer with
-  `session send`. When the writer terminal is closed, start a new writer.
+  `session send`. When the writer terminal closes, start a new writer.
 
 **Item step 6: Get the judge.**
 
-- Start when: item step 5 is done.
+- Start when: item step 5 has finished.
 - Do: start a judge. Read the report of each terminal that you started. Then
   close each terminal whose report you read.
 
@@ -374,12 +373,12 @@ many writers run.
 - Done when: `gh pr view <pr> --json state --jq .state` prints `MERGED`.
 - If not: for a send-back, apply "Send-backs". When `queue merge` updated the
   branch from `main`, the approval is no longer valid. In that case, run item
-  step 5 again. After item step 5, start a new judge. For a pull request that is approved on its current
+  step 5 again. After item step 5, start a new judge. For a pull request that the judge approved on its current
   head and stays open, run `queue merge` again.
 
 **Item step 7: Close the issue.**
 
-- Start when: item step 6 is done.
+- Start when: item step 6 has finished.
 - Do: run `gh issue view <n> --json state --jq .state`. When the output is
   `OPEN`, check each acceptance criterion on `main`.
   When each criterion is true on `main`, close the issue.
@@ -451,7 +450,7 @@ names, run `queue merge` on the approved pull request. Only the judge merges
   ```
 
 - Done when: the command below prints `["two-way","two-way"]` for the new
-  brief. `<new>` is the issue number of the new brief. The step is done also
+  brief. `<new>` is the issue number of the new brief. The step also ends
   when `session wait <word>-redo` reports that no two-way form exists.
 
   ```sh
@@ -478,12 +477,12 @@ names, run `queue merge` on the approved pull request. Only the judge merges
   gh issue view <brief> --json comments --jq '[.comments[].body|select(startswith("sender: advisor ") and contains("(decision make)"))]|length'
   ```
 
-- If not: when `decision make` refuses because the category is reserved, go to
+- If not: when `decision make` refuses because the owner reserves the category, go to
   route step 5.
 
 **Route step 5: List a one-way door for the owner.**
 
-- Start when: the brief stays a one-way door, or the category is reserved.
+- Start when: the brief stays a one-way door, or the owner reserves the category.
 - Do: run `node skills/bin/harness.mjs decision inbox`. After the owner
   replies, run `node skills/bin/harness.mjs decision answer`.
 - Done when: `gh issue view 1923 --json body --jq .body` lists the brief. After
@@ -492,11 +491,13 @@ names, run `queue merge` on the approved pull request. Only the judge merges
 
 ## Live Runs
 
-The lead starts no live runner and does no live run (product-lead rule 8).
-The owner starts the live runner. The runner terminal is `plan19-runner`. The
-runner has no recorded start command yet (see "Follow-ups outside this plan").
-Until kore-vps accepts deploys (#1404), the runner works on kore-agents. A run
-that needs kore-vps waits on #1404. The runner skips that run.
+The lead starts no live runner and does no live run (product-lead rule 8). The
+owner starts the live runner. Its terminal is `plan19-runner`, which has no
+recorded start command yet (see "Follow-ups outside this plan"). No live run runs
+on kore-agents, and no rule in this plan sends the runner to kore-vps. The main
+session on the Mac runs each live run against kore-vps, one at a time. Until
+kore-vps accepts deploys ([Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404)),
+a run that needs kore-vps waits, and the runner skips it.
 
 **Live step 1: Queue a run.**
 
@@ -505,8 +506,8 @@ that needs kore-vps waits on #1404. The runner skips that run.
   at the head commit. `<test>` is the flag test that the acceptance criteria
   name. When the acceptance criteria name no test, queue nothing. Comment the
   gap on the item.
-  For a pull request with no flag, run no rehearsal. Then post the comment below
-  on the item. Add the `live-proof` label to the item.
+  For a pull request with no flag, run no rehearsal. Post the comment below on
+  the item, and add the `live-proof` label to it.
 
   ```sh
   gh issue comment <n> --body 'sender: product-lead <session> (gh issue comment)
@@ -520,8 +521,7 @@ that needs kore-vps waits on #1404. The runner skips that run.
   gh issue edit <n> --add-label live-proof
   ```
 
-- `<environment>` is `local`. When the acceptance criteria name `kore-vps`,
-  `<environment>` is `vps`.
+- `<environment>` is `vps`. A live run runs only against kore-vps.
 - `<context>` is the `kubeContext` value in
   `infra/environments/<environment>/environment.yaml`.
 - `<command>` is the live run command that the acceptance criteria name.
@@ -538,8 +538,9 @@ that needs kore-vps waits on #1404. The runner skips that run.
 **Live step 2: Wait for the outcome.**
 
 - Start when: the item carries `live-proof`.
-- Do: leave the run to the runner. The runner takes the oldest `live-proof`
-  item of the highest tier. The runner records the outcome with
+- Do: leave the run to the Mac main session, which runs it against kore-vps, one
+  at a time, once #1404 lets kore-vps accept deploys. The main session takes the
+  oldest `live-proof` item of the highest tier. It records the outcome with
   `harness outcome record` and removes the label.
 - Done when:
   `gh issue view <n> --json labels,comments --jq '{labels:[.labels[].name],last:.comments[-1].body}'`
@@ -569,13 +570,12 @@ that needs kore-vps waits on #1404. The runner skips that run.
 
 **Recompute step 2: Update the queues in one pull request.**
 
-- Start when: recompute step 1 is done.
+- Start when: recompute step 1 has finished.
 - Do: start one writer on branch `plan19-recompute-<date>` as in item step 4.
   `<date>` is the date in UTC, in the form YYYY-MM-DD.
   Put the new lists in the brief.
   Tell the writer to run `plan tick` and `plan next` with `--plan 19`.
-  Tell the writer to pass `--run 'git diff --stat origin/main...HEAD'`.
-  Tell the writer to run no local kb-check.
+  Tell the writer to pass `--run 'git diff --stat origin/main...HEAD'` and to run no local kb-check.
   Then run item steps 5 and 6.
 - Done when: `gh pr view <pr> --json state --jq .state` prints `MERGED`.
 - If not: apply "Send-backs". Between recomputes, work from this file and `gh`,
@@ -584,10 +584,9 @@ that needs kore-vps waits on #1404. The runner skips that run.
 ## Frontier for One Agent
 
 Computed on 2026-12-01 from each ticket's open native blockers and the
-blockers its body names, read by three Haiku readers, and checked by an
-adversarial review. A wave is a dependency level: every item in wave n has its
-blockers in earlier waves or earlier tiers. A blocker in a lower tier was
-moved up to its dependent's tier, so no tier waits on a later one: #1554,
+blockers its body names. Three Haiku readers read them, and an adversarial review checked them. A wave is a dependency level: every item in wave n has its
+blockers in earlier waves or earlier tiers. A blocker in a lower tier moves
+up to its dependent's tier, so no tier waits on a later one: #1554,
 #1557, #1583, #1594, #1634, #1673, #2706, #2712, #2713 and #2714 to tier 1;
 #1500, #1506, #1537, #1538 and #1542 to tier 2; #1642 to tier 3.
 
@@ -598,9 +597,9 @@ A queue lists each added item last, in issue number order.
 
 This plan does not follow one edge. Run route step 1 for that edge.
 
-- #1599 (service secrets, tier 1) is natively blocked by #1653.
-- #1653 waits on the external-path proof #1651 and on the domain purchase.
-- While the edge stays, #1599 waits on the purchase.
+- #1653 natively blocks #1599 (service secrets, tier 1).
+- #1653 waits on the external-path proof #1651 and on the owner's domain buy.
+- While the edge stays, #1599 waits on the owner's domain buy.
 
 ### Tier 0 queue
 
@@ -616,7 +615,7 @@ An item other than #3269 in the output means: take that item first.
 4. #3295: Capability request (Telemetry): stop loading the collector health alerts in Prometheus once their Grafana rules are on (for #3236)
 5. #3315: Tests leave temp folders and processes behind until /tmp runs out of inodes
 6. #3317: The judge's hostname claim check runs whatever kore build is on disk, however old
-7. #3318: Proof rehearsal: pass the platform lock files to the offline render, so a local flag can be rehearsed
+7. #3318: Proof rehearsal: pass the platform lock files to the offline render, so a local flag rehearsal can run
 
 - Owner items or not agent work:
   - #1504 (blocked by #3283, #3291)
@@ -740,13 +739,14 @@ An item other than #3269 in the output means: take that item first.
 - Done for the queue, still open (start no writer):
   - #2719: PR #3204 merged. #3256 blocks it. The comment of 2026-12-03 holds #2719 open until a live proof.
   - #3276: PR #3306 merged.
-- Open PR of another session, start no writer: #3272 (PR #3303), #3273 (PR #3309, merged when checked on 2026-12-04), #3302 (PR #3309, merged when checked on 2026-12-04), #3275 (PR #3304)
+- Open PR of another session, start no writer: #3272 (PR #3303) and #3275 (PR #3304).
+- Also start no writer for #3273 and #3302. Both are on PR #3309, which merged when checked on 2026-12-04.
 - Specs and concepts still open: #1610
 
 ### Tier 3 queue
 
 1. #1623 (wave 0): Refine ADR 0042 and ADR 0142 for the run-time domain, one zone and ACME
-2. #2703 (wave 0): Name serving: vps Gateway node ports match the port table, and external-gateway refuses without host addresses (for #1632)
+2. #2703 (wave 0, name serving): vps Gateway node ports match the port table. The external gateway refuses without host addresses (for #1632).
 3. #2704 (wave 0): Names and certificates: platform-dns on vps refuses before any change without host addresses (for #1632)
 
 - Owner items or not agent work:
@@ -777,7 +777,7 @@ An item other than #3269 in the output means: take that item first.
   - #2707 (blocked by #1647)
   - #3278 (blocked by #3270, #3271)
 - Done for the queue, still open (start no writer):
-  - #3277: PR #3310 merged. No flag test or command is named.
+  - #3277: PR #3310 merged. The ticket names no flag test or command.
 - Open PR of another session, start no writer: #3307 (PR #3313), #3312 (PR #3314), #3212 (PR #3213)
 - Specs and concepts still open: #1611, #1612
 
@@ -785,7 +785,7 @@ An item other than #3269 in the output means: take that item first.
 
 1. #3217: Host and node: record ADRs 0151 and 0152 as accepted with the weekly Sunday 03:00 UTC reboot window
 2. #3223: Host and node: install kore-agent-panes where the kernel reboot playbook calls it
-3. #3224: Factory: record how to restart an ordinary agent pane, whose brief is passed inline
+3. #3224: Factory: record how to restart an ordinary agent pane, whose brief the spawn passes inline
 
 - Owner items or not agent work:
   - #1516 (blocked by #3283)
@@ -890,8 +890,8 @@ A blocked item joins its queue at the recompute after its blocker closes.
   - #1600 (blocked by #1597)
   - #1602 (blocked by #1600)
 - Done for the queue, still open (start no writer):
-  - #2122: PR #2140 merged. Keep #2122 open until the flag proof of #1541 is
-    recorded.
+  - #2122: PR #2140 merged. Keep #2122 open until the flag proof of #1541 has a
+    record.
 
 #### Tier 8 queue: names on vps (score 5)
 
@@ -986,15 +986,17 @@ Change no tier label from the list below.
 - #2656 (tier 5): a stale harness bundle on kore-agents makes `judge merge`
   refuse approved pull requests.
 - #1953 (tier 7): `release-recovery-argocd-refusal` must stay off until #1953
-  is resolved.
+  resolves.
 - #2145 (tier 8): PR #2151 merged, so one check of the reloader integration case
   can close #2145.
 
 #### Owner asks
 
 `harness decision inbox` lists the owner items in #1923. The decision briefs of 2026-12-03 are on kore-agents, in `~/research/plan19-recalc/briefs/`. The owner-facing summary is `owner-decisions.md` in that directory.
+
 On 2026-12-03 the inbox listed these one-way briefs: #3178, #3183, #3202, #3109, #3199, #3169, #3186, #2615, #3123, #3124, #3138, #3139, #3141, #3144, #3145, #3147.
 Read the current list with `gh issue view 1923 --json body --jq .body`.
+
 Each of #3123, #3124, #3138, #3139, #3141, #3144, #3145 and #3147 also carries
 an advisor decision. "Proof-order decisions" above covers those eight items.
 Start no route step for those eight items.
@@ -1060,7 +1062,7 @@ Each follow-up changes a file or a tool outside this plan.
   The `.claude/hooks` launcher then writes plan files in the main checkout.
 - The 2026-12-02 order admits #2738 and #2841 "only if measured". No record
   says what the measure is.
-- `harness proof rehearse` passes no platform lock files, so no local flag can be rehearsed until #3318 lands.
+- `harness proof rehearse` passes no platform lock files, so no local flag rehearsal can run until #3318 lands.
 
 ## Steps
 
@@ -1112,8 +1114,8 @@ Next line.
 Not ranked capabilities: work done first, because the merge path carries
 every later tier.
 
-- [x] Merge-path blockers: the PR secrets scan reads every branch (#1978); a
-      flaky spec budget breaks unrelated PRs (#2896); no safety pattern fits a
+- [x] Merge-path blockers: the PR secrets scan reads every branch (#1978). A
+      flaky spec budget breaks unrelated PRs (#2896). No safety pattern fits a
       local flag activation (#2929). The judge token cannot merge (#2771): a
       permission only the owner can grant, so it goes the owner-item route.
 - [x] Record answers the owner already gave: ADR 0165 (#2595), the Names and
@@ -1125,7 +1127,7 @@ every later tier.
       #1484, #1485, #1486.
 
 Tick a box of Step 2 to Step 5 in a recompute pull request. Tick the box when
-each ticket on its line is closed or has a recorded live-proof outcome.
+each ticket on its line closes or has a recorded live-proof outcome.
 
 ### Step 2: Tier 1, Ship an App (score 26)
 
@@ -1181,7 +1183,7 @@ workload-autoscaling also score 26 but are already decided in their domains'
 
 ## Done When
 
-The plan is done when the four checks pass.
+The plan counts as done when the four checks pass.
 
 1. For each tier `<k>` from 0 to 10, run `gh issue list --label tier:<k> --state open --limit 500 --json number`. For each printed ticket `<n>`, run `gh api repos/corekraft/kore/issues/<n>/dependencies/blocked_by --jq 'map(select(.state=="open").number)'`. The output names one open dependency. #1923 lists that dependency as a one-way door.
 2. Run `gh issue view 1923 --json body --jq .body`. The output lists the set

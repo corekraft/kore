@@ -105,8 +105,10 @@ The rules below are the loop's to change, by the process in rule 4.
 6. **Merge.** A change that the judge approves, with a green `full` run for
    its head and evidence for its head (ADR 0195), merges without the owner.
    A change to a file that the charter protects needs the owner's review.
-7. **Live proof and activation.** A scheduled run on kore-agents proves the
-   flags that wait for local proof, and records each outcome. After a
+7. **Live proof and activation.** A live run against kore-vps only, never on
+   kore-agents ([ADR 0194](0194-live-proofs-run-on-kore-vps-top-outcomes-first.md),
+   refinement of 2026-12-08), proves the flags that wait for local proof, and
+   records each outcome. After a
    confirmed outcome, the loop runs `harness flag activate` for `local`. It
    also runs it for each non-production environment that accepts a
    clearance of local proof (ADR 0188).

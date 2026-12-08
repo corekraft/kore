@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: A platform release reaches vps through a judge-merged pull request that admits its signer and a recorded rollout run from kore-agents at its tag, never scheduled in v1; a rollback is a git revert and a rollout, never helm rollback, and a flag turned off is not a rollback until its leftover release is explicitly uninstalled.
+summary: A platform release reaches vps through a judge-merged pull request that admits its signer and a recorded rollout run from the Mac main session at its tag, never scheduled in v1; a rollback is a git revert and a rollout, never helm rollback, and a flag turned off is not a rollback until its leftover release is explicitly uninstalled.
 date: 2026-11-20
 last-verified: 2026-11-20
 ---
