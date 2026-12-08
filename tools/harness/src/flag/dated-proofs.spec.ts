@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeSection } from "../idea/index.js";
 import { fakeRepository, type FakeIdea } from "./flag-support.js";
-import { datedProofs } from "./proof.js";
+import { datedProofs } from "./dated-proofs.js";
 import { readProofLock, type ProofLock } from "./recorded-lock.js";
 import { chartDifferences, type ReleaseLock } from "./release-lock.js";
 

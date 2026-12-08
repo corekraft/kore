@@ -1,4 +1,10 @@
-export { FlagError, environments, readOverlay, withFlagOn } from "./overlay.js";
+export {
+  FlagError,
+  environments,
+  outcomeEnvironments,
+  readOverlay,
+  withFlagOn,
+} from "./overlay.js";
 export type { Overlay } from "./overlay.js";
 export {
   CLEARANCE_FLAG,
@@ -38,12 +44,13 @@ export type {
 export {
   activationProof,
   clearanceProof,
-  datedProofs,
   findProof,
   liveRunFlags,
   isWaiverRefusal,
   recordedProofs,
 } from "./proof.js";
+export { datedProofs } from "./dated-proofs.js";
+export type { DatedProof } from "./dated-proofs.js";
 export { readManifest, readManifestText } from "./manifest.js";
 export type { FlagKind, ManifestEntry } from "./manifest.js";
 export { progressOf } from "./progress.js";
@@ -54,12 +61,7 @@ export type {
   ProgressReport,
 } from "./progress.js";
 export { renderProgress } from "./progress-text.js";
-export type {
-  ActivationProof,
-  DatedProof,
-  Proof,
-  ProofSource,
-} from "./proof.js";
+export type { ActivationProof, Proof, ProofSource } from "./proof.js";
 export { parseCharts, renderCharts } from "./recorded-lock.js";
 export type { RecordedChart } from "./recorded-lock.js";
 export { parseReleaseLock } from "./release-lock.js";

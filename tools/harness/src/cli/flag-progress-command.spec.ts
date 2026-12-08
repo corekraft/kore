@@ -137,7 +137,7 @@ describe("flag progress reads the overlay, the manifest and the recorded proofs"
     await progress.run(context);
     expect(recordedProofs).toHaveBeenCalledWith(
       expect.anything(),
-      "vps",
+      ["vps"],
       undefined,
       true,
     );
@@ -156,7 +156,7 @@ describe("flag progress reads the overlay, the manifest and the recorded proofs"
     expect(releaseLock).toHaveBeenCalledWith(context, "/repo");
     expect(recordedProofs).toHaveBeenCalledWith(
       expect.anything(),
-      "vps",
+      ["vps"],
       lock,
       true,
     );
@@ -182,5 +182,26 @@ describe("flag progress registration", () => {
       environment: "string",
       "chart-lock": "string",
     });
+  });
+});
+
+describe("flag progress reads a kore-vps live run for the vps overlay (#3174)", () => {
+  it("reads the proofs under the overlay's name and its kubeContext", async () => {
+    vi.mocked(readOverlay).mockResolvedValue({
+      environment: "vps",
+      path: PATH,
+      text: "",
+      features: { "in-cluster-ca": true },
+      production: true,
+      kubeContext: "kore-vps",
+    });
+    const { context } = progressContext();
+    expect(await progress.run(context)).toBe(0);
+    expect(recordedProofs).toHaveBeenCalledWith(
+      expect.anything(),
+      ["vps", "kore-vps"],
+      undefined,
+      true,
+    );
   });
 });

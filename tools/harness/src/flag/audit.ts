@@ -3,7 +3,12 @@ import type { Clock, FileSystem } from "../runtime/index.js";
 import { UNRECORDED_WINDOWS, type ProofSources } from "./app-windows.js";
 import { clearanceAccepted } from "./clearance.js";
 import { clearanceProof, findProof } from "./proof.js";
-import { environments, readOverlay, type Overlay } from "./overlay.js";
+import {
+  environments,
+  outcomeEnvironments,
+  readOverlay,
+  type Overlay,
+} from "./overlay.js";
 
 export interface UnprovenFlag {
   flag: string;
@@ -53,7 +58,7 @@ export async function proofAudit(
         (await findProof(
           repo,
           flag,
-          overlay.environment,
+          outcomeEnvironments(overlay),
           sources,
           overlay.production,
         )) ??

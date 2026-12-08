@@ -161,3 +161,38 @@ describe("flag activate in a production environment (ADR 0147)", () => {
     expect(out()).toBe(`Flag ${FLAG} is on in vps; proof: ${PROOF.path}\n`);
   });
 });
+
+describe("flag activate reads a kore-vps live run for the vps overlay (#3174)", () => {
+  it("asks for proof under the overlay's name and its kubeContext, and turns the flag on when a run counts", async () => {
+    vi.mocked(readOverlay).mockResolvedValue({
+      ...vpsOverlay(),
+      kubeContext: "kore-vps",
+    });
+    const { context, writeFile } = vpsContext();
+    expect(await command("activate").run(context)).toBe(0);
+    expect(activationProof).toHaveBeenCalledWith(
+      expect.anything(),
+      FLAG,
+      ["vps", "kore-vps"],
+      undefined,
+      true,
+    );
+    expect(writeFile).toHaveBeenCalledWith(`/repo/${VPS_OVERLAY}`, "TURNED ON");
+  });
+
+  it("refuses and leaves the overlay unchanged when the kubeContext run does not count", async () => {
+    vi.mocked(readOverlay).mockResolvedValue({
+      ...vpsOverlay(),
+      kubeContext: "kore-vps",
+    });
+    vi.mocked(activationProof).mockResolvedValue({
+      proof: undefined,
+      refused: [],
+    });
+    vi.mocked(noOutcomeMessage).mockReturnValue("NO LIVE RUN MESSAGE");
+    const { context, err, writeFile } = vpsContext();
+    expect(await command("activate").run(context)).toBe(FAILED);
+    expect(err()).toBe("NO LIVE RUN MESSAGE\n");
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+});

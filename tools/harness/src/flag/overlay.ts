@@ -10,6 +10,16 @@ export interface Overlay {
   text: string;
   features: Record<string, boolean>;
   production?: boolean;
+  kubeContext?: string;
+}
+
+export function outcomeEnvironments(
+  overlay: Pick<Overlay, "environment" | "kubeContext">,
+): string[] {
+  const context = overlay.kubeContext;
+  return context === undefined || context === ""
+    ? [overlay.environment]
+    : [overlay.environment, context];
 }
 
 function parse(path: string, text: string): Record<string, unknown> {
@@ -84,12 +94,16 @@ export async function readOverlay(
       `${path} has a production mark that is not true or false (ADR 0147). Fix it, then rerun.`,
     );
   }
+  const context = manifest["kubeContext"];
   return {
     environment,
     path,
     text,
     features: features as Record<string, boolean>,
     production: mark === true,
+    ...(typeof context === "string" && context !== ""
+      ? { kubeContext: context }
+      : {}),
   };
 }
 

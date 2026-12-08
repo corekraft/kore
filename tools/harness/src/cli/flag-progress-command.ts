@@ -2,6 +2,7 @@ import { IdeaRepository } from "../idea/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import {
   FlagError,
+  outcomeEnvironments,
   progressOf,
   readManifest,
   readOverlay,
@@ -67,7 +68,7 @@ async function progressFlags(context: CommandContext): Promise<number> {
   const manifest = await readManifest(deps.fs, base);
   const proofs = await recordedProofs(
     new IdeaRepository(deps.fs, deps.clock, base),
-    environment,
+    outcomeEnvironments(overlay),
     await releaseLock(context, base),
     production,
   );

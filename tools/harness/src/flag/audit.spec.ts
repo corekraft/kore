@@ -85,7 +85,7 @@ describe("unprovenFlags", () => {
     await unprovenFlags(fs, clock, BASE);
     expect(
       vi.mocked(findProof).mock.calls.map((call) => call.slice(1, 3)),
-    ).toEqual([["on-flag", "local"]]);
+    ).toEqual([["on-flag", ["local"]]]);
   });
 
   it("checks every environment and lists each one's unproven flags in order", async () => {
@@ -213,8 +213,8 @@ describe("proofAudit in a production environment (ADR 0147)", () => {
     expect(
       vi.mocked(findProof).mock.calls.map((call) => [call[2], call[4]]),
     ).toEqual([
-      ["local", false],
-      ["vps", true],
+      [["local"], false],
+      [["vps"], true],
     ]);
   });
 
@@ -306,5 +306,20 @@ describe("vpsLine", () => {
     ).toBe(
       "Flag openbao is on in vps (infra/environments/vps/environment.yaml) with no live-run outcome. Set it back to false, then turn it on with `harness flag activate openbao --environment vps` once a live run is recorded.",
     );
+  });
+});
+
+describe("proof lookup under the overlay's kubeContext (#3174)", () => {
+  it("looks for a vps flag's proof under its name and its kubeContext", async () => {
+    overlays({
+      vps: {
+        ...overlayFor("vps", { "on-flag": true }, true),
+        kubeContext: "kore-vps",
+      },
+    });
+    await unprovenFlags(fs, clock, BASE);
+    expect(
+      vi.mocked(findProof).mock.calls.map((call) => call.slice(1, 3)),
+    ).toEqual([["on-flag", ["vps", "kore-vps"]]]);
   });
 });

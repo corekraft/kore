@@ -110,7 +110,7 @@ describe("flag activate compares a main-lock proof with the release chart lock",
     expect(activationProof).toHaveBeenCalledWith(
       expect.anything(),
       FLAG,
-      "local",
+      ["local"],
       RELEASE,
       false,
     );
@@ -122,7 +122,7 @@ describe("flag activate compares a main-lock proof with the release chart lock",
     expect(activationProof).toHaveBeenCalledWith(
       expect.anything(),
       FLAG,
-      "local",
+      ["local"],
       undefined,
       false,
     );
