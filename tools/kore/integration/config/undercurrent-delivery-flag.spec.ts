@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { flagEntry, loadRepository } from "../../src/config/index.js";
 
-test("undercurrent-delivery is a feature flag for local alone, requires platform-argocd-delivery, and is declared off in the local overlay only", async () => {
+test("undercurrent-delivery is a feature flag for local alone, requires platform-argocd-delivery, and is on in the local overlay only", async () => {
   const { environment, flags } = await loadRepository("local");
-  assert.equal(environment.features?.["undercurrent-delivery"], false);
+  assert.equal(environment.features?.["undercurrent-delivery"], true);
   const entry = flagEntry(flags, "undercurrent-delivery");
   assert.equal(entry?.kind, "feature");
   assert.deepEqual(entry?.applies, ["local"]);
