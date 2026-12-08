@@ -21,7 +21,7 @@ outcome: confirmed
 - Build: 5cc8dcb22d4ed1f3984ddf4c9a61553a2453c880
 - Wiring: pr-declaration-blocks off; features sha256:b1fbe4bd933841848fc9639b3fc49fbcf883f885f01083c4568a6ca9817660fb
 - Path: .github/workflows/pr-declaration.yml runs harness judge declaration on the pull request body
-- Evidence: https://github.com/corekraft/kore/actions/runs/48165710354 and https://github.com/corekraft/kore/actions/runs/48165850920 on draft pull request 4024
+- Evidence: https://github.com/corekraft/kore/actions/runs/48165710354 and https://github.com/corekraft/kore/actions/runs/48165850920 on [test: live run of pr-declaration-blocks (do not merge)](https://github.com/corekraft/kore/pull/4024)
 - Recorded: 2026-12-08
 
 With pr-declaration-blocks on in the branch's local overlay, the pr-declaration job failed on a body with no declaration and named the fix, then passed after the body declared feature-flagged.
