@@ -1,5 +1,5 @@
 ---
-summary: A read-only why command joins existing records from a running service to its decision, and shows each missing link as unknown
+summary: A read-only why command shows cause and effect, from a running behavior back to its decision, and from a flag or setting change to what it changed
 hypothesis: The records that explain a running behavior mostly exist, and a read-only command that joins them can trace the behavior to its decision
 expected-outcome: At least 8 of 10 live behaviors trace to an idea, an issue or an ADR with no unknown link
 measurement: Run the command on 10 live behaviors chosen before the run, then count the complete traces and the unknown links by kind
@@ -26,6 +26,21 @@ The command reads existing records only. It shows a missing link as `unknown` an
 
 The name is lineage, because the glossary already gives provenance a narrower meaning.
 
+## Cause and effect
+
+The owner added this on 2026-12-08: lineage shows cause and effect. The chain above goes back from a behavior to its cause. The command must also go forward, from a change to its effects.
+
+- **The cause** is a change event: a flag activation, a flag retirement, a changed environment setting or a new image digest. The event has a time, an environment and a commit.
+- **The effect** is what changed after it in that environment: the resources that rolled out, their health, and the alerts and the metrics that moved.
+- **The link** has a type. `recorded` means that a record joins the cause and the effect, such as the rollout of the commit. `after` means only that the effect came later in time. The command never shows an `after` link as a proven cause.
+
+Acceptance criteria:
+
+- [ ] For one flag activation, the command lists the resources that changed because of it.
+- [ ] For one changed environment setting, the command gives the same list.
+- [ ] From one of those resources, the command goes back to the same change event.
+- [ ] If two changes are in the same rollout, the command shows the two changes and does not select one.
+
 ## Related idea
 
 [Per-environment settings are a platform capability](0147-per-environment-settings.md) gives this command a second source. A behavior comes from the code, from a flag or from an environment setting. The command shows which one, and for a setting it shows the value, the commit and the decision.
@@ -34,7 +49,7 @@ Flags are temporary after the decision to [retire a feature or harness flag as s
 
 ## Growth requirements
 
-The owner set three requirements on 2026-12-06: lineage must be compressible, retrievable and durable. The stage ledger shows why. It reached 178 MB in three weeks, and one filtered read took 18 seconds (#3366, #3368).
+The owner set three requirements on 2026-12-06: lineage must be compressible, retrievable and durable. The stage ledger shows why. It reached 178 MB in three weeks, and one filtered read took 18 seconds. Two failures came from this: [the decision schedule could not finish](https://github.com/corekraft/kore/issues/3366), and [decision commands took 28 minutes](https://github.com/corekraft/kore/issues/3368).
 
 - **Compressible:** a link record is small and has a fixed shape. The archive command compresses closed segments without loss. A link keeps the hash of its raw evidence, so the evidence can move to colder storage.
 - **Retrievable:** a lookup by digest, commit, flag or pull request uses an index and never scans the full history. A command can rebuild the index from the segments.
