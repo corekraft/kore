@@ -58,7 +58,9 @@ export function valuesGatedOff(
   return flag !== undefined && !featureEnabled(environment, flag);
 }
 
-export function enabledComponents(repository: Repository): Component[] {
+export function enabledComponents(
+  repository: Pick<Repository, "catalog" | "environment">,
+): Component[] {
   return orderedComponents(repository.catalog).filter(
     (component) => !componentGatedOff(repository.environment, component),
   );

@@ -1,0 +1,78 @@
+import { beforeEach, expect, test, vi } from "vitest";
+import { platformOwnedClaims } from "./backup-claims.js";
+import { enabledComponents } from "./features.js";
+import type { Catalog, Component, Environment, Repository } from "./types.js";
+
+const platform: { databases: string[] } = vi.hoisted(() => ({
+  databases: ["keycloak-db"],
+}));
+
+vi.mock("./database-backup.js", () => ({
+  get platformOwnedDatabases() {
+    return platform.databases;
+  },
+}));
+
+vi.mock("./features.js", () => ({
+  enabledComponents: vi.fn(),
+}));
+
+beforeEach(() => {
+  platform.databases = ["keycloak-db"];
+  vi.mocked(enabledComponents).mockReset();
+});
+
+const keycloak = { name: "kore-platform-keycloak" } as Component;
+
+function repository(
+  components: Component[],
+  features: Record<string, boolean> = { "platform-portal": true },
+): Pick<Repository, "catalog" | "environment"> {
+  return {
+    catalog: { components } as Catalog,
+    environment: { name: "local", features } as Environment,
+  };
+}
+
+test("keycloak-db is claimed in its own namespace, as keycloak, while the repository enables kore-platform-keycloak", () => {
+  vi.mocked(enabledComponents).mockReturnValue([keycloak]);
+  expect(platformOwnedClaims(repository([keycloak]), [])).toEqual([
+    { service: "keycloak", cluster: "keycloak-db", namespace: "keycloak" },
+  ]);
+});
+
+test("keycloak-db is not claimed while the repository does not enable kore-platform-keycloak, even with platform-portal on, so the claim follows the component's delivery and not the flag itself", () => {
+  vi.mocked(enabledComponents).mockReturnValue([]);
+  expect(
+    platformOwnedClaims(
+      repository([keycloak], { "platform-portal": true }),
+      [],
+    ),
+  ).toEqual([]);
+});
+
+test("a catalog with no kore-platform-keycloak component refuses the claim by name, so a renamed component cannot drop keycloak-db from the backup silently", () => {
+  vi.mocked(enabledComponents).mockReturnValue([]);
+  expect(() => platformOwnedClaims(repository([]), [])).toThrow(
+    "platform-owned database keycloak-db is claimed by kore-platform-keycloak, which the component catalog does not declare",
+  );
+});
+
+test("a service that lists a platform-owned database is refused by name, whether or not the component is enabled, so the platform claim is never dropped without an error", () => {
+  vi.mocked(enabledComponents).mockReturnValue([keycloak]);
+  expect(() =>
+    platformOwnedClaims(repository([keycloak]), ["keycloak-db"]),
+  ).toThrow("service lists platform-owned database keycloak-db");
+  vi.mocked(enabledComponents).mockReturnValue([]);
+  expect(() =>
+    platformOwnedClaims(repository([keycloak]), ["keycloak-db"]),
+  ).toThrow("service lists platform-owned database keycloak-db");
+});
+
+test("a platform-owned database with no claim in the table is refused by name, since its copy cannot be placed", () => {
+  platform.databases = ["mystery-db"];
+  vi.mocked(enabledComponents).mockReturnValue([keycloak]);
+  expect(() => platformOwnedClaims(repository([keycloak]), [])).toThrow(
+    "platform-owned database mystery-db has no claim namespace in the backup job's table, so its copy cannot be placed: name its service and namespace in config/backup-claims.ts",
+  );
+});
