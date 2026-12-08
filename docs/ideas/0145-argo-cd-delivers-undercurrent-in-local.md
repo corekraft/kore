@@ -8,4 +8,4 @@ date: 2026-12-08
 issue: 3846
 ---
 
-# Idea 0141: Argo CD delivers Undercurrent in local
+# Idea 0145: Argo CD delivers Undercurrent in local
