@@ -205,6 +205,7 @@ test("a keyless subject that is not the exact release workflow on a release tag 
   const trust = { ...keylessTrust, subjects: [branch] };
   expect(imageTrustErrors(repositoryWith({ trust }))).toEqual([
     `image trust: subject ${branch} must be the exact corekraft/kore release workflow on a release tag (https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/vX.Y.Z); wildcards, branches, and pull requests are not allowed`,
+    expect.stringContaining("keyless needs a release workflow subject"),
   ]);
 });
 
@@ -249,12 +250,7 @@ test("a registry address that does not parse skips the glob check rather than re
   ).toEqual([]);
 });
 
-const templateTrust = {
-  type: "keyless",
-  mode: "warn",
-  issuer: "https://token.actions.githubusercontent.com",
-  subjects: [release],
-};
+const templateTrust = keylessTrust;
 const templateSetting = /templates\.trust/;
 
 test("the template admission flag with its own keyless templates.trust validates, whatever the platform trust is", () => {

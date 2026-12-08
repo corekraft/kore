@@ -26,12 +26,15 @@ const isText = (value: unknown): value is string =>
 
 const platformWorkflowPath = "/.github/workflows/app-images.yml";
 
+const isReleaseSubject = (subject: unknown): boolean =>
+  typeof subject === "string" && exactReleaseSubject.test(subject);
+
 function subjectError(
   subject: unknown,
   setting: string,
   platformOn: boolean,
 ): string | undefined {
-  if (typeof subject === "string" && exactReleaseSubject.test(subject)) {
+  if (isReleaseSubject(subject)) {
     return undefined;
   }
   if (
@@ -64,6 +67,11 @@ function keylessErrors(
       const error = subjectError(s, setting, platformOn);
       return error === undefined ? [] : [error];
     }),
+    ...(subjects.length && !subjects.some(isReleaseSubject)
+      ? [
+          `${setting}: keyless needs a release workflow subject (the exact release workflow on a release tag, https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/vX.Y.Z) in subjects; add it. A platform workflow subject is not the release identity, so a list with only platform subjects leaves Policy Controller no identity to render`,
+        ]
+      : []),
     ...(trust.keyRef === undefined
       ? []
       : [`${setting}: keyless authority must not also set keyRef`]),

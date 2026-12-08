@@ -75,13 +75,26 @@ test("with app-delivery on, a keyless authority accepts a platform workflow subj
   expect(platformSubjectError).toHaveBeenCalledWith(platformSubject);
 });
 
+test("with app-delivery on, a keyless authority whose only subject is a platform workflow subject is refused, and the error says to add the release subject", () => {
+  appDeliveryOn(true);
+  const errors = imageTrustErrors(
+    repositoryWith({ ...keylessTrust, subjects: [platformSubject] }),
+  );
+  expect(errors).toEqual([
+    "image trust: keyless needs a release workflow subject (the exact release workflow on a release tag, https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/vX.Y.Z) in subjects; add it. A platform workflow subject is not the release identity, so a list with only platform subjects leaves Policy Controller no identity to render",
+  ]);
+});
+
 test("with app-delivery on, the reason the platform-subject check gives reaches the error under the trust setting", () => {
   appDeliveryOn(true);
   vi.mocked(platformSubjectError).mockReturnValue("reason text from the check");
   const errors = imageTrustErrors(
     repositoryWith({ ...keylessTrust, subjects: [platformSubject] }),
   );
-  expect(errors).toEqual(["image trust: reason text from the check"]);
+  expect(errors).toEqual([
+    "image trust: reason text from the check",
+    expect.stringContaining("keyless needs a release workflow subject"),
+  ]);
 });
 
 test("with app-delivery off, the platform-subject check is never consulted, and the platform SHA subject is refused as on main", () => {
@@ -92,5 +105,6 @@ test("with app-delivery off, the platform-subject check is never consulted, and 
   expect(platformSubjectError).not.toHaveBeenCalled();
   expect(errors).toEqual([
     `image trust: subject ${platformSubject} must be the exact corekraft/kore release workflow on a release tag (https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/vX.Y.Z); wildcards, branches, and pull requests are not allowed`,
+    expect.stringContaining("keyless needs a release workflow subject"),
   ]);
 });
