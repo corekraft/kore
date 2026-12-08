@@ -84,14 +84,12 @@ export async function serviceOrganizationError(
   if (organization === "platform") {
     return undefined;
   }
-  if (environments.length === 0) {
-    return `${file}: spec.environments is empty, so spec.organization ${JSON.stringify(organization)} has no environment to be declared in: list at least one environment in spec.environments, or set spec.organization to platform`;
-  }
   if (
     typeof organization !== "string" ||
-    !organizationLabel.test(organization)
+    !organizationLabel.test(organization) ||
+    environments.length === 0
   ) {
-    return `${file}: spec.organization ${JSON.stringify(organization)} is not platform and not a lowercase suborg label: set spec.organization to platform, or to the lowercase name of a suborg declared for every environment in spec.environments`;
+    return notDeclared(file, organization);
   }
   let declared = true;
   for (const environment of environments) {
@@ -100,5 +98,9 @@ export async function serviceOrganizationError(
   if (declared) {
     return undefined;
   }
+  return notDeclared(file, organization);
+}
+
+function notDeclared(file: string, organization: unknown): string {
   return `${file}: spec.organization ${JSON.stringify(organization)} is neither platform nor a suborg declared for every environment in spec.environments: set spec.organization to platform, or add infra/environments/<environment>/organizations/<name>.json for every environment in spec.environments`;
 }

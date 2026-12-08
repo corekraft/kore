@@ -50,9 +50,6 @@ const registration = (spec: unknown): unknown => ({
   spec,
 });
 
-const malformedWith = (organization: string): string =>
-  `${file}: spec.organization ${JSON.stringify(organization)} is not platform and not a lowercase suborg label: set spec.organization to platform, or to the lowercase name of a suborg declared for every environment in spec.environments`;
-
 const refusedWith = (organization: string, path = file): string =>
   `${path}: spec.organization ${JSON.stringify(organization)} is neither platform nor a suborg declared for every environment in spec.environments: set spec.organization to platform, or add infra/environments/<environment>/organizations/<name>.json for every environment in spec.environments`;
 
@@ -126,20 +123,18 @@ test("a registration whose organization is a path that leaves the organizations 
       file,
       registration({ organization: "../platform", environments: ["local"] }),
     ),
-  ).toBe(malformedWith("../platform"));
+  ).toBe(refusedWith("../platform"));
   expect(access).not.toHaveBeenCalled();
 });
 
-test("a registration with no environments is refused, and the error names the empty spec.environments and spec.organization", async () => {
+test("a registration with no environments is refused, and the error names spec.organization", async () => {
   expect(
     await serviceOrganizationError(
       root,
       file,
       registration({ organization: "acme", environments: [] }),
     ),
-  ).toBe(
-    `${file}: spec.environments is empty, so spec.organization "acme" has no environment to be declared in: list at least one environment in spec.environments, or set spec.organization to platform`,
-  );
+  ).toBe(refusedWith("acme"));
 });
 
 test("a registration whose organization is not a lowercase label is refused without a directory lookup", async () => {
@@ -149,7 +144,7 @@ test("a registration whose organization is not a lowercase label is refused with
       file,
       registration({ organization: "Acme", environments: ["local"] }),
     ),
-  ).toBe(malformedWith("Acme"));
+  ).toBe(refusedWith("Acme"));
   expect(access).not.toHaveBeenCalled();
 });
 
