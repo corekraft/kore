@@ -25,6 +25,8 @@ serviceIdentity: false
 
 bffSharedSession: false
 
+imagePullSecret: ""
+
 rolloutDefaults:
   minReadySeconds: 10
   progressDeadlineSeconds: 600

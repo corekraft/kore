@@ -1,6 +1,11 @@
 import { applicationImageErrors } from "./application-images.js";
 import { enrollmentExemptionErrors } from "./enrollment.js";
-import { featureEnabled, goldenPathTemplateAdmissionFlag } from "./features.js";
+import {
+  appImageTrustFlag,
+  featureEnabled,
+  goldenPathTemplateAdmissionFlag,
+} from "./features.js";
+import { platformSubjectError } from "./platform-subject.js";
 import { registryPlan } from "./registry-address.js";
 import type { Repository } from "./types.js";
 
@@ -40,6 +45,27 @@ function keylessErrors(trust: Trust, setting = "image trust"): string[] {
       ? []
       : [`${setting}: keyless authority must not also set keyRef`]),
   ];
+}
+
+function appSubjectErrors(trust: Trust): string[] {
+  const { appSubjects } = trust;
+  if (appSubjects === undefined) {
+    return [];
+  }
+  if (trust.type !== "keyless") {
+    return [
+      "image trust: appSubjects needs a keyless authority; remove it, or set trust.type keyless",
+    ];
+  }
+  if (!Array.isArray(appSubjects)) {
+    return [
+      "image trust: appSubjects must be a list of exact app images workflow subjects",
+    ];
+  }
+  return appSubjects.flatMap((subject) => {
+    const reason = platformSubjectError(subject);
+    return reason === undefined ? [] : [`image trust: appSubjects: ${reason}`];
+  });
 }
 
 function keyErrors(trust: Trust, repository: Repository): string[] {
@@ -176,6 +202,15 @@ export function trustedSigners(repository: Repository): string[] {
     : [];
 }
 
+export function trustedAppSubjects(repository: Repository): string[] {
+  const trust = repository.imageTrustValues?.trust as Trust | undefined;
+  return featureEnabled(repository.environment, appImageTrustFlag) &&
+    trust?.type === "keyless" &&
+    Array.isArray(trust.appSubjects)
+    ? trust.appSubjects.filter(isText)
+    : [];
+}
+
 function trustValueErrors(repository: Repository): string[] {
   const hasComponent = repository.catalog.components?.some(
     (c) => c.name === imagePolicyComponent,
@@ -213,6 +248,7 @@ function trustValueErrors(repository: Repository): string[] {
     ...(trust.type === "keyless"
       ? keylessErrors(trust)
       : keyErrors(trust, repository)),
+    ...appSubjectErrors(trust),
     ...imageErrors(trust, repository),
   ];
 }
