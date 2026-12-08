@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import {
+  cleanGitEnv,
   ghStub,
   gitStub,
   koreStub,
@@ -31,17 +32,6 @@ let log: string;
 let remote: string;
 let state: string;
 let gitLog: string;
-
-function cleanGitEnv(
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(env).filter(
-      (entry): entry is [string, string] =>
-        entry[1] !== undefined && !entry[0].startsWith("GIT_"),
-    ),
-  );
-}
 
 function stub(name: string, lines: string[]): void {
   const path = join(bin, name);
@@ -85,6 +75,14 @@ function remoteGit(...args: string[]): string {
     encoding: "utf8",
     env: cleanGitEnv(),
   }).stdout;
+}
+
+function publishThenForget(): string {
+  expect(proof(["run", koreSha]).status).toBe(0);
+  const before = remoteGit("rev-parse", "main").trim();
+  renameSync(state, `${state}.old`);
+  rmSync(join(dir, "app-images-proof-work"), { recursive: true, force: true });
+  return before;
 }
 
 beforeAll(() => {
@@ -284,17 +282,38 @@ test("run with a new kore SHA, with the state and the work folder gone, adds com
 });
 
 test("run stops before any push when git cannot read branch main of the remote, and says how to fix it", () => {
-  writeFileSync(join(dir, "conclusions"), "failure\nsuccess\n");
-  expect(proof(["run", koreSha]).status).toBe(0);
-  const before = remoteGit("rev-parse", "main").trim();
-  renameSync(state, `${state}.old`);
-  rmSync(join(dir, "app-images-proof-work"), { recursive: true, force: true });
+  const before = publishThenForget();
   rmSync(gitLog, { force: true });
   const result = proof(["run", "b".repeat(40)], {
     STUB_GIT_FAIL_ON: "ls-remote",
   });
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(/could not read branch main/);
+  expect(result.stderr).toMatch(/Fix:/);
+  expect(gitCalls().filter((call) => / push /.test(call))).toEqual([]);
+  expect(remoteGit("rev-parse", "main").trim()).toBe(before);
+});
+
+test("run after a failed read of the remote still syncs the work folder before its first push", () => {
+  writeFileSync(
+    join(dir, "conclusions"),
+    "failure\nsuccess\nfailure\nsuccess\n",
+  );
+  const before = publishThenForget();
+  const newSha = "b".repeat(40);
+  expect(proof(["run", newSha], { STUB_GIT_FAIL_ON: "ls-remote" }).status).toBe(
+    1,
+  );
+  expect(proof(["run", newSha]).status).toBe(0);
+  expect(remoteGit("rev-list", "main").split("\n")).toContain(before);
+});
+
+test("run stops before any push when git cannot fetch branch main, and says how to fix it", () => {
+  const before = publishThenForget();
+  rmSync(gitLog, { force: true });
+  const result = proof(["run", "b".repeat(40)], { STUB_GIT_FAIL_ON: "fetch" });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/could not fetch branch main/);
   expect(result.stderr).toMatch(/Fix:/);
   expect(gitCalls().filter((call) => / push /.test(call))).toEqual([]);
   expect(remoteGit("rev-parse", "main").trim()).toBe(before);
