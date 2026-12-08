@@ -160,7 +160,7 @@ it restarts them with `kore-agent-panes restart`. With a live pane another sessi
 and the run ends before the reboot. Do not add `--yes` by hand: it does not stop another session's
 pane, and the refusal does not suggest it. Let each pane's creator close it, then run the playbook
 again. Consent for stopping panes in the reboot window is recorded in
-[The scheduled reboot window stops other sessions' terminals after a notice and a grace period](../../../docs/domains/factory/decisions/0232-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md).
+[The scheduled reboot window stops other sessions' terminals after a notice and a grace period](../../../docs/domains/factory/decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md).
 The playbook does not pass `--window` yet; wiring it is its own change behind its flag.
 The `agent-panes` role installs that
 wrapper on kore-vps, and it runs `harness panes` as the agent inside the kore-agents VM

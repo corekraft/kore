@@ -5,7 +5,7 @@ date: 2026-12-07
 last-verified: 2026-12-07
 ---
 
-# ADR 0232: The scheduled reboot window stops other sessions' terminals after a notice and a grace period
+# ADR 0234: The scheduled reboot window stops other sessions' terminals after a notice and a grace period
 
 Refines: [Agent sessions follow hc's model behind a terminals port](0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md), point 4 ("The harness cleans up only what it started") and point 5 ("Status is reported, and waits do not poll"), for the scheduled reboot window only. Point 5 yields for the window's grace wait, because `hc wait` returns while a pane is still live, so the wait is repeated after a one-second pause taken through the injected clock, never a timer.
 
