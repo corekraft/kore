@@ -84,10 +84,12 @@ export async function serviceOrganizationError(
   if (organization === "platform") {
     return undefined;
   }
+  if (environments.length === 0) {
+    return `${file}: spec.environments is empty, so spec.organization ${JSON.stringify(organization)} has no environment to be declared in: list at least one environment in spec.environments, or set spec.organization to platform`;
+  }
   if (
     typeof organization === "string" &&
-    organizationLabel.test(organization) &&
-    environments.length > 0
+    organizationLabel.test(organization)
   ) {
     let declared = true;
     for (const environment of environments) {

@@ -112,14 +112,16 @@ test("a registration whose organization is a path that leaves the organizations 
   expect(access).not.toHaveBeenCalled();
 });
 
-test("a registration with no environments is refused, even when its organization is a suborg", async () => {
+test("a registration with no environments is refused, and the error names the empty spec.environments and spec.organization", async () => {
   expect(
     await serviceOrganizationError(
       root,
       file,
       registration({ organization: "acme", environments: [] }),
     ),
-  ).toBe(refusedWith("acme"));
+  ).toBe(
+    `${file}: spec.environments is empty, so spec.organization "acme" has no environment to be declared in: list at least one environment in spec.environments, or set spec.organization to platform`,
+  );
 });
 
 test("a registration whose organization is not a lowercase label is refused without a directory lookup", async () => {
