@@ -44,7 +44,6 @@ owns:
     "tools/kore/integration/config/golden-path-single-replica-label-chart.spec.ts",
     "tools/kore/integration/config/fixtures/golden-path-workload-default.golden.yaml",
     "tools/kore/integration/config/fixtures/golden-path-workload-image-digest-env.golden.yaml",
-    "tools/kore/src/platform/golden-path-delivery-image-digest-env.spec.ts",
     "tools/kore/integration/config/fixtures/golden-path-workload-migration.golden.yaml",
     "tools/kore/integration/config/fixtures/golden-path-workload-release-*",
     "tools/kore/integration/config/fixtures/golden-path-workload-safety-defaults.golden.yaml",
