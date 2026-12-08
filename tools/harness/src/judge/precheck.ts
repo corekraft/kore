@@ -23,6 +23,7 @@ import {
   parseDeclaration,
   verdictReport,
   withMode,
+  releaseEvidence,
   type Declaration,
   type Friction,
   type Hints,
@@ -48,6 +49,7 @@ export interface Report {
   declaration: { ok: boolean; reason?: string };
   checks?: Checks;
   charter?: Check;
+  releaseProof?: Check;
   checklist?: ItemVerdict[];
   audited?: ItemVerdict[];
   hints?: Hints;
@@ -92,10 +94,12 @@ const readyOf = (
   verdict: { patternMatches: boolean },
   checks: Checks,
   hostnames: HostnameClaimReport,
+  release: Check | undefined,
 ): boolean =>
   verdict.patternMatches &&
   Object.values(checks).every((c) => c.result === "pass") &&
-  hostnames.refusals.length === 0;
+  hostnames.refusals.length === 0 &&
+  release?.result !== "fail";
 
 const claimsOf = (read: {
   context: CommandContext;
@@ -138,6 +142,22 @@ const readExpandStep = (read: {
         },
       });
 
+async function expandedOf(
+  read: Parameters<typeof readExpandStep>[0],
+  gathered: Checks,
+  verdictFor: (expandProven: boolean) => ReturnType<typeof assess>,
+) {
+  const unproven = verdictFor(false);
+  const expand = unproven.patternMatches
+    ? undefined
+    : await readExpandStep(read);
+  const verdict =
+    expand === undefined ? unproven : verdictFor(expand.result === "pass");
+  const checks: Checks =
+    expand === undefined ? gathered : { ...gathered, expandStep: expand };
+  return { verdict, checks };
+}
+
 const invalidReport = (
   pr: number,
   reviewers: readonly string[],
@@ -175,6 +195,37 @@ async function appPrecheck(
     unverified: read.unverified,
     ...(friction.length === 0 ? {} : { friction }),
   };
+}
+
+async function provenOf(read: {
+  context: CommandContext;
+  root: string;
+  repo: string;
+  pr: number;
+  pattern: Pattern;
+  view: PrView;
+  files: ChangedFile[];
+}) {
+  const { context, root, repo, pr, pattern, view, files } = read;
+  const unavailable: string[] = [];
+  const identical = await readIdentity(
+    { runner: context.deps.runner, root, pattern },
+    view,
+    files,
+    (note) => unavailable.push(note),
+  );
+  const release = await releaseEvidence(
+    context.deps,
+    () => apiFor(context, root, repo, pr, false),
+    repo,
+    pr,
+    view.headSha,
+  );
+  const proven =
+    pattern === "no-behaviour-change" && release !== undefined
+      ? new Set([...identical, ...release.proven])
+      : identical;
+  return { proven, unavailable, releaseProof: release?.check };
 }
 
 type PrecheckArgs = [
@@ -218,42 +269,34 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     options.upstreamGate,
     declaration.pattern,
   );
-  const unavailable: string[] = [];
-  const proven = await readIdentity(
-    { runner, root, pattern: declaration.pattern },
+  const { proven, unavailable, releaseProof } = await provenOf({
+    context,
+    root,
+    repo,
+    pr,
+    pattern: declaration.pattern,
     view,
     files,
-    (note) => unavailable.push(note),
-  );
+  });
   const verdictFor = (expandProven: boolean) =>
     assess(declaration.pattern, hints, files, expandProven, proven);
-  const unproven = verdictFor(false);
   const hostnames = await claimsOf({ context, api, root, repo, view, files });
-  const expand = unproven.patternMatches
-    ? undefined
-    : await readExpandStep({
-        context,
-        root,
-        repo,
-        pr,
-        view,
-        reviewers,
-        declaration,
-      });
-  const verdict =
-    expand === undefined ? unproven : verdictFor(expand.result === "pass");
-  const checks: Checks =
-    expand === undefined ? gathered : { ...gathered, expandStep: expand };
+  const { verdict, checks } = await expandedOf(
+    { context, root, repo, pr, view, reviewers, declaration },
+    gathered,
+    verdictFor,
+  );
   const changes = await diffChanges(api, repo, files, view, declaration.idea);
   return {
     pr,
     head: view.headSha,
     reviewers: [...reviewers],
-    ok: readyOf(verdict, checks, hostnames),
+    ok: readyOf(verdict, checks, hostnames, releaseProof),
     pattern: declaration.pattern,
     idea: declaration.idea,
     declaration: { ok: true },
     checks,
+    ...(releaseProof === undefined ? {} : { releaseProof }),
     hints,
     ...verdictReport(verdict, changes),
     unverified: [...verdict.unverified, ...unavailable],
@@ -261,5 +304,3 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     ...frictionFields(view.body),
   };
 }
-
-export { summary } from "./precheck-summary.js";

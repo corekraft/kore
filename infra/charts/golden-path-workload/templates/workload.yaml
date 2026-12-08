@@ -2,6 +2,7 @@
 {{- $signin := .Values.signin }}
 {{- $safety := .Values.safetyDefaults }}
 {{- $rollout := .Values.rolloutDefaults }}
+{{- $digestEnv := .Values.imageDigestEnv }}
 {{- $primaryName := printf "%s-db" $.Values.service }}
 {{- $primary := false }}
 {{- $seenDatabases := dict }}
@@ -49,6 +50,7 @@
 {{- with $.Values.spec }}{{- with .components }}{{- with (index . $name) }}{{- with .digest }}
 {{- $image = printf "%s@%s" (splitList "@" $workload.image | first) . }}
 {{- end }}{{- end }}{{- end }}{{- end }}
+{{- $digest := splitList "@" $image | last }}
 {{- $singleBff := and $signin.enabled (eq $name "bff") (not $.Values.bffSharedSession) }}
 {{- $datasource := and (eq $name "bff") (or $primary (and $signin.enabled $.Values.bffSharedSession)) }}
 {{- $flagsMount := and (kindIs "map" $.Values.flags) (eq $name "bff") }}
@@ -114,6 +116,11 @@ spec:
               cp "$JAVA_HOME/lib/security/cacerts" /truststore/cacerts
               chmod u+w /truststore/cacerts
               keytool -importcert -noprompt -alias kore-local-ca -file /ca/ca.crt -keystore /truststore/cacerts -storepass changeit
+          {{- if $digestEnv }}
+          env:
+            - name: KORE_IMAGE_DIGEST
+              value: {{ $digest | quote }}
+          {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -128,7 +135,7 @@ spec:
           ports:
             - name: http
               containerPort: 8080
-          {{- if or (and $signin.enabled (eq $name "bff")) $datasource }}
+          {{- if or (and $signin.enabled (eq $name "bff")) $datasource $digestEnv }}
           env:
           {{- if and $signin.enabled (eq $name "bff") }}
             - name: GOLDEN_PATH_SIGNIN
@@ -184,6 +191,10 @@ spec:
                 secretKeyRef:
                   name: {{ printf "%s-db-app" $.Values.service }}
                   key: password
+          {{- end }}
+          {{- if $digestEnv }}
+            - name: KORE_IMAGE_DIGEST
+              value: {{ $digest | quote }}
           {{- end }}
           {{- end }}
           {{- if and $signin.enabled (eq $name "bff") }}

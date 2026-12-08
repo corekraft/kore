@@ -98,3 +98,14 @@ describe("harness judge merge exit code 1 names the refusals it can give", () =>
     expect(meaning).toContain("reviews or comments that cannot be read");
   });
 });
+
+describe("the judge merge help record on a release pull request", () => {
+  it("names the flag, the label it holds off and where the recovery steps are", () => {
+    expect(mergeHelp.purpose).toContain("judge-release-proof");
+    expect(mergeHelp.purpose).toContain("autorelease: pending");
+    expect(mergeHelp.purpose).toContain(
+      "docs/domains/factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md",
+    );
+    expect(mergeHelp.effects.detail).toContain("autorelease: pending");
+  });
+});

@@ -13,6 +13,7 @@ import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
 import { patternNoneOn } from "./pattern-none-flag.js";
 import { provesAtBase } from "./proof-at-base.js";
 export { frictionOf, type Friction } from "./declaration-audit.js";
+export { releaseEvidence } from "./release-evidence.js";
 export type { Declaration, Hints, Pattern };
 export { parseDeclaration };
 export async function declarationOf(

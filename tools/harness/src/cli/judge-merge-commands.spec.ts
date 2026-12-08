@@ -19,14 +19,22 @@ import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
 import { contextOf, REPO, reportOf, ROOT } from "./judge-command-support.js";
 
-vi.mock("../judge/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../judge/index.js")>()),
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class extends Error {},
   summary: vi.fn(),
   approvalFor: vi.fn(),
   approvalText: vi.fn(),
   trailOf: vi.fn(),
 }));
+vi.mock("../flow/index.js", () => ({ DEFAULT_COST: {} }));
+vi.mock("../runtime/index.js", () => ({ REPOSITORY_OPTIONS: {} }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
+vi.mock("./judge-target.js", () => ({ appModeOf: vi.fn() }));
+vi.mock("./judge-send-back-commands.js", () => ({ sendBackCommand: {} }));
+vi.mock("./judge-merge-release.js", () => ({
+  mergeRelease: vi.fn(),
+  refuseMerged: vi.fn(),
+}));
 
 const JUDGE_APPROVED: Trail = {
   approvals: [
@@ -53,8 +61,8 @@ beforeEach(() => {
   );
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
 });
-vi.mock("./judge-shared.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-shared.js")>()),
+vi.mock("./judge-shared.js", () => ({
+  FAILED: 1,
   checkedPrecheck: vi.fn(),
   failed: vi.fn(),
   prNumber: vi.fn(),

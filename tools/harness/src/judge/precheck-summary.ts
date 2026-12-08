@@ -1,3 +1,4 @@
+import type { Check } from "./checks.js";
 import type { Report } from "./precheck.js";
 
 const hostnameLines = (report: Report): string[] => {
@@ -9,24 +10,23 @@ const hostnameLines = (report: Report): string[] => {
     : report.hostnames.refusals.map((r) => `hostnames refused: ${r}`);
 };
 
+const checkLine = (name: string, { result, detail }: Check): string =>
+  `${name}: ${result}${detail === undefined ? "" : ` (${detail})`}`;
+
+const optionalLine = (name: string, check: Check | undefined): string[] =>
+  check === undefined ? [] : [checkLine(name, check)];
+
 export function summary(report: Report): string {
   const head = `PR #${report.pr}: ${report.ok ? "ready for the judge" : "not ready"}`;
   if (report.checks === undefined) {
     return `${head}\n${report.declaration.reason ?? ""}\n`;
   }
-  const checks = Object.entries(report.checks).map(
-    ([name, c]) =>
-      `${name}: ${c.result}${c.detail === undefined ? "" : ` (${c.detail})`}`,
+  const checks = Object.entries(report.checks).map(([name, c]) =>
+    checkLine(name, c),
   );
   const hints = Object.entries(report.hints ?? {}).map(
     ([k, v]) => `${k}: ${JSON.stringify(v)}`,
   );
-  const charter =
-    report.charter === undefined
-      ? []
-      : [
-          `charter-review: ${report.charter.result}${report.charter.detail === undefined ? "" : ` (${report.charter.detail})`}`,
-        ];
   const mismatch =
     report.patternMismatch === undefined
       ? []
@@ -45,7 +45,8 @@ export function summary(report: Report): string {
     `pattern: ${report.pattern ?? "none"}${report.idea === undefined ? "" : ` (idea ${report.idea})`}`,
     `reviewers: ${report.reviewers.join(", ")}`,
     ...checks,
-    ...charter,
+    ...optionalLine("charter-review", report.charter),
+    ...optionalLine("release content proof", report.releaseProof),
     ...audited,
     ...found,
     ...hints.map((h) => `hint ${h}`),
