@@ -91,6 +91,16 @@ export { reviewersFor, type ReviewerSources } from "./reviewers.js";
 export { diffStat, selectDiff, type FileStat } from "./diff-select.js";
 export { readPr } from "./pr-read.js";
 export {
+  activeReleaseRun,
+  gatherReleaseFacts,
+  type ReleaseRun,
+} from "./release-gather.js";
+export {
+  proveRelease,
+  type ReleaseFacts,
+  type ReleaseProof,
+} from "./release-proof.js";
+export {
   readPrDiff,
   type PrCommits,
   type PrDiff,

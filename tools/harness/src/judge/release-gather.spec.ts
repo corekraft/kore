@@ -1,0 +1,270 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fileAt } from "./hostname-claims-tree.js";
+import { activeReleaseRun, gatherReleaseFacts } from "./release-gather.js";
+import { manifestVersion } from "./release-proof.js";
+
+vi.mock("./hostname-claims-tree.js");
+vi.mock("./release-proof.js");
+
+const REPO = "corekraft/kore";
+const R = `repos/${REPO}`;
+const MANIFEST = ".release-please-manifest.json";
+
+const PULL = {
+  title: "chore(main): release 0.52.0",
+  body: "notes",
+  merged: false,
+  mergeCommit: "test-merge",
+  base: "main",
+  headRef: "release-please--branches--main",
+  headRepo: REPO,
+  headSha: "head",
+  author: { login: "github-actions[bot]", type: "Bot" },
+};
+
+const COMMIT = {
+  sha: "head",
+  parents: ["parent"],
+  author: "github-actions[bot]",
+  committer: "web-flow",
+  verified: true,
+  committedAt: "2026-12-07T22:22:31Z",
+  files: [
+    { path: MANIFEST, status: "modified" },
+    { path: "CHANGELOG.md", status: "modified" },
+  ],
+};
+
+const FEAT = { sha: "p", message: "feat: x" };
+const CHORE = { sha: "c", message: "chore: y" };
+
+function answers(change: Record<string, unknown> = {}) {
+  return {
+    [`${R}/pulls/42`]: PULL,
+    [`${R}/git/ref/heads/main`]: "main1\n",
+    [`${R}/commits/head`]: COMMIT,
+    [`${R}/compare/main1...head?per_page=2`]: {
+      total: 1,
+      commits: ["head"],
+    },
+    [`${R}/compare/parent...main1?per_page=1`]: "ahead\n",
+    [`${R}/git/trees/head`]: [
+      { path: MANIFEST, mode: "100644" },
+      { path: "CHANGELOG.md", mode: "100755" },
+    ],
+    [`${R}/commits?sha=main1&path=${MANIFEST}&per_page=30`]: [
+      { sha: "reformat", parent: "bump" },
+      { sha: "bump", parent: "before" },
+    ],
+    [`${R}/git/matching-refs/tags/v0.51.0`]: [
+      { ref: "refs/tags/v0.51.01", sha: "other", type: "commit" },
+      { ref: "refs/tags/v0.51.0", sha: "bump", type: "commit" },
+    ],
+    [`${R}/compare/bump...main1?per_page=100&page=1`]: {
+      total: 2,
+      commits: [FEAT],
+    },
+    [`${R}/compare/bump...main1?per_page=100&page=2`]: {
+      total: 2,
+      commits: [CHORE],
+    },
+    ...change,
+  };
+}
+
+function apiOf(table: Record<string, unknown>) {
+  return vi.fn((args: readonly string[]) => {
+    const found = table[args[1] ?? ""];
+    if (found === undefined) {
+      return Promise.reject(new Error(`no answer for ${args.join(" ")}`));
+    }
+    return Promise.resolve(
+      typeof found === "string" ? found : JSON.stringify(found),
+    );
+  });
+}
+
+const VERSIONS: Record<string, string> = {
+  main1: "0.51.0",
+  parent: "0.51.0",
+  head: "0.52.0",
+  reformat: "0.51.0",
+  bump: "0.51.0",
+  before: "0.50.0",
+};
+
+beforeEach(() => {
+  vi.mocked(fileAt).mockImplementation((_api, _repo, path, sha) =>
+    Promise.resolve(path === MANIFEST ? VERSIONS[sha] : `${path} at ${sha}`),
+  );
+  vi.mocked(manifestVersion).mockImplementation((text) => text);
+});
+
+const gather = (change: Record<string, unknown> = {}) =>
+  gatherReleaseFacts(apiOf(answers(change)), REPO, 42);
+
+describe("the reader of a release pull request", () => {
+  it("reads an open pull request against the head of main", async () => {
+    expect(await gather()).toEqual({
+      repo: REPO,
+      pull: {
+        base: "main",
+        headRef: "release-please--branches--main",
+        headRepo: REPO,
+        author: { login: "github-actions[bot]", type: "Bot" },
+        title: "chore(main): release 0.52.0",
+        body: "notes",
+      },
+      head: {
+        ...COMMIT,
+        files: [
+          { path: MANIFEST, status: "modified", mode: "100644" },
+          { path: "CHANGELOG.md", status: "modified", mode: "100755" },
+        ],
+      },
+      ahead: { total: 1, commits: ["head"] },
+      parentOnMain: true,
+      atParent: { manifest: "0.51.0", changelog: "CHANGELOG.md at parent" },
+      atMain: { manifest: "0.51.0", changelog: "CHANGELOG.md at main1" },
+      atHead: { manifest: "0.52.0", changelog: "CHANGELOG.md at head" },
+      config: "release-please-config.json at main1",
+      releaseBase: "bump",
+      tag: "bump",
+      range: { total: 2, commits: [FEAT, CHORE] },
+    });
+  });
+
+  it("reads a merged pull request against the parent of its merge commit", async () => {
+    const api = apiOf(
+      answers({
+        [`${R}/pulls/42`]: { ...PULL, merged: true, mergeCommit: "squash" },
+        [`${R}/commits/squash`]: "main1\n",
+      }),
+    );
+
+    expect((await gatherReleaseFacts(api, REPO, 42)).releaseBase).toBe("bump");
+    expect(api.mock.calls.map(([args]) => args[1])).not.toContain(
+      `${R}/git/ref/heads/main`,
+    );
+  });
+
+  it("only reads: every call is a GET of gh api", async () => {
+    const api = apiOf(answers());
+
+    await gatherReleaseFacts(api, REPO, 42);
+
+    for (const [args] of api.mock.calls) {
+      expect([args[0], args[2], args.length]).toEqual(["api", "--jq", 4]);
+    }
+  });
+
+  it.each(["diverged", "behind"])(
+    "reads a parent that compares as %s as not on main",
+    async (status) => {
+      const found = await gather({
+        [`${R}/compare/parent...main1?per_page=1`]: `${status}\n`,
+      });
+
+      expect(found.parentOnMain).toBe(false);
+    },
+  );
+});
+
+describe("the reader of the last release", () => {
+  it("takes the commit of an annotated tag", async () => {
+    const found = await gather({
+      [`${R}/git/matching-refs/tags/v0.51.0`]: [
+        { ref: "refs/tags/v0.51.0", sha: "annotated", type: "tag" },
+      ],
+      [`${R}/git/tags/annotated`]: "bump\n",
+    });
+
+    expect(found.tag).toBe("bump");
+  });
+
+  it("reads no tag when no ref has the exact name", async () => {
+    const found = await gather({
+      [`${R}/git/matching-refs/tags/v0.51.0`]: [],
+    });
+
+    expect(found.tag).toBeUndefined();
+  });
+
+  it("reads no release base, and no commits, when no commit raised the manifest", async () => {
+    const found = await gather({
+      [`${R}/commits?sha=main1&path=${MANIFEST}&per_page=30`]: [
+        { sha: "reformat", parent: "bump" },
+      ],
+    });
+
+    expect(found.releaseBase).toBeUndefined();
+    expect(found.range).toEqual({ total: 0, commits: [] });
+  });
+
+  it("does not take a commit that lowered the manifest to the version", async () => {
+    VERSIONS["revert"] = "0.51.0";
+    VERSIONS["later"] = "0.60.0";
+
+    const found = await gather({
+      [`${R}/commits?sha=main1&path=${MANIFEST}&per_page=30`]: [
+        { sha: "revert", parent: "later" },
+        { sha: "bump", parent: "before" },
+      ],
+    });
+
+    expect(found.releaseBase).toBe("bump");
+  });
+
+  it("takes the commit that added the manifest", async () => {
+    const found = await gather({
+      [`${R}/commits?sha=main1&path=${MANIFEST}&per_page=30`]: [
+        { sha: "bump", parent: null },
+      ],
+    });
+
+    expect(found.releaseBase).toBe("bump");
+  });
+
+  it("stops at an empty page, so a short list stays shorter than its total", async () => {
+    const found = await gather({
+      [`${R}/compare/bump...main1?per_page=100&page=2`]: {
+        total: 2,
+        commits: [],
+      },
+    });
+
+    expect(found.range).toEqual({ total: 2, commits: [FEAT] });
+  });
+
+  it("reads no history when main holds no manifest version", async () => {
+    vi.mocked(manifestVersion).mockReturnValue(undefined);
+
+    const found = await gather();
+
+    expect([found.releaseBase, found.tag, found.range]).toEqual([
+      undefined,
+      undefined,
+      { total: 0, commits: [] },
+    ]);
+  });
+});
+
+describe("the active release run", () => {
+  const RUNS = `${R}/actions/workflows/release.yaml/runs?branch=main&per_page=100`;
+  const done = { status: "completed", url: "u1" };
+
+  it.each(["queued", "in_progress", "waiting", "pending", "requested"])(
+    "is a release.yaml run on main with the status %s",
+    async (status) => {
+      const api = apiOf({ [RUNS]: [done, { status, url: "u2" }] });
+
+      expect(await activeReleaseRun(api, REPO)).toEqual({ status, url: "u2" });
+    },
+  );
+
+  it("is absent when every run is completed", async () => {
+    expect(
+      await activeReleaseRun(apiOf({ [RUNS]: [done] }), REPO),
+    ).toBeUndefined();
+  });
+});
