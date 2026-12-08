@@ -21,12 +21,14 @@ export interface AppImageLock {
   services: Record<string, AppImageService>;
 }
 
+type Fix = "rewrite" | "delete";
+
 const fileName = "app-images.lock.json";
 const commitPattern = /^[0-9a-f]{40}$/;
 const digestPattern = /^sha256:[a-f0-9]{64}$/;
 const servicePattern = /^[a-z0-9-]+$/;
 
-function rewriteCommand(environment: string, service: string): string {
+function buildCommand(environment: string, service: string): string {
   return `kore images build --environment ${environment} --service ${service} --source <folder> --commit <40 hex>`;
 }
 
@@ -35,10 +37,14 @@ function refusal(
   problem: string,
   environment: string,
   service: string,
+  fix: Fix,
 ): Error {
-  return new Error(
-    `app image lock ${source} ${problem}; rewrite it with ${rewriteCommand(environment, service)}`,
-  );
+  const command = buildCommand(environment, service);
+  const instruction =
+    fix === "rewrite"
+      ? `rewrite it with ${command}`
+      : `delete it, then run ${command} for each service`;
+  return new Error(`app image lock ${source} ${problem}; ${instruction}`);
 }
 
 function checkService(
@@ -46,13 +52,14 @@ function checkService(
   entry: unknown,
   source: string,
   environment: string,
+  fix: Fix,
 ): void {
   const refuse = (problem: string) =>
-    refusal(source, problem, environment, service);
+    refusal(source, problem, environment, service, fix);
   if (!servicePattern.test(service)) {
     throw refuse(`has an invalid service name ${service}`);
   }
-  const commit = (entry as { commit?: unknown } | undefined)?.commit;
+  const commit = (entry as { commit?: unknown } | null)?.commit;
   if (typeof commit !== "string" || !commitPattern.test(commit)) {
     throw refuse(
       `has a commit for ${service} that is not 40 lowercase hex characters (a tag or a short commit is refused)`,
@@ -89,7 +96,11 @@ function checkLock(
   value: unknown,
   source: string,
   environment: string,
+  fix: Fix,
 ): AppImageLock {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw refusal(source, "is not a JSON object", environment, "<name>", fix);
+  }
   const candidate = value as { version?: unknown; services?: unknown };
   if (candidate.version !== 1) {
     throw refusal(
@@ -97,6 +108,7 @@ function checkLock(
       `has version ${String(candidate.version)}, and only version 1 is known`,
       environment,
       "<name>",
+      fix,
     );
   }
   if (
@@ -104,10 +116,10 @@ function checkLock(
     typeof candidate.services !== "object" ||
     Array.isArray(candidate.services)
   ) {
-    throw refusal(source, "has no services object", environment, "<name>");
+    throw refusal(source, "has no services object", environment, "<name>", fix);
   }
   for (const [service, entry] of Object.entries(candidate.services)) {
-    checkService(service, entry, source, environment);
+    checkService(service, entry, source, environment, fix);
   }
   return candidate as AppImageLock;
 }
@@ -134,9 +146,9 @@ export async function readAppImageLock(
   try {
     parsed = JSON.parse(contents);
   } catch {
-    throw refusal(source, "is not valid JSON", environment, "<name>");
+    throw refusal(source, "is not valid JSON", environment, "<name>", "delete");
   }
-  return checkLock(parsed, source, environment);
+  return checkLock(parsed, source, environment, "delete");
 }
 
 export async function writeAppImageService(
@@ -146,6 +158,7 @@ export async function writeAppImageService(
   entry: AppImageService,
 ): Promise<AppImageLock> {
   const source = lockPath(root, environment);
+  checkService(service, entry, source, environment, "rewrite");
   const current = (await readAppImageLock(root, environment)) ?? {
     version: 1 as const,
     services: {},
@@ -154,6 +167,7 @@ export async function writeAppImageService(
     { version: 1, services: { ...current.services, [service]: entry } },
     source,
     environment,
+    "rewrite",
   );
   await mkdir(dirname(source), { recursive: true });
   await writeFile(source, `${JSON.stringify(next, null, 2)}\n`, {

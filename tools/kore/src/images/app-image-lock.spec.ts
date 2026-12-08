@@ -67,7 +67,7 @@ test("reading a lock whose digest is a tag fails, and the error names the file a
   );
 
   await expect(readAppImageLock("/repo", "local")).rejects.toThrow(
-    `app image lock ${source} has a digest for undercurrent frontend that is not sha256 (a tag is refused); rewrite it with ${command}`,
+    `app image lock ${source} has a digest for undercurrent frontend that is not sha256 (a tag is refused); delete it, then run ${command} for each service`,
   );
 });
 
@@ -100,6 +100,18 @@ test("reading a lock fails for any cause other than a missing file, and the caus
   );
 });
 
+test("a lock that is JSON null, or not JSON at all, is refused as a file to delete, not with a crash", async () => {
+  vi.mocked(readFile).mockResolvedValue("null");
+  await expect(readAppImageLock("/repo", "local")).rejects.toThrow(
+    `app image lock ${source} is not a JSON object; delete it, then run kore images build --environment local --service <name> --source <folder> --commit <40 hex> for each service`,
+  );
+
+  vi.mocked(readFile).mockResolvedValue("{");
+  await expect(readAppImageLock("/repo", "local")).rejects.toThrow(
+    `app image lock ${source} is not valid JSON; delete it, then run kore images build --environment local --service <name> --source <folder> --commit <40 hex> for each service`,
+  );
+});
+
 test("the check refuses a short commit and a tag in place of the commit, each error naming the file and the command", async () => {
   for (const bad of ["abc1234", "v1.2.3", "A".repeat(40)]) {
     vi.mocked(readFile).mockResolvedValue(
@@ -107,7 +119,7 @@ test("the check refuses a short commit and a tag in place of the commit, each er
     );
 
     await expect(readAppImageLock("/repo", "local")).rejects.toThrow(
-      `app image lock ${source} has a commit for undercurrent that is not 40 lowercase hex characters (a tag or a short commit is refused); rewrite it with ${command}`,
+      `app image lock ${source} has a commit for undercurrent that is not 40 lowercase hex characters (a tag or a short commit is refused); delete it, then run ${command} for each service`,
     );
   }
 });
@@ -122,7 +134,7 @@ test("the check refuses a lock with a missing component, naming the component an
   );
 
   await expect(readAppImageLock("/repo", "local")).rejects.toThrow(
-    `app image lock ${source} has no bff component for undercurrent; rewrite it with ${command}`,
+    `app image lock ${source} has no bff component for undercurrent; delete it, then run ${command} for each service`,
   );
 });
 
@@ -132,7 +144,7 @@ test("the check refuses a version it does not know, naming the version and the c
   );
 
   await expect(readAppImageLock("/repo", "local")).rejects.toThrow(
-    `app image lock ${source} has version 2, and only version 1 is known; rewrite it with kore images build --environment local --service <name> --source <folder> --commit <40 hex>`,
+    `app image lock ${source} has version 2, and only version 1 is known; delete it, then run kore images build --environment local --service <name> --source <folder> --commit <40 hex> for each service`,
   );
 });
 
@@ -149,7 +161,7 @@ test("the check refuses a tag in a component repository, naming the file and the
   );
 
   await expect(readAppImageLock("/repo", "local")).rejects.toThrow(
-    `app image lock ${source} has a tag in the repository of undercurrent frontend; rewrite it with ${command}`,
+    `app image lock ${source} has a tag in the repository of undercurrent frontend; delete it, then run ${command} for each service`,
   );
 });
 
