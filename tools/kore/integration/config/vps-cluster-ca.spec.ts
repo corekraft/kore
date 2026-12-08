@@ -87,10 +87,24 @@ test("the vps CA render never carries a Secret, so the CA's private key is creat
   assert.doesNotMatch(rendered, /BEGIN [A-Z ]*(PRIVATE KEY|CERTIFICATE)/);
 });
 
+async function withoutSuborgListeners(name: string): Promise<Repository> {
+  const repository = await loadRepository(name);
+  return {
+    ...repository,
+    environment: {
+      ...repository.environment,
+      features: {
+        ...repository.environment.features,
+        "suborg-gateway-listeners": false,
+      },
+    },
+  };
+}
+
 test("with in-cluster-ca off the certificate release creates no issuer, for vps as committed and for local, whose CA kore trust install owns from the mkcert root", async () => {
   for (const environment of ["vps", "local"]) {
     const docs = documents(
-      certificateRender(await loadRepository(environment)),
+      certificateRender(await withoutSuborgListeners(environment)),
     );
     assert.deepEqual(
       docs.map(({ kind, name }) => `${kind}/${name}`),
