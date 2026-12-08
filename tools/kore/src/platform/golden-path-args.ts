@@ -33,5 +33,8 @@ export function goldenPathArgs(
     ...(golden.serviceIdentity ? ["--set", "serviceIdentity=true"] : []),
     ...(golden.bffSharedSession ? ["--set", "bffSharedSession=true"] : []),
     ...(golden.serviceDatabases ? ["--set", "serviceDatabases=true"] : []),
+    ...(golden.undercurrentDelivery
+      ? ["--set", "undercurrentDelivery=true"]
+      : []),
   ];
 }

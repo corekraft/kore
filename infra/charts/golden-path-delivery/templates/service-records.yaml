@@ -13,6 +13,9 @@ spec:
     directory:
       recurse: false
       include: "*.yaml"
+{{- if not .Values.undercurrentDelivery }}
+      exclude: "undercurrent.yaml"
+{{- end }}
   destination:
     server: https://kubernetes.default.svc
   syncPolicy:

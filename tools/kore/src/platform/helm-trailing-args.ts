@@ -41,7 +41,14 @@ function alertAndServiceArgs(
     ...registeredServiceHelmArgs(
       repository.environment,
       component.name,
-      repository.registeredServices ?? [],
+      deliveredServiceNames(repository),
     ),
   ];
+}
+
+function deliveredServiceNames(repository: Repository): readonly string[] {
+  const names = repository.registeredServices ?? [];
+  return repository.environment.features?.["undercurrent-delivery"] === true
+    ? names
+    : names.filter((name) => name !== "undercurrent");
 }

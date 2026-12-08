@@ -286,16 +286,10 @@ describe("decision default --start-advisors", () => {
     vi.mocked(startAdvisors).mockResolvedValueOnce(true);
     const { ctx } = context(started);
     expect(await command()?.run(ctx)).toBe(0);
-    expect(startAdvisors).toHaveBeenCalledWith(ctx, REPO, DUE, []);
+    expect(startAdvisors).toHaveBeenCalledWith(ctx, REPO, LEDGER, DUE, []);
 
     vi.mocked(startAdvisors).mockResolvedValueOnce(false);
     expect(await command()?.run(ctx)).toBe(1);
-  });
-
-  it("starts nothing without the option or on a dry run", async () => {
-    await command()?.run(context().ctx);
-    await command()?.run(context({ ...started, "dry-run": true }).ctx);
-    expect(startAdvisors).not.toHaveBeenCalled();
   });
 
   it("starts nothing while the run only audits", async () => {

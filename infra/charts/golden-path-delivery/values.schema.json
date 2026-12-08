@@ -53,6 +53,10 @@
       "description": "Set by kore only while golden-path-databases is on (The golden-path BFF keeps its session in the platform PostgreSQL database: docs/domains/golden-path/decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md). The sync then passes each Service record's spec.databases to its workload as a Helm value, so the chart renders one PostgreSQL claim for each entry. Off, the sync passes no such value.",
       "type": "boolean"
     },
+    "undercurrentDelivery": {
+      "description": "Set by kore only while undercurrent-delivery is on. The sync then selects the Undercurrent Service record in the ApplicationSet and applies its file with the records Application. Absent, both hold that record back.",
+      "type": "boolean"
+    },
     "appDelivery": {
       "description": "Set by kore only while app-delivery is on (ADR 0166, ADR 0172). The sync then gives each Application its service's release file as an optional values file, so the workload deploys the release's digest. Off, the sync sets no values file.",
       "type": "boolean"
@@ -148,7 +152,7 @@
             "name": { "type": "string", "minLength": 1 },
             "namespace": { "type": "string", "minLength": 1 },
             "domain": {
-              "description": "The platform organization's domain, <organizationId>.<platformDomain>, which the shared Gateway's wildcard listener serves.",
+              "description": "The platform organization's domain, <organizationId>.<platformDomain>, which the shared Gateway's wildcard listener serves. While suborg-gateway-listeners is on and service-listener-sets is off, it is the platform domain, so that a suborg host also takes a route on the shared Gateway.",
               "type": "string",
               "minLength": 1,
               "maxLength": 190

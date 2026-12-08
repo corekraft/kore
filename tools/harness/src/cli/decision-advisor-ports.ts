@@ -8,6 +8,7 @@ import {
   type AdvisorSession,
   type SessionState,
 } from "../decision/index.js";
+import type { Ledger } from "../ledger/index.js";
 import type { CliDeps } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import {
@@ -26,11 +27,14 @@ import {
   type SessionWaitTarget,
 } from "../session/index.js";
 
+const SCHEDULED = "decision.scheduled";
 const COMMAND = "decision schedule";
 const PARENT = "kore-decision-parent";
 const PARENT_LABELS = { [PARENT]: "1" };
 const LOAD_PER_CPU = 2;
 const GIVE_UP_MS = 2 * 60 * 60 * 1000;
+
+export type AdvisorLedger = Pick<Ledger, "listOfKind" | "record">;
 
 type Parent = { readonly id: string } | { readonly error: string };
 
@@ -215,10 +219,31 @@ async function sweep(deps: CliDeps): Promise<void> {
   }
 }
 
+async function recordOnce(
+  deps: CliDeps,
+  ledger: AdvisorLedger,
+  number: number,
+): Promise<string | undefined> {
+  const known = await ledger.listOfKind(SCHEDULED);
+  if (known.some((event) => event.number === number)) {
+    return undefined;
+  }
+  const written = await ledger.record({
+    source: "claude",
+    kind: SCHEDULED,
+    occurredAt: deps.clock.now().toISOString(),
+    number,
+  });
+  return written.ok
+    ? undefined
+    : `${SCHEDULED} was not recorded: ${written.message}. The next hourly run tries again`;
+}
+
 export function advisorPortsOf(
   deps: CliDeps,
   root: string,
   repo: string,
+  ledger: AdvisorLedger,
 ): AdvisorPorts {
   const gh = async (
     verb: "comment" | "close",
@@ -260,6 +285,7 @@ export function advisorPortsOf(
         [ONE_WAY_WAIT_LABEL],
         [],
       ),
+    record: (issue) => recordOnce(deps, ledger, issue),
     close: (issue) => gh("close", issue),
   };
 }
