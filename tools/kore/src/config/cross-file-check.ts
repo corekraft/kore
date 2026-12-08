@@ -10,6 +10,7 @@ import {
   type SuborgFacts,
 } from "./cross-file-rules.js";
 import { organizationsDirectory } from "./organization-records.js";
+import { registrationOrganizationErrors } from "./service-organization.js";
 import type { Environment } from "./types.js";
 
 export interface CrossFileCheck {
@@ -173,6 +174,7 @@ export async function checkCrossFileRules(
     }
     suborgs.push(suborgFacts(name, file, read.value));
   }
+  const organizationErrors = await registrationOrganizationErrors(root);
   const report = crossFileRules({
     environment,
     organizationsDirectory: suborgsDir,
@@ -181,7 +183,7 @@ export async function checkCrossFileRules(
     sizing: featureEnabled(environment, appSizingFlag),
   });
   return {
-    errors: [...readErrors, ...report.errors],
+    errors: [...readErrors, ...organizationErrors, ...report.errors],
     warnings: report.warnings,
   };
 }

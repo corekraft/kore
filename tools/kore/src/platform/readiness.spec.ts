@@ -1,6 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { errorMessage } from "./probe.js";
-import { foreignCertificateResources } from "./readiness-issuer.js";
+import {
+  foreignCertificateResources,
+  suborgListenerCertificates,
+} from "./readiness-issuer.js";
 import {
   failureAcrossBounds,
   pause,
@@ -40,6 +43,7 @@ vi.mock("./readiness-poll.js", async (importOriginal) => ({
 beforeEach(primeReadinessFakes);
 beforeEach(() => {
   vi.mocked(foreignCertificateResources).mockReturnValue([]);
+  vi.mocked(suborgListenerCertificates).mockReturnValue([]);
 });
 test("a deployment is ready when its rollout completes and it has an available replica", async () => {
   const { run, wait } = waitOn(["deployment/web"], (args) =>

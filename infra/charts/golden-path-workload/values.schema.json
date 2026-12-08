@@ -112,7 +112,7 @@
       }
     },
     "migration": {
-      "description": "The PreSync migration hook (ADR 0171, issue 1570). While enabled, a Job runs the migrate command from the BFF image as the DDL credential; off, nothing renders.",
+      "description": "The Sync-phase migration hook (ADR 0171, issue 1570). While enabled, a Job runs the migrate command from the BFF image as the DDL credential, and the render is refused unless the app-delivery feature is on; off, nothing renders.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -128,9 +128,16 @@
             "name": { "type": "string" }
           }
         },
+        "connectionSecret": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" }
+          }
+        },
         "activeDeadlineSeconds": { "type": "integer", "minimum": 1 },
         "backup": {
-          "description": "The on-demand backup the PreSync hook runs before a release that carries a migration (ADR 0155, issue 2719). It renders only while migration.enabled is on and the database-backups and app-delivery features are both on; its command comes from the backup contract (issue 2534), not from this chart.",
+          "description": "The on-demand backup the Sync-phase hook runs before a release that carries a migration (ADR 0155, issue 2719). It renders only while migration.enabled is on and the database-backups and app-delivery features are both on; its command comes from the backup contract (issue 2534), not from this chart.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -142,7 +149,7 @@
           }
         },
         "shadow": {
-          "description": "The shadow run the PreSync hook runs before the migration hook (ADR 0171, issue 2506). It renders only while migration.enabled and the app-delivery feature are both on and enabled is true. The Job runs its command from the BFF image as the DDL credential, against the shadow database the platform hands it, a copy cloned from the live primary (ADR 0155); while it renders the migration hook moves to a later sync wave.",
+          "description": "The shadow run the Sync-phase hook runs before the migration hook (ADR 0171, issue 2506). It renders only while migration.enabled and the app-delivery feature are both on and enabled is true. The Job runs its command from the BFF image as the DDL credential, against the shadow database the platform hands it, a copy cloned from the live primary (ADR 0155), in an earlier sync wave than the migration hook.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -223,7 +230,7 @@
           "minLength": 1
         },
         "sharedGateway": {
-          "description": "Set by the ApplicationSet only while platform-shared-gateway is on (ADR 0133): the shared platform Gateway and the organization's domain its wildcard listener serves. A host under that domain also gets a route on it; any other host does not.",
+          "description": "Set by the ApplicationSet only while platform-shared-gateway is on (ADR 0133): the shared platform Gateway and the organization's domain its wildcard listener serves, or the platform domain while suborg-gateway-listeners is on and service-listener-sets is off. A host under that domain also gets a route on it; any other host does not.",
           "type": "object",
           "required": ["name", "namespace", "domain"],
           "additionalProperties": false,
@@ -231,7 +238,7 @@
             "name": { "type": "string", "minLength": 1 },
             "namespace": { "type": "string", "minLength": 1 },
             "domain": {
-              "description": "The platform organization's domain, <organizationId>.<platformDomain>, which the shared Gateway's wildcard listener serves.",
+              "description": "The platform organization's domain, <organizationId>.<platformDomain>, which the shared Gateway's wildcard listener serves. While suborg-gateway-listeners is on and service-listener-sets is off, it is the platform domain, so that a suborg host also takes a route on the shared Gateway.",
               "type": "string",
               "minLength": 1,
               "maxLength": 190

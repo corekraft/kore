@@ -9,12 +9,14 @@ import {
 import { isReleaseAutomationSigner } from "../images/index.js";
 import { backupFactsValueText } from "./backup-facts-values.js";
 import { composeChartDelivery } from "./chart-delivery.js";
+import { suborgListenersValueText } from "./suborg-listeners.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
 
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
 vi.mock("../images/index.js");
 vi.mock("./backup-facts-values.js");
+vi.mock("./suborg-listeners.js");
 
 const repository = { ...fakeRepository(), catalog: { components: [] } };
 const values = {
@@ -69,6 +71,7 @@ beforeEach(() => {
   vi.mocked(chartDeliveryValues).mockReturnValue(values);
   vi.mocked(componentValues).mockReturnValue([]);
   vi.mocked(backupFactsValueText).mockReset();
+  vi.mocked(suborgListenersValueText).mockReset();
   vi.mocked(absolute).mockImplementation((_, path) => `/repo/${path}`);
 });
 
@@ -179,6 +182,25 @@ test("a delivered platform-config release takes the backup facts text last, afte
       '{"features":{"database-backups":true}}',
       '{"backupFacts":{}}',
     ],
+  });
+});
+
+test("a delivered release takes the suborg listener values last, built from the delivery's platform domain, since Argo CD never reads Helm arguments", async () => {
+  const repo = withComponents(
+    undefined,
+    fakeComponent({ name: "kore-platform-config", kind: "local-chart" }),
+  );
+  vi.mocked(chartDeliveryValues).mockReturnValue(delivered);
+  vi.mocked(backupFactsValueText).mockReturnValue('{"backupFacts":{}}');
+  vi.mocked(suborgListenersValueText).mockReturnValue('{"suborgListeners":{}}');
+  const composed = await composeChartDelivery(repo, "lock.json");
+  expect(suborgListenersValueText).toHaveBeenCalledWith(
+    repo,
+    expect.objectContaining({ name: "kore-platform-config" }),
+    "kore.internal",
+  );
+  expect(composed.chartDelivery?.releaseValues).toEqual({
+    "kore-platform-config": ['{"backupFacts":{}}', '{"suborgListeners":{}}'],
   });
 });
 
