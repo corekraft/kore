@@ -504,6 +504,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0150-judge-pattern-none-works-in-local.md`](ideas/0150-judge-pattern-none-works-in-local.md) — judge-pattern-none works in local
 - [`docs/ideas/0151-move-judge-evidence-to-enforce-after-the-evidence-unproven-a.md`](ideas/0151-move-judge-evidence-to-enforce-after-the-evidence-unproven-a.md) — Move judge-evidence to enforce after the evidence-unproven audit window
 - [`docs/ideas/0152-send-back-friction-cause.md`](ideas/0152-send-back-friction-cause.md) — A send-back is friction: the judge names whether a deterministic check or clearer instructions could have prevented it, and the retro files each one as an idea
+- [`docs/ideas/0153-in-cluster-ca-proves-in-vps.md`](ideas/0153-in-cluster-ca-proves-in-vps.md) — One live run on kore-vps proves that cert-manager makes the vps CA inside the cluster
 
 ## Operations and Guides
 
