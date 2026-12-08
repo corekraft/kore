@@ -1295,8 +1295,15 @@ network) it only warns.
 
 The `pr-declaration` workflow audits every PR body with `harness judge
 declaration` (the body on stdin): exactly one valid `Safety pattern:` line, and
-it is the last line. It is an audit; a failure annotates the run and does not
-turn the check red. Making it required is a ruleset change for the owner.
+it is the last line. It skips a release pull request (head branch
+`release-please--…`, title `chore(main): release`), whose body release-please
+generates and the writer does not edit.
+With the `pr-declaration-blocks` flag off in the local overlay, a failed audit
+names its reason in the job log and the job stays green. With the flag on, a
+missing or invalid declaration fails the job. The job gets no secrets and no
+write access, and it is not a required status: the required statuses are
+`check`, `scan` and `integration`. Making it required is a ruleset change for
+the owner.
 
 A contract step (`expand-contract`, a diff that removes lines) passes once its
 expand step is proven (ADR 0107). The PR body names the merged expand PR on
