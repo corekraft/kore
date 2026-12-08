@@ -208,6 +208,12 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "undercurrent-delivery",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["platform-argocd-delivery"]
+      },
+      {
         "name": "golden-path-template-admission",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
