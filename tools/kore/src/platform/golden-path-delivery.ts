@@ -142,7 +142,13 @@ async function checkedServiceDatabasesValues(
   if (repository.environment.features?.[goldenPathDatabasesFlag] !== true) {
     return {};
   }
-  await refuseUnacceptedDatabases(repository, runner, revision, templates);
+  await refuseUnacceptedDatabases(
+    repository,
+    runner,
+    revision,
+    templates,
+    migrationHookValues(repository).migrationHook === true,
+  );
   return { serviceDatabases: true };
 }
 

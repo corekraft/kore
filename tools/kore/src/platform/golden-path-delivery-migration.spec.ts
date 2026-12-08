@@ -67,6 +67,7 @@ function compose(features: Record<string, boolean>) {
 }
 
 beforeEach(() => {
+  vi.mocked(refuseUnacceptedDatabases).mockReset();
   vi.mocked(git).mockResolvedValue(sha);
   vi.mocked(koreRepositoryURL).mockResolvedValue(
     "https://github.com/corekraft/kore.git",
@@ -101,12 +102,24 @@ test("with every flag off the values carry no migrationHook, so the flag-off App
   expect(composed.goldenPathDelivery).not.toHaveProperty("migrationHook");
 });
 
-test("with all three flags on, the records are checked as the databases flag already checks them, so the migration adds no second check", async () => {
+test("with all three flags on, the records are checked with the migration hook on, so a record's migration is refused before anything is applied", async () => {
   await compose(allOn);
   expect(refuseUnacceptedDatabases).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ root: "/repo" }),
     expect.anything(),
     sha,
     lock.entries,
+    true,
+  );
+});
+
+test("with database-backups off, the records are checked with the migration hook off", async () => {
+  await compose({ ...allOn, "database-backups": false });
+  expect(refuseUnacceptedDatabases).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ root: "/repo" }),
+    expect.anything(),
+    sha,
+    lock.entries,
+    false,
   );
 });

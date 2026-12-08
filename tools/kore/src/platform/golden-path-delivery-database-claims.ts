@@ -13,6 +13,29 @@ interface ServiceRecord {
   file: string;
   name: string;
   databases: unknown;
+  migration: unknown;
+}
+
+function migrationCommand(record: ServiceRecord): unknown[] | undefined {
+  const command = (record.migration as { command?: unknown } | null)?.command;
+  return Array.isArray(command) && command.length > 0 ? command : undefined;
+}
+
+function migrationArguments(
+  record: ServiceRecord,
+  command: unknown[],
+): string[] {
+  return [
+    "--set-json",
+    `migration=${JSON.stringify({
+      enabled: true,
+      command,
+      connectionSecret: { name: `${record.name}-db-connection` },
+      credentialSecret: { name: `${record.name}-db-app` },
+    })}`,
+    "--set-json",
+    `features=${JSON.stringify({ "app-delivery": true, "database-backups": true })}`,
+  ];
 }
 
 async function serviceRecord(
@@ -22,7 +45,10 @@ async function serviceRecord(
   file: string,
 ): Promise<ServiceRecord> {
   const text = await git(repository, runner, ["show", `${revision}:${file}`]);
-  let manifest: { metadata: { name: string }; spec?: { databases?: unknown } };
+  let manifest: {
+    metadata: { name: string };
+    spec?: { databases?: unknown; migration?: unknown };
+  };
   try {
     manifest = JSON.parse(text) as typeof manifest;
   } catch (error) {
@@ -34,6 +60,7 @@ async function serviceRecord(
     file,
     name: manifest.metadata.name,
     databases: manifest.spec?.databases,
+    migration: manifest.spec?.migration,
   };
 }
 
@@ -63,12 +90,18 @@ export async function refuseUnacceptedDatabases(
   runner: Runner,
   revision: string,
   images: TemplateImages,
+  migrationHook = false,
 ): Promise<void> {
   const reference = (name: string) =>
     `${images[name]!.image}@${images[name]!.digest}`;
   const refused: string[] = [];
   for (const record of await serviceRecords(repository, runner, revision)) {
-    if (record.databases === undefined || record.databases === null) {
+    const command = migrationHook ? migrationCommand(record) : undefined;
+    const databases =
+      record.databases === undefined || record.databases === null
+        ? []
+        : ["--set-json", `databases=${JSON.stringify(record.databases)}`];
+    if (command === undefined && databases.length === 0) {
       continue;
     }
     try {
@@ -84,8 +117,8 @@ export async function refuseUnacceptedDatabases(
           `frontend.image=${reference("static-frontend")}`,
           "--set-string",
           `bff.image=${reference("kotlin-bff")}`,
-          "--set-json",
-          `databases=${JSON.stringify(record.databases)}`,
+          ...databases,
+          ...(command === undefined ? [] : migrationArguments(record, command)),
         ],
         { capture: true },
       );
@@ -94,7 +127,7 @@ export async function refuseUnacceptedDatabases(
         throw error;
       }
       refused.push(
-        `${record.file}: the workload chart does not accept spec.databases, so the sync of ${record.name} would fail; fix the entries, commit and rerun: ${error.result.stderr.trim()}`,
+        `${record.file}: the workload chart does not accept the record's databases or migration, so the sync of ${record.name} would fail; fix the record, commit and rerun: ${error.result.stderr.trim()}`,
       );
     }
   }
