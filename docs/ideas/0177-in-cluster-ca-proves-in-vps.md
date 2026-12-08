@@ -8,4 +8,4 @@ date: 2026-12-08
 issue: https://github.com/corekraft/kore/issues/3962
 ---
 
-# Idea 0153: in-cluster-ca proves in vps
+# Idea 0177: in-cluster-ca proves in vps
