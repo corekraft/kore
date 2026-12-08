@@ -258,6 +258,7 @@ export interface GoldenPathDeliveryValues {
   sharedGateway?: boolean;
   templateAdmission?: boolean;
   safetyDefaults?: boolean;
+  imageDigestEnv?: boolean;
   serviceIdentity?: boolean;
   bffSharedSession?: boolean;
   serviceDatabases?: boolean;

@@ -51,7 +51,18 @@ export { cliBuilt, KORE_CLI } from "./hostname-claims-validate.js";
 export type { ChangedFile } from "./diff.js";
 export type { AuditFinding } from "./file-length.js";
 export { renderPrBody, type PrBody, type PrBodyInput } from "./pr-body.js";
-export { precheck, summary, type Report } from "./precheck.js";
+export { precheck, type Report } from "./precheck.js";
+export { summary } from "./precheck-summary.js";
+export { apiFor } from "./pr-read.js";
+export {
+  readReleasePull,
+  releaseCheckGaps,
+  releaseContentProof,
+  RELEASE_LABEL,
+  type ReleasePull,
+} from "./release-gate.js";
+export { RELEASE_BRANCH } from "./release-origin.js";
+export { releaseProofOn } from "./release-proof-flag.js";
 export {
   authorCheck,
   type AuthorCategory,

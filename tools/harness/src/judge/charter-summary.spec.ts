@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { summary, type Report } from "./precheck.js";
+import { summary } from "./precheck-summary.js";
+import type { Report } from "./precheck.js";
 
 vi.mock("./checks.js");
 vi.mock("./declaration.js");

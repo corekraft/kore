@@ -140,6 +140,7 @@ const vpsAppliedFlags = [
   "data-path-priority-class",
   "golden-path-safety-defaults",
   "golden-path-service-identity",
+  "golden-path-image-digest-env",
   "app-delivery",
   "shadow-migration",
   "app-sizing",

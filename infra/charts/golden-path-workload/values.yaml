@@ -19,6 +19,8 @@ databases: []
 
 safetyDefaults: false
 
+imageDigestEnv: false
+
 serviceIdentity: false
 
 bffSharedSession: false
