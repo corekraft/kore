@@ -75,11 +75,13 @@ describe("harness judge declaration", () => {
     expect(stdout).not.toHaveBeenCalled();
   });
 
-  it("exits 0 with ok on stdout when the audit passes, whatever the flag", async () => {
-    const { context } = contextOf("BODY");
+  it("exits 0 with ok on stdout when the audit passes, even with the flag on", async () => {
+    const { context, stdout, stderr } = contextOf("BODY");
     vi.mocked(prDeclarationBlocksOn).mockResolvedValue(true);
     vi.mocked(auditDeclaration).mockReturnValue({ ok: true });
     expect(await declarationCommands.declaration?.run(context)).toBe(0);
+    expect(stdout).toHaveBeenCalledWith("PR body declaration: ok\n");
+    expect(stderr).not.toHaveBeenCalled();
   });
 
   it("reads the judge-pattern-none flag for a body that declares none, and passes its value", async () => {

@@ -1296,7 +1296,8 @@ network) it only warns.
 The `pr-declaration` workflow audits every PR body with `harness judge
 declaration` (the body on stdin): exactly one valid `Safety pattern:` line, and
 it is the last line. It skips a release pull request (head branch
-`release-please--…`, title `chore(main): release`), which has no declaration.
+`release-please--…`, title `chore(main): release`), whose body release-please
+generates and the writer does not edit.
 With the `pr-declaration-blocks` flag off in the local overlay, a failed audit
 names its reason in the job log and the job stays green. With the flag on, a
 missing or invalid declaration fails the job. The job gets no secrets and no

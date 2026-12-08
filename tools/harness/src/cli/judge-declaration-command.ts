@@ -64,7 +64,7 @@ const declarationHelp: CommandHelp = {
   effects: {
     kind: "read-only",
     detail:
-      "reads the body from stdin, or with a PR number and --repo reads that PR's body through gh pr view; reads the local overlay's judge-pattern-none flag when the body declares none, and prints one line; no write and no ledger event",
+      "reads the body from stdin, or with a PR number and --repo reads that PR's body through gh pr view; reads the local overlay's judge-pattern-none flag when the body declares none; reads the local overlay's pr-declaration-blocks flag when the audit fails; prints one line; no write and no ledger event",
   },
   seeAlso: ["judge precheck", "pr open"],
 };
