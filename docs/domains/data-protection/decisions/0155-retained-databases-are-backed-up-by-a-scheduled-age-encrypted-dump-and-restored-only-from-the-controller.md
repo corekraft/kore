@@ -17,7 +17,7 @@ Accepted on 2026-12-02 by the owner on issue #2568, as written, except the bulle
 
 The owner accepted every recommendation the grilling parked, on #1481 on 2026-11-20 (retention, the drill window, the data definition, the interim target, the second recovery identity, the canary); they are recorded below as decided. The bucket provider for the off-host target is still to be picked (its question is followed on #2609).
 
-Refined 2026-12-08 ([the migration hooks ticket](https://github.com/corekraft/kore/issues/3787)): the backup before a migration is a hook in the Argo CD Sync phase, not PreSync, after the database claim `<service>-db`. A PreSync hook runs before Argo CD applies that claim, so a first sync could never finish. The backup still runs ahead of the shadow run and the real migration, and a failed backup still stops the release. The chart refuses `migration.enabled` while the `app-delivery` feature is off, and renders the backup hook only when `database-backups` is on too.
+Refined 2026-12-08 ([feat(golden-path): run the migration hooks after the database claim](https://github.com/corekraft/kore/issues/3787)): the backup before a migration is a hook in the Argo CD Sync phase, not PreSync, after the database claim `<service>-db`. A PreSync hook runs before Argo CD applies that claim, so a first sync could never finish. The backup still runs ahead of the shadow run and the real migration, and a failed backup still stops the release. The chart refuses `migration.enabled` while the `app-delivery` feature is off, and renders the backup hook only when `database-backups` is on too.
 
 ## Context
 
