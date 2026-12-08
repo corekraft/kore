@@ -8,10 +8,10 @@ import {
   enabledComponents,
   featureHelmArgs,
   findRoot,
+  flagManifestErrors,
   loadRepository,
   type Repository,
 } from "../../src/config/index.js";
-import { flagManifestErrors } from "../../src/config/flag-manifest.js";
 
 const run = promisify(execFile);
 const proberImage = `ghcr.io/corekraft/kore/canary-prober@sha256:${"0".repeat(64)}`;
