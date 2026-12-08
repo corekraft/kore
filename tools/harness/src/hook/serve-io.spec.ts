@@ -50,6 +50,14 @@ describe("the server's timers", () => {
   });
 });
 
+describe("the server's clock", () => {
+  it("reads a monotonic clock, so a wall-clock change cannot make a request look stale", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1234.5);
+    expect(serveIo(BUNDLE).now()).toBe(1234.5);
+    expect(now).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the checkout check", () => {
   it("checks the checkout the bundle lives in, two directories above it", () => {
     vi.mocked(fileURLToPath).mockReturnValue("/repo/");

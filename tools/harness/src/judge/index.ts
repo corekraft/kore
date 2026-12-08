@@ -5,6 +5,16 @@ export {
   type Pattern,
 } from "./declaration.js";
 export { PATTERN_NONE_FLAG, patternNoneOn } from "./pattern-none-flag.js";
+export { runNoneReplay } from "./none-replay-run.js";
+export { bundledRuleSources } from "./rule-bundle.js";
+export {
+  REPLAY_COMMAND,
+  REPLAY_WINDOW,
+  noneReplayGate,
+  parseLabels,
+  type NoneReplayRecord,
+  type ReplayLabel,
+} from "./none-replay.js";
 export { charterGuardOn } from "./charter-flag.js";
 export { guardCharter } from "./charter-gather.js";
 export { applyChecklist, modesFrom, type ItemModes } from "./checklist.js";

@@ -1,6 +1,7 @@
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { renameSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,6 +19,18 @@ const commit = (() => {
     return "";
   }
 })();
+const judge = resolve(here, "src/judge");
+const ruleSources = Object.fromEntries(
+  readdirSync(judge)
+    .filter((name) => name.endsWith(".ts") && !/\.(spec|test)\.ts$/.test(name))
+    .sort()
+    .map((name) => [
+      name,
+      createHash("sha256")
+        .update(readFileSync(resolve(judge, name), "utf8"))
+        .digest("hex"),
+    ]),
+);
 const client =
   process.argv[3] !== undefined
     ? resolve(process.argv[3])
@@ -48,6 +61,7 @@ async function bundleTo(entry, destination, define) {
 
 await bundleTo(resolve(here, "src/main.ts"), outfile, {
   __HARNESS_COMMIT__: JSON.stringify(commit),
+  __HARNESS_RULE_SOURCES__: JSON.stringify(JSON.stringify(ruleSources)),
 });
 if (client !== undefined) {
   await bundleTo(resolve(here, "src/hook/client-entry.ts"), client, {});

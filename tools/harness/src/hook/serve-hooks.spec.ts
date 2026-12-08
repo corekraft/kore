@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { serveHooks, type ServeIo } from "./serve-hooks.js";
 import { listenForHooks, type ListenOptions } from "./serve-listen.js";
+import { CLIENT_WAIT_MS } from "./serve-protocol.js";
 import {
   CHECKOUT_CHECK_MS,
   SERVE_IDLE_MS,
@@ -29,6 +30,7 @@ function io(): ServeIo {
     answer: vi.fn(),
     lstat: vi.fn(),
     exit: vi.fn(),
+    now: vi.fn(),
     timers: { set: vi.fn(), clear: vi.fn() },
     checkoutExists: vi.fn(),
   };
@@ -62,6 +64,14 @@ describe("serving hooks", () => {
         lstat: given.lstat,
         exit: given.exit,
       }),
+    );
+  });
+
+  it("drops requests that waited longer than a client waits for its answer, on the clock it is given", async () => {
+    const given = io();
+    await serveHooks("s", given);
+    expect(listenOptions()).toEqual(
+      expect.objectContaining({ now: given.now, staleMs: CLIENT_WAIT_MS }),
     );
   });
 
