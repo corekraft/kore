@@ -88,6 +88,50 @@ test("with the migration hook off, a record with spec.migration is not rendered,
   expect(run).not.toHaveBeenCalled();
 });
 
+test("with the migration hook on, a migration whose command is a string is rendered as it is, so the chart schema refuses it before apply", async () => {
+  committed({
+    auth: { databases: [entry], migration: { command: "node migrate.ts" } },
+  });
+  const { runner, run } = fakeRunner();
+  await refuseUnacceptedDatabases(repository, runner, revision, images, true);
+  expect(run).toHaveBeenCalledExactlyOnceWith(
+    "helm",
+    expect.arrayContaining([
+      `migration=${JSON.stringify({
+        enabled: true,
+        command: "node migrate.ts",
+        connectionSecret: { name: "auth-db-connection" },
+        credentialSecret: { name: "auth-db-app" },
+      })}`,
+    ]),
+    { capture: true },
+  );
+});
+
+test("with the migration hook on, a migration with an empty command is not rendered, as the ApplicationSet passes it no migration", async () => {
+  committed({ auth: { migration: { command: [] } } });
+  const { runner, run } = fakeRunner();
+  await refuseUnacceptedDatabases(repository, runner, revision, images, true);
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a migration the chart refuses for its missing backup command says that delivery does not pass that command yet", async () => {
+  committed({
+    auth: { databases: [entry], migration: { command: migrationCommand } },
+  });
+  const { runner, run } = fakeRunner();
+  run.mockRejectedValue(
+    new CommandError("helm", [], {
+      stdout: "",
+      stderr: "migration.backup.command needs the backup command\n",
+      code: 1,
+    }),
+  );
+  await expect(
+    refuseUnacceptedDatabases(repository, runner, revision, images, true),
+  ).rejects.toThrow("does not pass migration.backup.command yet");
+});
+
 test("a record with spec.migration and no database that the chart refuses stops delivery, naming the record and the chart's reason", async () => {
   committed({ auth: { migration: { command: migrationCommand } } });
   const { runner, run } = fakeRunner();

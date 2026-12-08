@@ -16,15 +16,22 @@ interface ServiceRecord {
   migration: unknown;
 }
 
-function migrationCommand(record: ServiceRecord): unknown[] | undefined {
-  const command = (record.migration as { command?: unknown } | null)?.command;
-  return Array.isArray(command) && command.length > 0 ? command : undefined;
+function templateTruthy(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+  if (value !== null && typeof value === "object") {
+    return Object.keys(value).length > 0;
+  }
+  return Boolean(value);
 }
 
-function migrationArguments(
-  record: ServiceRecord,
-  command: unknown[],
-): string[] {
+function migrationCommand(record: ServiceRecord): unknown {
+  const command = (record.migration as { command?: unknown } | null)?.command;
+  return templateTruthy(command) ? command : undefined;
+}
+
+function migrationArguments(record: ServiceRecord, command: unknown): string[] {
   return [
     "--set-json",
     `migration=${JSON.stringify({
@@ -126,8 +133,12 @@ export async function refuseUnacceptedDatabases(
       if (!(error instanceof CommandError)) {
         throw error;
       }
+      const stderr = error.result.stderr.trim();
+      const backup = stderr.includes("migration.backup.command")
+        ? " Delivery does not pass migration.backup.command yet, so remove spec.migration from the record, or keep one of the three flags off, until the backup command exists."
+        : "";
       refused.push(
-        `${record.file}: the workload chart does not accept the record's databases or migration, so the sync of ${record.name} would fail; fix the record, commit and rerun: ${error.result.stderr.trim()}`,
+        `${record.file}: the workload chart does not accept the record's databases or migration, so the sync of ${record.name} would fail; fix the record, commit and rerun: ${stderr}${backup}`,
       );
     }
   }
