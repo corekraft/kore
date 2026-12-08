@@ -527,6 +527,11 @@
         "applies": ["local"]
       },
       {
+        "name": "decision-start-advisor",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "decision-default-money-screen",
         "kind": "harness",
         "applies": ["local"]
