@@ -4,6 +4,8 @@
 {{- fail "suborg-image-policy needs a keyless trust (the platform workflow identity); set trust.type keyless in the kore-image-policy values overlay, or turn suborg-image-policy off" }}
 {{- end }}
 {{- $rules := .Files.Get "policies/application-images.rego" }}
+{{- $attestations := .Files.Get "policies/application-attestations.rego" }}
+{{- $appDelivery := index $features "app-delivery" }}
 {{- range .Values.applicationImages }}
 {{- $record := dict "repository" (required "applicationImages[].repository is required: the record's repository that signs its images" .repository) "issuer" $.Values.trust.issuer "subjects" $.Values.trust.subjects }}
 ---
@@ -13,7 +15,7 @@ metadata:
   name: {{ printf "kore-app-%s" (required "applicationImages[].service is required" .service) }}
   labels: {app.kubernetes.io/managed-by: Helm}
 spec:
-  mode: enforce
+  mode: {{ if $appDelivery }}warn{{ else }}enforce{{ end }}
   images:
     {{- range .digests }}
     - glob: {{ printf "**@%s" . | quote }}
@@ -33,6 +35,17 @@ spec:
       source:
         - signaturePullSecrets:
             - name: {{ . | quote }}
+      {{- end }}
+      {{- if $appDelivery }}
+      attestations:
+        {{- range $predicate := list "urn:kore:eval-result:v1" "urn:kore:flags-manifest:v1" "urn:kore:migration-plan:v1" }}
+        - name: {{ $predicate | quote }}
+          predicateType: {{ $predicate | quote }}
+          policy:
+            type: rego
+            data: |
+{{ printf "%s\nisCompliant := attestationCompliant\n" $attestations | indent 14 }}
+        {{- end }}
       {{- end }}
   policy:
     type: rego
