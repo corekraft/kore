@@ -117,6 +117,15 @@ test("a failed sign job fails when the build pushed no digest at all", () => {
   expect(calls().filter((call) => call.startsWith("cosign"))).toEqual([]);
 });
 
+test("a failed sign job never reads the log of a skipped app-signed job, because a skipped job has no log to read", () => {
+  setup({ pushed: pushedBoth(), resolves: resolvedBoth(), skippedJob: true });
+  const result = verify("failure");
+  expect(result.status).toBe(0);
+  expect(calls()).not.toContain(
+    "gh api repos/corekraft/example-app-images/actions/jobs/13/logs --allow-escape-sequences",
+  );
+});
+
 test("a failed sign job fails when its log cannot be read, because the pushed digests are then unknown", () => {
   setup({ pushed: pushedBoth(), logUnreadable: true });
   const result = verify("failure");

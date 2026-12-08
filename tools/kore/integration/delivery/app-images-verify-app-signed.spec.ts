@@ -71,8 +71,12 @@ test("a successful sign job fails when the app-signed job produced no digest, be
   });
   const result = verify("success", { APP_SIGNED_DIGEST: "" });
   expect(result.status).toBe(1);
-  expect(result.stderr).toMatch(/app-signed job produced no digest/);
-  expect(result.stderr).toMatch(/Fix:/);
+  expect(result.stderr).toMatch(/app-signed job gave no digest/);
+  expect(result.stderr).toMatch(/read the log of the app-signed job/);
+  expect(result.stderr).toMatch(
+    /Run all jobs of the workflow run again, only for a transient failure/,
+  );
+  expect(result.stderr).toMatch(/new kore commit/);
 });
 
 test("a successful sign job fails when the app identity is empty, because the app image cannot be checked against its own workflow", () => {

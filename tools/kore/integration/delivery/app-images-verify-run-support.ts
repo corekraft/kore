@@ -32,6 +32,7 @@ export interface SetupOptions {
   attestationMissing?: string[];
   pushed?: string[];
   logUnreadable?: boolean;
+  skippedJob?: boolean;
 }
 
 let dir: string;
@@ -53,10 +54,24 @@ export function breakDocker(ref: string): void {
 }
 
 export function setup(options: SetupOptions): void {
-  writeFileSync(
-    join(dir, "jobs.json"),
-    '{"jobs":[{"id":11,"name":"app-images / sign","status":"completed","conclusion":"failure"},{"id":12,"name":"verify","status":"in_progress","conclusion":null}]}\n',
-  );
+  const jobs = [
+    {
+      id: 11,
+      name: "app-images / sign",
+      status: "completed",
+      conclusion: "failure",
+    },
+    { id: 12, name: "verify", status: "in_progress", conclusion: null },
+  ];
+  if (options.skippedJob === true) {
+    jobs.push({
+      id: 13,
+      name: "app-signed",
+      status: "completed",
+      conclusion: "skipped",
+    });
+  }
+  writeFileSync(join(dir, "jobs.json"), `${JSON.stringify({ jobs })}\n`);
   list("resolves", options.resolves);
   list("signed", options.signed);
   list("cosign-broken", options.cosignBroken);

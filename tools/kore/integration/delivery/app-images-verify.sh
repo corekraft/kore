@@ -69,7 +69,7 @@ refusal() {
 
 verify_app_signed() {
   if [[ -z "${APP_SIGNED_DIGEST:-}" ]]; then
-    fail "app-signed: the app-signed job produced no digest, so its image has no signature to check. Fix: correct the output of the app-signed job in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml. $NEW_COMMIT"
+    fail "app-signed: the app-signed job gave no digest, so its image has no signature to check. Fix: read the log of the app-signed job, then correct its build, push or sign step in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml. $TRANSIENT $NEW_COMMIT"
   fi
   if [[ -z "${APP_IDENTITY:-}" ]]; then
     fail "app-signed: APP_IDENTITY is empty, so the app image cannot be checked against its own workflow. Fix: correct APP_IDENTITY of the verify job in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml. $NEW_COMMIT"
@@ -92,7 +92,7 @@ verify_unsigned() {
     cat "$ERR" >&2
     fail "could not list the jobs of run $RUN_ID, so the digests the build pushed are unknown. Fix: grant the verify job actions: read in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml. $TRANSIENT $NEW_COMMIT"
   fi
-  mapfile -t job_ids < <(jq -r '.jobs[] | select(.name != "verify" and .status == "completed") | .id' <<< "$jobs")
+  mapfile -t job_ids < <(jq -r '.jobs[] | select(.name != "verify" and .status == "completed" and .conclusion != "skipped") | .id' <<< "$jobs")
   log=""
   for job_id in "${job_ids[@]}"; do
     if ! job_log="$(gh api "repos/$REPO/actions/jobs/$job_id/logs" --allow-escape-sequences 2> "$ERR")"; then
