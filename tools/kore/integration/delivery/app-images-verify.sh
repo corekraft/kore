@@ -10,6 +10,7 @@ ref_base="$REGISTRY/${REPO,,}"
 tag="$(tr -d '[:space:]' < "$APP/VERSION")_${SHA:0:12}"
 TRANSIENT="Run all jobs of the workflow run again, only for a transient failure, such as a network or runner error."
 NEW_COMMIT="Any other fix needs a new kore commit: move the proof state file aside, then run with that commit's 40-character SHA."
+UNLISTED="${IDENTITY%@*}@$(printf '%040d' 0)"
 
 fail() {
   printf 'app-images-verify: %s\n' "$*" >&2
@@ -32,7 +33,7 @@ lookup() {
 }
 
 verify_signed() {
-  local name names
+  local name names signed_refs=()
   mapfile -t names < <(jq -r '.[].name' "$APP/images.json")
   for name in "${names[@]}"; do
     local ref="$ref_base/$name"
@@ -47,7 +48,36 @@ verify_signed() {
         || fail "$name: $ref@$DIGEST has no $type attestation from $IDENTITY. Fix: correct the attestation step of the sign job so that it attests each digest. A rerun cannot add an attestation to an applied tag. $NEW_COMMIT"
     done
     echo "$name: $ref@$DIGEST is signed, with three attestations"
+    signed_refs+=("$ref@$DIGEST")
   done
+  for ref in "${signed_refs[@]}"; do
+    refusal "$ref" "$UNLISTED"
+  done
+}
+
+refusal() {
+  local ref="$1" identity="$2"
+  if cosign_cmd verify --certificate-identity "$identity" --certificate-oidc-issuer "$ISSUER" "$ref" > /dev/null 2> "$ERR"; then
+    fail "$ref is accepted for $identity, but it must be refused. Fix: correct the signer identity that the verify job checks. $NEW_COMMIT"
+  fi
+  if ! grep -q 'no matching signatures\|none of the expected identities' "$ERR"; then
+    cat "$ERR" >&2
+    fail "$ref: cosign could not check it for $identity, so the refusal is unknown. Fix: correct the cause shown above. $TRANSIENT $NEW_COMMIT"
+  fi
+  echo "refused: $ref for identity $identity"
+}
+
+verify_app_signed() {
+  if [[ -z "${APP_SIGNED_DIGEST:-}" ]]; then
+    fail "app-signed: the app-signed job gave no digest, so its image has no signature to check. Fix: read the log of the app-signed job, then correct its build, push or sign step in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml. $TRANSIENT $NEW_COMMIT"
+  fi
+  if [[ -z "${APP_IDENTITY:-}" ]]; then
+    fail "app-signed: APP_IDENTITY is empty, so the app image cannot be checked against its own workflow. Fix: correct APP_IDENTITY of the verify job in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml. $NEW_COMMIT"
+  fi
+  local app_ref="$ref_base/app-signed@$APP_SIGNED_DIGEST"
+  cosign_cmd verify --certificate-identity "$APP_IDENTITY" --certificate-oidc-issuer "$ISSUER" "$app_ref" > /dev/null \
+    || fail "app-signed: cosign did not verify $app_ref for $APP_IDENTITY (cause shown above). Fix: correct the cause shown above; if the signing step of the app-signed job did not sign its digest keylessly, correct that step. $TRANSIENT $NEW_COMMIT"
+  refusal "$app_ref" "$IDENTITY"
 }
 
 verify_unsigned() {
@@ -62,7 +92,7 @@ verify_unsigned() {
     cat "$ERR" >&2
     fail "could not list the jobs of run $RUN_ID, so the digests the build pushed are unknown. Fix: grant the verify job actions: read in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml. $TRANSIENT $NEW_COMMIT"
   fi
-  mapfile -t job_ids < <(jq -r '.jobs[] | select(.name != "verify" and .status == "completed") | .id' <<< "$jobs")
+  mapfile -t job_ids < <(jq -r '.jobs[] | select(.name != "verify" and .status == "completed" and .conclusion != "skipped") | .id' <<< "$jobs")
   log=""
   for job_id in "${job_ids[@]}"; do
     if ! job_log="$(gh api "repos/$REPO/actions/jobs/$job_id/logs" --allow-escape-sequences 2> "$ERR")"; then
@@ -107,6 +137,7 @@ verify_unsigned() {
 
 if [[ "$NEEDS_RESULT" == "success" ]]; then
   verify_signed
+  verify_app_signed
 else
   verify_unsigned
 fi
