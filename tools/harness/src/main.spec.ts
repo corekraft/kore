@@ -5,6 +5,10 @@ const runtime = vi.hoisted(() => {
   class ProcessRunnerDouble {}
   return {
     ProcessRunnerDouble,
+    GitLocationCacheDouble: vi.fn(function (
+      _inner: unknown,
+      _env: () => unknown,
+    ) {}),
     clock: { tag: "clock" },
     fs: { tag: "fs" },
     ids: { tag: "ids" },
@@ -32,6 +36,7 @@ vi.mock("./hook/index.js", () => ({
 }));
 vi.mock("./runtime/index.js", () => ({
   ProcessRunner: runtime.ProcessRunnerDouble,
+  GitLocationCache: runtime.GitLocationCacheDouble,
   nodeFileSystem: runtime.fs,
   nodeLinks: runtime.links,
   readStdin: vi.fn(),
@@ -73,13 +78,13 @@ test("the entry point hands the CLI the arguments after the script name", async 
   expect(run.mock.calls[0]?.[0]).toEqual(["session", "notify", "w3:p1"]);
 });
 
-test("the entry point wires the real runtime adapters, the environment and the working directory into the CLI", async () => {
+test("the entry point wires the real runtime adapters, a runner that remembers git's checkout locations, the environment and the working directory into the CLI", async () => {
   const run = await startHarness(["plan"], async () => 0);
 
   expect(run).toHaveBeenCalledWith(
     ["plan"],
     expect.objectContaining({
-      runner: expect.any(runtime.ProcessRunnerDouble),
+      runner: expect.any(runtime.GitLocationCacheDouble),
       clock: runtime.clock,
       fs: runtime.fs,
       ids: runtime.ids,
@@ -91,6 +96,9 @@ test("the entry point wires the real runtime adapters, the environment and the w
       cwd: process.cwd(),
     }),
   );
+  const [inner, env] = runtime.GitLocationCacheDouble.mock.lastCall ?? [];
+  expect(inner).toBeInstanceOf(runtime.ProcessRunnerDouble);
+  expect(env?.()).toBe(process.env);
 });
 
 test("the process exits with the code the CLI returns", async () => {
@@ -185,12 +193,14 @@ describe("a served request runs in its own environment (#2354)", () => {
     delete process.env.ONLY;
   });
 
-  test("each request runs with its own environment and directory, not the server's", async () => {
+  test("each request runs with its own environment and directory, not the server's, and shares the server's one runner", async () => {
     const serving = await startServer();
     const cli = await import("./cli/index.js");
     const seen: unknown[] = [];
+    const runners = new Set<unknown>();
     vi.mocked(cli.run).mockImplementation(async (argv, deps) => {
       seen.push({ argv, env: { ...process.env }, cwd: deps.cwd });
+      runners.add(deps.runner);
       return 0;
     });
 
@@ -213,6 +223,7 @@ describe("a served request runs in its own environment (#2354)", () => {
         cwd: "/work/b",
       },
     ]);
+    expect([...runners]).toEqual([expect.any(runtime.GitLocationCacheDouble)]);
   });
 
   test("the server's environment is restored after a request that succeeds", async () => {

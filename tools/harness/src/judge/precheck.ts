@@ -58,6 +58,7 @@ export interface Report {
   guardrailChanges?: string[];
   audits?: AuditFinding[];
   evidence?: AuditFinding[];
+  evidenceReview?: true;
   hostnames?: HostnameClaimReport;
   friction?: Friction[];
 }

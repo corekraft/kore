@@ -12,13 +12,41 @@ describe("the panes help on the reboot playbook", () => {
 });
 
 describe("the panes stop help examples", () => {
-  it("passes --yes in every example that stops panes, since stop without it stops nothing", () => {
+  it("passes --yes or --window in every example that stops panes, since stop without either stops nothing", () => {
     const stopping = stopHelp.examples.filter(({ command }) =>
       command.startsWith("harness panes stop"),
     );
     expect(stopping.length).toBeGreaterThan(0);
     for (const { command } of stopping) {
-      expect(command.split(/\s+/), command).toContain("--yes");
+      const words = command.split(/\s+/);
+      expect(
+        words.includes("--yes") || words.includes("--window"),
+        command,
+      ).toBe(true);
     }
+  });
+
+  it("shows the window stop, and says it notifies each pane and waits the grace period first", () => {
+    expect(
+      stopHelp.examples.some(({ command }) =>
+        command.split(/\s+/).includes("--window"),
+      ),
+    ).toBe(true);
+    expect(stopHelp.purpose).toContain("--window");
+    expect(stopHelp.purpose).toContain("grace period");
+    expect(stopHelp.purpose).toContain("notice");
+  });
+
+  it("says --window refuses, sends nothing, outside the window the inventory names or when it cannot be read", () => {
+    expect(stopHelp.purpose).toContain("infra/hosts/vps/inventory.yaml");
+    expect(stopHelp.purpose).toContain("sending nothing");
+    expect(stopHelp.flags.window).toContain("refuses");
+    expect(stopHelp.flags.window).toContain("cannot be read");
+    expect(stopHelp.exits[1]?.meaning).toContain("window");
+  });
+
+  it("says --yes does not stop a live pane another session created, so no help offers it as the way past one", () => {
+    expect(stopHelp.purpose).toContain("--yes does not stop it");
+    expect(stopHelp.when).not.toMatch(/--yes[^.]*another session's pane/);
   });
 });

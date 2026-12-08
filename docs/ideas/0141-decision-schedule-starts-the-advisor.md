@@ -21,4 +21,6 @@ The primary metric is `advisorQuality.made`, because the `decision make` tool wr
 
 The manual read is the real test. A person or session reads each brief released in the 14 days after the flag turns on. The scheduled advisor must decide it within one day, with no person or lead. Do not count the proof runs. Do not record an outcome or revert the change from `harness evaluate` alone. Give that command the pull request that turns the flag on as `--changed-by-pr`.
 
-[The owner keeps only money and charter briefs](0137-keep-money-only.md) has the same primary metric, and its window is open. So `decision-start-advisor` turns on only after that window ends, on 2026-12-21 at about 19:10 UTC, or after that idea has an outcome. An earlier start needs a new decision. The [advisor decision on the metric](https://github.com/corekraft/kore/issues/3861#issuecomment-7506819214) gives these rules.
+[The owner keeps only money and charter briefs](0137-keep-money-only.md) has the same primary metric, and its window is open until 2026-12-21 at about 19:10 UTC. The [advisor decision on the metric](https://github.com/corekraft/kore/issues/3861#issuecomment-7506819214) set the start of `decision-start-advisor` after that window. It asked for a new decision before an earlier start.
+
+On 2026-12-08 the owner [decided to turn the flag on now](https://github.com/corekraft/kore/issues/3861#issuecomment-7516798612). So the two windows overlap, and the count cannot show which idea moved it. The manual read decides the outcome of this idea.

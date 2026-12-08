@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { access, readdir, readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
 import {
+  checkCrossFileRules,
   findRoot,
   loadRepository,
   loadServiceRegistrations,
@@ -34,6 +35,16 @@ const templateImages = JSON.stringify({
 
 type Registration = Record<string, unknown>;
 
+const isRegistration = (value: unknown): value is Registration =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function stringAt(container: unknown, key: string): string {
+  assert.ok(isRegistration(container), `${key} is read from a JSON object`);
+  const value = container[key];
+  assert.ok(typeof value === "string", `${key} is a string`);
+  return value;
+}
+
 const undercurrentSpec = {
   organization: "canary",
   environments: ["local"],
@@ -52,71 +63,9 @@ const undercurrent = {
 };
 
 async function readRecord(root: string, file: string): Promise<Registration> {
-  return JSON.parse(await readFile(join(root, file), "utf8")) as Registration;
-}
-
-const organizationLabel = /^[a-z0-9]([a-z0-9]|-[a-z0-9])*$/;
-
-async function declaredIn(
-  root: string,
-  environment: unknown,
-  organization: string,
-): Promise<boolean> {
-  if (typeof environment !== "string") {
-    return false;
-  }
-  try {
-    await access(
-      join(
-        root,
-        "infra/environments",
-        environment,
-        "organizations",
-        `${organization}.json`,
-      ),
-    );
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return false;
-    }
-    throw error;
-  }
-}
-
-async function organizationError(
-  root: string,
-  file: string,
-  service: Registration,
-): Promise<string | undefined> {
-  const spec = (service["spec"] ?? {}) as {
-    organization?: unknown;
-    environments?: unknown;
-  };
-  const environments: unknown[] = Array.isArray(spec.environments)
-    ? spec.environments
-    : [];
-  if (spec.organization === undefined) {
-    return `${file}: spec.organization is required: name platform, or a suborg declared for every environment in spec.environments`;
-  }
-  if (spec.organization === "platform") {
-    return undefined;
-  }
-  const organization = spec.organization;
-  if (
-    typeof organization === "string" &&
-    organizationLabel.test(organization) &&
-    environments.length > 0
-  ) {
-    let declared = true;
-    for (const environment of environments) {
-      declared &&= await declaredIn(root, environment, organization);
-    }
-    if (declared) {
-      return undefined;
-    }
-  }
-  return `${file}: spec.organization ${JSON.stringify(organization)} is neither platform nor a suborg declared for every environment in spec.environments: set spec.organization to platform, or add infra/environments/<environment>/organizations/<name>.json for every environment in spec.environments`;
+  const parsed: unknown = JSON.parse(await readFile(join(root, file), "utf8"));
+  assert.ok(isRegistration(parsed), `${file} is a JSON object`);
+  return parsed;
 }
 
 async function registrations(): Promise<
@@ -168,7 +117,10 @@ test("every Service registration is an XRD-admitted Service in an organization i
   const all = await registrations();
   assert.ok(all.length > 0, "at least one registration exists");
   const root = await findRoot();
-  for (const { file, service } of all) {
+  const { environment } = await loadRepository("local");
+  const { errors } = await checkCrossFileRules({ root, environment });
+  assert.deepEqual(errors, []);
+  for (const { service } of all) {
     const metadata = service["metadata"] as { name: string };
     const spec = service["spec"] as {
       environments: string[];
@@ -183,7 +135,6 @@ test("every Service registration is an XRD-admitted Service in an organization i
     );
     assert.ok(!metadata.name.includes("--"));
     assert.ok(!/^(kube|kore)-/.test(metadata.name));
-    assert.equal(await organizationError(root, file, service), undefined);
     assert.ok(spec.environments.length > 0);
   }
 });
@@ -192,10 +143,6 @@ test("the undercurrent record is the canary tenant's Service in local, with its 
   const root = await findRoot();
   const record = await readRecord(root, undercurrentFile);
   assert.deepEqual(record, undercurrent);
-  assert.equal(
-    await organizationError(root, undercurrentFile, record),
-    undefined,
-  );
 });
 
 test("the Service record validation accepts the undercurrent record with its compare-options annotation, so the registration is loaded", async () => {
@@ -204,47 +151,11 @@ test("the Service record validation accepts the undercurrent record with its com
   assert.ok(names.includes("undercurrent"), names.join(", "));
 });
 
-test("the organization check refuses a copy of the undercurrent record without spec.organization, and the error names spec.organization", async () => {
-  const root = await findRoot();
-  const copy = {
-    ...undercurrent,
-    spec: Object.fromEntries(
-      Object.entries(undercurrentSpec).filter(
-        ([key]) => key !== "organization",
-      ),
-    ),
-  };
-  assert.equal(
-    await organizationError(
-      root,
-      `${serviceDirectory}/undercurrent-copy.yaml`,
-      copy,
-    ),
-    `${serviceDirectory}/undercurrent-copy.yaml: spec.organization is required: name platform, or a suborg declared for every environment in spec.environments`,
-  );
-});
-
-test("the organization check refuses an organization that is neither platform nor a suborg declared for every environment of the Service", async () => {
-  const root = await findRoot();
-  const refusal = (organization: string, environments: string[]) =>
-    organizationError(root, undercurrentFile, {
-      spec: { organization, environments },
-    });
-  const message = (organization: string) =>
-    `${undercurrentFile}: spec.organization ${JSON.stringify(organization)} is neither platform nor a suborg declared for every environment in spec.environments: set spec.organization to platform, or add infra/environments/<environment>/organizations/<name>.json for every environment in spec.environments`;
-  assert.equal(await refusal("acme", ["local"]), message("acme"));
-  assert.equal(
-    await refusal("canary", ["local", "staging"]),
-    message("canary"),
-  );
-  assert.equal(await refusal("../platform", ["local"]), message("../platform"));
-});
-
 test("the golden-path delivery renders the undercurrent host as undercurrent.canary.kore.internal, from the record's name and organization", async () => {
   const record = await readRecord(await findRoot(), undercurrentFile);
   const set = await applicationSet(
-    (record["metadata"] as { name: string }).name,
-    (record["spec"] as { organization: string }).organization,
+    stringAt(record["metadata"], "name"),
+    stringAt(record["spec"], "organization"),
   );
   assert.match(
     set,
@@ -255,15 +166,15 @@ test("the golden-path delivery renders the undercurrent host as undercurrent.can
 test("the golden-path delivery renders the undercurrent destination namespace as undercurrent--local, from the record's name", async () => {
   const record = await readRecord(await findRoot(), undercurrentFile);
   const set = await applicationSet(
-    (record["metadata"] as { name: string }).name,
-    (record["spec"] as { organization: string }).organization,
+    stringAt(record["metadata"], "name"),
+    stringAt(record["spec"], "organization"),
   );
   assert.match(set, /^\s+namespace: 'undercurrent--local'$/m);
 });
 
 test("loading the repository carries exactly the Service names the registration files declare, sorted", async () => {
   const declared = (await registrations())
-    .map(({ service }) => (service["metadata"] as { name: string }).name)
+    .map(({ service }) => stringAt(service["metadata"], "name"))
     .sort();
   const repository = await loadRepository("local");
   assert.deepEqual([...(repository.registeredServices ?? [])], declared);
