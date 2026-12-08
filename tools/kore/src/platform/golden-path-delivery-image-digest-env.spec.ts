@@ -7,6 +7,7 @@ import {
   platformPlan,
 } from "../config/index.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
+import { git, koreRepositoryURL } from "./kore-repository.js";
 import {
   fakeComponent,
   fakeRepository,
@@ -16,6 +17,7 @@ import {
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
 vi.mock("./golden-path-delivery-database-claims.js");
+vi.mock("./kore-repository.js");
 
 const sha = "a".repeat(40);
 const digest = (c: string) => `sha256:${c.repeat(64)}`;
@@ -35,14 +37,6 @@ const lock = {
   },
 };
 
-function git() {
-  return fakeRunner((_command, args) =>
-    args.includes("rev-parse")
-      ? `${sha}\n`
-      : "https://github.com/corekraft/kore.git\n",
-  );
-}
-
 function withFlag(on: boolean) {
   return {
     ...repository,
@@ -54,6 +48,10 @@ function withFlag(on: boolean) {
 }
 
 beforeEach(() => {
+  vi.mocked(git).mockResolvedValue(sha);
+  vi.mocked(koreRepositoryURL).mockResolvedValue(
+    "https://github.com/corekraft/kore.git",
+  );
   vi.mocked(helmInstalledComponents).mockReturnValue([
     fakeComponent({ name: "kore-golden-path-delivery" }),
   ]);
@@ -69,7 +67,7 @@ beforeEach(() => {
 test("with golden-path-image-digest-env on the values carry imageDigestEnv, so the sync passes each workload the flag (dark until proven)", async () => {
   const composed = await composeGoldenPathDelivery(
     withFlag(true),
-    git(),
+    fakeRunner().runner,
     "template.lock.json",
   );
   expect(composed.goldenPathDelivery?.imageDigestEnv).toBe(true);
@@ -78,7 +76,7 @@ test("with golden-path-image-digest-env on the values carry imageDigestEnv, so t
 test("with golden-path-image-digest-env off the values carry no imageDigestEnv, so the flag-off Application is unchanged", async () => {
   const composed = await composeGoldenPathDelivery(
     withFlag(false),
-    git(),
+    fakeRunner().runner,
     "template.lock.json",
   );
   expect(composed.goldenPathDelivery).not.toHaveProperty("imageDigestEnv");
