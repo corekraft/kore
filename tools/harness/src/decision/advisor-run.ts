@@ -11,6 +11,8 @@ import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 const MAX_STARTS = 2;
 const NAME_DIGEST = 6;
 
+export const ADVISOR_SESSION = /^(?:advise|chal)-\d+-[0-9a-f]{6}(?:-|$)/;
+
 type Failure = string | undefined;
 
 export type SessionState =
@@ -32,6 +34,7 @@ export interface AdvisorSession {
 }
 
 export interface AdvisorPorts {
+  readonly sweep: () => Promise<void>;
   readonly refusal: () => Promise<Failure>;
   readonly state: (name: string) => Promise<SessionState>;
   readonly start: (session: AdvisorSession) => Promise<Failure>;
@@ -293,6 +296,7 @@ export async function runAdvisors(
 ): Promise<AdvisorLine[]> {
   const run: Run = { ports, starts: 0 };
   const lines: AdvisorLine[] = [];
+  await ports.sweep();
   for (const { issue, action } of results) {
     const due = decisions.find(({ rule }) => rule.issue === issue);
     if (

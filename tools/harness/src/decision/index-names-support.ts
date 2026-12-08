@@ -1,4 +1,5 @@
 export const PUBLIC_NAMES = [
+  "ADVISOR_SESSION",
   "ANSWER_COMMAND",
   "ASK_LABEL",
   "ASK_OUTSIDE_FLAG",

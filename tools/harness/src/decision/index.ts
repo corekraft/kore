@@ -29,6 +29,7 @@ export { decisionDoubtToAdvisorOn } from "./doubt-to-advisor-flag.js";
 export { decisionKeepMoneyOnlyOn } from "./keep-money-only-flag.js";
 export { decisionStartAdvisorOn } from "./start-advisor-flag.js";
 export {
+  ADVISOR_SESSION,
   runAdvisors,
   type AdvisorLine,
   type AdvisorPorts,

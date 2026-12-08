@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readSender } from "../sender/index.js";
 import { advisorStep } from "./advisor-plan.js";
-import { runAdvisors } from "./advisor-run.js";
+import { ADVISOR_SESSION, runAdvisors } from "./advisor-run.js";
 import {
   ADVISE,
   due,
@@ -39,6 +39,21 @@ describe("sessions of earlier steps", () => {
     expect(ports.state).toHaveBeenCalledWith("chal-12-abcdef-sonnet");
     expect(ports.state).toHaveBeenCalledWith("chal-12-abcdef-haiku-retry");
     expect(ports.start.mock.calls[0]?.[0].name).toBe(ADVISE);
+  });
+
+  it("sweeps its sessions on each run, also when no brief is an advisor line any more", async () => {
+    const ports = portsWith();
+    await runAdvisors(ports, [due()], [result("one-way")]);
+    expect(ports.sweep).toHaveBeenCalledTimes(1);
+  });
+
+  it("knows its own session names and no others", () => {
+    for (const name of [ADVISE, `${ADVISE}-retry`, "chal-12-abcdef-opus"]) {
+      expect(ADVISOR_SESSION.test(name)).toBe(true);
+    }
+    for (const name of ["advise-lead", "chal-12-notes", "pr12-reviewer"]) {
+      expect(ADVISOR_SESSION.test(name)).toBe(false);
+    }
   });
 
   it("does not hand a brief over while one of its sessions runs", async () => {

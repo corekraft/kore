@@ -1,6 +1,7 @@
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import {
+  ADVISOR_SESSION,
   editLabels,
   ONE_WAY_WAIT_LABEL,
   type AdvisorPorts,
@@ -16,6 +17,7 @@ import {
   hcMessage,
   hostLeaseRefusal,
   openSessionTarget,
+  SessionRegistry,
   settleEnded,
   settleSessionTarget,
   spawnLoadRefusal,
@@ -123,6 +125,19 @@ function isYoung(deps: CliDeps, record: SessionRecord): boolean {
   return age <= GIVE_UP_MS;
 }
 
+async function isGone(
+  deps: CliDeps,
+  { terminal }: SessionRecord,
+): Promise<boolean> {
+  if (terminal === undefined) {
+    return true;
+  }
+  const view = await terminalsFor(deps).get(terminal);
+  return "error" in view
+    ? view.error.kind === "not-found"
+    : view.state !== "live";
+}
+
 async function endSilent(
   deps: CliDeps,
   { name, registry }: SessionWaitTarget,
@@ -134,7 +149,7 @@ async function endSilent(
     name,
     (text) => deps.stderr(text),
   );
-  if (outcome !== "ended") {
+  if (outcome !== "ended" && !(await isGone(deps, record))) {
     return { kind: "running" };
   }
   await settleEnded(registry, deps.clock, name);
@@ -184,8 +199,20 @@ async function stateOf(deps: CliDeps, name: string): Promise<SessionState> {
   const left = await endReported(await asParent(deps), registry, name);
   if (left !== undefined) {
     deps.stderr(`${left}\n`);
+    if (await isGone(deps, settledRecord)) {
+      await settleEnded(registry, deps.clock, name);
+    }
   }
   return endedOf(settledRecord);
+}
+
+async function sweep(deps: CliDeps): Promise<void> {
+  const { records } = await (await SessionRegistry.open(deps)).all();
+  for (const { name, closedAt } of records) {
+    if (closedAt === undefined && ADVISOR_SESSION.test(name)) {
+      await stateOf(deps, name);
+    }
+  }
 }
 
 export function advisorPortsOf(
@@ -215,6 +242,7 @@ export function advisorPortsOf(
       : `gh issue ${verb} failed: ${done.stderr.trim()}. Check gh auth status on this host; the next hourly run tries again`;
   };
   return {
+    sweep: () => sweep(deps),
     refusal: () => refusalOf(deps),
     state: (name) => stateOf(deps, name),
     start: (session) => startUnder(deps, root, session),

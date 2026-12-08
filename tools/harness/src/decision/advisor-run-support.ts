@@ -39,6 +39,7 @@ export const result = (
 
 export function portsWith(states: Record<string, SessionState> = {}) {
   return {
+    sweep: vi.fn<AdvisorPorts["sweep"]>(async () => undefined),
     refusal: vi.fn<AdvisorPorts["refusal"]>(async () => undefined),
     state: vi.fn<AdvisorPorts["state"]>(
       async (name) => states[name] ?? { kind: "none" },

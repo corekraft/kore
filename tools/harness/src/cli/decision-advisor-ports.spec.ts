@@ -40,7 +40,7 @@ const OLD = "2026-12-08T00:30:00.000Z";
 const NAME = "advise-12-abcdef";
 const GONE = { error: { kind: "unavailable", message: "x" } } as const;
 
-const terminals = { list: vi.fn(), run: vi.fn() };
+const terminals = { get: vi.fn(), list: vi.fn(), run: vi.fn() };
 const registry = { read: vi.fn() };
 
 function portsWith(env: Record<string, string> = {}) {
@@ -71,6 +71,7 @@ beforeEach(() => {
   vi.mocked(availableParallelism).mockReturnValue(7);
   terminals.list.mockResolvedValue([{ id: "t1", state: "live" }]);
   terminals.run.mockResolvedValue({ id: "t2" });
+  terminals.get.mockResolvedValue({ state: "live" });
 });
 
 describe("the host check", () => {
