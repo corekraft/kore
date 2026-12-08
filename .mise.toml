@@ -69,6 +69,10 @@ run = "npm --prefix tools/kore run test:integration"
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
 run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration"
 
+[tasks.test-render-identity]
+description = "Run the opt-in integration test that renders the grafana chart twice with real helm and asserts the two offline renders match byte for byte. Needs network for the pinned chart"
+run = "cd tools/kore && KORE_CHECK_UPSTREAM_CHARTS=1 npx vitest run --config vitest.integration.config.ts integration/platform/render-identity-upstream.spec.ts"
+
 [tasks.harness-build]
 description = "Bundle the harness CLI into skills/bin/harness.mjs (a build output, never committed; needs `npm ci --prefix tools/harness`; CI and hooks need it built)"
 run = "npm --prefix tools/harness run build"
