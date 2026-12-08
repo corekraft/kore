@@ -48,6 +48,7 @@ vi.mock("./local-publish.js");
 vi.mock("./registry-rotation.js");
 vi.mock("./release-image.js");
 vi.mock("./image-copy.js");
+vi.mock("./app-image-lock.js");
 
 test("the images barrel exposes exactly the public surface, each name from the module that owns it", () => {
   const owners: Record<string, unknown> = {
