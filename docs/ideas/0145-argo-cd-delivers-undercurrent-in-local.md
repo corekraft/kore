@@ -27,3 +27,5 @@ outcome: confirmed
 - Recorded: 2026-12-08
 
 Delivery 3 turned the flag on from the flag-off state of commit 6ff0e6777. golden-path-undercurrent, service-records and golden-path-golden-path-example were Synced and Healthy, the frontend had 2 of 2 and the BFF 1 of 1 pods ready, with images by digest, and the Undercurrent host answered over HTTPS with the local CA. The workload uses a route on the shared kore-gateway, not its own Gateway as the hypothesis says. The images are the platform templates, not the Undercurrent app. Deliveries 1 (on) and 2 (off) passed too: with the flag off Argo CD removed the workload and the Service record stayed.
+
+The delivered build is `7513d471cbc7363b4b45287eedf5022abbedab62`. `harness outcome record` wrote the Build line from its own checkout, `d840a789191066b2ffbd957259779394a0c0bb0c`. That commit adds only the outcome of `suborg-gateway-listeners` to its idea document, so both commits deliver the same files. The lock named `main` is the chart lock that CI built on `main` for commit `6ff0e6777d5d4bf34b24f0f6e92a6eb65cf6b425`. The template image lock was the one of release 0.52.0.
