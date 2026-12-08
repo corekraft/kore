@@ -528,6 +528,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0174-new-surface-reaches-the-guides.md`](ideas/0174-new-surface-reaches-the-guides.md) — Each command or option newly registered in the harness or kore registry must appear in its guide
 - [`docs/ideas/0175-changed-line-coverage.md`](ideas/0175-changed-line-coverage.md) — Changed-line coverage in CI check, so new code arrives with its own test
 - [`docs/ideas/0176-type-cast-enforce.md`](ideas/0176-type-cast-enforce.md) — The existing type-cast audit reports added casts but does not block; 5 send-backs were for added casts
+- [`docs/ideas/0177-pr-declaration-blocks-works-in-local-live-run.md`](ideas/0177-pr-declaration-blocks-works-in-local-live-run.md) — pr-declaration-blocks works in local (live run)
 - [`docs/ideas/0178-k3s-packaged-addons-off.md`](ideas/0178-k3s-packaged-addons-off.md) — Kore owns metrics-server and the Gateway API CRDs on kore-vps, so k3s packaged add-ons turn off behind k3s-packaged-addons-off
 
 ## Operations and Guides
