@@ -63,7 +63,10 @@ export const koreStub = [
   "exit 1",
 ];
 
-const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+const realGit = execFileSync("which", ["git"], {
+  encoding: "utf8",
+  env: cleanGitEnv(),
+}).trim();
 
 export const gitStub = [
   "#!/usr/bin/env bash",
