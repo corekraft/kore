@@ -144,6 +144,8 @@ export const platformSharedGatewayFlag = "platform-shared-gateway";
 
 export const serviceListenerSetsFlag = "service-listener-sets";
 
+export const suborgGatewayListenersFlag = "suborg-gateway-listeners";
+
 export const externalGatewayFlag = "external-gateway";
 
 export const externalGatewayLimitsFlag = "external-gateway-limits";

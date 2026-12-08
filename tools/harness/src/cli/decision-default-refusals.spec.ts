@@ -28,6 +28,8 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
 }));
 vi.mock("./decision-default-help.js", () => ({ decisionDefaultHelp: {} }));
 vi.mock("./decision-default-ports.js", () => ({
+  START_ADVISORS: "start-advisors",
+  startAdvisors: vi.fn(),
   reportDefaultPages: vi.fn(),
   dryRunnerOf: vi.fn(),
   ledgerPortOf: vi.fn(),

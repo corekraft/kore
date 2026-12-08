@@ -131,6 +131,12 @@
         "requires": ["platform-shared-gateway", "platform-hostname-ownership"]
       },
       {
+        "name": "suborg-gateway-listeners",
+        "kind": "feature",
+        "applies": ["local"],
+        "requires": ["platform-shared-gateway"]
+      },
+      {
         "name": "external-gateway",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -206,6 +212,12 @@
         "name": "golden-path-databases",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "undercurrent-delivery",
+        "kind": "feature",
+        "applies": ["local"],
+        "requires": ["platform-argocd-delivery"]
       },
       {
         "name": "golden-path-template-admission",
@@ -523,6 +535,11 @@
       },
       {
         "name": "decision-keep-money-only",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "decision-start-advisor",
         "kind": "harness",
         "applies": ["local"]
       },
