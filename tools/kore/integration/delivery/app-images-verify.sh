@@ -65,7 +65,7 @@ verify_unsigned() {
   mapfile -t job_ids < <(jq -r '.jobs[] | select(.name != "verify" and .status == "completed") | .id' <<< "$jobs")
   log=""
   for job_id in "${job_ids[@]}"; do
-    if ! job_log="$(gh api "repos/$REPO/actions/jobs/$job_id/logs" 2> "$ERR")"; then
+    if ! job_log="$(gh api "repos/$REPO/actions/jobs/$job_id/logs" --allow-escape-sequences 2> "$ERR")"; then
       cat "$ERR" >&2
       fail "could not read the logs of run $RUN_ID, so the digests the build pushed are unknown. Fix: grant the verify job actions: read in tools/kore/integration/delivery/fixtures/app-images-caller/app-images.yml. $TRANSIENT $NEW_COMMIT"
     fi

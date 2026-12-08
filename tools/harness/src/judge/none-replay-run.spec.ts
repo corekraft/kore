@@ -9,9 +9,11 @@ import {
 } from "./none-replay.js";
 import { matchesNone } from "./none-replay-match.js";
 import { runNoneReplay } from "./none-replay-run.js";
+import { retryingRunner } from "./none-replay-retry.js";
 import { checkedRule } from "./rule-bundle.js";
 
 vi.mock("./none-replay-match.js", () => ({ matchesNone: vi.fn() }));
+vi.mock("./none-replay-retry.js", () => ({ retryingRunner: vi.fn() }));
 vi.mock("./rule-bundle.js", () => ({ checkedRule: vi.fn() }));
 vi.mock("./none-replay.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./none-replay.js")>()),
@@ -38,7 +40,12 @@ const OPTIONS = {
   bundled: {},
 };
 
-const context = { deps: { fs: {} } } as unknown as CommandContext;
+const sleep = vi.fn();
+const context = {
+  deps: { fs: {}, runner: { run: vi.fn() }, clock: { sleep } },
+} as unknown as CommandContext;
+const retrying = { run: vi.fn() };
+const reading = { ...context, deps: { ...context.deps, runner: retrying } };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -48,6 +55,7 @@ beforeEach(() => {
   vi.mocked(replayRecord).mockResolvedValue(RECORD);
   vi.mocked(checkedRule).mockResolvedValue("rule-1");
   vi.mocked(matchesNone).mockResolvedValue(true);
+  vi.mocked(retryingRunner).mockReturnValue(retrying);
 });
 
 async function matchOfThePassedRule(pr: number): Promise<boolean> {
@@ -59,7 +67,7 @@ describe("runNoneReplay lists the window and hands it to the replay", () => {
   it("lists the merged pull requests of the repository up to the limit", async () => {
     await runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS);
     expect(listMerged).toHaveBeenCalledWith(
-      context,
+      reading,
       "/repo",
       "corekraft/kore",
       300,
@@ -83,7 +91,7 @@ describe("runNoneReplay asks the match check about each pull request", () => {
     await runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS);
     expect(await matchOfThePassedRule(1)).toBe(true);
     expect(matchesNone).toHaveBeenCalledWith(
-      context,
+      reading,
       "/repo",
       "corekraft/kore",
       1,
@@ -106,6 +114,34 @@ describe("runNoneReplay checks the rule before it reads GitHub", () => {
     expect(checkedRule).toHaveBeenCalledWith(context.deps.fs, "/repo", {
       "charter-paths.ts": "b",
     });
+  });
+});
+
+describe("runNoneReplay reads GitHub through the retrying runner", () => {
+  it("wraps the runner it was given and waits on the clock", async () => {
+    await runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS);
+    expect(retryingRunner).toHaveBeenCalledExactlyOnceWith(
+      context.deps.runner,
+      expect.any(Function),
+    );
+    await vi.mocked(retryingRunner).mock.calls[0]?.[1](5);
+    expect(sleep).toHaveBeenCalledExactlyOnceWith(5);
+  });
+
+  it("writes no record when the merged pull requests cannot be read", async () => {
+    vi.mocked(listMerged).mockRejectedValue(new Error("HTTP 503"));
+    await expect(
+      runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS),
+    ).rejects.toThrow("HTTP 503");
+    expect(writeNoneReplay).not.toHaveBeenCalled();
+  });
+
+  it("writes no record when the replay stops on a failed read", async () => {
+    vi.mocked(replayRecord).mockRejectedValue(new Error("HTTP 500"));
+    await expect(
+      runNoneReplay(context, "/repo", "corekraft/kore", OPTIONS),
+    ).rejects.toThrow("HTTP 500");
+    expect(writeNoneReplay).not.toHaveBeenCalled();
   });
 });
 
