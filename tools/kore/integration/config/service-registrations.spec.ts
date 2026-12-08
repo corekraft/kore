@@ -152,6 +152,8 @@ async function applicationSet(name: string, organization: string) {
     `ingress.platformDomain=${platform.domain}`,
     "--set",
     "ingress.gatewayClassName=agentgateway",
+    "--set",
+    "undercurrentDelivery=true",
   ]);
   const docs = stdout
     .split("\n---\n")
