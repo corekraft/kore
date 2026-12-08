@@ -132,6 +132,17 @@ test("app-delivery is listed false in every overlay, so no record is delivered u
   }
 });
 
+test("golden-path-image-digest-env is listed false in every overlay, so no workload changes until a recorded live outcome turns it on", async () => {
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["golden-path-image-digest-env"],
+      false,
+      `${name} overlay`,
+    );
+  }
+});
+
 test("golden-path-safety-defaults is listed false in every overlay, so no workload changes until a recorded live outcome turns it on (ADR 0154)", async () => {
   for (const name of ["local", "vps", "managed-example"]) {
     const repository = await loadRepository(name);
