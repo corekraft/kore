@@ -121,7 +121,9 @@ function copyNamespaces(repository: Repository): string[] {
   const platform =
     repository.backupFacts === undefined
       ? []
-      : platformOwnedClaims(listed).map((claim) => claim.namespace);
+      : platformOwnedClaims(repository.environment, listed).map(
+          (claim) => claim.namespace,
+        );
   return [...new Set([backupCopyNamespace, ...claims, ...platform])].sort();
 }
 

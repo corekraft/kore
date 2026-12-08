@@ -86,12 +86,12 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
       pathStyle: target.pathStyle,
       kind: target.kind,
     },
-    databases: backedUpDatabases(environment.name, backupFacts),
+    databases: backedUpDatabases(environment, backupFacts),
   };
 }
 
 function backedUpDatabases(
-  environmentName: string,
+  environment: Environment,
   backupFacts: BackupFacts | undefined,
 ): BackedUpDatabase[] {
   const serviceClaims = Object.entries(backupFacts?.services ?? {}).flatMap(
@@ -99,12 +99,15 @@ function backedUpDatabases(
       (record.backedUpDatabases ?? []).map((cluster) => ({
         service,
         cluster,
-        namespace: serviceNamespace(service, environmentName),
+        namespace: serviceNamespace(service, environment.name),
       })),
   );
   return [
     ...serviceClaims,
-    ...platformOwnedClaims(serviceClaims.map((claim) => claim.cluster)),
+    ...platformOwnedClaims(
+      environment,
+      serviceClaims.map((claim) => claim.cluster),
+    ),
   ].map(({ service, cluster, namespace }) => ({
     service,
     database: cluster,

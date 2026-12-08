@@ -315,8 +315,8 @@ const platformOwnedClaim = {
   host: "keycloak-db-dump.keycloak.svc",
 };
 
-test("through the values kore itself hands, the job takes the overlay's target, each service's claim databases and the platform-owned keycloak-db with their password copies", async () => {
-  const repository = await vpsRepository(true, copyFacts);
+test("through the values kore itself hands, with platform-portal on the job takes the overlay's target, each service's claim databases and the platform-owned keycloak-db with their password copies", async () => {
+  const repository = await vpsRepository(true, copyFacts, true);
   const job = cronJob(
     renderAsKore(repository, ["--show-only", "templates/backup-job.yaml"]),
   );

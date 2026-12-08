@@ -1,4 +1,6 @@
 import { platformOwnedDatabases } from "./database-backup.js";
+import { featureEnabled, platformPortalFlag } from "./features.js";
+import type { Environment } from "./types.js";
 
 export interface PlatformOwnedClaim {
   service: string;
@@ -13,6 +15,7 @@ const claimTable: Readonly<
 };
 
 export function platformOwnedClaims(
+  environment: Pick<Environment, "features">,
   listed: readonly string[],
 ): PlatformOwnedClaim[] {
   for (const cluster of platformOwnedDatabases) {
@@ -21,6 +24,9 @@ export function platformOwnedClaims(
         `service lists platform-owned database ${cluster}, which kore claims itself: remove it from the service's databases so its copy keeps the platform claim`,
       );
     }
+  }
+  if (!featureEnabled(environment, platformPortalFlag)) {
+    return [];
   }
   return platformOwnedDatabases.map((cluster) => {
     const claim = claimTable[cluster];

@@ -158,7 +158,10 @@ test("a platform-owned database is copied after the services' databases, into it
     { service: "keycloak", cluster: "keycloak-db", namespace: "keycloak" },
   ]);
   backupFactsValueText(repository(backedUp), platformConfig);
-  expect(platformOwnedClaims).toHaveBeenCalledWith(["leads-db"]);
+  expect(platformOwnedClaims).toHaveBeenCalledWith(
+    { name: "vps", features: { "database-backups": true } },
+    ["leads-db"],
+  );
   expect(backupCopyDocuments).toHaveBeenCalledWith(
     { name: "vps", features: { "database-backups": true } },
     [

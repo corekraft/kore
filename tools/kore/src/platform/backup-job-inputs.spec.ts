@@ -304,7 +304,10 @@ test("a platform-owned database is handed to the job after the services' databas
       passwordSecret: "keycloak-db-backup",
     },
   ]);
-  expect(platformOwnedClaims).toHaveBeenCalledWith(["leads-db"]);
+  expect(platformOwnedClaims).toHaveBeenCalledWith(
+    expect.objectContaining({ name: "vps" }),
+    ["leads-db"],
+  );
 });
 
 test("every missing input is named in one refusal, so one fix clears them all", () => {

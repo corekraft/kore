@@ -35,12 +35,13 @@ function copyDatabases(repository: Repository): BackedUpDatabase[] {
   );
   return [
     ...serviceCopies,
-    ...platformOwnedClaims(serviceCopies.map((copy) => copy.database)).map(
-      ({ cluster, namespace }) => ({
-        database: cluster,
-        claimNamespace: namespace,
-      }),
-    ),
+    ...platformOwnedClaims(
+      repository.environment,
+      serviceCopies.map((copy) => copy.database),
+    ).map(({ cluster, namespace }) => ({
+      database: cluster,
+      claimNamespace: namespace,
+    })),
   ];
 }
 
