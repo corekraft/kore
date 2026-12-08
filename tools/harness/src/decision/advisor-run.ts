@@ -129,12 +129,24 @@ async function sayOnce(
     : ports.comment(due.rule.issue, `${marker}\n${text}`);
 }
 
+function waitsFor(issue: number, states: States): AdvisorLine | undefined {
+  const running = [...states].find(([, state]) => state.kind === "running");
+  return running === undefined
+    ? undefined
+    : line(`#${issue} waits for ${running[0]}`);
+}
+
 async function handOver(
   run: Run,
   due: DueDecision,
   reason: string,
+  states: States,
 ): Promise<AdvisorLine> {
   const { issue } = due.rule;
+  const waits = waitsFor(issue, states);
+  if (waits !== undefined) {
+    return waits;
+  }
   const failure =
     (await sayOnce(
       run,
@@ -154,9 +166,9 @@ async function closeDecided(
   states: States,
 ): Promise<AdvisorLine> {
   const { issue } = due.rule;
-  const running = [...states].find(([, state]) => state.kind === "running");
-  if (running !== undefined) {
-    return line(`#${issue} waits for ${running[0]}`);
+  const waits = waitsFor(issue, states);
+  if (waits !== undefined) {
+    return waits;
   }
   const failure =
     (await sayOnce(
@@ -246,11 +258,11 @@ async function advance(
       return line(`#${due.rule.issue} waits for ${name}`);
     }
     if (step.kind === "advisor" && state.outcome === "blocked") {
-      return handOver(run, due, state.summary);
+      return handOver(run, due, state.summary, states);
     }
     last = `${name} ended with no ${step.kind === "advisor" ? "decision" : "verdict"}: ${state.summary}`;
   }
-  return handOver(run, due, last);
+  return handOver(run, due, last, states);
 }
 
 async function runOne(
@@ -270,7 +282,7 @@ async function runOne(
     spent: due.rule.carried?.spent === true,
   });
   return step.kind === "hand-over"
-    ? handOver(run, due, step.reason)
+    ? handOver(run, due, step.reason, states)
     : advance(run, due, step, states);
 }
 

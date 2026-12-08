@@ -41,6 +41,19 @@ describe("sessions of earlier steps", () => {
     expect(ports.start.mock.calls[0]?.[0].name).toBe(ADVISE);
   });
 
+  it("does not hand a brief over while one of its sessions runs", async () => {
+    const challenger = "chal-12-abcdef-sonnet";
+    const ports = portsWith({
+      [ADVISE]: ended("blocked"),
+      [challenger]: { kind: "running" },
+    });
+    expect(await runAdvisors(ports, [due()], [result()])).toEqual([
+      { text: `#12 waits for ${challenger}`, failed: false },
+    ]);
+    expect(ports.label).not.toHaveBeenCalled();
+    expect(ports.comment).not.toHaveBeenCalled();
+  });
+
   it("does not close a decided brief while one of its sessions runs", async () => {
     vi.mocked(readSender).mockReturnValue({
       command: "decision make",
