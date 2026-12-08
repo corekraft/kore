@@ -57,7 +57,13 @@ function checkService(
   const refuse = (problem: string) =>
     refusal(source, problem, environment, service, fix);
   if (!servicePattern.test(service)) {
-    throw refuse(`has an invalid service name ${service}`);
+    throw refusal(
+      source,
+      `has an invalid service name ${service}, and a service name must match [a-z0-9-]+`,
+      environment,
+      "<name>",
+      fix,
+    );
   }
   const commit = (entry as { commit?: unknown } | null)?.commit;
   if (typeof commit !== "string" || !commitPattern.test(commit)) {

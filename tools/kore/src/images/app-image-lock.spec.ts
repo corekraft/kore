@@ -112,6 +112,21 @@ test("a lock that is JSON null, or not JSON at all, is refused as a file to dele
   );
 });
 
+test("a service name that does not match [a-z0-9-]+ is refused with the placeholder command, never with the bad name in the command", async () => {
+  vi.mocked(readFile).mockResolvedValue(
+    lockOf({ Under_current: undercurrent() }),
+  );
+
+  await expect(readAppImageLock("/repo", "local")).rejects.toThrow(
+    `app image lock ${source} has an invalid service name Under_current, and a service name must match [a-z0-9-]+; delete it, then run kore images build --environment local --service <name> --source <folder> --commit <40 hex> for each service`,
+  );
+  await expect(
+    writeAppImageService("/repo", "local", "Under_current", undercurrent()),
+  ).rejects.toThrow(
+    `has an invalid service name Under_current, and a service name must match [a-z0-9-]+; rewrite it with kore images build --environment local --service <name> --source <folder> --commit <40 hex>`,
+  );
+});
+
 test("the check refuses a short commit and a tag in place of the commit, each error naming the file and the command", async () => {
   for (const bad of ["abc1234", "v1.2.3", "A".repeat(40)]) {
     vi.mocked(readFile).mockResolvedValue(
