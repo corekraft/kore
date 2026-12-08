@@ -100,14 +100,14 @@ describe("the host check", () => {
   });
 });
 
-describe("starting a session", () => {
-  const session = {
-    name: NAME,
-    role: "advisor",
-    issue: 12,
-    brief: "work",
-  } as const;
+const session = {
+  name: NAME,
+  role: "advisor",
+  issue: 12,
+  brief: "work",
+} as const;
 
+describe("starting a session", () => {
   it("spawns under the schedule's own live parent terminal", async () => {
     const { deps, ports } = portsWith();
     expect(await ports.start(session)).toBeUndefined();
@@ -153,7 +153,9 @@ describe("starting a session", () => {
       }),
     );
   });
+});
 
+describe("a session that cannot start", () => {
   it.each(["list", "run"] as const)(
     "spawns nothing and gives the cause when hc fails to %s",
     async (call) => {
@@ -167,7 +169,10 @@ describe("starting a session", () => {
 
   it.each([
     ["no model shown\n", "no model shown"],
-    ["", "session spawn gave no output"],
+    [
+      "",
+      "session spawn gave no output. Read the log with journalctl -u kore-decision-schedule.service on this host",
+    ],
   ])("gives the cause of a failed spawn (%j)", async (stderr, cause) => {
     const { deps, ports } = portsWith();
     deps.runner.run.mockResolvedValue({ code: 1, stdout: "", stderr });
@@ -213,7 +218,8 @@ describe("the state of a session", () => {
     );
   });
 
-  it("is failed, not blocked, when it stopped with no report", async () => {
+  it("is failed, not blocked, when it stopped with no report, once its terminal is ended", async () => {
+    vi.mocked(endOnHc).mockResolvedValue("ended");
     recorded({
       terminal: "t5",
       createdAt: RECENT,
@@ -226,6 +232,17 @@ describe("the state of a session", () => {
       summary: "stopped",
     });
     expect(settleSessionTarget).not.toHaveBeenCalled();
+    expect(endOnHc).toHaveBeenCalled();
+  });
+
+  it("stays running when a stopped session with no report cannot be ended", async () => {
+    recorded({
+      terminal: "t5",
+      createdAt: RECENT,
+      result: { outcome: "blocked", at: RECENT, summary: "stopped" },
+    });
+    vi.mocked(endOnHc).mockResolvedValue("left");
+    expect(await portsWith().ports.state(NAME)).toEqual({ kind: "running" });
   });
 });
 
@@ -298,6 +315,8 @@ describe("writes on the brief", () => {
       { cwd: "/repo" },
     );
     deps.runner.run.mockResolvedValue({ code: 1, stdout: "", stderr: "no\n" });
-    expect(await ports.close(12)).toBe("gh issue close failed: no");
+    expect(await ports.close(12)).toBe(
+      "gh issue close failed: no. Check gh auth status on this host; the next hourly run tries again",
+    );
   });
 });

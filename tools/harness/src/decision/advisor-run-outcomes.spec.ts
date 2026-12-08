@@ -11,7 +11,14 @@ import {
 } from "./advisor-run-support.js";
 import { briefDigest } from "./markers.js";
 
-vi.mock("./advisor-plan.js", () => ({ advisorStep: vi.fn() }));
+vi.mock("./advisor-brief.js", () => ({
+  advisorBriefOf: vi.fn(),
+  challengerBriefOf: vi.fn(),
+}));
+vi.mock("./advisor-plan.js", () => ({
+  advisorStep: vi.fn(),
+  CHALLENGER_MODELS: ["claude-sonnet-5-5", "claude-haiku-5-5"],
+}));
 vi.mock("./markers.js", () => ({
   briefDigest: vi.fn(),
   parseVerdict: vi.fn(),
@@ -23,6 +30,28 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(briefDigest).mockReturnValue("abcdef0123456789");
   vi.mocked(advisorStep).mockReturnValue({ kind: "advisor" });
+});
+
+describe("sessions of earlier steps", () => {
+  it("settles each challenger before it starts the advisor, so no finished terminal is left", async () => {
+    const ports = portsWith({ "chal-12-abcdef-sonnet": ended("done") });
+    await runAdvisors(ports, [due()], [result()]);
+    expect(ports.state).toHaveBeenCalledWith("chal-12-abcdef-sonnet");
+    expect(ports.state).toHaveBeenCalledWith("chal-12-abcdef-haiku-retry");
+    expect(ports.start.mock.calls[0]?.[0].name).toBe(ADVISE);
+  });
+
+  it("does not close a decided brief while one of its sessions runs", async () => {
+    vi.mocked(readSender).mockReturnValue({
+      command: "decision make",
+      session: { role: "advisor", name: ADVISE },
+    });
+    const ports = portsWith({ [ADVISE]: { kind: "running" } });
+    const lines = await runAdvisors(ports, [due(12, ["decided"])], [result()]);
+    expect(lines).toEqual([{ text: `#12 waits for ${ADVISE}`, failed: false }]);
+    expect(ports.close).not.toHaveBeenCalled();
+    expect(ports.comment).not.toHaveBeenCalled();
+  });
 });
 
 describe("a decided brief", () => {

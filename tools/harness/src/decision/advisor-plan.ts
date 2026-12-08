@@ -1,4 +1,4 @@
-const CHALLENGER_MODELS = [
+export const CHALLENGER_MODELS = [
   "claude-sonnet-5-5",
   "claude-haiku-5-5",
   "claude-opus-5-5",

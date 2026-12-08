@@ -1,6 +1,10 @@
 import { readSender } from "../sender/index.js";
 import { advisorBriefOf, challengerBriefOf } from "./advisor-brief.js";
-import { advisorStep, type AdvisorStep } from "./advisor-plan.js";
+import {
+  advisorStep,
+  CHALLENGER_MODELS,
+  type AdvisorStep,
+} from "./advisor-plan.js";
 import type { DefaultResult, DueDecision } from "./default.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 
@@ -46,6 +50,8 @@ interface Run {
   starts: number;
 }
 
+type States = ReadonlyMap<string, SessionState>;
+
 type StartStep = Exclude<AdvisorStep, { readonly kind: "hand-over" }>;
 
 const line = (text: string, failed = false): AdvisorLine => ({ text, failed });
@@ -71,6 +77,18 @@ function challengerNames(due: DueDecision, model: string): readonly string[] {
   return triesOf(
     `chal-${due.rule.issue}-${digestOf(due).slice(0, NAME_DIGEST)}-${family}`,
   );
+}
+
+async function statesOf({ ports }: Run, due: DueDecision): Promise<States> {
+  const names = [
+    ...advisorNames(due),
+    ...CHALLENGER_MODELS.flatMap((model) => challengerNames(due, model)),
+  ];
+  const states = new Map<string, SessionState>();
+  for (const name of names) {
+    states.set(name, await ports.state(name));
+  }
+  return states;
 }
 
 function verdictModelsOf(due: DueDecision): string[] {
@@ -133,9 +151,13 @@ async function closeDecided(
   run: Run,
   due: DueDecision,
   name: string,
+  states: States,
 ): Promise<AdvisorLine> {
   const { issue } = due.rule;
-  await run.ports.state(name);
+  const running = [...states].find(([, state]) => state.kind === "running");
+  if (running !== undefined) {
+    return line(`#${issue} waits for ${running[0]}`);
+  }
   const failure =
     (await sayOnce(
       run,
@@ -205,6 +227,7 @@ async function advance(
   run: Run,
   due: DueDecision,
   step: StartStep,
+  states: States,
 ): Promise<AdvisorLine> {
   const names =
     step.kind === "advisor"
@@ -212,8 +235,8 @@ async function advance(
       : challengerNames(due, step.model);
   let last = "";
   for (const name of names) {
-    const state = await run.ports.state(name);
-    if (state.kind === "none") {
+    const state = states.get(name);
+    if (state === undefined || state.kind === "none") {
       return start(run, due, sessionOf(due, step, name));
     }
     if (
@@ -235,9 +258,10 @@ async function runOne(
   due: DueDecision,
   needsChallengers: boolean,
 ): Promise<AdvisorLine> {
+  const states = await statesOf(run, due);
   const decided = decidedBy(due);
   if (decided !== undefined) {
-    return closeDecided(run, due, decided);
+    return closeDecided(run, due, decided, states);
   }
   const step = advisorStep({
     needsChallengers,
@@ -247,7 +271,7 @@ async function runOne(
   });
   return step.kind === "hand-over"
     ? handOver(run, due, step.reason)
-    : advance(run, due, step);
+    : advance(run, due, step, states);
 }
 
 export async function runAdvisors(

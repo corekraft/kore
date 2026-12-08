@@ -107,7 +107,8 @@ async function startUnder(
   );
   return done.code === 0
     ? undefined
-    : done.stderr.trim() || "session spawn gave no output";
+    : done.stderr.trim() ||
+        `session spawn gave no output. Read the log with journalctl -u kore-decision-schedule.service on this host`;
 }
 
 async function asParent(deps: CliDeps): Promise<CliDeps> {
@@ -117,14 +118,16 @@ async function asParent(deps: CliDeps): Promise<CliDeps> {
     : deps;
 }
 
+function isYoung(deps: CliDeps, record: SessionRecord): boolean {
+  const age = deps.clock.now().getTime() - Date.parse(record.createdAt);
+  return age <= GIVE_UP_MS;
+}
+
 async function endSilent(
   deps: CliDeps,
-  { name, record, registry }: SessionWaitTarget,
+  { name, registry }: SessionWaitTarget,
+  record: SessionRecord,
 ): Promise<SessionState> {
-  const age = deps.clock.now().getTime() - Date.parse(record.createdAt);
-  if (age <= GIVE_UP_MS) {
-    return { kind: "running" };
-  }
   const outcome = await endOnHc(
     terminalsFor(await asParent(deps)),
     registry,
@@ -169,10 +172,15 @@ async function stateOf(deps: CliDeps, name: string): Promise<SessionState> {
   if (record.result === undefined) {
     const settled = await settleSessionTarget(deps, target);
     if (settled === "pending" || "error" in settled) {
-      return endSilent(deps, target);
+      return isYoung(deps, record)
+        ? { kind: "running" }
+        : endSilent(deps, target, record);
     }
   }
   const settledRecord = (await registry.read(name)) ?? record;
+  if (settledRecord.reportSeq === undefined) {
+    return endSilent(deps, target, settledRecord);
+  }
   const left = await endReported(await asParent(deps), registry, name);
   if (left !== undefined) {
     deps.stderr(`${left}\n`);
@@ -204,7 +212,7 @@ export function advisorPortsOf(
     );
     return done.code === 0
       ? undefined
-      : `gh issue ${verb} failed: ${done.stderr.trim()}`;
+      : `gh issue ${verb} failed: ${done.stderr.trim()}. Check gh auth status on this host; the next hourly run tries again`;
   };
   return {
     refusal: () => refusalOf(deps),

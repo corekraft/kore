@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { advisorBriefOf, challengerBriefOf } from "./advisor-brief.js";
 import { advisorStep } from "./advisor-plan.js";
 import { runAdvisors } from "./advisor-run.js";
 import {
@@ -13,7 +14,14 @@ import {
 } from "./advisor-run-support.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 
-vi.mock("./advisor-plan.js", () => ({ advisorStep: vi.fn() }));
+vi.mock("./advisor-brief.js", () => ({
+  advisorBriefOf: vi.fn(),
+  challengerBriefOf: vi.fn(),
+}));
+vi.mock("./advisor-plan.js", () => ({
+  advisorStep: vi.fn(),
+  CHALLENGER_MODELS: ["claude-sonnet-5-5", "claude-haiku-5-5"],
+}));
 vi.mock("./markers.js", () => ({
   briefDigest: vi.fn(),
   parseVerdict: vi.fn(),
@@ -25,10 +33,12 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(briefDigest).mockReturnValue("abcdef0123456789");
   vi.mocked(advisorStep).mockReturnValue({ kind: "advisor" });
+  vi.mocked(advisorBriefOf).mockReturnValue("advisor brief");
+  vi.mocked(challengerBriefOf).mockReturnValue("challenger brief");
 });
 
 describe("what a run starts", () => {
-  it("starts one advisor for an advisor line, with a brief that keeps money with the owner", async () => {
+  it("starts one advisor for an advisor line", async () => {
     const ports = portsWith();
 
     const lines = await runAdvisors(ports, [due()], [result()]);
@@ -37,11 +47,8 @@ describe("what a run starts", () => {
     const request = ports.start.mock.calls[0]?.[0];
     expect(request).toMatchObject({ name: ADVISE, role: "advisor", issue: 12 });
     expect(request?.model).toBeUndefined();
-    expect(request?.brief).toContain(
-      "decision make --issue 12 --category architecture",
-    );
-    expect(request?.brief).toContain("costs money");
-    expect(request?.brief).toContain("--outcome blocked");
+    expect(request?.brief).toBe("advisor brief");
+    expect(advisorBriefOf).toHaveBeenCalledWith(12, "architecture");
     expect(lines).toEqual([{ text: `#12 started ${ADVISE}`, failed: false }]);
     expect(ports.comment).not.toHaveBeenCalled();
   });
@@ -62,7 +69,7 @@ describe("what a run starts", () => {
       role: "challenger",
       model: SONNET,
     });
-    expect(request?.brief).toContain("decision post verdict --issue 12");
+    expect(request?.brief).toBe("challenger brief");
   });
 
   it.each(["one-way", "none", "defaulted", "would-default"] as const)(
