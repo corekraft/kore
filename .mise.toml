@@ -105,6 +105,10 @@ run = "node tools/harness/src/cli/identity-check-main.mjs"
 description = "Report comments in code and config as JSON and exit non-zero on a match: mise run lint:comments [files...]. Matches per language and per file, and the tracked files no rule covers and no exemption names. ast-grep/lint-comments.mjs holds the enforce switch"
 run = "node ast-grep/lint-comments-main.mjs"
 
+[tasks."lint:unit-spec-mocks"]
+description = "Warn on a unit spec that newly leaves a behaving dependency real, while the unit-spec-mock-lint flag is on: mise run lint:unit-spec-mocks -- --base <ref> --head <ref>. Needs the harness bundle; a warning never fails it"
+run = "node skills/bin/harness.mjs hook unit-spec-mocks"
+
 [tasks."lint:yaml-flow"]
 description = "Report YAML {} and [] that format to more than one line, and exit non-zero on a match: mise run lint:yaml-flow [--fix] [files...]. --fix rewrites them in block style. A document that is JSON from its root and the rendered fixtures of tools/kore are allowed"
 run = "node ast-grep/lint-yaml-flow-main.mjs"

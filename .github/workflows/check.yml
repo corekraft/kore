@@ -47,7 +47,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: .claude/hooks/harness.sh hook unit-spec-mocks --base "$BASE_SHA" --head "$HEAD_SHA"
+        run: mise run lint:unit-spec-mocks -- --base "$BASE_SHA" --head "$HEAD_SHA"
       - name: Audit code comments
         run: mise run lint:comments
       - name: Check YAML collection style
