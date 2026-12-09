@@ -26,6 +26,10 @@ import {
 } from "./identity-values-scope.js";
 
 const COMPONENT = "kore-observability-config";
+const installing = (layers: string[]) => ({
+  release: { name: COMPONENT, namespace: "observability" },
+  layers,
+});
 
 describe("IdentityValuesSplit proves nothing, and prints why to stderr, when the scope refuses an unnormalized path", () => {
   it("proves nothing and prints the refusal when the scope throws an UnnormalizedPathError", () => {
@@ -88,7 +92,7 @@ describe("IdentityValuesSplit fails closed on a threshold that shows only with t
     expect(renderLayers).toHaveBeenCalledWith(
       HEAD,
       ROOT,
-      ["values-alerts.yaml"],
+      installing(["values-alerts.yaml"]),
       [`on=${FLAG}`],
       expect.any(Function),
     );
@@ -122,7 +126,7 @@ describe("IdentityValuesSplit fails closed on a values layer gated by a valuesFl
     expect(renderLayers).toHaveBeenCalledWith(
       HEAD,
       ROOT,
-      ["values-alerts.yaml"],
+      installing(["values-alerts.yaml"]),
       [`on=${FLAG}`],
       expect.any(Function),
     );
@@ -239,14 +243,14 @@ describe("IdentityValuesSplit renders the way kore does, for each overlay and ea
     expect(renderLayers).toHaveBeenCalledWith(
       BASE,
       ROOT,
-      [],
+      installing([]),
       expect.any(Array),
       expect.any(Function),
     );
     expect(renderLayers).toHaveBeenCalledWith(
       HEAD,
       ROOT,
-      ["values-alerts.yaml"],
+      installing(["values-alerts.yaml"]),
       expect.any(Array),
       expect.any(Function),
     );
@@ -279,5 +283,26 @@ describe("IdentityValuesSplit proves nothing when layersOfOthers reports the cha
     const { split, context, mocks } = prover();
     expect([...split.proven(move, context)]).toContain(ALERTS);
     expect(mocks.layersOfOthers).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("IdentityValuesSplit proves nothing when it cannot render as kore installs", () => {
+  it.each([BASE, HEAD])(
+    "is different when the flags a template reads are unknown at %s",
+    (commit) => {
+      const { split, context, renderLayers } = prover({
+        unknownFlagsAt: commit,
+      });
+      expect([...split.proven(move, context)]).toEqual([]);
+      expect(renderLayers).not.toHaveBeenCalled();
+    },
+  );
+
+  it("is different when the component has no namespace", () => {
+    const { namespace: _namespace, ...unplaced } = observability;
+    const head = headTree();
+    head[CATALOG_PATH] = catalogWith({ ...unplaced, values: [ALERTS] });
+    const { split, context } = prover({ head });
+    expect([...split.proven(move, context)]).toEqual([]);
   });
 });

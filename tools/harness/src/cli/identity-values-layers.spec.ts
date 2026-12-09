@@ -83,3 +83,38 @@ describe("layersAt refuses, with undefined, a layer that lies outside the chart 
     ).toBeUndefined();
   });
 });
+
+describe("layersAt refuses a listed layer that helm reads as chart content", () => {
+  it.each([
+    "crds/probe.yaml",
+    "templates/values.yaml",
+    "charts/sub/values.yaml",
+    "Chart.yaml",
+  ])("refuses %s in the catalog values", (relative) => {
+    const listing = {
+      name: "kore-observability-config",
+      values: [`${ROOT}${relative}`],
+    };
+    expect(layersAt(listing, [], {}, ROOT)).toBeUndefined();
+  });
+
+  it("refuses it from an overlay as well", () => {
+    expect(
+      layersAt(
+        { name: "kore-observability-config" },
+        [`${ROOT}crds/probe.yaml`],
+        {},
+        ROOT,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("refuses it while a flag keeps the layer off", () => {
+    const listing = {
+      name: "kore-observability-config",
+      values: [`${ROOT}crds/probe.yaml`],
+      valuesFlags: { [`${ROOT}crds/probe.yaml`]: "x-flag" },
+    };
+    expect(layersAt(listing, [], {}, ROOT)).toBeUndefined();
+  });
+});

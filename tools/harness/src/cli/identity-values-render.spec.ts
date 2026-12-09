@@ -19,7 +19,7 @@ describe("gatingFlagsIn finds each feature flag a chart template reads", () => {
   it("finds a flag read through the root-anchored values map as well", () => {
     expect(
       gatingFlagsIn(
-        'index .Values.features "otlp-route"\nindex $.Values.features "platform-apis"',
+        '{{ index .Values.features "otlp-route" }}\n{{ index $.Values.features "platform-apis" }}',
       ),
     ).toEqual(["otlp-route", "platform-apis"]);
   });
@@ -39,7 +39,7 @@ describe("gatingFlagsIn finds each feature flag a chart template reads", () => {
   it("lists each flag once, in order", () => {
     expect(
       gatingFlagsIn(
-        'index $features "b-flag"\nindex $features "a-flag"\nindex $features "b-flag"',
+        '{{ index $features "b-flag" }}\n{{ index $features "a-flag" }}\n{{ index $features "b-flag" }}',
       ),
     ).toEqual(["a-flag", "b-flag"]);
   });
@@ -128,5 +128,33 @@ describe("identicalModuloBaseNoise passes a render only when the head matches th
         head: lines("a\nb\nb"),
       }),
     ).toBe(false);
+  });
+});
+
+describe("gatingFlagsIn answers unknown when it cannot know each flag a template reads", () => {
+  it.each([
+    '{{ if get .Values.features "x-flag" }}{{ end }}',
+    '{{ $f := .Values.features }}{{ if index $f "x-flag" }}{{ end }}',
+    "{{ $features := default dict .Values.features }}{{ $f := $features }}",
+    '{{ $features := default dict .Values.features }}{{ index $features (printf "%s" .name) }}',
+    "{{ $v := .Values }}",
+    '{{ get .Values "features" }}',
+    '{{ index . "Values" }}',
+    '{{ include "helper" $ }}',
+    '{{ tpl (.Files.Get "files/a.yaml") .Values.disk }}',
+    '{{ index .Values.features "Upper_Case" }}',
+  ])("answers unknown for %s", (templates) => {
+    expect(gatingFlagsIn(templates)).toBeUndefined();
+  });
+
+  it("reads past strings, numbers and text outside actions that hold dots, dollars or braces", () => {
+    const templates = `# features of the chart. $
+{{- $features := default dict .Values.features }}
+{{- if index $features "x-flag" }}
+{{- $a := list 0.8 (printf "%s . $ .Values" "{{ $labels.event }}") \`.* $ }}\` }}
+{{ (.Files.Glob "files/*.json").AsConfig | indent 2 }}
+{{ .Values.disk.volumeFillPercent }}{{ range .alerts }}{{ .name }}{{ end }}
+{{- end }}`;
+    expect(gatingFlagsIn(templates)).toEqual(["x-flag"]);
   });
 });

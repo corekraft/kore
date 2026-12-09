@@ -8,6 +8,7 @@ export class UnnormalizedPathError extends Error {
 
 export interface CatalogComponent {
   readonly name: string;
+  readonly namespace?: string;
   readonly kind?: string;
   readonly chart?: string;
   readonly values?: readonly string[];
@@ -158,6 +159,8 @@ export interface Overlay {
   readonly componentValues?: Readonly<Record<string, readonly string[]>>;
 }
 
+const CHART_CONTENT = /^(?:(?:crds|templates|charts)\/|Chart\.yaml$)/u;
+
 export function layersAt(
   component: CatalogComponent,
   overlayValues: readonly string[],
@@ -166,12 +169,21 @@ export function layersAt(
 ): string[] | undefined {
   requireComponentNormalized(component);
   const flags = component.valuesFlags ?? {};
-  const layers = [
+  const declared = [
     ...layerPaths(component),
     ...overlayValues.map((layer) =>
       requireNormalized(layer, `overlay values path of ${component.name}`),
     ),
-  ].filter((path) => {
+  ];
+  if (
+    declared.some(
+      (path) =>
+        path.startsWith(root) && CHART_CONTENT.test(path.slice(root.length)),
+    )
+  ) {
+    return undefined;
+  }
+  const layers = declared.filter((path) => {
     const flag = flags[path];
     return flag === undefined || features[flag] === true;
   });

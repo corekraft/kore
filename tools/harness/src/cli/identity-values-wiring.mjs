@@ -16,11 +16,8 @@ import {
   committedFileReader,
   committedOverlayPaths,
 } from "./identity-values-committed.ts";
-import {
-  IdentityValuesSplit,
-  unionSplit,
-  valuesRenderOf,
-} from "./identity-values.ts";
+import { valuesRenderOf } from "./identity-values-chart.ts";
+import { IdentityValuesSplit, unionSplit } from "./identity-values.ts";
 
 const rules = {
   catalogPath: CATALOG_PATH,

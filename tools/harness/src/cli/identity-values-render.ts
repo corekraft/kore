@@ -1,12 +1,39 @@
+const ACTION =
+  /\{\{((?:"(?:\\.|[^"\\])*"|`[^`]*`|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|(?!\}\})[^"`'])*)\}\}/gu;
+const LITERAL =
+  /"(?:\\.|[^"\\])*"|`[^`]*`|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\//gu;
 const FEATURE_READ =
-  /index\s+[^"\n]*features[^"\n]*"([a-z0-9][a-z0-9-]*)"|\.Values\.features\.([a-z0-9][a-z0-9-]*)/gu;
+  /\$features\s*:=\s*default\s+dict\s+\.Values\.features(?![\w.-])|index\s+(?:\$features|\$?\.Values\.features|\(\s*\.Values\.features\s*\|\s*default\s+dict\s*\))\s+"([a-z0-9][a-z0-9-]*)"|\$?\.Values\.features\.([a-z0-9][a-z0-9-]*)(?![\w-])/gu;
+const UNKNOWN_READS = [
+  /(?<![\w)\]])\.(?![A-Za-z_])/u,
+  /\$(?![\w.])/u,
+  /\.Values(?!\.[A-Za-z_])/u,
+  /\btpl\b/u,
+];
 
-export function gatingFlagsIn(templates: string): string[] {
+function readsUnknown(action: string): boolean {
+  const rest = action.replace(FEATURE_READ, " ");
+  const code = rest.replace(LITERAL, " ");
+  return (
+    rest.includes("features") || UNKNOWN_READS.some((read) => read.test(code))
+  );
+}
+
+export function gatingFlagsIn(templates: string): string[] | undefined {
+  const actions = [...templates.matchAll(ACTION)].map(([, body = ""]) => body);
+  if (
+    templates.replace(ACTION, "").includes("{{") ||
+    actions.some((action) => readsUnknown(action))
+  ) {
+    return undefined;
+  }
   const flags = new Set<string>();
-  for (const [, quoted, dotted] of templates.matchAll(FEATURE_READ)) {
-    const flag = quoted ?? dotted;
-    if (flag !== undefined) {
-      flags.add(flag);
+  for (const action of actions) {
+    for (const [, quoted, dotted] of action.matchAll(FEATURE_READ)) {
+      const flag = quoted ?? dotted;
+      if (flag !== undefined) {
+        flags.add(flag);
+      }
     }
   }
   return [...flags].sort();

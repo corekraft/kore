@@ -134,7 +134,10 @@ it("renders a chart with each layer as a values file in its workspace, ahead of 
     "charts/app/",
     ["--set", "features.x-flag=true"],
     vi.fn(() => "x: 1\n"),
-    ["values-alerts.yaml"],
+    {
+      release: { name: "app", namespace: "apps" },
+      layers: ["values-alerts.yaml"],
+    },
   );
   const args = runner.mock.calls.find(([command]) => command === "helm")?.[1];
   expect(out).toBe("rendered");
@@ -154,4 +157,27 @@ it("removes a chart's workspace after the render, even when the chart has no lay
     vi.fn(() => "x: 1\n"),
   );
   expect(dispose).toHaveBeenCalledTimes(1);
+});
+
+it("renders a release the way kore installs it: its name, its namespace and its CRDs", () => {
+  const { materialize, runner } = setup(["", ""]);
+  const comparer = new IdentityHelmComparer(runner, { materialize }, vi.fn());
+  comparer.renderChart(
+    base,
+    "charts/app/",
+    ["--set", "features.x-flag=true"],
+    vi.fn(() => "x: 1\n"),
+    { release: { name: "app", namespace: "apps" }, layers: [] },
+  );
+  const args = runner.mock.calls.find(([command]) => command === "helm")?.[1];
+  expect(args).toEqual([
+    "template",
+    "app",
+    "/tmp/chart",
+    "--namespace",
+    "apps",
+    "--include-crds",
+    "--set",
+    "features.x-flag=true",
+  ]);
 });

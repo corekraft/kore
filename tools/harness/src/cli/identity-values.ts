@@ -1,3 +1,4 @@
+import type { ValuesChartRender } from "./identity-values-chart.js";
 import type {
   IdentityContext,
   IdentityEntry,
@@ -10,21 +11,6 @@ import type {
   Overlay,
   ValuesScope,
 } from "./identity-values-scope.js";
-
-export interface ValuesChartRender {
-  renderLayers(
-    commit: string,
-    root: string,
-    layers: readonly string[],
-    sets: readonly string[],
-    readBlob: (id: string) => string,
-  ): string;
-  templateFlags(
-    commit: string,
-    root: string,
-    readBlob: (id: string) => string,
-  ): readonly string[];
-}
 
 export interface ValuesRules {
   readonly catalogPath: string;
@@ -206,13 +192,14 @@ export class IdentityValuesSplit implements IdentitySplit {
     context: IdentityContext,
     io: Io,
   ): boolean {
-    const flags = [
-      ...new Set([
-        ...this.render.templateFlags(context.base, scope.root, io.readBlob),
-        ...this.render.templateFlags(context.head, scope.root, io.readBlob),
-        ...gated,
-      ]),
-    ].sort();
+    const flagsAt = (commit: string) =>
+      this.render.templateFlags(commit, scope.root, io.readBlob);
+    const before = flagsAt(context.base);
+    const after = flagsAt(context.head);
+    if (before === undefined || after === undefined) {
+      return false;
+    }
+    const flags = [...new Set([...before, ...after, ...gated])].sort();
     const variants: string[][] = [
       [],
       ...flags.map((flag) => [flag]),
@@ -255,7 +242,7 @@ export class IdentityValuesSplit implements IdentitySplit {
     const component = parsed<Catalog>(
       io.read(commit, this.rules.catalogPath),
     ).components.find((candidate) => candidate.name === scope.component);
-    if (component === undefined) {
+    if (typeof component?.namespace !== "string") {
       return undefined;
     }
     const features = {
@@ -274,42 +261,14 @@ export class IdentityValuesSplit implements IdentitySplit {
     return this.render.renderLayers(
       commit,
       scope.root,
-      layers,
+      {
+        release: { name: component.name, namespace: component.namespace },
+        layers,
+      },
       this.rules.featureSetArgs(overlay.features, on),
       io.readBlob,
     );
   }
-}
-
-export function valuesRenderOf(
-  chart: {
-    renderChart(
-      commit: string,
-      root: string,
-      values: readonly string[],
-      readBlob: (id: string) => string,
-      layers?: readonly string[],
-    ): string;
-    chartFiles(
-      commit: string,
-      root: string,
-      readBlob: (id: string) => string,
-    ): { path: string; content: string }[];
-  },
-  gatingFlags: (templates: string) => string[],
-): ValuesChartRender {
-  return {
-    renderLayers: (commit, root, layers, sets, readBlob) =>
-      chart.renderChart(commit, root, sets, readBlob, layers),
-    templateFlags: (commit, root, readBlob) =>
-      gatingFlags(
-        chart
-          .chartFiles(commit, root, readBlob)
-          .filter((file) => file.path.startsWith("templates/"))
-          .map((file) => file.content)
-          .join("\n"),
-      ),
-  };
 }
 
 export function unionSplit(...splits: readonly IdentitySplit[]): IdentitySplit {

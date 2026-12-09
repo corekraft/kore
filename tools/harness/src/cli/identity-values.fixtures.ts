@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import type { IdentityContext, IdentityEntry } from "./identity-check.js";
+import type { ChartInstall } from "./identity-helm.js";
 import type { RenderLines } from "./identity-values-render.js";
 import {
   type Catalog,
@@ -8,11 +9,8 @@ import {
   type Overlay,
   type ValuesScope,
 } from "./identity-values-scope.js";
-import {
-  IdentityValuesSplit,
-  type ValuesChartRender,
-  type ValuesRules,
-} from "./identity-values.js";
+import type { ValuesChartRender } from "./identity-values-chart.js";
+import { IdentityValuesSplit, type ValuesRules } from "./identity-values.js";
 
 export const BASE = "a".repeat(40);
 export const HEAD = "b".repeat(40);
@@ -30,6 +28,7 @@ export type Tree = Record<string, string>;
 
 export const observability = {
   name: "kore-observability-config",
+  namespace: "observability",
   kind: "local-chart",
   chart: "infra/observability/config",
   timeout: "2m",
@@ -127,6 +126,7 @@ export interface Options {
   headWhenFlagOn?: string;
   headError?: Error;
   templateFlags?: string[];
+  unknownFlagsAt?: string;
   gated?: string[];
   consumed?: string[];
   layersAt?: LayersAt;
@@ -154,6 +154,14 @@ function answer(
   }
 }
 
+function flagsRead(options: Options) {
+  return vi.fn((commit: string) =>
+    commit === options.unknownFlagsAt
+      ? undefined
+      : (options.templateFlags ?? [FLAG]),
+  );
+}
+
 export function prover(options: Options = {}) {
   const base = options.base ?? baseTree();
   const head = options.head ?? headTree();
@@ -174,7 +182,7 @@ export function prover(options: Options = {}) {
     (
       commit: string,
       root: string,
-      layers: readonly string[],
+      { layers }: ChartInstall,
       sets: readonly string[],
       readBlob: (id: string) => string,
     ): string => {
@@ -195,7 +203,7 @@ export function prover(options: Options = {}) {
   );
   const render: ValuesChartRender = {
     renderLayers,
-    templateFlags: vi.fn(() => options.templateFlags ?? [FLAG]),
+    templateFlags: flagsRead(options),
   };
   const readOf = (commit: string) => readerOf(commit === BASE ? base : head);
   const overlayPaths = (commit: string): string[] =>
