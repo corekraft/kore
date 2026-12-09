@@ -1,5 +1,4 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { applicationImageErrors } from "./application-images.js";
 import { enrollmentExemptionErrors } from "./enrollment.js";
 import {
   imagePolicyComponent,
@@ -10,7 +9,7 @@ import {
   trustedSigners,
 } from "./image-trust.js";
 import { featureEnabled } from "./features.js";
-import { registryPlan, type RegistryPlan } from "./registry-address.js";
+import { registryPlan } from "./registry-address.js";
 import {
   fakeCatalog,
   fakeComponent,
@@ -21,11 +20,15 @@ import {
 import type { Component, Environment, Repository } from "./types.js";
 
 vi.mock("./enrollment.js", () => ({ enrollmentExemptionErrors: vi.fn() }));
-vi.mock("./application-images.js", () => ({ applicationImageErrors: vi.fn() }));
-vi.mock("./registry-address.js", () => ({ registryPlan: vi.fn() }));
+vi.mock("./application-images.js", () => ({
+  applicationImageErrors: vi.fn(() => []),
+  goldenPathAppImagesErrors: vi.fn(() => []),
+}));
+vi.mock("./registry-address.js", () => ({
+  registryPlan: vi.fn(() => ({ address: "registry.example:5000" })),
+}));
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
-  appImageTrustFlag: "app-image-trust",
   goldenPathTemplateAdmissionFlag: "golden-path-template-admission",
 }));
 
@@ -76,11 +79,7 @@ function repositoryWith(options: {
 
 beforeEach(() => {
   vi.mocked(enrollmentExemptionErrors).mockReturnValue([]);
-  vi.mocked(applicationImageErrors).mockReturnValue([]);
   vi.mocked(featureEnabled).mockReturnValue(false);
-  vi.mocked(registryPlan).mockReturnValue({
-    address: "registry.example:5000",
-  } as RegistryPlan);
 });
 
 test("the policy component, and the local signer's name, are the values the chart and signing use", () => {

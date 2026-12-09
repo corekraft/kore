@@ -65,7 +65,7 @@ describe("assess: a hint that contradicts the pattern fails it", () => {
 });
 
 describe("assess: a dark launch that turns a flag on outside local goes to the owner", () => {
-  it("names each non-local flag and environment, and says the owner activates it", () => {
+  it("names each non-local flag and environment, and says it turns on through harness flag activate", () => {
     expect(
       assess(
         "dark-launched",
@@ -85,7 +85,7 @@ describe("assess: a dark launch that turns a flag on outside local goes to the o
     ).toMatchObject({
       patternMatches: false,
       patternMismatch:
-        "dark-launched, but the diff turns on decision-research-first in staging: a flag turned on outside local is an activation: the owner activates it",
+        "dark-launched, but the diff turns on decision-research-first in staging: a flag turned on outside local is an activation: it turns on through harness flag activate",
     });
   });
 });

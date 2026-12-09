@@ -114,6 +114,15 @@ describe("the poll-github --every help (#2481)", () => {
     expect(help.pollGithubHelp.flags.every).toContain(warningLine);
   });
 
+  it("says each --every round is a child process, so a rebuilt bundle runs from the next round", () => {
+    expect(help.pollGithubHelp.flags.every).toContain(
+      "Each round runs as a new child process of the bundle, so a rebuilt bundle runs from the next round on, with no restart.",
+    );
+    expect(help.pollGithubHelp.effects.detail).toContain(
+      "Under --every each round runs one poll as a child process and the parent writes the stamp",
+    );
+  });
+
   it("says the --every example prints a warning line after a partial read", () => {
     const example = help.pollGithubHelp.examples.find((e) =>
       e.command.includes("--every"),
