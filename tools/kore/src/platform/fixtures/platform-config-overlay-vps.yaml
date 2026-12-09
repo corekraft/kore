@@ -70,7 +70,7 @@ spec:
   gatewayClassName: istio
   listeners:
     - name: https
-      hostname: "kore.internal"
+      hostname: "corekraft.ca"
       port: 443
       protocol: HTTPS
       tls:
