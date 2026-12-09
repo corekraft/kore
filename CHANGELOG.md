@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.57.0](https://github.com/corekraft/kore/compare/v0.56.0...v0.57.0) (2026-12-09)
+
+
+### Features
+
+* **harness:** turn judge-activation on in local ([#4208](https://github.com/corekraft/kore/issues/4208)) ([3a9b696](https://github.com/corekraft/kore/commit/3a9b696801b82b715728a20840a29723f9ce7324))
+* **platform:** turn in-cluster-ca on in vps ([#4197](https://github.com/corekraft/kore/issues/4197)) ([66688a9](https://github.com/corekraft/kore/commit/66688a97ebc7389a07df247772760af56dc09a96))
+
+
+### Bug fixes
+
+* **harness:** do not read a lone service name line as a flag in the feature-flagged check ([#4205](https://github.com/corekraft/kore/issues/4205)) ([c8a7385](https://github.com/corekraft/kore/commit/c8a7385ebf5b40aed888b10cbb1820c6282abdb2))
+
+
+### Documentation
+
+* **factory:** record the lone service name line rule as an idea and a decision ([#4207](https://github.com/corekraft/kore/issues/4207)) ([073cd8a](https://github.com/corekraft/kore/commit/073cd8ac55f8f9b1c71ba301ecd8e869cc2e9e4d))
+* **names-certificates:** record the in-cluster-ca proof in vps ([#4210](https://github.com/corekraft/kore/issues/4210)) ([3ab90d6](https://github.com/corekraft/kore/commit/3ab90d695dd4d53eee79fa7c261c19e4b76ad3b1))
+
 ## [0.56.0](https://github.com/corekraft/kore/compare/v0.55.0...v0.56.0) (2026-12-09)
 
 
