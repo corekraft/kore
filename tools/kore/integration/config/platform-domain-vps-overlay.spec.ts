@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
-import { loadRepository } from "../../src/config/index.js";
-import { platformPlan } from "../../src/config/platform-domain.js";
+import { loadRepository, platformPlan } from "../../src/config/index.js";
 
 test("the vps render holds corekraft.ca as its platform domain", async () => {
   const { environment } = await loadRepository("vps");
