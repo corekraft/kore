@@ -105,6 +105,8 @@ export const registryByNameFlag = "registry-by-name";
 
 export const inClusterCaFlag = "in-cluster-ca";
 
+export const gatewayNamespaceMarksFlag = "gateway-namespace-marks";
+
 export const registryTailnetForwardFlag = "registry-tailnet-forward";
 
 export const imageCopyFlag = "image-copy";

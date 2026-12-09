@@ -1,4 +1,9 @@
-import { isLocalProvider, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  gatewayNamespaceMarksFlag,
+  isLocalProvider,
+  type Repository,
+} from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
   ensureGatewayNamespace,
@@ -30,7 +35,9 @@ export async function platformUp(
   });
   if (isLocalProvider(repository.environment)) {
     await installLocalTrust(repository, runner);
-  } else {
+  } else if (
+    featureEnabled(repository.environment, gatewayNamespaceMarksFlag)
+  ) {
     await ensureGatewayNamespace(repository, runner);
   }
   await reconcileConfigurations(repository, runner);

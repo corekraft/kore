@@ -138,6 +138,7 @@ export {
   goldenPathAppImagesFlag,
   goldenPathDatabasesFlag,
   ingressFlag,
+  gatewayNamespaceMarksFlag,
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
   localImageReuseFlag,

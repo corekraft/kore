@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { isLocalProvider } from "../config/index.js";
+import { featureEnabled, isLocalProvider } from "../config/index.js";
 import {
   ensureGatewayNamespace,
   installLocalTrust,
@@ -32,6 +32,10 @@ vi.mock("./platform-state.js");
 
 const local = fakeRepository({ provider: "k3d" });
 const managed = fakeRepository({ provider: "managed" });
+const marksOn = fakeRepository({
+  provider: "managed",
+  features: { "gateway-namespace-marks": true },
+});
 const openEvidence: ReadinessEvidence = {
   manifestVersion: 1,
   environment: "local",
@@ -63,6 +67,11 @@ beforeEach(() => {
   vi.mocked(writePlatformState).mockImplementation(async (_repo, status) => {
     order.push(`state:${status}`);
   });
+  vi.mocked(featureEnabled).mockImplementation(
+    (environment, flag) =>
+      (environment.features as Record<string, boolean> | undefined)?.[flag] ===
+      true,
+  );
   vi.mocked(isLocalProvider).mockImplementation(
     (environment) => environment.provider === "k3d",
   );
@@ -101,11 +110,17 @@ test("a managed environment never installs local trust", async () => {
   expect(installLocalTrust).not.toHaveBeenCalled();
 });
 
-test("a managed environment applies the gateway namespace marks after bootstrap and before the configuration is reconciled", async () => {
+test("a managed environment with the marks flag off never applies the gateway namespace marks, so its order is the order on main", async () => {
   await platformUp(managed, fakeRunner().runner);
+  expect(ensureGatewayNamespace).not.toHaveBeenCalled();
+  expect(order.slice(0, 2)).toEqual(["bootstrap", "configure"]);
+});
+
+test("a managed environment with the marks flag on applies the gateway namespace marks after bootstrap and before the configuration is reconciled", async () => {
+  await platformUp(marksOn, fakeRunner().runner);
   expect(order.slice(0, 3)).toEqual(["bootstrap", "marks", "configure"]);
   expect(ensureGatewayNamespace).toHaveBeenCalledWith(
-    managed,
+    marksOn,
     expect.anything(),
   );
 });
