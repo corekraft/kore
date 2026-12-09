@@ -87,6 +87,7 @@ test("check.yml runs the fast set and the scans only", () => {
   const runs = [...text.matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
   assert.deepEqual(runs, [
     ...installSteps,
+    'mise run lint:unit-spec-mocks -- --base "$BASE_SHA" --head "$HEAD_SHA"',
     "mise run lint:comments",
     "mise run lint:yaml-flow",
     "mise run scan",
