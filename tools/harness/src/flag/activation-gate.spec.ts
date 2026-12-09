@@ -127,7 +127,7 @@ describe("activationProof counting a main-lock proof", () => {
   });
 });
 
-describe("activationProof in a production environment (ADR 0147)", () => {
+describe("activationProof in a production environment (vps v1 is every applicable flag proven live, one per run, from release locks)", () => {
   const PRODUCTION = "vps";
   const waiver = (number: string) =>
     idea(
@@ -164,7 +164,7 @@ describe("activationProof in a production environment (ADR 0147)", () => {
     });
   });
 
-  it("keeps accepting the waiver in a local environment (ADR 0127)", async () => {
+  it("keeps accepting the waiver in a local environment (An owner waiver recorded in an outcome counts as proof for a flag)", async () => {
     const repo = fakeRepository([
       idea("0001", section({ ...proven, Source: "owner-waiver" })),
     ]);
@@ -181,7 +181,7 @@ describe("activationProof in a production environment (ADR 0147)", () => {
   });
 });
 
-describe("isWaiverRefusal names the refusal a production waiver gets (ADR 0147)", () => {
+describe("isWaiverRefusal names the refusal a production waiver gets (vps v1 is every applicable flag proven live, one per run, from release locks)", () => {
   it("is true for the refusal an owner waiver gets in a production environment", () => {
     expect(
       isWaiverRefusal(
