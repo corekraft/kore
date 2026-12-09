@@ -1,6 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
+import { dayRange } from "./counters.js";
 import { listDayFiles, readDayFiles, type DayFileRange } from "./reader.js";
+
+vi.mock("./counters.js", () => ({ dayRange: vi.fn() }));
+
+const CALENDAR_DAYS = ["2026-12-05", "2026-12-06", "2026-12-07"];
+
+beforeEach(() => {
+  vi.mocked(dayRange).mockReturnValue(CALENDAR_DAYS);
+});
 
 const RANGE: DayFileRange = {
   context: "kore-vps",
@@ -167,6 +176,16 @@ function answerFor(
     return { stdout: files[day] ?? "" };
   };
 }
+
+describe("readDayFiles day list", () => {
+  it("asks the day list for the days from the first day to the last day of the range", async () => {
+    const { runner } = answeringRunner(answerFor({}, ""));
+
+    await readDayFiles(runner, RANGE);
+
+    expect(dayRange).toHaveBeenCalledWith("2026-12-05", "2026-12-07");
+  });
+});
 
 describe("readDayFiles", () => {
   it("returns one entry for each calendar day in range, with the lines of each listed day and none for a day with no file", async () => {
