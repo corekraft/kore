@@ -15,7 +15,7 @@ Refines: [Run the BFF on the JVM with the Java agent and a build-time AOT cache]
 
 While `golden-path-signin` is on, the golden-path BFF signs its users in
 through the platform's Keycloak. The sign-in is built and passes live in local
-([Idea 0080](../../../ideas/0080-the-golden-path-sign-in-passes-live-a-signed-in-call-succeed.md)).
+([The golden-path sign-in passes live: a signed-in call succeeds and an anonymous call is refused](../../../ideas/0080-the-golden-path-sign-in-passes-live-a-signed-in-call-succeed.md)).
 No accepted record decided it, so the [golden-path charter](../CHARTER.md) listed
 it as built but not yet a capability. This record decides what is built, for
 the BFF's side only.

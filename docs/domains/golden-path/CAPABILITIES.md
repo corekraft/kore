@@ -148,8 +148,9 @@ off.
 - **Items:** none open. Who may sign in beyond an authenticated platform
   account, per-Service authorization and the owner of the per-Service client are
   not decided; the decision names them.
-- **Environments:** local, from idea 0080's outcome (the sign-in passes live,
-  #1747). Local evidence does not count above built, so the capability is not
+- **Environments:** local, from the outcome of [The golden-path sign-in passes live: a signed-in call succeeds and an anonymous call is refused](../../ideas/0080-the-golden-path-sign-in-passes-live-a-signed-in-call-succeed.md)
+  (the sign-in passes live in the live run of [Prove the golden-path sign-in live on a delivered Service](https://github.com/corekraft/kore/issues/1747)).
+  Local evidence does not count above built, so the capability is not
   proven until a live run in vps is recorded.
 
 ## signed-in-bff-scales
@@ -162,7 +163,7 @@ does.
 - **Decided by** [ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md)
   (accepted): BFFs scale horizontally with at least two replicas. The store is
   decided by [The golden-path BFF keeps its session in the platform PostgreSQL database](decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md)
-  (accepted); #1841 ships it behind its flag.
+  (accepted); [feat(templates): keep the golden-path BFF session in a shared store so the signed-in BFF scales](https://github.com/corekraft/kore/issues/1841) ships it behind its flag.
 - **Flag:** `golden-path-bff-shared-session` (requires `golden-path-signin`, off in every overlay), which #1841 ships behind. It turns on only once the locked kotlin-bff image contains the session store.
 - **Products:** Golden-path app kit; Ship an app from push to flag-on.
 - **Items:** #1841.
