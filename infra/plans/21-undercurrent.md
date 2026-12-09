@@ -1,10 +1,14 @@
 ---
-status: active
-summary: Accepted 2026-12-06. Undercurrent, a live shared board in corekraft/undercurrent, is refined by a grilling pair, rewritten in STE100 and sliced for Haiku and Sonnet writers on kore-agents, then built side by side with the platform and run on kore-vps as its canary tenant; an in-cluster prober logs one record a minute into one log per day, and the plan is done when 14 daily logs show no down minute across 10 platform activations and 10 app releases.
+status: done
+summary: Superseded 2026-12-09 by the Undercurrent on corekraft.ca Plan (infra/plans/23-undercurrent-on-corekraft.md). Accepted 2026-12-06. Undercurrent, a live shared board in corekraft/undercurrent, is refined by a grilling pair, rewritten in STE100 and sliced for Haiku and Sonnet writers on kore-agents, then built side by side with the platform and run on kore-vps as its canary tenant; an in-cluster prober logs one record a minute into one log per day, and the plan is done when 14 daily logs show no down minute across 10 platform activations and 10 app releases.
 last-verified: 2026-12-08
 ---
 
 # Undercurrent Plan
+
+> **Superseded (2026-12-09)** by the
+> [Undercurrent on corekraft.ca Plan](23-undercurrent-on-corekraft.md). The
+> owner stopped this plan's lead. That plan reuses parts of this one by link.
 
 ## Purpose
 

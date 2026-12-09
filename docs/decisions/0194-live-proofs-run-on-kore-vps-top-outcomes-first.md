@@ -12,6 +12,8 @@ Source: [`infra/plans/18-product-lanes.md` § Live proofs on kore-vps](../../inf
 
 Refines: [ADR 0188](../domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
 
+Refined by: [A vps flag may turn on by the merge that is its live run](0239-a-vps-flag-may-turn-on-by-the-merge-that-is-its-live-run.md)
+
 ## Context
 
 Live proofs run on kore-agents, the host that also runs every agent session.

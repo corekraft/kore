@@ -12,6 +12,8 @@ Source: [issue #1479](https://github.com/corekraft/kore/issues/1479), grilled ag
 
 Refines: [ADR 0077](0077-live-proof-gates-activation-not-merge.md), [ADR 0127](../domains/evidence-activation/decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md) (narrowed for production), [ADR 0138](../domains/platform-releases/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md) (by-convention made enforced) and [ADR 0142](../domains/host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md).
 
+Refined by: [A vps flag may turn on by the merge that is its live run](0239-a-vps-flag-may-turn-on-by-the-merge-that-is-its-live-run.md)
+
 ## Context
 
 The owner wants vps to be production: apps delivered safely and never taken down by a change. ADR 0142 left every flag off and said a flag turns on only after its own live run. Four gaps remain: what "v1" is, how a live proof runs on a cluster that is never torn down, which artifacts a managed cluster may take, and who may change it.
