@@ -7,14 +7,13 @@ import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import {
   FlagError,
   LOCAL_ENVIRONMENT,
-  outcomeEnvironments,
+  proofEnvironments,
   activationProof,
   clearanceAccepted,
   clearanceProof,
   isWaiverRefusal,
   type Overlay,
   readOverlay,
-  readOverlays,
   withFlagOn,
 } from "../flag/index.js";
 import type { ActivationProof, Proof, ProofSource } from "../flag/index.js";
@@ -37,7 +36,7 @@ async function activationFor(
   const found = await activationProof(
     new IdeaRepository(deps.fs, deps.clock, base),
     flag,
-    outcomeEnvironments(overlay, await readOverlays(deps.fs, base)),
+    await proofEnvironments(deps.fs, base, overlay),
     await releaseLock(context, base),
     overlay.production,
   );
@@ -187,7 +186,7 @@ async function activateFlag(context: CommandContext): Promise<number> {
 
 const activateHelp: CommandHelp = {
   purpose:
-    "Turns a feature flag on in an environment overlay (infra/environments/<environment>/environment.yaml) and records a flag.activated ledger event. It turns the flag on only when a confirmed verification outcome for that flag and environment is recorded, from a live run or an owner waiver; without one it changes nothing. An outcome is matched by the overlay's name or its kubeContext (vps by kore-vps), and an outcome under any other environment does not count. The kubeContext counts only when it is not REQUIRED, is not the name of a different overlay, and no other overlay sets it. When the local overlay turns flag-activate-accepts-clearance on, a non-local environment also takes a recorded release-gate clearance of local proof for the flag, in place of its own live run (ADR 0188). With loop-owner-stop on in the main checkout's local overlay (off by default), a loop session, one with KORE_ROLE set, is refused for every environment while the owner's hold all on #1923 stands, until the owner writes an untagged resume. In an environment the overlay marks production (ADR 0147) an owner waiver is not accepted: a live run turns the flag on there, or a clearance when the clearance flag is on (ADR 0188). For judge-pattern-none it also refuses until harness judge replay-none has recorded a pass under the current none rule (\"A change no pattern fits declares none, with one reason\", docs/decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md).",
+    "Turns a feature flag on in an environment overlay (infra/environments/<environment>/environment.yaml) and records a flag.activated ledger event. It turns the flag on only when a confirmed verification outcome for that flag and environment is recorded, from a live run or an owner waiver; without one it changes nothing. An outcome is matched by the overlay's name. When the local overlay turns flag-proof-kube-context on (off by default), an outcome is matched by the overlay's name or its kubeContext (vps by kore-vps), and every environment overlay is read; the kubeContext counts only when it is not REQUIRED, is not the name of a different overlay, and no other overlay sets it. An outcome under any other environment does not count. When the local overlay turns flag-activate-accepts-clearance on, a non-local environment also takes a recorded release-gate clearance of local proof for the flag, in place of its own live run (ADR 0188). With loop-owner-stop on in the main checkout's local overlay (off by default), a loop session, one with KORE_ROLE set, is refused for every environment while the owner's hold all on #1923 stands, until the owner writes an untagged resume. In an environment the overlay marks production (ADR 0147) an owner waiver is not accepted: a live run turns the flag on there, or a clearance when the clearance flag is on (ADR 0188). For judge-pattern-none it also refuses until harness judge replay-none has recorded a pass under the current none rule (\"A change no pattern fits declares none, with one reason\", docs/decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md).",
   when: "After a live run of the flag in the environment has been recorded with harness outcome record, to turn the flag on in that environment.",
   whenNot:
     "To see which flags that are on lack proof: use flag audit. To record a live run or a waiver: use outcome record (a flag live run needs --path <flagged path> while the local overlay turns proof-provenance on), then return here. Do not edit the overlay by hand to turn a flag on: a flag the overlay does not declare is refused; declare it as false first.",
@@ -223,7 +222,7 @@ const activateHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused and the overlay is unchanged: a missing operand or --environment, an environment with no overlay, any environment overlay that cannot be read, a flag the overlay does not declare, a flag whose required flag (infra/catalog/flags.yaml) is off in the environment, no confirmed verification outcome, an owner waiver in a production environment, a live run whose charts differ from --chart-lock, an unreadable chart lock, or a ledger that cannot be opened, or, for a loop session with loop-owner-stop on, the owner's hold all standing or #1923 unreadable, or, for a loop session, the main checkout cannot be found from the harness bundle's location (with loop-owner-stop on or off). Also when the flag is on but its ledger event is rejected: the flag stays on, and a rerun records the event; for judge-pattern-none, no pass recorded by harness judge replay-none under the current none rule",
+        "refused and the overlay is unchanged: a missing operand or --environment, an environment with no overlay, with flag-proof-kube-context on, any environment overlay that cannot be read, a flag the overlay does not declare, a flag whose required flag (infra/catalog/flags.yaml) is off in the environment, no confirmed verification outcome, an owner waiver in a production environment, a live run whose charts differ from --chart-lock, an unreadable chart lock, or a ledger that cannot be opened, or, for a loop session with loop-owner-stop on, the owner's hold all standing or #1923 unreadable, or, for a loop session, the main checkout cannot be found from the harness bundle's location (with loop-owner-stop on or off). Also when the flag is on but its ledger event is rejected: the flag stays on, and a rerun records the event; for judge-pattern-none, no pass recorded by harness judge replay-none under the current none rule",
     },
     {
       code: 2,

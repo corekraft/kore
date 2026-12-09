@@ -3,7 +3,7 @@ import type { Clock, FileSystem } from "../runtime/index.js";
 import { UNRECORDED_WINDOWS, type ProofSources } from "./app-windows.js";
 import { clearanceAccepted } from "./clearance.js";
 import { clearanceProof, findProof } from "./proof.js";
-import { outcomeEnvironments } from "./outcome-environments.js";
+import { proofEnvironments } from "./proof-names-switch.js";
 import { readOverlays } from "./read-overlays.js";
 
 export interface UnprovenFlag {
@@ -43,18 +43,13 @@ export async function proofAudit(
     if (environment !== undefined && overlay.environment !== environment) {
       continue;
     }
+    const names = await proofEnvironments(fs, base, overlay, overlays);
     for (const [flag, on] of Object.entries(overlay.features)) {
       if (!on) {
         continue;
       }
       const proof =
-        (await findProof(
-          repo,
-          flag,
-          outcomeEnvironments(overlay, overlays),
-          sources,
-          overlay.production,
-        )) ??
+        (await findProof(repo, flag, names, sources, overlay.production)) ??
         (await clearanceProof(repo, flag, overlay.environment, () =>
           clearanceAccepted(fs, base),
         ));

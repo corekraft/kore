@@ -1,8 +1,6 @@
 export { FlagError, environments, readOverlay, withFlagOn } from "./overlay.js";
 export type { Overlay } from "./overlay.js";
-export { overlaysClaiming } from "./context-claim.js";
-export { outcomeEnvironments } from "./outcome-environments.js";
-export { readOverlays } from "./read-overlays.js";
+export { proofEnvironments } from "./proof-names-switch.js";
 export {
   CLEARANCE_FLAG,
   LOCAL_ENVIRONMENT,

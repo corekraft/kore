@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IdeaRepository } from "../idea/index.js";
 import type { Clock, FileSystem } from "../runtime/index.js";
-import { outcomeEnvironments } from "./outcome-environments.js";
+import { proofEnvironments } from "./proof-names-switch.js";
 import { FlagError, type Overlay } from "./overlay.js";
 import { readOverlays } from "./read-overlays.js";
 import { findProof } from "./proof.js";
@@ -16,7 +16,7 @@ import {
 import { fakeFileSystem } from "./flag-support.js";
 
 vi.mock("../idea/index.js");
-vi.mock("./outcome-environments.js");
+vi.mock("./proof-names-switch.js");
 vi.mock("./read-overlays.js");
 vi.mock("./proof.js");
 vi.mock("./clearance.js");
@@ -45,9 +45,9 @@ function overlays(byEnvironment: Record<string, Overlay>): void {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(outcomeEnvironments).mockImplementation((overlay) => [
-    overlay.environment,
-  ]);
+  vi.mocked(proofEnvironments).mockImplementation((_fs, _root, overlay) =>
+    Promise.resolve(overlay.environment),
+  );
   vi.mocked(findProof).mockResolvedValue(undefined);
 });
 
@@ -81,7 +81,7 @@ describe("unprovenFlags", () => {
     await unprovenFlags(fs, clock, BASE);
     expect(
       vi.mocked(findProof).mock.calls.map((call) => call.slice(1, 3)),
-    ).toEqual([["on-flag", ["local"]]]);
+    ).toEqual([["on-flag", "local"]]);
   });
 
   it("checks every environment and lists each one's unproven flags in order", async () => {
@@ -208,8 +208,8 @@ describe("proofAudit in a production environment (ADR 0147)", () => {
     expect(
       vi.mocked(findProof).mock.calls.map((call) => [call[2], call[4]]),
     ).toEqual([
-      [["local"], false],
-      [["vps"], true],
+      ["local", false],
+      ["vps", true],
     ]);
   });
 
@@ -305,16 +305,16 @@ describe("vpsLine", () => {
 });
 
 describe("proof lookup under the overlay's kubeContext", () => {
-  it("looks for a vps flag's proof under the names the whole overlay set gives it", async () => {
+  it("looks for a vps flag's proof under the names the switch gives it, from the overlays already read", async () => {
     const vps = {
       ...overlayFor("vps", { "on-flag": true }, true),
       kubeContext: "kore-vps",
     };
     const local = overlayFor("local", {});
     overlays({ local, vps });
-    vi.mocked(outcomeEnvironments).mockReturnValue(["vps", "kore-vps"]);
+    vi.mocked(proofEnvironments).mockResolvedValue(["vps", "kore-vps"]);
     await unprovenFlags(fs, clock, BASE);
-    expect(outcomeEnvironments).toHaveBeenCalledWith(vps, [local, vps]);
+    expect(proofEnvironments).toHaveBeenCalledWith(fs, BASE, vps, [local, vps]);
     expect(
       vi.mocked(findProof).mock.calls.map((call) => call.slice(1, 3)),
     ).toEqual([["on-flag", ["vps", "kore-vps"]]]);

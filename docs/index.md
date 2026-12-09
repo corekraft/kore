@@ -538,6 +538,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0184-prove-suborg-tenancy-on-kore-vps.md`](ideas/0184-prove-suborg-tenancy-on-kore-vps.md) — A suborg on kore-vps gets its own labelled namespace and quota, the first tenancy proof on the vps environment
 - [`docs/ideas/0185-in-cluster-ca-proves-in-vps.md`](ideas/0185-in-cluster-ca-proves-in-vps.md) — One live run on kore-vps proves that cert-manager makes the vps CA inside the cluster
 - [`docs/ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md`](ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md) — unit-spec-mock-lint works in local (live run)
+- [`docs/ideas/0187-flag-proof-kube-context.md`](ideas/0187-flag-proof-kube-context.md) — Behind flag-proof-kube-context, the flag gates also count a verification outcome recorded under an overlay's kubeContext, so a kore-vps live run counts for vps
 
 ## Operations and Guides
 

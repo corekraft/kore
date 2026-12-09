@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FlagError,
-  outcomeEnvironments,
   progressOf,
+  proofEnvironments,
   readManifest,
   readOverlay,
-  readOverlays,
   recordedProofs,
   renderProgress,
   type ProgressReport,
@@ -22,11 +21,10 @@ vi.mock("./ledger-commands.js");
 vi.mock("./flag-command-helpers.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
-  outcomeEnvironments: vi.fn(),
   progressOf: vi.fn(),
+  proofEnvironments: vi.fn(),
   readManifest: vi.fn(),
   readOverlay: vi.fn(),
-  readOverlays: vi.fn(),
   recordedProofs: vi.fn(),
   renderProgress: vi.fn(),
 }));
@@ -74,7 +72,7 @@ function stringOption(options: CommandContext["options"], key: string) {
 
 beforeEach(() => {
   vi.mocked(guarded).mockImplementation((_context, action) => action());
-  vi.mocked(outcomeEnvironments).mockReturnValue(["vps"]);
+  vi.mocked(proofEnvironments).mockResolvedValue("vps");
   vi.mocked(root).mockResolvedValue("/repo");
   vi.mocked(text).mockImplementation(stringOption);
   vi.mocked(releaseLock).mockResolvedValue(undefined);
@@ -86,7 +84,6 @@ beforeEach(() => {
     production: true,
   });
   vi.mocked(readManifest).mockResolvedValue(MANIFEST);
-  vi.mocked(readOverlays).mockResolvedValue([]);
   vi.mocked(recordedProofs).mockResolvedValue(PROOFS);
   vi.mocked(progressOf).mockReturnValue(REPORT);
   vi.mocked(renderProgress).mockReturnValue("TEXT\n");
@@ -143,7 +140,7 @@ describe("flag progress reads the overlay, the manifest and the recorded proofs"
     await progress.run(context);
     expect(recordedProofs).toHaveBeenCalledWith(
       expect.anything(),
-      ["vps"],
+      "vps",
       undefined,
       true,
     );
@@ -162,7 +159,7 @@ describe("flag progress reads the overlay, the manifest and the recorded proofs"
     expect(releaseLock).toHaveBeenCalledWith(context, "/repo");
     expect(recordedProofs).toHaveBeenCalledWith(
       expect.anything(),
-      ["vps"],
+      "vps",
       lock,
       true,
     );
@@ -198,26 +195,23 @@ describe("flag progress registration", () => {
 });
 
 describe("flag progress reads a kore-vps live run for the vps overlay", () => {
-  it("reads the proofs under the overlay's name and its kubeContext", async () => {
-    vi.mocked(outcomeEnvironments).mockReturnValue(["vps", "kore-vps"]);
-    vi.mocked(readOverlay).mockResolvedValue({
+  it("reads the proofs under the names the switch gives the overlay", async () => {
+    const vps = {
       environment: "vps",
       path: PATH,
       text: "",
       features: { "in-cluster-ca": true },
       production: true,
       kubeContext: "kore-vps",
-    });
-    const all = [
-      { environment: "local", path: "local", text: "", features: {} },
-    ];
-    vi.mocked(readOverlays).mockResolvedValue(all);
+    };
+    vi.mocked(readOverlay).mockResolvedValue(vps);
+    vi.mocked(proofEnvironments).mockResolvedValue(["vps", "kore-vps"]);
     const { context } = progressContext();
     expect(await progress.run(context)).toBe(0);
-    expect(readOverlays).toHaveBeenCalledWith(context.deps.fs, "/repo");
-    expect(outcomeEnvironments).toHaveBeenCalledWith(
-      expect.objectContaining({ kubeContext: "kore-vps" }),
-      all,
+    expect(proofEnvironments).toHaveBeenCalledWith(
+      context.deps.fs,
+      "/repo",
+      vps,
     );
     expect(recordedProofs).toHaveBeenCalledWith(
       expect.anything(),

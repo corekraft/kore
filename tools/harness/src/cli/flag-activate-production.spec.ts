@@ -4,9 +4,8 @@ import {
   activationProof,
   flagRequires,
   isWaiverRefusal,
-  outcomeEnvironments,
+  proofEnvironments,
   readOverlay,
-  readOverlays,
   proofAudit,
   unprovenLine,
   waivedLine,
@@ -42,9 +41,8 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   clearanceProof: vi.fn(),
   flagRequires: vi.fn(),
   isWaiverRefusal: vi.fn(),
-  outcomeEnvironments: vi.fn(),
+  proofEnvironments: vi.fn(),
   readOverlay: vi.fn(),
-  readOverlays: vi.fn(() => Promise.resolve([])),
   proofAudit: vi.fn(),
   unprovenLine: vi.fn(),
   waivedLine: vi.fn(),
@@ -116,7 +114,7 @@ beforeEach(() => {
   vi.mocked(text).mockImplementation(stringOption);
   vi.mocked(releaseLock).mockResolvedValue(undefined);
   vi.mocked(assertCanTurnOn).mockResolvedValue(undefined);
-  vi.mocked(outcomeEnvironments).mockReturnValue(["vps"]);
+  vi.mocked(proofEnvironments).mockResolvedValue("vps");
   vi.mocked(flagRequires).mockResolvedValue([]);
   vi.mocked(provenanceOn).mockResolvedValue(false);
   vi.mocked(readOverlay).mockResolvedValue(vpsOverlay());
@@ -202,21 +200,18 @@ describe("flag activate in a production environment (ADR 0147)", () => {
 });
 
 describe("flag activate reads a kore-vps live run for the vps overlay", () => {
-  it("asks for proof under the overlay's name and its kubeContext, and turns the flag on when a run counts", async () => {
+  it("asks for proof under the names the switch gives the overlay, and turns the flag on when a run counts", async () => {
     vi.mocked(readOverlay).mockResolvedValue({
       ...vpsOverlay(),
       kubeContext: "kore-vps",
     });
-    vi.mocked(outcomeEnvironments).mockReturnValue(["vps", "kore-vps"]);
-    const all = [vpsOverlay()];
-    vi.mocked(readOverlays).mockResolvedValue(all);
+    vi.mocked(proofEnvironments).mockResolvedValue(["vps", "kore-vps"]);
     const { context, writeFile } = vpsContext();
     expect(await command("activate").run(context)).toBe(0);
-    expect(readOverlays).toHaveBeenCalledWith(context.deps.fs, "/repo");
-    expect(outcomeEnvironments).toHaveBeenCalledWith(
-      { ...vpsOverlay(), kubeContext: "kore-vps" },
-      all,
-    );
+    expect(proofEnvironments).toHaveBeenCalledWith(context.deps.fs, "/repo", {
+      ...vpsOverlay(),
+      kubeContext: "kore-vps",
+    });
     expect(activationProof).toHaveBeenCalledWith(
       expect.anything(),
       FLAG,
@@ -225,6 +220,17 @@ describe("flag activate reads a kore-vps live run for the vps overlay", () => {
       true,
     );
     expect(writeFile).toHaveBeenCalledWith(`/repo/${VPS_OVERLAY}`, "TURNED ON");
+  });
+
+  it("asks for proof under the overlay's name alone while the switch is off", async () => {
+    await command("activate").run(vpsContext().context);
+    expect(activationProof).toHaveBeenCalledWith(
+      expect.anything(),
+      FLAG,
+      "vps",
+      undefined,
+      true,
+    );
   });
 
   it("refuses and leaves the overlay unchanged when the kubeContext run does not count", async () => {

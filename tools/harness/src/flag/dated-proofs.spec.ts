@@ -19,6 +19,35 @@ const RELEASE: ReleaseLock = {
 };
 const JUDGE: Judge = () => undefined;
 
+function isProofSource(value: unknown): value is ProofSource {
+  return (
+    value === "live-run" ||
+    value === "owner-waiver" ||
+    value === "release-gate-clearance"
+  );
+}
+
+function isFields(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Object.values(value).every((field) => typeof field === "string")
+  );
+}
+
+function fieldsOf(section: string): Map<string, string> {
+  const parsed: unknown = JSON.parse(section);
+  if (!isFields(parsed)) {
+    throw new Error(`the fixture section is not a set of fields: ${section}`);
+  }
+  return new Map(Object.entries(parsed));
+}
+
+function recordedSource(fields: Map<string, string>): ProofSource | undefined {
+  const source = fields.get("Source");
+  return isProofSource(source) ? source : undefined;
+}
+
 function outcome(fields: Record<string, string> = {}): string {
   return JSON.stringify({
     Result: "confirmed",
@@ -41,13 +70,10 @@ beforeEach(() => {
   vi.mocked(outcomeSection).mockImplementation((text) =>
     text === "" ? undefined : text,
   );
-  vi.mocked(lines).mockImplementation(
-    (section) =>
-      new Map(Object.entries(JSON.parse(section) as Record<string, string>)),
-  );
+  vi.mocked(lines).mockImplementation(fieldsOf);
   vi.mocked(lockJudge).mockReturnValue(JUDGE);
-  vi.mocked(countedSource).mockImplementation(
-    (_path, fields) => fields.get("Source") as ProofSource,
+  vi.mocked(countedSource).mockImplementation((_path, fields) =>
+    recordedSource(fields),
   );
 });
 
@@ -126,9 +152,7 @@ describe("datedProofs leaves to the counting rule which outcomes count", () => {
 
   it("leaves out an outcome the counting rule does not count, and keeps the rest", async () => {
     vi.mocked(countedSource).mockImplementation((path, fields) =>
-      path === "docs/ideas/0002-proof.md"
-        ? undefined
-        : (fields.get("Source") as ProofSource),
+      path === "docs/ideas/0002-proof.md" ? undefined : recordedSource(fields),
     );
     const repo = fakeRepository([
       idea("0001", outcome()),

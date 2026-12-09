@@ -6,7 +6,7 @@ import {
   clearanceProof,
   flagRequires,
   isWaiverRefusal,
-  outcomeEnvironments,
+  proofEnvironments,
   proofAudit,
   readOverlay,
   unprovenLine,
@@ -41,9 +41,8 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   clearanceProof: vi.fn(),
   flagRequires: vi.fn(),
   isWaiverRefusal: vi.fn(),
-  outcomeEnvironments: vi.fn(),
+  proofEnvironments: vi.fn(),
   readOverlay: vi.fn(),
-  readOverlays: vi.fn(() => Promise.resolve([])),
   proofAudit: vi.fn(),
   unprovenLine: vi.fn(),
   waivedLine: vi.fn(),
@@ -110,7 +109,7 @@ beforeEach(() => {
   vi.mocked(text).mockImplementation(stringOption);
   vi.mocked(releaseLock).mockResolvedValue(undefined);
   vi.mocked(assertCanTurnOn).mockResolvedValue(undefined);
-  vi.mocked(outcomeEnvironments).mockReturnValue(["local"]);
+  vi.mocked(proofEnvironments).mockResolvedValue("local");
   vi.mocked(clearanceAccepted).mockResolvedValue(false);
   vi.mocked(clearanceProof).mockResolvedValue(undefined);
   vi.mocked(flagRequires).mockResolvedValue([]);
@@ -140,7 +139,7 @@ describe("flag activate compares a main-lock proof with the release chart lock",
     expect(activationProof).toHaveBeenCalledWith(
       expect.anything(),
       FLAG,
-      ["local"],
+      "local",
       RELEASE,
       false,
     );
@@ -152,7 +151,7 @@ describe("flag activate compares a main-lock proof with the release chart lock",
     expect(activationProof).toHaveBeenCalledWith(
       expect.anything(),
       FLAG,
-      ["local"],
+      "local",
       undefined,
       false,
     );

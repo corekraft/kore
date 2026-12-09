@@ -2,11 +2,10 @@ import { IdeaRepository } from "../idea/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import {
   FlagError,
-  outcomeEnvironments,
+  proofEnvironments,
   progressOf,
   readManifest,
   readOverlay,
-  readOverlays,
   recordedProofs,
   renderProgress,
 } from "../flag/index.js";
@@ -14,7 +13,7 @@ import { guarded, releaseLock, root, text } from "./flag-command-helpers.js";
 
 const progressHelp: CommandHelp = {
   purpose:
-    "Reports, for one environment, every flag that applies to it: whether it is on, which proof it rests on (a live run, an owner waiver, or none), which requirements it still waits on, and the next flag to prove. Environment flags are reported apart from feature flags and never counted as features (ADR 0148). An outcome is matched by the overlay's name or its kubeContext (vps by kore-vps), and an outcome under any other environment does not count. The kubeContext counts only when it is not REQUIRED, is not the name of a different overlay, and no other overlay sets it. The flags the manifest marks not applicable or pending, and a harness flag outside local, are excluded with the reason. In a production environment an owner waiver does not count (ADR 0147).",
+    "Reports, for one environment, every flag that applies to it: whether it is on, which proof it rests on (a live run, an owner waiver, or none), which requirements it still waits on, and the next flag to prove. Environment flags are reported apart from feature flags and never counted as features (ADR 0148). An outcome is matched by the overlay's name. When the local overlay turns flag-proof-kube-context on (off by default), an outcome is matched by the overlay's name or its kubeContext (vps by kore-vps), and every environment overlay is read; the kubeContext counts only when it is not REQUIRED, is not the name of a different overlay, and no other overlay sets it. An outcome under any other environment does not count. The flags the manifest marks not applicable or pending, and a harness flag outside local, are excluded with the reason. In a production environment an owner waiver does not count (ADR 0147).",
   when: "To see how far an environment is from every applicable flag on, or which flag to prove next, before a live run.",
   whenNot:
     "To turn a flag on: use flag activate, which refuses without proof. To fail when a flag on in an overlay has no proof: use flag audit.",
@@ -44,7 +43,7 @@ const progressHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused and nothing is reported: a missing --environment, an environment with no overlay, a manifest that cannot be read or checked, a chart lock that cannot be read, or any environment overlay that cannot be read, such as one whose production mark is not true or false",
+        "refused and nothing is reported: a missing --environment, an environment with no overlay, a manifest that cannot be read or checked, a chart lock that cannot be read, an overlay whose production mark is not true or false, or, with flag-proof-kube-context on, any environment overlay that cannot be read",
     },
   ],
   effects: {
@@ -69,7 +68,7 @@ async function progressFlags(context: CommandContext): Promise<number> {
   const manifest = await readManifest(deps.fs, base);
   const proofs = await recordedProofs(
     new IdeaRepository(deps.fs, deps.clock, base),
-    outcomeEnvironments(overlay, await readOverlays(deps.fs, base)),
+    await proofEnvironments(deps.fs, base, overlay),
     await releaseLock(context, base),
     production,
   );
