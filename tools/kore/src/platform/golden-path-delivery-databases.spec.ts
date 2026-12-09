@@ -21,8 +21,10 @@ vi.mock("./kore-repository.js");
 vi.mock("../config/index.js", () => ({
   appDeliveryFlag: "app-delivery",
   autoscalingFlag: "autoscaling-defaults",
+  goldenPathAppImagesFlag: "golden-path-app-images",
   goldenPathDatabasesFlag: "golden-path-databases",
   organizationServiceApisFlag: "platform-organization-service-apis",
+  suborgImagePolicyFlag: "suborg-image-policy",
   platformArgocdDeliveryFlag: "platform-argocd-delivery",
   platformPortalFlag: "platform-portal",
   committedEnvironment: vi.fn(),
