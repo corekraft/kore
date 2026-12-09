@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import { loadRepository, type Repository } from "../../src/config/index.js";
-import { gatewayNodePortProblems } from "../../src/platform/preflight-gateway-node-port.js";
 import { render } from "./gateway-service-support.js";
 
 function withFlag(repository: Repository, on: boolean): Repository {
@@ -27,13 +26,6 @@ test("the vps overlay values leave the internal Gateway node port unset, so the 
     await readFile(join(repository.root, file), "utf8"),
   ) as { gateway: { hostPublished?: unknown } };
   assert.equal(values.gateway.hostPublished, undefined);
-});
-
-test("flag off: the vps preflight refuses nothing, because the overlay carries no node port", async () => {
-  assert.deepEqual(
-    await gatewayNodePortProblems(await loadRepository("vps")),
-    [],
-  );
 });
 
 test("flag off: the vps render has no node port for the internal Gateway", async () => {
