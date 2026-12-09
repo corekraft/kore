@@ -114,6 +114,7 @@ const vpsAppliedFlags = [
   "suborg-delivery-project",
   "suborg-secret-store",
   "suborg-image-policy",
+  "service-namespace-move-guard",
   "platform-sync-window",
   "platform-shared-gateway",
   "service-listener-sets",

@@ -58,6 +58,7 @@
       "suborg-delivery-project": false,
       "suborg-secret-store": false,
       "suborg-image-policy": false,
+      "service-namespace-move-guard": false,
       "platform-sync-window": false,
       "release-recovery-argocd-refusal": false,
       "database-routes": false,
