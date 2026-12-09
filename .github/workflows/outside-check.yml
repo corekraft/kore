@@ -1,0 +1,45 @@
+name: outside-check
+
+on:
+  workflow_dispatch:
+    inputs:
+      ports:
+        description: Space-separated TCP ports to probe on the public address from a hosted runner, for example 31999 30443
+        required: true
+        default: "31999 30443"
+        type: string
+
+permissions: {}
+
+jobs:
+  outside:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: Probe each port on the public address from outside
+        env:
+          PUBLIC_ADDRESS: ${{ secrets.KORE_VPS_PUBLIC_ADDRESS }}
+          PORTS: ${{ inputs.ports }}
+        run: |
+          if [ -z "$PUBLIC_ADDRESS" ]; then
+            echo "the secret KORE_VPS_PUBLIC_ADDRESS is not set; set it, then run this job again"
+            exit 1
+          fi
+          failed=0
+          for port in $PORTS; do
+            case "$port" in
+              ''|*[!0-9]*)
+                echo "port $port: fail, it is not a port number"
+                failed=1
+                continue
+                ;;
+            esac
+            if timeout 10 nc -z -w 5 "$PUBLIC_ADDRESS" "$port" >/dev/null 2>&1; then
+              echo "port $port: fail, it answers from outside"
+              failed=1
+            else
+              echo "port $port: pass, it does not answer from outside"
+            fi
+          done
+          exit "$failed"
