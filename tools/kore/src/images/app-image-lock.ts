@@ -11,9 +11,16 @@ export interface AppImageComponent {
   digest: string;
 }
 
+export interface AppImageMigrationFile {
+  path: string;
+  sha256: string;
+}
+
 export interface AppImageService {
   commit: string;
   components: Record<AppImageComponentName, AppImageComponent>;
+  migrations?: "expand-only";
+  migrationFiles?: AppImageMigrationFile[];
 }
 
 export interface AppImageLock {
@@ -27,6 +34,7 @@ const fileName = "app-images.lock.json";
 const commitPattern = /^[0-9a-f]{40}$/;
 const digestPattern = /^sha256:[a-f0-9]{64}$/;
 const servicePattern = /^[a-z0-9-]+$/;
+const migrationDigestPattern = /^[a-f0-9]{64}$/;
 
 function buildCommand(environment: string, service: string): string {
   return `kore images lock --environment ${environment} --service ${service} --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex>`;
@@ -45,6 +53,72 @@ function refusal(
       ? `rewrite it with ${command}`
       : `delete it, then run ${command} for each service`;
   return new Error(`app image lock ${source} ${problem}; ${instruction}`);
+}
+
+function checkMigrations(
+  service: string,
+  entry: unknown,
+  source: string,
+  environment: string,
+): void {
+  const { migrations, migrationFiles } = entry as {
+    migrations?: unknown;
+    migrationFiles?: unknown;
+  };
+  const refuse = (problem: string) =>
+    refusal(source, problem, environment, service, "rewrite");
+  if (migrations === undefined && migrationFiles === undefined) {
+    return;
+  }
+  if (migrationFiles === undefined) {
+    throw refuse(
+      `has a migrations field for ${service} with no migrationFiles field`,
+    );
+  }
+  if (migrations === undefined) {
+    throw refuse(
+      `has a migrationFiles field for ${service} with no migrations field`,
+    );
+  }
+  if (migrations !== "expand-only") {
+    throw refuse(
+      `has a migrations value for ${service} that is not "expand-only"`,
+    );
+  }
+  if (!Array.isArray(migrationFiles) || migrationFiles.length === 0) {
+    throw refuse(
+      `has a migrationFiles field for ${service} that is not a non-empty list`,
+    );
+  }
+  const files = migrationFiles as Array<Partial<AppImageMigrationFile> | null>;
+  for (const file of files) {
+    if (
+      typeof file?.path !== "string" ||
+      !file.path.startsWith("migrations/")
+    ) {
+      throw refuse(
+        `has a migrationFiles path for ${service} that does not start with migrations/`,
+      );
+    }
+    if (
+      typeof file.sha256 !== "string" ||
+      !migrationDigestPattern.test(file.sha256)
+    ) {
+      throw refuse(
+        `has a migrationFiles sha256 for ${service} that is not 64 lowercase hex characters`,
+      );
+    }
+  }
+  const paths = files.map((file) => file?.path ?? "");
+  if (new Set(paths).size !== paths.length) {
+    throw refuse(`has migrationFiles for ${service} that repeat a path`);
+  }
+  const ascending = [...paths].sort();
+  if (paths.some((path, index) => path !== ascending[index])) {
+    throw refuse(
+      `has migrationFiles for ${service} that are not in ascending path order`,
+    );
+  }
 }
 
 function checkService(
@@ -96,6 +170,7 @@ function checkService(
       );
     }
   }
+  checkMigrations(service, entry, source, environment);
 }
 
 function checkLock(
