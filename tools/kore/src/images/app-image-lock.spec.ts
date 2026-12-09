@@ -14,7 +14,7 @@ vi.mock("../runtime/index.js", () => ({ environmentStatePath: vi.fn() }));
 
 const source = "/repo/.kore/state/environments/local/app-images.lock.json";
 const command =
-  "kore images build --environment local --service undercurrent --source <folder> --commit <40 hex>";
+  "kore images lock --environment local --service undercurrent --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex>";
 const commit = "a".repeat(40);
 const digestA = `sha256:${"a".repeat(64)}`;
 const digestB = `sha256:${"b".repeat(64)}`;
@@ -103,12 +103,12 @@ test("reading a lock fails for any cause other than a missing file, and the caus
 test("a lock that is JSON null, or not JSON at all, is refused as a file to delete, not with a crash", async () => {
   vi.mocked(readFile).mockResolvedValue("null");
   await expect(readAppImageLock("/repo", "local")).rejects.toThrow(
-    `app image lock ${source} is not a JSON object; delete it, then run kore images build --environment local --service <name> --source <folder> --commit <40 hex> for each service`,
+    `app image lock ${source} is not a JSON object; delete it, then run kore images lock --environment local --service <name> --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> for each service`,
   );
 
   vi.mocked(readFile).mockResolvedValue("{");
   await expect(readAppImageLock("/repo", "local")).rejects.toThrow(
-    `app image lock ${source} is not valid JSON; delete it, then run kore images build --environment local --service <name> --source <folder> --commit <40 hex> for each service`,
+    `app image lock ${source} is not valid JSON; delete it, then run kore images lock --environment local --service <name> --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> for each service`,
   );
 });
 
@@ -118,12 +118,12 @@ test("a service name that does not match [a-z0-9-]+ is refused with the placehol
   );
 
   await expect(readAppImageLock("/repo", "local")).rejects.toThrow(
-    `app image lock ${source} has an invalid service name Under_current, and a service name must match [a-z0-9-]+; delete it, then run kore images build --environment local --service <name> --source <folder> --commit <40 hex> for each service`,
+    `app image lock ${source} has an invalid service name Under_current, and a service name must match [a-z0-9-]+; delete it, then run kore images lock --environment local --service <name> --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> for each service`,
   );
   await expect(
     writeAppImageService("/repo", "local", "Under_current", undercurrent()),
   ).rejects.toThrow(
-    `has an invalid service name Under_current, and a service name must match [a-z0-9-]+; rewrite it with kore images build --environment local --service <name> --source <folder> --commit <40 hex>`,
+    `has an invalid service name Under_current, and a service name must match [a-z0-9-]+; rewrite it with kore images lock --environment local --service <name> --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex>`,
   );
 });
 
@@ -159,7 +159,7 @@ test("the check refuses a version it does not know, naming the version and the c
   );
 
   await expect(readAppImageLock("/repo", "local")).rejects.toThrow(
-    `app image lock ${source} has version 2, and only version 1 is known; delete it, then run kore images build --environment local --service <name> --source <folder> --commit <40 hex> for each service`,
+    `app image lock ${source} has version 2, and only version 1 is known; delete it, then run kore images lock --environment local --service <name> --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> for each service`,
   );
 });
 

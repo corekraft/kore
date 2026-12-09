@@ -8,4 +8,4 @@ date: 2026-12-09
 issue: https://github.com/corekraft/kore/issues/3174
 ---
 
-# Idea 0187: Count a live run recorded under an overlay's kubeContext
+# Idea 0189: Count a live run recorded under an overlay's kubeContext

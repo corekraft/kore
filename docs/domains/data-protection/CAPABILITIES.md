@@ -513,7 +513,7 @@ These three capabilities and one more wait. Each is listed with the record it
 takes once it is decided, and the status command counts only `shape:impl` items
 toward `built`.
 
-- **`backup-before-migration`**: a backup as the first PreSync hook of a release
+- **`backup-before-migration`**: a backup as the first hook of a release
   that carries a migration. ADR 0171 and ADR 0155 decide it, but its work needs
   two flags, `database-backups` and `app-delivery`, and a capability entry names
   one flag. Products: data-protection, database-change, golden-path,
