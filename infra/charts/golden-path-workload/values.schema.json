@@ -96,6 +96,11 @@
       "description": "Set by the golden-path ApplicationSet only while suborg-tenancy is on and app-delivery is off. Then each Deployment and Job runs the image the sync passes from the image lock, and the digests of the release file are not used. Off, a component's release digest replaces the digest of its image.",
       "type": "boolean"
     },
+    "releaseRepository": {
+      "description": "The repository path a released component's image is pulled from: <releaseRepository>/<component>@<digest>. It holds no tag and no digest, and a registry address may hold a port. Empty, the template image takes the release digest as before; while imageLockOnly is on it is not used.",
+      "type": "string",
+      "pattern": "^(([a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?)(/[a-z0-9]([a-z0-9._-]*[a-z0-9])?)+)?$"
+    },
     "serviceIdentity": {
       "description": "Set by the golden-path ApplicationSet only while golden-path-service-identity is on (issue 1551). Then the workload renders a Service and a ServiceAccount named after the service, and each Deployment runs as that account with its API token not mounted; off, every render is unchanged.",
       "type": "boolean"
