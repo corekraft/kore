@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mergesPr, withSubstitutions } from "./guard-role-merge.js";
+import {
+  mergesPr,
+  runsJudgeTool,
+  withSubstitutions,
+} from "./guard-role-merge.js";
 import { pushesByTracking, pushesToMain } from "./guard-role-push.js";
 import { takesRoute, takesWriterRoute } from "./guard-role-routes.js";
-import { mergingSegment } from "./guard-role-merging.js";
+import { judgingSegment, mergingSegment } from "./guard-role-merging.js";
 
 vi.mock("./guard-role-merge.js");
 vi.mock("./guard-role-push.js");
@@ -46,5 +50,19 @@ describe("mergingSegment: the first segment that merges, pushes to main or takes
     mergingSegment("ls", "/repo");
 
     expect(pushesByTracking).toHaveBeenCalledWith(["ls"], "/repo");
+  });
+});
+
+describe("judgingSegment: the first segment that runs a judge tool", () => {
+  it("returns the segment the check names, and nothing when none is named", () => {
+    vi.mocked(runsJudgeTool).mockImplementation(
+      (segment) => segment[0] === "judge",
+    );
+
+    expect(judgingSegment([["ls"], ["judge", "merge"]])).toEqual([
+      "judge",
+      "merge",
+    ]);
+    expect(judgingSegment([["ls"]])).toBeUndefined();
   });
 });

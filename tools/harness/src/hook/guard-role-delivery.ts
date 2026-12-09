@@ -1,14 +1,13 @@
 import { isAbsolute, relative, resolve } from "node:path";
-import { HARNESS, writes, WRITE_TOOLS } from "./guard-role-writes.js";
+import { writes, WRITE_TOOLS } from "./guard-role-writes.js";
 import { reportShell, unquotedReport } from "./guard-role-allow.js";
-import { runsJudgeTool } from "./guard-role-merge.js";
-import { mergingSegment } from "./guard-role-merging.js";
+import { judgingSegment, mergingSegment } from "./guard-role-merging.js";
+import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 import { commandOf, splitSegments } from "./guard-shell.js";
 import {
   isScriptWord,
   pathsIn,
   withoutAssignments,
-  withoutDataHeredocs,
   withoutSedScript,
 } from "./guard-role-reach.js";
 import { block, type Finding } from "./guard-verdict.js";
@@ -85,10 +84,11 @@ function reachedWords(
   segment: readonly string[],
   name: string,
   args: readonly string[],
+  root: string,
 ): string[] {
   const head = segment.slice(0, segment.length - args.length);
   return [
-    ...withoutAssignments(head),
+    ...withoutAssignments(head, root),
     ...(name === "sed" ? withoutSedScript(args) : args),
   ];
 }
@@ -111,7 +111,7 @@ function escapes(
     return undefined;
   }
   const inline = runsInline(segment);
-  const words = reachedWords(segment, name, args);
+  const words = reachedWords(segment, name, args, root);
   return words
     .flatMap((word, at) =>
       inline || !/\s/.test(word)
@@ -158,7 +158,7 @@ export function checkDeliveryBash(
   if (merging !== undefined) {
     return noMerge(role, `\`${merging.join(" ")}\``);
   }
-  const judging = segments.find((s) => runsJudgeTool(s, HARNESS));
+  const judging = judgingSegment(segments);
   if (judging !== undefined && role !== "judge") {
     return noMerge(role, `\`${judging.join(" ")}\``);
   }

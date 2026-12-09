@@ -2,23 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isAbsolute, relative, resolve } from "node:path";
 import { commandOf, splitSegments } from "./guard-shell.js";
 import { writes } from "./guard-role-writes.js";
-import { runsJudgeTool } from "./guard-role-merge.js";
-import { mergingSegment } from "./guard-role-merging.js";
+import { judgingSegment, mergingSegment } from "./guard-role-merging.js";
+import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 import {
   isScriptWord,
   pathsIn,
   withoutAssignments,
-  withoutDataHeredocs,
   withoutSedScript,
 } from "./guard-role-reach.js";
 import { checkDeliveryBash } from "./guard-role-delivery.js";
 import { block } from "./guard-verdict.js";
 
 vi.mock("node:path");
-vi.mock("./guard-role-merge.js");
 vi.mock("./guard-role-merging.js");
 vi.mock("./guard-role-allow.js");
 vi.mock("./guard-role-reach.js");
+vi.mock("./guard-role-heredoc.js");
 vi.mock("./guard-role-writes.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-writes.js")>()),
   writes: vi.fn(),
@@ -47,7 +46,7 @@ beforeEach(() => {
     to === from || to.startsWith(`${from}/`) ? "" : "../outside",
   );
   vi.mocked(mergingSegment).mockReturnValue(undefined);
-  vi.mocked(runsJudgeTool).mockReturnValue(false);
+  vi.mocked(judgingSegment).mockReturnValue(undefined);
   vi.mocked(writes).mockReturnValue(true);
   vi.mocked(withoutDataHeredocs).mockImplementation((command) => command);
   vi.mocked(withoutAssignments).mockImplementation((words) => [...words]);
@@ -94,7 +93,7 @@ describe("checkDeliveryBash: a path comes from the reach helpers", () => {
 
     bash("A=/etc/x tee b");
 
-    expect(withoutAssignments).toHaveBeenCalledWith(["A=/etc/x"]);
+    expect(withoutAssignments).toHaveBeenCalledWith(["A=/etc/x"], ROOT);
     expect(pathsIn).toHaveBeenCalledWith("tee", ROOT, false);
     expect(pathsIn).toHaveBeenCalledWith("b", ROOT, false);
   });

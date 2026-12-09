@@ -1,46 +1,153 @@
-import { describe, expect, it } from "vitest";
-import { checkRole } from "./guard-role.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { withoutRegexLiterals } from "./guard-role-reach.js";
+import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 
-const bash = (role: string, command: string) =>
-  checkRole(role, "Bash", { command }, "/repo");
+vi.mock("./guard-role-reach.js");
 
-describe("a read-only role's session report heredoc is data, not shell", () => {
-  it("allows a quoted heredoc whose body holds backticks and $( ) text", () => {
-    const command =
-      "node skills/bin/harness.mjs session report --outcome done --summary - <<'EOF'\nThe verdict cites `src/a.ts:3` and $(not run)\nsrc/b.ts:9 | rule | `x`\nEOF";
+beforeEach(() => {
+  vi.mocked(withoutRegexLiterals).mockImplementation((text) =>
+    text.replaceAll(/\/serviceListenerSets\//g, " "),
+  );
+});
 
-    expect(bash("reader", command)).toBeNull();
+describe("withoutDataHeredocs: a heredoc that goes to a file is not data", () => {
+  it("keeps the body when the heredoc goes to a file", () => {
+    for (const first of [
+      "cat <<'EOF' > out.sh",
+      "cat > out.sh <<'EOF'",
+      "cat >> out.sh <<'EOF'",
+      "cat <<'EOF' 1> out.sh",
+      "cat <<'EOF' &> out.sh",
+      "tee out.sh <<'EOF'",
+      "tee -a out.sh <<'EOF'",
+      "cat <<'EOF' | tee out.sh",
+    ]) {
+      const command = `${first}\ntouch /Users/jun/y\nEOF`;
+
+      expect(withoutDataHeredocs(command)).toBe(command);
+    }
   });
 
-  it("allows a quoted plan heredoc whose body would read as commands", () => {
-    const command =
-      'node skills/bin/harness.mjs session report --outcome done --plan - <<\'EOF\'\n{"stop":{"reason":"rm -rf x"}}\nEOF';
-
-    expect(bash("reader", command)).toBeNull();
-  });
-
-  it("allows a quoted session send heredoc, whose body is data", () => {
+  it("drops a regex literal from a body that goes to a file, and keeps the other words", () => {
     expect(
-      bash(
-        "reader",
-        "node skills/bin/harness.mjs session send peer-1 <<'EOF'\nrun `ls` and $(x)\nEOF",
+      withoutDataHeredocs(
+        "cat >> a.ts <<'EOF'\nargs.some((arg) => /serviceListenerSets/.test(arg));\ntouch /Users/jun/y\nEOF",
       ),
-    ).toBeNull();
+    ).toBe(
+      "cat >> a.ts <<'EOF'\nargs.some((arg) =>  .test(arg));\ntouch /Users/jun/y\nEOF",
+    );
   });
 });
 
-const BRIEF = "node skills/bin/harness.mjs decision post brief";
-const VERDICT =
-  "node skills/bin/harness.mjs decision post verdict --issue 12 --outside-product";
-const MARKDOWN =
-  "### Question\n- [ ] Which path?\nThe brief cites `src/a.ts:3` and $(not run)\nEOF";
+describe("withoutDataHeredocs: an operator that the shell does not read as a heredoc starts no data", () => {
+  it("keeps the lines after a heredoc operator in a comment", () => {
+    const command = "cat a # <<'EOF'\ntouch /Users/jun/x\nEOF";
 
-describe("a decision-brief role's decision post heredoc is data, not shell", () => {
-  it("lets a researcher post a brief whose body holds markdown and backticks", () => {
-    expect(bash("researcher", `${BRIEF} <<'EOF'\n${MARKDOWN}`)).toBeNull();
+    expect(withoutDataHeredocs(command)).toBe(command);
   });
 
-  it("lets a challenger post a verdict with plain word arguments", () => {
-    expect(bash("challenger", `${VERDICT} <<'EOF'\n${MARKDOWN}`)).toBeNull();
+  it("keeps the lines after a heredoc operator inside quotes", () => {
+    for (const first of [
+      `cat "<<'EOF'"`,
+      "cat '<<\"EOF\"'",
+      "echo `cat <<'EOF'`",
+    ]) {
+      const command = `${first}\ntouch /Users/jun/x\nEOF`;
+
+      expect(withoutDataHeredocs(command)).toBe(command);
+    }
+  });
+
+  it("keeps the lines after a heredoc operator in a quote that an earlier line opened", () => {
+    const command = "echo 'a\ncat <<'EOF'\ntouch /Users/jun/x\nEOF";
+
+    expect(withoutDataHeredocs(command)).toBe(command);
+  });
+
+  it("keeps the lines when the heredoc line continues on the next line", () => {
+    const command = "cat <<'EOF' \\\n| sh\ntouch /Users/jun/x\nEOF";
+
+    expect(withoutDataHeredocs(command)).toBe(command);
+  });
+
+  it("keeps the lines when the heredoc line leaves a quote open", () => {
+    const command = "cat <<'EOF' 'a\ntouch /Users/jun/x\nEOF";
+
+    expect(withoutDataHeredocs(command)).toBe(command);
+  });
+
+  it("still removes the body when the line has a closed quote and a hash in a word", () => {
+    expect(withoutDataHeredocs("cat 'a b' x#y <<'EOF'\nbody\nEOF")).toBe(
+      "cat 'a b' x#y <<'EOF'",
+    );
+  });
+});
+
+describe("withoutDataHeredocs: a quoted heredoc that cat or tee only shows is data", () => {
+  const BODY = "echo done";
+
+  it("removes the body and the terminator and keeps the command line", () => {
+    expect(withoutDataHeredocs(`cat <<'EOF'\n${BODY}\nEOF`)).toBe(
+      "cat <<'EOF'",
+    );
+    expect(withoutDataHeredocs(`cat <<'EOF' 2>&1\n${BODY}\nEOF`)).toBe(
+      "cat <<'EOF' 2>&1",
+    );
+    expect(withoutDataHeredocs(`cat <<'EOF' >&2\n${BODY}\nEOF`)).toBe(
+      "cat <<'EOF' >&2",
+    );
+    expect(withoutDataHeredocs(`tee <<'EOF'\n${BODY}\nEOF`)).toBe(
+      "tee <<'EOF'",
+    );
+  });
+
+  it("keeps every command after the terminator", () => {
+    expect(
+      withoutDataHeredocs(
+        `cat <<"EOF"\n${BODY}\nEOF\ncd /home/agent/development/corekraft/kore`,
+      ),
+    ).toBe('cat <<"EOF"\ncd /home/agent/development/corekraft/kore');
+  });
+
+  it("removes a body whose terminator is indented by <<-", () => {
+    expect(withoutDataHeredocs("cat <<-'EOF'\n\tbody\n\tEOF\nls")).toBe(
+      "cat <<-'EOF'\nls",
+    );
+  });
+});
+
+describe("withoutDataHeredocs: other heredocs are read", () => {
+  it("keeps the body of an unquoted delimiter, which the shell expands", () => {
+    const command = `cat <<EOF\n$(cd /etc)\nEOF`;
+
+    expect(withoutDataHeredocs(command)).toBe(command);
+  });
+
+  it("keeps the body when an interpreter reads it", () => {
+    for (const first of [
+      "python3 - <<'EOF'",
+      "node - <<'EOF'",
+      "bash <<'EOF'",
+    ]) {
+      const command = `${first}\nrm /etc/x\nEOF`;
+
+      expect(withoutDataHeredocs(command)).toBe(command);
+    }
+  });
+
+  it("keeps the body when cat pipes it on", () => {
+    const command = "cat <<'EOF' | bash\nrm /etc/x\nEOF";
+
+    expect(withoutDataHeredocs(command)).toBe(command);
+  });
+
+  it("keeps the rest of the command when the terminator is missing", () => {
+    const command = "cat <<'EOF'\nrm /etc/x";
+
+    expect(withoutDataHeredocs(command)).toBe(command);
+  });
+
+  it("leaves a command with no heredoc as it is", () => {
+    expect(withoutDataHeredocs("cat a <<< b\nls")).toBe("cat a <<< b\nls");
   });
 });

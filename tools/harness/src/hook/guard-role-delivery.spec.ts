@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reportShell, unquotedReport } from "./guard-role-allow.js";
-import { runsJudgeTool } from "./guard-role-merge.js";
-import { mergingSegment } from "./guard-role-merging.js";
+import { judgingSegment, mergingSegment } from "./guard-role-merging.js";
+import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 import {
   isScriptWord,
   pathsIn,
   withoutAssignments,
-  withoutDataHeredocs,
   withoutSedScript,
 } from "./guard-role-reach.js";
 import { harnessAllowed, writes } from "./guard-role-writes.js";
@@ -18,9 +17,9 @@ import { REPORTING_ROLES } from "./guard-roles.js";
 
 vi.mock("node:path");
 vi.mock("./guard-role-allow.js");
-vi.mock("./guard-role-merge.js");
 vi.mock("./guard-role-merging.js");
 vi.mock("./guard-role-reach.js");
+vi.mock("./guard-role-heredoc.js");
 vi.mock("./guard-role-writes.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-writes.js")>()),
   harnessAllowed: vi.fn(),
@@ -78,7 +77,7 @@ beforeEach(() => {
   vi.mocked(pathsIn).mockImplementation((word) =>
     word.startsWith("/") || word.startsWith("..") ? [word] : [],
   );
-  vi.mocked(runsJudgeTool).mockReturnValue(false);
+  vi.mocked(judgingSegment).mockReturnValue(undefined);
   vi.mocked(harnessAllowed).mockReturnValue(true);
   vi.mocked(writes).mockReturnValue(false);
   vi.mocked(unquotedReport).mockReturnValue(undefined);
@@ -121,7 +120,7 @@ describe("checkDeliveryBash: the merge and push routes every role refuses", () =
   });
 
   it("blocks a judge command by anyone but the judge", () => {
-    vi.mocked(runsJudgeTool).mockReturnValue(true);
+    vi.mocked(judgingSegment).mockReturnValue(["node", "judge"]);
 
     expect(
       bash("writer", "node skills/bin/harness.mjs judge merge 1"),
