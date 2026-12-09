@@ -16,6 +16,10 @@ const GOOD_IMAGES = JSON.stringify([
   },
 ]);
 
+function insideApp(path: string): string {
+  return path === "." ? "/srv/app" : `/srv/app/${path}`;
+}
+
 function input(over: Partial<AppImagesInput> = {}): AppImagesInput {
   const paths: Record<string, "file" | "directory"> = {
     web: "directory",
@@ -31,7 +35,16 @@ function input(over: Partial<AppImagesInput> = {}): AppImagesInput {
     imagesText: GOOD_IMAGES,
     migrations: true,
     kindOf: (path) => Promise.resolve(paths[path]),
+    realPathOf: (path) =>
+      Promise.resolve(paths[path] === undefined ? undefined : insideApp(path)),
     ...over,
+  };
+}
+
+function linkedTo(path: string, target: string): Partial<AppImagesInput> {
+  return {
+    realPathOf: (found) =>
+      Promise.resolve(found === path ? target : insideApp(found)),
   };
 }
 
@@ -206,6 +219,34 @@ describe("planAppImages refuses an image path it cannot use in the app", () => {
         "images.json[0] dockerfile missing/Dockerfile is not a file in the app",
       ].join("\n"),
     );
+  });
+});
+
+describe("planAppImages refuses a path whose real place is outside the app", () => {
+  test("refuses a context that links out, naming the image, the path and the fix", async () => {
+    await expect(refused(linkedTo("web", "/srv/elsewhere"))).rejects.toThrow(
+      'images.json[0] image "web" context web leaves the app through a link to /srv/elsewhere; replace the link with a folder inside the app',
+    );
+  });
+
+  test("refuses a dockerfile that links out, naming the image, the path and the fix", async () => {
+    await expect(
+      refused(linkedTo("api/Dockerfile", "/srv/Dockerfile")),
+    ).rejects.toThrow(
+      'images.json[1] image "api" dockerfile api/Dockerfile leaves the app through a link to /srv/Dockerfile; replace the link with a file inside the app',
+    );
+  });
+
+  test("refuses a link to /srv/app-old, a sibling whose name only starts with the app's", async () => {
+    await expect(refused(linkedTo("web", "/srv/app-old"))).rejects.toThrow(
+      "leaves the app through a link to /srv/app-old",
+    );
+  });
+
+  test("accepts a context whose link stays inside the app", async () => {
+    await expect(
+      planAppImages(input(linkedTo("web", "/srv/app/api"))),
+    ).resolves.toMatchObject({ version: "1.2.3" });
   });
 });
 

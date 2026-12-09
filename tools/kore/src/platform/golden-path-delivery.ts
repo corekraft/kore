@@ -16,6 +16,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
 import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 
@@ -208,6 +209,7 @@ export async function composeGoldenPathDelivery(
     return repository;
   }
   const templates = await lockedTemplateImages(repository, lockPath);
+  const locked = await withLockedApplicationImages(repository);
   const previewRequest = previewValues(repository, preview);
   const repoURL = await koreRepositoryURL(
     repository,
@@ -216,7 +218,7 @@ export async function composeGoldenPathDelivery(
   );
   const revision = await git(repository, runner, ["rev-parse", "HEAD"]);
   const composed = {
-    ...repository,
+    ...locked,
     goldenPathDelivery: {
       repoURL,
       revision,
