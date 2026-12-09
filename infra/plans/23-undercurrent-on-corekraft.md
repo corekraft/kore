@@ -186,6 +186,10 @@ These rules apply to each change that reaches kore-vps:
 
 - **The lead** is one `product-lead` session on kore-agents, named
   `undercurrent-lead`, in its own Herdr space. It runs on Sonnet at high effort.
+- **Ticket review** comes before each writer. The lead starts one
+  `ticket-review` session for the ticket. When the review returns the ticket,
+  the lead files the smaller slice that the review names and starts the writer
+  on that slice. A writer starts only on a ticket that the review passed.
 - **Writers** run on Haiku at high effort. A ticket sent back twice moves to
   Sonnet.
 - **Judges, advisors, researchers and challengers** run on the model of their
