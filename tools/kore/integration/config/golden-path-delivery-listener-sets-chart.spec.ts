@@ -121,6 +121,12 @@ test("with service-listener-sets off the ApplicationSet passes no listener featu
   expect(off).not.toContain("internalListenerSet");
 });
 
+test("with service-listener-sets on and no suborg tenancy the render refuses and names the cause", async () => {
+  await expect(delivery("--set", "serviceListenerSets=true")).rejects.toThrow(
+    /serviceListenerSets needs suborgTenancy/,
+  );
+});
+
 test("with service-listener-sets on the ApplicationSet passes the feature as a parameter", async () => {
   const on = await delivery(...listenerArgs);
   expect(on).toContain(

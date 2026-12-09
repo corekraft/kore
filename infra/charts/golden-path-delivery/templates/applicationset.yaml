@@ -15,6 +15,9 @@
 {{- if and .Values.suborgTenancy (not .Values.serviceRecords) }}
 {{- fail "suborgTenancy needs serviceRecords: the Service composition creates each suborg namespace, and the records Application applies the Service records the workload reads" }}
 {{- end }}
+{{- if and .Values.serviceListenerSets (not .Values.suborgTenancy) }}
+{{- fail "serviceListenerSets needs suborgTenancy: the ListenerSets are created in each record's suborg namespace, which only suborgTenancy names" }}
+{{- end }}
 {{- $services := printf "infra/environments/%s/services" .Values.environment }}
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
