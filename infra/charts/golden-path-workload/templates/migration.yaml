@@ -28,9 +28,11 @@
 {{- fail (printf "migration.enabled needs the database %s: add a spec.databases entry named %s" $primaryName $primaryName) }}
 {{- end }}
 {{- $image := .Values.bff.image }}
+{{- if not .Values.imageLockOnly }}
 {{- with .Values.spec }}{{- with .components }}{{- with .bff }}{{- with .digest }}
 {{- $image = printf "%s@%s" (splitList "@" $.Values.bff.image | first) . }}
 {{- end }}{{- end }}{{- end }}{{- end }}
+{{- end }}
 {{- $credential := $migration.credentialSecret.name }}
 {{- $connection := $migration.connectionSecret.name }}
 {{- $backupOn := and (index (.Values.features | default dict) "database-backups") (index (.Values.features | default dict) "app-delivery") }}

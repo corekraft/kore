@@ -11,6 +11,7 @@ import {
   platformArgocdDeliveryFlag,
   platformPlan,
   platformPortalFlag,
+  suborgDeliveryProjectFlag,
   type GoldenPathPreviewValues,
   type Repository,
 } from "../config/index.js";
@@ -171,6 +172,19 @@ function undercurrentDeliveryValues(repository: Repository): {
     : {};
 }
 
+function suborgTenancyValues(repository: Repository): { suborgTenancy?: true } {
+  const { name, features } = repository.environment;
+  if (features?.["suborg-tenancy"] !== true) {
+    return {};
+  }
+  if (features[suborgDeliveryProjectFlag] !== true) {
+    throw new Error(
+      `suborg-tenancy is on in ${name} but ${suborgDeliveryProjectFlag} is off, so no suborg has the Argo CD project that its workloads use; turn ${suborgDeliveryProjectFlag} on in the ${name} overlay, or turn suborg-tenancy off`,
+    );
+  }
+  return { suborgTenancy: true };
+}
+
 function workloadFlagValues(repository: Repository) {
   return {
     ...safetyDefaultsValues(repository),
@@ -222,6 +236,7 @@ export async function composeGoldenPathDelivery(
       ...migrationHookValues(repository),
       ...undercurrentDeliveryValues(repository),
       ...appDeliveryValues(repository),
+      ...suborgTenancyValues(repository),
       ...previewRequest,
       serviceRecords:
         repository.environment.features?.[platformPortalFlag] === true &&

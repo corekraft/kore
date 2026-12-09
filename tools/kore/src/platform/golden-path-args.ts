@@ -25,6 +25,7 @@ export function goldenPathArgs(
     ...(golden.autoscaling ? ["--set", "autoscaling=true"] : []),
     ...(golden.templateAdmission ? ["--set", "templateAdmission=true"] : []),
     ...(golden.serviceRecords ? ["--set", "serviceRecords=true"] : []),
+    ...(golden.suborgTenancy ? ["--set", "suborgTenancy=true"] : []),
     ...(golden.signin
       ? ["--set-string", `signin.issuerUri=${golden.signin.issuerUri}`]
       : []),
