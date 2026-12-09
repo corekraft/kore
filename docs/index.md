@@ -555,6 +555,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0187-lane-critical-path-order-works-in-local-factory-waiver.md`](ideas/0187-lane-critical-path-order-works-in-local-factory-waiver.md) — lane-critical-path-order works in local (factory waiver)
 - [`docs/ideas/0188-decision-default-money-screen-works-in-local-factory-waiver.md`](ideas/0188-decision-default-money-screen-works-in-local-factory-waiver.md) — decision-default-money-screen works in local (factory waiver)
 - [`docs/ideas/0189-flag-proof-kube-context.md`](ideas/0189-flag-proof-kube-context.md) — Behind flag-proof-kube-context, the flag gates also count a verification outcome recorded under an overlay's kubeContext, so a kore-vps live run counts for vps
+- [`docs/ideas/0190-evidence-on-actions-works-in-local-live-run.md`](ideas/0190-evidence-on-actions-works-in-local-live-run.md) — evidence-on-actions works in local (live run)
 
 ## Operations and Guides
 
