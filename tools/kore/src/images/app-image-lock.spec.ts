@@ -228,6 +228,126 @@ test("a write of a bad entry refuses before it touches the file, so the file is 
   expect(writeFile).not.toHaveBeenCalled();
 });
 
+const migrationA = { path: "migrations/0001_a.sql", sha256: "c".repeat(64) };
+const migrationB = { path: "migrations/0002_b.sql", sha256: "d".repeat(64) };
+const expandOnly = {
+  migrations: "expand-only",
+  migrationFiles: [migrationA, migrationB],
+};
+
+function migratedLock(overrides: Record<string, unknown>): string {
+  return lockOf({ undercurrent: undercurrent(overrides) });
+}
+
+function refusesMigration(overrides: Record<string, unknown>, problem: string) {
+  vi.mocked(readFile).mockResolvedValue(migratedLock(overrides));
+
+  return expect(readAppImageLock("/repo", "local")).rejects.toThrow(
+    `app image lock ${source} ${problem}; rewrite it with ${command}`,
+  );
+}
+
+test("an entry with no migration fields is written with the same bytes as before", async () => {
+  vi.mocked(readFile).mockRejectedValue(missingFile());
+
+  await writeAppImageService("/repo", "local", "undercurrent", undercurrent());
+
+  const [, text] = vi.mocked(writeFile).mock.calls[0]!;
+  expect(text).toBe(`${lockOf({ undercurrent: undercurrent() })}\n`);
+});
+
+test("reading an expand-only entry whose migration files are in path order returns the entry", async () => {
+  vi.mocked(readFile).mockResolvedValue(migratedLock(expandOnly));
+
+  await expect(readAppImageLock("/repo", "local")).resolves.toEqual({
+    version: 1,
+    services: { undercurrent: undercurrent(expandOnly) },
+  });
+});
+
+test("reading a migrations value other than expand-only is refused, and the error names the service and the field", async () => {
+  for (const bad of ["contract", "expand"]) {
+    await refusesMigration(
+      { ...expandOnly, migrations: bad },
+      `has a migrations value for undercurrent that is not "expand-only"`,
+    );
+  }
+});
+
+test("reading migrations without migrationFiles, or migrationFiles without migrations, is refused and names the missing field", async () => {
+  await refusesMigration(
+    { migrations: "expand-only" },
+    "has a migrations field for undercurrent with no migrationFiles field",
+  );
+  await refusesMigration(
+    { migrationFiles: [migrationA] },
+    "has a migrationFiles field for undercurrent with no migrations field",
+  );
+});
+
+test("reading an empty or non-list migrationFiles field is refused, and the error names the field", async () => {
+  for (const bad of [[], "migrations/0001_add_column.sql", { path: "x" }]) {
+    await refusesMigration(
+      { ...expandOnly, migrationFiles: bad },
+      "has a migrationFiles field for undercurrent that is not a non-empty list",
+    );
+  }
+});
+
+test("reading a migration sha256 that is not 64 lowercase hex characters is refused, and the error names the service", async () => {
+  for (const bad of [
+    `sha256:${"c".repeat(64)}`,
+    "C".repeat(64),
+    "c".repeat(63),
+  ]) {
+    await refusesMigration(
+      { ...expandOnly, migrationFiles: [{ ...migrationA, sha256: bad }] },
+      "has a migrationFiles sha256 for undercurrent that is not 64 lowercase hex characters",
+    );
+  }
+});
+
+test("reading a migration path that does not start with migrations/ is refused, and the error names the service", async () => {
+  for (const bad of ["migrations-0001.sql", "other/0001.sql"]) {
+    await refusesMigration(
+      { ...expandOnly, migrationFiles: [{ ...migrationA, path: bad }] },
+      "has a migrationFiles path for undercurrent that does not start with migrations/",
+    );
+  }
+});
+
+test("reading migrationFiles that repeat a path is refused, and the error names the service", async () => {
+  await refusesMigration(
+    { ...expandOnly, migrationFiles: [migrationA, migrationA] },
+    "has migrationFiles for undercurrent that repeat a path",
+  );
+});
+
+test("reading migrationFiles out of path order is refused, and the error names the service", async () => {
+  await refusesMigration(
+    { ...expandOnly, migrationFiles: [migrationB, migrationA] },
+    "has migrationFiles for undercurrent that are not in ascending path order",
+  );
+});
+
+test("a write of an entry with a migration field alone is refused before it touches the file", async () => {
+  vi.mocked(readFile).mockRejectedValue(missingFile());
+
+  await expect(
+    writeAppImageService(
+      "/repo",
+      "local",
+      "undercurrent",
+      undercurrent({ migrations: "expand-only" }),
+    ),
+  ).rejects.toThrow(
+    `app image lock ${source} has a migrations field for undercurrent with no migrationFiles field; rewrite it with ${command}`,
+  );
+
+  expect(mkdir).not.toHaveBeenCalled();
+  expect(writeFile).not.toHaveBeenCalled();
+});
+
 test("removing the lock removes only the app image lock file, and a missing file is no error", async () => {
   await removeAppImageLock("/repo", "local");
 
