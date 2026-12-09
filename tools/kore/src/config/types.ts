@@ -254,7 +254,14 @@ export interface GoldenPathDeliveryValues {
   revision: string;
   environment: string;
   templateImages: Record<string, { image: string; digest: string }>;
-  ingress: { platformDomain: string; gatewayClassName: string };
+  ingress: {
+    platformDomain: string;
+    gatewayClassName: string;
+    internalDomain?: string;
+    internalGateway?: { name: string; namespace: string };
+    externalGateway?: { name: string; namespace: string };
+  };
+  serviceListenerSets?: boolean;
   sharedGateway?: boolean;
   templateAdmission?: boolean;
   safetyDefaults?: boolean;
