@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
-import { listDayFiles, type DayFileRange } from "./reader.js";
+import { listDayFiles, type DayFileRange } from "./list-day-files.js";
 
 const RANGE: DayFileRange = {
   context: "kore-vps",
