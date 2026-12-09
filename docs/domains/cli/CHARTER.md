@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The Kore CLI is the one kore command that coordinates upstream tools; it owns the command table, argument parsing, output, the configured context, the mutation lock, the operation journal, the injectable runner, validation and doctor, and the checks it runs before live contact, while each domain owns its own commands.
-last-verified: 2026-11-29
+last-verified: 2026-12-09
 owns:
   [
     "docs/domains/cli/**",
@@ -97,10 +97,10 @@ Each offer below that an accepted ADR decides is a capability in
   and requires it to stay up with no bind error or fatal log line
   ([ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
 
-Built, and grounded in AGENTS.md rules and plans rather than an accepted ADR,
-so not yet a capability (ADR 0193, Refinements of 2026-11-29): #2522 asks for
-the decision that records them. Each is listed in
-[CAPABILITIES.md](CAPABILITIES.md#not-yet-a-capability) with the id it takes.
+Seven of the built offers below are decided by [The Kore CLI's built mechanics are decided as capabilities](decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md)
+(accepted), and each is a capability in [CAPABILITIES.md](CAPABILITIES.md).
+That record states the promise each one makes. Validation before a mutation is
+built and grounded in AGENTS.md rules, but it is not a capability yet.
 
 - **The command table and usage.** One table names every command, the domain
   module that runs it and which of its actions mutate; the usage text and the
@@ -108,13 +108,13 @@ the decision that records them. Each is listed in
 - **Structured output.** A command that reports state prints JSON with
   `--json`.
 - **A named environment and context for every mutation.** A mutating action
-  needs `--environment`, and every kubectl and Helm call it makes names the
-  overlay's configured context, never the current one.
+  needs `--environment`, and the mutation names the overlay's configured
+  context, never the current one.
 - **Validation before any mutation.** Every command loads the overlay and the
   catalog and validates them before it runs, and `kore validate` also checks
   the records and the cross-file rules.
-- **One mutation at a time per environment.** A mutation takes the
-  environment's lock, waits for a live holder and then refuses naming it,
+- **One mutation at a time per cluster.** A mutation takes the lock keyed by
+  the cluster name, waits for a live holder and then refuses naming it,
   recovers a lock whose owner is provably dead, and lets a nested kore call
   pass through.
 - **The operation journal.** Every mutating operation is appended to the
@@ -126,7 +126,8 @@ the decision that records them. Each is listed in
   bounded retry of transient kubectl mutations, so every command is testable
   without a cluster.
 - **Doctor.** `kore doctor` reports the host's tools, the environment's
-  prerequisites and its run-time values, read-only, each with its fix.
+  prerequisites and its run-time values, read-only, naming the fix where a
+  check has one.
 
 ## What it does not offer
 
@@ -231,7 +232,7 @@ the decision that records them. Each is listed in
   one that destroys retained data asks a second time; the CLI keeps these gates
   ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent, data
   destruction requires more).
-- **One mutation at a time per environment, and safe to rerun.** A mutation
+- **One mutation at a time per cluster, and safe to rerun.** A mutation
   holds the environment's lock, and a lock is broken only when its owner is
   provably dead ([AGENTS.md](../../../AGENTS.md#safety), Idempotent and
   resumable).
@@ -313,8 +314,9 @@ The Kore CLI files none today. It asks nothing of another domain.
 
 Filed against it: Local environment names `cli` in the context map's Who asks
 whom, for the commands `kore local` runs in. While drafting this charter,
-#2522 (`shape:decision`) was filed to decide the built capabilities that no
-accepted ADR covers yet.
+[Decide the Kore CLI's built capabilities: command table, output, contexts, lock, journal, runner and doctor](https://github.com/corekraft/kore/issues/2522)
+(`shape:decision`) was filed to decide the built capabilities that no accepted
+ADR covered yet. The record in Decisions below decides seven of them.
 
 ## Decisions
 
@@ -329,3 +331,10 @@ both `accepted`. They move into `decisions/` here with #2426. It also leans on
 [ADR 0021](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md)
 and [ADR 0065](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md)
 (the catalog engine's).
+
+Accepted on 2026-12-09:
+[The Kore CLI's built mechanics are decided as capabilities](decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md)
+decides the command table, structured output, the named context for a
+mutation, the environment lock, the operation journal, the injectable runner
+and doctor. It cites the two accepted records above that already decide parts
+of them, and changes neither.

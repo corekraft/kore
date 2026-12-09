@@ -38,6 +38,7 @@ describe("judge checked precheck and the self-change gate", () => {
     expect(await checkedPrecheck(c, "/r", "o/k", 42, ["bot"])).toBe(guarded);
     expect(precheck).toHaveBeenCalledWith(c, "/r", "o/k", 42, ["bot"], {
       upstreamGate: "audit",
+      ownerStop: expect.any(Function),
     });
     expect(guardSelfChange).toHaveBeenCalledWith(
       c,

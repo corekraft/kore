@@ -18,7 +18,10 @@ import {
 import { parseDiff, type ChangedFile } from "./diff.js";
 import {
   declarationOf,
+  frictionFields,
   frictionOf,
+  withManifestSides,
+  type Api,
   hintsOf,
   parseDeclaration,
   verdictReport,
@@ -30,13 +33,13 @@ import {
   type Pattern,
 } from "./precheck-pattern.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
-import { withManifestSides, type Api } from "./manifest-source.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 export interface PrecheckOptions {
   app?: boolean;
   upstreamGate?: "audit" | "enforce";
+  ownerStop?: () => Promise<string | undefined>;
 }
 
 export interface Report {
@@ -237,11 +240,6 @@ type PrecheckArgs = [
   options?: PrecheckOptions,
 ];
 
-const frictionFields = (body: string) => {
-  const friction = frictionOf(body);
-  return friction.length === 0 ? {} : { friction };
-};
-
 export async function precheck(...args: PrecheckArgs): Promise<Report> {
   const [context, root, repo, pr, reviewers, options = {}] = args;
   const view = await readPr(context, root, repo, pr);
@@ -256,7 +254,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
   const read = await readDiff(context, root, repo, pr, view);
   const target = { repo, pr };
   const gathered = await gatherChecks(runner, root, target, view, reviewers);
-  const api: Api = apiFor(context, root, repo, pr, read.local);
+  const api = apiFor(context, root, repo, pr, read.local);
   const files = await withManifestSides(
     parseDiff(read.text),
     api,
@@ -265,7 +263,13 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     view.headSha,
   );
   const hints = withMode(
-    await hintsOf(declaration.pattern, api, repo, view, files),
+    await hintsOf(
+      declaration.pattern,
+      api,
+      repo,
+      { ...view, activation: { context, stop: options.ownerStop } },
+      files,
+    ),
     options.upstreamGate,
     declaration.pattern,
   );

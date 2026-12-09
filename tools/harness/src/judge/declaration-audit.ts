@@ -1,4 +1,9 @@
-import { gateNone, NONE, parseDeclaration } from "./declaration.js";
+import {
+  gateActivation,
+  gateNone,
+  NONE,
+  parseDeclaration,
+} from "./declaration.js";
 
 export type Audit = { ok: true } | { ok: false; reason: string };
 
@@ -10,8 +15,15 @@ const SAYS_FALSE =
 const visibleOf = (body: string): string =>
   body.replace(/<!--[\s\S]*?-->/g, "");
 
-export function auditDeclaration(body: string, noneOn = false): Audit {
-  const declaration = gateNone(parseDeclaration(body), noneOn);
+export function auditDeclaration(
+  body: string,
+  noneOn = false,
+  activationOn = false,
+): Audit {
+  const declaration = gateActivation(
+    gateNone(parseDeclaration(body), noneOn),
+    activationOn,
+  );
   if (!declaration.ok) {
     return { ok: false, reason: declaration.reason };
   }
@@ -37,3 +49,8 @@ export function frictionOf(body: string): Friction[] {
     ...(SAYS_FALSE.test(visibleOf(body)) ? (["pattern-false"] as const) : []),
   ];
 }
+
+export const frictionFields = (body: string) => {
+  const friction = frictionOf(body);
+  return friction.length === 0 ? {} : { friction };
+};

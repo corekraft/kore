@@ -1,34 +1,26 @@
-import { bundleMainRoot, type CliDeps } from "../runtime/index.js";
 import {
-  gateNone,
+  ACTIVATION,
   NONE,
   parseDeclaration,
   type Declaration,
   type Pattern,
 } from "./declaration.js";
+import { activationOf, type ActivationSource } from "./activation-run.js";
 import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { closedIssues, type PrClosing } from "./none-evidence.js";
 import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
-import { patternNoneOn } from "./pattern-none-flag.js";
 import { provesAtBase } from "./proof-at-base.js";
-export { frictionOf, type Friction } from "./declaration-audit.js";
+export { declarationOf } from "./declaration-gate.js";
+export { withManifestSides } from "./manifest-source.js";
+export {
+  frictionFields,
+  frictionOf,
+  type Friction,
+} from "./declaration-audit.js";
 export { releaseEvidence } from "./release-evidence.js";
-export type { Declaration, Hints, Pattern };
+export type { Api, Declaration, Hints, Pattern };
 export { parseDeclaration };
-export async function declarationOf(
-  deps: CliDeps,
-  body: string,
-): Promise<Declaration> {
-  const declared = parseDeclaration(body);
-  if (!declared.ok || declared.pattern !== NONE) {
-    return declared;
-  }
-  return gateNone(
-    declared,
-    await patternNoneOn(deps.fs, await bundleMainRoot(deps)),
-  );
-}
 const NO_GATES = {
   before: new Map<string, string>(),
   after: new Map<string, string>(),
@@ -37,9 +29,26 @@ export async function hintsOf(
   pattern: Pattern,
   api: Api,
   repo: string,
-  view: PrClosing & { baseSha: string; body: string; headSha: string },
+  view: PrClosing & {
+    baseSha: string;
+    body: string;
+    headSha: string;
+    activation?: ActivationSource;
+  },
   files: readonly ChangedFile[],
 ): Promise<Hints> {
+  if (pattern === ACTIVATION && view.activation !== undefined) {
+    const activation = await activationOf(view.activation.context, {
+      repo,
+      baseSha: view.baseSha,
+      headSha: view.headSha,
+      body: view.body,
+      files,
+      api,
+      stop: view.activation.stop,
+    });
+    return { activation };
+  }
   const { overlays, constants, unreadable } =
     pattern === "feature-flagged" || pattern === NONE
       ? await flagSources(api, repo, view.baseSha, view.headSha)

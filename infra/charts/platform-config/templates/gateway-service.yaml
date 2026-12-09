@@ -1,6 +1,6 @@
 {{- $qos := include "platform-config.dataPathQos" . -}}
 {{- $prio := include "platform-config.dataPathPriority" . -}}
-{{- if and (or .Values.gateway.service.type (include "platform-config.proxyDefaults" .) $qos $prio) (eq .Values.gateway.className "istio") }}
+{{- if and (or (include "platform-config.gatewayServiceType" .) (include "platform-config.proxyDefaults" .) $qos $prio) (eq .Values.gateway.className "istio") }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -8,10 +8,10 @@ metadata:
   namespace: kore-system
   labels: {app.kubernetes.io/managed-by: Helm}
 data:
-{{- if .Values.gateway.service.type }}
+{{- if include "platform-config.gatewayServiceType" . }}
   service: |
     spec:
-      type: {{ .Values.gateway.service.type }}
+      type: {{ include "platform-config.gatewayServiceType" . }}
       {{- with include "platform-config.servicePorts" . | trim }}
       ports:
         {{- . | nindent 8 }}
@@ -44,7 +44,7 @@ data:
 {{- end }}
 {{- end }}
 {{- end }}
-{{- if and (eq .Values.gateway.className "agentgateway") (or .Values.gateway.service.type (include "platform-config.proxyDefaults" .) $qos $prio) }}
+{{- if and (eq .Values.gateway.className "agentgateway") (or (include "platform-config.gatewayServiceType" .) (include "platform-config.proxyDefaults" .) $qos $prio) }}
 ---
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayParameters
@@ -53,10 +53,10 @@ metadata:
   namespace: kore-system
   labels: {app.kubernetes.io/managed-by: Helm}
 spec:
-{{- if .Values.gateway.service.type }}
+{{- if include "platform-config.gatewayServiceType" . }}
   service:
     spec:
-      type: {{ .Values.gateway.service.type }}
+      type: {{ include "platform-config.gatewayServiceType" . }}
       {{- with include "platform-config.servicePorts" . | trim }}
       ports:
         {{- . | nindent 8 }}

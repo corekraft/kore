@@ -40,11 +40,11 @@ Find the mode of the `evidence` item in the precheck's `checklist`. In `audit`, 
 
 ## Local-only flags are a dark launch
 
-A diff that turns on only flags in the local overlay, each with a recorded outcome, is dark-launched (`dark-launched` in the precheck). Do not send it back as "activation, not a dark launch". A flag turned on outside local is a non-local flip: it goes to the owner, who activates it.
+A diff that turns on only flags in the local overlay, each with a recorded outcome, is dark-launched (`dark-launched` in the precheck). Do not send it back as "activation, not a dark launch". A flag turned on outside local is an activation. The change declares `Safety pattern: activation`, and the precheck checks it: the head holds, for each flag and environment, a confirmed verification outcome that the flag activation gate accepts, and a production overlay links the advisor decision or challenged brief that covers it in a `Decision:` line. Read the outcome and the run record it links. Send the change back with category `missing-proof` if they do not show the idea's expected result there; otherwise approve it and merge it through the tools. The precheck refuses the activation while the owner's stop stands and while `judge-activation` is off in the local overlay.
 
 ## Merges without asking the owner
 
-Which safety patterns merge without asking the owner, and the checks they need, is decided by `judge merge` (ADR 0099); it refuses the rest. Two rules it does not enforce: a cluster-facing `no-behaviour-change` still waits for its live run, which is the owner's, unless the precheck's own `mise run identity-check` proves every cluster-facing path identical between base and head, which replaces the live run (ADR 0204, decision 10); activation needs a recorded outcome first and then goes to the owner.
+Which safety patterns merge without asking the owner, and the checks they need, is decided by `judge merge` (ADR 0099); it refuses the rest. Two rules it does not enforce: a cluster-facing `no-behaviour-change` still waits for its live run, which is the owner's, unless the precheck's own `mise run identity-check` proves every cluster-facing path identical between base and head, which replaces the live run (ADR 0204, decision 10); activation needs a recorded outcome first, which the precheck checks, and then the judge approves it and merges it through the tools.
 
 ## References
 

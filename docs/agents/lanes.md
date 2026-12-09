@@ -92,7 +92,7 @@ ask --idea <n>`, or `H decision ask --issue <n>` for a plain ticket with no
      idea record. That labels the issue, and you skip it.
      2b. **Owner-gated (ready-for-human) prep.** Do every step short of the owner's
      act and post it on the issue: a ready-to-run wizard script for a kore-vps
-     apply or proof (the coordinator runs kore-vps proofs, see Coordinator step
+     apply or proof (the main session on the Mac runs kore-vps proofs, see Coordinator step
      4), a one-page choice with the advisor's recommendation for a reserved
      decision, or a pinned-head summary for a pattern ruling. Then `bd update <id>
 --status blocked` and tell the coordinator.
@@ -132,9 +132,10 @@ conflicts, push, run pr check"`.
 6. **After the merge.** End your panes: `hc kill <terminal>`, then `hc rm <terminal>`, with the terminal from `hc ls --label kore-session=<name>`. Then:
    - **Unit proof is enough** (no flag to prove live, no host): close the issue
      with a comment citing the PR.
-   - **Needs a local live run:** add the `live-proof` label, leave it open, and
+   - **Needs a live run:** add the `live-proof` label, comment the line
+     `Environment: vps`, leave it open, and
      `hc send kore-lanes "<lane>: #N live proof owed (<what to run>)"`.
-   - **Needs kore-vps or the owner:** comment exactly what the owner must run,
+   - **Needs the owner, or kore-vps for other than a live run:** comment exactly what the owner must run,
      add `ready-for-human`, and tell the coordinator.
 7. **bd.** `bd close <id> --reason "<PR or proof>"` once GitHub closed or merged
    it; `live-proof` or owner-gated: `bd update <id> --status blocked`. Never edit
@@ -162,8 +163,9 @@ wait <pr>`). If no PR exists yet, run `hc wait kore-lanes --timeout 1800` and
 ### Never
 
 - Run `harness flag activate`, merge by hand, or push to `main`.
-- Run `kore local up` or any live run (the coordinator does them).
-- Reach `kore-vps` (only the coordinator does, one slot at a time), or dispatch
+- Run `kore local up` or any live run (the main session on the Mac does each
+  live run, on kore-vps).
+- Reach `kore-vps` (only the main session on the Mac does, one slot at a time), or dispatch
   `live.yml`, the nightly or a release.
 - Touch another lane's tickets.
 - Edit `AGENTS.md` or ADR 0120 outside a ticket that says so.
@@ -216,37 +218,34 @@ merge` by hand and never `--admin`.
      the lane your child.
    - **A lane is `blocked`:** read its screen and report to the owner. Never
      answer a permission prompt yourself.
-4. **Live proofs (local and kore-vps).** The owner granted the coordinator a
-   kore-vps slot on 2026-11-28: a kore-vps proof or apply is a live run like any
-   other, one at a time, through the same lease, and never two at once on either
+4. **Live proofs (kore-vps only).** A live run happens only on kore-vps. The
+   main session on the Mac does this step, runs each command against
+   kore-vps and records each outcome. No live run and no cluster starts on kore-agents. The tailnet blocks
+   agents on kore-agents from kore-vps. Do not work around that block. A live
+   proof waits on [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404).
+   See the 2026-12-08 refinement of [Live proofs run on kore-vps, top cross-domain products first](../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md).
+   A kore-vps proof or apply is a live run like any other, one at a time, through the same lease, and never two at once on either
    host. Lane factory gets the first slot. Run one at a time, only when the
    1-minute load is below 5.6 (80% of the 7 CPUs, owner rule 2026-11-24; 7 CPUs since 2026-12-07), at
    least 8 GB of memory is available (`free -g`), and no live run holds the
    lease.
-   - Take the oldest open `live-proof` ticket for which the main checkout holds
-     no session record `.kore/state/sessions/live-proof-N.json`. A ticket with a
-     record has had its run or is running; run it again only by hand, when you
-     decide to. Then spawn
-     `H session spawn --role writer --worktree --model claude-sonnet-5-5 --idea N
---name live-proof-N --brief "<the brief below>"`.
-   - The brief follows `liveProofBrief` in
-     `tools/harness/src/orchestrator/tick-live-proof.ts`:
-     - run `kore local up`, then the test task the issue names;
-     - end with `session report` holding each flag's result (its idea, confirmed
-       or refuted, commit, evidence, summary, and the flagged path while
-       proof-provenance is on in the local overlay); record no outcome, since a
-       writer pane is refused that record;
-     - never run `harness flag activate`; reach `kore-vps` only when the ticket
-       is a kore-vps proof, and then only with the commands its issue names.
+   - Take the oldest open `live-proof` ticket with no run report comment. A
+     ticket with one has had its run; run it again only by choice. Spawn no
+     live-proof writer.
+   - The run:
+     - run against `kore-vps` only the commands the issue names;
+     - post each flag's result (its idea, confirmed or refuted, commit,
+       evidence, summary, and the flagged path while proof-provenance is on in
+       the local overlay) as a comment on the ticket;
+     - never run `harness flag activate`.
    - **Every live run on the host goes through you, t4's included (owner rule
      2026-11-24).** t4 asks for a slot with hc send; reply "go" or "hold" and fit
      it into the one-at-a-time queue.
-   - The outcome is not recorded automatically yet, so the pane's session report
-     is the result for now. Keep `live-proof` on the ticket until its outcome is
-     recorded and the issue is closed, so `tick-ticket-queue` never picks the
-     ticket up as a plain one. Close the issue only once the outcome is recorded
-     by whoever records it, if the run passed and nothing else is owed; then
-     remove `live-proof`.
+   - Record each outcome with `harness outcome record`. Keep `live-proof` on the
+     ticket until its outcome is recorded and the issue is closed, so
+     `tick-ticket-queue` never picks the ticket up as a plain one. Close the
+     issue only once the outcome is recorded, if the run passed and nothing else
+     is owed; then remove `live-proof`.
 5. **Owner needs.** Write only inside the `lanes-status` block of #1923. Its
    markers are added by #2245. Anything the coordinator finds that needs the owner
    is filed as a `shape:decision` brief from the form, not listed in the block.

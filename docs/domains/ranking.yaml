@@ -60,6 +60,7 @@
       "kotlin-bff-runtime": { "value": 13, "timeCriticality": "urgent" },
       "workload-autoscaling": { "value": 13, "timeCriticality": "urgent" },
       "signed-in-bff-scales": { "value": 13, "timeCriticality": "urgent" },
+      "golden-path-sign-in": { "value": 13, "timeCriticality": "urgent" },
       "app-flag-reading": { "value": 13, "timeCriticality": "urgent" },
       "in-cluster-ca": { "value": 5, "timeCriticality": "normal" },
       "default-host-certificate": { "value": 13, "timeCriticality": "urgent" },

@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import type { ChangedFile } from "./diff.js";
+import type { ChangedFile, TrailLine } from "./diff.js";
 
 export const UPSTREAM_RULE = "judge-upstream-gate";
 
@@ -163,13 +163,125 @@ function importedFrom(
   return named;
 }
 
-const calledIn = (file: ChangedFile): Set<string> =>
-  new Set(
-    file.addedLines
-      .map((l) => l.text)
-      .filter((text) => !DECLARATION_LINE.test(text))
-      .flatMap((text) => [...text.matchAll(CALL)].map((m) => m[1] ?? "")),
-  );
+interface Scan {
+  block: boolean;
+  quote: string | undefined;
+}
+
+interface Step {
+  at: number;
+  code: string;
+}
+
+const freshScan = (): Scan => ({ block: false, quote: undefined });
+
+function inBlock(line: string, at: number, scan: Scan): Step {
+  if (line.startsWith("*/", at)) {
+    scan.block = false;
+    return { at: at + 2, code: "  " };
+  }
+  return { at: at + 1, code: " " };
+}
+
+function inQuote(line: string, at: number, scan: Scan): Step {
+  const ch = line.charAt(at);
+  if (ch === "\\") {
+    return { at: at + 2, code: "  " };
+  }
+  if (ch === scan.quote) {
+    scan.quote = undefined;
+  }
+  return { at: at + 1, code: " " };
+}
+
+function outside(line: string, at: number, scan: Scan): Step {
+  const ch = line.charAt(at);
+  const next = line.charAt(at + 1);
+  if (ch === "/" && next === "/") {
+    return { at: line.length, code: " ".repeat(line.length - at) };
+  }
+  if (ch === "/" && next === "*") {
+    scan.block = true;
+    return { at: at + 2, code: "  " };
+  }
+  if (ch === '"' || ch === "'" || ch === "`") {
+    scan.quote = ch;
+    return { at: at + 1, code: " " };
+  }
+  return { at: at + 1, code: ch };
+}
+
+function stepOf(line: string, at: number, scan: Scan): Step {
+  if (scan.block) {
+    return inBlock(line, at, scan);
+  }
+  return scan.quote === undefined
+    ? outside(line, at, scan)
+    : inQuote(line, at, scan);
+}
+
+function codeOf(line: string, scan: Scan): string {
+  let code = "";
+  let at = 0;
+  while (at < line.length) {
+    const step = stepOf(line, at, scan);
+    code += step.code;
+    at = step.at;
+  }
+  if (scan.quote !== "`") {
+    scan.quote = undefined;
+  }
+  return code;
+}
+
+const MODIFIERS =
+  "(?:(?:export|public|private|protected|static|async|readonly|override|abstract)\\s+)*";
+const METHOD = new RegExp(
+  `^\\s*${MODIFIERS}[A-Za-z_$][\\w$]*\\s*\\([^()]*\\)\\s*(?::[^=;{]*)?\\{\\s*$|^\\s*${MODIFIERS}[A-Za-z_$][\\w$]*\\s*\\([^()]*\\)\\s*:[^=;{]*;\\s*$`,
+);
+
+const SYNTAX = new Set(
+  "async await catch for function if return switch typeof void while".split(
+    " ",
+  ),
+);
+
+const callsIn = (code: string): string[] =>
+  DECLARATION_LINE.test(code) || METHOD.test(code)
+    ? []
+    : [...code.matchAll(CALL)]
+        .map((m) => m[1] ?? "")
+        .filter((name) => !SYNTAX.has(name));
+
+function hunksOf(file: ChangedFile): TrailLine[][] {
+  const hunks: TrailLine[][] = [];
+  for (const line of file.trail) {
+    if (line.start || hunks.length === 0) {
+      hunks.push([line]);
+    } else {
+      hunks[hunks.length - 1]?.push(line);
+    }
+  }
+  return hunks;
+}
+
+const hasCall = (text: string): boolean =>
+  callsIn(codeOf(text, freshScan())).length > 0;
+
+function calledIn(file: ChangedFile): Set<string> {
+  const scan = freshScan();
+  const names = new Set<string>();
+  for (const hunk of hunksOf(file)) {
+    const replaced = hunk.some((l) => l.kind === "removed" && hasCall(l.text));
+    for (const line of hunk.filter((l) => l.kind !== "removed")) {
+      const called = callsIn(codeOf(line.text, scan));
+      if (line.kind === "added" && !replaced) {
+        called.forEach((name) => names.add(name));
+      }
+    }
+  }
+  return names;
+}
 
 function callsGate(
   caller: ChangedFile,
