@@ -14,6 +14,7 @@ import { liveProofReaders } from "./outcome-provenance.js";
 vi.mock("./outcome-provenance.js", () => ({ liveProofReaders: vi.fn() }));
 vi.mock("../evidence/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../evidence/index.js")>()),
+  evidenceArguments: vi.fn(),
   reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),
 }));
@@ -95,11 +96,12 @@ beforeEach(() => {
 });
 
 describe("pr evidence declares its flags, including --diagram", () => {
-  it("declares --diagram as a string flag beside the repeatable --run and --test", () => {
+  it("declares --diagram and --args-json as string flags beside the repeatable --run and --test", () => {
     expect(prEvidenceCommand.options).toEqual({
       run: "list",
       test: "list",
       diagram: "string",
+      "args-json": "string",
     });
   });
 });
