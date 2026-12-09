@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChangedFile } from "./diff.js";
 import { hintsFor, type BaseOverlay } from "./hints.js";
+import { prereqSplit } from "./hints-prereq.js";
 import { add, ctx, del, file, type Line } from "./tooling.fixtures.js";
 
 vi.mock("./tooling.js", () => ({ isTooling: () => false }));
+vi.mock("./hints-prereq.js", () => ({ prereqSplit: vi.fn() }));
 
 const FLAG = "registry-tailnet-forward";
 
@@ -203,14 +205,31 @@ const OWNER_OFF: BaseOverlay[] = [
   base("managed-example", { [OWNER]: false }),
 ];
 
+const splitsTo = (owner: string) =>
+  vi.mocked(prereqSplit).mockImplementation((files) => ({
+    kept: files.map((f) =>
+      f.path === CATALOG ? { ...f, added: [], addedLines: [] } : f,
+    ),
+    owners: [owner],
+  }));
+
+beforeEach(() => {
+  vi.mocked(prereqSplit).mockImplementation((files) => ({
+    kept: [...files],
+    owners: [],
+  }));
+});
+
 describe("hintsFor feature-flagged ignores a prerequisite in a requires list of a flag off everywhere", () => {
   it("passes a wrapped requires list of an owner that is off, though a prerequisite is on in local", () => {
+    splitsTo(OWNER);
     expect(
       hintsFor("feature-flagged", [catalog(...NAMED, ...WRAPPED)], OWNER_OFF),
     ).toEqual({ flags: [], flagPresentAndOff: true, existingFlags: [OWNER] });
   });
 
   it("passes a requires list written on one line", () => {
+    splitsTo(OWNER);
     const oneLine = catalog(
       ...NAMED,
       del(`        "requires": ["${PREREQ}"]`),
@@ -225,6 +244,7 @@ describe("hintsFor feature-flagged ignores a prerequisite in a requires list of 
   });
 
   it("fails when the owner is on in one overlay", () => {
+    splitsTo(OWNER);
     const ownerOn = [...OWNER_OFF, base("staging", { [OWNER]: true })];
     expect(
       hintsFor("feature-flagged", [catalog(...NAMED, ...WRAPPED)], ownerOn),
@@ -274,6 +294,7 @@ describe("hintsFor feature-flagged keeps every other gate around a requires list
   });
 
   it("fails when other code reads the prerequisite on an added line", () => {
+    splitsTo(OWNER);
     const reads = source(
       "tools/kore/src/images/registry.ts",
       `if (on("${PREREQ}")) {`,
