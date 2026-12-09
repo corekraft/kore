@@ -25,12 +25,46 @@ const ARROW_TEST =
   /(\w+|\(\w+\)|\(\[\w+\]\))\s*=>\s*\/(?:[^/\\\n]|\\.)+\/[dgimsuvy]*\.test\((\w+)\)(?=\))/g;
 const MATCH_CALL = /\.match\(\/(?:[^/\\\n]|\\.)+\/[dgimsuvy]*\)/g;
 
+function insideString(text: string, end: number): boolean {
+  let quote: string | null = null;
+  for (let i = 0; i < end; i++) {
+    const char = text[i] ?? "";
+    if (char === "\\") {
+      i++;
+    } else if (quote === null && "'\"`".includes(char)) {
+      quote = char;
+    } else if (char === quote) {
+      quote = null;
+    }
+  }
+  return quote !== null;
+}
+
+function cutOutsideStrings(
+  text: string,
+  pattern: RegExp,
+  accepts: (match: RegExpMatchArray) => boolean = () => true,
+): string {
+  let out = "";
+  let from = 0;
+  for (const match of text.matchAll(pattern)) {
+    const at = match.index ?? 0;
+    if (!insideString(text, at) && accepts(match)) {
+      out += `${text.slice(from, at)} `;
+      from = at + match[0].length;
+    }
+  }
+  return out + text.slice(from);
+}
+
+const testsItsArgument = (match: RegExpMatchArray): boolean =>
+  (match[1] ?? "").replaceAll(/\W/g, "") === match[2];
+
 export function withoutRegexTests(text: string): string {
-  return text
-    .replaceAll(ARROW_TEST, (whole, param: string, arg: string) =>
-      param.replaceAll(/\W/g, "") === arg ? " " : whole,
-    )
-    .replaceAll(MATCH_CALL, " ");
+  return cutOutsideStrings(
+    cutOutsideStrings(text, ARROW_TEST, testsItsArgument),
+    MATCH_CALL,
+  );
 }
 
 export const isScriptWord = (word: string, previous: string): boolean =>
@@ -53,9 +87,10 @@ export const endsWithUrl = (words: readonly string[]): boolean => {
 export function pathsIn(word: string, dir: string, script: boolean): string[] {
   const text = withoutUrls(
     (script
-      ? withoutRegexTests(word)
-          .replaceAll(SPLIT_ON_SLASH, " ")
-          .replaceAll("\\/", "/")
+      ? cutOutsideStrings(withoutRegexTests(word), SPLIT_ON_SLASH).replaceAll(
+          "\\/",
+          "/",
+        )
       : word
     )
       .replace(REDIRECT_PREFIX, "")

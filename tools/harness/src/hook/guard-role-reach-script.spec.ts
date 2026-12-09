@@ -28,6 +28,23 @@ describe("withoutRegexTests: only the exact shapes of the logged scripts are cut
     ).toBe("f( )");
   });
 
+  it("keeps a shape that sits inside a quoted string or a template literal", () => {
+    for (const text of [
+      'f(".match(/etc/)"[7:12])',
+      "f('.match(/etc/)'.slice(7))",
+      'f("k=>/etc/.test(k))".slice(3,8))',
+      "f(`.match(/etc/)`)",
+      'f("a \\" .match(/etc/)")',
+    ]) {
+      expect(withoutRegexTests(text)).toBe(text);
+    }
+  });
+
+  it("cuts a shape that follows a closed string", () => {
+    expect(withoutRegexTests('f("a", b.match(/etc/))')).toBe('f("a", b )');
+    expect(withoutRegexTests("f('a'); k=>/x/.test(k))")).toBe("f('a');  )");
+  });
+
   it("keeps a path after an arrow that is not such a test", () => {
     for (const text of [
       "echo a=>/etc/,b",
@@ -80,6 +97,8 @@ describe("pathsIn: a script names a path in its strings, and a slash alone is a 
   it("drops the call split with a slash, and keeps every other slash", () => {
     expect(pathsIn('p.split("/").pop()', DIR, true)).toEqual([]);
     expect(pathsIn("p.split('/').pop()", DIR, true)).toEqual([]);
+    expect(pathsIn('f(`.split("/")`[8])', DIR, true)).toEqual(["/"]);
+    expect(pathsIn('f(".match(/etc/)"[7:12])', DIR, true)).toEqual(["/etc/"]);
     expect(pathsIn('fs.rmSync("/")', DIR, true)).toEqual(["/"]);
     expect(pathsIn('fs.rmSync("/*")', DIR, true)).toEqual(["/"]);
     expect(pathsIn('fs.rmSync("/" + "Users/jun")', DIR, true)).toEqual(["/"]);

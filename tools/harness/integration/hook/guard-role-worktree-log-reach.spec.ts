@@ -126,6 +126,25 @@ const SHELL_FED: [string, string][] = [
   ],
 ];
 
+const SHAPES_IN_STRINGS: [string, string][] = [
+  [
+    "a match call inside a python string that is sliced",
+    `python3 -c 'import shutil; shutil.rmtree(".match(/etc/)"[7:12])'`,
+  ],
+  [
+    "a match call inside a node string that is sliced",
+    `node -e 'require("fs").rmSync(".match(/etc/)".slice(7,12),{recursive:true})'`,
+  ],
+  [
+    "an arrow test inside a node string that is sliced",
+    `node -e 'require("fs").rmSync("k=>/etc/.test(k))".slice(3,8),{recursive:true})'`,
+  ],
+  [
+    "a split call inside a node template that is indexed",
+    'node -e \'process.chdir(`.split("/")`[8]); require("fs").rmSync("etc/hosts")\'',
+  ],
+];
+
 const ARROW_PATHS: [string, string][] = [
   [
     "an arrow path with a comma in a file heredoc body",
@@ -170,6 +189,7 @@ describe("role-worktree: a path outside stays blocked after the guard reads a sc
     ...NOT_DATA,
     ...OTHER,
     ...SHELL_FED,
+    ...SHAPES_IN_STRINGS,
     ...ARROW_PATHS,
     ...PATH_AFTER_URL,
   ])("blocks %s", (_name, command) => {
