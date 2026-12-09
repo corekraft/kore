@@ -335,6 +335,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md`](domains/factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md) — Behind the judge-release-proof flag, a passing release content proof is evidence for no-behaviour-change, and judge merge holds the pending label off a release pull request until the proof passes again on the merged one.
 - [`docs/domains/factory/decisions/0238-the-evidence-workflow-holds-pull-request-and-status-write-scopes-on-a-main-run.md`](domains/factory/decisions/0238-the-evidence-workflow-holds-pull-request-and-status-write-scopes-on-a-main-run.md) — evidence.yml may write pull requests and commit statuses, because its one job runs only on a main workflow_dispatch run, on a head in this repository, with only the three scopes pr evidence needs; the signer guard admits that job by name and exact scopes.
 - [`docs/decisions/0236-the-commit-hook-runs-a-changed-file-s-own-specs-not-every-spec-that-imports-it.md`](decisions/0236-the-commit-hook-runs-a-changed-file-s-own-specs-not-every-spec-that-imports-it.md) — At commit, a staged source file runs its own specs; only a file with no own spec keeps the vitest related run, and CI full gives the wider check before merge.
+- [`docs/domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md`](domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md) — refines [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md): the off-host backup target is one Cloudflare R2 bucket, `kore-backups`, from a person-applied OpenTofu stack; each object is locked for 13 days and expired at 14, and the box holds a bucket-scoped read and write key whose deletes the lock stops. Read when changing the backup target or its retention.
 
 ## Proposed Decisions
 
@@ -541,6 +542,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0185-in-cluster-ca-proves-in-vps.md`](ideas/0185-in-cluster-ca-proves-in-vps.md) — One live run on kore-vps proves that cert-manager makes the vps CA inside the cluster
 - [`docs/ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md`](ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md) — unit-spec-mock-lint works in local (live run)
 - [`docs/ideas/0187-lane-critical-path-order-works-in-local-factory-waiver.md`](ideas/0187-lane-critical-path-order-works-in-local-factory-waiver.md) — lane-critical-path-order works in local (factory waiver)
+- [`docs/ideas/0188-decision-default-money-screen-works-in-local-factory-waiver.md`](ideas/0188-decision-default-money-screen-works-in-local-factory-waiver.md) — decision-default-money-screen works in local (factory waiver)
 
 ## Operations and Guides
 
