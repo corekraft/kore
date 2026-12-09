@@ -66,7 +66,7 @@
       "type": "boolean"
     },
     "appDelivery": {
-      "description": "Set by kore only while app-delivery is on (ADR 0166, ADR 0172). The sync then gives each Application its service's release file as an optional values file, so the workload deploys the release's digest. Off, the sync sets no values file.",
+      "description": "Set by kore only while app-delivery is on (ADR 0166, ADR 0172). The sync then gives each Application its service's release file and flags file as optional values files, so the workload deploys the release's digest. Off, the sync sets no values file, except with suborgTenancy, which passes the release file and imageLockOnly=true, so the release's digest is not used.",
       "type": "boolean"
     },
     "preview": {
@@ -101,6 +101,10 @@
       "description": "The directory of the Service spec files the records Application syncs (ADR 0166).",
       "type": "string",
       "minLength": 1
+    },
+    "suborgTenancy": {
+      "description": "Set by kore only while suborg-tenancy is on, with serviceRecords and suborg-delivery-project. The workload ApplicationSet reads each service's spec file from one git files generator that excludes release files, passes the service's release file as an optional Helm values file, deploys each service into the namespace and Argo CD project of its record's suborg, and creates no namespace. With appDelivery off it also passes imageLockOnly=true, so the workload runs the images of the image lock; the records Application syncs the environment's own services directory and never a release file.",
+      "type": "boolean"
     },
     "sharedGateway": {
       "description": "Labels each app namespace the sync creates with the platform-owned shared-gateway label, so the shared Gateway admits its routes (ADR 0133). Off, the sync sets no namespace metadata.",

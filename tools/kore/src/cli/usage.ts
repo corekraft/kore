@@ -34,7 +34,7 @@ Usage:
   kore policy record <constraint> --environment <name> --audit <file|-> [--json]
   kore policy promote|rollback <constraint> --environment <name> [--json]
   kore eval <dir> --base <ref> --version <semver>+<sha> --digest sha256:<hex> [--published <file>] [--today <YYYY-MM-DD>] [--carries-plan --n1-apply <exe> --n1-previous-suite <exe>] [--plaintext-scan]   (runs the deterministic evals on one application repository and prints a JSON report; exits 1 on a failing verdict; see "eval" below)
-  kore app-images <dir>   (read-only: validates the application's VERSION file, one semver such as 1.2.3, and its images.json, a non-empty list of {name, context, dockerfile, carriesPlan} whose paths stay inside the app and exist, with exactly one carrier when migrations/ exists and at most one otherwise; prints the plan as JSON and exits 1 naming every problem, so the platform's reusable workflow builds only what is declared)
+  kore app-images <dir>   (read-only: validates the application's VERSION file, one semver such as 1.2.3, and its images.json, a non-empty list whose entries are {name, context, dockerfile, carriesPlan} for a Dockerfile image or {name, context, builder: "jib", carriesPlan} for a Jib image, whose context holds gradlew and build.gradle.kts; the paths stay inside the app and exist, with exactly one carrier when migrations/ exists and at most one otherwise; prints the plan as JSON and exits 1 naming every problem, so the platform's reusable workflow builds only what is declared)
 
 "cluster destroy" refuses while data labeled platform.kore.dev/retention=Retain
 (databases) exists; --purge-data deletes it.
