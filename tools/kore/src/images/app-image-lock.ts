@@ -29,7 +29,7 @@ const digestPattern = /^sha256:[a-f0-9]{64}$/;
 const servicePattern = /^[a-z0-9-]+$/;
 
 function buildCommand(environment: string, service: string): string {
-  return `kore images build --environment ${environment} --service ${service} --source <folder> --commit <40 hex>`;
+  return `kore images lock --environment ${environment} --service ${service} --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex>`;
 }
 
 function refusal(

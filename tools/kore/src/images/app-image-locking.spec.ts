@@ -1,0 +1,145 @@
+import { beforeEach, expect, test, vi } from "vitest";
+import { trustedAppSubjects, type Repository } from "../config/index.js";
+import type { Runner } from "../runtime/index.js";
+import {
+  writeAppImageService,
+  type AppImageService,
+} from "./app-image-lock.js";
+import { appImageRecord } from "./app-image-record.js";
+import { lockAppImage } from "./app-image-locking.js";
+import { verifyAppImageService } from "./app-image-verify.js";
+import { readServiceSourceRepository } from "./service-source-repository.js";
+
+vi.mock("../config/index.js", () => ({ trustedAppSubjects: vi.fn() }));
+vi.mock("./app-image-lock.js");
+vi.mock("./app-image-record.js");
+vi.mock("./app-image-verify.js");
+vi.mock("./service-source-repository.js");
+
+const subject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@" +
+  "b".repeat(40);
+const commit = "a".repeat(40);
+const frontend = `sha256:${"1".repeat(64)}`;
+const bff = `sha256:${"2".repeat(64)}`;
+const repository = {
+  root: "/repo",
+  environment: { name: "local" },
+} as unknown as Repository;
+const runner = { run: vi.fn() } as unknown as Runner;
+const request = { service: "undercurrent", commit, frontend, bff };
+const source = "github.com/corekraft/undercurrent";
+const entry: AppImageService = {
+  commit,
+  components: {
+    frontend: {
+      repository: "ghcr.io/corekraft/undercurrent/frontend",
+      digest: frontend,
+    },
+    bff: { repository: "ghcr.io/corekraft/undercurrent/bff", digest: bff },
+  },
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(readServiceSourceRepository).mockResolvedValue({
+    file: "/repo/infra/environments/local/services/undercurrent.json",
+    repository: source,
+  });
+  vi.mocked(trustedAppSubjects).mockReturnValue([subject]);
+  vi.mocked(appImageRecord).mockReturnValue(entry);
+  vi.mocked(verifyAppImageService).mockResolvedValue("ready");
+  vi.mocked(writeAppImageService).mockResolvedValue({
+    version: 1,
+    services: { undercurrent: entry },
+  });
+});
+
+function nothingRead(): void {
+  expect(readServiceSourceRepository).not.toHaveBeenCalled();
+  expect(verifyAppImageService).not.toHaveBeenCalled();
+  expect(writeAppImageService).not.toHaveBeenCalled();
+}
+
+test("a commit that is not 40 lowercase hex, such as a tag, is refused before any record is read", async () => {
+  await expect(
+    lockAppImage(runner, repository, { ...request, commit: "v1.2.3" }),
+  ).rejects.toThrow(/40 lowercase hex/);
+  nothingRead();
+});
+
+test("a component value that is not a sha256 digest is refused before any record is read", async () => {
+  await expect(
+    lockAppImage(runner, repository, { ...request, bff: "latest" }),
+  ).rejects.toThrow(/sha256/);
+  nothingRead();
+});
+
+test("a service name outside [a-z0-9-]+ is refused before any record is read", async () => {
+  await expect(
+    lockAppImage(runner, repository, {
+      ...request,
+      service: "../undercurrent",
+    }),
+  ).rejects.toThrow(/service name/);
+  nothingRead();
+});
+
+test("a ready verdict reads the source repository, verifies the record against the trusted subjects, and writes it", async () => {
+  await expect(lockAppImage(runner, repository, request)).resolves.toEqual(
+    entry,
+  );
+
+  expect(readServiceSourceRepository).toHaveBeenCalledWith(
+    "/repo",
+    "local",
+    "undercurrent",
+  );
+  expect(trustedAppSubjects).toHaveBeenCalledWith(repository);
+  expect(appImageRecord).toHaveBeenCalledWith(source, commit, frontend, bff);
+  expect(verifyAppImageService).toHaveBeenCalledWith(
+    runner,
+    "undercurrent",
+    entry,
+    source,
+    [subject],
+  );
+  expect(writeAppImageService).toHaveBeenCalledWith(
+    "/repo",
+    "local",
+    "undercurrent",
+    entry,
+  );
+});
+
+test("an absent verdict writes nothing and fails, so the lock file stays as it was", async () => {
+  vi.mocked(verifyAppImageService).mockResolvedValue("absent");
+
+  await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
+    /nothing was locked/,
+  );
+  expect(writeAppImageService).not.toHaveBeenCalled();
+});
+
+test("a failed verification writes nothing, and its error reaches the caller", async () => {
+  vi.mocked(verifyAppImageService).mockRejectedValue(
+    new Error("app image service undercurrent is not ready"),
+  );
+
+  await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
+    "is not ready",
+  );
+  expect(writeAppImageService).not.toHaveBeenCalled();
+});
+
+test("a Service record with no repository stops the lock before any verification or write", async () => {
+  vi.mocked(readServiceSourceRepository).mockRejectedValue(
+    new Error("Service record has no spec.repository"),
+  );
+
+  await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
+    "no spec.repository",
+  );
+  expect(verifyAppImageService).not.toHaveBeenCalled();
+  expect(writeAppImageService).not.toHaveBeenCalled();
+});
