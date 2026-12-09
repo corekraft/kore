@@ -1,4 +1,3 @@
-import { IdeaRepository } from "../idea/index.js";
 import { Ledger } from "../ledger/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
@@ -7,50 +6,20 @@ import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import {
   FlagError,
   LOCAL_ENVIRONMENT,
-  proofEnvironments,
-  activationProof,
   clearanceAccepted,
-  clearanceProof,
   isWaiverRefusal,
-  type Overlay,
   readOverlay,
   withFlagOn,
 } from "../flag/index.js";
-import type { ActivationProof, Proof, ProofSource } from "../flag/index.js";
+import type { Proof, ProofSource } from "../flag/index.js";
 import {
+  activationFor,
   assertCanTurnOn,
   guarded,
   releaseLock,
   root,
   text,
 } from "./flag-command-helpers.js";
-
-async function activationFor(
-  context: CommandContext,
-  base: string,
-  flag: string,
-  environment: string,
-  overlay: Overlay,
-): Promise<ActivationProof> {
-  const { deps } = context;
-  const found = await activationProof(
-    new IdeaRepository(deps.fs, deps.clock, base),
-    flag,
-    await proofEnvironments(deps.fs, base, overlay),
-    await releaseLock(context, base),
-    overlay.production,
-  );
-  if (found.proof !== undefined) {
-    return found;
-  }
-  const cleared = await clearanceProof(
-    new IdeaRepository(deps.fs, deps.clock, base),
-    flag,
-    environment,
-    () => clearanceAccepted(deps.fs, base),
-  );
-  return { proof: cleared, refused: found.refused };
-}
 
 async function clearanceOn(
   { deps }: CommandContext,
@@ -131,13 +100,12 @@ async function activateFlag(context: CommandContext): Promise<number> {
   const base = await root(context);
   const overlay = await readOverlay(deps.fs, base, environment);
   await assertCanTurnOn(deps.fs, base, overlay, flag);
-  const { proof, refused } = await activationFor(
-    context,
-    base,
+  const { proof, refused } = await activationFor(context, base, {
     flag,
     environment,
     overlay,
-  );
+    release: await releaseLock(context, base),
+  });
   if (proof === undefined && refused.length > 0) {
     const clearance = await clearanceOn(context, base, environment);
     throw new FlagError(

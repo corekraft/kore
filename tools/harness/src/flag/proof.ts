@@ -1,4 +1,5 @@
 import { IdeaRepository, outcomeSection } from "../idea/index.js";
+import type { OutcomeRecords } from "./outcome-records.js";
 import {
   NO_SOURCES,
   type AppFlagWindows,
@@ -69,8 +70,8 @@ export function isWaiverRefusal(reason: string): boolean {
   return reason.includes(`: ${WAIVER_REFUSED} `);
 }
 
-async function scan(
-  repo: IdeaRepository,
+export async function scan(
+  repo: OutcomeRecords,
   flag: string,
   environment: OutcomeEnvironment,
   judge: Judge,
@@ -138,7 +139,7 @@ async function platformWindow(
 }
 
 export async function clearanceProof(
-  repo: IdeaRepository,
+  repo: OutcomeRecords,
   flag: string,
   environment: string,
   accepted: () => Promise<boolean>,
@@ -273,14 +274,4 @@ export async function recordedProofs(
     }
   }
   return found;
-}
-
-export function activationProof(
-  repo: IdeaRepository,
-  flag: string,
-  environment: OutcomeEnvironment,
-  release: ReleaseLock | undefined,
-  production = false,
-): Promise<ActivationProof> {
-  return scan(repo, flag, environment, lockJudge(release), production);
 }

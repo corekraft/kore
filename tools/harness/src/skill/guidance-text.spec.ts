@@ -204,7 +204,9 @@ describe("the judge definition", () => {
 
   it("keeps the two rules judge merge does not enforce", () => {
     expect(merges).toMatch(/cluster-facing `no-behaviour-change`[^.]*live run/);
-    expect(merges).toMatch(/[Aa]ctivation[^.]*recorded[^.]*outcome[^.]*owner/);
+    expect(merges).toMatch(
+      /[Aa]ctivation needs a recorded outcome first, which the precheck checks, and then the judge approves it/,
+    );
   });
 
   it("lists the reads that work, and none the guard still refuses", () => {

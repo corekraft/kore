@@ -5,7 +5,8 @@ import { platformWindows } from "./app-window-store.js";
 import { recordAppFlagWindow } from "./app-window-writer.js";
 import { proofEnvironments } from "./proof-names-switch.js";
 import { FlagError, environments, readOverlay, withFlagOn } from "./overlay.js";
-import { activationProof, findProof, isWaiverRefusal } from "./proof.js";
+import { findProof, isWaiverRefusal } from "./proof.js";
+import { activationProof } from "./activation-gate.js";
 import { parseCharts, renderCharts } from "./recorded-lock.js";
 import { parseReleaseLock } from "./release-lock.js";
 
@@ -56,6 +57,7 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window, ver
       "readManifestText",
       "readOverlay",
       "recordAppFlagWindow",
+      "requiresIn",
       "liveRunFlags",
       "proofEnvironments",
       "recordedProofs",

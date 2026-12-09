@@ -152,7 +152,26 @@ function noneMismatch(hints: Hints): string | undefined {
   return failed.length === 0 ? undefined : `none, but ${failed.join("; ")}`;
 }
 
+interface ActivationHint {
+  flips: unknown[];
+  refusals: string[];
+}
+
+function activationMismatch(hints: Hints): string | undefined {
+  const read = hints["activation"] as ActivationHint | undefined;
+  if (read === undefined) {
+    return "activation, but the judge read no flag activation to check";
+  }
+  if (read.refusals.length > 0) {
+    return `activation, but ${read.refusals.join("; ")}`;
+  }
+  return read.flips.length > 0
+    ? undefined
+    : "activation, but it turns no flag on outside local";
+}
+
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
+  activation: activationMismatch,
   none: noneMismatch,
   "no-behaviour-change": (h) =>
     h["noBehaviouralDiff"] === true
@@ -169,7 +188,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
     const flags = (h["flags"] as FlagChange[] | undefined) ?? [];
     const outside = flags.filter((f) => f.value && f.environment !== "local");
     return outside.length > 0
-      ? `dark-launched, but the diff turns on ${outside.map((f) => `${f.flag} in ${f.environment}`).join(", ")}: a flag turned on outside local is an activation: it turns on through harness flag activate`
+      ? `dark-launched, but the diff turns on ${outside.map((f) => `${f.flag} in ${f.environment}`).join(", ")}: a flag turned on outside local is an activation: declare Safety pattern: activation, and it turns on through harness flag activate`
       : "dark-launched, but the diff adds no flag that is on only in the local overlay";
   },
   "branch-by-abstraction": (h) =>
@@ -183,6 +202,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
 };
 
 const UNVERIFIED: Record<Pattern, string[]> = {
+  activation: ["the linked run record shows the idea's expected result"],
   none: ["no safety pattern declared; revertable fix proven by its test"],
   "no-behaviour-change": ["behaviour equivalence not verified"],
   "feature-flagged": ["gating not verified"],

@@ -41,3 +41,8 @@ export async function upstreamGateMode({
   const inventory = await readInventory((path) => deps.fs.readFile(path), main);
   return upstreamGateModeOf(inventory.guardrails);
 }
+
+export function ownerStopReader(context: CommandContext) {
+  return async () =>
+    (await import("./owner-stop-gate.js")).stopReasonOf(context);
+}
