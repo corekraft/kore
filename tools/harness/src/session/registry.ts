@@ -1,6 +1,7 @@
 import { join, resolve } from "node:path";
 import { CommandError, mainRoot } from "../runtime/index.js";
 import type { CliDeps, FileSystem } from "../runtime/index.js";
+import { sessionNameError } from "./names.js";
 import type { Worktree } from "./worktree.js";
 
 export interface SessionResult {
@@ -193,7 +194,16 @@ export class SessionRegistry {
       : { file, reason, terminal };
   }
 
-  async findByTerminal(terminal: string): Promise<SessionRecord | undefined> {
+  async findByTerminal(
+    terminal: string,
+    name?: string,
+  ): Promise<SessionRecord | undefined> {
+    if (name !== undefined && sessionNameError(name) === undefined) {
+      const own = await this.read(name);
+      if (own?.terminal === terminal && own.closedAt === undefined) {
+        return own;
+      }
+    }
     if (!(await this.fs.exists(this.dir))) {
       return undefined;
     }
