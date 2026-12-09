@@ -1,0 +1,80 @@
+name: evidence
+
+run-name: evidence PR ${{ inputs.pr }} ${{ inputs.nonce }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "The pull request number"
+        type: string
+        required: true
+      args:
+        description: 'The pr evidence arguments as one JSON list of strings, such as ["--run","npm test"]: only --run, --test and --diagram, each followed by its value; --diagram carries the Mermaid text, not a file'
+        type: string
+        required: true
+      nonce:
+        description: "A value the dispatcher picks, shown in the run name so it can find its own run"
+        type: string
+        default: "manual"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evidence-${{ inputs.pr }}
+  cancel-in-progress: false
+
+jobs:
+  evidence:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ inputs.pr }}
+      EVIDENCE_ARGS: ${{ inputs.args }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Read the pull request, and refuse a head from a fork
+        id: pull
+        run: |
+          case "$PR" in
+            ''|*[!0-9]*)
+              echo "::error::The pr input is \"$PR\", which is not a pull request number. Dispatch with the number only, such as 2192."
+              exit 1
+              ;;
+          esac
+          read -r cross contract < <(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json isCrossRepository,labels --jq '[.isCrossRepository, ([.labels[].name] | index("shape:contract") != null)] | @tsv')
+          if [ "$cross" != "false" ]; then
+            echo "::error::PR $PR has its head in a fork. This workflow runs only a head in this repository, because it runs the PR's commands with a token that can write. Run harness pr evidence on a host instead."
+            exit 1
+          fi
+          echo "contract=$contract" >> "$GITHUB_OUTPUT"
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm trufflehog
+          cache: true
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle from main
+        run: mise run harness-build
+      - name: Build the kore CLI for a contract profile
+        if: steps.pull.outputs.contract == 'true'
+        run: |
+          npm ci --prefix tools/kore
+          npm --prefix tools/kore run build
+      - name: Fetch the pull request head
+        run: git fetch --no-tags origin "refs/pull/${PR}/head"
+      - name: Write the evidence
+        run: node skills/bin/harness.mjs pr evidence "$PR" --args-json "$EVIDENCE_ARGS"
