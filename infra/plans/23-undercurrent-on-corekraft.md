@@ -162,10 +162,13 @@ These rules apply to each change that reaches kore-vps:
   cluster-facing pull request declares a safety pattern. Its flag-off render
   must be equal to the render of main. Or a green identity check must prove
   its output identical.
-- **The activation is the proof** (owner, 2026-12-09). No local proof
-  comes first, because no local cluster runs. A flag turns on in the vps
-  overlay through a merge, and that run on kore-vps is its live run. The
-  outcome follows the run and holds the canary report for its window.
+- **The activation is the proof** (owner, 2026-12-09). This order applies
+  after a writer completes the Cutover step "Record the owner's rule". Until
+  then, `harness flag activate` and its recorded outcome stay in force. After
+  that step, no local proof comes first, because no local cluster runs. A flag
+  turns on in the vps overlay through a merge, and that run on kore-vps is its
+  live run. The outcome follows the run and holds the canary report for its
+  window.
 - **The revert is the rollback.** When the run fails, the revert of the
   overlay change goes first. The canary report gives the down minutes from
   the first failed minute to the first good minute after the revert. That

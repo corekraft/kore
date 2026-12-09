@@ -95,7 +95,8 @@ repository root; `mise run kb-check` keeps this list complete.
   pipeline to the owner, dependency-shaped tickets, per-domain documents, and
   the draft product map. Read before changing how lanes plan or split work.
 - [`infra/plans/19-capability-tiers.md`](../infra/plans/19-capability-tiers.md) —
-  done, superseded by the Undercurrent on corekraft.ca Plan: work the open backlog in five tiers ranked from
+  done, superseded by the [Undercurrent on corekraft.ca Plan](../infra/plans/23-undercurrent-on-corekraft.md).
+  Work the open backlog in five tiers ranked from
   `docs/domains/ranking.yaml`, labelled `tier:0` to `tier:4`, with every other
   ticket paused and plan 18's lanes on hold. Read before picking the next ticket.
 - [`infra/plans/20-no-code-comments.md`](../infra/plans/20-no-code-comments.md) —
@@ -103,7 +104,8 @@ repository root; `mise run kb-check` keeps this list complete.
   strip and a per-language identity check (ADR 0204). Read before changing a
   comment rule, the strip or the identity check.
 - [`infra/plans/21-undercurrent.md`](../infra/plans/21-undercurrent.md) —
-  done, superseded by the Undercurrent on corekraft.ca Plan: Undercurrent, a live shared board, built by the factory beside the
+  done, superseded by the [Undercurrent on corekraft.ca Plan](../infra/plans/23-undercurrent-on-corekraft.md).
+  Undercurrent, a live shared board, built by the factory beside the
   platform and run on kore-vps as its canary tenant, with a per-minute prober
   and one log per day. Read before working an Undercurrent ticket or a change
   the canary watches.
