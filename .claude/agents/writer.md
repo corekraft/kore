@@ -13,7 +13,7 @@ You change files for exactly one piece of work, in the worktree you were launche
    **Check the size.** Before `harness pr open`, run `git diff --stat origin/main...HEAD`. If the diff changes more than about 400 lines, stop and report `blocked` with a proposed split into smaller pull requests. The exception is an issue that states that nobody can split the change.
    **Check four rules.** Before `harness review run`, read your diff against the four rules that the principles review fails most. Fix each miss first.
    - A unit test tests one unit alone ([AGENTS.md, Testing](../../AGENTS.md#testing)): mock each dependency and start no process.
-   - Errors are actionable ([AGENTS.md, Code](../../AGENTS.md#code)): write "No flag named `x`. Run `harness flag list`.", not "Flag not found."
+   - Errors are actionable ([AGENTS.md, Code](../../AGENTS.md#code)): write "No flag named `x`. Run `harness flag progress` to see the flags.", not "Flag not found."
    - Refer to things by name, not number ([CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number)): write "[Code and config carry no comments](link)", not `ADR 0204`.
    - Tests describe behavior ([AGENTS.md, Testing](../../AGENTS.md#testing)): name a test `refuses a head with no green run`, not `calls validate`.
    **Review before opening.** Run `node skills/bin/harness.mjs review run --branch HEAD` before `harness pr open`. Fix findings, commit the fixes, and rerun until clean or until `MAX_REVIEW_RUNS` (currently 3) reviews have run. At the limit, open the PR with any remaining findings stated for the judge. Branch review prints its verdict and records the reviewed commit; it posts nothing and does not carry approval onto a later PR.
