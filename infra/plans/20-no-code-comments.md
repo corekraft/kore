@@ -192,6 +192,8 @@ tests green.
 
 ## Next
 
-#3076: the owner confirms option 1 on the issue, the live runner runs it and
-records the outcome, then the pull request merges. Then close spec #2947 and
-set this plan to done.
+[The comment strip that needs a live run](https://github.com/corekraft/kore/issues/3076)
+waits. Its run needs a fresh `local` profile, no live run happens on
+kore-agents, and no host for it is decided. Later steps: the owner confirms
+option 1 on the issue, the run is done and its outcome recorded, then the pull
+request merges. Then close spec #2947 and set this plan to done.

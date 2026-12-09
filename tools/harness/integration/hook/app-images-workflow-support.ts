@@ -90,6 +90,7 @@ export function removeStepRoots(): void {
 
 export interface StepRun {
   readonly status: number | null;
+  readonly stdout: string;
   readonly stderr: string;
   readonly root: string;
 }
@@ -128,5 +129,10 @@ export function runStep(
     encoding: "utf8",
     env,
   });
-  return { status: result.status, stderr: result.stderr, root };
+  return {
+    status: result.status,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    root,
+  };
 }

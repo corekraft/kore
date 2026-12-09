@@ -1,4 +1,11 @@
-import { featureEnabled, suborgImagePolicyFlag } from "./features.js";
+import {
+  appImageTrustFlag,
+  featureEnabled,
+  goldenPathAppImagesFlag,
+  goldenPathTemplateAdmissionFlag,
+  suborgImagePolicyFlag,
+} from "./features.js";
+import { isLocalProvider } from "./provider.js";
 import type { ApplicationImage, Repository } from "./types.js";
 
 export type { ApplicationImage } from "./types.js";
@@ -94,6 +101,50 @@ export function applicationImageErrors(
       : []),
     ...(repository.applicationImages ?? []).flatMap(recordErrors),
   ];
+}
+
+function modeItems(name: string, trust: unknown): string[] {
+  const mode = isRecord(trust) ? trust.mode : undefined;
+  return mode === "enforce"
+    ? []
+    : [
+        `${name} is ${typeof mode === "string" ? mode : "missing"}: set it to enforce in the ${imagePolicyComponent} values overlay`,
+      ];
+}
+
+export function goldenPathAppImagesErrors(
+  repository: Pick<Repository, "environment" | "imageTrustValues">,
+): string[] {
+  const { environment, imageTrustValues } = repository;
+  if (
+    isLocalProvider(environment) ||
+    !featureEnabled(environment, goldenPathAppImagesFlag)
+  ) {
+    return [];
+  }
+  const templates = imageTrustValues?.templates;
+  const unmet = [
+    ...[
+      suborgImagePolicyFlag,
+      appImageTrustFlag,
+      goldenPathTemplateAdmissionFlag,
+    ]
+      .filter((flag) => !featureEnabled(environment, flag))
+      .map(
+        (flag) =>
+          `${flag} is off: run harness flag activate ${flag} --environment ${environment.name} after its live-run outcome is recorded`,
+      ),
+    ...modeItems("trust.mode", imageTrustValues?.trust),
+    ...modeItems(
+      "templates.trust.mode",
+      isRecord(templates) ? templates.trust : undefined,
+    ),
+  ];
+  return unmet.length === 0
+    ? []
+    : [
+        `${goldenPathAppImagesFlag} is on in environment ${environment.name}, but ${unmet.join("; ")}. Fix each one, or turn ${goldenPathAppImagesFlag} off.`,
+      ];
 }
 
 function recordErrors({ file, repository }: ApplicationImage): string[] {

@@ -154,6 +154,24 @@ describe("readOverlay", () => {
   });
 });
 
+describe("readOverlay reads the kubeContext an overlay names", () => {
+  it("reads the kubeContext an overlay names", async () => {
+    const fs = fakeFileSystem({
+      [overlayPath("vps")]: '{"name": "vps", "kubeContext": "kore-vps"}',
+    });
+    expect((await readOverlay(fs, ROOT, "vps")).kubeContext).toBe("kore-vps");
+  });
+
+  it.each([
+    ["no kubeContext", '{"name": "local"}'],
+    ["an empty kubeContext", '{"name": "local", "kubeContext": ""}'],
+    ["a kubeContext that is not text", '{"name": "local", "kubeContext": 7}'],
+  ])("reads no kubeContext for %s", async (_, body) => {
+    const fs = fakeFileSystem({ [overlayPath("local")]: body });
+    expect((await readOverlay(fs, ROOT, "local")).kubeContext).toBeUndefined();
+  });
+});
+
 describe("withFlagOn", () => {
   it("turns one false flag on and leaves every other byte unchanged", () => {
     expect(withFlagOn(overlayOf(TWO_FLAGS), "ingress-agentgateway")).toBe(

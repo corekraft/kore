@@ -1,4 +1,4 @@
-import { readFile, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
   evaluateApp,
@@ -9,6 +9,8 @@ import {
 import type { CommandContext } from "./context.js";
 import { boolFlag, stringFlag, type ParsedArgs } from "./flags.js";
 import { print } from "./output.js";
+
+export { imagesCommand } from "./commands-images.js";
 
 const SHAPE = 'such as {"1.2.2+def5678": "sha256:<hex>"}';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -27,6 +29,7 @@ export async function appImagesCommand(
     imagesText: await readOptionalText(join(dir, "images.json")),
     migrations: (await kindOfPath(join(dir, "migrations"))) === "directory",
     kindOf: (path) => kindOfPath(join(dir, path)),
+    realPathOf: (path) => realPathOfPath(join(dir, path)),
   });
   print(plan, true);
   return 0;
@@ -40,16 +43,31 @@ async function kindOfPath(path: string): Promise<PathKind | undefined> {
     }
     return info.isFile() ? "file" : undefined;
   } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === "ENOENT"
-    ) {
+    if (isMissing(error)) {
       return undefined;
     }
     throw error;
   }
+}
+
+async function realPathOfPath(path: string): Promise<string | undefined> {
+  try {
+    return await realpath(path);
+  } catch (error) {
+    if (isMissing(error)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+function isMissing(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "ENOENT"
+  );
 }
 
 export async function evalCommand(context: CommandContext): Promise<number> {
