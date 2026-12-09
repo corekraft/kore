@@ -168,7 +168,7 @@ describe("withoutSedScript: a sed script is not a path", () => {
 describe("endsWithUrl: the last word of a segment is a URL that pathsIn drops", () => {
   it("is true for a URL with a host or a scheme-relative URL in parentheses", () => {
     expect(endsWithUrl(["touch", "https://a.example/x"])).toBe(true);
-    expect(endsWithUrl(["curl", "-s", "jdbc:postgresql://db.example/x"])).toBe(
+    expect(endsWithUrl(["curl", "-s", "svn+ssh://host.example.test/x"])).toBe(
       true,
     );
     expect(endsWithUrl(["x", "l(//a.example/x.png)"])).toBe(true);
