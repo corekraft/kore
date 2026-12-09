@@ -22,7 +22,7 @@ is the checklist for the part the repository cannot configure.
     `packages: write`;
   - any non-release workflow requests any write scope, except the one
     `failure-issue` job of `nightly.yml`, which may hold exactly `issues: write`,
-    `actions: read` and `contents: read` and runs only on a main run (ADR 0044),
+    `actions: read` and `contents: read` and runs only on a main run ([Managed platform images from the mirror](domains/images/decisions/0044-managed-platform-images-from-the-mirror.md)),
     and the one `evidence` job of `evidence.yml`, which may hold exactly
     `contents: read`, `pull-requests: write` and `statuses: write`, runs only on
     a main run and has `workflow_dispatch` as its only trigger

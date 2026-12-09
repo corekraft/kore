@@ -9,13 +9,13 @@ last-verified: 2026-12-08
 
 Source: [`infra/plans/19-capability-tiers.md` § Tier 9 queue](../../../../infra/plans/19-capability-tiers.md#tier-9-queue-factory-throughput-and-hygiene-unscored)
 
-Refines: [ADR 0044](../../images/decisions/0044-managed-platform-images-from-the-mirror.md)
+Refines: [Managed platform images from the mirror](../../images/decisions/0044-managed-platform-images-from-the-mirror.md)
 
 ## Context
 
 `harness pr evidence` runs on the host of a writer. For each run it checks out the head and the merge base, runs `npm ci` in each, and runs the named commands and tests. Writers run it again after each push, so it uses a large part of the host. The repository is public, so a GitHub Actions runner costs nothing.
 
-The signer guard, `workflow-permissions`, refuses a write scope in every workflow except `release.yaml` and one job of `nightly.yml` ([ADR 0044](../../images/decisions/0044-managed-platform-images-from-the-mirror.md)). A job that writes the body of a pull request and a commit status needs `pull-requests: write` and `statuses: write`.
+The signer guard, `workflow-permissions`, refuses a write scope in every workflow except `release.yaml` and one job of `nightly.yml` ([Managed platform images from the mirror](../../images/decisions/0044-managed-platform-images-from-the-mirror.md)). A job that writes the body of a pull request and a commit status needs `pull-requests: write` and `statuses: write`.
 
 ## Decision
 
