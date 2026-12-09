@@ -1,0 +1,342 @@
+---
+status: active
+summary: Drafted 2026-12-09. One work graph supersedes the Capability Tiers Plan and the Undercurrent Plan. The tier:0 label marks the spine that puts Undercurrent on undercurrent.platform.corekraft.ca on kore-vps with the canary on, while the other tiers change the platform and the host beside it. Live runs happen only on kore-vps; the activation is the proof, the revert is the rollback and a failed change recovers in at most 5 minutes, and the owner decides only money.
+last-verified: 2026-12-09
+---
+
+# Undercurrent on corekraft.ca Plan
+
+## Purpose
+
+On 2026-12-09 two leads worked the backlog. The lead of the
+[Capability Tiers Plan](19-capability-tiers.md) worked the tiers. The lead of
+the [Undercurrent Plan](21-undercurrent.md) worked Undercurrent. They shared one host and one
+live slot, and each filed tickets that the other did not rank. Of 538 open
+issues, 137 had no tier.
+
+The owner bought `corekraft.ca` on 2026-12-08. This plan proves that kore is
+durable. A team can change its app, and the factory can change the platform
+and the host, at the same time and safely. Each of them can change at any
+time, and the app stays up. One work graph does these three things at the
+same time:
+
+- **Undercurrent goes public first.** It serves at
+  `https://undercurrent.platform.corekraft.ca` from kore-vps.
+- **The capability tiers continue.** Each tier builds behind flags that are
+  off, beside the app.
+- **The app does not go down.** The canary prober of the Undercurrent Plan
+  measures each minute.
+
+## Owner Items
+
+The owner decides only money: spend, things to buy, sign-ups and accounts
+([The owner keeps only money](../../docs/decisions/0222-the-owner-keeps-only-money.md)).
+Each item below goes to the owner as one decision page from the
+`decision-page` role. Each other decision goes to the advisor.
+
+- **The Cloudflare zone.** The account, the zone for `corekraft.ca` on the
+  free plan, and the account id in the owner's run-time file.
+- **The registrar.** The Cloudflare nameservers, the DNSSEC DS record, the
+  registrar lock and the auto-renewal.
+- **The Cloudflare tokens.** The OpenTofu token, the external-dns token and
+  the cert-manager DNS-01 token. The owner makes each one by hand.
+- **The backup spend.** R2 storage for the off-host backups of the board's
+  data.
+- **Host maintenance.** kore-vps is one k3s node. A k3s or kernel upgrade
+  stops every pod, so it causes a down minute. Two options go to the owner,
+  each with its cost:
+  - Keep a declared maintenance window. It costs nothing, and the canary
+    report lists the window.
+  - Buy a second node. Then a drain moves the app before an upgrade.
+
+  The recommendation is the maintenance window until the done check passes.
+  The owner decided on 2026-12-06 that kore-vps is the host.
+
+## The Spine
+
+The `tier:0` label marks the spine. Each `tier:0` ticket also carries one
+spine label. The stages follow in the order below. The merge path always goes
+first.
+
+| Stage                            | Label                 | Done when                                                                                    |
+| -------------------------------- | --------------------- | -------------------------------------------------------------------------------------------- |
+| Merge path                       | `spine:merge-path`    | A pull request can merge.                                                                    |
+| kore on kore-vps, following main | `spine:kore-on-vps`   | `platform up` converges on kore-vps, and a merge to main updates kore-vps with no hand step. |
+| Platform base, restarts first    | `spine:platform-base` | Each change in "Before the live point" is on in vps.                                         |
+| Undercurrent inside, canary on   | `spine:app-inside`    | The board answers on its internal name, and `canary-prober` writes a record each minute.     |
+| The public name                  | `spine:public-name`   | `https://undercurrent.platform.corekraft.ca` answers with a valid Let's Encrypt certificate. |
+
+### kore on kore-vps, following main
+
+- [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404):
+  the in-cluster CA, registry trust, the registry push path,
+  `gateway-namespace-marks` and `host-published-ports`.
+- The host updater: kore-vps applies main by itself, in place, from git
+  (owner, 2026-12-08). Until it does, only the Mac main session can reach
+  kore-vps, so the loop is not yet self-running. The lead ranks the updater
+  tickets first in this stage.
+
+### Platform base, restarts first
+
+- In vps order: `platform-dns`, `platform-shared-gateway`,
+  `ingress-agentgateway`, `platform-argocd-delivery`,
+  `platform-organization-service-apis`, `platform-portal`, `suborg-tenancy`.
+
+### Undercurrent inside, canary on
+
+- App images reach kore-vps by signed digest.
+- The vps Service record of Undercurrent in the suborg `platform` (owner,
+  2026-12-09), and its database claim, with `golden-path-databases` on. The
+  record that merged uses the suborg `canary`. A writer moves it.
+- `canary-prober` on, with `platform-dns` on before it.
+
+### The public name
+
+- The Cloudflare zone, the registrar and the Cloudflare tokens come first.
+  They are owner items.
+- `acme-dns01`, with Let's Encrypt staging first and then production, under
+  one outcome. Then `acme-issuers` and `acme-production`.
+- `platform-hostname-ownership`, `service-listener-sets`, `external-gateway`
+  and `external-dns`.
+- Public names follow `<service>.<suborg>.<domain>` (owner, 2026-12-09).
+  Undercurrent runs in the suborg `platform`. Its record sets
+  `gateway: external` and claims no name, so it gets its default public name,
+  `undercurrent.platform.corekraft.ca`.
+- [Certificates for the default and own-zone public names of an external service](https://github.com/corekraft/kore/issues/3809)
+  is on the spine. The certificate comes through DNS-01, so the HTTP-01
+  tickets are not on the spine.
+
+## Tiers
+
+Each open issue carries one tier label, or `paused`. The exception is the
+owner's decision inbox. The re-tier pass of 2026-12-09 used these rules. The
+lead gives a tier to each new ticket with the same rules.
+
+| Label     | Name              | What it holds                                                                                                     |
+| --------- | ----------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `tier:0`  | The spine         | The work that "The Spine" names.                                                                                  |
+| `tier:1`  | Ship an app       | Undercurrent after its public name, and each other ship-an-app capability.                                        |
+| `tier:2`  | Rebuild the box   | Backups, restore, recovery, OpenBao and data protection.                                                          |
+| `tier:3`  | Names on vps      | Names that are not on the spine: names under another domain, HTTP-01, the domain expiry alert, hostname clean-up. |
+| `tier:4`  | Host and sandbox  | Host maintenance, the suborg sandbox and the hostname audit.                                                      |
+| `tier:5`  | Merge reliability | Merge path and reliability work that does not stop merges today.                                                  |
+| `tier:6`  | App extensions    | Disruption budgets, SLO rules, autoscaling and sizing.                                                            |
+| `tier:9`  | Factory           | The harness, the ledger, metrics, retro ideas, agent tooling and documentation hygiene.                           |
+| `tier:10` | Later             | OpenFGA and far-future work.                                                                                      |
+
+## Decisions for the Advisor
+
+The lead sends each of these to an advisor in the cutover. None is a money
+item.
+
+- **The platform domain in git.** Read
+  [The platform domain is a run-time value and the repository holds a placeholder](../../docs/domains/names-certificates/decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md).
+  It kept the domain out of git because nobody owned it. The owner now owns
+  `corekraft.ca`, and kore-vps follows git. The advisor decides if the vps
+  overlay holds `corekraft.ca`. The recommendation is yes, recorded as a
+  refinement of that decision.
+
+## The Live Point
+
+Undercurrent keeps the board's tiles in PostgreSQL. Git, GHCR and a backup
+cannot rebuild that data before the backups are on. So the first Undercurrent
+pod on kore-vps is the live point. It comes in the stage "Undercurrent inside,
+canary on", before the public name.
+
+### Before the live point
+
+Turn on each change that restarts a shared part in the first two spine
+stages, while no app runs:
+
+- `k3s-registry-trust` restarts k3s.
+- `in-cluster-ca` replaces the CA of the gateway.
+- `host-published-ports` changes the host firewall.
+- `ingress-agentgateway` deletes and makes the Gateway again.
+- `platform-dns` restarts the portal.
+
+### After the live point
+
+These rules apply to each change that reaches kore-vps:
+
+- **A merge is a deploy.** A merge to main updates kore-vps. So a
+  cluster-facing pull request declares a safety pattern. Its flag-off render
+  must be equal to the render of main. Or a green identity check must prove
+  its output identical.
+- **The activation is the proof** (owner, 2026-12-09). No local proof
+  comes first, because no local cluster runs. A flag turns on in the vps
+  overlay through a merge, and that run on kore-vps is its live run. The
+  outcome follows the run and holds the canary report for its window.
+- **The revert is the rollback.** When the run fails, the revert of the
+  overlay change goes first. The canary report gives the down minutes from
+  the first failed minute to the first good minute after the revert. That
+  time is the recovery time of the change.
+- **Recovery has a limit.** The recovery time of a failed change is at most 5
+  minutes. A longer recovery stops each new activation until a writer records
+  the cause and its fix.
+- **The canary measures a known outage.** A change with a recorded outage runs with
+  the canary on. Its outcome records the down minutes. An advisor decides
+  if the change needs a zero-downtime variant.
+- **Data stays safe.** A change that can delete retained data keeps its
+  second opt-in. A revert cannot bring back deleted data.
+- **The app tolerates a restart.** Undercurrent runs two replicas with a
+  disruption budget, a `preStop` drain, readiness gates and expand-contract
+  migrations. Its clients reconnect with `Last-Event-ID`.
+
+## Who Does What
+
+- **The lead** is one `product-lead` session on kore-agents, named
+  `undercurrent-lead`, in its own Herdr space. It runs on Sonnet at high effort.
+- **Writers** run on Haiku at high effort. A ticket sent back twice moves to
+  Sonnet.
+- **Judges, advisors, researchers and challengers** run on the model of their
+  role definition. The lead starts each one with `session spawn`, with
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW=250000` in its environment.
+- **The live runner** is the Mac main session until the host updater runs.
+  Then the live runner moves to kore-vps runs from merged commits.
+- **The owner** decides only the items in "Owner Items" and `hold all`.
+
+Start the lead from the Mac. Its goal is in a file, so a `pkill -f` cannot
+match its launch text. The auto-compact window of the lead is 250000 tokens.
+
+```sh
+hc run --bg --on kore-agents --no-parent --name undercurrent-lead --label herdr.space=<space> --cwd /home/agent/development/corekraft/kore env KORE_ROLE=product-lead KORE_AGENT=undercurrent-lead KORE_MODEL=claude-sonnet-5-5 CLAUDE_CODE_AUTO_COMPACT_WINDOW=250000 claude --agent product-lead --model claude-sonnet-5-5 --effort high 'Read ~/lanes/undercurrent-lead.goal and do it.'
+```
+
+## The Rules
+
+### One graph
+
+- GitHub holds the graph: the tier labels, the spine labels and the
+  blocked-by edges. The lead keeps no other graph.
+- This plan supersedes the Capability Tiers Plan and the Undercurrent Plan.
+  Their status is `done`. This plan uses their rules and sections only where
+  it links to them. Their tier lists are history: the labels set the order
+  now.
+
+### Recompute
+
+The tiers change as work lands. The lead keeps them current. Nobody else
+changes a tier or a spine label.
+
+- Give a tier to each new ticket when the lead files it, from the table in
+  "Tiers".
+- Run a recompute once each day, and each time a spine stage is complete.
+- In a recompute, start Haiku readers with `session spawn --role reader`. Give
+  each reader a batch of about 34 open issues. Its brief holds the "Tiers"
+  table, the "The Spine" section and the obsolete-work rules below.
+- Each reader prints one JSON line for each issue: the tier, the spine stage,
+  the action and the reason. The lead reads each result, checks each proposed
+  close, and then applies the labels.
+- Work is obsolete when it serves only the stopped lanes, the orchestrator
+  tick or the beads graph. Close it with a comment that names the reason.
+- A live proof that names a local cluster is not obsolete. Change its target
+  to kore-vps.
+
+### Two tracks in parallel
+
+The lead runs two tracks at the same time (owner, 2026-12-09). Neither track
+waits for the other. Only a blocked-by edge makes one item wait for another.
+
+- **The Undercurrent track** holds each `tier:0` issue, each open issue in
+  `corekraft/undercurrent`, and each issue that names Undercurrent. In it,
+  take the first free `spine:merge-path` item. Then take the first free item
+  of the earliest spine stage that has one. Then take the first free app
+  item.
+- **The tier track** holds each other issue from `tier:1` to `tier:10`. In
+  it, take the first free item of the lowest tier.
+- **Alternate the picks.** When a writer slot is free, take the next item
+  from the track that did not get the last pick. When that track has no free
+  item, take one from the other track.
+- An item that waits on a live run or an owner item does not stop its track.
+
+### Load and safety
+
+- Start no session when the 1-minute load on kore-agents is more than 14.
+- Never run `pkill`, `pkill -f` or `killall`. Tell each writer the same.
+- Close each terminal you start after you record its result.
+- Put a sender line first in each comment.
+
+Each other rule of the
+[Capability Tiers Plan](19-capability-tiers.md#the-rules) applies. Pass
+the path of this plan to each `plan` command in place of that plan's path.
+
+## Live Runs
+
+- Live runs happen only on kore-vps (owner, 2026-12-08). Nothing runs live on
+  kore-agents. The pull request
+  [docs: run live proofs only on kore-vps, never on kore-agents](https://github.com/corekraft/kore/pull/3966)
+  records the refinement. It lands in the cutover.
+- One live run on kore-vps at a time.
+- Before the live point, a proof runs on the platform itself.
+- After the live point, the activation is the proof, as "After the live
+  point" says.
+- Each run records its outcome on its issue. After the live point, the
+  outcome holds the canary report.
+
+## Steps
+
+### Cutover
+
+- [x] Stop the lead of the Capability Tiers Plan and the lead of the
+      Undercurrent Plan (2026-12-09). Keep their state files and worktrees.
+- [x] Re-tier each open issue (2026-12-09): 538 issues, 297 label changes,
+      10 obsolete issues closed with a reason.
+- [x] Land [docs: run live proofs only on kore-vps, never on kore-agents](https://github.com/corekraft/kore/pull/3966).
+- [ ] Record the owner's rule of 2026-12-09, "the activation is the proof",
+      as a refinement of
+      [Live proofs run on kore-vps, top cross-domain products first](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md).
+      Change `harness flag activate` so that it accepts this order.
+- [ ] Send each decision in "Decisions for the Advisor" to an advisor.
+- [ ] Send each owner item to the `decision-page` role.
+- [ ] Start `undercurrent-lead`. It adopts each open pull request of the two
+      superseded plans, and the thread on
+      [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404).
+
+### The Spine Stages
+
+- [ ] kore on kore-vps, following main.
+- [ ] Platform base, restarts first.
+- [ ] Undercurrent inside, canary on. This is the live point.
+- [ ] The public name: `https://undercurrent.platform.corekraft.ca` answers.
+
+### Undercurrent Keeps Changing
+
+These are the later steps of the
+[Undercurrent Plan](21-undercurrent.md#steps). They run in the Undercurrent
+track from the start, beside the spine. An item waits only on its blocked-by
+edges, not on the public name.
+
+- [ ] [Delivery from its own repository](21-undercurrent.md#step-3-delivery-from-its-own-repository).
+- [ ] [The canary gate, audit](21-undercurrent.md#step-4-the-canary-gate-audit).
+- [ ] [Backstage shows it](21-undercurrent.md#step-5-backstage-shows-it).
+- [ ] [Service switches](21-undercurrent.md#step-6-service-switches).
+- [ ] [Platform control](21-undercurrent.md#step-7-platform-control).
+- [ ] [The canary gate, enforce](21-undercurrent.md#step-8-the-canary-gate-enforce).
+
+### The Tier Track
+
+- [ ] Each `tier:1` to `tier:6` item has a merged pull request, a close
+      reason, or a wait on one owner item.
+
+## Done When
+
+All on kore-vps, read from the canary report and GitHub:
+
+- **Public:** `https://undercurrent.platform.corekraft.ca` answers with a valid
+  Let's Encrypt certificate.
+- **Bounded loss:** 14 daily logs in sequence, 20160 records. Each down
+  minute falls in a declared exclusion or in the window of a failed change.
+  Each failed change recovered in at most 5 minutes.
+- **The platform changed under it:** at least 10 flag activations on
+  kore-vps in those 14 days. Each outcome holds the canary report.
+- **The host changed too:** the host updater applied at least 3 host-layer
+  changes from main in those 14 days. Each outcome holds the canary report.
+- **The app changed too:** at least 10 Undercurrent releases through
+  `app-delivery` in those 14 days. The platform reverted at least one of them
+  by itself.
+- **The tiers moved:** no open `tier:0` issue, and "The Tier Track" is
+  complete.
+- **Supervision stayed low:** at most 3 owner interrupts each week, each a
+  money item.
+
+Next: Cutover: apply the re-tier pass, then start `undercurrent-lead`.
