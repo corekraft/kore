@@ -283,7 +283,7 @@ flowchart TD
   merge. An item is complete only after the lead records its outcome.
 - A writer does the activation, not the lead. The writer opens one pull
   request for each flag, with `harness flag activate --environment vps`. A
-  judge merges it. The issue "Let a vps flag turn on by merge, with its live run as the proof"
+  judge merges it. The issue "[Let a vps flag turn on by merge, with its live run as the proof](https://github.com/corekraft/kore/issues/4144)"
   is open. Until it lands, the run comes first. The writer asks the live
   runner for the run, and the lead records the outcome before the activation.
 - A failed canary is a result, not a stop. Record the outcome and the minutes
