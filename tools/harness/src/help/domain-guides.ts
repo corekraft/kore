@@ -35,6 +35,11 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
     flow: "Each host event names its command in .claude/settings.json: SessionStart runs context and record session-start, UserPromptSubmit runs delta, PreToolUse runs guard, and PostToolUse, PostToolUseFailure and Stop run feedback; run one by hand with stdin from /dev/null to see its output.",
     seeAlso: ["guardrail status", "retro due"],
   },
+  host: {
+    purpose:
+      "Judges the commits of main against the accept rule of the host update, and reports what the rule accepts or holds. It applies nothing and reaches no host.",
+    flow: "Run host accept with --since for the applied commit; each held commit is named with its reasons, and a held range leaves the host where it is.",
+  },
   session: {
     purpose:
       "Starts, waits for, messages and closes the Claude sessions that run as hc terminals, checks the agent terminals, and reports a role's tier.",
