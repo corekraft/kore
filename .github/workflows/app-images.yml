@@ -158,7 +158,8 @@ jobs:
           cat "$OUT/plan.json"
           unknown="$(jq -r '[.images[] | select(has("builder") and .builder != "jib") | .name] | join(", ")' "$OUT/plan.json")"
           if [ -n "$unknown" ]; then
-            echo "app-images: $unknown declare a builder other than \"jib\", and the only builder is \"jib\"; declare a dockerfile or builder \"jib\" for each of them instead" >&2
+            echo "app-images: $unknown declare a builder other than \"jib\", and the only builder is \"jib\"" >&2
+            echo "app-images: declare a dockerfile or builder \"jib\" for each of them instead" >&2
             exit 1
           fi
           jq -c '.images[]' "$OUT/plan.json" > "$OUT/images.ndjson"

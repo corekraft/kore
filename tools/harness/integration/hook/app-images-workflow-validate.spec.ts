@@ -61,6 +61,7 @@ describe("the app-images workflow plans a Jib image beside a Dockerfile image", 
     });
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('api declare a builder other than "jib"');
+    expect(result.stderr).toContain('the only builder is "jib"');
     expect(result.stderr).toContain('declare a dockerfile or builder "jib"');
     expect(existsSync(join(result.root, "app-images", "images.ndjson"))).toBe(
       false,
