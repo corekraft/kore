@@ -132,7 +132,7 @@ export function goldenPathAppImagesErrors(
       .filter((flag) => !featureEnabled(environment, flag))
       .map(
         (flag) =>
-          `${flag} is off: run harness flag activate ${flag} for ${environment.name} after its live-run outcome is recorded`,
+          `${flag} is off: run harness flag activate ${flag} --environment ${environment.name} after its live-run outcome is recorded`,
       ),
     ...modeItems("trust.mode", imageTrustValues?.trust),
     ...modeItems(

@@ -250,7 +250,7 @@ test.each([
   "app-image-trust",
   "golden-path-template-admission",
 ])(
-  "golden-path-app-images on with %s off is refused, with one error that names the environment, the flag and the overlay to turn it on in",
+  "golden-path-app-images on with %s off is refused, with one error that names the environment, the flag and the activate command",
   (flag) => {
     expect(
       errorsWith(
@@ -259,7 +259,7 @@ test.each([
       ),
     ).toStrictEqual(
       refusal(
-        `${flag} is off: run harness flag activate ${flag} for vps after its live-run outcome is recorded`,
+        `${flag} is off: run harness flag activate ${flag} --environment vps after its live-run outcome is recorded`,
       ),
     );
   },
@@ -308,9 +308,9 @@ test("golden-path-app-images on with every item unmet reports them all in one er
     }),
   ).toStrictEqual(
     refusal(
-      "suborg-image-policy is off: run harness flag activate suborg-image-policy for vps after its live-run outcome is recorded",
-      "app-image-trust is off: run harness flag activate app-image-trust for vps after its live-run outcome is recorded",
-      "golden-path-template-admission is off: run harness flag activate golden-path-template-admission for vps after its live-run outcome is recorded",
+      "suborg-image-policy is off: run harness flag activate suborg-image-policy --environment vps after its live-run outcome is recorded",
+      "app-image-trust is off: run harness flag activate app-image-trust --environment vps after its live-run outcome is recorded",
+      "golden-path-template-admission is off: run harness flag activate golden-path-template-admission --environment vps after its live-run outcome is recorded",
       "trust.mode is warn: set it to enforce in the kore-image-policy values overlay",
       "templates.trust.mode is warn: set it to enforce in the kore-image-policy values overlay",
     ),
