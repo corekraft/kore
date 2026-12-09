@@ -10,10 +10,10 @@ import { git } from "./kore-repository.js";
 
 type TemplateImages = Record<string, { image: string; digest: string }>;
 
-interface ServiceRecord {
+export interface ServiceRecord {
   file: string;
   name: string;
-  organization: string | undefined;
+  organization: string;
   databases: unknown;
   migration: unknown;
 }
@@ -78,7 +78,7 @@ async function serviceRecord(
   const text = await git(repository, runner, ["show", `${revision}:${file}`]);
   let manifest: {
     metadata: { name: string };
-    spec?: { organization?: string; databases?: unknown; migration?: unknown };
+    spec?: { organization?: unknown; databases?: unknown; migration?: unknown };
   };
   try {
     manifest = JSON.parse(text) as typeof manifest;
@@ -87,10 +87,11 @@ async function serviceRecord(
       `${file} at ${revision}: registrations must use JSON-compatible YAML; fix it and commit: ${String(error)}`,
     );
   }
+  const organization = manifest.spec?.organization;
   return {
     file,
     name: manifest.metadata.name,
-    organization: manifest.spec?.organization,
+    organization: typeof organization === "string" ? organization : "platform",
     databases: manifest.spec?.databases,
     migration: manifest.spec?.migration,
   };
@@ -111,7 +112,7 @@ function specFiles(repository: Repository) {
   };
 }
 
-async function serviceRecords(
+export async function serviceRecords(
   repository: Repository,
   runner: Runner,
   revision: string,
@@ -199,15 +200,16 @@ export async function refuseUnacceptedDatabases(
   }
 }
 
-interface Claim {
+export interface Claim {
   metadata: {
     name: string;
     namespace: string;
+    labels?: Record<string, string>;
     annotations?: Record<string, string>;
   };
 }
 
-async function claimsKeptThroughSync(
+export async function claimsKeptThroughSync(
   repository: Repository,
   runner: Runner,
 ): Promise<Claim[]> {
@@ -276,18 +278,19 @@ export async function refuseRemovedPrimaryDatabase(
     golden.revision,
   )) {
     const primary = `${record.name}-db`;
-    const namespace = golden.suborgTenancy
-      ? record.organization
-      : `${record.name}--${golden.environment}`;
-    const isApplied = applied.some(
+    const namespaces = [`${record.name}--${golden.environment}`];
+    if (record.organization !== "platform") {
+      namespaces.push(record.organization);
+    }
+    const held = applied.find(
       ({ metadata }) =>
-        metadata.name === primary && metadata.namespace === namespace,
+        metadata.name === primary && namespaces.includes(metadata.namespace),
     );
     const stillPassed =
       golden.serviceDatabases === true && lists(record.databases, primary);
-    if (isApplied && !stillPassed) {
+    if (held !== undefined && !stillPassed) {
       removed.push(
-        `${record.file}: the primary database ${primary} in ${namespace} is applied, and this delivery no longer passes it; with sign-in and the shared session on, the session claim would take its name with retention Delete and no sync annotation. Keep golden-path-databases on, keep the spec.databases entry named ${primary}, commit and rerun`,
+        `${record.file}: the primary database ${primary} in ${held.metadata.namespace} is applied, and this delivery no longer passes it; with sign-in and the shared session on, the session claim would take its name with retention Delete and no sync annotation. Keep golden-path-databases on, keep the spec.databases entry named ${primary}, commit and rerun`,
       );
     }
   }
