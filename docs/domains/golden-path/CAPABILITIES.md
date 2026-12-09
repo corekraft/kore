@@ -46,7 +46,7 @@ capabilities:
       flag: golden-path-signin,
       products: [golden-path, ship-an-app],
       items: [],
-      decided-by: [239],
+      decided-by: [241],
       environments: { local: "idea 0080 outcome, live run on #1747" },
     },
     {
