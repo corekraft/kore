@@ -40,6 +40,7 @@ const timeout = `shift; exec "$@"`;
 const bashPath = (): string =>
   spawnSync("bash", ["-c", "command -v bash"], {
     encoding: "utf8",
+    env: { PATH: process.env["PATH"] ?? "" },
   }).stdout.trim();
 
 interface ProbeCase {
