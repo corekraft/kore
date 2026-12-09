@@ -10,6 +10,7 @@
   "spec":
     {
       "organization": "canary",
+      "repository": "github.com/corekraft/undercurrent",
       "environments": ["local"],
       "gateway": "internal",
       "components": { "frontend": {}, "bff": {} },
