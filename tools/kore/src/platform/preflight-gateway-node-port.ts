@@ -5,23 +5,54 @@ import type { MissingPrerequisite } from "./preflight-message.js";
 
 const COMPONENT = "kore-platform-config";
 const NAME = "internal Gateway node port";
-const KEY = "gateway.hostPublished.nodePort";
-const FIX =
-  "turn host-published-ports on in the vps overlay through harness flag activate after its recorded outcome, or remove gateway.hostPublished.nodePort from the values file, then rerun the preflight";
 
-function nodePortOf(source: unknown): unknown {
-  const gateway = (
-    source as { gateway?: { hostPublished?: { nodePort?: unknown } } } | null
-  )?.gateway;
-  return gateway?.hostPublished?.nodePort;
+interface Setting {
+  key: string;
+  path: readonly string[];
+  refused: (value: unknown) => boolean;
 }
 
-type Read = { nodePort: unknown } | MissingPrerequisite;
+const isSet = (value: unknown) => value !== undefined && value !== null;
 
-async function readNodePort(root: string, file: string): Promise<Read> {
+const settings: Setting[] = [
+  {
+    key: "gateway.hostPublished.nodePort",
+    path: ["gateway", "hostPublished", "nodePort"],
+    refused: isSet,
+  },
+  {
+    key: "gateway.service.nodePort",
+    path: ["gateway", "service", "nodePort"],
+    refused: isSet,
+  },
+  {
+    key: "gateway.service.type",
+    path: ["gateway", "service", "type"],
+    refused: (value) => value === "NodePort",
+  },
+];
+
+function fixFor(key: string): string {
+  return `turn host-published-ports on in the vps overlay through harness flag activate after its recorded outcome, or remove ${key} from the values file, then rerun the preflight`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function valueAt(source: unknown, path: readonly string[]): unknown {
+  return path.reduce<unknown>(
+    (node, key) => (isRecord(node) ? node[key] : undefined),
+    source,
+  );
+}
+
+type Read = { source: unknown } | MissingPrerequisite;
+
+async function readValues(root: string, file: string): Promise<Read> {
   const unreadable = (why: string): MissingPrerequisite => ({
     name: NAME,
-    problem: `the values file ${file} ${why}, so the preflight cannot tell whether ${KEY} is set`,
+    problem: `the values file ${file} ${why}, so the preflight cannot tell whether the internal Gateway node port is set`,
     fix: `restore ${file} as a JSON object in the kore-platform-config values, then rerun the preflight`,
   });
   let text: string;
@@ -34,7 +65,7 @@ async function readNodePort(root: string, file: string): Promise<Read> {
     throw error;
   }
   try {
-    return { nodePort: nodePortOf(JSON.parse(text)) };
+    return { source: JSON.parse(text) };
   } catch (error) {
     if (error instanceof SyntaxError) {
       return unreadable(`is not valid JSON (${error.message})`);
@@ -52,15 +83,20 @@ export async function gatewayNodePortProblems(
   const files = repository.environment.componentValues?.[COMPONENT] ?? [];
   const problems: MissingPrerequisite[] = [];
   for (const file of files) {
-    const read = await readNodePort(repository.root, file);
+    const read = await readValues(repository.root, file);
     if ("problem" in read) {
       problems.push(read);
-    } else if (read.nodePort !== undefined && read.nodePort !== null) {
-      problems.push({
-        name: NAME,
-        problem: `${KEY} is ${JSON.stringify(read.nodePort)} in ${file}, and host-published-ports is not on, so the node port would be open on the public interface with no host firewall drop`,
-        fix: FIX,
-      });
+      continue;
+    }
+    for (const setting of settings) {
+      const value = valueAt(read.source, setting.path);
+      if (setting.refused(value)) {
+        problems.push({
+          name: NAME,
+          problem: `${setting.key} is ${JSON.stringify(value)} in ${file}, and host-published-ports is not on, so the internal Gateway Service would open a node port on the public interface with no host firewall drop`,
+          fix: fixFor(setting.key),
+        });
+      }
     }
   }
   return problems;
