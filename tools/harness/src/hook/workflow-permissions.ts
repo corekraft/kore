@@ -1,11 +1,7 @@
 import { join } from "node:path";
 import { CommandError, type FileSystem } from "../runtime/index.js";
 import { localFlagOn } from "./guard-local-flag.js";
-import {
-  isMap,
-  namedJobProblems,
-  type Node,
-} from "./workflow-permissions-named.js";
+import { evidenceJobProblems } from "./workflow-permissions-evidence.js";
 import { onValueProblems } from "./workflow-permissions-on.js";
 
 export const UNREADABLE_ON_FLAG = "workflow-permissions-unreadable-on";
@@ -29,6 +25,19 @@ const APP_IMAGES = {
   job: "sign",
   trigger: "workflow_call",
 } as const;
+
+const ISSUE_JOB = {
+  file: "nightly.yml",
+  name: "failure-issue",
+  needs: "integration",
+  gate: "always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'",
+  permissions: { issues: "write", actions: "read", contents: "read" },
+} as const;
+
+type Node = { [key: string]: string | Node };
+
+const isMap = (value: unknown): value is Node =>
+  typeof value === "object" && value !== null;
 
 type Frame = { indent: number; node: Node };
 
@@ -122,6 +131,41 @@ function triggers(on: string | Node | undefined): string[] {
     .filter(Boolean);
 }
 
+function issueJobProblems(file: string, job: Node): string[] {
+  const requested = isMap(job["permissions"]) ? job["permissions"] : {};
+  const want = Object.entries(ISSUE_JOB.permissions);
+  const exact =
+    Object.keys(requested).length === want.length &&
+    want.every(([scope, level]) => requested[scope] === level);
+  const problems: string[] = [];
+  if (!exact) {
+    const declared = job["permissions"];
+    const got =
+      typeof declared === "string"
+        ? declared
+        : Object.entries(requested)
+            .map(([scope, level]) =>
+              typeof level === "string" ? `${scope}: ${level}` : scope,
+            )
+            .join(", ");
+    const expected = want.map(([scope, level]) => `${scope}: ${level}`);
+    problems.push(
+      `${file}: job ${ISSUE_JOB.name} requests ${got || "no scope"}; it must request exactly ${expected.join(", ")}, so drop the rest`,
+    );
+  }
+  if (job["needs"] !== ISSUE_JOB.needs) {
+    problems.push(
+      `${file}: job ${ISSUE_JOB.name} must wait for the ${ISSUE_JOB.needs} job; add \`needs: ${ISSUE_JOB.needs}\``,
+    );
+  }
+  if (job["if"] !== ISSUE_JOB.gate) {
+    problems.push(
+      `${file}: job ${ISSUE_JOB.name} must run on the scheduled main run, after a failure or success; add \`if: ${ISSUE_JOB.gate}\``,
+    );
+  }
+  return problems;
+}
+
 function appImagesSigningProblems(
   file: string,
   name: string,
@@ -154,9 +198,8 @@ function jobProblems(
   job: unknown,
   on: string[] | null,
 ): string[] {
-  const named = namedJobProblems(file, name, job, on);
-  if (named !== undefined) {
-    return named;
+  if (file === ISSUE_JOB.file && name === ISSUE_JOB.name && isMap(job)) {
+    return issueJobProblems(file, job);
   }
   const scopes = isMap(job) ? writeScopes(job["permissions"]) : null;
   if (scopes === null || !isMap(job)) {
@@ -216,7 +259,10 @@ function fileProblems(
       : null;
   const jobs = isMap(workflow["jobs"]) ? workflow["jobs"] : {};
   for (const [name, job] of Object.entries(jobs)) {
-    problems.push(...jobProblems(file, name, job, on));
+    problems.push(
+      ...(evidenceJobProblems(file, name, job, on) ??
+        jobProblems(file, name, job, on)),
+    );
   }
   if (file === RELEASE && on !== null) {
     for (const trigger of on.filter((t) => PR_TRIGGERS.includes(t))) {
