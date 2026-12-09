@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { componentGatedOff, enabledComponents } from "../config/index.js";
 import { CommandError } from "../runtime/index.js";
 import { errorMessage, helmReleaseStatus } from "./probe.js";
+import { pause } from "./readiness-poll.js";
 import {
   assertNoOrphanedReleases,
   gatedReleaseProblem,
@@ -12,6 +13,10 @@ import { componentOf, repositoryOf, runnerFake } from "./gate-unit-support.js";
 
 vi.mock("../config/index.js");
 vi.mock("./probe.js");
+vi.mock("./readiness-poll.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./readiness-poll.js")>()),
+  pause: vi.fn(),
+}));
 
 const environment = { name: "k3d-local", kubeContext: "k3d-kore-local" };
 const repository = repositoryOf(environment);
@@ -50,6 +55,58 @@ test("a gated-off component whose release is not found is clean", async () => {
   const problem = await gatedReleaseProblem(repository, runner, gatedOff);
 
   expect(problem).toBeUndefined();
+});
+
+const tlsTimeout = new Error(
+  'Get "https://kube.example/api": TLS handshake timeout',
+);
+const forbidden = new Error("forbidden: cannot read secrets");
+
+test("a TLS handshake timeout on the first try, then release not found, is a clean gated-off", async () => {
+  const { runner } = runnerFake();
+  vi.mocked(helmReleaseStatus)
+    .mockRejectedValueOnce(tlsTimeout)
+    .mockRejectedValueOnce(notFound);
+
+  const problem = await gatedReleaseProblem(repository, runner, gatedOff);
+
+  expect(problem).toBeUndefined();
+  expect(helmReleaseStatus).toHaveBeenCalledTimes(2);
+  expect(pause).toHaveBeenCalledTimes(1);
+});
+
+test("a transient error on all three tries is retried twice, then says kore cannot check", async () => {
+  const { runner } = runnerFake();
+  vi.mocked(helmReleaseStatus).mockRejectedValue(tlsTimeout);
+
+  const problem = await gatedReleaseProblem(repository, runner, gatedOff);
+
+  expect(helmReleaseStatus).toHaveBeenCalledTimes(3);
+  expect(pause).toHaveBeenCalledTimes(2);
+  expect(problem).toContain("kore cannot check");
+  expect(problem).toContain("TLS handshake timeout");
+});
+
+test("a forbidden error is not retried, so the check says kore cannot check after one call", async () => {
+  const { runner } = runnerFake();
+  vi.mocked(helmReleaseStatus).mockRejectedValue(forbidden);
+
+  const problem = await gatedReleaseProblem(repository, runner, gatedOff);
+
+  expect(helmReleaseStatus).toHaveBeenCalledTimes(1);
+  expect(pause).not.toHaveBeenCalled();
+  expect(problem).toContain("kore cannot check");
+});
+
+test("a release that is still installed gives the still-installed text after one status call, with no retry", async () => {
+  const { runner } = runnerFake();
+  vi.mocked(helmReleaseStatus).mockResolvedValue("deployed");
+
+  const problem = await gatedReleaseProblem(repository, runner, gatedOff);
+
+  expect(helmReleaseStatus).toHaveBeenCalledTimes(1);
+  expect(pause).not.toHaveBeenCalled();
+  expect(problem).toContain("its release is still installed in registry-ns");
 });
 
 test("a gated-off release still installed is named with the uninstall and the flag to turn back on", async () => {
