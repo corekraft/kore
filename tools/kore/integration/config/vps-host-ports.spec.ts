@@ -198,6 +198,16 @@ test("a reply on cni0 for a tailnet node-port connection is not dropped, because
   assert.match(drop, /iifname != "tailscale0"/);
 });
 
+test("the reply fix reaches the host only through the host-published-ports flag, which the vps overlay keeps off", async () => {
+  const tasks = await readHost("roles/network/tasks/main.yaml");
+  assert.match(
+    tasks,
+    /src: "\{\{ 'nftables\.conf\.j2' if kore_host_ports_flag \| bool else 'nftables\.conf' \}\}"/,
+  );
+  const { environment } = await loadRepository("vps");
+  assert.equal(environment.features?.["host-published-ports"], false);
+});
+
 test("the firewall still filters the input chain the same way and keeps the rollback timer that guards the first apply", async () => {
   const template = await readHost("roles/network/templates/nftables.conf.j2");
   assert.match(
