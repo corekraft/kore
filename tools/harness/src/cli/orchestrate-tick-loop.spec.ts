@@ -190,7 +190,7 @@ describe("orchestrate tick --loop self-update step", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  const KEEPS = "The tick keeps the bundle it has and runs the pass";
+  const KEEPS = "The harness keeps the bundle it has";
 
   it("prints a missing git or mise with its own message and how to install it", async () => {
     const { deps, err } = setup();

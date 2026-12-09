@@ -4,6 +4,7 @@ import { hostDomains } from "./host.js";
 const fakes = vi.hoisted(() => ({
   built: [] as unknown[],
   factoryShare: { share: null },
+  host: { accept: {} },
   hook: { guard: {} },
   panes: { stop: {}, restart: {} },
   session: { spawn: {} },
@@ -14,6 +15,7 @@ const fakes = vi.hoisted(() => ({
 
 vi.mock("../goal/index.js", () => ({ factoryShare: fakes.factoryShare }));
 vi.mock("../hook/index.js", () => ({ hook: fakes.hook }));
+vi.mock("./host-commands.js", () => ({ hostCommands: fakes.host }));
 vi.mock("../session/index.js", () => ({
   panes: fakes.panes,
   sessionCommands: (shareOf: unknown) => {
@@ -29,12 +31,14 @@ describe("host domains", () => {
   it("maps the hook, panes, session, skill, ste and triage domains to their own command tables", () => {
     expect(Object.keys(hostDomains)).toEqual([
       "hook",
+      "host",
       "panes",
       "session",
       "skill",
       "ste",
       "triage",
     ]);
+    expect(hostDomains["host"]).toBe(fakes.host);
     expect(hostDomains["triage"]).toBe(fakes.triage);
     expect(hostDomains["hook"]).toBe(fakes.hook);
     expect(hostDomains["panes"]).toBe(fakes.panes);

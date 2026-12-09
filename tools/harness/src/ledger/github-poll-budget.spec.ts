@@ -6,6 +6,7 @@ import {
   fakeLedger,
   fakeRunner,
   recordsEverything,
+  indexOf,
 } from "./ledger-support.js";
 import {
   ISSUE,
@@ -23,7 +24,9 @@ import type { PollBudget } from "./github-gh.js";
 import { BudgetSpent, type PollShare } from "./github-rate.js";
 import { readPollCursor, writePollCursor } from "./poll-cursor.js";
 import { pollGithub } from "./github-poll.js";
+import { pollIndexOf } from "./poll-index.js";
 
+vi.mock("./poll-index.js", () => ({ pollIndexOf: vi.fn() }));
 vi.mock("./poll-lock.js", () => ({ acquire: vi.fn() }));
 vi.mock("./schema.js", () => ({ isTimestamp: vi.fn() }));
 vi.mock("./github-poll-ready.js", () => ({ readyEvents: vi.fn() }));
@@ -78,7 +81,7 @@ function setup(gh: Gh, left?: Partial<Record<PollShare, number>>) {
   const runner = fakeRunner();
   answerGh(runner, gh);
   const fake = fakeLedger();
-  fake.list.mockResolvedValue({ events: [], skipped: 0 });
+  vi.mocked(pollIndexOf).mockResolvedValue(indexOf([]));
   recordsEverything(fake.record);
   const fs = fakeFileSystem();
   const made = left === undefined ? undefined : shares(runner, left);
