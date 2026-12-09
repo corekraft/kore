@@ -43,8 +43,15 @@ export function goldenPathArgs(
     ...(golden.undercurrentDelivery
       ? ["--set", "undercurrentDelivery=true"]
       : []),
+    ...appImagesArgs(golden),
     ...listenerArgs(golden),
   ];
+}
+
+function appImagesArgs(golden: GoldenPathDeliveryValues): string[] {
+  return Object.keys(golden.appImages ?? {}).length > 0
+    ? ["--set-json", `appImages=${JSON.stringify(golden.appImages)}`]
+    : [];
 }
 
 function listenerArgs(golden: GoldenPathDeliveryValues): string[] {
