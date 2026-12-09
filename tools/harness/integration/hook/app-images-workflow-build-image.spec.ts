@@ -186,18 +186,18 @@ describe("build-image checks only the non-Jib entries of images.json", () => {
   });
 });
 
-describe("build-image builds each non-Jib image to an OCI tar file, with no push and no metadata file", () => {
-  it("builds each non-Jib image with type=oci into the images folder, from the application folder", async () => {
+describe("build-image builds each non-Jib image to a docker-format tar file, with no push and no metadata file", () => {
+  it("builds each non-Jib image with type=docker into the images folder, from the application folder", async () => {
     const result = await buildImages(
       `${DOCKERFILE_IMAGE}\n${DOTTED_IMAGE}\n`,
       RECORD_DOCKER,
     );
     expect(result.status).toBe(0);
     expect(callsOf(result)).toContain(
-      `docker buildx build --file api/Dockerfile --output type=oci,dest=${join(result.root, "images", "api.tar")} api`,
+      `docker buildx build --file api/Dockerfile --provenance=false --sbom=false --output type=docker,dest=${join(result.root, "images", "api.tar")} api`,
     );
     expect(callsOf(result)).toContain(
-      `docker buildx build --file web/Dockerfile --output type=oci,dest=${join(result.root, "images", "web.api-v2.tar")} web`,
+      `docker buildx build --file web/Dockerfile --provenance=false --sbom=false --output type=docker,dest=${join(result.root, "images", "web.api-v2.tar")} web`,
     );
     expect(callsOf(result)).not.toContain("metadata-file");
     expect(callsOf(result)).not.toContain("push");

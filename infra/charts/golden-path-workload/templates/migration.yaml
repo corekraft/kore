@@ -30,7 +30,11 @@
 {{- $image := .Values.bff.image }}
 {{- if not .Values.imageLockOnly }}
 {{- with .Values.spec }}{{- with .components }}{{- with .bff }}{{- with .digest }}
+{{- if $.Values.releaseRepository }}
+{{- $image = printf "%s/%s@%s" $.Values.releaseRepository "bff" . }}
+{{- else }}
 {{- $image = printf "%s@%s" (splitList "@" $.Values.bff.image | first) . }}
+{{- end }}
 {{- end }}{{- end }}{{- end }}{{- end }}
 {{- end }}
 {{- $credential := $migration.credentialSecret.name }}

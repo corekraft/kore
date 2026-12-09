@@ -1,5 +1,81 @@
 # Changelog
 
+## [0.56.0](https://github.com/corekraft/kore/compare/v0.55.0...v0.56.0) (2026-12-09)
+
+
+### Features
+
+* **config:** require suborg-tenancy for the service-listener-sets flag ([#4178](https://github.com/corekraft/kore/issues/4178)) ([ced4678](https://github.com/corekraft/kore/commit/ced4678effc62834e493df9efbaba87e1e16a320))
+* **delivery:** carry the service-listener-sets values in the Kore CLI ([#4177](https://github.com/corekraft/kore/issues/4177)) ([3bbf30f](https://github.com/corekraft/kore/commit/3bbf30f9ca805880ed0047d1d052a2c399d4f7b6)), closes [#3826](https://github.com/corekraft/kore/issues/3826)
+* **delivery:** refuse an images.json path that leaves the app through a symlink ([#4090](https://github.com/corekraft/kore/issues/4090)) ([20a4e66](https://github.com/corekraft/kore/commit/20a4e66aab307f191dfdd746ed0af3331a8ce471))
+* **golden-path-delivery:** render listener values in the workload chart behind a flag ([#4175](https://github.com/corekraft/kore/issues/4175)) ([5ee5d5d](https://github.com/corekraft/kore/commit/5ee5d5dede345923266a926636c8146e01d3f62a))
+* **golden-path:** let golden-path-app-images apply to vps, and refuse it with no enforce policy ([#4054](https://github.com/corekraft/kore/issues/4054)) ([ee60d9a](https://github.com/corekraft/kore/commit/ee60d9a8c783d80b642a6a0dc950c616a423b4a0))
+* **golden-path:** resolve a released digest against a release repository ([#4201](https://github.com/corekraft/kore/issues/4201)) ([c6dec69](https://github.com/corekraft/kore/commit/c6dec69e498cbf563bd30e170265d7ac0601128a)), closes [#3940](https://github.com/corekraft/kore/issues/3940)
+* **golden-path:** serve the app's flags from the bff for the static frontend ([#4134](https://github.com/corekraft/kore/issues/4134)) ([f49b01a](https://github.com/corekraft/kore/commit/f49b01a21337584fa07ffaab1c63c9bc97d3d8e3))
+* **harness:** add orchestrate self-update to run one update pass without the tick ([#4139](https://github.com/corekraft/kore/issues/4139)) ([16119f2](https://github.com/corekraft/kore/commit/16119f2d938464e3f0bcf1f6e93ca94184c5a5af))
+* **harness:** add the evidence-on-actions flag and the route that reads it ([#4138](https://github.com/corekraft/kore/issues/4138)) ([d8f0327](https://github.com/corekraft/kore/commit/d8f0327e23cbced925ca4ad668dffdc9abd66405))
+* **harness:** admit the evidence workflow's write scopes in the signer guard ([#4108](https://github.com/corekraft/kore/issues/4108)) ([80b7db7](https://github.com/corekraft/kore/commit/80b7db7018a7236d54852a16b10d88944b1751b5))
+* **harness:** judge the host update accept rule over main ([#4040](https://github.com/corekraft/kore/issues/4040)) ([7ff27ca](https://github.com/corekraft/kore/commit/7ff27caad02aec188595914c0798ac4aafaed632))
+* **harness:** let the judge land a flag activation outside local ([#4102](https://github.com/corekraft/kore/issues/4102)) ([302c4d2](https://github.com/corekraft/kore/commit/302c4d2244b121dd69a40c38ba42d6dd16fc4880))
+* **harness:** run each ledger poll-github --every round as a child process ([#4150](https://github.com/corekraft/kore/issues/4150)) ([e9353c1](https://github.com/corekraft/kore/commit/e9353c1248af114abdd071d9f0470ae9b15b04db))
+* **harness:** run each orchestrate self-update --every round as a child process ([#4143](https://github.com/corekraft/kore/issues/4143)) ([be4a500](https://github.com/corekraft/kore/commit/be4a50090d5e72bb74c60487df9de04af9a6ac56))
+* **harness:** run pr evidence on the workflow when evidence-on-actions is on ([#4141](https://github.com/corekraft/kore/issues/4141)) ([9ef971f](https://github.com/corekraft/kore/commit/9ef971f0a72d4eca9f2625e02ba1449c9498984d))
+* **harness:** start the evidence workflow and wait for its run ([#4127](https://github.com/corekraft/kore/issues/4127)) ([a4b05b4](https://github.com/corekraft/kore/commit/a4b05b49ccdb2eb94d16cd864a7393521b649e49))
+* **harness:** take pr evidence arguments as one checked JSON list ([#4116](https://github.com/corekraft/kore/issues/4116)) ([f3ccbd7](https://github.com/corekraft/kore/commit/f3ccbd7cd10705b2ff2d867065a8b472090ff76f))
+* **harness:** turn evidence-on-actions on in local ([#4160](https://github.com/corekraft/kore/issues/4160)) ([6f79d1a](https://github.com/corekraft/kore/commit/6f79d1a7a1fc856f030c97ff45447ecd7a92eefe))
+* **images:** add the migration fields to the app image lock entry ([#4191](https://github.com/corekraft/kore/issues/4191)) ([6569645](https://github.com/corekraft/kore/commit/65696454a195fb3118ad39e17029a7049934dbd0)), closes [#4047](https://github.com/corekraft/kore/issues/4047)
+* **images:** check that each app migration at a commit is expand-only ([#4200](https://github.com/corekraft/kore/issues/4200)) ([105adeb](https://github.com/corekraft/kore/commit/105adebbd2ea7fac43972c1b68ed189a710c290a))
+* **images:** give each locked app digest to the enforce policy of its service ([#4118](https://github.com/corekraft/kore/issues/4118)) ([6fcf2f3](https://github.com/corekraft/kore/commit/6fcf2f3c45dc01906bc6b36d3e6dcc5895de1d73))
+* **platform:** add a workflow that checks from outside that a node port is closed ([#4086](https://github.com/corekraft/kore/issues/4086)) ([3ffeb28](https://github.com/corekraft/kore/commit/3ffeb28eaad006e56e46a8af699ed0380968b46d))
+* **platform:** count a primary database claim in either namespace of a service as applied ([#4189](https://github.com/corekraft/kore/issues/4189)) ([e9678b2](https://github.com/corekraft/kore/commit/e9678b24d3e703728ed6df62f766ca804372621d))
+* **platform:** name the source repository in the Undercurrent Service record ([#4194](https://github.com/corekraft/kore/issues/4194)) ([3119c05](https://github.com/corekraft/kore/commit/3119c05ac6d22e940ba4dc2884364e6009704634))
+* **platform:** refuse a Gateway Service node port or type while host-published-ports is off ([#4195](https://github.com/corekraft/kore/issues/4195)) ([1838908](https://github.com/corekraft/kore/commit/1838908612bbd923855cb14998c4c648b7abb989))
+* **platform:** refuse an apply that moves a service namespace while the old one holds it ([#4193](https://github.com/corekraft/kore/issues/4193)) ([d49d8dd](https://github.com/corekraft/kore/commit/d49d8dd27ae41eff5690f568c2fbaa04dcb98abe)), closes [#3874](https://github.com/corekraft/kore/issues/3874)
+* **platform:** refuse an apply that moves a service namespace while the old one holds it ([#4196](https://github.com/corekraft/kore/issues/4196)) ([8f07972](https://github.com/corekraft/kore/commit/8f079729cc1db03561a4c5611446664b29ccf82f))
+* **platform:** retry a transient API error at the longer bound in the status wait ([#4185](https://github.com/corekraft/kore/issues/4185)) ([358b03a](https://github.com/corekraft/kore/commit/358b03a4b5cef4103fa27eadb395853ab52efdee))
+* **reboot:** stop the agent panes with --window inside the window, behind kernel-reboot-in-window ([#4122](https://github.com/corekraft/kore/issues/4122)) ([3e5dc58](https://github.com/corekraft/kore/commit/3e5dc587baca6ac6cf6b17c3bbf74aab31363466))
+
+
+### Bug fixes
+
+* **config:** let a managed host that lists the k3s host flag declare the k3s CRD groups ([#4176](https://github.com/corekraft/kore/issues/4176)) ([deea460](https://github.com/corekraft/kore/commit/deea460c653f8c6c898224c6088b8ecb067e723a))
+* **harness:** count a kore-vps live run for vps behind flag-proof-kube-context ([#4013](https://github.com/corekraft/kore/issues/4013)) ([40d76db](https://github.com/corekraft/kore/commit/40d76dbca535c6d1d17d63f6fa3af4f4b1c81cf0))
+* **harness:** drop terminal color codes from pr evidence output ([#4162](https://github.com/corekraft/kore/issues/4162)) ([48d9936](https://github.com/corekraft/kore/commit/48d9936157e6c4c138980e6aab6d0f4957cdb001))
+* **harness:** let the feature-flagged check ignore a prerequisite in a requires list ([#4186](https://github.com/corekraft/kore/issues/4186)) ([c25a46b](https://github.com/corekraft/kore/commit/c25a46b2f6bc7efccb3c8111dae0fe49495423a5))
+* **harness:** narrow the role-worktree guard allows the challenger broke ([#4140](https://github.com/corekraft/kore/issues/4140)) ([03bdc70](https://github.com/corekraft/kore/commit/03bdc704d5a10685e2bdb3602a0123ac0e23e351))
+* **harness:** read the judge upstream gate call outside comments, strings and declarations ([#4170](https://github.com/corekraft/kore/issues/4170)) ([2a71bd1](https://github.com/corekraft/kore/commit/2a71bd19e6cdcd3a67d65fac46d78a9f91498575))
+* **harness:** say a dark-launched flag turns on through harness flag activate ([#4156](https://github.com/corekraft/kore/issues/4156)) ([96aec89](https://github.com/corekraft/kore/commit/96aec8966416d1036e2e57b299261337615ad9d4))
+* **hosts:** let a reply through the vps node-port drop ([#4105](https://github.com/corekraft/kore/issues/4105)) ([3cb8bd8](https://github.com/corekraft/kore/commit/3cb8bd8e15809260dd2c0cc98df820e56f61757e))
+* **platform:** give each status component a fair retry with a cap for the run ([#4188](https://github.com/corekraft/kore/issues/4188)) ([92fc683](https://github.com/corekraft/kore/commit/92fc6833ecccc063484ea46bf1e475509147f15b))
+* **platform:** give the vps internal Gateway a node port and refuse it without host-published-ports ([#4085](https://github.com/corekraft/kore/issues/4085)) ([1182b96](https://github.com/corekraft/kore/commit/1182b9697a9458b77107275c2516935f05170413))
+* **platform:** mark the gateway namespace for Helm on a non-local up ([#4084](https://github.com/corekraft/kore/issues/4084)) ([8bd777b](https://github.com/corekraft/kore/commit/8bd777bd7c290ca2c6d63a8a2a2d772ab85fc1ff))
+* **platform:** retry a transient helm status error in the gated release check ([#4187](https://github.com/corekraft/kore/issues/4187)) ([33a2e44](https://github.com/corekraft/kore/commit/33a2e44d4c4c83efccbda19a510e00a13efc8d1e))
+
+
+### Performance
+
+* **harness:** add an incremental ledger index for the pollers ([#4106](https://github.com/corekraft/kore/issues/4106)) ([7708af9](https://github.com/corekraft/kore/commit/7708af97c8c4edcabb41c348cb1df8c6087a43d4))
+* **harness:** make a ledger poll read only the new tail ([#4110](https://github.com/corekraft/kore/issues/4110)) ([e89e1ac](https://github.com/corekraft/kore/commit/e89e1ac4a54ac04174a5edfcde28228fe1b321bb))
+
+
+### Refactoring
+
+* **harness:** move the judge flag read out of hints ([#4204](https://github.com/corekraft/kore/issues/4204)) ([b7ee69a](https://github.com/corekraft/kore/commit/b7ee69a1c880fcbf782ed3ca93f6d663f755b9d4))
+
+
+### Documentation
+
+* **agents:** name the reboot-window exception to close only your own terminals ([#4114](https://github.com/corekraft/kore/issues/4114)) ([c0b51bb](https://github.com/corekraft/kore/commit/c0b51bb7b63b66d563b253c6794672f2d11397f5))
+* **app-flags:** accept the git record as the app's view of its flag outcomes ([#4124](https://github.com/corekraft/kore/issues/4124)) ([145e1b7](https://github.com/corekraft/kore/commit/145e1b7fb5b4148015e99c09b544f6887559276d))
+* **cli:** decide the Kore CLI's built mechanics as capabilities ([#4132](https://github.com/corekraft/kore/issues/4132)) ([b489723](https://github.com/corekraft/kore/commit/b48972352a8aada8d36f99133c160c6d56ddc2bc))
+* **database-change:** say that the migration hooks run in the Sync phase ([#4061](https://github.com/corekraft/kore/issues/4061)) ([67b7b69](https://github.com/corekraft/kore/commit/67b7b69fd952547190b7e890600654320663ec9f))
+* **decisions:** record that a vps flag may turn on by the merge that is its live run ([#4151](https://github.com/corekraft/kore/issues/4151)) ([9dd7709](https://github.com/corekraft/kore/commit/9dd77098b1e42e9e181d5342da1ab4c1e12e0d9a))
+* **golden-path:** record the BFF sign-in as an accepted decision ([#4131](https://github.com/corekraft/kore/issues/4131)) ([935dca4](https://github.com/corekraft/kore/commit/935dca4a546aa6bd43a924dcc0f637c403bb6f34))
+* **golden-path:** record the KEDA request-rate scaling decision as 0243 ([#4183](https://github.com/corekraft/kore/issues/4183)) ([fb171e9](https://github.com/corekraft/kore/commit/fb171e99e57496af0ab4ff24a4629bb3c3ed4003))
+* **plans:** add the undercurrent on corekraft.ca plan and supersede two plans ([#4142](https://github.com/corekraft/kore/issues/4142)) ([7efac0a](https://github.com/corekraft/kore/commit/7efac0a462ecae0c94d41de0691d1f1087f2cd9b))
+* **plans:** keep the blocked-by edges of the undercurrent plan correct ([#4153](https://github.com/corekraft/kore/issues/4153)) ([09a8722](https://github.com/corekraft/kore/commit/09a87224cc459eb2710f0bff41f1e3d4b520c3b8))
+* run live proofs only on kore-vps, never on kore-agents ([#3966](https://github.com/corekraft/kore/issues/3966)) ([efebbde](https://github.com/corekraft/kore/commit/efebbde500964257150be8c0696de7deaefa3aa3))
+
 ## [0.55.0](https://github.com/corekraft/kore/compare/v0.54.0...v0.55.0) (2026-12-09)
 
 
