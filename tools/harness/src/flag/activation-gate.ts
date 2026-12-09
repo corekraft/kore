@@ -1,0 +1,13 @@
+import type { OutcomeRecords } from "./outcome-records.js";
+import { lockJudge, scan, type ActivationProof } from "./proof.js";
+import type { ReleaseLock } from "./release-lock.js";
+
+export function activationProof(
+  repo: OutcomeRecords,
+  flag: string,
+  environment: string,
+  release: ReleaseLock | undefined,
+  production = false,
+): Promise<ActivationProof> {
+  return scan(repo, flag, environment, lockJudge(release), production);
+}

@@ -10,6 +10,7 @@ export {
   FLAG_MANIFEST,
   assertMayTurnOn,
   flagRequires,
+  requiresIn,
 } from "./requirements.js";
 export { remainingReferences } from "./retire-references.js";
 export type { Reference } from "./retire-references.js";
@@ -35,8 +36,9 @@ export type {
   VerdictManifestStore,
   VerdictManifestWriter,
 } from "./verdict-manifest-file.js";
+export { activationProof } from "./activation-gate.js";
+export type { OutcomeRecords } from "./outcome-records.js";
 export {
-  activationProof,
   clearanceProof,
   datedProofs,
   findProof,

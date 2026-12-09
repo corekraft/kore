@@ -293,6 +293,7 @@ const BUILDERS: Record<Pattern, Builder> = {
       additiveOnly: net === 0 && deleted.length === 0,
     };
   },
+  activation: () => ({}),
   none: (files, overlays, constants) => ({
     flagsOutsideLocal: flagsOutsideLocal(files, overlays, constants),
     charterPaths: files

@@ -5,6 +5,8 @@ export {
   type Pattern,
 } from "./declaration.js";
 export { PATTERN_NONE_FLAG, patternNoneOn } from "./pattern-none-flag.js";
+export { ACTIVATION_FLAG, activationOn } from "./activation-flag.js";
+export { activationGate, type ProofTarget } from "./activation-gate.js";
 export { runNoneReplay } from "./none-replay-run.js";
 export { bundledRuleSources } from "./rule-bundle.js";
 export {

@@ -1,5 +1,6 @@
 import { replayNoneCommands } from "./judge-replay-none-command.js";
 import {
+  activationOn,
   auditDeclaration,
   JudgeError,
   NONE,
@@ -137,7 +138,11 @@ const declaration: Command = {
   run: async (context) => {
     try {
       const body = await bodyOf(context);
-      const result = auditDeclaration(body, await noneOnFor(context, body));
+      const result = auditDeclaration(
+        body,
+        await noneOnFor(context, body),
+        await activationOn(context.deps.fs, await bundleMainRoot(context.deps)),
+      );
       if (result.ok) {
         context.deps.stdout("PR body declaration: ok\n");
         return 0;

@@ -1,4 +1,5 @@
 import { IdeaRepository, outcomeSection } from "../idea/index.js";
+import type { OutcomeRecords } from "./outcome-records.js";
 import {
   NO_SOURCES,
   type AppFlagWindows,
@@ -48,7 +49,10 @@ export interface ActivationProof {
   refused: string[];
 }
 
-type Judge = (path: string, fields: Map<string, string>) => string | undefined;
+export type Judge = (
+  path: string,
+  fields: Map<string, string>,
+) => string | undefined;
 
 const WAIVER_REFUSED =
   "an owner waiver is not accepted in production environment";
@@ -61,8 +65,8 @@ export function isWaiverRefusal(reason: string): boolean {
   return reason.includes(`: ${WAIVER_REFUSED} `);
 }
 
-async function scan(
-  repo: IdeaRepository,
+export async function scan(
+  repo: OutcomeRecords,
   flag: string,
   environment: string,
   judge: Judge,
@@ -124,7 +128,7 @@ async function platformWindow(
 }
 
 export async function clearanceProof(
-  repo: IdeaRepository,
+  repo: OutcomeRecords,
   flag: string,
   environment: string,
   accepted: () => Promise<boolean>,
@@ -175,7 +179,7 @@ export async function findProof(
     : undefined;
 }
 
-function lockJudge(release: ReleaseLock | undefined): Judge {
+export function lockJudge(release: ReleaseLock | undefined): Judge {
   return (path, fields) => {
     const lock = readProofLock(fields);
     if (lock.kind === "invalid") {
@@ -310,14 +314,4 @@ export async function datedProofs(
     }
   }
   return found;
-}
-
-export function activationProof(
-  repo: IdeaRepository,
-  flag: string,
-  environment: string,
-  release: ReleaseLock | undefined,
-  production = false,
-): Promise<ActivationProof> {
-  return scan(repo, flag, environment, lockJudge(release), production);
 }

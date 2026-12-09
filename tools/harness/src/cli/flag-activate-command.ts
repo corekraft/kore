@@ -1,4 +1,3 @@
-import { IdeaRepository } from "../idea/index.js";
 import { Ledger } from "../ledger/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
@@ -7,48 +6,19 @@ import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import {
   FlagError,
   LOCAL_ENVIRONMENT,
-  activationProof,
   clearanceAccepted,
-  clearanceProof,
   isWaiverRefusal,
   readOverlay,
   withFlagOn,
 } from "../flag/index.js";
-import type { ActivationProof, Proof, ProofSource } from "../flag/index.js";
+import type { Proof, ProofSource } from "../flag/index.js";
 import {
+  activationFor,
   assertCanTurnOn,
   guarded,
-  releaseLock,
   root,
   text,
 } from "./flag-command-helpers.js";
-
-async function activationFor(
-  context: CommandContext,
-  base: string,
-  flag: string,
-  environment: string,
-  production: boolean | undefined,
-): Promise<ActivationProof> {
-  const { deps } = context;
-  const found = await activationProof(
-    new IdeaRepository(deps.fs, deps.clock, base),
-    flag,
-    environment,
-    await releaseLock(context, base),
-    production,
-  );
-  if (found.proof !== undefined) {
-    return found;
-  }
-  const cleared = await clearanceProof(
-    new IdeaRepository(deps.fs, deps.clock, base),
-    flag,
-    environment,
-    () => clearanceAccepted(deps.fs, base),
-  );
-  return { proof: cleared, refused: found.refused };
-}
 
 async function clearanceOn(
   { deps }: CommandContext,

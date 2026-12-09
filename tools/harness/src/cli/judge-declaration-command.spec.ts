@@ -52,7 +52,7 @@ describe("harness judge declaration", () => {
     const { context, stdout, stderr } = contextOf("BODY");
     vi.mocked(auditDeclaration).mockReturnValue({ ok: true });
     expect(await declarationCommands.declaration?.run(context)).toBe(0);
-    expect(auditDeclaration).toHaveBeenCalledWith("BODY", false);
+    expect(auditDeclaration).toHaveBeenCalledWith("BODY", false, false);
     expect(stdout).toHaveBeenCalledWith("PR body declaration: ok\n");
     expect(stderr).not.toHaveBeenCalled();
   });
@@ -91,7 +91,7 @@ describe("harness judge declaration", () => {
     vi.mocked(auditDeclaration).mockReturnValue({ ok: true });
     await declarationCommands.declaration?.run(context);
     expect(patternNoneOn).toHaveBeenCalled();
-    expect(auditDeclaration).toHaveBeenCalledWith("BODY", true);
+    expect(auditDeclaration).toHaveBeenCalledWith("BODY", true, false);
   });
 
   it("reads no flag for a body that declares another pattern", async () => {

@@ -333,6 +333,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/factory/decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md`](domains/factory/decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md) — Behind the kernel-reboot-in-window flag, off in the vps overlay, the scheduled reboot window may stop other sessions' agent terminals after a one-line notice and a fixed grace period, and restart checks a recorded pane is not live before it relaunches it; while the flag is on, outside the window a session still closes only its own panes. Refines the terminals-port decision for the window only.
 - [`docs/decisions/0231-the-judge-takes-an-app-repository-s-pull-requests-through-a-repo-flag.md`](decisions/0231-the-judge-takes-an-app-repository-s-pull-requests-through-a-repo-flag.md) — The judge commands take --repo owner/name, defaulting to corekraft/kore; app mode runs the check job, the full run, the principles review and the declared pattern, and reads the check job for the full run until the app's full workflow is on its default branch.
 - [`docs/domains/factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md`](domains/factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md) — Behind the judge-release-proof flag, a passing release content proof is evidence for no-behaviour-change, and judge merge holds the pending label off a release pull request until the proof passes again on the merged one.
+- [`docs/domains/factory/decisions/0236-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md`](domains/factory/decisions/0236-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md) — A flag turned on outside local is an activation: a pull request declares it, and the judge passes it only with a confirmed outcome on the head for each flag and environment, accepted by the flag activation gate, and a Decision line for a production overlay; off until judge-activation is on in local.
 
 ## Proposed Decisions
 
@@ -538,6 +539,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0184-prove-suborg-tenancy-on-kore-vps.md`](ideas/0184-prove-suborg-tenancy-on-kore-vps.md) — A suborg on kore-vps gets its own labelled namespace and quota, the first tenancy proof on the vps environment
 - [`docs/ideas/0185-in-cluster-ca-proves-in-vps.md`](ideas/0185-in-cluster-ca-proves-in-vps.md) — One live run on kore-vps proves that cert-manager makes the vps CA inside the cluster
 - [`docs/ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md`](ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md) — unit-spec-mock-lint works in local (live run)
+- [`docs/ideas/0187-judge-activation-works-in-local.md`](ideas/0187-judge-activation-works-in-local.md) — judge-activation works in local
 
 ## Operations and Guides
 

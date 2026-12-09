@@ -1,12 +1,19 @@
 import type { CommandContext, FileSystem } from "../runtime/index.js";
 import {
   assertMayTurnOn,
+  clearanceAccepted,
   FlagError,
   flagRequires,
   parseReleaseLock,
+  type ActivationProof,
   type Overlay,
 } from "../flag/index.js";
-import { noneReplayGate, PATTERN_NONE_FLAG } from "../judge/index.js";
+import { IdeaRepository } from "../idea/index.js";
+import {
+  activationGate,
+  noneReplayGate,
+  PATTERN_NONE_FLAG,
+} from "../judge/index.js";
 
 export const FAILED = 1;
 
@@ -76,4 +83,21 @@ export async function assertCanTurnOn(
 ): Promise<void> {
   assertMayTurnOn(overlay, flag, await flagRequires(fs, base, flag));
   await assertReplayed(fs, base, flag);
+}
+
+export async function activationFor(
+  context: CommandContext,
+  base: string,
+  flag: string,
+  environment: string,
+  production: boolean | undefined,
+): Promise<ActivationProof> {
+  const { deps } = context;
+  return activationGate(new IdeaRepository(deps.fs, deps.clock, base), {
+    flag,
+    environment,
+    release: await releaseLock(context, base),
+    production: production === true,
+    accepted: () => clearanceAccepted(deps.fs, base),
+  });
 }

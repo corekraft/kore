@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeSection } from "../idea/index.js";
 import { fakeRepository, type FakeIdea } from "./flag-support.js";
-import { activationProof, findProof, isWaiverRefusal } from "./proof.js";
+import { findProof, isWaiverRefusal } from "./proof.js";
+import { activationProof } from "./activation-gate.js";
 import { readProofLock, type ProofLock } from "./recorded-lock.js";
 import { chartDifferences } from "./release-lock.js";
 

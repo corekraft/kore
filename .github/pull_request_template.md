@@ -25,6 +25,12 @@ when the field is missing, repeated or unknown. Patterns (GLOSSARY.md, ADR 0077)
   A contract step that removes lines also names its merged expand PR on an
   `Expand step: #<number>` line; its `Expand proof: #<number>` is recorded on the
   idea issue by a reviewer (ADR 0107).
+- activation: a flag turned on outside local is an activation, not a dark
+  launch, and is declared as one ([the activation decision record](../docs/domains/factory/decisions/0236-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md)).
+  Declare `Safety pattern: activation` with an `Idea:` line. The judge refuses it
+  while the judge-activation flag is off in the local overlay. Each flag it turns
+  on needs a confirmed outcome on the head, and a production overlay needs one
+  `Decision: <comment URL>` line.
 - none: no pattern fits, and it is only for a revertable fix that its own test
   proves (ADR 0224). Its title is a fix title with no `!`, it closes at least one
   issue in this repository and every closed issue carries the `bug` label, and no
