@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mainRoot } from "../runtime/index.js";
 import { fakeDeps, type FakeDeps } from "./deps-support.js";
+import { sessionNameError } from "./names.js";
 import { SessionRegistry, type SessionRecord } from "./registry.js";
+
+vi.mock("./names.js", () => ({ sessionNameError: vi.fn() }));
 
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
@@ -22,6 +25,7 @@ const HC: SessionRecord = {
 
 beforeEach(() => {
   vi.mocked(mainRoot).mockResolvedValue("/main");
+  vi.mocked(sessionNameError).mockReturnValue(undefined);
 });
 
 async function openWith(deps: FakeDeps): Promise<SessionRegistry> {
@@ -71,5 +75,64 @@ describe("SessionRegistry.findByTerminal", () => {
 
     expect(await registry.findByTerminal("t7")).toBeUndefined();
     expect(deps.fs.readdir).not.toHaveBeenCalled();
+  });
+});
+
+describe("SessionRegistry.findByTerminal with the terminal's hc name", () => {
+  it("reads only the named record when it is open and belongs to the terminal", async () => {
+    const deps = fakeDeps();
+    deps.fs.exists.mockResolvedValue(true);
+    deps.fs.readFile.mockResolvedValue(JSON.stringify(HC));
+
+    const registry = await openWith(deps);
+
+    expect(
+      await registry.findByTerminal("t7", "image-trust-writer"),
+    ).toStrictEqual(HC);
+    expect(deps.fs.readdir).not.toHaveBeenCalled();
+    expect(deps.fs.readFile.mock.calls).toStrictEqual([
+      ["/main/.kore/state/sessions/image-trust-writer.json"],
+    ]);
+  });
+
+  it("scans every record when the named record belongs to another terminal", async () => {
+    const deps = fakeDeps();
+    deps.fs.exists.mockResolvedValue(true);
+    deps.fs.readdir.mockResolvedValue([
+      "other-writer.json",
+      "image-trust-writer.json",
+    ]);
+    deps.fs.readFile.mockImplementation((path: string) =>
+      Promise.resolve(
+        JSON.stringify(
+          path.endsWith("other-writer.json")
+            ? { ...HC, name: "other-writer", terminal: "t9" }
+            : HC,
+        ),
+      ),
+    );
+
+    const registry = await openWith(deps);
+
+    expect(await registry.findByTerminal("t7", "other-writer")).toStrictEqual(
+      HC,
+    );
+    expect(deps.fs.readdir).toHaveBeenCalledOnce();
+  });
+
+  it("scans, and reads no file by that name, when the name is not a session name", async () => {
+    const deps = fakeDeps();
+    deps.fs.exists.mockResolvedValue(true);
+    deps.fs.readdir.mockResolvedValue(["image-trust-writer.json"]);
+    deps.fs.readFile.mockResolvedValue(JSON.stringify(HC));
+    vi.mocked(sessionNameError).mockReturnValue("not a session name");
+
+    const registry = await openWith(deps);
+
+    expect(await registry.findByTerminal("t7", "../escape")).toStrictEqual(HC);
+    expect(sessionNameError).toHaveBeenCalledWith("../escape");
+    expect(deps.fs.readFile.mock.calls).toStrictEqual([
+      ["/main/.kore/state/sessions/image-trust-writer.json"],
+    ]);
   });
 });

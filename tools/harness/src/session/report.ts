@@ -75,9 +75,10 @@ async function openRecord(
   deps: CliDeps,
   terminals: Terminals,
   self: string,
+  name: string | undefined,
 ): Promise<SessionRecord | Failed> {
   const registry = await SessionRegistry.open(deps);
-  const record = await registry.findByTerminal(self);
+  const record = await registry.findByTerminal(self, name);
   if (record === undefined) {
     return {
       error: `No open session record matches terminal ${self}. session report writes only for a session that session spawn started; nothing was written.`,
@@ -160,11 +161,16 @@ export async function report(context: CommandContext): Promise<number> {
   if (self === undefined) {
     return fail(deps, json, FAILED, NOT_IN_TERMINAL);
   }
-  const record = await openRecord(deps, terminals, self);
+  const view = await terminals.get(self);
+  const record = await openRecord(
+    deps,
+    terminals,
+    self,
+    "error" in view ? undefined : view.name,
+  );
   if ("error" in record) {
     return fail(deps, json, FAILED, record.error);
   }
-  const view = await terminals.get(self);
   if ("error" in view) {
     return fail(
       deps,

@@ -10,10 +10,13 @@ export interface TerminalRecords {
 }
 
 export async function recordsOfTerminal(
-  registry: Pick<SessionRegistry, "all">,
+  registry: Pick<SessionRegistry, "all" | "named">,
   terminal: string,
+  name?: string,
 ): Promise<TerminalRecords> {
-  const listed = await registry.all();
+  const listed = await (name === undefined
+    ? registry.all()
+    : registry.named(name));
   const named = listed.records.filter((record) => record.terminal === terminal);
   return {
     record: named.find((record) => record.closedAt === undefined) ?? named[0],

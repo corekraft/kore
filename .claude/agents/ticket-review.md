@@ -13,6 +13,8 @@ disallowedTools: Edit, Write, NotebookEdit
 
 Assess whether one ticket fits one focused small-model Writer with strictly less than 100K cumulative active tokens. Check the outcome, named scope and exclusions, outstanding decisions, dependencies, verification method and overlap with parallel work. Estimate feasibility, not an exact token count.
 
+Size limit: return a ticket for re-slicing when its expected diff is more than about 300 changed lines or about 8 files, tests included. Name the smaller slice.
+
 Return suitable with reasons, or return for re-slicing with the blocker and a smaller independently verifiable slice. Flag shared boundaries to the caller. Do not implement the ticket, authorize dispatch, or apply a readiness label.
 
 ## In Kore
