@@ -252,14 +252,20 @@ flowchart TD
         write["Write: the writer runs the checks and opens the pull request with pr open"]
         evidence["Evidence: the Run, Diagram and Proof parts for the current head"]
         judge{"Judge: does the evidence prove the change?"}
-        deploy["Merge: the merge is the deploy on kore-vps"]
-        activate["A flag turns on by merge: the activation is the live run"]
+        deploy["Merge: the merge is the deploy on kore-vps, with the flag off"]
+        activate["Activate: a writer opens a pull request that turns the flag on in the vps overlay with flag activate, one flag for each merge"]
+        judge2{"Judge: one flag, revert ready?"}
         canary{"Canary: does the app stay up?"}
         outcome["Record the outcome: the verification outcome for the flag, the outage minutes, a comment on the issue"]
         revert["Revert: recovery in 5 minutes or less"]
         write --> evidence --> judge
         judge -- send back --> write
-        judge -- merge --> deploy --> activate --> canary
+        judge -- merge --> deploy
+        deploy -- a flag is in the change --> activate
+        deploy -- no flag --> canary
+        activate --> judge2
+        judge2 -- merge: the activation is the live run --> canary
+        judge2 -- send back --> activate
         canary -- yes --> outcome
         canary -- no --> revert --> outcome
     end
@@ -275,6 +281,11 @@ flowchart TD
 - The proof has two parts. The Evidence section of the pull request proves the
   change before the merge. The recorded outcome on kore-vps proves it after the
   merge. An item is complete only after the lead records its outcome.
+- A writer does the activation, not the lead. The writer opens one pull
+  request for each flag, with `harness flag activate --environment vps`. A
+  judge merges it. The issue "Let a vps flag turn on by merge, with its live run as the proof"
+  is open. Until it lands, the run comes first. The writer asks the live
+  runner for the run, and the lead records the outcome before the activation.
 - A failed canary is a result, not a stop. Record the outcome and the minutes
   of the outage, revert, and file a fix ticket.
 - The lead goes back to "Done When" after each recorded outcome.
