@@ -1082,4 +1082,9 @@
       "home": "platform",
       "why": "The owner page gate's rules: a default hold label needs no page, a charter review is an open gap, triage only reports the page state, an incomplete brief or an unreadable page withholds only its own row from the inbox block, and a failed page listing stops the inbox when the gate is on.",
     },
+  "0236":
+    {
+      "home": "platform",
+      "why": "The commit hook runs a changed file's own specs in every package, and CI full gives the wider check.",
+    },
 }
