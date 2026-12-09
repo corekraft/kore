@@ -29,6 +29,8 @@ bffSharedSession: false
 
 imagePullSecret: ""
 
+releaseRepository: ""
+
 rolloutDefaults:
   minReadySeconds: 10
   progressDeadlineSeconds: 600

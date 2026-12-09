@@ -49,7 +49,11 @@
 {{- $image := $workload.image }}
 {{- if not $.Values.imageLockOnly }}
 {{- with $.Values.spec }}{{- with .components }}{{- with (index . $name) }}{{- with .digest }}
+{{- if $.Values.releaseRepository }}
+{{- $image = printf "%s/%s@%s" $.Values.releaseRepository $name . }}
+{{- else }}
 {{- $image = printf "%s@%s" (splitList "@" $workload.image | first) . }}
+{{- end }}
 {{- end }}{{- end }}{{- end }}{{- end }}
 {{- end }}
 {{- $digest := splitList "@" $image | last }}
