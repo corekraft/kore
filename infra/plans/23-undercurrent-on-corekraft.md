@@ -29,17 +29,10 @@ same time:
 
 ## Owner Items
 
-The owner decides only money: spend, things to buy, sign-ups and accounts
-([The owner keeps only money](../../docs/decisions/0222-the-owner-keeps-only-money.md)).
+The owner takes part only when a cost is in the picture (owner, 2026-12-09).
 Each item below goes to the owner as one decision page from the
 `decision-page` role. Each other decision goes to the advisor.
 
-- **The Cloudflare zone.** The account, the zone for `corekraft.ca` on the
-  free plan, and the account id in the owner's run-time file.
-- **The registrar.** The Cloudflare nameservers, the DNSSEC DS record, the
-  registrar lock and the auto-renewal.
-- **The Cloudflare tokens.** The OpenTofu token, the external-dns token and
-  the cert-manager DNS-01 token. The owner makes each one by hand.
 - **The backup spend.** R2 storage for the off-host backups of the board's
   data.
 - **Host maintenance.** kore-vps is one k3s node. A k3s or kernel upgrade
@@ -51,6 +44,8 @@ Each item below goes to the owner as one decision page from the
 
   The recommendation is the maintenance window until the done check passes.
   The owner decided on 2026-12-06 that kore-vps is the host.
+
+- **The domain renewal.** The yearly cost of `corekraft.ca`.
 
 ## The Spine
 
@@ -85,21 +80,23 @@ first.
 ### Undercurrent inside, canary on
 
 - App images reach kore-vps by signed digest.
-- The vps Service record of Undercurrent in the suborg `platform` (owner,
+- The vps Service record of Undercurrent in the organization `platform` (owner,
   2026-12-09), and its database claim, with `golden-path-databases` on. The
   record that merged uses the suborg `canary`. A writer moves it.
 - `canary-prober` on, with `platform-dns` on before it.
 
 ### The public name
 
-- The Cloudflare zone, the registrar and the Cloudflare tokens come first.
-  They are owner items.
+- The factory does the Cloudflare zone, the registrar records (nameservers
+  and the DNSSEC DS record) and the Cloudflare tokens. They have no cost. The
+  encrypted token documents for vps are in the repository.
 - `acme-dns01`, with Let's Encrypt staging first and then production, under
   one outcome. Then `acme-issuers` and `acme-production`.
 - `platform-hostname-ownership`, `service-listener-sets`, `external-gateway`
   and `external-dns`.
 - Public names follow `<service>.<suborg>.<domain>` (owner, 2026-12-09).
-  Undercurrent runs in the suborg `platform`. Its record sets
+  The record of Undercurrent names the organization `platform`. It runs in
+  the zone of the platform organization, not in a tenant suborg. Its record sets
   `gateway: external` and claims no name, so it gets its default public name,
   `undercurrent.platform.corekraft.ca`.
 - [Certificates for the default and own-zone public names of an external service](https://github.com/corekraft/kore/issues/3809)
@@ -287,7 +284,7 @@ the path of this plan to each `plan` command in place of that plan's path.
       [Live proofs run on kore-vps, top cross-domain products first](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md).
       Change `harness flag activate` so that it accepts this order.
 - [ ] Send each decision in "Decisions for the Advisor" to an advisor.
-- [ ] Send each owner item to the `decision-page` role.
+- [ ] Send each owner item to the `decision-page` role. Each one has a cost.
 - [ ] Start `undercurrent-lead`. It adopts each open pull request of the two
       superseded plans, and the thread on
       [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404).
