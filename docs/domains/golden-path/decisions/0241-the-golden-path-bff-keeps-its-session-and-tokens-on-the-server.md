@@ -5,7 +5,7 @@ date: 2026-12-09
 last-verified: 2026-12-09
 ---
 
-# ADR 0239: The golden-path BFF keeps its session and tokens on the server
+# ADR 0241: The golden-path BFF keeps its session and tokens on the server
 
 Source: [`infra/plans/19-capability-tiers.md` § The Owner-Item Route](../../../../infra/plans/19-capability-tiers.md#the-owner-item-route)
 

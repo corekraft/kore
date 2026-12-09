@@ -20,6 +20,10 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   activationProof: vi.fn(),
   flagRequires: vi.fn(),
+  proofEnvironments: vi.fn(
+    (_fs: unknown, _root: string, target: { environment: string }) =>
+      Promise.resolve(target.environment),
+  ),
   readOverlay: vi.fn(),
   withFlagOn: vi.fn(),
 }));

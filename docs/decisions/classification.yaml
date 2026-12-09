@@ -1092,7 +1092,17 @@
       "home": "platform",
       "why": "The commit hook runs a changed file's own specs in every package, and CI full gives the wider check.",
     },
+  "0238":
+    {
+      "home": "cli",
+      "why": "The Kore CLI's seven built mechanics (command table, structured output, named context, environment lock, operation journal, injectable runner, doctor) are decided as capabilities.",
+    },
   "0239":
+    {
+      "home": "platform",
+      "why": "A merge that turns a vps flag on is its live run while the blast-radius window is open; it refines the vps v1 decision and the live-proof decision on kore-vps.",
+    },
+  "0241":
     {
       "home": "golden-path",
       "why": "While golden-path sign-in is on, the BFF holds the session and tokens server-side behind a host-only cookie, reads each Service's client secret from its connection Secret, and runs as one pod until the shared session store is on.",

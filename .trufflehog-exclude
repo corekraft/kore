@@ -5,3 +5,4 @@
 (^|/)coverage/
 \.enc\.yaml$
 (^|/)infra/charts/keycloak-operator/templates/crd-keycloaks\.yaml$
+^tools/harness/src/hook/guard-role-reach\.spec\.ts$

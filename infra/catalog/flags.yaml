@@ -600,6 +600,11 @@
         "applies": ["local"]
       },
       {
+        "name": "flag-proof-kube-context",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "flag-activate-accepts-clearance",
         "kind": "harness",
         "applies": ["local"]
@@ -630,6 +635,11 @@
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-evidence-valid",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "evidence-on-actions",
         "kind": "harness",
         "applies": ["local"]
       },

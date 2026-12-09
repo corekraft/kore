@@ -139,7 +139,7 @@ Service has its own Keycloak client, whose secret the BFF reads from its
 connection Secret, and the BFF runs as one pod while the shared session store is
 off.
 
-- **Decided by** [The golden-path BFF keeps its session and tokens on the server](decisions/0239-the-golden-path-bff-keeps-its-session-and-tokens-on-the-server.md)
+- **Decided by** [The golden-path BFF keeps its session and tokens on the server](decisions/0241-the-golden-path-bff-keeps-its-session-and-tokens-on-the-server.md)
   (accepted), which refines the BFF's JVM and autoscaling records and names the
   single-pod exception in [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md).
 - **Flag:** `golden-path-signin`, on in local and off in vps and

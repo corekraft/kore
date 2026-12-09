@@ -7,6 +7,7 @@ import { prEvidenceRun, writeEvidenceFor } from "./pr-evidence-command.js";
 import { JudgeError } from "../judge/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
+vi.mock("./pr-evidence-route.js", () => ({ onActionsWhenOn: vi.fn() }));
 vi.mock("../evidence/index.js", () => ({
   reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),

@@ -76,9 +76,9 @@ export async function runTickLoop(
   return 0;
 }
 
-const UPDATE_KEEPS = "The tick keeps the bundle it has and runs the pass";
+const UPDATE_KEEPS = "The harness keeps the bundle it has";
 
-function describeUpdateFailure(error: unknown): string {
+export function describeUpdateFailure(error: unknown): string {
   if (error instanceof HarnessCliError) {
     return `The self-update step could not write the ledger: ${error.message}\n${UPDATE_KEEPS}; fix the ledger file it names, then the next pass retries the update.\n`;
   }
@@ -92,7 +92,7 @@ function describeUpdateFailure(error: unknown): string {
   throw error;
 }
 
-function selfUpdater(
+export function selfUpdater(
   deps: CliDeps,
   root: string,
   ledger: Ledger,
