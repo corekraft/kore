@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
+      - name: Install netcat-openbsd
+        run: sudo apt-get install -y netcat-openbsd
       - name: Probe each port on the public address from outside
         env:
           PUBLIC_ADDRESS: ${{ secrets.KORE_VPS_PUBLIC_ADDRESS }}
@@ -47,7 +49,7 @@ jobs:
             if [ "$code" -eq 0 ]; then
               echo "port $port: fail, it answers from outside"
               failed=1
-            elif [ "$code" -eq 124 ] || [[ "$reason" == *"Connection refused"* || "$reason" == *"timed out"* ]]; then
+            elif [ "$code" -eq 124 ] || { [ "$code" -eq 1 ] && [ -z "$reason" ]; } || [[ "$reason" == *"Connection refused"* || "$reason" == *"timed out"* ]]; then
               echo "port $port: pass, it does not answer from outside"
             else
               echo "port $port: fail, the probe failed for a reason other than refused or timed out; check the runner network and the secret KORE_VPS_PUBLIC_ADDRESS, then run this job again"

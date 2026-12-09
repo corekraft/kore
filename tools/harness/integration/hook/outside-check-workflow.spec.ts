@@ -29,7 +29,7 @@ port="\${@: -1}"
 case " ${answering} " in
   *" $port "*) exit 0 ;;
 esac
-echo "nc: connect to \${@: -2:1} port $port (tcp) failed: ${reason}" >&2
+${reason === "" ? "" : `echo "nc: connect to \${@: -2:1} port $port (tcp) failed: ${reason}" >&2`}
 exit 1`;
 
 const getent = (resolves: boolean): string =>
@@ -140,6 +140,21 @@ describe("the outside check prints only the port and pass or fail", () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("port 31999: pass");
     expect(result.stdout).toContain("port 30443: pass");
+  });
+
+  it("passes a dropped port whose probe exits 1 and prints nothing", () => {
+    const result = probe(env, { reason: "" });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(
+      "port 31999: pass, it does not answer from outside\nport 30443: pass, it does not answer from outside\n",
+    );
+  });
+
+  it("fails a port whose probe exits 1 with a No route to host reason", () => {
+    const result = probe(env, { reason: "No route to host" });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("port 31999: fail");
+    expect(result.stdout).not.toContain("port 31999: pass");
   });
 
   it("fails a port whose probe fails for a reason other than refused or timed out", () => {
