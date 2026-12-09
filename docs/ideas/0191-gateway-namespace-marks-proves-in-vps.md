@@ -8,7 +8,7 @@ date: 2026-12-09
 issue: https://github.com/corekraft/kore/issues/4074
 ---
 
-# Idea 0189: gateway-namespace-marks proves in vps
+# Idea 0191: gateway-namespace-marks proves in vps
 
 The flag `gateway-namespace-marks` gates the `ensureGatewayNamespace` step of `platformUp` for a non-local provider. With the flag off, `platformUp` does not call the step, and the order is the same as on main. With the flag on, the call comes before `reconcileConfigurations`, under the same field manager. Local does not use the flag.
 
