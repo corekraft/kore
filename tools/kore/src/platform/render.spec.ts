@@ -1,7 +1,11 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
-import { absolute, orderedComponents } from "../config/index.js";
+import {
+  absolute,
+  componentGatedOff,
+  orderedComponents,
+} from "../config/index.js";
 import {
   envOption,
   helmEnv,
@@ -21,6 +25,7 @@ import {
 vi.mock("node:fs/promises", () => ({ mkdir: vi.fn(), writeFile: vi.fn() }));
 vi.mock("../config/index.js", () => ({
   absolute: vi.fn(),
+  componentGatedOff: vi.fn(),
   orderedComponents: vi.fn(),
 }));
 vi.mock("./helm.js", () => ({
@@ -139,6 +144,25 @@ test("every cluster call the render makes is a client dry-run, never an apply", 
     expect(args).toContain("--dry-run=client");
     expect(args[0]).toBe("apply");
   }
+});
+
+test("an offline render skips a chart whose feature flag is off, so that chart's inputs are never asked for", async () => {
+  const gated = fakeComponent({
+    name: "canary",
+    featureFlag: "canary-prober",
+  });
+  vi.mocked(orderedComponents).mockReturnValue([gated, chart]);
+  vi.mocked(componentGatedOff).mockImplementation(
+    (_environment, component) => component.featureFlag === "canary-prober",
+  );
+  const { runner, run } = fakeRunner();
+
+  await platformRender(repository, runner, undefined, { offline: true });
+
+  const helmCalls = run.mock.calls.filter(([command]) => command === "helm");
+  expect(helmCalls.map(([, args]) => args)).toEqual([
+    ["template", "reference"],
+  ]);
 });
 
 test("components are rendered in the order the catalog gives them", async () => {
