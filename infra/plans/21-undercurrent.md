@@ -195,8 +195,7 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
 - After #1404, the canary runs on kore-vps, and every kore-vps activation is a
   live run under the canary. The main session on the Mac records the canary report for the
   activation's window in the outcome.
-- A proof that destroys or recreates the cluster never names kore-vps. No host
-  runs it now, so it waits.
+- A proof that destroys or recreates the cluster never names kore-vps, and it does not run on kore-agents.
 - The main session on the Mac keeps one live run at a time, as today.
 
 ## Steps
