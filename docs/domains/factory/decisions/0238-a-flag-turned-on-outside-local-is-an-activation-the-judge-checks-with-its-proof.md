@@ -5,7 +5,7 @@ date: 2026-12-09
 last-verified: 2026-12-09
 ---
 
-# ADR 0236: A flag turned on outside local is an activation the judge checks with its proof
+# ADR 0238: A flag turned on outside local is an activation the judge checks with its proof
 
 Source: [Let the judge land a flag activation outside local that carries its proof and decision](https://github.com/corekraft/kore/issues/4070). The specification is part two of [The activation decision](https://github.com/corekraft/kore/issues/1404#issuecomment-7538719398), which the advisor decided on [the tracking issue](https://github.com/corekraft/kore/issues/1404).
 

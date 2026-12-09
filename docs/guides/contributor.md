@@ -38,8 +38,8 @@ see [The harness bundle](#the-harness-bundle).
 
 4. **Commit** with a Conventional Commit, lowercase imperative subject
    (`feat(ci): guard release signer permissions`). Hooks run typecheck, lint,
-   format, and only the unit tests related to the staged files (`vitest related`, two
-   workers); `--no-verify` is blocked. A staged config file
+   format, and only the unit tests of the staged files (each source file's own specs, or
+   `vitest related` when it has none, two workers); `--no-verify` is blocked. A staged config file
    (`package.json`, `tsconfig.json`, `vitest.config.ts`, `package-lock.json`,
    kore's `src/test-setup-support.ts`) runs the whole package suite instead.
    Specs read `infra/` and `apps/` by path, so a staged file there runs the
@@ -316,7 +316,7 @@ confirmed verification outcome that the flag activation gate accepts, and a
 production overlay links the advisor decision or challenged brief that covers it
 in one `Decision: <comment URL>` line. The precheck refuses the activation while
 the owner's stop stands. The pattern stays unknown while the `judge-activation`
-flag is off in the local overlay ([the activation decision record](../domains/factory/decisions/0236-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md)).
+flag is off in the local overlay ([the activation decision record](../domains/factory/decisions/0238-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md)).
 
 ## Evaluating a harness idea
 
