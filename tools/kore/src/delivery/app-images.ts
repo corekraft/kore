@@ -2,18 +2,18 @@ const VERSION = /^\d+\.\d+\.\d+$/;
 const IMAGE_NAME = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
 const JIB_FILES = ["gradlew", "build.gradle.kts"] as const;
 
-interface ImageEntry {
+export interface DockerfileImage {
   name: string;
   context: string;
+  dockerfile: string;
   carriesPlan: boolean;
 }
 
-export interface DockerfileImage extends ImageEntry {
-  dockerfile: string;
-}
-
-export interface JibImage extends ImageEntry {
+export interface JibImage {
+  name: string;
+  context: string;
   builder: "jib";
+  carriesPlan: boolean;
 }
 
 export type AppImage = DockerfileImage | JibImage;

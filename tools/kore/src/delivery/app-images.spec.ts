@@ -16,22 +16,21 @@ const GOOD_IMAGES = JSON.stringify([
   },
 ]);
 
-const PATHS: Record<string, "file" | "directory"> = {
-  web: "directory",
-  ".": "directory",
-  "web/Dockerfile": "file",
-  "api/Dockerfile": "file",
-  bff: "directory",
-  "bff/gradlew": "file",
-  "bff/build.gradle.kts": "file",
-};
-
 function input(over: Partial<AppImagesInput> = {}): AppImagesInput {
+  const paths: Record<string, "file" | "directory"> = {
+    web: "directory",
+    ".": "directory",
+    "web/Dockerfile": "file",
+    "api/Dockerfile": "file",
+    bff: "directory",
+    "bff/gradlew": "file",
+    "bff/build.gradle.kts": "file",
+  };
   return {
     versionText: "1.2.3\n",
     imagesText: GOOD_IMAGES,
     migrations: true,
-    kindOf: (path) => Promise.resolve(PATHS[path]),
+    kindOf: (path) => Promise.resolve(paths[path]),
     ...over,
   };
 }
