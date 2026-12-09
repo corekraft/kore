@@ -238,6 +238,12 @@
       }
     },
     {
+      "files": ["integration/platform/platform-requests-backup-job.spec.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
       "files": [
         "src/config/overlay-errors.ts",
         "src/platform/bootstrap-component.ts"
