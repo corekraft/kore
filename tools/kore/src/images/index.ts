@@ -10,6 +10,7 @@ export type {
   AppImageLock,
   AppImageService,
 } from "./app-image-lock.js";
+export { appImageReference } from "./app-image-reference.js";
 export { platformImageLockErrors } from "./platform-image-lock.js";
 export { managedLockErrors } from "./managed-lock.js";
 export { renderedImages, unapprovedImages } from "./rendered-images.js";
@@ -58,6 +59,8 @@ export {
 } from "./k3d-registry-trust.js";
 export { withRegistryClient } from "./registry-client.js";
 export { copyAndVerifyCandidate } from "./registry-copy.js";
+export { verifyAppImageService } from "./app-image-verify.js";
+export type { AppImageVerdict } from "./app-image-verify.js";
 export type { CopyCandidate, CopyVerdict } from "./registry-copy.js";
 export {
   publishedDigest,

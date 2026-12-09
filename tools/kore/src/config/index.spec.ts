@@ -51,6 +51,7 @@ vi.mock("./crd-ownership.js", () => ({
 vi.mock("./features.js", () => ({
   agentgatewayMeshEnrollmentFlag: "agentgateway-mesh-enrollment",
   apiserverReadyFlag: "platform-apiserver-ready",
+  appImageTrustFlag: "app-image-trust",
   autoscalingFlag: "autoscaling-defaults",
   databaseBackupsFlag: "database-backups",
   componentGatedOff: vi.fn(),
@@ -84,6 +85,7 @@ vi.mock("./files.js", () => ({ exists: vi.fn() }));
 vi.mock("./image-trust.js", () => ({
   localSigner: "local-kore-key",
   noMatchPolicy: vi.fn(),
+  trustedAppSubjects: vi.fn(),
   trustedSigners: vi.fn(),
 }));
 vi.mock("./managed-cluster.js", () => ({ managedCluster: vi.fn() }));
@@ -127,6 +129,7 @@ const entryPoints = [
   "alertForwardingHelmArgs",
   "apiserverReadyFlag",
   "appDeliveryFlag",
+  "appImageTrustFlag",
   "applicationImageArgs",
   "appliedFlags",
   "approvedImageList",
@@ -256,6 +259,7 @@ const entryPoints = [
   "suborgDeliveryArgs",
   "suborgDeliveryProjectFlag",
   "suborgNames",
+  "trustedAppSubjects",
   "trustedSigners",
   "validateRepository",
 ];
