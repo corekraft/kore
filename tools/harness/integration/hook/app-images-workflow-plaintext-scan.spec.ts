@@ -93,7 +93,7 @@ function callsOf(result: StepRun): string[] {
 describe("the app-images workflow installs the pinned TruffleHog with its other tools", () => {
   it("lists trufflehog beside node and cosign in the mise install, with no version in the workflow", async () => {
     const body = await text();
-    expect(body).toMatch(/^ {10}install_args: node cosign trufflehog$/m);
+    expect(body).toMatch(/^ {10}install_args: node cosign trufflehog crane$/m);
     expect(body).not.toMatch(/trufflehog@|3\.99\.7/);
   });
 });
