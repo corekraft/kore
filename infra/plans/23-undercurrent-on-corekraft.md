@@ -276,8 +276,8 @@ flowchart TD
     owner -- owner decides --> recompute
 ```
 
-- Each daily recompute, and each complete spine stage, starts the loop again
-  at "Recompute".
+- Each recompute starts the loop again at "Recompute". A recompute runs each
+  4 hours, and each time a spine stage is complete.
 - The proof has two parts. The Evidence section of the pull request proves the
   change before the merge. The recorded outcome on kore-vps proves it after the
   merge. An item is complete only after the lead records its outcome.
@@ -308,7 +308,11 @@ changes a tier or a spine label.
 
 - Give a tier to each new ticket when the lead files it, from the table in
   "Tiers".
-- Run a recompute once each day, and each time a spine stage is complete.
+- Run a recompute each 4 hours, and each time a spine stage is complete. The
+  lead and the griller file new tickets all the time, so a daily recompute is
+  too slow.
+- A recompute reads only the tickets that changed since the last recompute.
+  Read all open tickets once each day.
 - In a recompute, start Haiku readers with `session spawn --role reader`. Give
   each reader a batch of about 34 open issues. Its brief holds the "Tiers"
   table, the "The Spine" section and the obsolete-work rules below.
