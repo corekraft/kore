@@ -29,19 +29,28 @@ function applyArgs(context: string): string[] {
   ];
 }
 
-async function ensureNamespaces(
+export async function ensureGatewayNamespace(
   repository: Repository,
   runner: Runner,
 ): Promise<void> {
   const namespace = internalGateway(repository.environment).namespace;
-  for (const targetNamespace of new Set([namespace, certificateNamespace])) {
-    const ownership =
-      targetNamespace === namespace
-        ? "  labels:\n    app.kubernetes.io/managed-by: Helm\n  annotations:\n    meta.helm.sh/release-name: kore-platform-config\n    meta.helm.sh/release-namespace: kore-system\n"
-        : "";
+  await runner.run("kubectl", applyArgs(repository.environment.kubeContext), {
+    capture: true,
+    input: `apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ${namespace}\n  labels:\n    app.kubernetes.io/managed-by: Helm\n  annotations:\n    meta.helm.sh/release-name: kore-platform-config\n    meta.helm.sh/release-namespace: kore-system\n`,
+  });
+}
+
+async function ensureNamespaces(
+  repository: Repository,
+  runner: Runner,
+): Promise<void> {
+  await ensureGatewayNamespace(repository, runner);
+  if (
+    internalGateway(repository.environment).namespace !== certificateNamespace
+  ) {
     await runner.run("kubectl", applyArgs(repository.environment.kubeContext), {
       capture: true,
-      input: `apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ${targetNamespace}\n${ownership}`,
+      input: `apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ${certificateNamespace}\n`,
     });
   }
 }

@@ -21,6 +21,7 @@ vi.mock("../../src/platform/admission-gate.js", async (importOriginal) => ({
 }));
 vi.mock("../../src/security/index.js", () => ({
   installLocalTrust: async () => undefined,
+  ensureGatewayNamespace: async () => undefined,
 }));
 import {
   loadRepository,

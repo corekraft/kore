@@ -1,5 +1,6 @@
 export { syncLocalSecrets } from "./secrets.js";
 export {
+  ensureGatewayNamespace,
   installLocalTrust,
   removeLocalTrustArtifacts,
   trustIssuer,
