@@ -186,10 +186,7 @@ These rules apply to each change that reaches kore-vps:
 
 - **The lead** is one `product-lead` session on kore-agents, named
   `undercurrent-lead`, in its own Herdr space. It runs on Sonnet at high effort.
-- **Ticket review** comes before each writer. The lead starts one
-  `ticket-review` session for the ticket. When the review returns the ticket,
-  the lead files the smaller slice that the review names and starts the writer
-  on that slice. A writer starts only on a ticket that the review passed.
+- **The ticket route** in "The Rules" gives the stages before a writer.
 - **Writers** run on Haiku at high effort. A ticket sent back twice moves to
   Sonnet.
 - **Judges, advisors, researchers and challengers** run on the model of their
@@ -235,6 +232,35 @@ changes a tier or a spine label.
   tick or the beads graph. Close it with a comment that names the reason.
 - A live proof that names a local cluster is not obsolete. Change its target
   to kore-vps.
+
+### The Ticket Route
+
+Each ticket goes through these stages before a writer starts. The recompute
+readers give each ticket its first stage, so the lead does not read each
+ticket again at pick time. Refinement runs in parallel with the writers, so
+the queue of ready tickets stays full.
+
+| Stage          | Role and model                                                      | Goes to a ticket when                                             | Output                                                     |
+| -------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------- |
+| Decide         | `advisor`, Sonnet                                                   | it holds a reversible open decision                               | the decision, on the ticket                                |
+| Research       | `researcher`, Haiku, then two `challenger` sessions, Sonnet         | it holds a decision that is hard to undo                          | a reversible route, or a decision page when money is in it |
+| Grill          | `griller`, Sonnet, with the `answerer`, Haiku, as the domain expert | it has no spec, an open question or an unclear outcome            | a spec and its tickets                                     |
+| Plan the chain | the lead, with `plan-feature`                                       | it adds a flag: decision, contract, build, live proof, activation | a chain that passes `plan graph-check`                     |
+| Slice          | `ticket-review`, Haiku                                              | each ticket, before its first writer                              | pass, or a smaller slice                                   |
+| Write          | `writer`, Haiku                                                     | the ticket passed the slice stage                                 | a pull request                                             |
+| Judge          | `judge`                                                             | each pull request                                                 | merge, or send back                                        |
+
+- A recompute reader prints a `route` for each ticket: `decide`, `research`,
+  `grill`, `slice` or `write`. A reader gives `write` only to a ticket that
+  has a passed slice result on it.
+- The griller starts no session. It names each question for the answerer or
+  the advisor in its report. The lead starts that session and sends the answer
+  back to the griller.
+- The lead files the tickets of the griller and the slices of ticket review.
+  It records each slice result as a comment on the ticket.
+- A ticket that the review returns two times goes to the griller.
+- After a decision, the ticket goes back to the grill stage or the slice
+  stage. Do not start a writer on a ticket with an open decision.
 
 ### Two tracks in parallel
 
