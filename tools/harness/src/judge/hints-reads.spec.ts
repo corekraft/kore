@@ -54,3 +54,28 @@ describe("readsFlag reports a flag that an added source line reads", () => {
     expect(reads("judge-flag")).toBe(true);
   });
 });
+
+describe("readsFlag skips a lone service name line only when asked to", () => {
+  it("counts a lone service name line when the skip is off", () => {
+    const reads = readsFlag(
+      [source('  service: "judge-flag",')],
+      CONSTANTS,
+      false,
+    );
+    expect(reads("judge-flag")).toBe(true);
+  });
+
+  it("does not count a lone service name line when the skip is on", () => {
+    const reads = readsFlag(
+      [source('  service: "judge-flag",')],
+      CONSTANTS,
+      true,
+    );
+    expect(reads("judge-flag")).toBe(false);
+  });
+
+  it("still counts a constant on a line when the skip is on", () => {
+    const reads = readsFlag([source("  JUDGE_FLAG")], CONSTANTS, true);
+    expect(reads("judge-flag")).toBe(true);
+  });
+});
