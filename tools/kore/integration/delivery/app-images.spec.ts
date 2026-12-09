@@ -1,4 +1,4 @@
-import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -81,4 +81,58 @@ test("an app whose VERSION is not a semver is refused, naming the value", async 
   await expect(main(["app-images", app])).rejects.toThrow(
     'VERSION must hold one semver such as 1.2.3; got "v1.2"',
   );
+});
+
+test("a Jib image with a gradlew and build.gradle.kts in its context is planned with builder", async () => {
+  await writeFile(
+    join(app, "images.json"),
+    JSON.stringify([
+      {
+        name: "web",
+        context: "web",
+        dockerfile: "web/Dockerfile",
+        carriesPlan: false,
+      },
+      { name: "bff", context: "bff", builder: "jib", carriesPlan: true },
+    ]),
+  );
+  await mkdir(join(app, "bff"));
+  await writeFile(join(app, "bff", "gradlew"), "#!/bin/sh\n");
+  await writeFile(join(app, "bff", "build.gradle.kts"), "plugins {}\n");
+  const code = await main(["app-images", app]);
+  expect(code).toBe(0);
+  expect(JSON.parse(printed.join(""))).toEqual({
+    version: "1.2.3",
+    migrations: true,
+    images: [
+      {
+        name: "web",
+        context: "web",
+        dockerfile: "web/Dockerfile",
+        carriesPlan: false,
+      },
+      { name: "bff", context: "bff", builder: "jib", carriesPlan: true },
+    ],
+  });
+});
+
+test("a Jib image whose context has no gradlew is refused, naming the entry and the file it needs", async () => {
+  await writeFile(
+    join(app, "images.json"),
+    JSON.stringify([
+      {
+        name: "web",
+        context: "web",
+        dockerfile: "web/Dockerfile",
+        carriesPlan: false,
+      },
+      { name: "bff", context: "bff", builder: "jib", carriesPlan: true },
+    ]),
+  );
+  await mkdir(join(app, "bff"));
+  await writeFile(join(app, "bff", "build.gradle.kts"), "plugins {}\n");
+  await expect(main(["app-images", app])).rejects.toThrow(
+    "images.json[1] context bff has no gradlew; a Jib image needs gradlew and build.gradle.kts in its context",
+  );
+  expect(printed).toEqual([]);
 });
