@@ -350,6 +350,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/decisions/0239-a-vps-flag-may-turn-on-by-the-merge-that-is-its-live-run.md`](decisions/0239-a-vps-flag-may-turn-on-by-the-merge-that-is-its-live-run.md) — In vps, a merge that turns one flag on is the live run, and its outcome follows the run, while the blast-radius window is open.
 - [`docs/domains/factory/decisions/0242-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md`](domains/factory/decisions/0242-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md) — A flag turned on outside local is an activation: a pull request declares it, and the judge passes it only with a confirmed outcome on the head for each flag and environment, accepted by the flag activation gate, and a Decision line for a production overlay; off until judge-activation is on in local.
 - [`docs/domains/golden-path/decisions/0243-scale-a-bff-on-request-rate-through-keda.md`](domains/golden-path/decisions/0243-scale-a-bff-on-request-rate-through-keda.md) — A golden-path service that opts in scales its BFF on request rate read from Prometheus, through a KEDA catalog release.
+- [`docs/domains/factory/decisions/0244-the-feature-flagged-check-does-not-read-a-lone-service-name-line-as-a-flag.md`](domains/factory/decisions/0244-the-feature-flagged-check-does-not-read-a-lone-service-name-line-as-a-flag.md) — For feature-flagged only, the judge precheck does not count a lone service name line as a quoted read of a flag.
 
 ## Proposed Decisions
 
@@ -561,6 +562,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0189-flag-proof-kube-context.md`](ideas/0189-flag-proof-kube-context.md) — Behind flag-proof-kube-context, the flag gates also count a verification outcome recorded under an overlay's kubeContext, so a kore-vps live run counts for vps
 - [`docs/ideas/0190-evidence-on-actions-works-in-local-live-run.md`](ideas/0190-evidence-on-actions-works-in-local-live-run.md) — evidence-on-actions works in local (live run)
 - [`docs/ideas/0192-judge-activation-works-in-local.md`](ideas/0192-judge-activation-works-in-local.md) — judge-activation works in local
+- [`docs/ideas/0193-lone-service-line-is-not-a-flag-read.md`](ideas/0193-lone-service-line-is-not-a-flag-read.md) — The judge precheck does not count a lone service name line as a flag read in the feature-flagged check.
 
 ## Operations and Guides
 

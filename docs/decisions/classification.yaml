@@ -1107,4 +1107,9 @@
       "home": "golden-path",
       "why": "While golden-path sign-in is on, the BFF holds the session and tokens server-side behind a host-only cookie, reads each Service's client secret from its connection Secret, and runs as one pod until the shared session store is on.",
     },
+  "0244":
+    {
+      "home": "factory",
+      "why": "For feature-flagged only, the judge precheck does not count a lone service name line as a quoted read of a flag; the rule adds no flag and a git revert removes it.",
+    },
 }
