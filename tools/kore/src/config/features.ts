@@ -186,4 +186,6 @@ export const pvcOwnershipAdmissionFlag = "pvc-ownership-admission";
 
 export const appDeliveryFlag = "app-delivery";
 
+export const appImageTrustFlag = "app-image-trust";
+
 export const goldenPathSigninFlag = "golden-path-signin";

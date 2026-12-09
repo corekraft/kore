@@ -25,6 +25,7 @@ vi.mock("./application-images.js", () => ({ applicationImageErrors: vi.fn() }));
 vi.mock("./registry-address.js", () => ({ registryPlan: vi.fn() }));
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
+  appImageTrustFlag: "app-image-trust",
   goldenPathTemplateAdmissionFlag: "golden-path-template-admission",
 }));
 

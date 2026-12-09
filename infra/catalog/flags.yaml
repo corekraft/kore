@@ -282,6 +282,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "app-image-trust",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "shadow-migration",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -589,6 +594,11 @@
       { "name": "hook-server", "kind": "harness", "applies": ["local"] },
       { "name": "review-at-open", "kind": "harness", "applies": ["local"] },
       { "name": "review-delta", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "unit-spec-mock-lint",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       {
         "name": "flag-activate-accepts-clearance",
         "kind": "harness",

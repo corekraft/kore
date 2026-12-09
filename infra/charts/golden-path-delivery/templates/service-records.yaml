@@ -9,12 +9,20 @@ spec:
   source:
     repoURL: {{ .Values.repoURL | quote }}
     targetRevision: {{ .Values.revision | quote }}
+{{- if .Values.suborgTenancy }}
+    path: {{ printf "infra/environments/%s/services" .Values.environment | quote }}
+    directory:
+      recurse: false
+      include: "*.json"
+      exclude: "*.release.json"
+{{- else }}
     path: {{ .Values.recordsPath | quote }}
     directory:
       recurse: false
       include: "*.yaml"
 {{- if not .Values.undercurrentDelivery }}
       exclude: "undercurrent.yaml"
+{{- end }}
 {{- end }}
   destination:
     server: https://kubernetes.default.svc

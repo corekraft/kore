@@ -530,6 +530,14 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0176-type-cast-enforce.md`](ideas/0176-type-cast-enforce.md) — The existing type-cast audit reports added casts but does not block; 5 send-backs were for added casts
 - [`docs/ideas/0177-pr-declaration-blocks-works-in-local-live-run.md`](ideas/0177-pr-declaration-blocks-works-in-local-live-run.md) — pr-declaration-blocks works in local (live run)
 - [`docs/ideas/0178-k3s-packaged-addons-off.md`](ideas/0178-k3s-packaged-addons-off.md) — Kore owns metrics-server and the Gateway API CRDs on kore-vps, so k3s packaged add-ons turn off behind k3s-packaged-addons-off
+- [`docs/ideas/0179-prove-k3s-registry-trust-on-kore-vps.md`](ideas/0179-prove-k3s-registry-trust-on-kore-vps.md) — k3s on kore-vps trusts the in-cluster registry CA through the k3s role, so a pull from the registry needs no by-hand CA copy
+- [`docs/ideas/0180-prove-registry-tailnet-forward-on-kore-vps.md`](ideas/0180-prove-registry-tailnet-forward-on-kore-vps.md) — The controller reaches the kore-vps registry through a port-forward over the kore-vps context, so an image copied there verifies from the Mac
+- [`docs/ideas/0181-prove-platform-argocd-delivery-on-kore-vps.md`](ideas/0181-prove-platform-argocd-delivery-on-kore-vps.md) — Argo CD and its two delivery releases install on kore-vps and reach ready, the first step of platform delivery
+- [`docs/ideas/0182-prove-platform-organization-service-apis-on-kore-vps.md`](ideas/0182-prove-platform-organization-service-apis-on-kore-vps.md) — The Organization and Service APIs install on kore-vps and the platform Organization claim reaches Ready
+- [`docs/ideas/0183-prove-platform-portal-on-kore-vps.md`](ideas/0183-prove-platform-portal-on-kore-vps.md) — Keycloak and Backstage install on kore-vps and reach ready, the portal the suborg tenancy realms need
+- [`docs/ideas/0184-prove-suborg-tenancy-on-kore-vps.md`](ideas/0184-prove-suborg-tenancy-on-kore-vps.md) — A suborg on kore-vps gets its own labelled namespace and quota, the first tenancy proof on the vps environment
+- [`docs/ideas/0185-in-cluster-ca-proves-in-vps.md`](ideas/0185-in-cluster-ca-proves-in-vps.md) — One live run on kore-vps proves that cert-manager makes the vps CA inside the cluster
+- [`docs/ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md`](ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md) — unit-spec-mock-lint works in local (live run)
 
 ## Operations and Guides
 
