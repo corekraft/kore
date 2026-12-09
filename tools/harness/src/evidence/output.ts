@@ -50,10 +50,26 @@ export function mermaid(text: string): string {
 
 const ESCAPE = String.fromCharCode(27);
 
-const COLOR_CODE = new RegExp(`(?:${ESCAPE}|\\^\\[)\\[[0-9;]*m`, "g");
+const COLOR_CODE = /^\[[0-9;]*m/;
+
+const CARET_COLOR_CODE = /\^\[\[[0-9;]*m/g;
+
+const withoutEscapeColors = (output: string): string =>
+  output
+    .split(ESCAPE)
+    .map((part, index) =>
+      index === 0
+        ? part
+        : COLOR_CODE.test(part)
+          ? part.replace(COLOR_CODE, "")
+          : `${ESCAPE}${part}`,
+    )
+    .join("");
 
 export function renderOutput(output: string): string {
-  const text = output.replaceAll(COLOR_CODE, "").replace(/\n$/, "");
+  const text = withoutEscapeColors(output)
+    .replaceAll(CARET_COLOR_CODE, "")
+    .replace(/\n$/, "");
   if (text === "") {
     return "(no output)";
   }

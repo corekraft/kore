@@ -30,6 +30,12 @@ describe("renderOutput shows one run's output in a fenced block", () => {
     ).toBe("```text\n RUN  v5\n× failed (3 ms\n^[ [x] stays\n```");
   });
 
+  it("keeps an escape byte that does not start a color code", () => {
+    expect(renderOutput("a\u001b[2Kb\u001bc\n")).toBe(
+      "```text\na\u001b[2Kb\u001bc\n```",
+    );
+  });
+
   it("says so when the run printed nothing", () => {
     expect(renderOutput("")).toBe("(no output)");
   });
