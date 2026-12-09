@@ -177,12 +177,35 @@ test("the forward path drops every node port on a non-tailnet interface except t
   assert.match(forward, /iifname "tailscale0" accept/);
   assert.match(
     forward,
-    /iifname != "tailscale0" meta l4proto \{ tcp, udp \} ct original proto-dst 30000-32767 ct original proto-dst != \{ \{\{ external_node_ports \| join\(', '\) \}\} \} drop/,
+    /iifname != "tailscale0" meta l4proto \{ tcp, udp \} ct direction original ct original proto-dst 30000-32767 ct original proto-dst != \{ \{\{ external_node_ports \| join\(', '\) \}\} \} drop/,
   );
   assert.match(
     template,
     /\{% set external_node_ports = network_port_table\.publish \| selectattr\('service', 'equalto', 'kore-gateway-external'\) \| map\(attribute='nodePort'\) \| unique \| list %\}/,
   );
+});
+
+test("a reply on cni0 for a tailnet node-port connection is not dropped, because the node-port drop matches only the original direction", async () => {
+  const template = await readHost("roles/network/templates/nftables.conf.j2");
+  const forward = template.split("chain forward {")[1]?.split("\n  }")[0];
+  assert.ok(forward, "the kore_host table has a forward chain");
+  const drop = forward
+    .split("\n")
+    .find((line) => line.includes("proto-dst 30000-32767"));
+  assert.ok(drop, "the forward chain drops node ports");
+  assert.match(drop, /ct direction original/);
+  assert.doesNotMatch(drop, /ct direction reply/);
+  assert.match(drop, /iifname != "tailscale0"/);
+});
+
+test("the reply fix reaches the host only through the host-published-ports flag, which the vps overlay keeps off", async () => {
+  const tasks = await readHost("roles/network/tasks/main.yaml");
+  assert.match(
+    tasks,
+    /src: "\{\{ 'nftables\.conf\.j2' if kore_host_ports_flag \| bool else 'nftables\.conf' \}\}"/,
+  );
+  const { environment } = await loadRepository("vps");
+  assert.equal(environment.features?.["host-published-ports"], false);
 });
 
 test("the firewall still filters the input chain the same way and keeps the rollback timer that guards the first apply", async () => {
