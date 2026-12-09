@@ -31,7 +31,7 @@ test("flag off: the Istio class renders no proxy defaults and no budget, as befo
   assert.doesNotMatch(output, /deployment: \|/);
   assert.doesNotMatch(output, /replicas:/);
   assert.doesNotMatch(output, /PodDisruptionBudget/);
-  assert.match(output, /service: \|\s+spec:\s+type: NodePort/);
+  assert.doesNotMatch(output, /parametersRef/);
 });
 
 test("flag on, Istio class: the Gateway's ConfigMap carries the rollout and readiness gate, and the proxy has a budget", async () => {
@@ -44,7 +44,7 @@ test("flag on, Istio class: the Gateway's ConfigMap carries the rollout and read
   assert.match(output, /deployment: \|\s+spec:\s+replicas: 2/);
   assert.match(output, rolling);
   assert.match(output, readinessGate);
-  assert.match(output, /service: \|\s+spec:\s+type: NodePort/);
+  assert.doesNotMatch(output, /service: \|/);
   assert.match(output, budget);
 });
 

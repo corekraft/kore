@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { fakeRepository } from "./platform-support.js";
@@ -26,43 +24,30 @@ beforeEach(() => {
   vi.mocked(readFile).mockReset();
 });
 
-describe("the vps overlay values", () => {
-  test("the internal Gateway is a NodePort Service on 30443", () => {
-    const real = resolve(__dirname, "../../../../", values);
-    const parsed = JSON.parse(readFileSync(real, "utf8")) as {
-      gateway: { service: { type: string; nodePort: number } };
-    };
-    expect(parsed.gateway.service).toEqual({
-      type: "NodePort",
-      nodePort: 30443,
-    });
-  });
-});
-
 describe("the internal Gateway node port guard", () => {
   test("a node port with host-published-ports off is refused, naming the key, the file and the flag", async () => {
     reply({
-      gateway: { service: { type: "NodePort", nodePort: 30443 } },
+      gateway: { hostPublished: { nodePort: 30443 } },
     });
     const problems = await gatewayNodePortProblems(
       vps({ "host-published-ports": false }),
     );
     expect(problems).toHaveLength(1);
-    expect(problems[0]?.problem).toContain("gateway.service.nodePort");
+    expect(problems[0]?.problem).toContain("gateway.hostPublished.nodePort");
     expect(problems[0]?.problem).toContain(values);
     expect(problems[0]?.fix).toContain("host-published-ports");
   });
 
   test("a node port with host-published-ports not declared is refused", async () => {
     reply({
-      gateway: { service: { nodePort: 30443 } },
+      gateway: { hostPublished: { nodePort: 30443 } },
     });
     expect(await gatewayNodePortProblems(vps(undefined))).toHaveLength(1);
   });
 
   test("a node port with host-published-ports on passes", async () => {
     reply({
-      gateway: { service: { type: "NodePort", nodePort: 30443 } },
+      gateway: { hostPublished: { nodePort: 30443 } },
     });
     expect(
       await gatewayNodePortProblems(vps({ "host-published-ports": true })),
@@ -74,5 +59,37 @@ describe("the internal Gateway node port guard", () => {
     expect(
       await gatewayNodePortProblems(vps({ "host-published-ports": false })),
     ).toEqual([]);
+  });
+  test("a values file that does not exist is named with the fix", async () => {
+    vi.mocked(readFile).mockRejectedValue(
+      Object.assign(new Error("gone"), { code: "ENOENT" }),
+    );
+    const problems = await gatewayNodePortProblems(
+      vps({ "host-published-ports": false }),
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.problem).toContain(values);
+    expect(problems[0]?.problem).toContain("does not exist");
+    expect(problems[0]?.fix).toContain(values);
+  });
+
+  test("a values file that is not valid JSON is named with the fix", async () => {
+    vi.mocked(readFile).mockResolvedValue("{ nope");
+    const problems = await gatewayNodePortProblems(
+      vps({ "host-published-ports": false }),
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.problem).toContain(values);
+    expect(problems[0]?.problem).toContain("not valid JSON");
+    expect(problems[0]?.fix).toContain(values);
+  });
+
+  test("an unexpected read error is rethrown", async () => {
+    vi.mocked(readFile).mockRejectedValue(
+      Object.assign(new Error("denied"), { code: "EACCES" }),
+    );
+    await expect(
+      gatewayNodePortProblems(vps({ "host-published-ports": false })),
+    ).rejects.toThrow("denied");
   });
 });

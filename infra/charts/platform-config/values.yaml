@@ -3,6 +3,7 @@ gateway:
   port: 443
   certificateSecret: kore-local-tls
   service: {}
+  hostPublished: {}
   platformCertificateSecret: kore-platform-wildcard-tls
   keycloakCertificateSecret: keycloak-tls
   sharedServicePort: 443
