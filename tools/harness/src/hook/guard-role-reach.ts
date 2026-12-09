@@ -2,9 +2,9 @@ const ABSOLUTE = /(?:^|[^\w.@~/*-])((?:~|\/)[\w.@~/-]*)/g;
 const PARENT = /[\w.@~/-]*\.\.[\w.@~/-]*/g;
 const REDIRECT_PREFIX = /^(?:\d*>>?|&>>?)/;
 const URL_WITH_HOST =
-  /[A-Za-z][A-Za-z0-9+.-]*(?::[A-Za-z0-9+.-]+)*:\/\/(?!\/)[^\s'"`<>()]*/g;
+  /[A-Za-z][A-Za-z0-9+.-]*(?::[A-Za-z0-9+.-]+)*:\/\/(?!\/)[^\s'"`<>()|;&]*/g;
 const SCHEME_RELATIVE_URL =
-  /(?<![\w:/.~@-])\/\/[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?:\/[^\s'"`<>()]*)?/g;
+  /(?<![\w:/.~@-])\/\/[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?:\/[^\s'"`<>()|;&]*)?/g;
 const CLOSING_TAG = /<\/[A-Za-z][\w:-]*>/g;
 const WORKING_DIRECTORY = /\$\{PWD\}|\$\(pwd\)/g;
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;

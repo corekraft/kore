@@ -26,6 +26,18 @@ describe("pathsIn: a word names a path only where a path can stand", () => {
     expect(pathsIn("l(//evil.example/x.png)", DIR, false)).toEqual([]);
   });
 
+  it("reads a path that follows a URL after a shell operator", () => {
+    expect(pathsIn("echo https://a.example;/Users/jun/x", DIR, true)).toEqual([
+      "/Users/jun/x",
+    ]);
+    expect(pathsIn("echo https://a.example|/Users/jun/x", DIR, false)).toEqual([
+      "/Users/jun/x",
+    ]);
+    expect(pathsIn("echo //a.example&/Users/jun/x", DIR, false)).toEqual([
+      "/Users/jun/x",
+    ]);
+  });
+
   it("still reads a file URL, and a URL with an empty host, as a path", () => {
     expect(pathsIn("file:///etc/hosts", DIR, false)).toEqual(["///etc/hosts"]);
     expect(pathsIn("sqlite:///etc/x.db", DIR, false)).toEqual(["///etc/x.db"]);
