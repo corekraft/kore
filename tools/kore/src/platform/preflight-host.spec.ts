@@ -47,6 +47,12 @@ test("the check is the vps-check command: ansible-playbook in check mode with di
   });
 });
 
+test("the check may take thirty minutes, so a slow tailnet route from the operator's machine does not fail the preflight", async () => {
+  const { runner, run } = fakeRunner(() => recap(0));
+  await hostProblems(vps, runner);
+  expect(run.mock.calls[0]?.[2]).toMatchObject({ timeoutMs: 1_800_000 });
+});
+
 test("a host the check would change is missing: the problem counts the changes, and the fix names the Ansible path", async () => {
   const { runner } = fakeRunner(() => recap(2));
   const [problem] = await hostProblems(vps, runner);
