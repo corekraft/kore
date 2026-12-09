@@ -540,6 +540,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0185-in-cluster-ca-proves-in-vps.md`](ideas/0185-in-cluster-ca-proves-in-vps.md) — One live run on kore-vps proves that cert-manager makes the vps CA inside the cluster
 - [`docs/ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md`](ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md) — unit-spec-mock-lint works in local (live run)
 - [`docs/ideas/0187-lane-critical-path-order-works-in-local-factory-waiver.md`](ideas/0187-lane-critical-path-order-works-in-local-factory-waiver.md) — lane-critical-path-order works in local (factory waiver)
+- [`docs/ideas/0188-decision-default-money-screen-works-in-local-factory-waiver.md`](ideas/0188-decision-default-money-screen-works-in-local-factory-waiver.md) — decision-default-money-screen works in local (factory waiver)
 
 ## Operations and Guides
 
