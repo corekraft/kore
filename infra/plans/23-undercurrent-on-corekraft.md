@@ -317,12 +317,35 @@ changes a tier or a spine label.
   each reader a batch of about 34 open issues. Its brief holds the "Tiers"
   table, the "The Spine" section and the obsolete-work rules below.
 - Each reader prints one JSON line for each issue: the tier, the spine stage,
-  the action and the reason. The lead reads each result, checks each proposed
-  close, and then applies the labels.
+  the action, the route and the reason. The lead reads each result, checks
+  each proposed close, and then applies the labels.
 - Work is obsolete when it serves only the stopped lanes, the orchestrator
   tick or the beads graph. Close it with a comment that names the reason.
 - A live proof that names a local cluster is not obsolete. Change its target
   to kore-vps.
+
+### The Edges
+
+The lead picks only a ticket with no open blocker. Thus the blocked-by edges
+must stay correct. The edges are GitHub issue dependencies. Each edge has a
+kind: needed-to-build or needed-to-prove.
+
+- The spine stages and the live point do not change. The ticket edges grow as
+  tickets come in. Do not draw edges for a stage before the stage before it
+  starts.
+- Each new ticket gets its edges when the lead files it. This includes the tickets
+  of the lead, of the griller and of ticket review. File them with
+  `plan-feature`, so that `plan graph-check` passes before the ticket exists.
+- A new ticket can also block a ticket that is already open. Give it that
+  reverse edge too. `plan graph-check` checks only the chain that it drafts.
+- In each recompute, a spine reader checks the edges of the changed tickets of
+  one stage. It proposes the edges to add, the edges to remove, and each
+  blocker of a later tier that must move to tier 0. The lead reads each
+  proposal by title, and then applies it.
+- After the lead applies edges, it checks the graph again: no cycle, and no
+  spine ticket that waits on a ticket of a later tier.
+- Log each edge that the lead adds or removes, with the database id of the
+  blocker. A revert is then a delete of each logged edge.
 
 ### The Ticket Route
 
@@ -426,8 +449,14 @@ the path of this plan to each `plan` command in place of that plan's path.
 - [ ] Change the `product-lead` definition to agree with this plan. Change
       the load limit to 14 and the open pull request limit. Activation is the
       work of a writer. Only the judge merges.
-- [ ] Run the first recompute with a route for each ticket. Then run one each
-      4 hours.
+- [x] Check the edges of the spine (2026-12-09): six readers, one for each
+      stage. The main session added 72 edges and removed 4. No spine ticket waits on a
+      ticket of a later tier. The spine tickets with no edge went from 32 to 16.
+- [ ] Run the first recompute with a route and the edges for each ticket.
+      Then run one each 4 hours.
+- [ ] File the missing tickets of the stage "kore on kore-vps, following
+      main": no open ticket holds `gateway-namespace-marks`,
+      `ingress-agentgateway` or `platform-dns`.
 
 ### Land the Open Pull Requests
 
