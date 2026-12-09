@@ -230,6 +230,25 @@ test("with serviceDatabases absent, the golden-path arguments carry no serviceDa
   expect(args.some((arg) => arg.includes("serviceDatabases"))).toBe(false);
 });
 
+test("with migrationHook on, the golden-path arguments end with the migrationHook pair, so the sync passes each record's migration", () => {
+  const args = goldenPathArgs(
+    {
+      ...fakeRepository(),
+      goldenPathDelivery: { ...golden, migrationHook: true },
+    },
+    goldenComponent,
+  );
+  expect(args.slice(-2)).toEqual(["--set", "migrationHook=true"]);
+});
+
+test("with migrationHook absent, the golden-path arguments carry no migrationHook argument, so the flag-off render is unchanged", () => {
+  const args = goldenPathArgs(
+    { ...fakeRepository(), goldenPathDelivery: golden },
+    goldenComponent,
+  );
+  expect(args.some((arg) => arg.includes("migrationHook"))).toBe(false);
+});
+
 test("with undercurrentDelivery on, the golden-path arguments end with the undercurrentDelivery pair, so the sync delivers the Undercurrent record", () => {
   const args = goldenPathArgs(
     {
