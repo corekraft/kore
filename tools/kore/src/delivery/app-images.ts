@@ -31,6 +31,7 @@ export interface AppImagesInput {
   imagesText: string | undefined;
   migrations: boolean;
   kindOf(path: string): Promise<PathKind | undefined>;
+  realPathOf(path: string): Promise<string | undefined>;
 }
 
 export async function planAppImages(
@@ -202,6 +203,34 @@ function isInsideApp(value: unknown): value is string {
   );
 }
 
+async function linkOut(
+  input: AppImagesInput,
+  root: string | undefined,
+  path: string,
+): Promise<string | undefined> {
+  if (root === undefined) {
+    return undefined;
+  }
+  const real = await input.realPathOf(path);
+  return real === undefined || isInsideTree(root, real) ? undefined : real;
+}
+
+function isInsideTree(root: string, real: string): boolean {
+  const prefix = root.endsWith("/") ? root : `${root}/`;
+  return real === root || real.startsWith(prefix);
+}
+
+function linkProblem(
+  at: string,
+  image: AppImage,
+  field: "context" | "dockerfile",
+  path: string,
+  real: string,
+): string {
+  const kind = field === "context" ? "folder" : "file";
+  return `${at} image "${image.name}" ${field} ${path} leaves the app through a link to ${real}; replace the link with a ${kind} inside the app`;
+}
+
 async function pathProblems(
   input: AppImagesInput,
   image: AppImage,
@@ -209,22 +238,33 @@ async function pathProblems(
   problems: string[],
 ): Promise<void> {
   const at = `images.json[${index}]`;
+  const root = await input.realPathOf(".");
+  const contextLink = await linkOut(input, root, image.context);
   const contextIsDirectory =
     (await input.kindOf(image.context)) === "directory";
-  if (!contextIsDirectory) {
+  if (contextLink !== undefined) {
+    problems.push(
+      linkProblem(at, image, "context", image.context, contextLink),
+    );
+  } else if (!contextIsDirectory) {
     problems.push(
       `${at} context ${image.context} is not a directory in the app`,
     );
   }
   if ("dockerfile" in image) {
-    if ((await input.kindOf(image.dockerfile)) !== "file") {
+    const dockerfileLink = await linkOut(input, root, image.dockerfile);
+    if (dockerfileLink !== undefined) {
+      problems.push(
+        linkProblem(at, image, "dockerfile", image.dockerfile, dockerfileLink),
+      );
+    } else if ((await input.kindOf(image.dockerfile)) !== "file") {
       problems.push(
         `${at} dockerfile ${image.dockerfile} is not a file in the app`,
       );
     }
     return;
   }
-  if (!contextIsDirectory) {
+  if (contextLink !== undefined || !contextIsDirectory) {
     return;
   }
   for (const file of JIB_FILES) {
