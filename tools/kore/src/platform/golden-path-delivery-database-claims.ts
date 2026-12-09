@@ -10,10 +10,10 @@ import { git } from "./kore-repository.js";
 
 type TemplateImages = Record<string, { image: string; digest: string }>;
 
-interface ServiceRecord {
+export interface ServiceRecord {
   file: string;
   name: string;
-  organization: string | undefined;
+  organization: string;
   databases: unknown;
   migration: unknown;
 }
@@ -87,10 +87,11 @@ async function serviceRecord(
       `${file} at ${revision}: registrations must use JSON-compatible YAML; fix it and commit: ${String(error)}`,
     );
   }
+  const organization = manifest.spec?.organization;
   return {
     file,
     name: manifest.metadata.name,
-    organization: manifest.spec?.organization,
+    organization: typeof organization === "string" ? organization : "platform",
     databases: manifest.spec?.databases,
     migration: manifest.spec?.migration,
   };
@@ -111,7 +112,7 @@ function specFiles(repository: Repository) {
   };
 }
 
-async function serviceRecords(
+export async function serviceRecords(
   repository: Repository,
   runner: Runner,
   revision: string,
@@ -199,15 +200,16 @@ export async function refuseUnacceptedDatabases(
   }
 }
 
-interface Claim {
+export interface Claim {
   metadata: {
     name: string;
     namespace: string;
+    labels?: Record<string, string>;
     annotations?: Record<string, string>;
   };
 }
 
-async function claimsKeptThroughSync(
+export async function claimsKeptThroughSync(
   repository: Repository,
   runner: Runner,
 ): Promise<Claim[]> {
