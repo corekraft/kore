@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ChangedFile } from "./diff.js";
 import { hintsFor, type BaseOverlay } from "./hints.js";
-import { add, ctx, del, file } from "./tooling.fixtures.js";
+import { add, ctx, del, file, type Line } from "./tooling.fixtures.js";
 
 vi.mock("./tooling.js", () => ({ isTooling: () => false }));
 
@@ -171,5 +171,125 @@ describe("hintsFor feature-flagged reads no flag from test support", () => {
         DECLARED_OFF,
       ),
     ).toMatchObject({ flagPresentAndOff: true, existingFlags: [FLAG] });
+  });
+});
+
+const OWNER = "service-listener-sets";
+const PREREQ = "platform-shared-gateway";
+const CATALOG = "infra/catalog/flags.yaml";
+
+const NAMED: Line[] = [
+  ctx(`        "name": "${OWNER}",`),
+  ctx('        "kind": "feature",'),
+  ctx('        "applies": ["local", "vps", "managed-example"],'),
+];
+
+const WRAPPED: Line[] = [
+  del(`        "requires": ["${PREREQ}", "platform-hostname-ownership"]`),
+  add('        "requires":'),
+  add("          ["),
+  add(`            "${PREREQ}",`),
+  add('            "platform-hostname-ownership",'),
+  add('            "suborg-tenancy"'),
+  add("          ]"),
+  ctx("      },"),
+];
+
+const catalog = (...lines: Line[]): ChangedFile => file(CATALOG, [lines]);
+
+const OWNER_OFF: BaseOverlay[] = [
+  base("local", { [OWNER]: false, [PREREQ]: true, "suborg-tenancy": false }),
+  base("vps", { [OWNER]: false, [PREREQ]: false }),
+  base("managed-example", { [OWNER]: false }),
+];
+
+describe("hintsFor feature-flagged ignores a prerequisite in a requires list of a flag off everywhere", () => {
+  it("passes a wrapped requires list of an owner that is off, though a prerequisite is on in local", () => {
+    expect(
+      hintsFor("feature-flagged", [catalog(...NAMED, ...WRAPPED)], OWNER_OFF),
+    ).toEqual({ flags: [], flagPresentAndOff: true, existingFlags: [OWNER] });
+  });
+
+  it("passes a requires list written on one line", () => {
+    const oneLine = catalog(
+      ...NAMED,
+      del(`        "requires": ["${PREREQ}"]`),
+      add(`        "requires": ["${PREREQ}", "suborg-tenancy"]`),
+      ctx("      },"),
+    );
+    expect(hintsFor("feature-flagged", [oneLine], OWNER_OFF)).toEqual({
+      flags: [],
+      flagPresentAndOff: true,
+      existingFlags: [OWNER],
+    });
+  });
+
+  it("fails when the owner is on in one overlay", () => {
+    const ownerOn = [...OWNER_OFF, base("staging", { [OWNER]: true })];
+    expect(
+      hintsFor("feature-flagged", [catalog(...NAMED, ...WRAPPED)], ownerOn),
+    ).toEqual({ flags: [], flagPresentAndOff: false });
+  });
+});
+
+describe("hintsFor feature-flagged keeps every other gate around a requires list", () => {
+  it("fails when the diff also changes an overlay file", () => {
+    const overlay = file("infra/environments/vps/environment.yaml", [
+      [ctx('  "features": {'), del('    "other": false,'), ctx("  }")],
+    ]);
+    expect(
+      hintsFor(
+        "feature-flagged",
+        [catalog(...NAMED, ...WRAPPED), overlay],
+        OWNER_OFF,
+      ),
+    ).toEqual({ flags: [], flagPresentAndOff: false });
+  });
+
+  it("fails when the applies field changes, even with a requires list", () => {
+    const applies = catalog(
+      ctx(`        "name": "${OWNER}",`),
+      ctx('        "kind": "feature",'),
+      del('        "applies": ["local", "vps", "managed-example"],'),
+      add('        "applies": ["local", "vps"],'),
+      ctx(`        "requires": ["${PREREQ}"]`),
+    );
+    expect(hintsFor("feature-flagged", [applies], OWNER_OFF)).toEqual({
+      flags: [],
+      flagPresentAndOff: false,
+    });
+  });
+
+  it("fails when applies and requires change together", () => {
+    const both = catalog(
+      ctx(`        "name": "${OWNER}",`),
+      del('        "applies": ["local", "vps", "managed-example"],'),
+      add('        "applies": ["local", "vps"],'),
+      ...WRAPPED,
+    );
+    expect(hintsFor("feature-flagged", [both], OWNER_OFF)).toEqual({
+      flags: [],
+      flagPresentAndOff: false,
+    });
+  });
+
+  it("fails when other code reads the prerequisite on an added line", () => {
+    const reads = source(
+      "tools/kore/src/images/registry.ts",
+      `if (on("${PREREQ}")) {`,
+    );
+    expect(
+      hintsFor(
+        "feature-flagged",
+        [catalog(...NAMED, ...WRAPPED), reads],
+        OWNER_OFF,
+      ),
+    ).toEqual({ flags: [], flagPresentAndOff: false });
+  });
+
+  it("fails closed when the hunk does not show the name line", () => {
+    expect(
+      hintsFor("feature-flagged", [catalog(...WRAPPED)], OWNER_OFF),
+    ).toEqual({ flags: [], flagPresentAndOff: false });
   });
 });
