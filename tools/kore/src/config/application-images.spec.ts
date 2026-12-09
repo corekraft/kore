@@ -257,7 +257,11 @@ test.each([
         readyFlags.filter((name) => name !== flag),
         enforcingTrust,
       ),
-    ).toStrictEqual(refusal(`${flag} is off: turn it on in the vps overlay`));
+    ).toStrictEqual(
+      refusal(
+        `${flag} is off: run harness flag activate ${flag} for vps after its live-run outcome is recorded`,
+      ),
+    );
   },
 );
 
@@ -304,9 +308,9 @@ test("golden-path-app-images on with every item unmet reports them all in one er
     }),
   ).toStrictEqual(
     refusal(
-      "suborg-image-policy is off: turn it on in the vps overlay",
-      "app-image-trust is off: turn it on in the vps overlay",
-      "golden-path-template-admission is off: turn it on in the vps overlay",
+      "suborg-image-policy is off: run harness flag activate suborg-image-policy for vps after its live-run outcome is recorded",
+      "app-image-trust is off: run harness flag activate app-image-trust for vps after its live-run outcome is recorded",
+      "golden-path-template-admission is off: run harness flag activate golden-path-template-admission for vps after its live-run outcome is recorded",
       "trust.mode is warn: set it to enforce in the kore-image-policy values overlay",
       "templates.trust.mode is warn: set it to enforce in the kore-image-policy values overlay",
     ),
