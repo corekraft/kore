@@ -16,11 +16,11 @@ describe("unionSplit proves what any of its splits proves", () => {
   it("returns the union of the proven paths of each split", () => {
     const union = unionSplit(
       only(["infra/catalog/components.yaml"]),
-      only(["infra/observability/config/values-alerts.yaml"]),
+      only(["infra/observability/alerts/values.yaml"]),
     );
     expect([...union.proven([], context)].sort()).toEqual([
       "infra/catalog/components.yaml",
-      "infra/observability/config/values-alerts.yaml",
+      "infra/observability/alerts/values.yaml",
     ]);
   });
 

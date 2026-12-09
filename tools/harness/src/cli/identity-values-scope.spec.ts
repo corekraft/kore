@@ -1,164 +1,134 @@
 import { describe, expect, it } from "vitest";
 import {
-  CATALOG_PATH,
-  valuesMoveScope,
-  type Catalog,
-  type CatalogComponent,
+  ALLOWED,
+  catalogGainsLayer,
+  overlayLeavesAlone,
 } from "./identity-values-scope.js";
 
-const observability: CatalogComponent = {
-  name: "kore-observability-config",
+const component = {
+  name: ALLOWED.component,
+  namespace: "observability",
   kind: "local-chart",
-  chart: "infra/observability/config",
+  chart: ALLOWED.chart,
   timeout: "2m",
+  helm: { wait: false },
 };
+const other = { name: "grafana", kind: "helm", chart: "grafana" };
+const base = (...changes: object[]) =>
+  JSON.stringify({
+    components: [Object.assign({}, component, ...changes), other],
+  });
+const head = (...changes: object[]) =>
+  base({ values: [ALLOWED.layer] }, ...changes);
 
-const storage: CatalogComponent = {
-  name: "kore-storage",
-  kind: "local-chart",
-  chart: "infra/storage",
-  timeout: "1m",
-};
-
-const catalog = (...components: CatalogComponent[]): Catalog => ({
-  components,
-});
-
-const movedLayer = "infra/observability/config/values-alerts.yaml";
-
-const moved: Catalog = catalog({ ...observability, values: [movedLayer] });
-
-describe("valuesMoveScope names the one chart whose values a change moves", () => {
-  it("finds the component and its layers when its catalog values key gains a file inside the chart", () => {
-    const scope = valuesMoveScope(
-      [CATALOG_PATH, "infra/observability/config/values.yaml", movedLayer],
-      catalog(observability),
-      moved,
-    );
-    expect(scope).toEqual({
-      component: "kore-observability-config",
-      root: "infra/observability/config/",
-      catalogMoved: true,
-      layers: [movedLayer],
-    });
+describe("catalogGainsLayer proves the catalog gains the one layer and nothing else", () => {
+  it("accepts a catalog whose chart component gains only the layer", () => {
+    expect(catalogGainsLayer(base(), head())).toBe(true);
   });
 
-  it("finds the component from its chart's values.yaml when the catalog is unchanged", () => {
-    const scope = valuesMoveScope(
-      ["infra/observability/config/values.yaml"],
-      catalog(observability),
-      catalog(observability),
-    );
-    expect(scope?.component).toBe("kore-observability-config");
-    expect(scope?.catalogMoved).toBe(false);
-  });
-
-  it("ignores a changed file that no local chart owns", () => {
-    expect(
-      valuesMoveScope(
-        ["tools/kore/integration/config/vps-disk-alert-rules.spec.ts"],
-        catalog(observability),
-        catalog(observability),
-      ),
-    ).toBeUndefined();
-  });
-});
-
-describe("valuesMoveScope refuses a catalog change that is not only a values key", () => {
-  it("is out of scope when the catalog changes another key of the component as well", () => {
-    const changed = catalog({
-      ...observability,
-      values: [movedLayer],
-      timeout: "9m",
-    });
-    expect(
-      valuesMoveScope([CATALOG_PATH], catalog(observability), changed),
-    ).toBeUndefined();
-  });
-
-  it("is out of scope when the catalog changes a key of another component", () => {
-    expect(
-      valuesMoveScope(
-        [CATALOG_PATH],
-        catalog(observability, storage),
-        catalog(
-          { ...observability, values: [movedLayer] },
-          { ...storage, timeout: "5m" },
-        ),
-      ),
-    ).toBeUndefined();
-  });
-
-  it("is out of scope when the values keys of two components move together", () => {
-    const both = catalog(
-      { ...observability, values: [movedLayer] },
-      { ...storage, values: ["infra/storage/b.yaml"] },
-    );
-    expect(
-      valuesMoveScope([CATALOG_PATH], catalog(observability, storage), both),
-    ).toBeUndefined();
-  });
-
-  it("is out of scope when a catalog values file lies outside the chart it renders", () => {
-    const outside = catalog({
-      ...observability,
-      values: ["infra/environments/common/values/observability.yaml"],
-    });
-    expect(
-      valuesMoveScope([CATALOG_PATH], catalog(observability), outside),
-    ).toBeUndefined();
-  });
-});
-
-describe("valuesMoveScope renders only the chart on its allow list", () => {
   it.each([
-    "kore-service-observability",
-    "oci-registry",
-    "kore-platform-apis",
-    "kore-platform-keycloak",
-    "kore-image-policy",
-    "kore-postgresql-rbac",
-  ])(
-    "is out of scope for %s, which kore installs with --set arguments the check does not render",
-    (name) => {
-      const other: CatalogComponent = {
-        name,
-        kind: "local-chart",
-        chart: `infra/charts/${name}`,
-        timeout: "2m",
-      };
-      const layer = `infra/charts/${name}/values-alerts.yaml`;
-      expect(
-        valuesMoveScope(
-          [CATALOG_PATH],
-          catalog(other),
-          catalog({ ...other, values: [layer] }),
-        ),
-      ).toBeUndefined();
-    },
-  );
-});
-
-describe("valuesMoveScope refuses a change it cannot render as one chart", () => {
-  it("is out of scope for a component that is not a local chart", () => {
-    const helm: CatalogComponent = {
-      name: "prometheus",
-      kind: "helm",
-      chart: "prometheus",
-    };
-    expect(
-      valuesMoveScope(["prometheus/values.yaml"], catalog(helm), catalog(helm)),
-    ).toBeUndefined();
+    ["valuesFlags", { valuesFlags: { "a/b.yaml": "flag" } }],
+    ["patches", { patches: [{ target: "x" }] }],
+    ["owner", { owner: "argocd" }],
+    ["values", { values: ["a.yaml"] }],
+  ])("refuses a base component that already has %s", (_name, extra) => {
+    expect(catalogGainsLayer(base(extra), head(extra))).toBe(false);
   });
 
-  it("is out of scope when two charts' values files change in one diff", () => {
-    const both = catalog(observability, storage);
+  it("refuses a base component that is not a local chart", () => {
     expect(
-      valuesMoveScope(
-        ["infra/observability/config/values.yaml", "infra/storage/values.yaml"],
-        both,
-        both,
+      catalogGainsLayer(base({ kind: "helm" }), head({ kind: "helm" })),
+    ).toBe(false);
+  });
+
+  it.each([
+    ["a second layer", { values: [ALLOWED.layer, "a.yaml"] }],
+    ["a valuesFlags key", { valuesFlags: { "a.yaml": "flag" } }],
+    ["a patches key", { patches: [] }],
+    ["an owner key", { owner: "kore" }],
+    ["another timeout", { timeout: "9m" }],
+  ])("refuses a head component that gains %s", (_name, extra) => {
+    expect(catalogGainsLayer(base(), head(extra))).toBe(false);
+  });
+
+  it("refuses a head that changes another component", () => {
+    const changed = JSON.stringify({
+      components: [
+        { ...component, values: [ALLOWED.layer] },
+        { ...other, chart: "grafana-2" },
+      ],
+    });
+    expect(catalogGainsLayer(base(), changed)).toBe(false);
+  });
+
+  it("refuses a head that adds a component", () => {
+    const added = JSON.parse(head()) as { components: object[] };
+    added.components.push({ name: "extra", kind: "helm" });
+    expect(catalogGainsLayer(base(), JSON.stringify(added))).toBe(false);
+  });
+
+  it("refuses a catalog where a second component names the chart", () => {
+    const twin = { ...other, name: "twin", chart: ALLOWED.chart };
+    const withTwin = (text: string) => {
+      const catalog = JSON.parse(text) as { components: object[] };
+      return JSON.stringify({ components: [...catalog.components, twin] });
+    };
+    expect(catalogGainsLayer(withTwin(base()), withTwin(head()))).toBe(false);
+  });
+
+  it("refuses a catalog that does not name the component", () => {
+    const empty = JSON.stringify({ components: [other] });
+    expect(catalogGainsLayer(empty, empty)).toBe(false);
+  });
+
+  it.each([
+    ["not JSON", "components: [", head()],
+    ["a missing object", "null", head()],
+    ["a list", "[]", head()],
+    ["no components list", "{}", head()],
+  ])("refuses a base that is %s", (_name, text, headText) => {
+    expect(catalogGainsLayer(text, headText)).toBe(false);
+  });
+
+  it("refuses a head that is not JSON", () => {
+    expect(catalogGainsLayer(base(), "components: [")).toBe(false);
+  });
+});
+
+describe("overlayLeavesAlone proves an overlay neither feeds the component nor names the layer", () => {
+  const overlay = (value: object) => JSON.stringify(value);
+
+  it("accepts an overlay with no componentValues for the component", () => {
+    expect(
+      overlayLeavesAlone(
+        overlay({ componentValues: { grafana: ["a.yaml"] }, features: {} }),
       ),
-    ).toBeUndefined();
+    ).toBe(true);
+  });
+
+  it("accepts an overlay with no componentValues at all", () => {
+    expect(overlayLeavesAlone(overlay({ features: {} }))).toBe(true);
+  });
+
+  it("refuses an overlay with componentValues for the component, even an empty list", () => {
+    expect(
+      overlayLeavesAlone(
+        overlay({ componentValues: { [ALLOWED.component]: [] } }),
+      ),
+    ).toBe(false);
+  });
+
+  it("refuses an overlay that holds the layer path as text", () => {
+    expect(overlayLeavesAlone(overlay({ note: `see ${ALLOWED.layer}` }))).toBe(
+      false,
+    );
+  });
+
+  it("refuses an overlay that is not JSON", () => {
+    expect(overlayLeavesAlone("features: [")).toBe(false);
+  });
+
+  it("refuses an overlay whose componentValues is not an object", () => {
+    expect(overlayLeavesAlone(overlay({ componentValues: [] }))).toBe(false);
   });
 });

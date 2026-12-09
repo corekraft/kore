@@ -41,16 +41,6 @@ export interface ChartFile {
   content: string;
 }
 
-export interface ChartRelease {
-  name: string;
-  namespace: string;
-}
-
-export interface ChartInstall {
-  release: ChartRelease;
-  layers: readonly string[];
-}
-
 export interface ChartWorkspace {
   dir: string;
   dispose: () => void;
@@ -126,9 +116,8 @@ export class IdentityHelmComparer implements IdentityComparer {
     root: string,
     values: readonly string[],
     readBlob: (id: string) => string,
-    install?: ChartInstall,
   ): string {
-    return this.helm(this.chartFiles(commit, root, readBlob), values, install);
+    return this.helm(this.chartFiles(commit, root, readBlob), values);
   }
 
   private render(
@@ -154,22 +143,15 @@ export class IdentityHelmComparer implements IdentityComparer {
     }
   }
 
-  private helm(
-    files: ChartFile[],
-    values: readonly string[],
-    install?: ChartInstall,
-  ): string {
-    const { release, layers = [] } = install ?? {};
+  private helm(files: ChartFile[], values: readonly string[]): string {
     const workspace = this.charts.materialize(files);
     try {
       return this.run("helm", [
         "template",
-        release?.name ?? "identity-check",
+        "identity-check",
         workspace.dir,
         "--namespace",
-        release?.namespace ?? "identity-check",
-        ...(release === undefined ? [] : ["--include-crds"]),
-        ...layers.flatMap((layer) => ["--values", join(workspace.dir, layer)]),
+        "identity-check",
         ...values,
       ]);
     } finally {
@@ -296,7 +278,7 @@ export class IdentityHelmComparer implements IdentityComparer {
     return null;
   }
 
-  chartFiles(
+  private chartFiles(
     commit: string,
     root: string,
     readBlob: (id: string) => string,

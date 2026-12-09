@@ -1,235 +1,125 @@
+import { createHash } from "node:crypto";
 import { vi } from "vitest";
 import type { IdentityContext, IdentityEntry } from "./identity-check.js";
-import type { ChartInstall } from "./identity-helm.js";
-import type { RenderLines } from "./identity-values-render.js";
-import {
-  type Catalog,
-  CATALOG_PATH,
-  type CatalogComponent,
-  type Overlay,
-  type ValuesScope,
-} from "./identity-values-scope.js";
-import type { ValuesChartRender } from "./identity-values-chart.js";
-import { IdentityValuesSplit, type ValuesRules } from "./identity-values.js";
+import { ALLOWED, CATALOG_PATH } from "./identity-values-scope.js";
+import type { Probe } from "./identity-values-probe.js";
+import { IdentityValuesSplit } from "./identity-values.js";
 
 export const BASE = "a".repeat(40);
 export const HEAD = "b".repeat(40);
 export const ZERO = "0".repeat(40);
-export const ROOT = "infra/observability/config/";
-export const ALERTS = `${ROOT}values-alerts.yaml`;
+export const ROOT = `${ALLOWED.chart}/`;
+export const VALUES = `${ROOT}values.yaml`;
+export const LAYER = ALLOWED.layer;
 export const TEMPLATE = `${ROOT}templates/platform-alert-rules.yaml`;
-export const SPEC =
-  "tools/kore/integration/config/vps-disk-alert-rules.spec.ts";
-export const FLAG = "prometheus-disk-alerts";
 export const LOCAL = "infra/environments/local/environment.yaml";
-export const VPS = "infra/environments/vps/environment.yaml";
+export const RENDER_FAILURE = "helm template failed (exit 1)";
 
-export type Tree = Record<string, string>;
+export type Entry = string | { mode: string; content: string };
+export type Tree = Record<string, Entry>;
 
-export const observability = {
-  name: "kore-observability-config",
+export const CHART_YAML =
+  "apiVersion: v2\nname: observability\nversion: 0.1.0\n";
+export const FULL_VALUES =
+  '{"tracing":{"samplingPercentage":10},"disk":{"fill":85}}';
+export const SLIM_VALUES = '{"tracing":{"samplingPercentage":10}}';
+export const LAYER_TEXT = '{"disk":{"fill":85}}';
+
+const component = {
+  name: ALLOWED.component,
   namespace: "observability",
   kind: "local-chart",
-  chart: "infra/observability/config",
+  chart: ALLOWED.chart,
   timeout: "2m",
 };
+const catalog = (extra: object = {}): string =>
+  JSON.stringify({
+    components: [
+      { ...component, ...extra },
+      { name: "grafana", kind: "helm", chart: "grafana" },
+    ],
+  });
 
-export const catalogWith = (component: object): string =>
-  JSON.stringify({ components: [component] });
-
-const overlays: Tree = {
-  [LOCAL]: JSON.stringify({
-    features: { [FLAG]: false },
-    componentValues: {},
-  }),
-  [VPS]: JSON.stringify({
-    features: { "acme-dns01": true, [FLAG]: false },
-    componentValues: {},
-  }),
+const shared: Tree = {
+  [LOCAL]: JSON.stringify({ features: {}, componentValues: {} }),
+  [`${ROOT}Chart.yaml`]: CHART_YAML,
+  [`${ROOT}templates/platform-alert-rules.yaml`]: "kind: PrometheusRule\n",
 };
 
 export const baseTree = (): Tree => ({
-  ...overlays,
-  [CATALOG_PATH]: catalogWith(observability),
-  [`${ROOT}values.yaml`]: "tracing.samplingPercentage=10",
+  ...shared,
+  [CATALOG_PATH]: catalog(),
+  [VALUES]: FULL_VALUES,
 });
 
 export const headTree = (): Tree => ({
-  ...overlays,
-  [CATALOG_PATH]: catalogWith({ ...observability, values: [ALERTS] }),
-  [`${ROOT}values.yaml`]: "tracing.samplingPercentage=10",
-  [ALERTS]: "disk.volumeFillPercent=85",
+  ...shared,
+  [CATALOG_PATH]: catalog({ values: [LAYER] }),
+  [VALUES]: SLIM_VALUES,
+  [LAYER]: LAYER_TEXT,
 });
 
-export const CHART_SCOPE: ValuesScope = {
-  component: "kore-observability-config",
-  root: ROOT,
-  catalogMoved: true,
-  layers: [ALERTS],
+const contentOf = (file: Entry): string =>
+  typeof file === "string" ? file : file.content;
+const modeOf = (file: Entry): string =>
+  typeof file === "string" ? "100644" : file.mode;
+
+function recordOf(path: string, file: Entry): string {
+  const oid = createHash("sha1").update(contentOf(file)).digest("hex");
+  return `${modeOf(file)} blob ${oid}\t${path}\0`;
+}
+
+export function treeLister(tree: Tree) {
+  return (path: string, recursive: boolean): string =>
+    Object.entries(tree)
+      .filter(([name]) => (recursive ? name.startsWith(path) : name === path))
+      .map(([name, file]) => recordOf(name, file))
+      .join("");
+}
+
+function missing(path: string): Error {
+  return Object.assign(new Error(`fatal: path '${path}' does not exist`), {
+    exitStatus: 128,
+  });
+}
+
+export function portsOf(base: Tree, head: Tree) {
+  const at = (commit: string): Tree => (commit === BASE ? base : head);
+  const readFile = (commit: string, path: string): string => {
+    const file = at(commit)[path];
+    if (file === undefined) {
+      throw missing(path);
+    }
+    return contentOf(file);
+  };
+  return {
+    readFile,
+    overlayPaths: (commit: string): string[] =>
+      Object.keys(at(commit)).filter((path) =>
+        /^infra\/environments\/[^/]+\/environment\.yaml$/u.test(path),
+      ),
+    treeOf: (commit: string, path: string, recursive: boolean): string =>
+      treeLister(at(commit))(path, recursive),
+  };
+}
+
+export const context: IdentityContext = {
+  base: BASE,
+  head: HEAD,
+  readBlob: () => "",
 };
 
-export const RENDER_FAILURE = "helm template failed (exit 1)";
-
-export function readerOf(tree: Tree): (path: string) => string {
-  return (path) => {
-    const text = tree[path];
-    if (text === undefined) {
-      throw Object.assign(new Error(`fatal: path '${path}' does not exist`), {
-        exitStatus: 128,
-      });
-    }
-    return text;
+export function splitOf(
+  options: { base?: Tree; head?: Tree; probe?: Probe } = {},
+) {
+  const probe = vi.fn<Probe>(options.probe ?? (() => "same"));
+  const unrenderable = (error: unknown): boolean =>
+    error instanceof Error && error.message.startsWith(RENDER_FAILURE);
+  const ports = {
+    ...portsOf(options.base ?? baseTree(), options.head ?? headTree()),
+    probe,
   };
-}
-
-export function parsedTree<T>(tree: Tree, path: string): T {
-  return JSON.parse(tree[path] ?? "") as T;
-}
-
-export type LayersAt = (
-  component: CatalogComponent,
-  overlayValues: readonly string[],
-  features: Readonly<Record<string, boolean>>,
-  root: string,
-) => string[] | undefined;
-
-export function rulesMocksWith(scope: ValuesScope | undefined) {
-  return {
-    scope: vi.fn(() => scope),
-    valuesFlagsOf: vi.fn((_catalog: Catalog, _name: string): string[] => []),
-    layersAt: vi.fn<LayersAt>((component, overlayValues, _features, root) =>
-      [...(component.values ?? []), ...overlayValues].map((path) =>
-        path.slice(root.length),
-      ),
-    ),
-    layersOfOthers: vi.fn(
-      (
-        _name: string,
-        _catalogs: readonly Catalog[],
-        _overlays: readonly Overlay[],
-      ): Set<string> => new Set<string>(),
-    ),
-    featureSetArgs: vi.fn((_features, on: readonly string[] = []) => [
-      `on=${on.join(",")}`,
-    ]),
-    identicalModuloBaseNoise: vi.fn(
-      (lines: RenderLines) => lines.base.join("\n") === lines.head.join("\n"),
-    ),
-  };
-}
-
-export interface Options {
-  scope?: ValuesScope | null;
-  base?: Tree;
-  head?: Tree;
-  headText?: string;
-  headWhenFlagOn?: string;
-  headError?: Error;
-  templateFlags?: string[];
-  unknownFlagsAt?: string;
-  gated?: string[];
-  consumed?: string[];
-  layersAt?: LayersAt;
-  scopeError?: Error;
-}
-
-function answer(
-  mocks: ReturnType<typeof rulesMocksWith>,
-  options: Options,
-): void {
-  if (options.scopeError !== undefined) {
-    const error = options.scopeError;
-    mocks.scope.mockImplementation(() => {
-      throw error;
-    });
-  }
-  if (options.gated !== undefined) {
-    mocks.valuesFlagsOf.mockReturnValue(options.gated);
-  }
-  if (options.consumed !== undefined) {
-    mocks.layersOfOthers.mockReturnValue(new Set(options.consumed));
-  }
-  if (options.layersAt !== undefined) {
-    mocks.layersAt.mockImplementation(options.layersAt);
-  }
-}
-
-function flagsRead(options: Options) {
-  return vi.fn((commit: string) =>
-    commit === options.unknownFlagsAt
-      ? undefined
-      : (options.templateFlags ?? [FLAG]),
-  );
-}
-
-export function prover(options: Options = {}) {
-  const base = options.base ?? baseTree();
-  const head = options.head ?? headTree();
-  const scope =
-    options.scope === null ? undefined : (options.scope ?? CHART_SCOPE);
-  const mocks = rulesMocksWith(scope);
-  answer(mocks, options);
-  const rules: ValuesRules = {
-    catalogPath: CATALOG_PATH,
-    scope: mocks.scope,
-    valuesFlagsOf: mocks.valuesFlagsOf,
-    layersAt: mocks.layersAt,
-    layersOfOthers: mocks.layersOfOthers,
-    featureSetArgs: mocks.featureSetArgs,
-    identicalModuloBaseNoise: mocks.identicalModuloBaseNoise,
-  };
-  const renderLayers = vi.fn(
-    (
-      commit: string,
-      root: string,
-      { layers }: ChartInstall,
-      sets: readonly string[],
-      readBlob: (id: string) => string,
-    ): string => {
-      for (const layer of ["values.yaml", ...layers]) {
-        readBlob(`${commit}:${root}${layer}`);
-      }
-      if (commit !== HEAD) {
-        return "base";
-      }
-      if (options.headError !== undefined) {
-        throw options.headError;
-      }
-      if (sets.includes(`on=${FLAG}`) && options.headWhenFlagOn !== undefined) {
-        return options.headWhenFlagOn;
-      }
-      return options.headText ?? "base";
-    },
-  );
-  const render: ValuesChartRender = {
-    renderLayers,
-    templateFlags: flagsRead(options),
-  };
-  const readOf = (commit: string) => readerOf(commit === BASE ? base : head);
-  const overlayPaths = (commit: string): string[] =>
-    Object.keys(commit === BASE ? base : head).filter((path) =>
-      /^infra\/environments\/[^/]+\/environment\.yaml$/.test(path),
-    );
-  const context: IdentityContext = {
-    base: BASE,
-    head: HEAD,
-    readBlob: (id) => {
-      const [commit = "", ...path] = id.split(":");
-      return readOf(commit)(path.join(":"));
-    },
-  };
-  const unrenderable = vi.fn(
-    (error: unknown) =>
-      error instanceof Error && error.message.startsWith(RENDER_FAILURE),
-  );
-  const split = new IdentityValuesSplit(
-    render,
-    (commit, path) => readOf(commit)(path),
-    overlayPaths,
-    rules,
-    unrenderable,
-  );
-  return { split, mocks, renderLayers, context };
+  return { split: new IdentityValuesSplit(ports, unrenderable), probe, ports };
 }
 
 export function entry(path: string, status: "A" | "D" | "M"): IdentityEntry {
@@ -245,6 +135,6 @@ export function entry(path: string, status: "A" | "D" | "M"): IdentityEntry {
 
 export const move = [
   entry(CATALOG_PATH, "M"),
-  entry(`${ROOT}values.yaml`, "M"),
-  entry(ALERTS, "A"),
+  entry(VALUES, "M"),
+  entry(LAYER, "A"),
 ];

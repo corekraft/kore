@@ -1,5 +1,9 @@
 import type { IdentityCommand } from "./identity-check.js";
-import type { OverlayPaths, ReadFile } from "./identity-values.js";
+import type { ValuesPorts } from "./identity-values.js";
+
+type ReadFile = ValuesPorts["readFile"];
+type OverlayPaths = ValuesPorts["overlayPaths"];
+type TreeOf = ValuesPorts["treeOf"];
 
 const OVERLAY_PATH = /^infra\/environments\/[^/]+\/environment\.yaml$/;
 
@@ -27,4 +31,17 @@ export function committedOverlayPaths(run: IdentityCommand): OverlayPaths {
     ])
       .split("\0")
       .filter((path) => OVERLAY_PATH.test(path));
+}
+
+export function committedTree(run: IdentityCommand): TreeOf {
+  return (commit, path, recursive) =>
+    run("git", [
+      "--no-replace-objects",
+      "ls-tree",
+      ...(recursive ? ["-r"] : []),
+      "-z",
+      commit,
+      "--",
+      path,
+    ]);
 }

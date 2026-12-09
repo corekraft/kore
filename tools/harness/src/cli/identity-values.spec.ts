@@ -1,308 +1,226 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  ALERTS,
-  BASE,
   baseTree,
-  catalogWith,
+  CHART_YAML,
+  context,
   entry,
-  FLAG,
-  HEAD,
+  FULL_VALUES,
   headTree,
+  LAYER,
+  LAYER_TEXT,
   LOCAL,
   move,
-  observability,
-  parsedTree,
-  prover,
   RENDER_FAILURE,
   ROOT,
-  SPEC,
+  SLIM_VALUES,
+  splitOf,
   TEMPLATE,
+  VALUES,
   type Tree,
-  VPS,
 } from "./identity-values.fixtures.js";
-import {
-  CATALOG_PATH,
-  UnnormalizedPathError,
-} from "./identity-values-scope.js";
+import { ALLOWED, CATALOG_PATH } from "./identity-values-scope.js";
 
-const COMPONENT = "kore-observability-config";
-const installing = (layers: string[]) => ({
-  release: { name: COMPONENT, namespace: "observability" },
-  layers,
-});
+const claimed = (options: Parameters<typeof splitOf>[0] = {}, entries = move) =>
+  [...splitOf(options).split.proven(entries, context)].sort();
+const ALL = [CATALOG_PATH, LAYER, VALUES].sort();
 
-describe("IdentityValuesSplit proves nothing, and prints why to stderr, when the scope refuses an unnormalized path", () => {
-  it("proves nothing and prints the refusal when the scope throws an UnnormalizedPathError", () => {
-    const message = `cannot prove a values move: the chart of ${COMPONENT} "${ROOT}" is not in normalized form; write it as "infra/observability/config"`;
-    const { split, context } = prover({
-      scopeError: new UnnormalizedPathError(message),
-    });
-    const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      expect([...split.proven(move, context)]).toEqual([]);
-      expect(stderr).toHaveBeenCalledWith(message);
-    } finally {
-      stderr.mockRestore();
-    }
+describe("IdentityValuesSplit claims the three paths of the move when every rule holds", () => {
+  it("claims the catalog, the chart values and the layer, and no other entry", () => {
+    expect(claimed({}, [...move, entry(TEMPLATE, "M")])).toEqual(ALL);
   });
-});
 
-describe("IdentityValuesSplit proves a values-file move when the scope names one chart and the renders match", () => {
-  it("proves the catalog, the chart's values and the new values file, and claims no other entry", () => {
-    const { split, context } = prover();
-    const proven = split.proven([...move, entry(SPEC, "M")], context);
-    expect([...proven].sort()).toEqual(
-      [ALERTS, CATALOG_PATH, `${ROOT}values.yaml`].sort(),
+  it("claims only the changed paths among the three", () => {
+    expect(claimed({}, [entry(CATALOG_PATH, "M"), entry(LAYER, "A")])).toEqual(
+      [CATALOG_PATH, LAYER].sort(),
     );
   });
 
-  it("does not claim a template of the chart, which the scope does not name", () => {
-    const { split, context } = prover();
-    const proven = split.proven([...move, entry(TEMPLATE, "M")], context);
-    expect(proven.has(TEMPLATE)).toBe(false);
-    expect(proven.has(ALERTS)).toBe(true);
+  it("claims nothing when no changed path is one of the three", () => {
+    const { split, probe } = splitOf();
+    expect([...split.proven([entry(TEMPLATE, "M")], context)]).toEqual([]);
+    expect(probe).not.toHaveBeenCalled();
   });
 
-  it("compares the two base renders with each other and with the head render", () => {
-    const { split, context, mocks } = prover();
+  it("probes the head chart with the base values, then with the head values and the layer", () => {
+    const { split, probe } = splitOf();
     split.proven(move, context);
-    expect(mocks.identicalModuloBaseNoise).toHaveBeenCalledWith({
-      baseFirst: ["base"],
-      baseSecond: ["base"],
-      base: ["base"],
-      head: ["base"],
+    expect(probe).toHaveBeenNthCalledWith(1, {
+      chartYaml: CHART_YAML,
+      values: FULL_VALUES,
+    });
+    expect(probe).toHaveBeenNthCalledWith(2, {
+      chartYaml: CHART_YAML,
+      values: SLIM_VALUES,
+      layer: LAYER_TEXT,
     });
   });
 });
 
-describe("IdentityValuesSplit proves nothing when the scope names no single chart", () => {
-  it("proves nothing and renders nothing", () => {
-    const { split, context, renderLayers } = prover({ scope: null });
-    expect([...split.proven(move, context)]).toEqual([]);
-    expect(renderLayers).not.toHaveBeenCalled();
+describe("IdentityValuesSplit claims nothing when the probe does not prove the values equal", () => {
+  it("claims nothing when the two probe outputs differ", () => {
+    let calls = 0;
+    expect(claimed({ probe: () => `out${(calls += 1)}` })).toEqual([]);
+  });
+
+  it("claims nothing when both probe outputs are empty", () => {
+    expect(claimed({ probe: () => "" })).toEqual([]);
+  });
+
+  it("claims nothing when helm fails to render", () => {
+    const probe = () => {
+      throw new Error(`${RENDER_FAILURE}: bad`);
+    };
+    expect(claimed({ probe })).toEqual([]);
+  });
+
+  it("rethrows an error that is not an expected verdict", () => {
+    const probe = () => {
+      throw new Error("helm is not installed");
+    };
+    expect(() => claimed({ probe })).toThrow("helm is not installed");
   });
 });
 
-describe("IdentityValuesSplit fails closed on a threshold that shows only with the gating flag on", () => {
-  it("is different when the head render differs only with prometheus-disk-alerts on", () => {
-    const { split, context, renderLayers } = prover({
-      headWhenFlagOn: "base-without-threshold",
-    });
-    expect([...split.proven(move, context)]).toEqual([]);
-    expect(renderLayers).toHaveBeenCalledWith(
-      HEAD,
-      ROOT,
-      installing(["values-alerts.yaml"]),
-      [`on=${FLAG}`],
-      expect.any(Function),
-    );
+describe("IdentityValuesSplit claims nothing when the catalog is not the one move", () => {
+  const withCatalog = (text: string): Tree => ({
+    ...headTree(),
+    [CATALOG_PATH]: text,
   });
 
-  it("is different when the head changes a threshold in every variant", () => {
-    const { split, context } = prover({ headText: "changed" });
-    expect([...split.proven(move, context)]).toEqual([]);
+  it.each([
+    ["no layer", baseTree()[CATALOG_PATH] as string],
+    ["not JSON", "components: ["],
+  ])("claims nothing when the head catalog has %s", (_name, text) => {
+    expect(claimed({ head: withCatalog(text) })).toEqual([]);
+  });
+
+  it("claims nothing when the base catalog cannot be read", () => {
+    const base = baseTree();
+    delete base[CATALOG_PATH];
+    expect(claimed({ base })).toEqual([]);
   });
 });
 
-describe("IdentityValuesSplit fails closed on a values layer gated by a valuesFlags flag that no template reads", () => {
-  const gatedHead = (): Tree => {
+describe("IdentityValuesSplit claims nothing when the chart tree changes beyond its values", () => {
+  const changed = (path: string, content: Tree[string]): Tree => ({
+    ...headTree(),
+    [path]: content,
+  });
+
+  it.each([
+    ["a template", `${ROOT}templates/platform-alert-rules.yaml`, "changed"],
+    ["Chart.yaml", `${ROOT}Chart.yaml`, `${CHART_YAML}appVersion: 2\n`],
+    ["a files/ file", `${ROOT}files/rules.txt`, "new"],
+    ["a .helmignore", `${ROOT}.helmignore`, "*.md"],
+    ["a crds/ file", `${ROOT}crds/x.yaml`, "kind: CustomResourceDefinition"],
+  ])("claims nothing when the head changes %s", (_name, path, content) => {
+    expect(claimed({ head: changed(path, content) })).toEqual([]);
+  });
+
+  it("claims nothing when the head makes values.yaml a symlink", () => {
+    const head = changed(VALUES, { mode: "120000", content: "other.yaml" });
+    expect(claimed({ head })).toEqual([]);
+  });
+
+  it("claims nothing when the base makes values.yaml a symlink", () => {
+    const base = { ...baseTree(), [VALUES]: { mode: "120000", content: "x" } };
+    expect(claimed({ base })).toEqual([]);
+  });
+
+  it("claims nothing when the chart has no values.yaml at head", () => {
     const head = headTree();
-    head[CATALOG_PATH] = catalogWith({
-      ...observability,
-      values: [ALERTS],
-      valuesFlags: { [ALERTS]: FLAG },
-    });
-    return head;
-  };
-
-  it("is different when the head render differs only with the valuesFlags gate on", () => {
-    const { split, context, renderLayers } = prover({
-      head: gatedHead(),
-      templateFlags: [],
-      gated: [FLAG],
-      headWhenFlagOn: "base-without-threshold",
-    });
-    expect([...split.proven(move, context)]).toEqual([]);
-    expect(renderLayers).toHaveBeenCalledWith(
-      HEAD,
-      ROOT,
-      installing(["values-alerts.yaml"]),
-      [`on=${FLAG}`],
-      expect.any(Function),
-    );
-  });
-
-  it("is identical when the head render matches the base with the valuesFlags gate on and off", () => {
-    const { split, context } = prover({
-      head: gatedHead(),
-      templateFlags: [],
-      gated: [FLAG],
-    });
-    expect([...split.proven(move, context)]).toContain(ALERTS);
-  });
-
-  it("asks valuesFlagsOf for the component's flags at the base and at the head", () => {
-    const { split, context, mocks } = prover({
-      head: gatedHead(),
-      templateFlags: [],
-      gated: [FLAG],
-    });
-    split.proven(move, context);
-    expect(mocks.valuesFlagsOf).toHaveBeenCalledWith(
-      parsedTree(baseTree(), CATALOG_PATH),
-      COMPONENT,
-    );
-    expect(mocks.valuesFlagsOf).toHaveBeenCalledWith(
-      parsedTree(gatedHead(), CATALOG_PATH),
-      COMPONENT,
-    );
+    delete head[VALUES];
+    expect(claimed({ head })).toEqual([]);
   });
 });
 
-describe("IdentityValuesSplit fails closed on a render or read it cannot prove", () => {
-  it("is different, and not an error, when the head render fails with a render error", () => {
-    const { split, context } = prover({
-      headError: new Error(RENDER_FAILURE),
-    });
-    expect([...split.proven(move, context)]).toEqual([]);
+describe("IdentityValuesSplit claims nothing when the layer breaks its rules", () => {
+  const withLayer = (layer: Tree[string]): Tree => ({
+    ...headTree(),
+    [LAYER]: layer,
   });
 
-  it("rethrows a failure that is not a render error", () => {
-    const { split, context } = prover({
-      headError: new Error("spawn helm ENOENT"),
-    });
-    expect(() => split.proven(move, context)).toThrow("spawn helm ENOENT");
-  });
-
-  it("is different, and not an error, when a values file the catalog lists cannot be read", () => {
-    const head = headTree();
-    delete head[ALERTS];
-    const { split, context } = prover({ head });
-    expect([...split.proven(move, context)]).toEqual([]);
-  });
-
-  it("is different, and not an error, when the head catalog cannot be read", () => {
-    const head = headTree();
-    delete head[CATALOG_PATH];
-    const { split, context } = prover({ head });
-    expect([...split.proven(move, context)]).toEqual([]);
-  });
-
-  it("is different when layersAt cannot place an overlay's values file under the chart root", () => {
-    const head = headTree();
-    head[VPS] = JSON.stringify({
-      features: { "acme-dns01": true, [FLAG]: false },
-      componentValues: {
-        [COMPONENT]: ["infra/environments/vps/values/x.yaml"],
-      },
-    });
-    head["infra/environments/vps/values/x.yaml"] = "disk.volumeFillPercent=1";
-    const outside = "infra/environments/vps/values/x.yaml";
-    const { split, context, mocks } = prover({
-      head,
-      layersAt: (_component, overlayValues) =>
-        overlayValues.includes(outside) ? undefined : [],
-    });
-    expect([...split.proven(move, context)]).toEqual([]);
-    expect(mocks.layersAt).toHaveBeenCalledWith(
-      expect.objectContaining({ name: COMPONENT }),
-      [outside],
-      { "acme-dns01": true, [FLAG]: false },
-      ROOT,
-    );
-  });
-});
-
-describe("IdentityValuesSplit renders the way kore does, for each overlay and each gating flag", () => {
-  it("passes each overlay's flags to the flag arguments, with and without the gating flag on, for local and vps", () => {
-    const { split, context, mocks } = prover();
-    split.proven(move, context);
-    expect(mocks.featureSetArgs).toHaveBeenCalledWith({ [FLAG]: false }, []);
-    expect(mocks.featureSetArgs).toHaveBeenCalledWith({ [FLAG]: false }, [
-      FLAG,
-    ]);
-    expect(mocks.featureSetArgs).toHaveBeenCalledWith(
-      { "acme-dns01": true, [FLAG]: false },
+  it("claims nothing when the layer already exists at base", () => {
+    expect(claimed({ base: { ...baseTree(), [LAYER]: LAYER_TEXT } })).toEqual(
       [],
     );
-    expect(mocks.featureSetArgs).toHaveBeenCalledWith(
-      { "acme-dns01": true, [FLAG]: false },
-      [FLAG],
-    );
   });
 
-  it("hands the layers that layersAt returns for each commit to the chart render", () => {
-    const { split, context, renderLayers, mocks } = prover();
-    split.proven(move, context);
-    expect(mocks.layersAt).toHaveBeenCalledWith(
-      expect.objectContaining({ name: COMPONENT }),
-      [],
-      expect.objectContaining({ [FLAG]: false }),
-      ROOT,
-    );
-    expect(renderLayers).toHaveBeenCalledWith(
-      BASE,
-      ROOT,
-      installing([]),
-      expect.any(Array),
-      expect.any(Function),
-    );
-    expect(renderLayers).toHaveBeenCalledWith(
-      HEAD,
-      ROOT,
-      installing(["values-alerts.yaml"]),
-      expect.any(Array),
-      expect.any(Function),
-    );
-  });
-});
-
-describe("IdentityValuesSplit proves nothing when layersOfOthers reports the changed file as consumed", () => {
-  it("is different, and renders nothing, when another component consumes a changed file", () => {
-    const { split, context, renderLayers, mocks } = prover({
-      consumed: [ALERTS],
-    });
-    expect([...split.proven(move, context)]).toEqual([]);
-    expect(renderLayers).not.toHaveBeenCalled();
-    expect(mocks.layersOfOthers).toHaveBeenCalledWith(
-      COMPONENT,
-      [
-        parsedTree(baseTree(), CATALOG_PATH),
-        parsedTree(headTree(), CATALOG_PATH),
-      ],
-      [
-        parsedTree(baseTree(), LOCAL),
-        parsedTree(baseTree(), VPS),
-        parsedTree(headTree(), LOCAL),
-        parsedTree(headTree(), VPS),
-      ],
-    );
+  it("claims nothing when the layer is missing at head", () => {
+    const head = headTree();
+    delete head[LAYER];
+    expect(claimed({ head })).toEqual([]);
   });
 
-  it("proves the changed file when layersOfOthers reports no other consumer", () => {
-    const { split, context, mocks } = prover();
-    expect([...split.proven(move, context)]).toContain(ALERTS);
-    expect(mocks.layersOfOthers).toHaveBeenCalledTimes(1);
+  it.each([
+    ["not JSON", "disk: [\n"],
+    ["a list", "[1]"],
+    ["null", "null"],
+    ["holding features", '{"features":{"a":true}}'],
+  ])("claims nothing when the layer is %s", (_name, text) => {
+    expect(claimed({ head: withLayer(text) })).toEqual([]);
   });
-});
 
-describe("IdentityValuesSplit proves nothing when it cannot render as kore installs", () => {
-  it.each([BASE, HEAD])(
-    "is different when the flags a template reads are unknown at %s",
-    (commit) => {
-      const { split, context, renderLayers } = prover({
-        unknownFlagsAt: commit,
-      });
-      expect([...split.proven(move, context)]).toEqual([]);
-      expect(renderLayers).not.toHaveBeenCalled();
+  it("claims nothing when the layer is a symlink", () => {
+    expect(
+      claimed({ head: withLayer({ mode: "120000", content: "../x" }) }),
+    ).toEqual([]);
+  });
+
+  it.each(["infra/observability/alerts", "infra/observability", "infra", ""])(
+    "claims nothing when %j holds a Chart.yaml at head",
+    (directory) => {
+      const path = directory === "" ? "Chart.yaml" : `${directory}/Chart.yaml`;
+      expect(claimed({ head: { ...headTree(), [path]: CHART_YAML } })).toEqual(
+        [],
+      );
     },
   );
+});
 
-  it("is different when the component has no namespace", () => {
-    const { namespace: _namespace, ...unplaced } = observability;
+describe("IdentityValuesSplit claims nothing when an overlay feeds the component or names the layer", () => {
+  const overlay = (value: object): Tree => ({
+    [LOCAL]: JSON.stringify(value),
+  });
+
+  it.each([
+    ["componentValues", { componentValues: { [ALLOWED.component]: [] } }],
+    ["the layer path", { note: LAYER }],
+  ])("claims nothing when a head overlay has %s", (_name, value) => {
+    expect(claimed({ head: { ...headTree(), ...overlay(value) } })).toEqual([]);
+  });
+
+  it("claims nothing when a base overlay has componentValues for the component", () => {
+    const base = {
+      ...baseTree(),
+      ...overlay({ componentValues: { [ALLOWED.component]: ["a.yaml"] } }),
+    };
+    expect(claimed({ base })).toEqual([]);
+  });
+
+  it("claims nothing when an overlay is not JSON", () => {
+    expect(
+      claimed({ head: { ...headTree(), [LOCAL]: "features: [" } }),
+    ).toEqual([]);
+  });
+});
+
+describe("IdentityValuesSplit claims nothing when a file it needs is unreadable", () => {
+  it("claims nothing when the head chart has no Chart.yaml to probe", () => {
+    const base = baseTree();
     const head = headTree();
-    head[CATALOG_PATH] = catalogWith({ ...unplaced, values: [ALERTS] });
-    const { split, context } = prover({ head });
-    expect([...split.proven(move, context)]).toEqual([]);
+    delete base[`${ROOT}Chart.yaml`];
+    delete head[`${ROOT}Chart.yaml`];
+    expect(claimed({ base, head })).toEqual([]);
+  });
+});
+
+describe("IdentityValuesSplit stays silent about unrelated work", () => {
+  it("does not read git when nothing it owns changed", () => {
+    const readFile = vi.fn();
+    const { split, ports } = splitOf();
+    Object.assign(ports, { readFile });
+    split.proven([entry(TEMPLATE, "M")], context);
+    expect(readFile).not.toHaveBeenCalled();
   });
 });

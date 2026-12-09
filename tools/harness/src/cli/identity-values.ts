@@ -1,122 +1,42 @@
-import type { ValuesChartRender } from "./identity-values-chart.js";
 import type {
   IdentityContext,
   IdentityEntry,
   IdentitySplit,
 } from "./identity-check.js";
-import type { RenderLines } from "./identity-values-render.js";
-import type {
-  Catalog,
-  CatalogComponent,
-  Overlay,
-  ValuesScope,
+import type { Probe } from "./identity-values-probe.js";
+import {
+  ALLOWED,
+  CATALOG_PATH,
+  catalogGainsLayer,
+  overlayLeavesAlone,
 } from "./identity-values-scope.js";
+import {
+  ancestorCharts,
+  chartTreeSame,
+  isPlainLayer,
+  REGULAR,
+  VALUES,
+} from "./identity-values-tree.js";
 
-export interface ValuesRules {
-  readonly catalogPath: string;
-  scope(
-    changed: readonly string[],
-    base: Catalog,
-    head: Catalog,
-  ): ValuesScope | undefined;
-  valuesFlagsOf(catalog: Catalog, name: string): string[];
-  layersAt(
-    component: CatalogComponent,
-    overlayValues: readonly string[],
-    features: Readonly<Record<string, boolean>>,
-    root: string,
-  ): string[] | undefined;
-  layersOfOthers(
-    name: string,
-    catalogs: readonly Catalog[],
-    overlays: readonly Overlay[],
-  ): Set<string>;
-  featureSetArgs(
-    features: Readonly<Record<string, boolean>>,
-    on?: readonly string[],
-  ): string[];
-  identicalModuloBaseNoise(lines: RenderLines): boolean;
+export interface ValuesPorts {
+  readFile: (commit: string, path: string) => string;
+  overlayPaths: (commit: string) => readonly string[];
+  treeOf: (commit: string, path: string, recursive: boolean) => string;
+  probe: Probe;
 }
-
-export type ReadFile = (commit: string, path: string) => string;
-export type OverlayPaths = (commit: string) => readonly string[];
 
 export class ValuesUnreadableError extends Error {}
 
-function isUnnormalized(error: unknown): error is Error {
-  return (
-    error instanceof Error &&
-    "unnormalized" in error &&
-    error.unnormalized === true
-  );
-}
-
 const NONE: ReadonlySet<string> = new Set();
-const ENVIRONMENTS = ["local", "vps"] as const;
-
-type Read = (commit: string, path: string) => string;
-type ReadBlob = (id: string) => string;
-
-interface Io {
-  readonly read: Read;
-  readonly readBlob: ReadBlob;
-}
-
 const GIT_MISSING_OBJECT = 128;
-
-function unreadable<T>(read: () => T): T {
-  try {
-    return read();
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      "exitStatus" in error &&
-      error.exitStatus === GIT_MISSING_OBJECT
-    ) {
-      throw new ValuesUnreadableError(
-        `cannot read a file the check needs: ${error.message}`,
-      );
-    }
-    throw error;
-  }
-}
-
-function parsed<T>(text: string): T {
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    throw new ValuesUnreadableError("a catalog or overlay is not JSON");
-  }
-}
-
-function overlayAt(
-  commit: string,
-  environment: (typeof ENVIRONMENTS)[number],
-  io: Io,
-): Overlay {
-  return parsed<Overlay>(
-    io.read(commit, `infra/environments/${environment}/environment.yaml`),
-  );
-}
+const CHART_YAML = `${ALLOWED.chart}/Chart.yaml`;
 
 export class IdentityValuesSplit implements IdentitySplit {
-  private readonly render: ValuesChartRender;
-  private readonly readFile: ReadFile;
-  private readonly overlayPaths: OverlayPaths;
-  private readonly rules: ValuesRules;
+  private readonly ports: ValuesPorts;
   private readonly unrenderable: (error: unknown) => boolean;
 
-  constructor(
-    render: ValuesChartRender,
-    readFile: ReadFile,
-    overlayPaths: OverlayPaths,
-    rules: ValuesRules,
-    unrenderable: (error: unknown) => boolean,
-  ) {
-    this.render = render;
-    this.readFile = readFile;
-    this.overlayPaths = overlayPaths;
-    this.rules = rules;
+  constructor(ports: ValuesPorts, unrenderable: (error: unknown) => boolean) {
+    this.ports = ports;
     this.unrenderable = unrenderable;
   }
 
@@ -124,13 +44,15 @@ export class IdentityValuesSplit implements IdentitySplit {
     entries: readonly IdentityEntry[],
     context: IdentityContext,
   ): ReadonlySet<string> {
+    const claimed = entries
+      .map((entry) => entry.path)
+      .filter((path) => [CATALOG_PATH, VALUES, ALLOWED.layer].includes(path));
+    if (claimed.length === 0) {
+      return NONE;
+    }
     try {
-      return this.provenMove(entries, context);
+      return this.holds(context) ? new Set(claimed) : NONE;
     } catch (error) {
-      if (isUnnormalized(error)) {
-        console.error(error.message);
-        return NONE;
-      }
       if (this.unrenderable(error) || error instanceof ValuesUnreadableError) {
         return NONE;
       }
@@ -138,136 +60,59 @@ export class IdentityValuesSplit implements IdentitySplit {
     }
   }
 
-  private provenMove(
-    entries: readonly IdentityEntry[],
-    context: IdentityContext,
-  ): ReadonlySet<string> {
-    const io: Io = {
-      read: (commit, path) => unreadable(() => this.readFile(commit, path)),
-      readBlob: (id) => unreadable(() => context.readBlob(id)),
-    };
-    const catalogAt = (commit: string): Catalog =>
-      parsed<Catalog>(io.read(commit, this.rules.catalogPath));
-    const changed = entries.map((entry) => entry.path);
-    const baseCatalog = catalogAt(context.base);
-    const headCatalog = catalogAt(context.head);
-    const scope = this.rules.scope(changed, baseCatalog, headCatalog);
-    if (scope === undefined) {
-      return NONE;
+  private read(commit: string, path: string): string {
+    try {
+      return this.ports.readFile(commit, path);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        "exitStatus" in error &&
+        error.exitStatus === GIT_MISSING_OBJECT
+      ) {
+        throw new ValuesUnreadableError(
+          `cannot read ${path} at ${commit}: ${error.message}`,
+        );
+      }
+      throw error;
     }
-    const claimed = changed.filter((path) => this.inScope(path, scope));
-    const overlays = [context.base, context.head].flatMap((commit) =>
-      unreadable(() => [...this.overlayPaths(commit)]).map((path) =>
-        parsed<Overlay>(io.read(commit, path)),
-      ),
-    );
-    const consumed = this.rules.layersOfOthers(
-      scope.component,
-      [baseCatalog, headCatalog],
-      overlays,
-    );
-    if (claimed.some((path) => consumed.has(path))) {
-      return NONE;
-    }
-    const gated = [
-      ...this.rules.valuesFlagsOf(baseCatalog, scope.component),
-      ...this.rules.valuesFlagsOf(headCatalog, scope.component),
-    ];
-    return this.sameRenders(scope, gated, context, io)
-      ? new Set(claimed)
-      : NONE;
   }
 
-  private inScope(path: string, scope: ValuesScope): boolean {
+  private holds({ base, head }: IdentityContext): boolean {
+    const { treeOf, overlayPaths, probe } = this.ports;
+    const layer = ALLOWED.layer;
+    const layerText = this.read(head, layer);
     return (
-      (scope.catalogMoved && path === this.rules.catalogPath) ||
-      path === `${scope.root}values.yaml` ||
-      scope.layers.includes(path)
+      catalogGainsLayer(
+        this.read(base, CATALOG_PATH),
+        this.read(head, CATALOG_PATH),
+      ) &&
+      chartTreeSame(
+        treeOf(base, `${ALLOWED.chart}/`, true),
+        treeOf(head, `${ALLOWED.chart}/`, true),
+      ) &&
+      treeOf(base, layer, false) === "" &&
+      treeOf(head, layer, false).startsWith(REGULAR) &&
+      ancestorCharts(layer).every((path) => treeOf(head, path, false) === "") &&
+      isPlainLayer(layerText) &&
+      [base, head].every((commit) =>
+        overlayPaths(commit).every((path) =>
+          overlayLeavesAlone(this.read(commit, path)),
+        ),
+      ) &&
+      this.sameValues(base, head, layerText, probe)
     );
   }
 
-  private sameRenders(
-    scope: ValuesScope,
-    gated: readonly string[],
-    context: IdentityContext,
-    io: Io,
+  private sameValues(
+    base: string,
+    head: string,
+    layer: string,
+    probe: Probe,
   ): boolean {
-    const flagsAt = (commit: string) =>
-      this.render.templateFlags(commit, scope.root, io.readBlob);
-    const before = flagsAt(context.base);
-    const after = flagsAt(context.head);
-    if (before === undefined || after === undefined) {
-      return false;
-    }
-    const flags = [...new Set([...before, ...after, ...gated])].sort();
-    const variants: string[][] = [
-      [],
-      ...flags.map((flag) => [flag]),
-      ...(flags.length > 1 ? [flags] : []),
-    ];
-    return ENVIRONMENTS.every((environment) =>
-      variants.every((on) => this.sameAt(environment, on, scope, context, io)),
-    );
-  }
-
-  private sameAt(
-    environment: (typeof ENVIRONMENTS)[number],
-    on: readonly string[],
-    scope: ValuesScope,
-    context: IdentityContext,
-    io: Io,
-  ): boolean {
-    const first = this.renderAt(context.base, environment, on, scope, io);
-    const second = this.renderAt(context.base, environment, on, scope, io);
-    const head = this.renderAt(context.head, environment, on, scope, io);
-    if (first === undefined || second === undefined || head === undefined) {
-      return false;
-    }
-    return this.rules.identicalModuloBaseNoise({
-      baseFirst: first.split("\n"),
-      baseSecond: second.split("\n"),
-      base: first.split("\n"),
-      head: head.split("\n"),
-    });
-  }
-
-  private renderAt(
-    commit: string,
-    environment: (typeof ENVIRONMENTS)[number],
-    on: readonly string[],
-    scope: ValuesScope,
-    io: Io,
-  ): string | undefined {
-    const overlay = overlayAt(commit, environment, io);
-    const component = parsed<Catalog>(
-      io.read(commit, this.rules.catalogPath),
-    ).components.find((candidate) => candidate.name === scope.component);
-    if (typeof component?.namespace !== "string") {
-      return undefined;
-    }
-    const features = {
-      ...overlay.features,
-      ...Object.fromEntries(on.map((flag) => [flag, true])),
-    };
-    const layers = this.rules.layersAt(
-      component,
-      overlay.componentValues?.[scope.component] ?? [],
-      features,
-      scope.root,
-    );
-    if (layers === undefined) {
-      return undefined;
-    }
-    return this.render.renderLayers(
-      commit,
-      scope.root,
-      {
-        release: { name: component.name, namespace: component.namespace },
-        layers,
-      },
-      this.rules.featureSetArgs(overlay.features, on),
-      io.readBlob,
-    );
+    const chartYaml = this.read(head, CHART_YAML);
+    const before = probe({ chartYaml, values: this.read(base, VALUES) });
+    const after = probe({ chartYaml, values: this.read(head, VALUES), layer });
+    return before !== "" && before === after;
   }
 }
 
