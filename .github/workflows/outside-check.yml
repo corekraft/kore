@@ -50,7 +50,7 @@ jobs:
             elif [ "$code" -eq 124 ] || [[ "$reason" == *"Connection refused"* || "$reason" == *"timed out"* ]]; then
               echo "port $port: pass, it does not answer from outside"
             else
-              echo "port $port: fail, the probe failed for a reason other than refused or timed out"
+              echo "port $port: fail, the probe failed for a reason other than refused or timed out; check the runner network and the secret KORE_VPS_PUBLIC_ADDRESS, then run this job again"
               failed=1
             fi
           done

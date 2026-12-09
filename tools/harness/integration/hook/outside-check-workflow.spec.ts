@@ -145,7 +145,7 @@ describe("the outside check prints only the port and pass or fail", () => {
     const result = probe(env, { reason: "Network is unreachable" });
     expect(result.status).toBe(1);
     expect(result.stdout).toContain(
-      "port 31999: fail, the probe failed for a reason other than refused or timed out",
+      "port 31999: fail, the probe failed for a reason other than refused or timed out; check the runner network and the secret KORE_VPS_PUBLIC_ADDRESS, then run this job again",
     );
   });
 
