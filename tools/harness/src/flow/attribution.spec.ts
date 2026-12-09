@@ -128,4 +128,34 @@ describe("attribute reads the idea a pull request's link names", () => {
 
     expect(attribute([stamped, link, writing]).get(writing.id)).toBe("#4");
   });
+
+  it("gives a pull request's merge the idea its opening named, joined by pull request number", () => {
+    const opened = at(0, "pr.opened", { number: 9, idea: "#4" });
+    const merged = at(50, "pr.merged", { number: 9 });
+    expect(attribute([opened, merged]).get(merged.id)).toBe("#4");
+  });
+
+  it("gives a pull request's opening the idea its merge named", () => {
+    const opened = at(0, "pr.opened", { number: 9 });
+    const merged = at(50, "pr.merged", { number: 9, idea: "#4" });
+    expect(attribute([opened, merged]).get(opened.id)).toBe("#4");
+  });
+
+  it("keeps a merge's own idea over the one its opening named", () => {
+    const opened = at(0, "pr.opened", { number: 9, idea: "#4" });
+    const merged = at(50, "pr.merged", { number: 9, idea: "#5" });
+    expect(attribute([opened, merged]).get(merged.id)).toBe("#5");
+  });
+
+  it("does not join a merge to the opening of another pull request", () => {
+    const opened = at(0, "pr.opened", { number: 8, idea: "#4" });
+    const merged = at(50, "pr.merged", { number: 9 });
+    expect(attribute([opened, merged]).get(merged.id)).toBeUndefined();
+  });
+
+  it("does not take a pull request's idea from its check events", () => {
+    const checked = at(0, "pr.checked", { number: 9, idea: "0030" });
+    const merged = at(50, "pr.merged", { number: 9 });
+    expect(attribute([checked, merged]).get(merged.id)).toBeUndefined();
+  });
 });
