@@ -58,3 +58,57 @@ describe("SessionRegistry.all", () => {
     });
   });
 });
+
+describe("SessionRegistry.named", () => {
+  it("reads the one record and never lists the directory", async () => {
+    const deps = fakeDeps();
+    vi.mocked(deps.fs.exists).mockResolvedValue(true);
+    vi.mocked(deps.fs.readFile).mockResolvedValue(JSON.stringify(RECORD));
+
+    expect(await (await openWith(deps)).named("image-trust-writer")).toEqual({
+      records: [RECORD],
+      unreadable: [],
+    });
+    expect(vi.mocked(deps.fs.readFile).mock.calls).toEqual([
+      [`${STATE}/image-trust-writer.json`],
+    ]);
+    expect(deps.fs.readdir).not.toHaveBeenCalled();
+  });
+
+  it("names no record when the file does not exist", async () => {
+    const deps = fakeDeps();
+    vi.mocked(deps.fs.exists).mockResolvedValue(false);
+
+    expect(await (await openWith(deps)).named("plan-lead")).toEqual({
+      records: [],
+      unreadable: [],
+    });
+  });
+
+  it("reports the file with its terminal when it cannot be read as a record", async () => {
+    const deps = fakeDeps();
+    vi.mocked(deps.fs.exists).mockResolvedValue(true);
+    vi.mocked(deps.fs.readFile).mockResolvedValue('{"terminal": "t9", ');
+
+    expect(await (await openWith(deps)).named("image-trust-writer")).toEqual({
+      records: [],
+      unreadable: [
+        {
+          file: `${STATE}/image-trust-writer.json`,
+          reason: `Session state ${STATE}/image-trust-writer.json is not a valid session record; delete it and spawn the session again.`,
+          terminal: "t9",
+        },
+      ],
+    });
+  });
+
+  it("rethrows a fault that is not about the record", async () => {
+    const deps = fakeDeps();
+    vi.mocked(deps.fs.exists).mockResolvedValue(true);
+    vi.mocked(deps.fs.readFile).mockRejectedValue(new Error("disk on fire"));
+
+    await expect(
+      (await openWith(deps)).named("image-trust-writer"),
+    ).rejects.toThrow("disk on fire");
+  });
+});

@@ -150,6 +150,21 @@ export class SessionRegistry {
     return parsed;
   }
 
+  async named(name: string): Promise<SessionRecords> {
+    try {
+      const record = await this.read(name);
+      return { records: record === undefined ? [] : [record], unreadable: [] };
+    } catch (error) {
+      if (!(error instanceof CommandError)) {
+        throw error;
+      }
+      return {
+        records: [],
+        unreadable: [await this.unreadableRecord(name, error.message)],
+      };
+    }
+  }
+
   async all(): Promise<SessionRecords> {
     const records: SessionRecord[] = [];
     const unreadable: UnreadableRecord[] = [];
@@ -158,18 +173,9 @@ export class SessionRegistry {
     }
     for (const file of await this.fs.readdir(this.dir)) {
       if (file.endsWith(".json")) {
-        const name = file.slice(0, -".json".length);
-        try {
-          const record = await this.read(name);
-          if (record !== undefined) {
-            records.push(record);
-          }
-        } catch (error) {
-          if (!(error instanceof CommandError)) {
-            throw error;
-          }
-          unreadable.push(await this.unreadableRecord(name, error.message));
-        }
+        const found = await this.named(file.slice(0, -".json".length));
+        records.push(...found.records);
+        unreadable.push(...found.unreadable);
       }
     }
     return { records, unreadable };
