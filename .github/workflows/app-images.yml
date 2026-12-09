@@ -28,7 +28,7 @@ jobs:
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/jib"
-          jq -c '.[] | select(.builder == "jib") | {name, context}' "$APP/images.json" > "$RUNNER_TEMP/jib-entries.ndjson"
+          jq -c '.[] | select(type == "object" and .builder == "jib") | {name, context}' "$APP/images.json" > "$RUNNER_TEMP/jib-entries.ndjson"
           pattern='^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
           while read -r -u 3 entry; do
             name="$(jq -r .name <<< "$entry")"

@@ -117,6 +117,12 @@ describe("build-jib refuses a Jib entry its own rule does not allow, and names t
     expect(result.stderr).toContain("JSON list");
   });
 
+  it("leaves an entry that is not an object for kore app-images to report, and counts no Jib image", async () => {
+    const result = await checkNames(JSON.stringify(["x"]), () => {});
+    expect(result.status).toBe(0);
+    expect(outputOf(result)).toContain("count=0");
+  });
+
   it("lets a Dockerfile-only app through with a count of zero", async () => {
     const result = await checkNames(
       JSON.stringify([
