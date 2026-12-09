@@ -151,7 +151,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   orchestrate: {
     purpose:
       "Drives approved ideas to a recorded outcome through the writer, the judge and the send-back loop.",
-    flow: "Run orchestrate tick --idea <n> --loop for one idea to take it through writer and judge; orchestrate tick alone advances each approved idea one step per pass behind the orchestrator-tick flag; orchestrate plan records a work plan for a tick; orchestrate self-update pulls main and rebuilds the bundle on a host that runs no tick.",
+    flow: "Run orchestrate tick --idea <n> --loop for one idea to take it through writer and judge; orchestrate tick alone advances each approved idea one step per pass behind the orchestrator-tick flag; orchestrate plan records a work plan for a tick; orchestrate self-update [--every <seconds>] pulls main and rebuilds the bundle on a host that runs no tick.",
   },
   approve: {
     purpose:
