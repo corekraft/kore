@@ -12,8 +12,7 @@ import { fakeContext } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("../judge/index.js");
-vi.mock("../flag/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../flag/index.js")>()),
+vi.mock("../flag/index.js", () => ({
   clearanceAccepted: vi.fn(),
   proofEnvironments: vi.fn(),
 }));
