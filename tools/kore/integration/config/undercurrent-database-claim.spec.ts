@@ -56,6 +56,11 @@ test("the Undercurrent Service record claims one database, undercurrent-db, that
   expect(spec.databases).toEqual([databaseEntry]);
 });
 
+test("the Undercurrent Service record names its source repository, github.com/corekraft/undercurrent", async () => {
+  const { spec } = await committedRecord();
+  expect(spec.repository).toBe("github.com/corekraft/undercurrent");
+});
+
 test("the committed Undercurrent record passes the Service schema that the chart declares", async () => {
   const { spec } = await committedRecord();
   const f = await localSpecFile(spec);

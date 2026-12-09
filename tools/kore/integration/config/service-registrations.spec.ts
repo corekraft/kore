@@ -47,6 +47,7 @@ function stringAt(container: unknown, key: string): string {
 
 const undercurrentSpec = {
   organization: "canary",
+  repository: "github.com/corekraft/undercurrent",
   environments: ["local"],
   gateway: "internal",
   components: { frontend: {}, bff: {} },
