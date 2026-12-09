@@ -95,7 +95,8 @@ repository root; `mise run kb-check` keeps this list complete.
   pipeline to the owner, dependency-shaped tickets, per-domain documents, and
   the draft product map. Read before changing how lanes plan or split work.
 - [`infra/plans/19-capability-tiers.md`](../infra/plans/19-capability-tiers.md) —
-  active: work the open backlog in five tiers ranked from
+  done, superseded by the [Undercurrent on corekraft.ca Plan](../infra/plans/23-undercurrent-on-corekraft.md).
+  Work the open backlog in five tiers ranked from
   `docs/domains/ranking.yaml`, labelled `tier:0` to `tier:4`, with every other
   ticket paused and plan 18's lanes on hold. Read before picking the next ticket.
 - [`infra/plans/20-no-code-comments.md`](../infra/plans/20-no-code-comments.md) —
@@ -103,7 +104,8 @@ repository root; `mise run kb-check` keeps this list complete.
   strip and a per-language identity check (ADR 0204). Read before changing a
   comment rule, the strip or the identity check.
 - [`infra/plans/21-undercurrent.md`](../infra/plans/21-undercurrent.md) —
-  active: Undercurrent, a live shared board, built by the factory beside the
+  done, superseded by the [Undercurrent on corekraft.ca Plan](../infra/plans/23-undercurrent-on-corekraft.md).
+  Undercurrent, a live shared board, built by the factory beside the
   platform and run on kore-vps as its canary tenant, with a per-minute prober
   and one log per day. Read before working an Undercurrent ticket or a change
   the canary watches.
@@ -112,6 +114,13 @@ repository root; `mise run kb-check` keeps this list complete.
   title with a link, and numbers live only in data; a check warns first, the
   harness rewrites what it posts, slices change the old text, then lint
   enforces. Read before writing a reference or working a ticket of the plan.
+- [`infra/plans/23-undercurrent-on-corekraft.md`](../infra/plans/23-undercurrent-on-corekraft.md) —
+  active: one work graph supersedes the Capability Tiers Plan and the
+  Undercurrent Plan; the spine puts Undercurrent on
+  `undercurrent.platform.corekraft.ca` on kore-vps while the other tiers change
+  the platform and the host beside it, and a failed change recovers by revert
+  in at most 5 minutes. Read before picking the next ticket or changing what
+  reaches kore-vps.
 
 ## Decisions
 
@@ -333,8 +342,12 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/factory/decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md`](domains/factory/decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md) — Behind the kernel-reboot-in-window flag, off in the vps overlay, the scheduled reboot window may stop other sessions' agent terminals after a one-line notice and a fixed grace period, and restart checks a recorded pane is not live before it relaunches it; while the flag is on, outside the window a session still closes only its own panes. Refines the terminals-port decision for the window only.
 - [`docs/decisions/0231-the-judge-takes-an-app-repository-s-pull-requests-through-a-repo-flag.md`](decisions/0231-the-judge-takes-an-app-repository-s-pull-requests-through-a-repo-flag.md) — The judge commands take --repo owner/name, defaulting to corekraft/kore; app mode runs the check job, the full run, the principles review and the declared pattern, and reads the check job for the full run until the app's full workflow is on its default branch.
 - [`docs/domains/factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md`](domains/factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md) — Behind the judge-release-proof flag, a passing release content proof is evidence for no-behaviour-change, and judge merge holds the pending label off a release pull request until the proof passes again on the merged one.
+- [`docs/domains/factory/decisions/0240-the-evidence-workflow-holds-pull-request-and-status-write-scopes-on-a-main-run.md`](domains/factory/decisions/0240-the-evidence-workflow-holds-pull-request-and-status-write-scopes-on-a-main-run.md) — evidence.yml may write pull requests and commit statuses, because its one job runs only on a main workflow_dispatch run, on a head in this repository, with only the three scopes pr evidence needs; the signer guard admits that job by name and exact scopes.
 - [`docs/decisions/0236-the-commit-hook-runs-a-changed-file-s-own-specs-not-every-spec-that-imports-it.md`](decisions/0236-the-commit-hook-runs-a-changed-file-s-own-specs-not-every-spec-that-imports-it.md) — At commit, a staged source file runs its own specs; only a file with no own spec keeps the vitest related run, and CI full gives the wider check before merge.
-- [`docs/domains/factory/decisions/0238-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md`](domains/factory/decisions/0238-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md) — A flag turned on outside local is an activation: a pull request declares it, and the judge passes it only with a confirmed outcome on the head for each flag and environment, accepted by the flag activation gate, and a Decision line for a production overlay; off until judge-activation is on in local.
+- [`docs/domains/cli/decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md`](domains/cli/decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md) — The Kore CLI's seven built mechanics each make one promise to an operator, and this record decides those promises without changing the code.
+- [`docs/domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md`](domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md) — refines [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md): the off-host backup target is one Cloudflare R2 bucket, `kore-backups`, from a person-applied OpenTofu stack; each object is locked for 13 days and expired at 14, and the box holds a bucket-scoped read and write key whose deletes the lock stops. Read when changing the backup target or its retention.
+- [`docs/decisions/0239-a-vps-flag-may-turn-on-by-the-merge-that-is-its-live-run.md`](decisions/0239-a-vps-flag-may-turn-on-by-the-merge-that-is-its-live-run.md) — In vps, a merge that turns one flag on is the live run, and its outcome follows the run, while the blast-radius window is open.
+- [`docs/domains/factory/decisions/0241-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md`](domains/factory/decisions/0241-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md) — A flag turned on outside local is an activation: a pull request declares it, and the judge passes it only with a confirmed outcome on the head for each flag and environment, accepted by the flag activation gate, and a Decision line for a production overlay; off until judge-activation is on in local.
 
 ## Proposed Decisions
 
@@ -541,7 +554,10 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0185-in-cluster-ca-proves-in-vps.md`](ideas/0185-in-cluster-ca-proves-in-vps.md) — One live run on kore-vps proves that cert-manager makes the vps CA inside the cluster
 - [`docs/ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md`](ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md) — unit-spec-mock-lint works in local (live run)
 - [`docs/ideas/0187-lane-critical-path-order-works-in-local-factory-waiver.md`](ideas/0187-lane-critical-path-order-works-in-local-factory-waiver.md) — lane-critical-path-order works in local (factory waiver)
-- [`docs/ideas/0188-judge-activation-works-in-local.md`](ideas/0188-judge-activation-works-in-local.md) — judge-activation works in local
+- [`docs/ideas/0188-decision-default-money-screen-works-in-local-factory-waiver.md`](ideas/0188-decision-default-money-screen-works-in-local-factory-waiver.md) — decision-default-money-screen works in local (factory waiver)
+- [`docs/ideas/0189-flag-proof-kube-context.md`](ideas/0189-flag-proof-kube-context.md) — Behind flag-proof-kube-context, the flag gates also count a verification outcome recorded under an overlay's kubeContext, so a kore-vps live run counts for vps
+- [`docs/ideas/0190-evidence-on-actions-works-in-local-live-run.md`](ideas/0190-evidence-on-actions-works-in-local-live-run.md) — evidence-on-actions works in local (live run)
+- [`docs/ideas/0191-judge-activation-works-in-local.md`](ideas/0191-judge-activation-works-in-local.md) — judge-activation works in local
 
 ## Operations and Guides
 

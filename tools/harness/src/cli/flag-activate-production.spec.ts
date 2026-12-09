@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  FlagError,
   activationProof,
   flagRequires,
   isWaiverRefusal,
+  proofEnvironments,
   readOverlay,
   proofAudit,
   unprovenLine,
@@ -10,6 +12,13 @@ import {
   withFlagOn,
 } from "../flag/index.js";
 import type { Command } from "../runtime/index.js";
+import {
+  assertCanTurnOn,
+  guarded,
+  releaseLock,
+  root,
+  text,
+} from "./flag-command-helpers.js";
 import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
 import { provenanceOn } from "./outcome-provenance.js";
@@ -23,6 +32,14 @@ vi.mock("./flag-activate-owner-stop.js", () => ({
   underOwnerStop: <T>(wrapped: T): T => wrapped,
 }));
 vi.mock("./flag-activate-messages.js");
+vi.mock("./flag-command-helpers.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flag-command-helpers.js")>()),
+  assertCanTurnOn: vi.fn(),
+  guarded: vi.fn(),
+  releaseLock: vi.fn(),
+  root: vi.fn(),
+  text: vi.fn(),
+}));
 vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
@@ -31,6 +48,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   clearanceProof: vi.fn(),
   flagRequires: vi.fn(),
   isWaiverRefusal: vi.fn(),
+  proofEnvironments: vi.fn(),
   readOverlay: vi.fn(),
   proofAudit: vi.fn(),
   unprovenLine: vi.fn(),
@@ -77,7 +95,33 @@ function vpsOverlay() {
   };
 }
 
+function stringOption(options: CommandContext["options"], key: string) {
+  const value = options[key];
+  return typeof value === "string" ? value : undefined;
+}
+
+async function refusalAsExit(
+  context: CommandContext,
+  action: () => Promise<number>,
+): Promise<number> {
+  try {
+    return await action();
+  } catch (error) {
+    if (!(error instanceof FlagError)) {
+      throw error;
+    }
+    context.deps.stderr(`${error.message}\n`);
+    return FAILED;
+  }
+}
+
 beforeEach(() => {
+  vi.mocked(guarded).mockImplementation(refusalAsExit);
+  vi.mocked(root).mockResolvedValue("/repo");
+  vi.mocked(text).mockImplementation(stringOption);
+  vi.mocked(releaseLock).mockResolvedValue(undefined);
+  vi.mocked(assertCanTurnOn).mockResolvedValue(undefined);
+  vi.mocked(proofEnvironments).mockResolvedValue("vps");
   vi.mocked(flagRequires).mockResolvedValue([]);
   vi.mocked(provenanceOn).mockResolvedValue(false);
   vi.mocked(readOverlay).mockResolvedValue(vpsOverlay());
@@ -159,5 +203,56 @@ describe("flag activate in a production environment (ADR 0147)", () => {
     const { context, out } = vpsContext();
     expect(await command("activate").run(context)).toBe(0);
     expect(out()).toBe(`Flag ${FLAG} is on in vps; proof: ${PROOF.path}\n`);
+  });
+});
+
+describe("flag activate reads a kore-vps live run for the vps overlay", () => {
+  it("asks for proof under the names the switch gives the overlay, and turns the flag on when a run counts", async () => {
+    vi.mocked(readOverlay).mockResolvedValue({
+      ...vpsOverlay(),
+      kubeContext: "kore-vps",
+    });
+    vi.mocked(proofEnvironments).mockResolvedValue(["vps", "kore-vps"]);
+    const { context, writeFile } = vpsContext();
+    expect(await command("activate").run(context)).toBe(0);
+    expect(proofEnvironments).toHaveBeenCalledWith(context.deps.fs, "/repo", {
+      ...vpsOverlay(),
+      kubeContext: "kore-vps",
+    });
+    expect(activationProof).toHaveBeenCalledWith(
+      expect.anything(),
+      FLAG,
+      ["vps", "kore-vps"],
+      undefined,
+      true,
+    );
+    expect(writeFile).toHaveBeenCalledWith(`/repo/${VPS_OVERLAY}`, "TURNED ON");
+  });
+
+  it("asks for proof under the overlay's name alone while the switch is off", async () => {
+    await command("activate").run(vpsContext().context);
+    expect(activationProof).toHaveBeenCalledWith(
+      expect.anything(),
+      FLAG,
+      "vps",
+      undefined,
+      true,
+    );
+  });
+
+  it("refuses and leaves the overlay unchanged when the kubeContext run does not count", async () => {
+    vi.mocked(readOverlay).mockResolvedValue({
+      ...vpsOverlay(),
+      kubeContext: "kore-vps",
+    });
+    vi.mocked(activationProof).mockResolvedValue({
+      proof: undefined,
+      refused: [],
+    });
+    vi.mocked(noOutcomeMessage).mockReturnValue("NO LIVE RUN MESSAGE");
+    const { context, err, writeFile } = vpsContext();
+    expect(await command("activate").run(context)).toBe(FAILED);
+    expect(err()).toBe("NO LIVE RUN MESSAGE\n");
+    expect(writeFile).not.toHaveBeenCalled();
   });
 });

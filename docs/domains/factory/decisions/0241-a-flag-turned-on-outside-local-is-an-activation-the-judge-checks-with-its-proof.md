@@ -5,7 +5,7 @@ date: 2026-12-09
 last-verified: 2026-12-09
 ---
 
-# ADR 0238: A flag turned on outside local is an activation the judge checks with its proof
+# ADR 0241: A flag turned on outside local is an activation the judge checks with its proof
 
 Source: [Let the judge land a flag activation outside local that carries its proof and decision](https://github.com/corekraft/kore/issues/4070). The specification is part two of [The activation decision](https://github.com/corekraft/kore/issues/1404#issuecomment-7538719398), which the advisor decided on [the tracking issue](https://github.com/corekraft/kore/issues/1404).
 
@@ -25,4 +25,4 @@ The judge's dark-launch pattern covers a change whose flags are on only in the l
 ## Consequences
 
 - An activation reaches main through the judge, with its outcome and its decision on the record. A writer who declares it before the flag is on gets the unknown-pattern message.
-- The flag stays off in local until a recorded outcome shows the gate works for this pattern, as [the activation idea](../../../ideas/0188-judge-activation-works-in-local.md) records.
+- The flag stays off in local until a recorded outcome shows the gate works for this pattern, as [the activation idea](../../../ideas/0191-judge-activation-works-in-local.md) records.

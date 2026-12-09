@@ -125,8 +125,8 @@ test("only the working-tree pass skips release-please's CHANGELOG.md, so the his
   );
   assert.deepEqual(
     history.filter((pattern) => !tree.includes(pattern)),
-    [],
-    "the tree pass keeps every shared exclude",
+    ["^tools/harness/src/hook/guard-role-reach\\.spec\\.ts$"],
+    "the tree pass keeps every shared exclude, and the history pass alone skips the one spec file whose early commits hold a fake URL that the scan flags",
   );
 });
 

@@ -3,17 +3,33 @@ import * as flag from "./index.js";
 import { unprovenFlags, unprovenLine } from "./audit.js";
 import { platformWindows } from "./app-window-store.js";
 import { recordAppFlagWindow } from "./app-window-writer.js";
+import { proofEnvironments } from "./proof-names-switch.js";
 import { FlagError, environments, readOverlay, withFlagOn } from "./overlay.js";
 import { findProof, isWaiverRefusal } from "./proof.js";
 import { activationProof } from "./activation-gate.js";
 import { parseCharts, renderCharts } from "./recorded-lock.js";
 import { parseReleaseLock } from "./release-lock.js";
 
+vi.mock("./app-window-store.js");
+vi.mock("./app-window-writer.js");
 vi.mock("./audit.js");
+vi.mock("./clearance.js");
+vi.mock("./dated-proofs.js");
+vi.mock("./manifest.js");
 vi.mock("./overlay.js");
+vi.mock("./progress.js");
+vi.mock("./progress-text.js");
 vi.mock("./proof.js");
+vi.mock("./proof-names-switch.js");
 vi.mock("./recorded-lock.js");
 vi.mock("./release-lock.js");
+vi.mock("./requirements.js");
+vi.mock("./retire-manifest.js");
+vi.mock("./retire-overlay.js");
+vi.mock("./retire-references.js");
+vi.mock("./retire-verdict.js");
+vi.mock("./verdict-configmap.js");
+vi.mock("./verdict-manifest-file.js");
 
 test("the flag barrel exposes exactly the overlay, proof, audit, app window, verdict ConfigMap and retirement entry points", () => {
   expect(Object.keys(flag).sort()).toEqual(
@@ -43,6 +59,7 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window, ver
       "recordAppFlagWindow",
       "requiresIn",
       "liveRunFlags",
+      "proofEnvironments",
       "recordedProofs",
       "remainingReferences",
       "renderCharts",
@@ -83,4 +100,5 @@ test("the flag barrel re-exports each module's own function, not a copy", () => 
   expect(flag.parseReleaseLock).toBe(parseReleaseLock);
   expect(flag.unprovenFlags).toBe(unprovenFlags);
   expect(flag.unprovenLine).toBe(unprovenLine);
+  expect(flag.proofEnvironments).toBe(proofEnvironments);
 });

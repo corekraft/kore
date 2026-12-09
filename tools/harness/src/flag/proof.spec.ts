@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeSection } from "../idea/index.js";
 import { fakeRepository, type FakeIdea } from "./flag-support.js";
 import { NO_SOURCES } from "./app-windows.js";
+import { namedBy, namesOf } from "./environment-names.js";
 import { findProof } from "./proof.js";
 
 vi.mock("../idea/index.js");
+vi.mock("./environment-names.js");
 
 const FLAG = "ingress-agentgateway";
 const ENVIRONMENT = "local";
@@ -33,6 +35,8 @@ const idea = (number: string, body: string): FakeIdea => ({
 });
 
 beforeEach(() => {
+  vi.mocked(namesOf).mockImplementation((environment) => [String(environment)]);
+  vi.mocked(namedBy).mockImplementation((value, [name]) => value === name);
   vi.mocked(outcomeSection).mockImplementation((text) =>
     text === "" ? undefined : text,
   );

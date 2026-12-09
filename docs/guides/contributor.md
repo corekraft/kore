@@ -316,7 +316,7 @@ confirmed verification outcome that the flag activation gate accepts, and a
 production overlay links the advisor decision or challenged brief that covers it
 in one `Decision: <comment URL>` line. The precheck refuses the activation while
 the owner's stop stands. The pattern stays unknown while the `judge-activation`
-flag is off in the local overlay ([the activation decision record](../domains/factory/decisions/0238-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md)).
+flag is off in the local overlay ([the activation decision record](../domains/factory/decisions/0241-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md)).
 
 ## Evaluating a harness idea
 

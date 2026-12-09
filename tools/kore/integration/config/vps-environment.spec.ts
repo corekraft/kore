@@ -128,10 +128,6 @@ test("vps secrets encrypt to the environment's own age recipient, never to local
   const root = await findRoot();
   const directory = join(root, "infra/environments/vps/secrets");
   const names = (await readdir(directory)).sort();
-  assert.deepEqual(
-    names.filter((name) => name.endsWith(".enc.yaml")),
-    [],
-  );
   assert.ok(
     names.includes("README.md"),
     "the owner steps are recorded beside it",
@@ -145,6 +141,19 @@ test("vps secrets encrypt to the environment's own age recipient, never to local
   assert.ok(local !== undefined, "local keeps its own recipient");
   assert.ok(vps !== undefined, "vps has its own creation rule");
   assert.notEqual(vps, local, "vps never reuses local's recipient");
+  for (const name of names.filter((n) => n.endsWith(".enc.yaml"))) {
+    const text = await readFile(join(directory, name), "utf8");
+    const recipients = [
+      ...new Set(
+        [...text.matchAll(/recipient: (age1\S+)/g)].map((m) => m[1]),
+      ),
+    ];
+    assert.deepEqual(
+      recipients,
+      [vps],
+      `${name} encrypts only to the vps recipient`,
+    );
+  }
 });
 
 test("vps controller-secrets have their own creation rule: the vps recipient, encrypting only data and stringData", async () => {
