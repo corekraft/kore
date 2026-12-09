@@ -10,7 +10,7 @@
       "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
     },
     "apiVersion": {
-      "description": "The release file's apiVersion, passed as the service's optional values file while app-delivery is on (ADR 0166). Without a release file none of these keys is set.",
+      "description": "The release file's apiVersion, passed as the service's optional values file while app-delivery or suborg-tenancy is on (ADR 0166). Without a release file none of these keys is set.",
       "const": "platform.kore.dev/v1alpha1"
     },
     "kind": {
@@ -90,6 +90,10 @@
     },
     "imageDigestEnv": {
       "description": "Set by the golden-path ApplicationSet only while golden-path-image-digest-env is on. Then each container gets KORE_IMAGE_DIGEST, the digest of its own image; off, every render is unchanged.",
+      "type": "boolean"
+    },
+    "imageLockOnly": {
+      "description": "Set by the golden-path ApplicationSet only while suborg-tenancy is on and app-delivery is off. Then each Deployment and Job runs the image the sync passes from the image lock, and the digests of the release file are not used. Off, a component's release digest replaces the digest of its image.",
       "type": "boolean"
     },
     "serviceIdentity": {
@@ -319,7 +323,7 @@
       }
     },
     "release": {
-      "description": "The spec of <service>.release.json (ADR 0166). A component's digest replaces the digest of its template image; a component with no release digest keeps its lock image. kore validate enforces that rejected never holds the component's own digest (ADR 0172).",
+      "description": "The spec of <service>.release.json (ADR 0166). A component's digest replaces the digest of its image unless imageLockOnly is on; a component with no release digest keeps its lock image. kore validate enforces that rejected never holds the component's own digest (ADR 0172).",
       "type": "object",
       "additionalProperties": false,
       "properties": {

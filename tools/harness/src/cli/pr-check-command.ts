@@ -11,6 +11,7 @@ import {
   repoOf,
   reviewersOf,
 } from "./judge-shared.js";
+import { mockAudits } from "./pr-check-mocks.js";
 
 const USAGE = "Run `harness pr check <pr> [--json] [--record]`.";
 
@@ -77,7 +78,11 @@ export async function prCheckRun(context: CommandContext): Promise<number> {
       await reviewersOf(context, repo),
     );
     const judged = authorCheck(report);
-    const audits = [...(judged.audits ?? []), ...(report.evidence ?? [])];
+    const audits = [
+      ...(judged.audits ?? []),
+      ...(report.evidence ?? []),
+      ...(await mockAudits(deps, root, report.head)),
+    ];
     const view = audits.length === 0 ? judged : { ...judged, audits };
     const ledger = await openJudgeLedger(context);
     await recordChecked(context, ledger, report.idea, view);
@@ -93,7 +98,7 @@ export async function prCheckRun(context: CommandContext): Promise<number> {
 
 const checkHelp: CommandHelp = {
   purpose:
-    "Checks a pull request the way its writer must act on the judge's precheck: prints the failures the writer owns to fix and the pending items the judge waits on, and records one pr.checked event. It also warns, as an audit item that never fails the check, when the head has no kore/evidence status, when the status is on an earlier commit, when its digest does not match the body's Evidence section, or when the section leaves out a part its evidence profile requires, and names the pr evidence rerun. With the judge-evidence-valid flag on in the local overlay, it also warns evidence-unproven when the Proof part names tests and none fails at the merge base on an assertion. With the loop-merge-charter-guard flag on in the local overlay, a change to a charter file that lacks the owner's review is listed as pending as charter-review, with the file and the owner's step, once the judge-charter-review rule is in enforce.",
+    "Checks a pull request the way its writer must act on the judge's precheck: prints the failures the writer owns to fix and the pending items the judge waits on, and records one pr.checked event. It also warns, as an audit item that never fails the check, when the head has no kore/evidence status, when the status is on an earlier commit, when its digest does not match the body's Evidence section, or when the section leaves out a part its evidence profile requires, and names the pr evidence rerun. With the judge-evidence-valid flag on in the local overlay, it also warns evidence-unproven when the Proof part names tests and none fails at the merge base on an assertion. With the loop-merge-charter-guard flag on in the local overlay, a change to a charter file that lacks the owner's review is listed as pending as charter-review, with the file and the owner's step, once the judge-charter-review rule is in enforce. With the unit-spec-mock-lint flag on in the local overlay, it also fetches origin/main and the PR head, and warns unit-spec-mock on each unit spec violation that the PR head has and its merge base with origin/main does not, in the specs it changes and in the specs beside the sources it changes.",
   when: "After a push to a PR you opened, once its checks have run, to see which failures are yours to fix.",
   whenNot:
     "When you only need the CI state: use pr checks. This check never sends a change back.",
@@ -129,7 +134,7 @@ const checkHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "appends one pr.checked event to the shared ledger naming the failure categories, or none; with --record, also a guard.audit or guard.pass for each judge-charter-review and judge-loop-challenge result it checked. It never records a send-back and changes nothing on the PR",
+      "appends one pr.checked event to the shared ledger naming the failure categories, or none; with --record, also a guard.audit or guard.pass for each judge-charter-review and judge-loop-challenge result it checked. It never records a send-back and changes nothing on the PR. With unit-spec-mock-lint on it also fetches from origin and writes, then removes, temporary copies of the tools tree",
   },
   seeAlso: ["pr checks", "pr open", "judge precheck"],
 };

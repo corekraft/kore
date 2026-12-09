@@ -536,6 +536,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0182-prove-platform-organization-service-apis-on-kore-vps.md`](ideas/0182-prove-platform-organization-service-apis-on-kore-vps.md) — The Organization and Service APIs install on kore-vps and the platform Organization claim reaches Ready
 - [`docs/ideas/0183-prove-platform-portal-on-kore-vps.md`](ideas/0183-prove-platform-portal-on-kore-vps.md) — Keycloak and Backstage install on kore-vps and reach ready, the portal the suborg tenancy realms need
 - [`docs/ideas/0184-prove-suborg-tenancy-on-kore-vps.md`](ideas/0184-prove-suborg-tenancy-on-kore-vps.md) — A suborg on kore-vps gets its own labelled namespace and quota, the first tenancy proof on the vps environment
+- [`docs/ideas/0185-in-cluster-ca-proves-in-vps.md`](ideas/0185-in-cluster-ca-proves-in-vps.md) — One live run on kore-vps proves that cert-manager makes the vps CA inside the cluster
+- [`docs/ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md`](ideas/0186-unit-spec-mock-lint-works-in-local-live-run.md) — unit-spec-mock-lint works in local (live run)
 
 ## Operations and Guides
 

@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import {
   serviceRegistrationsDirectory,
+  servicesDirectory,
   type Component,
   type Repository,
 } from "../config/index.js";
@@ -95,21 +96,37 @@ async function serviceRecord(
   };
 }
 
+function specFiles(repository: Repository) {
+  const golden = repository.goldenPathDelivery;
+  if (golden?.suborgTenancy) {
+    return {
+      directory: servicesDirectory(golden.environment),
+      isSpec: (file: string) =>
+        file.endsWith(".json") && !file.endsWith(".release.json"),
+    };
+  }
+  return {
+    directory: serviceRegistrationsDirectory,
+    isSpec: (file: string) => file.endsWith(".yaml"),
+  };
+}
+
 async function serviceRecords(
   repository: Repository,
   runner: Runner,
   revision: string,
 ): Promise<ServiceRecord[]> {
+  const { directory, isSpec } = specFiles(repository);
   const listing = await git(repository, runner, [
     "ls-tree",
     "--name-only",
     revision,
     "--",
-    `${serviceRegistrationsDirectory}/`,
+    `${directory}/`,
   ]);
   const records: ServiceRecord[] = [];
   for (const file of listing.split("\n")) {
-    if (file.endsWith(".yaml")) {
+    if (isSpec(file)) {
       records.push(await serviceRecord(repository, runner, revision, file));
     }
   }
@@ -259,7 +276,9 @@ export async function refuseRemovedPrimaryDatabase(
     golden.revision,
   )) {
     const primary = `${record.name}-db`;
-    const namespace = `${record.name}--${golden.environment}`;
+    const namespace = golden.suborgTenancy
+      ? record.organization
+      : `${record.name}--${golden.environment}`;
     const isApplied = applied.some(
       ({ metadata }) =>
         metadata.name === primary && metadata.namespace === namespace,

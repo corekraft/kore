@@ -21,6 +21,8 @@ safetyDefaults: false
 
 imageDigestEnv: false
 
+imageLockOnly: false
+
 serviceIdentity: false
 
 bffSharedSession: false

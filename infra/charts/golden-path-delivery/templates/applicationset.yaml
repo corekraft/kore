@@ -12,6 +12,10 @@
 {{- if and .Values.signin (not .Values.ingress) }}
 {{- fail "signin needs ingress: the Keycloak client's redirect URI is the Service's HTTPS host, which the ingress parameters set" }}
 {{- end }}
+{{- if and .Values.suborgTenancy (not .Values.serviceRecords) }}
+{{- fail "suborgTenancy needs serviceRecords: the Service composition creates each suborg namespace, and the records Application applies the Service records the workload reads" }}
+{{- end }}
+{{- $services := printf "infra/environments/%s/services" .Values.environment }}
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -21,6 +25,18 @@ spec:
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
   generators:
+{{- if .Values.suborgTenancy }}
+    - git:
+        repoURL: {{ .Values.repoURL | quote }}
+        revision: {{ .Values.revision | quote }}
+        files:
+          - path: {{ printf "%s/*.json" $services | quote }}
+          - path: {{ printf "%s/*.release.json" $services | quote }}
+            exclude: true
+{{- if not .Values.undercurrentDelivery }}
+      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [undercurrent]}]}
+{{- end }}
+{{- else }}
     - git:
         repoURL: {{ .Values.repoURL | quote }}
         revision: {{ .Values.revision | quote }}
@@ -29,6 +45,7 @@ spec:
 {{- if not .Values.undercurrentDelivery }}
       selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [undercurrent]}]}
 {{- end }}
+{{- end }}
   template:
     metadata:
       name: 'golden-path-{{`{{ .metadata.name }}`}}'
@@ -36,7 +53,11 @@ spec:
         platform.kore.dev/service: '{{`{{ .metadata.name }}`}}'
         app.kubernetes.io/part-of: '{{`{{ .metadata.name }}`}}'
     spec:
+{{- if .Values.suborgTenancy }}
+      project: '{{`{{ .spec.organization }}`}}'
+{{- else }}
       project: {{ .Values.project | quote }}
+{{- end }}
       source:
         repoURL: {{ .Values.repoURL | quote }}
         targetRevision: {{ .Values.revision | quote }}
@@ -70,6 +91,10 @@ spec:
             - name: imageDigestEnv
               value: "true"
             {{- end }}
+            {{- if and .Values.suborgTenancy (not .Values.appDelivery) }}
+            - name: imageLockOnly
+              value: "true"
+            {{- end }}
             {{- if .Values.serviceIdentity }}
             - name: serviceIdentity
               value: "true"
@@ -100,7 +125,7 @@ spec:
             - name: signin.issuerUri
               value: {{ .issuerUri | quote }}
             {{- end }}
-            {{- if .Values.appDelivery }}
+            {{- if or .Values.appDelivery .Values.suborgTenancy }}
             {{- $up := "" }}
             {{- range splitList "/" .Values.workloadPath }}
             {{- $up = printf "%s../" $up }}
@@ -108,11 +133,17 @@ spec:
           ignoreMissingValueFiles: true
           valueFiles:
             - "{{ $up }}infra/environments/{{ .Values.environment }}/services/{{`{{ .metadata.name }}`}}.release.json"
+            {{- if .Values.appDelivery }}
             - "{{ $up }}infra/environments/{{ .Values.environment }}/flags/{{`{{ .metadata.name }}`}}.json"
+            {{- end }}
             {{- end }}
       destination:
         server: https://kubernetes.default.svc
+{{- if .Values.suborgTenancy }}
+        namespace: '{{`{{ .spec.organization }}`}}'
+{{- else }}
         namespace: '{{`{{ .metadata.name }}`}}--{{ .Values.environment }}'
+{{- end }}
       syncPolicy:
         automated:
           prune: true
@@ -121,7 +152,7 @@ spec:
         syncOptions:
           - CreateNamespace=true
         {{- end }}
-        {{- if or .Values.sharedGateway .Values.templateAdmission }}
+        {{- if and (not .Values.suborgTenancy) (or .Values.sharedGateway .Values.templateAdmission) }}
         managedNamespaceMetadata:
           labels:
             {{- if .Values.sharedGateway }}
