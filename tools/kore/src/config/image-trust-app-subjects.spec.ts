@@ -19,7 +19,10 @@ import {
 import type { Repository } from "./types.js";
 
 vi.mock("./enrollment.js", () => ({ enrollmentExemptionErrors: vi.fn() }));
-vi.mock("./application-images.js", () => ({ applicationImageErrors: vi.fn() }));
+vi.mock("./application-images.js", () => ({
+  applicationImageErrors: vi.fn(),
+  goldenPathAppImagesErrors: vi.fn(() => []),
+}));
 vi.mock("./registry-address.js", () => ({ registryPlan: vi.fn() }));
 vi.mock("./platform-subject.js", () => ({ platformSubjectError: vi.fn() }));
 vi.mock("./features.js", () => ({
