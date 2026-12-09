@@ -6,6 +6,7 @@ import {
   pause,
   pollUntil,
   ReadinessTimeout,
+  RETRY_CAP,
   retryBudget,
   timeoutMilliseconds,
   waitForConditions,
@@ -181,15 +182,15 @@ test("an unreachable cluster context is rethrown at once and is not retried", as
   expect(probe).toHaveBeenCalledTimes(1);
 });
 
-test("the first bound's failure does not spend the retry budget", async () => {
+test("the first bound's failure does not count against the retry budget", async () => {
   const budget = retryBudget();
-  const attempt = vi.fn<Attempt>().mockResolvedValue(undefined);
+  const attempt = vi
+    .fn<Attempt>()
+    .mockRejectedValue(new Error("error: timed out waiting for the condition"));
 
-  expect(await failureAcrossBounds(["3s", "15s"], attempt, budget)).toBe(
-    undefined,
-  );
+  await failureAcrossBounds(["3s"], attempt, budget);
 
-  expect(budget.spent).toBe(false);
+  expect(budget.failedRetries).toBe(0);
   expect(attempt.mock.calls).toEqual([["3s"]]);
 });
 
@@ -218,7 +219,7 @@ test("a failure that is not a timeout is reported at once, without the longer bo
   expect(attempt.mock.calls).toEqual([["3s"]]);
 });
 
-test("a retry that also times out spends the budget and reports the longer bound's failure", async () => {
+test("a retry that also times out costs one failed retry and reports the longer bound's failure", async () => {
   const budget = retryBudget();
   const timedOut = new Error("error: timed out waiting for the condition");
   const attempt = vi.fn<Attempt>().mockRejectedValue(timedOut);
@@ -226,12 +227,12 @@ test("a retry that also times out spends the budget and reports the longer bound
   const failure = await failureAcrossBounds(["3s", "15s"], attempt, budget);
 
   expect(failure).toBe("error: timed out waiting for the condition");
-  expect(budget.spent).toBe(true);
+  expect(budget.failedRetries).toBe(1);
   expect(attempt.mock.calls).toEqual([["3s"], ["15s"]]);
 });
 
-test("once the budget is spent, a later timed-out component is not given the longer bound", async () => {
-  const budget = { spent: true };
+test("once the run has spent its cap of failed retries, a later timed-out component gets only the 3s bound", async () => {
+  const budget = { failedRetries: RETRY_CAP };
   const attempt = vi
     .fn<Attempt>()
     .mockRejectedValue(new Error("error: timed out waiting for the condition"));

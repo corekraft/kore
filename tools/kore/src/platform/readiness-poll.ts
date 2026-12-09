@@ -119,12 +119,14 @@ export function controlPlaneRestartCause(kubeContext: string): string {
   return `control-plane restart: the Kubernetes API dropped the connection (EOF or connection refused), so the k3s server ${server} restarted. Check its exit with docker logs ${server} (a level=fatal line names it) and docker inspect --format '{{.RestartCount}}' ${server}, then rerun kore local up.`;
 }
 
+export const RETRY_CAP = 6;
+
 export interface RetryBudget {
-  spent: boolean;
+  failedRetries: number;
 }
 
 export function retryBudget(): RetryBudget {
-  return { spent: false };
+  return { failedRetries: 0 };
 }
 
 export async function failureAcrossBounds(
@@ -134,7 +136,7 @@ export async function failureAcrossBounds(
 ): Promise<string | undefined> {
   let failure: string | undefined;
   for (const [index, bound] of bounds.entries()) {
-    if (index > 0 && budget.spent) {
+    if (index > 0 && budget.failedRetries >= RETRY_CAP) {
       return failure;
     }
     try {
@@ -143,7 +145,7 @@ export async function failureAcrossBounds(
     } catch (error) {
       failure = errorMessage(error);
       if (index > 0) {
-        budget.spent = true;
+        budget.failedRetries += 1;
       }
       if (!(
         KUBECTL_WAIT_TIMED_OUT.test(failure) || isTransientApiError(failure)

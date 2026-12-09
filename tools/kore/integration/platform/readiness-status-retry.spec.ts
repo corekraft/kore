@@ -79,28 +79,27 @@ test("a healthy status check stays at the short bound with one call", async () =
   assert.deepEqual(timeouts, ["--timeout=3s"]);
 });
 
-test("one status run spends the 15s retry once, however many components are not ready", async () => {
+test("one status run spends at most six failed retries at the 15s bound, however many components are not ready", async () => {
   const { repository, runner, component, timeouts } = await subject(
     Array<string>(20).fill(timedOut),
   );
   const budget = retryBudget();
 
-  const first = await readinessFailure(repository, runner, component, budget);
-  const second = await readinessFailure(repository, runner, component, budget);
-  const third = await readinessFailure(repository, runner, component, budget);
-
-  for (const failure of [first, second, third]) {
+  for (let i = 0; i < 10; i++) {
+    const failure = await readinessFailure(
+      repository,
+      runner,
+      component,
+      budget,
+    );
     assert.match(failure ?? "", /not ready/);
   }
-  assert.deepEqual(timeouts, [
-    "--timeout=3s",
-    "--timeout=15s",
-    "--timeout=3s",
-    "--timeout=3s",
-  ]);
+
+  assert.equal(timeouts.filter((t) => t === "--timeout=15s").length, 6);
+  assert.equal(budget.failedRetries, 6);
 });
 
-test("a not-ready Deployment costs 3s plus one 15s retry for the whole status run", async () => {
+test("a not-ready Deployment costs 3s plus one 15s retry on each status call while the run is under the cap", async () => {
   const { repository, runner, component, timeouts } = await subject(
     Array<string>(20).fill(timedOut),
   );
@@ -115,10 +114,19 @@ test("a not-ready Deployment costs 3s plus one 15s retry for the whole status ru
     await readinessFailure(repository, runner, deployment, budget);
   }
 
-  assert.equal(timeouts.filter((t) => t === "--timeout=15s").length, 1);
+  assert.deepEqual(timeouts, [
+    "--timeout=3s",
+    "--timeout=15s",
+    "--timeout=3s",
+    "--timeout=15s",
+    "--timeout=3s",
+    "--timeout=15s",
+    "--timeout=3s",
+    "--timeout=15s",
+  ]);
 });
 
-test("a slow but ready component does not spend the retry budget", async () => {
+test("a slow but ready component does not count against the retry budget", async () => {
   const { repository, runner, component, timeouts } = await subject([timedOut]);
   const budget = retryBudget();
 
@@ -126,22 +134,29 @@ test("a slow but ready component does not spend the retry budget", async () => {
     await readinessFailure(repository, runner, component, budget),
     undefined,
   );
-  assert.equal(budget.spent, false);
+  assert.equal(budget.failedRetries, 0);
   assert.deepEqual(timeouts, ["--timeout=3s", "--timeout=15s"]);
 });
 
-test("a ready-but-slow component after a broken one still keeps its retry only while the budget is unspent", async () => {
+test("a ready-but-slow component after a broken one still gets its own retry while the run is under the cap", async () => {
   const { repository, runner, component, timeouts } = await subject([
     timedOut,
     timedOut,
     timedOut,
-    "",
   ]);
   const budget = retryBudget();
 
   await readinessFailure(repository, runner, component, budget);
-  assert.equal(budget.spent, true);
-  await readinessFailure(repository, runner, component, budget);
+  assert.equal(budget.failedRetries, 1);
+  assert.equal(
+    await readinessFailure(repository, runner, component, budget),
+    undefined,
+  );
 
-  assert.deepEqual(timeouts, ["--timeout=3s", "--timeout=15s", "--timeout=3s"]);
+  assert.deepEqual(timeouts, [
+    "--timeout=3s",
+    "--timeout=15s",
+    "--timeout=3s",
+    "--timeout=15s",
+  ]);
 });
