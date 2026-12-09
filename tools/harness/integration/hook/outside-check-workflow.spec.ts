@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, symlinkSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
@@ -22,17 +23,56 @@ const PORTS = "31999 30443";
 
 const nc = (
   answering: string,
+  reason: string,
 ): string => `echo "$*" >> "$(dirname "$0")/../nc-calls"
 port="\${@: -1}"
 case " ${answering} " in
   *" $port "*) exit 0 ;;
 esac
+echo "nc: connect to \${@: -2:1} port $port (tcp) failed: ${reason}" >&2
 exit 1`;
 
-function probe(env: Record<string, string>, answering = ""): StepRun {
+const getent = (resolves: boolean): string =>
+  resolves ? `echo "\${@: -1} STREAM"\nexit 0` : "exit 2";
+
+const timeout = `shift; exec "$@"`;
+
+const bashPath = (): string =>
+  spawnSync("bash", ["-c", "command -v bash"], {
+    encoding: "utf8",
+  }).stdout.trim();
+
+interface ProbeCase {
+  readonly answering?: string;
+  readonly reason?: string;
+  readonly resolves?: boolean;
+}
+
+function probe(
+  env: Record<string, string>,
+  {
+    answering = "",
+    reason = "Connection refused",
+    resolves = true,
+  }: ProbeCase = {},
+): StepRun {
   return runStep(workflows(OUTSIDE), PROBE, {
     env: () => env,
-    stubs: { nc: nc(answering), timeout: `shift; exec "$@"` },
+    stubs: {
+      nc: nc(answering, reason),
+      getent: getent(resolves),
+      timeout,
+    },
+  });
+}
+
+function probeWithoutNc(env: Record<string, string>): StepRun {
+  return runStep(workflows(OUTSIDE), PROBE, {
+    env: (root) => ({ ...env, PATH: join(root, "bin") }),
+    stubs: { getent: getent(true), timeout },
+    setup: (root) => {
+      symlinkSync(bashPath(), join(root, "bin", "bash"));
+    },
   });
 }
 
@@ -92,15 +132,37 @@ describe("the outside check prints only the port and pass or fail", () => {
     );
   });
 
+  it("passes a port whose connection times out", () => {
+    const result = probe(env, {
+      reason: "timed out: Operation now in progress",
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("port 31999: pass");
+    expect(result.stdout).toContain("port 30443: pass");
+  });
+
+  it("fails a port whose probe fails for a reason other than refused or timed out", () => {
+    const result = probe(env, { reason: "Network is unreachable" });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(
+      "port 31999: fail, the probe failed for a reason other than refused or timed out",
+    );
+  });
+
   it("fails the job when a port answers, and names only that port", () => {
-    const result = probe(env, "31999");
+    const result = probe(env, { answering: "31999" });
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("port 31999: fail");
     expect(result.stdout).toContain("port 30443: pass");
   });
 
-  it("never prints the address, on pass or on fail", () => {
-    for (const result of [probe(env), probe(env, "30443")]) {
+  it("never prints the address, on pass, on fail, or when the probe errs", () => {
+    const results = [
+      probe(env),
+      probe(env, { answering: "30443" }),
+      probe(env, { reason: "Network is unreachable" }),
+    ];
+    for (const result of results) {
       expect(result.stdout).not.toContain(ADDRESS);
       expect(result.stderr).not.toContain(ADDRESS);
     }
@@ -119,6 +181,30 @@ describe("the outside check prints only the port and pass or fail", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toContain(SECRET);
     expect(result.stdout).not.toContain(ADDRESS);
+  });
+});
+
+describe("the outside check fails, with its cause, when it cannot probe", () => {
+  const env = { PUBLIC_ADDRESS: ADDRESS, PORTS };
+
+  it("fails before any probe when the address does not resolve, and names the secret, not the address", () => {
+    const result = probe(env, { resolves: false });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(SECRET);
+    expect(result.stdout).toContain("does not resolve");
+    expect(result.stdout).not.toContain(ADDRESS);
+    expect(result.stderr).not.toContain(ADDRESS);
+    expect(existsSync(join(result.root, "nc-calls"))).toBe(false);
+  });
+
+  it("fails before any probe when nc is not installed, and names nc and the fix", () => {
+    const result = probeWithoutNc(env);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("nc is not on this runner");
+    expect(result.stdout).toContain("netcat-openbsd");
+    expect(result.stdout).not.toContain("port 31999");
+    expect(result.stdout).not.toContain(ADDRESS);
+    expect(result.stderr).not.toContain(ADDRESS);
   });
 });
 

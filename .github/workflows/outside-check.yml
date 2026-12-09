@@ -26,6 +26,14 @@ jobs:
             echo "the secret KORE_VPS_PUBLIC_ADDRESS is not set; set it, then run this job again"
             exit 1
           fi
+          if ! command -v nc >/dev/null 2>&1; then
+            echo "nc is not on this runner's PATH, so no port was probed; add a step that installs netcat-openbsd (sudo apt-get install -y netcat-openbsd), then run this job again"
+            exit 1
+          fi
+          if ! getent hosts "$PUBLIC_ADDRESS" >/dev/null 2>&1; then
+            echo "the secret KORE_VPS_PUBLIC_ADDRESS does not resolve to a host, so no port was probed; set it to the VPS public address, then run this job again"
+            exit 1
+          fi
           failed=0
           for port in $PORTS; do
             case "$port" in
@@ -35,11 +43,15 @@ jobs:
                 continue
                 ;;
             esac
-            if timeout 10 nc -z -w 5 "$PUBLIC_ADDRESS" "$port" >/dev/null 2>&1; then
+            reason=$(timeout 10 nc -z -w 5 "$PUBLIC_ADDRESS" "$port" 2>&1 >/dev/null) && code=0 || code=$?
+            if [ "$code" -eq 0 ]; then
               echo "port $port: fail, it answers from outside"
               failed=1
-            else
+            elif [ "$code" -eq 124 ] || [[ "$reason" == *"Connection refused"* || "$reason" == *"timed out"* ]]; then
               echo "port $port: pass, it does not answer from outside"
+            else
+              echo "port $port: fail, the probe failed for a reason other than refused or timed out"
+              failed=1
             fi
           done
           exit "$failed"
