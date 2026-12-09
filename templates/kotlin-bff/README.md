@@ -45,6 +45,16 @@ except the health probes (`/actuator/health`) and the sign-in routes needs a
 signed-in session; an unauthenticated request is redirected to sign-in and
 never served.
 
+## Flags
+
+`GET /api/flags` answers the application's own flags, read from the flags file
+the platform mounts at `/etc/kore/flags` (the `kore.flags.directory` setting).
+The answer is a JSON object with one boolean per flag the file sets to a boolean.
+A flag the file does not name, or sets to anything but a JSON boolean, is left
+out, so a reader treats it as off. A missing or unreadable file answers `{}`.
+The file is re-read at most every 30 seconds. With sign-in on, the route needs a
+signed-in session like every other `/api` path.
+
 ## Session store
 
 With sign-in on and `GOLDEN_PATH_BFF_SHARED_SESSION=true`, the session and the

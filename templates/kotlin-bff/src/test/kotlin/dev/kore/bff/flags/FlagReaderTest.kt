@@ -1,5 +1,6 @@
 package dev.kore.bff.flags
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -85,6 +86,40 @@ class FlagReaderTest {
 
         advance(1)
         assertFalse(flags.isOn("golden-path-example-banner"))
+    }
+
+    @Test
+    fun `the states name every flag the file sets to a boolean, with its value`() {
+        writeFlags("{\"golden-path-example-banner\": true, \"golden-path-example-other\": false}")
+        assertEquals(
+            mapOf("golden-path-example-banner" to true, "golden-path-example-other" to false),
+            reader().states(),
+        )
+    }
+
+    @Test
+    fun `a flag whose value is not a JSON boolean is left out of the states`() {
+        writeFlags("{\"golden-path-example-banner\": \"true\", \"golden-path-example-other\": true}")
+        assertEquals(mapOf("golden-path-example-other" to true), reader().states())
+    }
+
+    @Test
+    fun `the states of a missing flags file are empty`() {
+        assertEquals(emptyMap<String, Boolean>(), reader().states())
+    }
+
+    @Test
+    fun `the states follow the same 30-second re-read as the flags`() {
+        writeFlags("{\"golden-path-example-banner\": false}")
+        val flags = reader()
+        assertEquals(mapOf("golden-path-example-banner" to false), flags.states())
+
+        writeFlags("{\"golden-path-example-banner\": true}")
+        advance(29)
+        assertEquals(mapOf("golden-path-example-banner" to false), flags.states())
+
+        advance(1)
+        assertEquals(mapOf("golden-path-example-banner" to true), flags.states())
     }
 
     @Test
