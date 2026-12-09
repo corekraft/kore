@@ -134,7 +134,9 @@ jobs:
             dockerfile="$(jq -r .dockerfile <<< "$entry")"
             docker buildx build \
               --file "$dockerfile" \
-              --output "type=oci,dest=$RUNNER_TEMP/images/$name.tar" \
+              --provenance=false \
+              --sbom=false \
+              --output "type=docker,dest=$RUNNER_TEMP/images/$name.tar" \
               "$context"
             saved=$((saved + 1))
           done 3< "$RUNNER_TEMP/image-entries.ndjson"
