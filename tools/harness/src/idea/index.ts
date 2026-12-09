@@ -8,6 +8,8 @@ export {
   IdeaError,
   SAFETY_PATTERNS,
   outcomeSection,
+  IDEA_FILE,
+  parseIdea,
   type IdeaRecord,
   type NewIdea,
 } from "./record.js";

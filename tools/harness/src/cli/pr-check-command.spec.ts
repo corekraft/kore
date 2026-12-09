@@ -18,7 +18,9 @@ vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeFault extends Error {},
   authorCheck: vi.fn<(report: unknown) => AuthorCheck>(),
 }));
-vi.mock("./pr-check-mocks.js");
+vi.mock("./pr-check-mocks.js", () => ({
+  mockAudits: vi.fn<() => Promise<unknown[]>>(),
+}));
 vi.mock("./judge-shared.js", () => ({
   FAILED: 1,
   checkedPrecheck: vi.fn<(...args: unknown[]) => Promise<Report>>(),

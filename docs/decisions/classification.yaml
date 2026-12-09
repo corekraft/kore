@@ -882,6 +882,11 @@
       "home": "secrets",
       "why": "A suborg's secret store reads its own source namespace.",
     },
+  "0184":
+    {
+      "home": "golden-path",
+      "why": "The signed-in golden-path BFF keeps its session in Spring Session JDBC on the platform PostgreSQL database, behind golden-path-bff-shared-session.",
+    },
   "0185":
     {
       "home": "images",
@@ -995,7 +1000,7 @@
   "0213":
     {
       "home": "app-flags",
-      "why": "An app reads its own flag outcomes from the record in git and, at run time, from a file the platform renders beside its flag state.",
+      "why": "An app reads its own flag outcomes from the platform-written record in git; v1 has no run-time file beside its flag state.",
     },
   "0214":
     {
@@ -1086,5 +1091,20 @@
     {
       "home": "platform",
       "why": "The commit hook runs a changed file's own specs in every package, and CI full gives the wider check.",
+    },
+  "0238":
+    {
+      "home": "cli",
+      "why": "The Kore CLI's seven built mechanics (command table, structured output, named context, environment lock, operation journal, injectable runner, doctor) are decided as capabilities.",
+    },
+  "0239":
+    {
+      "home": "platform",
+      "why": "A merge that turns a vps flag on is its live run while the blast-radius window is open; it refines the vps v1 decision and the live-proof decision on kore-vps.",
+    },
+  "0241":
+    {
+      "home": "golden-path",
+      "why": "While golden-path sign-in is on, the BFF holds the session and tokens server-side behind a host-only cookie, reads each Service's client secret from its connection Secret, and runs as one pod until the shared session store is on.",
     },
 }

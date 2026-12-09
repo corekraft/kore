@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { testHarness } from "../testing/index.js";
 import { run } from "./cli.js";
+
+vi.mock("./domains.js", async () => ({
+  domains: {
+    products: (await import("./products-commands.js")).productCommands,
+  },
+}));
 
 const REPO = "corekraft/kore";
 const MAP = "/repo/docs/domains/context-map.md";

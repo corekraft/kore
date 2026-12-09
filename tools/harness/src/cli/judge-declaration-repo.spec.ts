@@ -56,7 +56,7 @@ describe("judge declaration --repo reads one PR's body", () => {
       { cwd: ROOT },
     );
     expect(stdin).not.toHaveBeenCalled();
-    expect(auditDeclaration).toHaveBeenCalledWith("BODY", false);
+    expect(auditDeclaration).toHaveBeenCalledWith("BODY", false, false);
   });
 
   it("appends nothing to the ledger in app mode", async () => {
