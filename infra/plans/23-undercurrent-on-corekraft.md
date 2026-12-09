@@ -190,8 +190,11 @@ These rules apply to each change that reaches kore-vps:
 - **Writers** run on Haiku at high effort. A ticket sent back twice moves to
   Sonnet.
 - **Judges, advisors, researchers and challengers** run on the model of their
-  role definition. The lead starts each one with `session spawn`, with
-  `CLAUDE_CODE_AUTO_COMPACT_WINDOW=250000` in its environment.
+  role definition. The lead starts each one with `session spawn`.
+- **Only the lead** has the auto-compact window of 250000 tokens. The lead
+  starts each other session with
+  `env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW node skills/bin/harness.mjs session spawn`,
+  so that the session does not get the window of the lead.
 - **The live runner** is the Mac main session until the host updater runs.
   Then the live runner moves to kore-vps runs from merged commits.
 - **The owner** decides only the items in "Owner Items" and `hold all`.
