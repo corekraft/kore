@@ -142,7 +142,7 @@ Sonnet.
 | Platform product leads     | Treat an Undercurrent capability request like any ranked ticket of their product.                 |
 | Writers                    | Haiku or Sonnet. Change files in one repository per ticket: kore or undercurrent.                 |
 | Judge                      | Merges by checklist. App bumps and reverts use the existing deterministic checklist.              |
-| Live runner                | Runs live proofs. Never runs one on kore-vps unless the proof names kore-vps.                     |
+| Mac main session           | Runs live proofs, on kore-vps only, and records their outcomes.                                   |
 | Goal-check                 | Reads the canary report for each idea that names kore-vps.                                        |
 
 No new role and no new lane. Undercurrent's tickets carry the existing
@@ -188,14 +188,15 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
 ## Live Runs
 
 - Every session of this plan runs on kore-agents.
-- Live proofs run in `local` on kore-agents, as plan 19 does, until #1404 lets
-  kore-vps accept deploys.
+- Live proofs run only on kore-vps, from the main session on the Mac, as the
+  [Capability Tiers Plan](19-capability-tiers.md) says. They wait until
+  [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404)
+  lets kore-vps accept deploys.
 - After #1404, the canary runs on kore-vps, and every kore-vps activation is a
-  live run under the canary. The runner records the canary report for the
+  live run under the canary. The main session on the Mac records the canary report for the
   activation's window in the outcome.
-- A proof that destroys or recreates the cluster never names kore-vps. It runs
-  in local.
-- The runner keeps one live run at a time, as today.
+- A proof that destroys or recreates the cluster never names kore-vps, and it does not run on kore-agents.
+- The main session on the Mac keeps one live run at a time, as today.
 
 ## Steps
 
@@ -219,7 +220,8 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
   includes the platform ribbon, one PostgreSQL claim, and the `Service` record
   `undercurrent` in a suborg of `platform`.
 - The per-minute prober, its daily logs, and the canary report.
-- Live proof in local, then on kore-vps once #1404 lands.
+- Live proof on kore-vps once
+  [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404) lands.
 - Done when: Undercurrent answers on its HTTPS address on kore-vps and one full
   daily log shows no down minute.
 
