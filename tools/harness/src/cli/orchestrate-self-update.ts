@@ -10,6 +10,9 @@ import {
 import { bundleFile, parseEvery, runRound } from "./child-rounds.js";
 import { describeUpdateFailure, selfUpdater } from "./orchestrate-tick-loop.js";
 
+const NO_JSON =
+  "orchestrate self-update prints plain lines and cannot take --json. Drop --json, and read the tick.self-update-failed events in the ledger for a failure that needs a machine-readable record.\n";
+
 const QUIET_ROUND = "nothing to update";
 
 const selfUpdateHelp: CommandHelp = {
@@ -45,12 +48,15 @@ const selfUpdateHelp: CommandHelp = {
       meaning:
         "git or mise is not on PATH, the ledger could not be written, or --every has no bundle file to start",
     },
-    { code: 2, meaning: "--every is not a whole number of seconds" },
+    {
+      code: 2,
+      meaning: "--every is not a whole number of seconds, or --json is given",
+    },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "runs git pull --ff-only and mise run harness-build in this checkout, and appends a tick.self-update-failed event to the main checkout's ledger when the build fails. It reads no flag, and prints plain lines only.",
+      "runs git pull --ff-only and mise run harness-build in this checkout, and appends a tick.self-update-failed event to the main checkout's ledger when the build fails. It reads no flag. It prints plain lines and refuses --json, since the pass reports through text.",
   },
   seeAlso: ["orchestrate tick", "ledger poll-github"],
 };
@@ -103,6 +109,10 @@ async function updateEvery(
 
 async function run(context: CommandContext): Promise<number> {
   const { deps, options } = context;
+  if (context.json) {
+    deps.stderr(NO_JSON);
+    return 2;
+  }
   const every = parseEvery(options["every"]);
   if (every === undefined) {
     return updateOnce(deps);

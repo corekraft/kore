@@ -24,7 +24,7 @@ vi.mock("./orchestrate-tick-loop.js", () => ({
 
 const BUNDLE = "/repo/skills/bin/harness.mjs";
 
-function setup(options: Record<string, string | boolean> = {}) {
+function setup(options: Record<string, string | boolean> = {}, json = false) {
   const out: string[] = [];
   const err: string[] = [];
   const deps = {
@@ -35,7 +35,7 @@ function setup(options: Record<string, string | boolean> = {}) {
     stdout: (text: string) => out.push(text),
     stderr: (text: string) => err.push(text),
   } as unknown as CliDeps;
-  const context = { json: false, options, deps } as CommandContext;
+  const context = { json, options, deps } as CommandContext;
   return { context, deps, out, err };
 }
 
@@ -60,6 +60,17 @@ beforeEach(() => {
 });
 
 describe("orchestrate self-update: one pass", () => {
+  it("refuses --json before it updates anything, since the pass reports plain lines", async () => {
+    const update = stubUpdater();
+    const { context, err } = setup({}, true);
+
+    expect(await selfUpdateCommand.run(context)).toBe(2);
+    expect(err.join("")).toBe(
+      "orchestrate self-update prints plain lines and cannot take --json. Drop --json, and read the tick.self-update-failed events in the ledger for a failure that needs a machine-readable record.\n",
+    );
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("runs one update pass for this checkout, recording failures in the main checkout's ledger", async () => {
     const update = stubUpdater();
     const { context, deps } = setup();
