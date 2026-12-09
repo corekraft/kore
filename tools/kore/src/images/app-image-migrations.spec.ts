@@ -18,6 +18,7 @@ vi.mock("../delivery/index.js", async (importOriginal) => {
 
 const source = "/work/app";
 const commit = "a".repeat(40);
+const program = "git";
 
 interface GitFake {
   cat?: Error;
@@ -79,7 +80,7 @@ describe("checkAppMigrations refusals", () => {
 
   it("rethrows a git timeout as the timeout error, not as a missing commit", async () => {
     const timeout = new CommandTimeoutError(
-      "git",
+      program,
       ["cat-file"],
       { stdout: "", stderr: "", code: 1 },
       1000,
@@ -93,7 +94,7 @@ describe("checkAppMigrations refusals", () => {
   });
 
   it("names the commit and says to fetch it when the checkout lacks it", async () => {
-    const missing = new CommandError("git", ["cat-file"], {
+    const missing = new CommandError(program, ["cat-file"], {
       stdout: "",
       stderr: "fatal: Not a valid object name",
       code: 128,
