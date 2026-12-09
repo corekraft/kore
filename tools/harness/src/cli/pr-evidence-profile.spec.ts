@@ -95,11 +95,12 @@ beforeEach(() => {
 });
 
 describe("pr evidence declares its flags, including --diagram", () => {
-  it("declares --diagram as a string flag beside the repeatable --run and --test", () => {
+  it("declares --diagram and --args-json as string flags beside the repeatable --run and --test", () => {
     expect(prEvidenceCommand.options).toEqual({
       run: "list",
       test: "list",
       diagram: "string",
+      "args-json": "string",
     });
   });
 });
