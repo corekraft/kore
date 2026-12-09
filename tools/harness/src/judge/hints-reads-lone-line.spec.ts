@@ -9,6 +9,7 @@ vi.mock("./hints-prereq.js", () => ({ prereqSplit: vi.fn() }));
 
 const FLAG = "platform-dns";
 const OTHER = "registry-tailnet-forward";
+const ON = "flag-on";
 const SRC = "tools/kore/src/images/registry.ts";
 
 const base = (
@@ -78,6 +79,22 @@ describe("hintsFor feature-flagged does not read a lone service name line as a r
         DECLARED_OFF,
       ),
     ).toMatchObject({ flagPresentAndOff: true, existingFlags: [FLAG] });
+  });
+
+  it("counts only the off read when a lone service line names a flag that is on", () => {
+    expect(
+      hintsFor(
+        "feature-flagged",
+        [
+          source(
+            SRC,
+            `  service: "${ON}",`,
+            `if (features.isEnabled("${OTHER}")) {`,
+          ),
+        ],
+        [base("local", {}), base("vps", { [ON]: true, [OTHER]: false })],
+      ),
+    ).toMatchObject({ flagPresentAndOff: true, existingFlags: [OTHER] });
   });
 });
 
