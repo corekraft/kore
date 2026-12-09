@@ -1,6 +1,9 @@
 import { isLocalProvider, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
-import { installLocalTrust } from "../security/index.js";
+import {
+  ensureGatewayNamespace,
+  installLocalTrust,
+} from "../security/index.js";
 import {
   bootstrapControllers,
   openApplicationAdmission,
@@ -27,6 +30,8 @@ export async function platformUp(
   });
   if (isLocalProvider(repository.environment)) {
     await installLocalTrust(repository, runner);
+  } else {
+    await ensureGatewayNamespace(repository, runner);
   }
   await reconcileConfigurations(repository, runner);
   if (orphanCheckDeferred(repository)) {

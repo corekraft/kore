@@ -1,6 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { isLocalProvider } from "../config/index.js";
-import { installLocalTrust } from "../security/index.js";
+import {
+  ensureGatewayNamespace,
+  installLocalTrust,
+} from "../security/index.js";
 import {
   bootstrapControllers,
   openApplicationAdmission,
@@ -47,6 +50,7 @@ beforeEach(() => {
   const record = (name: string) => async () => void order.push(name);
   vi.mocked(bootstrapControllers).mockImplementation(record("bootstrap"));
   vi.mocked(installLocalTrust).mockImplementation(record("trust"));
+  vi.mocked(ensureGatewayNamespace).mockImplementation(record("marks"));
   vi.mocked(reconcileConfigurations).mockImplementation(record("configure"));
   vi.mocked(awaitArgocdDelivery).mockImplementation(record("delivery"));
   vi.mocked(reconcileStagedConfigurations).mockImplementation(record("staged"));
@@ -95,6 +99,20 @@ test("a local environment installs local trust once its controllers are bootstra
 test("a managed environment never installs local trust", async () => {
   await platformUp(managed, fakeRunner().runner);
   expect(installLocalTrust).not.toHaveBeenCalled();
+});
+
+test("a managed environment applies the gateway namespace marks after bootstrap and before the configuration is reconciled", async () => {
+  await platformUp(managed, fakeRunner().runner);
+  expect(order.slice(0, 3)).toEqual(["bootstrap", "marks", "configure"]);
+  expect(ensureGatewayNamespace).toHaveBeenCalledWith(
+    managed,
+    expect.anything(),
+  );
+});
+
+test("a local environment never runs the namespace marks step on its own, so its call order is unchanged", async () => {
+  await platformUp(local, fakeRunner().runner);
+  expect(ensureGatewayNamespace).not.toHaveBeenCalled();
 });
 
 test("the configuration is reconciled after trust, then the Argo CD delivery is awaited, then the staged releases start, then the golden-path sign-in Applications are awaited, then enrollment, the gate and the state", async () => {
