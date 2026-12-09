@@ -406,19 +406,39 @@ the path of this plan to each `plan` command in place of that plan's path.
 - [x] Re-tier each open issue (2026-12-09): 538 issues, 297 label changes,
       10 obsolete issues closed with a reason.
 - [x] Land [docs: run live proofs only on kore-vps, never on kore-agents](https://github.com/corekraft/kore/pull/3966).
-- [ ] Record the owner's rule of 2026-12-09, "the activation is the proof",
-      as a refinement of
-      [Live proofs run on kore-vps, top cross-domain products first](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md).
-      Change `harness flag activate` so that it accepts this order.
-- [ ] Send each decision in "Decisions for the Advisor" to an advisor.
-- [ ] Send each owner item to the `decision-page` role. Each one has a cost.
-- [ ] Start `undercurrent-lead`. It adopts each open pull request of the two
-      superseded plans, and the thread on
+- [x] Start `undercurrent-lead` (2026-12-09). It adopted the open pull
+      requests of the two superseded plans and the thread on
       [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404).
+- [x] Send "The platform domain in git" to an advisor (2026-12-09). The
+      decision is yes, as a refinement. A writer works on
+      [Put the platform domain corekraft.ca in the vps overlay](https://github.com/corekraft/kore/issues/4145).
+- [ ] Land this plan through a judge.
+- [ ] Record the owner's rule of 2026-12-09: the activation is the proof.
+      The chain is under [Let a vps flag turn on by merge, with its live run as the proof](https://github.com/corekraft/kore/issues/4144):
+  - [ ] [Record the decision that a vps flag may turn on by merge](https://github.com/corekraft/kore/issues/4146).
+  - [ ] [Order harness flag activate for a merge-run in vps, behind a flag](https://github.com/corekraft/kore/issues/4147).
+  - [ ] [Let the judge land a vps flag-on pull request as a live-run-by-merge, behind a flag](https://github.com/corekraft/kore/issues/4148).
+  - [ ] [Put the live-run-by-merge rule in AGENTS.md and turn its flag on locally](https://github.com/corekraft/kore/issues/4149).
+- [ ] Send each item in "Owner Items" to the `decision-page` role: backup
+      spend, host maintenance and domain renewal. The Cloudflare zone, the
+      registrar records and the tokens have no cost. They are factory work,
+      not owner items.
+- [ ] Change the `product-lead` definition to agree with this plan. Change
+      the load limit to 14 and the open pull request limit. Activation is the
+      work of a writer. Only the judge merges.
+- [ ] Run the first recompute with a route for each ticket. Then run one each
+      4 hours.
 
 ### The Spine Stages
 
 - [ ] kore on kore-vps, following main.
+  - [ ] Land [mark the gateway namespace for Helm on a non-local up](https://github.com/corekraft/kore/pull/4084)
+        and [give the vps internal Gateway a node port](https://github.com/corekraft/kore/pull/4085).
+  - [ ] The live runner installs kore on kore-vps one time, with
+        `platform-argocd-delivery` on. After this, Argo CD syncs the cluster
+        from main, and a merge is a deploy.
+  - [ ] [Run the host updater of kore-vps as a shadow with no root access, flag off](https://github.com/corekraft/kore/issues/4018).
+        Then turn it on. After this, the live runner on the Mac stops.
 - [ ] Platform base, restarts first.
 - [ ] Undercurrent inside, canary on. This is the live point.
 - [ ] The public name: `https://undercurrent.platform.corekraft.ca` answers.
@@ -463,4 +483,6 @@ All on kore-vps, read from the canary report and GitHub:
 - **Supervision stayed low:** at most 3 owner interrupts each week, each a
   money item.
 
-Next: Cutover: apply the re-tier pass, then start `undercurrent-lead`.
+Next: Cutover: land this plan, then the chain under "Let a vps flag turn on
+by merge, with its live run as the proof". Spine: install kore on kore-vps
+with Argo CD on.
