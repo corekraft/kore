@@ -10,7 +10,7 @@ last-verified: 2026-12-04
 
 On 2026-12-01 the backlog held 320 open issues across 16 domains, five dormant
 domains and the factory. A pause or a `horizon:then` hold kept about 120 of them
-waiting. The plan 18 lanes worked whatever their product's queue offered. So the
+waiting. The lanes of the [Product Lanes Plan](18-product-lanes.md) worked whatever their product's queue offered. So the
 capabilities the owner ranked highest were not the ones moving.
 
 This plan puts the plan 18 lanes on hold and works the backlog by tier. A tier
@@ -82,7 +82,7 @@ is an absolute token count. This value overrides `/autocompact`, `--autocompact`
 
 - Plan 19 is the lead's plan.
 - Pass `--plan 19` to each `plan` command.
-- On 2026-12-03 the owner closed plan 20. The open plan 20 tickets #2947 and
+- On 2026-12-03 the owner closed the [No Code Comments Plan](20-no-code-comments.md). The open tickets [No code comments: pinned ast-grep check, one strip, and an identity check](https://github.com/corekraft/kore/issues/2947) and
   #3076 are not plan 19 work unless the owner gives them a tier.
 - A tier ticket is a ticket with a label from `tier:0` to `tier:10`. Each tier
   ticket carries exactly one such label.
@@ -268,7 +268,7 @@ many writers run.
 
 **Item step 2: Check the host.**
 
-- Start when: item step 1 has finished.
+- Start when: the item step **Check the item** has finished.
 - Do: run these three commands in this order.
 
   ```sh
@@ -285,7 +285,7 @@ many writers run.
 
 **Item step 3: Comment, when the queue entry gives a comment.**
 
-- Start when: item step 2 has finished.
+- Start when: the item step **Check the host** has finished.
 - Do: post the comment. Put your sender line first in the comment.
 
   ```sh
@@ -300,7 +300,7 @@ many writers run.
 
 **Item step 4: Start the writer.**
 
-- Start when: item steps 1 to 3 have finished.
+- Start when: the item steps **Check the item** to **Comment, when the queue entry gives a comment** have finished.
 - Do: start the writer. Put no single quote inside the brief.
 
   ```sh
@@ -363,7 +363,7 @@ many writers run.
 
 **Item step 6: Get the judge.**
 
-- Start when: item step 5 has finished.
+- Start when: the item step **Get the review and the full run** has finished.
 - Do: start a judge. Read the report of each terminal that you started. Then
   close each terminal whose report you read.
 
@@ -374,12 +374,12 @@ many writers run.
 - Done when: `gh pr view <pr> --json state --jq .state` prints `MERGED`.
 - If not: for a send-back, apply "Send-backs". When `queue merge` updated the
   branch from `main`, the approval is no longer valid. In that case, run item
-  step 5 again. After item step 5, start a new judge. For a pull request that the judge approved on its current
+  step **Get the review and the full run** again. After that step, start a new judge. For a pull request that the judge approved on its current
   head and stays open, run `queue merge` again.
 
 **Item step 7: Close the issue.**
 
-- Start when: item step 6 has finished.
+- Start when: the item step **Get the judge** has finished.
 - Do: run `gh issue view <n> --json state --jq .state`. When the output is
   `OPEN`, check each acceptance criterion on `main`.
   When each criterion is true on `main`, close the issue.
@@ -492,8 +492,8 @@ names, run `queue merge` on the approved pull request. Only the judge merges
 
 ## Live Runs
 
-The lead starts no live run and does no live run (product-lead rule 8). The
-owner closed the plan 19 live runner on 2026-12-08. The Mac main session is the
+The lead starts no live run and does no live run (the product-lead rule [Built, proven, live.](../../.claude/agents/product-lead.md)). The
+owner closed this plan's live runner on 2026-12-08. The Mac main session is the
 only one that runs a live proof, and it runs each live run against kore-vps, one
 at a time. No live run runs on kore-agents. Until kore-vps accepts deploys
 ([Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404)),
@@ -572,7 +572,7 @@ a run that needs kore-vps waits, and the Mac main session skips it.
 
 **Recompute step 2: Update the queues in one pull request.**
 
-- Start when: recompute step 1 has finished.
+- Start when: the recompute step **Collect the facts** has finished.
 - Do: start one writer on branch `plan19-recompute-<date>` as in item step 4.
   `<date>` is the date in UTC, in the form YYYY-MM-DD.
   Put the new lists in the brief.
@@ -588,7 +588,7 @@ a run that needs kore-vps waits, and the Mac main session skips it.
 Computed on 2026-12-01 from each ticket's open native blockers and the
 blockers its body names. Three Haiku readers read them, and an adversarial review checked them. A wave is a dependency level: every item in wave n has its
 blockers in earlier waves or earlier tiers. A blocker in a lower tier moves
-up to its dependent's tier, so no tier waits on a later one: #1554,
+up to its dependent's tier. So no tier waits on a later one. These blockers move up: ["Deliver services from the per-environment records into their suborg namespaces"](https://github.com/corekraft/kore/issues/1554),
 #1557, #1583, #1594, #1634, #1673, #2706, #2712, #2713 and #2714 to tier 1;
 #1500, #1506, #1537, #1538 and #1542 to tier 2; #1642 to tier 3.
 
@@ -599,9 +599,12 @@ A queue lists each added item last, in issue number order.
 
 This plan does not follow one edge. Run route step 1 for that edge.
 
-- #1653 natively blocks #1599 (service secrets, tier 1).
-- #1653 waits on the external-path proof #1651 and on the owner's domain buy.
-- While the edge stays, #1599 waits on the owner's domain buy.
+- ["Remove the per-service Gateway path, the foreign-host fallback and the old gateway field"](https://github.com/corekraft/kore/issues/1653) natively blocks the ticket below.
+  ["Give each service its secrets: names in the spec, a path per service, a guard rule and rotation"](https://github.com/corekraft/kore/issues/1599) is in service secrets, tier 1.
+- ["Remove the per-service Gateway path, the foreign-host fallback and the old gateway field"](https://github.com/corekraft/kore/issues/1653) waits on the external-path proof.
+  That proof is ["Add the dispatched public-probe job and write the live proof for the external path"](https://github.com/corekraft/kore/issues/1651). It also waits on the owner's domain buy.
+- While the edge stays, ["Give each service its secrets: names in the spec, a path per service, a guard rule and rotation"](https://github.com/corekraft/kore/issues/1599) waits.
+  The wait is the owner's domain buy.
 
 ### Tier 0 queue
 
@@ -617,7 +620,7 @@ An item other than #3269 in the output means: take that item first.
 4. #3295: Capability request (Telemetry): stop loading the collector health alerts in Prometheus once their Grafana rules are on (for #3236)
 5. #3315: Tests leave temp folders and processes behind until /tmp runs out of inodes
 6. #3317: The judge's hostname claim check runs whatever kore build is on disk, however old
-7. #3318: Proof rehearsal: pass the platform lock files to the offline render, so a local flag rehearsal can run
+7. [`Proof rehearsal: pass the platform lock files to the offline render, so a local flag can be rehearsed`](https://github.com/corekraft/kore/issues/3318)
 
 - Owner items or not agent work:
   - #1504 (blocked by #3283, #3291)
@@ -741,14 +744,21 @@ An item other than #3269 in the output means: take that item first.
 - Done for the queue, still open (start no writer):
   - #2719: PR #3204 merged. #3256 blocks it. The comment of 2026-12-03 holds #2719 open until a live proof.
   - #3276: PR #3306 merged.
-- Open PR of another session, start no writer: #3272 (PR #3303) and #3275 (PR #3304).
-- Also start no writer for #3273 and #3302. Both are on PR #3309, which merged when checked on 2026-12-04.
+- Open PR of another session, start no writer. These tickets follow [The delivery loop improves itself inside an owner charter](../../docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md):
+  - Ticket ["Loop charter: narrow the reserved matcher to the hard limits of the charter ADR, behind a flag"](https://github.com/corekraft/kore/issues/3272).
+  - PR ["feat(decision): match only charter hard limits behind decision-charter-matcher"](https://github.com/corekraft/kore/pull/3303).
+  - Ticket ["Merge: land a judged PR with a green full run without the owner, except a change to a charter file"](https://github.com/corekraft/kore/issues/3275).
+  - PR ["feat(harness): hold a charter file change for the owner behind loop-merge-charter-guard"](https://github.com/corekraft/kore/pull/3304).
+- Also start no writer for ["Decision pipeline: refuse a duplicate brief, close the superseded one, and cap challenger rounds at two"](https://github.com/corekraft/kore/issues/3273).
+- Also start no writer for ["Decision pipeline: route a brief by the latest challenger verdict across its supersession chain"](https://github.com/corekraft/kore/issues/3302). It follows the first ticket.
+- PR ["feat(decision): route a superseding brief by the latest verdict across its chain"](https://github.com/corekraft/kore/pull/3309) merged when checked on 2026-12-04.
 - Specs and concepts still open: #1610
 
 ### Tier 3 queue
 
 1. #1623 (wave 0): Refine ADR 0042 and ADR 0142 for the run-time domain, one zone and ACME
-2. #2703 (wave 0, name serving): vps Gateway node ports match the port table. The external gateway refuses without host addresses (for #1632).
+2. ["Name serving: vps Gateway node ports match the port table, and external-gateway refuses without host addresses"](https://github.com/corekraft/kore/issues/2703) (wave 0).
+   It is for ["Refuse a vps overlay whose node ports or host addresses disagree with the port table"](https://github.com/corekraft/kore/issues/1632).
 3. #2704 (wave 0): Names and certificates: platform-dns on vps refuses before any change without host addresses (for #1632)
 
 - Owner items or not agent work:
@@ -779,7 +789,9 @@ An item other than #3269 in the output means: take that item first.
   - #2707 (blocked by #1647)
   - #3278 (blocked by #3270, #3271)
 - Done for the queue, still open (start no writer):
-  - #3277: PR #3310 merged. The ticket names no flag test or command.
+  - ["Live proofs: a scheduled run proves waiting local flags, records outcomes and activates them in local"](https://github.com/corekraft/kore/issues/3277).
+    PR ["feat(harness): prove waiting local flags on a schedule behind loop-live-proofs"](https://github.com/corekraft/kore/pull/3310) merged.
+    The ticket names no flag test or command.
 - Open PR of another session, start no writer: #3307 (PR #3313), #3312 (PR #3314), #3212 (PR #3213)
 - Specs and concepts still open: #1611, #1612
 
@@ -787,7 +799,7 @@ An item other than #3269 in the output means: take that item first.
 
 1. #3217: Host and node: record ADRs 0151 and 0152 as accepted with the weekly Sunday 03:00 UTC reboot window
 2. #3223: Host and node: install kore-agent-panes where the kernel reboot playbook calls it
-3. #3224: Factory: record how to restart an ordinary agent pane, whose brief the spawn passes inline
+3. [`Factory: record how to restart an ordinary agent pane, whose brief is passed inline`](https://github.com/corekraft/kore/issues/3224)
 
 - Owner items or not agent work:
   - #1516 (blocked by #3283)
@@ -892,8 +904,9 @@ A blocked item joins its queue at the recompute after its blocker closes.
   - #1600 (blocked by #1597)
   - #1602 (blocked by #1600)
 - Done for the queue, still open (start no writer):
-  - #2122: PR #2140 merged. Keep #2122 open until the flag proof of #1541 has a
-    record.
+  - [`Refuse the Argo CD rollback only once kore-config-delivery is installed`](https://github.com/corekraft/kore/issues/2122).
+    PR [`feat(platform): refuse an Argo CD rollback only once kore-config-delivery is installed`](https://github.com/corekraft/kore/pull/2140) merged.
+    Keep that issue open until the flag proof of ["Refuse a Helm rollback of a release Argo CD owns"](https://github.com/corekraft/kore/issues/1541) has a record.
 
 #### Tier 8 queue: names on vps (score 5)
 
@@ -1063,7 +1076,8 @@ Each follow-up changes a file or a tool outside this plan.
   The `.claude/hooks` launcher then writes plan files in the main checkout.
 - The 2026-12-02 order admits #2738 and #2841 "only if measured". No record
   says what the measure is.
-- `harness proof rehearse` passes no platform lock files, so no local flag rehearsal can run until #3318 lands.
+- `harness proof rehearse` passes no platform lock files, so no local flag rehearsal can run.
+  Ticket [`Proof rehearsal: pass the platform lock files to the offline render, so a local flag can be rehearsed`](https://github.com/corekraft/kore/issues/3318) must land first.
 
 ## Steps
 
@@ -1114,8 +1128,8 @@ Next line.
 Not ranked capabilities: work done first, because the merge path carries
 every later tier.
 
-- [x] Merge-path blockers: the PR secrets scan reads every branch (#1978). A
-      flaky spec budget breaks unrelated PRs (#2896). No safety pattern fits a
+- [x] Merge-path blockers: the PR secrets scan reads every branch. One is ["The PR secrets scan reads every branch on origin, so one stale branch fails every PR"](https://github.com/corekraft/kore/issues/1978). A
+      flaky spec budget breaks unrelated PRs: ["flag-retire-command.spec.ts runs over its 2000 ms spec-file budget in CI, failing unrelated PRs"](https://github.com/corekraft/kore/issues/2896). No safety pattern fits a
       local flag activation (#2929). The judge token cannot merge (#2771): a
       permission only the owner can grant, so it goes the owner-item route.
 - [x] Record answers the owner already gave: ADR 0165 (#2595), the Names and

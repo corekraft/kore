@@ -92,8 +92,8 @@ ask --idea <n>`, or `H decision ask --issue <n>` for a plain ticket with no
      idea record. That labels the issue, and you skip it.
      2b. **Owner-gated (ready-for-human) prep.** Do every step short of the owner's
      act and post it on the issue: a ready-to-run wizard script for a kore-vps
-     apply or proof (the Mac main session runs kore-vps proofs, see Coordinator
-     step 4), a one-page choice with the advisor's recommendation for a reserved
+     apply or proof (the Mac main session runs kore-vps proofs, see the coordinator
+     step [Live proofs run on kore-vps only, from the Mac main session.](#coordinator-kore-lanes)), a one-page choice with the advisor's recommendation for a reserved
      decision, or a pinned-head summary for a pattern ruling. Then `bd update <id>
 --status blocked` and tell the coordinator.
 3. **Spawn the writer** from the main checkout:
@@ -163,7 +163,7 @@ wait <pr>`). If no PR exists yet, run `hc wait kore-lanes --timeout 1800` and
 
 - Run `harness flag activate`, merge by hand, or push to `main`.
 - Run any live run, or start a cluster, on kore-agents. Queue a kore-vps run
-  instead (step 6).
+  instead (the step **After the merge** of the [lane loop](#lane-lead-never-edit-code-yourself)).
 - Reach `kore-vps` from kore-agents. The tailnet blocks it. Only the Mac main
   session reaches kore-vps, one run at a time.
 - Dispatch `live.yml`, the nightly or a release.
@@ -221,7 +221,7 @@ merge` by hand and never `--admin`.
 4. **Live proofs run on kore-vps only, from the Mac main session.** No live run
    runs on kore-agents, and the coordinator starts none there. The main session
    on the Mac runs each live run against kore-vps, one at a time (owner,
-   2026-12-08). A lane queues a run as step 6 of the lane loop says. The
+   2026-12-08). A lane queues a run as the step **After the merge** of the [lane loop](#lane-lead-never-edit-code-yourself) says. The
    coordinator starts no live-proof writer and runs no `kore local up`.
    - The coordinator does not spawn a live-proof writer, and does not hold a
      host lease for one. A live run that a lane queued waits for the Mac main
