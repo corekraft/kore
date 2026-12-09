@@ -15,7 +15,8 @@ interface World {
   baseTree?: string[];
   head?: [file: string, message: string][];
   base?: [file: string, message: string][];
-  fail?: string;
+  fail?: string | string[];
+  failStderr?: string;
   lint?: string;
 }
 
@@ -37,10 +38,10 @@ function arrange(world: World) {
     calls.push(line);
     const out = (stdout: string, code = 0): RunResult => ({
       stdout,
-      stderr: code === 0 ? "" : "boom",
+      stderr: code === 0 ? "" : (world.failStderr ?? "boom"),
       code,
     });
-    if (world.fail !== undefined && line.includes(world.fail)) {
+    if ([world.fail ?? []].flat().some((part) => line.includes(part))) {
       return out("", 1);
     }
     if (line.startsWith("git merge-base")) {
@@ -167,10 +168,31 @@ describe("mockFindings: what it reads and refuses", () => {
     const { deps, calls } = arrange({ fail: "git archive" });
     await expect(find(deps)).rejects.toThrow(
       new MockLintError(
-        "`git archive` failed: boom. Fix that command's cause, then rerun",
+        "`git archive` failed: boom. Check that commit head111 exists with `git cat-file -e head111`, then rerun",
       ),
     );
     expect(calls.at(-1)).toBe(`rm -rf ${TMP}`);
+  });
+
+  it("tells the user to fetch both commits when git merge-base fails with no output", async () => {
+    const { deps } = arrange({ fail: "git merge-base", failStderr: "" });
+    await expect(find(deps)).rejects.toThrow(
+      new MockLintError(
+        "`git merge-base` exited 1 with no output. Fetch both commits with `git fetch origin origin/main head111` and check that they share history, then rerun",
+      ),
+    );
+  });
+
+  it("tells the user to check origin when git fetch of the head fails", async () => {
+    const { deps } = arrange({
+      fail: ["git cat-file", "git fetch"],
+      failStderr: "not our ref",
+    });
+    await expect(find(deps)).rejects.toThrow(
+      new MockLintError(
+        "`git fetch` failed: not our ref. Check that origin has commit head111 and that GitHub is reachable, then rerun",
+      ),
+    );
   });
 
   it("fails rather than report clean when oxlint prints no diagnostics list", async () => {
@@ -182,10 +204,14 @@ describe("mockFindings: what it reads and refuses", () => {
 
   it("fails rather than report clean when a diagnostic is not the rule's", async () => {
     const { deps } = arrange({
-      lint: JSON.stringify({ diagnostics: [{ message: "Unexpected token" }] }),
+      lint: JSON.stringify({
+        diagnostics: [
+          { filename: "src/a/broken.ts", message: "Unexpected token" },
+        ],
+      }),
     });
     await expect(find(deps)).rejects.toThrow(
-      "Unexpected token. Fix that file so it parses, then rerun",
+      "oxlint could not lint src/a/broken.ts: Unexpected token. Fix that file so it parses, then rerun",
     );
   });
 });

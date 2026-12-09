@@ -56,14 +56,40 @@ export async function mockLintOn(
   return overlay.features[MOCK_LINT_FLAG] === true;
 }
 
+const commitCheck = (sha: string | undefined) =>
+  `Check that commit ${sha} exists with \`git cat-file -e ${sha}\``;
+
+function fixFor(command: string, args: readonly string[]): string {
+  if (command !== "git") {
+    return "Check that the temporary directory is writable";
+  }
+  switch (args[0]) {
+    case "merge-base":
+      return `Fetch both commits with \`git fetch origin ${args[1]} ${args[2]}\` and check that they share history`;
+    case "fetch":
+      return `Check that origin has commit ${args.at(-1)} and that GitHub is reachable`;
+    case "archive":
+      return commitCheck(args[3]);
+    case "ls-tree":
+      return commitCheck(args[2]);
+    default:
+      return commitCheck(args.at(-1));
+  }
+}
+
 const runIn =
   (runner: Runner, root: string): Run =>
   async (command, args, options) => {
     const result = await runner.run(command, args, { cwd: root, ...options });
     if (result.code !== 0) {
       const name = command === "git" ? `git ${args[0]}` : command;
+      const stderr = result.stderr.trim();
+      const what =
+        stderr === ""
+          ? `exited ${result.code} with no output`
+          : `failed: ${stderr}`;
       throw new MockLintError(
-        `\`${name}\` failed: ${result.stderr.trim()}. Fix that command's cause, then rerun`,
+        `\`${name}\` ${what}. ${fixFor(command, args)}, then rerun`,
       );
     }
     return result.stdout;
@@ -111,7 +137,7 @@ function parsed(stdout: string, stderr: string): Diagnostic[] {
     const other = diagnostics.find((d) => d.code !== RULE_CODE);
     if (other) {
       throw new MockLintError(
-        `oxlint could not lint: ${other.message}. Fix that file so it parses, then rerun`,
+        `oxlint could not lint ${other.filename}: ${other.message}. Fix that file so it parses, then rerun`,
       );
     }
     return diagnostics;
