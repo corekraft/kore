@@ -125,6 +125,10 @@
             "message": "import from the hook barrel (hook/index.js), not one of its files"
           },
           {
+            "group": ["**/host-update/**", "!**/host-update/index.js"],
+            "message": "import from the host-update barrel (host-update/index.js), not one of its files"
+          },
+          {
             "group": ["**/idea/**", "!**/idea/index.js"],
             "message": "import from the idea barrel (idea/index.js), not one of its files"
           },
@@ -306,6 +310,10 @@
               {
                 "group": ["**/hook/**", "!**/hook/index.js"],
                 "message": "import from the hook barrel (hook/index.js), not one of its files"
+              },
+              {
+                "group": ["**/host-update/**", "!**/host-update/index.js"],
+                "message": "import from the host-update barrel (host-update/index.js), not one of its files"
               },
               {
                 "group": ["**/idea/**", "!**/idea/index.js"],

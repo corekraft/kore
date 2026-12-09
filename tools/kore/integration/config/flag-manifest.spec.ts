@@ -23,12 +23,11 @@ async function withFeatures(
 }
 
 async function rejectionOf(repository: Repository): Promise<string> {
-  try {
-    await validateRepository(repository);
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-  return "";
+  return validateRepository(repository).then(
+    () => "",
+    (error: unknown) =>
+      error instanceof Error ? error.message : String(error),
+  );
 }
 
 test("the real flag manifest validates every overlay it covers, local, vps and managed-example, without a validation error", async () => {
@@ -141,6 +140,7 @@ const vpsAppliedFlags = [
   "golden-path-safety-defaults",
   "golden-path-service-identity",
   "golden-path-image-digest-env",
+  "golden-path-app-images",
   "app-delivery",
   "app-image-trust",
   "shadow-migration",

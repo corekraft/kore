@@ -169,7 +169,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
     const flags = (h["flags"] as FlagChange[] | undefined) ?? [];
     const outside = flags.filter((f) => f.value && f.environment !== "local");
     return outside.length > 0
-      ? `dark-launched, but the diff turns on ${outside.map((f) => `${f.flag} in ${f.environment}`).join(", ")}: a flag turned on outside local is an activation: the owner activates it`
+      ? `dark-launched, but the diff turns on ${outside.map((f) => `${f.flag} in ${f.environment}`).join(", ")}: a flag turned on outside local is an activation: it turns on through harness flag activate`
       : "dark-launched, but the diff adds no flag that is on only in the local overlay";
   },
   "branch-by-abstraction": (h) =>

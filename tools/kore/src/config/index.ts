@@ -155,6 +155,7 @@ export {
   revertKeepFlag,
   signinAwaitsPortal,
   suborgDeliveryProjectFlag,
+  suborgImagePolicyFlag,
 } from "./features.js";
 export {
   backupCopyNamespace,
@@ -165,6 +166,7 @@ export {
 } from "./chart-delivery.js";
 export type { ChartDeliveryValues } from "./chart-delivery.js";
 export type {
+  ApplicationImage,
   GoldenPathDeliveryValues,
   GoldenPathPreviewValues,
 } from "./types.js";

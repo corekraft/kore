@@ -1,4 +1,7 @@
-import { applicationImageErrors } from "./application-images.js";
+import {
+  applicationImageErrors,
+  goldenPathAppImagesErrors,
+} from "./application-images.js";
 import { enrollmentExemptionErrors } from "./enrollment.js";
 import {
   appImageTrustFlag,
@@ -187,6 +190,7 @@ export function imageTrustErrors(repository: Repository): string[] {
     ...trustValueErrors(repository),
     ...templateTrustErrors(repository),
     ...applicationImageErrors(repository),
+    ...goldenPathAppImagesErrors(repository),
   ];
 }
 

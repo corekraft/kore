@@ -260,6 +260,7 @@ const entryPoints = [
   "startsAfterDelivery",
   "suborgDeliveryArgs",
   "suborgDeliveryProjectFlag",
+  "suborgImagePolicyFlag",
   "suborgNames",
   "trustedAppSubjects",
   "trustedSigners",

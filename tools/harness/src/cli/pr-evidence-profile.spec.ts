@@ -11,6 +11,7 @@ import { prNumber, repoOf } from "./judge-shared.js";
 import type { RecordedOutcome } from "../outcome/index.js";
 import { liveProofReaders } from "./outcome-provenance.js";
 
+vi.mock("./pr-evidence-route.js", () => ({ onActionsWhenOn: vi.fn() }));
 vi.mock("./outcome-provenance.js", () => ({ liveProofReaders: vi.fn() }));
 vi.mock("../evidence/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../evidence/index.js")>()),
