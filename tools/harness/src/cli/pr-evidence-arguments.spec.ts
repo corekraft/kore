@@ -10,6 +10,7 @@ import { signedBody, withoutSender } from "../sender/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { prEvidenceRun } from "./pr-evidence-command.js";
 
+vi.mock("./pr-evidence-route.js", () => ({ onActionsWhenOn: vi.fn() }));
 vi.mock("./outcome-provenance.js", () => ({
   liveProofReaders: vi.fn(() => ({})),
 }));

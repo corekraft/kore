@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import { CommandError, type FileSystem } from "../runtime/index.js";
 import { localFlagOn } from "./guard-local-flag.js";
+import { evidenceWorkflowProblems } from "./workflow-evidence-steps.js";
+import { evidenceJobProblems } from "./workflow-permissions-evidence.js";
 import { onValueProblems } from "./workflow-permissions-on.js";
 
 export const UNREADABLE_ON_FLAG = "workflow-permissions-unreadable-on";
@@ -250,6 +252,9 @@ function fileProblems(
       `${file}: top-level permissions must be present and read-only; add \`permissions: {}\` or \`contents: read\``,
     );
   }
+  if (file === "evidence.yml") {
+    problems.push(...evidenceWorkflowProblems(text));
+  }
   const onProblems = readableOn ? onValueProblems(file, text) : [];
   problems.push(...onProblems);
   const on =
@@ -258,7 +263,10 @@ function fileProblems(
       : null;
   const jobs = isMap(workflow["jobs"]) ? workflow["jobs"] : {};
   for (const [name, job] of Object.entries(jobs)) {
-    problems.push(...jobProblems(file, name, job, on));
+    problems.push(
+      ...(evidenceJobProblems(file, name, job, on) ??
+        jobProblems(file, name, job, on)),
+    );
   }
   if (file === RELEASE && on !== null) {
     for (const trigger of on.filter((t) => PR_TRIGGERS.includes(t))) {

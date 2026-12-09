@@ -5,6 +5,11 @@ import {
   type ProofSources,
 } from "./app-windows.js";
 import { LOCAL_ENVIRONMENT } from "./clearance.js";
+import {
+  namedBy,
+  namesOf,
+  type OutcomeEnvironment,
+} from "./environment-names.js";
 import { readProofLock } from "./recorded-lock.js";
 import { chartDifferences, type ReleaseLock } from "./release-lock.js";
 
@@ -32,7 +37,7 @@ function fieldBlock(section: string): string[] {
   return end === -1 ? rest : rest.slice(0, end);
 }
 
-function lines(section: string): Map<string, string> {
+export function lines(section: string): Map<string, string> {
   const found = new Map<string, string>();
   for (const line of fieldBlock(section)) {
     const match = /^- ([A-Za-z]+):\s*(.*)$/.exec(line);
@@ -48,7 +53,10 @@ export interface ActivationProof {
   refused: string[];
 }
 
-type Judge = (path: string, fields: Map<string, string>) => string | undefined;
+export type Judge = (
+  path: string,
+  fields: Map<string, string>,
+) => string | undefined;
 
 const WAIVER_REFUSED =
   "an owner waiver is not accepted in production environment";
@@ -64,12 +72,13 @@ export function isWaiverRefusal(reason: string): boolean {
 async function scan(
   repo: IdeaRepository,
   flag: string,
-  environment: string,
+  environment: OutcomeEnvironment,
   judge: Judge,
   production: boolean,
 ): Promise<ActivationProof> {
   let waived: Proof | undefined;
   const refused: string[] = [];
+  const names = namesOf(environment);
   for (const record of await repo.list()) {
     const section = outcomeSection(await repo.source(record));
     if (section === undefined) {
@@ -81,7 +90,7 @@ async function scan(
       fields.get("Result") !== "confirmed" ||
       fields.get("Kind") !== "verification" ||
       fields.get("Flag") !== flag ||
-      fields.get("Environment") !== environment
+      !namedBy(fields.get("Environment"), names)
     ) {
       continue;
     }
@@ -97,7 +106,9 @@ async function scan(
     }
     if (source === "owner-waiver") {
       if (production) {
-        refused.push(waiverRefusal(record.path, environment));
+        refused.push(
+          waiverRefusal(record.path, fields.get("Environment") ?? ""),
+        );
       } else if (waived === undefined) {
         waived = { idea: record.number, path: record.path, source };
       }
@@ -109,18 +120,21 @@ async function scan(
 async function platformWindow(
   windows: AppFlagWindows,
   flag: string,
-  environment: string,
+  environment: OutcomeEnvironment,
 ): Promise<WindowProof | undefined> {
-  const record = (await windows.list(flag, environment)).find(
-    (w) =>
-      w.flag === flag &&
-      w.environment === environment &&
-      w.kind === "verification" &&
-      w.result === "confirmed",
-  );
-  return record === undefined
-    ? undefined
-    : { source: "platform-window", path: record.path };
+  for (const name of namesOf(environment)) {
+    const record = (await windows.list(flag, name)).find(
+      (w) =>
+        w.flag === flag &&
+        w.environment === name &&
+        w.kind === "verification" &&
+        w.result === "confirmed",
+    );
+    if (record !== undefined) {
+      return { source: "platform-window", path: record.path };
+    }
+  }
+  return undefined;
 }
 
 export async function clearanceProof(
@@ -160,7 +174,7 @@ export async function clearanceProof(
 export async function findProof(
   repo: IdeaRepository,
   flag: string,
-  environment: string,
+  environment: OutcomeEnvironment,
   sources: ProofSources = NO_SOURCES,
   production = false,
 ): Promise<FoundProof | undefined> {
@@ -175,7 +189,7 @@ export async function findProof(
     : undefined;
 }
 
-function lockJudge(release: ReleaseLock | undefined): Judge {
+export function lockJudge(release: ReleaseLock | undefined): Judge {
   return (path, fields) => {
     const lock = readProofLock(fields);
     if (lock.kind === "invalid") {
@@ -194,7 +208,7 @@ function lockJudge(release: ReleaseLock | undefined): Judge {
   };
 }
 
-function countedSource(
+export function countedSource(
   path: string,
   fields: Map<string, string>,
   judge: Judge,
@@ -229,7 +243,7 @@ export async function liveRunFlags(
 
 export async function recordedProofs(
   repo: IdeaRepository,
-  environment: string,
+  environment: OutcomeEnvironment,
   release: ReleaseLock | undefined,
   production = false,
 ): Promise<Map<string, Proof>> {
@@ -246,7 +260,7 @@ export async function recordedProofs(
       flag === undefined ||
       fields.get("Result") !== "confirmed" ||
       fields.get("Kind") !== "verification" ||
-      fields.get("Environment") !== environment
+      !namedBy(fields.get("Environment"), namesOf(environment))
     ) {
       continue;
     }
@@ -261,61 +275,10 @@ export async function recordedProofs(
   return found;
 }
 
-export interface DatedProof extends Proof {
-  flag: string;
-  environment: string;
-  at: Date;
-}
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-export async function datedProofs(
-  repo: IdeaRepository,
-  release: ReleaseLock | undefined,
-  production: (environment: string) => boolean,
-): Promise<DatedProof[]> {
-  const judge = lockJudge(release);
-  const found: DatedProof[] = [];
-  for (const record of await repo.list()) {
-    const section = outcomeSection(await repo.source(record));
-    const fields =
-      section === undefined ? new Map<string, string>() : lines(section);
-    const flag = fields.get("Flag") ?? "";
-    const environment = fields.get("Environment") ?? "";
-    const recorded = fields.get("Recorded") ?? "";
-    if (
-      flag === "" ||
-      environment === "" ||
-      !DAY.test(recorded) ||
-      fields.get("Result") !== "confirmed" ||
-      fields.get("Kind") !== "verification"
-    ) {
-      continue;
-    }
-    const source = countedSource(
-      record.path,
-      fields,
-      judge,
-      production(environment),
-    );
-    if (source !== undefined) {
-      found.push({
-        idea: record.number,
-        path: record.path,
-        source,
-        flag,
-        environment,
-        at: new Date(`${recorded}T00:00:00Z`),
-      });
-    }
-  }
-  return found;
-}
-
 export function activationProof(
   repo: IdeaRepository,
   flag: string,
-  environment: string,
+  environment: OutcomeEnvironment,
   release: ReleaseLock | undefined,
   production = false,
 ): Promise<ActivationProof> {

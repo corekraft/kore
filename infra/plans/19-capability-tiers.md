@@ -1,10 +1,14 @@
 ---
-status: active
-summary: Accepted 2026-12-01. Work the open backlog in tiers ranked from docs/domains/ranking.yaml (value times two when urgent), labelled tier:0 to tier:4 on GitHub, then the backlog tiers tier:5 to tier:10 added 2026-12-02; every other open ticket is paused, and plan 18's lanes are on hold until the tiers clear.
+status: done
+summary: Superseded 2026-12-09 by the Undercurrent on corekraft.ca Plan (infra/plans/23-undercurrent-on-corekraft.md). Accepted 2026-12-01. Work the open backlog in tiers ranked from docs/domains/ranking.yaml (value times two when urgent), labelled tier:0 to tier:4 on GitHub, then the backlog tiers tier:5 to tier:10 added 2026-12-02; every other open ticket is paused, and plan 18's lanes are on hold until the tiers clear.
 last-verified: 2026-12-04
 ---
 
 # Capability Tiers Plan
+
+> **Superseded (2026-12-09)** by the
+> [Undercurrent on corekraft.ca Plan](23-undercurrent-on-corekraft.md). The
+> owner stopped this plan's lead. That plan reuses parts of this one by link.
 
 ## Purpose
 
@@ -28,9 +32,9 @@ The owner agreed the tiering on 2026-12-01.
 - The judge approves and merges one pull request, or sends it back.
 - The researcher and the challengers do the steps of the owner-item route.
 - The advisor decides each question that is not in a reserved category.
-- The live runner is one session on kore-agents. The live runner does live runs
-  only, one at a time ([ADR 0194, refinement of
-  2026-12-01](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
+- The main session on the Mac does the live runs, only on kore-vps, one at a
+  time, and records each outcome. See the 2026-12-08 refinement of
+  [Live proofs run on kore-vps, top cross-domain products first](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md).
 - The owner answers only the one-way doors that #1923 lists. Only the owner
   activates a flag.
 - `.claude/agents/challenger.md`, rule 1, defines a one-way door and a two-way
@@ -138,8 +142,8 @@ Route each such item.
 
 - Send each item that needs a person to the owner-item route. Comment
   `routed to owner items (plan 19)` on the item.
-- Send each item that needs a live run to the live runner. Comment
-  `routed to the live runner (plan 19)` on the item.
+- Send each item that needs a live run to the main session on the Mac. Comment
+  `routed to the Mac main session (plan 19)` on the item.
 - The next recompute moves each routed item to the matching list.
 
 ### When the next item cannot start
@@ -195,7 +199,7 @@ An issue is done when `gh issue view <n> --json state --jq .state` prints
 Park a pull request that needs a live run before merge. Add the `live-proof`
 label to the item, as in live step 1. Put a comment on the pull request that
 names the item. Run item step 6
-after the runner records the outcome. A cluster-facing
+after the main session on the Mac records the outcome. A cluster-facing
 `no-behaviour-change` pull request needs a live run before merge.
 
 ### New tickets and specs
@@ -493,10 +497,10 @@ names, run `queue merge` on the approved pull request. Only the judge merges
 ## Live Runs
 
 The lead starts no live runner and does no live run (product-lead rule 8).
-The owner starts the live runner. The runner terminal is `plan19-runner`. The
-runner has no recorded start command yet (see "Follow-ups outside this plan").
-Until kore-vps accepts deploys (#1404), the runner works on kore-agents. A run
-that needs kore-vps waits on #1404. The runner skips that run.
+The main session on the Mac runs each command against kore-vps, one at a time,
+and records each outcome. No live run runs on kore-agents. The tailnet blocks agents on kore-agents from
+kore-vps. Do not work around that block. A live proof waits on
+[Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404).
 
 **Live step 1: Queue a run.**
 
@@ -520,8 +524,7 @@ that needs kore-vps waits on #1404. The runner skips that run.
   gh issue edit <n> --add-label live-proof
   ```
 
-- `<environment>` is `local`. When the acceptance criteria name `kore-vps`,
-  `<environment>` is `vps`.
+- `<environment>` is `vps`.
 - `<context>` is the `kubeContext` value in
   `infra/environments/<environment>/environment.yaml`.
 - `<command>` is the live run command that the acceptance criteria name.
@@ -538,13 +541,13 @@ that needs kore-vps waits on #1404. The runner skips that run.
 **Live step 2: Wait for the outcome.**
 
 - Start when: the item carries `live-proof`.
-- Do: leave the run to the runner. The runner takes the oldest `live-proof`
-  item of the highest tier. The runner records the outcome with
+- Do: leave the run to the main session on the Mac. It takes the oldest
+  `live-proof` item of the highest tier. It records the outcome with
   `harness outcome record` and removes the label.
 - Done when:
   `gh issue view <n> --json labels,comments --jq '{labels:[.labels[].name],last:.comments[-1].body}'`
   shows no `live-proof`, and the last comment names the outcome.
-- If not: when `hc ls` shows no live runner terminal, post one comment on
+- If not: while the item carries `live-proof`, post one comment on
   #1923. The comment names each queued item. Post no second comment for the same
   items. Take the next item.
 
@@ -633,7 +636,7 @@ An item other than #3269 in the output means: take that item first.
   - #3287
   - #3289
   - #3291
-- Live runs, to the live runner:
+- Live runs, to the Mac main session:
   - #1534 (blocked by #1524, #1562, #3283)
   - #1567 (blocked by #1565, #3238)
   - #1580 (blocked by #1524, #1565, #1568, #1571, #1572, #1578, #1586, #1587, #3237, #3318)
@@ -699,7 +702,7 @@ An item other than #3269 in the output means: take that item first.
   - #3284
   - #3285
   - #3286
-- Live runs, to the live runner:
+- Live runs, to the Mac main session:
   - #1500 (blocked by #1537)
   - #1542 (blocked by #3283)
   - #1603 (blocked by #1594, #1595, #1599, #1601, #3283)
@@ -757,7 +760,7 @@ An item other than #3269 in the output means: take that item first.
   - #2554
   - #3212
   - #3283
-- Live runs, to the live runner:
+- Live runs, to the Mac main session:
   - #1624 (blocked by #3283)
   - #1625 (blocked by #1624, #3283)
   - #1648 (blocked by #1628, #1632, #1636, #1642, #1645, #3283)
@@ -792,7 +795,7 @@ An item other than #3269 in the output means: take that item first.
   - #2947 [unblocked, not buildable]: assigned to the owner.
   - #3225 (blocked by #3293)
   - #3293
-- Live runs, to the live runner:
+- Live runs, to the Mac main session:
   - #1238
   - #1544 (blocked by #3283)
   - #1545 (blocked by #1539, #1544, #3283)
@@ -842,7 +845,7 @@ A blocked item joins its queue at the recompute after its blocker closes.
     declares `decision-two-way-check` true.
 - The lead runs no activation and starts no brief for one (product-lead rule
   7).
-- Live runs, to the live runner:
+- Live runs, to the Mac main session:
   - #2037 (blocked by #3318)
   - #2273
   - #2275
@@ -862,7 +865,7 @@ A blocked item joins its queue at the recompute after its blocker closes.
   - #2622 (blocked by #3243): BFF sign-in ADR.
   - #3240
   - #3243
-- Live runs, to the live runner:
+- Live runs, to the Mac main session:
   - #1157 (blocked by #1156)
   - #1162 (blocked by #1161)
   - #1244 (blocked by #1243)
@@ -897,7 +900,7 @@ A blocked item joins its queue at the recompute after its blocker closes.
 
 1. #2746: telemetry docs list #2145 one way
 
-- Live runs, to the live runner:
+- Live runs, to the Mac main session:
   - #1358: the body holds the run while `platform-portal` is off. Local
     declares `platform-portal` true on 2026-12-03. Read the body before you
     queue the run.
@@ -936,7 +939,7 @@ A blocked item joins its queue at the recompute after its blocker closes.
 
 1. #1138: write the OpenFGA ADR
 
-- Live runs, to the live runner:
+- Live runs, to the Mac main session:
   - #1143 (blocked by #1142): needs a per-tenant Keycloak, which is not built.
 - Blocked builds, join the queue when their blocker closes:
   - #1139 (blocked by #1138)
@@ -1055,7 +1058,6 @@ Each follow-up changes a file or a tool outside this plan.
   carries the brief number.
 - `.claude/agents/writer.md` says effort medium. product-lead rule 3 says
   effort high for a writer.
-- The live runner has no agent definition and no recorded start command.
 - A spawned writer can inherit `KORE_HARNESS_BUNDLE` from the main checkout.
   The `.claude/hooks` launcher then writes plan files in the main checkout.
 - The 2026-12-02 order admits #2738 and #2841 "only if measured". No record
@@ -1086,13 +1088,10 @@ Next line.
    requests with `gh pr list --state open`. Keep each writer that has an open
    pull request. For each other writer, run `hc kill <terminal>`. Then run
    `hc rm <terminal>`.
-6. Check the status of `plan19-runner` before you do an action on
-   `plan19-runner`. Never kill or remove `plan19-runner` while a live run is in
-   progress.
-7. Start the lead with the start command in "Who Does What". That command sets
+6. Start the lead with the start command in "Who Does What". That command sets
    `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`. The lead starts from a fresh
    context and reads this plan again.
-8. Run `hc get plan19-lead`. Done when: the argv contains
+7. Run `hc get plan19-lead`. Done when: the argv contains
    `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`, and the turn is 0 or 1.
 
 ### Step 0: Hold and Relabel
