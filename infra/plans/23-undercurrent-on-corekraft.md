@@ -220,6 +220,62 @@ match its launch text. The auto-compact window of the lead is 250000 tokens.
 hc run --bg --on kore-agents --no-parent --name undercurrent-lead --label herdr.space=<space> --cwd /home/agent/development/corekraft/kore env KORE_ROLE=product-lead KORE_AGENT=undercurrent-lead KORE_MODEL=claude-sonnet-5-5 CLAUDE_CODE_AUTO_COMPACT_WINDOW=250000 claude --agent product-lead --model claude-sonnet-5-5 --effort high 'Read ~/lanes/undercurrent-lead.goal and do it.'
 ```
 
+## The Work Loop
+
+The lead follows this graph until "Done When" is true. Each box names a
+section of this plan. The loop has three parts: refine, deliver and prove.
+
+```mermaid
+flowchart TD
+    goal(["Done When: is each line true?"])
+    goal -- yes --> stop(["Write the summary and stop"])
+    goal -- no --> recompute
+
+    subgraph refine["Refine"]
+        recompute["Recompute: readers give each ticket a tier, a spine stage and a route"]
+        pick{"Pick: alternate the spine track and the tier track"}
+        recompute --> pick
+        pick -- decide --> advisor["Decide: advisor"]
+        pick -- research --> research["Research: researcher, then two challengers"]
+        pick -- grill --> grill["Grill: griller, with the answerer"]
+        pick -- slice --> slice["Slice: ticket review"]
+        research -- money --> owner["Decision page to the owner"]
+        research -- reversible route --> advisor
+        advisor --> grill
+        grill --> chain["Plan the chain: plan-feature, when a flag is new"]
+        chain --> slice
+        slice -- returned two times --> grill
+    end
+
+    subgraph deliver["Deliver"]
+        write["Write: writer opens a pull request"]
+        judge{"Judge"}
+        write --> judge
+        judge -- send back --> write
+    end
+
+    subgraph prove["Prove on kore-vps"]
+        deploy["The merge is the deploy"]
+        activate["A flag turns on by merge: the activation is the proof"]
+        canary{"Canary: does the app stay up?"}
+        revert["Revert: recovery in 5 minutes or less"]
+        deploy --> activate --> canary
+        canary -- no --> revert
+    end
+
+    slice -- pass --> write
+    judge -- merge --> deploy
+    canary -- yes --> goal
+    revert -- file a fix ticket --> recompute
+    owner -- owner decides --> recompute
+```
+
+- Each daily recompute, and each complete spine stage, starts the loop again
+  at "Recompute".
+- A failed canary is a result, not a stop. Record the minutes of the outage,
+  revert, and file a fix ticket.
+- The lead goes back to "Done When" after each merge.
+
 ## The Rules
 
 ### One graph
