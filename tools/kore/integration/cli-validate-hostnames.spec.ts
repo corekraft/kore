@@ -189,6 +189,7 @@ async function exampleDomainWithFlags(flagsOn: boolean): Promise<void> {
             '"platform-hostname-ownership": false',
             '"platform-hostname-ownership": true',
           )
+          .replace('"suborg-tenancy": false', '"suborg-tenancy": true')
       : domained,
   );
 }

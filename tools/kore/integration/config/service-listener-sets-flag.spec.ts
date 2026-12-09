@@ -7,6 +7,7 @@ import {
   featureHelmArgs,
   loadRepository,
   platformHelmArgs,
+  requiredFlags,
   validateRepository,
   type Repository,
 } from "../../src/config/index.js";
@@ -91,13 +92,37 @@ test("local refuses service-listener-sets on while platform-hostname-ownership i
   );
 });
 
-test("local is not refused for service-listener-sets with platform-hostname-ownership also on", async () => {
+test("the real manifest requires platform-shared-gateway, platform-hostname-ownership and suborg-tenancy for service-listener-sets", async () => {
+  const { flags } = await loadRepository("local");
+  assert.deepEqual(requiredFlags(flags, "service-listener-sets"), [
+    "platform-shared-gateway",
+    "platform-hostname-ownership",
+    "suborg-tenancy",
+  ]);
+});
+
+test("local refuses service-listener-sets on while suborg-tenancy is off, naming the flag to turn on", async () => {
+  await assert.rejects(
+    validateRepository(
+      await withFlags({
+        "platform-shared-gateway": true,
+        "service-listener-sets": true,
+        "platform-hostname-ownership": true,
+        "suborg-tenancy": false,
+      }),
+    ),
+    /flag service-listener-sets is on in the local overlay but requires suborg-tenancy, which is off there/,
+  );
+});
+
+test("local is not refused for service-listener-sets with platform-hostname-ownership and suborg-tenancy also on", async () => {
   await assert.doesNotReject(
     validateRepository(
       await withFlags({
         "platform-shared-gateway": true,
         "service-listener-sets": true,
         "platform-hostname-ownership": true,
+        "suborg-tenancy": true,
       }),
     ),
   );
