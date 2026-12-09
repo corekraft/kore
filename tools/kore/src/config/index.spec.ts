@@ -183,6 +183,7 @@ const entryPoints = [
   "imageCopyFlag",
   "imageListErrors",
   "ingressFlag",
+  "internalDomain",
   "internalGateway",
   "isAgeRecipient",
   "isLocalProvider",

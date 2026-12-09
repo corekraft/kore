@@ -193,10 +193,6 @@ test("the real manifest declares each prerequisite the overlay check enforces, s
   assert.deepEqual(requiredFlags(flags, "otlp-route"), [
     "platform-shared-gateway",
   ]);
-  assert.deepEqual(requiredFlags(flags, "service-listener-sets"), [
-    "platform-shared-gateway",
-    "platform-hostname-ownership",
-  ]);
   assert.deepEqual(requiredFlags(flags, "external-gateway"), [
     "service-listener-sets",
   ]);

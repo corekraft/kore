@@ -1,4 +1,8 @@
-import type { Component, Repository } from "../config/index.js";
+import type {
+  Component,
+  GoldenPathDeliveryValues,
+  Repository,
+} from "../config/index.js";
 
 export function goldenPathArgs(
   repository: Repository,
@@ -39,5 +43,35 @@ export function goldenPathArgs(
     ...(golden.undercurrentDelivery
       ? ["--set", "undercurrentDelivery=true"]
       : []),
+    ...listenerArgs(golden),
+  ];
+}
+
+function listenerArgs(golden: GoldenPathDeliveryValues): string[] {
+  const { internalDomain, internalGateway, externalGateway } = golden.ingress;
+  if (
+    golden.serviceListenerSets !== true ||
+    internalDomain === undefined ||
+    internalGateway === undefined
+  ) {
+    return [];
+  }
+  return [
+    "--set",
+    "serviceListenerSets=true",
+    "--set-string",
+    `ingress.internalDomain=${internalDomain}`,
+    "--set-string",
+    `ingress.internalGateway.name=${internalGateway.name}`,
+    "--set-string",
+    `ingress.internalGateway.namespace=${internalGateway.namespace}`,
+    ...(externalGateway === undefined
+      ? []
+      : [
+          "--set-string",
+          `ingress.externalGateway.name=${externalGateway.name}`,
+          "--set-string",
+          `ingress.externalGateway.namespace=${externalGateway.namespace}`,
+        ]),
   ];
 }
