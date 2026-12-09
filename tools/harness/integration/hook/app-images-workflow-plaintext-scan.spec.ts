@@ -14,7 +14,7 @@ const READ =
   "Read the plaintext-scan value from the vps overlay at the platform commit the caller pinned";
 const EVAL =
   "Evaluate each image; a failing eval stops the run before any signature";
-const BUILD = "Build and push each image by digest, with no tag";
+const BUILD = "Push each image tar file by digest, with no tag";
 const CHECKOUT = "Check out the platform at the commit the caller pinned";
 const OVERLAY = "infra/environments/vps/environment.yaml";
 const KEY = "app-repository-plaintext-scan";

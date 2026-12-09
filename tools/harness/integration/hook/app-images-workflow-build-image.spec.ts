@@ -90,17 +90,22 @@ describe("build-image holds contents read and no signing scope", () => {
 });
 
 describe("build-image runs on its own, so a failed build fails the caller run", () => {
-  it("runs build-image as a job that no job needs, with no continue-on-error", async () => {
+  it("makes sign wait for build-jib and build-image, and no other job waits on build-image", async () => {
     const body = await text();
-    expect(jobIds(body)).toContain("build-image");
-    for (const id of jobIds(body)) {
+    expect(jobText(body, "sign")).toContain(
+      "    needs: [build-jib, build-image]\n",
+    );
+    for (const id of jobIds(body).filter((job) => job !== "sign")) {
       expect(jobText(body, id)).not.toMatch(/needs:.*build-image/);
     }
     expect(jobText(body, "build-image")).not.toContain("continue-on-error");
   });
 
-  it("leaves sign as it was, with no step or need on build-image", async () => {
-    expect(jobText(await text(), "sign")).not.toContain("build-image");
+  it("downloads oci-images in sign only when present is true", async () => {
+    const sign = jobText(await text(), "sign");
+    expect(sign).toContain("if: needs.build-image.outputs.present == 'true'");
+    expect(sign).toContain("name: oci-images");
+    expect(sign).toContain("path: ${{ runner.temp }}/images");
   });
 });
 
@@ -205,13 +210,13 @@ describe("build-image builds each non-Jib image to an OCI tar file, with no push
     expect(outputOf(result)).toContain("present=true");
   });
 
-  it("builds with the BuildKit builder pinned by the same digest that sign pins", async () => {
+  it("builds with the BuildKit builder pinned by digest, and sign creates no builder", async () => {
     const body = await text();
     const pin = (job: string) => /--driver-opt image=(\S+)/.exec(job)?.[1];
     expect(pin(jobText(body, "build-image"))).toBe(
       "moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c",
     );
-    expect(pin(jobText(body, "build-image"))).toBe(pin(jobText(body, "sign")));
+    expect(jobText(body, "sign")).not.toContain("docker buildx create");
     const result = await buildImages(`${DOCKERFILE_IMAGE}\n`, RECORD_DOCKER);
     expect(callsOf(result)).toContain(
       "docker buildx create --name app-images --driver docker-container",

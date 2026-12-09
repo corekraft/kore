@@ -153,7 +153,7 @@ jobs:
           retention-days: 1
 
   sign:
-    needs: build-jib
+    needs: [build-jib, build-image]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -274,21 +274,20 @@ jobs:
         with:
           name: jib-images
           path: ${{ runner.temp }}/jib
-      - name: Build and push each image by digest, with no tag
+      - name: Download the image tar files from build-image
+        if: needs.build-image.outputs.present == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: oci-images
+          path: ${{ runner.temp }}/images
+      - name: Push each image tar file by digest, with no tag
         working-directory: app
         run: |
           set -euo pipefail
-          # The builder is BuildKit v0.35.1 by digest. The driver's default tag floats, and the builder
-          # is what makes the signed image, so it must not change between runs.
-          docker buildx create --name app-images --driver docker-container \
-            --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \
-            --use
           tag="$(jq -r .version "$OUT/plan.json")_${SHA:0:12}"
           : > "$OUT/candidates.ndjson"
           while read -r -u 3 image; do
             name="$(jq -r .name <<< "$image")"
-            context="$(jq -r .context <<< "$image")"
-            dockerfile="$(jq -r .dockerfile <<< "$image")"
             carries="$(jq -r .carriesPlan <<< "$image")"
             ref="$REGISTRY/${REPO,,}/$name"
             # An earlier run applies the version tag only after it has signed every image of this commit, so a
@@ -306,29 +305,25 @@ jobs:
             builder="$(jq -r '.builder // ""' <<< "$image")"
             if [[ "$builder" == "jib" ]]; then
               tar="$RUNNER_TEMP/jib/$name.tar"
-              if [[ ! -f "$tar" ]]; then
-                echo "$name: no Jib image tar file from build-jib, so nothing is signed. Check that build-jib built $name and that the jib-images artifact holds it, then rerun the workflow." >&2
-                exit 1
-              fi
-              digest="$(cd "$GITHUB_WORKSPACE/platform" && mise exec -- crane digest --tarball "$tar")"
-              if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-                echo "$name: crane did not report a sha256 digest for its Jib tar file, so nothing is pushed or signed. Check the tar file from build-jib, then rerun the workflow." >&2
-                exit 1
-              fi
-              (cd "$GITHUB_WORKSPACE/platform" && mise exec -- crane push "$tar" "$ref@$digest")
+              from=build-jib
+              artifact=jib-images
+              kind=Jib
             else
-              meta="$OUT/$name.build.json"
-              docker buildx build \
-                --file "$dockerfile" \
-                --output "type=image,name=$ref,push=true,push-by-digest=true,name-canonical=true" \
-                --metadata-file "$meta" \
-                "$context"
-              digest="$(jq -r '.["containerimage.digest"]' "$meta")"
-              if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-                echo "$name: the build reported no image digest, so nothing is signed. Check the buildx output above and that the builder pushed $ref with push-by-digest, then rerun the workflow." >&2
-                exit 1
-              fi
+              tar="$RUNNER_TEMP/images/$name.tar"
+              from=build-image
+              artifact=oci-images
+              kind=non-Jib
             fi
+            if [[ ! -f "$tar" ]]; then
+              echo "$name: no $kind image tar file from $from, so nothing is signed. Check that $from built $name and that the $artifact artifact holds it, then rerun the workflow." >&2
+              exit 1
+            fi
+            digest="$(cd "$GITHUB_WORKSPACE/platform" && mise exec -- crane digest --tarball "$tar")"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "$name: crane did not report a sha256 digest for its $kind tar file, so nothing is pushed or signed. Check the tar file from $from, then rerun the workflow." >&2
+              exit 1
+            fi
+            (cd "$GITHUB_WORKSPACE/platform" && mise exec -- crane push "$tar" "$ref@$digest")
             jq -cn --arg name "$name" --arg ref "$ref" --arg digest "$digest" \
               --argjson carries "$carries" \
               '{name: $name, ref: $ref, digest: $digest, carriesPlan: $carries}' \

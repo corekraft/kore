@@ -73,9 +73,9 @@ describe("build-jib hands its tar files to sign only when it saved one", () => {
     );
   });
 
-  it("makes sign wait for build-jib and download jib-images only when present is true", async () => {
+  it("makes sign wait for build-jib and build-image, and download jib-images only when present is true", async () => {
     const sign = jobText(await text(), "sign");
-    expect(sign).toContain("    needs: build-jib\n");
+    expect(sign).toContain("    needs: [build-jib, build-image]\n");
     expect(sign).toContain("if: needs.build-jib.outputs.present == 'true'");
     expect(sign).toContain("name: jib-images");
     expect(sign).toContain("path: ${{ runner.temp }}/jib");
