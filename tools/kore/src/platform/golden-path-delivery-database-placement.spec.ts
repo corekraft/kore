@@ -74,12 +74,12 @@ beforeEach(() => {
   vi.mocked(git).mockReset();
 });
 
-test("with suborgTenancy off, a primary claim in the record's suborg namespace is not an applied entry, so removing it is not refused", async () => {
+test("with suborgTenancy off, a primary claim in the record's suborg namespace is an applied entry, so removing it is refused naming that namespace", async () => {
   committed({ auth: { organization: "canary" } }, false);
   const { runner } = claims(claim("auth-db", "canary"));
   await expect(
     refuseRemovedPrimaryDatabase(delivering(false), runner, deliveryComponent),
-  ).resolves.toBeUndefined();
+  ).rejects.toThrow("auth-db in canary");
 });
 
 test("with suborgTenancy on, a primary claim in the record's suborg namespace is the applied entry, so removing it is refused naming that namespace", async () => {
@@ -90,10 +90,10 @@ test("with suborgTenancy on, a primary claim in the record's suborg namespace is
   ).rejects.toThrow("auth-db in canary");
 });
 
-test("with suborgTenancy on, a primary claim in <service>--<environment> is not the applied entry, so removing it is not refused", async () => {
+test("with suborgTenancy on, a primary claim in <service>--<environment> is an applied entry, so removing it is refused naming that namespace", async () => {
   committed({ auth: { organization: "canary" } }, true);
   const { runner } = claims(claim("auth-db", "auth--local"));
   await expect(
     refuseRemovedPrimaryDatabase(delivering(true), runner, deliveryComponent),
-  ).resolves.toBeUndefined();
+  ).rejects.toThrow("auth-db in auth--local");
 });
