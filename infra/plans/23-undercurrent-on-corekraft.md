@@ -335,6 +335,7 @@ the queue of ready tickets stays full.
 | Plan the chain | the lead, with `plan-feature`                       | it adds a flag: decision, contract, build, live proof, activation | a chain that passes `plan graph-check`                       |
 | Slice          | `ticket-review`                                     | each ticket, before its first writer                              | pass, or a smaller slice                                     |
 | Write          | `writer`                                            | the ticket passed the slice stage                                 | a pull request                                               |
+| Activate       | `writer`                                            | the build merged with its flag off                                | one pull request that turns one flag on in the vps overlay   |
 | Judge          | `judge`                                             | each pull request                                                 | merge, or send back                                          |
 
 The models of the roles are in "Who Does What".
