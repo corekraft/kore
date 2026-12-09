@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FlagError,
-  activationProof,
   flagRequires,
   isWaiverRefusal,
-  proofEnvironments,
   readOverlay,
   proofAudit,
   unprovenLine,
@@ -13,6 +11,7 @@ import {
 } from "../flag/index.js";
 import type { Command } from "../runtime/index.js";
 import {
+  activationFor,
   assertCanTurnOn,
   guarded,
   releaseLock,
@@ -27,6 +26,7 @@ import type { CommandContext } from "../runtime/index.js";
 import { fakeContext, fakeLedger } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
+vi.mock("../judge/index.js");
 vi.mock("./ledger-commands.js");
 vi.mock("./flag-activate-owner-stop.js", () => ({
   underOwnerStop: <T>(wrapped: T): T => wrapped,
@@ -34,6 +34,7 @@ vi.mock("./flag-activate-owner-stop.js", () => ({
 vi.mock("./flag-activate-messages.js");
 vi.mock("./flag-command-helpers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./flag-command-helpers.js")>()),
+  activationFor: vi.fn(),
   assertCanTurnOn: vi.fn(),
   guarded: vi.fn(),
   releaseLock: vi.fn(),
@@ -43,12 +44,9 @@ vi.mock("./flag-command-helpers.js", async (importOriginal) => ({
 vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
-  activationProof: vi.fn(),
   clearanceAccepted: vi.fn(() => Promise.resolve(false)),
-  clearanceProof: vi.fn(),
   flagRequires: vi.fn(),
   isWaiverRefusal: vi.fn(),
-  proofEnvironments: vi.fn(),
   readOverlay: vi.fn(),
   proofAudit: vi.fn(),
   unprovenLine: vi.fn(),
@@ -121,11 +119,10 @@ beforeEach(() => {
   vi.mocked(text).mockImplementation(stringOption);
   vi.mocked(releaseLock).mockResolvedValue(undefined);
   vi.mocked(assertCanTurnOn).mockResolvedValue(undefined);
-  vi.mocked(proofEnvironments).mockResolvedValue("vps");
   vi.mocked(flagRequires).mockResolvedValue([]);
   vi.mocked(provenanceOn).mockResolvedValue(false);
   vi.mocked(readOverlay).mockResolvedValue(vpsOverlay());
-  vi.mocked(activationProof).mockResolvedValue({ proof: PROOF, refused: [] });
+  vi.mocked(activationFor).mockResolvedValue({ proof: PROOF, refused: [] });
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
   vi.mocked(proofAudit).mockResolvedValue({ unproven: [], waived: [] });
@@ -136,7 +133,7 @@ beforeEach(() => {
 
 describe("flag activate in a production environment (ADR 0147)", () => {
   it("refuses an owner waiver, names it, ends with the live-run guidance, and leaves the overlay unchanged", async () => {
-    vi.mocked(activationProof).mockResolvedValue({
+    vi.mocked(activationFor).mockResolvedValue({
       proof: undefined,
       refused: [WAIVER_REFUSAL],
     });
@@ -157,7 +154,7 @@ describe("flag activate in a production environment (ADR 0147)", () => {
   });
 
   it("keeps the chart-lock advice when a live run was refused for its charts, with or without a waiver beside it", async () => {
-    vi.mocked(activationProof).mockResolvedValue({
+    vi.mocked(activationFor).mockResolvedValue({
       proof: undefined,
       refused: [CHART_REFUSAL, WAIVER_REFUSAL],
     });
@@ -172,7 +169,7 @@ describe("flag activate in a production environment (ADR 0147)", () => {
   });
 
   it("passes the production overlay to the wording module and throws what it returns when no live run is recorded", async () => {
-    vi.mocked(activationProof).mockResolvedValue({
+    vi.mocked(activationFor).mockResolvedValue({
       proof: undefined,
       refused: [],
     });
@@ -190,13 +187,13 @@ describe("flag activate in a production environment (ADR 0147)", () => {
     expect(writeFile).not.toHaveBeenCalled();
   });
 
-  it("asks the proof to refuse waivers, because the overlay is production", async () => {
-    vi.mocked(activationProof).mockResolvedValue({
-      proof: undefined,
-      refused: [],
-    });
+  it("hands the proof the production overlay, so the proof is asked to refuse waivers", async () => {
     await command("activate").run(vpsContext().context);
-    expect(vi.mocked(activationProof).mock.calls[0]?.[4]).toBe(true);
+    expect(activationFor).toHaveBeenCalledWith(
+      expect.anything(),
+      "/repo",
+      expect.objectContaining({ overlay: vpsOverlay() }),
+    );
   });
 
   it("still turns the flag on in vps from a live run", async () => {
@@ -207,36 +204,25 @@ describe("flag activate in a production environment (ADR 0147)", () => {
 });
 
 describe("flag activate reads a kore-vps live run for the vps overlay", () => {
-  it("asks for proof under the names the switch gives the overlay, and turns the flag on when a run counts", async () => {
-    vi.mocked(readOverlay).mockResolvedValue({
-      ...vpsOverlay(),
-      kubeContext: "kore-vps",
-    });
-    vi.mocked(proofEnvironments).mockResolvedValue(["vps", "kore-vps"]);
+  it("hands the proof the kubeContext overlay, and turns the flag on when a run counts", async () => {
+    const kubeOverlay = { ...vpsOverlay(), kubeContext: "kore-vps" };
+    vi.mocked(readOverlay).mockResolvedValue(kubeOverlay);
     const { context, writeFile } = vpsContext();
     expect(await command("activate").run(context)).toBe(0);
-    expect(proofEnvironments).toHaveBeenCalledWith(context.deps.fs, "/repo", {
-      ...vpsOverlay(),
-      kubeContext: "kore-vps",
-    });
-    expect(activationProof).toHaveBeenCalledWith(
-      expect.anything(),
-      FLAG,
-      ["vps", "kore-vps"],
-      undefined,
-      true,
+    expect(activationFor).toHaveBeenCalledWith(
+      context,
+      "/repo",
+      expect.objectContaining({ environment: "vps", overlay: kubeOverlay }),
     );
     expect(writeFile).toHaveBeenCalledWith(`/repo/${VPS_OVERLAY}`, "TURNED ON");
   });
 
-  it("asks for proof under the overlay's name alone while the switch is off", async () => {
+  it("hands the proof the vps overlay under its own name while the switch is off", async () => {
     await command("activate").run(vpsContext().context);
-    expect(activationProof).toHaveBeenCalledWith(
+    expect(activationFor).toHaveBeenCalledWith(
       expect.anything(),
-      FLAG,
-      "vps",
-      undefined,
-      true,
+      "/repo",
+      expect.objectContaining({ environment: "vps", overlay: vpsOverlay() }),
     );
   });
 
@@ -245,7 +231,7 @@ describe("flag activate reads a kore-vps live run for the vps overlay", () => {
       ...vpsOverlay(),
       kubeContext: "kore-vps",
     });
-    vi.mocked(activationProof).mockResolvedValue({
+    vi.mocked(activationFor).mockResolvedValue({
       proof: undefined,
       refused: [],
     });
