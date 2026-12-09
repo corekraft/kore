@@ -72,7 +72,7 @@ overlay, so nothing here runs until a live proof turns a flag on.
   not off-host". The off-host target is an S3-compatible bucket outside the box's
   failure domain: the Cloudflare R2 bucket `kore-backups`, made by
   `infra/tofu/stacks/backup-bucket`, locked for 13 days and expired at 14
-  ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0236-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
+  ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
   `kore validate` checks the declaration: its fields, an off-host endpoint that
   names the box or its cluster, a backup flag on without a target, and a target
   with no usable age recipient in `.sops.yaml`. The vps overlay declares no
@@ -82,6 +82,9 @@ overlay, so nothing here runs until a live proof turns a flag on.
   decryption and deletion run only on the controller, which holds the read and
   prune credentials. Every real-data backup is also encrypted to a second recovery
   recipient, whose identity is in the [recovery kit](recovery-kit.md).
+  On the R2 target, which has no write-only key, the box holds an Object Read &
+  Write key limited to the bucket, and the bucket's 13-day lock is what refuses
+  a delete or an overwrite ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md), proposed).
 - **Retention and prune (built, dark).** The newest 14 daily backups per database
   are kept. Where the target cannot enforce that itself, `kore backup prune
 --environment vps` removes the rest as the controller: it lists with the read
@@ -90,6 +93,8 @@ overlay, so nothing here runs until a live proof turns a flag on.
   and while `database-backups` is off. `kore backup policy --environment vps`
   prints the box's write-only policy: `s3:PutObject` alone, with an explicit deny
   on every delete and retention right.
+  The R2 target expires every object at 14 days by itself, so it needs no
+  prune credential, and R2 cannot apply that S3 policy.
 - **Findings for the live drill (recorded, not asserted).** No code or document
   here says the interim target supports object lock; the drill records whether
   it does. The drill also records whether the interim target honours

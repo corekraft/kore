@@ -1,11 +1,11 @@
 ---
-status: accepted
+status: proposed
 summary: The off-host backup target is one Cloudflare R2 bucket, kore-backups, made by a person-applied OpenTofu stack with no backend; every object is locked for 13 days and expired by R2 at 14, so retention needs no prune key; R2 has no write-only key, so the box holds an Object Read & Write key limited to the bucket and the lock, not the key, is what stops a delete.
 date: 2026-12-08
 last-verified: 2026-12-08
 ---
 
-# ADR 0236: The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14
+# ADR 0237: The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14
 
 Refines [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
 (the provider was still to be picked, and the box's credential was write-only).
@@ -14,9 +14,11 @@ Builds on [One Cloudflare zone holds the platform domain; OpenTofu owns fixed re
 
 ## Status
 
-Accepted on 2026-12-08 by the owner, in a working session: the owner chose
-Cloudflare R2, asked for the bucket to be made by OpenTofu, and asked that
-objects are deleted after 14 days because no service with data is live yet.
+Proposed on 2026-12-08. The owner decided two parts in a working session:
+the provider is Cloudflare R2, made by OpenTofu, and objects are deleted after
+14 days because no service with data is live yet. The other parts, the 13-day
+lock and the Object Read & Write box key that replaces the write-only
+credential, wait for the owner's yes.
 
 ## Context
 

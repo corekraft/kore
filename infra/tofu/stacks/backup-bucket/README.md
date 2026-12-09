@@ -1,7 +1,7 @@
 # Backup bucket stack
 
 The off-host backup target's bucket, on Cloudflare R2
-([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../../../../docs/domains/data-protection/decisions/0236-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
+([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../../../../docs/domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
 OpenTofu owns the bucket `kore-backups`, its lock rule and its lifecycle rule.
 It owns no key: the box's key and the controller's keys are made by hand, after
 the bucket exists.

@@ -19,6 +19,8 @@ The owner accepted every recommendation the grilling parked, on #1481 on 2026-11
 
 Refined 2026-12-08 ([feat(golden-path): run the migration hooks after the database claim](https://github.com/corekraft/kore/issues/3787)): the backup before a migration is a hook in the Argo CD Sync phase, not PreSync, after the database claim `<service>-db`. A PreSync hook runs before Argo CD applies that claim, so a first sync could never finish. The backup still runs ahead of the shadow run and the real migration, and a failed backup still stops the release. The chart refuses `migration.enabled` while the `app-delivery` feature is off, and renders the backup hook only when `database-backups` is on too.
 
+Refined 2026-12-08 ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md), proposed): the provider is Cloudflare R2, retention is a 13-day lock and a 14-day expiry, and R2 has no write-only key, so the box's key is Object Read & Write and the lock is what refuses a delete.
+
 ## Context
 
 kore-vps holds retained databases on `local-path` volumes on one RAID1 pair, the same disks as the host, the k3s volume and the agents VM. Retention is not a backup ([ADR 0003](../../../decisions/0003-separate-claims-and-retain-data.md)). Today `kore data export` (ADR 0029) is a manual, controller-side dump of one namespace into the gitignored `.kore/exports/`, and `infra/catalog/recovery.yaml` contradicts itself: `managed-postgresql` is `planned` with a recovery point of 15 minutes and a daily cron. The PostgreSQL composition renders one CloudNativePG `Cluster` per claim with no backup configuration.
