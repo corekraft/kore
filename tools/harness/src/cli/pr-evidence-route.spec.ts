@@ -5,9 +5,6 @@ import { evidenceOnActionsOn } from "./evidence-on-actions-flag.js";
 import { evidenceOnActions } from "./pr-evidence-actions.js";
 import { onActionsWhenOn } from "./pr-evidence-route.js";
 
-vi.mock("../judge/index.js", () => ({
-  JudgeError: class JudgeFault extends Error {},
-}));
 vi.mock("./evidence-on-actions-flag.js", () => ({
   evidenceOnActionsOn: vi.fn(),
 }));
