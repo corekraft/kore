@@ -21,6 +21,14 @@ const chartPath = "infra/charts/platform-certificate";
 const exampleDomain = "example.com";
 const runTime = { KORE_PLATFORM_DOMAIN: exampleDomain };
 
+function withoutInClusterCa(base: Repository): Record<string, boolean> {
+  const features = { ...base.environment.features };
+  if (features["in-cluster-ca"] === true) {
+    features["in-cluster-ca"] = false;
+  }
+  return features;
+}
+
 async function withFlags(
   name: string,
   features: Record<string, boolean>,
@@ -30,7 +38,7 @@ async function withFlags(
     ...base,
     environment: {
       ...base.environment,
-      features: { ...base.environment.features, ...features },
+      features: { ...withoutInClusterCa(base), ...features },
     },
   };
 }
