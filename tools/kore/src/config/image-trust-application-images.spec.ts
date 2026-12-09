@@ -14,6 +14,7 @@ import {
 
 vi.mock("./application-images.js", () => ({
   applicationImageErrors: vi.fn(),
+  goldenPathAppImagesErrors: vi.fn(() => []),
 }));
 vi.mock("./enrollment.js", () => ({ enrollmentExemptionErrors: vi.fn() }));
 vi.mock("./registry-address.js", () => ({ registryPlan: vi.fn() }));
