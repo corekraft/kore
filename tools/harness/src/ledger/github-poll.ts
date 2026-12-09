@@ -2,7 +2,7 @@ import type { Clock, FileSystem, Runner } from "../runtime/index.js";
 import type { PollBudget } from "./github-gh.js";
 import { readyEvents } from "./github-poll-ready.js";
 import { RATE_LIMITED, rateLimited } from "./github-rate.js";
-import { readPollCursor, writePollCursor } from "./poll-cursor.js";
+import { pollIndexOf, readPollCursor, writePollCursor } from "./poll-state.js";
 import { acquire } from "./poll-lock.js";
 import type { Ledger } from "./ledger.js";
 import { isTimestamp, type EventInput } from "./schema.js";
@@ -260,11 +260,11 @@ async function poll(
   deps: GithubDeps,
   refresh: () => Promise<void>,
 ): Promise<GithubPollResult> {
-  const { events: known } = await deps.ledger.list({ source: "github" });
-  const have = new Set(known.map((e) => e.id));
+  const index = await pollIndexOf(deps.ledger, deps.fs, deps.clock);
+  const have = index.githubIds;
   const since =
     deps.since ??
-    known
+    index.latestGithub
       .map((e) => e.occurredAt)
       .reduce<string | undefined>(
         (latest, t) =>
