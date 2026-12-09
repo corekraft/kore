@@ -1,9 +1,6 @@
 import { expect, test } from "vitest";
 import { enabledComponents, nodeCount } from "../../src/config/index.js";
-import {
-  helmRenderer,
-  platformRequests,
-} from "../../src/platform/platform-requests.js";
+import { helmRenderer, platformRequests } from "../../src/platform/index.js";
 import { ProcessRunner } from "../../src/runtime/index.js";
 import {
   copyFacts,
