@@ -3,6 +3,7 @@ const EVIDENCE_JOB = {
   name: "evidence",
   trigger: "workflow_dispatch",
   gate: "github.ref == 'refs/heads/main'",
+  environment: "evidence",
   permissions: {
     contents: "read",
     "pull-requests": "write",
@@ -52,6 +53,11 @@ export function evidenceJobProblems(
   if (job["if"] !== EVIDENCE_JOB.gate) {
     problems.push(
       `${file}: job ${name} must run only on a main run, so a branch cannot change the workflow it runs; add \`if: ${EVIDENCE_JOB.gate}\``,
+    );
+  }
+  if (job["environment"] !== EVIDENCE_JOB.environment) {
+    problems.push(
+      `${file}: job ${name} must name the GitHub environment ${EVIDENCE_JOB.environment}, whose deployment branches are limited to main, so GitHub enforces main-only and not only the if line; add \`environment: ${EVIDENCE_JOB.environment}\``,
     );
   }
   if (on !== null && !(on.length === 1 && on[0] === EVIDENCE_JOB.trigger)) {

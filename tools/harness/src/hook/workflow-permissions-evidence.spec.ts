@@ -11,6 +11,7 @@ const ONLY_DISPATCH = ["workflow_dispatch"];
 
 const job = (over: Record<string, unknown> = {}) => ({
   if: MAIN_GATE,
+  environment: "evidence",
   "runs-on": "ubuntu-latest",
   permissions: SCOPES,
   ...over,
@@ -92,6 +93,23 @@ describe("evidenceJobProblems: the gate and the trigger of the job", () => {
     expect(
       problems({ if: `${MAIN_GATE} || github.ref_type == 'tag'` }),
     ).toEqual([gateFix]);
+  });
+
+  const environmentFix =
+    "evidence.yml: job evidence must name the GitHub environment evidence, whose deployment branches are limited to main, so GitHub enforces main-only and not only the if line; add `environment: evidence`";
+
+  it("refuses a job with no environment", () => {
+    expect(problems({ environment: undefined })).toEqual([environmentFix]);
+  });
+
+  it("refuses a job in another environment", () => {
+    expect(problems({ environment: "production" })).toEqual([environmentFix]);
+  });
+
+  it("refuses an environment written as a mapping, which the guard does not read whole", () => {
+    expect(problems({ environment: { name: "evidence" } })).toEqual([
+      environmentFix,
+    ]);
   });
 
   it("refuses a pull_request trigger beside workflow_dispatch", () => {
