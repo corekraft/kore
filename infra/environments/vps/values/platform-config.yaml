@@ -1,11 +1,6 @@
 {
   "environment": "vps",
-  "gateway":
-    {
-      "port": 443,
-      "certificateSecret": "kore-local-tls",
-      "hostPublished": { "nodePort": 30443 }
-    },
+  "gateway": { "port": 443, "certificateSecret": "kore-local-tls" },
   "issuer": { "name": "kore-local-ca" },
   "secrets": { "sourceNamespace": "external", "storeName": "platform-secrets" },
   "externalGateway":
