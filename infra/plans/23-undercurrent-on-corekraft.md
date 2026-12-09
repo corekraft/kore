@@ -223,7 +223,8 @@ hc run --bg --on kore-agents --no-parent --name undercurrent-lead --label herdr.
 ## The Work Loop
 
 The lead follows this graph until "Done When" is true. Each box names a
-section of this plan. The loop has three parts: refine, deliver and prove.
+section of this plan. The loop has two parts: refine and deliver. Deliver
+ends with a recorded proof, not with the merge.
 
 ```mermaid
 flowchart TD
@@ -248,33 +249,35 @@ flowchart TD
     end
 
     subgraph deliver["Deliver"]
-        write["Write: writer opens a pull request"]
-        judge{"Judge"}
-        write --> judge
-        judge -- send back --> write
-    end
-
-    subgraph prove["Prove on kore-vps"]
-        deploy["The merge is the deploy"]
-        activate["A flag turns on by merge: the activation is the proof"]
+        write["Write: the writer runs the checks and opens the pull request with pr open"]
+        evidence["Evidence: the Run, Diagram and Proof parts for the current head"]
+        judge{"Judge: does the evidence prove the change?"}
+        deploy["Merge: the merge is the deploy on kore-vps"]
+        activate["A flag turns on by merge: the activation is the live run"]
         canary{"Canary: does the app stay up?"}
+        outcome["Record the outcome: the verification outcome for the flag, the outage minutes, a comment on the issue"]
         revert["Revert: recovery in 5 minutes or less"]
-        deploy --> activate --> canary
-        canary -- no --> revert
+        write --> evidence --> judge
+        judge -- send back --> write
+        judge -- merge --> deploy --> activate --> canary
+        canary -- yes --> outcome
+        canary -- no --> revert --> outcome
     end
 
     slice -- pass --> write
-    judge -- merge --> deploy
-    canary -- yes --> goal
-    revert -- file a fix ticket --> recompute
+    outcome -- pass --> goal
+    outcome -- fail: file a fix ticket --> recompute
     owner -- owner decides --> recompute
 ```
 
 - Each daily recompute, and each complete spine stage, starts the loop again
   at "Recompute".
-- A failed canary is a result, not a stop. Record the minutes of the outage,
-  revert, and file a fix ticket.
-- The lead goes back to "Done When" after each merge.
+- The proof has two parts. The Evidence section of the pull request proves the
+  change before the merge. The recorded outcome on kore-vps proves it after the
+  merge. An item is complete only after the lead records its outcome.
+- A failed canary is a result, not a stop. Record the outcome and the minutes
+  of the outage, revert, and file a fix ticket.
+- The lead goes back to "Done When" after each recorded outcome.
 
 ## The Rules
 
