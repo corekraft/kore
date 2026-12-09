@@ -39,24 +39,25 @@ export async function planAppImages(
   const problems: string[] = [];
   const version = versionOf(input.versionText, problems);
   const entries = entriesOf(input.imagesText, problems);
-  const placed: { index: number; image: AppImage }[] = [];
+  const images: AppImage[] = [];
+  const positions: number[] = [];
+  let valid = 0;
   for (const [index, entry] of (entries ?? []).entries()) {
-    const image = imageOf(
-      entry,
-      index,
-      placed.map((p) => p.image),
-      problems,
-    );
+    const image = imageOf(entry, index, images, problems);
     if (image !== undefined) {
-      placed.push({ index, image });
+      valid += 1;
+      images.push(image);
+      positions.push(index);
     }
   }
-  const images = placed.map((p) => p.image);
   if (entries !== undefined) {
-    for (const { index, image } of placed) {
-      await pathProblems(input, image, index, problems);
+    for (const [slot, image] of images.entries()) {
+      const index = positions[slot];
+      if (index !== undefined) {
+        await pathProblems(input, image, index, problems);
+      }
     }
-    if (placed.length === entries.length) {
+    if (valid === entries.length) {
       carrierProblems(images, input.migrations, problems);
     }
   }
@@ -140,7 +141,14 @@ function imageOf(
   if (!isInsideApp(context)) {
     problems.push(`${at} context must be a relative path inside the app`);
   }
-  const form = formOf(dockerfile, builder, at, problems);
+  formProblems(builder, dockerfile, at, problems);
+  if (
+    builder === undefined &&
+    dockerfile !== undefined &&
+    !isInsideApp(dockerfile)
+  ) {
+    problems.push(`${at} dockerfile must be a relative path inside the app`);
+  }
   if (typeof carriesPlan !== "boolean") {
     problems.push(`${at} needs carriesPlan: true or false`);
   }
@@ -148,46 +156,37 @@ function imageOf(
     problems.length > before ||
     typeof name !== "string" ||
     !isInsideApp(context) ||
-    form === undefined ||
+    (builder === undefined && !isInsideApp(dockerfile)) ||
     typeof carriesPlan !== "boolean"
   ) {
     return undefined;
   }
-  return { name, context, ...form, carriesPlan };
-}
-
-type ImageForm = { builder: "jib" } | { dockerfile: string };
-
-function formOf(
-  dockerfile: unknown,
-  builder: unknown,
-  at: string,
-  problems: string[],
-): ImageForm | undefined {
-  if (builder === undefined && dockerfile === undefined) {
-    problems.push(`${at} needs a dockerfile, or builder "jib" for a Jib image`);
+  if (builder === "jib") {
+    return { name, context, builder: "jib", carriesPlan };
+  }
+  if (!isInsideApp(dockerfile)) {
     return undefined;
   }
-  if (builder !== undefined && dockerfile !== undefined) {
+  return { name, context, dockerfile, carriesPlan };
+}
+
+function formProblems(
+  builder: unknown,
+  dockerfile: unknown,
+  at: string,
+  problems: string[],
+): void {
+  if (builder === undefined && dockerfile === undefined) {
+    problems.push(`${at} needs a dockerfile, or builder "jib" for a Jib image`);
+  } else if (builder !== undefined && dockerfile !== undefined) {
     problems.push(
       `${at} has both builder and dockerfile; remove one: builder "jib" for a Jib image, or dockerfile for a Dockerfile image`,
     );
-    return undefined;
+  } else if (builder !== undefined && builder !== "jib") {
+    problems.push(
+      `${at} builder ${JSON.stringify(builder)} is not supported; the only builder is "jib"`,
+    );
   }
-  if (builder !== undefined) {
-    if (builder !== "jib") {
-      problems.push(
-        `${at} builder ${JSON.stringify(builder)} is not supported; the only builder is "jib"`,
-      );
-      return undefined;
-    }
-    return { builder: "jib" };
-  }
-  if (!isInsideApp(dockerfile)) {
-    problems.push(`${at} dockerfile must be a relative path inside the app`);
-    return undefined;
-  }
-  return { dockerfile };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
