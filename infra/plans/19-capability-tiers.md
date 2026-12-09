@@ -1,10 +1,14 @@
 ---
-status: active
-summary: Accepted 2026-12-01. Work the open backlog in tiers ranked from docs/domains/ranking.yaml (value times two when urgent), labelled tier:0 to tier:4 on GitHub, then the backlog tiers tier:5 to tier:10 added 2026-12-02; every other open ticket is paused, and plan 18's lanes are on hold until the tiers clear.
+status: done
+summary: Superseded 2026-12-09 by the Undercurrent on corekraft.ca Plan (infra/plans/23-undercurrent-on-corekraft.md). Accepted 2026-12-01. Work the open backlog in tiers ranked from docs/domains/ranking.yaml (value times two when urgent), labelled tier:0 to tier:4 on GitHub, then the backlog tiers tier:5 to tier:10 added 2026-12-02; every other open ticket is paused, and plan 18's lanes are on hold until the tiers clear.
 last-verified: 2026-12-04
 ---
 
 # Capability Tiers Plan
+
+> **Superseded (2026-12-09)** by the
+> [Undercurrent on corekraft.ca Plan](23-undercurrent-on-corekraft.md). The
+> owner stopped this plan's lead. That plan reuses parts of this one by link.
 
 ## Purpose
 
