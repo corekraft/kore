@@ -84,7 +84,7 @@ overlay, so nothing here runs until a live proof turns a flag on.
   recipient, whose identity is in the [recovery kit](recovery-kit.md).
   On the R2 target, which has no write-only key, the box holds an Object Read &
   Write key limited to the bucket, and the bucket's 13-day lock is what refuses
-  a delete or an overwrite ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md), proposed).
+  a delete or an overwrite ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
 - **Retention and prune (built, dark).** The newest 14 daily backups per database
   are kept. Where the target cannot enforce that itself, `kore backup prune
 --environment vps` removes the rest as the controller: it lists with the read
