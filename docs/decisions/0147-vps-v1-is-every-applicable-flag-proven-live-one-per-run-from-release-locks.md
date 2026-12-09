@@ -1,7 +1,7 @@
 ---
 status: proposed
 scope: platform
-summary: vps v1 is every applicable flag on in production, each from its own live proof run with one new flag, taken only from release chart and image locks and run from kore-agents over the tailnet, with no owner waiver on vps, a preflight that names missing prerequisites, and prod changed only by the pipeline and Ansible.
+summary: vps v1 is every applicable flag on in production, each from its own live proof run with one new flag, taken only from release chart and image locks and run by the main session on the Mac against kore-vps, with no owner waiver on vps, a preflight that names missing prerequisites, and prod changed only by the pipeline and Ansible.
 date: 2026-11-20
 last-verified: 2026-11-20
 ---
@@ -22,7 +22,7 @@ The owner wants vps to be production: apps delivered safely and never taken down
 - **One new flag per proof run,** in the computed prerequisite order. A red run names its cause, and each flag gets its own outcome from its own run. A flag and the flag it requires are never turned on in one run.
 - **Two kinds of run.** A proof run uses kore code and the overlay from the pinned pull request head, with the flag on, and takes every chart and image only from the release chart and image locks (`flag activate` already compares recorded charts with the release lock). The activation pull request then merges unchanged and the cluster stays as the proof left it. A rollout run (every other change) is `kore platform up` from a release tag. Neither uses a main chart lock.
 - **Release locks only, enforced.** `kore platform up` for a managed environment refuses a main chart lock until a chart-signature check exists, closing the by-convention gap in ADR 0138.
-- **Where proofs run.** Only from kore-agents over the tailnet, as `kore platform up --environment vps` from a clean checkout, one mutation at a time under the per-environment lock. The Mac session records the outcome and runs `flag activate`.
+- **Where proofs run.** Only against kore-vps, from the main session on the Mac, as `kore platform up --environment vps` from a clean checkout, one mutation at a time under the per-environment lock. The Mac session records the outcome and runs `flag activate`. The place changed with the 2026-12-08 refinement of [Live proofs run on kore-vps, top cross-domain products first](0194-live-proofs-run-on-kore-vps-top-outcomes-first.md).
 - **No owner waiver on vps.** `flag activate` refuses `--source owner-waiver` for an environment the manifest marks production. This narrows ADR 0127, which stays valid for local.
 - **A preflight before the first mutation.** `kore platform up --environment vps` names every missing prerequisite and changes nothing: the vps sops recipient and creation rule, the release chart and image locks, tailnet reachability of the kube context, and a host with no `vps-check` diff.
 - **Who may change prod.** Only the pipeline (a judge-merged pull request, then a rollout run from kore-agents, or the Argo CD sync for the configuration phase) and Ansible for the host.
