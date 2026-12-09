@@ -14,8 +14,6 @@ export {
   ROOT_APPLY_ROLES,
   UPDATER_PATHS,
 } from "./allowlist.js";
-export {
-  HostUpdateReadError,
-  readCommitFacts,
-  type ReadOptions,
-} from "./history.js";
+export type { ReadOptions } from "./git-history.js";
+export { readCommitFacts } from "./history.js";
+export { HostUpdateReadError } from "./read-error.js";

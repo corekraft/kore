@@ -29,10 +29,11 @@ describe("host update allowlist", () => {
     }
   });
 
-  it("names the host tree and the vps overlay as the host inputs", () => {
+  it("names the host tree, the vps overlay and the local overlay the playbook reads as the host inputs", () => {
     expect([...HOST_INPUT_PREFIXES]).toEqual([
       "infra/hosts/vps/",
       "infra/environments/vps/",
+      "infra/environments/local/environment.yaml",
     ]);
   });
 
@@ -43,7 +44,11 @@ describe("host update allowlist", () => {
 
   it("names the check workflows, the updater, the judge app and the main branch", () => {
     expect(CHECK_WORKFLOW_PREFIX).toBe(".github/workflows/");
-    expect([...UPDATER_PATHS]).toEqual(["tools/harness/src/host-update/"]);
+    expect([...UPDATER_PATHS]).toEqual([
+      "tools/harness/src/host-update/",
+      "tools/harness/src/cli/host-commands.ts",
+      "tools/harness/src/cli/host.ts",
+    ]);
     expect(JUDGE_APP).toBe("kore-judge[bot]");
     expect(MAIN_BRANCH).toBe("main");
   });

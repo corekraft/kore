@@ -1,28 +1,38 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readCommitFacts } from "../host-update/history.js";
+import { HostUpdateReadError } from "../host-update/read-error.js";
 import {
-  readCommitFacts,
-  HostUpdateReadError,
-} from "../host-update/history.js";
-import type { CommitFact } from "../host-update/accept-rule.js";
+  judgeRange,
+  type CommitVerdict,
+  type RangeVerdict,
+} from "../host-update/accept-rule.js";
 import { depsWith } from "./command-support.js";
 import { hostCommands } from "./host-commands.js";
 import type { CommandContext } from "../runtime/index.js";
 
-vi.mock("../host-update/history.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../host-update/history.js")>()),
-  readCommitFacts: vi.fn(),
+vi.mock("../host-update/history.js", () => ({ readCommitFacts: vi.fn() }));
+vi.mock("../host-update/accept-rule.js", () => ({
+  judgeRange: vi.fn(),
+  touchesHostInput: vi.fn(),
 }));
 
 const JUDGE = "kore-judge[bot]";
 const REQUIRED = ["check", "full"];
 
-function fact(sha: string, overrides: Partial<CommitFact> = {}): CommitFact {
+function commit(
+  sha: string,
+  overrides: Partial<CommitVerdict> = {},
+): CommitVerdict {
+  return { sha, hostInput: true, held: false, reasons: [], ...overrides };
+}
+
+function verdictOf(commits: CommitVerdict[]): RangeVerdict {
+  const held = commits.filter((each) => each.held);
   return {
-    sha,
-    paths: [],
-    pullRequests: [{ base: "main", mergeCommitSha: sha, mergedBy: JUDGE }],
-    checks: { check: "success", full: "success" },
-    ...overrides,
+    accepted: held.length === 0,
+    head: commits[commits.length - 1]?.sha,
+    commits,
+    held,
   };
 }
 
@@ -51,9 +61,13 @@ function setup(
 
 const accept = hostCommands["accept"];
 const reads = vi.mocked(readCommitFacts);
+const judges = vi.mocked(judgeRange);
 
 beforeEach(() => {
   reads.mockReset();
+  reads.mockResolvedValue([]);
+  judges.mockReset();
+  judges.mockReturnValue(verdictOf([]));
 });
 
 describe("host accept, refusing before it reads", () => {
@@ -79,39 +93,52 @@ describe("host accept, refusing before it reads", () => {
       "could not read the commits of origin/main since gone",
     );
     expect(out()).toBe("");
+    expect(judges).not.toHaveBeenCalled();
   });
 });
 
 describe("host accept, the report", () => {
-  it("reports accepted and exits 0 when every host input commit clears the rule", async () => {
-    reads.mockResolvedValue([
-      fact("aaaaaaa1", {
-        paths: ["infra/hosts/vps/roles/base/tasks/main.yaml"],
-      }),
-    ]);
+  it("judges what it read, reports accepted and exits 0", async () => {
+    const facts = [
+      {
+        sha: "aaaaaaa1",
+        parents: ["p"],
+        paths: ["x"],
+        links: [],
+        unread: [],
+        pullRequests: [],
+        checks: {},
+      },
+    ];
+    reads.mockResolvedValue(facts);
+    judges.mockReturnValue(verdictOf([commit("aaaaaaa1")]));
     const { context, out } = setup({ since: "applied" }, { check: REQUIRED });
     expect(await accept?.run(context)).toBe(0);
+    expect(judges).toHaveBeenCalledWith({
+      commits: facts,
+      requiredChecks: REQUIRED,
+      judge: JUDGE,
+    });
     expect(out()).toContain("accepted aaaaaaa1");
     expect(out()).toContain("Host update accepted: aaaaaaa1 is the head");
   });
 
   it("names each held commit with its reasons, says the host stays put, and exits 1", async () => {
-    reads.mockResolvedValue([
-      fact("bbbbbbb2", {
-        paths: ["infra/hosts/vps/roles/k3s/tasks/main.yaml"],
-        pullRequests: [],
-      }),
-    ]);
+    judges.mockReturnValue(
+      verdictOf([
+        commit("bbbbbbb2", { held: true, reasons: ["first", "second"] }),
+      ]),
+    );
     const { context, out } = setup({ since: "applied" }, { check: REQUIRED });
     expect(await accept?.run(context)).toBe(1);
-    expect(out()).toContain("held bbbbbbb2:");
-    expect(out()).toContain("direct push");
-    expect(out()).toContain("which the root apply does not allow");
+    expect(out()).toContain("held bbbbbbb2: first; second");
     expect(out()).toContain("The host stays where it is");
   });
 
   it("reports that nothing needs applying when no commit changes a host input", async () => {
-    reads.mockResolvedValue([fact("ccccccc3", { paths: ["docs/index.md"] })]);
+    judges.mockReturnValue(
+      verdictOf([commit("ccccccc3", { hostInput: false })]),
+    );
     const { context, out } = setup({}, { check: REQUIRED });
     expect(await accept?.run(context)).toBe(0);
     expect(out()).toContain(
@@ -119,38 +146,23 @@ describe("host accept, the report", () => {
     );
   });
 
-  it("reports nothing to apply for an empty range", async () => {
-    reads.mockResolvedValue([]);
-    const { context, out } = setup({}, { check: REQUIRED });
-    expect(await accept?.run(context)).toBe(0);
-    expect(out()).toContain("Nothing to apply.");
-  });
-
-  it("prints the verdict as one JSON object with the head, the commits and their reasons", async () => {
-    reads.mockResolvedValue([
-      fact("ddddddd4", { paths: ["infra/hosts/vps/site.yaml"] }),
+  it("prints the verdict as one JSON object", async () => {
+    const verdict = verdictOf([
+      commit("ddddddd4", { held: true, reasons: ["why"] }),
     ]);
+    judges.mockReturnValue(verdict);
     const { context, out } = setup(
       { since: "applied" },
       { check: REQUIRED },
       true,
     );
     expect(await accept?.run(context)).toBe(1);
-    const body = JSON.parse(out()) as {
-      accepted: boolean;
-      head: string;
-      commits: { sha: string; held: boolean; reasons: string[] }[];
-    };
-    expect(body.accepted).toBe(false);
-    expect(body.head).toBe("ddddddd4");
-    expect(body.commits[0]).toMatchObject({ sha: "ddddddd4", held: true });
-    expect(body.commits[0]?.reasons.join(" ")).toContain("does not allow");
+    expect(JSON.parse(out())).toEqual(verdict);
   });
 });
 
 describe("host accept, its options and effects", () => {
-  it("reads main from origin/main by default, from the applied commit, and judges against the default judge", async () => {
-    reads.mockResolvedValue([]);
+  it("reads main from origin/main by default, from the applied commit", async () => {
     const { context } = setup({ since: "applied" }, { check: REQUIRED });
     await accept?.run(context);
     expect(reads).toHaveBeenCalledWith(expect.anything(), "/repo", {
@@ -160,12 +172,7 @@ describe("host accept, its options and effects", () => {
   });
 
   it("reads the main and judge names it is given", async () => {
-    reads.mockResolvedValue([
-      fact("eeeeeee5", {
-        paths: ["infra/hosts/vps/roles/base/tasks/main.yaml"],
-      }),
-    ]);
-    const { context, out } = setup(
+    const { context } = setup(
       {
         since: "applied",
         main: "refs/remotes/origin/main",
@@ -173,13 +180,13 @@ describe("host accept, its options and effects", () => {
       },
       { check: REQUIRED },
     );
-    expect(await accept?.run(context)).toBe(1);
+    await accept?.run(context);
     expect(reads).toHaveBeenCalledWith(expect.anything(), "/repo", {
       main: "refs/remotes/origin/main",
       since: "applied",
     });
-    expect(out()).toContain(
-      "merged by kore-judge[bot], not the judge someone-else[bot]",
+    expect(judges).toHaveBeenCalledWith(
+      expect.objectContaining({ judge: "someone-else[bot]" }),
     );
   });
 

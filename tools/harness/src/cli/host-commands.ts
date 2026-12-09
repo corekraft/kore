@@ -41,7 +41,7 @@ export function acceptReport(verdict: RangeVerdict): string {
 
 const acceptHelp: CommandHelp = {
   purpose:
-    "Judges the commits of main since the applied commit against the accept rule of the host update decision, and reports what the rule accepts or holds. A commit that changes a host input is accepted only when a pull request merged by the judge's app put it on main and the required checks are green on it, when it changes only an allowed role, and when it does not change a check workflow with a host input. One held commit holds the whole range. Each held commit is named with its reasons.",
+    "Judges the commits of main since the applied commit against the accept rule of the host update decision, and reports what the rule accepts or holds. A commit that changes a host input is accepted only when a pull request merged by the judge's app put it on main and the required checks are green on it, when it changes only an allowed role, when it does not change a check workflow with a host input, when it has one parent, when it writes no symlink or submodule in a host input, and when GitHub answers in full. One held commit holds the whole range. Each held commit is named with its reasons.",
   when: "Before the host update applies anything, or to see what the rule holds over the history of main.",
   whenNot:
     "To apply a change to the host. This command only reports the rule's verdict; it applies nothing.",
@@ -77,7 +77,7 @@ const acceptHelp: CommandHelp = {
     {
       code: 2,
       meaning:
-        "a usage error, or a read failed: nothing is reported as accepted",
+        "a usage error, a failed read, a shallow clone, or a first-parent history that does not run unbroken from --since to main: nothing is reported as accepted",
     },
   ],
   effects: {

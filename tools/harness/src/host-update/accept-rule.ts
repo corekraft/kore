@@ -15,7 +15,10 @@ export interface PullRequestFact {
 
 export interface CommitFact {
   sha: string;
+  parents: readonly string[];
   paths: readonly string[];
+  links: readonly string[];
+  unread: readonly string[];
   pullRequests: readonly PullRequestFact[];
   checks: Readonly<Record<string, string>>;
 }
@@ -55,24 +58,28 @@ const isAllowedRole = (path: string): boolean =>
   ROOT_APPLY_ROLES.some((role) => path.startsWith(`${ROLES_PREFIX}${role}/`));
 
 function provenanceReasons(commit: CommitFact, judge: string): string[] {
-  const merged = commit.pullRequests.find(
+  const merged = commit.pullRequests.filter(
     (pr) => pr.base === MAIN_BRANCH && pr.mergeCommitSha === commit.sha,
   );
-  if (merged === undefined) {
+  if (merged.length === 0) {
     return [
       "is not the merge of a pull request into main: a direct push or another merge holds it",
     ];
   }
-  if (merged.mergedBy !== judge) {
-    return [`merged by ${merged.mergedBy ?? "nobody"}, not the judge ${judge}`];
-  }
-  return [];
+  return merged
+    .filter((pr) => pr.mergedBy !== judge)
+    .map(
+      (pr) => `merged by ${pr.mergedBy ?? "nobody"}, not the judge ${judge}`,
+    );
 }
 
 function checkReasons(
   commit: CommitFact,
   required: readonly string[],
 ): string[] {
+  if (required.length === 0) {
+    return ["no required check is named, so no check vouches for the commit"];
+  }
   return required.flatMap((name) => {
     const conclusion = commit.checks[name];
     if (conclusion === undefined) {
@@ -104,11 +111,28 @@ function pathReasons(paths: readonly string[]): string[] {
   return reasons;
 }
 
+function shapeReasons(commit: CommitFact): string[] {
+  const reasons: string[] = [];
+  if (commit.parents.length > 1) {
+    reasons.push(
+      `is a merge commit with ${commit.parents.length} parents, so one pull request and its checks do not vouch for all that it brings`,
+    );
+  }
+  for (const path of commit.links.filter(isHostInput)) {
+    reasons.push(
+      `writes a symlink or submodule at ${path}, whose content the rule does not read`,
+    );
+  }
+  return reasons;
+}
+
 function judgeCommit(commit: CommitFact, input: RuleInput): CommitVerdict {
   if (!touchesHostInput(commit.paths)) {
     return { sha: commit.sha, hostInput: false, held: false, reasons: [] };
   }
   const reasons = [
+    ...commit.unread,
+    ...shapeReasons(commit),
     ...provenanceReasons(commit, input.judge),
     ...checkReasons(commit, input.requiredChecks),
     ...pathReasons(commit.paths),
