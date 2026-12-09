@@ -117,7 +117,7 @@
       "hook-server": true,
       "review-at-open": false,
       "review-delta": true,
-      "unit-spec-mock-lint": false,
+      "unit-spec-mock-lint": true,
       "judge-evidence-valid": true,
       "pr-declaration-blocks": true,
       "golden-path-signin": true,
