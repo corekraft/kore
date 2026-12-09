@@ -5,8 +5,9 @@ import {
   readServiceSourceRepository,
   type AppImageLock,
 } from "../images/index.js";
-import { mergeApplicationImages } from "./golden-path-delivery-app-policy.js";
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
+import { mergeApplicationImages } from "./golden-path-delivery-app-policy.js";
+import { fakeRepository } from "./platform-support.js";
 
 vi.mock("../config/index.js");
 vi.mock("../images/index.js");
@@ -46,11 +47,7 @@ function repositoryWith(
   features: Record<string, boolean>,
   applicationImages?: ApplicationImage[],
 ): Repository {
-  return {
-    root: "/repo",
-    applicationImages,
-    environment: { name: "local", provider: "k3d", features },
-  } as unknown as Repository;
+  return { ...fakeRepository({ features }), applicationImages };
 }
 
 const on = {

@@ -6,6 +6,7 @@ import {
   keycloakHostname,
   platformPlan,
 } from "../config/index.js";
+import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
 import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
@@ -16,6 +17,7 @@ import {
 } from "./platform-support.js";
 
 vi.mock("node:fs/promises");
+vi.mock("./golden-path-delivery-app-lock.js");
 vi.mock("./golden-path-delivery-database-claims.js");
 vi.mock("./kore-repository.js");
 vi.mock("../config/index.js", () => ({
@@ -69,6 +71,9 @@ function compose(features: Record<string, boolean>) {
 }
 
 beforeEach(() => {
+  vi.mocked(withLockedApplicationImages).mockImplementation(
+    async (repo) => repo,
+  );
   vi.mocked(refuseUnacceptedDatabases).mockReset();
   vi.mocked(git).mockResolvedValue(sha);
   vi.mocked(koreRepositoryURL).mockResolvedValue(
