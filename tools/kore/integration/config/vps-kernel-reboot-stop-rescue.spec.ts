@@ -54,3 +54,23 @@ test("the stop rescue prints the failure's message and standard error; only the 
   assert.match(other, /correct the cause it names/);
   assert.match(other, /run the playbook again/);
 });
+
+test("the rescue's gate texts are refusals the stop prints: the consent and foreign refusals carry them, and no window refusal carries either, so each window refusal takes the cause branch", async () => {
+  const stopCore = await readRoot("tools/harness/src/session/panes-core.ts");
+  const windowCheck = await readRoot(
+    "tools/harness/src/session/panes-window-check.ts",
+  );
+  for (const gate of [
+    "Rerun with --yes",
+    "which this session did not create",
+  ]) {
+    assert.ok(
+      stopCore.includes(gate),
+      `the stop prints a refusal with "${gate}"`,
+    );
+    assert.ok(
+      !windowCheck.includes(gate),
+      `no window refusal carries "${gate}"`,
+    );
+  }
+});

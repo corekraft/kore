@@ -161,7 +161,7 @@ and the run ends before the reboot. While the flag is on, do not add `--yes` by 
 pane, and the refusal does not suggest it. Let each pane's creator close it, then run the playbook
 again. The consent for stopping panes in the reboot window is recorded in
 [The scheduled reboot window stops other sessions' terminals after a notice and a grace period](../../../docs/domains/factory/decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md),
-behind the same flag. The playbook does not pass `--window` yet; wiring it is its own change behind its flag.
+behind the same flag. While the flag is on and the clock is inside the window, the playbook stops the panes with `kore-agent-panes stop --window`; outside the window it stops them as before, without `--window`.
 The `agent-panes` role installs that
 wrapper on kore-vps, and it runs `harness panes` as the agent inside the kore-agents VM
 through incus. Until `mise run vps-apply` has installed it, the run refuses before any change.

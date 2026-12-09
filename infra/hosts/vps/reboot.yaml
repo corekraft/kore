@@ -136,7 +136,19 @@
     - name: Stop the agent panes before the reboot
       when: not ansible_check_mode and not (kernel_reboot_resuming | bool)
       block:
+        - name: Read kernel-reboot-in-window for the agent pane stop
+          ansible.builtin.set_fact:
+            kernel_reboot_window_flag: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/vps/environment.yaml') | from_yaml).features['kernel-reboot-in-window'] | default(false) }}"
+        - name: Run the agent pane stop inside the reboot window
+          when: not (kernel_reboot_resuming | bool) and kernel_reboot_window_flag | bool and kernel_reboot_clock_in_window | bool
+          ansible.builtin.command:
+            argv:
+              - "{{ kore_agent_panes_command }}"
+              - stop
+              - --window
+          changed_when: true
         - name: Run the agent pane stop
+          when: not (kernel_reboot_resuming | bool) and not (kernel_reboot_window_flag | bool and kernel_reboot_clock_in_window | bool)
           ansible.builtin.command:
             argv:
               - "{{ kore_agent_panes_command }}"
