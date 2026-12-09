@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The capabilities the Golden-path app kit offers, from the static frontend and Kotlin BFF templates to the workload chart's autoscaling and flag reading, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items.
-last-verified: 2026-11-30
+last-verified: 2026-12-09
 capabilities:
   [
     {
@@ -38,6 +38,16 @@ capabilities:
         {
           local: "idea 0045 outcome, live run on #1109; idea 0076 outcome, live run on #1114",
         },
+    },
+    {
+      id: golden-path-sign-in,
+      title: A golden-path BFF signs its users in through the platform's Keycloak and keeps its session and tokens on the server,
+      status: decided,
+      flag: golden-path-signin,
+      products: [golden-path, ship-an-app],
+      items: [],
+      decided-by: [239],
+      environments: { local: "idea 0080 outcome, live run on #1747" },
     },
     {
       id: signed-in-bff-scales,
@@ -120,6 +130,28 @@ replica count to the autoscaler.
   scaled 2 to 5 to 2, #1109) and idea 0076's (the golden-path BFF scaled out
   and back and kept its p95, #1114).
 
+## golden-path-sign-in
+
+While `golden-path-signin` is on, the golden-path BFF signs its users in through
+the platform's Keycloak. The session and the OAuth2 tokens stay in the BFF; the
+browser gets one host-only, `HttpOnly`, `SameSite` cookie and no token. Each
+Service has its own Keycloak client, whose secret the BFF reads from its
+connection Secret, and the BFF runs as one pod while the shared session store is
+off.
+
+- **Decided by** [The golden-path BFF keeps its session and tokens on the server](decisions/0239-the-golden-path-bff-keeps-its-session-and-tokens-on-the-server.md)
+  (accepted), which refines the BFF's JVM and autoscaling records and names the
+  single-pod exception in [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md).
+- **Flag:** `golden-path-signin`, on in local and off in vps and
+  managed-example.
+- **Products:** Golden-path app kit; Ship an app from push to flag-on.
+- **Items:** none open. Who may sign in beyond an authenticated platform
+  account, per-Service authorization and the owner of the per-Service client are
+  not decided; the decision names them.
+- **Environments:** local, from idea 0080's outcome (the sign-in passes live,
+  #1747). Local evidence does not count above built, so the capability is not
+  proven until a live run in vps is recorded.
+
 ## signed-in-bff-scales
 
 While `golden-path-signin` is on, the BFF keeps its session in memory, so it
@@ -128,8 +160,9 @@ in a shared store so the signed-in BFF scales as ADR 0047 decides every BFF
 does.
 
 - **Decided by** [ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md)
-  (accepted): BFFs scale horizontally with at least two replicas. #1841 records
-  the store it chooses in its own ADR.
+  (accepted): BFFs scale horizontally with at least two replicas. The store is
+  decided by [The golden-path BFF keeps its session in the platform PostgreSQL database](decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md)
+  (accepted); #1841 ships it behind its flag.
 - **Flag:** `golden-path-bff-shared-session` (requires `golden-path-signin`, off in every overlay), which #1841 ships behind. It turns on only once the locked kotlin-bff image contains the session store.
 - **Products:** Golden-path app kit; Ship an app from push to flag-on.
 - **Items:** #1841.
@@ -159,8 +192,6 @@ These are built or requested, but no accepted ADR or closed decision issue
 decides them, so they enter this list only once one does (ADR 0193,
 Refinements of 2026-11-29):
 
-- **The golden-path sign-in** (`golden-path-signin`, on in local, idea 0080).
-  #2622 records it as an ADR.
 - **The safety defaults** (`golden-path-safety-defaults`): rest on ADR 0154,
   accepted 2026-12-02.
 - **The service identity** (`golden-path-service-identity`, #1551): no ADR.

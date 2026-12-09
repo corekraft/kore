@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The Golden-path app kit is the shape every service starts from, a static frontend and a Kotlin BFF on one host, built from two templates and run by one workload chart that scales the BFF and mounts its flags; it never delivers, admits or names a service.
-last-verified: 2026-11-30
+last-verified: 2026-12-09
 owns:
   [
     "docs/domains/golden-path/**",
@@ -81,6 +81,11 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   secret present
   ([ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md),
   [ADR 0144](decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md)).
+- **A golden-path sign-in** (capability `golden-path-sign-in`, behind
+  `golden-path-signin`). The BFF signs its users in through the platform's
+  Keycloak; the session and the tokens stay on the server, behind one host-only
+  cookie, and each Service has its own Keycloak client
+  ([The golden-path BFF keeps its session and tokens on the server](decisions/0239-the-golden-path-bff-keeps-its-session-and-tokens-on-the-server.md)).
 - **Autoscaling defaults** (capability `workload-autoscaling`). metrics-server
   is a catalog release, and the workload chart gives each Deployment a CPU
   HorizontalPodAutoscaler of at least two replicas,
@@ -88,14 +93,15 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   ([ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md)).
 - **A signed-in BFF that scales** (capability `signed-in-bff-scales`, #1841).
   While sign-in is on, the BFF runs as one pod because its session is in
-  memory (#1837); a shared session store brings it back under the autoscaler.
+  memory (#1837); a shared session store brings it back under the autoscaler,
+  and [The golden-path BFF keeps its session in the platform PostgreSQL database](decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md)
+  decides that store.
 - **A BFF and a frontend that read their flags** (capability
   `app-flag-reading`). The workload chart mounts the service's flag state at
   `/etc/kore/flags` (#2494), the BFF reads it (#1572) and the frontend reads it
   through its BFF (#1573), behind `app-delivery`.
 - **Built but not yet a capability**:
-  the golden-path sign-in behind `golden-path-signin` (#2622 records it), the
-  safety defaults behind `golden-path-safety-defaults` (ADR 0154, accepted
+  the safety defaults behind `golden-path-safety-defaults` (ADR 0154, accepted
   2026-12-02; they include the PodDisruptionBudget),
   the per-service ServiceAccount behind `golden-path-service-identity` (#1551),
   and the migration hook the chart renders for Database change safety (ADR
@@ -226,9 +232,11 @@ The kit files requests against:
 
 - **App flags:** #1571, the flag state #1572 reads.
 - **Identity and access:** the sign-in the BFF uses (#1841 changes only the
-  kit's session).
+  kit's session), and three questions left open by [The golden-path BFF keeps its session and tokens on the server](decisions/0239-the-golden-path-bff-keeps-its-session-and-tokens-on-the-server.md)
+  leaves open: who may sign in beyond an authenticated platform account,
+  per-Service authorization, and who owns the per-Service Keycloak client. Not
+  filed yet.
 - **Telemetry:** the pipeline the BFF's agent sends to (ADR 0046).
-- **Data services:** a shared session store, if #1841 chooses PostgreSQL.
 
 Requests filed against the kit: #2494 (App flags), #2506 (Database change
 safety), and the kit's own #2620, #2621 and #2622, found while drafting this
@@ -242,4 +250,6 @@ This domain's ADRs, from
 [ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md),
 [ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md) and
 [ADR 0144](decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md),
+[The golden-path BFF keeps its session in the platform PostgreSQL database](decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md)
+and [The golden-path BFF keeps its session and tokens on the server](decisions/0239-the-golden-path-bff-keeps-its-session-and-tokens-on-the-server.md),
 all `accepted`. They move into `decisions/` here with #2435.

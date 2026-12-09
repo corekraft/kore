@@ -882,6 +882,11 @@
       "home": "secrets",
       "why": "A suborg's secret store reads its own source namespace.",
     },
+  "0184":
+    {
+      "home": "golden-path",
+      "why": "The signed-in golden-path BFF keeps its session in Spring Session JDBC on the platform PostgreSQL database, behind golden-path-bff-shared-session.",
+    },
   "0185":
     {
       "home": "images",
@@ -1086,5 +1091,10 @@
     {
       "home": "platform",
       "why": "The commit hook runs a changed file's own specs in every package, and CI full gives the wider check.",
+    },
+  "0239":
+    {
+      "home": "golden-path",
+      "why": "While golden-path sign-in is on, the BFF holds the session and tokens server-side behind a host-only cookie, reads each Service's client secret from its connection Secret, and runs as one pod until the shared session store is on.",
     },
 }
