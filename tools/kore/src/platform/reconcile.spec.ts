@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import { featureEnabled } from "../config/index.js";
 import { CommandError } from "../runtime/index.js";
 import { FailFastError, withFailFast } from "./fail-fast.js";
 import { desiredFingerprint, helmReleaseArgs } from "./fingerprint.js";
@@ -40,6 +41,10 @@ vi.mock("./helm.js");
 vi.mock("./probe.js");
 vi.mock("./readiness.js");
 vi.mock("./upgrade-recovery.js");
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
+  featureEnabled: vi.fn(),
+}));
 
 const repository = fakeRepository();
 const chart = fakeComponent();
@@ -60,6 +65,7 @@ const commandFailure = () =>
   new CommandError("helm", [], { stdout: "", stderr: "boom", code: 1 });
 
 beforeEach(() => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
   vi.mocked(withFailFast).mockImplementation((_repo, runner, _c, run) =>
     run(runner),
   );
@@ -126,26 +132,30 @@ test("a delivery that would remove an applied primary database is refused before
 });
 
 test("a delivery does not run the service namespace guard while service-namespace-move-guard is off", async () => {
-  const off = fakeRepository({
-    features: { "service-namespace-move-guard": false },
-  });
+  vi.mocked(featureEnabled).mockReturnValue(false);
   const { runner } = fakeRunner();
-  await reconcileComponent(off, runner, chart);
+  await reconcileComponent(repository, runner, chart);
+  expect(featureEnabled).toHaveBeenCalledWith(
+    repository.environment,
+    "service-namespace-move-guard",
+  );
   expect(refuseMovedServiceNamespace).not.toHaveBeenCalled();
 });
 
 test("a delivery that would move a service out of the namespace that holds it is refused before Helm runs, so nothing moves", async () => {
-  const on = fakeRepository({
-    features: { "service-namespace-move-guard": true },
-  });
+  vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(refuseMovedServiceNamespace).mockRejectedValueOnce(
     new Error("service auth has resources in auth--local"),
   );
   const { runner, run } = fakeRunner();
-  await expect(reconcileComponent(on, runner, chart)).rejects.toThrow(
+  await expect(reconcileComponent(repository, runner, chart)).rejects.toThrow(
     "service auth has resources in auth--local",
   );
-  expect(refuseMovedServiceNamespace).toHaveBeenCalledWith(on, runner, chart);
+  expect(refuseMovedServiceNamespace).toHaveBeenCalledWith(
+    repository,
+    runner,
+    chart,
+  );
   expect(run).not.toHaveBeenCalled();
 });
 
