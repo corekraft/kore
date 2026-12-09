@@ -6,8 +6,10 @@ import {
   type Inventory,
 } from "../guardrail/index.js";
 import {
+  evidenceArguments,
   reachesCluster,
   writeEvidence,
+  type EvidenceInput,
   type EvidenceResult,
 } from "../evidence/index.js";
 import {
@@ -84,12 +86,32 @@ export async function refusalsOf(
   return reasons;
 }
 
+function diagramPort(
+  deps: CliDeps,
+  diagram: string | { text: string } | undefined,
+): Pick<EvidenceInput, "diagram"> {
+  if (diagram === undefined) {
+    return {};
+  }
+  if (typeof diagram === "string") {
+    return {
+      diagram: { path: diagram, read: (path) => deps.fs.readFile(path) },
+    };
+  }
+  return {
+    diagram: {
+      path: "the diagram argument",
+      read: () => Promise.resolve(diagram.text),
+    },
+  };
+}
+
 export async function writeEvidenceFor(
   context: CommandContext,
   pr: number,
   commands: readonly string[],
   tests: readonly string[] = [],
-  diagram?: string,
+  diagram?: string | { text: string },
 ): Promise<EvidenceResult> {
   const { deps } = context;
   if (commands.length === 0) {
@@ -113,26 +135,50 @@ export async function writeEvidenceFor(
     tests,
     env: deps.env,
     ...liveProofReaders(deps.fs, deps.clock, root),
-    ...(diagram === undefined
-      ? {}
-      : {
-          diagram: { path: diagram, read: (path) => deps.fs.readFile(path) },
-        }),
+    ...diagramPort(deps, diagram),
     sign: (body) => signedBody(deps.env, "pr evidence", withoutSender(body)),
   });
+}
+
+function evidenceInputs(context: CommandContext) {
+  const flag = context.options["diagram"];
+  const list = context.options["args-json"];
+  if (typeof list !== "string") {
+    return {
+      commands: context.lists?.["run"] ?? [],
+      tests: context.lists?.["test"] ?? [],
+      diagram: typeof flag === "string" ? flag : undefined,
+    };
+  }
+  const beside = [
+    ...((context.lists?.["run"] ?? []).length > 0 ? ["--run"] : []),
+    ...((context.lists?.["test"] ?? []).length > 0 ? ["--test"] : []),
+    ...(typeof flag === "string" ? ["--diagram"] : []),
+  ][0];
+  if (beside !== undefined) {
+    throw new JudgeError(
+      `--args-json carries every argument in one list, so it cannot come with ${beside}. Put ${beside} in the list or drop --args-json, then rerun harness pr evidence.`,
+    );
+  }
+  const { commands, tests, diagram } = evidenceArguments(list);
+  return {
+    commands,
+    tests,
+    diagram: diagram === undefined ? undefined : { text: diagram },
+  };
 }
 
 export async function prEvidenceRun(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {
     const pr = prNumber(context.operand, USAGE);
-    const flag = context.options["diagram"];
+    const { commands, tests, diagram } = evidenceInputs(context);
     const result = await writeEvidenceFor(
       context,
       pr,
-      context.lists?.["run"] ?? [],
-      context.lists?.["test"] ?? [],
-      typeof flag === "string" ? flag : undefined,
+      commands,
+      tests,
+      diagram,
     );
     const failures = result.runs.filter((run) => run.code !== 0).length;
     const proven = result.proof?.runs ?? [];
@@ -172,6 +218,8 @@ const evidenceHelp: CommandHelp = {
     test: "One named test to run at the merge base with only the test files applied, as a shell line that runs it. Repeatable, in the order given. Required for a code profile; for other profiles, without one the Proof part is a stated skip line.",
     diagram:
       "A file holding the change's Mermaid diagram, included in the Diagram part as it is written and never parsed. Required for a code profile; for other profiles, without one the Diagram part is a stated skip line.",
+    "args-json":
+      'For the evidence workflow: every argument as one JSON list of strings, such as ["--run","npm test"]. It accepts only --run, --test and --diagram, each followed by its value, and refuses all else; the value after --diagram is the Mermaid text itself, not a file. It cannot come with --run, --test or --diagram.',
   },
   operand: "The pull request number, such as 2192.",
   examples: [
@@ -212,7 +260,12 @@ export const prEvidenceCommand: Command = {
   summary:
     "Runs named commands at a pull request's head, and named tests at its merge base, in clean checkouts, and writes their output into the PR's Evidence section.",
   operand: "pr",
-  options: { run: "list", test: "list", diagram: "string" },
+  options: {
+    run: "list",
+    test: "list",
+    diagram: "string",
+    "args-json": "string",
+  },
   help: evidenceHelp,
   run: prEvidenceRun,
 };
