@@ -10,6 +10,8 @@ import type { CommandContext } from "./context.js";
 import { boolFlag, stringFlag, type ParsedArgs } from "./flags.js";
 import { print } from "./output.js";
 
+export { imagesCommand } from "./commands-images.js";
+
 const SHAPE = 'such as {"1.2.2+def5678": "sha256:<hex>"}';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
