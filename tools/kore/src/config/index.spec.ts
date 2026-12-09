@@ -249,6 +249,7 @@ const entryPoints = [
   "runTimeFilePath",
   "runTimeNeededBy",
   "runTimeValues",
+  "serviceListenerSetsFlag",
   "serviceNamespace",
   "serviceRegistrationsDirectory",
   "servicesDirectory",

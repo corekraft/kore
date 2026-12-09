@@ -152,6 +152,7 @@ export {
   registryPruneFlag,
   registryTailnetForwardFlag,
   revertKeepFlag,
+  serviceListenerSetsFlag,
   signinAwaitsPortal,
   suborgDeliveryProjectFlag,
 } from "./features.js";

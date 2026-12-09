@@ -9,6 +9,7 @@ import {
   platformPlan,
 } from "../config/index.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
+import { git, koreRepositoryURL } from "./kore-repository.js";
 import {
   fakeComponent,
   fakeRepository,
@@ -18,6 +19,7 @@ import {
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
 vi.mock("./golden-path-delivery-database-claims.js");
+vi.mock("./kore-repository.js");
 
 const sha = "a".repeat(40);
 const digest = (c: string) => `sha256:${c.repeat(64)}`;
@@ -50,14 +52,6 @@ const lock = {
   },
 };
 
-function git() {
-  return fakeRunner((_command, args) =>
-    args.includes("rev-parse")
-      ? `${sha}\n`
-      : "https://github.com/corekraft/kore.git\n",
-  );
-}
-
 function withFlags(listeners: boolean) {
   return {
     ...repository,
@@ -89,12 +83,16 @@ beforeEach(() => {
     port: 443,
   });
   vi.mocked(readFile).mockResolvedValue(JSON.stringify(lock));
+  vi.mocked(git).mockResolvedValue(sha);
+  vi.mocked(koreRepositoryURL).mockResolvedValue(
+    "https://github.com/corekraft/kore.git",
+  );
 });
 
 test("with service-listener-sets on the values carry the flag, the internal domain, and the internal and external Gateways", async () => {
   const composed = await composeGoldenPathDelivery(
     withFlags(true),
-    git(),
+    fakeRunner(() => ""),
     "template.lock.json",
   );
   expect(composed.goldenPathDelivery).toMatchObject({
@@ -118,7 +116,7 @@ test("with service-listener-sets on and no external Gateway declared, the values
         gateways: { internal: repository.environment.gateways.internal },
       },
     },
-    git(),
+    fakeRunner(() => ""),
     "template.lock.json",
   );
   expect(composed.goldenPathDelivery?.ingress).not.toHaveProperty(
@@ -129,7 +127,7 @@ test("with service-listener-sets on and no external Gateway declared, the values
 test("with service-listener-sets off the values carry no listener value, so the flag-off Application is unchanged", async () => {
   const composed = await composeGoldenPathDelivery(
     withFlags(false),
-    git(),
+    fakeRunner(() => ""),
     "template.lock.json",
   );
   expect(composed.goldenPathDelivery).not.toHaveProperty("serviceListenerSets");

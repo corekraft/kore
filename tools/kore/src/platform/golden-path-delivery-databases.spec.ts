@@ -25,6 +25,7 @@ vi.mock("../config/index.js", () => ({
   organizationServiceApisFlag: "platform-organization-service-apis",
   platformArgocdDeliveryFlag: "platform-argocd-delivery",
   platformPortalFlag: "platform-portal",
+  serviceListenerSetsFlag: "service-listener-sets",
   committedEnvironment: vi.fn(),
   gatewayClassName: vi.fn(),
   helmInstalledComponents: vi.fn(),

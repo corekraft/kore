@@ -10,6 +10,7 @@ import {
   internalGateway,
   keycloakHostname,
   organizationServiceApisFlag,
+  serviceListenerSetsFlag,
   platformArgocdDeliveryFlag,
   platformPlan,
   platformPortalFlag,
@@ -190,7 +191,7 @@ function suborgTenancyValues(repository: Repository): { suborgTenancy?: true } {
 function serviceListenerSetsValues(repository: Repository): {
   serviceListenerSets?: true;
 } {
-  return repository.environment.features?.["service-listener-sets"] === true
+  return repository.environment.features?.[serviceListenerSetsFlag] === true
     ? { serviceListenerSets: true }
     : {};
 }
@@ -201,7 +202,7 @@ function listenerIngressValues(repository: Repository): {
   externalGateway?: { name: string; namespace: string };
 } {
   const { environment } = repository;
-  if (environment.features?.["service-listener-sets"] !== true) {
+  if (environment.features?.[serviceListenerSetsFlag] !== true) {
     return {};
   }
   const external = environment.gateways?.external;
