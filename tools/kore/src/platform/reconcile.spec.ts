@@ -8,6 +8,7 @@ import {
   envOption,
   helmEnv,
   manifestSource,
+  refuseMovedServiceNamespace,
   refuseRemovedPrimaryDatabase,
   withAbsoluteChart,
 } from "./helm.js";
@@ -117,6 +118,22 @@ test("a delivery that would remove an applied primary database is refused before
     "auth-db is applied",
   );
   expect(refuseRemovedPrimaryDatabase).toHaveBeenCalledWith(
+    repository,
+    runner,
+    chart,
+  );
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a delivery that would move a service out of the namespace that holds it is refused before Helm runs, so nothing moves", async () => {
+  vi.mocked(refuseMovedServiceNamespace).mockRejectedValueOnce(
+    new Error("service auth has resources in auth--local"),
+  );
+  const { runner, run } = fakeRunner();
+  await expect(reconcileComponent(repository, runner, chart)).rejects.toThrow(
+    "service auth has resources in auth--local",
+  );
+  expect(refuseMovedServiceNamespace).toHaveBeenCalledWith(
     repository,
     runner,
     chart,
