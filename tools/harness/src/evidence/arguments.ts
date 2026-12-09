@@ -13,6 +13,13 @@ const refuse = (message: string): never => {
   throw new JudgeError(message);
 };
 
+const OPTIONS = ["--run", "--test", "--diagram"] as const;
+
+type Option = (typeof OPTIONS)[number];
+
+const isStrings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
 function listOf(text: string): string[] {
   let parsed: unknown;
   try {
@@ -20,13 +27,29 @@ function listOf(text: string): string[] {
   } catch {
     return refuse(LIST_FORM);
   }
-  if (
-    !Array.isArray(parsed) ||
-    !parsed.every((item) => typeof item === "string")
-  ) {
-    return refuse(LIST_FORM);
-  }
-  return parsed as string[];
+  return isStrings(parsed) ? parsed : refuse(LIST_FORM);
+}
+
+function optionAt(list: readonly string[], at: number): Option {
+  const found = OPTIONS.find((option) => option === list[at]);
+  return found === undefined
+    ? refuse(
+        `The evidence workflow accepts only --run, --test and --diagram, each followed by its value, and refuses ${JSON.stringify(list[at])}. Remove it and rerun harness pr evidence.`,
+      )
+    : found;
+}
+
+function valueAfter(
+  list: readonly string[],
+  at: number,
+  option: Option,
+): string {
+  const value = list[at + 1];
+  return value === undefined || value === ""
+    ? refuse(
+        `The evidence workflow needs a value after ${option} and found ${value === undefined ? "the end of the list" : "an empty one"}. Add the value and rerun harness pr evidence.`,
+      )
+    : value;
 }
 
 export function evidenceArguments(text: string): EvidenceArguments {
@@ -35,24 +58,14 @@ export function evidenceArguments(text: string): EvidenceArguments {
   const tests: string[] = [];
   let diagram: string | undefined;
   for (let at = 0; at < list.length; at += 2) {
-    const option = list[at] as string;
-    if (option !== "--run" && option !== "--test" && option !== "--diagram") {
-      refuse(
-        `The evidence workflow accepts only --run, --test and --diagram, each followed by its value, and refuses ${JSON.stringify(option)}. Remove it and rerun harness pr evidence.`,
-      );
-    }
-    const value = list[at + 1];
-    if (value === undefined || value === "") {
-      refuse(
-        `The evidence workflow needs a value after ${option} and found ${value === undefined ? "the end of the list" : "an empty one"}. Add the value and rerun harness pr evidence.`,
-      );
-    }
+    const option = optionAt(list, at);
+    const value = valueAfter(list, at, option);
     if (option === "--run") {
-      commands.push(value as string);
+      commands.push(value);
     } else if (option === "--test") {
-      tests.push(value as string);
+      tests.push(value);
     } else if (diagram === undefined) {
-      diagram = value as string;
+      diagram = value;
     } else {
       refuse(
         "The evidence workflow accepts one --diagram, and found a second. Remove it and rerun harness pr evidence.",
