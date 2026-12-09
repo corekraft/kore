@@ -186,11 +186,25 @@ These rules apply to each change that reaches kore-vps:
 
 - **The lead** is one `product-lead` session on kore-agents, named
   `undercurrent-lead`, in its own Herdr space. It runs on Sonnet at high effort.
-- **The ticket route** in "The Rules" gives the stages before a writer.
-- **Writers** run on Haiku at high effort. A ticket sent back twice moves to
-  Sonnet.
-- **Judges, advisors, researchers and challengers** run on the model of their
-  role definition. The lead starts each one with `session spawn`.
+- **The other roles** are in this table. The lead starts each one with
+  `session spawn`. Each role uses the model and the effort that its definition
+  in `.claude/agents/` names. The writer is the one exception: it runs at high
+  effort.
+
+| Role            | Model  | Effort | Stage in "The Ticket Route"          |
+| --------------- | ------ | ------ | ------------------------------------ |
+| `reader`        | Haiku  | low    | Recompute: gives each ticket a route |
+| `advisor`       | Sonnet | high   | Decide                               |
+| `researcher`    | Haiku  | high   | Research                             |
+| `challenger`    | Sonnet | high   | Research, two for each brief         |
+| `decision-page` | Haiku  | high   | Research, when money is in it        |
+| `griller`       | Sonnet | high   | Grill                                |
+| `answerer`      | Haiku  | medium | Grill: the domain expert             |
+| `ticket-review` | Haiku  | medium | Slice                                |
+| `writer`        | Haiku  | high   | Write                                |
+| `judge`         | Haiku  | medium | Judge                                |
+
+- **A writer** on a ticket that a judge sent back two times moves to Sonnet.
 - **Only the lead** has the auto-compact window of 250000 tokens. The lead
   starts each other session with
   `env -u CLAUDE_CODE_AUTO_COMPACT_WINDOW node skills/bin/harness.mjs session spawn`,
@@ -243,15 +257,17 @@ readers give each ticket its first stage, so the lead does not read each
 ticket again at pick time. Refinement runs in parallel with the writers, so
 the queue of ready tickets stays full.
 
-| Stage          | Role and model                                                      | Goes to a ticket when                                             | Output                                                     |
-| -------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------- |
-| Decide         | `advisor`, Sonnet                                                   | it holds a reversible open decision                               | the decision, on the ticket                                |
-| Research       | `researcher`, Haiku, then two `challenger` sessions, Sonnet         | it holds a decision that is hard to undo                          | a reversible route, or a decision page when money is in it |
-| Grill          | `griller`, Sonnet, with the `answerer`, Haiku, as the domain expert | it has no spec, an open question or an unclear outcome            | a spec and its tickets                                     |
-| Plan the chain | the lead, with `plan-feature`                                       | it adds a flag: decision, contract, build, live proof, activation | a chain that passes `plan graph-check`                     |
-| Slice          | `ticket-review`, Haiku                                              | each ticket, before its first writer                              | pass, or a smaller slice                                   |
-| Write          | `writer`, Haiku                                                     | the ticket passed the slice stage                                 | a pull request                                             |
-| Judge          | `judge`                                                             | each pull request                                                 | merge, or send back                                        |
+| Stage          | Role                                                | Goes to a ticket when                                             | Output                                                       |
+| -------------- | --------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------ |
+| Decide         | `advisor`                                           | it holds a reversible open decision                               | the decision, on the ticket                                  |
+| Research       | `researcher`, then two `challenger` sessions        | it holds a decision that is hard to undo                          | a reversible route, or a `decision-page` when money is in it |
+| Grill          | `griller`, with the `answerer` as the domain expert | it has no spec, an open question or an unclear outcome            | a spec and its tickets                                       |
+| Plan the chain | the lead, with `plan-feature`                       | it adds a flag: decision, contract, build, live proof, activation | a chain that passes `plan graph-check`                       |
+| Slice          | `ticket-review`                                     | each ticket, before its first writer                              | pass, or a smaller slice                                     |
+| Write          | `writer`                                            | the ticket passed the slice stage                                 | a pull request                                               |
+| Judge          | `judge`                                             | each pull request                                                 | merge, or send back                                          |
+
+The models of the roles are in "Who Does What".
 
 - A recompute reader prints a `route` for each ticket: `decide`, `research`,
   `grill`, `slice` or `write`. A reader gives `write` only to a ticket that
