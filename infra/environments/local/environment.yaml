@@ -121,7 +121,7 @@
       "flag-proof-kube-context": false,
       "judge-evidence-valid": true,
       "pr-declaration-blocks": true,
-      "evidence-on-actions": false,
+      "evidence-on-actions": true,
       "golden-path-signin": true,
       "golden-path-bff-shared-session": false,
       "golden-path-databases": false,
