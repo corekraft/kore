@@ -27,10 +27,10 @@ This rule applies to `feature-flagged` only, when the diff adds no overlay flag 
 
 The constant check does not change. If a name on the line is a constant for the flag, the line counts. The `none` check keeps the old read, so the line counts there.
 
+The overlay-line rule, the other patterns, and the `owners` path of the catalog difference do not change.
+
 These gates stay, and each one fails closed:
 
-- The overlay-line rule and the other patterns do not change.
-- The `owners` path of the catalog difference does not change.
 - A diff that edits an overlay and adds no flag line does not match.
 - The precheck must be able to read each base overlay.
 - Each read flag must be off in each overlay that declares it.
