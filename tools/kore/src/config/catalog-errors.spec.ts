@@ -54,12 +54,26 @@ test("a catalog with no problems reports none, and every check runs once", () =>
   expect(catalogErrors(environment, components)).toEqual([]);
   expect(vi.mocked(crdGroupErrors).mock.calls).toEqual([[components]]);
   expect(vi.mocked(providerCrdGroupErrors).mock.calls).toEqual([
-    ["k3d", { "k3s.cattle.io": "shipped by k3s" }, components],
+    ["k3d", { "k3s.cattle.io": "shipped by k3s" }, components, undefined],
   ]);
   expect(vi.mocked(crdNameFormatErrors).mock.calls).toEqual([
     ["kore-registry", ["certs.example.com"]],
   ]);
   expect(vi.mocked(componentPatchErrors).mock.calls).toEqual([[components[0]]]);
+});
+
+test("the provider-owned group check reads the environment's features, so a managed host that lists the k3s host flag is checked for the k3s groups", () => {
+  const features = { "k3s-kubelet-reserves": false };
+  const managed = fakeEnvironment({
+    provider: "managed",
+    providerOwnedCRDGroups: { "k3s.cattle.io": "k3s ships it" },
+    features,
+  });
+  const components = [component("kore-registry")];
+  expect(catalogErrors(managed, components)).toEqual([]);
+  expect(vi.mocked(providerCrdGroupErrors).mock.calls).toEqual([
+    ["managed", { "k3s.cattle.io": "k3s ships it" }, components, features],
+  ]);
 });
 
 test("the catalog-wide CRD group errors come first, then the provider-owned group errors", () => {

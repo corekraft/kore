@@ -19,6 +19,11 @@
   "registry": { "address": "10.43.0.50:5000" },
   "platformMirror": "ghcr.io/corekraft/kore/mirror",
   "imageInventory": "enforce",
+  "providerOwnedCRDGroups":
+    {
+      "k3s.cattle.io": "k3s ships its addon and etcd-snapshot CRDs on the k3s host; the provider owns them (environments declare the CRD groups their provider owns).",
+      "helm.cattle.io": "k3s's bundled Helm controller ships these CRDs on the k3s host; the provider owns them (environments declare the CRD groups their provider owns)."
+    },
   "enrollmentExemptions":
     {
       "cosign-system": "Enrolling the verifier's own namespace deadlocks its webhook (ADR 0056).",

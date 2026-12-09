@@ -126,8 +126,11 @@ export function providerOwnsCrd(
   return Object.hasOwn(providerGroups ?? {}, crdGroup(crd));
 }
 
+const k3sHostFlag = "k3s-kubelet-reserves";
+const k3sShippedCrdGroups = ["k3s.cattle.io", "helm.cattle.io"];
+
 export const providerShippedCrdGroups: Record<string, readonly string[]> = {
-  k3d: ["k3s.cattle.io", "helm.cattle.io"],
+  k3d: k3sShippedCrdGroups,
   managed: [],
 };
 
@@ -135,8 +138,12 @@ export function providerCrdGroupErrors(
   provider: string,
   providerGroups: Record<string, string> | undefined,
   components: CrdClaims[],
+  features?: Record<string, boolean>,
 ): string[] {
-  const shipped = providerShippedCrdGroups[provider] ?? [];
+  const shipped = [
+    ...(providerShippedCrdGroups[provider] ?? []),
+    ...(Object.hasOwn(features ?? {}, k3sHostFlag) ? k3sShippedCrdGroups : []),
+  ];
   return Object.entries(providerGroups ?? {}).flatMap(([group, reason]) => {
     const prefix = `environment.providerOwnedCRDGroups: ${group}`;
     if (!isApiGroup(group)) {
