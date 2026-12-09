@@ -125,19 +125,27 @@ test("a delivery that would remove an applied primary database is refused before
   expect(run).not.toHaveBeenCalled();
 });
 
+test("a delivery does not run the service namespace guard while service-namespace-move-guard is off", async () => {
+  const off = fakeRepository({
+    features: { "service-namespace-move-guard": false },
+  });
+  const { runner } = fakeRunner();
+  await reconcileComponent(off, runner, chart);
+  expect(refuseMovedServiceNamespace).not.toHaveBeenCalled();
+});
+
 test("a delivery that would move a service out of the namespace that holds it is refused before Helm runs, so nothing moves", async () => {
+  const on = fakeRepository({
+    features: { "service-namespace-move-guard": true },
+  });
   vi.mocked(refuseMovedServiceNamespace).mockRejectedValueOnce(
     new Error("service auth has resources in auth--local"),
   );
   const { runner, run } = fakeRunner();
-  await expect(reconcileComponent(repository, runner, chart)).rejects.toThrow(
+  await expect(reconcileComponent(on, runner, chart)).rejects.toThrow(
     "service auth has resources in auth--local",
   );
-  expect(refuseMovedServiceNamespace).toHaveBeenCalledWith(
-    repository,
-    runner,
-    chart,
-  );
+  expect(refuseMovedServiceNamespace).toHaveBeenCalledWith(on, runner, chart);
   expect(run).not.toHaveBeenCalled();
 });
 
