@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.55.0](https://github.com/corekraft/kore/compare/v0.54.0...v0.55.0) (2026-12-09)
+
+
+### Features
+
+* **images:** lock the CI-signed app images with kore images lock ([#4069](https://github.com/corekraft/kore/issues/4069)) ([43b9190](https://github.com/corekraft/kore/commit/43b91906a2bec4c7f7b1891146e255f2c9053433))
+* **tofu:** add the cloudflare r2 backup bucket stack ([#4107](https://github.com/corekraft/kore/issues/4107)) ([a8d12b7](https://github.com/corekraft/kore/commit/a8d12b7d961d67b3361fba1cdbd930cb40583680))
+
+
+### Bug fixes
+
+* **harness:** close merge spans at each pull request's own merge ([#4091](https://github.com/corekraft/kore/issues/4091)) ([4d6c1ec](https://github.com/corekraft/kore/commit/4d6c1ecc93de5a0009bf3b2a78cf9a8709f8efad))
+* **harness:** repair the command and the link in the writer's review-rule examples ([#4103](https://github.com/corekraft/kore/issues/4103)) ([a449f8c](https://github.com/corekraft/kore/commit/a449f8c68d9f3632f09e459675bfe306d0d4a793))
+
+
+### Performance
+
+* **harness:** run only the changed files' own specs at commit, not every spec that imports them ([#4100](https://github.com/corekraft/kore/issues/4100)) ([9f04f13](https://github.com/corekraft/kore/commit/9f04f1380b2ecd13e6f6a475569408964655ccc5))
+
 ## [0.54.0](https://github.com/corekraft/kore/compare/v0.53.0...v0.54.0) (2026-12-09)
 
 
