@@ -1,16 +1,18 @@
-import { isCharterPath } from "./charter-paths.js";
 import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { isTooling } from "./tooling.js";
-import { addsSource, CODE, TEST_FILE, unreadable } from "./none-files.js";
-import { prereqSplit } from "./hints-prereq.js";
 import {
-  allQuiet,
-  NOT_BEHAVIOUR,
-  nonTestSources,
-  testSupport,
-} from "./source-kind.js";
+  addsSource,
+  CODE,
+  TEST_FILE,
+  touchesCharter,
+  unreadable,
+} from "./none-files.js";
+import { prereqSplit } from "./hints-prereq.js";
+import { readsFlag, type FlagConstant } from "./hints-reads.js";
+import { allQuiet, NOT_BEHAVIOUR, nonTestSources } from "./source-kind.js";
 export { NOT_BEHAVIOUR };
+export type { FlagConstant };
 import {
   NO_GATE_TEXTS,
   offEverywhere,
@@ -29,11 +31,6 @@ export type Hints = Record<string, unknown>;
 export interface BaseOverlay {
   environment: string;
   features: Record<string, unknown> | null;
-}
-
-export interface FlagConstant {
-  name: string;
-  flag: string;
 }
 
 const OVERLAY = /^infra\/environments\/([^/]+)\/environment\.yaml$/;
@@ -183,29 +180,6 @@ function flagsOutsideLocal(
   return [...new Set([...added, ...read])];
 }
 
-const quoted = (name: string) => [`"${name}"`, `'${name}'`, `\`${name}\``];
-
-const IDENTIFIER = /[\w$]+/g;
-
-const identifiersIn = (line: string): string[] => line.match(IDENTIFIER) ?? [];
-
-function readsFlag(
-  files: readonly ChangedFile[],
-  constants: readonly FlagConstant[],
-): (name: string) => boolean {
-  const source = files
-    .filter((f) => !allQuiet(f) && !testSupport(f))
-    .flatMap((f) => f.added);
-  return (name) => {
-    const names = constants.filter((c) => c.flag === name).map((c) => c.name);
-    return source.some(
-      (line) =>
-        quoted(name).some((q) => line.includes(q)) ||
-        identifiersIn(line).some((id) => names.includes(id)),
-    );
-  };
-}
-
 const overlaysReadable = (
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[],
@@ -299,9 +273,7 @@ const BUILDERS: Record<Pattern, Builder> = {
   activation: () => ({}),
   none: (files, overlays, constants) => ({
     flagsOutsideLocal: flagsOutsideLocal(files, overlays, constants),
-    charterPaths: files
-      .filter((f) => [f.path, f.previousPath].some(isCharterPath))
-      .map(named),
+    charterPaths: files.filter(touchesCharter).map(named),
     clusterFacing: clusterFacing(files),
     testChanged: files.some((f) => TEST_CHANGE.test(f.path)),
     externalPaths: files
