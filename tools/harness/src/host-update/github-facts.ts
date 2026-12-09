@@ -1,5 +1,5 @@
 import type { Runner } from "../runtime/index.js";
-import type { PullRequestFact } from "./accept-rule.js";
+import type { CheckRunFact, PullRequestFact } from "./accept-rule.js";
 import { MAIN_BRANCH } from "./allowlist.js";
 import { HostUpdateReadError } from "./read-error.js";
 
@@ -126,47 +126,99 @@ async function mergerOf(
   return text(record(record(value)?.["merged_by"])?.["login"]);
 }
 
-export async function readChecks(
+interface Listing {
+  path: string;
+  key: "check_runs" | "workflow_runs";
+  what: string;
+}
+
+async function readListing(
+  runner: Runner,
+  root: string,
+  sha: string,
+  { path, key, what }: Listing,
+): Promise<{ items: unknown[]; unread: string[] }> {
+  const unreadable = `gh returned an unreadable answer for the ${what} of commit ${sha}`;
+  const value = await ghJson(
+    runner,
+    root,
+    ["api", "--method", "GET", path],
+    `could not read the ${what} of commit ${sha}`,
+    unreadable,
+  );
+  const items = record(value)?.[key];
+  if (!Array.isArray(items)) {
+    throw new HostUpdateReadError(`${unreadable}; rerun the command.`);
+  }
+  const total = record(value)?.["total_count"];
+  if (total === items.length) {
+    return { items, unread: [] };
+  }
+  const counted = typeof total === "number" ? total : "an unknown number of";
+  return {
+    items,
+    unread: [
+      `GitHub lists ${items.length} of ${counted} ${what}, so a failed run may be unlisted`,
+    ],
+  };
+}
+
+function workflowsBySuite(
+  items: unknown[],
+  sha: string,
+): Map<number, Record<string, unknown>> {
+  const suites = new Map<number, Record<string, unknown>>();
+  for (const item of items) {
+    const flow = record(item);
+    const suite = flow?.["check_suite_id"];
+    if (
+      flow !== undefined &&
+      typeof suite === "number" &&
+      flow["head_sha"] === sha
+    ) {
+      suites.set(suite, flow);
+    }
+  }
+  return suites;
+}
+
+export async function readCheckRuns(
   runner: Runner,
   root: string,
   repo: string,
   sha: string,
-): Promise<{ checks: Record<string, string>; unread: string[] }> {
-  const unread: string[] = [];
-  const value = await ghJson(
-    runner,
-    root,
-    [
-      "api",
-      "--method",
-      "GET",
-      `repos/${repo}/commits/${sha}/check-runs?filter=latest&per_page=${PAGE_SIZE}`,
-    ],
-    `could not read the check runs of commit ${sha}`,
-    `gh returned an unreadable answer for the check runs of commit ${sha}`,
-  );
-  const runs = record(value)?.["check_runs"];
-  if (!Array.isArray(runs)) {
-    throw new HostUpdateReadError(
-      `gh returned an unreadable answer for the check runs of commit ${sha}; rerun the command.`,
-    );
-  }
-  const total = record(value)?.["total_count"];
-  if (total !== runs.length) {
-    const counted = typeof total === "number" ? total : "an unknown number of";
-    unread.push(
-      `GitHub lists ${runs.length} of ${counted} check runs, so a failed run may be unlisted`,
-    );
-  }
-  const checks = new Map<string, string>();
-  for (const item of runs) {
+): Promise<{ runs: CheckRunFact[]; unread: string[] }> {
+  const checks = await readListing(runner, root, sha, {
+    path: `repos/${repo}/commits/${sha}/check-runs?filter=all&per_page=${PAGE_SIZE}`,
+    key: "check_runs",
+    what: "check runs",
+  });
+  const flows = await readListing(runner, root, sha, {
+    path: `repos/${repo}/actions/runs?head_sha=${sha}&per_page=${PAGE_SIZE}`,
+    key: "workflow_runs",
+    what: "workflow runs",
+  });
+  const suites = workflowsBySuite(flows.items, sha);
+  const unread = [...checks.unread, ...flows.unread];
+  const runs: CheckRunFact[] = [];
+  for (const item of checks.items) {
     const run = record(item);
-    const name = text(run?.["name"]);
-    if (name === undefined) {
+    const job = text(run?.["name"]);
+    if (run === undefined || job === undefined) {
       unread.push("GitHub listed a check run with no name");
-    } else if (!checks.has(name) || checks.get(name) === "success") {
-      checks.set(name, text(run?.["conclusion"]) ?? "pending");
+      continue;
     }
+    const suite = record(run["check_suite"])?.["id"];
+    const flow = typeof suite === "number" ? suites.get(suite) : undefined;
+    runs.push({
+      job,
+      conclusion: text(run["conclusion"]) ?? "pending",
+      app: text(record(run["app"])?.["slug"]),
+      sha: text(run["head_sha"]),
+      workflow: text(flow?.["path"]),
+      event: text(flow?.["event"]),
+      branch: text(flow?.["head_branch"]),
+    });
   }
-  return { checks: Object.fromEntries(checks), unread };
+  return { runs, unread };
 }

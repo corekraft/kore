@@ -28,51 +28,52 @@ function commitLine(commit: CommitVerdict): string {
 }
 
 export function acceptReport(verdict: RangeVerdict): string {
-  const hostCommits = verdict.commits.filter((commit) => commit.hostInput);
-  if (hostCommits.length === 0) {
-    return "No commit changes a host input. Nothing to apply.\n";
+  const named = verdict.commits.filter((commit) => commit.apply || commit.held);
+  const lines = [
+    ...named.map(commitLine),
+    ...verdict.reasons.map((reason) => `held: ${reason}\n`),
+  ].join("");
+  if (!verdict.accepted) {
+    return `${lines}Host update held: ${verdict.held.length} commit(s) hold the range. The host applies nothing from this range, and no later commit releases it. A pending check or a failed read clears on a later run; any other hold needs \`mise run vps-apply\` from a pushed commit of ${MAIN_BRANCH} at or after the held one.\n`;
   }
-  const lines = hostCommits.map(commitLine).join("");
-  if (verdict.accepted) {
-    return `${lines}Host update accepted: ${verdict.head ?? "none"} is the head the root apply may apply.\n`;
+  if (named.length === 0) {
+    return "No commit changes an apply path. Nothing to apply.\n";
   }
-  return `${lines}Host update held: ${verdict.held.length} commit(s) hold the range. The host stays where it is until each one is cleared.\n`;
+  return `${lines}Host update accepted: ${verdict.head ?? "none"} is the head the root apply may apply.\n`;
 }
 
 const acceptHelp: CommandHelp = {
   purpose:
-    "Judges the commits of main since the applied commit against the accept rule of the host update decision, and reports what the rule accepts or holds. A commit that changes a host input is accepted only when a pull request merged by the judge's app put it on main and the required checks are green on it, when it changes only an allowed role, when it does not change a check workflow with a host input, when it has one parent, when it writes no symlink or submodule in a host input, and when GitHub answers in full. One held commit holds the whole range. Each held commit is named with its reasons.",
+    "Judges each commit of main since the applied commit against the accept rule of the host update decision, by every path it changes, and reports what the rule accepts or holds. Only files/ and templates/ of the base and neovim roles apply, and only docs/ is inert, less docs/decisions/ and docs/domains/. Any other path, a symlink, a submodule or a commit with two parents holds the commit. A commit with an apply path also needs the judge's merge into main and successful runs of check.yml check, check.yml scan and release.yaml integration, from the GitHub Actions app, for a push to main, on that commit. One held commit holds the whole range, and so does a missing --since. Each held commit is named with its reasons.",
   when: "Before the host update applies anything, or to see what the rule holds over the history of main.",
   whenNot:
     "To apply a change to the host. This command only reports the rule's verdict; it applies nothing.",
   flags: {
     since:
-      "the applied commit; judge commits after it. Without it, the whole first-parent history of main is judged.",
+      "the applied commit; judge commits after it. Without it, the whole first-parent history of main is judged and the range is held, because no applied commit is known.",
     main: `the ref of main to read, origin/${MAIN_BRANCH} by default. The command fetches nothing; fetch first if the ref is stale.`,
     judge: `the login of the app that merges for the judge, ${JUDGE_APP} by default`,
-    check:
-      "a required check name that every host input commit must have green on it. Repeat the flag for each name. Pass the names the host installs, not names the commit reports.",
   },
   examples: [
     {
-      command:
-        "harness host accept --since <applied> --check check --check full",
+      command: "harness host accept --since <applied>",
       shows:
-        "each host input commit as accepted or held with its reasons, and whether the range is accepted",
+        "each apply or held commit with its reasons, and whether the range is accepted",
     },
     {
-      command: "harness host accept --json --check check --check full",
+      command: "harness host accept --json --since <applied>",
       shows: "the verdict as one JSON object with the head and every commit",
     },
   ],
   exits: [
     {
       code: 0,
-      meaning: "the range is accepted, or no commit changes a host input",
+      meaning: "the range is accepted, or no commit changes an apply path",
     },
     {
       code: 1,
-      meaning: "the range is held; each held commit and its reasons are listed",
+      meaning:
+        "the range is held, by a commit or because no --since is given; each reason is listed",
     },
     {
       code: 2,
@@ -95,18 +96,10 @@ const accept: Command = {
     since: "string",
     main: "string",
     judge: "string",
-    check: "list",
   },
   help: acceptHelp,
   async run(context) {
-    const { deps, options, lists, json } = context;
-    const checks = lists?.["check"] ?? [];
-    if (checks.length === 0) {
-      return refuse(
-        context,
-        "Name each required check with --check <name>. The names come from the host, not from the commit under review.",
-      );
-    }
+    const { deps, options, json } = context;
     const main =
       typeof options["main"] === "string"
         ? options["main"]
@@ -128,7 +121,7 @@ const accept: Command = {
       }
       throw error;
     }
-    const verdict = judgeRange({ commits, requiredChecks: checks, judge });
+    const verdict = judgeRange({ applied: since, commits, judge });
     deps.stdout(json ? `${JSON.stringify(verdict)}\n` : acceptReport(verdict));
     return verdict.accepted ? ACCEPTED : HELD;
   },

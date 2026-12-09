@@ -1,54 +1,42 @@
 import { describe, expect, it } from "vitest";
 import {
-  CHECK_WORKFLOW_PREFIX,
-  HOST_INPUT_PREFIXES,
+  ACTIONS_APP,
+  APPLY_PREFIXES,
+  INERT_PREFIX,
   JUDGE_APP,
   MAIN_BRANCH,
-  ROOT_APPLY_ROLES,
-  ROLES_PREFIX,
-  UPDATER_PATHS,
+  REQUIRED_RUNS,
+  SETTINGS_PREFIXES,
 } from "./allowlist.js";
 
-describe("host update allowlist", () => {
-  it("lets the root apply run only the base and neovim roles", () => {
-    expect([...ROOT_APPLY_ROLES]).toEqual(["base", "neovim"]);
-  });
-
-  it("never lets the root apply run a role the host update ruling excludes", () => {
-    for (const role of [
-      "k3s",
-      "incus",
-      "network",
-      "sshd",
-      "tailscale",
-      "openbao",
-      "agents",
-      "agent-panes",
-    ]) {
-      expect(ROOT_APPLY_ROLES).not.toContain(role);
-    }
-  });
-
-  it("names the host tree, the vps overlay and the local overlay the playbook reads as the host inputs", () => {
-    expect([...HOST_INPUT_PREFIXES]).toEqual([
-      "infra/hosts/vps/",
-      "infra/environments/vps/",
-      "infra/environments/local/environment.yaml",
+describe("the host update lists", () => {
+  it("applies only the files and templates of the base and neovim roles", () => {
+    expect([...APPLY_PREFIXES]).toEqual([
+      "infra/hosts/vps/roles/base/files/",
+      "infra/hosts/vps/roles/base/templates/",
+      "infra/hosts/vps/roles/neovim/files/",
+      "infra/hosts/vps/roles/neovim/templates/",
     ]);
   });
 
-  it("places the host roles under the host tree", () => {
-    expect(ROLES_PREFIX).toBe("infra/hosts/vps/roles/");
-    expect(ROLES_PREFIX.startsWith(HOST_INPUT_PREFIXES[0] ?? "")).toBe(true);
+  it("leaves only docs inert, less the folders a required check takes a setting from", () => {
+    expect(INERT_PREFIX).toBe("docs/");
+    expect([...SETTINGS_PREFIXES]).toEqual([
+      "docs/decisions/",
+      "docs/domains/",
+    ]);
   });
 
-  it("names the check workflows, the updater, the judge app and the main branch", () => {
-    expect(CHECK_WORKFLOW_PREFIX).toBe(".github/workflows/");
-    expect([...UPDATER_PATHS]).toEqual([
-      "tools/harness/src/host-update/",
-      "tools/harness/src/cli/host-commands.ts",
-      "tools/harness/src/cli/host.ts",
+  it("pins the three check runs by workflow file and job", () => {
+    expect([...REQUIRED_RUNS]).toEqual([
+      { workflow: ".github/workflows/check.yml", job: "check" },
+      { workflow: ".github/workflows/check.yml", job: "scan" },
+      { workflow: ".github/workflows/release.yaml", job: "integration" },
     ]);
+  });
+
+  it("names the app that runs them, the judge app and the main branch", () => {
+    expect(ACTIONS_APP).toBe("github-actions");
     expect(JUDGE_APP).toBe("kore-judge[bot]");
     expect(MAIN_BRANCH).toBe("main");
   });

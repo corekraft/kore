@@ -143,13 +143,13 @@ export async function readChanges(
   }
   const changes: Changes = { paths: [], links: [] };
   for (let at = 0; at < fields.length; at += 2) {
-    const mode = /^:\d{6} (\d{6}) /.exec(fields[at] ?? "")?.[1];
+    const modes = /^:(\d{6}) (\d{6}) /.exec(fields[at] ?? "")?.slice(1);
     const path = fields[at + 1] ?? "";
-    if (mode === undefined) {
+    if (modes === undefined) {
       throw unreadable;
     }
     changes.paths.push(path);
-    if (LINK_MODES.includes(mode)) {
+    if (modes.some((mode) => LINK_MODES.includes(mode))) {
       changes.links.push(path);
     }
   }

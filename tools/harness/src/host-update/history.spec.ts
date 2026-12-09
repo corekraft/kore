@@ -1,22 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
-import { touchesHostInput } from "./accept-rule.js";
+import { needsGitHubFacts } from "./accept-rule.js";
 import { listCommits, readChanges } from "./git-history.js";
 import {
-  readChecks,
+  readCheckRuns,
   readPullRequests,
   readRepositoryName,
 } from "./github-facts.js";
 import { readCommitFacts } from "./history.js";
 import { HostUpdateReadError } from "./read-error.js";
 
-vi.mock("./accept-rule.js", () => ({ touchesHostInput: vi.fn() }));
+vi.mock("./accept-rule.js", () => ({ needsGitHubFacts: vi.fn() }));
 vi.mock("./git-history.js", () => ({
   listCommits: vi.fn(),
   readChanges: vi.fn(),
 }));
 vi.mock("./github-facts.js", () => ({
-  readChecks: vi.fn(),
+  readCheckRuns: vi.fn(),
   readPullRequests: vi.fn(),
   readRepositoryName: vi.fn(),
 }));
@@ -26,6 +26,16 @@ const runner: Runner = { run: vi.fn() };
 const commit = { sha: "a", parents: ["p"] };
 const pull = { base: "main", mergeCommitSha: "a", mergedBy: "someone" };
 
+const run = {
+  job: "check",
+  conclusion: "success",
+  app: "github-actions",
+  sha: "a",
+  workflow: ".github/workflows/check.yml",
+  event: "push",
+  branch: "main",
+};
+
 const read = () =>
   readCommitFacts(runner, ROOT, { main: "origin/main", since: "applied" });
 
@@ -34,13 +44,13 @@ beforeEach(() => {
   vi.mocked(readRepositoryName).mockResolvedValue("corekraft/kore");
   vi.mocked(listCommits).mockResolvedValue([commit]);
   vi.mocked(readChanges).mockResolvedValue({ paths: ["x"], links: ["x"] });
-  vi.mocked(touchesHostInput).mockReturnValue(true);
+  vi.mocked(needsGitHubFacts).mockReturnValue(true);
   vi.mocked(readPullRequests).mockResolvedValue({
     pullRequests: [pull],
     unread: ["pulls cut off"],
   });
-  vi.mocked(readChecks).mockResolvedValue({
-    checks: { check: "success" },
+  vi.mocked(readCheckRuns).mockResolvedValue({
+    runs: [run],
     unread: ["runs cut off"],
   });
 });
@@ -55,7 +65,7 @@ describe("readCommitFacts", () => {
         links: ["x"],
         unread: ["pulls cut off", "runs cut off"],
         pullRequests: [pull],
-        checks: { check: "success" },
+        runs: [run],
       },
     ]);
     expect(listCommits).toHaveBeenCalledWith(runner, ROOT, {
@@ -63,14 +73,18 @@ describe("readCommitFacts", () => {
       since: "applied",
     });
     expect(readChanges).toHaveBeenCalledWith(runner, ROOT, commit);
-    expect(touchesHostInput).toHaveBeenCalledWith(["x"]);
+    expect(needsGitHubFacts).toHaveBeenCalledWith({
+      parents: ["p"],
+      paths: ["x"],
+      links: ["x"],
+    });
     expect(readPullRequests).toHaveBeenCalledWith(
       runner,
       ROOT,
       "corekraft/kore",
       "a",
     );
-    expect(readChecks).toHaveBeenCalledWith(
+    expect(readCheckRuns).toHaveBeenCalledWith(
       runner,
       ROOT,
       "corekraft/kore",
@@ -78,12 +92,12 @@ describe("readCommitFacts", () => {
     );
   });
 
-  it("reads no pull request or check run for a commit that changes no host input, so the history stays under the API limit", async () => {
-    vi.mocked(touchesHostInput).mockReturnValue(false);
+  it("reads no pull request or check run for a commit that its paths alone decide, so the history stays under the API limit", async () => {
+    vi.mocked(needsGitHubFacts).mockReturnValue(false);
     const [fact] = await read();
-    expect(fact).toMatchObject({ unread: [], pullRequests: [], checks: {} });
+    expect(fact).toMatchObject({ unread: [], pullRequests: [], runs: [] });
     expect(readPullRequests).not.toHaveBeenCalled();
-    expect(readChecks).not.toHaveBeenCalled();
+    expect(readCheckRuns).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -91,7 +105,7 @@ describe("readCommitFacts", () => {
     ["the commit list", listCommits],
     ["the changed paths", readChanges],
     ["the pull requests", readPullRequests],
-    ["the check runs", readChecks],
+    ["the check runs", readCheckRuns],
   ])("returns no fact at all when reading %s fails", async (_what, reading) => {
     vi.mocked(reading).mockRejectedValue(new HostUpdateReadError("failed"));
     await expect(read()).rejects.toThrow(HostUpdateReadError);

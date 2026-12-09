@@ -1,315 +1,199 @@
 import { describe, expect, it } from "vitest";
-import { JUDGE_APP } from "./allowlist.js";
-import { judgeRange, type CommitFact, type RuleInput } from "./accept-rule.js";
+import { needsGitHubFacts } from "./accept-rule.js";
+import {
+  BASE_FILE,
+  BASE_TASK,
+  CHECK,
+  NEOVIM_TEMPLATE,
+  RELEASE,
+  ROLES,
+  commit,
+  judge,
+  reasonsOf,
+} from "./accept-rule-support.js";
 
-const GREEN = { check: "success", full: "success" };
-const REQUIRED = ["check", "full"];
-const BASE_TASK = "infra/hosts/vps/roles/base/tasks/main.yaml";
-const NEOVIM_TASK = "infra/hosts/vps/roles/neovim/tasks/main.yaml";
-const K3S_TASK = "infra/hosts/vps/roles/k3s/tasks/main.yaml";
-const SITE = "infra/hosts/vps/site.yaml";
-const OVERLAY = "infra/environments/vps/environment.yaml";
-const WORKFLOW = ".github/workflows/ci.yaml";
-const UPDATER = "tools/harness/src/host-update/accept-rule.ts";
+const onNeitherList = (path: string) => `changes ${path}, which is on neither`;
 
-function commit(sha: string, overrides: Partial<CommitFact> = {}): CommitFact {
-  return {
-    sha,
-    parents: ["parent"],
-    paths: [],
-    links: [],
-    unread: [],
-    pullRequests: [{ base: "main", mergeCommitSha: sha, mergedBy: JUDGE_APP }],
-    checks: { ...GREEN },
-    ...overrides,
-  };
-}
-
-function input(
-  commits: CommitFact[],
-  overrides: Partial<RuleInput> = {},
-): RuleInput {
-  return {
-    commits,
-    requiredChecks: REQUIRED,
-    judge: JUDGE_APP,
-    ...overrides,
-  };
-}
-
-function reasonsOf(commits: CommitFact[]): string {
-  return (judgeRange(input(commits)).held[0]?.reasons ?? []).join(" | ");
-}
-
-describe("judgeRange, when no host input changes", () => {
-  it("accepts a range that changes no host input, and holds nothing in it", () => {
-    const verdict = judgeRange(
-      input([
-        commit("a", { paths: ["docs/index.md"], pullRequests: [] }),
-        commit("b", { paths: ["tools/kore/src/x.ts"], pullRequests: [] }),
-      ]),
-    );
+describe("judgeRange, the apply paths", () => {
+  it.each([
+    BASE_FILE,
+    `${ROLES}/base/templates/motd.j2`,
+    `${ROLES}/neovim/files/init.lua`,
+    NEOVIM_TEMPLATE,
+  ])("accepts a judged and green change of %s", (path) => {
+    const verdict = judge([commit("a", { paths: [path] })]);
     expect(verdict.accepted).toBe(true);
-    expect(verdict.head).toBe("b");
-    expect(verdict.held).toStrictEqual([]);
-    expect(verdict.commits.every((c) => !c.hostInput)).toBe(true);
-  });
-
-  it("accepts an empty range with no head to apply", () => {
-    const verdict = judgeRange(input([]));
-    expect(verdict.accepted).toBe(true);
-    expect(verdict.head).toBeUndefined();
-  });
-
-  it("holds nothing for a commit that changes no host input, even one pushed directly", () => {
-    const verdict = judgeRange(
-      input([
-        commit("a", { paths: ["README.md"], pullRequests: [], checks: {} }),
-      ]),
-    );
-    expect(verdict.accepted).toBe(true);
-    expect(verdict.held).toStrictEqual([]);
-  });
-
-  it("does not hold a check workflow change that touches no host input", () => {
-    const verdict = judgeRange(input([commit("a", { paths: [WORKFLOW] })]));
-    expect(verdict.accepted).toBe(true);
-    expect(verdict.commits[0]?.hostInput).toBe(false);
-  });
-});
-
-describe("judgeRange, provenance of a host input commit", () => {
-  it("accepts a host input commit that a judge-merged pull request merged into main, with the required checks green", () => {
-    const verdict = judgeRange(input([commit("a", { paths: [BASE_TASK] })]));
-    expect(verdict.accepted).toBe(true);
-    expect(verdict.commits[0]).toMatchObject({
+    expect(verdict.commits[0]).toStrictEqual({
       sha: "a",
-      hostInput: true,
+      apply: true,
       held: false,
       reasons: [],
     });
   });
 
-  it("accepts a judge-merged revert of a host change, since a revert is not a restore", () => {
-    const verdict = judgeRange(
-      input([commit("revert", { paths: [NEOVIM_TASK] })]),
-    );
+  it("accepts a judge-merged revert of an apply path, since a revert is not a restore", () => {
+    const verdict = judge([commit("revert", { paths: [NEOVIM_TEMPLATE] })]);
     expect(verdict.accepted).toBe(true);
     expect(verdict.head).toBe("revert");
   });
-
-  it("holds a host input commit that was pushed directly, with no pull request into main", () => {
-    const verdict = judgeRange(
-      input([commit("a", { paths: [BASE_TASK], pullRequests: [] })]),
-    );
-    expect(verdict.accepted).toBe(false);
-    expect(verdict.held.map((c) => c.sha)).toEqual(["a"]);
-    expect(
-      reasonsOf([commit("a", { paths: [BASE_TASK], pullRequests: [] })]),
-    ).toContain("direct push");
-  });
-
-  it("holds a host input commit whose pull request merged into a branch other than main", () => {
-    const sha = commit("a", {
-      paths: [BASE_TASK],
-      pullRequests: [
-        { base: "release", mergeCommitSha: "a", mergedBy: JUDGE_APP },
-      ],
-    });
-    expect(reasonsOf([sha])).toContain("direct push");
-  });
-
-  it("holds a host input commit that is not the merge commit of its pull request", () => {
-    const sha = commit("a", {
-      paths: [BASE_TASK],
-      pullRequests: [
-        { base: "main", mergeCommitSha: "other", mergedBy: JUDGE_APP },
-      ],
-    });
-    expect(reasonsOf([sha])).toContain("direct push");
-  });
-
-  it("holds a host input commit that another account merged, not the judge", () => {
-    const sha = commit("a", {
-      paths: [BASE_TASK],
-      pullRequests: [
-        { base: "main", mergeCommitSha: "a", mergedBy: "someone" },
-      ],
-    });
-    expect(reasonsOf([sha])).toContain("merged by someone, not the judge");
-  });
 });
 
-describe("judgeRange, required checks of a host input commit", () => {
-  it("holds a host input commit when a required check is not green", () => {
-    const sha = commit("a", {
-      paths: [BASE_TASK],
-      checks: { check: "failure", full: "success" },
-    });
-    expect(reasonsOf([sha])).toContain(
-      "required check check is failure, not success",
-    );
-  });
-
-  it("holds a host input commit when a required check has no run on the commit", () => {
-    const sha = commit("a", {
-      paths: [BASE_TASK],
-      checks: { check: "success" },
-    });
-    expect(reasonsOf([sha])).toContain("no run of required check full");
-  });
-
-  it("reads the required check names from the input, so a check the commit reports cannot stand in for one it lacks", () => {
-    const sha = commit("a", {
-      paths: [BASE_TASK],
-      checks: { check: "success", renamed: "success" },
-    });
-    expect(reasonsOf([sha])).toContain("no run of required check full");
-  });
-
-  it("holds a commit that changes a check workflow and a host input together", () => {
-    const sha = commit("a", { paths: [BASE_TASK, WORKFLOW] });
-    expect(reasonsOf([sha])).toContain(
-      "changes a check workflow and a host input together",
-    );
-  });
-});
-
-describe("judgeRange, the paths a root apply may change", () => {
-  it("holds a host input commit that changes a role the root apply does not allow", () => {
-    const sha = commit("a", { paths: [K3S_TASK] });
-    expect(reasonsOf([sha])).toContain(
-      `changes ${K3S_TASK}, which the root apply does not allow`,
-    );
-  });
-
-  it("holds a host input commit that changes the site playbook", () => {
-    expect(reasonsOf([commit("a", { paths: [SITE] })])).toContain(
-      "does not allow",
-    );
-  });
-
-  it("holds a host input commit that changes the vps overlay", () => {
-    expect(reasonsOf([commit("a", { paths: [OVERLAY] })])).toContain(
-      "does not allow",
-    );
-  });
-
-  it("holds a commit that changes the updater itself", () => {
-    expect(reasonsOf([commit("a", { paths: [UPDATER] })])).toContain(
-      "changes the updater itself",
-    );
-  });
-});
-
-describe("judgeRange, a commit it cannot judge in full", () => {
-  it("holds a merge commit with more than one parent that changes a host input", () => {
-    const sha = commit("a", { paths: [BASE_TASK], parents: ["p", "side"] });
-    expect(reasonsOf([sha])).toContain("is a merge commit with 2 parents");
-  });
-
-  it("holds a host input commit that writes a symlink or submodule in a host input", () => {
-    const sha = commit("a", { paths: [BASE_TASK], links: [BASE_TASK] });
-    expect(reasonsOf([sha])).toContain(
-      `writes a symlink or submodule at ${BASE_TASK}`,
-    );
-  });
-
-  it("does not hold for a symlink outside the host inputs", () => {
-    const verdict = judgeRange(
-      input([
-        commit("a", {
-          paths: [BASE_TASK, "docs/link"],
-          links: ["docs/link"],
-        }),
-      ]),
-    );
+describe("judgeRange, the inert paths", () => {
+  it.each([
+    "docs/index.md",
+    "docs/ideas/0001-a.md",
+    "docs/operations/registry.md",
+  ])("accepts a change of %s with no pull request and no check run", (path) => {
+    const verdict = judge([
+      commit("a", { paths: [path], pullRequests: [], runs: [] }),
+    ]);
     expect(verdict.accepted).toBe(true);
-  });
-
-  it("holds a host input commit for each read that came back partial", () => {
-    const sha = commit("a", {
-      paths: [BASE_TASK],
-      unread: ["GitHub lists 100 of 101 check runs"],
-    });
-    expect(reasonsOf([sha])).toContain("GitHub lists 100 of 101 check runs");
+    expect(verdict.commits[0]?.apply).toBe(false);
   });
 
   it.each([
-    ["another account", "someone"],
-    ["nobody", undefined],
+    "docs/decisions/classification.yaml",
+    "docs/decisions/0001-a.md",
+    "docs/domains/host-node/decisions/0142-a.md",
+    "docs/domains/ranking.yaml",
   ])(
-    "holds when a second pull request that claims the commit was merged by %s",
-    (_who, mergedBy) => {
-      const sha = commit("a", {
-        paths: [BASE_TASK],
-        pullRequests: [
-          { base: "main", mergeCommitSha: "a", mergedBy: JUDGE_APP },
-          { base: "main", mergeCommitSha: "a", mergedBy },
-        ],
-      });
-      expect(reasonsOf([sha])).toContain("not the judge");
+    "holds a change of %s, which a required check takes a setting from",
+    (path) => {
+      expect(reasonsOf(commit("a", { paths: [path] }))).toContain(
+        onNeitherList(path),
+      );
+    },
+  );
+});
+
+describe("judgeRange, any other path", () => {
+  it.each([
+    ["a check workflow, emptied", CHECK],
+    ["a check workflow, hollowed", RELEASE],
+    ["a check task", ".mise.toml"],
+    ["a role dependency", `${ROLES}/base/meta/main.yaml`],
+    ["a role include in a task", BASE_TASK],
+    ["a handler", `${ROLES}/base/handlers/main.yaml`],
+    ["role defaults", `${ROLES}/neovim/defaults/main.yaml`],
+    ["role vars", `${ROLES}/base/vars/main.yaml`],
+    ["a role module", `${ROLES}/base/library/x.py`],
+    ["another role's files", `${ROLES}/k3s/files/x`],
+    ["a role named like an allowed one", `${ROLES}/base-extra/files/x`],
+    ["a file in place of the files folder", `${ROLES}/base/files`],
+    ["the site playbook", "infra/hosts/vps/site.yaml"],
+    ["a playbook input", "infra/environments/vps/environment.yaml"],
+    ["the local overlay", "infra/environments/local/environment.yaml"],
+    ["the updater", "tools/harness/src/host-update/accept-rule.ts"],
+    ["an import of the updater", "tools/harness/src/runtime/runner.ts"],
+    ["a root file", "README.md"],
+    ["a file named docs", "docs"],
+  ])(
+    "holds a change of %s, whoever merged it and whatever the checks say",
+    (_what, path) => {
+      for (const paths of [[path], [BASE_FILE, path]]) {
+        const judged = commit("a", { paths });
+        expect(reasonsOf(judged)).toContain(onNeitherList(path));
+        expect(judge([judged]).accepted).toBe(false);
+      }
+      expect(
+        reasonsOf(commit("a", { paths: [path], pullRequests: [], runs: [] })),
+      ).toContain(onNeitherList(path));
     },
   );
 
-  it("holds a host input commit when no required check is named", () => {
-    const verdict = judgeRange(
-      input([commit("a", { paths: [BASE_TASK] })], { requiredChecks: [] }),
-    );
-    expect(verdict.accepted).toBe(false);
-    expect(verdict.held[0]?.reasons.join()).toContain(
-      "no required check is named",
-    );
+  it("gives only the reasons it can know without GitHub for a commit its paths already hold", () => {
+    const judged = commit("a", {
+      paths: [BASE_FILE, ".mise.toml"],
+      pullRequests: [],
+      runs: [],
+    });
+    expect(judge([judged]).held[0]?.reasons).toHaveLength(1);
   });
 });
 
-describe("judgeRange, what else counts as a host input or the updater", () => {
-  it("holds a change to the local overlay that the playbook reads", () => {
-    const path = "infra/environments/local/environment.yaml";
-    expect(reasonsOf([commit("a", { paths: [path] })])).toContain(
-      `changes ${path}, which the root apply does not allow`,
-    );
+describe("judgeRange, a shape it does not accept anywhere", () => {
+  it.each([BASE_FILE, "docs/index.md"])(
+    "holds a commit with two parents that changes %s",
+    (path) => {
+      const judged = commit("a", { paths: [path], parents: ["p", "side"] });
+      expect(reasonsOf(judged)).toContain("is a merge commit with 2 parents");
+    },
+  );
+
+  it("holds a commit with two parents that changes nothing against the first", () => {
+    const judged = commit("a", { paths: [], parents: ["p", "side"] });
+    expect(judge([judged]).accepted).toBe(false);
   });
 
-  it.each([
-    "tools/harness/src/cli/host-commands.ts",
-    "tools/harness/src/cli/host.ts",
-  ])("holds a change to %s, a part of the updater", (path) => {
-    expect(reasonsOf([commit("a", { paths: [path] })])).toContain(
-      `changes the updater itself: ${path}`,
-    );
-  });
+  it.each([BASE_FILE, "docs/link"])(
+    "holds a symlink or submodule at %s",
+    (path) => {
+      const judged = commit("a", { paths: [path], links: [path] });
+      expect(reasonsOf(judged)).toContain(
+        `changes a symlink or submodule at ${path}`,
+      );
+    },
+  );
 });
 
 describe("judgeRange, the range as a whole", () => {
-  it("holds the whole range when one commit is held, and names only the held commit", () => {
-    const verdict = judgeRange(
-      input([
-        commit("good", { paths: [BASE_TASK] }),
-        commit("bad", { paths: [NEOVIM_TASK], pullRequests: [] }),
-        commit("later", { paths: [NEOVIM_TASK] }),
-      ]),
-    );
+  const bad = commit("bad", { paths: [".mise.toml"] });
+
+  it("accepts an empty range with no head to apply", () => {
+    const verdict = judge([]);
+    expect(verdict.accepted).toBe(true);
+    expect(verdict.head).toBeUndefined();
+  });
+
+  it.each([
+    ["a good commit before it", [commit("good"), bad]],
+    ["a later green commit", [bad, commit("later")]],
+    [
+      "a later revert of it",
+      [bad, commit("revert", { paths: [".mise.toml"] })],
+    ],
+    ["a later docs commit", [bad, commit("docs", { paths: ["docs/a.md"] })]],
+  ])("holds the whole range, even with %s", (_case, commits) => {
+    const verdict = judge(commits);
     expect(verdict.accepted).toBe(false);
-    expect(verdict.held.map((c) => c.sha)).toEqual(["bad"]);
-    expect(verdict.head).toBe("later");
-    expect(verdict.commits.map((c) => [c.sha, c.held])).toEqual([
+    expect(verdict.held.map((one) => one.sha)).toContain("bad");
+    expect(verdict.head).toBe(commits[commits.length - 1]?.sha);
+  });
+
+  it("names only the held commit", () => {
+    const verdict = judge([commit("good"), bad, commit("later")]);
+    expect(verdict.commits.map((one) => [one.sha, one.held])).toEqual([
       ["good", false],
       ["bad", true],
       ["later", false],
     ]);
   });
 
-  it("names every reason a held commit fails, not only the first", () => {
-    const reasons = reasonsOf([
-      commit("a", {
-        paths: [K3S_TASK],
-        pullRequests: [],
-        checks: { check: "failure" },
-      }),
-    ]);
-    expect(reasons).toContain("direct push");
-    expect(reasons).toContain("required check check is failure");
-    expect(reasons).toContain("does not allow");
+  it("holds a range with no applied commit, whatever its commits are", () => {
+    for (const commits of [[], [commit("a")]]) {
+      const verdict = judge(commits, { applied: undefined });
+      expect(verdict.accepted).toBe(false);
+      expect(verdict.reasons.join()).toContain("no applied commit");
+    }
+  });
+});
+
+describe("needsGitHubFacts", () => {
+  const change = { parents: ["p"], links: [], paths: [BASE_FILE] };
+
+  it("asks GitHub about a commit that changes an apply path and nothing that holds it", () => {
+    expect(needsGitHubFacts(change)).toBe(true);
+    expect(
+      needsGitHubFacts({ ...change, paths: [BASE_FILE, "docs/a.md"] }),
+    ).toBe(true);
+  });
+
+  it.each([
+    ["changes only inert paths", { paths: ["docs/a.md"] }],
+    ["changes a path on neither list", { paths: [BASE_FILE, ".mise.toml"] }],
+    ["has two parents", { parents: ["p", "side"] }],
+    ["changes a link", { links: [BASE_FILE] }],
+  ])("does not ask about a commit that %s", (_case, overrides) => {
+    expect(needsGitHubFacts({ ...change, ...overrides })).toBe(false);
   });
 });

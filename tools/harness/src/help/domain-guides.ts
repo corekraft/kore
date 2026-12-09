@@ -38,7 +38,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   host: {
     purpose:
       "Judges the commits of main against the accept rule of the host update, and reports what the rule accepts or holds. It applies nothing and reaches no host.",
-    flow: "Run host accept with --since for the applied commit and one --check for each required check name the host installs; each held commit is named with its reasons, and a held range leaves the host where it is.",
+    flow: "Run host accept with --since for the applied commit; each held commit is named with its reasons, and a held range leaves the host where it is.",
   },
   session: {
     purpose:

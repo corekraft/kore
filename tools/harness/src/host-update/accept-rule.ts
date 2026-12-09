@@ -1,10 +1,10 @@
 import {
-  CHECK_WORKFLOW_PREFIX,
-  HOST_INPUT_PREFIXES,
+  ACTIONS_APP,
+  APPLY_PREFIXES,
+  INERT_PREFIX,
   MAIN_BRANCH,
-  ROLES_PREFIX,
-  ROOT_APPLY_ROLES,
-  UPDATER_PATHS,
+  REQUIRED_RUNS,
+  SETTINGS_PREFIXES,
 } from "./allowlist.js";
 
 export interface PullRequestFact {
@@ -13,25 +13,38 @@ export interface PullRequestFact {
   mergedBy: string | undefined;
 }
 
-export interface CommitFact {
-  sha: string;
+export interface CheckRunFact {
+  job: string;
+  conclusion: string;
+  app: string | undefined;
+  sha: string | undefined;
+  workflow: string | undefined;
+  event: string | undefined;
+  branch: string | undefined;
+}
+
+export interface CommitChange {
   parents: readonly string[];
   paths: readonly string[];
   links: readonly string[];
+}
+
+export interface CommitFact extends CommitChange {
+  sha: string;
   unread: readonly string[];
   pullRequests: readonly PullRequestFact[];
-  checks: Readonly<Record<string, string>>;
+  runs: readonly CheckRunFact[];
 }
 
 export interface RuleInput {
+  applied: string | undefined;
   commits: readonly CommitFact[];
-  requiredChecks: readonly string[];
   judge: string;
 }
 
 export interface CommitVerdict {
   sha: string;
-  hostInput: boolean;
+  apply: boolean;
   held: boolean;
   reasons: string[];
 }
@@ -39,6 +52,7 @@ export interface CommitVerdict {
 export interface RangeVerdict {
   accepted: boolean;
   head: string | undefined;
+  reasons: string[];
   commits: CommitVerdict[];
   held: CommitVerdict[];
 }
@@ -46,16 +60,35 @@ export interface RangeVerdict {
 const startsWithAny = (path: string, prefixes: readonly string[]): boolean =>
   prefixes.some((prefix) => path.startsWith(prefix));
 
-const isUpdater = (path: string): boolean => startsWithAny(path, UPDATER_PATHS);
+const isApply = (path: string): boolean => startsWithAny(path, APPLY_PREFIXES);
 
-const isHostInput = (path: string): boolean =>
-  startsWithAny(path, HOST_INPUT_PREFIXES) || isUpdater(path);
+const isInert = (path: string): boolean =>
+  path.startsWith(INERT_PREFIX) && !startsWithAny(path, SETTINGS_PREFIXES);
 
-export const touchesHostInput = (paths: readonly string[]): boolean =>
-  paths.some(isHostInput);
+function changeReasons({ parents, paths, links }: CommitChange): string[] {
+  const merge =
+    parents.length > 1
+      ? [
+          `is a merge commit with ${parents.length} parents, so one pull request and its checks do not vouch for all that it brings`,
+        ]
+      : [];
+  return [
+    ...merge,
+    ...links.map(
+      (path) =>
+        `changes a symlink or submodule at ${path}, whose content the rule does not read`,
+    ),
+    ...paths
+      .filter((path) => !isApply(path) && !isInert(path))
+      .map(
+        (path) =>
+          `changes ${path}, which is on neither the apply list nor the inert list`,
+      ),
+  ];
+}
 
-const isAllowedRole = (path: string): boolean =>
-  ROOT_APPLY_ROLES.some((role) => path.startsWith(`${ROLES_PREFIX}${role}/`));
+export const needsGitHubFacts = (change: CommitChange): boolean =>
+  change.paths.some(isApply) && changeReasons(change).length === 0;
 
 function provenanceReasons(commit: CommitFact, judge: string): string[] {
   const merged = commit.pullRequests.filter(
@@ -73,85 +106,66 @@ function provenanceReasons(commit: CommitFact, judge: string): string[] {
     );
 }
 
-function checkReasons(
-  commit: CommitFact,
-  required: readonly string[],
-): string[] {
-  if (required.length === 0) {
-    return ["no required check is named, so no check vouches for the commit"];
-  }
-  return required.flatMap((name) => {
-    const conclusion = commit.checks[name];
-    if (conclusion === undefined) {
-      return [`has no run of required check ${name} on the commit`];
-    }
-    if (conclusion !== "success") {
-      return [`required check ${name} is ${conclusion}, not success`];
-    }
-    return [];
-  });
+function runReasons({ sha, runs }: CommitFact): string[] {
+  const unsuccessful = runs
+    .filter(
+      (run) =>
+        run.conclusion !== "success" &&
+        REQUIRED_RUNS.some(({ job }) => job === run.job),
+    )
+    .map(
+      (run) =>
+        `check run ${run.job} from ${run.workflow ?? "no known workflow"} of app ${run.app ?? "unknown"} is ${run.conclusion}, not success`,
+    );
+  const missing = REQUIRED_RUNS.filter(
+    ({ workflow, job }) =>
+      !runs.some(
+        (run) =>
+          run.job === job &&
+          run.workflow === workflow &&
+          run.app === ACTIONS_APP &&
+          run.event === "push" &&
+          run.branch === MAIN_BRANCH &&
+          run.sha === sha,
+      ),
+  ).map(
+    ({ workflow, job }) =>
+      `has no run of job ${job} of ${workflow} from the GitHub Actions app, for a push to ${MAIN_BRANCH}, on the commit`,
+  );
+  return [...unsuccessful, ...missing];
 }
 
-function pathReasons(paths: readonly string[]): string[] {
-  const reasons: string[] = [];
-  if (paths.some((path) => path.startsWith(CHECK_WORKFLOW_PREFIX))) {
-    reasons.push(
-      "changes a check workflow and a host input together, so the required checks cannot vouch for it",
-    );
-  }
-  for (const path of paths) {
-    if (isUpdater(path)) {
-      reasons.push(`changes the updater itself: ${path}`);
-    } else if (isHostInput(path) && !isAllowedRole(path)) {
-      reasons.push(
-        `changes ${path}, which the root apply does not allow; only the roles ${ROOT_APPLY_ROLES.join(", ")} may change`,
-      );
-    }
-  }
-  return reasons;
-}
-
-function shapeReasons(commit: CommitFact): string[] {
-  const reasons: string[] = [];
-  if (commit.parents.length > 1) {
-    reasons.push(
-      `is a merge commit with ${commit.parents.length} parents, so one pull request and its checks do not vouch for all that it brings`,
-    );
-  }
-  for (const path of commit.links.filter(isHostInput)) {
-    reasons.push(
-      `writes a symlink or submodule at ${path}, whose content the rule does not read`,
-    );
-  }
-  return reasons;
-}
-
-function judgeCommit(commit: CommitFact, input: RuleInput): CommitVerdict {
-  if (!touchesHostInput(commit.paths)) {
-    return { sha: commit.sha, hostInput: false, held: false, reasons: [] };
-  }
-  const reasons = [
-    ...commit.unread,
-    ...shapeReasons(commit),
-    ...provenanceReasons(commit, input.judge),
-    ...checkReasons(commit, input.requiredChecks),
-    ...pathReasons(commit.paths),
-  ];
+function judgeCommit(commit: CommitFact, judge: string): CommitVerdict {
+  const vouched = needsGitHubFacts(commit)
+    ? [...provenanceReasons(commit, judge), ...runReasons(commit)]
+    : [];
+  const reasons = [...commit.unread, ...changeReasons(commit), ...vouched];
   return {
     sha: commit.sha,
-    hostInput: true,
+    apply: commit.paths.some(isApply),
     held: reasons.length > 0,
     reasons,
   };
 }
 
-export function judgeRange(input: RuleInput): RangeVerdict {
-  const commits = input.commits.map((commit) => judgeCommit(commit, input));
-  const held = commits.filter((commit) => commit.held);
+export function judgeRange({
+  applied,
+  commits,
+  judge,
+}: RuleInput): RangeVerdict {
+  const verdicts = commits.map((commit) => judgeCommit(commit, judge));
+  const held = verdicts.filter((verdict) => verdict.held);
+  const reasons =
+    applied === undefined
+      ? [
+          "no applied commit is given, so nothing records what the host runs; pass it with --since",
+        ]
+      : [];
   return {
-    accepted: held.length === 0,
-    head: input.commits[input.commits.length - 1]?.sha,
-    commits,
+    accepted: held.length === 0 && reasons.length === 0,
+    head: commits[commits.length - 1]?.sha,
+    reasons,
+    commits: verdicts,
     held,
   };
 }

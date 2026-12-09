@@ -1,8 +1,8 @@
 import type { Runner } from "../runtime/index.js";
-import { touchesHostInput, type CommitFact } from "./accept-rule.js";
+import { needsGitHubFacts, type CommitFact } from "./accept-rule.js";
 import { listCommits, readChanges, type ReadOptions } from "./git-history.js";
 import {
-  readChecks,
+  readCheckRuns,
   readPullRequests,
   readRepositoryName,
 } from "./github-facts.js";
@@ -17,7 +17,7 @@ export async function readCommitFacts(
   for (const commit of await listCommits(runner, root, options)) {
     const { sha, parents } = commit;
     const { paths, links } = await readChanges(runner, root, commit);
-    if (!touchesHostInput(paths)) {
+    if (!needsGitHubFacts({ parents, paths, links })) {
       facts.push({
         sha,
         parents,
@@ -25,20 +25,20 @@ export async function readCommitFacts(
         links,
         unread: [],
         pullRequests: [],
-        checks: {},
+        runs: [],
       });
       continue;
     }
     const pulls = await readPullRequests(runner, root, repo, sha);
-    const runs = await readChecks(runner, root, repo, sha);
+    const checks = await readCheckRuns(runner, root, repo, sha);
     facts.push({
       sha,
       parents,
       paths,
       links,
-      unread: [...pulls.unread, ...runs.unread],
+      unread: [...pulls.unread, ...checks.unread],
       pullRequests: pulls.pullRequests,
-      checks: runs.checks,
+      runs: checks.runs,
     });
   }
   return facts;

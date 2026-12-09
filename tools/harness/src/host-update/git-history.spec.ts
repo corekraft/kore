@@ -172,6 +172,15 @@ describe("readChanges", () => {
   });
 
   it.each([
+    ["deletes a symlink", ":120000 000000 111 000 D\0gone\0"],
+    ["turns a symlink into a file", ":120000 100644 111 222 T\0gone\0"],
+    ["deletes a submodule", ":160000 000000 111 000 D\0gone\0"],
+  ])("names a link when a commit %s", async (_case, stdout) => {
+    const runner = runnerWith({ "diff-tree": { stdout } });
+    await expect(changes(runner)).resolves.toMatchObject({ links: ["gone"] });
+  });
+
+  it.each([
     ["is cut off inside a path", `:000000 100644 000 111 A\0${TASK}`],
     ["lacks a path", ":000000 100644 000 111 A\0"],
     ["is not in the raw format", `${TASK}\0x\0`],
