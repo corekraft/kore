@@ -3,6 +3,7 @@ import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { isTooling } from "./tooling.js";
 import { addsSource, CODE, TEST_FILE, unreadable } from "./none-files.js";
+import { prereqSplit } from "./hints-prereq.js";
 import {
   allQuiet,
   NOT_BEHAVIOUR,
@@ -227,7 +228,9 @@ function existingFlags(
       values.set(name, [...(values.get(name) ?? []), value]);
     }
   }
-  const read = [...values.keys()].filter(readsFlag(files, constants));
+  const { kept, owners } = prereqSplit(files);
+  const reads = readsFlag(kept, constants);
+  const read = [...values.keys()].filter((n) => reads(n) || owners.includes(n));
   return read.length > 0 &&
     read.every((name) => values.get(name)?.every((v) => v === false))
     ? read
