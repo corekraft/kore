@@ -224,6 +224,12 @@ test("a primary claim in the record's suborg namespace is an applied entry, so r
   ).rejects.toThrow("auth-db in canary");
 });
 
+test("a record with no organization is a platform record, so an applied primary claim in the platform namespace does not match it and removing the record is not refused", async () => {
+  committed({ auth: {} });
+  const { runner } = claims(claim("auth-db", "platform", keep));
+  await refuseRemovedPrimaryDatabase(delivering({}), runner, deliveryComponent);
+});
+
 test("turning golden-path-databases off removes every entry, so an applied primary is refused even though the record still lists it", async () => {
   committed({ auth: { databases: [entry] } });
   const { runner } = claims(applied);
