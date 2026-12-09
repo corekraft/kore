@@ -77,6 +77,10 @@ spec:
         app.kubernetes.io/name: {{ $.Values.service }}-migrate
         app.kubernetes.io/part-of: {{ $.Values.service }}
     spec:
+{{- if $.Values.imagePullSecret }}
+      imagePullSecrets:
+        - name: {{ $.Values.imagePullSecret }}
+{{- end }}
       serviceAccountName: {{ $.Values.service }}-migrate
       automountServiceAccountToken: false
       restartPolicy: Never
@@ -135,6 +139,10 @@ spec:
         app.kubernetes.io/name: {{ $.Values.service }}-shadow
         app.kubernetes.io/part-of: {{ $.Values.service }}
     spec:
+{{- if $.Values.imagePullSecret }}
+      imagePullSecrets:
+        - name: {{ $.Values.imagePullSecret }}
+{{- end }}
       serviceAccountName: {{ $.Values.service }}-shadow
       automountServiceAccountToken: false
       restartPolicy: Never
@@ -197,6 +205,10 @@ spec:
         app.kubernetes.io/name: {{ $.Values.service }}-backup
         app.kubernetes.io/part-of: {{ $.Values.service }}
     spec:
+{{- if $.Values.imagePullSecret }}
+      imagePullSecrets:
+        - name: {{ $.Values.imagePullSecret }}
+{{- end }}
       serviceAccountName: {{ $.Values.service }}-backup
       automountServiceAccountToken: false
       restartPolicy: Never

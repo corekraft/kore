@@ -2,9 +2,12 @@
 {{- $bff := index .Values.templateImages "kotlin-bff" }}
 {{- $frontendRef := printf "%s@%s" $frontend.image $frontend.digest }}
 {{- $bffRef := printf "%s@%s" $bff.image $bff.digest }}
+{{- $pullSecret := .Values.appImagePullSecret }}
+{{- $pullSecretRef := "" }}
 {{- range $service, $components := .Values.appImages }}
 {{- $frontendRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $components.frontend $frontendRef }}
 {{- $bffRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $components.bff $bffRef }}
+{{- $pullSecretRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $pullSecret $pullSecretRef }}
 {{- end }}
 {{- if and .Values.signin (not .Values.ingress) }}
 {{- fail "signin needs ingress: the Keycloak client's redirect URI is the Service's HTTPS host, which the ingress parameters set" }}
@@ -39,7 +42,9 @@ spec:
         targetRevision: {{ .Values.revision | quote }}
         path: {{ .Values.workloadPath | quote }}
         helm:
-{{- if .Values.serviceDatabases }}
+{{- if .Values.migrationHook }}
+          values: '{{`{{ $v := dict "databases" (dig "databases" (list) .spec) }}{{ with dig "migration" "command" (list) .spec }}{{ $_ := set $v "migration" (dict "enabled" true "command" . "connectionSecret" (dict "name" (printf "%s-db-connection" $.metadata.name)) "credentialSecret" (dict "name" (printf "%s-db-app" $.metadata.name))) }}{{ $_ := set $v "features" (dict "app-delivery" true "database-backups" true) }}{{ end }}{{ toJson $v }}`}}'
+{{- else if .Values.serviceDatabases }}
           values: '{{`{{ dict "databases" (dig "databases" (list) .spec) | toJson }}`}}'
 {{- end }}
           parameters:
@@ -49,6 +54,10 @@ spec:
               value: {{ $frontendRef | quote }}
             - name: bff.image
               value: {{ $bffRef | quote }}
+            {{- if and .Values.appImagePullSecret .Values.appImages }}
+            - name: imagePullSecret
+              value: {{ $pullSecretRef | quote }}
+            {{- end }}
             {{- if .Values.autoscaling }}
             - name: autoscaling.enabled
               value: "true"
