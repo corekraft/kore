@@ -109,15 +109,10 @@ This ends the 2026-12-01 exception above. No live run runs on kore-agents, and
 no cluster starts there. The tailnet blocks agents on kore-agents from
 kore-vps. No agent works around that block.
 
-- **Where a live run runs.** Only against kore-vps. The main session on the
-  Mac runs each command against kore-vps, one at a time. A lane queues a
-  kore-vps run with the `live-proof` label and a comment that names
-  `Environment: vps`.
-- **Until kore-vps accepts deploys,** a live run that needs kore-vps waits on
-  [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404).
-- **Offline rehearsals and unit tests stay on kore-agents.** The local
-  rehearsal of this decision's first bullet is unchanged.
-- **The rules that followed the 2026-12-01 exception** are changed with this
-  refinement: [Capability Tiers Plan](../../infra/plans/19-capability-tiers.md),
-  [Lane protocol](../agents/lanes.md) and
-  [Undercurrent](../../infra/plans/21-undercurrent.md).
+- **Where a live run runs.** Only on kore-vps. The main session on the Mac runs
+  each command against kore-vps, one at a time. A lane queues a kore-vps run
+  with the `live-proof` label and the line `Environment: vps`. No rule sends
+  the runner of the [Capability Tiers Plan](../../infra/plans/19-capability-tiers.md)
+  to kore-vps.
+- **A live proof waits** on [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404).
+- **Offline rehearsals and unit tests stay.**
