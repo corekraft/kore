@@ -50,7 +50,8 @@ describe("the refusals of pr evidence commands", () => {
   it("names each command that reaches a cluster or that the guard blocks, by its place in the list", async () => {
     vi.mocked(reachesCluster).mockImplementation((c) => c === "kubectl get");
     vi.mocked(evaluate).mockImplementation(async (input) =>
-      (input.tool_input as { command: string }).command === "rm -rf /"
+      (input as { tool_input: { command: string } }).tool_input.command ===
+      "rm -rf /"
         ? blocked("destructive", "it removes the root")
         : allowed,
     );
