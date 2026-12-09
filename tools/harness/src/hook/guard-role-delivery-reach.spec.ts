@@ -7,6 +7,7 @@ import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 import {
   isScriptWord,
   pathsIn,
+  endsWithUrl,
   withoutAssignments,
   withoutSedScript,
 } from "./guard-role-reach.js";
@@ -52,6 +53,7 @@ beforeEach(() => {
   vi.mocked(withoutAssignments).mockImplementation((words) => [...words]);
   vi.mocked(withoutSedScript).mockImplementation((args) => [...args]);
   vi.mocked(isScriptWord).mockReturnValue(false);
+  vi.mocked(endsWithUrl).mockReturnValue(false);
   vi.mocked(pathsIn).mockReturnValue([]);
   vi.mocked(block).mockImplementation((rule, message) => ({
     action: "block",
@@ -133,5 +135,31 @@ describe("checkDeliveryBash: heredoc data is not scanned for a path", () => {
       rule: "role-no-merge",
     });
     expect(mergingSegment).toHaveBeenCalledWith("cd /elsewhere && cat a", ROOT);
+  });
+});
+
+describe("checkDeliveryBash: a URL that ends a segment hides no command path in the next one", () => {
+  beforeEach(() => {
+    vi.mocked(endsWithUrl).mockImplementation((words) => words[0] === "fetch");
+  });
+
+  it("blocks a command path outside the worktree that follows a segment ending in a URL", () => {
+    expect(bash("fetch u && /elsewhere/run")).toMatchObject({
+      rule: "role-worktree",
+    });
+  });
+
+  it("allows a command path inside the worktree after such a segment", () => {
+    expect(bash("fetch u && /repo/bin/run")).toBeNull();
+  });
+
+  it("allows a command path outside the worktree after a segment that ends in no URL", () => {
+    expect(bash("other u && /elsewhere/run")).toBeNull();
+  });
+
+  it("allows a command path outside the worktree after a segment that nothing scans", () => {
+    vi.mocked(writes).mockReturnValue(false);
+
+    expect(bash("fetch u && /elsewhere/run")).toBeNull();
   });
 });

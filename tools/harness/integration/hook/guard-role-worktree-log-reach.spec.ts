@@ -95,13 +95,62 @@ const OTHER: [string, string][] = [
   ],
 ];
 
+const SHELL_FED: [string, string][] = [
+  [
+    "a heredoc in a subshell that pipes to sh",
+    "(true; cat <<'EOF'\ntouch /Users/jun/m1\nEOF\n) | sh",
+  ],
+  [
+    "a heredoc in a command substitution under eval",
+    "eval $(true; cat <<'EOF'\ntouch /Users/jun/m2\nEOF\n)",
+  ],
+  [
+    "a heredoc in a group that pipes to sh",
+    "{ true; cat <<'EOF'\ntouch /Users/jun/m3\nEOF\n} | sh",
+  ],
+  [
+    "a heredoc in a process substitution that bash reads",
+    "bash <(true; cat <<'EOF'\ntouch /Users/jun/m5\nEOF\n)",
+  ],
+  [
+    "a heredoc sent to a file descriptor that a shell reads",
+    "exec 3> >(sh); cat <<'EOF' >&3\ntouch /Users/jun/m4\nEOF",
+  ],
+  [
+    "a heredoc sent to a process substitution",
+    "cat <<'EOF' > >(sh)\ntouch /Users/jun/m6\nEOF",
+  ],
+  [
+    "a heredoc piped to a shell on a later line",
+    "cat <<'EOF'\ntouch /Users/jun/m7\nEOF\n| sh",
+  ],
+];
+
+const PATH_AFTER_URL: [string, string][] = [
+  [
+    "a command path on the line after a URL",
+    "touch https://a.example/x\n/Users/jun/y",
+  ],
+  [
+    "a command path after a URL and a semicolon",
+    "touch https://a.example/x; /Users/jun/y",
+  ],
+  ["a scheme-less double slash path", "touch //etc.d/x"],
+  ["a double slash path with a dotted label", "touch //usr.local/y"],
+  ["a double slash path in a node string", `node -e 'fs.rmSync("//etc.d/x")'`],
+];
+
 describe("role-worktree: a path outside stays blocked after the guard reads a script, a heredoc, a URL or an assignment", () => {
-  it.each([...ROOT_PATHS, ...NOT_REGEX, ...NOT_DATA, ...OTHER])(
-    "blocks %s",
-    (_name, command) => {
-      expect(blocked(command)).toMatchObject({ rule: "role-worktree" });
-    },
-  );
+  it.each([
+    ...ROOT_PATHS,
+    ...NOT_REGEX,
+    ...NOT_DATA,
+    ...OTHER,
+    ...SHELL_FED,
+    ...PATH_AFTER_URL,
+  ])("blocks %s", (_name, command) => {
+    expect(blocked(command)).toMatchObject({ rule: "role-worktree" });
+  });
 
   it("still allows the own mise java directory of the worktree's user", () => {
     expect(

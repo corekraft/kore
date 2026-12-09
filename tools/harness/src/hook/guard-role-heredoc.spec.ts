@@ -151,3 +151,51 @@ describe("withoutDataHeredocs: other heredocs are read", () => {
     expect(withoutDataHeredocs("cat a <<< b\nls")).toBe("cat a <<< b\nls");
   });
 });
+
+describe("withoutDataHeredocs: a body is data only for a top-level cat or tee line that ends the command", () => {
+  const BODY = "touch /Users/jun/m";
+
+  it("keeps the body when a group, a subshell or a substitution is open", () => {
+    for (const [first, last] of [
+      ["(true; cat <<'EOF'", ") | sh"],
+      ["eval $(true; cat <<'EOF'", ")"],
+      ["{ true; cat <<'EOF'", "} | sh"],
+      ["bash <(true; cat <<'EOF'", ")"],
+      ["f() { cat <<'EOF'", "}; f | sh"],
+    ]) {
+      const command = `${first}\n${BODY}\nEOF\n${last}`;
+
+      expect(withoutDataHeredocs(command)).toBe(command);
+    }
+  });
+
+  it("keeps the body when the output goes to a descriptor or a process substitution", () => {
+    for (const first of [
+      "exec 3> >(sh); cat <<'EOF' >&3",
+      "cat <<'EOF' > >(sh)",
+      "cat <<'EOF' $(sh)",
+    ]) {
+      const command = `${first}\n${BODY}\nEOF`;
+
+      expect(withoutDataHeredocs(command)).toBe(command);
+    }
+  });
+
+  it("keeps the body when a pipe starts the line after the terminator", () => {
+    const command = `cat <<'EOF'\n${BODY}\nEOF\n| sh`;
+
+    expect(withoutDataHeredocs(command)).toBe(command);
+  });
+
+  it("removes the body after a group or a subshell that is closed", () => {
+    expect(withoutDataHeredocs(`(cd x) && cat <<'EOF'\n${BODY}\nEOF`)).toBe(
+      "(cd x) && cat <<'EOF'",
+    );
+    expect(withoutDataHeredocs(`{ a; }\ncat <<'EOF'\n${BODY}\nEOF`)).toBe(
+      "{ a; }\ncat <<'EOF'",
+    );
+    expect(withoutDataHeredocs(`cat <<'EOF' >&2\n${BODY}\nEOF`)).toBe(
+      "cat <<'EOF' >&2",
+    );
+  });
+});

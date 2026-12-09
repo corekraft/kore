@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pathsIn, withoutSedScript } from "./guard-role-reach.js";
+import { endsWithUrl, pathsIn, withoutSedScript } from "./guard-role-reach.js";
 
 const DIR = "/repo/tools/kore";
 
@@ -10,7 +10,9 @@ describe("pathsIn: a word names a path only where a path can stand", () => {
     expect(pathsIn("../../x", DIR, false)).toEqual(["../../x"]);
     expect(pathsIn("--out=/etc/x", DIR, false)).toEqual(["/etc/x"]);
   });
+});
 
+describe("pathsIn: a URL names no path unless it climbs or is a file URL", () => {
   it("does not read a URL as a path", () => {
     expect(
       pathsIn("repoURL=https://github.com/corekraft/kore.git", DIR, false),
@@ -28,7 +30,7 @@ describe("pathsIn: a word names a path only where a path can stand", () => {
     expect(pathsIn("echo https://a.example|/Users/jun/x", DIR, false)).toEqual([
       "/Users/jun/x",
     ]);
-    expect(pathsIn("echo //a.example&/Users/jun/x", DIR, false)).toEqual([
+    expect(pathsIn("l(//a.example&/Users/jun/x)", DIR, false)).toEqual([
       "/Users/jun/x",
     ]);
   });
@@ -40,6 +42,13 @@ describe("pathsIn: a word names a path only where a path can stand", () => {
     expect(pathsIn("//a.example/../../x", DIR, false)).toContain(
       "//a.example/../../x",
     );
+  });
+
+  it("reads a double slash that no scheme or opening parenthesis comes before as a path", () => {
+    expect(pathsIn("//etc.d/x", DIR, false)).toEqual(["//etc.d/x"]);
+    expect(pathsIn("//usr.local/y", DIR, false)).toEqual(["//usr.local/y"]);
+    expect(pathsIn('rmSync("//etc.d/x")', DIR, true)).toEqual(["//etc.d/x"]);
+    expect(pathsIn("a=//etc.d/x", DIR, false)).toEqual(["//etc.d/x"]);
   });
 
   it("still reads a file URL, and a URL with an empty host, as a path", () => {
@@ -153,5 +162,23 @@ describe("withoutSedScript: a sed script is not a path", () => {
       ">",
       "postgres.port",
     ]);
+  });
+});
+
+describe("endsWithUrl: the last word of a segment is a URL that pathsIn drops", () => {
+  it("is true for a URL with a host or a scheme-relative URL in parentheses", () => {
+    expect(endsWithUrl(["touch", "https://a.example/x"])).toBe(true);
+    expect(endsWithUrl(["curl", "-s", "jdbc:postgresql://db.example/x"])).toBe(
+      true,
+    );
+    expect(endsWithUrl(["x", "l(//a.example/x.png)"])).toBe(true);
+  });
+
+  it("is false for another last word, a file URL, a URL that climbs and an empty segment", () => {
+    expect(endsWithUrl(["touch", "a"])).toBe(false);
+    expect(endsWithUrl(["https://a.example/x", "b"])).toBe(false);
+    expect(endsWithUrl(["touch", "file:///etc/x"])).toBe(false);
+    expect(endsWithUrl(["touch", "https://a.example/../x"])).toBe(false);
+    expect(endsWithUrl([])).toBe(false);
   });
 });

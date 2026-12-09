@@ -4,7 +4,7 @@ const REDIRECT_PREFIX = /^(?:\d*>>?|&>>?)/;
 const URL_WITH_HOST =
   /[A-Za-z][A-Za-z0-9+.-]*(?::[A-Za-z0-9+.-]+)*:\/\/(?!\/)[^\s'"`<>()|;&]*/g;
 const SCHEME_RELATIVE_URL =
-  /(?<![\w:/.~@-])\/\/[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?:\/[^\s'"`<>()|;&]*)?/g;
+  /(?<=\()\/\/[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?:\/[^\s'"`<>()|;&]*)?/g;
 const CLOSING_TAG = /<\/[A-Za-z][\w:-]*>/g;
 const WORKING_DIRECTORY = /\$\{PWD\}|\$\(pwd\)/g;
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
@@ -93,21 +93,29 @@ export const isScriptWord = (word: string, previous: string): boolean =>
 
 const keepsClimb = (url: string): string => (CLIMBS.test(url) ? url : " ");
 
+const withoutUrls = (text: string): string =>
+  text
+    .replaceAll(URL_WITH_HOST, (url) =>
+      /^file:/i.test(url) ? url : keepsClimb(url),
+    )
+    .replaceAll(SCHEME_RELATIVE_URL, keepsClimb);
+
+export const endsWithUrl = (words: readonly string[]): boolean => {
+  const last = words.at(-1) ?? "";
+  return withoutUrls(last) !== last;
+};
+
 export function pathsIn(word: string, dir: string, script: boolean): string[] {
-  const text = (
-    script
+  const text = withoutUrls(
+    (script
       ? withoutRegexLiterals(word)
           .replaceAll(SPLIT_ON_SLASH, " ")
           .replaceAll("\\/", "/")
       : word
-  )
-    .replace(REDIRECT_PREFIX, "")
-    .replaceAll(WORKING_DIRECTORY, dir)
-    .replaceAll(URL_WITH_HOST, (url) =>
-      /^file:/i.test(url) ? url : keepsClimb(url),
     )
-    .replaceAll(SCHEME_RELATIVE_URL, keepsClimb)
-    .replaceAll(CLOSING_TAG, " ");
+      .replace(REDIRECT_PREFIX, "")
+      .replaceAll(WORKING_DIRECTORY, dir),
+  ).replaceAll(CLOSING_TAG, " ");
   const absolute = [...text.matchAll(ABSOLUTE)].flatMap((m) =>
     m[1] ? [m[1]] : [],
   );

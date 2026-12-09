@@ -5,6 +5,7 @@ import { judgingSegment, mergingSegment } from "./guard-role-merging.js";
 import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 import { commandOf, splitSegments } from "./guard-shell.js";
 import {
+  endsWithUrl,
   isScriptWord,
   pathsIn,
   withoutAssignments,
@@ -127,11 +128,21 @@ function leavesWorktree(
   cwd: string,
 ): readonly string[] | undefined {
   let dir = isAbsolute(cwd) ? cwd : root;
+  let urlEnded = false;
   for (const segment of segments) {
-    if (escapes(segment, root, dir) !== undefined) {
+    const { name, args } = commandOf(segment);
+    const command =
+      name === "" ? "" : segment[segment.length - args.length - 1];
+    if (
+      escapes(segment, root, dir) !== undefined ||
+      (urlEnded &&
+        command !== undefined &&
+        command !== "" &&
+        outside(root, command, dir))
+    ) {
       return segment;
     }
-    const { name, args } = commandOf(segment);
+    urlEnded = (writes(segment) || runsInline(segment)) && endsWithUrl(segment);
     if (name === "cd" && args[0] !== undefined && args[0] !== "-") {
       dir = resolve(dir, args[0]);
     }
