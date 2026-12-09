@@ -84,7 +84,7 @@
       "k3s-packaged-addons-off": true,
       "k3s-upgrade-window": false,
       "kernel-reboot-in-window": false,
-      "host-published-ports": false,
+      "host-published-ports": true,
       "platform-hostname-ownership": false,
       "platform-portal": false,
       "portal-staged-install": false,
