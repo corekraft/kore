@@ -5,7 +5,7 @@ date: 2026-12-08
 last-verified: 2026-12-08
 ---
 
-# ADR 0238: The evidence workflow holds pull request and status write scopes on a main run
+# ADR 0239: The evidence workflow holds pull request and status write scopes on a main run
 
 Source: [`infra/plans/19-capability-tiers.md` § Tier 9 queue](../../../../infra/plans/19-capability-tiers.md#tier-9-queue-factory-throughput-and-hygiene-unscored)
 
