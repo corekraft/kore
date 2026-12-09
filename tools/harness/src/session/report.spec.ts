@@ -139,7 +139,10 @@ describe("report refuses when it is not an open hc session", () => {
     const code = await report(contextOf(deps, { options: DONE }));
 
     expect(code).toBe(1);
-    expect(registry.findByTerminal).toHaveBeenCalledWith("t2");
+    expect(registry.findByTerminal).toHaveBeenCalledWith(
+      "t2",
+      "image-trust-writer",
+    );
     expect(fail).toHaveBeenCalledWith(
       deps,
       false,
@@ -227,6 +230,7 @@ describe("report reads a --file only from inside the report directory", () => {
     const code = await report(contextOf(deps, { options: DONE }));
 
     expect(code).toBe(1);
+    expect(registry.findByTerminal).toHaveBeenCalledWith("t2", undefined);
     expect(hcMessage).toHaveBeenCalledWith(error);
     expect(fail).toHaveBeenCalledWith(
       deps,

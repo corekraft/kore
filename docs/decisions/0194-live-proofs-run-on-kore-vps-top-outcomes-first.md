@@ -111,8 +111,17 @@ kore-vps. No agent works around that block.
 
 - **Where a live run runs.** Only on kore-vps. The main session on the Mac runs
   each command against kore-vps, one at a time. A lane queues a kore-vps run
-  with the `live-proof` label and the line `Environment: vps`. No rule sends
-  the runner of the [Capability Tiers Plan](../../infra/plans/19-capability-tiers.md)
-  to kore-vps.
+  with the `live-proof` label and the line `Environment: vps`. The live runner
+  of the [Capability Tiers Plan](../../infra/plans/19-capability-tiers.md) on
+  kore-agents ends.
+- **Who runs a live proof and records its outcome.** The main session on the
+  Mac runs each command against kore-vps, one at a time, records each outcome
+  with `harness outcome record`, and then removes `live-proof`. There is no
+  live-proof writer, and the live runner has no successor on kore-agents. The
+  owner did not decide this; the owner decided only where a run happens. The
+  advisor decided it on 2026-12-09 in
+  [the scope ruling](https://github.com/corekraft/kore/issues/3958#issuecomment-7539211293).
+  This holds until a later decision names another runner, and a revert undoes
+  it. It grants no permission to turn on a flag.
 - **A live proof waits** on [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404).
 - **Offline rehearsals and unit tests stay.**

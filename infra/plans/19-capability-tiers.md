@@ -29,7 +29,7 @@ The owner agreed the tiering on 2026-12-01.
 - The researcher and the challengers do the steps of the owner-item route.
 - The advisor decides each question that is not in a reserved category.
 - The main session on the Mac does the live runs, only on kore-vps, one at a
-  time. See the 2026-12-08 refinement of
+  time, and records each outcome. See the 2026-12-08 refinement of
   [Live proofs run on kore-vps, top cross-domain products first](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md).
 - The owner answers only the one-way doors that #1923 lists. Only the owner
   activates a flag.
@@ -493,8 +493,8 @@ names, run `queue merge` on the approved pull request. Only the judge merges
 ## Live Runs
 
 The lead starts no live runner and does no live run (product-lead rule 8).
-The main session on the Mac runs each command against kore-vps, one at a time.
-No live run runs on kore-agents. The tailnet blocks agents on kore-agents from
+The main session on the Mac runs each command against kore-vps, one at a time,
+and records each outcome. No live run runs on kore-agents. The tailnet blocks agents on kore-agents from
 kore-vps. Do not work around that block. A live proof waits on
 [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404).
 
@@ -543,7 +543,7 @@ kore-vps. Do not work around that block. A live proof waits on
 - Done when:
   `gh issue view <n> --json labels,comments --jq '{labels:[.labels[].name],last:.comments[-1].body}'`
   shows no `live-proof`, and the last comment names the outcome.
-- If not: when `hc ls` shows no live runner terminal, post one comment on
+- If not: while the item carries `live-proof`, post one comment on
   #1923. The comment names each queued item. Post no second comment for the same
   items. Take the next item.
 
@@ -1054,7 +1054,6 @@ Each follow-up changes a file or a tool outside this plan.
   carries the brief number.
 - `.claude/agents/writer.md` says effort medium. product-lead rule 3 says
   effort high for a writer.
-- The live runner has no agent definition and no recorded start command.
 - A spawned writer can inherit `KORE_HARNESS_BUNDLE` from the main checkout.
   The `.claude/hooks` launcher then writes plan files in the main checkout.
 - The 2026-12-02 order admits #2738 and #2841 "only if measured". No record
@@ -1085,13 +1084,10 @@ Next line.
    requests with `gh pr list --state open`. Keep each writer that has an open
    pull request. For each other writer, run `hc kill <terminal>`. Then run
    `hc rm <terminal>`.
-6. Check the status of `plan19-runner` before you do an action on
-   `plan19-runner`. Never kill or remove `plan19-runner` while a live run is in
-   progress.
-7. Start the lead with the start command in "Who Does What". That command sets
+6. Start the lead with the start command in "Who Does What". That command sets
    `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`. The lead starts from a fresh
    context and reads this plan again.
-8. Run `hc get plan19-lead`. Done when: the argv contains
+7. Run `hc get plan19-lead`. Done when: the argv contains
    `CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000`, and the turn is 0 or 1.
 
 ### Step 0: Hold and Relabel

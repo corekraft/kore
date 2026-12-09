@@ -142,7 +142,7 @@ Sonnet.
 | Platform product leads     | Treat an Undercurrent capability request like any ranked ticket of their product.                 |
 | Writers                    | Haiku or Sonnet. Change files in one repository per ticket: kore or undercurrent.                 |
 | Judge                      | Merges by checklist. App bumps and reverts use the existing deterministic checklist.              |
-| Mac main session           | Runs live proofs, on kore-vps only.                                                               |
+| Mac main session           | Runs live proofs, on kore-vps only, and records their outcomes.                                   |
 | Goal-check                 | Reads the canary report for each idea that names kore-vps.                                        |
 
 No new role and no new lane. Undercurrent's tickets carry the existing
@@ -195,8 +195,8 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
 - After #1404, the canary runs on kore-vps, and every kore-vps activation is a
   live run under the canary. The main session on the Mac records the canary report for the
   activation's window in the outcome.
-- A proof that destroys or recreates the cluster never names kore-vps. It does
-  not run on kore-agents.
+- A proof that destroys or recreates the cluster never names kore-vps. No host
+  runs it now, so it waits.
 - The main session on the Mac keeps one live run at a time, as today.
 
 ## Steps

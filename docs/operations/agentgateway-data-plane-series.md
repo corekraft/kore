@@ -232,7 +232,7 @@ It keys the service only for shared-route services; a route without the
 
 ## Live query (coordinator, after merge)
 
-Do not run this on kore-agents. Live runs happen only on kore-vps (the 2026-12-08 refinement of [Live proofs run on kore-vps, top cross-domain products first](../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
+Do not run this on kore-agents. Live runs happen only on kore-vps (the 2026-12-08 refinement of [Live proofs run on kore-vps, top cross-domain products first](../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)). This run waits, and the coordinator does not run it.
 
 Read-only except for the flag turn-on in step 0. Use the configured context
 `k3d-kore-local`, never the current one (`infra/environments/local/environment.yaml`).

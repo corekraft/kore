@@ -219,8 +219,8 @@ merge` by hand and never `--admin`.
    - **A lane is `blocked`:** read its screen and report to the owner. Never
      answer a permission prompt yourself.
 4. **Live proofs (kore-vps only).** A live run happens only on kore-vps. The
-   main session on the Mac does this step and runs each command against
-   kore-vps. No live run and no cluster starts on kore-agents. The tailnet blocks
+   main session on the Mac does this step, runs each command against
+   kore-vps and records each outcome. No live run and no cluster starts on kore-agents. The tailnet blocks
    agents on kore-agents from kore-vps. Do not work around that block. A live
    proof waits on [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404).
    See the 2026-12-08 refinement of [Live proofs run on kore-vps, top cross-domain products first](../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md).
@@ -229,26 +229,23 @@ merge` by hand and never `--admin`.
    1-minute load is below 5.6 (80% of the 7 CPUs, owner rule 2026-11-24; 7 CPUs since 2026-12-07), at
    least 8 GB of memory is available (`free -g`), and no live run holds the
    lease.
-   - Take the oldest open `live-proof` ticket that has had no run; run it again
-     only when you decide to. Run it in the main session itself, with no
+   - Take the oldest open `live-proof` ticket with no run report comment. A
+     ticket with one has had its run; run it again only by choice. Spawn no
      live-proof writer.
-   - The run follows `liveProofBrief` in
-     `tools/harness/src/orchestrator/tick-live-proof.ts`:
-     - run, against `kore-vps`, the test task the issue names;
-     - end with a report holding each flag's result (its idea, confirmed
-       or refuted, commit, evidence, summary, and the flagged path while
-       proof-provenance is on in the local overlay);
-     - never run `harness flag activate`; reach `kore-vps` only when the ticket
-       is a kore-vps proof, and then only with the commands its issue names.
+   - The run:
+     - run against `kore-vps` only the commands the issue names;
+     - post each flag's result (its idea, confirmed or refuted, commit,
+       evidence, summary, and the flagged path while proof-provenance is on in
+       the local overlay) as a comment on the ticket;
+     - never run `harness flag activate`.
    - **Every live run on the host goes through you, t4's included (owner rule
      2026-11-24).** t4 asks for a slot with hc send; reply "go" or "hold" and fit
      it into the one-at-a-time queue.
-   - The outcome is not recorded automatically yet, so that report
-     is the result for now. Keep `live-proof` on the ticket until its outcome is
-     recorded and the issue is closed, so `tick-ticket-queue` never picks the
-     ticket up as a plain one. Close the issue only once the outcome is recorded
-     by whoever records it, if the run passed and nothing else is owed; then
-     remove `live-proof`.
+   - Record each outcome with `harness outcome record`. Keep `live-proof` on the
+     ticket until its outcome is recorded and the issue is closed, so
+     `tick-ticket-queue` never picks the ticket up as a plain one. Close the
+     issue only once the outcome is recorded, if the run passed and nothing else
+     is owed; then remove `live-proof`.
 5. **Owner needs.** Write only inside the `lanes-status` block of #1923. Its
    markers are added by #2245. Anything the coordinator finds that needs the owner
    is filed as a `shape:decision` brief from the form, not listed in the block.
