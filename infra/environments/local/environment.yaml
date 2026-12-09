@@ -107,7 +107,7 @@
       "shell-aware-zsh-rules": true,
       "gated-help-exempt": true,
       "judge-pattern-none": true,
-      "judge-activation": false,
+      "judge-activation": true,
       "judge-release-proof": false,
       "workflow-permissions-unreadable-on": false,
       "main-session-figures": true,
