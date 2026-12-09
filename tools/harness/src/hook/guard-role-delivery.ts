@@ -1,14 +1,16 @@
 import { isAbsolute, relative, resolve } from "node:path";
 import { HARNESS, writes, WRITE_TOOLS } from "./guard-role-writes.js";
 import { reportShell, unquotedReport } from "./guard-role-allow.js";
-import {
-  mergesPr,
-  runsJudgeTool,
-  withSubstitutions,
-} from "./guard-role-merge.js";
-import { pushesByTracking, pushesToMain } from "./guard-role-push.js";
-import { takesRoute, takesWriterRoute } from "./guard-role-routes.js";
+import { runsJudgeTool } from "./guard-role-merge.js";
+import { mergingSegment } from "./guard-role-merging.js";
 import { commandOf, splitSegments } from "./guard-shell.js";
+import {
+  isScriptWord,
+  pathsIn,
+  withoutAssignments,
+  withoutDataHeredocs,
+  withoutSedScript,
+} from "./guard-role-reach.js";
 import { block, type Finding } from "./guard-verdict.js";
 
 const noMerge = (role: string, what: string): Finding =>
@@ -66,17 +68,6 @@ const harnessFor = (role: string): readonly string[] =>
   HARNESS_BY_ROLE[role] ?? READS;
 
 const SCRATCH = ["/tmp/", "/private/tmp/", "/var/folders/", "/dev/"];
-const ABSOLUTE = /(?:^|[^\w.@~/-])((?:~|\/)[\w.@~/-]*)/g;
-const PARENT = /[\w.@~/-]*\.\.[\w.@~/-]*/g;
-
-function pathsIn(word: string): string[] {
-  const text = word.replace(/^(?:\d*>>?|&>>?)/, "");
-  return [
-    ...[...text.matchAll(ABSOLUTE)].flatMap((m) => (m[1] ? [m[1]] : [])),
-    ...(text.match(PARENT) ?? []).filter((p) => p.split("/").includes("..")),
-  ];
-}
-
 function outside(root: string, path: string, dir: string = root): boolean {
   if (path.startsWith("~")) {
     return true;
@@ -88,6 +79,18 @@ function outside(root: string, path: string, dir: string = root): boolean {
     !within &&
     !SCRATCH.some((tmp) => full.startsWith(tmp) || `${full}/` === tmp)
   );
+}
+
+function reachedWords(
+  segment: readonly string[],
+  name: string,
+  args: readonly string[],
+): string[] {
+  const head = segment.slice(0, segment.length - args.length);
+  return [
+    ...withoutAssignments(head),
+    ...(name === "sed" ? withoutSedScript(args) : args),
+  ];
 }
 
 function escapes(
@@ -108,9 +111,13 @@ function escapes(
     return undefined;
   }
   const inline = runsInline(segment);
-  return segment
-    .filter((word) => inline || !/\s/.test(word))
-    .flatMap(pathsIn)
+  const words = reachedWords(segment, name, args);
+  return words
+    .flatMap((word, at) =>
+      inline || !/\s/.test(word)
+        ? pathsIn(word, dir, inline && isScriptWord(word, words[at - 1] ?? ""))
+        : [],
+    )
     .find((path) => outside(root, path, dir));
 }
 
@@ -147,14 +154,7 @@ export function checkDeliveryBash(
   }
   const shell = reporting ? reportShell(command) : command;
   const segments = splitSegments(shell);
-  const merging = withSubstitutions(shell).find(
-    (s) =>
-      mergesPr(s) ||
-      pushesToMain(s) ||
-      takesRoute(s) ||
-      takesWriterRoute(s) ||
-      pushesByTracking(s, root),
-  );
+  const merging = mergingSegment(shell, root);
   if (merging !== undefined) {
     return noMerge(role, `\`${merging.join(" ")}\``);
   }
@@ -162,7 +162,11 @@ export function checkDeliveryBash(
   if (judging !== undefined && role !== "judge") {
     return noMerge(role, `\`${judging.join(" ")}\``);
   }
-  const leaving = leavesWorktree(segments, root, cwd);
+  const leaving = leavesWorktree(
+    splitSegments(withoutDataHeredocs(shell)),
+    root,
+    cwd,
+  );
   return leaving === undefined
     ? null
     : outsideWorktree(`\`${leaving.join(" ")}\``, root);
