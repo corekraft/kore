@@ -595,6 +595,11 @@
       { "name": "review-at-open", "kind": "harness", "applies": ["local"] },
       { "name": "review-delta", "kind": "harness", "applies": ["local"] },
       {
+        "name": "unit-spec-mock-lint",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "flag-activate-accepts-clearance",
         "kind": "harness",
         "applies": ["local"]

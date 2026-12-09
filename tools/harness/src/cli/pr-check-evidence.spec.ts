@@ -14,12 +14,14 @@ import {
   repoOf,
   reviewersOf,
 } from "./judge-shared.js";
+import { mockAudits } from "./pr-check-mocks.js";
 import { prCheckRun } from "./pr-check-command.js";
 
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeFault extends Error {},
   authorCheck: vi.fn<(report: unknown) => AuthorCheck>(),
 }));
+vi.mock("./pr-check-mocks.js");
 vi.mock("./judge-shared.js", () => ({
   FAILED: 1,
   checkedPrecheck: vi.fn<(...args: unknown[]) => Promise<Report>>(),
@@ -78,6 +80,7 @@ function arrange(view: AuthorCheck, evidence: AuditFinding[], json = false) {
 }
 
 beforeEach(() => {
+  vi.mocked(mockAudits).mockResolvedValue([]);
   vi.clearAllMocks();
 });
 
@@ -170,6 +173,26 @@ describe("harness pr check takes the evidence warnings from the judge's report",
     expect(await prCheckRun(f.context)).toBe(1);
     expect(f.stdout).toHaveBeenCalledWith(
       "PR #12: fix these, push, then run harness pr check once more\n  declaration: declaration\n",
+    );
+  });
+});
+
+describe("harness pr check adds the unit spec mock audit of the PR head, and never fails on it", () => {
+  it("prints each new mock violation as an audit and exits 0", async () => {
+    const f = arrange(READY, []);
+    vi.mocked(mockAudits).mockResolvedValue([
+      {
+        item: "unit-spec-mock",
+        file: "a.spec.ts",
+        line: 4,
+        detail: "unmocked b.ts: mock it",
+        fix: "mock the dependency",
+      },
+    ]);
+    expect(await prCheckRun(f.context)).toBe(0);
+    expect(mockAudits).toHaveBeenCalledWith(f.context.deps, "/repo", undefined);
+    expect(f.stdout).toHaveBeenCalledWith(
+      "PR #12: ready for the judge\naudit: unit-spec-mock a.spec.ts:4: unmocked b.ts: mock it; fix: mock the dependency; reported, not sent back\n",
     );
   });
 });

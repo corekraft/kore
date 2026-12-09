@@ -22,6 +22,12 @@ export { answerRequest, type Answer, type Serving } from "./serve-answer.js";
 export { serveHooks } from "./serve-hooks.js";
 export { serveIo } from "./serve-io.js";
 export {
+  MockLintError,
+  mockFindings,
+  mockLintOn,
+  type MockLintDeps,
+} from "./mock-lint.js";
+export {
   HOOK_TIMES_FILE,
   parseHookTimes,
   type HookTime,
