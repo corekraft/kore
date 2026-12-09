@@ -4,6 +4,9 @@ import { permissionProblems } from "./workflow-permissions.js";
 
 const evidenceCheck = vi.hoisted(() => vi.fn());
 
+vi.mock("./workflow-evidence-steps.js", () => ({
+  evidenceWorkflowProblems: vi.fn(() => []),
+}));
 vi.mock("./workflow-permissions-evidence.js", () => ({
   evidenceJobProblems: evidenceCheck,
 }));

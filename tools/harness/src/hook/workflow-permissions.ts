@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { CommandError, type FileSystem } from "../runtime/index.js";
 import { localFlagOn } from "./guard-local-flag.js";
+import { evidenceWorkflowProblems } from "./workflow-evidence-steps.js";
 import { evidenceJobProblems } from "./workflow-permissions-evidence.js";
 import { onValueProblems } from "./workflow-permissions-on.js";
 
@@ -250,6 +251,9 @@ function fileProblems(
     problems.push(
       `${file}: top-level permissions must be present and read-only; add \`permissions: {}\` or \`contents: read\``,
     );
+  }
+  if (file === "evidence.yml") {
+    problems.push(...evidenceWorkflowProblems(text));
   }
   const onProblems = readableOn ? onValueProblems(file, text) : [];
   problems.push(...onProblems);
