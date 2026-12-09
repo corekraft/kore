@@ -62,20 +62,25 @@ test("with host-published-ports not declared in the environment, the port table 
 test("a vps overlay whose Gateway node ports the table publishes is accepted", async () => {
   files[gatewayValues] = {
     externalGateway: { service: { nodePort: 30080 } },
-    gateway: { service: { nodePort: 30443 } },
+    gateway: { service: { type: "NodePort", nodePort: 30443 } },
   };
   expect(await hostPortTableErrors(vpsRepository())).toEqual([]);
 });
 
 test("an external Gateway node port the table does not publish is refused by name, with its key, values file, service and the table", async () => {
-  files[gatewayValues] = { externalGateway: { service: { nodePort: 30099 } } };
+  files[gatewayValues] = {
+    externalGateway: { service: { nodePort: 30099 } },
+    gateway: { service: { type: "NodePort", nodePort: 30443 } },
+  };
   expect(await hostPortTableErrors(vpsRepository())).toEqual([
     "kore-platform-config: externalGateway.service.nodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
   ]);
 });
 
 test("a node port published for another Gateway's service is refused, since a port matches its own service", async () => {
-  files[gatewayValues] = { gateway: { service: { nodePort: 30080 } } };
+  files[gatewayValues] = {
+    gateway: { service: { type: "NodePort", nodePort: 30080 } },
+  };
   expect(await hostPortTableErrors(vpsRepository())).toEqual([
     "kore-platform-config: gateway.service.nodePort 30080 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
   ]);
@@ -84,16 +89,33 @@ test("a node port published for another Gateway's service is refused, since a po
 test("a node port written as text is compared as its number, so an unlisted text port is refused and a listed one accepted", async () => {
   files[gatewayValues] = {
     externalGateway: { service: { nodePort: "30099" } },
+    gateway: { service: { type: "NodePort", nodePort: 30443 } },
   };
   expect(await hostPortTableErrors(vpsRepository())).toHaveLength(1);
   files[gatewayValues] = {
     externalGateway: { service: { nodePort: "30080" } },
+    gateway: { service: { type: "NodePort", nodePort: 30443 } },
   };
   expect(await hostPortTableErrors(vpsRepository())).toEqual([]);
 });
 
 test("an unset node port declares nothing to check", async () => {
-  files[gatewayValues] = { externalGateway: { service: { nodePort: null } } };
+  files[gatewayValues] = {
+    externalGateway: { service: { nodePort: null } },
+    gateway: { service: { type: "NodePort", nodePort: null } },
+  };
+  expect(await hostPortTableErrors(vpsRepository())).toEqual([]);
+});
+
+test("with host-published-ports on, a Gateway Service type other than NodePort is refused, naming the key, the values file and the port table", async () => {
+  files[gatewayValues] = { gateway: { service: { type: "ClusterIP" } } };
+  expect(await hostPortTableErrors(vpsRepository())).toEqual([
+    "kore-platform-config: gateway.service.type is ClusterIP in infra/environments/vps/values/platform-config.yaml, but host-published-ports needs NodePort for kore-gateway, whose node ports infra/hosts/vps/port-table.yaml publishes; set gateway.service.type to NodePort",
+  ]);
+});
+
+test("with host-published-ports on, an unset Gateway Service type passes, since the chart derives NodePort from the published node port", async () => {
+  files[gatewayValues] = { externalGateway: { service: { nodePort: 30080 } } };
   expect(await hostPortTableErrors(vpsRepository())).toEqual([]);
 });
 

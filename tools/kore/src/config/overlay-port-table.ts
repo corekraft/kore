@@ -5,6 +5,9 @@ import type { Repository } from "./types.js";
 
 export const hostPortTablePath = "infra/hosts/vps/port-table.yaml";
 
+const gatewayComponent = "kore-platform-config";
+const gatewayServiceType = ["gateway", "service", "type"];
+
 interface PublishRule {
   service: string;
   nodePort: number;
@@ -74,6 +77,28 @@ async function unpublishedPortErrors(
       ];
 }
 
+function describeType(type: unknown): string {
+  return typeof type === "string" ? type : JSON.stringify(type);
+}
+
+async function gatewayTypeErrors(
+  root: string,
+  valuesPath: string,
+): Promise<string[]> {
+  const file = join(root, valuesPath);
+  if (!(await exists(file))) {
+    return [];
+  }
+  const type = valueAt(await loadJSON<unknown>(file), gatewayServiceType);
+  if (type === undefined || type === null || type === "NodePort") {
+    return [];
+  }
+  const shown = describeType(type);
+  return [
+    `kore-platform-config: gateway.service.type is ${shown} in ${valuesPath}, but host-published-ports needs NodePort for kore-gateway, whose node ports ${hostPortTablePath} publishes; set gateway.service.type to NodePort`,
+  ];
+}
+
 export async function hostPortTableErrors(
   repository: Repository,
 ): Promise<string[]> {
@@ -95,5 +120,10 @@ export async function hostPortTableErrors(
       ),
     ),
   );
-  return checks.flat();
+  const typeChecks = await Promise.all(
+    (environment.componentValues?.[gatewayComponent] ?? []).map((path) =>
+      gatewayTypeErrors(root, path),
+    ),
+  );
+  return [...checks.flat(), ...typeChecks.flat()];
 }
