@@ -20,11 +20,10 @@ export const text = (): Promise<string> => nodeFileSystem.readFile(WORKFLOW);
 export function jobIds(body: string): string[] {
   const lines = body.split("\n");
   const start = lines.indexOf("jobs:");
-  return lines
-    .slice(start + 1)
-    .map((line) => /^ {2}([a-z][\w-]*):$/.exec(line))
-    .filter((match) => match !== null)
-    .map((match) => match[1] as string);
+  return lines.slice(start + 1).flatMap((line) => {
+    const id = /^ {2}([a-z][\w-]*):$/.exec(line)?.[1];
+    return id === undefined ? [] : [id];
+  });
 }
 
 export function jobText(body: string, id: string): string {

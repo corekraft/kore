@@ -156,6 +156,11 @@ jobs:
           mkdir -p "$OUT"
           mise exec -- node "$KORE" app-images "$APP" > "$OUT/plan.json"
           cat "$OUT/plan.json"
+          unknown="$(jq -r '[.images[] | select(has("builder") and .builder != "jib") | .name] | join(", ")' "$OUT/plan.json")"
+          if [ -n "$unknown" ]; then
+            echo "app-images: $unknown declare a builder other than \"jib\", and the only builder is \"jib\"; declare a dockerfile or builder \"jib\" for each of them instead" >&2
+            exit 1
+          fi
           jq -c '.images[]' "$OUT/plan.json" > "$OUT/images.ndjson"
       - name: Check that the push has a base commit for the eval
         run: |

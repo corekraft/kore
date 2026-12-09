@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -44,6 +44,27 @@ describe("the app-images workflow plans a Jib image beside a Dockerfile image", 
     ).trimEnd();
     expect(lines.split("\n")).toHaveLength(2);
     expect(lines).toContain('"name":"bff","context":"bff","builder":"jib"');
+  });
+
+  it("refuses a planned image whose builder is not jib, names it and the fix, and writes no image list", async () => {
+    const result = await validate({
+      version: "1.2.3",
+      migrations: true,
+      images: [
+        {
+          name: "api",
+          context: "api",
+          builder: "maven",
+          carriesPlan: true,
+        },
+      ],
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('api declare a builder other than "jib"');
+    expect(result.stderr).toContain('declare a dockerfile or builder "jib"');
+    expect(existsSync(join(result.root, "app-images", "images.ndjson"))).toBe(
+      false,
+    );
   });
 
   it("passes a Dockerfile-only plan and writes each image for the build step", async () => {

@@ -46,9 +46,8 @@ describe("the app-images workflow pins the Jib actions to the table of the issue
   it("pins every named action to its exact commit SHA wherever it is used", async () => {
     const body = await text();
     for (const match of body.matchAll(/uses: ([\w.-]+\/[\w.-]+)@(\S+)/g)) {
-      const action = match[1] as string;
-      const sha = match[2] as string;
-      if (action in PINS) {
+      const [, action, sha] = match;
+      if (action !== undefined && sha !== undefined && action in PINS) {
         expect(sha).toBe(PINS[action]);
       }
     }
