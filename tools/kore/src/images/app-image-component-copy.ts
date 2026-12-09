@@ -112,7 +112,7 @@ function componentFailure(
     return error;
   }
   return new Error(
-    `Copying the ${name} image failed: ${error.result.stderr.trim() || error.result.stdout.trim()}. Check the login to each registry and the network to it, then run the copy again.`,
+    `Copying the ${name} image failed: ${error.message}. Check the login to each registry and the network to it, then run the copy again.`,
     { cause: error },
   );
 }

@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { CommandError, type Runner } from "../runtime/index.js";
+import {
+  CommandError,
+  CommandTimeoutError,
+  type Runner,
+} from "../runtime/index.js";
 import type { AppImageComponent } from "./app-image-lock.js";
 import {
   appImageTargetRepository,
@@ -204,4 +208,23 @@ test("a crane failure says what to check and that the copy runs again", async ()
   await expect(
     copyAppImageComponent(runner, "bff", component, env),
   ).rejects.toThrow(/then run the copy again/);
+});
+
+test("a crane run that times out keeps its timeout text in the error", async () => {
+  const timeout = new CommandTimeoutError(
+    "crane",
+    ["copy", "a", "b"],
+    { stdout: "", stderr: "", code: 1 },
+    1000,
+    false,
+  );
+  const runner: Runner = {
+    run: async () => {
+      throw timeout;
+    },
+  };
+
+  await expect(
+    copyAppImageComponent(runner, "bff", component, env),
+  ).rejects.toThrow(/timed out after 1000ms/);
 });
