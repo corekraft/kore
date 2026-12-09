@@ -46,7 +46,16 @@ function gradlewIn(root: string, script: string): void {
   writeFileSync(join(root, "app", "bff", "gradlew"), script, { mode: 0o755 });
 }
 
-function checkNames(entries: unknown[]): Promise<StepRun> {
+function jibFolder(root: string): void {
+  mkdirSync(join(root, "app", "bff"), { recursive: true });
+  writeFileSync(join(root, "app", "bff", "gradlew"), "#!/usr/bin/env bash\n");
+  writeFileSync(join(root, "app", "bff", "build.gradle.kts"), "");
+}
+
+function checkNames(
+  imagesJson: string,
+  folders: (root: string) => void = jibFolder,
+): Promise<StepRun> {
   return text().then((body) =>
     runStep(body, CHECK_NAMES, {
       env: (root) => ({
@@ -55,10 +64,8 @@ function checkNames(entries: unknown[]): Promise<StepRun> {
       }),
       setup: (root) => {
         mkdirSync(join(root, "app"));
-        writeFileSync(
-          join(root, "app", "images.json"),
-          JSON.stringify(entries),
-        );
+        writeFileSync(join(root, "app", "images.json"), imagesJson);
+        folders(root);
       },
     }),
   );
@@ -81,25 +88,63 @@ function buildJib(entries: string, gradlew: string): Promise<StepRun> {
   );
 }
 
-describe("build-jib refuses an entry name the registry cannot hold, and counts the rest", () => {
+describe("build-jib refuses a Jib entry its own rule does not allow, and names the fix", () => {
   it("refuses an entry whose name is not a lowercase label, names it, and sets no count", async () => {
-    const result = await checkNames([{ ...JIB_ENTRY, name: "Bad_Name" }]);
+    const result = await checkNames(
+      JSON.stringify([{ ...JIB_ENTRY, name: "Bad_Name" }]),
+    );
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("Bad_Name");
-    expect(result.stderr).toContain("images.json");
+    expect(result.stderr).toContain("Rename it");
     expect(outputOf(result)).not.toContain("count=");
   });
 
+  it("refuses a Jib entry whose context has no gradlew, names the entry and the fix, and sets no count", async () => {
+    const result = await checkNames(JSON.stringify([JIB_ENTRY]), (root) => {
+      mkdirSync(join(root, "app", "bff"), { recursive: true });
+      writeFileSync(join(root, "app", "bff", "build.gradle.kts"), "");
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("bff");
+    expect(result.stderr).toContain("gradlew");
+    expect(outputOf(result)).not.toContain("count=");
+  });
+
+  it("refuses images.json that is not a JSON list, and names the fix", async () => {
+    const result = await checkNames("{not a list");
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("images.json");
+    expect(result.stderr).toContain("JSON list");
+  });
+
+  it("lets a Dockerfile-only app through with a count of zero", async () => {
+    const result = await checkNames(
+      JSON.stringify([
+        {
+          name: "api",
+          context: "api",
+          dockerfile: "api/Dockerfile",
+          carriesPlan: true,
+        },
+      ]),
+      () => {},
+    );
+    expect(result.status).toBe(0);
+    expect(outputOf(result)).toContain("count=0");
+  });
+
   it("counts the Jib entries and writes only them for the build, leaving the Dockerfile entries out", async () => {
-    const result = await checkNames([
-      {
-        name: "api",
-        context: "api",
-        dockerfile: "api/Dockerfile",
-        carriesPlan: true,
-      },
-      JIB_ENTRY,
-    ]);
+    const result = await checkNames(
+      JSON.stringify([
+        {
+          name: "api",
+          context: "api",
+          dockerfile: "api/Dockerfile",
+          carriesPlan: true,
+        },
+        JIB_ENTRY,
+      ]),
+    );
     expect(result.status).toBe(0);
     expect(outputOf(result)).toContain("count=1");
     const entries = readFileSync(
