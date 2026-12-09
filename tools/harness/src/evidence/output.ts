@@ -48,7 +48,9 @@ export function mermaid(text: string): string {
   return fencedAs("mermaid", insideOfMermaidFence(body) ?? body);
 }
 
-const COLOR_CODE = /(?:\u001b|\^\[)\[[0-9;]*m/g;
+const ESCAPE = String.fromCharCode(27);
+
+const COLOR_CODE = new RegExp(`(?:${ESCAPE}|\\^\\[)\\[[0-9;]*m`, "g");
 
 export function renderOutput(output: string): string {
   const text = output.replaceAll(COLOR_CODE, "").replace(/\n$/, "");
