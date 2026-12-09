@@ -97,6 +97,13 @@ export async function waitForConditions(
 
 const KUBECTL_WAIT_TIMED_OUT = /timed out waiting for the condition/i;
 
+const TRANSIENT_API_ERROR =
+  /connection to the server [^\n]*was refused|connection refused|Unable to connect to the server|EOF|TLS handshake timeout|ServiceUnavailable|\(503\)|i\/o timeout|timed out|Client\.Timeout/i;
+
+export function isTransientApiError(message: string): boolean {
+  return TRANSIENT_API_ERROR.test(message);
+}
+
 const CONTROL_PLANE_DROP: readonly RegExp[] = [
   /connection to the server [^\n]*was refused/i,
   /Unable to connect to the server: EOF/i,
@@ -138,7 +145,9 @@ export async function failureAcrossBounds(
       if (index > 0) {
         budget.spent = true;
       }
-      if (!KUBECTL_WAIT_TIMED_OUT.test(failure)) {
+      if (!(
+        KUBECTL_WAIT_TIMED_OUT.test(failure) || isTransientApiError(failure)
+      )) {
         return failure;
       }
     }
