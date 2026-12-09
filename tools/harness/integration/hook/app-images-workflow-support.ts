@@ -17,6 +17,44 @@ const WORKFLOW = join(repo, ".github/workflows/app-images.yml");
 
 export const text = (): Promise<string> => nodeFileSystem.readFile(WORKFLOW);
 
+export function jobIds(body: string): string[] {
+  const lines = body.split("\n");
+  const start = lines.indexOf("jobs:");
+  return lines
+    .slice(start + 1)
+    .map((line) => /^ {2}([a-z][\w-]*):$/.exec(line))
+    .filter((match) => match !== null)
+    .map((match) => match[1] as string);
+}
+
+export function jobText(body: string, id: string): string {
+  const lines = body.split("\n");
+  const start = lines.indexOf(`  ${id}:`);
+  if (start < 0) {
+    throw new Error(`the workflow has no job named "${id}"`);
+  }
+  const next = lines.findIndex(
+    (line, index) => index > start && /^ {2}[a-z][\w-]*:$/.test(line),
+  );
+  return lines.slice(start, next < 0 ? lines.length : next).join("\n");
+}
+
+export function permissionsOf(job: string): string[] {
+  const lines = job.split("\n");
+  const start = lines.indexOf("    permissions:");
+  if (start < 0) {
+    return [];
+  }
+  const scopes: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    if (!line.startsWith("      ")) {
+      break;
+    }
+    scopes.push(line.trim());
+  }
+  return scopes;
+}
+
 function stepScript(body: string, name: string): string {
   const lines = body.split("\n");
   const start = lines.indexOf(`      - name: ${name}`);
@@ -64,6 +102,7 @@ export function runStep(
     readonly env: (root: string) => Record<string, string>;
     readonly stubs?: Record<string, string>;
     readonly setup?: (root: string) => void;
+    readonly cwd?: (root: string) => string;
   },
 ): StepRun {
   const root = mkdtempSync(join(tmpdir(), "app-images-step-"));
@@ -86,7 +125,7 @@ export function runStep(
     ...options.env(root),
   });
   const result = spawnSync("bash", [scriptPath], {
-    cwd: root,
+    cwd: options.cwd?.(root) ?? root,
     encoding: "utf8",
     env,
   });
