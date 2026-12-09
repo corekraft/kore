@@ -1,23 +1,9 @@
 import {
-  denyRules,
-  findInventory,
-  GuardrailError,
-  modeOf,
-  type Inventory,
-} from "../guardrail/index.js";
-import {
   evidenceArguments,
-  reachesCluster,
   writeEvidence,
   type EvidenceInput,
   type EvidenceResult,
 } from "../evidence/index.js";
-import {
-  evaluate,
-  hostFacts,
-  terminalRoleFacts,
-  type GuardContext,
-} from "../hook/index.js";
 import { JudgeError } from "../judge/index.js";
 import type {
   CliDeps,
@@ -27,64 +13,14 @@ import type {
 } from "../runtime/index.js";
 import { signedBody, withoutSender } from "../sender/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
+import { onActionsWhenOn } from "./pr-evidence-route.js";
+import { refusalsOf } from "./pr-evidence-refusals.js";
 import { liveProofReaders } from "./outcome-provenance.js";
+
+export { refusalsOf };
 
 const USAGE =
   "Run `harness pr evidence <pr> --run <command>... [--diagram <file>] [--test '<command>'...] [--json]`, once per command. A code profile needs --diagram and --test; a docs-only profile needs no --test and no local kb-check, as full.yml runs kb-check --strict, dispatched once per landing by harness queue merge.";
-
-async function guardContext(
-  deps: CliDeps,
-  root: string,
-): Promise<GuardContext> {
-  const readFile = (path: string) => deps.fs.readFile(path);
-  let inventory: Inventory | undefined;
-  try {
-    inventory = await findInventory(readFile, root);
-  } catch (error) {
-    if (!(error instanceof GuardrailError)) {
-      throw error;
-    }
-  }
-  return {
-    ...(await terminalRoleFacts(deps)),
-    root,
-    cwd: root,
-    ...(await hostFacts(deps.env, deps.fs, root)),
-    readFile,
-    globMatches: (pattern, directory) =>
-      deps.fs.hasGlobMatch(directory ?? root, pattern),
-    modeOf: (rule) => (inventory ? modeOf(inventory, rule) : "enforce"),
-    denyRules: inventory ? denyRules(inventory) : [],
-  };
-}
-
-export async function refusalsOf(
-  commands: readonly string[],
-  noun: string,
-  deps: CliDeps,
-  root: string,
-): Promise<string[]> {
-  let context: GuardContext | undefined;
-  const reasons: string[] = [];
-  for (const [index, command] of commands.entries()) {
-    const at = `${noun} ${index + 1}`;
-    if (reachesCluster(command)) {
-      reasons.push(`${at} reaches a cluster`);
-      continue;
-    }
-    context ??= await guardContext(deps, root);
-    const verdict = await evaluate(
-      { tool_name: "Bash", tool_input: { command } },
-      context,
-    );
-    if (verdict.action === "block") {
-      reasons.push(
-        `${at} is blocked by the ${verdict.rule} rule: ${verdict.message}`,
-      );
-    }
-  }
-  return reasons;
-}
 
 function diagramPort(
   deps: CliDeps,
@@ -106,13 +42,11 @@ function diagramPort(
   };
 }
 
-export async function writeEvidenceFor(
+async function refuseBlocked(
   context: CommandContext,
-  pr: number,
   commands: readonly string[],
-  tests: readonly string[] = [],
-  diagram?: string | { text: string },
-): Promise<EvidenceResult> {
+  tests: readonly string[],
+): Promise<string> {
   const { deps } = context;
   if (commands.length === 0) {
     throw new JudgeError(`Missing --run. ${USAGE}`);
@@ -127,6 +61,18 @@ export async function writeEvidenceFor(
       `harness pr evidence refuses to run ${commands.length + tests.length} command(s) and test(s), so none ran: ${reasons.join("; ")}. Remove or change those, then rerun.`,
     );
   }
+  return root;
+}
+
+export async function writeEvidenceFor(
+  context: CommandContext,
+  pr: number,
+  commands: readonly string[],
+  tests: readonly string[] = [],
+  diagram?: string | { text: string },
+): Promise<EvidenceResult> {
+  const { deps } = context;
+  const root = await refuseBlocked(context, commands, tests);
   return writeEvidence(deps.runner, {
     pr,
     repo: await repoOf(context),
@@ -173,6 +119,15 @@ export async function prEvidenceRun(context: CommandContext): Promise<number> {
   try {
     const pr = prNumber(context.operand, USAGE);
     const { commands, tests, diagram } = evidenceInputs(context);
+    const routed =
+      context.options["args-json"] === undefined
+        ? await onActionsWhenOn(context, pr, { commands, tests, diagram }, () =>
+            refuseBlocked(context, commands, tests),
+          )
+        : undefined;
+    if (routed !== undefined) {
+      return routed;
+    }
     const result = await writeEvidenceFor(
       context,
       pr,
@@ -209,7 +164,7 @@ export async function prEvidenceRun(context: CommandContext): Promise<number> {
 
 const evidenceHelp: CommandHelp = {
   purpose:
-    "Runs each named command in a clean checkout of a pull request's head commit, after installing from each lockfile the dependencies of tools/kore or tools/harness its change touches (npm ci, a failed install refuses the runs), then writes the Run part of the PR body's Evidence section: each command's exit code and its output, cut to its last 60 lines with the full output collapsed when it fits. Each named test runs in a clean checkout of the merge base of the head and the PR's base, with only the test files the PR changes applied from the head, after the --run commands have run there once as setup (their output is not proof); the Proof part then shows each test's output and what it proves: a test that fails at the merge base proves the change, one that passes does not, one that fails only on a missing import or module is not enough, and one that could not run there, exit 126 or 127 or a command not found, does not prove it and is stated as could not run at the merge base, naming the missing command. The evidence profile comes from the PR's one shape label, else its changed paths, when every one is Markdown outside the agent and skill prompts (a docs-only profile), else its safety pattern, and is printed: a code profile needs a Diagram part, a Mermaid file given with --diagram and included as written, and a Proof part, at least one --test; a contract profile (shape:contract) needs the same, and its Run part also renders each environment overlay its change touches at the merge base and at the head, with kore platform render --offline, and shows the diff, stated byte-identical when it is empty, and not met when the renders differ or cannot be compared. The two renders of one overlay comparison share one throwaway admin password when the built kore CLI takes --throwaway-admin-password-stdin: it goes on stdin, never on argv or disk, so the renders differ only by what the change does. When the CLI takes no such flag, the run says the renders were given no throwaway admin password, since the random admin password can make the renders differ. When the CLI cannot print its usage, the run stops with an error that names the rebuild, and nothing is posted; a docs-only profile needs a --run that names kb-check, and a Diagram part only when the change alters a plan's or ADR's structure or a flow; a decision needs its brief, a Refs line in the body; a part a profile does not need is a stated skip line. A part the profile needs but the writer did not supply refuses, before anything runs, with the flag that supplies it. Then it posts the kore/evidence commit status on the head commit, carrying a digest of the section, so a later edit or push is detectable: success when every command exits 0, failure otherwise.",
+    "Runs each named command in a clean checkout of a pull request's head commit, after installing from each lockfile the dependencies of tools/kore or tools/harness its change touches (npm ci, a failed install refuses the runs), then writes the Run part of the PR body's Evidence section: each command's exit code and its output, cut to its last 60 lines with the full output collapsed when it fits. Each named test runs in a clean checkout of the merge base of the head and the PR's base, with only the test files the PR changes applied from the head, after the --run commands have run there once as setup (their output is not proof); the Proof part then shows each test's output and what it proves: a test that fails at the merge base proves the change, one that passes does not, one that fails only on a missing import or module is not enough, and one that could not run there, exit 126 or 127 or a command not found, does not prove it and is stated as could not run at the merge base, naming the missing command. The evidence profile comes from the PR's one shape label, else its changed paths, when every one is Markdown outside the agent and skill prompts (a docs-only profile), else its safety pattern, and is printed: a code profile needs a Diagram part, a Mermaid file given with --diagram and included as written, and a Proof part, at least one --test; a contract profile (shape:contract) needs the same, and its Run part also renders each environment overlay its change touches at the merge base and at the head, with kore platform render --offline, and shows the diff, stated byte-identical when it is empty, and not met when the renders differ or cannot be compared. The two renders of one overlay comparison share one throwaway admin password when the built kore CLI takes --throwaway-admin-password-stdin: it goes on stdin, never on argv or disk, so the renders differ only by what the change does. When the CLI takes no such flag, the run says the renders were given no throwaway admin password, since the random admin password can make the renders differ. When the CLI cannot print its usage, the run stops with an error that names the rebuild, and nothing is posted; a docs-only profile needs a --run that names kb-check, and a Diagram part only when the change alters a plan's or ADR's structure or a flow; a decision needs its brief, a Refs line in the body; a part a profile does not need is a stated skip line. A part the profile needs but the writer did not supply refuses, before anything runs, with the flag that supplies it. Then it posts the kore/evidence commit status on the head commit, carrying a digest of the section, so a later edit or push is detectable: success when every command exits 0, failure otherwise. With the evidence-on-actions flag on in the local overlay (off by default) the command starts the evidence workflow on main with the same arguments instead, after the same refusals, reads the --diagram file here and sends its text, waits for the run, prints its URL and conclusion, and exits 0 only when the run succeeded; the workflow then runs the commands and writes the section and the status.",
   when: "When a pull request's head is pushed and its change should show what it does and which tests prove it, before the judge reads it.",
   whenNot:
     "When the PR's checks are needed: use pr checks. A command or test that reaches a cluster, such as kubectl, helm or kore local, is refused, because evidence runs locally and never on a cluster.",
@@ -251,7 +206,7 @@ const evidenceHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "checks the PR's head out as a detached checkout under .kore/evidence, runs each command there, removes the checkout; for a contract, checks the merge base and the head out the same way, renders each touched environment overlay in each with the built kore CLI, offline, and removes both checkouts and its render output; for named tests, checks the merge base out the same way, applies the changed test files, runs each test there, and removes it; replaces the body's Evidence section through gh, and posts the kore/evidence commit status on the head through gh api; a refusal changes nothing",
+      "checks the PR's head out as a detached checkout under .kore/evidence, runs each command there, removes the checkout; for a contract, checks the merge base and the head out the same way, renders each touched environment overlay in each with the built kore CLI, offline, and removes both checkouts and its render output; for named tests, checks the merge base out the same way, applies the changed test files, runs each test there, and removes it; replaces the body's Evidence section through gh, and posts the kore/evidence commit status on the head through gh api; with the evidence-on-actions flag on it instead starts evidence.yml on main with gh workflow run, polls gh run list and gh run view until the run completes, and writes nothing here; a refusal changes nothing",
   },
   seeAlso: ["pr open", "pr check", "pr checks"],
 };
