@@ -25,9 +25,6 @@ vi.mock("../sender/index.js", () => ({
   withoutSender: vi.fn(),
 }));
 vi.mock("../outcome/index.js", () => ({ recordedOutcomeReader: vi.fn() }));
-vi.mock("../judge/index.js", () => ({
-  JudgeError: class JudgeFault extends Error {},
-}));
 vi.mock("../hook/index.js", () => ({
   evaluate: vi.fn(),
   hostFacts: vi.fn(() => Promise.resolve({})),
