@@ -300,6 +300,101 @@ for (const file of ["tools/harness/src/a.ts", "tools/harness/tests/a.ts"]) {
   });
 }
 
+function relatedLine(result, pkg) {
+  return result.npmCalls.match(
+    new RegExp(`^${pkg} run test:related .*$`, "m"),
+  )?.[0];
+}
+
+test("a staged source file runs its own specs, named like it or starting with its name and a hyphen, not the specs that import it", () => {
+  const result = commit(["tools/harness/src/session/registry.ts"], [], {
+    seed: {
+      "tools/harness/src/session/registry.spec.ts": "x\n",
+      "tools/harness/src/session/registry-find.spec.ts": "x\n",
+      "tools/harness/src/session/registryx.spec.ts": "x\n",
+      "tools/harness/src/session/registry.live.spec.ts": "x\n",
+      "tools/harness/src/session/registry-live.live.spec.ts": "x\n",
+      "tools/harness/src/session/report.spec.ts": "x\n",
+      "tools/harness/src/session/nested/registry.spec.ts": "x\n",
+    },
+  });
+  assert.equal(result.status, 0);
+  assert.equal(
+    relatedLine(result, "harness"),
+    "harness run test:related --silent -- src/session/registry-find.spec.ts src/session/registry.spec.ts",
+  );
+});
+
+test("a staged source file with no own spec keeps the run of the specs that import it", () => {
+  const result = commit(["tools/harness/src/session/lonely.ts"], [], {
+    seed: { "tools/harness/src/session/other.spec.ts": "x\n" },
+  });
+  assert.equal(result.status, 0);
+  assert.equal(
+    relatedLine(result, "harness"),
+    "harness run test:related --silent -- src/session/lonely.ts",
+  );
+});
+
+test("a staged spec file runs itself and no other spec", () => {
+  const result = commit(["tools/kore/src/cluster/flags.spec.ts"], [], {
+    seed: { "tools/kore/src/cluster/flags-extra.spec.ts": "x\n" },
+  });
+  assert.equal(result.status, 0);
+  assert.equal(
+    relatedLine(result, "kore"),
+    "kore run test:related --silent -- src/cluster/flags.spec.ts",
+  );
+});
+
+test("a staged live spec runs no unit test, since a live spec needs a cluster", () => {
+  const result = commit(["tools/kore/src/cluster/flags.live.spec.ts"]);
+  assert.equal(result.status, 0);
+  assert.doesNotMatch(result.npmCalls, /test:(related|unit)/);
+});
+
+test("a source file and its staged spec run the spec once", () => {
+  const result = commit(
+    ["tools/kore/src/cluster/flags.ts", "tools/kore/src/cluster/flags.spec.ts"],
+    [],
+    { seed: { "tools/kore/src/cluster/flags-extra.spec.ts": "x\n" } },
+  );
+  assert.equal(
+    relatedLine(result, "kore"),
+    "kore run test:related --silent -- src/cluster/flags-extra.spec.ts src/cluster/flags.spec.ts",
+  );
+});
+
+test("a test-support file runs only its own specs, never the specs that import it as a fixture", () => {
+  const result = commit(
+    [
+      "tools/harness/src/session/registry.ts",
+      "tools/harness/src/session/deps-support.ts",
+    ],
+    [],
+    {
+      seed: {
+        "tools/harness/src/session/registry.spec.ts": "x\n",
+        "tools/harness/src/session/deps-support.spec.ts": "x\n",
+        "tools/harness/src/session/exec.spec.ts":
+          'import "./deps-support.js"\n',
+      },
+    },
+  );
+  assert.equal(result.status, 0);
+  assert.equal(
+    relatedLine(result, "harness"),
+    "harness run test:related --silent -- src/session/deps-support.spec.ts src/session/registry.spec.ts",
+  );
+});
+
+test("staging only a test-support file typechecks but runs no related tests", () => {
+  const result = commit(["tools/harness/src/session/deps-support.ts"]);
+  assert.equal(result.status, 0);
+  assert.match(result.npmCalls, /^harness run check/m);
+  assert.doesNotMatch(result.npmCalls, /test:(related|unit)/);
+});
+
 for (const file of [
   "tools/harness/package.json",
   "tools/harness/package-lock.json",
