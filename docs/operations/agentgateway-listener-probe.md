@@ -14,7 +14,7 @@ database fallbacks.
 
 ## Run it
 
-Not on kore-agents. Live runs happen only against kore-vps, run by the Mac main session ([ADR 0194](../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md), refinement of 2026-12-08). One live run at a time, on a throwaway cluster:
+Not on kore-agents. The Mac main session is the only one that runs a live proof. This probe is not yet placed on a host: it creates and deletes its own k3d cluster, so it is a cluster-recreating proof, and where such a proof runs is not decided. It goes to the advisor or a challenged brief, as the [Undercurrent plan](../../infra/plans/21-undercurrent.md) says. One live run at a time, on a throwaway cluster:
 
 ```sh
 KORE_RUN_AGENTGATEWAY_PROBE=1 tools/kore/scripts/agentgateway-listener-probe.sh

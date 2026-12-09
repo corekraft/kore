@@ -106,8 +106,8 @@ The rules below are the loop's to change, by the process in rule 4.
    its head and evidence for its head (ADR 0195), merges without the owner.
    A change to a file that the charter protects needs the owner's review.
 7. **Live proof and activation.** A live run against kore-vps only, never on
-   kore-agents ([ADR 0194](0194-live-proofs-run-on-kore-vps-top-outcomes-first.md),
-   refinement of 2026-12-08), proves the flags that wait for local proof, and
+   kore-agents, as the 2026-12-08 refinement of [Live proofs run on kore-vps, top cross-domain products first](0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)
+   orders, proves the flags that wait for local proof, and
    records each outcome. After a
    confirmed outcome, the loop runs `harness flag activate` for `local`. It
    also runs it for each non-production environment that accepts a

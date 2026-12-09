@@ -137,7 +137,7 @@ conflicts, push, run pr check"`.
      `live-proof` label, leave the issue open, and
      `hc send kore-lanes "<lane>: #N live proof owed on kore-vps (<what to run>)"`.
      The main session on the Mac runs it, one at a time. No live run runs on
-     kore-agents ([ADR 0194, refinement of 2026-12-08](../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
+     kore-agents, as the 2026-12-08 refinement of [Live proofs run on kore-vps, top cross-domain products first](../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md) orders.
    - **Needs kore-vps or the owner:** comment exactly what the owner must run,
      add `ready-for-human`, and tell the coordinator.
 7. **bd.** `bd close <id> --reason "<PR or proof>"` once GitHub closed or merged
@@ -165,8 +165,8 @@ wait <pr>`). If no PR exists yet, run `hc wait kore-lanes --timeout 1800` and
 - Run any live run, or start a cluster, on kore-agents. Queue a kore-vps run
   instead (step 6).
 - Reach `kore-vps` from kore-agents. The tailnet blocks it. Only the Mac main
-  session reaches kore-vps, one run at a time, or dispatch `live.yml`, the
-  nightly or a release.
+  session reaches kore-vps, one run at a time.
+- Dispatch `live.yml`, the nightly or a release.
 - Touch another lane's tickets.
 - Edit `AGENTS.md` or ADR 0120 outside a ticket that says so.
 - Stop or restart the hc core, or close a terminal you did not start.
