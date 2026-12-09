@@ -4,7 +4,7 @@ import { decisionIssues, fromOverturns } from "./github-overturns.js";
 import type { GithubPollResult } from "./github-poll.js";
 import { readWindowed } from "./github-windowed.js";
 import type { Ledger } from "./ledger.js";
-import { readPollCursor, writePollCursor } from "./poll-cursor.js";
+import { pollIndexOf, readPollCursor, writePollCursor } from "./poll-state.js";
 import { acquire } from "./poll-lock.js";
 
 interface SignalsDeps {
@@ -36,20 +36,10 @@ export async function pollSignals(
   }
 }
 
-async function decidedEvents(ledger: Ledger) {
-  const made = await ledger.list({ kind: "decision.made" });
-  const defaulted = await ledger.list({ kind: "decision.defaulted" });
-  return [
-    ...made.events,
-    ...defaulted.events.filter((e) => e.wouldDefault !== true),
-  ];
-}
-
 async function poll(deps: SignalsDeps): Promise<GithubPollResult> {
-  const { events: known } = await deps.ledger.list({ source: "github" });
-  const decided = await decidedEvents(deps.ledger);
+  const index = await pollIndexOf(deps.ledger, deps.fs, deps.clock);
   const cursor = await readPollCursor(deps.fs, deps.ledger.path);
-  const have = new Set(known.map((e) => e.id));
+  const have = index.githubIds;
   const windowed = await readWindowed(
     {
       runner: deps.budget?.runner("windowed") ?? deps.runner,
@@ -58,7 +48,7 @@ async function poll(deps: SignalsDeps): Promise<GithubPollResult> {
       owner: deps.owner,
       ...(deps.since === undefined ? {} : { since: deps.since }),
     },
-    known,
+    index.latestGithub,
     have,
     {
       ...(cursor.signals === undefined ? {} : { signals: cursor.signals }),
@@ -69,7 +59,7 @@ async function poll(deps: SignalsDeps): Promise<GithubPollResult> {
     deps.budget?.runner("overturns") ?? deps.runner,
     deps.repo,
     deps.owner,
-    decisionIssues(decided),
+    decisionIssues(index.decided),
     cursor.overturns,
   );
   if (typeof windowed === "string") {

@@ -5,6 +5,7 @@ import {
   fakeLedger,
   fakeRunner,
   recordsEverything,
+  indexOf,
 } from "./ledger-support.js";
 import {
   REOPEN_CALLS,
@@ -18,7 +19,9 @@ import { acquire } from "./poll-lock.js";
 import { isTimestamp } from "./schema.js";
 import { readyEvents } from "./github-poll-ready.js";
 import { pollGithub } from "./github-poll.js";
+import { pollIndexOf } from "./poll-index.js";
 
+vi.mock("./poll-index.js", () => ({ pollIndexOf: vi.fn() }));
 vi.mock("./poll-lock.js", () => ({ acquire: vi.fn() }));
 vi.mock("./schema.js", () => ({ isTimestamp: vi.fn() }));
 vi.mock("./github-poll-ready.js", () => ({ readyEvents: vi.fn() }));
@@ -32,8 +35,8 @@ const REPO = "corekraft/kore";
 function setup(gh: Gh, held: ReturnType<typeof known>[] = []) {
   const runner = fakeRunner();
   answerGh(runner, gh);
-  const { ledger, list, record } = fakeLedger();
-  list.mockResolvedValue({ events: held, skipped: 0 });
+  const { ledger, record } = fakeLedger();
+  vi.mocked(pollIndexOf).mockResolvedValue(indexOf(held));
   recordsEverything(record);
   const poll = () =>
     pollGithub({

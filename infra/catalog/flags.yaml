@@ -634,6 +634,11 @@
         "applies": ["local"]
       },
       {
+        "name": "evidence-on-actions",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "pr-declaration-blocks",
         "kind": "harness",
         "applies": ["local"]
