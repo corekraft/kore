@@ -118,6 +118,7 @@
       "review-at-open": false,
       "review-delta": true,
       "unit-spec-mock-lint": true,
+      "flag-proof-kube-context": false,
       "judge-evidence-valid": true,
       "pr-declaration-blocks": true,
       "evidence-on-actions": false,

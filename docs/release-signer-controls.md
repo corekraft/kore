@@ -22,7 +22,12 @@ is the checklist for the part the repository cannot configure.
     `packages: write`;
   - any non-release workflow requests any write scope, except the one
     `failure-issue` job of `nightly.yml`, which may hold exactly `issues: write`,
-    `actions: read` and `contents: read` and runs only on a main run (ADR 0044);
+    `actions: read` and `contents: read` and runs only on a main run ([Managed platform images from the mirror](domains/images/decisions/0044-managed-platform-images-from-the-mirror.md)),
+    and the one `evidence` job of `evidence.yml`, which may hold exactly
+    `contents: read`, `pull-requests: write` and `statuses: write`, runs only on
+    a main run, names the environment `evidence` and has `workflow_dispatch` as
+    its only trigger
+    ([The evidence workflow holds pull request and status write scopes on a main run](domains/factory/decisions/0240-the-evidence-workflow-holds-pull-request-and-status-write-scopes-on-a-main-run.md));
   - `release.yaml` can run on `pull_request` or `pull_request_target`, or a
     signing job lacks its exact gate: `if: github.ref_type == 'tag'` for
     `release`, `mirror` and `charts`, and `if: github.ref == 'refs/heads/main'`
@@ -70,7 +75,21 @@ admin read access); each should print what the comment says.
    # allowed_actions: "selected" or "local_only"; sha_pinning_required: true
    ```
 
-4. **Who may push tags, change workflows, or bypass the ruleset.** Only
+4. **Environment `evidence` limits its deployment branches to `main`.** The job
+   `evidence` of `evidence.yml` names it, so GitHub stops a run from any other
+   ref. The repository cannot create the environment; the owner does.
+
+   ```sh
+   gh api repos/corekraft/kore/environments/evidence \
+     --jq '{name, policy: .deployment_branch_policy}'
+   gh api repos/corekraft/kore/environments/evidence/deployment-branch-policies \
+     --jq '.branch_policies[].name'
+   ```
+
+   The first call should show a custom branch policy. The second should print
+   only `main`.
+
+5. **Who may push tags, change workflows, or bypass the ruleset.** Only
    maintainers should hold write or higher, and `main` should need a reviewed
    pull request (`release.yaml` on `main` is the file that mints the identity).
 
@@ -99,7 +118,7 @@ admin read access); each should print what the comment says.
      --jq '{enforcement, rules: [.rules[] | {type, checks: .parameters.required_status_checks}]}'
    ```
 
-5. **Environment protection (not relied on today).** The signing jobs declare no
+6. **Environment protection (not relied on today).** The signing jobs declare no
    `environment:`, so there is nothing to protect yet; the check below should
    list none, or only environments with required reviewers and a `v*` tag
    deployment policy if one is added later. Adding one does not change the
@@ -110,7 +129,7 @@ admin read access); each should print what the comment says.
      --jq '.environments[]? | {name, rules: [.protection_rules[].type]}'
    ```
 
-6. **GHCR package write access.** Each package under
+7. **GHCR package write access.** Each package under
    `ghcr.io/corekraft/kore/` should grant write only to this repository's
    Actions and to maintainers. GitHub exposes no read API for package access
    settings; check each package's _Manage Actions access_ and _Manage access_
