@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { componentGatedOff, enabledComponents } from "../config/index.js";
 import { CommandError } from "../runtime/index.js";
 import { errorMessage, helmReleaseStatus } from "./probe.js";
-import { pause } from "./readiness-poll.js";
+import { isTransientApiError, pause } from "./readiness-poll.js";
 import {
   assertNoOrphanedReleases,
   gatedReleaseProblem,
@@ -13,9 +13,9 @@ import { componentOf, repositoryOf, runnerFake } from "./gate-unit-support.js";
 
 vi.mock("../config/index.js");
 vi.mock("./probe.js");
-vi.mock("./readiness-poll.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./readiness-poll.js")>()),
+vi.mock("./readiness-poll.js", () => ({
   pause: vi.fn(),
+  isTransientApiError: vi.fn(),
 }));
 
 const environment = { name: "k3d-local", kubeContext: "k3d-kore-local" };
@@ -31,6 +31,7 @@ const notFound = new CommandError("helm", ["status"], {
 });
 
 beforeEach(() => {
+  vi.mocked(isTransientApiError).mockReturnValue(false);
   vi.mocked(componentGatedOff).mockReturnValue(false);
   vi.mocked(enabledComponents).mockReturnValue([]);
   vi.mocked(errorMessage).mockImplementation((error) =>
@@ -64,6 +65,7 @@ const forbidden = new Error("forbidden: cannot read secrets");
 
 test("a TLS handshake timeout on the first try, then release not found, is a clean gated-off", async () => {
   const { runner } = runnerFake();
+  vi.mocked(isTransientApiError).mockReturnValueOnce(true);
   vi.mocked(helmReleaseStatus)
     .mockRejectedValueOnce(tlsTimeout)
     .mockRejectedValueOnce(notFound);
@@ -77,6 +79,7 @@ test("a TLS handshake timeout on the first try, then release not found, is a cle
 
 test("a transient error on all three tries is retried twice, then says kore cannot check", async () => {
   const { runner } = runnerFake();
+  vi.mocked(isTransientApiError).mockReturnValue(true);
   vi.mocked(helmReleaseStatus).mockRejectedValue(tlsTimeout);
 
   const problem = await gatedReleaseProblem(repository, runner, gatedOff);
