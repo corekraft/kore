@@ -429,6 +429,50 @@ the path of this plan to each `plan` command in place of that plan's path.
 - [ ] Run the first recompute with a route for each ticket. Then run one each
       4 hours.
 
+### Land the Open Pull Requests
+
+The lead adopted these pull requests from the two superseded plans and the
+pull request rally of 2026-12-09. The spine pull requests go first. Each line
+names the next action.
+
+Spine:
+
+- [ ] [record that a vps flag may turn on by the merge that is its live run](https://github.com/corekraft/kore/pull/4151): a judge.
+- [ ] [let the judge land a flag activation outside local](https://github.com/corekraft/kore/pull/4102): a judge. It changes harness code only, so it needs no live run.
+- [ ] [count a kore-vps live run for vps behind flag-proof-kube-context](https://github.com/corekraft/kore/pull/4013): a writer merges main into it.
+- [ ] [mark the gateway namespace for Helm on a non-local up](https://github.com/corekraft/kore/pull/4084): a judge. Its flag stays off in vps, so it merges before the live run.
+- [ ] [give the vps internal Gateway a node port and refuse it without host-published-ports](https://github.com/corekraft/kore/pull/4085): an advisor decides the safety pattern.
+- [ ] [let a reply through the vps node-port drop](https://github.com/corekraft/kore/pull/4105): a judge, as feature-flagged.
+- [ ] [`add a workflow that checks from outside that a node port is closed`](https://github.com/corekraft/kore/pull/4086): a writer fixes the checks.
+- [ ] [turn k3s-packaged-addons-off on in vps](https://github.com/corekraft/kore/pull/4060): an advisor decides the safety pattern.
+- [ ] [let golden-path-app-images apply to vps, and refuse it with no enforce policy](https://github.com/corekraft/kore/pull/4054): a judge. Its flag stays off in vps.
+- [ ] [build the two app images of a Service from a named commit](https://github.com/corekraft/kore/pull/3955): a draft. The lead finishes it or closes it.
+- [ ] [refuse canary-prober while platform-dns is off](https://github.com/corekraft/kore/pull/3887): a draft. The lead finishes it or closes it.
+- [ ] [pass service-listener-sets and its ingress values to the workload chart](https://github.com/corekraft/kore/pull/4081): an advisor decides the safety pattern.
+
+Tier track:
+
+- [ ] [`pin where a removed primary database claim is refused by suborg tenancy`](https://github.com/corekraft/kore/pull/4113): a writer fixes the checks.
+- [ ] [name the reboot-window exception to close only your own terminals](https://github.com/corekraft/kore/pull/4114): a writer fixes the checks.
+- [ ] [accept the git record as the app's view of its flag outcomes](https://github.com/corekraft/kore/pull/4124): a writer fixes the checks.
+- [ ] [Refuse an apply that moves a service namespace while the old namespace holds its resources](https://github.com/corekraft/kore/pull/3890): a new review.
+- [ ] [admit the evidence workflow's write scopes in the signer guard](https://github.com/corekraft/kore/pull/4108): the head moved after the approval. A new full run, then a new review.
+- [ ] [move the disk alert thresholds to a Signals-owned values file](https://github.com/corekraft/kore/pull/3800): an advisor decides the safety pattern.
+- [ ] [stop the agent panes with --window inside the window](https://github.com/corekraft/kore/pull/4122): an advisor decides the safety pattern.
+- [ ] [prove the platform reserve counts the backup CronJob with database-backups on](https://github.com/corekraft/kore/pull/4133): an advisor decides the safety pattern.
+- [ ] [serve the app's flags from the bff for the static frontend](https://github.com/corekraft/kore/pull/4134): an advisor decides the safety pattern.
+- [ ] [record the KEDA catalog release for request-rate scaling](https://github.com/corekraft/kore/pull/4128): no checks ran. A writer starts them.
+- [ ] [record the BFF sign-in as an accepted decision](https://github.com/corekraft/kore/pull/4131): no checks ran, and it conflicts with main. A writer merges main into it.
+- [ ] [prove a values-file move by rendering base and head](https://github.com/corekraft/kore/pull/3828): a judge.
+- [ ] [add the evidence-on-actions flag and the route that reads it](https://github.com/corekraft/kore/pull/4138): a judge.
+- [ ] [narrow the role-worktree guard allows the challenger broke](https://github.com/corekraft/kore/pull/4140): a judge.
+- [ ] [run pr evidence on the workflow when evidence-on-actions is on](https://github.com/corekraft/kore/pull/4141): a judge, after the evidence-on-actions flag pull request.
+- [ ] [release 0.56.0](https://github.com/corekraft/kore/pull/4136): a judge, after the spine pull requests above that it carries.
+
+The advisor decides the pattern pull requests as one batch. The lead does not
+ask the owner. The lead rebuilds the harness bundle right before each judge
+starts, because a judge refuses a bundle that is behind main.
+
 ### The Spine Stages
 
 - [ ] kore on kore-vps, following main.
