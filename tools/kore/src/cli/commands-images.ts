@@ -27,6 +27,11 @@ function requireFlagOn(context: CommandContext, flag: string): void {
 }
 
 export async function imagesCommand(context: CommandContext): Promise<number> {
+  if (context.action !== "lock") {
+    throw new Error(
+      `images has one action, lock; run kore images lock --environment <name> --service <name> --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex>`,
+    );
+  }
   requireFlagOn(context, goldenPathAppImagesFlag);
   requireFlagOn(context, appImageTrustFlag);
   const { parsed, repository } = context;
