@@ -995,7 +995,7 @@
   "0213":
     {
       "home": "app-flags",
-      "why": "An app reads its own flag outcomes from the record in git and, at run time, from a file the platform renders beside its flag state.",
+      "why": "An app reads its own flag outcomes from the platform-written record in git; v1 has no run-time file beside its flag state.",
     },
   "0214":
     {

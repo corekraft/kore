@@ -113,8 +113,8 @@ activates a flag in another (ADR 0194, Consequences).
   flag's evidence is only what the platform produces (ADR 0077, refinement of
   2026-11-23).
 - **An app's read-only view of its own outcomes.** This domain does not offer it
-  today. #1566's spike chooses its form, and its draft ADR 0213 is with the
-  owner.
+  today. The spike [Spike: choose how an app reads its own outcomes, read-only](https://github.com/corekraft/kore/issues/1566) chose its form: the record in git, with
+  no run-time file in v1 ([ADR 0213](../app-flags/decisions/0213-an-app-reads-its-own-flag-outcomes-from-the-git-record.md), accepted).
 - **Retiring an environment or harness flag.** This domain does not offer it
   today. ADR 0149 makes only feature flags eligible.
 

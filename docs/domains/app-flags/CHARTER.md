@@ -156,5 +156,5 @@ This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
 [ADR 0169](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)
 (`accepted`) and
-[ADR 0213](decisions/0213-an-app-reads-its-own-flag-outcomes-from-a-file-the-platform-renders-beside-its-flag-state.md)
-(`proposed`). Both sit in `decisions/` here.
+[ADR 0213](decisions/0213-an-app-reads-its-own-flag-outcomes-from-the-git-record.md)
+(`accepted`). Both sit in `decisions/` here.
