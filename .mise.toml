@@ -57,6 +57,14 @@ run = "npm --prefix tools/kore test && npm --prefix apps/reference test"
 description = "Typecheck, lint and run only the unit tests of the files given, through the commit hook's related-tests script: mise run test-related <files>. Each source file runs its own specs (same name, or the name and a hyphen), and only a file with no own spec runs the specs that import it. Starts no cluster or integration run. The full suites and kb-check run only in full.yml, once per landing"
 run = "node tools/kore/.husky/test-related.mjs"
 
+[tasks.test-static-frontend]
+description = "Run the unit spec of the static frontend template's flag reader with node:test: no dependency, no browser, no cluster"
+run = "node --test templates/static-frontend/test/flags.spec.js"
+
+[tasks.test-kotlin-bff-flags]
+description = "Run the flag specs of the kotlin-bff template that the static frontend flag endpoint touches: the reader, the controller unit spec and the route spec, under pinned Gradle and Java"
+run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
+
 [tasks.test-integration]
 description = "Run the integration tier of tools/kore and tools/harness: real units together, no cluster. Not part of the default test run or the commit hook"
 run = ["npm --prefix tools/kore run test:integration", "mise run test-integration-harness"]
