@@ -52,7 +52,7 @@ const changes = (runner: Runner, parents: string[] = ["s"]) =>
   readChanges(runner, ROOT, { sha: "a", parents });
 
 const called = (runner: ReturnType<typeof runnerWith>, args: string[]) =>
-  expect(runner.run).toHaveBeenCalledWith("git", args, { cwd: ROOT });
+  expect(runner.run.mock.calls).toContainEqual(["git", args, { cwd: ROOT }]);
 
 describe("listCommits", () => {
   it("lists main's first-parent commits from the applied commit, oldest first, with their parents", async () => {
@@ -131,11 +131,9 @@ describe("listCommits, a history it cannot read whole", () => {
       },
     });
     await expect(list(runner, "")).rejects.toThrow(HostUpdateReadError);
-    expect(runner.run).not.toHaveBeenCalledWith(
-      "git",
-      expect.arrayContaining(["rev-list"]),
-      expect.anything(),
-    );
+    expect(
+      runner.run.mock.calls.filter(([, args]) => args.includes("rev-list")),
+    ).toEqual([]);
   });
 });
 
