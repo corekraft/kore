@@ -9,6 +9,6 @@ issue: https://github.com/corekraft/kore/issues/4070
 parent: #1404
 ---
 
-# Idea 0187: judge-activation works in local
+# Idea 0192: judge-activation works in local
 
 The flag is off in every overlay. It turns on in local only after a replay shows the precheck passes an activation with its proof and refuses one without it.

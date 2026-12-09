@@ -558,7 +558,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0191-gateway-namespace-marks-proves-in-vps.md`](ideas/0191-gateway-namespace-marks-proves-in-vps.md) — One live run on kore-vps proves that the Gateway namespace gets its Helm ownership marks before the configuration is reconciled
 - [`docs/ideas/0189-flag-proof-kube-context.md`](ideas/0189-flag-proof-kube-context.md) — Behind flag-proof-kube-context, the flag gates also count a verification outcome recorded under an overlay's kubeContext, so a kore-vps live run counts for vps
 - [`docs/ideas/0190-evidence-on-actions-works-in-local-live-run.md`](ideas/0190-evidence-on-actions-works-in-local-live-run.md) — evidence-on-actions works in local (live run)
-- [`docs/ideas/0191-judge-activation-works-in-local.md`](ideas/0191-judge-activation-works-in-local.md) — judge-activation works in local
+- [`docs/ideas/0192-judge-activation-works-in-local.md`](ideas/0192-judge-activation-works-in-local.md) — judge-activation works in local
 
 ## Operations and Guides
 
