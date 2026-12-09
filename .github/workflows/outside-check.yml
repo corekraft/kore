@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
+      - name: Install netcat-openbsd
+        run: sudo apt-get install -y netcat-openbsd
       - name: Probe each port on the public address from outside
         env:
           PUBLIC_ADDRESS: ${{ secrets.KORE_VPS_PUBLIC_ADDRESS }}
