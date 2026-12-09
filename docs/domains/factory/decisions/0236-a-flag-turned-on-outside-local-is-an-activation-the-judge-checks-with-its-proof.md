@@ -25,4 +25,4 @@ The judge's dark-launch pattern covers a change whose flags are on only in the l
 ## Consequences
 
 - An activation reaches main through the judge, with its outcome and its decision on the record. A writer who declares it before the flag is on gets the unknown-pattern message.
-- The flag stays off in local until a recorded outcome shows the gate works for this pattern, as [the activation idea](../../../ideas/0187-judge-activation-works-in-local.md) records.
+- The flag stays off in local until a recorded outcome shows the gate works for this pattern, as [the activation idea](../../../ideas/0188-judge-activation-works-in-local.md) records.

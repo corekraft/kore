@@ -42,7 +42,7 @@
     {
       "loop-scorecard": true,
       "lane-factory-budget": true,
-      "lane-critical-path-order": false,
+      "lane-critical-path-order": true,
       "app-repository-plaintext-scan": false,
       "proof-provenance": true,
       "agentgateway-mesh-enrollment": true,

@@ -1,5 +1,65 @@
 # Changelog
 
+## [0.54.0](https://github.com/corekraft/kore/compare/v0.53.0...v0.54.0) (2026-12-09)
+
+
+### Features
+
+* **backup:** hand the platform-owned keycloak-db to the backup job and its password copy ([#3763](https://github.com/corekraft/kore/issues/3763)) ([e0be655](https://github.com/corekraft/kore/commit/e0be655a80439da6461579aaafcebb6c341a0ef0))
+* **canary:** list the prober day files with a named context ([#3905](https://github.com/corekraft/kore/issues/3905)) ([e00296d](https://github.com/corekraft/kore/commit/e00296d74f80d5d541f353559ba167a256480694))
+* **delivery:** accept a Jib image in the images.json of an app ([#4043](https://github.com/corekraft/kore/issues/4043)) ([14cd51e](https://github.com/corekraft/kore/commit/14cd51e90f9b7dc176fb93b493fcd9c347e45494))
+* **delivery:** build a Jib image in the platform app images workflow ([#4059](https://github.com/corekraft/kore/issues/4059)) ([5721000](https://github.com/corekraft/kore/commit/5721000450d6be9f4bcb762fd5136b094efacba0))
+* **delivery:** deliver services from their records into their suborg namespaces ([#3888](https://github.com/corekraft/kore/issues/3888)) ([4110ef9](https://github.com/corekraft/kore/commit/4110ef9b2c55b8d33ba5a71a1d09f95f3febfcc8))
+* **golden-path:** let the app pods of a Service pull with a registry secret ([#4041](https://github.com/corekraft/kore/issues/4041)) ([d0dd588](https://github.com/corekraft/kore/commit/d0dd5885ec7184d865b96ffef326f4b671a26824)), closes [#4016](https://github.com/corekraft/kore/issues/4016) [#3481](https://github.com/corekraft/kore/issues/3481)
+* **golden-path:** let the delivery chart take app images for one Service ([#3930](https://github.com/corekraft/kore/issues/3930)) ([97dc29c](https://github.com/corekraft/kore/commit/97dc29c4e95b10eb803c7076dc1223bf1a408cb8)), closes [#3925](https://github.com/corekraft/kore/issues/3925)
+* **golden-path:** pass a migration to the workload behind three flags ([#3982](https://github.com/corekraft/kore/issues/3982)) ([1fd3270](https://github.com/corekraft/kore/commit/1fd3270f3b5dace47277b456f7226c17a2f6e5f4))
+* **golden-path:** set KORE_IMAGE_DIGEST on each golden-path container ([#3913](https://github.com/corekraft/kore/issues/3913)) ([526d7cf](https://github.com/corekraft/kore/commit/526d7cff2ff19ad7887c6162d084cce84ec79e8e))
+* **harness:** audit unit specs that leave a behaving dependency real ([#4035](https://github.com/corekraft/kore/issues/4035)) ([1d70f6b](https://github.com/corekraft/kore/commit/1d70f6b51bbf1072a832fffca9ce2e7fdba7b01a))
+* **harness:** fail the pr-declaration check on a bad declaration behind pr-declaration-blocks ([#4022](https://github.com/corekraft/kore/issues/4022)) ([7c5bf2e](https://github.com/corekraft/kore/commit/7c5bf2e668ae2300d61dda140c9b4f2f05cfa01c))
+* **harness:** list evidence whose named tests do not prove the change behind judge-evidence-valid ([#3903](https://github.com/corekraft/kore/issues/3903)) ([a26a136](https://github.com/corekraft/kore/commit/a26a13624b1e6f62fd57583a16b96b4aa557500b))
+* **harness:** merge a release pull request through the judge gates ([#3904](https://github.com/corekraft/kore/issues/3904)) ([b76a642](https://github.com/corekraft/kore/commit/b76a64203099c7fa9bc5d424202082c42be2e61d))
+* **harness:** turn judge-evidence-valid on in local ([#3908](https://github.com/corekraft/kore/issues/3908)) ([dc8b71a](https://github.com/corekraft/kore/commit/dc8b71a5d89da201d57dc6a46c1ebecbe956a939))
+* **harness:** turn pr-declaration-blocks on in local ([#4026](https://github.com/corekraft/kore/issues/4026)) ([f04f90e](https://github.com/corekraft/kore/commit/f04f90ebf6cf159801f20dd2e32d5319c4408225))
+* **harness:** turn unit-spec-mock-lint on in local ([#4053](https://github.com/corekraft/kore/issues/4053)) ([8c2e2e3](https://github.com/corekraft/kore/commit/8c2e2e30eaef86e518f16ff418283d9d22ef4a41))
+* **images:** check the keyless signature and attestations of each locked app image ([#4039](https://github.com/corekraft/kore/issues/4039)) ([6d80212](https://github.com/corekraft/kore/commit/6d802129fea21261fde526ce950e6487e82bcd03))
+* **images:** declare golden-path-app-images and the app image lock ([#3929](https://github.com/corekraft/kore/issues/3929)) ([7476b9b](https://github.com/corekraft/kore/commit/7476b9b5455826e938932ff7823028b6478584e7))
+* **images:** give the in-cluster reference of a locked app image ([#4034](https://github.com/corekraft/kore/issues/4034)) ([f1c6873](https://github.com/corekraft/kore/commit/f1c687383f16615a5fae49ab064bfd5bf3eee57b)), closes [#4023](https://github.com/corekraft/kore/issues/4023)
+* **images:** read the source repository of a Service record ([#4044](https://github.com/corekraft/kore/issues/4044)) ([8c4b6d1](https://github.com/corekraft/kore/commit/8c4b6d1390208b460054df4b502913922edc5883)), closes [#4037](https://github.com/corekraft/kore/issues/4037) [#3481](https://github.com/corekraft/kore/issues/3481)
+* **images:** trust app workflow subjects and attest app images behind app-image-trust ([#3918](https://github.com/corekraft/kore/issues/3918)) ([cd99d9f](https://github.com/corekraft/kore/commit/cd99d9f1df7a44687132e687107dbc0b98b6f924))
+* **platform:** add the undercurrent-db claim to the undercurrent Service record ([#3953](https://github.com/corekraft/kore/issues/3953)) ([eb42340](https://github.com/corekraft/kore/commit/eb423406f25e2e6c87efd74bb465068a4692a1ad))
+* **platform:** deliver undercurrent in local after its live run ([#3910](https://github.com/corekraft/kore/issues/3910)) ([bef8b50](https://github.com/corekraft/kore/commit/bef8b508d1ce7c2599207c19711aa0d2c0c24fca))
+* **platform:** gate the k3s packaged add-on disables behind a vps flag ([#4008](https://github.com/corekraft/kore/issues/4008)) ([413fea9](https://github.com/corekraft/kore/commit/413fea97ed5f35f48fba92d5c35fd13b562c9e47))
+* **platform:** give the vps overlay its istio-cni values file ([#3969](https://github.com/corekraft/kore/issues/3969)) ([7062d12](https://github.com/corekraft/kore/commit/7062d1274c4ff92e9d4941729a611e4bd349d73a)), closes [#3960](https://github.com/corekraft/kore/issues/3960)
+
+
+### Bug fixes
+
+* **cli:** keep the line break after a redacted block before the next document ([#3409](https://github.com/corekraft/kore/issues/3409)) ([1a092ad](https://github.com/corekraft/kore/commit/1a092ad62c949098104ecee67f3c2ef44561a214)), closes [#3406](https://github.com/corekraft/kore/issues/3406)
+* **delivery:** read app image sign logs with escape sequences allowed ([#3901](https://github.com/corekraft/kore/issues/3901)) ([36a59d6](https://github.com/corekraft/kore/commit/36a59d641e540774590e92edc014c627b9b648aa)), closes [#3893](https://github.com/corekraft/kore/issues/3893)
+* **harness:** precheck matches feature-flagged to a diff gated upstream by a refusal ([#3850](https://github.com/corekraft/kore/issues/3850)) ([de0eb5b](https://github.com/corekraft/kore/commit/de0eb5b34b1792757d19fc57db765536230c2616))
+* **harness:** retry the none replay's GitHub reads after a server error ([#3906](https://github.com/corekraft/kore/issues/3906)) ([1945b4c](https://github.com/corekraft/kore/commit/1945b4cdc8876580a2ebb22d1b9fa9f3b3ef659d))
+* **judge:** read folder lists of a very large pull request from github ([#3912](https://github.com/corekraft/kore/issues/3912)) ([88c70ac](https://github.com/corekraft/kore/commit/88c70ac0559da3d3ed3f996ff1812899fa443f58))
+* **platform:** hand the canary prober its values while its flag is off ([#4057](https://github.com/corekraft/kore/issues/4057)) ([6719b12](https://github.com/corekraft/kore/commit/6719b1259562fa9fe69624da9df33cc5a9772488))
+* **platform:** let the vps preflight host check take thirty minutes ([#4064](https://github.com/corekraft/kore/issues/4064)) ([8844eb4](https://github.com/corekraft/kore/commit/8844eb43c618fd1da3246f9368bc0b8376781d3a))
+
+
+### Performance
+
+* **harness:** find a session report's record by the terminal's hc name ([#4080](https://github.com/corekraft/kore/issues/4080)) ([8fddffc](https://github.com/corekraft/kore/commit/8fddffcbe79b7d23e1ff1e21598dd73bf0e7993c))
+* **harness:** read one session record per hook call, not every record ([#4073](https://github.com/corekraft/kore/issues/4073)) ([f67a3ac](https://github.com/corekraft/kore/commit/f67a3acfc782f64f47f71cc7160eb638e42cbc12))
+
+
+### Documentation
+
+* **ideas:** file each send-back friction finding as an idea ([#4007](https://github.com/corekraft/kore/issues/4007)) ([f35d8fb](https://github.com/corekraft/kore/commit/f35d8fb57f004a5324d3057d74e65cc67fa20a87))
+* **ideas:** file naming each send-back's friction cause as an idea ([#3957](https://github.com/corekraft/kore/issues/3957)) ([a479199](https://github.com/corekraft/kore/commit/a479199dc051284189eba25dbfec5c79f923c22d))
+* **ideas:** file the in-cluster-ca proof in vps as an idea ([#3963](https://github.com/corekraft/kore/issues/3963)) ([bba28d9](https://github.com/corekraft/kore/commit/bba28d9dc1711f07d36c63a4197c1194e10901c9))
+* **ideas:** file the vps proof ideas for the first setup of kore-vps ([#4033](https://github.com/corekraft/kore/issues/4033)) ([94ad52a](https://github.com/corekraft/kore/commit/94ad52a95f1715c8084616d49e891ce3b3d67cee))
+* **ideas:** park moving judge-evidence to enforce as an idea ([#3952](https://github.com/corekraft/kore/issues/3952)) ([0569e1a](https://github.com/corekraft/kore/commit/0569e1a410d2b8e6948f705b307dbfa804edc9d2))
+* **judge:** tell the judge to check the proof and the closing link of a none fix ([#3917](https://github.com/corekraft/kore/issues/3917)) ([84ec593](https://github.com/corekraft/kore/commit/84ec593bbcb12b358cecbb568cdf804a2977d1a6))
+* name the identity-check decision AGENTS.md cites instead of a decision number that does not exist ([#3972](https://github.com/corekraft/kore/issues/3972)) ([b3e0cfb](https://github.com/corekraft/kore/commit/b3e0cfb064813b9fd3a5c18a6b12170030dda4ce))
+* **plan:** record one dated exception to walking skeleton first ([#3941](https://github.com/corekraft/kore/issues/3941)) ([bd2bd1a](https://github.com/corekraft/kore/commit/bd2bd1a47fd857904dcd0eafcf1f292412469762))
+
 ## [0.53.0](https://github.com/corekraft/kore/compare/v0.52.0...v0.53.0) (2026-12-08)
 
 
