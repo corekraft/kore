@@ -2,36 +2,49 @@ import { describe, expect, it } from "vitest";
 import {
   pathsIn,
   withoutAssignments,
-  withoutRegexLiterals,
+  withoutRegexTests,
 } from "./guard-role-reach.js";
 
 const DIR = "/repo/tools/kore";
 const HOME = "/home/agent";
 const JAVA = `${HOME}/.local/share/mise/installs/java/temurin-25.0.2+10.0.LTS`;
 
-describe("withoutRegexLiterals: a regex literal is cut only where a regex call or an arrow function takes it", () => {
-  it("cuts a literal that a regex method takes", () => {
-    expect(withoutRegexLiterals("b.match(/^(a|b):.*$/gm)||[]")).toBe(
-      "b.match( )||[]",
+describe("withoutRegexTests: only the exact shapes of the logged scripts are cut", () => {
+  it("cuts a match call that takes one regex literal", () => {
+    expect(withoutRegexTests("b.match(/^(a|b):.*$/gm)||[]")).toBe("b ||[]");
+    expect(withoutRegexTests("b.match(/```mermaid\\n([\\s\\S]*?)```/)")).toBe(
+      "b ",
     );
-    expect(withoutRegexLiterals('s.replace(/^\\s*\\/\\/.*$/gm,"")')).toBe(
-      's.replace( ,"")',
+  });
+
+  it("cuts an arrow function that only tests its own argument with a regex literal", () => {
+    expect(withoutRegexTests("f(k=>/check|type/.test(k))")).toBe("f( )");
+    expect(withoutRegexTests("f(([k])=>/barrel|test/.test(k))")).toBe("f( )");
+    expect(withoutRegexTests("a.some((arg) => /serviceX/.test(arg));")).toBe(
+      "a.some( );",
     );
     expect(
-      withoutRegexLiterals("b.match(/```mermaid\\n([\\s\\S]*?)```/)"),
-    ).toBe("b.match( )");
+      withoutRegexTests("f(x=>/workflows|environments\\/vps/.test(x))"),
+    ).toBe("f( )");
   });
 
-  it("cuts a literal that an arrow function tests", () => {
-    expect(withoutRegexLiterals("f(k=>/check|type/.test(k))")).toBe(
-      "f(k=> .test(k))",
-    );
-    expect(withoutRegexLiterals("f(([k])=> /x\\/y/.test(k))")).toBe(
-      "f(([k])=>  .test(k))",
-    );
+  it("keeps a path after an arrow that is not such a test", () => {
+    for (const text of [
+      "echo a=>/etc/,b",
+      "(echo a=>/etc/)",
+      "echo a=>/etc/",
+      "f(k=>/etc/.test(other))",
+      "f(k=>/etc/.test(k)",
+      "f(k=>/etc/.test(k).x)",
+      "f(k=>/etc/.exec(k))",
+      "f(k=>/etc/)",
+      "f(k=>/etc/ .test(k))",
+    ]) {
+      expect(withoutRegexTests(text)).toBe(text);
+    }
   });
 
-  it("keeps a path in parentheses, braces or after an operator", () => {
+  it("keeps a path in parentheses, braces, after an operator or in another call", () => {
     for (const text of [
       "rm -rf (/etc/)",
       "{/etc/}",
@@ -41,32 +54,18 @@ describe("withoutRegexLiterals: a regex literal is cut only where a regex call o
       "x=/etc/",
       "f(a,/etc/)",
       ";/etc/;",
-    ]) {
-      expect(withoutRegexLiterals(text)).toBe(text);
-    }
-  });
-
-  it("keeps a literal that sits inside a string", () => {
-    for (const text of [
-      'cp.execSync("a.match(/etc/)")',
-      "x('k=>/etc/.test(k)')",
-      "`b.replace(/etc/,1)`",
-    ]) {
-      expect(withoutRegexLiterals(text)).toBe(text);
-    }
-  });
-
-  it("keeps a literal that the call does not close", () => {
-    expect(withoutRegexLiterals("b.match(/etc/x")).toBe("b.match(/etc/x");
-    expect(withoutRegexLiterals("b.match(/etc/ + 1)")).toBe(
+      's.replace(/^\\s*\\/\\/.*$/gm,"")',
+      "b.search(/etc/)",
       "b.match(/etc/ + 1)",
-    );
+      "b.match(/etc/x",
+    ]) {
+      expect(withoutRegexTests(text)).toBe(text);
+    }
   });
 });
 
 describe("pathsIn: a script names a path in its strings, and a slash alone is a path", () => {
-  it("drops a regex literal that a regex call takes", () => {
-    expect(pathsIn('.replace(/^\\s*\\/\\/.*$/gm,"")', DIR, true)).toEqual([]);
+  it("drops a regex literal of the logged shapes", () => {
     expect(pathsIn("filter(([k])=>/barrel|test/.test(k))", DIR, true)).toEqual(
       [],
     );
@@ -98,6 +97,11 @@ describe("pathsIn: a script names a path in its strings, and a slash alone is a 
     expect(pathsIn('rmSync("\\/Users\\/jun\\/x")', DIR, true)).toEqual([
       "/Users/jun/x",
     ]);
+  });
+
+  it("keeps a path that an arrow function names beside its test", () => {
+    expect(pathsIn("echo a=>/etc/,b", DIR, true)).toEqual(["/etc/"]);
+    expect(pathsIn("(echo a=>/etc/)", DIR, true)).toEqual(["/etc/"]);
   });
 
   it("keeps a path in parentheses or braces of a string", () => {

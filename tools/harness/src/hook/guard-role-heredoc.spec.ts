@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { withoutRegexLiterals } from "./guard-role-reach.js";
+import { withoutRegexTests } from "./guard-role-reach.js";
 import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 
 vi.mock("./guard-role-reach.js");
 
 beforeEach(() => {
-  vi.mocked(withoutRegexLiterals).mockImplementation((text) =>
+  vi.mocked(withoutRegexTests).mockImplementation((text) =>
     text.replaceAll(/\/serviceListenerSets\//g, " "),
   );
 });
@@ -28,7 +28,7 @@ describe("withoutDataHeredocs: a heredoc that goes to a file is not data", () =>
     }
   });
 
-  it("drops a regex literal from a body that goes to a file, and keeps the other words", () => {
+  it("passes each line of a body that goes to a file through the regex cut, and keeps the other words", () => {
     expect(
       withoutDataHeredocs(
         "cat >> a.ts <<'EOF'\nargs.some((arg) => /serviceListenerSets/.test(arg));\ntouch /Users/jun/y\nEOF",

@@ -6,4 +6,3 @@
 \.enc\.yaml$
 (^|/)infra/charts/keycloak-operator/templates/crd-keycloaks\.yaml$
 ^CHANGELOG\.md$
-^tools/harness/src/hook/guard-role-reach\.spec\.ts$

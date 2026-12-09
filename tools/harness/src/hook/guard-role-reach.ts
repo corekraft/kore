@@ -15,77 +15,22 @@ const SED_WRITES_OR_RUNS = /(?:^|[\s;{}!$\d/])[wWe](?=\s|\/)/;
 const SED_COMMAND_LETTER = /(^|[\s;{}!$\d/])[wWe](?=\s|\/)/g;
 const REDIRECT_WORD = /^(?:\d*>>?|&>>?|\d*<)/;
 const BARE_OPERATOR = /^(?:\d*>>?|&>>?|\d*<)$/;
-const REGEX_LEAD =
-  /(?:\.(?:match|matchAll|replace|replaceAll|search|test)\(|=>)\s*$/;
-const REGEX_AFTER = /^(?:\.test\(|\)|,)/;
-const REGEX_FLAG = /[dgimsuvy]/;
 const SPLIT_ON_SLASH = /\.split\((["'])\/\1\)/g;
 const OWN_HOME = /^\/(?:home|Users)\/[^/]+/;
 const MISE_JAVA = "/.local/share/mise/installs/java/";
 const JAVA_VERSION = /^[A-Za-z0-9._+-]+$/;
 const CLIMBS = /(?:^|\/)\.\.(?:\/|$)/;
 
-function regexLiteralEnd(text: string, start: number): number {
-  let at = start + 1;
-  let inClass = false;
-  while (at < text.length) {
-    const char = text[at];
-    if (char === "\\") {
-      at += 2;
-      continue;
-    }
-    if (char === "\n") {
-      return -1;
-    }
-    if (inClass) {
-      inClass = char !== "]";
-    } else if (char === "[") {
-      inClass = true;
-    } else if (char === "/") {
-      break;
-    }
-    at++;
-  }
-  if (at >= text.length || at === start + 1) {
-    return -1;
-  }
-  let end = at + 1;
-  while (end < text.length && REGEX_FLAG.test(text[end] ?? "")) {
-    end++;
-  }
-  return end;
-}
+const ARROW_TEST =
+  /(\w+|\(\w+\)|\(\[\w+\]\))\s*=>\s*\/(?:[^/\\\n]|\\.)+\/[dgimsuvy]*\.test\((\w+)\)(?=\))/g;
+const MATCH_CALL = /\.match\(\/(?:[^/\\\n]|\\.)+\/[dgimsuvy]*\)/g;
 
-export function withoutRegexLiterals(text: string): string {
-  let kept = "";
-  let quote: string | null = null;
-  let at = 0;
-  while (at < text.length) {
-    const char = text[at] ?? "";
-    if (quote !== null && char === "\\") {
-      kept += text.slice(at, at + 2);
-      at += 2;
-      continue;
-    }
-    if (quote !== null || "'\"`".includes(char)) {
-      quote = quote === char ? null : (quote ?? char);
-      kept += char;
-      at++;
-      continue;
-    }
-    const end =
-      char === "/" && REGEX_LEAD.test(kept.slice(-24))
-        ? regexLiteralEnd(text, at)
-        : -1;
-    if (end > at && REGEX_AFTER.test(text.slice(end))) {
-      kept += " ";
-      at = end;
-    } else {
-      kept += char;
-      at++;
-    }
-  }
-  return kept;
+export function withoutRegexTests(text: string): string {
+  return text
+    .replaceAll(ARROW_TEST, (whole, param: string, arg: string) =>
+      param.replaceAll(/\W/g, "") === arg ? " " : whole,
+    )
+    .replaceAll(MATCH_CALL, " ");
 }
 
 export const isScriptWord = (word: string, previous: string): boolean =>
@@ -108,7 +53,7 @@ export const endsWithUrl = (words: readonly string[]): boolean => {
 export function pathsIn(word: string, dir: string, script: boolean): string[] {
   const text = withoutUrls(
     (script
-      ? withoutRegexLiterals(word)
+      ? withoutRegexTests(word)
           .replaceAll(SPLIT_ON_SLASH, " ")
           .replaceAll("\\/", "/")
       : word

@@ -1,4 +1,4 @@
-import { withoutRegexLiterals } from "./guard-role-reach.js";
+import { withoutRegexTests } from "./guard-role-reach.js";
 
 const OPERATOR = /<<(-?)\s*(['"])([A-Za-z_]\w*)\2/y;
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
@@ -146,7 +146,7 @@ export function withoutDataHeredocs(command: string): string {
       continue;
     }
     if (goesToFile(line, found)) {
-      kept.push(...lines.slice(i + 1, end).map(withoutRegexLiterals));
+      kept.push(...lines.slice(i + 1, end).map(withoutRegexTests));
       kept.push(lines[end] ?? "");
     }
     i = end;

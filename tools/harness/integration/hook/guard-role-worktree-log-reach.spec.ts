@@ -126,6 +126,29 @@ const SHELL_FED: [string, string][] = [
   ],
 ];
 
+const ARROW_PATHS: [string, string][] = [
+  [
+    "an arrow path with a comma in a file heredoc body",
+    "cat <<'EOF' > out.sh\necho a=>/etc/,b\nEOF",
+  ],
+  [
+    "an arrow path in parentheses in a file heredoc body",
+    "cat <<'EOF' > out.sh\n(echo a=>/etc/)\nEOF",
+  ],
+  [
+    "an arrow path with a comma in a node string",
+    `node -e 'cp.execSync("echo a=>/etc/,b")'`,
+  ],
+  [
+    "an arrow path in parentheses in a python string",
+    `python3 -c 'import os; os.system("(echo a=>/etc/)")'`,
+  ],
+  [
+    "an arrow function that tests another argument",
+    `node -e 'f(k=>/etc/.test(other)); fs.rmSync("/etc/x")'`,
+  ],
+];
+
 const PATH_AFTER_URL: [string, string][] = [
   [
     "a command path on the line after a URL",
@@ -147,6 +170,7 @@ describe("role-worktree: a path outside stays blocked after the guard reads a sc
     ...NOT_DATA,
     ...OTHER,
     ...SHELL_FED,
+    ...ARROW_PATHS,
     ...PATH_AFTER_URL,
   ])("blocks %s", (_name, command) => {
     expect(blocked(command)).toMatchObject({ rule: "role-worktree" });
