@@ -76,7 +76,7 @@ export async function runTickLoop(
   return 0;
 }
 
-const UPDATE_KEEPS = "The tick keeps the bundle it has and runs the pass";
+const UPDATE_KEEPS = "The harness keeps the bundle it has";
 
 export function describeUpdateFailure(error: unknown): string {
   if (error instanceof HarnessCliError) {
