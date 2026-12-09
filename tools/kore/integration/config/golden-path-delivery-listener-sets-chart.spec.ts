@@ -127,6 +127,19 @@ test("with service-listener-sets on and no suborg tenancy the render refuses and
   );
 });
 
+test("with service-listener-sets on and no internal domain or gateway the render refuses and names the cause", async () => {
+  await expect(
+    delivery(
+      "--set",
+      "suborgTenancy=true",
+      "--set",
+      "serviceRecords=true",
+      "--set",
+      "serviceListenerSets=true",
+    ),
+  ).rejects.toThrow(/serviceListenerSets needs ingress\.internalDomain/);
+});
+
 test("with service-listener-sets on the ApplicationSet passes the feature as a parameter", async () => {
   const on = await delivery(...listenerArgs);
   expect(on).toContain(

@@ -18,6 +18,9 @@
 {{- if and .Values.serviceListenerSets (not .Values.suborgTenancy) }}
 {{- fail "serviceListenerSets needs suborgTenancy: the ListenerSets are created in each record's suborg namespace, which only suborgTenancy names" }}
 {{- end }}
+{{- if and .Values.serviceListenerSets (not (and .Values.ingress .Values.ingress.internalDomain .Values.ingress.internalGateway .Values.ingress.internalGateway.name .Values.ingress.internalGateway.namespace)) }}
+{{- fail "serviceListenerSets needs ingress.internalDomain and ingress.internalGateway with a name and a namespace: kore passes them while service-listener-sets is on, and each route and ListenerSet is named from them" }}
+{{- end }}
 {{- $services := printf "infra/environments/%s/services" .Values.environment }}
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
