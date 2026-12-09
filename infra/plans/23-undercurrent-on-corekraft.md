@@ -201,7 +201,7 @@ These rules apply to each change that reaches kore-vps:
 | `griller`       | Sonnet | high   | Grill                                |
 | `answerer`      | Haiku  | medium | Grill: the domain expert             |
 | `ticket-review` | Haiku  | medium | Slice                                |
-| `writer`        | Haiku  | high   | Write                                |
+| `writer`        | Haiku  | high   | Write, Activate                      |
 | `judge`         | Haiku  | medium | Judge                                |
 
 - **A writer** on a ticket that a judge sent back two times moves to Sonnet.
