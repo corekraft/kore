@@ -102,6 +102,10 @@
       "type": "string",
       "minLength": 1
     },
+    "serviceListenerSets": {
+      "description": "Set by kore only while service-listener-sets is on, with suborg-tenancy. The sync then passes features.service-listener-sets to each workload, which renders the route and ListenerSets from ingress.names, and gives it the ingress values kore passes. Off, the sync passes no listener value.",
+      "type": "boolean"
+    },
     "suborgTenancy": {
       "description": "Set by kore only while suborg-tenancy is on, with serviceRecords and suborg-delivery-project. The workload ApplicationSet reads each service's spec file from one git files generator that excludes release files, passes the service's release file as an optional Helm values file, deploys each service into the namespace and Argo CD project of its record's suborg, and creates no namespace. With appDelivery off it also passes imageLockOnly=true, so the workload runs the images of the image lock; the records Application syncs the environment's own services directory and never a release file.",
       "type": "boolean"
@@ -166,6 +170,32 @@
         "gatewayClassName": {
           "type": "string",
           "minLength": 1
+        },
+        "internalDomain": {
+          "description": "The internal domain each service's internal name is derived under, which kore passes only while service-listener-sets is on. It is the environment's internal domain, or its platform domain when none is declared.",
+          "type": "string",
+          "maxLength": 180,
+          "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+        },
+        "internalGateway": {
+          "description": "The internal platform Gateway, with its name and namespace, that each Service's route is parented on. Kore passes it only while service-listener-sets is on.",
+          "type": "object",
+          "required": ["name", "namespace"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "namespace": { "type": "string", "minLength": 1 }
+          }
+        },
+        "externalGateway": {
+          "description": "The external platform Gateway, with its name and namespace, that each public name's ListenerSet attaches to. Kore passes it only while service-listener-sets is on and the environment declares an external gateway.",
+          "type": "object",
+          "required": ["name", "namespace"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "namespace": { "type": "string", "minLength": 1 }
+          }
         },
         "issuer": {
           "type": "string",

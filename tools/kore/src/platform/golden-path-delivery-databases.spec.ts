@@ -29,6 +29,7 @@ vi.mock("../config/index.js", () => ({
   suborgImagePolicyFlag: "suborg-image-policy",
   platformArgocdDeliveryFlag: "platform-argocd-delivery",
   platformPortalFlag: "platform-portal",
+  serviceListenerSetsFlag: "service-listener-sets",
   committedEnvironment: vi.fn(),
   gatewayClassName: vi.fn(),
   helmInstalledComponents: vi.fn(),

@@ -64,7 +64,9 @@ spec:
         path: {{ .Values.workloadPath | quote }}
         helm:
 {{- if .Values.migrationHook }}
-          values: '{{`{{ $v := dict "databases" (dig "databases" (list) .spec) }}{{ with dig "migration" "command" (list) .spec }}{{ $_ := set $v "migration" (dict "enabled" true "command" . "connectionSecret" (dict "name" (printf "%s-db-connection" $.metadata.name)) "credentialSecret" (dict "name" (printf "%s-db-app" $.metadata.name))) }}{{ $_ := set $v "features" (dict "app-delivery" true "database-backups" true) }}{{ end }}{{ toJson $v }}`}}'
+          values: '{{`{{ $v := dict "databases" (dig "databases" (list) .spec) }}{{ with dig "migration" "command" (list) .spec }}{{ $_ := set $v "migration" (dict "enabled" true "command" . "connectionSecret" (dict "name" (printf "%s-db-connection" $.metadata.name)) "credentialSecret" (dict "name" (printf "%s-db-app" $.metadata.name))) }}{{ $_ := set $v "features" (dict "app-delivery" true "database-backups" true) }}{{ end }}`}}{{- if .Values.serviceListenerSets }}{{ include "golden-path-delivery.listenerValues" . }}{{- end }}{{`{{ toJson $v }}`}}'
+{{- else if .Values.serviceListenerSets }}
+          values: '{{`{{ $v := dict }}`}}{{- if .Values.serviceDatabases }}{{`{{ $_ := set $v "databases" (dig "databases" (list) .spec) }}`}}{{- end }}{{ include "golden-path-delivery.listenerValues" . }}{{`{{ toJson $v }}`}}'
 {{- else if .Values.serviceDatabases }}
           values: '{{`{{ dict "databases" (dig "databases" (list) .spec) | toJson }}`}}'
 {{- end }}
@@ -93,6 +95,10 @@ spec:
             {{- end }}
             {{- if and .Values.suborgTenancy (not .Values.appDelivery) }}
             - name: imageLockOnly
+              value: "true"
+            {{- end }}
+            {{- if .Values.serviceListenerSets }}
+            - name: features.service-listener-sets
               value: "true"
             {{- end }}
             {{- if .Values.serviceIdentity }}

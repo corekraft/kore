@@ -6,6 +6,8 @@ import {
   gatewayClassName,
   goldenPathDatabasesFlag,
   helmInstalledComponents,
+  internalDomain,
+  internalGateway,
   keycloakHostname,
   organizationServiceApisFlag,
   platformArgocdDeliveryFlag,
@@ -186,6 +188,45 @@ function suborgTenancyValues(repository: Repository): { suborgTenancy?: true } {
   return { suborgTenancy: true };
 }
 
+function serviceListenerSetsValues(repository: Repository): {
+  serviceListenerSets?: true;
+} {
+  return repository.environment.features?.["service-listener-sets"] === true
+    ? { serviceListenerSets: true }
+    : {};
+}
+
+function listenerIngressValues(repository: Repository): {
+  internalDomain?: string;
+  internalGateway?: { name: string; namespace: string };
+  externalGateway?: { name: string; namespace: string };
+} {
+  const { environment } = repository;
+  if (environment.features?.["service-listener-sets"] !== true) {
+    return {};
+  }
+  const external = environment.gateways?.external;
+  return {
+    internalDomain: internalDomain(environment),
+    internalGateway: gatewayName(internalGateway(environment)),
+    ...(external === undefined
+      ? {}
+      : { externalGateway: gatewayName(external) }),
+  };
+}
+
+function ingressValues(repository: Repository) {
+  return {
+    platformDomain: platformPlan(repository.environment).domain,
+    gatewayClassName: gatewayClassName(repository.environment),
+    ...listenerIngressValues(repository),
+  };
+}
+
+function gatewayName(gateway: { name: string; namespace: string }) {
+  return { name: gateway.name, namespace: gateway.namespace };
+}
+
 function workloadFlagValues(repository: Repository) {
   return {
     ...safetyDefaultsValues(repository),
@@ -224,10 +265,8 @@ export async function composeGoldenPathDelivery(
       revision,
       environment: committedEnvironment(repository.environment),
       templateImages: templates,
-      ingress: {
-        platformDomain: platformPlan(repository.environment).domain,
-        gatewayClassName: gatewayClassName(repository.environment),
-      },
+      ingress: ingressValues(repository),
+      ...serviceListenerSetsValues(repository),
       sharedGateway:
         repository.environment.features?.["platform-shared-gateway"] === true,
       templateAdmission:

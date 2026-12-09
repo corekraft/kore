@@ -128,7 +128,12 @@
         "name": "service-listener-sets",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
-        "requires": ["platform-shared-gateway", "platform-hostname-ownership"]
+        "requires":
+          [
+            "platform-shared-gateway",
+            "platform-hostname-ownership",
+            "suborg-tenancy"
+          ]
       },
       {
         "name": "suborg-gateway-listeners",
