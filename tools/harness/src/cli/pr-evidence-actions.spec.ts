@@ -6,9 +6,6 @@ import { evidenceOnActions } from "./pr-evidence-actions.js";
 import { repoOf } from "./judge-shared.js";
 
 vi.mock("../evidence/index.js", () => ({ evidenceArguments: vi.fn() }));
-vi.mock("../judge/index.js", () => ({
-  JudgeError: class JudgeFault extends Error {},
-}));
 vi.mock("./judge-shared.js", () => ({ repoOf: vi.fn() }));
 
 type Reply = { code: number; stdout: string; stderr: string };
