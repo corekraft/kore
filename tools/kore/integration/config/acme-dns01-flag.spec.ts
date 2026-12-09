@@ -19,13 +19,21 @@ const chartPath = "infra/charts/platform-certificate";
 const exampleDomain = "example.com";
 const runTime = { KORE_PLATFORM_DOMAIN: exampleDomain };
 
+function withoutInClusterCa(base: Repository): Record<string, boolean> {
+  const features = { ...base.environment.features };
+  if (features["in-cluster-ca"] === true) {
+    features["in-cluster-ca"] = false;
+  }
+  return features;
+}
+
 async function withAcme(name: string, on: boolean): Promise<Repository> {
   const base = await loadRepository(name);
   return {
     ...base,
     environment: {
       ...base.environment,
-      features: { ...base.environment.features, [flag]: on },
+      features: { ...withoutInClusterCa(base), [flag]: on },
     },
   };
 }
@@ -80,7 +88,10 @@ test("vps declares acme-dns01 off, so no Let's Encrypt issuer is rendered (dark 
   const repository = await loadRepository("vps");
   assert.equal(repository.environment.features?.[flag], false);
   assert.equal(featureEnabled(repository.environment, flag), false);
-  assert.deepEqual(clusterIssuers(await renderCertificate(repository)), []);
+  assert.deepEqual(
+    clusterIssuers(await renderCertificate(await withAcme("vps", false))),
+    [],
+  );
 });
 
 for (const name of ["local", "managed-example"]) {

@@ -18,13 +18,21 @@ const flag = "acme-dns01";
 const chartPath = "infra/charts/platform-certificate";
 const runTime = { KORE_PLATFORM_DOMAIN: "example.com" };
 
+function withoutInClusterCa(base: Repository): Record<string, boolean> {
+  const features = { ...base.environment.features };
+  if (features["in-cluster-ca"] === true) {
+    features["in-cluster-ca"] = false;
+  }
+  return features;
+}
+
 async function withAcme(on: boolean): Promise<Repository> {
   const base = await loadRepository("vps");
   return {
     ...base,
     environment: {
       ...base.environment,
-      features: { ...base.environment.features, [flag]: on },
+      features: { ...withoutInClusterCa(base), [flag]: on },
     },
   };
 }

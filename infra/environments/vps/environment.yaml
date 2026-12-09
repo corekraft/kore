@@ -83,7 +83,7 @@
       "registry-tailnet-forward": false,
       "image-copy": false,
       "otlp-route": false,
-      "in-cluster-ca": false,
+      "in-cluster-ca": true,
       "k3s-registry-trust": false,
       "k3s-kubelet-reserves": false,
       "k3s-packaged-addons-off": false,
