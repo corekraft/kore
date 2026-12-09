@@ -20,7 +20,6 @@ import {
 vi.mock("node:fs/promises", () => ({ mkdir: vi.fn(), writeFile: vi.fn() }));
 vi.mock("../config/index.js", () => ({
   absolute: vi.fn(),
-  componentGatedOff: vi.fn(),
   orderedComponents: vi.fn(),
 }));
 vi.mock("./helm.js", () => ({

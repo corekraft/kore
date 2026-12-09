@@ -58,7 +58,6 @@ describe("buildRehearsalRecord", () => {
     expect(record.offRenderScope).toBe("charts");
     expect(record.offRenderNote).toMatch(/charts only/);
     expect(record.offRenderNote).toMatch(/skips raw manifest/);
-    expect(record.offRenderNote).toMatch(/gated-off components/);
     expect(record.offRenderNote).toMatch(/#2466/);
   });
 });

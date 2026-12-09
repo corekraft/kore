@@ -45,9 +45,18 @@ test("with canary-prober on, the prober is handed its approved image and the can
   expect(platformPlan).toHaveBeenCalledWith(repository.environment);
 });
 
-test("with canary-prober off the prober is handed nothing, and a missing approved image is not an error", () => {
+test("with canary-prober off and an approved image, the prober is handed the same image and page address as with it on", () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
-  expect(canaryProberHelmArgs(repository, prober)).toStrictEqual([]);
+  expect(canaryProberHelmArgs(repository, prober)).toStrictEqual([
+    "--set-string",
+    `image=${image}`,
+    "--set-string",
+    "baseURL=https://undercurrent.canary.kore.internal/",
+  ]);
+});
+
+test("with canary-prober off and no approved canary-prober image, the prober is handed nothing and that is not an error", () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
   expect(canaryProberHelmArgs(repositoryWith(), prober)).toStrictEqual([]);
 });
 

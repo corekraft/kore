@@ -13,7 +13,7 @@ export interface RehearsalInput {
 
 export const OFF_RENDER_SCOPE = "charts";
 export const OFF_RENDER_NOTE =
-  "The flag-off render comparison covers charts only: kore platform render --offline renders each chart with helm template and skips raw manifest components and gated-off components, so manifests are not compared (#2466).";
+  "The flag-off render comparison covers charts only: kore platform render --offline renders each chart with helm template and skips raw manifest components, so manifests are not compared (#2466).";
 export const OFF_RENDER_LIMIT =
   "A field left out is not checked: a change to its value does not show in this comparison. The fields left out are the field values that differ between two renders of main taken in the same run, and the renders redact Secret data, so a change to a Secret's data does not show either.";
 
