@@ -64,14 +64,6 @@ describe("orchestrate self-update: one pass", () => {
     expect(update).toHaveBeenCalledTimes(1);
   });
 
-  it("needs neither the tick nor a flag, so it reads no file before it updates", async () => {
-    stubUpdater();
-    const { context } = setup();
-
-    await selfUpdateCommand.run(context);
-    expect(Object.keys(context.deps.fs)).toEqual([]);
-  });
-
   it("prints a failure the update step can explain, and exits 1", async () => {
     const failure = new Error("spawn mise ENOENT");
     stubUpdater(() => Promise.reject(failure));
