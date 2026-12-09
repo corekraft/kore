@@ -267,3 +267,57 @@ test("with undercurrentDelivery absent, the golden-path arguments carry no under
   );
   expect(args.some((arg) => arg.includes("undercurrentDelivery"))).toBe(false);
 });
+
+const listened = (externalGateway?: { name: string; namespace: string }) =>
+  goldenPathArgs(
+    {
+      ...fakeRepository(),
+      goldenPathDelivery: {
+        ...golden,
+        serviceListenerSets: true,
+        ingress: {
+          ...golden.ingress,
+          internalDomain: "internal.kore.internal",
+          internalGateway: { name: "kore-gateway", namespace: "kore-system" },
+          ...(externalGateway === undefined ? {} : { externalGateway }),
+        },
+      },
+    },
+    goldenComponent,
+  );
+
+test("with serviceListenerSets on, the golden-path arguments end with the listener flag, the internal domain and the internal Gateway", () => {
+  expect(listened().slice(-8)).toEqual([
+    "--set",
+    "serviceListenerSets=true",
+    "--set-string",
+    "ingress.internalDomain=internal.kore.internal",
+    "--set-string",
+    "ingress.internalGateway.name=kore-gateway",
+    "--set-string",
+    "ingress.internalGateway.namespace=kore-system",
+  ]);
+});
+
+test("with an external Gateway declared, the golden-path arguments end with the external Gateway's name and namespace", () => {
+  expect(
+    listened({ name: "kore-external", namespace: "kore-edge" }).slice(-4),
+  ).toEqual([
+    "--set-string",
+    "ingress.externalGateway.name=kore-external",
+    "--set-string",
+    "ingress.externalGateway.namespace=kore-edge",
+  ]);
+});
+
+test("with serviceListenerSets absent, the golden-path arguments carry no listener argument, so the flag-off render is unchanged", () => {
+  const args = goldenPathArgs(
+    { ...fakeRepository(), goldenPathDelivery: golden },
+    goldenComponent,
+  );
+  expect(
+    args.some((arg) =>
+      /serviceListenerSets|ingress\.(internal|external)/.test(arg),
+    ),
+  ).toBe(false);
+});
