@@ -329,6 +329,11 @@
       },
       { "name": "host-published-ports", "kind": "feature", "applies": ["vps"] },
       {
+        "name": "gateway-namespace-marks",
+        "kind": "feature",
+        "applies": ["vps", "managed-example"]
+      },
+      {
         "name": "openbao",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],

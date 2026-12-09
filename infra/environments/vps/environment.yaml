@@ -85,6 +85,7 @@
       "k3s-upgrade-window": false,
       "kernel-reboot-in-window": false,
       "host-published-ports": false,
+      "gateway-namespace-marks": false,
       "platform-hostname-ownership": false,
       "platform-portal": false,
       "portal-staged-install": false,
