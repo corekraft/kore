@@ -22,6 +22,14 @@ describe("renderOutput shows one run's output in a fenced block", () => {
     expect(renderOutput("one\ntwo\n")).toBe("```text\none\ntwo\n```");
   });
 
+  it("drops terminal color codes, as escape bytes or as their ^[ caret text, and keeps every other character", () => {
+    expect(
+      renderOutput(
+        "\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m v5\n^[[31m×^[[39m failed ^[[2m(^[[22m3 ms^[[0m\n^[ [x] stays\n",
+      ),
+    ).toBe("```text\n RUN  v5\n× failed (3 ms\n^[ [x] stays\n```");
+  });
+
   it("says so when the run printed nothing", () => {
     expect(renderOutput("")).toBe("(no output)");
   });
