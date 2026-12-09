@@ -21,8 +21,8 @@ async function validate(plan: unknown) {
   });
 }
 
-describe("the app-images workflow refuses a Jib image until this commit can build one", () => {
-  it("refuses a planned Jib image, names it and the fix, and writes no image list", async () => {
+describe("the app-images workflow plans a Jib image beside a Dockerfile image", () => {
+  it("passes a planned Jib image and writes it to the image list for the build and sign steps", async () => {
     const result = await validate({
       version: "1.2.3",
       migrations: true,
@@ -36,10 +36,33 @@ describe("the app-images workflow refuses a Jib image until this commit can buil
         { name: "bff", context: "bff", builder: "jib", carriesPlan: true },
       ],
     });
+    expect(result.status).toBe(0);
+    expect(result.stderr).not.toContain("cannot build Jib images yet");
+    const lines = readFileSync(
+      join(result.root, "app-images", "images.ndjson"),
+      "utf8",
+    ).trimEnd();
+    expect(lines.split("\n")).toHaveLength(2);
+    expect(lines).toContain('"name":"bff","context":"bff","builder":"jib"');
+  });
+
+  it("refuses a planned image whose builder is not jib, names it and the fix, and writes no image list", async () => {
+    const result = await validate({
+      version: "1.2.3",
+      migrations: true,
+      images: [
+        {
+          name: "api",
+          context: "api",
+          builder: "maven",
+          carriesPlan: true,
+        },
+      ],
+    });
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain('bff declare builder "jib"');
-    expect(result.stderr).toContain("cannot build Jib images yet");
-    expect(result.stderr).toContain("declare a dockerfile");
+    expect(result.stderr).toContain('api declare a builder other than "jib"');
+    expect(result.stderr).toContain('the only builder is "jib"');
+    expect(result.stderr).toContain('declare a dockerfile or builder "jib"');
     expect(existsSync(join(result.root, "app-images", "images.ndjson"))).toBe(
       false,
     );
