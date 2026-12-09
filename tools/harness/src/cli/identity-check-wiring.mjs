@@ -3,13 +3,11 @@ import { IdentityCheck } from "./identity-check.ts";
 import { runIdentityCommand } from "./identity-command.ts";
 import { IdentityConfigComparer } from "./identity-config.ts";
 import {
-  ChartLinkError,
   diskChartMaterializer,
-  exitedWithFailure,
   IdentityHelmComparer,
 } from "./identity-helm.ts";
 import { IdentityOtherComparer } from "./identity-other.ts";
-import { CHART_FIXTURES, IdentityChartSplit } from "./identity-split.ts";
+import { identitySplitOf } from "./identity-values-wiring.mjs";
 import { IdentityScriptComparer } from "./identity-script.ts";
 
 export function checkIdentity(base, head, paths) {
@@ -29,10 +27,6 @@ export function checkIdentity(base, head, paths) {
         `${import.meta.dirname}/../../node_modules/.bin/esbuild`,
       ),
     ],
-    new IdentityChartSplit(
-      helm,
-      CHART_FIXTURES,
-      (error) => exitedWithFailure(error) || error instanceof ChartLinkError,
-    ),
+    identitySplitOf(helm, runIdentityCommand),
   ).check(base, head, paths);
 }
