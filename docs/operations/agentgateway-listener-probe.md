@@ -14,7 +14,7 @@ database fallbacks.
 
 ## Run it
 
-One live run at a time, on the idle host, on a throwaway cluster:
+One live run at a time, never on kore-agents, on a throwaway cluster:
 
 ```sh
 KORE_RUN_AGENTGATEWAY_PROBE=1 tools/kore/scripts/agentgateway-listener-probe.sh
