@@ -34,6 +34,9 @@ These gates stay, and each one fails closed:
 - A diff that edits an overlay and adds no flag line does not match.
 - The precheck must be able to read each base overlay.
 - Each read flag must be off in each overlay that declares it.
+
+The read scope narrows only as described above:
+
 - The precheck does not read test files or test-support files.
 - Each other added line with the quoted name or a constant for the flag counts, in a file that the precheck reads. In the catalog, the `owners` path can replace the added lines. Examples are a quoted key, a constant, and a line with the quoted name and more text.
 
