@@ -10,7 +10,7 @@ import { git } from "./kore-repository.js";
 
 type TemplateImages = Record<string, { image: string; digest: string }>;
 
-interface ServiceRecord {
+export interface ServiceRecord {
   file: string;
   name: string;
   organization: string | undefined;
@@ -111,7 +111,7 @@ function specFiles(repository: Repository) {
   };
 }
 
-async function serviceRecords(
+export async function serviceRecords(
   repository: Repository,
   runner: Runner,
   revision: string,
@@ -199,7 +199,7 @@ export async function refuseUnacceptedDatabases(
   }
 }
 
-interface Claim {
+export interface Claim {
   metadata: {
     name: string;
     namespace: string;
@@ -207,7 +207,7 @@ interface Claim {
   };
 }
 
-async function claimsKeptThroughSync(
+export async function claimsKeptThroughSync(
   repository: Repository,
   runner: Runner,
 ): Promise<Claim[]> {
