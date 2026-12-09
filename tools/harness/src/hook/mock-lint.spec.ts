@@ -178,7 +178,7 @@ describe("mockFindings: what it reads and refuses", () => {
     const { deps } = arrange({ fail: "git merge-base", failStderr: "" });
     await expect(find(deps)).rejects.toThrow(
       new MockLintError(
-        "`git merge-base` exited 1 with no output. Fetch both commits with `git fetch origin origin/main head111` and check that they share history, then rerun",
+        "`git merge-base` exited 1 with no output. Fetch both commits with `git fetch origin main head111` and check that they share history, then rerun",
       ),
     );
   });

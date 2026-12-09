@@ -65,7 +65,7 @@ function fixFor(command: string, args: readonly string[]): string {
   }
   switch (args[0]) {
     case "merge-base":
-      return `Fetch both commits with \`git fetch origin ${args[1]} ${args[2]}\` and check that they share history`;
+      return `Fetch both commits with \`git fetch origin ${args[1]?.replace(/^origin\//, "")} ${args[2]}\` and check that they share history`;
     case "fetch":
       return `Check that origin has commit ${args.at(-1)} and that GitHub is reachable`;
     case "archive":
