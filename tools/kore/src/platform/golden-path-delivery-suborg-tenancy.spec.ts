@@ -43,12 +43,15 @@ function git() {
   );
 }
 
-function withFlag(on: boolean) {
+function withFlag(on: boolean, deliveryProject = true) {
   return {
     ...repository,
     environment: {
       ...repository.environment,
-      features: { "suborg-tenancy": on },
+      features: {
+        "suborg-tenancy": on,
+        "suborg-delivery-project": deliveryProject,
+      },
     },
   };
 }
@@ -78,6 +81,29 @@ test("with suborg-tenancy on the values carry suborgTenancy, so the sync deploys
 test("with suborg-tenancy off the values carry no suborgTenancy, so the flag-off Application is unchanged", async () => {
   const composed = await composeGoldenPathDelivery(
     withFlag(false),
+    git(),
+    "template.lock.json",
+  );
+  expect(composed.goldenPathDelivery).not.toHaveProperty("suborgTenancy");
+});
+
+test("with suborg-tenancy on and suborg-delivery-project off the delivery is refused, naming the flag to turn on, because no suborg has the Argo CD project its workloads use", async () => {
+  await expect(
+    composeGoldenPathDelivery(
+      withFlag(true, false),
+      git(),
+      "template.lock.json",
+    ),
+  ).rejects.toThrow(
+    new Error(
+      "suborg-tenancy is on in local but suborg-delivery-project is off, so no suborg has the Argo CD project that its workloads use; turn suborg-delivery-project on in the local overlay, or turn suborg-tenancy off",
+    ),
+  );
+});
+
+test("with both flags off the delivery composes, so the flag-off environment needs no suborg-delivery-project", async () => {
+  const composed = await composeGoldenPathDelivery(
+    withFlag(false, false),
     git(),
     "template.lock.json",
   );

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
@@ -136,21 +138,109 @@ test("with suborgTenancy on the records and the workload read only their own env
   assert.doesNotMatch(stdout, /infra\/environments\/local\/services/);
 });
 
-test("with suborgTenancy on and app-delivery off the image parameters are the image lock's digests, so no record's digest overrides the lock", async () => {
-  const set = applicationSet(await render(tenancy));
-  assert.match(
-    set,
-    new RegExp(
-      `name: frontend\\.image\\n\\s+value: "ghcr\\.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}"`,
-    ),
+const service = "board";
+const appFrontend = `ghcr.io/corekraft/board/frontend@sha256:${"d".repeat(64)}`;
+const appBff = `ghcr.io/corekraft/board/bff@sha256:${"e".repeat(64)}`;
+const releaseDigest = `sha256:${"f".repeat(64)}`;
+const releaseComponent = {
+  digest: releaseDigest,
+  attestation: `ghcr.io/corekraft/board/attestations@sha256:${"9".repeat(64)}`,
+};
+const releaseFile = JSON.stringify({
+  apiVersion: "platform.kore.dev/v1alpha1",
+  kind: "ServiceRelease",
+  metadata: { name: service },
+  spec: {
+    commit: "8".repeat(40),
+    components: { frontend: releaseComponent, bff: releaseComponent },
+  },
+});
+const migrationValues = JSON.stringify({
+  databases: [
+    { name: "board-db", version: 17, size: "1Gi", retentionPolicy: "Retain" },
+  ],
+  migration: {
+    enabled: true,
+    command: ["migrate"],
+    connectionSecret: { name: "board-db-connection" },
+    credentialSecret: { name: "board-db-app" },
+  },
+  features: { "app-delivery": true },
+});
+
+const forService = (value: string) =>
+  value
+    .replaceAll('\\"', '"')
+    .replace(
+      /\{\{ if eq \.metadata\.name "([^"]+)" \}\}(.*?)\{\{ else \}\}(.*?)\{\{ end \}\}/g,
+      (_match, name: string, then: string, otherwise: string) =>
+        name === service ? then : otherwise,
+    )
+    .replaceAll("{{ .metadata.name }}", service);
+
+async function deliveredWorkload(extra: string[]): Promise<string> {
+  const root = await findRoot();
+  const set = applicationSet(
+    await render([
+      ...extra,
+      "--set-json",
+      `appImages=${JSON.stringify({ [service]: { frontend: appFrontend, bff: appBff } })}`,
+    ]),
   );
   assert.match(
     set,
-    new RegExp(
-      `name: bff\\.image\\n\\s+value: "ghcr\\.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}"`,
-    ),
+    /valueFiles:\n\s+- "(\.\.\/)+infra\/environments\/local\/services\/\{\{ \.metadata\.name \}\}\.release\.json"/,
   );
-  assert.doesNotMatch(set, /dig "spec"|attestation|"commit"/);
+  const parameters = [
+    ...set.matchAll(/- name: (\S+)\n\s+value: (["'])(.*)\2$/gm),
+  ].flatMap(([, name, , value]) => ["--set", `${name}=${forService(value!)}`]);
+  const directory = await mkdtemp(join(tmpdir(), "kore-release-"));
+  try {
+    await writeFile(join(directory, "release.json"), releaseFile);
+    await writeFile(join(directory, "values.json"), migrationValues);
+    const { stdout } = await run("helm", [
+      "template",
+      "golden-path-workload",
+      join(root, "infra/charts/golden-path-workload"),
+      "--values",
+      join(directory, "release.json"),
+      "--values",
+      join(directory, "values.json"),
+      ...parameters,
+    ]);
+    return stdout;
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+}
+
+const images = (manifest: string) =>
+  [...manifest.matchAll(/^\s+image: "(.*)"$/gm)].map((match) => match[1]);
+
+const imagesOf = (manifests: string, kind: string) =>
+  documents(manifests)
+    .filter((doc) => new RegExp(`^kind: ${kind}$`, "m").test(doc))
+    .flatMap(images);
+
+test("with suborgTenancy on and app-delivery off each Deployment and the migration Job run the digest of the image lock, not the release file's digest", async () => {
+  const manifests = await deliveredWorkload(tenancy);
+  assert.deepEqual(imagesOf(manifests, "Deployment"), [appBff, appFrontend]);
+  assert.deepEqual(imagesOf(manifests, "Job"), [appBff]);
+});
+
+test("with suborgTenancy and app-delivery on each Deployment and the migration Job run the release file's digest", async () => {
+  const manifests = await deliveredWorkload([
+    ...tenancy,
+    "--set",
+    "appDelivery=true",
+  ]);
+  const released = (reference: string) =>
+    `${reference.split("@")[0]}@${releaseDigest}`;
+  assert.deepEqual(imagesOf(manifests, "Deployment"), [
+    released(appBff),
+    released(appFrontend),
+  ]);
+  assert.deepEqual(imagesOf(manifests, "Job"), [released(appBff)]);
 });
 
 test("with suborgTenancy on the workload prunes a deleted record and the records Application keeps every object it applied", async () => {

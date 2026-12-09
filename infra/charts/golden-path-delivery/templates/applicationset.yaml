@@ -91,6 +91,10 @@ spec:
             - name: imageDigestEnv
               value: "true"
             {{- end }}
+            {{- if and .Values.suborgTenancy (not .Values.appDelivery) }}
+            - name: imageLockOnly
+              value: "true"
+            {{- end }}
             {{- if .Values.serviceIdentity }}
             - name: serviceIdentity
               value: "true"
