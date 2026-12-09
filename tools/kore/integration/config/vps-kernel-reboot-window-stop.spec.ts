@@ -8,6 +8,7 @@ import {
 } from "./vps-kernel-reboot-support.js";
 
 const STOP = "Stop the agent panes before the reboot";
+const READ_TASK = "Read kernel-reboot-in-window for the agent pane stop";
 const WINDOW_TASK = "Run the agent pane stop inside the reboot window";
 const PLAIN_TASK = "Run the agent pane stop";
 
@@ -126,7 +127,7 @@ test("with kernel-reboot-in-window on and the clock inside the window, the stop 
   const runs = await runsOf({
     ...CHECK_MODE_OFF,
     kernel_reboot_resuming: false,
-    kernel_reboot_in_window: true,
+    kernel_reboot_window_flag: true,
     kernel_reboot_clock_in_window: true,
   });
   assert.deepEqual(runs, [WINDOW_TASK]);
@@ -141,7 +142,7 @@ test("with kernel-reboot-in-window on and the clock outside the window, the stop
   const runs = await runsOf({
     ...CHECK_MODE_OFF,
     kernel_reboot_resuming: false,
-    kernel_reboot_in_window: true,
+    kernel_reboot_window_flag: true,
     kernel_reboot_clock_in_window: false,
   });
   assert.deepEqual(runs, [PLAIN_TASK]);
@@ -151,7 +152,7 @@ test("with kernel-reboot-in-window off, the stop runs without --window, as on ma
   const runs = await runsOf({
     ...CHECK_MODE_OFF,
     kernel_reboot_resuming: false,
-    kernel_reboot_in_window: false,
+    kernel_reboot_window_flag: false,
     kernel_reboot_clock_in_window: true,
   });
   assert.deepEqual(runs, [PLAIN_TASK]);
@@ -162,11 +163,27 @@ test("with kernel-reboot-in-window off, the stop runs without --window, as on ma
   );
 });
 
+test("the stop block reads kernel-reboot-in-window by name from the vps overlay, and both stop tasks gate on that read", async () => {
+  const playbook = await readRoot(PLAYBOOK);
+  assert.match(
+    nestedNamed(playbook, READ_TASK),
+    /^ {6}ansible\.builtin\.set_fact:\n {8}kernel_reboot_window_flag: .*features\['kernel-reboot-in-window'\]/m,
+  );
+  assert.match(
+    whenOf(nestedNamed(playbook, WINDOW_TASK), 6),
+    /kernel_reboot_window_flag \| bool/,
+  );
+  assert.match(
+    whenOf(nestedNamed(playbook, PLAIN_TASK), 6),
+    /kernel_reboot_window_flag \| bool/,
+  );
+});
+
 test("a resumed run stops nothing and reads no clock, whatever the flag says", async () => {
   const runs = await runsOf({
     ...CHECK_MODE_OFF,
     kernel_reboot_resuming: true,
-    kernel_reboot_in_window: true,
+    kernel_reboot_window_flag: true,
   });
   assert.deepEqual(runs, []);
 });
