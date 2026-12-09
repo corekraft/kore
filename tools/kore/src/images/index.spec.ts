@@ -28,6 +28,7 @@ import * as appImageLock from "./app-image-lock.js";
 import * as appImageReferenceModule from "./app-image-reference.js";
 import * as appImageVerify from "./app-image-verify.js";
 import * as serviceSourceRepository from "./service-source-repository.js";
+import * as appImageLocking from "./app-image-locking.js";
 
 vi.mock("./image-lock.js");
 vi.mock("./platform-image-lock.js");
@@ -55,6 +56,7 @@ vi.mock("./app-image-lock.js");
 vi.mock("./app-image-reference.js");
 vi.mock("./app-image-verify.js");
 vi.mock("./service-source-repository.js");
+vi.mock("./app-image-locking.js");
 
 test("the images barrel exposes exactly the public surface, each name from the module that owns it", () => {
   const owners: Record<string, unknown> = {
@@ -113,6 +115,7 @@ test("the images barrel exposes exactly the public surface, each name from the m
     verifyAppImageService: appImageVerify.verifyAppImageService,
     readServiceSourceRepository:
       serviceSourceRepository.readServiceSourceRepository,
+    lockAppImage: appImageLocking.lockAppImage,
   };
 
   expect(Object.keys(images).sort()).toEqual(Object.keys(owners).sort());
