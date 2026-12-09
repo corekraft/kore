@@ -44,7 +44,7 @@ accepted on 2026-12-02 on #2505, so each line below is decided. A capability
 enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
 2026-11-29); each line names the capability id it has there.
 
-- **Migrations run before the rollout** (`migration-before-rollout`). A PreSync
+- **Migrations run before the rollout** (`migration-before-rollout`). A Sync-phase
   hook Job runs the release's migrate command from the release's own image,
   by digest, before new pods roll; a failed migration fails the sync and the old
   pods keep serving. The hook template is Golden-path app kit's chart
@@ -77,7 +77,7 @@ enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
   ([ADR 0155](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision),
   #1652), is #1579.
 - **A shadow migration before the real one** (`shadow-migration`). An earlier
-  PreSync hook runs the release's migrations, schema or data, on a copy of the
+  Sync-phase hook runs the release's migrations, schema or data, on a copy of the
   database and runs the previous and new suites against the result; the real
   migration runs only when it passed. #1586 builds it. Where the copy comes
   from is #2505's question.
@@ -121,7 +121,7 @@ enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
   the rule for a restorable backup (ADR 0155). This domain reads them: the
   contract release gate asks whether the backup is restorable (#1652), the
   shadow run takes its copy from Data protection (the clone of #1657, as ADR
-  0171's refinement decides), and the backup taken as the first PreSync hook of a migrating
+  0171's refinement decides), and the backup taken as the first hook of a migrating
   release is theirs (#1658).
 - **Golden-path app kit** owns the workload chart and its migration hook
   template (`infra/charts/golden-path-workload/templates/migration.yaml`) with

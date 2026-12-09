@@ -3,6 +3,7 @@ import type { StopComment } from "../decision/index.js";
 import { FlagError } from "../flag/index.js";
 import { ghJson, OWNER_ITEMS_ISSUE } from "../ledger/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
+import { DEFAULT_REPO, ownerLogin } from "./poll-helpers.js";
 
 export type OwnerStop =
   | { readonly stopped: false }
@@ -70,4 +71,21 @@ export async function ownerStopOf(
         stopped: true,
         reason: `The owner's hold all on #${OWNER_ITEMS_ISSUE} stands since ${hold.at} (${hold.url}). It stays until the owner writes an untagged resume on #${OWNER_ITEMS_ISSUE}.`,
       };
+}
+
+export async function stopReasonOf(
+  context: CommandContext,
+): Promise<string | undefined> {
+  if (!(await stopFlagOn(context))) {
+    return undefined;
+  }
+  const owner = await ownerLogin(context, DEFAULT_REPO);
+  if (typeof owner !== "string") {
+    throw new FlagError(owner.error);
+  }
+  const stop = await ownerStopOf(context, DEFAULT_REPO, owner);
+  if ("error" in stop) {
+    throw new FlagError(stop.error);
+  }
+  return stop.stopped ? stop.reason : undefined;
 }

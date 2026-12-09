@@ -62,6 +62,67 @@ describe("upstreamGates matches a diff that calls a refusal on a flag declared o
   });
 });
 
+describe("upstreamGates ignores a gate name that sits in a comment, a string or a declaration", () => {
+  it("is empty when the gate name sits only in a line comment on an added line", () => {
+    const commented = file(PATH, [
+      [
+        ctx("const actions = {"),
+        add("    // backup: async () => dataBackupCommand(),"),
+        add("    backup: async () => workingBackup(),"),
+      ],
+    ]);
+    expect(upstreamGates([commented], OFF, texts(REFUSING))).toEqual([]);
+  });
+
+  it("is empty when the gate name sits only in a block comment on an added line", () => {
+    const commented = file(PATH, [
+      [ctx("const actions = {"), add("    /* backup: dataBackupCommand() */")],
+    ]);
+    expect(upstreamGates([commented], OFF, texts(REFUSING))).toEqual([]);
+  });
+
+  it("is empty when the gate name sits only in a string literal on an added line", () => {
+    const quoted = file(PATH, [
+      [
+        ctx("const actions = {"),
+        add('    backup: async () => describe("dataBackupCommand()"),'),
+      ],
+    ]);
+    expect(upstreamGates([quoted], OFF, texts(REFUSING))).toEqual([]);
+  });
+
+  it("is empty when the added line declares a method of the gate's name with no call", () => {
+    const method = file(PATH, [
+      [ctx("class Backups {"), add("  dataBackupCommand(): never {")],
+    ]);
+    expect(upstreamGates([method], OFF, texts(REFUSING))).toEqual([]);
+  });
+
+  it("is empty when the change replaces a working call with the gate call in the same hunk", () => {
+    const replaced = file(PATH, [
+      [
+        ctx("const actions = {"),
+        del("    backup: async () => workingBackup(),"),
+        add(ROUTED),
+      ],
+    ]);
+    expect(upstreamGates([replaced], OFF, texts(REFUSING))).toEqual([]);
+  });
+
+  it("still matches when the removed line in the same hunk holds no call", () => {
+    const replaced = file(PATH, [
+      [
+        ctx("const actions = {"),
+        del("    backup: async () => undefined,"),
+        add(ROUTED),
+      ],
+    ]);
+    expect(upstreamGates([replaced], OFF, texts(REFUSING))).toEqual([
+      { name: "dataBackupCommand", path: PATH, flags: ["database-backups"] },
+    ]);
+  });
+});
+
 const CALLER = "tools/kore/src/cli/commands-backup-routes.ts";
 const IMPORTED =
   'import { dataBackupCommand } from "./commands-backup-data.js";';

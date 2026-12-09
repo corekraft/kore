@@ -273,7 +273,7 @@
       {
         "name": "golden-path-app-images",
         "kind": "feature",
-        "applies": ["local"],
+        "applies": ["local", "vps"],
         "requires": ["platform-argocd-delivery"]
       },
       {
@@ -328,6 +328,11 @@
         "applies": ["local"]
       },
       { "name": "host-published-ports", "kind": "feature", "applies": ["vps"] },
+      {
+        "name": "gateway-namespace-marks",
+        "kind": "feature",
+        "applies": ["vps", "managed-example"]
+      },
       {
         "name": "openbao",
         "kind": "feature",
@@ -454,6 +459,7 @@
       },
       { "name": "gated-help-exempt", "kind": "harness", "applies": ["local"] },
       { "name": "judge-pattern-none", "kind": "harness", "applies": ["local"] },
+      { "name": "judge-activation", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-release-proof",
         "kind": "harness",
@@ -600,6 +606,11 @@
         "applies": ["local"]
       },
       {
+        "name": "flag-proof-kube-context",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "flag-activate-accepts-clearance",
         "kind": "harness",
         "applies": ["local"]
@@ -630,6 +641,11 @@
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-evidence-valid",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "evidence-on-actions",
         "kind": "harness",
         "applies": ["local"]
       },

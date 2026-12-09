@@ -4,6 +4,7 @@ import { syncLocalSecrets } from "./secrets.js";
 import { applySmtpCredentials, parseSmtpCredentials } from "./smtp-secret.js";
 import { ensureLocalCaTrust, loadLocalCa } from "./local-ca-trust.js";
 import {
+  ensureGatewayNamespace,
   installLocalTrust,
   removeLocalTrustArtifacts,
   trustIssuer,
@@ -29,6 +30,7 @@ test("the security barrel exposes exactly the local secret sync, local trust, lo
     "backupCopyDocuments",
     "cloudflareTokenChecksumAnnotation",
     "cloudflareTokenSecretName",
+    "ensureGatewayNamespace",
     "ensureLocalCaTrust",
     "installLocalTrust",
     "loadLocalCa",
@@ -45,6 +47,7 @@ test("the security barrel exposes exactly the local secret sync, local trust, lo
   expect(security.ensureLocalCaTrust).toBe(ensureLocalCaTrust);
   expect(security.loadLocalCa).toBe(loadLocalCa);
   expect(security.syncLocalSecrets).toBe(syncLocalSecrets);
+  expect(security.ensureGatewayNamespace).toBe(ensureGatewayNamespace);
   expect(security.installLocalTrust).toBe(installLocalTrust);
   expect(security.removeLocalTrustArtifacts).toBe(removeLocalTrustArtifacts);
   expect(security.trustIssuer).toBe(trustIssuer);

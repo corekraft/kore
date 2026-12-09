@@ -1,0 +1,165 @@
+import {
+  assertMayTurnOn,
+  type Overlay,
+  type OutcomeRecords,
+} from "../flag/index.js";
+import { activationGate } from "./activation-gate.js";
+import {
+  activationRule,
+  type Flip,
+  type OverlayPair,
+} from "./activation-rule.js";
+import type { ChangedFile } from "./diff.js";
+
+export interface ActivationInput {
+  files: readonly ChangedFile[];
+  body: string;
+  overlays: readonly OverlayPair[];
+  requires(flag: string): Promise<string[]>;
+  outcomes: OutcomeRecords;
+  clearance(): Promise<boolean>;
+  stop(): Promise<string | undefined>;
+  comment(id: string): Promise<string | undefined>;
+}
+
+export interface ActivationResult {
+  flips: Flip[];
+  refusals: string[];
+}
+
+type Try<T> = { ok: true; value: T } | { ok: false; error: string };
+
+async function attempt<T>(run: () => Promise<T>): Promise<Try<T>> {
+  try {
+    return { ok: true, value: await run() };
+  } catch (cause) {
+    return {
+      ok: false,
+      error: cause instanceof Error ? cause.message : String(cause),
+    };
+  }
+}
+
+const COMMENT_LINK =
+  /^https:\/\/github\.com\/corekraft\/kore\/issues\/\d+#issuecomment-(\d+)$/;
+
+export function decisionLinesOf(body: string): string[] {
+  const visible = body.replace(/<!--[\s\S]*?-->/g, "");
+  return visible.split("\n").flatMap((line) => {
+    const named = /^\s*Decision:\s*(.*?)\s*$/i.exec(line)?.[1];
+    return named === undefined ? [] : [named.replace(/^`|`$/g, "").trim()];
+  });
+}
+
+async function decisionRefusals(
+  input: ActivationInput,
+  flips: readonly Flip[],
+): Promise<string[]> {
+  const lines = decisionLinesOf(input.body);
+  const production = flips
+    .filter((f) => f.production)
+    .map((f) => f.environment);
+  const refusals: string[] = [];
+  if (production.length > 0 && lines.length !== 1) {
+    refusals.push(
+      `${production.join(", ")} ${production.length === 1 ? "is a production overlay" : "are production overlays"}, so the body needs exactly one Decision: line linking the advisor decision or challenged brief that covers the flag; it has ${lines.length}`,
+    );
+  }
+  for (const line of lines) {
+    const id = COMMENT_LINK.exec(line)?.[1];
+    if (id === undefined) {
+      refusals.push(
+        `The Decision: line ${line === "" ? "is blank" : `names ${line}, which is not a comment link in corekraft/kore`}`,
+      );
+      continue;
+    }
+    const read = await attempt(() => input.comment(id));
+    if (!read.ok || read.value === undefined) {
+      refusals.push(
+        `The Decision: comment ${line} cannot be read, so the decision that covers the flip is unknown`,
+      );
+    }
+  }
+  return refusals;
+}
+
+function headOverlay(pair: OverlayPair | undefined, flip: Flip): Overlay {
+  const features = pair?.after?.["features"] as
+    Record<string, boolean> | undefined;
+  return {
+    environment: flip.environment,
+    path: pair?.path ?? "",
+    text: "",
+    features: features ?? {},
+    production: flip.production,
+  };
+}
+
+async function proofRefusal(
+  input: ActivationInput,
+  flip: Flip,
+): Promise<string | undefined> {
+  const found = await attempt(() =>
+    activationGate(input.outcomes, {
+      flag: flip.flag,
+      environment: flip.environment,
+      release: undefined,
+      production: flip.production,
+      accepted: () => input.clearance(),
+    }),
+  );
+  if (!found.ok) {
+    return `${flip.flag} in ${flip.environment}: the outcome records cannot be read: ${found.error}`;
+  }
+  if (found.value.proof !== undefined) {
+    return undefined;
+  }
+  const why =
+    found.value.refused.length > 0 ? `: ${found.value.refused.join("; ")}` : "";
+  return `No confirmed verification outcome of ${flip.flag} in ${flip.environment} is recorded on the head${why}`;
+}
+
+async function flipRefusals(
+  input: ActivationInput,
+  flip: Flip,
+): Promise<string[]> {
+  const pair = input.overlays.find((o) => o.environment === flip.environment);
+  const requires = await attempt(() => input.requires(flip.flag));
+  if (!requires.ok) {
+    return [requires.error];
+  }
+  try {
+    assertMayTurnOn(headOverlay(pair, flip), flip.flag, requires.value);
+  } catch (cause) {
+    return [cause instanceof Error ? cause.message : String(cause)];
+  }
+  const proof = await proofRefusal(input, flip);
+  return proof === undefined ? [] : [proof];
+}
+
+export async function activationCheck(
+  input: ActivationInput,
+): Promise<ActivationResult> {
+  const rule = activationRule(input.files, input.overlays);
+  if (rule.refusals.length > 0) {
+    return { flips: [], refusals: rule.refusals };
+  }
+  const stop = await attempt(() => input.stop());
+  if (!stop.ok) {
+    return refused([`the owner's stop cannot be read: ${stop.error}`]);
+  }
+  if (stop.value !== undefined) {
+    return refused([stop.value]);
+  }
+  const refusals = await decisionRefusals(input, rule.flips);
+  for (const flip of rule.flips) {
+    refusals.push(...(await flipRefusals(input, flip)));
+  }
+  return refusals.length === 0
+    ? { flips: rule.flips, refusals }
+    : refused(refusals);
+}
+
+function refused(refusals: string[]): ActivationResult {
+  return { flips: [], refusals };
+}

@@ -23,12 +23,11 @@ async function withFeatures(
 }
 
 async function rejectionOf(repository: Repository): Promise<string> {
-  try {
-    await validateRepository(repository);
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-  return "";
+  return validateRepository(repository).then(
+    () => "",
+    (error: unknown) =>
+      error instanceof Error ? error.message : String(error),
+  );
 }
 
 test("the real flag manifest validates every overlay it covers, local, vps and managed-example, without a validation error", async () => {
@@ -141,6 +140,7 @@ const vpsAppliedFlags = [
   "golden-path-safety-defaults",
   "golden-path-service-identity",
   "golden-path-image-digest-env",
+  "golden-path-app-images",
   "app-delivery",
   "app-image-trust",
   "shadow-migration",
@@ -149,6 +149,7 @@ const vpsAppliedFlags = [
   "pvc-ownership-admission",
   "release-recovery-argocd-refusal",
   "host-published-ports",
+  "gateway-namespace-marks",
   "openbao",
   "database-backups",
   "openbao-snapshots",
@@ -187,12 +188,9 @@ test("an environment flag marked never-retire is reported as never retiring, and
 
 test("the real manifest declares each prerequisite the overlay check enforces, so the requirement is stated once in the manifest and the old check agrees with it", async () => {
   const { flags } = await loadRepository("local");
-  assert.deepEqual(requiredFlags(flags, "registry-by-name"), [
-    "platform-shared-gateway",
-  ]);
-  assert.deepEqual(requiredFlags(flags, "otlp-route"), [
-    "platform-shared-gateway",
-  ]);
+  for (const name of ["registry-by-name", "otlp-route"]) {
+    assert.deepEqual(requiredFlags(flags, name), ["platform-shared-gateway"]);
+  }
   assert.deepEqual(requiredFlags(flags, "service-listener-sets"), [
     "platform-shared-gateway",
     "platform-hostname-ownership",

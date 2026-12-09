@@ -6,7 +6,9 @@ export const PATTERNS = [
   "expand-contract",
 ] as const;
 export const NONE = "none";
-export type Pattern = (typeof PATTERNS)[number] | typeof NONE;
+export const ACTIVATION = "activation";
+export type Pattern =
+  (typeof PATTERNS)[number] | typeof NONE | typeof ACTIVATION;
 
 export type Declaration =
   | {
@@ -47,9 +49,19 @@ function lines(body: string, field: keyof typeof FIELDS): string[] {
 }
 
 const isPattern = (value: string): value is Pattern =>
-  [...PATTERNS, NONE].some((pattern) => pattern === value);
+  [...PATTERNS, NONE, ACTIVATION].some((pattern) => pattern === value);
 
 const unknownNone = `Unknown safety pattern "${NONE}". ${FIX}`;
+const unknownActivation = `Unknown safety pattern "${ACTIVATION}". ${FIX}`;
+
+export function gateActivation(
+  declaration: Declaration,
+  activationOn: boolean,
+): Declaration {
+  return declaration.ok && declaration.pattern === ACTIVATION && !activationOn
+    ? { ok: false, reason: unknownActivation }
+    : declaration;
+}
 
 export function parseDeclaration(body: string): Declaration {
   const declared = lines(body, "pattern");

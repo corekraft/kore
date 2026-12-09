@@ -15,7 +15,11 @@ import {
   type Report,
 } from "../judge/index.js";
 export { checklistModes } from "./judge-modes.js";
-import { checklistModes, upstreamGateMode } from "./judge-modes.js";
+import {
+  checklistModes,
+  ownerStopReader,
+  upstreamGateMode,
+} from "./judge-modes.js";
 
 export const FAILED = 1;
 
@@ -111,6 +115,7 @@ export async function checkedPrecheck(...args: CheckedArgs): Promise<Report> {
   const upstreamGate = await upstreamGateMode(context);
   const read = await precheck(context, root, repo, pr, reviewers, {
     upstreamGate,
+    ownerStop: ownerStopReader(context),
   });
   const report = await withEvidence(
     context,

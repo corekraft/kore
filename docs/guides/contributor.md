@@ -309,6 +309,15 @@ Dark launch means on only in `local`.
    manifest, records a `flag.retired` event, and prints each reference to delete
    ([ADR 0149](../domains/evidence-activation/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)).
 
+A flag turned on outside local is an activation, not a dark launch. The pull
+request declares `Safety pattern: activation` with its `Idea:` line, and the judge's
+precheck passes it only when the head holds, for each flag and environment, a
+confirmed verification outcome that the flag activation gate accepts, and a
+production overlay links the advisor decision or challenged brief that covers it
+in one `Decision: <comment URL>` line. The precheck refuses the activation while
+the owner's stop stands. The pattern stays unknown while the `judge-activation`
+flag is off in the local overlay ([the activation decision record](../domains/factory/decisions/0242-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md)).
+
 ## Evaluating a harness idea
 
 `node skills/bin/harness.mjs evaluate` closes the loop on a `kind: harness` idea, named by its number; `harness evaluate --help` names its options ([plan 12](../../infra/plans/12-self-improving-loop.md), Step 3).
