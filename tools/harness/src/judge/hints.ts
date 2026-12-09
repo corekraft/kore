@@ -203,7 +203,7 @@ function existingFlags(
     }
   }
   const { kept, owners } = prereqSplit(files);
-  const reads = readsFlag(kept, constants);
+  const reads = readsFlag(kept, constants, true);
   const read = [...values.keys()].filter((n) => reads(n) || owners.includes(n));
   return read.length > 0 &&
     read.every((name) => values.get(name)?.every((v) => v === false))
