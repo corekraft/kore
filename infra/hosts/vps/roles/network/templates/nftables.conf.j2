@@ -65,6 +65,6 @@ table inet kore_host {
     type filter hook forward priority filter; policy accept;
 
     iifname "tailscale0" accept
-    iifname != "tailscale0" meta l4proto { tcp, udp } ct original proto-dst 30000-32767 ct original proto-dst != { {{ external_node_ports | join(', ') }} } drop
+    iifname != "tailscale0" meta l4proto { tcp, udp } ct direction original ct original proto-dst 30000-32767 ct original proto-dst != { {{ external_node_ports | join(', ') }} } drop
   }
 }
