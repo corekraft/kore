@@ -20,6 +20,7 @@ const attestationTypes = [
   "urn:kore:migration-plan:v1",
 ];
 const unknownManifest = "MANIFEST_UNKNOWN: manifest unknown";
+const lockCommand = `kore images lock --environment <name> --service ${service} --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex>`;
 
 const components = {
   frontend: {
@@ -193,6 +194,19 @@ test("a present component that no trusted subject has signed fails, and the erro
   expect(message).toContain("bff");
   expect(message).toContain("signature");
   expect(message).toContain("To fix:");
+  expect(message).toContain(lockCommand);
+  expect(message).not.toContain("app image lock");
+});
+
+test("a service with one component missing from its registry names kore images lock with its real options, and never tells the operator to write the lock by hand", async () => {
+  const { runner } = fakeRunner(absent("bff"));
+
+  const message = await failureOf(
+    verifyAppImageService(runner, service, entry, source, [subject]),
+  );
+
+  expect(message).toContain(lockCommand);
+  expect(message).not.toContain("app image lock");
 });
 
 test("with cosign verify failing for the bff only, the error names bff and does not name frontend", async () => {
@@ -203,7 +217,7 @@ test("with cosign verify failing for the bff only, the error names bff and does 
   );
 
   expect(message).toContain("bff");
-  expect(message).not.toContain("frontend");
+  expect(message).not.toContain(`${service} frontend (`);
 });
 
 test("a present component that misses one of the three attestations fails, and the error names that attestation", async () => {
