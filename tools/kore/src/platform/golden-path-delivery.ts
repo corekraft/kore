@@ -11,6 +11,7 @@ import {
   platformArgocdDeliveryFlag,
   platformPlan,
   platformPortalFlag,
+  suborgDeliveryProjectFlag,
   type GoldenPathPreviewValues,
   type Repository,
 } from "../config/index.js";
@@ -142,8 +143,25 @@ async function checkedServiceDatabasesValues(
   if (repository.environment.features?.[goldenPathDatabasesFlag] !== true) {
     return {};
   }
-  await refuseUnacceptedDatabases(repository, runner, revision, templates);
+  await refuseUnacceptedDatabases(
+    repository,
+    runner,
+    revision,
+    templates,
+    migrationHookValues(repository).migrationHook === true,
+  );
   return { serviceDatabases: true };
+}
+
+function migrationHookValues(repository: Repository): {
+  migrationHook?: true;
+} {
+  const features = repository.environment.features;
+  return features?.[goldenPathDatabasesFlag] === true &&
+    features?.[appDeliveryFlag] === true &&
+    features?.["database-backups"] === true
+    ? { migrationHook: true }
+    : {};
 }
 
 function undercurrentDeliveryValues(repository: Repository): {
@@ -152,6 +170,19 @@ function undercurrentDeliveryValues(repository: Repository): {
   return repository.environment.features?.["undercurrent-delivery"] === true
     ? { undercurrentDelivery: true }
     : {};
+}
+
+function suborgTenancyValues(repository: Repository): { suborgTenancy?: true } {
+  const { name, features } = repository.environment;
+  if (features?.["suborg-tenancy"] !== true) {
+    return {};
+  }
+  if (features[suborgDeliveryProjectFlag] !== true) {
+    throw new Error(
+      `suborg-tenancy is on in ${name} but ${suborgDeliveryProjectFlag} is off, so no suborg has the Argo CD project that its workloads use; turn ${suborgDeliveryProjectFlag} on in the ${name} overlay, or turn suborg-tenancy off`,
+    );
+  }
+  return { suborgTenancy: true };
 }
 
 function workloadFlagValues(repository: Repository) {
@@ -184,13 +215,7 @@ export async function composeGoldenPathDelivery(
     "the golden-path ApplicationSet needs",
   );
   const revision = await git(repository, runner, ["rev-parse", "HEAD"]);
-  const databases = await checkedServiceDatabasesValues(
-    repository,
-    runner,
-    revision,
-    templates,
-  );
-  return {
+  const composed = {
     ...repository,
     goldenPathDelivery: {
       repoURL,
@@ -208,9 +233,10 @@ export async function composeGoldenPathDelivery(
         true,
       autoscaling: repository.environment.features?.[autoscalingFlag] === true,
       ...workloadFlagValues(repository),
-      ...databases,
+      ...migrationHookValues(repository),
       ...undercurrentDeliveryValues(repository),
       ...appDeliveryValues(repository),
+      ...suborgTenancyValues(repository),
       ...previewRequest,
       serviceRecords:
         repository.environment.features?.[platformPortalFlag] === true &&
@@ -225,5 +251,15 @@ export async function composeGoldenPathDelivery(
           }
         : {}),
     },
+  };
+  const databases = await checkedServiceDatabasesValues(
+    composed,
+    runner,
+    revision,
+    templates,
+  );
+  return {
+    ...composed,
+    goldenPathDelivery: { ...composed.goldenPathDelivery, ...databases },
   };
 }

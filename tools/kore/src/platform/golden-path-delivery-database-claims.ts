@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import {
   serviceRegistrationsDirectory,
+  servicesDirectory,
   type Component,
   type Repository,
 } from "../config/index.js";
@@ -12,7 +13,60 @@ type TemplateImages = Record<string, { image: string; digest: string }>;
 interface ServiceRecord {
   file: string;
   name: string;
+  organization: string | undefined;
   databases: unknown;
+  migration: unknown;
+}
+
+function templateTruthy(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+  if (value !== null && typeof value === "object") {
+    return Object.keys(value).length > 0;
+  }
+  return Boolean(value);
+}
+
+function migrationCommand(record: ServiceRecord): unknown {
+  const command = (record.migration as { command?: unknown } | null)?.command;
+  return templateTruthy(command) ? command : undefined;
+}
+
+function claimedPrimaryArguments(
+  repository: Repository,
+  record: ServiceRecord,
+): string[] {
+  const golden = repository.goldenPathDelivery;
+  if (!golden?.signin || !golden.bffSharedSession) {
+    return [];
+  }
+  return [
+    "--set-string",
+    `ingress.host=${record.name}.${record.organization}.${golden.ingress.platformDomain}`,
+    "--set-string",
+    `ingress.gatewayClassName=${golden.ingress.gatewayClassName}`,
+    "--set",
+    "signin.enabled=true",
+    "--set-string",
+    `signin.issuerUri=${golden.signin.issuerUri}`,
+    "--set",
+    "bffSharedSession=true",
+  ];
+}
+
+function migrationArguments(record: ServiceRecord, command: unknown): string[] {
+  return [
+    "--set-json",
+    `migration=${JSON.stringify({
+      enabled: true,
+      command,
+      connectionSecret: { name: `${record.name}-db-connection` },
+      credentialSecret: { name: `${record.name}-db-app` },
+    })}`,
+    "--set-json",
+    `features=${JSON.stringify({ "app-delivery": true, "database-backups": true })}`,
+  ];
 }
 
 async function serviceRecord(
@@ -22,7 +76,10 @@ async function serviceRecord(
   file: string,
 ): Promise<ServiceRecord> {
   const text = await git(repository, runner, ["show", `${revision}:${file}`]);
-  let manifest: { metadata: { name: string }; spec?: { databases?: unknown } };
+  let manifest: {
+    metadata: { name: string };
+    spec?: { organization?: string; databases?: unknown; migration?: unknown };
+  };
   try {
     manifest = JSON.parse(text) as typeof manifest;
   } catch (error) {
@@ -33,7 +90,24 @@ async function serviceRecord(
   return {
     file,
     name: manifest.metadata.name,
+    organization: manifest.spec?.organization,
     databases: manifest.spec?.databases,
+    migration: manifest.spec?.migration,
+  };
+}
+
+function specFiles(repository: Repository) {
+  const golden = repository.goldenPathDelivery;
+  if (golden?.suborgTenancy) {
+    return {
+      directory: servicesDirectory(golden.environment),
+      isSpec: (file: string) =>
+        file.endsWith(".json") && !file.endsWith(".release.json"),
+    };
+  }
+  return {
+    directory: serviceRegistrationsDirectory,
+    isSpec: (file: string) => file.endsWith(".yaml"),
   };
 }
 
@@ -42,16 +116,17 @@ async function serviceRecords(
   runner: Runner,
   revision: string,
 ): Promise<ServiceRecord[]> {
+  const { directory, isSpec } = specFiles(repository);
   const listing = await git(repository, runner, [
     "ls-tree",
     "--name-only",
     revision,
     "--",
-    `${serviceRegistrationsDirectory}/`,
+    `${directory}/`,
   ]);
   const records: ServiceRecord[] = [];
   for (const file of listing.split("\n")) {
-    if (file.endsWith(".yaml")) {
+    if (isSpec(file)) {
       records.push(await serviceRecord(repository, runner, revision, file));
     }
   }
@@ -63,12 +138,28 @@ export async function refuseUnacceptedDatabases(
   runner: Runner,
   revision: string,
   images: TemplateImages,
+  migrationHook = false,
 ): Promise<void> {
   const reference = (name: string) =>
     `${images[name]!.image}@${images[name]!.digest}`;
   const refused: string[] = [];
   for (const record of await serviceRecords(repository, runner, revision)) {
-    if (record.databases === undefined || record.databases === null) {
+    const command = migrationHook ? migrationCommand(record) : undefined;
+    if (
+      migrationHook &&
+      record.migration !== undefined &&
+      command === undefined
+    ) {
+      refused.push(
+        `${record.file}: spec.migration must be an object with a non-empty command, the migrate command the Job runs, for example ["node", "--experimental-strip-types", "src/migrate-main.ts"]; fix the record, commit and rerun, or remove spec.migration`,
+      );
+      continue;
+    }
+    const databases =
+      record.databases === undefined || record.databases === null
+        ? []
+        : ["--set-json", `databases=${JSON.stringify(record.databases)}`];
+    if (command === undefined && databases.length === 0) {
       continue;
     }
     try {
@@ -84,8 +175,9 @@ export async function refuseUnacceptedDatabases(
           `frontend.image=${reference("static-frontend")}`,
           "--set-string",
           `bff.image=${reference("kotlin-bff")}`,
-          "--set-json",
-          `databases=${JSON.stringify(record.databases)}`,
+          ...claimedPrimaryArguments(repository, record),
+          ...databases,
+          ...(command === undefined ? [] : migrationArguments(record, command)),
         ],
         { capture: true },
       );
@@ -93,8 +185,12 @@ export async function refuseUnacceptedDatabases(
       if (!(error instanceof CommandError)) {
         throw error;
       }
+      const stderr = error.result.stderr.trim();
+      const backup = stderr.includes("migration.backup.command")
+        ? " Delivery does not pass migration.backup.command yet, so remove spec.migration from the record, or keep one of the three flags off, until the backup command exists."
+        : "";
       refused.push(
-        `${record.file}: the workload chart does not accept spec.databases, so the sync of ${record.name} would fail; fix the entries, commit and rerun: ${error.result.stderr.trim()}`,
+        `${record.file}: the workload chart does not accept the record's databases or migration, so the sync of ${record.name} would fail; fix the record, commit and rerun: ${stderr}${backup}`,
       );
     }
   }
@@ -180,7 +276,9 @@ export async function refuseRemovedPrimaryDatabase(
     golden.revision,
   )) {
     const primary = `${record.name}-db`;
-    const namespace = `${record.name}--${golden.environment}`;
+    const namespace = golden.suborgTenancy
+      ? record.organization
+      : `${record.name}--${golden.environment}`;
     const isApplied = applied.some(
       ({ metadata }) =>
         metadata.name === primary && metadata.namespace === namespace,

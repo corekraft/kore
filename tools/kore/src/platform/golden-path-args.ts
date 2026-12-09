@@ -25,6 +25,7 @@ export function goldenPathArgs(
     ...(golden.autoscaling ? ["--set", "autoscaling=true"] : []),
     ...(golden.templateAdmission ? ["--set", "templateAdmission=true"] : []),
     ...(golden.serviceRecords ? ["--set", "serviceRecords=true"] : []),
+    ...(golden.suborgTenancy ? ["--set", "suborgTenancy=true"] : []),
     ...(golden.signin
       ? ["--set-string", `signin.issuerUri=${golden.signin.issuerUri}`]
       : []),
@@ -34,6 +35,7 @@ export function goldenPathArgs(
     ...(golden.serviceIdentity ? ["--set", "serviceIdentity=true"] : []),
     ...(golden.bffSharedSession ? ["--set", "bffSharedSession=true"] : []),
     ...(golden.serviceDatabases ? ["--set", "serviceDatabases=true"] : []),
+    ...(golden.migrationHook ? ["--set", "migrationHook=true"] : []),
     ...(golden.undercurrentDelivery
       ? ["--set", "undercurrentDelivery=true"]
       : []),
