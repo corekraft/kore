@@ -138,7 +138,7 @@ export const pollGithubHelp: CommandHelp = {
       "The earliest time gh is asked for, as an ISO 8601 UTC time. It bounds only what gh is asked for, since recorded ids decide what is new. Default: the latest recorded GitHub event, and for the outcome signals a day before the latest recorded signal. A record, run or commit listing that reaches its limit fails the poll; for the GitHub records, pass a later --since. The owner's comment and issue-event listings record what they read up to their limit and print a `warning:` line naming the stretch they did not reach, or under --json add it to the payload's warnings list (#2481). A window of runs and commits longer than two days is read a day at a time, oldest first, so a catch-up larger than one poll's budget advances poll by poll (#2517).",
     repo: "The repository to poll, as owner/name. Default: corekraft/kore. A value that is not owner/name is refused with exit 2.",
     every:
-      "Polls again every this many seconds, a whole number, until the process is stopped (#2408): each poll prints one line, a `warning:` line follows a poll for each listing it read only in part (#2481), and a failed poll prints `poll failed:` with its reason without stopping the loop. Refused with --json, since the loop prints plain lines. Default: one poll, then exit. One scheduled poller on a shared checkout lets session starts skip their own poll under the poll-schedule flag.",
+      "Polls again every this many seconds, a whole number, until the process is stopped (#2408): each poll prints one line, a `warning:` line follows a poll for each listing it read only in part (#2481), and a failed poll prints `poll failed:` with its reason without stopping the loop. Refused with --json, since the loop prints plain lines. Each round runs as a new child process of the bundle, so a rebuilt bundle runs from the next round on, with no restart. A run with no bundle file is refused with exit 1. Default: one poll, then exit. One scheduled poller on a shared checkout lets session starts skip their own poll under the poll-schedule flag.",
     ledger:
       "The ledger file to append to, resolved from the working directory. Default: the shared ledger under the main checkout root (.kore/state/ledger.jsonl), where KORE_ROOT overrides the root.",
   },
@@ -163,7 +163,7 @@ export const pollGithubHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "gh failed, with a rate limit named with its retry time where GitHub gives one; a listing reached the limit, so some events may be missing; another poll holds the lock; the harness config names no readable owner login; or no shared ledger root can be found",
+        "gh failed, with a rate limit named with its retry time where GitHub gives one; a listing reached the limit, so some events may be missing; another poll holds the lock; --every has no bundle file to start; the harness config names no readable owner login; or no shared ledger root can be found",
     },
     {
       code: 2,
@@ -174,7 +174,7 @@ export const pollGithubHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "reads issues, pull requests, workflow runs, commits and the owner's events through gh, and appends the new events to the ledger, which is append-only and written only here, except that ledger archive and ledger restore move archived tool events (ADR 0221). It holds a lock file beside the ledger while it runs. After each poll under --every that succeeds it writes the time it finished to a freshness stamp beside the ledger (ledger.jsonl.polled), which a session start reads under the poll-schedule flag; a one-shot poll writes no stamp (#2459). A pass that spends its share of the request budget keeps where the next poll resumes in a cursor file beside the ledger (ledger.jsonl.cursor), removed once every pass has caught up (#2517). It writes nothing on GitHub.",
+      "reads issues, pull requests, workflow runs, commits and the owner's events through gh, and appends the new events to the ledger, which is append-only and written only here, except that ledger archive and ledger restore move archived tool events (ADR 0221). It holds a lock file beside the ledger while it runs. Under --every each round runs one poll as a child process and the parent writes the stamp: after each round that succeeds it writes the time it finished to a freshness stamp beside the ledger (ledger.jsonl.polled), which a session start reads under the poll-schedule flag; a one-shot poll writes no stamp (#2459). A pass that spends its share of the request budget keeps where the next poll resumes in a cursor file beside the ledger (ledger.jsonl.cursor), removed once every pass has caught up (#2517). It writes nothing on GitHub.",
   },
   seeAlso: ["ledger list", "harness wait"],
 };
