@@ -1,3 +1,4 @@
+export { evidenceArguments, type EvidenceArguments } from "./arguments.js";
 export { reachesCluster, CLUSTER_TOOLS } from "./cluster.js";
 export { runCommands } from "./checkout.js";
 export {
