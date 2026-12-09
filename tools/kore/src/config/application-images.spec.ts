@@ -3,16 +3,22 @@ import {
   applicationImageArgs,
   applicationImageErrors,
   applicationImagesOf,
+  goldenPathAppImagesErrors,
   type ApplicationImage,
 } from "./application-images.js";
 import { fakeEnvironment } from "./config-support.js";
 import { featureEnabled } from "./features.js";
+import { isLocalProvider } from "./provider.js";
 import type { Repository } from "./types.js";
 
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
   suborgImagePolicyFlag: "suborg-image-policy",
+  appImageTrustFlag: "app-image-trust",
+  goldenPathTemplateAdmissionFlag: "golden-path-template-admission",
+  goldenPathAppImagesFlag: "golden-path-app-images",
 }));
+vi.mock("./provider.js", () => ({ isLocalProvider: vi.fn() }));
 
 const frontend = `sha256:${"a".repeat(64)}`;
 const bff = `sha256:${"b".repeat(64)}`;
@@ -56,6 +62,9 @@ const spec = (fields: Record<string, unknown>) => ({
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(isLocalProvider).mockImplementation(
+    (environment) => environment.provider === "k3d",
+  );
 });
 
 test("with suborg-image-policy on, the image-policy chart takes each record's service, repository and release digests, and not the record's file", () => {
@@ -204,4 +213,117 @@ test("a record with no release, or a release with no digest, has no application 
       },
     ]),
   ).toStrictEqual([]);
+});
+
+const enforcingTrust = {
+  trust: { type: "keyless", mode: "enforce" },
+  templates: { trust: { type: "keyless", mode: "enforce" } },
+};
+
+const readyFlags = [
+  "golden-path-app-images",
+  "suborg-image-policy",
+  "app-image-trust",
+  "golden-path-template-admission",
+];
+
+const refusal = (...items: string[]) => [
+  `golden-path-app-images is on in environment vps, but ${items.join("; ")}. Fix each one, or turn golden-path-app-images off.`,
+];
+
+function errorsWith(
+  flags: string[],
+  imageTrustValues: Record<string, unknown> | undefined,
+  provider: "k3d" | "managed" = "managed",
+): string[] {
+  vi.mocked(featureEnabled).mockImplementation((_environment, flag) =>
+    flags.includes(flag),
+  );
+  return goldenPathAppImagesErrors({
+    environment: fakeEnvironment({ name: "vps", provider }),
+    imageTrustValues,
+  });
+}
+
+test.each([
+  "suborg-image-policy",
+  "app-image-trust",
+  "golden-path-template-admission",
+])(
+  "golden-path-app-images on with %s off is refused, with one error that names the environment, the flag and the overlay to turn it on in",
+  (flag) => {
+    expect(
+      errorsWith(
+        readyFlags.filter((name) => name !== flag),
+        enforcingTrust,
+      ),
+    ).toStrictEqual(refusal(`${flag} is off: turn it on in the vps overlay`));
+  },
+);
+
+test("golden-path-app-images on with trust.mode at warn is refused, naming trust.mode and the enforce correction in the kore-image-policy overlay", () => {
+  expect(
+    errorsWith(readyFlags, {
+      ...enforcingTrust,
+      trust: { type: "keyless", mode: "warn" },
+    }),
+  ).toStrictEqual(
+    refusal(
+      "trust.mode is warn: set it to enforce in the kore-image-policy values overlay",
+    ),
+  );
+});
+
+test("golden-path-app-images on with templates.trust.mode at warn is refused, naming templates.trust.mode and the enforce correction", () => {
+  expect(
+    errorsWith(readyFlags, {
+      ...enforcingTrust,
+      templates: { trust: { type: "keyless", mode: "warn" } },
+    }),
+  ).toStrictEqual(
+    refusal(
+      "templates.trust.mode is warn: set it to enforce in the kore-image-policy values overlay",
+    ),
+  );
+});
+
+test("golden-path-app-images on with no trust values reads both modes as missing, so neither counts as enforce", () => {
+  expect(errorsWith(readyFlags, undefined)).toStrictEqual(
+    refusal(
+      "trust.mode is missing: set it to enforce in the kore-image-policy values overlay",
+      "templates.trust.mode is missing: set it to enforce in the kore-image-policy values overlay",
+    ),
+  );
+});
+
+test("golden-path-app-images on with every item unmet reports them all in one error, not one error per item", () => {
+  expect(
+    errorsWith(["golden-path-app-images"], {
+      trust: { type: "keyless", mode: "warn" },
+      templates: { trust: { type: "keyless", mode: "warn" } },
+    }),
+  ).toStrictEqual(
+    refusal(
+      "suborg-image-policy is off: turn it on in the vps overlay",
+      "app-image-trust is off: turn it on in the vps overlay",
+      "golden-path-template-admission is off: turn it on in the vps overlay",
+      "trust.mode is warn: set it to enforce in the kore-image-policy values overlay",
+      "templates.trust.mode is warn: set it to enforce in the kore-image-policy values overlay",
+    ),
+  );
+});
+
+test("golden-path-app-images on in a managed environment with every flag on and both modes at enforce is not refused", () => {
+  expect(errorsWith(readyFlags, enforcingTrust)).toStrictEqual([]);
+});
+
+test("golden-path-app-images on in the local environment is not refused, whatever the other flags and modes are", () => {
+  expect(
+    errorsWith(["golden-path-app-images"], undefined, "k3d"),
+  ).toStrictEqual([]);
+});
+
+test("with golden-path-app-images off nothing is refused, in a managed or a local environment, whatever else is unmet", () => {
+  expect(errorsWith([], undefined)).toStrictEqual([]);
+  expect(errorsWith([], undefined, "k3d")).toStrictEqual([]);
 });
