@@ -63,14 +63,44 @@ describe("pathsIn: a word names a path only where a path can stand", () => {
       "HOME/../../tmp/x",
     ]);
   });
+});
 
-  it("drops a root or one-component absolute token from a script, as a regex or a suffix", () => {
+describe("pathsIn: a script names a path only in its strings", () => {
+  it("drops a regex literal and a bare slash from a script", () => {
     expect(pathsIn('.replace(/^\\s*\\/\\/.*$/gm,"")', DIR, true)).toEqual([]);
     expect(pathsIn("filter(([k])=>/barrel|test/.test(k))", DIR, true)).toEqual(
       [],
     );
-    expect(pathsIn('S+"/by-label.json"', DIR, true)).toEqual([]);
-    expect(pathsIn("`infra/${e}/environment.yaml`", DIR, true)).toEqual([]);
+    expect(
+      pathsIn("filter(x=>/workflows|environments\\/vps/.test(x))", DIR, true),
+    ).toEqual([]);
+    expect(pathsIn('p.split("/").pop()', DIR, true)).toEqual([]);
+    expect(
+      pathsIn("b.match(/```mermaid\\n([\\s\\S]*?)```/)", DIR, true),
+    ).toEqual([]);
+  });
+
+  it("keeps a one-component absolute path in a string of a script", () => {
+    expect(pathsIn('rmSync("/Users")', DIR, true)).toEqual(["/Users"]);
+    expect(pathsIn('S+"/by-label.json"', DIR, true)).toEqual([
+      "/by-label.json",
+    ]);
+  });
+
+  it("reads an escaped slash outside a regex literal as a slash", () => {
+    expect(pathsIn('rmSync("\\/Users\\/jun\\/x")', DIR, true)).toEqual([
+      "/Users/jun/x",
+    ]);
+    expect(pathsIn('rmSync("\\/Users")', DIR, true)).toEqual(["/Users"]);
+  });
+
+  it("keeps a path that follows a slash-led token that is not a regex literal", () => {
+    expect(pathsIn("bash -c 'rm -rf /Users/jun/x'", DIR, true)).toEqual([
+      "/Users/jun/x",
+    ]);
+    expect(pathsIn("sh -c ';/Users/jun/x.sh'", DIR, true)).toEqual([
+      "/Users/jun/x.sh",
+    ]);
   });
 
   it("keeps a path of two components or more, and a home path, in a script", () => {
@@ -89,16 +119,38 @@ describe("pathsIn: a word names a path only where a path can stand", () => {
   });
 });
 
-describe("withoutAssignments: a leading environment assignment names no path", () => {
-  it("drops a leading assignment and keeps the command", () => {
+describe("withoutAssignments: a leading assignment names no path only when its value stays in a system or toolchain directory", () => {
+  it("drops a leading assignment of a system or toolchain directory and keeps the command", () => {
     expect(
       withoutAssignments([
-        "JAVA_HOME=/home/agent/.local/share/mise/java",
-        "PATH=/x/bin:$PATH",
+        "JAVA_HOME=/home/agent/.local/share/mise/installs/java/temurin-25",
+        "PATH=/usr/bin:/opt/homebrew/bin:$PATH",
+        "LIBRARY=/usr/lib",
         "./gradlew",
         "test",
       ]),
     ).toEqual(["./gradlew", "test"]);
+  });
+
+  it("keeps an assignment whose value names a path outside the worktree", () => {
+    for (const word of [
+      "SOPS_AGE_KEY_FILE=/Users/jun/.config/sops/age/keys.txt",
+      "KUBECONFIG=/Users/jun/.kube/config",
+      "NODE_OPTIONS=--require=/Users/jun/x/evil.js",
+      "HOME=/Users/jun/other",
+      "PATH=/usr/bin:/Users/jun/bin",
+      "A=~/x",
+      "A=../other",
+      "A=/usr/../Users/jun/x",
+      "A=/home/agent/.local/share/mise/installs/../../../.kube/config",
+    ]) {
+      expect(withoutAssignments([word, "cp", "a", "b"])).toEqual([
+        word,
+        "cp",
+        "a",
+        "b",
+      ]);
+    }
   });
 
   it("keeps a git environment assignment", () => {
@@ -191,31 +243,69 @@ describe("withoutSedScript: a sed script is not a path", () => {
   });
 });
 
-describe("withoutDataHeredocs: a quoted heredoc that cat or tee writes is data", () => {
-  const BODY = "const norm = (s) => s.replace(/{{x}}/g, 'a');";
+describe("withoutDataHeredocs: a quoted heredoc that cat or tee only shows is data", () => {
+  const BODY = "echo done";
 
   it("removes the body and the terminator and keeps the command line", () => {
-    expect(withoutDataHeredocs(`cat > /tmp/a.mjs <<'EOF'\n${BODY}\nEOF`)).toBe(
-      "cat > /tmp/a.mjs <<'EOF'",
+    expect(withoutDataHeredocs(`cat <<'EOF'\n${BODY}\nEOF`)).toBe(
+      "cat <<'EOF'",
+    );
+    expect(withoutDataHeredocs(`cat <<'EOF' 2>&1\n${BODY}\nEOF`)).toBe(
+      "cat <<'EOF' 2>&1",
+    );
+    expect(withoutDataHeredocs(`cat <<'EOF' >&2\n${BODY}\nEOF`)).toBe(
+      "cat <<'EOF' >&2",
+    );
+    expect(withoutDataHeredocs(`tee <<'EOF'\n${BODY}\nEOF`)).toBe(
+      "tee <<'EOF'",
     );
   });
 
   it("keeps every command after the terminator", () => {
     expect(
       withoutDataHeredocs(
-        `cat >> a.ts <<"EOF"\n${BODY}\nEOF\ncd /home/agent/development/corekraft/kore`,
+        `cat <<"EOF"\n${BODY}\nEOF\ncd /home/agent/development/corekraft/kore`,
       ),
-    ).toBe('cat >> a.ts <<"EOF"\ncd /home/agent/development/corekraft/kore');
+    ).toBe('cat <<"EOF"\ncd /home/agent/development/corekraft/kore');
   });
 
   it("removes a body whose terminator is indented by <<-", () => {
-    expect(withoutDataHeredocs("tee a <<-'EOF'\n\tbody\n\tEOF\nls")).toBe(
-      "tee a <<-'EOF'\nls",
+    expect(withoutDataHeredocs("cat <<-'EOF'\n\tbody\n\tEOF\nls")).toBe(
+      "cat <<-'EOF'\nls",
+    );
+  });
+});
+
+describe("withoutDataHeredocs: a heredoc that goes to a file is not data", () => {
+  it("keeps the body when the heredoc goes to a file", () => {
+    for (const first of [
+      "cat <<'EOF' > out.sh",
+      "cat > out.sh <<'EOF'",
+      "cat >> out.sh <<'EOF'",
+      "cat <<'EOF' 1> out.sh",
+      "cat <<'EOF' &> out.sh",
+      "tee out.sh <<'EOF'",
+      "tee -a out.sh <<'EOF'",
+      "cat <<'EOF' | tee out.sh",
+    ]) {
+      const command = `${first}\ntouch /Users/jun/y\nEOF`;
+
+      expect(withoutDataHeredocs(command)).toBe(command);
+    }
+  });
+
+  it("drops a regex literal from a body that goes to a file, and keeps the other words", () => {
+    expect(
+      withoutDataHeredocs(
+        "cat >> a.ts <<'EOF'\nargs.some((arg) => /serviceListenerSets/.test(arg));\ntouch /Users/jun/y\nEOF",
+      ),
+    ).toBe(
+      "cat >> a.ts <<'EOF'\nargs.some((arg) =>  .test(arg));\ntouch /Users/jun/y\nEOF",
     );
   });
 
   it("keeps the body of an unquoted delimiter, which the shell expands", () => {
-    const command = `cat > a <<EOF\n$(cd /etc)\nEOF`;
+    const command = `cat <<EOF\n$(cd /etc)\nEOF`;
 
     expect(withoutDataHeredocs(command)).toBe(command);
   });
@@ -239,7 +329,7 @@ describe("withoutDataHeredocs: a quoted heredoc that cat or tee writes is data",
   });
 
   it("keeps the rest of the command when the terminator is missing", () => {
-    const command = "cat > a <<'EOF'\nrm /etc/x";
+    const command = "cat <<'EOF'\nrm /etc/x";
 
     expect(withoutDataHeredocs(command)).toBe(command);
   });

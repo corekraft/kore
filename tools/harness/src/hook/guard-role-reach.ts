@@ -17,15 +17,97 @@ const REDIRECT_WORD = /^(?:\d*>>?|&>>?|\d*<)/;
 const BARE_OPERATOR = /^(?:\d*>>?|&>>?|\d*<)$/;
 const HEREDOC = /<<(-?)\s*(['"])([A-Za-z_]\w*)\2/;
 const DATA_RECEIVERS = new Set(["cat", "tee"]);
+const SYSTEM_DIR = /^\/(?:usr|opt|bin|sbin|lib)(?:\/|$)/;
+const TOOLCHAIN_DIR =
+  /^\/(?:home|Users)\/[^/]+\/\.local\/share\/mise\/installs\//;
+const REGEX_LEAD = new Set([
+  "(",
+  ",",
+  "=",
+  ":",
+  "[",
+  "!",
+  "&",
+  "|",
+  "?",
+  "{",
+  ";",
+]);
+const REGEX_FLAG = /[dgimsuvy]/;
+const REGEX_AFTER = /[\s)\].,;:}|&?]/;
+const FD_REDIRECT = /\d*>&\S*/g;
+const FILE_REDIRECT = /(?:^|[^\d])>|(?:^|\s)1>|&>/;
 
-const components = (path: string): number =>
-  path.split("/").filter((part) => part !== "").length;
+function regexLiteralEnd(text: string, start: number): number {
+  let at = start + 1;
+  let inClass = false;
+  while (at < text.length) {
+    const char = text[at];
+    if (char === "\\") {
+      at += 2;
+      continue;
+    }
+    if (char === "\n") {
+      return -1;
+    }
+    if (inClass) {
+      inClass = char !== "]";
+    } else if (char === "[") {
+      inClass = true;
+    } else if (char === "/") {
+      break;
+    }
+    at++;
+  }
+  if (at >= text.length || at === start + 1) {
+    return -1;
+  }
+  let end = at + 1;
+  while (end < text.length && REGEX_FLAG.test(text[end] ?? "")) {
+    end++;
+  }
+  const next = text[end];
+  return next === undefined || REGEX_AFTER.test(next) ? end : -1;
+}
+
+function startsRegexLiteral(text: string, at: number): boolean {
+  let back = at - 1;
+  while (back >= 0 && /[ \t]/.test(text[back] ?? "")) {
+    back--;
+  }
+  const lead = text[back];
+  if (lead === ">") {
+    return text[back - 1] === "=";
+  }
+  return lead !== undefined && REGEX_LEAD.has(lead);
+}
+
+export function withoutRegexLiterals(text: string): string {
+  let kept = "";
+  let at = 0;
+  while (at < text.length) {
+    const end =
+      text[at] === "/" && startsRegexLiteral(text, at)
+        ? regexLiteralEnd(text, at)
+        : -1;
+    if (end > at) {
+      kept += " ";
+      at = end;
+    } else {
+      kept += text[at];
+      at++;
+    }
+  }
+  return kept;
+}
 
 export const isScriptWord = (word: string, previous: string): boolean =>
   /\s/.test(word) || SCRIPT_FLAG.test(previous);
 
 export function pathsIn(word: string, dir: string, script: boolean): string[] {
-  const text = (script ? word.replaceAll("\\/", " ") : word)
+  const text = (
+    script ? withoutRegexLiterals(word).replaceAll("\\/", "/") : word
+  )
     .replace(REDIRECT_PREFIX, "")
     .replaceAll(WORKING_DIRECTORY, dir)
     .replaceAll(URL_WITH_HOST, (url) => (/^file:/i.test(url) ? url : " "))
@@ -33,18 +115,27 @@ export function pathsIn(word: string, dir: string, script: boolean): string[] {
     .replaceAll(CLOSING_TAG, " ");
   const absolute = [...text.matchAll(ABSOLUTE)]
     .flatMap((m) => (m[1] ? [m[1]] : []))
-    .filter((path) => !script || path.startsWith("~") || components(path) > 1);
+    .filter((path) => !script || path !== "/");
   const parents = (text.match(PARENT) ?? []).filter((path) =>
     path.split("/").includes(".."),
   );
   return [...absolute, ...parents];
 }
 
+const inTools = (path: string): boolean =>
+  !path.split("/").includes("..") &&
+  (SYSTEM_DIR.test(path) || TOOLCHAIN_DIR.test(path));
+
+const namesOnlyTools = (word: string): boolean =>
+  pathsIn(word, "", false).every(inTools);
+
 export function withoutAssignments(segment: readonly string[]): string[] {
   const lead = segment.findIndex((word) => !ASSIGNMENT.test(word));
   const end = lead < 0 ? segment.length : lead;
   return [
-    ...segment.slice(0, end).filter((word) => GIT_ASSIGNMENT.test(word)),
+    ...segment
+      .slice(0, end)
+      .filter((word) => GIT_ASSIGNMENT.test(word) || !namesOnlyTools(word)),
     ...segment.slice(end),
   ];
 }
@@ -90,16 +181,37 @@ export function withoutSedScript(args: readonly string[]): string[] {
   return kept;
 }
 
-function receivesData(line: string, at: number): boolean {
-  const head = line.slice(0, at);
-  const call = head.split(/&&|\|\||;|\|/).pop() ?? "";
-  const first = call
-    .trim()
-    .split(/\s+/)
-    .find((word) => !ASSIGNMENT.test(word));
+function dataCall(line: string, at: number) {
+  const call = (
+    line
+      .slice(0, at)
+      .split(/&&|\|\||;|\|/)
+      .pop() ?? ""
+  ).trim();
+  const words = call.split(/\s+/);
+  const first = words.findIndex((word) => !ASSIGNMENT.test(word));
   const tail = line.slice(at).replace(HEREDOC, "");
+  return {
+    name: words[first],
+    args: [
+      ...words.slice(first + 1),
+      ...tail.split(/&&|\|\||;/)[0]!.split(/\s+/),
+    ].filter((word) => word !== ""),
+    text: `${call} ${tail}`.replace(FD_REDIRECT, " "),
+    tail,
+  };
+}
+
+function receivesData(line: string, at: number): boolean {
+  const { name, tail } = dataCall(line, at);
+  return name !== undefined && DATA_RECEIVERS.has(name) && !tail.includes("|");
+}
+
+function goesToFile(line: string, at: number): boolean {
+  const { name, args, text } = dataCall(line, at);
   return (
-    first !== undefined && DATA_RECEIVERS.has(first) && !tail.includes("|")
+    FILE_REDIRECT.test(text) ||
+    (name === "tee" && args.some((word) => !word.startsWith("-")))
   );
 }
 
@@ -118,9 +230,14 @@ export function withoutDataHeredocs(command: string): string {
         at > i &&
         (match[1] === "-" ? body.replace(/^\t+/, "") : body) === match[3],
     );
-    if (end > i) {
-      i = end;
+    if (end <= i) {
+      continue;
     }
+    if (goesToFile(line, match.index)) {
+      kept.push(...lines.slice(i + 1, end).map(withoutRegexLiterals));
+      kept.push(lines[end] ?? "");
+    }
+    i = end;
   }
   return kept.join("\n");
 }

@@ -209,6 +209,42 @@ const NEARBY_BLOCKS: [string, string][] = [
   ],
   ["a sed redirect outside", "sed s/a/b/ > /home/agent/x"],
   ["a git environment assignment", "GIT_DIR=../other/.git git commit -m x"],
+  [
+    "an age key file in an environment assignment",
+    "SOPS_AGE_KEY_FILE=/Users/jun/.config/sops/age/keys.txt cp a b",
+  ],
+  [
+    "a kubeconfig in an environment assignment",
+    "KUBECONFIG=/Users/jun/.kube/config cp a b",
+  ],
+  [
+    "a module in NODE_OPTIONS of an environment assignment",
+    "NODE_OPTIONS=--require=/Users/jun/x/evil.js touch a",
+  ],
+  [
+    "another home in an environment assignment",
+    "HOME=/Users/jun/other git commit -m x",
+  ],
+  [
+    "a heredoc body that goes to a file by redirect",
+    "cat <<'EOF' > out.sh\ntouch /Users/jun/y\nEOF",
+  ],
+  [
+    "a heredoc body that goes to a file before the heredoc",
+    "cat > out.sh <<'EOF'\ntouch /Users/jun/y\nEOF",
+  ],
+  [
+    "a heredoc body that tee writes to a file",
+    "tee out.sh <<'EOF'\ntouch /Users/jun/y\nEOF",
+  ],
+  [
+    "an inline script path with escaped slashes",
+    `node -e 'require("fs").rmSync("\\/Users\\/jun\\/x")'`,
+  ],
+  [
+    "an inline script path of one component",
+    `node -e 'require("fs").rmSync("/Users")'`,
+  ],
   ["a write through ${HOME}", "cat a > ${HOME}/x"],
   ["a file URL", "cp a file:///etc/x"],
   [
