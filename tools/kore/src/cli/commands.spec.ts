@@ -42,6 +42,7 @@ test("the command table names every command, in dispatch order", () => {
     "dns",
     "eval",
     "app-images",
+    "images",
   ]);
 });
 
@@ -70,6 +71,7 @@ test("each command's mutating actions are exactly the actions that change its en
     dns: ["install", "uninstall"],
     eval: [],
     "app-images": [],
+    images: ["lock"],
   });
 });
 
@@ -98,6 +100,7 @@ test("each command runs its own handler", () => {
   expect(runOf("dns")).toBe(handlerOf(dns, "dnsCommand"));
   expect(runOf("eval")).toBe(handlerOf(delivery, "evalCommand"));
   expect(runOf("app-images")).toBe(handlerOf(delivery, "appImagesCommand"));
+  expect(runOf("images")).toBe(handlerOf(delivery, "imagesCommand"));
 });
 
 test("a read-only command never mutates, whatever action it is given", () => {
