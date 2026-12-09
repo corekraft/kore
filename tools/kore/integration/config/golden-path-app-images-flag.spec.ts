@@ -17,6 +17,7 @@ test("on vps, golden-path-app-images turned on while suborg-image-policy is off 
       features: {
         ...base.environment.features,
         [goldenPathAppImagesFlag]: true,
+        "suborg-image-policy": false,
       },
     },
   };
