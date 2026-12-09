@@ -107,9 +107,12 @@ async function craneCopy(
 function componentFailure(
   name: keyof AppImageService["components"],
   error: unknown,
-): Error {
-  const message = error instanceof Error ? error.message : String(error);
-  return new Error(`Copying the ${name} image failed: ${message}`, {
-    cause: error,
-  });
+): unknown {
+  if (!(error instanceof CommandError)) {
+    return error;
+  }
+  return new Error(
+    `Copying the ${name} image failed: ${error.result.stderr.trim() || error.result.stdout.trim()}. Check the login to each registry and the network to it, then run the copy again.`,
+    { cause: error },
+  );
 }

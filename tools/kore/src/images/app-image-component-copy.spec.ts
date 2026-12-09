@@ -183,3 +183,25 @@ test("a crane error other than an unknown manifest is an error that names the co
     expect.any(CommandError),
   );
 });
+
+test("a failure that is not a crane command result is rethrown as it is", async () => {
+  const spawnFailure = new Error("spawn crane ENOENT");
+  const runner: Runner = {
+    run: async () => {
+      throw spawnFailure;
+    },
+  };
+
+  await expect(
+    copyAppImageComponent(runner, "bff", component, env),
+  ).rejects.toBe(spawnFailure);
+});
+
+test("a crane failure says what to check and that the copy runs again", async () => {
+  const failure = new Map([[`${target}@${digest}`, denied]]);
+  const { runner } = fakeCrane(atSource(), failure);
+
+  await expect(
+    copyAppImageComponent(runner, "bff", component, env),
+  ).rejects.toThrow(/then run the copy again/);
+});
