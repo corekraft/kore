@@ -3,8 +3,8 @@
 Documents here are encrypted only to this environment's own age recipient,
 written in `.sops.yaml` beside local's and never shared with it. The matching
 identity stays on the owner's controller at
-`~/.config/sops/age/kore-vps.txt`, outside the repository. There is no
-encrypted document yet.
+`~/.config/sops/age/kore-vps.txt`, outside the repository. The two Cloudflare
+token documents below are the first encrypted documents here.
 
 ## Recreating the key
 
