@@ -56,7 +56,7 @@ const selfUpdateHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "runs git pull --ff-only and mise run harness-build in this checkout, and appends a tick.self-update-failed event to the main checkout's ledger when the build fails. It reads no flag. It prints plain lines and refuses --json, since the pass reports through text.",
+      "runs git pull --ff-only and mise run harness-build in this checkout, and appends a tick.self-update-failed event to the main checkout's ledger when the build fails. It reads no feature flag. It prints plain lines and refuses --json, since the pass reports through text.",
   },
   seeAlso: ["orchestrate tick", "ledger poll-github"],
 };
