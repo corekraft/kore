@@ -165,6 +165,25 @@ test("an offline render skips a chart whose feature flag is off, so that chart's
   ]);
 });
 
+test("a render with a cluster also skips a gated-off chart and a gated-off manifest, with no helm or kubectl call for either", async () => {
+  const gatedChart = fakeComponent({
+    name: "canary",
+    featureFlag: "canary-prober",
+  });
+  const gatedManifest = fakeComponent({
+    name: "crds",
+    kind: "manifest",
+    featureFlag: "canary-prober",
+  });
+  vi.mocked(orderedComponents).mockReturnValue([gatedChart, gatedManifest]);
+  vi.mocked(componentGatedOff).mockReturnValue(true);
+  const { runner, run } = fakeRunner();
+
+  await platformRender(repository, runner);
+
+  expect(run).not.toHaveBeenCalled();
+});
+
 test("components are rendered in the order the catalog gives them", async () => {
   const second = fakeComponent({ name: "cnpg" });
   vi.mocked(orderedComponents).mockReturnValue([chart, second]);
