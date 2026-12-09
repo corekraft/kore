@@ -1,5 +1,5 @@
 import { statSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -97,6 +97,23 @@ describe("app-images reads the app directory and hands the planner its files", (
     const input = vi.mocked(planAppImages).mock.calls[0]?.[0];
     await input?.kindOf("api/Dockerfile");
     expect(stat).toHaveBeenCalledWith("/work/leads/api/Dockerfile");
+  });
+
+  test("hands the planner the real path of a path it names, so a link out of the app is seen", async () => {
+    vi.mocked(realpath).mockResolvedValue("/home/runner/.docker/config.json");
+    await run();
+    const input = vi.mocked(planAppImages).mock.calls[0]?.[0];
+    await expect(input?.realPathOf("api/Dockerfile")).resolves.toBe(
+      "/home/runner/.docker/config.json",
+    );
+    expect(realpath).toHaveBeenCalledWith("/work/leads/api/Dockerfile");
+  });
+
+  test("a path with no real place reaches the planner as undefined, which the kind check reports", async () => {
+    vi.mocked(realpath).mockRejectedValue(enoent());
+    await run();
+    const input = vi.mocked(planAppImages).mock.calls[0]?.[0];
+    await expect(input?.realPathOf("missing")).resolves.toBeUndefined();
   });
 });
 

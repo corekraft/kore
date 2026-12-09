@@ -9,6 +9,9 @@ const PATHS: Record<string, "file" | "directory"> = {
   "bff/build.gradle.kts": "file",
 };
 
+const inApp = (path: string) =>
+  Promise.resolve(path === "." ? "/srv/app" : `/srv/app/${path}`);
+
 function planJib(imagesText: string, missing?: string) {
   return planAppImages({
     versionText: "1.2.3\n",
@@ -16,6 +19,7 @@ function planJib(imagesText: string, missing?: string) {
     migrations: true,
     kindOf: (path) =>
       Promise.resolve(path === missing ? undefined : PATHS[path]),
+    realPathOf: inApp,
   });
 }
 
@@ -79,6 +83,7 @@ describe("planAppImages checks a Jib context that is not a directory", () => {
         imagesText: images,
         migrations: true,
         kindOf: fileContext,
+        realPathOf: inApp,
       }),
     ).rejects.toThrow(
       "images.json[0] context bff is not a directory in the app",

@@ -1,0 +1,33 @@
+import { describe, expect, it, vi } from "vitest";
+import { judgeRange as sourceJudgeRange } from "./accept-rule.js";
+import { JUDGE_APP, MAIN_BRANCH } from "./allowlist.js";
+import { readCommitFacts as sourceReadCommitFacts } from "./history.js";
+import * as hostUpdate from "./index.js";
+import { HostUpdateReadError } from "./read-error.js";
+
+vi.mock("./accept-rule.js", () => ({ judgeRange: vi.fn() }));
+vi.mock("./allowlist.js", () => ({
+  JUDGE_APP: "judge-app",
+  MAIN_BRANCH: "main",
+}));
+vi.mock("./git-history.js", () => ({}));
+vi.mock("./history.js", () => ({ readCommitFacts: vi.fn() }));
+
+describe("the host-update entry point", () => {
+  it("exposes the range judge from the accept rule", () => {
+    expect(hostUpdate.judgeRange).toBe(sourceJudgeRange);
+  });
+
+  it("exposes the commit reader from the history module", () => {
+    expect(hostUpdate.readCommitFacts).toBe(sourceReadCommitFacts);
+  });
+
+  it("exposes the judge app and main branch names from the allowlist", () => {
+    expect(hostUpdate.JUDGE_APP).toBe(JUDGE_APP);
+    expect(hostUpdate.MAIN_BRANCH).toBe(MAIN_BRANCH);
+  });
+
+  it("exposes the read error class", () => {
+    expect(hostUpdate.HostUpdateReadError).toBe(HostUpdateReadError);
+  });
+});
