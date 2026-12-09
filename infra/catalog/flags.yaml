@@ -282,6 +282,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "app-image-trust",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "shadow-migration",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -400,6 +405,11 @@
         "kind": "environment",
         "applies": ["vps", "managed-example"],
         "neverRetire": true
+      },
+      {
+        "name": "k3s-packaged-addons-off",
+        "kind": "environment",
+        "applies": ["vps", "managed-example"]
       },
       { "name": "k3s-upgrade-window", "kind": "feature", "applies": ["vps"] },
       {
@@ -585,6 +595,11 @@
       { "name": "review-at-open", "kind": "harness", "applies": ["local"] },
       { "name": "review-delta", "kind": "harness", "applies": ["local"] },
       {
+        "name": "unit-spec-mock-lint",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "flag-activate-accepts-clearance",
         "kind": "harness",
         "applies": ["local"]
@@ -615,6 +630,11 @@
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-evidence-valid",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "pr-declaration-blocks",
         "kind": "harness",
         "applies": ["local"]
       }

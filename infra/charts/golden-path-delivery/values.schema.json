@@ -57,12 +57,16 @@
       "description": "Set by kore only while golden-path-databases is on (The golden-path BFF keeps its session in the platform PostgreSQL database: docs/domains/golden-path/decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md). The sync then passes each Service record's spec.databases to its workload as a Helm value, so the chart renders one PostgreSQL claim for each entry. Off, the sync passes no such value.",
       "type": "boolean"
     },
+    "migrationHook": {
+      "description": "Set by kore only while golden-path-databases, app-delivery and database-backups are all on. The sync then passes each record's spec.migration to its workload as a migration value, and the databases value with it, so the workload chart renders the migration hooks. Off, the sync passes no migration and no features value.",
+      "type": "boolean"
+    },
     "undercurrentDelivery": {
       "description": "Set by kore only while undercurrent-delivery is on. The sync then selects the Undercurrent Service record in the ApplicationSet and applies its file with the records Application. Absent, both hold that record back.",
       "type": "boolean"
     },
     "appDelivery": {
-      "description": "Set by kore only while app-delivery is on (ADR 0166, ADR 0172). The sync then gives each Application its service's release file as an optional values file, so the workload deploys the release's digest. Off, the sync sets no values file.",
+      "description": "Set by kore only while app-delivery is on (ADR 0166, ADR 0172). The sync then gives each Application its service's release file and flags file as optional values files, so the workload deploys the release's digest. Off, the sync sets no values file, except with suborgTenancy, which passes the release file and imageLockOnly=true, so the release's digest is not used.",
       "type": "boolean"
     },
     "preview": {
@@ -98,6 +102,10 @@
       "type": "string",
       "minLength": 1
     },
+    "suborgTenancy": {
+      "description": "Set by kore only while suborg-tenancy is on, with serviceRecords and suborg-delivery-project. The workload ApplicationSet reads each service's spec file from one git files generator that excludes release files, passes the service's release file as an optional Helm values file, deploys each service into the namespace and Argo CD project of its record's suborg, and creates no namespace. With appDelivery off it also passes imageLockOnly=true, so the workload runs the images of the image lock; the records Application syncs the environment's own services directory and never a release file.",
+      "type": "boolean"
+    },
     "sharedGateway": {
       "description": "Labels each app namespace the sync creates with the platform-owned shared-gateway label, so the shared Gateway admits its routes (ADR 0133). Off, the sync sets no namespace metadata.",
       "type": "boolean"
@@ -127,6 +135,12 @@
           "$ref": "#/definitions/entry"
         }
       }
+    },
+    "appImagePullSecret": {
+      "description": "The name of the registry Secret a Service in appImages pulls its app images with. Passed to the workload as imagePullSecret for that Service only; without appImages it renders nothing.",
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$"
     },
     "appImages": {
       "description": "Maps a Service's name to the signed app image references its frontend and bff run in place of the template images. Absent, every Service runs the template images.",

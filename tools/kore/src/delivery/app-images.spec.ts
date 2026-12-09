@@ -22,6 +22,9 @@ function input(over: Partial<AppImagesInput> = {}): AppImagesInput {
     ".": "directory",
     "web/Dockerfile": "file",
     "api/Dockerfile": "file",
+    bff: "directory",
+    "bff/gradlew": "file",
+    "bff/build.gradle.kts": "file",
   };
   return {
     versionText: "1.2.3\n",
@@ -261,5 +264,22 @@ describe("planAppImages fails closed on the migration carrier", () => {
     await expect(
       refused({ imagesText: images, migrations: false }),
     ).rejects.toThrow("at most one image may carry the plan; found 2");
+  });
+});
+
+describe("planAppImages accepts a Jib image with no dockerfile", () => {
+  test("plans a jib entry with no problem and keeps builder in its output", async () => {
+    const images = JSON.stringify([
+      { name: "bff", context: "bff", builder: "jib", carriesPlan: true },
+    ]);
+    await expect(planAppImages(input({ imagesText: images }))).resolves.toEqual(
+      {
+        version: "1.2.3",
+        migrations: true,
+        images: [
+          { name: "bff", context: "bff", builder: "jib", carriesPlan: true },
+        ],
+      },
+    );
   });
 });

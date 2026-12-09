@@ -262,10 +262,12 @@ export interface GoldenPathDeliveryValues {
   serviceIdentity?: boolean;
   bffSharedSession?: boolean;
   serviceDatabases?: boolean;
+  migrationHook?: boolean;
   undercurrentDelivery?: boolean;
   appDelivery?: boolean;
   autoscaling?: boolean;
   serviceRecords?: boolean;
+  suborgTenancy?: boolean;
   signin?: { issuerUri: string } | undefined;
   preview?: GoldenPathPreviewValues | undefined;
 }

@@ -45,6 +45,11 @@ test("usage describes the validate warnings and the environment exemptionCheck m
   );
 });
 
+test("usage shows both app-images entry forms: a Dockerfile image and a Jib image", () => {
+  expect(usage).toContain("{name, context, dockerfile, carriesPlan}");
+  expect(usage).toContain('{name, context, builder: "jib", carriesPlan}');
+});
+
 test("usage does not mention the removed tunnel command", () => {
   expect(usage).not.toMatch(/tunnel/i);
 });

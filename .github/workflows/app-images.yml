@@ -82,6 +82,12 @@ jobs:
           mkdir -p "$OUT"
           mise exec -- node "$KORE" app-images "$APP" > "$OUT/plan.json"
           cat "$OUT/plan.json"
+          # This workflow builds only Dockerfile images. A Jib entry is planned, but this commit cannot build it yet.
+          jib="$(jq -r '[.images[] | select(has("builder")) | .name] | join(", ")' "$OUT/plan.json")"
+          if [ -n "$jib" ]; then
+            echo "app-images: $jib declare builder \"jib\", and this platform commit cannot build Jib images yet; declare a dockerfile for each of them instead" >&2
+            exit 1
+          fi
           jq -c '.images[]' "$OUT/plan.json" > "$OUT/images.ndjson"
       - name: Check that the push has a base commit for the eval
         run: |
