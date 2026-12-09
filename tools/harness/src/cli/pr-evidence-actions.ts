@@ -41,7 +41,7 @@ function argumentsOf(request: ActionsRequest): string {
   return text;
 }
 
-const HINT = `Check that ${EVIDENCE_WORKFLOW} is on main and that \`gh auth status\` can run workflows, then rerun, or turn off the evidence-on-actions flag to run on this host.`;
+const HINT = `Check that ${EVIDENCE_WORKFLOW} is on main and that \`gh auth status\` can run workflows, then rerun.`;
 
 async function gh(
   context: CommandContext,

@@ -213,7 +213,7 @@ describe("evidenceOnActions refuses before it starts anything", () => {
     await expect(
       evidenceOnActions(context, 2192, { commands: ["x"], tests: [] }),
     ).rejects.toThrow(
-      "gh workflow run evidence.yml failed: workflow not found. Check that evidence.yml is on main and that `gh auth status` can run workflows, then rerun, or turn off the evidence-on-actions flag to run on this host.",
+      "gh workflow run evidence.yml failed: workflow not found. Check that evidence.yml is on main and that `gh auth status` can run workflows, then rerun.",
     );
   });
 
