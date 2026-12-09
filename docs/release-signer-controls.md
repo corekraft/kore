@@ -26,7 +26,7 @@ is the checklist for the part the repository cannot configure.
     and the one `evidence` job of `evidence.yml`, which may hold exactly
     `contents: read`, `pull-requests: write` and `statuses: write`, runs only on
     a main run and has `workflow_dispatch` as its only trigger
-    ([The evidence workflow holds pull request and status write scopes on a main run](domains/factory/decisions/0236-the-evidence-workflow-holds-pull-request-and-status-write-scopes-on-a-main-run.md));
+    ([The evidence workflow holds pull request and status write scopes on a main run](domains/factory/decisions/0238-the-evidence-workflow-holds-pull-request-and-status-write-scopes-on-a-main-run.md));
   - `release.yaml` can run on `pull_request` or `pull_request_target`, or a
     signing job lacks its exact gate: `if: github.ref_type == 'tag'` for
     `release`, `mirror` and `charts`, and `if: github.ref == 'refs/heads/main'`
