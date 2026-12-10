@@ -12,13 +12,20 @@ import {
 import type { FakeDeps, FakeRepository } from "./idea-support.js";
 import { recordFixture } from "./idea-support.js";
 import { foreignCheckout } from "../runtime/index.js";
+import { attachGuard } from "./guard.js";
+import { harnessHypothesis } from "./record.js";
 import { syncIssue } from "./sync.js";
+import { attachTier, tierFromFlags } from "./tier.js";
 
+vi.mock("../flow/index.js", () => ({ flowMetricNames: vi.fn(() => []) }));
 vi.mock("./repository.js");
 vi.mock("./sync.js");
 vi.mock("../runtime/foreign-checkout.js");
+vi.mock("./tier.js", () => ({ attachTier: vi.fn(), tierFromFlags: vi.fn() }));
+vi.mock("./guard.js", () => ({ attachGuard: vi.fn() }));
 vi.mock("./record.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./record.js")>()),
+  harnessHypothesis: vi.fn(),
   scalar: vi.fn(),
 }));
 
@@ -31,6 +38,10 @@ beforeEach(() => {
   ({ deps, repo } = prepareCommands());
   deps.cwd = WORKTREE;
   vi.mocked(foreignCheckout).mockResolvedValue(undefined);
+  vi.mocked(harnessHypothesis).mockReturnValue(undefined);
+  vi.mocked(tierFromFlags).mockReturnValue(undefined);
+  vi.mocked(attachTier).mockImplementation((harness) => harness);
+  vi.mocked(attachGuard).mockImplementation((harness) => harness);
 });
 
 function refusedFrom(command: string): string {
