@@ -4,6 +4,7 @@ import { reviewerBrief, ReviewRun, type ReviewPorts } from "./review-run.js";
 import { earlierReview, type EarlierReview } from "./review-delta.js";
 import { postReview, type ReviewPosted } from "./review-post.js";
 import { readVerdict } from "./review-verdict-read.js";
+import { ruleLabels } from "./review-rules.js";
 import type { Sender } from "../sender/index.js";
 
 vi.mock("./review-post.js", () => ({
@@ -21,6 +22,9 @@ vi.mock("./review-delta.js", () => ({
 }));
 vi.mock("./review-verdict-read.js", () => ({
   readVerdict: vi.fn<(text: string) => string[] | undefined>(),
+}));
+vi.mock("./review-rules.js", () => ({
+  ruleLabels: vi.fn<(findings: readonly string[]) => string[]>(),
 }));
 
 const HEAD_A = "aaaaaaaa11111111aaaaaaaa11111111aaaaaaaa";
@@ -50,6 +54,7 @@ function ports() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(ruleLabels).mockReturnValue([]);
   io = ports();
   io.wait.mockResolvedValue({ outcome: "done" });
   io.read.mockResolvedValue("PANE");
