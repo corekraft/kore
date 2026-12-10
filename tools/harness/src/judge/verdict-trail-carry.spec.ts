@@ -87,6 +87,7 @@ describe("carriedTrail with the verdict-carry flag off", () => {
       earlierHeads: [OLD],
       carryOn: true,
       fetchFirst: false,
+      warn: expect.any(Function),
     });
   });
 

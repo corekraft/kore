@@ -9,6 +9,7 @@ export interface VerdictHeadsInput {
   earlierHeads: readonly string[];
   carryOn: boolean;
   fetchFirst?: boolean;
+  warn?: (line: string) => void;
 }
 
 const BASE_BRANCH = "main";
@@ -144,7 +145,13 @@ async function fetchedMainAndHead(
     BASE_BRANCH,
     input.head,
   ]);
-  return fetched.code === 0;
+  if (fetched.code === 0) {
+    return true;
+  }
+  input.warn?.(
+    `git could not fetch ${BASE_BRANCH} and head ${input.head.slice(0, 7)} from github.com/${input.repo} to carry the judge's verdicts: ${fetched.stderr.trim()}. Fix access to github.com/${input.repo}, then rerun the command, which carries nothing until then.`,
+  );
+  return false;
 }
 
 export async function verdictHeads(
