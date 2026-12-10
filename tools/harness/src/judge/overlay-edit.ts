@@ -62,7 +62,9 @@ export function gatedOverlayEdits(
       file.path !== file.previousPath
     ) {
       return refuse(
-        `${file.path} is added, renamed or deleted by this change, so its layers cannot be read apart from that. Edit the overlay in place, then rerun.`,
+        file.status === "added"
+          ? `${file.path} is added by this change, so it has no base commit to read its layers from. The overlay must merge to main in a separate pull request first. Then rerun.`
+          : `${file.path} is renamed or deleted by this change, so its layers cannot be read apart from that. Edit the overlay in place, then rerun.`,
       );
     }
     const added = addedLayers(befores.get(file.path), file.sides?.after);

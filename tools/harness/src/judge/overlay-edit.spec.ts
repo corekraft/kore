@@ -132,6 +132,15 @@ describe("gatedOverlayEdits refuses a layer that no off flag gates", () => {
     expect(addedLayers).not.toHaveBeenCalled();
   });
 
+  it("refuses an overlay the change adds, and says it must merge to main in a separate pull request first", () => {
+    const reason = reasonOf(run([edit({ status: "added" })]));
+    expect(reason).toContain(PATH);
+    expect(reason).toContain(
+      "the overlay must merge to main in a separate pull request first",
+    );
+    expect(reason).not.toContain("Edit the overlay in place");
+  });
+
   it("passes on the reason an overlay with no base text cannot be read", () => {
     const refusal = { ok: false as const, reason: "unreadable base" };
     vi.mocked(addedLayers).mockReturnValue(refusal);
