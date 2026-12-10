@@ -29,6 +29,11 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "Reads, requests changes to and activates the guardrails that block or warn on tool calls, and generates the settings deny list.",
     flow: "Run guardrail status to read each guardrail, guardrail request to ask a person to approve a mode change, and guardrail activate to apply it only after that approval; guardrail replay checks a rule change against recorded calls first, and guardrail deny keeps the settings deny list in step with the inventory.",
   },
+  canary: {
+    purpose:
+      "Counts the canary prober's minutes, up, down or excluded, for each UTC day of a range read from the log reader of a named kubectl context; it only reads.",
+    flow: "Run canary report --from <yyyy-mm-dd> --context <name>, with --to for the last day of a range; it prints one JSON object and writes no file.",
+  },
   hook: {
     purpose:
       "The commands the agent host runs on session, prompt and tool events, and the repository checks mise runs; a usage error here exits 1, so a typo cannot block a tool call.",
