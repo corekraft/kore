@@ -87,6 +87,7 @@ export {
   backupTarget,
 } from "./backup-endpoint.js";
 export {
+  envOnlyRunTimeNames,
   loadRunTimeFile,
   missingRunTimeValues,
   RunTimeFileError,
@@ -95,6 +96,7 @@ export {
   runTimeValues,
 } from "./run-time.js";
 export type { RunTimeFile } from "./run-time.js";
+export type { BackupTargetDeclaration } from "./types.js";
 export { registryByName, registryHostname } from "./registry-name.js";
 export { foreignCertificateName } from "./foreign-certificates.js";
 export {

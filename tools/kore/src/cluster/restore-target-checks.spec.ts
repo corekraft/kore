@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import {
+  backupEndpointErrors,
   backupTarget,
   featureEnabled,
   type Repository,
@@ -13,6 +14,7 @@ import {
 } from "./restore-target-checks.js";
 
 vi.mock("../config/index.js", () => ({
+  backupEndpointErrors: vi.fn(() => []),
   backupTarget: vi.fn((target: unknown) => target),
   featureEnabled: vi.fn(),
 }));
@@ -141,6 +143,17 @@ test("the identity falls back to SOPS_AGE_KEY_FILE, and the checked restore name
     identity: "/keys/sops.txt",
     target: TARGET,
   });
+});
+
+test("a restore with no run-time endpoint is refused by its message before the identity or the object is read", () => {
+  enabled();
+  vi.mocked(backupEndpointErrors).mockReturnValueOnce([
+    "environment vps turns on database-backups, which needs the run-time value KORE_BACKUP_ENDPOINT",
+  ]);
+  expect(() =>
+    checkTargetRestore(repository(), options({ identity: undefined, env: {} })),
+  ).toThrow("needs the run-time value KORE_BACKUP_ENDPOINT");
+  expect(parseBackupObject).not.toHaveBeenCalled();
 });
 
 test("the checked restore reads the target at the run-time endpoint, resolved from the run-time environment", () => {

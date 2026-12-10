@@ -4,7 +4,7 @@ import {
   pruneBackups,
   s3ObjectAdmin,
 } from "../cluster/index.js";
-import { backupTarget } from "../config/index.js";
+import { backupEndpointErrors, backupTarget } from "../config/index.js";
 import { terminalConfirm } from "../resolver/index.js";
 import { backupCommand } from "./commands-backup.js";
 import type { ActionHandler } from "./context.js";
@@ -14,6 +14,7 @@ import { print } from "./output.js";
 
 vi.mock("../cluster/index.js");
 vi.mock("../config/index.js", () => ({
+  backupEndpointErrors: vi.fn(() => []),
   backupTarget: vi.fn((target: unknown) => target),
 }));
 vi.mock("../resolver/index.js");
@@ -77,6 +78,7 @@ test("backup prune is a mutation of the environment, and prints what the prune r
   expect(terminalConfirm).toHaveBeenCalledWith(Boolean(process.stdin.isTTY));
   expect(pruneBackups).toHaveBeenCalledWith(repository, {
     runner: sharedRunner,
+    target: declared.target,
     admin: expect.any(Function),
     confirm,
     inCluster: false,
@@ -133,13 +135,30 @@ test("the prune's admin reaches the bucket at the run-time endpoint, resolved fr
   await backupCommand(context);
   await actionsOf().prune!(context, sharedRunner);
 
-  const { admin } = vi.mocked(pruneBackups).mock.calls[0]![1];
+  const { admin, target } = vi.mocked(pruneBackups).mock.calls[0]![1];
   admin(READ);
   expect(backupTarget).toHaveBeenCalledWith(declared.target, process.env);
+  expect(target).toBe(runTime);
   expect(s3ObjectAdmin).toHaveBeenCalledWith({
     target: runTime,
     credentials: READ,
   });
+});
+
+test("prune refuses before any credential is read when the run-time endpoint is missing, naming the variable", async () => {
+  vi.mocked(backupEndpointErrors).mockReturnValueOnce([
+    "environment vps turns on database-backups, which needs the run-time value KORE_BACKUP_ENDPOINT",
+  ]);
+  const context = fakeContext({
+    command: "backup",
+    action: "prune",
+    repository,
+  });
+  await backupCommand(context);
+  await expect(actionsOf().prune!(context, sharedRunner)).rejects.toThrow(
+    "needs the run-time value KORE_BACKUP_ENDPOINT",
+  );
+  expect(pruneBackups).not.toHaveBeenCalled();
 });
 
 test("inside a pod the prune is told so, and refuses to run", async () => {

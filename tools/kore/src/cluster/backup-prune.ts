@@ -1,4 +1,8 @@
-import { featureEnabled, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  type BackupTargetDeclaration,
+  type Repository,
+} from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
   controllerCredentials,
@@ -11,6 +15,7 @@ import { MANIFEST_SUFFIX } from "./export-manifest.js";
 
 export interface PruneOptions {
   runner: Runner;
+  target: BackupTargetDeclaration;
   admin: (credentials: S3Credentials) => ObjectAdmin;
   confirm: ((question: string) => Promise<boolean>) | undefined;
   inCluster: boolean;
@@ -82,7 +87,7 @@ export async function pruneBackups(
       "backup prune needs a terminal to ask for consent; run it in a terminal, nothing was deleted",
     );
   }
-  const { target } = declared;
+  const { target } = options;
   const secret = target.credentials.secret;
   const read = await controllerCredentials(
     options.runner,

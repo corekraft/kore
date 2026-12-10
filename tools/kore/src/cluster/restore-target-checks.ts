@@ -1,4 +1,5 @@
 import {
+  backupEndpointErrors,
   backupTarget,
   featureEnabled,
   type Repository,
@@ -50,6 +51,13 @@ export function checkTargetRestore(
     throw new Error(
       `database-backups is off in ${environment.name}; restore from the backup target runs only where that flag is on, so nothing was read, decrypted or written (ADR 0155)`,
     );
+  }
+  const endpointRefusals = backupEndpointErrors(
+    environment,
+    options.env ?? process.env,
+  );
+  if (endpointRefusals.length > 0) {
+    throw new Error(endpointRefusals.join("\n"));
   }
   if (options.inCluster) {
     throw new Error(

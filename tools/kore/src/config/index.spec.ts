@@ -164,6 +164,7 @@ const entryPoints = [
   "databaseRoutesDeliveryArgs",
   "driftListingMappingsFlag",
   "enabledComponents",
+  "envOnlyRunTimeNames",
   "environmentRecipients",
   "evaluateAudit",
   "exemptionCheckMode",

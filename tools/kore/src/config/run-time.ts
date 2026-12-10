@@ -17,6 +17,10 @@ export interface RunTimeNeed {
   name: RunTimeName;
 }
 
+export const envOnlyRunTimeNames: readonly RunTimeName[] = [
+  runTimeVariables.backupEndpoint,
+];
+
 export const runTimeNeeds: Readonly<Record<string, readonly RunTimeName[]>> = {
   "database-backups": [runTimeVariables.backupEndpoint],
   "openbao-snapshots": [runTimeVariables.backupEndpoint],

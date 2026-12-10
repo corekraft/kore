@@ -1,4 +1,5 @@
 import {
+  envOnlyRunTimeNames,
   loadRunTimeFile,
   missingRunTimeValues,
   platformDomainOrigin,
@@ -82,7 +83,15 @@ async function valuesCheck(
     }
     throw error;
   }
-  const missing = missingRunTimeValues(needed, env, values);
+  const fileValues = Object.fromEntries(
+    Object.entries(values).filter(
+      ([name]) => !(envOnlyRunTimeNames as readonly string[]).includes(name),
+    ),
+  );
+  const missing = missingRunTimeValues(needed, env, fileValues);
+  const fileReadable = missing.some(
+    ({ name }) => !(envOnlyRunTimeNames as readonly string[]).includes(name),
+  );
   return missing.length === 0
     ? {
         name: valuesName,
@@ -94,7 +103,7 @@ async function valuesCheck(
         name: valuesName,
         status: "warn",
         required: false,
-        message: `missing run-time values: ${missing.map(({ name, flag }) => `${name} (for ${flag})`).join(", ")}; set each in the shell that runs kore or in ${path}`,
+        message: `missing run-time values: ${missing.map(({ name, flag }) => `${name} (for ${flag})`).join(", ")}; set each in the shell that runs kore${fileReadable ? ` or in ${path}` : ""}`,
       };
 }
 

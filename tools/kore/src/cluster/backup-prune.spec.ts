@@ -102,6 +102,14 @@ function world(
   });
   const deps: PruneOptions = {
     runner: {} as unknown as Runner,
+    target: {
+      endpoint: "https://s3.example.com",
+      bucket: "backups",
+      region: "eu-west-1",
+      pathStyle: true,
+      kind: "interim",
+      credentials: { secret: "backup-write" },
+    },
     admin,
     confirm,
     inCluster: false,
@@ -182,6 +190,17 @@ test("the listing uses the controller's read credential and the deletes its dele
     `remove:AK-DELETE:${OLDER}.manifest.json`,
     `remove:AK-DELETE:${OLDER}`,
   ]);
+});
+
+test("the consent names the target the prune was handed, so the endpoint it asks about is the one it deletes at", async () => {
+  const { deps, confirm } = world();
+  await pruneBackups(repository(), {
+    ...deps,
+    target: { ...deps.target, endpoint: "https://account.r2.example.com" },
+  });
+  expect(confirm).toHaveBeenCalledWith(
+    "Delete 1 backup object(s) from backups at https://account.r2.example.com, keeping the newest 14 per database? Type y to delete: ",
+  );
 });
 
 test("only the backups retention selects are removed, each manifest before its object, and only after consent", async () => {

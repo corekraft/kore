@@ -4,6 +4,9 @@ import type { BackupDeclaration, Environment, Repository } from "./types.js";
 
 export const backupFlags = ["database-backups", "openbao-snapshots"];
 
+export const endpointShape =
+  "^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$";
+
 export const backupSchema: SchemaNode = {
   type: "object",
   required: ["target", "retention", "schedule"],
@@ -21,7 +24,7 @@ export const backupSchema: SchemaNode = {
       properties: {
         endpoint: {
           type: "string",
-          pattern: "^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$",
+          pattern: endpointShape,
         },
         bucket: {
           type: "string",
@@ -62,15 +65,11 @@ function hostOf(endpoint: string): string | undefined {
   }
 }
 
-function offHostErrors(
-  declared: BackupDeclaration,
+export function offHostEndpointErrors(
+  endpoint: string,
   platformDomain: string | undefined,
 ): string[] {
-  const { target } = declared;
-  if (target?.kind !== "off-host" || typeof target.endpoint !== "string") {
-    return [];
-  }
-  const host = hostOf(target.endpoint);
+  const host = hostOf(endpoint);
   if (host === undefined) {
     return [];
   }
@@ -95,6 +94,17 @@ function offHostErrors(
     ];
   }
   return [];
+}
+
+function offHostErrors(
+  declared: BackupDeclaration,
+  platformDomain: string | undefined,
+): string[] {
+  const { target } = declared;
+  if (target?.kind !== "off-host" || typeof target.endpoint !== "string") {
+    return [];
+  }
+  return offHostEndpointErrors(target.endpoint, platformDomain);
 }
 
 function flagWithoutTargetErrors(environment: Environment): string[] {

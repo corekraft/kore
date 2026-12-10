@@ -12,6 +12,7 @@ import type { Environment } from "../config/index.js";
 import { runTimeChecks } from "./run-time-check.js";
 
 vi.mock("../config/index.js", () => ({
+  envOnlyRunTimeNames: ["KORE_BACKUP_ENDPOINT"],
   platformDomainVariable: "KORE_PLATFORM_DOMAIN",
   missingRunTimeValues: vi.fn(),
   platformDomainOrigin: vi.fn(),
@@ -137,6 +138,30 @@ test("a flag that is on with a missing run-time value lists each missing value, 
     message: `missing run-time values: KORE_TAILNET_ADDRESS (for tailnet-flag); set each in the shell that runs kore or in ${path}`,
   });
   expect(load).toHaveBeenCalledWith(path);
+});
+
+test("the backup endpoint is read from the environment only, so a run-time file that holds it does not satisfy the doctor, and the advice names the shell alone", async () => {
+  vi.mocked(runTimeNeededBy).mockReturnValue([
+    { flag: "database-backups", name: "KORE_BACKUP_ENDPOINT" },
+  ]);
+  vi.mocked(runTimeValues).mockReturnValue({
+    KORE_BACKUP_ENDPOINT: "https://account.r2.example.com",
+  });
+  vi.mocked(missingRunTimeValues).mockReturnValue([
+    { flag: "database-backups", name: "KORE_BACKUP_ENDPOINT" },
+  ]);
+  expect(values(await runTimeChecks(managed, env, home, load))).toEqual({
+    name: "run-time values",
+    status: "warn",
+    required: false,
+    message:
+      "missing run-time values: KORE_BACKUP_ENDPOINT (for database-backups); set each in the shell that runs kore",
+  });
+  expect(missingRunTimeValues).toHaveBeenCalledWith(
+    [{ flag: "database-backups", name: "KORE_BACKUP_ENDPOINT" }],
+    env,
+    {},
+  );
 });
 
 test("when every value a flag that is on needs is set, the values check passes", async () => {
