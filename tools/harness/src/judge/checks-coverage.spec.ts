@@ -3,6 +3,22 @@ import type { Runner } from "../runtime/index.js";
 import { coverage } from "./checks.js";
 import { HEAD, runList, runView, view } from "./checks-support.js";
 
+vi.mock("./full-run-args.js", () => ({
+  FULL_JOB: "full",
+  FULL_WORKFLOW: "full.yml",
+  fullRunListArgs: (repo: string) => ["run", "list", "--repo", repo],
+  viewArgs: (repo: string, run: number) => [
+    "run",
+    "view",
+    String(run),
+    "--repo",
+    repo,
+  ],
+  ghCause: (stderr: string) => stderr.trim() || "no error text",
+  typed: (args: string[]) => `\`gh ${args.join(" ")}\``,
+  rerun: (pr: number) => `then rerun \`harness pr check ${pr}\`.`,
+}));
+
 const runner = { run: vi.fn<Runner["run"]>() };
 const ROOT = "/repo";
 const TARGET = { repo: "corekraft/kore", pr: 7 };

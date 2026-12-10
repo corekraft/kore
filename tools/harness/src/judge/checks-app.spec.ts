@@ -106,7 +106,7 @@ describe("gatherAppChecks when full.yml is on the default branch", () => {
     expect(coverage).toHaveBeenCalledWith(runner, ROOT, TARGET, PR);
   });
 
-  it("hands coverage the full runs it is given, so it lists none of its own", async () => {
+  it("hands coverage the full runs it is given", async () => {
     const runs = [
       {
         databaseId: 9,
