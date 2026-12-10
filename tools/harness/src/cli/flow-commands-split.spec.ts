@@ -7,6 +7,7 @@ import {
 import { isTimestamp } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { flowCommands } from "./flow-commands.js";
+import { mainMergeReport } from "./flow-commands-main-merge.js";
 import { openLedger } from "./ledger-commands.js";
 import { sendBackTierReportLines } from "./flow-lines-send-back-split.js";
 import { lightPathOn } from "./flow-light-path.js";
@@ -183,5 +184,54 @@ describe("flow report: the split date (#1047)", () => {
       }),
     );
     expect(stdout.mock.calls[0]?.[0]).toContain("TIER-AND-SPLIT-LINE\n");
+  });
+});
+
+describe("flow report: the re-reviews that follow a merge of main alone, behind verdict-carry", () => {
+  const SPLIT_AT = "2026-11-16T00:00:00Z";
+  const mainMerge = {
+    at: "2026-11-16T00:00:00.000Z",
+    before: { reReviews: 1, afterMainMerge: 1, mergeStageWaitSeconds: 40 },
+    after: { reReviews: 1, afterMainMerge: 0, mergeStageWaitSeconds: 90 },
+  };
+  const LINE =
+    "Re-reviews that follow a merge of main alone, split at 2026-11-16T00:00:00.000Z: before 1 of 1 re-reviews, merge-stage wait 40s; after 0 of 1 re-reviews, merge-stage wait 90s";
+
+  it("prints the main-merge line the command gives, with the split it was given", async () => {
+    vi.mocked(isTimestamp).mockReturnValue(true);
+    ledgerOf();
+    vi.mocked(buildReport).mockReturnValue(emptyReport());
+    vi.mocked(mainMergeReport).mockResolvedValueOnce({ mainMerge });
+    const { context, stdout } = contextOf({ "split-at": SPLIT_AT });
+
+    await run(context);
+
+    expect(stdout.mock.calls[0]?.[0]).toContain(`${LINE}\n`);
+  });
+
+  it("prints no main-merge line when the command gives none, as with the flag off", async () => {
+    vi.mocked(isTimestamp).mockReturnValue(true);
+    ledgerOf();
+    vi.mocked(buildReport).mockReturnValue(emptyReport());
+    vi.mocked(mainMergeReport).mockResolvedValueOnce({});
+    const { context, stdout } = contextOf({ "split-at": SPLIT_AT });
+
+    await run(context);
+
+    expect(stdout.mock.calls[0]?.[0]).not.toContain("Re-reviews that follow");
+  });
+
+  it("carries the figures as mainMerge in the --json report", async () => {
+    vi.mocked(isTimestamp).mockReturnValue(true);
+    ledgerOf();
+    vi.mocked(buildReport).mockReturnValue(emptyReport());
+    vi.mocked(mainMergeReport).mockResolvedValueOnce({ mainMerge });
+    const { context, stdout } = contextOf({ "split-at": SPLIT_AT }, true);
+
+    await run(context);
+
+    expect(JSON.parse(stdout.mock.calls[0]?.[0] as string)).toMatchObject({
+      mainMerge,
+    });
   });
 });

@@ -1,18 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { environments, readOverlay } from "../flag/index.js";
-import { buildReport, DEFAULT_COST, type FlowReport } from "../flow/index.js";
+import {
+  buildReport,
+  DEFAULT_COST,
+  mainMergeReReviews,
+  reReviewStarts,
+  windowOf,
+  type FlaggedReReview,
+  type FlowReport,
+  type MainMergeSplit,
+  type ReReviewStart,
+  type Span,
+} from "../flow/index.js";
 import { mainMergeCheck, VERDICT_CARRY_FLAG } from "../judge/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
 import { mainMergeReport } from "./flow-commands-main-merge.js";
 import { contextOf, emptyReport, NOW } from "./flow-commands-support.js";
+import { localFlagOn } from "./pr-open-review.js";
 
-vi.mock("../flag/index.js", () => ({
-  environments: vi.fn(),
-  readOverlay: vi.fn(),
+vi.mock("./pr-open-review.js", () => ({
+  localFlagOn: vi.fn(),
 }));
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flow/index.js")>()),
   buildReport: vi.fn(),
+  mainMergeReReviews: vi.fn(),
+  reReviewStarts: vi.fn(),
+  windowOf: vi.fn(),
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
@@ -22,83 +35,84 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
 const SPLIT = new Date(100_000);
 const BASE = { asOf: NOW, minCompletedIdeas: 5, cost: DEFAULT_COST };
 const OPTIONS = { ...BASE, splitAt: SPLIT };
-
-function review(
-  seconds: number,
-  number: number,
-  label: string,
-  findings?: number,
-): LedgerEvent {
-  const at = new Date(seconds * 1000).toISOString();
-  return {
-    schema: 1,
-    id: `${number}-${seconds}-${label}`,
-    source: "claude",
-    kind: "review.run",
-    occurredAt: at,
-    recordedAt: at,
-    number,
-    label,
-    ...(findings === undefined ? {} : { findings }),
-  } satisfies LedgerEvent;
-}
-
-const EVENTS: LedgerEvent[] = [
-  review(1, 1, "started:aaaaaaaa"),
-  review(10, 1, "posted:aaaaaaaa", 1),
-  review(20, 1, "started:bbbbbbbb"),
-  review(200, 1, "started:cccccccc"),
-];
-
-function verdictCarryFlag(on: boolean) {
-  vi.mocked(environments).mockResolvedValue(["local"]);
-  vi.mocked(readOverlay).mockResolvedValue({
-    environment: "local",
-    path: "infra/environments/local/environment.yaml",
-    text: "",
-    features: { [VERDICT_CARRY_FLAG]: on },
-  });
-}
+const WINDOW: Span = [-Infinity, Infinity];
+const FIGURES: MainMergeSplit = {
+  at: SPLIT.toISOString(),
+  before: { reReviews: 1, afterMainMerge: 1, mergeStageWaitSeconds: 40 },
+  after: { reReviews: 1, afterMainMerge: 0, mergeStageWaitSeconds: 90 },
+};
+const ALONE: ReReviewStart = {
+  number: 1,
+  earlier: "aaaaaaaa",
+  head: "bbbbbbbb",
+  at: 20_000,
+};
+const NOT_ALONE: ReReviewStart = {
+  number: 2,
+  earlier: "cccccccc",
+  head: "dddddddd",
+  at: 200_000,
+};
+const EVENTS: LedgerEvent[] = [];
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(buildReport).mockReturnValue(emptyReport());
+  vi.mocked(windowOf).mockReturnValue(WINDOW);
+  vi.mocked(reReviewStarts).mockReturnValue([]);
+  vi.mocked(mainMergeReReviews).mockReturnValue(FIGURES);
+  vi.mocked(mainMergeCheck).mockResolvedValue(async () => false);
 });
 
 describe("mainMergeReport: the main-merge figures only with a split time and the verdict-carry flag on", () => {
-  it("adds nothing when no split time is given, or when the flag is off", async () => {
+  it("adds nothing and reads no flag when no split time is given", async () => {
     const { context } = contextOf();
-    verdictCarryFlag(false);
 
     expect(await mainMergeReport(context, EVENTS, BASE)).toEqual({});
-    expect(await mainMergeReport(context, EVENTS, OPTIONS)).toEqual({});
+    expect(localFlagOn).not.toHaveBeenCalled();
     expect(mainMergeCheck).not.toHaveBeenCalled();
   });
 
-  it("counts the re-reviews that the check reads as a merge of main alone on the side each starts in", async () => {
+  it("adds nothing when the verdict-carry flag is off, even with a split time", async () => {
     const { context } = contextOf();
-    verdictCarryFlag(true);
-    vi.mocked(mainMergeCheck).mockResolvedValue(
-      async (_earlier, head) => head === "bbbbbbbb",
+    vi.mocked(localFlagOn).mockResolvedValue(false);
+
+    expect(await mainMergeReport(context, EVENTS, OPTIONS)).toEqual({});
+    expect(localFlagOn).toHaveBeenCalledWith(context, VERDICT_CARRY_FLAG);
+    expect(mainMergeCheck).not.toHaveBeenCalled();
+    expect(mainMergeReReviews).not.toHaveBeenCalled();
+  });
+
+  it("flags each re-review that reads as a merge of main alone, and returns the figures the counter gives", async () => {
+    const { context } = contextOf();
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+    vi.mocked(reReviewStarts).mockReturnValue([ALONE, NOT_ALONE]);
+    const check = vi.fn(async (_earlier: string, head: string) =>
+      Promise.resolve(head === ALONE.head),
     );
+    vi.mocked(mainMergeCheck).mockResolvedValue(check);
 
     const report = await mainMergeReport(context, EVENTS, OPTIONS);
 
-    expect(report.mainMerge?.at).toBe(SPLIT.toISOString());
-    expect(report.mainMerge?.before).toMatchObject({
-      reReviews: 1,
-      afterMainMerge: 1,
-    });
-    expect(report.mainMerge?.after).toMatchObject({
-      reReviews: 1,
-      afterMainMerge: 0,
-    });
+    expect(reReviewStarts).toHaveBeenCalledWith(EVENTS, WINDOW);
+    expect(check).toHaveBeenCalledWith(ALONE.earlier, ALONE.head);
+    expect(check).toHaveBeenCalledWith(NOT_ALONE.earlier, NOT_ALONE.head);
+    const flagged: FlaggedReReview[] = [
+      { ...ALONE, aloneMerge: true },
+      { ...NOT_ALONE, aloneMerge: false },
+    ];
+    expect(mainMergeReReviews).toHaveBeenCalledWith(
+      flagged,
+      WINDOW,
+      SPLIT,
+      expect.any(Function),
+    );
+    expect(report).toEqual({ mainMerge: FIGURES });
   });
 
-  it("reads the merge-stage wait of each side from the flow report", async () => {
+  it("reads the merge-stage wait of a side from the flow report over that side's window", async () => {
     const { context } = contextOf();
-    verdictCarryFlag(true);
-    vi.mocked(mainMergeCheck).mockResolvedValue(async () => false);
+    vi.mocked(localFlagOn).mockResolvedValue(true);
     vi.mocked(buildReport).mockImplementation(
       (_events, options) =>
         ({
@@ -112,9 +126,10 @@ describe("mainMergeReport: the main-merge figures only with a split time and the
         }) as unknown as FlowReport,
     );
 
-    const report = await mainMergeReport(context, EVENTS, OPTIONS);
+    await mainMergeReport(context, EVENTS, OPTIONS);
+    const mergeWaitIn = vi.mocked(mainMergeReReviews).mock.calls[0]?.[3];
 
-    expect(report.mainMerge?.before.mergeStageWaitSeconds).toBe(40);
-    expect(report.mainMerge?.after.mergeStageWaitSeconds).toBe(90);
+    expect(mergeWaitIn?.([-Infinity, SPLIT.getTime()])).toBe(40);
+    expect(mergeWaitIn?.([SPLIT.getTime(), Infinity])).toBe(90);
   });
 });
