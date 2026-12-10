@@ -65,9 +65,11 @@ Tailscale SSH is off on the VM (`tailscale_ssh: false`): its own sshd checks
 
 `port-table.yaml` is the one table of what the host publishes: each public or
 tailnet port, the node port it maps to and the Service that owns it. The
-`network` role redirects each port to its node port, per address, and drops
-every other node port that arrives off the tailnet, except the external
-Gateway's. The host's public and tailnet addresses come from the play's facts
+`network` role rewrites each published port to its node port before connection
+tracking, per address, and puts the port back on the reply. It uses no NAT,
+because kube-proxy does not see a connection that the host already mapped. A
+tailnet port answers only the tailnet and the pods. The role drops every other
+node port that arrives off the tailnet, except the external Gateway's. The host's public and tailnet addresses come from the play's facts
 (`kore_host_addresses` in `site.yaml`); the `k3s` role publishes them to the
 cluster as the `kore-host-addresses` ConfigMap. Neither address is in the
 repository, and that task's output is suppressed. All of it sits behind the
