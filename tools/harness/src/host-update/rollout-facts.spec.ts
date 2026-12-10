@@ -9,10 +9,18 @@ import {
   type RolloutRequest,
 } from "./rollout-facts.js";
 import { CHART_PATHS } from "./rollout-chart-paths.js";
-import { startsRollout } from "./rollout-rule.js";
+import {
+  judgeRollout,
+  startsRollout,
+  type RolloutVerdict,
+} from "./rollout-rule.js";
 import type { PathGetter } from "./github-facts.js";
 
 vi.mock("./history.js", () => ({ readCommitFacts: vi.fn() }));
+vi.mock("./rollout-rule.js", () => ({
+  judgeRollout: vi.fn(),
+  startsRollout: vi.fn(),
+}));
 
 const ROOT = "/repo";
 const HEAD = "a";
@@ -29,6 +37,8 @@ const request: RolloutRequest = {
   hostApplied: APPLIED,
   judge: JUDGE_APP,
 };
+
+const verdict: RolloutVerdict = { verdict: "hold", head: HEAD, commits: [] };
 
 const gitDiff = (from: string, paths: readonly string[]): string[] => [
   "diff",
@@ -57,41 +67,35 @@ const source = { get: vi.fn() as PathGetter, repo: "corekraft/kore" };
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(readCommitFacts).mockResolvedValue([commit(HEAD)]);
+  vi.mocked(judgeRollout).mockReturnValue(verdict);
 });
 
-describe("readRolloutVerdict judges the rollout", () => {
-  it("holds a rollout while a chart file differs from the release tag, and a newer release with no chart change accepts it", async () => {
-    const held = gitAnswering([
-      [gitDiff(APPLIED, [HOSTS_PATH]), {}],
+describe("readRolloutVerdict asks the rollout rule for the verdict", () => {
+  it("passes the commits, the judge, and the host and chart changes split from git to the rule", async () => {
+    const { runner } = gitAnswering([
+      [gitDiff(APPLIED, [HOSTS_PATH]), { stdout: `${CHANGED_HOST}\0` }],
       [
         gitDiff("refs/tags/v0.59.0", CHART_PATHS),
         { stdout: `${CHANGED_CHART}\0` },
       ],
     ]);
-    await expect(
-      readRolloutVerdict(held.runner, ROOT, request),
-    ).resolves.toMatchObject({ verdict: "hold" });
-
-    const cleared = gitAnswering([
-      [gitDiff(APPLIED, [HOSTS_PATH]), {}],
-      [gitDiff("refs/tags/v0.60.0", CHART_PATHS), {}],
-    ]);
-    await expect(
-      readRolloutVerdict(cleared.runner, ROOT, {
-        ...request,
-        release: "v0.60.0",
-      }),
-    ).resolves.toMatchObject({ verdict: "accept" });
+    await readRolloutVerdict(runner, ROOT, request);
+    expect(judgeRollout).toHaveBeenCalledWith({
+      commits: [commit(HEAD)],
+      judge: JUDGE_APP,
+      hostChanges: [CHANGED_HOST],
+      chartChanges: [CHANGED_CHART],
+    });
   });
 
-  it("holds a rollout while the host has not applied a change that the rollout brings", async () => {
+  it("returns the verdict the rule gives, unchanged", async () => {
     const { runner } = gitAnswering([
-      [gitDiff(APPLIED, [HOSTS_PATH]), { stdout: `${CHANGED_HOST}\0` }],
+      [gitDiff(APPLIED, [HOSTS_PATH]), {}],
       [gitDiff("refs/tags/v0.59.0", CHART_PATHS), {}],
     ]);
-    await expect(
-      readRolloutVerdict(runner, ROOT, request),
-    ).resolves.toMatchObject({ verdict: "hold" });
+    await expect(readRolloutVerdict(runner, ROOT, request)).resolves.toBe(
+      verdict,
+    );
   });
 
   it("compares the host and the release tag with the head, in the root", async () => {
@@ -127,13 +131,25 @@ describe("readRolloutVerdict judges the rollout", () => {
 });
 
 describe("readRolloutVerdict with no commit", () => {
-  it("skips a rollout with no commit, and runs no git diff", async () => {
+  it("passes no changes to the rule and runs no git diff", async () => {
     vi.mocked(readCommitFacts).mockResolvedValue([]);
     const { runner, run } = gitAnswering([]);
-    await expect(
-      readRolloutVerdict(runner, ROOT, request),
-    ).resolves.toStrictEqual({ verdict: "skip", head: undefined, commits: [] });
+    await readRolloutVerdict(runner, ROOT, request);
+    expect(judgeRollout).toHaveBeenCalledWith({
+      commits: [],
+      judge: JUDGE_APP,
+      hostChanges: [],
+      chartChanges: [],
+    });
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it("returns the verdict the rule gives for no commit", async () => {
+    vi.mocked(readCommitFacts).mockResolvedValue([]);
+    const { runner } = gitAnswering([]);
+    await expect(readRolloutVerdict(runner, ROOT, request)).resolves.toBe(
+      verdict,
+    );
   });
 });
 
@@ -172,6 +188,7 @@ describe("readRolloutVerdict refuses a failed git compare", () => {
     await expect(readRolloutVerdict(runner, ROOT, request)).rejects.toThrow(
       `could not compare ${APPLIED} with ${HEAD}: fatal: bad object. Fetch origin with its tags, then rerun.`,
     );
+    expect(judgeRollout).not.toHaveBeenCalled();
   });
 
   it("refuses a verdict when git cannot compare the release tag with the head", async () => {
@@ -185,5 +202,6 @@ describe("readRolloutVerdict refuses a failed git compare", () => {
     await expect(readRolloutVerdict(runner, ROOT, request)).rejects.toThrow(
       `could not compare refs/tags/v0.59.0 with ${HEAD}: fatal: ambiguous argument. Fetch origin with its tags, then rerun.`,
     );
+    expect(judgeRollout).not.toHaveBeenCalled();
   });
 });
