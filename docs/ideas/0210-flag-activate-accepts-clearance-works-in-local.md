@@ -9,7 +9,7 @@ issue: 4636
 outcome: confirmed
 ---
 
-# Idea 0207: flag-activate-accepts-clearance works in local
+# Idea 0210: flag-activate-accepts-clearance works in local
 
 ## Outcome
 
