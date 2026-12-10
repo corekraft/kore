@@ -94,7 +94,7 @@ test("check.yml runs the fast set and the scans only", () => {
   ]);
 });
 
-test("check.yml runs the type-aware lint of each changed package, the only place it runs", () => {
+test("check.yml runs the type-aware lint of each changed package", () => {
   const text = check();
   assert.match(text, /for pkg in kore harness; do/);
   assert.match(text, /npm --prefix "tools\/\$pkg" run lint$/m);

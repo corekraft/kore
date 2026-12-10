@@ -5,17 +5,27 @@ import { plan } from "./related-tests.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const PACKAGES = [
-  { name: "kore", dir: "tools/kore" },
-  { name: "harness", dir: "tools/harness" },
+  {
+    name: "kore",
+    dir: "tools/kore",
+    lintRoots: ["src/", "integration/"],
+  },
+  {
+    name: "harness",
+    dir: "tools/harness",
+    lintRoots: ["src/", "tests/", "integration/", "lint/"],
+  },
 ];
 
 const LINTABLE = /\.(ts|mjs)$/;
 
-function lintStep(dir, files) {
+function lintStep(dir, lintRoots, files) {
   const own = files
     .filter((f) => f.startsWith(`${dir}/`))
     .map((f) => f.slice(dir.length + 1))
-    .filter((f) => LINTABLE.test(f));
+    .filter(
+      (f) => LINTABLE.test(f) && lintRoots.some((root) => f.startsWith(root)),
+    );
   if (own.length === 0) {
     return [];
   }
@@ -26,7 +36,7 @@ function lintStep(dir, files) {
 
 export function commands(files) {
   const steps = [];
-  for (const { name, dir } of PACKAGES) {
+  for (const { name, dir, lintRoots } of PACKAGES) {
     const { mode, files: related } = plan(name, files);
     const touched = files.some((f) => f.startsWith(`${dir}/`));
     if (!touched && mode === "none") {
@@ -34,7 +44,7 @@ export function commands(files) {
     }
     steps.push(
       { cwd: dir, args: ["run", "check", "--silent"] },
-      ...lintStep(dir, files),
+      ...lintStep(dir, lintRoots, files),
     );
     if (mode === "full") {
       steps.push({ cwd: dir, args: ["run", "test:unit", "--silent"] });

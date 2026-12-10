@@ -91,6 +91,13 @@ describe("test-related lint on the host", () => {
     assert.match(all, /"lint:changed"/);
   });
 
+  test("a file outside the package's lint roots is not linted, as its lint script does not lint it", () => {
+    assert.deepEqual(commands(["tools/kore/vitest.config.ts"]), [
+      { cwd: "tools/kore", args: ["run", "check", "--silent"] },
+      { cwd: "tools/kore", args: ["run", "test:unit", "--silent"] },
+    ]);
+  });
+
   test("a package with no lintable file runs no lint step", () => {
     assert.deepEqual(commands(["tools/kore/README.md"]), [
       { cwd: "tools/kore", args: ["run", "check", "--silent"] },
