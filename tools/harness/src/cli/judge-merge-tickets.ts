@@ -52,7 +52,9 @@ const closeCommand = (ref: TicketRef): string =>
   `gh issue close ${ref.number} --repo ${ref.repo} --reason completed`;
 
 const sameTicket = (a: TicketRef, b: TicketRef | undefined): boolean =>
-  b !== undefined && a.repo === b.repo && a.number === b.number;
+  b !== undefined &&
+  a.repo.toLowerCase() === b.repo.toLowerCase() &&
+  a.number === b.number;
 
 function ticketOf(issue: string, repo: string): TicketRef | undefined {
   if (/^\d+$/.test(issue)) {
@@ -268,7 +270,7 @@ export async function closeTickets(
     if (plan.idea !== undefined && sameTicket(ref, plan.idea.ticket)) {
       leftOpen.push({
         url: urlOf(ref),
-        command: `harness outcome record --idea ${plan.idea.name}`,
+        command: `harness outcome record --idea ${plan.idea.name.replace(/^#/, "")}`,
       });
       continue;
     }

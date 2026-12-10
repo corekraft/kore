@@ -106,6 +106,37 @@ describe("closeTickets leaves an idea ticket open and names its outcome command"
   });
 });
 
+describe("closeTickets names an outcome command that the shell reads", () => {
+  it("drops the # from a #<n> idea name, which a shell would read as a comment", async () => {
+    const { context } = contextOf("42", {}, false, { fs: FS });
+    const idea = { name: "#4598", ticket: { repo: REPO, number: 4598 } };
+
+    const outcome = await closeTickets(
+      context,
+      ROOT,
+      planOf([{ number: 4598 }], idea),
+    );
+    expect(outcome.leftOpen).toEqual([
+      { url: TICKET, command: "harness outcome record --idea 4598" },
+    ]);
+  });
+
+  it("leaves the idea's ticket open when a reference names its repository in another case", async () => {
+    const { context, run } = contextOf("42", {}, false, { fs: FS });
+    const idea = { name: "0079", ticket: { repo: REPO, number: 4598 } };
+    const plan = planOf([{ repo: "CorekRaft/Kore", number: 4598 }], idea);
+
+    const outcome = await closeTickets(context, ROOT, plan);
+    expect(run).not.toHaveBeenCalled();
+    expect(outcome.leftOpen).toEqual([
+      {
+        url: "https://github.com/CorekRaft/Kore/issues/4598",
+        command: "harness outcome record --idea 0079",
+      },
+    ]);
+  });
+});
+
 describe("closeTickets names the ticket and the command when a close fails", () => {
   it("names the ticket, the reason and the command when gh refuses the close", async () => {
     const { context, run } = contextOf("42", {}, false, { fs: FS });
