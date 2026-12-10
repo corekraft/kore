@@ -21,7 +21,6 @@ import { ReadinessTimeout, pollUntil } from "./readiness-poll.js";
 import { readinessFailure } from "./readiness.js";
 
 export { reconcileStagedConfigurations } from "./staged-configuration.js";
-export { refuseWhileHoldLive } from "./recovery-hold-refusal.js";
 
 export async function reconcileConfigurations(
   repository: Repository,
