@@ -26,7 +26,7 @@ async function buildHarnessBundle(
   );
   if (done.code !== 0) {
     throw new JudgeError(
-      `Cannot build the harness bundle in the checkout of PR #${pr}'s merge base ${mergeBase.slice(0, 12)}: npm run build exited ${done.code}: ${done.stderr.trim() || "no output"}. No command ran at the merge base, so the named tests did not run. Check that npm --prefix tools/harness run build succeeds in that checkout, then rerun harness pr evidence.`,
+      `Cannot build the harness bundle at the merge base ${mergeBase.slice(0, 12)} of PR #${pr}: npm run build exited ${done.code}: ${done.stderr.trim() || "no output"}. No command ran at the merge base, so the named tests did not run. To reproduce it, run git worktree add at ${mergeBase}, then npm ci --prefix tools/harness and npm --prefix tools/harness run build in that worktree, fix what fails, and rerun harness pr evidence.`,
     );
   }
 }
