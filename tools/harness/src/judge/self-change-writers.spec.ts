@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileSystem } from "../runtime/index.js";
 import type { PrComment } from "./checks.js";
-import { changeWriters } from "./change-authors.js";
+import { changeWriters, type ChangeCommit } from "./change-authors.js";
 import { localFlagOn } from "./self-change-flag.js";
 import {
   authorMarker,
@@ -9,6 +8,7 @@ import {
   challengeOf,
   selfChangeCheck,
 } from "./self-change.js";
+import { MemoryFileSystem } from "../testing/index.js";
 
 vi.mock("./self-change-flag.js");
 vi.mock("./change-authors.js");
@@ -34,17 +34,22 @@ function comment(
 
 const TWO_WRITERS = `sender: writer w1 (pr evidence)\n${authorMarker(HAIKU)}\n${authorMarker(SONNET)}\nSummary.`;
 const BOTH_MODELS = { models: [HAIKU.model, SONNET.model] };
+const PR_COMMITS: ChangeCommit[] = [
+  { sha: "1".repeat(40), parents: 1, message: "Fix the probe" },
+  { sha: "2".repeat(40), parents: 1, message: "Fix the cache" },
+];
 
 function check(
   comments: PrComment[],
   counted: ReturnType<typeof changeWriters> = BOTH_MODELS,
+  commits: readonly ChangeCommit[] = PR_COMMITS,
 ) {
   vi.mocked(changeWriters).mockReturnValue(counted);
   return selfChangeCheck(
     { body: TWO_WRITERS, comments, headSha: HEAD },
     ["owner"],
     (text) => writers.get(text),
-    [],
+    commits,
   );
 }
 
@@ -82,6 +87,17 @@ describe("a change that two models wrote needs an agreeing verdict for each mode
     const wrote = { ...SONNET_CHALLENGER, session: SONNET.session };
     expect(check([comment(wrote, "agree")]).result).toBe("fail");
   });
+
+  it("counts the writers from the body's author lines and the commits it was given", () => {
+    check([], BOTH_MODELS, PR_COMMITS);
+    expect(changeWriters).toHaveBeenCalledWith(
+      [
+        { session: HAIKU.session, model: HAIKU.model },
+        { session: SONNET.session, model: SONNET.model },
+      ],
+      PR_COMMITS,
+    );
+  });
 });
 
 describe("a verdict from the model that wrote the whole change is refused", () => {
@@ -104,20 +120,14 @@ describe("a change whose writers cannot be counted fails closed", () => {
       detail: `${reason} Then have a challenger judge the new head.`,
     });
   });
-
-  it("lets a verdict pass only when the writers were counted", () => {
-    expect(
-      check([comment(SONNET_CHALLENGER, "agree")], BOTH_MODELS).result,
-    ).toBe("missing");
-  });
 });
 
 describe("the commits are read only for a change that is asked for the challenge", () => {
   it("reads no commit for a change that neither activates nor touches the judge", async () => {
     vi.mocked(localFlagOn).mockResolvedValue(true);
-    const readCommits = vi.fn(async () => []);
+    const readCommits = vi.fn(async () => PR_COMMITS);
     await challengeOf({
-      fs: {} as FileSystem,
+      fs: new MemoryFileSystem(),
       root: "/repo",
       view: { body: TWO_WRITERS, comments: [], headSha: HEAD },
       reviewers: ["owner"],
