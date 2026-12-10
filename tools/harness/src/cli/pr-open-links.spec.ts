@@ -39,6 +39,13 @@ describe("linkPathsOf reads the repository path each link in a PR body names", (
     );
   });
 
+  it("reads no link from a line the prose reader drops", () => {
+    vi.mocked(proseOf).mockReturnValue(["Kept [a](docs/a.md)."]);
+    expect(linkPathsOf("Kept [a](docs/a.md).\n[b](docs/b.md)")).toEqual([
+      "docs/a.md",
+    ]);
+  });
+
   it("keeps a link that climbs out of the repository, so the reference gate can refuse it", () => {
     expect(linkPathsOf("[decision](../../docs/decisions/x.md)")).toEqual([
       "../../docs/decisions/x.md",
