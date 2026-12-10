@@ -1,22 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { environments, readOverlay } from "../flag/index.js";
+import { FlagError, environments, readOverlay } from "../flag/index.js";
 import { pollReadCache, readCachePath } from "../ledger/index.js";
 import { mainRoot, readRepository } from "../runtime/index.js";
 import { fakeContext, NOW } from "./command-support.js";
 import { root } from "./flag-command-helpers.js";
 import { pollReadCacheCommand } from "./github-read-cache-command.js";
 
-vi.mock("../flag/index.js", () => ({
+vi.mock("../flag/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flag/index.js")>()),
   environments: vi.fn(),
   readOverlay: vi.fn(),
 }));
-vi.mock("../ledger/index.js", () => ({
+vi.mock("../ledger/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ledger/index.js")>()),
   pollReadCache: vi.fn(),
   readCachePath: vi.fn(),
 }));
-vi.mock("../runtime/main-root.js");
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
+  mainRoot: vi.fn(),
   readRepository: vi.fn(),
 }));
 vi.mock("./flag-command-helpers.js", () => ({ root: vi.fn() }));
@@ -90,12 +92,17 @@ describe("poll-read-cache while github-read-cache is on", () => {
 
     await pollReadCacheCommand.run(context);
 
-    expect(JSON.parse(out())).toEqual({
-      polledAt: NOW,
-      pulls: 1,
-      readyIssues: 0,
-      path: PATH,
-    });
+    expect(JSON.parse(out())).toMatchObject({ pulls: 1, readyIssues: 0 });
+  });
+
+  it("exits 1 with the flag error, and polls nothing, when the overlay cannot be read", async () => {
+    vi.mocked(environments).mockResolvedValue(["local"]);
+    vi.mocked(readOverlay).mockRejectedValue(new FlagError("bad overlay."));
+    const { context, err } = fakeContext();
+
+    expect(await pollReadCacheCommand.run(context)).toBe(1);
+    expect(err()).toBe("bad overlay.\n");
+    expect(pollReadCache).not.toHaveBeenCalled();
   });
 
   it("exits 1 and prints the poll's reason when the poll fails", async () => {

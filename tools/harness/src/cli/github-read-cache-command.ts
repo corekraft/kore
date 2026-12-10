@@ -13,7 +13,7 @@ import { root } from "./flag-command-helpers.js";
 
 const FLAG = "github-read-cache";
 
-const OFF = `${FLAG} is off, so poll-read-cache does nothing and writes no file. The owner turns it on with harness flag activate ${FLAG} --environment local, once a verification outcome is recorded for the flag or the owner waives it; then rerun.`;
+const OFF = `${FLAG} is off, so poll-read-cache does nothing and writes no file. It turns on with harness flag activate ${FLAG} --environment local, after a recorded verification outcome or a waiver; then rerun.`;
 
 const NO_MAIN =
   "poll-read-cache writes to the main checkout's .kore/state, and no main checkout was found. Run it inside a kore checkout, or set KORE_ROOT to its path.";

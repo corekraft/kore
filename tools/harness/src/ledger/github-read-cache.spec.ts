@@ -241,9 +241,8 @@ describe("pollReadCache sends at most one request each 10 seconds", () => {
 
     expect(sent).toEqual([0, 10_000, 20_000]);
     const waited = clock.sleep.mock.invocationCallOrder[0] ?? 0;
-    expect(waited).toBeGreaterThan(
-      vi.mocked(acquire).mock.invocationCallOrder[1] ?? 0,
-    );
+    const second = vi.mocked(acquire).mock.invocationCallOrder[1] ?? 0;
+    expect(waited).toBeGreaterThan(second);
     expect(waited).toBeLessThan(held.release.mock.invocationCallOrder[1] ?? 0);
   });
 
@@ -274,9 +273,6 @@ describe("pollReadCache sends at most one request each 10 seconds", () => {
 
     expect(sent).toEqual([10_000]);
   });
-});
-
-describe("pollReadCache keeps its gaps across many polls", () => {
   it("keeps every gap at 10 seconds or more across 20 polls that take no time", async () => {
     const { clock } = movingClock();
     const d = { ...deps(), clock, fs: stampedFs() };
