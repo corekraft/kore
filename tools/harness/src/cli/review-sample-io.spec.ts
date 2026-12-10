@@ -55,6 +55,29 @@ function stdoutFor(subcommand: string | undefined): string {
   return answers[subcommand ?? ""] ?? "the diff\n";
 }
 
+type Merged = typeof LIGHT;
+
+function dayRangeOf(search: string): [string, string] {
+  const term = search.replace("merged:", "");
+  if (term.startsWith(">=")) {
+    return [term.slice(2), "9999-12-31"];
+  }
+  const [from = "", to = ""] = term.split("..");
+  return [from, to];
+}
+
+function listingOf(merges: readonly Merged[]) {
+  return (args: string[]): string => {
+    const [from, to] = dayRangeOf(args[args.indexOf("--search") + 1] ?? "");
+    const limit = Number(args[args.indexOf("--limit") + 1]);
+    const inRange = merges.filter((merge) => {
+      const day = merge.mergedAt.slice(0, 10);
+      return day >= from && day <= to;
+    });
+    return JSON.stringify(inRange.slice(0, limit));
+  };
+}
+
 let ledger: {
   list: ReturnType<typeof vi.fn>;
   record: ReturnType<typeof vi.fn>;
@@ -182,15 +205,44 @@ describe("the sample's refusals and reruns", () => {
     expect(breakFiler.turnOff).toHaveBeenCalledWith(ISSUE);
   });
 
-  it("refuses a listing that may be cut short, and counts no merge", async () => {
-    runner.mockResolvedValueOnce({
+  it("reads every merge of the window when one listing cannot hold them all", async () => {
+    const merges: Merged[] = Array.from({ length: 560 }, (_, index) => ({
+      ...LIGHT,
+      number: index + 100,
+      url: `https://github.com/corekraft/kore/pull/${index + 100}`,
+      mergedAt: `2026-12-${String(3 + (index % 7)).padStart(2, "0")}T06:00:00Z`,
+    }));
+    const listing = listingOf(merges);
+    runner.mockImplementation((_command: string, args: string[]) => ({
       code: 0,
       stderr: "",
-      stdout: JSON.stringify(Array.from({ length: 500 }, () => LIGHT)),
-    });
+      stdout: args[1] === "list" ? listing(args) : "",
+    }));
     const ports = await samplePorts(contextOf());
 
-    await expect(ports.merges()).rejects.toThrow("may be cut short");
+    const listed = await ports.merges();
+
+    expect(new Set(listed.map((merge) => merge.pr)).size).toBe(560);
+  });
+
+  it("refuses a day whose merges fill one listing, naming the day and the count", async () => {
+    const merges: Merged[] = Array.from({ length: 500 }, (_, index) => ({
+      ...LIGHT,
+      number: index + 100,
+      url: `https://github.com/corekraft/kore/pull/${index + 100}`,
+      mergedAt: "2026-12-09T06:00:00Z",
+    }));
+    const listing = listingOf(merges);
+    runner.mockImplementation((_command: string, args: string[]) => ({
+      code: 0,
+      stderr: "",
+      stdout: args[1] === "list" ? listing(args) : "",
+    }));
+    const ports = await samplePorts(contextOf());
+
+    await expect(ports.merges()).rejects.toThrow(
+      "printed 500 merged pull requests on 2026-12-09",
+    );
   });
 
   it("finds the break issue already open, so a rerun reuses it", async () => {
