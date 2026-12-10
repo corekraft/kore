@@ -10,6 +10,7 @@ import {
   gatherChecks,
   approvedHead,
   carriedTrailOf,
+  isLightPullRequest,
   job,
   sendBackStanding,
   readPr,
@@ -17,6 +18,7 @@ import {
   releaseProofOn,
   SCAN_JOB,
   trailFromRecord,
+  withLightReview,
   type AppChecks,
   type FullRunRow,
   type GatherTarget,
@@ -104,7 +106,15 @@ async function checksOf(
     const app = await gatherAppChecks(runner, root, target, view, reviewers);
     return app.checks;
   }
-  return gatherChecks(runner, root, target, view, reviewers);
+  const gathered = await gatherChecks(runner, root, target, view, reviewers);
+  const light = await isLightPullRequest(
+    context,
+    root,
+    target.repo,
+    target.pr,
+    view,
+  );
+  return withLightReview(gathered, view, light);
 }
 
 async function fullFactsOf(
