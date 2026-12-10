@@ -191,8 +191,34 @@ function entryErrors(manifest: FlagManifest): string[] {
         `flag ${entry.name} is marked neverRetire but is a ${entry.kind} flag; only an environment flag never retires (ADR 0148)`,
       );
     }
-    return [...errors, ...notApplicableErrors(entry)];
+    return [...errors, ...notApplicableErrors(entry), ...retiredErrors(entry)];
   });
+}
+
+function retiredErrors(entry: FlagEntry): string[] {
+  if (entry.retired !== undefined && typeof entry.retired !== "boolean") {
+    return [`flag ${entry.name} retired must be true or false`];
+  }
+  if (entry.retired === true && entry.kind !== "harness") {
+    return [
+      `flag ${entry.name} is marked retired but is a ${entry.kind} flag; only a harness flag keeps its entries after retirement`,
+    ];
+  }
+  return [];
+}
+
+function retiredOverlayErrors(repository: Repository): string[] {
+  const { environment, flags } = repository;
+  if (environment.name !== "local") {
+    return [];
+  }
+  const features = environment.features ?? {};
+  return (flags.flags ?? [])
+    .filter((entry) => entry.retired === true && features[entry.name] !== true)
+    .map(
+      (entry) =>
+        `flag ${entry.name} is retired but the local overlay sets it to ${features[entry.name] === undefined ? "no value" : "false"}; keep it true, so an older harness bundle still reads it on, or remove the retirement mark`,
+    );
 }
 
 function overlayFlagErrors(repository: Repository): string[] {
@@ -248,5 +274,6 @@ export function flagManifestErrors(repository: Repository): string[] {
     ...deadEdgeErrors(repository.flags),
     ...overlayFlagErrors(repository),
     ...requiresOverlayErrors(repository),
+    ...retiredOverlayErrors(repository),
   ];
 }
