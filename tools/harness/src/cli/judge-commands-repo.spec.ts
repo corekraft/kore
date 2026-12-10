@@ -44,6 +44,7 @@ function contextOf(
     {
       root: vi.fn().mockResolvedValue(ROOT),
       runner: { run },
+      env: {},
       clock: CLOCK,
       stdout,
       stderr,
