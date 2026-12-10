@@ -4,6 +4,7 @@ import { JUDGE_APP, MAIN_BRANCH } from "./allowlist.js";
 import { readCommitFacts as sourceReadCommitFacts } from "./history.js";
 import * as hostUpdate from "./index.js";
 import { HostUpdateReadError } from "./read-error.js";
+import { publicPathGetter as sourcePublicPathGetter } from "./public-path-getter.js";
 import { readStopSwitch as sourceReadStopSwitch } from "./stop-switch.js";
 
 vi.mock("./accept-rule.js", () => ({ judgeRange: vi.fn() }));
@@ -13,6 +14,7 @@ vi.mock("./allowlist.js", () => ({
 }));
 vi.mock("./git-history.js", () => ({}));
 vi.mock("./history.js", () => ({ readCommitFacts: vi.fn() }));
+vi.mock("./public-path-getter.js", () => ({ publicPathGetter: vi.fn() }));
 vi.mock("./stop-switch.js", () => ({ readStopSwitch: vi.fn() }));
 
 describe("the host-update entry point", () => {
@@ -22,6 +24,10 @@ describe("the host-update entry point", () => {
 
   it("exposes the commit reader from the history module", () => {
     expect(hostUpdate.readCommitFacts).toBe(sourceReadCommitFacts);
+  });
+
+  it("exposes the public path getter from its module", () => {
+    expect(hostUpdate.publicPathGetter).toBe(sourcePublicPathGetter);
   });
 
   it("exposes the stop switch reader from the stop switch module", () => {
