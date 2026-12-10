@@ -25,9 +25,9 @@ describe("the judge challenge help record", () => {
     }
   });
 
-  it("says a light-path result only reports under checks, and keeps the loop-self-change item", () => {
+  it("says a light-path result holds the merge until it passes, and keeps the loop-self-change item", () => {
     expect(challengeHelp.purpose).toContain(
-      "is only reported under checks and does not yet hold a merge",
+      "that result holds the pull request: it is not ready until the check passes",
     );
     expect(challengeHelp.purpose).toContain(
       "While the loop-self-change flag is on in the local overlay, the judge's precheck passes the loop-challenge item only on an agreeing verdict",

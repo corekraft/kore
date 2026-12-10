@@ -31,7 +31,6 @@ import {
   type Declaration,
   type Pattern,
   type Report,
-  REPORT_ONLY_CHECKS,
 } from "./precheck-pattern.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
 import { lightFields } from "./precheck-light.js";
@@ -79,9 +78,7 @@ const readyOf = (
   release: Check | undefined,
 ): boolean =>
   verdict.patternMatches &&
-  Object.entries(checks).every(
-    ([name, c]) => REPORT_ONLY_CHECKS.has(name) || c.result === "pass",
-  ) &&
+  Object.values(checks).every((c) => c.result === "pass") &&
   hostnames.refusals.length === 0 &&
   release?.result !== "fail";
 

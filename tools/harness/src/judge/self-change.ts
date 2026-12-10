@@ -44,10 +44,6 @@ export async function challengeOf(
   return { lightChallenge: selfChangeCheck(view, reviewers, writerOf) };
 }
 
-export const REPORT_ONLY_CHECKS: ReadonlySet<string> = new Set([
-  "lightChallenge",
-]);
-
 export const CHALLENGE_VERDICTS = ["agree", "disagree"] as const;
 export type ChallengeVerdict = (typeof CHALLENGE_VERDICTS)[number];
 
