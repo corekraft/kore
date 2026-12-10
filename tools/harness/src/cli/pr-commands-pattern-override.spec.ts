@@ -43,6 +43,33 @@ beforeEach(() => {
   vi.mocked(failed).mockReturnValue(1);
 });
 
+describe("harness pr open hands the ticket's issue and the override to the gate that checks the pattern", () => {
+  it("hands the gate the issue as a number and the override as given", async () => {
+    const f = fixture({
+      ...REQUIRED,
+      issue: "4361",
+      "pattern-override": "The flag gates the rollout.",
+    });
+    await prOpenRun(f.context);
+    expect(gatedBody).toHaveBeenCalledWith(
+      f.context,
+      expect.objectContaining({
+        issue: 4361,
+        patternOverride: "The flag gates the rollout.",
+      }),
+    );
+  });
+
+  it("hands the gate no issue when the PR names none, so no ticket is read", async () => {
+    const f = fixture(REQUIRED);
+    await prOpenRun(f.context);
+    expect(gatedBody).toHaveBeenCalledWith(
+      f.context,
+      expect.not.objectContaining({ issue: expect.anything() }),
+    );
+  });
+});
+
 describe("harness pr open hands the pattern override to the declaration, which writes it into the body", () => {
   it("hands the declaration the pattern override as given", async () => {
     const f = fixture({
