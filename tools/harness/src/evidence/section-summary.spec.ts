@@ -27,11 +27,12 @@ describe("splitSummary separates the summary a writer may rewrite from the parts
     });
   });
 
-  it("keeps a Refs line that a blank line separates from the Safety line in the rest", () => {
-    const body = "Summary.\n\nRefs #5\n\nSafety pattern: no-behaviour-change\n";
+  it("keeps a Refs and a Decision line that a blank line separates from the Safety line in the rest", () => {
+    const body =
+      "Summary.\n\nRefs #5\nDecision: https://example.com/d\n\nSafety pattern: activation\n";
     expect(splitSummary(body)).toEqual({
       summary: "Summary.\n",
-      rest: "Refs #5\n\nSafety pattern: no-behaviour-change\n",
+      rest: "Refs #5\nDecision: https://example.com/d\n\nSafety pattern: activation\n",
     });
   });
 

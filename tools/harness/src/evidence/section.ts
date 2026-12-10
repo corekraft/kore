@@ -237,7 +237,7 @@ function declarationBoundsOf(
 }
 
 const WIDE_DECLARATION =
-  /^\s*((Refs|Closes)\s+#\d+|Idea:|Expand step:|Reason:|Pattern override:|No flag:|Live run:|Safety pattern:)/i;
+  /^\s*((Refs|Closes)\s+#\d+|Idea:|Expand step:|Reason:|Pattern override:|No flag:|Live run:|Decision:|Safety pattern:)/i;
 
 export function splitSummary(
   body: string,
