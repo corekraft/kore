@@ -74,6 +74,19 @@ describe("ticketGate refuses a pattern that differs from the ticket's, unless an
     vi.mocked(readTicketPattern).mockRejectedValue(unreadable);
     await expect(ticketGate({ run }, "/repo", INPUT)).rejects.toBe(unreadable);
   });
+
+  it("lets no --pattern-override past a ticket read that fails, so the override cannot bypass the refusal", async () => {
+    const refusal = new JudgeError(
+      "the ticket's Safety pattern line names yolo",
+    );
+    vi.mocked(readTicketPattern).mockRejectedValue(refusal);
+    await expect(
+      ticketGate({ run }, "/repo", {
+        ...INPUT,
+        patternOverride: "The flag gates the rollout.",
+      }),
+    ).rejects.toBe(refusal);
+  });
 });
 
 describe("mismatchRefusal names the ticket's pattern, the given pattern and the override flag", () => {

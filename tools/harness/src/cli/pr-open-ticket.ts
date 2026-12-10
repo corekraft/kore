@@ -21,7 +21,7 @@ export async function readTicketPattern(
     );
   }
   const name = patternLineOf(bodyOf(done.stdout, repo));
-  if (name !== undefined && !(KNOWN as readonly string[]).includes(name)) {
+  if (name !== undefined && !KNOWN.includes(name)) {
     throw new JudgeError(
       `the ticket's Safety pattern line names "${name}", which is not a safety pattern. Fix that line to one of ${PATTERNS.join(", ")}, or ${NONE}, then rerun \`harness pr open\`.`,
     );
