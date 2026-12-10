@@ -144,9 +144,7 @@ describe("mainMergeReport: a judge or flag that cannot be read prints no figure 
     const { context, stderr } = contextOf();
     vi.mocked(localFlagOn).mockResolvedValue(true);
     vi.mocked(mainMergeCheck).mockRejectedValue(
-      new JudgeError(
-        "Could not read the commit of main. Run `gh auth status`.",
-      ),
+      new JudgeError("Run `gh auth status`."),
     );
 
     expect(await mainMergeReport(context, EVENTS, OPTIONS)).toEqual({});
