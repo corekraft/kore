@@ -25,15 +25,12 @@ value that is neither `true` nor `false` refuses to start.
 With the flag off, every route answers as it did before sign-in existed, and no
 session is created.
 
-With sign-in on, the variable `GOLDEN_PATH_BFF_NO_TOKENS` chooses what the BFF
-keeps after the login. It is read at start. Unset or `false` keeps the OAuth2
-access token and refresh token, as the BFF did before this setting existed.
-`true` keeps neither: a load answers nothing and a save is dropped, so the
-signed-in session holds no access token and no refresh token. The ID token
-stays in the signed-in principal. Any other value refuses to start and names
-the variable. Setting it to `true` is an activation step: it comes only after
+With sign-in on, `GOLDEN_PATH_BFF_NO_TOKENS` is read at start. Unset or `false`
+keeps the OAuth2 access and refresh tokens. `true` keeps neither, so the session
+holds no access or refresh token; the ID token stays in the principal. Any
+other value refuses to start. Set it to `true` only after
 [The golden-path BFF keeps its session and tokens on the server](../../docs/domains/golden-path/decisions/0241-the-golden-path-bff-keeps-its-session-and-tokens-on-the-server.md)
-is refined to match, so that its update comes before activation.
+is refined, so its update comes before activation.
 
 The flow adds one authenticated probe, `GET /api/whoami`, under `/api` so the
 delivered route reaches it. With sign-in on, a signed-in session gets 200 and
