@@ -111,6 +111,10 @@
       "description": "Set by kore only while service-listener-sets is on, with suborg-tenancy. The sync then passes features.service-listener-sets to each workload, which renders the route and ListenerSets from ingress.names, and gives it the ingress values kore passes. Off, the sync passes no listener value.",
       "type": "boolean"
     },
+    "goldenPathExternalFrontend": {
+      "description": "Set by kore only while golden-path-external-frontend is on. The sync then passes features.golden-path-external-frontend to each workload, which reads its externalFrontend declaration and renders no frontend workload for a declaring service. Off, the sync passes no external-frontend value.",
+      "type": "boolean"
+    },
     "suborgTenancy": {
       "description": "Set by kore only while suborg-tenancy is on, with serviceRecords and suborg-delivery-project. The workload ApplicationSet reads each service's spec file from one git files generator that excludes release files, passes the service's release file as an optional Helm values file, deploys each service into the namespace and Argo CD project of its record's suborg, and creates no namespace. With appDelivery off it also passes imageLockOnly=true, so the workload runs the images of the image lock; the records Application syncs the environment's own services directory and never a release file.",
       "type": "boolean"

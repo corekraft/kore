@@ -66,7 +66,7 @@ test("with the flag on, the BFF of a service that declares an external frontend 
   expect(bffDeployment).toContain(`${annotation}: ${JSON.stringify(reason)}`);
 });
 
-test("with the flag on, a declaring service with ingress is refused, since its route would send / to a frontend Service that does not render", async () => {
+test("with the flag on, a declaring service with ingress is refused, and the fix names externalFrontend, which a delivered service can remove", async () => {
   const message = await refusal(
     ...flagOn,
     ...bffOnly,
@@ -78,7 +78,10 @@ test("with the flag on, a declaring service with ingress is refused, since its r
     "--set",
     "ingress.issuer=kore-local-ca",
   );
-  expect(message).toContain("externalFrontend is set and ingress is set");
+  expect(message).toContain(
+    "externalFrontend is set and ingress is set: the route for a service whose frontend is hosted outside the cluster is not built yet, so it would send / to a frontend Service that does not render; remove externalFrontend to serve the frontend in the cluster",
+  );
+  expect(message).not.toContain("remove ingress");
 });
 
 test("with the flag on, a service that declares no external frontend renders its frontend and no annotation", async () => {
@@ -112,15 +115,16 @@ test("with the flag on, a declaration with a blank reason is refused", async () 
   expect(message).toContain("externalFrontend.reason");
 });
 
-test("with the flag on, a declaration that still names a frontend image is refused, and says to remove it", async () => {
-  const message = await refusal(
+test("with the flag on, a declaring service whose delivery sets frontend.image renders no frontend workload, and no error", async () => {
+  const rendered = await render(
     ...flagOn,
     ...bffOnly,
     "--set",
     `frontend.image=${frontend}`,
     ...declared,
   );
-  expect(message).toContain("remove frontend");
+  expect(deploymentNames(rendered)).toEqual(["auth-bff"]);
+  expect(rendered).not.toContain("auth-frontend");
 });
 
 test("with the flag off, a declaration renders the same manifests as no declaration, and no annotation", async () => {

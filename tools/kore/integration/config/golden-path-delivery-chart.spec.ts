@@ -156,6 +156,20 @@ test("a missing template lock entry fails the render rather than rendering a par
   assert.match(message, /kotlin-bff/);
 });
 
+test("with golden-path-external-frontend off the ApplicationSet passes no external-frontend feature, so the flag-off render is unchanged", async () => {
+  const set = (await delivery())[0]!;
+  assert.doesNotMatch(set, /golden-path-external-frontend/);
+});
+
+test("with golden-path-external-frontend on the ApplicationSet passes the feature to each workload as a parameter", async () => {
+  const set = (await delivery("--set", "goldenPathExternalFrontend=true"))[0]!;
+  assert.ok(
+    set.includes(
+      `            - name: features.golden-path-external-frontend\n              value: "true"\n`,
+    ),
+  );
+});
+
 test("a branch name is refused as the revision so the sync follows a reviewed commit", async () => {
   const message = await failure(delivery("--set", "revision=main"));
   assert.match(message, /revision/);
