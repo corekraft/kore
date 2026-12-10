@@ -128,7 +128,7 @@ describe("judge declaration --repo answers gh's reply and its help", () => {
     expect(declarationCommands.declaration?.help.exits).toContainEqual({
       code: 1,
       meaning:
-        "the declaration is missing, repeated, blank, not a known pattern, or not the last line while the pr-declaration-blocks flag is on; the PR number or --repo is invalid; a PR number has no --repo; gh pr view fails; or gh's output is unreadable. stderr names the fix",
+        "the declaration is missing, repeated, blank, not a known pattern, or not the last line while the pr-declaration-blocks flag is on; the PR number or --repo is invalid; a PR number has no --repo; gh pr view fails; or gh's output is unreadable. With --move, the Safety pattern line cannot be moved, because another problem remains. stderr names the fix",
     });
   });
 
@@ -139,5 +139,13 @@ describe("judge declaration --repo answers gh's reply and its help", () => {
     );
     expect(declarationCommands.declaration?.operand).toBe("pr");
     expect(declarationCommands.declaration?.help.flags).toHaveProperty("repo");
+  });
+
+  it("declares the --move flag as a boolean and lists it in its help", () => {
+    expect(declarationCommands.declaration?.options).toHaveProperty(
+      "move",
+      "boolean",
+    );
+    expect(declarationCommands.declaration?.help.flags).toHaveProperty("move");
   });
 });

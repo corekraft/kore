@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { auditDeclaration } from "./declaration-audit.js";
+import { auditDeclaration, movedDeclaration } from "./declaration-audit.js";
 import { gateActivation, gateNone, parseDeclaration } from "./declaration.js";
 
 vi.mock("./declaration.js");
@@ -35,14 +35,14 @@ describe("auditDeclaration", () => {
     });
   });
 
-  it("reports a valid declaration that is not the last line", () => {
+  it("says the valid declaration is present but not last, names the lines after it, and tells the writer to move it", () => {
     vi.mocked(parseDeclaration).mockReturnValue(VALID);
     expect(
       auditDeclaration("Safety pattern: no-behaviour-change\nIdea: x\n"),
     ).toEqual({
       ok: false,
       reason:
-        "The `Safety pattern:` line must be the last line of the PR body. Move it to the end.",
+        "The `Safety pattern:` line is present but not the last line of the PR body. Lines follow it: `Idea: x`. Move the line to the end, below them, or run `harness judge declaration --move` to print the body with the line moved.",
     });
   });
 
@@ -58,5 +58,43 @@ describe("auditDeclaration", () => {
   it("reports an empty body, which the parser has already refused", () => {
     vi.mocked(parseDeclaration).mockReturnValue(VALID);
     expect(auditDeclaration("").ok).toBe(false);
+  });
+});
+
+describe("movedDeclaration moves the one Safety pattern line to the end when that is the only problem", () => {
+  it("moves the line below the lines that follow it, so the body passes the audit", () => {
+    vi.mocked(parseDeclaration).mockReturnValue(VALID);
+    expect(
+      movedDeclaration(
+        "Summary.\n\nSafety pattern: no-behaviour-change\nIdea: x\n",
+      ),
+    ).toEqual({
+      ok: true,
+      body: "Summary.\n\nIdea: x\nSafety pattern: no-behaviour-change\n",
+    });
+  });
+
+  it("returns a body that already ends with the line unchanged", () => {
+    vi.mocked(parseDeclaration).mockReturnValue(VALID);
+    const body = "Summary.\n\nSafety pattern: no-behaviour-change\n";
+    expect(movedDeclaration(body)).toEqual({ ok: true, body });
+  });
+
+  it("refuses the move when another problem remains, and gives that problem", () => {
+    vi.mocked(parseDeclaration).mockReturnValue({ ok: false, reason: "no" });
+    expect(
+      movedDeclaration("Safety pattern: no-behaviour-change\nIdea: x\n"),
+    ).toEqual({ ok: false, reason: "no" });
+  });
+
+  it("refuses a body that declares the line twice, because it cannot tell which line to move", () => {
+    const reason =
+      "The PR declares 2 safety patterns; declare exactly one. Add exactly one `Safety pattern: <pattern>` line to the PR body.";
+    vi.mocked(parseDeclaration).mockReturnValue({ ok: false, reason });
+    expect(
+      movedDeclaration(
+        "Safety pattern: no-behaviour-change\nIdea: x\nSafety pattern: feature-flagged\n",
+      ),
+    ).toEqual({ ok: false, reason });
   });
 });
