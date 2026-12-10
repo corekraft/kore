@@ -9,6 +9,15 @@ function numberedSteps(text: string): string[] {
   return text.split("\n\n").filter((block) => /^\d+\. /.test(block));
 }
 
+describe("the pr check step of the writer definition", () => {
+  it("tells a writer to run pr check only after pr open", () => {
+    const open = writer.indexOf("node skills/bin/harness.mjs pr open");
+    const check = writer.indexOf("node skills/bin/harness.mjs pr check <pr>");
+    expect(open).toBeGreaterThan(-1);
+    expect(check).toBeGreaterThan(open);
+  });
+});
+
 describe("the numbered steps of the writer definition", () => {
   it("keeps every step to 80 words or fewer", () => {
     const steps = numberedSteps(writer);

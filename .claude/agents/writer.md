@@ -14,7 +14,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 3. **Check the size.** Before `harness pr open`, run `git diff --stat origin/main...HEAD`. If the diff changes more than about 400 lines, stop. Report `blocked` with a proposed split into smaller pull requests. The exception is an issue that states that nobody can split the change.
 
-4. **Check the four rules.** Before `harness review run`, read your diff against the four rules in steps 5 to 8. Fix each miss first.
+4. **Check the four rules.** Before `harness review run`, read your diff against the four rules: Unit tests, Actionable errors, Names not numbers, and Behavior tests. Fix each miss first.
 
 5. **Unit tests.** A unit test tests one unit alone ([AGENTS.md, Testing](../../AGENTS.md#testing)). Mock each dependency and start no process.
 
