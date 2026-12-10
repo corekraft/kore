@@ -42,10 +42,11 @@ const CURL_STUB = [
   'url="${@: -1}"',
   'case "$*" in',
   '  *"/v2/"*) kind=tags; ref="${url#*/v2/}"; ref="${ref%/tags/list}" ;;',
-  '  *"-u "*) kind=auth; ref="${url#*scope=repository:}"; ref="${ref%:pull}" ;;',
+  '  *"-K -"*) kind=auth; ref="${url#*scope=repository:}"; ref="${ref%:pull}" ;;',
   '  *) kind=anon; ref="${url#*scope=repository:}"; ref="${ref%:pull}" ;;',
   "esac",
   'echo "$*" >> "$(dirname "$0")/../calls"',
+  'case "$*" in *"-K -"*) cat >> "$(dirname "$0")/../config" ;; esac',
   'answer="$(grep "^$kind $ref " "$(dirname "$0")/../answers" | cut -d" " -f3)"',
   'if [[ "$kind" == auth ]]; then',
   '  [[ "$answer" == token ]] || exit 22',
@@ -85,7 +86,7 @@ function checkRun(
       REPO: repo,
     }),
     stubs: {
-      gh: `echo "$*" >> "$(dirname "$0")/../gh-calls"\n${visibility}`,
+      gh: `echo "$*" >> "$(dirname "$0")/../gh-calls"\necho "GH_TOKEN=$GH_TOKEN" >> "$(dirname "$0")/../gh-calls"\n${visibility}`,
       curl: CURL_STUB,
     },
     setup: (root) => {
@@ -134,7 +135,21 @@ describe("the app-images workflow passes a public caller only when every package
     ]);
     expect(result.status).toBe(0);
     expect(linesOf(result, "calls")).toContain(
-      "-sS -o /dev/null -w %{http_code} -H Authorization: Bearer t https://ghcr.io/v2/corekraft/kore/api/tags/list",
+      "-sS -o /dev/null -w %{http_code} -K - https://ghcr.io/v2/corekraft/kore/api/tags/list",
+    );
+  });
+
+  it("gives the caller's credentials to curl through stdin, never in its arguments", async () => {
+    const result = checkRun(await text(), PUBLIC, [pkg("api")]);
+    expect(result.status).toBe(0);
+    expect(linesOf(result, "calls").join("\n")).not.toMatch(
+      /github-token|Bearer/,
+    );
+    expect(linesOf(result, "config")).toEqual(
+      expect.arrayContaining([
+        'user = "kore-bot:github-token"',
+        'header = "Authorization: Bearer t"',
+      ]),
     );
   });
 
@@ -153,6 +168,7 @@ describe("the app-images workflow passes a public caller only when every package
     ]);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("corekraft/kore/api");
+    expect(result.stderr).toContain("Create the package as private");
   });
 
   it("stops at the second name when the first passes and the second fails", async () => {
@@ -177,10 +193,11 @@ describe("the app-images workflow passes a public caller only when every package
     expect(result.stderr).toContain("corekraft/kore/api");
   });
 
-  it("reads the repository named by GITHUB_REPOSITORY with GITHUB_TOKEN", async () => {
+  it("reads the repository named by GITHUB_REPOSITORY, with GITHUB_TOKEN as the gh token", async () => {
     const result = checkRun(await text(), PRIVATE, []);
     expect(linesOf(result, "gh-calls")).toEqual([
       "api repos/corekraft/kore --jq .private",
+      "GH_TOKEN=github-token",
     ]);
   });
 

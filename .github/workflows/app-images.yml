@@ -282,23 +282,23 @@ jobs:
               ;;
             false) ;;
             *)
-              echo "app-images cannot read whether $GITHUB_REPOSITORY is public: the repository answers \"$private\" where true or false is expected, so nothing is pushed. Fix the answer, then rerun the workflow." >&2
+              echo "app-images cannot read whether $GITHUB_REPOSITORY is public: the repository answers \"$private\" where true or false is expected, so nothing is pushed. Check the answer of gh api repos/$GITHUB_REPOSITORY --jq .private, then rerun the workflow." >&2
               exit 1
               ;;
           esac
           while read -r -u 3 image; do
             name="$(jq -r .name <<< "$image")"
             ref="${REPO,,}/$name"
-            if ! token="$(curl -fsS -u "$ACTOR:$GITHUB_TOKEN" "https://ghcr.io/token?service=ghcr.io&scope=repository:$ref:pull" | jq -er .token)"; then
+            if ! token="$(printf 'user = "%s:%s"\n' "$ACTOR" "$GITHUB_TOKEN" | curl -fsS -K - "https://ghcr.io/token?service=ghcr.io&scope=repository:$ref:pull" | jq -er .token)"; then
               echo "$ref: ghcr.io gave no pull token for the caller's GITHUB_TOKEN, so nothing is pushed. Check that the caller can read $ref, then rerun the workflow." >&2
               exit 1
             fi
-            if ! listed="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "https://ghcr.io/v2/$ref/tags/list")"; then
+            if ! listed="$(printf 'header = "Authorization: Bearer %s"\n' "$token" | curl -sS -o /dev/null -w '%{http_code}' -K - "https://ghcr.io/v2/$ref/tags/list")"; then
               echo "$ref: the tag list request failed in transport, so nothing is pushed. Check the connection to ghcr.io, then rerun the workflow." >&2
               exit 1
             fi
             if [[ "$listed" != "200" ]]; then
-              echo "$ref: the tag list answers $listed for the caller's token, not 200, so the package is missing or unreadable, and nothing is pushed. Check that the package exists and the caller can read it, then rerun the workflow." >&2
+              echo "$ref: the tag list answers $listed for the caller's token, not 200, so the package is missing or the caller cannot read it, and nothing is pushed. Create the package as private in the package settings of the caller's repository on GitHub, grant the caller's repository access to it, then rerun the workflow." >&2
               exit 1
             fi
             if ! anonymous="$(curl -sS -o /dev/null -w '%{http_code}' "https://ghcr.io/token?service=ghcr.io&scope=repository:$ref:pull")"; then
