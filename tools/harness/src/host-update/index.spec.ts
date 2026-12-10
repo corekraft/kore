@@ -7,8 +7,10 @@ import { HostUpdateReadError } from "./read-error.js";
 import { readRolloutVerdict as sourceReadRolloutVerdict } from "./rollout-facts.js";
 import { publicPathGetter as sourcePublicPathGetter } from "./public-path-getter.js";
 import { readStopSwitch as sourceReadStopSwitch } from "./stop-switch.js";
+import { runShadow as sourceRunShadow } from "./shadow.js";
 
 vi.mock("./accept-rule.js", () => ({ judgeRange: vi.fn() }));
+vi.mock("./shadow.js", () => ({ runShadow: vi.fn() }));
 vi.mock("./allowlist.js", () => ({
   JUDGE_APP: "judge-app",
   MAIN_BRANCH: "main",
@@ -34,6 +36,10 @@ describe("the host-update entry point", () => {
 
   it("exposes the public path getter from its module", () => {
     expect(hostUpdate.publicPathGetter).toBe(sourcePublicPathGetter);
+  });
+
+  it("exposes the shadow run from the shadow module", () => {
+    expect(hostUpdate.runShadow).toBe(sourceRunShadow);
   });
 
   it("exposes the stop switch reader from the stop switch module", () => {
