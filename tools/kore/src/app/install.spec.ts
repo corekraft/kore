@@ -156,6 +156,7 @@ test("an external registry keeps the provider's credentials, so no in-cluster pu
   const { runner, run } = fakeRunner(() => "true");
   await enrollNamespace(repository, runner, name);
   expect(loadRegistryCredential).not.toHaveBeenCalled();
+  expect(applyRegistryPullSecret).not.toHaveBeenCalled();
   expect(run).toHaveBeenCalledTimes(2);
 });
 
