@@ -94,7 +94,7 @@ function drillDeps(
 beforeEach(() => {
   vi.mocked(parseBackupManifest).mockReset();
   vi.mocked(parseBackupManifest).mockImplementation(
-    (text: string) => JSON.parse(text) as BackupManifest,
+    (text: string): BackupManifest => JSON.parse(text),
   );
   vi.mocked(decryptBackup).mockReset();
   vi.mocked(decryptBackup).mockImplementation(
