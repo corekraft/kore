@@ -93,17 +93,10 @@ describe("closingAudit does not flag a reference that GitHub would not close, or
 });
 
 describe("closingReferences reads the tickets a body closes, and only those", () => {
-  it("reads each ticket a closing keyword names, in the order the body writes it", () => {
-    expect(closingReferences("Closes #2\nFixes #9")).toEqual([
-      { number: 2 },
-      { number: 9 },
-    ]);
-  });
-
-  it("reads a cross-repository reference with its owner and name", () => {
-    expect(closingReferences("Closes corekraft/undercurrent#7")).toEqual([
-      { repo: "corekraft/undercurrent", number: 7 },
-    ]);
+  it("reads each closing keyword's ticket, in its own repository or another, in order", () => {
+    expect(
+      closingReferences("Closes #2\nFixes corekraft/undercurrent#9"),
+    ).toEqual([{ number: 2 }, { repo: "corekraft/undercurrent", number: 9 }]);
   });
 
   it("reads nothing from a Refs line or from a keyword inside an HTML comment", () => {
