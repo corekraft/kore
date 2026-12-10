@@ -1,41 +1,23 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import type { ChartDeliveryValues, Repository } from "../config/index.js";
+import type { Repository } from "../config/index.js";
 import { featureEnabled } from "../config/index.js";
-import { backedUpDatabases } from "../cluster/index.js";
+import { refuseGate } from "../cluster/index.js";
 import { readAppImageLock } from "../images/index.js";
-import { composePlatformDelivery } from "./platform-delivery.js";
 import { decideRecoveryHold, type RecoveryHold } from "./recovery-hold.js";
-import {
-  platformUpWithRecovery,
-  recoveryHoldUp,
-  renderRecoveryHold,
-} from "./recovery-hold-up.js";
-import { platformUp } from "./up.js";
-import { fakeRepository, fakeRunner } from "./platform-support.js";
+import { recoveryHoldFor, renderRecoveryHold } from "./recovery-hold-up.js";
+import { fakeRepository } from "./platform-support.js";
 
 vi.mock("../config/index.js");
 vi.mock("../cluster/index.js");
 vi.mock("../images/index.js");
 vi.mock("./recovery-hold.js");
-vi.mock("./platform-delivery.js");
-vi.mock("./up.js");
 
-const delivery: ChartDeliveryValues = {
-  charts: {},
-  namespaces: {},
-  gatewayClassName: "istio",
-  platformDomain: "corekraft.ca",
-  platformHostname: "*.platform.corekraft.ca",
-};
 const delivering = {
   "platform-argocd-delivery": true,
   "platform-sync-window": true,
 };
-const vps = (features: Record<string, boolean>, values = delivery) =>
-  ({
-    ...fakeRepository({ name: "vps", provider: "managed", features }, "/repo"),
-    chartDelivery: values,
-  }) as Repository;
+const vps = (features: Record<string, boolean>): Repository =>
+  fakeRepository({ name: "vps", provider: "managed", features }, "/repo");
 const frontendHeld: RecoveryHold = {
   held: true,
   blockers: [
@@ -46,8 +28,6 @@ const frontendHeld: RecoveryHold = {
     },
   ],
 };
-const runner = fakeRunner().runner;
-const locks = { chartLock: "c.lock.json", templateLock: undefined };
 
 beforeEach(() => {
   vi.mocked(featureEnabled).mockImplementation(
@@ -56,82 +36,73 @@ beforeEach(() => {
       true,
   );
   vi.mocked(decideRecoveryHold).mockResolvedValue(frontendHeld);
-  vi.mocked(backedUpDatabases).mockResolvedValue([]);
   vi.mocked(readAppImageLock).mockResolvedValue(undefined);
-  vi.mocked(composePlatformDelivery).mockImplementation(async (repo) => repo);
-  vi.mocked(platformUp).mockResolvedValue(undefined);
 });
 
-test("an ordinary up, or a recover with platform-argocd-delivery off, creates no hold and asks nothing", async () => {
-  const repository = vps(delivering);
-  const off = vps({ "platform-sync-window": true });
-
-  expect(await recoveryHoldUp(repository, runner, undefined)).toEqual({
-    repository,
-  });
-  expect(await recoveryHoldUp(off, runner, true)).toEqual({ repository: off });
+test("an ordinary up asks for no hold and reads nothing", async () => {
+  await expect(recoveryHoldFor(vps(delivering), undefined)).resolves.toBe(
+    undefined,
+  );
   expect(decideRecoveryHold).not.toHaveBeenCalled();
 });
 
-test("a recover refuses while platform-sync-window is off, and while no chart delivery is composed", async () => {
+test("a recover refuses while platform-argocd-delivery is off, and names the flag to turn on", async () => {
   await expect(
-    recoveryHoldUp(vps({ "platform-argocd-delivery": true }), runner, true),
+    recoveryHoldFor(vps({ "platform-sync-window": true }), true),
+  ).rejects.toThrow(
+    "--recover needs platform-argocd-delivery on in vps: the recovery hold is a deny sync window",
+  );
+  expect(decideRecoveryHold).not.toHaveBeenCalled();
+});
+
+test("a recover refuses while platform-sync-window is off, and names the flag to turn on", async () => {
+  await expect(
+    recoveryHoldFor(vps({ "platform-argocd-delivery": true }), true),
   ).rejects.toThrow("--recover needs platform-sync-window on in vps");
-  await expect(
-    recoveryHoldUp(
-      { ...vps(delivering), chartDelivery: undefined },
-      runner,
-      true,
-    ),
-  ).rejects.toThrow("pass the platform-charts.lock.json");
   expect(decideRecoveryHold).not.toHaveBeenCalled();
 });
 
-test("a recover sets maintenanceHold on the delivery values, and keeps the decision's blockers", async () => {
-  const outcome = await recoveryHoldUp(vps(delivering), runner, true);
-
-  expect(outcome.repository.chartDelivery).toEqual({
-    ...delivery,
-    maintenanceHold: true,
-  });
-  expect(outcome.hold).toEqual(frontendHeld);
-});
-
-test("a recover reads the backed-up databases only while database-backups is on, and never counts one restored", async () => {
-  vi.mocked(backedUpDatabases).mockResolvedValue(["app"]);
-  await recoveryHoldUp(vps(delivering), runner, true);
-  expect(backedUpDatabases).not.toHaveBeenCalled();
-
+test("a recover refuses through the database gate before any decision, while database-backups is on", async () => {
   vi.mocked(featureEnabled).mockImplementation(
     (environment, flag) =>
       flag === "database-backups" ||
       (environment.features as Record<string, boolean>)[flag] === true,
   );
-  await recoveryHoldUp(
-    vps({ ...delivering, "database-backups": true }),
-    runner,
-    true,
+  vi.mocked(refuseGate).mockImplementation(() => {
+    throw new Error("kore platform up --recover is not built yet");
+  });
+
+  await expect(recoveryHoldFor(vps(delivering), true)).rejects.toThrow(
+    "not built yet",
   );
-  const decision = vi.mocked(decideRecoveryHold).mock.calls.at(-1)![0];
-  expect(decision.backedUpDatabases).toEqual(["app"]);
-  await expect(decision.isRestored("app")).resolves.toBe(false);
+  expect(refuseGate).toHaveBeenCalledWith("recover");
+  expect(decideRecoveryHold).not.toHaveBeenCalled();
 });
 
-test("every service in the app image lock counts as uncopied, and none counts without a lock", async () => {
+test("a recover decides the hold with no database counted as restored, and every locked service counted as uncopied", async () => {
   vi.mocked(readAppImageLock).mockResolvedValueOnce({
     version: 1,
     services: { frontend: {} as never, bff: {} as never },
   });
-  await recoveryHoldUp(vps(delivering), runner, true);
-  const [withLock] = vi.mocked(decideRecoveryHold).mock.calls[0]!;
-  await expect(withLock.uncopiedServices()).resolves.toEqual([
+
+  await expect(recoveryHoldFor(vps(delivering), true)).resolves.toEqual(
+    frontendHeld,
+  );
+
+  const decision = vi.mocked(decideRecoveryHold).mock.calls[0]![0];
+  expect(decision.backedUpDatabases).toEqual([]);
+  await expect(decision.isRestored("app")).resolves.toBe(false);
+  await expect(decision.uncopiedServices()).resolves.toEqual([
     "frontend",
     "bff",
   ]);
+});
 
-  await recoveryHoldUp(vps(delivering), runner, true);
-  const [withoutLock] = vi.mocked(decideRecoveryHold).mock.calls[1]!;
-  await expect(withoutLock.uncopiedServices()).resolves.toEqual([]);
+test("a recover counts no service as uncopied when the environment has no app image lock", async () => {
+  await recoveryHoldFor(vps(delivering), true);
+
+  const decision = vi.mocked(decideRecoveryHold).mock.calls[0]![0];
+  await expect(decision.uncopiedServices()).resolves.toEqual([]);
 });
 
 test("the rendered hold names each blocker with the command that clears it, and says nothing lifts it when none is recorded", () => {
@@ -144,36 +115,5 @@ test("the rendered hold names each blocker with the command that clears it, and 
   );
   expect(renderRecoveryHold("vps", { held: false })).toContain(
     "no blocker is recorded. Nothing lifts the hold yet",
-  );
-});
-
-test("an ordinary platform up reports nothing and brings the platform up with recover unset", async () => {
-  const repository = vps(delivering);
-  const report = vi.fn();
-
-  await platformUpWithRecovery(repository, runner, locks, false, report);
-
-  expect(platformUp).toHaveBeenCalledWith(repository, runner, {
-    recover: false,
-  });
-  expect(report).not.toHaveBeenCalled();
-});
-
-test("a recover reports each blocker before the platform is brought up, with the repository that carries the hold", async () => {
-  const report = vi.fn();
-  vi.mocked(platformUp).mockImplementation(() => {
-    expect(report).toHaveBeenCalledOnce();
-    return Promise.resolve();
-  });
-
-  await platformUpWithRecovery(vps(delivering), runner, locks, true, report);
-
-  expect(report).toHaveBeenCalledWith(renderRecoveryHold("vps", frontendHeld));
-  expect(platformUp).toHaveBeenCalledWith(
-    expect.objectContaining({
-      chartDelivery: expect.objectContaining({ maintenanceHold: true }),
-    }),
-    runner,
-    { recover: true },
   );
 });

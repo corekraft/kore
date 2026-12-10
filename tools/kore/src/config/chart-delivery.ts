@@ -36,7 +36,6 @@ export interface ChartDeliveryValues {
   workloadDefaults?: true;
   pvcOwnership?: true;
   syncWindow?: true;
-  maintenanceHold?: true;
   organizationId?: string;
   gatewayName?: string;
   gatewayNamespace?: string;
