@@ -87,3 +87,23 @@ On 2026-11-20 the owner accepted every recommendation:
 - A full foreign hostname may appear in a public app record.
 - The owner buys the domain and tells the main session only that it exists; the
   name never appears on GitHub.
+
+## Refinement of 2026-12-09
+
+The owner bought `corekraft.ca` on 2026-12-08, and chose the suborg platform on
+2026-12-09. The plan [Undercurrent on corekraft.ca](https://github.com/corekraft/kore/blob/docs/plan-23-undercurrent-on-corekraft/infra/plans/23-undercurrent-on-corekraft.md)
+quotes the owner: "The owner bought `corekraft.ca` on 2026-12-08." and "Public
+names follow `<service>.<suborg>.<domain>` (owner, 2026-12-09)."
+
+The advisor decided, on the same day, that the vps overlay holds the owner's
+domain. This refines the Decision above and the Decided by the owner section:
+
+- The vps overlay declares `platform.domain: corekraft.ca`. The overlay no longer
+  keeps the placeholder, and a tracked vps file may name the bought domain.
+- Kept for the other environments: the local overlay keeps `kore.internal`, and
+  the managed example keeps its placeholder. Nothing else names the bought domain.
+- The name is not a secret, and kore-vps follows git, so a value held only at run
+  time would leave the host with no source of truth.
+- The run-time variable `KORE_PLATFORM_DOMAIN` stays as an optional override,
+  read only in `platformPlan()`. The fail-closed rule on the placeholder, the
+  `kore doctor` report and the rule that claims name labels stay as written.

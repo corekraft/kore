@@ -54,7 +54,7 @@ test.each([
   ["managed-example", "platform-config-overlay-managed-example.yaml"],
   ["vps", "platform-config-overlay-vps.yaml"],
 ])(
-  "with both new flags off the %s platform-config render is byte-identical to the render taken from main",
+  "with both new flags off the %s platform-config render is byte-identical to its golden fixture",
   async (name, file) => {
     const repository = await loadRepository(name);
     assert.equal(repository.environment.features?.["external-gateway"], false);

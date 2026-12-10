@@ -29,7 +29,7 @@
       "cosign-system": "Enrolling the verifier's own namespace deadlocks its webhook (ADR 0056).",
       "kore-registry": "The registry serves the signatures the verifier needs, so enrolling it would make a registry restart depend on the registry (ADR 0056)."
     },
-  "platform": { "domain": "kore.internal", "organizationId": "platform" },
+  "platform": { "domain": "corekraft.ca", "organizationId": "platform" },
   "gateway":
     { "namespace": "kore-system", "name": "kore-gateway", "port": 443 },
   "gateways":
