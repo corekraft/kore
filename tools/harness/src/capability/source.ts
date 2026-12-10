@@ -46,7 +46,7 @@ const ITEMS_WHAT = "gh api graphql for the capability items";
 const ITEMS_FIX =
   "Set GH_TOKEN to the workflow token in CI, or run gh auth login, then rerun.";
 
-const RATE_LIMITED = /rate limit|HTTP 40[39]\b/i;
+const RATE_LIMITED = /rate limit|HTTP (403|429)\b/i;
 
 export interface BatchedIssue {
   closed: boolean;

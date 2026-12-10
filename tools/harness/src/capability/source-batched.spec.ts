@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Runner } from "../runtime/index.js";
+import type { Runner, RunResult } from "../runtime/index.js";
 import { batchedIssues } from "./source.js";
 
 vi.mock("../flag/index.js", () => ({}));
@@ -30,20 +30,26 @@ const TWO_ITEMS = JSON.stringify({
   },
 });
 
-function answering(answer: {
-  code?: number;
-  stdout?: string;
-  stderr?: string;
-}): Runner {
-  return {
-    run: vi.fn(() =>
-      Promise.resolve({
-        code: answer.code ?? 0,
-        stdout: answer.stdout ?? "",
-        stderr: answer.stderr ?? "",
-      }),
-    ),
-  } as unknown as Runner;
+class FakeRunner implements Runner {
+  readonly calls: Array<{ command: string; args: readonly string[] }> = [];
+  private readonly answer: RunResult;
+
+  constructor(answer: Partial<RunResult>) {
+    this.answer = {
+      code: answer.code ?? 0,
+      stdout: answer.stdout ?? "",
+      stderr: answer.stderr ?? "",
+    };
+  }
+
+  run(command: string, args: readonly string[]): Promise<RunResult> {
+    this.calls.push({ command, args });
+    return Promise.resolve(this.answer);
+  }
+}
+
+function answering(answer: Partial<RunResult>): FakeRunner {
+  return new FakeRunner(answer);
 }
 
 describe("batchedIssues", () => {
@@ -78,14 +84,11 @@ describe("batchedIssues", () => {
   });
 
   it("asks gh for every item in one graphql query, naming the repository from the checkout", async () => {
-    const run = vi.fn(() =>
-      Promise.resolve({ code: 0, stdout: TWO_ITEMS, stderr: "" }),
-    );
-    await batchedIssues({ run } as unknown as Runner, ROOT, [2278, 2279]);
-    expect(run).toHaveBeenCalledTimes(1);
-    const [command, args] = run.mock.calls[0] as unknown as [string, string[]];
-    expect(command).toBe("gh");
-    expect(args).toEqual(
+    const runner = answering({ stdout: TWO_ITEMS });
+    await batchedIssues(runner, ROOT, [2278, 2279]);
+    expect(runner.calls).toHaveLength(1);
+    expect(runner.calls[0]?.command).toBe("gh");
+    expect(runner.calls[0]?.args).toEqual(
       expect.arrayContaining([
         "api",
         "graphql",
@@ -93,8 +96,9 @@ describe("batchedIssues", () => {
         "name={repo}",
       ]),
     );
-    expect(args.join(" ")).toContain("issue(number: 2278)");
-    expect(args.join(" ")).toContain("issue(number: 2279)");
+    const query = runner.calls[0]?.args.join(" ") ?? "";
+    expect(query).toContain("issue(number: 2278)");
+    expect(query).toContain("issue(number: 2279)");
   });
 });
 
@@ -129,13 +133,9 @@ describe("batchedIssues, for reopened and unnamed items", () => {
   });
 
   it("makes no query when no capability names an item", async () => {
-    const run = vi.fn(() =>
-      Promise.resolve({ code: 0, stdout: "", stderr: "" }),
-    );
-    expect(await batchedIssues({ run } as unknown as Runner, ROOT, [])).toEqual(
-      new Map(),
-    );
-    expect(run).not.toHaveBeenCalled();
+    const runner = answering({});
+    expect(await batchedIssues(runner, ROOT, [])).toEqual(new Map());
+    expect(runner.calls).toEqual([]);
   });
 });
 
@@ -189,6 +189,30 @@ describe("batchedIssues, when GitHub refuses the query", () => {
       ),
     ).rejects.toThrow(
       "gh api graphql for the capability items was refused: HTTP 403: You have exceeded a secondary rate limit. A rate limit or query limit clears on its own, so wait and rerun. For any other message, check gh auth status, then rerun.",
+    );
+  });
+
+  it("names the wait fix when gh reports HTTP 429 without the words rate limit", async () => {
+    await expect(
+      batchedIssues(
+        answering({ code: 1, stderr: "HTTP 429: Too Many Requests" }),
+        ROOT,
+        [2278],
+      ),
+    ).rejects.toThrow(
+      "gh api graphql for the capability items was refused: HTTP 429: Too Many Requests. A rate limit or query limit clears on its own, so wait and rerun. For any other message, check gh auth status, then rerun.",
+    );
+  });
+
+  it("names the token fix, not the wait fix, when gh reports HTTP 409", async () => {
+    await expect(
+      batchedIssues(
+        answering({ code: 1, stderr: "HTTP 409: Conflict" }),
+        ROOT,
+        [2278],
+      ),
+    ).rejects.toThrow(
+      "gh api graphql for the capability items failed: HTTP 409: Conflict. Set GH_TOKEN to the workflow token in CI, or run gh auth login, then rerun.",
     );
   });
 });
