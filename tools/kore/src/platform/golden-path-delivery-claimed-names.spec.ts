@@ -1,46 +1,33 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import { foreignCertificateNames } from "../config/index.js";
 import { claimedNameValues } from "./golden-path-delivery-claimed-names.js";
-import { git } from "./kore-repository.js";
+import { serviceRecords } from "./golden-path-delivery-database-claims.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 
-vi.mock("../config/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../config/index.js")>()),
-  servicesDirectory: (environment: string) =>
-    `infra/environments/${environment}/services`,
-  serviceRegistrationsDirectory: "infra/services",
-}));
-vi.mock("./kore-repository.js");
+vi.mock("../config/index.js");
+vi.mock("./golden-path-delivery-database-claims.js");
 
 const revision = "a".repeat(40);
-const records = {
-  shop: {
-    kind: "Service",
-    metadata: { name: "shop" },
-    spec: {
-      organization: "acme",
-      gateway: "external",
-      hostnames: ["shop.example.com"],
-    },
-  },
-  blog: {
-    kind: "Service",
-    metadata: { name: "blog" },
-    spec: { organization: "acme", gateway: "internal" },
-  },
+
+const shop = {
+  file: "infra/environments/vps/services/shop.json",
+  name: "shop",
+  organization: "acme",
+  gateway: "external",
+  hostnames: ["shop.example.com"],
+  databases: undefined,
+  migration: undefined,
 };
 
-function committed(recordsByName: Record<string, object>) {
-  vi.mocked(git).mockImplementation(async (_repository, _runner, args) => {
-    if (args[0] === "ls-tree") {
-      return Object.keys(recordsByName)
-        .map((name) => `infra/environments/vps/services/${name}.json`)
-        .concat("infra/environments/vps/services/shop.release.json")
-        .join("\n");
-    }
-    const name = /services\/(.*)\.json$/.exec(args[1]!.split(":")[1]!)![1]!;
-    return JSON.stringify(recordsByName[name]);
-  });
-}
+const blog = {
+  file: "infra/environments/vps/services/blog.json",
+  name: "blog",
+  organization: "acme",
+  gateway: "internal",
+  hostnames: undefined,
+  databases: undefined,
+  migration: undefined,
+};
 
 function repositoryWith(options: {
   listeners: boolean;
@@ -82,33 +69,39 @@ function repositoryWith(options: {
 }
 
 beforeEach(() => {
-  vi.mocked(git).mockReset();
+  vi.mocked(serviceRecords).mockResolvedValue([shop, blog]);
+  vi.mocked(foreignCertificateNames).mockImplementation((services) =>
+    services[0]?.name === "shop" ? ["shop.example.com"] : [],
+  );
 });
 
 test("a service with a foreign claimed name maps to that name, read at the revision", async () => {
-  committed(records);
+  const { runner } = fakeRunner();
+  const repository = repositoryWith({ listeners: true, externalGateway: true });
+
+  const values = await claimedNameValues(repository, runner, revision);
+
+  expect(values).toEqual({ claimedNames: { shop: ["shop.example.com"] } });
+  expect(serviceRecords).toHaveBeenCalledWith(repository, runner, revision);
+});
+
+test("the claimed names are checked against the composed platform domain", async () => {
   const { runner } = fakeRunner();
 
-  const values = await claimedNameValues(
+  await claimedNameValues(
     repositoryWith({ listeners: true, externalGateway: true }),
     runner,
     revision,
   );
 
-  expect(values).toEqual({ claimedNames: { shop: ["shop.example.com"] } });
-  expect(git).toHaveBeenCalledWith(
-    expect.anything(),
-    runner,
-    expect.arrayContaining(["ls-tree"]),
+  expect(foreignCertificateNames).toHaveBeenCalledWith(
+    [expect.objectContaining({ name: "shop" })],
+    "kore.internal",
   );
-  expect(git).toHaveBeenCalledWith(expect.anything(), runner, [
-    "show",
-    `${revision}:infra/environments/vps/services/shop.json`,
-  ]);
 });
 
 test("a service with no claimed name has no entry, and the map is not passed empty", async () => {
-  committed({ blog: records.blog });
+  vi.mocked(serviceRecords).mockResolvedValue([blog]);
   const { runner } = fakeRunner();
 
   const values = await claimedNameValues(
@@ -121,7 +114,6 @@ test("a service with no claimed name has no entry, and the map is not passed emp
 });
 
 test("with service-listener-sets off it reads no record and returns no map", async () => {
-  committed(records);
   const { runner } = fakeRunner();
 
   const values = await claimedNameValues(
@@ -131,11 +123,10 @@ test("with service-listener-sets off it reads no record and returns no map", asy
   );
 
   expect(values).toEqual({});
-  expect(git).not.toHaveBeenCalled();
+  expect(serviceRecords).not.toHaveBeenCalled();
 });
 
 test("a claimed name with no external Gateway is refused, naming the record, the service and gateways.external", async () => {
-  committed(records);
   const { runner } = fakeRunner();
 
   await expect(
