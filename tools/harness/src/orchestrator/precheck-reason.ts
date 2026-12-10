@@ -5,12 +5,17 @@ interface Check {
   detail?: string;
 }
 
+interface ChecklistItem extends Check {
+  item: string;
+  mode: string;
+}
+
 export interface PrecheckReport {
   pr: number;
   ok: boolean;
   declaration: { ok: boolean; reason?: string };
   checks?: Record<string, Check>;
-  liveRun?: Check;
+  checklist?: ChecklistItem[];
   patternMismatch?: string;
 }
 
@@ -54,9 +59,15 @@ export function sendBackFor(report: PrecheckReport): SendBack | undefined {
         : "failed-check";
       return { text: `${name}: fail${detailOf(check)}`, category };
     });
-  if (report.liveRun?.result === "fail") {
+  const enforcedLiveRun = report.checklist?.find(
+    (item) =>
+      item.item === "live-run" &&
+      item.mode === "enforce" &&
+      item.result === "fail",
+  );
+  if (enforcedLiveRun !== undefined) {
     failures.push({
-      text: `live run: fail${detailOf(report.liveRun)}`,
+      text: `live run: fail${detailOf(enforcedLiveRun)}`,
       category: "missing-proof",
     });
   }

@@ -28,7 +28,6 @@ export async function withLiveRun<
   return {
     ...report,
     liveRun,
-    ok: report.ok && liveRun.result === "pass",
     unverified: [...(report.unverified ?? []), LIVE_RUN_UNVERIFIED],
   };
 }

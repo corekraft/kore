@@ -58,14 +58,14 @@ describe("withLiveRun marks a no-flag report with the result of its live run che
     });
   });
 
-  it("makes ok false when the check fails, even though the report was ok", async () => {
+  it("leaves ok as the report had it when the check fails, so the checklist mode decides the verdict", async () => {
     vi.mocked(liveRunCheck).mockResolvedValue(failing);
     const result = await withLiveRun(API, REPO, declared, {
       pr: PR,
       head: HEAD,
       ok: true,
     });
-    expect(result.ok).toBe(false);
+    expect(result.ok).toBe(true);
     expect(result.liveRun).toEqual(failing);
   });
 
@@ -80,7 +80,7 @@ describe("withLiveRun marks a no-flag report with the result of its live run che
     expect(liveRunCheck).toHaveBeenCalledWith(
       expect.objectContaining({ link: undefined }),
     );
-    expect(result.ok).toBe(false);
+    expect(result.liveRun).toEqual(failing);
   });
 
   it("keeps ok false when the report was already not ok, even with a passing check", async () => {

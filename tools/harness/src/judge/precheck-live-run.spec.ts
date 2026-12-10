@@ -120,18 +120,17 @@ describe("precheck hands a No flag change to the live run check", () => {
     );
   });
 
-  it("returns the report the live run check returns, so a failed live run is not ok", async () => {
+  it("returns the live run result on the report and leaves ok to the checklist mode", async () => {
     ready();
     vi.mocked(withLiveRun).mockImplementation(
       async (_api, _repo, _declaration, report) => ({
         ...report,
-        ok: false,
         liveRun: LIVE_RUN_FAILED,
       }),
     );
     expect(await run()).toMatchObject({
       pr: 42,
-      ok: false,
+      ok: true,
       liveRun: LIVE_RUN_FAILED,
     });
   });

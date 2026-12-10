@@ -23,6 +23,9 @@ import { apiFor, readDiff, readPr } from "./pr-read.js";
 import type { Api } from "./manifest-source.js";
 import { assess } from "./verdict.js";
 
+vi.mock("./live-run.js", () => ({
+  withLiveRun: async (...[, , , report]: unknown[]) => report,
+}));
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
 vi.mock("./diff.js");

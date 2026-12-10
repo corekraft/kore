@@ -19,6 +19,9 @@ import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { assess } from "./verdict.js";
 
+vi.mock("./live-run.js", () => ({
+  withLiveRun: async (...[, , , report]: unknown[]) => report,
+}));
 vi.mock("./precheck-light.js");
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
