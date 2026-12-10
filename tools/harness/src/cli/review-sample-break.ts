@@ -110,7 +110,7 @@ export class BreakFiler {
     }
     const branch = `light-sample/light-path-off-${issue}`;
     const dir = join(this.scratch, `light-path-off-${issue}`);
-    await this.run("git", ["fetch", "origin"], this.root);
+    await this.run("git", ["fetch", "--prune", "origin"], this.root);
     await this.runner.run("git", ["worktree", "remove", "--force", dir], {
       cwd: this.root,
     });

@@ -239,6 +239,15 @@ describe("the break filer signs the flag-off pull request and repeats it safely"
 });
 
 describe("the break filer clears what an interrupted run left behind", () => {
+  it("prunes the remote branch that a closed pull request deleted, so the lease push is not stale", async () => {
+    const runner = runnerWith();
+    await filerOf(runner, fsWith()).turnOff(ISSUE);
+
+    expect(runner).toHaveBeenCalledWith("git", ["fetch", "--prune", "origin"], {
+      cwd: ROOT,
+    });
+  });
+
   it("clears a worktree that an interrupted run left behind before it adds its own", async () => {
     const runner = runnerWith();
     await filerOf(runner, fsWith()).turnOff(ISSUE);
