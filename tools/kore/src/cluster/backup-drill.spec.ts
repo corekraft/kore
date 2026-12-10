@@ -204,7 +204,7 @@ test("no canary backup under the prefix records a failed drill that names the pr
   });
 });
 
-test("a missed weekly canary run is a failure even when backups of other databases exist", async () => {
+test("a backup of another database in the same cluster is not taken as the canary backup, so the drill fails and records the failure", async () => {
   const deps = drillDeps({
     ...canaryObjects(
       "vps/kore-backup/canary-db/app/2026-12-08T03-30-00Z.sql.age",
