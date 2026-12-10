@@ -42,6 +42,37 @@ test("refuses a retired harness flag whose local overlay entry is not true, and 
   ]);
 });
 
+test("refuses a retired mark that is not true or false", () => {
+  const errors = flagManifestErrors(
+    fakeRepository({
+      flags: {
+        flags: [
+          {
+            name: RETIRED,
+            kind: "harness",
+            applies: ["local"],
+            retired: "yes" as unknown as boolean,
+          },
+        ],
+      },
+      environment: fakeEnvironment({
+        name: "local",
+        features: { [RETIRED]: true },
+      }),
+    }),
+  );
+
+  expect(errors).toEqual([`flag ${RETIRED} retired must be true or false`]);
+});
+
+test("refuses a retired harness flag with no local overlay entry, saying no value is set", () => {
+  const errors = flagManifestErrors(localWith({}));
+
+  expect(errors).toEqual([
+    `flag ${RETIRED} is retired but the local overlay sets it to no value; keep it true, so an older harness bundle still reads it on, or remove the retirement mark`,
+  ]);
+});
+
 test("refuses a retired flag that is not a harness flag", () => {
   const errors = flagManifestErrors(
     fakeRepository({
