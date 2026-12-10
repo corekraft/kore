@@ -189,7 +189,7 @@
       "proof-run-gate": true,
       "verdict-carry": false,
       "judge-close-tickets": false,
-      "flag-retire-local": false,
+      "flag-retire-local": true,
       "decision-advisor": true
     },
   "imageInventory": "audit",

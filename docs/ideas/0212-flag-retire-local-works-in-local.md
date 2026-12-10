@@ -6,6 +6,7 @@ measurement: Replay on files, with no cluster, in throwaway clones under .kore/r
 safety-pattern: dark-launched
 date: 2026-12-10
 issue: 4683
+outcome: confirmed
 ---
 
 # Idea 0212: flag-retire-local works in local
@@ -18,9 +19,9 @@ The retired flag is [proof-run-gate](0200-proof-run-gate-works-in-local.md). It 
 
 1. The replay host is kore-agents. Each clone is a throwaway copy under `.kore/replay`, and the shared ledger is copied into `.kore/replay/ledgers` for each command. `KORE_ROOT` and `KORE_HARNESS_BUNDLE` are unset for each command.
 2. The retire clones are at commit e1bce7bf2: one with flag-retire-local false in the local overlay, and one with it true.
-3. The older-bundle clone is at commit 2bbb5ae6e, the parent of the commit that added the retired mark, [mark a retired flag and refuse it in activate and progress](https://github.com/corekraft/kore/pull/4615). Its catalog marks proof-run-gate `retired: true` by hand, with the same change that flag retire makes. Its local overlay keeps proof-run-gate true.
+3. The older-bundle copy is a copy of the tree that the flag-on retire wrote, at commit e1bce7bf2. Its catalog is the one flag retire wrote, with no hand edit. The harness bundle file built at commit 2bbb5ae6e, the parent of the commit that added the retired mark, [mark a retired flag and refuse it in activate and progress](https://github.com/corekraft/kore/pull/4615), is placed in that copy. Its local overlay keeps proof-run-gate true.
 4. Two fixture records are written by hand into the docs of each activation clone. Idea 9001 is a confirmed live-run record of verdict-carry in local under the run replay-4683-run-1. Idea 9002 is a refuted live-run record of flag-retire-local in local under the same run.
-5. The control clone is at 2bbb5ae6e as well. Its catalog carries the same retired mark, and its local overlay has the proof-run-gate line removed, as a retirement that dropped the entry would leave it.
+5. The control copy is the same retired tree, with the same older bundle file. Its only change is that the proof-run-gate line is removed from its local overlay, as a retirement that dropped the entry would leave it.
 
 ## Commands and what each must print
 
@@ -38,3 +39,18 @@ Run each command from its clone, with `--ledger` set to the copy named here.
 - It does not show that the older bundle reads the flag as on, unless step 3 is run and refuses.
 - It shows nothing about an environment other than local.
 - It shows nothing about a retirement of a feature flag, or of a flag that another flag names in requires.
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: flag-retire-local
+- Environment: local
+- Build: eed96634e7e8af09e44603c3743795fe2a123242
+- Wiring: flag-retire-local off; features sha256:21b29c56af3879ac48ac87f0dca9b50f0aad99848bdabc91086414a552a41366
+- Path: tools/harness/src/flag/retire-verdict.ts
+- Evidence: Replay on files on kore-agents, no cluster and no stub, 2026-12-10. Retire cases at commit e1bce7bf2 in throwaway clones, each with its own bundle (sha256 0d54377f2a35), run by a writer and run again by the evidence-activation lead: with flag-retire-local false, flag retire proof-run-gate exits 1 and writes nothing; with it true it exits 0, marks the catalog entry retired, keeps the local overlay entry true and records one flag.retired event in a ledger copy. Older bundle, run by the lead: built at 2bbb5ae6e, the parent of 001c14de4 (sha256 91f32796e149), copied into a copy of the tree that flag retire wrote, then flag activate verdict-carry in local exits 1 and names flag-retire-local as refuted under the shared run, so the gate read the retired proof-run-gate as on; with the proof-run-gate overlay line removed the same command exits 0. The new bundle on the retired tree exits 1. Inputs made by hand: the flag-retire-local overlay line in the retire clone; the fixture records 9001-run-gate-fixture-confirmed and 9002-run-gate-fixture-refuted, which are not real outcomes; the older bundle file placed in the retired tree; the removed overlay line in the control; copies of the shared ledger passed by --ledger. The shared ledger got no flag.retired event and no activation of verdict-carry in local.
+- Recorded: 2026-12-10
+
+With flag-retire-local on in local, flag retire retires a harness flag and keeps its local entry true; with it off it refuses. A bundle older than the retirement still reads the retired flag as on. Not shown: a feature flag under the local rule, the refusal for a flag named in requires, and that no other environment is read, because proof-run-gate applies only to local.
