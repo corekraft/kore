@@ -1,4 +1,4 @@
-{{- if and (index .Values.features "acme-dns01") (not (index .Values.features "service-listener-sets")) }}
+{{- if and (index .Values.features "acme-dns01") (not (index .Values.features "external-gateway-suborg-routes")) }}
 {{- range .Values.acmeDns01.foreignNames }}
 {{- $name := printf "foreign-%s-%s" (. | replace "." "-" | trunc 40 | trimSuffix "-") (. | sha256sum | trunc 8) }}
 ---

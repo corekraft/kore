@@ -15,6 +15,8 @@ const run = promisify(execFile);
 const dnsFlag = "acme-dns01";
 const issuersFlag = "acme-issuers";
 const listenerSetsFlag = "service-listener-sets";
+const externalGatewayFlag = "external-gateway";
+const suborgRoutesFlag = "external-gateway-suborg-routes";
 const chartPath = "infra/charts/platform-certificate";
 const exampleDomain = "example.com";
 const runTime = { KORE_PLATFORM_DOMAIN: exampleDomain };
@@ -205,10 +207,52 @@ test("with no foreign name, the render adds no foreign Certificate and, with acm
   }
 });
 
-test("with service-listener-sets on, a foreign name renders no Certificate here, since the workload chart renders each claimed name's", async () => {
+test("with service-listener-sets off and external-gateway-suborg-routes off, each foreign name keeps its kore-system Certificate, as on main", async () => {
+  const rendered = await renderCertificate(
+    await withFlags("vps", {
+      [dnsFlag]: true,
+      [listenerSetsFlag]: false,
+      [suborgRoutesFlag]: false,
+    }),
+    foreignNames,
+  );
+  for (const name of foreignNames) {
+    assert.equal(certificatesFor(rendered, name).length, 1, name);
+  }
+});
+
+test("with service-listener-sets on alone, each foreign name keeps its kore-system Certificate, as with both flags off, so kore waits on it", async () => {
+  const listenerSetsOnly = await renderCertificate(
+    await withFlags("vps", {
+      [dnsFlag]: true,
+      [listenerSetsFlag]: true,
+      [suborgRoutesFlag]: false,
+    }),
+    foreignNames,
+  );
+  const bothOff = await renderCertificate(
+    await withFlags("vps", {
+      [dnsFlag]: true,
+      [listenerSetsFlag]: false,
+      [suborgRoutesFlag]: false,
+    }),
+    foreignNames,
+  );
+  assert.deepEqual(
+    documentsOf(listenerSetsOnly, "Certificate"),
+    documentsOf(bothOff, "Certificate"),
+  );
+  for (const name of foreignNames) {
+    assert.equal(certificatesFor(listenerSetsOnly, name).length, 1, name);
+  }
+});
+
+test("with service-listener-sets and external-gateway-suborg-routes on, a foreign name renders no Certificate here, since the workload chart renders each claimed name's", async () => {
   const on = await withFlags("vps", {
     [dnsFlag]: true,
     [listenerSetsFlag]: true,
+    [externalGatewayFlag]: true,
+    [suborgRoutesFlag]: true,
   });
   const withNames = await renderCertificate(on, foreignNames);
   const without = await renderCertificate(on, []);

@@ -5,6 +5,7 @@ import {
   foreignCertificateResources,
 } from "./foreign-certificate.js";
 import {
+  externalGatewaySuborgRoutesFlag,
   featureEnabled,
   serviceListenerSetsFlag,
   type Component,
@@ -14,6 +15,7 @@ import {
 import type { Runner } from "../runtime/index.js";
 
 vi.mock("../config/index.js", () => ({
+  externalGatewaySuborgRoutesFlag: "external-gateway-suborg-routes",
   featureEnabled: vi.fn(),
   serviceListenerSetsFlag: "service-listener-sets",
   foreignCertificateName: (host: string): string =>
@@ -32,12 +34,18 @@ const component = (name: string): Pick<Component, "name"> => ({ name });
 
 const base = ["--context", "kore-vps", "--namespace", "kore-system"];
 
+const turnedOn = (...flags: string[]): void => {
+  vi.mocked(featureEnabled).mockImplementation((_environment, flag) =>
+    flags.includes(flag),
+  );
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(featureEnabled).mockReturnValue(false);
+  turnedOn();
 });
 
-test("with service-listener-sets off, each foreign name waits on its own Certificate, and only the platform certificate component waits on them", () => {
+test("with both flags off, each foreign name waits on its own Certificate, and only the platform certificate component waits on them", () => {
   const names = ["pay.example.net", "shop.example.org"];
   expect(
     foreignCertificateResources(repository(names), component("kore-local-tls")),
@@ -50,8 +58,21 @@ test("with service-listener-sets off, each foreign name waits on its own Certifi
   ).toEqual([]);
 });
 
-test("with service-listener-sets on, the platform certificate waits on no foreign Certificate, since the workload chart renders each claimed name's", () => {
-  vi.mocked(featureEnabled).mockReturnValue(true);
+test("with only service-listener-sets on, each foreign name waits on its own Certificate, as with both flags off, since the external gateway does not yet admit the workload's solver", () => {
+  turnedOn(serviceListenerSetsFlag);
+  expect(
+    foreignCertificateResources(
+      repository(["pay.example.net", "shop.example.org"]),
+      component("kore-local-tls"),
+    ),
+  ).toEqual([
+    "certificate/foreign-pay-example-net",
+    "certificate/foreign-shop-example-org",
+  ]);
+});
+
+test("with service-listener-sets and external-gateway-suborg-routes on, the platform certificate waits on no foreign Certificate, since the workload chart renders each claimed name's", () => {
+  turnedOn(serviceListenerSetsFlag, externalGatewaySuborgRoutesFlag);
   expect(
     foreignCertificateResources(
       repository(["pay.example.net"]),
@@ -60,7 +81,7 @@ test("with service-listener-sets on, the platform certificate waits on no foreig
   ).toEqual([]);
   expect(featureEnabled).toHaveBeenCalledWith(
     environment,
-    serviceListenerSetsFlag,
+    externalGatewaySuborgRoutesFlag,
   );
 });
 

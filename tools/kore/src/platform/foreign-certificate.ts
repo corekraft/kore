@@ -1,7 +1,7 @@
 import {
+  externalGatewaySuborgRoutesFlag,
   featureEnabled,
   foreignCertificateName,
-  serviceListenerSetsFlag,
   type Component,
   type Environment,
   type Repository,
@@ -29,7 +29,7 @@ export function foreignCertificateResources(
   if (component.name !== platformCertificateComponent) {
     return [];
   }
-  if (featureEnabled(repository.environment, serviceListenerSetsFlag)) {
+  if (featureEnabled(repository.environment, externalGatewaySuborgRoutesFlag)) {
     return [];
   }
   return (repository.foreignNames ?? []).map(
