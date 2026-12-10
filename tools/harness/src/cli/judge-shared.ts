@@ -154,6 +154,7 @@ async function recordAudits(
     (await ledger.list({ kind: "guard.audit" })).events.map((e) => e.id),
   );
   const idea = report.idea;
+  const upstream = report.audits?.find(({ item }) => item === UPSTREAM_RULE);
   for (const rule of failing) {
     const id = `judge.audit:${report.pr}:${report.head}:${rule}`;
     if (logged.has(id)) {
@@ -167,6 +168,9 @@ async function recordAudits(
       id,
       ...(idea !== undefined && /^[\w.:/#@-]{1,128}$/.test(idea)
         ? { idea }
+        : {}),
+      ...(rule === UPSTREAM_RULE
+        ? { gate: upstream?.gate, flags: upstream?.flags }
         : {}),
     });
     if (!event.ok) {

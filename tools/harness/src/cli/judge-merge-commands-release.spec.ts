@@ -6,6 +6,7 @@ import { mergeRelease, refuseMerged } from "./judge-merge-release.js";
 import { contextOf, REPO, reportOf, ROOT } from "./judge-command-support.js";
 
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class extends Error {},
   summary: vi.fn(),
   approvalFor: vi.fn(),

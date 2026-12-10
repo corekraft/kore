@@ -13,8 +13,14 @@ const FENCE = /^`{3,}/;
 const REASONS: readonly [string, string][] = [
   ["could not run at the merge base", "could not run"],
   ["matched no test", "matched no test"],
-  ["only on a missing import or module", "failed only on a missing import or module"],
-  [", so it does not prove the change.", "passes at the merge base, so it does not touch the change"],
+  [
+    "only on a missing import or module",
+    "failed only on a missing import or module",
+  ],
+  [
+    ", so it does not prove the change.",
+    "passes at the merge base, so it does not touch the change",
+  ],
 ];
 
 const MERMAID_FENCE = /^`{3,}mermaid(?![\w-])/;

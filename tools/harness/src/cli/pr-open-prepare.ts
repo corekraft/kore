@@ -1,0 +1,49 @@
+import { JudgeError, NONE, type PatternCheck } from "../judge/index.js";
+import type { CommandContext } from "../runtime/index.js";
+import { checklistModes, repoOf } from "./judge-shared.js";
+import { openedBody } from "./pr-author-marker.js";
+import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
+
+export interface GatedBodyInput {
+  pattern: string;
+  idea: string;
+  body: string;
+}
+
+export interface GatedBody {
+  body: string;
+  repo: string;
+}
+
+const UNCHECKED: PatternCheck = { status: "unchecked" };
+
+const namesAnotherDiff = (context: CommandContext): boolean =>
+  context.options["base"] !== undefined ||
+  context.options["head"] !== undefined;
+
+export async function gatedBody(
+  context: CommandContext,
+  input: GatedBodyInput,
+): Promise<GatedBody> {
+  const { deps } = context;
+  const repo = await repoOf(context);
+  const check: PatternCheck = namesAnotherDiff(context)
+    ? UNCHECKED
+    : await checkPattern(context, await deps.root(), repo, input.pattern);
+  const refusal = refusalOf(check);
+  if (refusal !== undefined) {
+    if ((await checklistModes(context))["pattern-match"] === "enforce") {
+      throw new JudgeError(refusal);
+    }
+    deps.stderr(`warning: ${refusal}\n`);
+  }
+  if (context.options["dry-run"] === true) {
+    deps.stderr(reportOf(check, input.pattern));
+  }
+  const body = await openedBody(
+    context,
+    input.body,
+    input.idea === NONE ? undefined : input.idea,
+  );
+  return { body, repo };
+}

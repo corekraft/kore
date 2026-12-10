@@ -434,6 +434,11 @@
         "applies": ["vps"]
       },
       {
+        "name": "platform-rollout-apply",
+        "kind": "feature",
+        "applies": ["vps"]
+      },
+      {
         "name": "registry-tailnet-forward",
         "kind": "environment",
         "applies": ["vps", "managed-example"],
@@ -455,6 +460,7 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
       },
+      { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
