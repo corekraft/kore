@@ -1,5 +1,9 @@
 import type { Runner } from "../runtime/index.js";
-import { needsGitHubFacts, type CommitFact } from "./accept-rule.js";
+import {
+  needsGitHubFacts,
+  type CommitChange,
+  type CommitFact,
+} from "./accept-rule.js";
 import { listCommits, readChanges, type ReadOptions } from "./git-history.js";
 import {
   ghPathGetter,
@@ -14,6 +18,7 @@ export async function readCommitFacts(
   root: string,
   options: ReadOptions,
   source?: { get: PathGetter; repo: string },
+  needs: (change: CommitChange) => boolean = needsGitHubFacts,
 ): Promise<CommitFact[]> {
   const { get, repo } = source ?? {
     get: ghPathGetter(runner, root),
@@ -23,7 +28,7 @@ export async function readCommitFacts(
   for (const commit of await listCommits(runner, root, options)) {
     const { sha, parents } = commit;
     const { paths, links } = await readChanges(runner, root, commit);
-    if (!needsGitHubFacts({ parents, paths, links })) {
+    if (!needs({ parents, paths, links })) {
       facts.push({
         sha,
         parents,
