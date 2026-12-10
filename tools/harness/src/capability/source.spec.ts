@@ -4,6 +4,7 @@ import { IdeaRepository } from "../idea/index.js";
 import type { TreeDeps } from "../kb/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { Clock, FileSystem, Runner } from "../runtime/index.js";
+import { batchedIssues } from "./batched-issues.js";
 import { evidenceSource } from "./source.js";
 
 vi.mock("../flag/index.js", async (importOriginal) => ({
@@ -12,6 +13,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   parseManifest: vi.fn(),
 }));
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
+vi.mock("./batched-issues.js", () => ({ batchedIssues: vi.fn() }));
 
 const ROOT = "/repo";
 
@@ -64,40 +66,17 @@ function sourceWith(options: {
 }
 
 describe("issues", () => {
-  it("reads the items through one batched gh api graphql query, not one gh call for each item", async () => {
-    const calls: string[][] = [];
+  it("reads the items through the batched reader, with this checkout's runner and root", async () => {
     const runner: Runner = {
-      run: (_command, args) => {
-        calls.push([...args]);
-        return Promise.resolve({
-          code: 0,
-          stdout: JSON.stringify({
-            data: {
-              repository: {
-                item0: {
-                  state: "OPEN",
-                  stateReason: null,
-                  labels: { nodes: [] },
-                  closedByPullRequestsReferences: { nodes: [] },
-                },
-              },
-            },
-          }),
-          stderr: "",
-        });
-      },
+      run: () => Promise.resolve({ code: 0, stdout: "", stderr: "" }),
     };
+    const answer = new Map([
+      [2278, { closed: false, completed: false, labels: [], pullRequests: [] }],
+    ]);
+    vi.mocked(batchedIssues).mockResolvedValue(answer);
     const { source } = sourceWith({ runner });
-    expect(await source.issues([2278])).toEqual(
-      new Map([
-        [
-          2278,
-          { closed: false, completed: false, labels: [], pullRequests: [] },
-        ],
-      ]),
-    );
-    expect(calls).toHaveLength(1);
-    expect(calls[0]).toContain("graphql");
+    expect(await source.issues([2278])).toBe(answer);
+    expect(batchedIssues).toHaveBeenCalledWith(runner, ROOT, [2278]);
   });
 });
 
