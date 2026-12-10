@@ -53,7 +53,7 @@ export async function hintsOf(
   }
   const { overlays, constants, unreadable } =
     pattern === "feature-flagged" || pattern === NONE
-      ? await flagSources(api, repo, view.baseSha, view.headSha)
+      ? await flagSources(api, repo, view.baseSha, view.headSha, files)
       : { overlays: [], constants: [], unreadable: [] };
   const gates =
     pattern === "feature-flagged"
