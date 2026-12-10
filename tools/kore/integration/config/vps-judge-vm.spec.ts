@@ -29,10 +29,15 @@ test("the judge VM has 2 CPUs, 4 GiB of memory, 40 GiB of disk and only the judg
   assert.match(defaults, /^judge_memory: 4GiB$/m);
   assert.match(defaults, /^judge_disk: 40GiB$/m);
   assert.match(defaults, /^judge_bridge: incusbr-judge$/m);
+  const template = await readHost(
+    "roles/judge/templates/judge-instance.yaml.j2",
+  );
   assert.match(
-    await readHost("roles/judge/templates/judge-instance.yaml.j2"),
+    template,
     /eth0:\n {4}name: eth0\n {4}network: \{\{ judge_bridge \}\}/,
   );
+  assert.equal(template.match(/type: nic/g)?.length, 1);
+  assert.doesNotMatch(template, /incus_bridge/);
 });
 
 test("the judge VM gets no SSH server, no SSH key and no tailnet, and no task deletes it", async () => {
