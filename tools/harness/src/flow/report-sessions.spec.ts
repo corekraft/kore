@@ -4,11 +4,14 @@ import { mergedSessions, type MergedSessions } from "./merged-sessions.js";
 import { time } from "./github-waits.js";
 import { inWindow, scopeOf, windowOf } from "./scope.js";
 import { unstampedSpawns } from "./idea-metrics.js";
+import { stageResolver } from "./stage-of.js";
 import { newLife } from "./toil.js";
 import {
   ASOF,
   SCOPE,
   WINDOW,
+  coverIdea,
+  ev,
   cover,
   fakeLife,
   fakeTally,
@@ -69,5 +72,48 @@ describe("buildReport sessions per merged change: split at the caller's time, on
 
     expect("mergedSessionsSplit" in r).toBe(false);
     expect(mergedSessions).not.toHaveBeenCalled();
+  });
+
+  it("with --idea, counts sessions and merged changes over the named ideas' events only, the same changes as the agent-minutes", () => {
+    fakeTally();
+    vi.mocked(stageResolver).mockReturnValue(() => undefined);
+    vi.mocked(scopeOf).mockReturnValue({ ...SCOPE, ideas: ["#1"] });
+    const named = ev(10, "session.launch");
+    const other = ev(20, "session.launch");
+    coverIdea(named);
+
+    buildReport([named, other], {
+      asOf: ASOF,
+      minCompletedIdeas: 1,
+      splitAt: new Date(500),
+      sessionsPerMerged: true,
+    });
+
+    expect(mergedSessions).toHaveBeenCalledWith(
+      [named],
+      expect.anything(),
+      expect.any(Function),
+    );
+  });
+
+  it("with no --idea, counts sessions and merged changes over the whole ledger", () => {
+    fakeTally();
+    vi.mocked(stageResolver).mockReturnValue(() => undefined);
+    const named = ev(10, "session.launch");
+    const other = ev(20, "session.launch");
+    coverIdea(named);
+
+    buildReport([named, other], {
+      asOf: ASOF,
+      minCompletedIdeas: 1,
+      splitAt: new Date(500),
+      sessionsPerMerged: true,
+    });
+
+    expect(mergedSessions).toHaveBeenCalledWith(
+      [named, other],
+      expect.anything(),
+      expect.any(Function),
+    );
   });
 });

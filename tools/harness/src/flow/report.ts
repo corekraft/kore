@@ -298,6 +298,10 @@ export function buildReport(
     tierShares: tierShares(named, window),
     unstampedSpawns: unstampedSpawns(named, window),
     ...sourceFigures(events, named, ownByIdea, window, asOf.getTime()),
-    ...mergedSessionsSplitIn(events, options, tally),
+    ...mergedSessionsSplitIn(
+      scope.ideas === null ? events : [...ownByIdea.values()].flat(),
+      options,
+      tally,
+    ),
   };
 }
