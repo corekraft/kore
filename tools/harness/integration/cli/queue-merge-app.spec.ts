@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CommandContext, Runner } from "../../src/runtime/index.js";
+import type {
+  CommandContext,
+  FileSystem,
+  Runner,
+} from "../../src/runtime/index.js";
 import { fakeContext } from "../../src/cli/command-support.js";
 import { originOf } from "../../src/cli/judge-target.js";
 import { reviewersOf } from "../../src/cli/judge-shared.js";
@@ -122,6 +126,15 @@ function answer(args: readonly string[], fixture: Fixture) {
   return failed(`unexpected gh call: ${args.join(" ")}`);
 }
 
+const noEnvironments = {
+  readdir: () =>
+    Promise.reject(
+      Object.assign(new Error("no environments directory"), {
+        code: "ENOENT",
+      }),
+    ),
+} as unknown as FileSystem;
+
 function setup(
   options: Record<string, string | boolean> = {},
   fixture: Fixture = FIXTURE,
@@ -132,7 +145,7 @@ function setup(
   );
   const context: CommandContext = {
     ...base.context,
-    deps: { ...base.deps, runner: { run } },
+    deps: { ...base.deps, runner: { run }, fs: noEnvironments },
   };
   return { context, run, out: base.out, err: base.err };
 }
