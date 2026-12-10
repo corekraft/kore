@@ -86,7 +86,18 @@ describe("carriedTrail with the verdict-carry flag off", () => {
       head: HEAD,
       earlierHeads: [OLD],
       carryOn: true,
+      fetchFirst: false,
+      warn: expect.any(Function),
     });
+  });
+
+  it("fetches nothing from GitHub before the carry reads git", async () => {
+    await carriedTrail(context, scope, trailWith([judgeOn(OLD)]), record);
+
+    expect(verdictHeads).toHaveBeenCalledWith(
+      RUNNER,
+      expect.objectContaining({ fetchFirst: false }),
+    );
   });
 
   it("reads nothing more when every verdict is on the current head", async () => {
@@ -114,6 +125,15 @@ describe("carriedTrail with the verdict-carry flag on", () => {
     await carriedTrail(context, scope, trailWith([judgeOn(OLD)]), record);
 
     expect(localFlagOn).toHaveBeenCalledWith(FS, "/root", "verdict-carry");
+  });
+
+  it("fetches the pull request from GitHub before the carry reads git", async () => {
+    await carriedTrail(context, scope, trailWith([judgeOn(OLD)]), record);
+
+    expect(verdictHeads).toHaveBeenCalledWith(
+      RUNNER,
+      expect.objectContaining({ fetchFirst: true }),
+    );
   });
 
   it("moves a judge approval of a carried head onto the current head, and keeps where it came from", async () => {

@@ -1,6 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
+import { fetchFromGitHub } from "./pr-diff.js";
 import { verdictHeads, type VerdictHeadsInput } from "./verdict-carry.js";
+
+vi.mock("./pr-diff.js", () => ({ fetchFromGitHub: vi.fn() }));
 
 const sha = (digit: string) => digit.repeat(40);
 const MAIN = sha("1");
@@ -180,5 +183,110 @@ describe("verdict heads with the verdict-carry flag on, refusing a change it can
         [git("merge-tree", "--write-tree", EARLIER, MERGED_MAIN), fails],
       ]),
     ).toEqual([HEAD]);
+  });
+});
+
+describe("verdict heads with the verdict-carry flag on and the pull request fetched first", () => {
+  beforeEach(() => {
+    vi.mocked(fetchFromGitHub).mockResolvedValue(ok());
+  });
+
+  it("fetches main and the head from GitHub before it reads git", async () => {
+    const runner = fakeRunner(cleanMerge());
+
+    await verdictHeads(runner, { ...input, fetchFirst: true });
+
+    expect(fetchFromGitHub).toHaveBeenCalledWith(
+      runner,
+      "/repo",
+      "corekraft/kore",
+      ["main", HEAD],
+    );
+    expect(
+      vi.mocked(fetchFromGitHub).mock.invocationCallOrder[0] ?? Infinity,
+    ).toBeLessThan(runner.run.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it("carries a clean merge of main that only GitHub holds, once the fetch has brought it", async () => {
+    let fetched = false;
+    vi.mocked(fetchFromGitHub).mockImplementation(async () => {
+      fetched = true;
+      return ok();
+    });
+    const answers = cleanMerge();
+    const runner = {
+      run: vi.fn<Runner["run"]>(async (command, args) => {
+        if (command === "git" && !fetched) {
+          return fails;
+        }
+        return answers.get([command, ...args].join(" ")) ?? fails;
+      }),
+    };
+
+    expect(await verdictHeads(runner, { ...input, fetchFirst: true })).toEqual([
+      HEAD,
+      EARLIER,
+    ]);
+  });
+
+  it("reads nothing from GitHub when the fetch is not asked for", async () => {
+    await verdictHeads(fakeRunner(cleanMerge()), {
+      ...input,
+      fetchFirst: false,
+    });
+
+    expect(fetchFromGitHub).not.toHaveBeenCalled();
+  });
+});
+
+describe("verdict heads when GitHub refuses the fetch", () => {
+  beforeEach(() => {
+    vi.mocked(fetchFromGitHub).mockResolvedValue(ok());
+  });
+
+  it("gives the current head only, and reads no git, when GitHub refuses the fetch", async () => {
+    vi.mocked(fetchFromGitHub).mockResolvedValue({
+      stdout: "",
+      stderr: "fatal: repository not found",
+      code: 128,
+    });
+    const runner = fakeRunner(cleanMerge());
+
+    expect(await verdictHeads(runner, { ...input, fetchFirst: true })).toEqual([
+      HEAD,
+    ]);
+    expect(runner.run).not.toHaveBeenCalled();
+  });
+
+  it("warns once with the git error and the fix when GitHub refuses the fetch", async () => {
+    vi.mocked(fetchFromGitHub).mockResolvedValue({
+      stdout: "",
+      stderr: "fatal: repository not found\n",
+      code: 128,
+    });
+    const warn = vi.fn();
+
+    await verdictHeads(fakeRunner(cleanMerge()), {
+      ...input,
+      fetchFirst: true,
+      warn,
+    });
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      "git could not fetch main and head 5555555 from github.com/corekraft/kore to carry the judge's verdicts: fatal: repository not found. Fix access to github.com/corekraft/kore, then rerun the command, which carries nothing until then.",
+    );
+  });
+
+  it("warns nothing when the fetch works", async () => {
+    const warn = vi.fn();
+
+    await verdictHeads(fakeRunner(cleanMerge()), {
+      ...input,
+      fetchFirst: true,
+      warn,
+    });
+
+    expect(warn).not.toHaveBeenCalled();
   });
 });
