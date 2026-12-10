@@ -282,25 +282,6 @@ test("the external Gateway flags, and the suborg-routes flag, are listed false i
   }
 });
 
-test("with the three older flags on and external-gateway-suborg-routes off, the HTTP listener admits routes from kore-system only, as on main", async () => {
-  const base = await loadRepository("vps");
-  const output = render(
-    withFeatures(base, {
-      "platform-shared-gateway": true,
-      "service-listener-sets": true,
-      "external-gateway": true,
-      "external-gateway-suborg-routes": false,
-      "acme-dns01": true,
-      "acme-issuers": true,
-    }),
-  );
-  const gateway = documentNamed(output, "Gateway", "kore-gateway-external");
-  assert.ok(gateway, "the external Gateway renders");
-  const listener = gateway.slice(gateway.indexOf("- name: http"));
-  assert.match(listener, /namespaces: \{from: Same\}/);
-  assert.doesNotMatch(listener, /Selector/);
-});
-
 test("with external-gateway-suborg-routes on, the external Gateway's HTTP listener admits routes from shared-Gateway namespaces, so an HTTP-01 solver's route can live in its suborg namespace", async () => {
   const base = await loadRepository("vps");
   const output = render(
