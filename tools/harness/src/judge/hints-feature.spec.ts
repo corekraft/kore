@@ -95,8 +95,8 @@ describe("featureFlaggedGates passes the non-test sources to both checks, with t
     expect(componentGates).toHaveBeenCalledWith([PATH], OFF, READER);
   });
 
-  it("passes the same sources and the flags off everywhere to the upstream check", () => {
-    featureFlaggedGates([probe], OVERLAYS, GATES);
+  it("passes the non-test sources and the flags off everywhere to the upstream check, not the raw changed files", () => {
+    featureFlaggedGates([probe, spec], OVERLAYS, GATES);
     expect(upstreamGates).toHaveBeenCalledWith([probe], OFF, GATES);
   });
 
