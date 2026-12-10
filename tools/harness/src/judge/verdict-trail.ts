@@ -4,6 +4,7 @@ import { KNOWN_APP_LOGINS } from "../marker-author/index.js";
 import { JudgeError } from "./errors.js";
 import { run } from "./pr-read.js";
 import { sendBackHead, sendBackReason } from "./send-back.js";
+import { carriedTrail, type Carry } from "./verdict-trail-carry.js";
 
 export const JUDGE_APPROVE = "judge approve";
 
@@ -12,6 +13,7 @@ export interface Approval {
   readonly login: string;
   readonly commit: string;
   readonly at: string;
+  readonly carriedFrom?: string;
 }
 
 export interface SendBack {
@@ -19,11 +21,13 @@ export interface SendBack {
   readonly reason: string;
   readonly login: string;
   readonly at: string;
+  readonly carriedFrom?: string;
 }
 
 export interface Trail {
   readonly approvals: readonly Approval[];
   readonly sendBacks: readonly SendBack[];
+  readonly carries?: readonly Carry[];
 }
 
 export interface Rerun {
@@ -168,14 +172,16 @@ export async function trailOf(
       "view",
       String(scope.pr),
       "--json",
-      "reviews,comments",
+      "baseRefName,headRefOid,reviews,comments",
       "--repo",
       scope.repo,
     ],
     scope.pr,
     `Check \`gh auth status\` and the PR number, then rerun \`${scope.rerun}\`.`,
   );
-  return readTrail(out, scope.pr, scope.owner);
+  const record = recordOf(out, scope.pr);
+  const trail = trailFromRecord(record, scope.pr, scope.owner);
+  return await carriedTrail(context, scope, trail, record);
 }
 
 export function approvalsOn(trail: Trail, head: string): Approval[] {
