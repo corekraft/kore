@@ -138,6 +138,7 @@ export {
   type Rerun,
   type Trail,
 } from "./verdict-trail.js";
+export type { Carry } from "./verdict-trail-carry.js";
 export { reviewersFor, type ReviewerSources } from "./reviewers.js";
 export { diffStat, selectDiff, type FileStat } from "./diff-select.js";
 export { readPr } from "./pr-read.js";

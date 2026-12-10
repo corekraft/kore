@@ -11,7 +11,7 @@ vi.mock("../judge/index.js", () => ({
   summary: vi.fn(),
   approvalFor: vi.fn(),
   approvalText: vi.fn(),
-  trailOf: vi.fn(),
+  trailOf: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
 }));
 vi.mock("../flow/index.js", () => ({ DEFAULT_COST: {} }));
 vi.mock("../runtime/index.js", () => ({ REPOSITORY_OPTIONS: {} }));

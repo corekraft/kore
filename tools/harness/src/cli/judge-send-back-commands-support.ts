@@ -19,6 +19,7 @@ interface Setup {
   listed?: Parameters<typeof fakeLedger>[0];
   record?: Parameters<typeof fakeLedger>[1];
   app?: boolean;
+  json?: boolean;
 }
 
 export function sendBackOf({
@@ -26,8 +27,9 @@ export function sendBackOf({
   listed = [],
   record,
   app = false,
+  json = false,
 }: Setup = {}) {
-  const { context, run, stdout } = contextOf("42", options);
+  const { context, run, stdout } = contextOf("42", options, json);
   const ledger = fakeLedger(listed, record);
   const named = typeof options["repo"] === "string" ? options["repo"] : REPO;
   vi.mocked(prNumber).mockReturnValue(42);

@@ -3,8 +3,8 @@ import {
   approvalText,
   JudgeError,
   summary,
-  trailOf,
   type Approval,
+  type Carry,
   type ItemVerdict,
   type Report,
 } from "../judge/index.js";
@@ -22,7 +22,6 @@ import {
   reviewersOf,
   checkedPrecheck,
 } from "./judge-shared.js";
-import { ownerLoginFor } from "./judge-owner.js";
 import { appModeOf } from "./judge-target.js";
 import { mergeHelp } from "./judge-merge-help.js";
 import {
@@ -31,12 +30,25 @@ import {
   type ReleaseMerge,
 } from "./judge-merge-release.js";
 import { sendBackCommand } from "./judge-send-back-commands.js";
+import { carryJson, carryLines, trailFor } from "./judge-verdict.js";
 
 const MERGE_USAGE =
   "Run `harness judge merge <pr> [--json] [--reviewer <login>[,<login>]] [--repo <owner/name>]`.";
 
 function approvalJson(approval: Approval) {
-  return { kind: approval.kind, by: approval.login, at: approval.at };
+  return {
+    kind: approval.kind,
+    by: approval.login,
+    at: approval.at,
+    ...(approval.carriedFrom === undefined
+      ? {}
+      : { carriedFrom: approval.carriedFrom }),
+  };
+}
+
+interface Verdict {
+  readonly approval: Approval;
+  readonly carries: readonly Carry[];
 }
 
 interface Scope {
@@ -47,19 +59,21 @@ interface Scope {
   readonly app: boolean;
 }
 
-async function approvalOf(scope: Scope, head: string): Promise<Approval> {
+async function verdictOf(scope: Scope, head: string): Promise<Verdict> {
   const { context, root, repo, pr, app } = scope;
   const hint = repoHint(app, repo);
-  const trail = await trailOf(context, {
+  const trail = await trailFor(context, {
     root,
     repo,
     pr,
-    owner: await ownerLoginFor(context, repo),
     rerun: `harness judge merge ${pr}${hint}`,
   });
-  return approvalFor(trail, head, pr, {
-    merge: `harness judge merge ${pr}${hint}`,
-  });
+  return {
+    approval: approvalFor(trail, head, pr, {
+      merge: `harness judge merge ${pr}${hint}`,
+    }),
+    carries: trail.carries ?? [],
+  };
 }
 
 function refused(
@@ -187,7 +201,7 @@ async function runMerge(context: CommandContext): Promise<number> {
     if (!report.ok || report.head === undefined || report.head === "") {
       return refused(context, report, pr, app, repo);
     }
-    const approval = await approvalOf(
+    const { approval, carries } = await verdictOf(
       { context, root, repo, pr, app },
       report.head,
     );
@@ -198,8 +212,8 @@ async function runMerge(context: CommandContext): Promise<number> {
     const { audited, unverified } = resultsOf(report, app);
     deps.stdout(
       json
-        ? `${JSON.stringify({ pr, merged: true, head: report.head, approval: approvalJson(approval), ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }) })}\n`
-        : `PR #${pr}: squash-merged at ${report.head} on ${approvalText(approval)}\n${auditLines(audited)}${unverifiedLines(unverified)}`,
+        ? `${JSON.stringify({ pr, merged: true, head: report.head, approval: approvalJson(approval), ...carryJson(carries), ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }) })}\n`
+        : `PR #${pr}: squash-merged at ${report.head} on ${approvalText(approval)}\n${carryLines(carries)}${auditLines(audited)}${unverifiedLines(unverified)}`,
     );
     return 0;
   } catch (error) {
