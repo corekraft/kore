@@ -49,7 +49,7 @@ see [The harness bundle](#the-harness-bundle).
    specs that name its directory (`tools/kore/.husky/related-tests.mjs`). To run the same
    typecheck, lint and related tests by hand, without a commit, use
    `mise run test-related <files>`; it runs every step and reports each failure. With the
-   `related-tests-in-ci` flag on, it runs only the spec files among the files you name. The
+   `related-tests-in-ci` flag on, it runs only the spec files among the files you name, except that a named package config file runs that package's whole unit suite. The
    full suites with coverage thresholds run in `full.yml`, which `harness queue
 merge` dispatches once per landing for the head, and `check.yml` runs only the fast set and the scans, so the full suites and kb-check --strict run only in `full.yml`; the `main` ruleset requires
    `check` before merge (changes to that ruleset go through

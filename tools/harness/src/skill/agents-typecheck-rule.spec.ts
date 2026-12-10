@@ -6,7 +6,9 @@ const ROOT = join(import.meta.dirname, "../../../..");
 const agents = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
 
 const start = agents.indexOf("- **Typecheck, lint, format");
-const rule = agents.slice(start, agents.indexOf("\n- ", start + 1));
+const rule = agents
+  .slice(start, agents.indexOf("\n- ", start + 1))
+  .replace(/\s+/g, " ");
 
 describe("the typecheck, lint and format rule in AGENTS.md", () => {
   it("is a bullet of Changes", () => {
@@ -22,6 +24,18 @@ describe("the typecheck, lint and format rule in AGENTS.md", () => {
   it("names the flags that move the checks of pr open and pr evidence to the evidence workflow", () => {
     expect(rule).toContain("`evidence-in-ci`");
     expect(rule).toContain("`evidence-on-actions`");
+  });
+
+  it("says that CI check reads only the files a change adds, copies, modifies or renames", () => {
+    expect(rule).toContain(
+      "only the files a change adds, copies, modifies or renames",
+    );
+  });
+
+  it("says that a change which only deletes files runs no typecheck, lint or test in CI check", () => {
+    expect(rule).toContain(
+      "a change that only deletes files runs no typecheck, lint or test",
+    );
   });
 
   it("says that no CI job checks format", () => {
