@@ -1,0 +1,15 @@
+---
+- name: Render the host firewall for the network-namespace test
+  hosts: localhost
+  gather_facts: false
+  vars:
+    network_port_table: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../port-table.yaml') | from_yaml }}"
+    kore_host_addresses:
+      public: 10.7.0.1
+      tailnet: 10.9.0.1
+  tasks:
+    - name: Render the firewall file
+      ansible.builtin.template:
+        src: ../roles/network/templates/nftables.conf.j2
+        dest: "{{ out }}"
+        mode: "0600"
