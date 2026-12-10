@@ -16,6 +16,7 @@ export {
 export { remainingReferences } from "./retire-references.js";
 export type { Reference } from "./retire-references.js";
 export { withoutManifestEntry } from "./retire-manifest.js";
+export { withRetiredMark } from "./retire-mark.js";
 export { withoutFlag } from "./retire-overlay.js";
 export { retireRefusals, retirementEnvironments } from "./retire-verdict.js";
 export type { RetireEnvironment, RetireFacts } from "./retire-verdict.js";

@@ -6,6 +6,7 @@ measurement: From the Mac, in order: kore platform status --environment vps --js
 safety-pattern: feature-flagged
 date: 2026-12-08
 issue: https://github.com/corekraft/kore/issues/4029
+outcome: confirmed
 ---
 
 # Idea 0181: Prove platform-argocd-delivery on kore-vps
@@ -46,3 +47,25 @@ Fail: step 2 exits non-zero, or step 3 shows a row not ready.
 ## Safety
 
 `feature-flagged`. The flag is off in `infra/environments/vps/environment.yaml`. The proof branch turns it on. The flag turns on only after `harness outcome record` with a live-run outcome for `platform-argocd-delivery` in vps, then `harness flag activate`.
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: platform-argocd-delivery
+- Environment: vps
+- Run: vps-shared-gateway-argocd
+- Build: 271645962df315538eca5032e45979995296c837
+- Wiring: platform-argocd-delivery off; features sha256:dfd76e6e287b1d40a37bf86cb4fe022aee6367bb402f26f8d57a0fecf4db2751
+- Path: kore platform up on kore-vps: the argocd, kore-config-delivery and kore-golden-path-delivery releases
+- Evidence: Run of 2026-12-10 from commit b862d07ab: https://github.com/corekraft/kore/issues/1404#issuecomment-7593220940 ; outside check https://github.com/corekraft/kore/actions/runs/48593874318
+- Recorded: 2026-12-10
+
+Confirmed. The run used commit b862d07ab7b3489c580059e5321bc305bd808c72, a commit of main, and the v0.61.0 lock files. It also used an overlay edit that is not committed. The edit turns on platform-organization-service-apis, k3s-registry-trust, platform-argocd-delivery and platform-shared-gateway. kore platform up exited 0.
+
+The rows argocd, kore-config-delivery and kore-golden-path-delivery are ready. argocd-server is 1/1, and the ApplicationSet CRD exists. After 10 minutes, all 8 Applications showed Synced and Healthy. This run is not a first install, because the earlier up that failed had installed Argo CD. One run proves platform-shared-gateway and platform-argocd-delivery together.
+
+One pass item did not hold as written. Before up, the routes delivery-probe and golden-path-example had Accepted=True. Argo CD removed them. The routes delivery-probe-shared and golden-path-example-shared on kore-gateway replace them. Both have Accepted=True.
+
+The old app Gateways were not Programmed. No route was on kore-gateway before up. The advisor ruled this a pass: https://github.com/corekraft/kore/issues/1404#issuecomment-7593762924
