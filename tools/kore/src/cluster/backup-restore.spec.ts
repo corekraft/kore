@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { BackupManifest } from "./backup-manifest.js";
-import { decryptBackup } from "./backup-restore.js";
+import { decryptBackup, DecryptRefusedError } from "./backup-restore.js";
 import { sha256 } from "./export-manifest.js";
 
 vi.mock("./export-manifest.js");
@@ -46,10 +46,15 @@ test("a backup from the server's own PostgreSQL major is decrypted and its plain
 
 test("a PostgreSQL major mismatch is reported before any decryption is attempted", async () => {
   const decrypt = vi.fn(async () => PLAIN);
-  await expect(
-    decryptBackup(manifest(17), 16, CIPHER, decrypt),
-  ).rejects.toThrow(
-    "the backup was taken from PostgreSQL 17 and this server is 16; restore needs the same major, so nothing was decrypted",
+  const refusal = await decryptBackup(manifest(17), 16, CIPHER, decrypt).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  expect(refusal).toBeInstanceOf(DecryptRefusedError);
+  expect(refusal).toEqual(
+    new DecryptRefusedError(
+      "the backup was taken from PostgreSQL 17 and this server is 16; restore needs the same major, so nothing was decrypted",
+    ),
   );
   expect(decrypt).not.toHaveBeenCalled();
 });
@@ -57,10 +62,15 @@ test("a PostgreSQL major mismatch is reported before any decryption is attempted
 test("an object whose digest no longer matches its manifest is refused before any decryption", async () => {
   vi.mocked(sha256).mockReturnValue("digest-of-something-else");
   const decrypt = vi.fn(async () => PLAIN);
-  await expect(
-    decryptBackup(manifest(17), 17, CIPHER, decrypt),
-  ).rejects.toThrow(
-    "the stored object does not match its manifest (digest or size differs); nothing was decrypted",
+  const refusal = await decryptBackup(manifest(17), 17, CIPHER, decrypt).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  expect(refusal).toBeInstanceOf(DecryptRefusedError);
+  expect(refusal).toEqual(
+    new DecryptRefusedError(
+      "the stored object does not match its manifest (digest or size differs); nothing was decrypted",
+    ),
   );
   expect(decrypt).not.toHaveBeenCalled();
 });

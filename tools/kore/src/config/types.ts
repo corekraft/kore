@@ -275,6 +275,7 @@ export interface GoldenPathDeliveryValues {
   bffNoTokens?: boolean;
   serviceDatabases?: boolean;
   migrationHook?: boolean;
+  dynamicDdlCredential?: boolean;
   undercurrentDelivery?: boolean;
   appDelivery?: boolean;
   registryAddress?: string;

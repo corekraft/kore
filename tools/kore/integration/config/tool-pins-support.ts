@@ -15,6 +15,8 @@ const MISE_ONLY_TOOLS: Readonly<Record<string, string>> = {
     "the ansible-core that lints and converges the VPS host (ADR 0141); it is a developer tool pinned in .mise.toml, not a platform tool, so the platform tool catalog does not mirror it",
   "pipx:ansible-lint":
     "the ansible-lint that checks the VPS host playbook (ADR 0141); it is a developer tool pinned in .mise.toml, not a platform tool, so the platform tool catalog does not mirror it",
+  "npm:squawk-cli":
+    "the squawk that lints the kotlin-bff template's migrations (mise run lint-kotlin-bff-migrations); it is a developer lint tool pinned in .mise.toml, not a platform tool, so the platform tool catalog does not mirror it",
 };
 
 const has = (table: Readonly<Record<string, string>>, name: string): boolean =>

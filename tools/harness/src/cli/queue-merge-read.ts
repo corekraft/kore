@@ -6,8 +6,6 @@ import {
 } from "../queue/index.js";
 import {
   CI_JOB,
-  FULL_WORKFLOW,
-  fullWorkflowPresent,
   gatherAppChecks,
   gatherChecks,
   approvedHead,
@@ -20,13 +18,15 @@ import {
   SCAN_JOB,
   trailFromRecord,
   type AppChecks,
+  type FullRunRow,
+  type GatherTarget,
   type PrView,
 } from "../judge/index.js";
 import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
 import type { CommandContext } from "../runtime/index.js";
 import { bdPriorities } from "./queue-bd.js";
 import { listRows } from "./queue-gh.js";
-import { evidenceAt, judgeRead } from "./queue-judge-reads.js";
+import { evidenceAt, fullRunsOf, judgeRead } from "./queue-judge-reads.js";
 
 export { judgeRead };
 import {
@@ -76,6 +76,7 @@ interface ReadScope {
   readonly releaseGate: boolean;
   readonly carry: boolean;
   readonly waitForChecks: boolean;
+  readonly fullRuns: () => Promise<FullRunRow[]>;
 }
 
 type Reviewers = () => Promise<string[]>;
@@ -94,7 +95,7 @@ type Checks = AppChecks["checks"];
 
 async function checksOf(
   { context, root, mode }: ReadScope,
-  target: { repo: string; pr: number },
+  target: GatherTarget,
   view: PrView,
   reviewers: string[],
 ): Promise<Checks> {
@@ -115,30 +116,11 @@ async function fullFactsOf(
   const { context, repo, root, mode } = scope;
   const view = await judgeRead(() => readPr(context, root, repo, pr));
   const trusted = await judgeRead(reviewers);
+  const runs = await scope.fullRuns();
   const checks = await judgeRead(() =>
-    checksOf(scope, { repo, pr }, view, trusted),
+    checksOf(scope, { repo, pr, runs }, view, trusted),
   );
   const evidence = mode.app ? head : await evidenceAt(scope, head);
-  const present =
-    !mode.app || (await fullWorkflowPresent(context.deps.runner, root, repo));
-  const runs = present
-    ? await listRows(
-        context,
-        repo,
-        root,
-        [
-          "run",
-          "list",
-          "--workflow",
-          FULL_WORKFLOW,
-          "--event",
-          "workflow_dispatch",
-          "--json",
-          "databaseId,headSha,status",
-        ],
-        "run list",
-      )
-    : [];
   return {
     readyExceptCoverage:
       checks.ci.result === "pass" &&
@@ -259,6 +241,11 @@ export async function readMergeQueue(
   );
   const owner = await judgeRead(() => ownerLoginFor(context, repo));
   const verdictCarry = await verdictCarryOn(context.deps.fs, root);
+  let runs: Promise<FullRunRow[]> | undefined;
+  const fullRuns = () => {
+    runs ??= fullRunsOf(context, repo, root, mode.app);
+    return runs;
+  };
   const scope = {
     context,
     repo,
@@ -268,6 +255,7 @@ export async function readMergeQueue(
     releaseGate,
     carry: verdictCarry,
     waitForChecks: verdictCarry,
+    fullRuns,
   };
   let trusted: Promise<string[]> | undefined;
   const reviewers: Reviewers = () => {

@@ -43,6 +43,7 @@ export {
 export type { LeadTime } from "./idea-metrics.js";
 export type { ReviewMisses } from "./review-misses.js";
 export type { ReviewHandoff } from "./review-handoff.js";
+export type { MergeStageSplit } from "./merge-stage.js";
 export type { ReReviewRate, ReReviewRates } from "./re-review-rates.js";
 export type { SetupLabel, Stretch } from "./main-session-setups.js";
 export type { SplitFigures, SplitSpan } from "./date-split.js";
@@ -155,6 +156,15 @@ export {
 } from "./two-way-door-share.js";
 
 export { mergedSessions, type MergedSessions } from "./merged-sessions.js";
+export { windowOf } from "./scope.js";
+export {
+  mainMergeReReviews,
+  reReviewStarts,
+  type FlaggedReReview,
+  type MainMergeFigure,
+  type MainMergeSplit,
+  type ReReviewStart,
+} from "./main-merge-re-reviews.js";
 export {
   githubCallers,
   type GithubCaller,

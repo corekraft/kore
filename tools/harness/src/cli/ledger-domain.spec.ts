@@ -8,6 +8,7 @@ const {
   archiveCommands,
   archiveRecord,
   archiveFlagOn,
+  copyCommand,
 } = vi.hoisted(() => {
   const HELP: CommandHelp = {
     purpose: "A stub command.",
@@ -30,6 +31,7 @@ const {
     archiveCommands: vi.fn(),
     archiveRecord: { archive: command, restore: command },
     archiveFlagOn: () => Promise.resolve(false),
+    copyCommand: command,
   };
 });
 
@@ -37,6 +39,9 @@ vi.mock("./ledger-commands.js", () => ({ ledgerCommands, openLedger }));
 vi.mock("./ledger-archive-commands.js", () => ({ archiveCommands }));
 vi.mock("./ledger-archive-flag.js", () => ({ archiveFlagOn }));
 vi.mock("./github-read-cache-command.js", () => ({ pollReadCacheCommand: {} }));
+vi.mock("./ledger-copy-commands.js", () => ({
+  ledgerCopyCommand: copyCommand,
+}));
 
 async function loadDomain() {
   vi.resetModules();
@@ -66,10 +71,16 @@ describe("ledgerDomain command map", () => {
     expect(archiveCommands).toHaveBeenCalledWith(openLedger, archiveFlagOn);
   });
 
-  it("exposes only the ledger, archive and read-cache poll commands, dropping none of them", async () => {
+  it("adds the copy command beside the ledger's commands, keeping each one under its own name", async () => {
+    const { ledgerDomain } = await loadDomain();
+    expect(ledgerDomain.copy).toBe(copyCommand);
+  });
+
+  it("exposes only the ledger, archive, read-cache poll and copy commands, dropping none of them", async () => {
     const { ledgerDomain } = await loadDomain();
     expect(Object.keys(ledgerDomain).sort()).toEqual([
       "archive",
+      "copy",
       "list",
       "poll-read-cache",
       "record",
