@@ -197,6 +197,15 @@ test("a tile write answered with HTTP 403 gives tileWrite ok false, status null 
   });
 });
 
+test("a tile write is sent with redirect manual, so a redirect is recorded as a failure and never followed", async () => {
+  const fetch = vi.fn<CanaryProbeFetch>(answersBy(200, 302));
+  await runCanaryProbe(options(fetch));
+  expect(fetch.mock.calls[1]?.[1].redirect).toBe("manual");
+  expect(observationBuilt()).toMatchObject({
+    results: { tileWrite: { ok: false, status: null, error: "HTTP 302" } },
+  });
+});
+
 test("a failed page call does not stop the tile write", async () => {
   const fetch = vi.fn<CanaryProbeFetch>(answersBy(500, 201));
   await runCanaryProbe(options(fetch));

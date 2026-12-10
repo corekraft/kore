@@ -10,6 +10,7 @@ export interface CanaryProbeRequest {
   headers: Record<string, string>;
   body?: string;
   credentials: "omit";
+  redirect?: "manual";
 }
 
 export interface CanaryProbeResponse {
@@ -131,6 +132,7 @@ function probeTileWrite(options: CanaryProbeOptions): Promise<CanaryResult> {
         headers: { "content-type": "application/json" },
         body,
         credentials: "omit",
+        redirect: "manual",
       });
       return resultFromStatus(response.status);
     }),
