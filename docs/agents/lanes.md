@@ -120,7 +120,9 @@ comment first; later advisor or owner comments override the body. Follow
    - **Precheck passes:** `H session spawn --role judge --name pr<pr>-judge --pr
 <pr> --idea N --brief "Judge PR #<pr> for issue #N. Approve with judge
 approve, then judge merge (the kore-judge App token has contents:write, ADR
-0205)."`, then wait.
+0205)."`, then wait. When the precheck reports `light: true`, add `--model
+claude-sonnet-5-5` to that spawn, because `judge approve` refuses a light pull
+     request from a judge on any other model.
    - **Judge approved and merged:** continue at step 6. If its `judge merge`
      failed, `hc send kore-lanes "<lane>: merge #<pr>"`; the coordinator runs
      the merge; wait for its reply (`hc wait kore-lanes`), then continue at step 6.

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { hasJudgeApproval, summary } from "../judge/index.js";
+import { hasJudgeApproval, JudgeError, summary } from "../judge/index.js";
+import { assertLightJudge } from "./judge-approve-light.js";
 import {
   checkedPrecheck,
   failed,
@@ -18,6 +19,7 @@ import {
   ROOT,
 } from "./judge-command-support.js";
 
+vi.mock("./judge-approve-light.js", () => ({ assertLightJudge: vi.fn() }));
 vi.mock("./judge-owner.js", () => ({
   ownerLoginFor: vi.fn(async () => "junners"),
 }));
@@ -77,11 +79,10 @@ function setup(
 const reviewCalls = (run: ReturnType<typeof setup>["run"]) =>
   run.mock.calls.filter((c) => c[1][1] === "review");
 
+const messageOf = (text: string) =>
+  expect.objectContaining({ message: expect.stringContaining(text) });
 const refusedWith = (context: unknown, text: string) =>
-  expect(failed).toHaveBeenCalledWith(
-    context,
-    expect.objectContaining({ message: expect.stringContaining(text) }),
-  );
+  expect(failed).toHaveBeenCalledWith(context, messageOf(text));
 
 describe("harness judge approve", () => {
   it("approves the head the precheck verified with the pane's own gh identity", async () => {
@@ -161,18 +162,19 @@ describe("harness judge approve refusals", () => {
     refusedWith(context, "authored by kore-judge");
   });
 
-  it("refuses a light pull request from a judge on Haiku, names the Sonnet spawn that fixes it, and posts no approval", async () => {
-    const { context, run } = setup(viewJson(), "kore-judge", false, {
-      env: { ...JUDGE_ENV, KORE_MODEL: "claude-haiku-5-5" },
+  it("hands a judge on Haiku to the light guard, and posts no approval when the guard refuses it", async () => {
+    const env = { ...JUDGE_ENV, KORE_MODEL: "claude-haiku-5-5" };
+    const { context, run } = setup(viewJson(), "kore-judge", false, { env });
+    const report = reportOf({ light: true });
+    vi.mocked(checkedPrecheck).mockResolvedValue(report);
+    vi.mocked(assertLightJudge).mockImplementationOnce(() => {
+      throw new JudgeError("refused");
     });
-    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf({ light: true }));
 
     expect(await approveCommands.approve?.run(context)).toBe(1);
+    expect(assertLightJudge).toHaveBeenCalledWith(report, env, 42);
     expect(run).not.toHaveBeenCalled();
-    refusedWith(
-      context,
-      "this pane runs on claude-haiku-5-5 (KORE_MODEL). Spawn the judge on Sonnet with `harness session spawn --role judge --name <name> --model claude-sonnet-5-5",
-    );
+    refusedWith(context, "refused");
   });
 });
 
