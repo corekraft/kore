@@ -53,6 +53,10 @@
       "description": "Set by kore only while golden-path-bff-shared-session is on (ADR 0184). The sync then passes bffSharedSession=true to each workload, so the signed-in BFF keeps its session in the claimed PostgreSQL database. Off, the sync sets no such parameter.",
       "type": "boolean"
     },
+    "bffNoTokens": {
+      "description": "Set by kore only while golden-path-bff-no-tokens is on. The sync then passes bffNoTokens=true to each workload, which sets GOLDEN_PATH_BFF_NO_TOKENS=true on the signed-in BFF. The BFF does not read it yet, so until a later change the BFF keeps its tokens. Off, the sync sets no such parameter.",
+      "type": "boolean"
+    },
     "serviceDatabases": {
       "description": "Set by kore only while golden-path-databases is on (The golden-path BFF keeps its session in the platform PostgreSQL database: docs/domains/golden-path/decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md). The sync then passes each Service record's spec.databases to its workload as a Helm value, so the chart renders one PostgreSQL claim for each entry. Off, the sync passes no such value.",
       "type": "boolean"
@@ -109,6 +113,10 @@
     },
     "serviceListenerSets": {
       "description": "Set by kore only while service-listener-sets is on, with suborg-tenancy. The sync then passes features.service-listener-sets to each workload, which renders the route and ListenerSets from ingress.names, and gives it the ingress values kore passes. Off, the sync passes no listener value.",
+      "type": "boolean"
+    },
+    "goldenPathExternalFrontend": {
+      "description": "Set by kore only while golden-path-external-frontend is on. The sync then passes features.golden-path-external-frontend to each workload, which reads its externalFrontend declaration and renders no frontend workload for a declaring service. Off, the sync passes no external-frontend value.",
       "type": "boolean"
     },
     "suborgTenancy": {
