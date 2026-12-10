@@ -4,6 +4,7 @@ import { IdeaRepository } from "../idea/index.js";
 import type { TreeDeps } from "../kb/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { Clock, FileSystem, Runner } from "../runtime/index.js";
+import { batchedIssues } from "./batched-issues.js";
 import { evidenceSource } from "./source.js";
 
 vi.mock("../flag/index.js", async (importOriginal) => ({
@@ -12,6 +13,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   parseManifest: vi.fn(),
 }));
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
+vi.mock("./batched-issues.js", () => ({ batchedIssues: vi.fn() }));
 
 const ROOT = "/repo";
 
@@ -63,88 +65,18 @@ function sourceWith(options: {
   };
 }
 
-describe("issue", () => {
-  it("reads the state, reason, labels and closing pull requests of an issue from gh", async () => {
-    const run = vi.fn(() =>
-      Promise.resolve({
-        code: 0,
-        stdout: JSON.stringify({
-          state: "CLOSED",
-          stateReason: "COMPLETED",
-          labels: [{ name: "shape:impl" }],
-          closedByPullRequestsReferences: [{ number: 2300 }],
-        }),
-        stderr: "",
-      }),
-    );
-    const { source } = sourceWith({ runner: { run } as unknown as Runner });
-    expect(await source.issue(2278)).toEqual({
-      closed: true,
-      completed: true,
-      labels: ["shape:impl"],
-      pullRequests: [2300],
-    });
-    expect(run).toHaveBeenCalledWith(
-      "gh",
-      [
-        "issue",
-        "view",
-        "2278",
-        "--json",
-        "state,stateReason,labels,closedByPullRequestsReferences",
-      ],
-      { cwd: ROOT },
-    );
-  });
-
-  it("names the issue and gh's own error when gh fails, and never guesses a state", async () => {
-    const { source } = sourceWith({
-      runner: gh({
-        "issue view 2278 --json state,stateReason,labels,closedByPullRequestsReferences":
-          { code: 1, stderr: "not found" },
-      }),
-    });
-    await expect(source.issue(2278)).rejects.toThrow(
-      "gh issue view 2278 failed: not found",
-    );
-  });
-  it("names the fix when gh fails with no token: GH_TOKEN in CI, or gh auth login on a laptop (#2282)", async () => {
-    const { source } = sourceWith({
-      runner: gh({
-        "issue view 2278 --json state,stateReason,labels,closedByPullRequestsReferences":
-          { code: 1, stderr: "HTTP 401" },
-      }),
-    });
-    await expect(source.issue(2278)).rejects.toThrow(
-      "gh issue view 2278 failed: HTTP 401. Set GH_TOKEN to the workflow token in CI, or run gh auth login, then rerun.",
-    );
-  });
-  it("names the command to run by hand and the version check when gh prints no JSON, so the reader knows the next step", async () => {
-    const { source } = sourceWith({
-      runner: gh({
-        "issue view 2278 --json state,stateReason,labels,closedByPullRequestsReferences":
-          { stdout: "not json" },
-      }),
-    });
-    await expect(source.issue(2278)).rejects.toThrow(
-      "gh issue view 2278 did not print JSON. Run gh issue view 2278 --json state,stateReason,labels,closedByPullRequestsReferences by hand to see what it prints, and check gh --version for a release that changed its output; then rerun.",
-    );
-  });
-});
-
-describe("pullRequestMerged", () => {
-  it("is true when the pull request has a merge time, and false when it has none", async () => {
-    const runner = gh({
-      "pr view 2300 --json mergedAt": {
-        stdout: JSON.stringify({ mergedAt: "2026-11-28T10:00:00Z" }),
-      },
-      "pr view 2301 --json mergedAt": {
-        stdout: JSON.stringify({ mergedAt: null }),
-      },
-    });
+describe("issues", () => {
+  it("reads the items through the batched reader, with this checkout's runner and root", async () => {
+    const runner: Runner = {
+      run: () => Promise.resolve({ code: 0, stdout: "", stderr: "" }),
+    };
+    const answer = new Map([
+      [2278, { closed: false, completed: false, labels: [], pullRequests: [] }],
+    ]);
+    vi.mocked(batchedIssues).mockResolvedValue(answer);
     const { source } = sourceWith({ runner });
-    expect(await source.pullRequestMerged(2300)).toBe(true);
-    expect(await source.pullRequestMerged(2301)).toBe(false);
+    expect(await source.issues([2278])).toBe(answer);
+    expect(batchedIssues).toHaveBeenCalledWith(runner, ROOT, [2278]);
   });
 });
 

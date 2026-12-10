@@ -90,6 +90,7 @@ export { findingsFrom } from "./review-findings.js";
 export { postReview, type ReviewPosted } from "./review-post.js";
 export { ruleLabels } from "./review-rules.js";
 export { reviewBody } from "./review-verdict.js";
+export { verdictHeads, type VerdictHeadsInput } from "./verdict-carry.js";
 export {
   MAX_REVIEW_RUNS,
   ReviewRun,
@@ -113,6 +114,7 @@ export {
   SAMPLE_LIMIT_PERCENT,
   SAMPLE_MINIMUM,
   SAMPLE_WINDOW_DAYS,
+  type LightSampleMeasure,
 } from "./light-sample.js";
 export {
   runLightSample,
@@ -146,6 +148,7 @@ export {
   type Rerun,
   type Trail,
 } from "./verdict-trail.js";
+export type { Carry } from "./verdict-trail-carry.js";
 export { reviewersFor, type ReviewerSources } from "./reviewers.js";
 export { diffStat, selectDiff, type FileStat } from "./diff-select.js";
 export { readPr } from "./pr-read.js";

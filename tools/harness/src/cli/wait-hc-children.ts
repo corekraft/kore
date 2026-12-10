@@ -106,16 +106,12 @@ export async function stopWatchers(
 }
 
 export async function withPause(
-  deps: CliDeps,
-  targets: { prs: readonly number[]; ideas: number },
-  place: Place,
+  deps: Pick<CliDeps, "clock">,
+  _targets: { prs: readonly number[]; ideas: number },
+  _place: Place,
   run: (pause: Pause) => Promise<number>,
 ): Promise<number> {
-  const children = await hcChildrenFor(deps, targets);
-  if (children === undefined) {
-    return await run(pollPause(deps.clock));
-  }
-  return await watchOnChildren(children, deps, place, targets.prs, run);
+  return await run(pollPause(deps.clock));
 }
 
 export async function watchOnChildren(

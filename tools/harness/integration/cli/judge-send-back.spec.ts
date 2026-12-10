@@ -79,6 +79,7 @@ describe("judge send-back names its category", () => {
     await sendBack(h, "--reason", "no pattern declared");
     expect(ghCalls(h).map((c) => c.split(" ").slice(0, 2).join(" "))).toEqual([
       "pr view",
+      "pr view",
       "pr comment",
     ]);
   });

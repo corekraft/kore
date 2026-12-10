@@ -164,6 +164,7 @@ const EXPORTED: readonly string[] = [
   "trailFromRecord",
   "trailOf",
   "upstreamGateModeOf",
+  "verdictHeads",
 ];
 
 it("the judge barrel exposes exactly the names its callers import", () => {
