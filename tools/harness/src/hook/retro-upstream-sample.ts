@@ -3,6 +3,7 @@ import type { Runner } from "../runtime/index.js";
 export const SAMPLE_SIZE = 10;
 export const WINDOW_DAYS = 14;
 const WINDOW_MS = WINDOW_DAYS * 24 * 60 * 60 * 1000;
+const PAGE = 100;
 const FOLLOW_UP_TITLE = /^(?:revert\b|fix(?:\(|:|!|\s))/i;
 
 export interface Judged {
@@ -66,7 +67,7 @@ const isRow = (value: unknown): value is Row =>
   typeof (value as Row).title === "string" &&
   typeof (value as Row).mergedAt === "string";
 
-function followUpTimes(pr: number, stdout: string): number[] | undefined {
+function rowsOf(stdout: string): Row[] | undefined {
   let rows: unknown;
   try {
     rows = JSON.parse(stdout);
@@ -76,9 +77,10 @@ function followUpTimes(pr: number, stdout: string): number[] | undefined {
     }
     throw error;
   }
-  if (!Array.isArray(rows) || !rows.every(isRow)) {
-    return undefined;
-  }
+  return Array.isArray(rows) && rows.every(isRow) ? rows : undefined;
+}
+
+function followUpTimes(pr: number, rows: readonly Row[]): number[] {
   const named = new RegExp(`#${pr}(?!\\d)`);
   return rows
     .filter(
@@ -106,18 +108,31 @@ export function ghFollowUpReader(
         "--search",
         `${pr} in:title,body`,
         "--limit",
-        "100",
+        String(PAGE),
         "--json",
         "number,title,body,mergedAt",
       ],
       { cwd },
     );
-    const found = done.code === 0 ? followUpTimes(pr, done.stdout) : undefined;
-    if (found === undefined) {
+    if (done.code !== 0) {
       note(
-        `gh pr list could not read the pull requests that follow PR ${pr} (${done.code === 0 ? "unreadable output" : done.stderr.trim()}); its would-pass warning is not counted clean. Check gh auth status, then rerun the scan.`,
+        `gh pr list failed for PR ${pr} (${done.stderr.trim()}); its would-pass warning is not counted clean. Check gh auth status, then rerun the scan.`,
       );
+      return undefined;
     }
-    return found;
+    const rows = rowsOf(done.stdout);
+    if (rows === undefined) {
+      note(
+        `gh pr list printed output for PR ${pr} that is not a list of pull requests; its would-pass warning is not counted clean. Run gh pr list --state merged --search "${pr} in:title,body" --json number,title,body,mergedAt by hand and check its output.`,
+      );
+      return undefined;
+    }
+    if (rows.length >= PAGE) {
+      note(
+        `gh pr list filled its page of ${PAGE} for PR ${pr}, so later pull requests that name it are not read; its would-pass warning is not counted clean. Check by hand which revert or fix pull requests name PR ${pr}, then rerun the scan.`,
+      );
+      return undefined;
+    }
+    return followUpTimes(pr, rows);
   };
 }

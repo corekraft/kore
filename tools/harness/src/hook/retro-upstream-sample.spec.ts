@@ -4,6 +4,7 @@ import {
   ghFollowUpReader,
   judgedOf,
   upstreamSample,
+  type Judged,
 } from "./retro-upstream-sample.js";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -41,9 +42,9 @@ describe("a would-pass pull request is clean for the sample only once its 14 day
   });
 });
 
-const clean = (n: number) =>
-  Array.from({ length: n }, () => judgedOf(MERGED, [], [], NOW));
-const falsePositive = judgedOf(MERGED, [after(1)], [], NOW);
+const CLEAN: Judged = { falsePositive: false, clean: true };
+const FALSE_POSITIVE: Judged = { falsePositive: true, clean: false };
+const clean = (n: number) => Array.from({ length: n }, () => CLEAN);
 
 describe("the sample of ten is too few until ten clean would-pass pull requests have closed windows", () => {
   it("reports too few with nine clean would-pass pull requests", () => {
@@ -58,7 +59,7 @@ describe("the sample of ten is too few until ten clean would-pass pull requests 
   });
 
   it("reports the sample not met and counts the false positive when one would-pass pull request is one", () => {
-    const sample = upstreamSample([...clean(10), falsePositive]);
+    const sample = upstreamSample([...clean(10), FALSE_POSITIVE]);
 
     expect(sample.falsePositives).toBe(1);
     expect(sample.sample).toMatch(/^1 false positive/);
@@ -125,5 +126,43 @@ describe("ghFollowUpReader reads the revert and fix pull requests that name a pu
     expect(times).toBeUndefined();
     expect(note).toHaveBeenCalledWith(expect.stringContaining("PR 42"));
     expect(note).toHaveBeenCalledWith(expect.stringContaining("HTTP 401"));
+  });
+
+  it("names the gh command to run by hand, not the auth check, when gh prints output that is not a list of pull requests", async () => {
+    const runner = runnerReplying({ code: 0, stdout: "not json", stderr: "" });
+    const note = vi.fn();
+
+    const times = await ghFollowUpReader(
+      { run: runner.run } as Runner,
+      "/repo",
+      note,
+    )(42);
+
+    expect(times).toBeUndefined();
+    expect(note).toHaveBeenCalledWith(expect.stringContaining("by hand"));
+    expect(note).not.toHaveBeenCalledWith(
+      expect.stringContaining("gh auth status"),
+    );
+  });
+
+  it("returns no list when gh fills its whole page, since a later pull request may name the one read", async () => {
+    const page = Array.from({ length: 100 }, (_, i) =>
+      row(1000 + i, "feat: other", "", "2026-01-05T00:00:00.000Z"),
+    );
+    const runner = runnerReplying({
+      code: 0,
+      stdout: JSON.stringify(page),
+      stderr: "",
+    });
+    const note = vi.fn();
+
+    const times = await ghFollowUpReader(
+      { run: runner.run } as Runner,
+      "/repo",
+      note,
+    )(42);
+
+    expect(times).toBeUndefined();
+    expect(note).toHaveBeenCalledWith(expect.stringContaining("100"));
   });
 });
