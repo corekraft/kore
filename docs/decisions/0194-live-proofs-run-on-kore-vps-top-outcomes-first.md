@@ -135,6 +135,10 @@ refinement above, are about live runs on a cluster. A replay on files can prove
 a harness flag in local, on the agents' host. Such a replay runs only harness
 code. It starts no cluster, no container and no deployment.
 
+The reason is the ban's own reason. The ban exists because a local cluster takes
+CPU that the agents need. A replay that starts no cluster takes none of it, and
+a cluster run would prove nothing more about this harness code.
+
 The advisor decided this on 2026-12-10, in
 [the proof-method decision](https://github.com/corekraft/kore/issues/4290#issuecomment-7575092552),
 for the replay of [Prove proof-run-gate in local and record the outcome](https://github.com/corekraft/kore/issues/4290).
