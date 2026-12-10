@@ -168,12 +168,15 @@ function noFlagOf(
 ):
   | { ok: true; noFlag?: string; liveRun?: string }
   | { ok: false; reason: string } {
-  if (!NO_FLAG_PATTERNS.includes(pattern)) {
-    return { ok: true };
-  }
   const named = lines(body, "noFlag");
   if (named.length === 0) {
     return { ok: true };
+  }
+  if (!NO_FLAG_PATTERNS.includes(pattern)) {
+    return {
+      ok: false,
+      reason: `The PR declares safety pattern ${pattern} with a \`No flag:\` line. Remove the \`No flag:\` line, or declare \`expand-contract\` or \`branch-by-abstraction\` for a first-install change.`,
+    };
   }
   if (named.length > 1) {
     return {

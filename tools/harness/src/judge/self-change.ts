@@ -1,4 +1,52 @@
-import type { Check, PrView } from "./checks.js";
+import type { FileSystem } from "../runtime/index.js";
+import { ACTIVATION, type Pattern } from "./declaration.js";
+import { LIGHT_PATH_FLAG } from "./light-path.js";
+import { localFlagOn } from "./self-change-flag.js";
+
+const JUDGE_PATH = "tools/harness/src/judge/";
+
+export interface SelfCheck {
+  result: "pass" | "fail" | "missing";
+  detail?: string;
+}
+
+export function challengeRequired(
+  pattern: Pattern | undefined,
+  changedPaths: readonly string[],
+): boolean {
+  return (
+    pattern === ACTIVATION ||
+    changedPaths.some((path) => path.startsWith(JUDGE_PATH))
+  );
+}
+
+export interface ChallengeRead {
+  fs: FileSystem;
+  root: string;
+  view: SelfChangeView;
+  reviewers: readonly string[];
+  pattern: Pattern | undefined;
+  paths: readonly string[];
+  readWriter?: ReadWriter | undefined;
+}
+
+export async function challengeOf(
+  read: ChallengeRead,
+): Promise<{ lightChallenge?: SelfCheck }> {
+  const { fs, root, view, reviewers, pattern, paths } = read;
+  if (
+    !challengeRequired(pattern, paths) ||
+    !(await localFlagOn(fs, root, LIGHT_PATH_FLAG))
+  ) {
+    return {};
+  }
+  const writerOf = read.readWriter ?? (() => undefined);
+  return { lightChallenge: selfChangeCheck(view, reviewers, writerOf) };
+}
+
+export const REPORT_ONLY_CHECKS: ReadonlySet<string> = new Set([
+  "lightChallenge",
+]);
 
 export const CHALLENGE_VERDICTS = ["agree", "disagree"] as const;
 export type ChallengeVerdict = (typeof CHALLENGE_VERDICTS)[number];
@@ -42,7 +90,11 @@ export function readAuthor(body: string): Author | undefined {
     : undefined;
 }
 
-export type SelfChangeView = Pick<PrView, "body" | "comments" | "headSha">;
+export interface SelfChangeView {
+  body: string;
+  comments: { author: string; body: string; createdAt: string }[];
+  headSha: string;
+}
 
 function verdictsOn(
   view: SelfChangeView,
@@ -69,13 +121,13 @@ export function selfChangeCheck(
   view: SelfChangeView,
   reviewers: readonly string[],
   writerOf: ReadWriter,
-): Check {
+): SelfCheck {
   const author = readAuthor(view.body);
   if (author === undefined) {
     return {
       result: "fail",
       detail:
-        "this self-change names no author model, so no challenger can be checked against it; close it and open it again with `harness pr open --idea <n>` from a spawned session",
+        "this pull request names no author model, so no challenger can be checked against it; close it and open it again with `harness pr open --idea <n>` from a spawned session while loop-self-change is on, since only then does pr open write the author marker",
     };
   }
   const newest = verdictsOn(view, reviewers, writerOf).at(-1);
@@ -83,7 +135,7 @@ export function selfChangeCheck(
   if (newest === undefined) {
     return {
       result: "missing",
-      detail: `no challenger verdict for head ${head}; spawn a challenger on a model other than ${author.model} to run \`harness judge challenge <pr>\``,
+      detail: `no challenger verdict for head ${head}; spawn a challenger on a model other than ${author.model} to run \`harness judge challenge <pr>\`, which posts only while loop-self-change is on`,
     };
   }
   const { writer, verdict } = newest;

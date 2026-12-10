@@ -42,7 +42,7 @@ jobs:
           deleted="$(git diff --no-renames --name-only --diff-filter=D "$BASE_SHA...$HEAD_SHA")"
           shared='^(\.claude/(hooks|evals)/|ast-grep/|\.github/workflows/integration\.yml$)'
           harness_paths='^(tools/harness/|tools/kore/\.husky/|tools/kore/package\.json$|tools/kore/scripts/nightly\.sh$|tools/kore/vitest\.integration\.config\.ts$)'
-          kore_paths='^(tools/kore/|tools/harness/src/session/panes-core\.ts$|tools/harness/src/session/panes-window-check\.ts$|tools/harness/osv-scanner\.toml$)'
+          kore_paths='^(tools/kore/|tools/harness/src/session/panes-core\.ts$|tools/harness/src/session/panes-window-check\.ts$|tools/harness/src/host-update/allowlist\.ts$|tools/harness/osv-scanner\.toml$)'
           matches() { grep -qE "$1" <<<"$2"; }
           harness=false
           kore=false

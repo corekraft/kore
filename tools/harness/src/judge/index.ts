@@ -39,8 +39,10 @@ export {
 export {
   auditDeclaration,
   frictionOf,
+  movedDeclaration,
   type Audit,
   type Friction,
+  type Moved,
 } from "./declaration-audit.js";
 export { harnessFreshness, type Freshness } from "./freshness.js";
 export {
