@@ -7,6 +7,7 @@ type Git = Pick<Runner, "run">;
 
 const OVERLAYS = "infra/environments";
 const OVERLAY_FILE = /\/environment\.yaml$/;
+const MISSING_PATH = /does not exist in 'HEAD'/;
 
 export async function referencesGate(
   runner: Git,
@@ -40,11 +41,17 @@ async function missingLinks(
     const done = await runner.run("git", ["cat-file", "-e", `HEAD:${path}`], {
       cwd: root,
     });
-    if (done.code !== 0) {
-      refusals.push(
-        `${path}: no such file at HEAD. Fix the link to a file that exists, or remove it.`,
+    if (done.code === 0) {
+      continue;
+    }
+    if (!MISSING_PATH.test(done.stderr)) {
+      throw new JudgeError(
+        `git could not check ${path} at HEAD: ${done.stderr.trim()}. Commit the change, then rerun \`harness pr open\`.`,
       );
     }
+    refusals.push(
+      `${path}: no such file at HEAD. Fix the link to a file that exists, or remove it.`,
+    );
   }
   return refusals;
 }

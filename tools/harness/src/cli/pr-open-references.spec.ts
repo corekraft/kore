@@ -82,9 +82,27 @@ describe("referencesGate passes a body whose links exist and whose flags hold at
 describe("referencesGate refuses a link whose file HEAD does not have, naming it", () => {
   it("names the missing path and says how to fix it", async () => {
     vi.mocked(linkPathsOf).mockReturnValue(["docs/decisions/gone.md"]);
-    gitAnswers({ "cat-file -e HEAD:docs/decisions/gone.md": { code: 128 } });
+    gitAnswers({
+      "cat-file -e HEAD:docs/decisions/gone.md": {
+        code: 128,
+        stderr: "fatal: path 'docs/decisions/gone.md' does not exist in 'HEAD'",
+      },
+    });
     await expect(referencesGate({ run }, "/repo", BODY)).rejects.toThrow(
-      "docs/decisions/gone.md: no such file at HEAD",
+      "docs/decisions/gone.md: no such file at HEAD. Fix the link to a file that exists, or remove it.",
+    );
+  });
+
+  it("reports a git failure with git's message, not as a missing file", async () => {
+    vi.mocked(linkPathsOf).mockReturnValue(["docs/a.md"]);
+    gitAnswers({
+      "cat-file -e HEAD:docs/a.md": {
+        code: 128,
+        stderr: "fatal: not a git repository",
+      },
+    });
+    await expect(referencesGate({ run }, "/repo", BODY)).rejects.toThrow(
+      "git could not check docs/a.md at HEAD: fatal: not a git repository",
     );
   });
 
@@ -106,7 +124,19 @@ describe("referencesGate refuses a backticked flag that no overlay at HEAD decla
       [DIFF]: { stdout: "+ an unrelated line\n" },
     });
     await expect(referencesGate({ run }, "/repo", BODY)).rejects.toThrow(
-      "`loop-missing`: no environment overlay at HEAD declares it, and the diff does not add it",
+      "`loop-missing`: no environment overlay at HEAD declares it, and the diff does not add it. Declare it in an environment overlay",
+    );
+  });
+
+  it("refuses a flag that only a removed line names, or a longer name that contains it", async () => {
+    vi.mocked(flagNamesOf).mockReturnValue(["loop-x"]);
+    gitAnswers({
+      [LIST]: { stdout: LISTING },
+      [SHOW]: { stdout: "{}" },
+      [DIFF]: { stdout: "- Turn on `loop-x`\n+ Turn on `loop-xy` now\n" },
+    });
+    await expect(referencesGate({ run }, "/repo", BODY)).rejects.toThrow(
+      "`loop-x`: no environment overlay at HEAD declares it",
     );
   });
 
@@ -140,7 +170,10 @@ describe("referencesGate names every missing path and flag in one refusal", () =
     vi.mocked(linkPathsOf).mockReturnValue(["docs/gone.md"]);
     vi.mocked(flagNamesOf).mockReturnValue(["loop-missing"]);
     gitAnswers({
-      "cat-file -e HEAD:docs/gone.md": { code: 128 },
+      "cat-file -e HEAD:docs/gone.md": {
+        code: 128,
+        stderr: "fatal: path 'docs/gone.md' does not exist in 'HEAD'",
+      },
       [LIST]: { stdout: LISTING },
       [SHOW]: { stdout: "{}" },
       [DIFF]: { stdout: "" },
@@ -158,7 +191,7 @@ describe("referencesGate says how to fix a git failure while it reads HEAD", () 
       [LIST]: { code: 128, stderr: "fatal: not a git repository" },
     });
     await expect(referencesGate({ run }, "/repo", BODY)).rejects.toThrow(
-      "git could not list the environment overlays at HEAD",
+      "git could not list the environment overlays at HEAD: fatal: not a git repository. Commit the change, then rerun `harness pr open`.",
     );
   });
 });
