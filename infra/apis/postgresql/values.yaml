@@ -5,6 +5,9 @@ dynamicDdlCredential: false
 databaseBackups: false
 databaseRoles:
   rotationPeriod: 720h
+platform:
+  mirror:
+    repository: ""
 platformDomain: ""
 organizationId: ""
 issuer: { name: kore-local-ca }
