@@ -155,42 +155,18 @@ test("the host-published-ports flag is declared in the vps overlay, off, and the
 test("the firewall template rewrites each published port to its node port before connection tracking and uses no NAT, so kube-proxy maps the connection", async () => {
   const template = await readHost("roles/network/templates/nftables.conf.j2");
   assert.doesNotMatch(template, /type nat hook|redirect to/);
-  assert.match(
-    template,
+  for (const pattern of [
     /type filter hook prerouting priority raw; policy accept;/,
-  );
-  assert.match(
-    template,
     /type filter hook prerouting priority mangle; policy accept;/,
-  );
-  assert.match(
-    template,
     /type filter hook postrouting priority 150; policy accept;/,
-  );
-  assert.match(
-    template,
     /\{% if rule\.address == 'tailnet' %\}iifname \{ "tailscale0", "cni0" \} \{% endif %\}ip daddr \{\{ kore_host_addresses\[rule\.address\] \}\} \{\{ rule\.protocol \}\} dport \{\{ rule\.port \}\} meta mark set meta mark \| 0x01000000 \{\{ rule\.protocol \}\} dport set \{\{ rule\.nodePort \}\}/,
-  );
-  assert.match(
-    template,
-    /ct direction reply ip saddr \{\{ kore_host_addresses\[rule\.address\] \}\} \{\{ rule\.protocol \}\} sport \{\{ rule\.nodePort \}\} \{\{ rule\.protocol \}\} sport set \{\{ rule\.port \}\}/,
-  );
-});
-
-test("the publish chain carries the mark on the connection and clamps the segment size, so the reply restore and the forward accept can find a published connection", async () => {
-  const template = await readHost("roles/network/templates/nftables.conf.j2");
-  assert.match(
-    template,
     /meta mark & 0x01000000 != 0 ct mark set ct mark \| 0x01000000/,
-  );
-  assert.match(
-    template,
     /meta mark & 0x01000000 != 0 tcp flags syn tcp option maxseg size set 1240/,
-  );
-  assert.match(
-    template,
+    /ct direction reply ip saddr \{\{ kore_host_addresses\[rule\.address\] \}\} \{\{ rule\.protocol \}\} sport \{\{ rule\.nodePort \}\} \{\{ rule\.protocol \}\} sport set \{\{ rule\.port \}\}/,
     /ct mark & 0x01000000 != 0 ct direction reply tcp flags syn tcp option maxseg size set 1240/,
-  );
+  ]) {
+    assert.match(template, pattern);
+  }
 });
 
 test("the forward path drops every node port on a non-tailnet interface except the external Gateway's, and never sets the forward policy to drop", async () => {
