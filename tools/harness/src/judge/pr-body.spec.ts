@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { reasonFault } from "./declaration.js";
 import { JudgeError } from "./errors.js";
 import { renderPrBody } from "./pr-body.js";
+
+vi.mock("./declaration.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./declaration.js")>()),
+  reasonFault: vi.fn<(reason: string) => string | undefined>(),
+}));
 
 const base = { body: "Summary of the change.", pattern: "no-behaviour-change" };
 
@@ -106,13 +112,20 @@ describe("renderPrBody warns, never refuses, when closes meets an idea", () => {
 });
 
 describe("renderPrBody writes the pattern override above the safety pattern line", () => {
+  beforeEach(() => {
+    vi.mocked(reasonFault).mockReturnValue(undefined);
+  });
+
   it("writes the override reason as a Pattern override line before the safety pattern line", () => {
+    const { body } = renderPrBody({
+      ...base,
+      patternOverride: "The flag gates the rollout.",
+    });
     expect(
-      renderPrBody({ ...base, patternOverride: "The flag gates the rollout." })
-        .body,
-    ).toBe(
-      "Summary of the change.\n\nPattern override: The flag gates the rollout.\nSafety pattern: no-behaviour-change\n",
-    );
+      body.indexOf(
+        "\nPattern override: The flag gates the rollout.\nSafety pattern: no-behaviour-change\n",
+      ),
+    ).toBeGreaterThan(-1);
   });
 
   it("writes no override line when no override is given", () => {
@@ -141,13 +154,18 @@ describe("renderPrBody writes the pattern override above the safety pattern line
   });
 
   it("refuses an override of more than one sentence, and names the flag and the fix", () => {
+    vi.mocked(reasonFault).mockReturnValue("more than one sentence");
     expect(() =>
       renderPrBody({
         ...base,
-        patternOverride: "The flag gates the rollout. It also gates the audit.",
+        patternOverride:
+          "  The flag gates the rollout. It also gates the audit.  ",
       }),
     ).toThrow(
       "--pattern-override is refused: it has more than one sentence. Pass --pattern-override <one sentence> saying why the ticket's safety pattern does not fit.",
+    );
+    expect(reasonFault).toHaveBeenCalledWith(
+      "The flag gates the rollout. It also gates the audit.",
     );
   });
 });

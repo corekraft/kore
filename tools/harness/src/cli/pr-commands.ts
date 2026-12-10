@@ -21,6 +21,14 @@ function text(context: CommandContext, name: string): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined;
 }
 
+function overrideOf(context: CommandContext): string | undefined {
+  const value = context.options["pattern-override"];
+  if (value === undefined) {
+    return undefined;
+  }
+  return typeof value === "string" ? value : "";
+}
+
 function expandStepOf(
   context: CommandContext,
 ): number | typeof NONE | undefined {
@@ -59,7 +67,7 @@ export async function prOpenRun(context: CommandContext): Promise<number> {
     const expandStep = expandStepOf(context);
     const idea = text(context, "idea") ?? NONE;
     const reason = text(context, "reason");
-    const patternOverride = text(context, "pattern-override");
+    const patternOverride = overrideOf(context);
     const rendered = await renderedDeclaration(context, {
       pattern,
       issue,

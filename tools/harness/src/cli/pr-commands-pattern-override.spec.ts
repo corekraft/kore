@@ -21,6 +21,12 @@ vi.mock("./pr-open-declaration.js", () => ({
   renderedDeclaration:
     vi.fn<(context: CommandContext, input: unknown) => Promise<PrBody>>(),
 }));
+vi.mock("./pr-check-command.js", () => ({
+  prCheckCommand: {},
+}));
+vi.mock("./pr-checks-command.js", () => ({
+  prChecksRun: vi.fn(),
+}));
 
 beforeEach(() => {
   vi.mocked(gatedBody).mockReset();
@@ -49,6 +55,15 @@ describe("harness pr open hands the pattern override to the declaration, which w
       expect.objectContaining({
         patternOverride: "The flag gates the rollout.",
       }),
+    );
+  });
+
+  it("hands the declaration an empty override as empty, so the renderer refuses it rather than dropping it", async () => {
+    const f = fixture({ ...REQUIRED, "pattern-override": "" });
+    await prOpenRun(f.context);
+    expect(renderedDeclaration).toHaveBeenCalledWith(
+      f.context,
+      expect.objectContaining({ patternOverride: "" }),
     );
   });
 
