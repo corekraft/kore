@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  JudgeError,
   runLightSample,
   SAMPLE_LIMIT_PERCENT,
   SAMPLE_MINIMUM,
@@ -83,7 +84,7 @@ describe("review sample runs the sample on the picked merges", () => {
     expect(stdout).toHaveBeenCalledWith(expect.stringContaining("Reviewed "));
   });
 
-  it("names the issue and the flag-off pull request when the sample turned the light path off", async () => {
+  it("says the light path stays on until the flag-off pull request merges, and names the issue", async () => {
     vi.mocked(runLightSample).mockResolvedValue({
       ...RUN,
       dryRun: false,
@@ -92,9 +93,7 @@ describe("review sample runs the sample on the picked merges", () => {
     });
     await sampleRun(contextOf(false, false));
     expect(stdout).toHaveBeenCalledWith(
-      expect.stringContaining(
-        "Light path turned off: https://github.com/corekraft/kore/pull/10, with issue https://github.com/corekraft/kore/issues/9.",
-      ),
+      "Reviewed [Light merge 7](https://github.com/corekraft/kore/pull/7).\nSample: 0 rule breaks in 0 sampled light merges.\nLight path still on until this flag-off pull request merges: https://github.com/corekraft/kore/pull/10, with issue https://github.com/corekraft/kore/issues/9.\n",
     );
   });
 
@@ -108,6 +107,29 @@ describe("review sample runs the sample on the picked merges", () => {
     vi.mocked(failed).mockReturnValue(1);
     expect(await sampleRun(contextOf())).toBe(1);
     expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it("names review sample as the rerun when the shared review fails, and not review run", async () => {
+    vi.mocked(runLightSample).mockRejectedValue(
+      new JudgeError(
+        "The Reviewer for PR #7 ended with no VERDICT block, so nothing was posted. Rerun `harness review run 7`; if it repeats, read the Reviewer's definition and brief.",
+      ),
+    );
+    vi.mocked(failed).mockReturnValue(1);
+    await sampleRun(contextOf());
+    const error = vi.mocked(failed).mock.calls[0]?.[1];
+    expect(error).toBeInstanceOf(JudgeError);
+    expect((error as Error).message).toBe(
+      "The Reviewer for PR #7 ended with no VERDICT block, so nothing was posted. Rerun `harness review run 7`; if it repeats, read the Reviewer's definition and brief.\nTo continue the sample, rerun `harness review sample`; `harness review run` does not continue it.",
+    );
+  });
+
+  it("hands an error that is not a judge error to the failure path unchanged", async () => {
+    const error = new Error("no ledger");
+    vi.mocked(runLightSample).mockRejectedValue(error);
+    vi.mocked(failed).mockReturnValue(1);
+    await sampleRun(contextOf());
+    expect(vi.mocked(failed).mock.calls[0]?.[1]).toBe(error);
   });
 });
 

@@ -1,4 +1,5 @@
 import {
+  JudgeError,
   runLightSample,
   type LightSampleRun,
   type SampledMerge,
@@ -7,6 +8,9 @@ import type { Command, CommandContext } from "../runtime/index.js";
 import { failed } from "./judge-shared.js";
 import { sampleHelp } from "./review-sample-help.js";
 import { samplePorts } from "./review-sample-io.js";
+
+const RERUN_SAMPLE =
+  "To continue the sample, rerun `harness review sample`; `harness review run` does not continue it.";
 
 function listOf(merges: readonly SampledMerge[]): string {
   return merges.length === 0
@@ -21,7 +25,7 @@ export function summaryOf(run: LightSampleRun): string {
   ];
   if (run.flagOff !== undefined) {
     lines.push(
-      `Light path turned off: ${run.flagOff}, with issue ${run.issue ?? ""}.`,
+      `Light path still on until this flag-off pull request merges: ${run.flagOff}, with issue ${run.issue ?? ""}.`,
     );
   }
   return `${lines.join("\n")}\n`;
@@ -39,7 +43,12 @@ export async function sampleRun(context: CommandContext): Promise<number> {
     );
     return 0;
   } catch (error) {
-    return failed(context, error);
+    return failed(
+      context,
+      error instanceof JudgeError
+        ? new JudgeError(`${error.message}\n${RERUN_SAMPLE}`)
+        : error,
+    );
   }
 }
 
