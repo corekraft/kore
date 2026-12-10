@@ -44,10 +44,6 @@ export async function challengeOf(
   return { lightChallenge: selfChangeCheck(view, reviewers, writerOf) };
 }
 
-export const REPORT_ONLY_CHECKS: ReadonlySet<string> = new Set([
-  "lightChallenge",
-]);
-
 export const CHALLENGE_VERDICTS = ["agree", "disagree"] as const;
 export type ChallengeVerdict = (typeof CHALLENGE_VERDICTS)[number];
 
@@ -127,7 +123,7 @@ export function selfChangeCheck(
     return {
       result: "fail",
       detail:
-        "this pull request names no author model, so no challenger can be checked against it; close it and open it again with `harness pr open --idea <n>` from a spawned session while loop-self-change is on, since only then does pr open write the author marker",
+        "this pull request names no author model, so no challenger can be checked against it; close it and open it again with `harness pr open` from a spawned session while the light-path flag is on, since only then does pr open write the author marker; with light-path off, open it with `harness pr open --idea <n>` naming a harness idea, from a spawned session while loop-self-change is on",
     };
   }
   const newest = verdictsOn(view, reviewers, writerOf).at(-1);
@@ -135,7 +131,7 @@ export function selfChangeCheck(
   if (newest === undefined) {
     return {
       result: "missing",
-      detail: `no challenger verdict for head ${head}; spawn a challenger on a model other than ${author.model} to run \`harness judge challenge <pr>\`, which posts only while loop-self-change is on`,
+      detail: `no challenger verdict for head ${head}; spawn a challenger on a model other than ${author.model} to run \`harness judge challenge <pr>\`, which posts only while the light-path or the loop-self-change flag is on`,
     };
   }
   const { writer, verdict } = newest;
