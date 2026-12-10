@@ -146,7 +146,10 @@ export function catalogComponents(
       `${CATALOG} is not JSON, so its valuesFlags cannot be read. Keep the catalog as JSON-compatible YAML, then rerun.`,
     );
   }
-  const list = (parsed as { components?: unknown }).components;
+  const list =
+    typeof parsed === "object" && parsed !== null
+      ? (parsed as { components?: unknown }).components
+      : undefined;
   if (!Array.isArray(list)) {
     return refuse(
       `${CATALOG} has no components list, so its valuesFlags cannot be read. Restore the components list, then rerun.`,

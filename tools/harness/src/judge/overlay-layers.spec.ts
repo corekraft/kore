@@ -142,6 +142,11 @@ describe("catalogComponents reads the components of the catalog with their value
   it("refuses when the catalog has no components list", () => {
     expect(catalogComponents('{"versions": {}}').ok).toBe(false);
   });
+
+  it("refuses when the catalog is JSON but not an object, so it has no components list", () => {
+    expect(catalogComponents("null").ok).toBe(false);
+    expect(catalogComponents("[1, 2]").ok).toBe(false);
+  });
 });
 
 describe("gatedLayers names the flag each added layer's valuesFlags entry gives", () => {
