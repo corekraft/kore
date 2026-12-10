@@ -3,6 +3,7 @@ import type { BaseOverlay, FlagConstant } from "./hints.js";
 import { nonTestSources } from "./source-kind.js";
 import type { GateTexts } from "./upstream-gate.js";
 import { fileAt } from "./hostname-claims-tree.js";
+import { featuresOf } from "./overlay-features.js";
 import { MANIFEST, VERSIONS } from "./tooling.js";
 
 export type Api = (args: readonly string[]) => Promise<string>;
@@ -85,26 +86,6 @@ export async function mergeBaseOf(
 }
 
 const OVERLAY = /^infra\/environments\/[^/]+\/environment\.yaml$/;
-
-function featuresOf(text: string): Record<string, unknown> | null {
-  try {
-    const features = (JSON.parse(text) as { features?: unknown } | null)
-      ?.features;
-    if (features === undefined) {
-      return {};
-    }
-    return typeof features === "object" &&
-      features !== null &&
-      !Array.isArray(features)
-      ? (features as Record<string, unknown>)
-      : null;
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return null;
-    }
-    throw error;
-  }
-}
 
 const lines = (text: string): string[] =>
   text.split("\n").filter((line) => line.length > 0);
