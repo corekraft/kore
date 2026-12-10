@@ -133,17 +133,14 @@ describe("canaryReport: the read of the range", () => {
     );
   });
 
-  it("refuses a failed read with the reader's own message, and counts nothing", async () => {
-    vi.mocked(readDayFiles).mockRejectedValue(
-      new Error(
-        "kubectl failed with exit code 1 listing /var/lib/canary/logs.",
-      ),
-    );
-    const error = await refusalOf({ context: "kore-vps", from: "2026-12-06" });
-    expect(error).toBeInstanceOf(CommandError);
-    expect((error as Error).message).toBe(
+  it("passes a failed read's error through unchanged, and counts nothing", async () => {
+    const failure = new Error(
       "kubectl failed with exit code 1 listing /var/lib/canary/logs.",
     );
+    vi.mocked(readDayFiles).mockRejectedValue(failure);
+    const error = await refusalOf({ context: "kore-vps", from: "2026-12-06" });
+    expect(error).toBe(failure);
+    expect(error).not.toBeInstanceOf(CommandError);
     expect(countCanaryMinutes).not.toHaveBeenCalled();
   });
 });

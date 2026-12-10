@@ -89,19 +89,12 @@ interface RangeRead {
 }
 
 async function readRange(runner: Runner, range: RangeRead) {
-  try {
-    return await readDayFiles(runner, {
-      context: range.context,
-      namespace: NAMESPACE,
-      fromDay: range.fromDay,
-      toDay: range.toDay,
-    });
-  } catch (error) {
-    if (error instanceof Error) {
-      throw new CommandError(error.message);
-    }
-    throw error;
-  }
+  return readDayFiles(runner, {
+    context: range.context,
+    namespace: NAMESPACE,
+    fromDay: range.fromDay,
+    toDay: range.toDay,
+  });
 }
 
 export async function canaryReport(
