@@ -15,13 +15,14 @@ export interface PrBodySource {
 export async function readPrBody(
   input: PrBodyInput,
   source: PrBodySource,
+  rerun = "`harness pr open`",
 ): Promise<string> {
   const read = await readTextOption(
     {
       name: "body",
       value: "<summary>",
       noun: "body",
-      rerun: "`harness pr open`",
+      rerun,
     },
     { inline: input.inline, file: input.file },
     source,
