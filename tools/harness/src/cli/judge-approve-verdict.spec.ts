@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  carriedTrailOf,
   hasJudgeApproval,
   JudgeError,
-  readTrail,
   sendBackStanding,
 } from "../judge/index.js";
 import { ownerLoginFor } from "./judge-owner.js";
@@ -31,8 +31,8 @@ vi.mock("../sender/index.js", async (importOriginal) => ({
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
+  carriedTrailOf: vi.fn(),
   hasJudgeApproval: vi.fn(),
-  readTrail: vi.fn(),
   sendBackStanding: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({
@@ -61,7 +61,7 @@ function setup(caller = "kore-judge") {
   vi.mocked(repoOf).mockResolvedValue(REPO);
   vi.mocked(reviewersOf).mockResolvedValue(["bot"]);
   vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
-  vi.mocked(readTrail).mockReturnValue(TRAIL);
+  vi.mocked(carriedTrailOf).mockResolvedValue(TRAIL);
   vi.mocked(sendBackStanding).mockReturnValue(undefined);
   return { ...made, run };
 }
@@ -124,19 +124,48 @@ describe("harness judge approve: a judge send-back that stands", () => {
     const { context } = setup();
 
     await approveCommands.approve?.run(context);
-    expect(readTrail).toHaveBeenCalledWith(expect.any(String), 42, "junners");
+    expect(carriedTrailOf).toHaveBeenCalledWith(
+      context,
+      { root: expect.any(String), repo: REPO },
+      expect.objectContaining({ headRefOid: "abc1234" }),
+      42,
+      "junners",
+    );
     expect(ownerLoginFor).toHaveBeenCalledWith(context, REPO);
+  });
+
+  it("asks gh for the base branch as well, so the carry can read the verdicts", async () => {
+    vi.mocked(hasJudgeApproval).mockReturnValue(false);
+    const { context, run } = setup();
+
+    await approveCommands.approve?.run(context);
+    const view = run.mock.calls.find((c) => c[1][1] === "view");
+    expect(view?.[1]).toContain(
+      "author,baseRefName,headRefOid,reviews,comments",
+    );
+  });
+
+  it("decides whether the judge's approval stands on the carried trail, not the uncarried one", async () => {
+    const carried = { approvals: [], sendBacks: [] };
+    vi.mocked(carriedTrailOf).mockResolvedValue(carried);
+    vi.mocked(hasJudgeApproval).mockReturnValue(false);
+    const { context } = setup();
+
+    await approveCommands.approve?.run(context);
+    expect(hasJudgeApproval).toHaveBeenCalledWith(
+      carried,
+      "abc1234",
+      "kore-judge",
+    );
   });
 });
 
 describe("harness judge approve: an unreadable verdict list", () => {
   it("posts nothing when the verdicts cannot be read, and names the unreadable list", async () => {
     const { context, run } = setup();
-    vi.mocked(readTrail).mockImplementation(() => {
-      throw new JudgeError(
-        "gh returned unreadable reviews or comments for PR #42",
-      );
-    });
+    vi.mocked(carriedTrailOf).mockRejectedValue(
+      new JudgeError("gh returned unreadable reviews or comments for PR #42"),
+    );
     expect(await approveCommands.approve?.run(context)).toBe(1);
     expect(reviewCalls(run)).toEqual([]);
     expect(failed).toHaveBeenCalledWith(

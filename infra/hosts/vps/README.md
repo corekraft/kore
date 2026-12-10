@@ -214,11 +214,19 @@ so the rerun runs every step again, reboot included. To discard a marker, remove
 and every release are Ready on their own: the next run then starts a new reboot,
 which refuses while `/var/run/reboot-required` is absent.
 
+## The host-update role
+
+The `host-update` role is the last role of the play. It runs while the
+`host-update-shadow` flag in `infra/environments/vps/environment.yaml` is off,
+and then it removes the shadow units, the config, install and state
+directories, and the `kore-update` user and group. It never removes the `git`
+package.
+
 ## The OpenBao static seal key
 
 The `openbao` role places the static seal key that OpenBao unseals itself with
 after a reboot ([ADR 0168](../../../docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md),
-the one recorded exception to no plaintext on disk). It runs last in the play and
+the one recorded exception to no plaintext on disk). It runs after `k3s` and
 does nothing while the `openbao` flag in `infra/environments/vps/environment.yaml`
 is off (off until a live run and `harness flag activate`).
 

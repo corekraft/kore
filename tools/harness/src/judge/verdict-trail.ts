@@ -179,9 +179,28 @@ export async function trailOf(
     scope.pr,
     `Check \`gh auth status\` and the PR number, then rerun \`${scope.rerun}\`.`,
   );
-  const record = recordOf(out, scope.pr);
-  const trail = trailFromRecord(record, scope.pr, scope.owner);
-  return await carriedTrail(context, scope, trail, record);
+  return await carriedTrailOf(
+    context,
+    scope,
+    recordOf(out, scope.pr),
+    scope.pr,
+    scope.owner,
+  );
+}
+
+export async function carriedTrailOf(
+  context: CommandContext,
+  scope: Pick<TrailScope, "root" | "repo">,
+  record: Row,
+  pr: number,
+  owner: string,
+): Promise<Trail> {
+  return await carriedTrail(
+    context,
+    scope,
+    trailFromRecord(record, pr, owner),
+    record,
+  );
 }
 
 export function approvalsOn(trail: Trail, head: string): Approval[] {
