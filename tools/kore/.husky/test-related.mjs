@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { plan } from "./related-tests.mjs";
+import { readTypeAwareLintInCi } from "./type-aware-lint-flag.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const PACKAGES = [
@@ -24,7 +25,8 @@ function lintStep(dir, lintRoots, files) {
     .filter((f) => f.startsWith(`${dir}/`))
     .map((f) => f.slice(dir.length + 1))
     .filter(
-      (f) => LINTABLE.test(f) && lintRoots.some((root) => f.startsWith(root)),
+      (f) =>
+        LINTABLE.test(f) && lintRoots.some((prefix) => f.startsWith(prefix)),
     );
   if (own.length === 0) {
     return [];
@@ -34,7 +36,14 @@ function lintStep(dir, lintRoots, files) {
   ];
 }
 
-export function commands(files) {
+function lintSteps(dir, lintRoots, files, typeAwareLintInCi) {
+  if (!typeAwareLintInCi) {
+    return [{ cwd: dir, args: ["run", "lint", "--silent"] }];
+  }
+  return lintStep(dir, lintRoots, files);
+}
+
+export function commands(files, typeAwareLintInCi) {
   const steps = [];
   for (const { name, dir, lintRoots } of PACKAGES) {
     const { mode, files: related } = plan(name, files);
@@ -44,7 +53,7 @@ export function commands(files) {
     }
     steps.push(
       { cwd: dir, args: ["run", "check", "--silent"] },
-      ...lintStep(dir, lintRoots, files),
+      ...lintSteps(dir, lintRoots, files, typeAwareLintInCi),
     );
     if (mode === "full") {
       steps.push({ cwd: dir, args: ["run", "test:unit", "--silent"] });
@@ -58,9 +67,13 @@ export function commands(files) {
   return steps;
 }
 
-export function run(files, exec = spawnSync) {
+export function run(
+  files,
+  exec = spawnSync,
+  typeAwareLintInCi = readTypeAwareLintInCi(root),
+) {
   let first = 0;
-  for (const step of commands(files)) {
+  for (const step of commands(files, typeAwareLintInCi)) {
     const result = exec("npm", step.args, {
       cwd: join(root, step.cwd),
       stdio: "inherit",

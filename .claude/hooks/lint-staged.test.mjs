@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "./node-test-shim.mjs";
 
-import config from "../../tools/kore/lint-staged.config.js";
+import { configFor } from "../../tools/kore/lint-staged.config.js";
 
 const matches = (glob, file) => {
   const pattern = glob
@@ -12,7 +12,7 @@ const matches = (glob, file) => {
   return new RegExp(`^${pattern}$`).test(file);
 };
 
-const commandsFor = (file) =>
+const commandsFor = (file, config = configFor(false)) =>
   Object.entries(config)
     .filter(([glob]) => matches(glob, file))
     .flatMap(([, commands]) => commands);
@@ -34,15 +34,34 @@ test("staged harness sources are linted with the harness oxlint and formatted wi
   assert.ok(!commands.some((c) => c.startsWith("tools/kore/")));
 });
 
-test("a staged TypeScript source is linted without the type-aware rules, so a commit starts no tsgolint", () => {
+test("with the type-aware-lint-in-ci flag on, a staged TypeScript source is linted without the type-aware rules, so a commit starts no tsgolint", () => {
   for (const file of ["tools/kore/src/a.ts", "tools/harness/src/cli/cli.ts"]) {
-    const lints = commandsFor(file).filter((c) => c.includes("oxlint"));
+    const lints = commandsFor(file, configFor(true)).filter((c) =>
+      c.includes("oxlint"),
+    );
     assert.ok(lints.length > 0, `${file} has no oxlint command`);
     assert.ok(
       lints.every((c) => !c.includes("--type-aware")),
       `${file} runs a type-aware lint`,
     );
   }
+});
+
+test("with the type-aware-lint-in-ci flag off, a staged TypeScript source keeps the exact type-aware lint command it had before the flag", () => {
+  assert.deepEqual(
+    commandsFor("tools/kore/src/a.ts", configFor(false)).filter((c) =>
+      c.includes("oxlint"),
+    ),
+    ["tools/kore/node_modules/.bin/oxlint --type-aware --fix --deny-warnings"],
+  );
+  assert.deepEqual(
+    commandsFor("tools/harness/src/cli/cli.ts", configFor(false)).filter((c) =>
+      c.includes("oxlint"),
+    ),
+    [
+      "tools/harness/node_modules/.bin/oxlint --type-aware --fix --deny-warnings",
+    ],
+  );
 });
 
 test("staged harness tests are linted and formatted too", () => {
