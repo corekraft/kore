@@ -1,3 +1,4 @@
+export { loadCanaryExclusions } from "./exclusions.js";
 export {
   canaryReport,
   type CanaryReport,

@@ -1,4 +1,4 @@
-import { canaryReport } from "../canary/index.js";
+import { canaryReport, loadCanaryExclusions } from "../canary/index.js";
 import type { Command } from "../runtime/index.js";
 import { reportHelp } from "./canary-help.js";
 
@@ -23,7 +23,12 @@ const report: Command = {
         from: textOf(from),
         to: textOf(to),
       },
-      { runner: deps.runner, now: deps.clock.now() },
+      {
+        runner: deps.runner,
+        now: deps.clock.now(),
+        exclusions: async () =>
+          loadCanaryExclusions(deps.fs, await deps.root()),
+      },
     );
     deps.stdout(`${JSON.stringify(result)}\n`);
     return 0;

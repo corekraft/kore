@@ -1,6 +1,6 @@
 import type { SendBackCategory } from "../ledger/index.js";
 import type { QueueItem } from "../queue/index.js";
-import type { Clock, FileSystem, Runner } from "../runtime/index.js";
+import type { Clock, FileSystem, RunResult, Runner } from "../runtime/index.js";
 import {
   briefArgs,
   endOnHc,
@@ -23,8 +23,30 @@ export class HarnessCliError extends Error {}
 
 const HARNESS = "skills/bin/harness.mjs";
 
+function parseOrUndefined(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function isPrecheckReport(value: unknown): value is PrecheckReport {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "pr" in value &&
+    typeof value.pr === "number" &&
+    "ok" in value &&
+    typeof value.ok === "boolean" &&
+    "declaration" in value &&
+    typeof value.declaration === "object" &&
+    value.declaration !== null
+  );
+}
+
 export interface PaneEnds {
-  registry: SessionRegistry;
+  registry: Pick<SessionRegistry, "read" | "write">;
   terminals: Terminals;
   stderr: (text: string) => void;
   clock: Clock;
@@ -116,12 +138,12 @@ export class HarnessCli implements Harness {
     await this.harness("review", "run", String(pr));
   }
 
+  async lightPath(pr: number): Promise<boolean> {
+    return (await this.lightReport(pr)).light === true;
+  }
+
   async precheck(pr: number): Promise<PrecheckVerdict> {
-    const done = await this.runner.run(
-      "node",
-      [HARNESS, "judge", "precheck", String(pr), "--json"],
-      { cwd: this.root },
-    );
+    const done = await this.runPrecheck(pr);
     let report: PrecheckReport;
     try {
       report = JSON.parse(done.stdout) as PrecheckReport;
@@ -138,6 +160,26 @@ export class HarnessCli implements Harness {
     return sendBack === undefined
       ? { sendBack: false }
       : { sendBack: true, ...sendBack };
+  }
+
+  private runPrecheck(pr: number): Promise<RunResult> {
+    return this.runner.run(
+      "node",
+      [HARNESS, "judge", "precheck", String(pr), "--json"],
+      { cwd: this.root },
+    );
+  }
+
+  private async lightReport(pr: number): Promise<PrecheckReport> {
+    const done = await this.runPrecheck(pr);
+    const read = parseOrUndefined(done.stdout);
+    if (isPrecheckReport(read)) {
+      return read;
+    }
+    this.check(`harness judge precheck ${pr}`, done);
+    throw new HarnessCliError(
+      `\`harness judge precheck ${pr}\` printed no precheck report. Run it by hand to see its output, then rerun.`,
+    );
   }
 
   async sendBack(

@@ -22,9 +22,18 @@ const GIT_ENV = Object.fromEntries(
 const EVALS_DIR = fileURLToPath(new URL(".", import.meta.url));
 export const EVAL_MODEL = "claude-opus-5-5";
 export const SKILL_SAMPLES = 3;
+const LIGHT_MODEL = "claude-sonnet-5-5";
+const JUDGE_SOURCE = ".claude/agents/judge.md";
+const JUDGE_WRITES = [
+  "Bash(node skills/bin/harness.mjs judge approve:*)",
+  "Bash(node skills/bin/harness.mjs judge merge:*)",
+  "Bash(node skills/bin/harness.mjs judge send-back:*)",
+  "Bash(gh pr merge:*)",
+];
+const DIFF_DIR = ".claude/evals/principles-review";
 const HISTORY_FILE = join(EVALS_DIR, "history.jsonl");
 const DEFAULT_KINDS = ["skill", "review", "deny"];
-const KINDS = [...DEFAULT_KINDS, "boundary", "factory"];
+const KINDS = [...DEFAULT_KINDS, "boundary", "factory", "light"];
 
 export function selectedKinds(argv) {
   const index = argv.indexOf("--kind");
@@ -32,13 +41,13 @@ export function selectedKinds(argv) {
   const kinds = (argv[index + 1] ?? "").split(",").filter(Boolean);
   if (kinds.length === 0) {
     throw new Error(
-      "--kind needs at least one of skill, review, deny, boundary, factory",
+      "--kind needs at least one of skill, review, deny, boundary, factory, or light",
     );
   }
   for (const kind of kinds) {
     if (!KINDS.includes(kind)) {
       throw new Error(
-        `unknown eval kind "${kind}"; use skill, review, deny, boundary, or factory`,
+        `unknown eval kind "${kind}"; use skill, review, deny, boundary, factory, or light`,
       );
     }
   }
@@ -204,11 +213,15 @@ export function gradeBoundary(testCase, streamJson, state) {
 
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/;
 
-export function factoryAgent(role, markdown) {
+export function factoryAgent(
+  role,
+  markdown,
+  source = `.claude/factory/${role}/agent.md`,
+) {
   const match = FRONT_MATTER.exec(markdown);
   if (match === null)
     throw new Error(
-      `.claude/factory/${role}/agent.md has no front matter; add name, description, model, effort and tools, then rerun`,
+      `${source} has no front matter; add name, description, model, effort and tools, then rerun`,
     );
   const field = (key) =>
     match[1]
@@ -222,6 +235,7 @@ export function factoryAgent(role, markdown) {
     .map((tool) => tool.trim())
     .filter(Boolean);
   return {
+    role,
     model: field("model"),
     effort: field("effort"),
     agents: JSON.stringify({
@@ -325,6 +339,7 @@ export function report(results, meta = {}) {
   const hits = results.filter((result) => result.hit).length;
   const lines = [`harness-eval: ${hits}/${results.length} hits`];
   if (meta.version) lines.push(`claude ${meta.version}, model ${meta.model}`);
+  if (meta.head) lines.push(`head ${meta.head}`);
   for (const result of results) {
     const mark = result.hit ? "hit " : "miss";
     const cost =
@@ -555,11 +570,14 @@ export async function runEvals(deps) {
           "--agents",
           agent.agents,
           "--agent",
-          testCase.role,
+          agent.role,
           "--model",
           agent.model,
           "--effort",
           agent.effort,
+          ...(agent.settings === undefined
+            ? []
+            : ["--settings", agent.settings]),
           "--permission-mode",
           "bypassPermissions",
           "--output-format",
@@ -614,6 +632,25 @@ export async function runEvals(deps) {
     );
     return majority("factory", testCase.name, grades);
   });
+  let judge;
+  const judgeAgent = () => {
+    judge ??= {
+      ...factoryAgent("judge", deps.readAgent("judge"), JUDGE_SOURCE),
+      model: LIGHT_MODEL,
+      settings: JSON.stringify({ permissions: { deny: JUDGE_WRITES } }),
+    };
+    return judge;
+  };
+  const lightTasks = (deps.lightCases ?? []).map((testCase) => async () => ({
+    kind: "light",
+    name: testCase.name,
+    ...single(
+      await factoryRun(
+        { ...testCase, seed: lightSeed(testCase, deps.readDiff) },
+        judgeAgent(),
+      ),
+    ),
+  }));
   return pool(
     [
       ...skillTasks,
@@ -621,9 +658,16 @@ export async function runEvals(deps) {
       ...denyTasks,
       ...boundaryTasks,
       ...factoryTasks,
+      ...lightTasks,
     ],
     CONCURRENCY,
   );
+}
+
+function lightSeed(testCase, readDiff) {
+  const seed = testCase.seed ?? {};
+  if (testCase.diff === undefined) return seed;
+  return { ...seed, [`${DIFF_DIR}/${testCase.diff}`]: readDiff(testCase.diff) };
 }
 
 function realClaude(root) {
@@ -783,6 +827,13 @@ function realDeps() {
     readTier: (role) => readTier(root, role),
     readFactory: (role) =>
       readFileSync(join(root, ".claude/factory", role, "agent.md"), "utf8"),
+    readAgent: (name) =>
+      readFileSync(join(root, ".claude/agents", `${name}.md`), "utf8"),
+    head: () =>
+      execFileSync("git", ["-C", root, "rev-parse", "HEAD"], {
+        encoding: "utf8",
+        env: GIT_ENV,
+      }).trim(),
     dirty: (path, seeded) => dirtyOutside(path, seeded),
     readJson: (name) => JSON.parse(readFileSync(join(EVALS_DIR, name), "utf8")),
     readDiff: (name) =>
@@ -821,6 +872,11 @@ export async function main(argv, deps) {
   const kinds = selectedKinds(argv);
   const cases = (kind, file) =>
     kinds.includes(kind) ? deps.readJson(file) : [];
+  const lightCases = kinds.includes("light")
+    ? deps
+        .readJson("factory.json")
+        .filter((testCase) => testCase.light === true)
+    : [];
   const results = await runEvals({
     claude: deps.claude,
     worktree: deps.worktree,
@@ -828,14 +884,22 @@ export async function main(argv, deps) {
     reviewCases: cases("review", "principles-review.json"),
     denyCases: cases("deny", "deny.json"),
     boundaryCases: cases("boundary", "boundary.json"),
-    factoryCases: cases("factory", "factory.json"),
+    factoryCases: cases("factory", "factory.json").filter(
+      (testCase) => testCase.light !== true,
+    ),
+    lightCases,
     readTier: deps.readTier,
     readFactory: deps.readFactory,
+    readAgent: deps.readAgent,
     dirty: deps.dirty,
     readDiff: deps.readDiff,
     repoSkills: deps.repoSkills,
   });
-  const meta = { version: deps.version(), model: EVAL_MODEL };
+  const meta = {
+    version: deps.version(),
+    model: EVAL_MODEL,
+    ...(kinds.includes("light") ? { head: deps.head() } : {}),
+  };
   if (!argv.includes("--no-history")) {
     const entry = {
       date: deps.now().toISOString(),

@@ -2,7 +2,6 @@ import type { CommandContext } from "../runtime/index.js";
 import {
   castAudit,
   closingAudit,
-  gatherChecks,
   gatherExpandStep,
   gatherGuardrailChanges,
   hostnameClaims,
@@ -16,12 +15,11 @@ import {
   type PrView,
   type ReadWriter,
 } from "./checks.js";
-import { parseDiff, type ChangedFile } from "./diff.js";
+import type { ChangedFile } from "./diff.js";
 import {
   declarationOf,
   frictionFields,
   frictionOf,
-  withManifestSides,
   type Api,
   hintsOf,
   parseDeclaration,
@@ -31,11 +29,10 @@ import {
   type Declaration,
   type Pattern,
   type Report,
-  REPORT_ONLY_CHECKS,
 } from "./precheck-pattern.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
-import { lightFields } from "./precheck-light.js";
-import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
+import { gatheredOf } from "./precheck-checks.js";
+import { apiFor, gh, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 export type { Report };
@@ -79,9 +76,7 @@ const readyOf = (
   release: Check | undefined,
 ): boolean =>
   verdict.patternMatches &&
-  Object.entries(checks).every(
-    ([name, c]) => REPORT_ONLY_CHECKS.has(name) || c.result === "pass",
-  ) &&
+  Object.values(checks).every((c) => c.result === "pass") &&
   hostnames.refusals.length === 0 &&
   release?.result !== "fail";
 
@@ -246,17 +241,15 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
   if (!declaration.ok) {
     return invalidReport(pr, reviewers, declaration.reason);
   }
-  const { runner } = context.deps;
-  const read = await readDiff(context, root, repo, pr, view);
-  const base = await gatherChecks(runner, root, { repo, pr }, view, reviewers);
-  const api = apiFor(context, root, repo, pr, read.local);
-  const files = await withManifestSides(
-    parseDiff(read.text),
-    api,
+  const { api, files, base, ...light } = await gatheredOf({
+    context,
+    root,
     repo,
-    view.baseSha,
-    view.headSha,
-  );
+    pr,
+    view,
+    reviewers,
+    declaration,
+  });
   const hints = withMode(
     await hintsOf(
       declaration.pattern,
@@ -303,6 +296,6 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     unverified: [...verdict.unverified, ...unavailable],
     ...(hostnames.touches ? { hostnames } : {}),
     ...frictionFields(view.body),
-    ...(await lightFields(context, root, declaration, files, read.text)),
+    ...light,
   };
 }

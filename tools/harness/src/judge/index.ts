@@ -1,4 +1,5 @@
 export {
+  ACTIVATION,
   NONE,
   PATTERNS,
   parseDeclaration,
@@ -28,11 +29,17 @@ export {
   type AppChecks,
 } from "./checks-app.js";
 export {
+  CI_JOB,
   FULL_JOB,
   FULL_WORKFLOW,
+  fullRunListArgs,
+  SCAN_JOB,
   gatherChecks,
+  job,
   reviewCheck,
   type Check,
+  type FullRunRow,
+  type GatherTarget,
   type PrComment,
   type PrView,
 } from "./checks.js";
@@ -96,6 +103,11 @@ export {
   type BranchReviewResult,
 } from "./review-branch.js";
 export { LIGHT_PATH_FLAG, classifyLightPath } from "./light-path.js";
+export {
+  mainMergeCheck,
+  VERDICT_CARRY_FLAG,
+  type MainMergeCheck,
+} from "./verdict-carry.js";
 export { lightSkipReason } from "./light-diff.js";
 export {
   SAMPLE_LIMIT_PERCENT,
@@ -163,6 +175,7 @@ export {
 } from "./self-change.js";
 export {
   LOOP_SELF_CHANGE_FLAG,
+  lightPathOn,
   localFlagOn,
   loopSelfChangeOn,
 } from "./self-change-flag.js";
