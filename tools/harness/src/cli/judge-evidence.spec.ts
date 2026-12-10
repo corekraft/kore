@@ -64,14 +64,16 @@ describe("withEvidence reads the change evidence onto the judge's report", () =>
     expect(judgeEvidence).not.toHaveBeenCalled();
   });
 
-  it("turns a failed read into an unreadable finding, so the audit item never stops the judge", async () => {
-    vi.mocked(judgeEvidence).mockRejectedValue(new JudgeError("HTTP 403."));
+  it("turns unreadable output into an evidence-unreadable finding, so the audit item never stops the judge", async () => {
+    vi.mocked(judgeEvidence).mockRejectedValue(
+      new JudgeError("gh returned unreadable output for PR #42."),
+    );
     const out = await withEvidence(context(), "/r", "o/k", CHECKED);
     expect(out.evidence).toEqual([
       {
         item: "evidence-unreadable",
         file: "kore/evidence status",
-        detail: "HTTP 403.",
+        detail: "gh returned unreadable output for PR #42.",
         fix: "check `gh auth status`, then rerun harness judge precheck 42",
       },
     ]);

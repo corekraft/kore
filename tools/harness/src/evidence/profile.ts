@@ -2,6 +2,7 @@ import { JudgeError, parseDeclaration } from "../judge/index.js";
 import type { RecordedOutcome } from "../outcome/index.js";
 import type { Runner } from "../runtime/index.js";
 import { isDocPath, structuralIn } from "./doc-change.js";
+import { EvidenceReadError } from "./read-error.js";
 
 export type ProfileName =
   "code" | "contract" | "decision" | "live-proof" | "activation" | "docs";
@@ -99,7 +100,7 @@ export async function changeOf(
     { cwd: input.root },
   );
   if (done.code !== 0) {
-    throw new JudgeError(
+    throw new EvidenceReadError(
       `gh pr diff failed for PR #${input.pr}: ${done.stderr.trim()}. Check \`gh auth status\`, then rerun harness pr evidence ${input.pr}, or harness judge precheck ${input.pr} when the judge read it.`,
     );
   }
