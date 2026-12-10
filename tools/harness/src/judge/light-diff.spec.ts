@@ -18,10 +18,25 @@ const DIFF = "diff --git a/x b/x";
 const LOCAL = "infra/environments/local/environment.yaml";
 const CATALOG = "infra/catalog/flags.yaml";
 
-const fileOf = (path: string, trail: TrailLine[] = [], previousPath = path) =>
-  ({ path, previousPath, trail }) as ChangedFile;
-const line = (kind: TrailLine["kind"]) => (text: string) =>
-  ({ kind, text, start: false }) as TrailLine;
+const fileOf = (
+  path: string,
+  trail: TrailLine[] = [],
+  previousPath = path,
+): ChangedFile => ({
+  path,
+  previousPath,
+  status: "modified",
+  deleted: false,
+  added: [],
+  addedLines: [],
+  removed: 0,
+  netRemoved: 0,
+  after: [],
+  trail,
+});
+const line =
+  (kind: TrailLine["kind"]) =>
+  (text: string): TrailLine => ({ kind, text, start: false });
 const added = line("added");
 const removed = line("removed");
 
