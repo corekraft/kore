@@ -35,9 +35,15 @@ describe("the evidence workflow in the writer definition", () => {
     );
   });
 
+  it("tells a writer that the workflow refuses a code or contract PR only while evidence-in-ci and evidence-on-actions are both on", () => {
+    expect(stepStarting("**Code and contract PRs.**")).toContain(
+      "with `evidence-in-ci` and `evidence-on-actions` on, its workflow run refuses the same way.",
+    );
+  });
+
   it("tells a writer that a fork head runs pr evidence with --args-json on this host", () => {
     expect(stepStarting("**Rerun evidence after each push.**")).toContain(
-      `A fork head is refused by the flag's workflow, so with the flag on run \`pr evidence <pr> --args-json '["--run","<command>","--test","<command>","--diagram","<Mermaid text>"]'\` on this host, where a --diagram value is Mermaid text, not a file.`,
+      `A fork head is refused by the workflow, so with \`evidence-on-actions\` on, as the local overlay has it, run \`pr evidence <pr> --args-json '["--run","<command>","--test","<command>","--diagram","<Mermaid text>"]'\` on this host, where a --diagram value is Mermaid text, not a file.`,
     );
   });
 });

@@ -42,11 +42,11 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 17. **Commands as mise tasks.** Name each `--run` and `--test` command as a `mise` task, such as `mise run test-related <files>` or `mise run test-integration-harness`. Never use a raw `npx` or `vitest` path. `pr evidence` runs each command in a fresh checkout of the head. A hand-built config or root path can fail to resolve there and post a failing proof.
 
-18. **Code and contract PRs.** pr open passes only `--run`, so it warns for a code or contract PR; with the flag on, its workflow run refuses the same way. Rerun `pr evidence` now, with `--diagram` and `--test`.
+18. **Code and contract PRs.** pr open passes only `--run`, so it warns for a code or contract PR; with `evidence-in-ci` and `evidence-on-actions` on, its workflow run refuses the same way. Rerun `pr evidence` now, with `--diagram` and `--test`.
 
 19. **Check the PR.** Run `node skills/bin/harness.mjs pr check <pr>`. It reads the judge's precheck. Fix every failure it lists, push, and run it once more. Pending CI or a missing review is the judge's to wait on, not a failure you fix. The run never loops past that second check.
 
-20. **Rerun evidence after each push.** After each push, rerun `node skills/bin/harness.mjs pr evidence <pr> --run <command>...` with the same `--run`, `--diagram` and `--test` flags the profile needs. Then the Evidence section and the `kore/evidence` status describe the new head. A fork head is refused by the flag's workflow, so with the flag on run `pr evidence <pr> --args-json '["--run","<command>","--test","<command>","--diagram","<Mermaid text>"]'` on this host, where a --diagram value is Mermaid text, not a file.
+20. **Rerun evidence after each push.** After each push, rerun `node skills/bin/harness.mjs pr evidence <pr> --run <command>...` with the same `--run`, `--diagram` and `--test` flags the profile needs. Then the Evidence section and the `kore/evidence` status describe the new head. A fork head is refused by the workflow, so with `evidence-on-actions` on, as the local overlay has it, run `pr evidence <pr> --args-json '["--run","<command>","--test","<command>","--diagram","<Mermaid text>"]'` on this host, where a --diagram value is Mermaid text, not a file.
 
 21. **Never merge.** You never merge: only the judge merges, through its merge tool, after re-running the precheck.
 
