@@ -199,9 +199,9 @@ const openHelp: CommandHelp = {
       "The merged expand PR's number, written as an Expand step: line. Required for expand-contract, and refused for any other pattern. none, for a contract that is itself the expand step, writes no Expand step line.",
     run: "One command to run at the new PR's head in a clean checkout, through pr evidence, to write its Evidence section and kore/evidence status. Repeatable: the commands run in the order given. Without it, pr open warns that no Evidence section was written.",
     base: "The base branch, passed to gh pr create.",
-    head: "The head branch, passed to gh pr create.",
+    head: "The head branch, passed to gh pr create. With --head, the reference check (links and flag names at HEAD) is skipped, because HEAD is not the head named.",
     "dry-run":
-      "Prints the body that would be posted, and the pattern check's result on stderr, and creates nothing. A refusal still refuses under --dry-run while the judge-pattern-match row is enforce: a ticket pattern mismatch, a ticket line that names no safety pattern, a ticket gh cannot read, and a diff pattern mismatch.",
+      "Prints the body that would be posted, and the pattern check's result on stderr, and creates nothing. A refusal still refuses under --dry-run while the judge-pattern-match row is enforce: a ticket pattern mismatch, a ticket line that names no safety pattern, a ticket gh cannot read, and a diff pattern mismatch. A body that names a link to a file HEAD does not have, or a flag no overlay declares, refuses under --dry-run too.",
   },
   examples: [
     {
@@ -221,7 +221,7 @@ const openHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "the PR is open and its URL printed; with --dry-run, the body printed and nothing created. A link problem, an evidence refusal or a failing --run command is a warning on stderr and never changes this code",
+        "the PR is open and its URL printed; with --dry-run, the body printed and nothing created. A failed ledger link, an evidence refusal or a failing --run command is a warning on stderr and never changes this code",
     },
     {
       code: 1,

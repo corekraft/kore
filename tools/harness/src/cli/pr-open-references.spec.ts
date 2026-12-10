@@ -93,6 +93,27 @@ describe("referencesGate refuses a link whose file HEAD does not have, naming it
     );
   });
 
+  it("names a file that is in the working tree but not committed, with the commit as the fix", async () => {
+    vi.mocked(linkPathsOf).mockReturnValue(["docs/new.md"]);
+    gitAnswers({
+      "cat-file -e HEAD:docs/new.md": {
+        code: 128,
+        stderr: "fatal: path 'docs/new.md' exists on disk, but not in 'HEAD'",
+      },
+    });
+    await expect(referencesGate({ run }, "/repo", BODY)).rejects.toThrow(
+      "docs/new.md: exists in the working tree but is not committed to HEAD. Commit the file, or remove the link.",
+    );
+  });
+
+  it("accepts a link to the repository root, which always exists", async () => {
+    vi.mocked(linkPathsOf).mockReturnValue(["."]);
+    await expect(
+      referencesGate({ run }, "/repo", BODY),
+    ).resolves.toBeUndefined();
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it("reports a git failure with git's message, not as a missing file", async () => {
     vi.mocked(linkPathsOf).mockReturnValue(["docs/a.md"]);
     gitAnswers({

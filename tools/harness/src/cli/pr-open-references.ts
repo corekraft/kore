@@ -8,6 +8,8 @@ type Git = Pick<Runner, "run">;
 const OVERLAYS = "infra/environments";
 const OVERLAY_FILE = /\/environment\.yaml$/;
 const MISSING_PATH = /does not exist in 'HEAD'/;
+const UNCOMMITTED_PATH = /exists on disk, but not in 'HEAD'/;
+const ROOT = ".";
 
 export async function referencesGate(
   runner: Git,
@@ -32,6 +34,9 @@ async function missingLinks(
 ): Promise<string[]> {
   const refusals: string[] = [];
   for (const path of paths) {
+    if (path === ROOT) {
+      continue;
+    }
     if (path === ".." || path.startsWith("../")) {
       refusals.push(
         `${path}: points outside the repository. Write the link from the repository root, such as \`docs/index.md\`.`,
@@ -44,14 +49,19 @@ async function missingLinks(
     if (done.code === 0) {
       continue;
     }
-    if (!MISSING_PATH.test(done.stderr)) {
+    if (UNCOMMITTED_PATH.test(done.stderr)) {
+      refusals.push(
+        `${path}: exists in the working tree but is not committed to HEAD. Commit the file, or remove the link.`,
+      );
+    } else if (MISSING_PATH.test(done.stderr)) {
+      refusals.push(
+        `${path}: no such file at HEAD. Fix the link to a file that exists, or remove it.`,
+      );
+    } else {
       throw new JudgeError(
         `git could not check ${path} at HEAD: ${done.stderr.trim()}. Commit the change, then rerun \`harness pr open\`.`,
       );
     }
-    refusals.push(
-      `${path}: no such file at HEAD. Fix the link to a file that exists, or remove it.`,
-    );
   }
   return refusals;
 }
