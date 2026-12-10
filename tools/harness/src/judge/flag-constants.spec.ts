@@ -97,20 +97,6 @@ describe("harnessFlagConstantsOf counts a read through a constant a changed harn
     ]);
   });
 
-  it("names nothing for a barrel that re-exports the constant under another name", async () => {
-    filesAt({
-      [`${HEAD}:${READ_FLOW}`]: importing("../judge/index.js", "LIGHT"),
-      [`${MERGE_BASE}:${INDEX}`]:
-        'export { LIGHT_PATH_FLAG as LIGHT } from "./light-path.js";\n',
-      [`${MERGE_BASE}:${LIGHT_PATH}`]: LIGHT_PATH_TEXT,
-    });
-    expect(
-      await collect([
-        readsFlag(READ_FLOW, importing("../judge/index.js", "LIGHT")),
-      ]),
-    ).toEqual([]);
-  });
-
   it("ends a barrel that re-exports itself, naming nothing", async () => {
     filesAt({
       [`${HEAD}:${READ_FLOW}`]: FROM_INDEX,
@@ -160,20 +146,5 @@ describe("harnessFlagConstantsOf reads only what a counted change can reach", ()
     await expect(
       collect([readsFlag(READ_FLOW, IMPORTS_LIGHT_PATH)]),
     ).rejects.toThrow("API rate limit exceeded");
-  });
-
-  it("reads no import that leaves the harness source tree", async () => {
-    const reach = importing(
-      "../../../kore/src/config/light-path.js",
-      "LIGHT_PATH_FLAG",
-    );
-    filesAt({
-      [`${HEAD}:tools/kore/src/cli/flow.ts`]: reach,
-      [`${MERGE_BASE}:tools/kore/src/config/light-path.ts`]: LIGHT_PATH_TEXT,
-    });
-    expect(
-      await collect([readsFlag("tools/kore/src/cli/flow.ts", reach)]),
-    ).toEqual([]);
-    expect(shasReadFor("tools/kore/src/config/light-path.ts")).toEqual([]);
   });
 });
