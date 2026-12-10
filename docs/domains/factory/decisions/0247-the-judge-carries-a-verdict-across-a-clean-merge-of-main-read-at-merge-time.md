@@ -7,7 +7,7 @@ last-verified: 2026-12-10
 
 # ADR 0247: The judge carries a verdict across a clean merge of main, read at merge time
 
-Source: [`infra/plans/18-product-lanes.md` § Step 7](../../../../infra/plans/18-product-lanes.md#step-7-evidence-on-every-pull-request)
+Source: [Evidence on Every Pull Request, in the Product Lanes Plan](../../../../infra/plans/18-product-lanes.md#step-7-evidence-on-every-pull-request)
 
 Refines: [Every pull request carries evidence tied to its head commit](../../../decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md), [The judge approves a pull request through its own tool before it merges](0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md), [A deterministic merge tool merges on the principles review verdict](0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)
 
