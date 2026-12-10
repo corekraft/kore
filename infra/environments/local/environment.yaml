@@ -183,6 +183,7 @@
       "canary-prober": false,
       "proof-run-gate": true,
       "verdict-carry": false,
+      "flag-retire-local": false,
       "decision-advisor": true
     },
   "imageInventory": "audit",
