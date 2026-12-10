@@ -67,6 +67,25 @@ describe("readTicketPattern returns the safety pattern the ticket names", () => 
       await readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
     ).toBeUndefined();
   });
+
+  it("returns the pattern name from a backticked value, and ignores the prose after it", async () => {
+    const runner = runnerReplying(
+      0,
+      bodyJson("Safety pattern: `no-behaviour-change` (records only).\n"),
+    );
+    expect(
+      await readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
+    ).toBe("no-behaviour-change");
+  });
+
+  it("refuses a value that names no safety pattern, and says how to fix the ticket's line", async () => {
+    const runner = runnerReplying(0, bodyJson("Safety pattern: yolo\n"));
+    await expect(
+      readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
+    ).rejects.toThrow(
+      'the ticket\'s Safety pattern line names "yolo", which is not a safety pattern. Fix that line to one of no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction, expand-contract, or none, then rerun `harness pr open`.',
+    );
+  });
 });
 
 describe("readTicketPattern refuses when gh cannot give it the ticket, and never guesses that there is no pattern", () => {
