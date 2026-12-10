@@ -664,6 +664,7 @@
         "name": "pr-declaration-blocks",
         "kind": "harness",
         "applies": ["local"]
-      }
+      },
+      { "name": "proof-run-gate", "kind": "harness", "applies": ["local"] }
     ]
 }
