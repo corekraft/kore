@@ -6,28 +6,34 @@ import {
   refuseRecover,
   refuseWhileHoldLive,
 } from "../platform/index.js";
-import { platformCommand } from "./commands-infra.js";
-import { actionsOf, flags } from "./commands-infra-support.js";
+import { boolFlag, stringFlag } from "./flags.js";
 import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
+import { platformUpAction } from "./platform-up-action.js";
 
 vi.mock("../platform/index.js");
-vi.mock("./context.js");
 vi.mock("./flags.js");
-vi.mock("./output.js");
 
-test("platform up hands the gate a run that composes the chart lock, then the template lock, then the Kore URL, and applies the composed repository, so every delivery is checked before the cluster is touched", async () => {
-  const withURL = fakeRepository();
+function flags(values: Record<string, string | boolean>): void {
+  vi.mocked(stringFlag).mockImplementation((_parsed, name) =>
+    typeof values[name] === "string" ? values[name] : undefined,
+  );
+  vi.mocked(boolFlag).mockImplementation(
+    (_parsed, name) => values[name] === true,
+  );
+}
+
+test("platform up composes the chart lock, then the template lock, and applies the composed repository through the rollout gate, so every delivery is checked before the cluster is touched", async () => {
+  const composed = fakeRepository();
   flags({
     "platform-chart-lock": "l.json",
     "platform-template-lock": "t.json",
   });
-  vi.mocked(composePlatformDelivery).mockResolvedValue(withURL);
+  vi.mocked(composePlatformDelivery).mockResolvedValue(composed);
   vi.mocked(platformUpGated).mockImplementation(async ({ up }) => {
     await up();
   });
   const context = fakeContext({ command: "platform", action: "up" });
-  await platformCommand(context);
-  await actionsOf().up!(context, sharedRunner);
+  await platformUpAction(context, sharedRunner);
   expect(platformUpGated).toHaveBeenCalledWith(
     expect.objectContaining({
       repository: context.repository,
@@ -40,17 +46,16 @@ test("platform up hands the gate a run that composes the chart lock, then the te
     sharedRunner,
     { chartLock: "l.json", templateLock: "t.json" },
   );
-  expect(platformUp).toHaveBeenCalledWith(withURL, sharedRunner);
+  expect(platformUp).toHaveBeenCalledWith(composed, sharedRunner);
 });
 
-test("platform up --recover is refused before the gate, so no runner call runs and nothing is composed or applied", async () => {
+test("platform up --recover is refused before the gate, so nothing is composed or applied", async () => {
   flags({ recover: true });
   vi.mocked(refuseRecover).mockImplementation(() => {
     throw new Error("--recover is refused in vps");
   });
   const context = fakeContext({ command: "platform", action: "up" });
-  await platformCommand(context);
-  await expect(actionsOf().up!(context, sharedRunner)).rejects.toThrow(
+  await expect(platformUpAction(context, sharedRunner)).rejects.toThrow(
     "--recover is refused in vps",
   );
   expect(refuseRecover).toHaveBeenCalledWith(context.repository);
@@ -65,8 +70,7 @@ test("platform up without --recover reads the live hold inside the gate, before 
     await up();
   });
   const context = fakeContext({ command: "platform", action: "up" });
-  await platformCommand(context);
-  await actionsOf().up!(context, sharedRunner);
+  await platformUpAction(context, sharedRunner);
   expect(refuseWhileHoldLive).toHaveBeenCalledWith(
     context.repository,
     sharedRunner,

@@ -11,13 +11,10 @@ import {
 import {
   bootstrapControllers,
   closeGateIfDegraded,
-  composePlatformDelivery,
   platformClaimsStatus,
   platformDestroy,
   platformStatusReport,
   platformStop,
-  platformUp,
-  platformUpGated,
   readinessFailureSummary,
 } from "../platform/index.js";
 import {
@@ -36,6 +33,7 @@ import {
 } from "./commands-infra-support.js";
 import { mutateAction } from "./context.js";
 import { imageLockFlag } from "./image-lock-flag.js";
+import { platformUpAction } from "./platform-up-action.js";
 import { print } from "./output.js";
 import {
   fakeContext,
@@ -51,6 +49,7 @@ vi.mock("./context.js");
 vi.mock("./flags.js");
 vi.mock("./image-lock-flag.js");
 vi.mock("./output.js");
+vi.mock("./platform-up-action.js");
 
 const repository = fakeRepository();
 const runner = sharedRunner;
@@ -100,29 +99,13 @@ test.each(platformStatusCases)("%s", async (_title, rows, exitCode) => {
   expect(print).toHaveBeenCalledWith(rows, false);
 });
 
-test("platform bootstrap and up run as environment mutations on their own handlers, up through the rollout gate with the release's chart lock", async () => {
-  flags({ "platform-chart-lock": "l.json" });
-  vi.mocked(composePlatformDelivery).mockResolvedValue(repository);
-  vi.mocked(platformUpGated).mockImplementation(async ({ up }) => {
-    await up();
-  });
+test("platform bootstrap and up run as environment mutations on their own handlers, with up handed to the platform-up action", async () => {
   const context = fakeContext({ command: "platform", action: "up" });
   await platformCommand(context);
   await actionsOf().bootstrap!(context, runner);
   await actionsOf().up!(context, runner);
   expect(bootstrapControllers).toHaveBeenCalledWith(repository, runner);
-  expect(platformUpGated).toHaveBeenCalledWith(
-    expect.objectContaining({
-      repository,
-      runner,
-      locks: { chartLock: "l.json", templateLock: undefined },
-    }),
-  );
-  expect(composePlatformDelivery).toHaveBeenCalledWith(repository, runner, {
-    chartLock: "l.json",
-    templateLock: undefined,
-  });
-  expect(platformUp).toHaveBeenCalledWith(repository, runner);
+  expect(platformUpAction).toHaveBeenCalledWith(context, runner);
 });
 
 test("platform stop passes --force to the stop and no retained-data option", async () => {

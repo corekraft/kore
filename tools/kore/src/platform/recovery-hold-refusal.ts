@@ -7,11 +7,15 @@ import { CommandError, type Runner } from "../runtime/index.js";
 
 export const configurationAppProject = "platform-configuration";
 
-const MISSING_APPPROJECT = /NotFound|not found|doesn't have a resource type/;
+const MISSING_APPPROJECT = /\(NotFound\)|doesn't have a resource type/;
 
 interface SyncWindow {
   kind?: string;
   applications?: string[];
+}
+
+interface AppProjectRead {
+  spec?: { syncWindows?: SyncWindow[] };
 }
 
 export function refuseRecover(repository: Repository): never {
@@ -51,7 +55,7 @@ export async function refuseWhileHoldLive(
     return;
   }
   throw new Error(
-    `The recovery hold is live in ${name}: Argo CD denies every sync in the ${configurationAppProject} AppProject. A plain kore platform up would lift it, so it is refused. Keep the hold with kore platform up --environment ${name} --recover; that command is refused until the hold is built.`,
+    `A deny-all sync window is live on the ${configurationAppProject} AppProject in ${name}, so a plain kore platform up is refused: it would re-render that AppProject without the window. No command clears the window yet. kore platform up --environment ${name} --recover is the command that creates such a window, and it is refused until the recovery hold is built.`,
   );
 }
 
@@ -73,9 +77,9 @@ async function readAppProject(
 }
 
 function holdIsLive(stdout: string, kubeContext: string): boolean {
-  let project: { spec?: { syncWindows?: SyncWindow[] } };
+  let project: AppProjectRead;
   try {
-    project = JSON.parse(stdout) as typeof project;
+    project = JSON.parse(stdout);
   } catch {
     throw new Error(
       `kubectl --context ${kubeContext} -n argocd get appproject ${configurationAppProject} returned output that is not JSON, so the recovery hold cannot be read; run kubectl --context ${kubeContext} -n argocd get appproject ${configurationAppProject} --output yaml`,
