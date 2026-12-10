@@ -101,8 +101,12 @@ describe("gatedOverlayEdits refuses a layer that no off flag gates", () => {
     );
   });
 
-  it("refuses an overlay the change renames or deletes, naming its path", () => {
-    expect(reasonOf(run([edit({ deleted: true })]))).toContain(PATH);
+  it.each([
+    ["deletes", { deleted: true }],
+    ["renames", { previousPath: "infra/environments/old/environment.yaml" }],
+    ["adds", { status: "added" as const }],
+  ])("refuses an overlay the change %s, naming its path", (_, over) => {
+    expect(reasonOf(run([edit(over)]))).toContain(PATH);
     expect(addedLayers).not.toHaveBeenCalled();
   });
 
