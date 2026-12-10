@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bundleMainRoot, type Runner } from "../runtime/index.js";
 import { JudgeError } from "./errors.js";
+import { withoutGit } from "./local-api.js";
 import { originRepoOf } from "./origin-repo.js";
 
 vi.mock("../runtime/index.js", async (importOriginal) => ({
@@ -8,7 +9,12 @@ vi.mock("../runtime/index.js", async (importOriginal) => ({
   bundleMainRoot: vi.fn(),
 }));
 
+vi.mock("./local-api.js", () => ({
+  withoutGit: () => ({ PATH: "/usr/bin" }),
+}));
+
 const MAIN = "/main";
+const CLEAN = withoutGit({});
 
 function depsReturning(stdout: string, code = 0, stderr = "") {
   return {
@@ -50,7 +56,7 @@ describe("the origin repository of the main checkout", () => {
     expect(deps.runner.run).toHaveBeenCalledExactlyOnceWith(
       "git",
       ["remote", "get-url", "origin"],
-      { cwd: MAIN },
+      { cwd: MAIN, env: CLEAN },
     );
   });
 
