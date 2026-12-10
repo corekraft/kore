@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { splitSummary } from "./section.js";
+
+vi.mock("./output.js", () => ({
+  inlineCode: vi.fn(),
+  mermaid: vi.fn(),
+  renderOutput: vi.fn(),
+}));
+vi.mock("./proof.js", () => ({ missingCommandOf: vi.fn() }));
 
 const SECTION = "## Evidence\n\nHead: `abc`\n\n### Run\n\nnone\n";
 
