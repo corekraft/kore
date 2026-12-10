@@ -94,24 +94,44 @@ export function withMode(
     ? { ...hints, upstreamMode: mode ?? "audit" }
     : hints;
 }
+const COMPONENT_FIX =
+  "the component gate is in audit mode, so the verdict stays a mismatch; the rule has no enforce path yet";
+
+type Audit = { file: string; detail: string; rule: string } | undefined;
+
 export function verdictReport<
-  T extends {
-    upstreamAudit?: { file: string; detail: string; rule: string } | undefined;
-  },
->({ upstreamAudit: upstream, ...fields }: T, changes: Changes) {
-  return upstream === undefined
-    ? { ...fields, ...changes }
-    : {
-        ...fields,
-        ...changes,
-        audits: [
-          ...(changes.audits ?? []),
+  T extends { upstreamAudit?: Audit; componentAudit?: Audit },
+>(
+  { upstreamAudit: upstream, componentAudit: component, ...fields }: T,
+  changes: Changes,
+) {
+  const added = [
+    ...(upstream === undefined
+      ? []
+      : [
           {
             item: upstream.rule,
             file: upstream.file,
             detail: upstream.detail,
             fix: UPSTREAM_FIX,
           },
-        ],
+        ]),
+    ...(component === undefined
+      ? []
+      : [
+          {
+            item: component.rule,
+            file: component.file,
+            detail: component.detail,
+            fix: COMPONENT_FIX,
+          },
+        ]),
+  ];
+  return added.length === 0
+    ? { ...fields, ...changes }
+    : {
+        ...fields,
+        ...changes,
+        audits: [...(changes.audits ?? []), ...added],
       };
 }

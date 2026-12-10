@@ -66,6 +66,7 @@ export {
 } from "./release-gate.js";
 export { RELEASE_BRANCH } from "./release-origin.js";
 export { releaseProofOn } from "./release-proof-flag.js";
+export { COMPONENT_RULE } from "./component-reach.js";
 export {
   UPSTREAM_RULE,
   upstreamGateModeOf,

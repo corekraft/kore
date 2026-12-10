@@ -5,6 +5,7 @@ import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { recordEvidence, withEvidence } from "./judge-evidence.js";
 import { guardSelfChange } from "./judge-self-change.js";
 import {
+  COMPONENT_RULE,
   JudgeError,
   UPSTREAM_RULE,
   applyChecklist,
@@ -144,7 +145,7 @@ async function recordAudits(
         .filter((rule) => !TRACKED.includes(rule)),
       ...(report.audits ?? [])
         .map(({ item }) => item)
-        .filter((item) => item === UPSTREAM_RULE),
+        .filter((item) => item === UPSTREAM_RULE || item === COMPONENT_RULE),
     ]),
   ];
   if (failing.length === 0 || report.head === undefined) {

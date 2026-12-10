@@ -77,6 +77,33 @@ describe("record writes each upstream gate audit as a guard.audit, one per pull 
   });
 });
 
+describe("record writes each component gate audit as a guard.audit, one per pull request and head", () => {
+  const COMPONENT = {
+    item: "judge-component-gate",
+    file: "tools/kore/src/cluster/canary-probe.ts",
+    detail:
+      "would pass: canary-probe.ts is reached only through kore-canary-prober",
+    fix: "the component gate is in audit mode",
+  };
+
+  it("writes a guard.audit labelled judge-component-gate for the pull request's head", async () => {
+    const fake = fakeLedger();
+    vi.mocked(Ledger).mockImplementation(function () {
+      return fake.ledger;
+    });
+
+    await record(context(), reportOf({ audits: [COMPONENT] }));
+
+    expect(fake.write.mock.calls.map((call) => call[0])).toContainEqual(
+      expect.objectContaining({
+        kind: "guard.audit",
+        label: "judge-component-gate",
+        id: "judge.audit:42:abc1234:judge-component-gate",
+      }),
+    );
+  });
+});
+
 describe("record writes each enforced upstream pass as a guard.pass, one per pull request and head", () => {
   const ENFORCED = {
     file: "tools/kore/src/cli/commands-backup-data.ts",

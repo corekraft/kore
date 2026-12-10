@@ -4,6 +4,7 @@ import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
 import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
 import { isFixTitle, type ClosedIssue } from "./none-evidence.js";
 import { UPSTREAM_RULE, type UpstreamGate } from "./upstream-gate.js";
+import { COMPONENT_RULE, type ComponentGate } from "./component-reach.js";
 
 export { clusterFacing };
 
@@ -14,6 +15,36 @@ export interface Assessment {
   unverified: string[];
   upstreamAudit?: { file: string; detail: string; rule: string };
   upstreamPass?: { file: string; rule: string };
+  componentAudit?: { file: string; detail: string; rule: string };
+}
+
+const isComponentGate = (value: unknown): value is ComponentGate =>
+  typeof value === "object" &&
+  value !== null &&
+  "file" in value &&
+  "component" in value &&
+  "flag" in value;
+
+const componentGatesOf = (hints: Hints): ComponentGate[] => {
+  const gates = hints["componentGates"];
+  return Array.isArray(gates) && gates.every(isComponentGate) ? gates : [];
+};
+
+function componentAuditOf(gates: readonly ComponentGate[]) {
+  return {
+    file: gates.map((g) => g.file).join(", "),
+    rule: COMPONENT_RULE,
+    detail: `would pass: ${gates.map((g) => `${g.file} is reached only through ${g.component}, whose flag ${g.flag} is off in every environment`).join("; ")}; reported, not sent back`,
+  };
+}
+
+function componentReportOf(
+  held: boolean,
+  gates: readonly ComponentGate[],
+): Pick<Assessment, "componentAudit"> {
+  return held && gates.length > 0
+    ? { componentAudit: componentAuditOf(gates) }
+    : {};
 }
 
 const isUpstreamGate = (value: unknown): value is UpstreamGate =>
@@ -264,6 +295,8 @@ export function assess(
   const effective = afterIdentity(pattern, hints, identityProven);
   const found = excused ? undefined : MISMATCH[pattern](effective);
   const gates = pattern === "feature-flagged" ? upstreamGatesOf(effective) : [];
+  const components =
+    pattern === "feature-flagged" ? componentGatesOf(effective) : [];
   const held = found !== undefined && gates.length > 0;
   const enforced = effective["upstreamMode"] === "enforce";
   const mismatch = held && enforced ? undefined : found;
@@ -289,5 +322,6 @@ export function assess(
       ...(cluster ? [live] : []),
     ],
     ...upstreamReportOf(held, enforced, gates),
+    ...componentReportOf(found !== undefined, components),
   };
 }
