@@ -21,6 +21,7 @@ vi.mock("./queue-lanes-ready.js", () => ({
 }));
 vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn() }));
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   RELEASE_BRANCH: "release-please--branches--main",
   releaseProofOn: vi.fn(),
   trailFromRecord: vi.fn(),
