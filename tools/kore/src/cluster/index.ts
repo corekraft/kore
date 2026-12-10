@@ -54,6 +54,7 @@ export type { ObjectAdmin } from "./backup-s3-admin.js";
 export type { S3Credentials, S3Target } from "./backup-s3.js";
 export { ObjectExistsError, s3ObjectStore } from "./backup-s3.js";
 export { encryptDump } from "./backup-tools.js";
+export { exportRecipients } from "./export-recipient.js";
 export { stageLedgerCopy } from "./backup-ledger.js";
 export type {
   StageLedgerCopyOptions,
