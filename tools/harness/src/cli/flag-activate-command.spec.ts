@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activationProofWithRunGate,
   flagRequires,
+  parseManifest,
   readManifestText,
   readOverlay,
   withFlagOn,
@@ -22,6 +23,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   activationProofWithRunGate: vi.fn(),
   flagRequires: vi.fn(),
   readManifestText: vi.fn(),
+  parseManifest: vi.fn(() => []),
   proofEnvironments: vi.fn(
     (_fs: unknown, _root: string, target: { environment: string }) =>
       Promise.resolve(target.environment),
@@ -61,6 +63,7 @@ function overlay(on: boolean) {
 
 beforeEach(() => {
   vi.mocked(readManifestText).mockResolvedValue('{"flags":[]}');
+  vi.mocked(parseManifest).mockReturnValue([]);
   vi.mocked(flagRequires).mockResolvedValue([]);
   vi.mocked(readOverlay).mockResolvedValue(overlay(false));
   vi.mocked(activationProofWithRunGate).mockResolvedValue({
@@ -108,6 +111,26 @@ describe("flag activate refusals before any write", () => {
     expect(await activate.run(context)).toBe(FAILED);
     expect(err()).toContain(
       `${OVERLAY} does not declare flag "${FLAG}". Declared: other. Declare it as false first.`,
+    );
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it("refuses a retired flag, saying it is retired, and leaves the overlay alone", async () => {
+    vi.mocked(parseManifest).mockReturnValue([
+      {
+        name: FLAG,
+        kind: "harness",
+        applies: ["local"],
+        requires: [],
+        pending: false,
+        notApplicable: [],
+        retired: true,
+      },
+    ]);
+    const { context, err, writeFile } = flagContext();
+    expect(await activate.run(context)).toBe(FAILED);
+    expect(err()).toContain(
+      `${FLAG} is retired, so flag activate changes nothing`,
     );
     expect(writeFile).not.toHaveBeenCalled();
   });

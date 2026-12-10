@@ -23,6 +23,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   readManifestText: vi.fn(() => Promise.resolve('{"flags":[]}')),
+  parseManifest: vi.fn(() => []),
   activationProofWithRunGate: vi.fn(),
   assertMayTurnOn: vi.fn(),
   flagRequires: vi.fn().mockResolvedValue([]),

@@ -45,6 +45,7 @@ vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   readManifestText: vi.fn(() => Promise.resolve('{"flags":[]}')),
+  parseManifest: vi.fn(() => []),
   clearanceAccepted: vi.fn(() => Promise.resolve(false)),
   flagRequires: vi.fn(),
   isWaiverRefusal: vi.fn(),
