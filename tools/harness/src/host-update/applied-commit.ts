@@ -13,8 +13,13 @@ export async function readAppliedCommit(
     if (isMissingFile(error)) {
       return undefined;
     }
+    const code = errorCode(error);
+    if (code === undefined) {
+      throw error;
+    }
     throw new HostUpdateReadError(
-      `could not read the applied commit file (${errorCode(error) ?? "no error code"})`,
+      `could not read the applied commit file ${path} (${code}); make it a file the updater user can read`,
+      { cause: error },
     );
   }
   const commit = text.trim();

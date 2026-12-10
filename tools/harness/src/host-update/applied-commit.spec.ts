@@ -46,12 +46,32 @@ describe("readAppliedCommit", () => {
     await expect(readAppliedCommit(PATH)).resolves.toBeUndefined();
   });
 
-  it("throws a read error that names the error code when the file is denied", async () => {
+  it("throws a read error that names the file, the error code and the fix when the file is denied", async () => {
     vi.mocked(readFile).mockRejectedValue(failingWith("EACCES"));
     const failure = readAppliedCommit(PATH);
     await expect(failure).rejects.toBeInstanceOf(HostUpdateReadError);
     await expect(failure).rejects.toThrow(
-      "could not read the applied commit file (EACCES)",
+      `could not read the applied commit file ${PATH} (EACCES); make it a file the updater user can read`,
     );
+  });
+
+  it("keeps the original file error as the cause of the read error", async () => {
+    const denied = failingWith("EACCES");
+    vi.mocked(readFile).mockRejectedValue(denied);
+    const failure = readAppliedCommit(PATH);
+    await expect(failure).rejects.toMatchObject({ cause: denied });
+  });
+
+  it("throws an error with no error code again, unchanged", async () => {
+    const unexpected = new Error("the disk fell over");
+    vi.mocked(readFile).mockRejectedValue(unexpected);
+    const failure = readAppliedCommit(PATH);
+    await expect(failure).rejects.toBe(unexpected);
+    await expect(failure).rejects.not.toBeInstanceOf(HostUpdateReadError);
+  });
+
+  it("throws a value that is not an error, unchanged", async () => {
+    vi.mocked(readFile).mockRejectedValue("disk fell over");
+    await expect(readAppliedCommit(PATH)).rejects.toBe("disk fell over");
   });
 });
