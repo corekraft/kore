@@ -31,7 +31,7 @@ const remove = vi.fn<LinkTree["remove"]>();
 const tree: LinkTree = { copy, seal, rename, remove };
 
 const fsError = (message: string, code: string) =>
-  Object.assign(new Error(message), { code });
+  Object.assign(new Error(message), { code, syscall: "link" });
 
 function deps(runner: ReturnType<typeof fakeRunner>): CliDeps {
   return {
@@ -164,6 +164,16 @@ describe("installDependencies with no key in the store", () => {
     expect(stderr).toHaveBeenCalledWith(
       `Could not add harness to the dependency store ${STORE}: ENOTEMPTY: directory not empty. The worktree is ready; the next spawn runs npm ci.\n`,
     );
+  });
+
+  it("rethrows a Node argument error that carries a code but no syscall, and renames nothing", async () => {
+    copy.mockRejectedValueOnce(
+      Object.assign(new TypeError("bad path"), {
+        code: "ERR_INVALID_ARG_TYPE",
+      }),
+    );
+    await expect(install(fakeRunner(() => ok()))).rejects.toThrow("bad path");
+    expect(rename).not.toHaveBeenCalled();
   });
 
   it("rethrows an unexpected error while it seeds", async () => {

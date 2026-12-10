@@ -26,7 +26,8 @@ function expected(error: unknown): error is Error {
   return (
     error instanceof UnsharedLinkError ||
     (error instanceof Error &&
-      typeof (error as NodeJS.ErrnoException).code === "string")
+      typeof (error as NodeJS.ErrnoException).code === "string" &&
+      typeof (error as NodeJS.ErrnoException).syscall === "string")
   );
 }
 
