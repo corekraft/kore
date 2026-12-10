@@ -6,7 +6,9 @@ import { ghCallFields } from "./github-calls.js";
 import { recordEvent } from "./ledger-event.js";
 
 vi.mock("node:path");
+vi.mock("../ledger/index.js");
 vi.mock("../runtime/index.js");
+vi.mock("./guard-identity.js");
 vi.mock("./github-calls.js");
 
 const MAIN = "/repo";

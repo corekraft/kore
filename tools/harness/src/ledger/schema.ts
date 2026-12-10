@@ -223,6 +223,7 @@ const RULES: readonly Rule[] = [
     check: isText(NAME),
     hint: NAME_HINT,
     kinds: [...LAUNCH_KINDS, "spawn.unstamped", "github.call", ...WRITER_KINDS],
+    omittableOn: ["github.call"],
   },
   { field: "tier", check: isText(NAME), hint: NAME_HINT, kinds: LAUNCH_KINDS },
   ...LINK_RULES,

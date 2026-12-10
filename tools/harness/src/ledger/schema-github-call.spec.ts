@@ -27,6 +27,15 @@ describe("github.call events", () => {
     });
   });
 
+  it("parse without a role, since a session with no launch role still makes calls", () => {
+    const { role: _role, ...withoutRole } = call;
+
+    expect(parseEvent(withoutRole, "input")).toEqual({
+      ok: true,
+      event: withoutRole,
+    });
+  });
+
   it("require the label, since the label names what was called", () => {
     const { label: _label, ...withoutLabel } = call;
 

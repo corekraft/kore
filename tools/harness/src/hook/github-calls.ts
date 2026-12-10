@@ -5,6 +5,7 @@ import { commandOf, splitSegments } from "./guard-shell.js";
 export interface GhCall {
   tool_name?: unknown;
   tool_input?: unknown;
+  hook_event_name?: unknown;
 }
 
 export interface GhCallFields {
@@ -31,6 +32,9 @@ export function ghCallFields(
 ): GhCallFields[] {
   const command = commandText(call.tool_input);
   if (call.tool_name !== "Bash" || typeof command !== "string") {
+    return [];
+  }
+  if (call.hook_event_name === "PreToolUse") {
     return [];
   }
   const role = env["KORE_ROLE"];

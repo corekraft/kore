@@ -62,6 +62,28 @@ describe("ghCallFields: one entry per gh invocation a Bash call runs", () => {
     expect(vi.mocked(splitSegments)).not.toHaveBeenCalled();
   });
 
+  it("gives nothing for a Bash call the guard blocked before it ran, so no gh request is counted", () => {
+    segmentsOf({ "gh pr list": { name: "gh", args: ["pr", "list"] } });
+
+    expect(
+      ghCallFields(
+        { ...bash("gh pr list"), hook_event_name: "PreToolUse" },
+        {},
+      ),
+    ).toEqual([]);
+  });
+
+  it("gives the gh calls of a Bash call that ran, after its tool end", () => {
+    segmentsOf({ "gh pr list": { name: "gh", args: ["pr", "list"] } });
+
+    expect(
+      ghCallFields(
+        { ...bash("gh pr list"), hook_event_name: "PostToolUse" },
+        {},
+      ),
+    ).toEqual([{ label: "pr list" }]);
+  });
+
   it("gives nothing when the Bash call carries no command text", () => {
     expect(ghCallFields(bash(undefined), {})).toEqual([]);
   });

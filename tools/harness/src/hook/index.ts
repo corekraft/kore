@@ -89,7 +89,7 @@ const feedbackHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "appends ledger events: tool.end on post-edit and tool-failure, and on stop session.stop, with token.usage and token.split when the transcript has them. It sets a marker in the temporary directory when an edited TypeScript file is tracked, and clears it after a passing stop typecheck; the checks only read",
+      "appends ledger events: tool.end on post-edit and tool-failure, with a github.call for each gh command a Bash call ran, and on stop session.stop, with token.usage and token.split when the transcript has them. It sets a marker in the temporary directory when an edited TypeScript file is tracked, and clears it after a passing stop typecheck; the checks only read",
   },
   seeAlso: ["hook guard", "flow report"],
 };
@@ -137,7 +137,7 @@ const guardHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "appends stage-ledger events: tool.start for each call; on a block, tool.end (failure) and guard.block, which names the rule but never the command; on a warning, guard.audit for each rule that fired. It reads .claude/guardrails.yaml and writes no file",
+      "appends stage-ledger events: tool.start for each call; on a block, tool.end (failure) and guard.block, which names the rule but never the command, and no github.call, since the blocked command never ran; on a warning, guard.audit for each rule that fired. It reads .claude/guardrails.yaml and writes no file",
   },
   seeAlso: ["guardrail status", "guardrail replay", "hook feedback"],
 };
