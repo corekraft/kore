@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 rules=${1:?usage: published-ports-netns.sh <rendered firewall file>}
+host_net=$(readlink /proc/1/ns/net) || host_net=
+if [ -z "$host_net" ] || [ "$(readlink /proc/self/ns/net)" = "$host_net" ]; then
+  echo "refused: not in a new network namespace. Run: sudo unshare -nm bash $0 <rendered firewall file>" >&2
+  exit 1
+fi
 PATH=$PATH:/usr/sbin
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
 ip link set lo up
