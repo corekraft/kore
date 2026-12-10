@@ -151,7 +151,9 @@ describe("the sample's ports read and write the repository", () => {
 
     await expect(
       ports.fileIssue([], { sampled: 60, ruleBreaks: 3, limitPassed: true }),
-    ).rejects.toThrow("nothing was written");
+    ).rejects.toThrow(
+      "set `light-path` to false in `infra/environments/local/environment.yaml`",
+    );
     expect(ledger.record).not.toHaveBeenCalled();
   });
 });

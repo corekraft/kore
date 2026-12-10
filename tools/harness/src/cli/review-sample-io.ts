@@ -23,7 +23,7 @@ function firstUrl(listed: string): string | undefined {
   return (JSON.parse(listed) as { url: string }[])[0]?.url;
 }
 const LIST_LIMIT = 500;
-const UNBUILT_ISSUE = `Filing a break issue is not built yet, so nothing was written and the light path stays on. Open an issue titled \`${BREAK_TITLE}\` by hand; the sample then reuses it and turns the flag off.`;
+const UNBUILT_ISSUE = `Filing a break issue is not built yet, so nothing was written and the light path stays on. Open an issue titled \`${BREAK_TITLE}\` by hand, then set \`light-path\` to false in \`infra/environments/local/environment.yaml\` through a pull request by hand.`;
 const UNBUILT_FLAG_OFF =
   "Turning the light path off through a pull request is not built yet, so nothing was written and the light path stays on. Set `light-path` to false in `infra/environments/local/environment.yaml` through a pull request by hand; the sample then sees the flag off.";
 
