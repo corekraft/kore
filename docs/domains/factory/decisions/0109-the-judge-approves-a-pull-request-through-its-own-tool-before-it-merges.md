@@ -60,4 +60,4 @@ Behind the `verdict-carry` flag, which is off, a judge-signed approval given on
 an earlier head counts for a later head when a merge of main alone left the
 pull request's own change the same. The judge still approves through its own
 tool, and a carried approval posts nothing new. A bare owner review does not
-carry: it counts at its exact head only. The tests are in [The judge carries a verdict across a clean merge of main, read at merge time](0247-the-judge-carries-a-verdict-across-a-clean-merge-of-main-read-at-merge-time.md).
+carry: it counts at its exact head only. The tests are in [The judge carries a verdict across a clean merge of main, read at merge time](0250-the-judge-carries-a-verdict-across-a-clean-merge-of-main-read-at-merge-time.md).

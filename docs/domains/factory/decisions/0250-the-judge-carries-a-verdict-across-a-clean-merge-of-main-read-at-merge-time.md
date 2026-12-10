@@ -5,7 +5,7 @@ date: 2026-12-10
 last-verified: 2026-12-10
 ---
 
-# ADR 0247: The judge carries a verdict across a clean merge of main, read at merge time
+# ADR 0250: The judge carries a verdict across a clean merge of main, read at merge time
 
 Source: [Evidence on Every Pull Request, in the Product Lanes Plan](../../../../infra/plans/18-product-lanes.md#step-7-evidence-on-every-pull-request)
 
@@ -70,7 +70,7 @@ percent of the wait. The question came from [Keep review, challenger and evidenc
   that.
 - The author rules of each record stay as they are. The principles review
   keeps its scope.
-- The measure of the carry is [Carry a judge verdict across a merge of main alone](../../../ideas/0194-carry-verdict-across-merge-of-main.md).
+- The measure of the carry is [Carry a judge verdict across a merge of main alone](../../../ideas/0198-carry-verdict-across-merge-of-main.md).
 - [No judge starts on a pull request that conflicts with main](../../../ideas/0156-judge-starts-on-current-branch.md) is narrowed to conflicts, because
   the carry takes the behind-main case. Its refusal of a behind branch would
   otherwise overlap the carry.

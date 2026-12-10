@@ -95,4 +95,4 @@ Behind the `verdict-carry` flag, which is off, the exact-head rule for the
 earlier head counts for a later head when a merge of main alone left the pull
 request's own change the same. With the flag off, the status must match the
 exact head, as above. The carry posts no status and reads only. The tests and
-the carry's reasons are in [The judge carries a verdict across a clean merge of main, read at merge time](../domains/factory/decisions/0247-the-judge-carries-a-verdict-across-a-clean-merge-of-main-read-at-merge-time.md).
+the carry's reasons are in [The judge carries a verdict across a clean merge of main, read at merge time](../domains/factory/decisions/0250-the-judge-carries-a-verdict-across-a-clean-merge-of-main-read-at-merge-time.md).

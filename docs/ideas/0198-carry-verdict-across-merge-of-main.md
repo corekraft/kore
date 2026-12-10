@@ -12,4 +12,4 @@ hypothesis-window: 28d
 guard-metric: leadTimePerMergedChange.current
 ---
 
-# Idea 0194: Carry a judge verdict across a merge of main alone
+# Idea 0198: Carry a judge verdict across a merge of main alone
