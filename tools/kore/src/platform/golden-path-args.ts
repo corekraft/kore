@@ -36,6 +36,7 @@ export function goldenPathArgs(
     ...(golden.safetyDefaults ? ["--set", "safetyDefaults=true"] : []),
     ...(golden.imageDigestEnv ? ["--set", "imageDigestEnv=true"] : []),
     ...(golden.appDelivery ? ["--set", "appDelivery=true"] : []),
+    ...registryAddressArgs(golden),
     ...(golden.serviceIdentity ? ["--set", "serviceIdentity=true"] : []),
     ...(golden.bffSharedSession ? ["--set", "bffSharedSession=true"] : []),
     ...(golden.serviceDatabases ? ["--set", "serviceDatabases=true"] : []),
@@ -46,6 +47,12 @@ export function goldenPathArgs(
     ...appImagesArgs(golden),
     ...listenerArgs(golden),
   ];
+}
+
+function registryAddressArgs(golden: GoldenPathDeliveryValues): string[] {
+  return golden.registryAddress === undefined
+    ? []
+    : ["--set-string", `registryAddress=${golden.registryAddress}`];
 }
 
 function appImagesArgs(golden: GoldenPathDeliveryValues): string[] {

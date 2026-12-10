@@ -1127,4 +1127,9 @@
       "home": "platform-releases",
       "why": "A pull timer on kore-vps rolls out the platform from main.",
     },
+  "0248":
+    {
+      "home": "platform",
+      "why": "Sets the proof that a change of any domain needs when it acts only on a first install and no flag can hold it; it refines the live-proof decision.",
+    },
 }
