@@ -8,7 +8,7 @@ export const approveHelp: CommandHelp = {
     "When the precheck does not pass: fix what it lists, or return the change with judge send-back. Only the judge pane runs it; the judge's role list names it.",
   flags: {
     reviewer:
-      "A login, or several separated by commas, whose principles-review verdicts count; it replaces the reviewerLogins of .claude/harness.json, and without it those logins, else the repository owner's, are used. A light pull request's review check ignores it: it fails only on a failed verdict on the current head from any author.",
+      "A login, or several separated by commas, whose principles-review verdicts count; it replaces the reviewerLogins of .claude/harness.json, and without it those logins, else the repository owner's, are used.",
     repo: "The owner/name of the repository whose PR is approved, such as corekraft/undercurrent; without it, the main checkout's origin repository is used. A repository other than origin runs the precheck in app mode and appends nothing to the ledger.",
   },
   operand: "The pull request number, a positive whole number.",
