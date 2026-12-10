@@ -15,7 +15,14 @@ vi.mock("./scope.js", () => ({
 }));
 
 const ALL: [number, number] = [-Infinity, Infinity];
-const FIGURE: IntervalFigure = { count: 1, p50Seconds: 1, p60Seconds: 1 };
+
+function figureFor(seconds: number[]): IntervalFigure {
+  return {
+    count: seconds.length,
+    p50Seconds: seconds[0] ?? null,
+    p60Seconds: seconds[seconds.length - 1] ?? null,
+  };
+}
 
 const ms = (seconds: number): number => seconds * 1000;
 
@@ -62,7 +69,7 @@ function call(n: number): Parameters<typeof earliest> {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(inWindow).mockReturnValue(true);
-  vi.mocked(figureOf).mockReturnValue(FIGURE);
+  vi.mocked(figureOf).mockImplementation(figureFor);
 });
 
 describe("mergeStageSplit splits a merged change's merge stage into three parts", () => {
@@ -71,12 +78,17 @@ describe("mergeStageSplit splits a merged change's merge stage into three parts"
       .mockReturnValueOnce(ms(150))
       .mockReturnValueOnce(ms(0))
       .mockReturnValueOnce(ms(30))
-      .mockReturnValueOnce(ms(90));
-    mergeStageSplit(
-      [opened(0, 1), started(30, 1), verdict(90, 1), merged(150, 1)],
+      .mockReturnValueOnce(ms(100));
+    const split = mergeStageSplit(
+      [opened(0, 1), started(30, 1), verdict(100, 1), merged(150, 1)],
       ALL,
     );
-    expect(secondsGiven()).toEqual([[60], [30], [60]]);
+    expect(secondsGiven()).toEqual([[50], [30], [70]]);
+    expect(split).toEqual({
+      queueWait: figureFor([50]),
+      timeToReviewStart: figureFor([30]),
+      reviewTime: figureFor([70]),
+    });
   });
 
   it("asks for each pull request's merge, opening, review start and verdict in turn, each from its bound", () => {
@@ -84,16 +96,16 @@ describe("mergeStageSplit splits a merged change's merge stage into three parts"
       .mockReturnValueOnce(ms(150))
       .mockReturnValueOnce(ms(0))
       .mockReturnValueOnce(ms(30))
-      .mockReturnValueOnce(ms(90));
+      .mockReturnValueOnce(ms(100));
     mergeStageSplit(
-      [opened(0, 1), started(30, 1), verdict(90, 1), merged(150, 1)],
+      [opened(0, 1), started(30, 1), verdict(100, 1), merged(150, 1)],
       ALL,
     );
     const [pull, mergedKeep, mergedFrom] = call(0);
     expect(pull).toEqual([
       opened(0, 1),
       started(30, 1),
-      verdict(90, 1),
+      verdict(100, 1),
       merged(150, 1),
     ]);
     expect(mergedKeep(merged(150, 1))).toBe(true);
@@ -108,7 +120,7 @@ describe("mergeStageSplit splits a merged change's merge stage into three parts"
     expect(startedKeep(verdict(90, 1))).toBe(false);
     expect(startedFrom).toBe(ms(0));
     const [, verdictKeep, verdictFrom] = call(3);
-    expect(verdictKeep(verdict(90, 1))).toBe(true);
+    expect(verdictKeep(verdict(100, 1))).toBe(true);
     expect(verdictKeep(started(30, 1))).toBe(false);
     expect(verdictFrom).toBe(ms(30));
   });
@@ -157,7 +169,7 @@ describe("mergeStageSplit leaves out what it cannot place", () => {
       .mockReturnValueOnce(ms(1100))
       .mockReturnValueOnce(ms(1000))
       .mockReturnValueOnce(undefined);
-    vi.mocked(inWindow).mockReturnValueOnce(false).mockReturnValueOnce(true);
+    vi.mocked(inWindow).mockImplementation((_span, at) => at >= ms(1000));
     mergeStageSplit(
       [opened(0, 1), merged(100, 1), opened(1000, 2), merged(1100, 2)],
       window,
@@ -172,9 +184,9 @@ describe("mergeStageSplit leaves out what it cannot place", () => {
 describe("mergeStageSplit reads only what was recorded", () => {
   it("reads every part from no seconds when there are no events", () => {
     expect(mergeStageSplit([], ALL)).toEqual({
-      queueWait: FIGURE,
-      timeToReviewStart: FIGURE,
-      reviewTime: FIGURE,
+      queueWait: figureFor([]),
+      timeToReviewStart: figureFor([]),
+      reviewTime: figureFor([]),
     });
     expect(secondsGiven()).toEqual([[], [], []]);
   });
@@ -196,9 +208,9 @@ describe("mergeStageSplitIn adds the split only when the report asks for it", ()
       .mockReturnValueOnce(undefined);
     expect(mergeStageSplitIn(events, ALL, { mergeStage: true })).toEqual({
       mergeStageSplit: {
-        queueWait: FIGURE,
-        timeToReviewStart: FIGURE,
-        reviewTime: FIGURE,
+        queueWait: figureFor([100]),
+        timeToReviewStart: figureFor([]),
+        reviewTime: figureFor([]),
       },
     });
     expect(secondsGiven()).toEqual([[100], [], []]);
