@@ -32,5 +32,5 @@ The flag does not turn on before a sampling ticket merges. The sampling ticket i
 - While `light-path` is off in local, the merge path runs as the records it refines state. Nothing changes.
 - While `factory-merge` is on, the light path has no effect. The change that adds `factory-merge` decides the light pull requests.
 - A rule break that the judge finds on a light pull request goes back to the writer. The light path does not waive a rule.
-- The flag's effect and its measure are in [A light pull request merges with one writer and one judge](../../../ideas/0194-a-light-pull-request-merges-with-one-writer-and-one-judge.md).
+- The flag's effect and its measure are in [A light pull request merges with one writer and one judge](../../../ideas/0196-a-light-pull-request-merges-with-one-writer-and-one-judge.md).
 - This record grants no permission and turns no flag on.
