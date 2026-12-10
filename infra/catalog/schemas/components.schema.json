@@ -112,6 +112,10 @@
               "pattern": "^[a-z][a-z0-9-]*$"
             }
           },
+          "layersFilteredByValuesFlags": {
+            "type": "boolean",
+            "description": "Set when kore filters this component's componentValues layers by valuesFlags, so a layer whose flag is off is not passed to Helm. The judge reads it before it matches feature-flagged to an overlay edit that adds such a layer; a component without it stays a mismatch for a layer."
+          },
           "patches": {
             "type": "array",
             "items": {
