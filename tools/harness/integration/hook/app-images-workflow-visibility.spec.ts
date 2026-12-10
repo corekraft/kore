@@ -160,7 +160,9 @@ describe("the app-images workflow passes a public caller only when every package
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("corekraft/kore/api");
     expect(result.stderr).toContain("200");
-    expect(result.stderr).toContain("cannot be made private");
+    expect(result.stderr).toContain(
+      "A GitHub package cannot be made private again once public",
+    );
     expect(result.stderr).toContain(
       "stays public until the package is deleted",
     );

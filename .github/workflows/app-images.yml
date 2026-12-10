@@ -308,7 +308,7 @@ jobs:
             case "$anonymous" in
               401|403) ;;
               200)
-                echo "$ref: an anonymous pull token request answers 200, so the package is public, and a public caller would publish it openly. GitHub cannot be made private again once public, so delete the public package or rename the image in images.json, push a first image from outside this workflow so it is created private, then rerun the workflow. What was already published stays public until the package is deleted." >&2
+                echo "$ref: an anonymous pull token request answers 200, so the package is public, and a public caller would publish it openly. A GitHub package cannot be made private again once public, so delete the public package or rename the image in images.json, push a first image from outside this workflow so it is created private, then rerun the workflow. What was already published stays public until the package is deleted." >&2
                 exit 1
                 ;;
               *)
