@@ -79,7 +79,7 @@ test("with dynamic-ddl-credential on the migration Job still mounts no default A
   expect(job(docs)).toContain("      automountServiceAccountToken: false\n");
 });
 
-test("with dynamic-ddl-credential off the migration Job mounts no projected token, so its render is main's", async () => {
+test("with dynamic-ddl-credential off the migration Job mounts no projected token", async () => {
   const docs = await render(...both, ...migrationOn);
   expect(job(docs)).not.toContain("projected:");
   expect(job(docs)).not.toContain("openbao-token");
