@@ -3,12 +3,14 @@ import { gatherChecks, type Checks, type PrView } from "./checks.js";
 import { parseDiff } from "./diff.js";
 import { withManifestSides, type Api } from "./manifest-source.js";
 import { gatheredOf, readyOf } from "./precheck-checks.js";
+import { lightReview } from "./light-review.js";
 import { lightFields } from "./precheck-light.js";
 import { NO_CLAIMS, fakeDeps } from "./precheck-support.js";
 import { apiFor } from "./pr-read.js";
 
 vi.mock("./checks.js");
 vi.mock("./diff.js");
+vi.mock("./light-review.js");
 vi.mock("./manifest-source.js");
 vi.mock("./precheck-light.js");
 vi.mock("./pr-read.js");
@@ -49,16 +51,25 @@ beforeEach(() => {
   vi.mocked(parseDiff).mockReturnValue([]);
   vi.mocked(withManifestSides).mockResolvedValue([]);
   vi.mocked(gatherChecks).mockResolvedValue(MISSING_REVIEW);
+  vi.mocked(lightReview).mockReturnValue({ result: "pass" });
 });
 
 describe("gatheredOf passes a light pull request with no review comment", () => {
-  it("reports light, and passes its review check", async () => {
+  it("reports light, and takes its review check from the light review", async () => {
     vi.mocked(lightFields).mockResolvedValue({ light: true });
+    vi.mocked(lightReview).mockReturnValue({
+      result: "fail",
+      detail: "2 violations",
+    });
 
     const gathered = await gatheredOf(READ);
 
     expect(gathered.light).toBe(true);
-    expect(gathered.base.principlesReview).toEqual({ result: "pass" });
+    expect(lightReview).toHaveBeenCalledWith(VIEW);
+    expect(gathered.base.principlesReview).toEqual({
+      result: "fail",
+      detail: "2 violations",
+    });
   });
 
   it("keeps the full review check of a pull request that is not light", async () => {

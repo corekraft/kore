@@ -8,7 +8,7 @@ export const mergeHelp: CommandHelp = {
     "When the precheck does not pass, send the change back with judge send-back. For another repository, pass the same --repo to judge send-back, or fix what is reported in that repository and rerun judge merge with --repo. When the PR is behind main the command refuses it and names the next step, except for a release pull request under judge-release-proof, whose branch nobody updates. Do not run gh pr merge by hand: a role-bound pane is refused it.",
   flags: {
     reviewer:
-      "A login, or several separated by commas, whose principles-review verdicts count; it replaces the reviewerLogins of .claude/harness.json, and without it those logins, else the repository owner's, are used.",
+      "A login, or several separated by commas, whose principles-review verdicts count; it replaces the reviewerLogins of .claude/harness.json, and without it those logins, else the repository owner's, are used. A light pull request's review check ignores it: it fails only on a failed verdict on the current head from any author.",
     repo: "The owner/name of the repository whose PR is merged, such as corekraft/undercurrent; without it, the main checkout's origin repository is merged. A repository other than origin runs the precheck in app mode, which needs its full run green for the head, or its full workflow absent and its check green.",
   },
   operand: "The pull request number, a positive whole number.",
