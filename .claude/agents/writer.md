@@ -26,7 +26,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 9. **Review before opening.** Run `node skills/bin/harness.mjs review run --branch HEAD` before `harness pr open`. Fix findings, commit the fixes, and rerun until clean or until `MAX_REVIEW_RUNS` (currently 3) reviews have run. At the limit, open the PR with any remaining findings stated for the judge. Branch review prints its verdict and records the reviewed commit. It posts nothing and does not carry approval onto a later PR.
 
-10. **Open the PR.** Run `node skills/bin/harness.mjs pr open --title <title> --pattern <pattern> --issue <n> --body <summary> --run <command>`. Repeat `--run` for each check you ran. Then pr open writes the Evidence section and the `kore/evidence` status. Print its URL.
+10. **Open the PR.** Run `node skills/bin/harness.mjs pr open --title <title> --pattern <pattern> --issue <n> --body <summary> --run <command>`. Repeat `--run` for each check you ran. Then pr open writes the Evidence section and `kore/evidence` status. With `evidence-in-ci` off, which every overlay keeps off, pr open runs the checks here. With `evidence-in-ci` and `evidence-on-actions` both on in the local overlay, the checks run in the evidence workflow, and pr open warns when that run does not succeed. Print its URL.
 
 11. **Multi-line body.** For a multi-line body, write the body to a file with the Write tool. Pass `--body-file <path>` instead of `--body`. Never pass both. Put the attribution line in the body. The tool puts the declaration after it.
 
@@ -42,11 +42,11 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 17. **Commands as mise tasks.** Name each `--run` and `--test` command as a `mise` task, such as `mise run test-related <files>` or `mise run test-integration-harness`. Never use a raw `npx` or `vitest` path. `pr evidence` runs each command in a fresh checkout of the head. A hand-built config or root path can fail to resolve there and post a failing proof.
 
-18. **Code and contract PRs.** pr open passes only `--run`, so it warns for a code or contract PR. Rerun `pr evidence` now, with `--diagram` and `--test`.
+18. **Code and contract PRs.** pr open passes only `--run`, so it warns for a code or contract PR; with `evidence-in-ci` and `evidence-on-actions` on, its workflow run refuses the same way. Rerun `pr evidence` now, with `--diagram` and `--test`.
 
 19. **Check the PR.** Run `node skills/bin/harness.mjs pr check <pr>`. It reads the judge's precheck. Fix every failure it lists, push, and run it once more. Pending CI or a missing review is the judge's to wait on, not a failure you fix. The run never loops past that second check.
 
-20. **Rerun evidence after each push.** After each push, rerun `node skills/bin/harness.mjs pr evidence <pr> --run <command>...`. Use the same `--run` commands, and the same `--diagram` and `--test` flags that the profile needs. Then the Evidence section and the `kore/evidence` status describe the new head.
+20. **Rerun evidence after each push.** After each push, rerun `node skills/bin/harness.mjs pr evidence <pr> --run <command>...` with the same `--run`, `--diagram` and `--test` flags the profile needs. Then the Evidence section and the `kore/evidence` status describe the new head. A fork head is refused by the workflow, so with `evidence-on-actions` on, as the local overlay has it, run `pr evidence <pr> --args-json '["--run","<command>","--test","<command>","--diagram","<Mermaid text>"]'` on this host, where a --diagram value is Mermaid text, not a file.
 
 21. **Never merge.** You never merge: only the judge merges, through its merge tool, after re-running the precheck.
 
@@ -72,6 +72,8 @@ Write multi-line files and scripts with the Write tool, not a heredoc; the guard
 
 The table gives the flags that `pr evidence` needs for each profile. The first row that matches the PR, read from top to bottom, selects its profile.
 
+<!-- prettier-ignore-start -->
+
 | Profile | Selected when | Flags that `pr evidence` needs |
 |---|---|---|
 | Docs-only | The PR has no shape label, every changed path is Markdown outside `.claude/` and `skills/`, and there are fewer than 100 of them (gh lists no more). | `--run` only. No `--test`. Never run kb-check locally. `full.yml` runs kb-check `--strict`, and `harness queue merge` dispatches it once per landing. A cheap `--run 'git diff --stat origin/main...HEAD'` will do. Add `--diagram` only when the change alters a plan's or ADR's structure or a flow. |
@@ -80,6 +82,8 @@ The table gives the flags that `pr evidence` needs for each profile. The first r
 | Decision | The PR has the shape label `shape:decision`. | Neither `--diagram` nor `--test`. Its body names its brief with a `Refs #<n>` line. |
 | Live proof | The PR has the shape label `shape:live-proof`. | Neither `--diagram` nor `--test`. Its Proof part needs a recorded kore-vps live-run outcome for the idea that `--idea` names. |
 | Activation | The PR has the shape label `shape:activation`. | Neither `--diagram` nor `--test`. Its Proof part is a stated skip, because the gating outcome is recorded on kore-vps. |
+
+<!-- prettier-ignore-end -->
 
 ## Skills
 
