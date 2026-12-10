@@ -90,6 +90,7 @@
       "k3s-packaged-addons-off": true,
       "k3s-upgrade-window": false,
       "kernel-reboot-in-window": false,
+      "platform-rollout-apply": false,
       "host-published-ports": false,
       "gateway-namespace-marks": true,
       "platform-hostname-ownership": false,

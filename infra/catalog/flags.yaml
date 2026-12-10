@@ -434,6 +434,11 @@
         "applies": ["vps"]
       },
       {
+        "name": "platform-rollout-apply",
+        "kind": "feature",
+        "applies": ["vps"]
+      },
+      {
         "name": "registry-tailnet-forward",
         "kind": "environment",
         "applies": ["vps", "managed-example"],
