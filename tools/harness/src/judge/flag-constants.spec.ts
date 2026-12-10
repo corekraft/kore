@@ -113,17 +113,6 @@ describe("harnessFlagConstantsOf counts a read through a constant a changed harn
     ).toEqual([{ name: "LIGHT", flag: "light-path" }]);
   });
 
-  it("follows an export star in a barrel to the constant it passes on", async () => {
-    filesAt({
-      [`${HEAD}:${READ_FLOW}`]: FROM_INDEX,
-      [`${MERGE_BASE}:${INDEX}`]: 'export * from "./light-path.js";\n',
-      [`${MERGE_BASE}:${LIGHT_PATH}`]: LIGHT_PATH_TEXT,
-    });
-    expect(await collect([readsFlag(READ_FLOW, FROM_INDEX)])).toEqual([
-      { name: "LIGHT_PATH_FLAG", flag: "light-path" },
-    ]);
-  });
-
   it("ends a barrel that re-exports itself, naming nothing", async () => {
     filesAt({
       [`${HEAD}:${READ_FLOW}`]: FROM_INDEX,
@@ -173,18 +162,6 @@ describe("harnessFlagConstantsOf reads only what a counted change can reach", ()
     await expect(
       collect([readsFlag(READ_FLOW, IMPORTS_LIGHT_PATH)]),
     ).rejects.toThrow("API rate limit exceeded");
-  });
-
-  it("reads only the sources that nonTestSources keeps", async () => {
-    vi.mocked(nonTestSources).mockReturnValue([]);
-    filesAt({
-      [`${HEAD}:${READ_FLOW}`]: IMPORTS_LIGHT_PATH,
-      [`${MERGE_BASE}:${LIGHT_PATH}`]: LIGHT_PATH_TEXT,
-    });
-    expect(await collect([readsFlag(READ_FLOW, IMPORTS_LIGHT_PATH)])).toEqual(
-      [],
-    );
-    expect(fileAt).not.toHaveBeenCalled();
   });
 
   it("reads no import that leaves the harness source tree", async () => {

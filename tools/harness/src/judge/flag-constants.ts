@@ -23,8 +23,6 @@ const IMPORT = /import\s*\{([^}]*)\}\s*from\s*["'](\.{1,2}\/[^"'\n]+)["']/g;
 
 const REEXPORT = /export\s*\{([^}]*)\}\s*from\s*["'](\.{1,2}\/[^"'\n]+)["']/g;
 
-const REEXPORT_ALL = /export\s*\*\s*from\s*["'](\.{1,2}\/[^"'\n]+)["']/g;
-
 const READ_CONCURRENCY = 8;
 
 const MAX_REEXPORT_DEPTH = 3;
@@ -90,18 +88,6 @@ async function exportsOf(
       const flag = reached.get(imported);
       if (flag !== undefined) {
         exported.set(local, flag);
-      }
-    }
-  }
-  for (const match of text.matchAll(REEXPORT_ALL)) {
-    const target = harnessModule(module, match[1] ?? "");
-    if (target === undefined) {
-      continue;
-    }
-    const reached = await exportsOf(api, repo, mergeBase, target, depth - 1);
-    for (const [name, flag] of reached) {
-      if (!exported.has(name)) {
-        exported.set(name, flag);
       }
     }
   }
