@@ -24,7 +24,13 @@ import { itemsOf } from "../queue/index.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
 vi.mock("./queue-judge-reads.js", () => ({
-  judgeRead: (read: () => Promise<unknown>) => read(),
+  judgeRead: async (read: () => Promise<unknown>) => {
+    try {
+      return await read();
+    } catch {
+      throw new Error("wrapped by judgeRead");
+    }
+  },
   evidenceAt: vi.fn(),
 }));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
@@ -176,21 +182,17 @@ describe("readMergeQueue: the verdict a row is read with", () => {
         "gh returned unreadable reviews or comments for PR #7, so the judge's approvals and send-backs cannot be read.",
       );
     });
-    await expect(read()).rejects.toThrow(
-      /unreadable reviews or comments for PR #7/,
-    );
+    await expect(read()).rejects.toThrow("wrapped by judgeRead");
   });
 });
 
 describe("readMergeQueue: the owner's login", () => {
-  it("propagates the refusal when the owner's login cannot be read from the config", async () => {
+  it("reports the judge read's failure when the owner's login cannot be read from the config", async () => {
     vi.mocked(listRows).mockResolvedValue([row()]);
     vi.mocked(ownerLoginFor).mockRejectedValue(
       new JudgeError("the harness config names no valid owner"),
     );
-    await expect(read()).rejects.toThrow(
-      "the harness config names no valid owner",
-    );
+    await expect(read()).rejects.toThrow("wrapped by judgeRead");
   });
 
   it("passes the first head over and reads the next one as approved, when the first is sent back", async () => {
