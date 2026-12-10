@@ -31,6 +31,9 @@ vi.mock("./checks.js");
 vi.mock("./declaration.js");
 vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
+vi.mock("./overlay-edit-sources.js", () => ({
+  overlayEditGatesOf: vi.fn(async () => ({})),
+}));
 vi.mock("./release-evidence.js");
 vi.mock("./pr-read.js");
 vi.mock("./verdict.js");
