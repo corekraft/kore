@@ -54,7 +54,7 @@ export async function sampleRun(context: CommandContext): Promise<number> {
 
 export const sample: Command = {
   summary:
-    "review the picked light merges of the last 7 days with a Sonnet principles review; at least 60 sampled merges with more than 3 percent rule breaks is the limit that turns the light path off",
+    "review the picked light merges of the last 7 days with a Sonnet principles review; at least 60 sampled merges with more than 3 percent rule breaks is the limit that turns the light path off, once that step is built",
   options: { "dry-run": "boolean" },
   help: sampleHelp,
   run: sampleRun,
