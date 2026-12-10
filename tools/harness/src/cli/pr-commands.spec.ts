@@ -119,6 +119,29 @@ describe("harness pr open creates the PR through the runner with the rendered bo
   });
 });
 
+describe("harness pr open hands the ticket options to the renderer and the ticket gate", () => {
+  it("hands the pattern override to the renderer and the issue and override to the ticket gate", async () => {
+    const f = fixture({
+      ...REQUIRED,
+      issue: "746",
+      "pattern-override": "The flag gates the rollout.",
+    });
+    await prOpenRun(f.context);
+    expect(renderPrBody).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patternOverride: "The flag gates the rollout.",
+      }),
+    );
+    expect(gatedBody).toHaveBeenCalledWith(
+      f.context,
+      expect.objectContaining({
+        issue: 746,
+        patternOverride: "The flag gates the rollout.",
+      }),
+    );
+  });
+});
+
 describe("harness pr open creates nothing it would have to refuse", () => {
   it("creates no PR when the renderer refuses the contract", async () => {
     const f = fixture(REQUIRED);

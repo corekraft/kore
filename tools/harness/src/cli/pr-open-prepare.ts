@@ -3,11 +3,14 @@ import type { CommandContext } from "../runtime/index.js";
 import { checklistModes, repoOf } from "./judge-shared.js";
 import { openedBody } from "./pr-author-marker.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
+import { ticketGate } from "./pr-open-ticket-gate.js";
 
 export interface GatedBodyInput {
   pattern: string;
   idea: string;
   body: string;
+  issue?: number;
+  patternOverride?: string;
 }
 
 export interface GatedBody {
@@ -27,6 +30,14 @@ export async function gatedBody(
 ): Promise<GatedBody> {
   const { deps } = context;
   const repo = await repoOf(context);
+  if (input.issue !== undefined) {
+    await ticketGate(deps.runner, await deps.root(), {
+      repo,
+      issue: input.issue,
+      pattern: input.pattern,
+      patternOverride: input.patternOverride,
+    });
+  }
   const check: PatternCheck = namesAnotherDiff(context)
     ? UNCHECKED
     : await checkPattern(context, await deps.root(), repo, input.pattern);

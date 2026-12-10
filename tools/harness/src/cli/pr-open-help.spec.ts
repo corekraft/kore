@@ -18,10 +18,20 @@ describe("harness pr open is declared as a mutating command", () => {
       "idea",
       "issue",
       "pattern",
+      "pattern-override",
       "reason",
       "run",
       "title",
     ]);
+  });
+
+  it("says in its help what --pattern-override does, and that a ticket mismatch is refused without it", () => {
+    const open = prCommands["open"];
+    expect(open?.help?.flags["pattern-override"]).toContain(
+      "Pattern override:",
+    );
+    expect(open?.help?.flags.pattern).toContain("--pattern-override");
+    expect(open?.help?.exits?.[1]?.meaning).toContain("--pattern-override");
   });
 
   it("says in its help that --expand-step none writes no Expand step line", () => {

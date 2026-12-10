@@ -1,0 +1,96 @@
+import { describe, expect, it, vi } from "vitest";
+import { JudgeError } from "../judge/index.js";
+import type { Runner } from "../runtime/index.js";
+import { readTicketPattern } from "./pr-open-ticket.js";
+
+function runnerReplying(code: number, stdout: string, stderr = "") {
+  const run = vi.fn<Runner["run"]>();
+  run.mockResolvedValue({ code, stdout, stderr });
+  return { run };
+}
+
+const bodyJson = (body: string) => JSON.stringify({ body });
+
+describe("readTicketPattern reads the ticket's body through gh, in the repository it targets", () => {
+  it("runs gh issue view for the issue with the repository and the root as cwd", async () => {
+    const runner = runnerReplying(0, bodyJson(""));
+    await readTicketPattern(runner, "/repo", "corekraft/kore", 4361);
+    expect(runner.run).toHaveBeenCalledWith(
+      "gh",
+      ["issue", "view", "4361", "--repo", "corekraft/kore", "--json", "body"],
+      { cwd: "/repo" },
+    );
+  });
+});
+
+describe("readTicketPattern returns the safety pattern the ticket names", () => {
+  it("returns the pattern on the ticket's Safety pattern line", async () => {
+    const runner = runnerReplying(
+      0,
+      bodyJson("## Problem\n\nText.\n\nSafety pattern: no-behaviour-change\n"),
+    );
+    expect(
+      await readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
+    ).toBe("no-behaviour-change");
+  });
+
+  it("ignores a Safety pattern line inside an HTML comment, which the template leaves behind", async () => {
+    const runner = runnerReplying(
+      0,
+      bodyJson("<!-- Safety pattern: feature-flagged -->\nNo declaration.\n"),
+    );
+    expect(
+      await readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
+    ).toBeUndefined();
+  });
+
+  it("ignores a mention of the Safety pattern line in the middle of a sentence", async () => {
+    const runner = runnerReplying(
+      0,
+      bodyJson("Each ticket has a Safety pattern: line; this one has none.\n"),
+    );
+    expect(
+      await readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
+    ).toBeUndefined();
+  });
+
+  it("returns nothing for a ticket with no Safety pattern line, so the writer's pattern stands", async () => {
+    const runner = runnerReplying(0, bodyJson("## Problem\n\nNo pattern.\n"));
+    expect(
+      await readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
+    ).toBeUndefined();
+  });
+
+  it("returns nothing for a Safety pattern line with no value after it", async () => {
+    const runner = runnerReplying(0, bodyJson("Safety pattern:\n\nNext.\n"));
+    expect(
+      await readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
+    ).toBeUndefined();
+  });
+});
+
+describe("readTicketPattern refuses when gh cannot give it the ticket, and never guesses that there is no pattern", () => {
+  it("refuses with gh's error and the fix when gh exits non-zero", async () => {
+    const runner = runnerReplying(1, "", "HTTP 401: Bad credentials\n");
+    const read = readTicketPattern(runner, "/repo", "corekraft/kore", 4361);
+    await expect(read).rejects.toThrow(JudgeError);
+    await expect(read).rejects.toThrow(
+      "gh issue view failed for the --issue ticket in corekraft/kore: HTTP 401: Bad credentials.",
+    );
+    await expect(read).rejects.toThrow("Check `gh auth status`");
+  });
+
+  it("refuses output that is not JSON, rather than reading it as a ticket with no pattern", async () => {
+    const runner = runnerReplying(0, "not json");
+    await expect(
+      readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
+    ).rejects.toThrow("printed no body for the --issue ticket");
+  });
+
+  it("refuses a reply that has no body string", async () => {
+    const runner = runnerReplying(0, JSON.stringify({ title: "Ticket" }));
+    await expect(
+      readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
+    ).rejects.toThrow("printed no body for the --issue ticket");
+  });
+});

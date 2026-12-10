@@ -9,6 +9,7 @@ export interface PrBodyInput {
   idea?: string;
   expandStep?: number | "none";
   reason?: string;
+  patternOverride?: string;
   noneOn?: boolean;
 }
 
@@ -45,6 +46,24 @@ function reasonLine(pattern: string, reason: string | undefined): string[] {
   return [`Reason: ${why}`];
 }
 
+function patternOverrideLine(override: string | undefined): string[] {
+  if (override === undefined) {
+    return [];
+  }
+  const why = override.trim();
+  if (why === "") {
+    throw new JudgeError(
+      "--pattern-override needs a reason <one sentence> saying why the ticket's safety pattern does not fit; --pattern-override is blank.",
+    );
+  }
+  if (/[\r\n]/.test(why)) {
+    throw new JudgeError(
+      "--pattern-override must be one line, because the reason becomes one Pattern override line of the PR body. Pass the reason on one line.",
+    );
+  }
+  return [`Pattern override: ${why}`];
+}
+
 export function renderPrBody(input: PrBodyInput): PrBody {
   const { pattern, expandStep } = input;
   if (!declarable(pattern, input.noneOn === true)) {
@@ -63,6 +82,7 @@ export function renderPrBody(input: PrBodyInput): PrBody {
     );
   }
   const reason = reasonLine(pattern, input.reason);
+  const override = patternOverrideLine(input.patternOverride);
   const warnings: string[] = [];
   if (input.closes === true && input.idea !== undefined) {
     warnings.push(
@@ -77,6 +97,7 @@ export function renderPrBody(input: PrBodyInput): PrBody {
       ? undefined
       : `Expand step: #${expandStep}`,
     ...reason,
+    ...override,
     `Safety pattern: ${pattern}`,
   ].filter((line): line is string => line !== undefined);
   const summary = input.body.trim();
