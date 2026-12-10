@@ -5,7 +5,9 @@ expected-outcome: Five pull requests opened with the flag on each have a review 
 measurement: Count the pull requests whose review log shows a posted verdict and whose review comment is on the pull request, across the proof worktrees; five are required.
 safety-pattern: feature-flagged
 date: 2026-12-10
-issue: 4367
+issue: https://github.com/corekraft/kore/issues/4563
 ---
 
 # Idea 0204: Prove review-at-open works in local
+
+This idea is the live proof for [Prove review-at-open in local and turn it on](https://github.com/corekraft/kore/issues/4367). The ticket stays open until the flag is on in main.
