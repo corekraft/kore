@@ -10,13 +10,14 @@ import {
   withPause,
   type Pause,
 } from "./wait-hc-children.js";
-import { pollPause } from "./wait-pause.js";
+import { childrenPause, messageOf, pollPause } from "./wait-pause.js";
 
 vi.mock("../session/index.js", () => ({
   terminalsFor: vi.fn(),
 }));
-vi.mock("./wait-pause.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./wait-pause.js")>()),
+vi.mock("./wait-pause.js", () => ({
+  childrenPause: vi.fn(),
+  messageOf: vi.fn(),
   pollPause: vi.fn(),
 }));
 
@@ -58,6 +59,8 @@ function hcCaller(): TerminalsMock {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(messageOf).mockImplementation((error) => error.error.message);
+  vi.mocked(childrenPause).mockReturnValue(vi.fn(async () => false));
 });
 
 describe("hcChildrenFor: the children wait runs only for a --pr target, from an hc terminal", () => {
