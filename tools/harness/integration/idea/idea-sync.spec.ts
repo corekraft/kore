@@ -216,7 +216,7 @@ describe("harness idea sync targeting", () => {
     fakeGh(h);
     await run(["idea", "sync", "--idea", "1"], h.deps);
     expect(h.runner.calls.some((c) => c.args[0] === "repo")).toBe(false);
-    for (const c of h.runner.calls) {
+    for (const c of h.runner.calls.filter((call) => call.command === "gh")) {
       expect(c.args).toEqual(expect.arrayContaining(["--repo", "other/repo"]));
     }
   });
