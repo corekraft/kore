@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { githubCallers } from "../flow/index.js";
 import type { CliDeps, CommandContext } from "../runtime/index.js";
 import { testHarness } from "../testing/index.js";
@@ -10,10 +10,7 @@ vi.mock("./ledger-commands.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./ledger-commands.js")>()),
   openLedger: vi.fn(),
 }));
-vi.mock("./flow-commands-flags.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./flow-commands-flags.js")>()),
-  parseWindowFlags: vi.fn(),
-}));
+vi.mock("./flow-commands-flags.js", () => ({ parseWindowFlags: vi.fn() }));
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flow/index.js")>()),
   githubCallers: vi.fn(),
@@ -35,13 +32,6 @@ const FIGURES = {
   unattributed: 2,
 };
 
-function ledgerOf() {
-  return {
-    list: vi.fn(async () => ({ events: [], skipped: 2 })),
-    record: vi.fn(),
-  };
-}
-
 function contextOf(
   options: Record<string, string | boolean> = {},
   json = false,
@@ -52,10 +42,13 @@ function contextOf(
   return { context, out: () => h.out(), err: () => h.err() };
 }
 
-let ledger: ReturnType<typeof ledgerOf>;
+let ledger: { list: Mock; record: Mock };
 
 beforeEach(() => {
-  ledger = ledgerOf();
+  ledger = {
+    list: vi.fn(async () => ({ events: [], skipped: 2 })),
+    record: vi.fn(),
+  };
   vi.mocked(openLedger).mockResolvedValue({ ledger: ledger as never });
   vi.mocked(parseWindowFlags).mockReturnValue({} as never);
   vi.mocked(githubCallers).mockReturnValue(FIGURES);
