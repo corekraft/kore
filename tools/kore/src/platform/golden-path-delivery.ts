@@ -205,11 +205,7 @@ function serviceListenerSetsValues(repository: Repository): {
     : {};
 }
 
-function listenerIngressValues(repository: Repository): {
-  internalDomain?: string;
-  internalGateway?: { name: string; namespace: string };
-  externalGateway?: { name: string; namespace: string };
-} {
+function listenerIngressValues(repository: Repository) {
   const { environment } = repository;
   if (environment.features?.["service-listener-sets"] !== true) {
     return {};
@@ -220,7 +216,12 @@ function listenerIngressValues(repository: Repository): {
     internalGateway: gatewayName(internalGateway(environment)),
     ...(external === undefined
       ? {}
-      : { externalGateway: gatewayName(external) }),
+      : {
+          externalGateway: {
+            ...gatewayName(external),
+            issuer: external.issuer,
+          },
+        }),
   };
 }
 

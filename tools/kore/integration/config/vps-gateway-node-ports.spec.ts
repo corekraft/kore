@@ -22,12 +22,9 @@ function withFeatures(
 const portTableErrors = (errors: readonly string[]) =>
   errors.filter((error) => /is not published|port-table/.test(error));
 
-test("the real vps overlay with every flag off passes validation, with no port-table refusal", async () => {
+test("the real vps overlay, with host-published-ports on, passes validation with no port-table refusal", async () => {
   const repository = await loadRepository("vps");
-  assert.equal(
-    repository.environment.features?.["host-published-ports"],
-    false,
-  );
+  assert.equal(repository.environment.features?.["host-published-ports"], true);
   assert.deepEqual(await validateRepository(repository), []);
 });
 
