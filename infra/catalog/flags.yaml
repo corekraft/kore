@@ -671,6 +671,7 @@
         "name": "worktree-dependency-store",
         "kind": "harness",
         "applies": ["local"]
-      }
+      },
+      { "name": "verdict-carry", "kind": "harness", "applies": ["local"] }
     ]
 }
