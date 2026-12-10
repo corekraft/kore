@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
+import { activationOn } from "../judge/index.js";
 import { checklistModes, repoOf } from "./judge-shared.js";
 import { openedBody } from "./pr-author-marker.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
@@ -11,6 +12,7 @@ import { ticketGate } from "./pr-open-ticket-gate.js";
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeError extends Error {},
   NONE: "none",
+  activationOn: vi.fn<() => Promise<boolean>>(),
 }));
 vi.mock("./judge-shared.js", () => ({
   checklistModes: vi.fn(),
@@ -51,6 +53,7 @@ function contextOf(options: Record<string, string | boolean> = {}) {
 }
 
 beforeEach(() => {
+  vi.mocked(activationOn).mockResolvedValue(false);
   vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
   vi.mocked(checklistModes).mockResolvedValue(modes("enforce"));
   vi.mocked(checkPattern).mockReset();
@@ -84,6 +87,7 @@ describe("gatedBody checks the ticket's pattern only when the PR names an issue"
       pattern: "feature-flagged",
       patternOverride: "The flag gates the rollout.",
       mode: "enforce",
+      activation: false,
     });
   });
 

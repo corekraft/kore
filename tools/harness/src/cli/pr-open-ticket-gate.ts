@@ -8,6 +8,7 @@ export interface TicketGateInput {
   pattern: string;
   patternOverride: string | undefined;
   mode: "audit" | "enforce";
+  activation?: boolean;
 }
 
 export async function ticketGate(
@@ -17,7 +18,13 @@ export async function ticketGate(
 ): Promise<string | undefined> {
   let ticket: string | undefined;
   try {
-    ticket = await readTicketPattern(runner, root, input.repo, input.issue);
+    ticket = await readTicketPattern(
+      runner,
+      root,
+      input.repo,
+      input.issue,
+      input.activation === true,
+    );
   } catch (error) {
     if (!(error instanceof JudgeError)) {
       throw error;
