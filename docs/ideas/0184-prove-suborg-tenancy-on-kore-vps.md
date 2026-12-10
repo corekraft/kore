@@ -26,6 +26,7 @@ Suborg tenancy makes each suborg an Organization claim with its own namespace an
 4. The local environment has one, a record named `canary`. Write the vps record by hand, as a commit, like that one. The owner names the suborg. The parent is `platform`. The owner sets the quota.
 5. The vps overlay records `cluster.serviceCidr`, which this flag needs only with the network policy flag. The vps overlay records `10.43.0.0/16`.
 6. The vps preflight needs two release locks, whatever flags are on. The release attaches both files: `platform-charts.lock.json` and `template-images.lock.json`.
+7. While `platform-argocd-delivery` is on, `kore platform up` writes the URL of `origin` and `HEAD` into Argo CD. The checkout must meet three conditions. Its `origin` URL is `https://github.com/corekraft/kore.git`, with no credential. Its `HEAD` is a commit of main. The proof flags stay uncommitted.
 
 ## Commands and what each must print
 
