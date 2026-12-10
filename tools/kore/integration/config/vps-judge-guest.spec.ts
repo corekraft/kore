@@ -40,7 +40,7 @@ test("the cloud-init wait accepts exit codes 0 and 2 and fails on any other", as
   );
   assert.match(
     script,
-    /if \[ "\$cloud_init" -ne 0 \] && \[ "\$cloud_init" -ne 2 \]; then/,
+    /if \[ "\$cloud_init" -ne 0 \] && \[ "\$cloud_init" -ne 2 \]; then\n[^\n]*\n\s*exit 1\n\s*fi/,
   );
 });
 
