@@ -3,12 +3,14 @@ import {
   componentGates,
   editsMapping,
   NO_COMPONENTS,
+  type ComponentGate,
 } from "./component-reach.js";
 import {
   featureFlaggedGates,
   overlaysReadable,
   type FeatureGates,
 } from "./hints-feature.js";
+import { nonTestSources } from "./source-kind.js";
 import { offEverywhere, upstreamGates } from "./upstream-gate.js";
 import { add, ctx, del, file } from "./tooling.fixtures.js";
 
@@ -16,6 +18,11 @@ vi.mock("./component-reach.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./component-reach.js")>()),
   componentGates: vi.fn(),
   editsMapping: vi.fn(),
+}));
+
+vi.mock("./source-kind.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./source-kind.js")>()),
+  nonTestSources: vi.fn(),
 }));
 
 vi.mock("./upstream-gate.js", async (importOriginal) => ({
@@ -41,8 +48,14 @@ const probe = file(PATH, [
   [ctx("export function runCanaryProbe() {"), add("  return 1;")],
 ]);
 const spec = file(SPEC, [[ctx("describe("), del("  it();")]]);
+const gate: ComponentGate = {
+  file: PATH,
+  component: "kore-canary-prober",
+  flag: "canary-prober",
+};
 
 beforeEach(() => {
+  vi.mocked(nonTestSources).mockReturnValue([probe]);
   vi.mocked(offEverywhere).mockReturnValue(OFF);
   vi.mocked(upstreamGates).mockReturnValue([]);
   vi.mocked(componentGates).mockReturnValue({ gates: [] });
@@ -72,13 +85,19 @@ describe("overlaysReadable is true only when every overlay's features can be rea
   });
 });
 
-describe("featureFlaggedGates asks the reach check only for readable overlays and a diff that edits no mapping", () => {
-  it("passes the non-test sources and the flags off everywhere to the reach check", () => {
+describe("featureFlaggedGates passes the non-test sources to both checks, with the flags off in every overlay", () => {
+  it("passes the sources that nonTestSources returns, not the raw changed files, to the reach check", () => {
     featureFlaggedGates([probe, spec], OVERLAYS, {
       ...GATES,
       components: READER,
     });
+    expect(nonTestSources).toHaveBeenCalledWith([probe, spec]);
     expect(componentGates).toHaveBeenCalledWith([PATH], OFF, READER);
+  });
+
+  it("passes the same sources and the flags off everywhere to the upstream check", () => {
+    featureFlaggedGates([probe], OVERLAYS, GATES);
+    expect(upstreamGates).toHaveBeenCalledWith([probe], OFF, GATES);
   });
 
   it("uses the reader that finds nothing when the gate texts name no components", () => {
@@ -87,11 +106,6 @@ describe("featureFlaggedGates asks the reach check only for readable overlays an
   });
 
   it("reports the reach the check returns", () => {
-    const gate = {
-      file: PATH,
-      component: "kore-canary-prober",
-      flag: "canary-prober",
-    };
     vi.mocked(componentGates).mockReturnValue({ gates: [gate] });
     expect(featureFlaggedGates([probe], OVERLAYS, GATES).reached).toStrictEqual(
       [gate],

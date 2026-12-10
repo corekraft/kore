@@ -1,76 +1,46 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  componentGates,
-  editsMapping,
-  type ComponentGate,
-  type ComponentReader,
-} from "./component-reach.js";
+import type { ComponentGate } from "./component-reach.js";
 import { hintsFor, type BaseOverlay } from "./hints.js";
-import type { FeatureGates } from "./hints-feature.js";
-import { upstreamGates } from "./upstream-gate.js";
+import { featureFlaggedGates, type FeatureGates } from "./hints-feature.js";
 import { add, ctx, file } from "./tooling.fixtures.js";
 
-vi.mock("./component-reach.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./component-reach.js")>()),
-  componentGates: vi.fn(),
-  editsMapping: vi.fn(),
-}));
-
-vi.mock("./upstream-gate.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./upstream-gate.js")>()),
-  upstreamGates: vi.fn(),
+vi.mock("./hints-feature.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./hints-feature.js")>()),
+  featureFlaggedGates: vi.fn(),
 }));
 
 const PATH = "tools/kore/src/cluster/canary-probe.ts";
-const SPEC = "tools/kore/src/cluster/canary-probe.spec.ts";
-const READER: ComponentReader = {
-  components: () => undefined,
-  sources: () => undefined,
-  importsOf: () => undefined,
-};
-const REACH: FeatureGates = {
-  before: new Map(),
-  after: new Map(),
-  components: READER,
-};
 const GATE: ComponentGate = {
   file: PATH,
   component: "kore-canary-prober",
   flag: "canary-prober",
 };
-const base = (
-  environment: string,
-  features: Record<string, unknown> | null,
-): BaseOverlay => ({ environment, features });
-const OFF_OVERLAYS: BaseOverlay[] = [
-  base("local", { "canary-prober": false }),
-  base("vps", { "canary-prober": false }),
+const GATES: FeatureGates = { before: new Map(), after: new Map() };
+const OVERLAYS: BaseOverlay[] = [
+  { environment: "local", features: { "canary-prober": false } },
+  { environment: "vps", features: { "canary-prober": false } },
 ];
 const probe = file(PATH, [
   [ctx("export function runCanaryProbe() {"), add("  return 1;")],
 ]);
 
 beforeEach(() => {
-  vi.mocked(componentGates).mockReturnValue({ gates: [] });
-  vi.mocked(editsMapping).mockReturnValue(false);
-  vi.mocked(upstreamGates).mockReturnValue([]);
+  vi.mocked(featureFlaggedGates).mockReturnValue({ upstream: [], reached: [] });
 });
 
-describe("hintsFor feature-flagged asks the component reader for the diff's non-test sources", () => {
-  it("passes the non-test source paths and the flags off everywhere to the reach check", () => {
-    const test = file(SPEC, [[ctx("describe("), add("  it();")]]);
-    hintsFor("feature-flagged", [probe, test], OFF_OVERLAYS, [], REACH);
-    expect(componentGates).toHaveBeenCalledWith(
-      [PATH],
-      new Set(["canary-prober"]),
-      READER,
-    );
+describe("hintsFor feature-flagged hands the result of the feature gates to the hint", () => {
+  it("asks the feature gates for the changed files, the overlays and the gate texts", () => {
+    hintsFor("feature-flagged", [probe], OVERLAYS, [], GATES);
+    expect(featureFlaggedGates).toHaveBeenCalledWith([probe], OVERLAYS, GATES);
   });
 
-  it("reports the component gates the reach check returns, and keeps flagPresentAndOff false", () => {
-    vi.mocked(componentGates).mockReturnValue({ gates: [GATE] });
+  it("reports the component gates in their own key, and keeps flagPresentAndOff false", () => {
+    vi.mocked(featureFlaggedGates).mockReturnValue({
+      upstream: [],
+      reached: [GATE],
+    });
     expect(
-      hintsFor("feature-flagged", [probe], OFF_OVERLAYS, [], REACH),
+      hintsFor("feature-flagged", [probe], OVERLAYS, [], GATES),
     ).toStrictEqual({
       flags: [],
       flagPresentAndOff: false,
@@ -78,28 +48,28 @@ describe("hintsFor feature-flagged asks the component reader for the diff's non-
     });
   });
 
-  it("reports no component hint when the reach check refuses", () => {
+  it("reports no component key when the feature gates find none", () => {
     expect(
-      hintsFor("feature-flagged", [probe], OFF_OVERLAYS, [], REACH),
+      hintsFor("feature-flagged", [probe], OVERLAYS, [], GATES),
     ).toStrictEqual({ flags: [], flagPresentAndOff: false });
   });
 
-  it("does not consult the reach check when the diff edits the catalog or an image, which define the component", () => {
-    vi.mocked(editsMapping).mockReturnValue(true);
+  it("reports the upstream gates in their own key, beside the component gates", () => {
+    const upstream = {
+      name: "dataBackupCommand",
+      path: PATH,
+      flags: ["database-backups"],
+    };
+    vi.mocked(featureFlaggedGates).mockReturnValue({
+      upstream: [upstream],
+      reached: [],
+    });
     expect(
-      hintsFor("feature-flagged", [probe], OFF_OVERLAYS, [], REACH),
-    ).toStrictEqual({ flags: [], flagPresentAndOff: false });
-    expect(componentGates).not.toHaveBeenCalled();
-  });
-
-  it("does not consult the reach check when an overlay's features cannot be read", () => {
-    hintsFor(
-      "feature-flagged",
-      [probe],
-      [base("local", {}), base("vps", null)],
-      [],
-      REACH,
-    );
-    expect(componentGates).not.toHaveBeenCalled();
+      hintsFor("feature-flagged", [probe], OVERLAYS, [], GATES),
+    ).toStrictEqual({
+      flags: [],
+      flagPresentAndOff: false,
+      upstreamGates: [upstream],
+    });
   });
 });
