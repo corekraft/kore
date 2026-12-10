@@ -17,6 +17,7 @@ vi.mock("./send-back.js", () => ({
   sendBackHead: vi.fn(),
   sendBackReason: vi.fn(),
 }));
+vi.mock("./verdict-trail-carry.js", () => ({ carriedTrail: vi.fn() }));
 
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 const OLD = "0123456789abcdef0123456789abcdef01234567";
@@ -208,6 +209,24 @@ describe("approvalFor: a send-back then a merge attempt", () => {
     );
     expect(() => approvalFor(trail, HEAD, 42, RERUN)).toThrow(
       /sent head abc1234 back on 2026-01-02T04:00:00Z/,
+    );
+  });
+
+  it("names the earlier head the judge sent back when the send-back carried to this head", () => {
+    const trail: Trail = {
+      approvals: [],
+      sendBacks: [
+        {
+          head: HEAD,
+          reason: "the diff is empty",
+          login: "kore-judge",
+          at: AT.sendBack,
+          carriedFrom: OLD,
+        },
+      ],
+    };
+    expect(() => approvalFor(trail, HEAD, 42, RERUN)).toThrow(
+      `PR #42 was not merged: the judge sent head 0123456 back on ${AT.sendBack} with the reason "the diff is empty", carried to head abc1234, and no approval of that head is newer than it. The judge must judge the head again, and approve it only if it passes; then rerun \`${MERGE}\`.`,
     );
   });
 
