@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { flagSources } from "./manifest-source.js";
 
+vi.mock("./overlay-features.js", () => ({ featuresOf: vi.fn(() => ({})) }));
+
 const REPO = "corekraft/kore";
 const BASE = "1111111";
 const HEAD = "2222222";

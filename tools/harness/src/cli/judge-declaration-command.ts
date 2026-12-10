@@ -3,6 +3,7 @@ import {
   activationOn,
   auditDeclaration,
   JudgeError,
+  movedDeclaration,
   NONE,
   parseDeclaration,
   patternNoneOn,
@@ -24,12 +25,13 @@ const DECLARATION_USAGE =
 
 const declarationHelp: CommandHelp = {
   purpose:
-    "Audits a PR body: it must declare exactly one valid Safety pattern line, naming one of the five patterns, and that line must be the last line of the body. A body declaring none also needs exactly one Reason line, and none is accepted only while the judge-pattern-none flag is on in the local overlay of the main checkout. A failed audit always names its reason on stderr; it exits 1 only while the pr-declaration-blocks flag is on in the local overlay, and exits 0 while it is off. The body is read from stdin, or, with a PR number and --repo, from that PR's body in the named repository. CI's audit job pipes each PR body through it.",
-  when: "When a PR body is written or edited, before the PR is opened, to see whether its declaration will pass the precheck; or, for another repository's PR, with its number and --repo.",
+    "Audits a PR body: it must declare exactly one valid Safety pattern line, naming one of the five patterns, and that line must be the last line of the body. A body declaring none also needs exactly one Reason line, and none is accepted only while the judge-pattern-none flag is on in the local overlay of the main checkout. A failed audit always names its reason on stderr; it exits 1 only while the pr-declaration-blocks flag is on in the local overlay, and exits 0 while it is off. With --move it prints the body with its Safety pattern line moved to the end, when that line is the only problem, and exits 1 naming the other problem otherwise. The body is read from stdin, or, with a PR number and --repo, from that PR's body in the named repository. CI's audit job pipes each PR body through it.",
+  when: "When a PR body is written or edited, before the PR is opened, to see whether its declaration will pass the precheck; or, for another repository's PR, with its number and --repo. With --move, when the audit says the Safety pattern line is not the last line.",
   whenNot:
     "When you need the verdict on the whole PR, use judge precheck. This reads only the one body it is given, never the PR's diff or checks.",
   flags: {
     repo: "The owner/name of the repository whose PR body is audited, such as corekraft/undercurrent. It needs a PR number; without a PR number the body is read from stdin.",
+    move: "Prints the body with its Safety pattern line moved to the end, instead of auditing it. It prints nothing on stdout and exits 1 when another problem remains, naming that problem on stderr.",
   },
   operand:
     "The pull request number whose body is read from --repo; without it the body comes from stdin.",
@@ -38,6 +40,11 @@ const declarationHelp: CommandHelp = {
       command: "harness judge declaration",
       shows:
         "PR body declaration: ok when the body on stdin ends with one valid Safety pattern line, else the reason and its fix",
+    },
+    {
+      command: "harness judge declaration --move < body.md",
+      shows:
+        "the PR body on stdout with its Safety pattern line moved to the end, when that line is the only problem",
     },
     {
       command: "harness judge declaration 5 --repo corekraft/undercurrent",
@@ -49,12 +56,12 @@ const declarationHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "the body's declaration is valid, or it is invalid while the pr-declaration-blocks flag is off (stderr still names the fix)",
+        "the body's declaration is valid, or, without --move, it is invalid while the pr-declaration-blocks flag is off (stderr still names the fix); with --move, the body was moved and is printed on stdout",
     },
     {
       code: 1,
       meaning:
-        "the declaration is missing, repeated, blank, not a known pattern, or not the last line while the pr-declaration-blocks flag is on; the PR number or --repo is invalid; a PR number has no --repo; gh pr view fails; or gh's output is unreadable. stderr names the fix",
+        "the declaration is missing, repeated, blank, not a known pattern, or not the last line while the pr-declaration-blocks flag is on; the PR number or --repo is invalid; a PR number has no --repo; gh pr view fails; or gh's output is unreadable. With --move, the Safety pattern line cannot be moved, because another problem remains. stderr names the fix",
     },
     {
       code: 2,
@@ -65,7 +72,7 @@ const declarationHelp: CommandHelp = {
   effects: {
     kind: "read-only",
     detail:
-      "reads the body from stdin, or with a PR number and --repo reads that PR's body through gh pr view; reads the local overlay's judge-pattern-none flag when the body declares none; reads the local overlay's pr-declaration-blocks flag when the audit fails; prints one line; no write and no ledger event",
+      "reads the body from stdin, or with a PR number and --repo reads that PR's body through gh pr view; reads the local overlay's judge-pattern-none flag when the body declares none; reads the local overlay's pr-declaration-blocks flag when the audit fails; prints one line, or with --move prints the moved body on stdout; no write and no ledger event",
   },
   seeAlso: ["judge precheck", "pr open"],
 };
@@ -129,20 +136,42 @@ function bodyFieldOf(stdout: string): string | undefined {
   return typeof body === "string" ? body : undefined;
 }
 
+function moveRerunOf(context: CommandContext): string {
+  const flag = readRepository(context.options);
+  const repo = flag.ok ? flag.value : undefined;
+  const target =
+    context.operand === undefined || repo === undefined
+      ? ""
+      : ` ${context.operand} --repo ${repo}`;
+  return `harness judge declaration${target} --move`;
+}
+
 const declaration: Command = {
   summary:
     "audit a PR body, read from stdin or with --repo from that PR, for one valid Safety pattern line, as its last line",
   operand: "pr",
-  options: REPOSITORY_OPTIONS,
+  options: { ...REPOSITORY_OPTIONS, move: "boolean" },
   help: declarationHelp,
   run: async (context) => {
     try {
       const body = await bodyOf(context);
-      const result = auditDeclaration(
-        body,
-        await noneOnFor(context, body),
-        await activationOn(context.deps.fs, await bundleMainRoot(context.deps)),
+      const noneOn = await noneOnFor(context, body);
+      const activation = await activationOn(
+        context.deps.fs,
+        await bundleMainRoot(context.deps),
       );
+      if (context.options["move"] === true) {
+        const moved = movedDeclaration(body, noneOn, activation);
+        if (moved.ok) {
+          context.deps.stdout(moved.body);
+          return 0;
+        }
+        context.deps.stderr(
+          `PR body declaration was not moved: ${moved.reason} Fix that problem, then rerun \`${moveRerunOf(context)}\`.\n`,
+        );
+        return 1;
+      }
+      const result = auditDeclaration(body, noneOn, activation);
       if (result.ok) {
         context.deps.stdout("PR body declaration: ok\n");
         return 0;
