@@ -2,7 +2,6 @@ package dev.kore.bff.migration
 
 import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.configuration.FluentConfiguration
-import kotlin.system.exitProcess
 
 fun flywayConfiguration(settings: MigrationSettings): FluentConfiguration =
     Flyway.configure()
@@ -17,12 +16,5 @@ fun migrate(settings: MigrationSettings) {
 }
 
 fun main() {
-    val settings =
-        try {
-            MigrationSettings.from(System::getenv)
-        } catch (failure: IllegalStateException) {
-            System.err.println(failure.message)
-            exitProcess(1)
-        }
-    migrate(settings)
+    migrate(MigrationSettings.from(System::getenv))
 }
