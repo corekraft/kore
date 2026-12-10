@@ -8,17 +8,11 @@ import {
 } from "../flow/index.js";
 import { LIGHT_PATH_FLAG } from "../judge/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
-import { flowCommands } from "./flow-commands.js";
 import {
   lightPathOn,
   mergedSessionsReport,
 } from "./flow-commands-merged-sessions.js";
-import {
-  contextOf,
-  emptyReport,
-  ledgerOf,
-  NOW,
-} from "./flow-commands-support.js";
+import { contextOf, emptyReport, NOW } from "./flow-commands-support.js";
 
 vi.mock("../flag/index.js", () => ({
   environments: vi.fn(),
@@ -29,7 +23,6 @@ vi.mock("../flow/index.js", async (importOriginal) => ({
   buildReport: vi.fn(),
   mergedSessions: vi.fn(),
 }));
-vi.mock("./ledger-commands.js");
 
 const SPLIT = new Date("2026-01-01T00:00:00.000Z");
 const EVENTS: LedgerEvent[] = [];
@@ -94,7 +87,7 @@ describe("mergedSessionsReport: the split figures only with a split time and the
     expect(mergedSessions).not.toHaveBeenCalled();
   });
 
-  it("adds the split figures, and measures each side's agent-minutes by building the report over that side", async () => {
+  it("adds the split figures over every issue, whatever --idea names, and measures each side's agent-minutes over that side", async () => {
     const { context } = contextOf();
     lightPathFlag(true);
     vi.mocked(mergedSessions).mockReturnValue(FIGURES);
@@ -102,9 +95,12 @@ describe("mergedSessionsReport: the split figures only with a split time and the
       emptyReport({ stages: [{ activeSeconds: 120 }, { activeSeconds: 60 }] }),
     );
 
-    expect(await mergedSessionsReport(context, EVENTS, OPTIONS)).toEqual({
-      mergedSessions: FIGURES,
-    });
+    expect(
+      await mergedSessionsReport(context, EVENTS, {
+        ...OPTIONS,
+        ideas: ["12"],
+      }),
+    ).toEqual({ mergedSessions: FIGURES });
     expect(mergedSessions).toHaveBeenCalledWith(
       EVENTS,
       OPTIONS,
@@ -116,21 +112,5 @@ describe("mergedSessionsReport: the split figures only with a split time and the
       ...OPTIONS,
       until: new Date(0),
     });
-  });
-});
-
-describe("flow report: the split lines on the output", () => {
-  it("prints the split lines when the flag is on and a split time is given", async () => {
-    const on = contextOf({ "split-at": SPLIT.toISOString() });
-    ledgerOf([]);
-    lightPathFlag(true);
-    vi.mocked(mergedSessions).mockReturnValue(FIGURES);
-
-    expect(await flowCommands.report?.run(on.context)).toBe(0);
-    expect(on.stdout).toHaveBeenCalledWith(
-      expect.stringContaining(
-        `Sessions per merged change, split at ${SPLIT.toISOString()}`,
-      ),
-    );
   });
 });

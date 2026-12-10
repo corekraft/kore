@@ -47,11 +47,12 @@ export async function mergedSessionsReport(
   if (splitAt === undefined || !(await lightPathOn(context))) {
     return {};
   }
+  const { ideas: _ideas, ...all } = options;
   return {
     mergedSessions: mergedSessions(
       events,
-      { ...options, splitAt },
-      activeSecondsIn(events, options),
+      { ...all, splitAt },
+      activeSecondsIn(events, all),
     ),
   };
 }
