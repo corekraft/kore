@@ -153,7 +153,6 @@ describe("planTickets finds the idea's own ticket before the merge", () => {
       name: "#193",
       ticket: { repo: REPO, number: 193 },
     });
-
     ideaGet.mockResolvedValue({ issue: undefined });
     const unlinked = await planTickets(context, ROOT, TARGET, "0079");
     expect(unlinked?.idea).toEqual({ name: "0079", ticket: undefined });
