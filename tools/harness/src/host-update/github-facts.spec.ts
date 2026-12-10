@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { JUDGE_APP } from "./allowlist.js";
 import {
+  ghPathGetter,
   readCheckRuns,
   readPullRequests,
   readRepositoryName,
@@ -299,4 +300,25 @@ describe("readCheckRuns, an answer it cannot read in full", () => {
       }
     },
   );
+});
+
+describe("ghPathGetter", () => {
+  const PATH = "repos/corekraft/kore/x";
+
+  it("reads a path through gh api and gives the parsed answer", async () => {
+    const runner = answering(`api --method GET ${PATH}`, { ok: true });
+    const value = await ghPathGetter(runner, ROOT)(PATH, "the thing");
+    expect(value).toEqual({ ok: true });
+    called(runner, PATH);
+  });
+
+  it.each([
+    [{ code: 1, stderr: "HTTP 404" }, "could not read the thing: HTTP 404"],
+    [{ stdout: "not json" }, "gh returned an unreadable answer for the thing"],
+  ])("names the read in its failure text", async (answer, message) => {
+    const runner = runnerWith({ [`api --method GET ${PATH}`]: answer });
+    const read = ghPathGetter(runner, ROOT)(PATH, "the thing");
+    await expect(read).rejects.toThrow(HostUpdateReadError);
+    await expect(read).rejects.toThrow(message);
+  });
 });
