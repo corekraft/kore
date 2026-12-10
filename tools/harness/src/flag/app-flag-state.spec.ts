@@ -108,6 +108,23 @@ describe("readFlagState refuses a state file it cannot read", () => {
   });
 });
 
+describe("readFlagState refuses a state file whose top level is not an object", () => {
+  it.each([
+    ["an array", "[]"],
+    ["null", "null"],
+    ["a string", '"x"'],
+  ])(
+    "refuses a state file whose top level is %s, since its flags are read from a JSON object",
+    async (_case, content) => {
+      const fs = fakeFileSystem({ [`${ROOT}/${PATH}`]: content });
+
+      await expect(readFlagState(fs, ROOT, "vps", "leads")).rejects.toThrow(
+        `${PATH} is not a JSON object, so its flags cannot be read. The platform writes this file; restore it from git, then rerun.`,
+      );
+    },
+  );
+});
+
 describe("renderFlagState writes the flags as the state file's one key", () => {
   it("renders the flags under the flags key, one JSON object ending in a newline", () => {
     expect(renderFlagState({ "leads.new-checkout": true })).toBe(
