@@ -11,6 +11,10 @@ import {
 vi.mock("./ledger-archive.js", () => ({
   historyText: vi.fn(),
 }));
+vi.mock("../runtime/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../runtime/index.js")>()),
+  nodeArchiveFiles: {},
+}));
 
 const ROOT = "/repo";
 const LEDGER = "/repo/.kore/state/ledger.jsonl";
