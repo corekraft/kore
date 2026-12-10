@@ -134,7 +134,7 @@ test("the kore lint:ci script lints src and integration, a wider file set only t
   );
 });
 
-test("the kore lint script keeps the text it has on main while the flag is off, so the commit hook lints the same files", () => {
+test("the kore lint script keeps the text it has on main while the flag is off, so test-related lints the same files", () => {
   const pkg = JSON.parse(
     readFileSync(join(root, "tools", "kore", "package.json"), "utf8"),
   );
