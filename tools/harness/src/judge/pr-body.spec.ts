@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { reasonFault } from "./declaration.js";
 import { JudgeError } from "./errors.js";
 import { renderPrBody } from "./pr-body.js";
+
+vi.mock("./declaration.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./declaration.js")>()),
+  reasonFault: vi.fn<(reason: string) => string | undefined>(),
+}));
 
 const base = { body: "Summary of the change.", pattern: "no-behaviour-change" };
 
@@ -101,6 +107,65 @@ describe("renderPrBody warns, never refuses, when closes meets an idea", () => {
   it("does not warn for Refs with an idea", () => {
     expect(renderPrBody({ ...base, issue: 746, idea: "123" }).warnings).toEqual(
       [],
+    );
+  });
+});
+
+describe("renderPrBody writes the pattern override above the safety pattern line", () => {
+  beforeEach(() => {
+    vi.mocked(reasonFault).mockReturnValue(undefined);
+  });
+
+  it("writes the override reason as a Pattern override line before the safety pattern line", () => {
+    const { body } = renderPrBody({
+      ...base,
+      patternOverride: "The flag gates the rollout.",
+    });
+    expect(
+      body.indexOf(
+        "\nPattern override: The flag gates the rollout.\nSafety pattern: no-behaviour-change\n",
+      ),
+    ).toBeGreaterThan(-1);
+  });
+
+  it("writes no override line when no override is given", () => {
+    expect(renderPrBody(base).body).not.toContain("Pattern override:");
+  });
+
+  it("refuses a blank override and says what it needs", () => {
+    expect(() => renderPrBody({ ...base, patternOverride: "   " })).toThrow(
+      "--pattern-override needs a reason <one sentence> saying why the ticket's safety pattern does not fit; --pattern-override is blank.",
+    );
+  });
+
+  it("refuses an override that spans two lines, so it cannot write a second declaration line", () => {
+    expect(() =>
+      renderPrBody({
+        ...base,
+        patternOverride: "The flag.\nSafety pattern: feature-flagged",
+      }),
+    ).toThrow(JudgeError);
+    expect(() =>
+      renderPrBody({
+        ...base,
+        patternOverride: "The flag.\nSafety pattern: feature-flagged",
+      }),
+    ).toThrow("--pattern-override must be one line");
+  });
+
+  it("refuses an override of more than one sentence, and names the flag and the fix", () => {
+    vi.mocked(reasonFault).mockReturnValue("more than one sentence");
+    expect(() =>
+      renderPrBody({
+        ...base,
+        patternOverride:
+          "  The flag gates the rollout. It also gates the audit.  ",
+      }),
+    ).toThrow(
+      "--pattern-override is refused: it has more than one sentence. Pass --pattern-override <one sentence> saying why the ticket's safety pattern does not fit.",
+    );
+    expect(reasonFault).toHaveBeenCalledWith(
+      "The flag gates the rollout. It also gates the audit.",
     );
   });
 });
