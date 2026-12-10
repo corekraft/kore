@@ -11,6 +11,7 @@ export interface PrecheckReport {
   declaration: { ok: boolean; reason?: string };
   checks?: Record<string, Check>;
   patternMismatch?: string;
+  light?: boolean;
 }
 
 export interface SendBack {
@@ -27,6 +28,8 @@ const PREFIX = "The precheck failed: ";
 
 const PROOF_CHECKS = new Set(["expandStep"]);
 
+const NO_SEND_BACK_CHECKS: ReadonlySet<string> = new Set(["lightChallenge"]);
+
 export function sendBackFor(report: PrecheckReport): SendBack | undefined {
   if (report.ok) {
     return undefined;
@@ -38,7 +41,10 @@ export function sendBackFor(report: PrecheckReport): SendBack | undefined {
     };
   }
   const failures: Failure[] = Object.entries(report.checks ?? {})
-    .filter(([, check]) => check.result === "fail")
+    .filter(
+      ([name, check]) =>
+        check.result === "fail" && !NO_SEND_BACK_CHECKS.has(name),
+    )
     .map(([name, check]) => {
       const category: SendBackCategory = PROOF_CHECKS.has(name)
         ? "missing-proof"

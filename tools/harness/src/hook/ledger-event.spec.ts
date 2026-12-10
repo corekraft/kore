@@ -3,12 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_LEDGER, Ledger, isName } from "../ledger/index.js";
 import { mainRoot, type CliDeps } from "../runtime/index.js";
 import { hcTerminalId, sessionIdentity } from "./guard-identity.js";
+import { ghCallFields } from "./github-calls.js";
 import { recordEvent } from "./ledger-event.js";
 
 vi.mock("node:path");
 vi.mock("../ledger/index.js");
 vi.mock("../runtime/index.js");
 vi.mock("./guard-identity.js");
+vi.mock("./github-calls.js");
 
 const MAIN = "/repo";
 const LEDGER_PATH = "/repo/.kore/ledger.jsonl";
@@ -34,6 +36,7 @@ const recorded = () => vi.spyOn(Ledger.prototype, "record");
 const listed = () => vi.spyOn(Ledger.prototype, "list");
 
 beforeEach(() => {
+  vi.mocked(ghCallFields).mockReturnValue([]);
   vi.mocked(mainRoot).mockResolvedValue(MAIN);
   vi.mocked(join).mockReturnValue(LEDGER_PATH);
   vi.mocked(isName).mockReturnValue(true);

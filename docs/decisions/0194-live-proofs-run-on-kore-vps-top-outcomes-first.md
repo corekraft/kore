@@ -127,3 +127,36 @@ kore-vps. No agent works around that block.
   it. It grants no permission to turn on a flag.
 - **A live proof waits** on [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404).
 - **Offline rehearsals and unit tests stay.**
+
+## Refinement, 2026-12-10: a cluster-free replay on files can prove a harness flag in local
+
+The words "never on the agents' host" in this decision, and in the 2026-12-08
+refinement above, are about live runs on a cluster. A replay on files can prove
+a harness flag in local, on the agents' host. Such a replay runs only harness
+code. It starts no cluster, no container and no deployment.
+
+The reason is the ban's own reason. The ban exists because a local cluster takes
+CPU that the agents need. A replay that starts no cluster takes none of it, and
+a cluster run would prove nothing more about this harness code.
+
+The advisor decided this on 2026-12-10, in
+[the proof-method decision](https://github.com/corekraft/kore/issues/4290#issuecomment-7575092552),
+for the replay of [Prove proof-run-gate in local and record the outcome](https://github.com/corekraft/kore/issues/4290).
+The replay's record keeps these rules:
+
+- **Source live-run.** Activation takes no replay source. The record's evidence
+  says that the run was a replay on the agents' host with no cluster, and it
+  names that host and the commit.
+- **Each input named.** The evidence names each input that the replay made
+  or injected. The test records count as inputs too.
+- **A throwaway clone.** The gate is on only in a throwaway clone. The clone's
+  own harness bundle runs, with `KORE_ROOT` unset or set to the clone, so no
+  test event reaches the shared ledger. No test record leaves the clone.
+- **Both results or none.** If the replay does not show both the refusal and
+  the acceptance, record the outcome as refuted or inconclusive. Do not
+  activate the flag.
+
+The reading covers a replay of this kind only. It permits no cluster, container
+or deployment on the agents' host, and no live run there. The
+[Evidence and activation charter](../domains/evidence-activation/CHARTER.md)
+carries the same line.

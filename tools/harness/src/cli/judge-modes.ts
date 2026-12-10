@@ -1,3 +1,4 @@
+import { parseWriterMarker } from "../decision/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { GuardrailError, readInventory } from "../guardrail/index.js";
 import {
@@ -45,4 +46,11 @@ export async function upstreamGateMode({
 export function ownerStopReader(context: CommandContext) {
   return async () =>
     (await import("./owner-stop-gate.js")).stopReasonOf(context);
+}
+
+export function precheckReaders(context: CommandContext) {
+  return {
+    ownerStop: ownerStopReader(context),
+    readWriter: parseWriterMarker,
+  };
 }

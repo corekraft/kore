@@ -90,7 +90,7 @@ function changeReasons({ parents, paths, links }: CommitChange): string[] {
 export const needsGitHubFacts = (change: CommitChange): boolean =>
   change.paths.some(isApply) && changeReasons(change).length === 0;
 
-function provenanceReasons(commit: CommitFact, judge: string): string[] {
+export function provenanceReasons(commit: CommitFact, judge: string): string[] {
   const merged = commit.pullRequests.filter(
     (pr) => pr.base === MAIN_BRANCH && pr.mergeCommitSha === commit.sha,
   );
@@ -106,7 +106,7 @@ function provenanceReasons(commit: CommitFact, judge: string): string[] {
     );
 }
 
-function runReasons({ sha, runs }: CommitFact): string[] {
+export function runReasons({ sha, runs }: CommitFact): string[] {
   const unsuccessful = runs
     .filter(
       (run) =>

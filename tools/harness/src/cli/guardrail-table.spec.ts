@@ -5,6 +5,7 @@ import { guardrailLedgerCommands } from "./guardrail-request-commands.js";
 vi.mock("../guardrail/index.js", () => ({
   GuardrailError: class GuardrailError extends Error {},
   GuardrailRequest: vi.fn(),
+  INVENTORY_PATH: ".claude/guardrails.yaml",
   guardrailCommands: { deny: { summary: "deny" } },
   pendingRequests: vi.fn(),
   readInventory: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("../idea/index.js", () => ({
   IdeaError: class IdeaError extends Error {},
 }));
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeError extends Error {},
 }));
 vi.mock("./guardrail-activate-commands.js", () => ({

@@ -20,6 +20,20 @@ function withProxyDefaults(repository: Repository, on: boolean): Repository {
   };
 }
 
+async function vpsWithoutHostPorts(): Promise<Repository> {
+  const repository = await loadRepository("vps");
+  return {
+    ...repository,
+    environment: {
+      ...repository.environment,
+      features: {
+        ...repository.environment.features,
+        "host-published-ports": false,
+      },
+    },
+  };
+}
+
 const rolling =
   /strategy:\s+type: RollingUpdate\s+rollingUpdate:\s+maxUnavailable: 0\s+maxSurge: 1/;
 const readinessGate = /minReadySeconds: 10\s+progressDeadlineSeconds: 600/;
@@ -27,7 +41,7 @@ const budget =
   /kind: PodDisruptionBudget\s+metadata:\s+name: kore-gateway-proxy\s+namespace: kore-system[\s\S]*?maxUnavailable: 1\s+selector:\s+matchLabels:\s+gateway\.networking\.k8s\.io\/gateway-name: kore-gateway/;
 
 test("flag off: the Istio class renders no proxy defaults and no budget, as before", async () => {
-  const output = render(withProxyDefaults(await loadRepository("vps"), false));
+  const output = render(withProxyDefaults(await vpsWithoutHostPorts(), false));
   assert.doesNotMatch(output, /deployment: \|/);
   assert.doesNotMatch(output, /replicas:/);
   assert.doesNotMatch(output, /PodDisruptionBudget/);
@@ -35,7 +49,7 @@ test("flag off: the Istio class renders no proxy defaults and no budget, as befo
 });
 
 test("flag on, Istio class: the Gateway's ConfigMap carries the rollout and readiness gate, and the proxy has a budget", async () => {
-  const repository = withProxyDefaults(await loadRepository("vps"), true);
+  const repository = withProxyDefaults(await vpsWithoutHostPorts(), true);
   const output = render(repository);
   assert.match(
     output,

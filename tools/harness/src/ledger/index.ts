@@ -1,4 +1,5 @@
 export { pollGithub, type GithubPollResult } from "./github-poll.js";
+export { pollReadCache, readCachePath } from "./github-read-cache.js";
 export { APPROVED_MARKER, REFUSED_MARKER } from "./github-owner-actions.js";
 export { decisionOverturnEvents } from "./github-decision-overturns.js";
 export { DEFAULT_DECISION, overturnEvents } from "./github-overturns.js";

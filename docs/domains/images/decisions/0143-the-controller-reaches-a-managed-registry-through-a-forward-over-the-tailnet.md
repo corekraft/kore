@@ -44,3 +44,11 @@ The owner decided this on 2026-11-20, in the answers to the parked questions on
 A release image keeps the path the Decision gives it: `withPublishSession` stays
 refused for a managed environment, and no other transport is chosen here. The
 rule and its scope are in [ADR 0211](../../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md).
+
+## Refinement, 2026-12-09: the Mac runs the application-image copy for now
+
+The Mac runs `kore images copy-app` through the forward above. For now, this
+replaces the words "from `kore-agents`" in the refinement of 2026-11-28. The
+tailnet policy does not let `kore-agents` reach `kore-vps`. A later copy from
+`kore-agents` has no decision yet. The source is
+[the advisor decision on the copy path](https://github.com/corekraft/kore/issues/3481#issuecomment-7530502512).

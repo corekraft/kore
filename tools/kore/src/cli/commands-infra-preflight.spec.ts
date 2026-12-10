@@ -43,6 +43,28 @@ test("platform up hands the gate both locks it was given, and composes and appli
   );
 });
 
+test("platform up with --on-host gives the gate the on-host option as true", async () => {
+  flags({ "on-host": true });
+  vi.mocked(platformUpGated).mockImplementation(async () => {});
+  const context = fakeContext({ command: "platform", action: "up" });
+  await platformCommand(context);
+  await actionsOf().up!(context, sharedRunner);
+  expect(platformUpGated).toHaveBeenCalledWith(
+    expect.objectContaining({ onHost: true }),
+  );
+});
+
+test("platform up without --on-host does not give the gate the on-host option as true", async () => {
+  flags({});
+  vi.mocked(platformUpGated).mockImplementation(async () => {});
+  const context = fakeContext({ command: "platform", action: "up" });
+  await platformCommand(context);
+  await actionsOf().up!(context, sharedRunner);
+  expect(platformUpGated).toHaveBeenCalledWith(
+    expect.objectContaining({ onHost: false }),
+  );
+});
+
 test("a refusal from the gate stops platform up before any lock is composed, so the refusal reaches the operator and nothing is applied", async () => {
   vi.mocked(platformUpGated).mockRejectedValueOnce(
     new Error("kore platform up --environment vps stopped before any change"),

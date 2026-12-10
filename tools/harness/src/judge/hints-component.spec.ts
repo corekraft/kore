@@ -1,0 +1,77 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ComponentGate } from "./component-reach.js";
+import { hintsFor, type BaseOverlay } from "./hints.js";
+import { featureFlaggedGates, type FeatureGates } from "./hints-feature.js";
+import { add, ctx, file } from "./tooling.fixtures.js";
+
+vi.mock("./hints-feature.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./hints-feature.js")>()),
+  featureFlaggedGates: vi.fn(),
+  overlaysReadable: vi.fn(() => false),
+}));
+
+const PATH = "tools/kore/src/cluster/canary-probe.ts";
+const GATE: ComponentGate = {
+  file: PATH,
+  component: "kore-canary-prober",
+  flag: "canary-prober",
+};
+const GATES: FeatureGates = { before: new Map(), after: new Map() };
+const OVERLAYS: BaseOverlay[] = [
+  { environment: "local", features: { "canary-prober": false } },
+  { environment: "vps", features: { "canary-prober": false } },
+];
+const probe = file(PATH, [
+  [ctx("export function runCanaryProbe() {"), add("  return 1;")],
+]);
+
+beforeEach(() => {
+  vi.mocked(featureFlaggedGates).mockReturnValue({ upstream: [], reached: [] });
+});
+
+describe("hintsFor feature-flagged hands the result of the feature gates to the hint", () => {
+  it("asks the feature gates for the changed files, the overlays and the gate texts", () => {
+    hintsFor("feature-flagged", [probe], OVERLAYS, [], GATES);
+    expect(featureFlaggedGates).toHaveBeenCalledWith([probe], OVERLAYS, GATES);
+  });
+
+  it("reports the component gates in their own key, and keeps flagPresentAndOff false", () => {
+    vi.mocked(featureFlaggedGates).mockReturnValue({
+      upstream: [],
+      reached: [GATE],
+    });
+    expect(
+      hintsFor("feature-flagged", [probe], OVERLAYS, [], GATES),
+    ).toStrictEqual({
+      flags: [],
+      flagPresentAndOff: false,
+      componentGates: [GATE],
+    });
+  });
+
+  it("reports no component key when the feature gates find none", () => {
+    expect(
+      hintsFor("feature-flagged", [probe], OVERLAYS, [], GATES),
+    ).toStrictEqual({ flags: [], flagPresentAndOff: false });
+  });
+
+  it("reports the upstream gates and the component gates in their own keys, side by side", () => {
+    const upstream = {
+      name: "dataBackupCommand",
+      path: PATH,
+      flags: ["database-backups"],
+    };
+    vi.mocked(featureFlaggedGates).mockReturnValue({
+      upstream: [upstream],
+      reached: [GATE],
+    });
+    expect(
+      hintsFor("feature-flagged", [probe], OVERLAYS, [], GATES),
+    ).toStrictEqual({
+      flags: [],
+      flagPresentAndOff: false,
+      upstreamGates: [upstream],
+      componentGates: [GATE],
+    });
+  });
+});

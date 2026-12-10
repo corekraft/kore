@@ -227,4 +227,17 @@ describe("judge command table", () => {
       "it replaces the reviewerLogins of .claude/harness.json",
     );
   });
+
+  it("says light-path's check holds ready and adds no checklist item, and keeps the loop-self-change item sentence", () => {
+    const purpose = judgeCommands.precheck?.help?.purpose;
+    expect(purpose).toContain(
+      "that check holds ready: an activation or judge change with no agreeing verdict for its head is not ready",
+    );
+    expect(purpose).toContain(
+      "It adds no checklist item and no send-back reason.",
+    );
+    expect(purpose).toContain(
+      "While the loop-self-change flag is on, a PR whose idea is a harness idea also gets the item loop-challenge",
+    );
+  });
 });

@@ -2,21 +2,12 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "vitest";
 import { usage } from "../../src/cli/index.js";
+import {
+  operationsPages as pages,
+  repositoryPathSpans,
+} from "./operations-pages-support.js";
 
 const root = new URL("../../../../", import.meta.url);
-
-const pages = [
-  "docs/operations/support-and-upgrades.md",
-  "docs/operations/registry.md",
-  "docs/operations/signing-and-keys.md",
-  "docs/operations/trust-and-rotation.md",
-  "docs/operations/policy-changes.md",
-  "docs/operations/resource-budgets.md",
-  "docs/guides/operator.md",
-  "docs/guides/contributor.md",
-  "docs/guides/troubleshooting.md",
-  "docs/guides/application-onboarding.md",
-];
 
 const read = (path: string): string =>
   readFileSync(new URL(path, root), "utf8");
@@ -97,16 +88,9 @@ test("every flag on a kore command line appears in the usage text", () => {
 
 test("every repository path the pages name exists", () => {
   const problems: string[] = [];
-  const path = /^(?:infra|docs|tools|\.github|\.claude|skills|apps)\/[\w./-]+$/;
   for (const page of pages) {
-    const text = read(page);
-    for (const [, span] of text.matchAll(/`([^`\n]+)`/g)) {
-      if (
-        span &&
-        path.test(span) &&
-        !existsSync(new URL(span, root)) &&
-        !isBuildOutput(span)
-      ) {
+    for (const span of repositoryPathSpans(read(page))) {
+      if (!existsSync(new URL(span, root)) && !isBuildOutput(span)) {
         problems.push(`${page}: ${span} does not exist`);
       }
     }

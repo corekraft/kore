@@ -9,6 +9,7 @@ vi.mock("../judge/index.js", () => {
   class ErrorStandIn extends Error {}
   return {
     JudgeError: ErrorStandIn,
+    UPSTREAM_RULE: "judge-upstream-gate",
     readPr: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   };
 });

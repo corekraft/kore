@@ -148,3 +148,40 @@ describe("assess reads an upstream gate hint only when it is a list of gates", (
     expect(found.upstreamAudit).toBeUndefined();
   });
 });
+
+describe("assess names the gate and its flags in the upstream audit", () => {
+  it("names the gate and its flags in the upstream audit", () => {
+    const found = assess(
+      "feature-flagged",
+      { ...GATED, upstreamMode: "audit" },
+      [],
+      false,
+      NONE_PROVEN,
+    );
+    expect(found.upstreamAudit?.gate).toContain("dataBackupCommand");
+    expect(found.upstreamAudit?.flags).toBe("database-backups");
+  });
+
+  it("keeps the gate and its flags within the ledger's 400 characters, saying how many gates it left out", () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      name: `gateFunction${i}`,
+      path: `tools/kore/src/cli/commands-backup-data-${i}.ts`,
+      flags: [`database-backups-${i}`],
+    }));
+    const found = assess(
+      "feature-flagged",
+      {
+        flags: [],
+        flagPresentAndOff: false,
+        upstreamMode: "audit",
+        upstreamGates: many,
+      },
+      [],
+      false,
+      NONE_PROVEN,
+    );
+    expect(found.upstreamAudit?.gate.length).toBeLessThanOrEqual(400);
+    expect(found.upstreamAudit?.gate).toMatch(/; and \d+ more$/);
+    expect(found.upstreamAudit?.flags.length).toBeLessThanOrEqual(400);
+  });
+});

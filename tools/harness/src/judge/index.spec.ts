@@ -61,13 +61,16 @@ vi.mock("./self-change-flag.js");
 vi.mock("./send-back.js");
 
 const EXPORTED: readonly string[] = [
+  "ACTIVATION",
   "ACTIVATION_FLAG",
   "BranchReview",
   "CHALLENGE_VERDICTS",
+  "CI_JOB",
   "FULL_JOB",
   "FULL_WORKFLOW",
   "JudgeError",
   "KORE_CLI",
+  "LIGHT_PATH_FLAG",
   "LOOP_SELF_CHANGE_FLAG",
   "MAX_REVIEW_RUNS",
   "NONE",
@@ -78,6 +81,10 @@ const EXPORTED: readonly string[] = [
   "REPLAY_COMMAND",
   "REPLAY_WINDOW",
   "ReviewRun",
+  "SAMPLE_LIMIT_PERCENT",
+  "SAMPLE_MINIMUM",
+  "SAMPLE_WINDOW_DAYS",
+  "SCAN_JOB",
   "UPSTREAM_RULE",
   "activationGate",
   "activationOn",
@@ -94,6 +101,7 @@ const EXPORTED: readonly string[] = [
   "bundledRuleSources",
   "challengeMarker",
   "charterGuardOn",
+  "classifyLightPath",
   "cliBuilt",
   "diffStat",
   "findingsFrom",
@@ -108,11 +116,16 @@ const EXPORTED: readonly string[] = [
   "hasJudgeApproval",
   "hasSentBack",
   "hostnameClaims",
+  "job",
   "koreBuildRefusal",
+  "lightPathOn",
+  "lightSkipReason",
   "localFlagOn",
   "loopSelfChangeOn",
   "modesFrom",
+  "movedDeclaration",
   "noneReplayGate",
+  "originRepoOf",
   "parseDeclaration",
   "parseLabels",
   "patternCheckOf",
@@ -125,6 +138,7 @@ const EXPORTED: readonly string[] = [
   "readPrDiff",
   "readReleasePull",
   "readTrail",
+  "recordSendBackEvent",
   "releaseCheckGaps",
   "releaseContentProof",
   "releaseProofOn",
@@ -134,10 +148,13 @@ const EXPORTED: readonly string[] = [
   "reviewerBrief",
   "reviewersFor",
   "ruleLabels",
+  "runLightSample",
   "runNoneReplay",
   "selectDiff",
   "selfChangeCheck",
   "sendBackBody",
+  "sendBackLabel",
+  "sendBackLedgerOf",
   "sendBackStanding",
   "sentBackAt",
   "summary",
@@ -160,6 +177,7 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.PATTERNS).toBe(declaration.PATTERNS);
   expect(judge.parseDeclaration).toBe(declaration.parseDeclaration);
   expect(judge.auditDeclaration).toBe(declarationAudit.auditDeclaration);
+  expect(judge.movedDeclaration).toBe(declarationAudit.movedDeclaration);
   expect(judge.harnessFreshness).toBe(freshness.harnessFreshness);
   expect(judge.reviewCheck).toBe(checks.reviewCheck);
   expect(judge.precheck).toBe(precheck.precheck);
@@ -196,6 +214,7 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.readAuthor).toBe(selfChange.readAuthor);
   expect(judge.challengeMarker).toBe(selfChange.challengeMarker);
   expect(judge.selfChangeCheck).toBe(selfChange.selfChangeCheck);
+  expect(judge.lightPathOn).toBe(selfChangeFlag.lightPathOn);
   expect(judge.localFlagOn).toBe(selfChangeFlag.localFlagOn);
   expect(judge.loopSelfChangeOn).toBe(selfChangeFlag.loopSelfChangeOn);
   expect(judge.LOOP_SELF_CHANGE_FLAG).toBe(

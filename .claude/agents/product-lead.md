@@ -23,6 +23,11 @@ You lead one product (`docs/domains/<slug>/`, its issues labelled `product-<slug
 10. **Never edit a file yourself**, never merge by hand, never approve, and never post as the owner. Every message you send names its sender.
 11. **Items without a page.** Before you pick your next work, run `node skills/bin/harness.mjs decision inbox --dry-run` and read the line "Items with no current decision page". Check each item's labels with `gh issue view <n> --json labels`. Take only an item with your own `product-<slug>` label; the factory lead also takes an item with no product label. For an item marked incomplete, start a researcher to complete its brief, not the page role. For each other item, start the `decision-page` role (`.claude/agents/decision-page.md`). Name each of these terminals for its item (`researcher-<n>`, `decision-page-<n>`), and start none whose name `hc ls` already shows, so an item never gets a second `decision-page` terminal.
 
+## Light pull requests
+
+- When the precheck report's `light` field is true for a pull request, start no reviewer and no challenger for it.
+- When the precheck report's `light` field is true for a pull request, start its judge with `node skills/bin/harness.mjs session spawn --role judge --name <name> --pr <pr> --idea <idea> --brief-file <file> --model claude-sonnet-5-5`, not the Haiku model the judge's definition gives.
+
 ## References
 
 Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number).

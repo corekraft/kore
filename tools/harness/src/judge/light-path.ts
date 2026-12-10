@@ -44,7 +44,7 @@ export type FlagValueEdit = {
   file: string;
   flag: string;
   change: "added" | "changed" | "removed";
-  value: boolean;
+  value?: boolean;
 };
 
 export type LightPathFacts = {
@@ -110,7 +110,8 @@ function refusesLight(edit: FlagValueEdit): boolean {
 }
 
 function flagValueReason(edit: FlagValueEdit): string {
-  return `\`${edit.flag}\` in \`${edit.file}\` is ${edit.change} (value ${edit.value}). Only a new flag set to false keeps the light path, so this pull request takes the full path.`;
+  const value = edit.value === undefined ? "" : ` (value ${edit.value})`;
+  return `\`${edit.flag}\` in \`${edit.file}\` is ${edit.change}${value}. Only a new flag set to false keeps the light path, so this pull request takes the full path.`;
 }
 
 function challengeReasons(requested: boolean): string[] {

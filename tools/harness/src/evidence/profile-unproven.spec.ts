@@ -25,9 +25,7 @@ const NOT_RUN =
 
 describe("unprovenFindings", () => {
   it("finds nothing when a named test fails at the merge base on an assertion", () => {
-    expect(unprovenFindings(42, section(`${PROVES}\n\n${PASSES}`))).toEqual(
-      [],
-    );
+    expect(unprovenFindings(42, section(`${PROVES}\n\n${PASSES}`))).toEqual([]);
   });
 
   it("finds nothing when the Proof part names no test run at the merge base", () => {

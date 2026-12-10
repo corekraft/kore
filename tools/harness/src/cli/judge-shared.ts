@@ -17,7 +17,7 @@ import {
 export { checklistModes } from "./judge-modes.js";
 import {
   checklistModes,
-  ownerStopReader,
+  precheckReaders,
   upstreamGateMode,
 } from "./judge-modes.js";
 
@@ -112,10 +112,9 @@ export async function checkedPrecheck(...args: CheckedArgs): Promise<Report> {
     return applyChecklist(read, modes, await activatedBy(context, read));
   }
   const owner = await charterOwnerOf(context, repo);
-  const upstreamGate = await upstreamGateMode(context);
   const read = await precheck(context, root, repo, pr, reviewers, {
-    upstreamGate,
-    ownerStop: ownerStopReader(context),
+    upstreamGate: await upstreamGateMode(context),
+    ...precheckReaders(context),
   });
   const report = await withEvidence(
     context,
@@ -154,6 +153,7 @@ async function recordAudits(
     (await ledger.list({ kind: "guard.audit" })).events.map((e) => e.id),
   );
   const idea = report.idea;
+  const upstream = report.audits?.find(({ item }) => item === UPSTREAM_RULE);
   for (const rule of failing) {
     const id = `judge.audit:${report.pr}:${report.head}:${rule}`;
     if (logged.has(id)) {
@@ -167,6 +167,9 @@ async function recordAudits(
       id,
       ...(idea !== undefined && /^[\w.:/#@-]{1,128}$/.test(idea)
         ? { idea }
+        : {}),
+      ...(rule === UPSTREAM_RULE
+        ? { gate: upstream?.gate, flags: upstream?.flags }
         : {}),
     });
     if (!event.ok) {

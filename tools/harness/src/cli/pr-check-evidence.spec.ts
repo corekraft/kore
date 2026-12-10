@@ -18,6 +18,7 @@ import { mockAudits } from "./pr-check-mocks.js";
 import { prCheckRun } from "./pr-check-command.js";
 
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeFault extends Error {},
   authorCheck: vi.fn<(report: unknown) => AuthorCheck>(),
 }));

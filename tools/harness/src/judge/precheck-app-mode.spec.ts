@@ -23,6 +23,7 @@ import {
   type Declaration,
 } from "./precheck-pattern.js";
 import { readAppChecks } from "./precheck-app.js";
+import { gatheredOf } from "./precheck-checks.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps } from "./precheck-support.js";
 import { readDiff, readPr } from "./pr-read.js";
@@ -33,6 +34,8 @@ vi.mock("./checks-app.js");
 vi.mock("./diff.js");
 vi.mock("./manifest-source.js");
 vi.mock("./precheck-app.js");
+vi.mock("./precheck-checks.js");
+vi.mock("./precheck-light.js");
 vi.mock("./precheck-pattern.js");
 vi.mock("./pr-read.js");
 vi.mock("./verdict.js");
@@ -147,6 +150,7 @@ describe("precheck in app mode reads no platform input", () => {
     expect(declarationOf).not.toHaveBeenCalled();
     expect(readDiff).not.toHaveBeenCalled();
     expect(gatherChecks).not.toHaveBeenCalled();
+    expect(gatheredOf).not.toHaveBeenCalled();
     expect(gatherAppChecks).not.toHaveBeenCalled();
     expect(parseDiff).not.toHaveBeenCalled();
     expect(withManifestSides).not.toHaveBeenCalled();

@@ -3,7 +3,6 @@ import type { CommandContext, Runner } from "../runtime/index.js";
 import {
   castAudit,
   closingAudit,
-  gatherChecks,
   hostnameClaims,
   lengthAudit,
   parsePrView,
@@ -12,16 +11,17 @@ import {
   type PrView,
 } from "./checks.js";
 import { parseDeclaration, type Declaration } from "./declaration.js";
-import { parseDiff, type ChangedFile } from "./diff.js";
+import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { flagSources, withManifestSides } from "./manifest-source.js";
+import { flagSources, type Api } from "./manifest-source.js";
+import { gatheredOf } from "./precheck-checks.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { assess } from "./verdict.js";
 
+vi.mock("./precheck-checks.js");
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
-vi.mock("./diff.js");
 vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
 vi.mock("./release-evidence.js");
@@ -85,11 +85,14 @@ function ready(): void {
   runner.run.mockResolvedValue({ stdout: "", stderr: "", code: 0 });
   vi.mocked(parsePrView).mockReturnValue(PR_VIEW);
   vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
-  vi.mocked(parseDiff).mockReturnValue(FILES);
-  vi.mocked(withManifestSides).mockResolvedValue(FILES);
+  vi.mocked(gatheredOf).mockResolvedValue({
+    api: vi.fn<Api>(),
+    files: FILES,
+    base: PASSING,
+    light: false,
+  });
   vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
   vi.mocked(hintsFor).mockReturnValue(HINTS);
-  vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);
   vi.mocked(closingAudit).mockReturnValue([]);

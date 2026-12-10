@@ -126,6 +126,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-recovery-hold",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-shared-gateway",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -220,6 +225,12 @@
         "requires": ["golden-path-signin"]
       },
       {
+        "name": "golden-path-bff-no-tokens",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["golden-path-signin"]
+      },
+      {
         "name": "golden-path-databases",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -227,7 +238,7 @@
       {
         "name": "undercurrent-delivery",
         "kind": "feature",
-        "applies": ["local"],
+        "applies": ["local", "vps"],
         "requires": ["platform-argocd-delivery"]
       },
       {
@@ -286,6 +297,11 @@
         "kind": "feature",
         "applies": ["local", "vps"],
         "requires": ["platform-argocd-delivery"]
+      },
+      {
+        "name": "golden-path-external-frontend",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "app-delivery",
@@ -434,6 +450,11 @@
         "applies": ["vps"]
       },
       {
+        "name": "platform-rollout-apply",
+        "kind": "feature",
+        "applies": ["vps"]
+      },
+      {
         "name": "registry-tailnet-forward",
         "kind": "environment",
         "applies": ["vps", "managed-example"],
@@ -455,6 +476,7 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
       },
+      { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
@@ -651,6 +673,7 @@
         "applies": ["local"]
       },
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
+      { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-evidence-valid",
         "kind": "harness",
@@ -658,6 +681,17 @@
       },
       {
         "name": "evidence-on-actions",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "evidence-in-ci", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "type-aware-lint-in-ci",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "related-tests-in-ci",
         "kind": "harness",
         "applies": ["local"]
       },
@@ -672,6 +706,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
-      { "name": "verdict-carry", "kind": "harness", "applies": ["local"] }
+      { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
+      { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] }
     ]
 }

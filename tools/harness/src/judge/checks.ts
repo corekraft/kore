@@ -3,6 +3,7 @@ import { withoutSender } from "../sender/index.js";
 import { NAMED_HEAD, TRAILING_HEAD, VERDICT_LINE } from "./review-verdict.js";
 
 export { gatherExpandStep } from "./expand-gather.js";
+export { challengeOf, type ReadWriter } from "./self-change.js";
 export { gatherGuardrailChanges } from "./guardrail-changes.js";
 export { lengthAudit, type AuditFinding } from "./file-length.js";
 export { castAudit } from "./cast-audit.js";
@@ -78,7 +79,7 @@ export interface PrView {
 export type GatherTarget = { repo: string; pr: number };
 
 export const CI_JOB = "check";
-const SCAN_JOB = "scan";
+export const SCAN_JOB = "scan";
 export const FULL_WORKFLOW = "full.yml";
 export const FULL_JOB = "full";
 const FULL_RUNS = 100;

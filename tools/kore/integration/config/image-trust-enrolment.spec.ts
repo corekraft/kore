@@ -75,6 +75,7 @@ const enrolmentCounts: Record<string, number> = {
   "infra/charts/golden-path-delivery/templates/applicationset.yaml": 1,
   "infra/charts/platform-apis/templates/service-composition.yaml": 1,
   "infra/charts/platform-apis/templates/organization-composition.yaml": 2,
+  "infra/charts/platform-apis/templates/platform-namespace.yaml": 1,
 };
 
 const organizationEnrolmentSteps = [

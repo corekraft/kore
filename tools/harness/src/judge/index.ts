@@ -1,4 +1,5 @@
 export {
+  ACTIVATION,
   NONE,
   PATTERNS,
   parseDeclaration,
@@ -28,9 +29,12 @@ export {
   type AppChecks,
 } from "./checks-app.js";
 export {
+  CI_JOB,
   FULL_JOB,
   FULL_WORKFLOW,
+  SCAN_JOB,
   gatherChecks,
+  job,
   reviewCheck,
   type Check,
   type PrComment,
@@ -39,8 +43,10 @@ export {
 export {
   auditDeclaration,
   frictionOf,
+  movedDeclaration,
   type Audit,
   type Friction,
+  type Moved,
 } from "./declaration-audit.js";
 export { harnessFreshness, type Freshness } from "./freshness.js";
 export {
@@ -88,8 +94,34 @@ export {
   type ReviewRunResult,
 } from "./review-run.js";
 export { reviewerBrief } from "./review-run.js";
-export { BranchReview, type BranchReviewPorts } from "./review-branch.js";
+export {
+  BranchReview,
+  type BranchReviewPorts,
+  type BranchReviewResult,
+} from "./review-branch.js";
+export { LIGHT_PATH_FLAG, classifyLightPath } from "./light-path.js";
+export { lightSkipReason } from "./light-diff.js";
+export {
+  SAMPLE_LIMIT_PERCENT,
+  SAMPLE_MINIMUM,
+  SAMPLE_WINDOW_DAYS,
+} from "./light-sample.js";
+export {
+  runLightSample,
+  type LightSamplePorts,
+  type LightSampleRun,
+  type SampleBreak,
+  type SampledMerge,
+  type SampleReview,
+} from "./light-sample-run.js";
 export { hasSentBack, sendBackBody, sentBackAt } from "./send-back.js";
+export {
+  recordSendBackEvent,
+  sendBackLabel,
+  sendBackLedgerOf,
+  type SentBack,
+} from "./send-back-record.js";
+export { originRepoOf } from "./origin-repo.js";
 export {
   approvalFor,
   approvalText,
@@ -135,6 +167,7 @@ export {
 } from "./self-change.js";
 export {
   LOOP_SELF_CHANGE_FLAG,
+  lightPathOn,
   localFlagOn,
   loopSelfChangeOn,
 } from "./self-change-flag.js";

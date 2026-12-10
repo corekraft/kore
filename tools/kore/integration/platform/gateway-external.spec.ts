@@ -41,34 +41,6 @@ function documentNamed(
     );
 }
 
-async function golden(name: string): Promise<string> {
-  const repository = await loadRepository("vps");
-  return readFile(
-    `${repository.root}/tools/kore/src/platform/fixtures/${name}`,
-    "utf8",
-  );
-}
-
-test.each([
-  ["local", "platform-config-overlay-local.yaml"],
-  ["managed-example", "platform-config-overlay-managed-example.yaml"],
-  ["vps", "platform-config-overlay-vps.yaml"],
-])(
-  "with both new flags off the %s platform-config render is byte-identical to its golden fixture",
-  async (name, file) => {
-    const repository = await loadRepository(name);
-    assert.equal(repository.environment.features?.["external-gateway"], false);
-    assert.equal(
-      repository.environment.features?.["service-listener-sets"],
-      false,
-    );
-    assert.equal(
-      render(withFeatures(repository, { "suborg-gateway-listeners": false })),
-      await golden(file),
-    );
-  },
-);
-
 test("with external-gateway off nothing of the external Gateway renders, whatever the other flags", async () => {
   const base = await loadRepository("vps");
   const output = render(

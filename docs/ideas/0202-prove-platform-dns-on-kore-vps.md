@@ -1,0 +1,52 @@
+---
+summary: The platform DNS rewrites the platform zone on kore-vps, and the kore-platform-dns row reports ready
+hypothesis: With platform-dns on and the kore-host-addresses ConfigMap in kore-system, kore platform up installs the platform DNS on kore-vps, and names under the platform zone resolve to the gateway Service.
+expected-outcome: kore platform up exits 0, the kore-platform-dns row reports ready, the CoreDNS deployments are ready, and a lookup of probe.internal.corekraft.ca returns the gateway Service address while a lookup of ghcr.io still resolves.
+measurement: From the Mac, in order: kubectl --context kore-vps --namespace kore-system get configmap kore-host-addresses, which prints the ConfigMap with its public and tailnet keys; kore platform up --environment vps --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>, which exits 0; kore platform status --environment vps --json, which prints the kore-platform-dns row as ready; kubectl --context kore-vps --namespace kore-dns get deployment platform-dns, which prints 1/1 ready; kubectl --context kore-vps --namespace kube-system rollout status deployment/coredns, which prints successfully rolled out; then nslookup probe.internal.corekraft.ca and nslookup ghcr.io from a temporary pod, which print the gateway Service address and a ghcr.io address.
+safety-pattern: feature-flagged
+date: 2026-12-10
+issue: https://github.com/corekraft/kore/issues/4546
+---
+
+# Idea 0202: Prove platform-dns on kore-vps
+
+The platform DNS is the `kore-platform-dns` component, the `infra/charts/platform-dns` chart in the `kore-dns` namespace. It is on only while `platform-dns` is on. Its `platform.override` rewrites the platform zone `corekraft.ca` to the gateway Service through the `coredns-custom` ConfigMap in `kube-system`. The vps overlay holds the flag off, and `platform-dns-host-address` requires it.
+
+## Before the run
+
+1. The runs for `k3s-registry-trust`, `platform-organization-service-apis` and `platform-argocd-delivery` have passed first, in the order [the order of the next runs](https://github.com/corekraft/kore/issues/1404#issuecomment-7586533657) lists them, on the pinned commit `b862d07ab7b3489c580059e5321bc305bd808c72` with the v0.61.0 lock files. See [the order of the next runs](https://github.com/corekraft/kore/issues/1404#issuecomment-7586533657).
+2. The proof branch holds only this flag on, plus the flags that passed earlier in the order.
+3. The ConfigMap `kore-host-addresses` exists in `kore-system`, and command 1 passes before `up`. The host publishes it through `infra/hosts/vps/roles/k3s/templates/kore-host-addresses.yaml.j2`. With only `platform-dns` on, `up` does not check the ConfigMap, so command 1 is the only guard. The refusal that names the host command comes with `platform-dns-host-address`, which the [next idea](0203-prove-platform-dns-host-address-on-kore-vps.md) turns on.
+4. While `platform-argocd-delivery` is on, `kore platform up` writes the URL of `origin` and `HEAD` into Argo CD. The checkout must meet three conditions. Its `origin` URL is `https://github.com/corekraft/kore.git`, with no credential. Its `HEAD` is a commit of main. The proof flags stay uncommitted.
+
+## Commands and what each must print
+
+Run every command from the Mac.
+
+1. `kubectl --context kore-vps --namespace kore-system get configmap kore-host-addresses`, before `up`. It prints the ConfigMap with its `public` and `tailnet` keys, and exits 0.
+2. `kore platform up --environment vps --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>`, with the flag on. It exits 0.
+3. `kore platform status --environment vps --json`, after `up`. The `kore-platform-dns` row reports `ready`.
+4. `kubectl --context kore-vps --namespace kore-dns get deployment platform-dns`, after `up`. It prints `1/1` ready.
+5. `kubectl --context kore-vps --namespace kube-system rollout status deployment/coredns`, after `up`. It prints `successfully rolled out`.
+6. From a temporary pod, `kubectl --context kore-vps --namespace default run dns-probe --rm -i --restart=Never --image=<approved image with nslookup> -- nslookup probe.internal.corekraft.ca`, then the same with `nslookup ghcr.io`. The first prints the address of the gateway Service. The second prints a `ghcr.io` address.
+
+Fail: step 2 exits non-zero, step 3 does not report `ready`, step 4 or step 5 does not report ready, or step 6 does not return the gateway Service address for the platform name, or does not resolve `ghcr.io`.
+
+## Steps with no command today
+
+The image in step 6 is open. The placeholder `<approved image with nslookup>` must name an image from `infra/catalog/approved-images.yaml` that is shown to run `nslookup`. No image in that catalog is checked for `nslookup` today, so the run does not start until one is named or added.
+
+## Common pass list
+
+Node Ready; all pods Running or Completed; each Helm release deployed; `kore platform status` exits 0 and no row that was ready is now not ready; `kore-gateway` Programmed; node port 30443 unchanged; TLS from the Mac passes on 443 and 30443; the outside check shows 80, 443 and 30443 closed.
+
+## Way back
+
+1. `kubectl --context kore-vps --namespace kube-system delete configmap coredns-custom`
+2. `kubectl --context kore-vps --namespace kube-system rollout restart deployment/coredns`
+
+Then post the first error. Make no other hand change.
+
+## Safety
+
+`feature-flagged`. The flag is off in `infra/environments/vps/environment.yaml`. The proof branch turns it on. The flag turns on only after `harness outcome record` with a live-run outcome for `platform-dns` in vps, then `harness flag activate`.

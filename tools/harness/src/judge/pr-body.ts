@@ -1,4 +1,4 @@
-import { NONE, PATTERNS, reasonFault } from "./declaration.js";
+import { ACTIVATION, NONE, PATTERNS, reasonFault } from "./declaration.js";
 import { JudgeError } from "./errors.js";
 
 export interface PrBodyInput {
@@ -9,7 +9,9 @@ export interface PrBodyInput {
   idea?: string;
   expandStep?: number | "none";
   reason?: string;
+  patternOverride?: string;
   noneOn?: boolean;
+  activationOn?: boolean;
 }
 
 export interface PrBody {
@@ -17,9 +19,10 @@ export interface PrBody {
   warnings: string[];
 }
 
-const declarable = (pattern: string, noneOn: boolean): boolean =>
+const declarable = (pattern: string, input: PrBodyInput): boolean =>
   (PATTERNS as readonly string[]).includes(pattern) ||
-  (pattern === NONE && noneOn);
+  (pattern === NONE && input.noneOn === true) ||
+  (pattern === ACTIVATION && input.activationOn === true);
 
 function reasonLine(pattern: string, reason: string | undefined): string[] {
   if (pattern !== NONE) {
@@ -45,9 +48,32 @@ function reasonLine(pattern: string, reason: string | undefined): string[] {
   return [`Reason: ${why}`];
 }
 
+function patternOverrideLine(override: string | undefined): string[] {
+  if (override === undefined) {
+    return [];
+  }
+  const why = override.trim();
+  if (why === "") {
+    throw new JudgeError(
+      "--pattern-override needs a reason <one sentence> saying why the ticket's safety pattern does not fit; --pattern-override is blank.",
+    );
+  }
+  if (/[\r\n]/.test(why)) {
+    throw new JudgeError(
+      "--pattern-override must be one line, because the reason becomes one Pattern override line of the PR body. Pass the reason on one line.",
+    );
+  }
+  if (reasonFault(why) !== undefined) {
+    throw new JudgeError(
+      "--pattern-override is refused: it has more than one sentence. Pass --pattern-override <one sentence> saying why the ticket's safety pattern does not fit.",
+    );
+  }
+  return [`Pattern override: ${why}`];
+}
+
 export function renderPrBody(input: PrBodyInput): PrBody {
   const { pattern, expandStep } = input;
-  if (!declarable(pattern, input.noneOn === true)) {
+  if (!declarable(pattern, input)) {
     throw new JudgeError(
       `Unknown safety pattern "${pattern}". Pass --pattern with one of ${PATTERNS.join(", ")}.`,
     );
@@ -63,6 +89,7 @@ export function renderPrBody(input: PrBodyInput): PrBody {
     );
   }
   const reason = reasonLine(pattern, input.reason);
+  const override = patternOverrideLine(input.patternOverride);
   const warnings: string[] = [];
   if (input.closes === true && input.idea !== undefined) {
     warnings.push(
@@ -77,6 +104,7 @@ export function renderPrBody(input: PrBodyInput): PrBody {
       ? undefined
       : `Expand step: #${expandStep}`,
     ...reason,
+    ...override,
     `Safety pattern: ${pattern}`,
   ].filter((line): line is string => line !== undefined);
   const summary = input.body.trim();

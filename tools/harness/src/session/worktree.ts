@@ -20,6 +20,8 @@ export const removeHint = (worktree: Worktree): string =>
 
 const LOST = "lost with its parent";
 
+const WITHOUT_CHECKOUT_HOOK = ["-c", "core.hooksPath=/dev/null"];
+
 async function lostHere(
   deps: CliDeps,
   name: string,
@@ -115,11 +117,20 @@ async function create(
   if (refusal !== undefined) {
     return { error: refusal };
   }
+  const store = await dependencyStoreOn(deps, main);
   const add = existing
     ? undefined
     : await deps.runner.run(
         "git",
-        ["worktree", "add", "-b", branch, worktree.path, "HEAD"],
+        [
+          ...(store ? WITHOUT_CHECKOUT_HOOK : []),
+          "worktree",
+          "add",
+          "-b",
+          branch,
+          worktree.path,
+          "HEAD",
+        ],
         { cwd: deps.cwd },
       );
   if (add !== undefined && add.code !== 0) {
@@ -128,7 +139,7 @@ async function create(
     };
   }
   const harness = join(worktree.path, "tools", "harness");
-  const installed = (await dependencyStoreOn(deps, main))
+  const installed = store
     ? await installFromStore(deps, main, worktree.path)
     : await installWithNpm(deps, worktree.path);
   if (installed !== undefined) {
