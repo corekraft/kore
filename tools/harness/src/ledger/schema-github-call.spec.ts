@@ -45,7 +45,7 @@ describe("github.call events", () => {
     });
   });
 
-  it("refuse a label longer than 100 characters, so the ledger never drops it silently", () => {
+  it("refuse a label longer than 100 characters, naming the label field", () => {
     expect(
       parseEvent({ ...call, label: "x".repeat(101) }, "input"),
     ).toMatchObject({ ok: false, field: "label" });

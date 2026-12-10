@@ -89,7 +89,7 @@ const feedbackHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "appends ledger events: tool.end on post-edit and tool-failure, with a github.call for each gh command that starts a segment of a Bash call, not one inside a heredoc body, a $(...) substitution, or after an if, while or until keyword, and on stop session.stop, with token.usage and token.split when the transcript has them. It sets a marker in the temporary directory when an edited TypeScript file is tracked, and clears it after a passing stop typecheck; the checks only read",
+      "appends ledger events: tool.end on post-edit and tool-failure, with a github.call for each gh command that starts a segment of a Bash call, except that nothing after the first line containing << is counted, nor one inside a $(...) substitution, nor one after an if, while or until keyword, and on stop session.stop, with token.usage and token.split when the transcript has them. It sets a marker in the temporary directory when an edited TypeScript file is tracked, and clears it after a passing stop typecheck; the checks only read",
   },
   seeAlso: ["hook guard", "flow report"],
 };

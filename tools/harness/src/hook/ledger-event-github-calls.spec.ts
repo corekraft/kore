@@ -38,7 +38,11 @@ beforeEach(() => {
     events: [],
     skipped: 0,
   });
-  recorded().mockResolvedValue({ ok: true, event: {} as never });
+  recorded().mockResolvedValue({
+    ok: false,
+    field: "label",
+    message: "stubbed",
+  });
 });
 
 describe("recordEvent: a tool end also records each gh call it made", () => {
@@ -65,9 +69,8 @@ describe("recordEvent: a tool end also records each gh call it made", () => {
 
     await recordEvent(deps, "tool.end", CALL, "failure");
 
-    const call = recorded().mock.calls[1]?.[0] as Record<string, unknown>;
-    expect(call).not.toHaveProperty("tool");
-    expect(call).not.toHaveProperty("outcome");
+    expect(recorded().mock.calls[1]?.[0]).not.toHaveProperty("tool");
+    expect(recorded().mock.calls[1]?.[0]).not.toHaveProperty("outcome");
   });
 
   it("appends the tool end first, then one github.call for each gh call", async () => {
@@ -78,9 +81,11 @@ describe("recordEvent: a tool end also records each gh call it made", () => {
 
     await recordEvent(deps, "tool.end", CALL, "success");
 
-    expect(
-      recorded().mock.calls.map(([event]) => (event as { kind: string }).kind),
-    ).toEqual(["tool.end", "github.call", "github.call"]);
+    expect(recorded().mock.calls).toMatchObject([
+      [{ kind: "tool.end" }],
+      [{ kind: "github.call" }],
+      [{ kind: "github.call" }],
+    ]);
   });
 
   it("records no github.call when the Bash call ran no gh command", async () => {

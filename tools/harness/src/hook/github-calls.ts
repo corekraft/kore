@@ -14,8 +14,8 @@ export interface GhCallFields {
 }
 
 function commandText(input: unknown): unknown {
-  return typeof input === "object" && input !== null
-    ? (input as { command?: unknown }).command
+  return typeof input === "object" && input !== null && "command" in input
+    ? input.command
     : undefined;
 }
 

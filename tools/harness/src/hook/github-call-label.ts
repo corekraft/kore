@@ -25,7 +25,7 @@ const VALUE_FLAGS = new Set([
 function positionals(args: readonly string[]): string[] {
   const found: string[] = [];
   for (let index = 0; index < args.length; index++) {
-    const arg = args[index] as string;
+    const arg = args[index] ?? "";
     if (arg.startsWith("-")) {
       if (VALUE_FLAGS.has(arg)) {
         index++;
