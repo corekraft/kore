@@ -193,6 +193,21 @@ test("the docker config names one helper per server and no secret, and the CA bu
   );
 });
 
+test("with no system roots path, the CA bundle is the registry CA alone and no roots file is read", async () => {
+  await withCopyEnvironment(
+    {
+      ghcr: { username: "kore-owner", token },
+      push: { username: "kore-push", password: pushPassword },
+    },
+    ca,
+    undefined,
+    async () => undefined,
+  );
+
+  expect(written("ca-bundle.pem")).toBe(ca);
+  expect(vi.mocked(readFile)).not.toHaveBeenCalled();
+});
+
 test("each helper answers only its own server and reads its secret from the environment", async () => {
   await withCopyEnvironment(
     {
