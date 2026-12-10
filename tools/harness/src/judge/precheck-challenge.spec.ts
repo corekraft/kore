@@ -1,0 +1,129 @@
+import { describe, expect, it, vi } from "vitest";
+import type { CommandContext, Runner } from "../runtime/index.js";
+import {
+  castAudit,
+  challengeOf,
+  closingAudit,
+  gatherChecks,
+  hostnameClaims,
+  lengthAudit,
+  type Checks,
+  type PrView,
+  type ReadWriter,
+} from "./checks.js";
+import { type Declaration } from "./declaration.js";
+import { declarationOf } from "./declaration-gate.js";
+import { parseDiff, type ChangedFile } from "./diff.js";
+import { hintsFor, type Hints } from "./hints.js";
+import { flagSources, withManifestSides, type Api } from "./manifest-source.js";
+import { precheck } from "./precheck.js";
+import { lightFields } from "./precheck-light.js";
+import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
+import { apiFor, readDiff, readPr } from "./pr-read.js";
+import { assess } from "./verdict.js";
+
+vi.mock("./checks.js");
+vi.mock("./declaration-gate.js");
+vi.mock("./diff.js");
+vi.mock("./hints.js");
+vi.mock("./manifest-source.js");
+vi.mock("./pr-read.js");
+vi.mock("./precheck-light.js");
+vi.mock("./release-evidence.js");
+vi.mock("./verdict.js");
+
+const ROOT = "/repo";
+const REPO = "corekraft/kore";
+const HEAD = "abc1234def5678abc1234def5678abc1234def56";
+const REVIEWERS = ["reviewer-bot"];
+const RAW_DIFF = "diff --git a/a.ts b/a.ts\n";
+const PR_VIEW: PrView = {
+  baseSha: "base0000",
+  body: "Safety pattern: activation",
+  comments: [],
+  headCommittedAt: undefined,
+  headSha: HEAD,
+  rollup: [],
+};
+const PASSING: Checks = {
+  ci: { result: "pass" },
+  scan: { result: "pass" },
+  coverage: { result: "pass" },
+  principlesReview: { result: "pass" },
+};
+const HINTS: Hints = { flags: [], flagPresentAndOff: true };
+const FILES: ChangedFile[] = [];
+const ACTIVATION: Declaration = {
+  ok: true,
+  pattern: "activation",
+  idea: "#10",
+  expandStep: undefined,
+};
+const MISSING = {
+  result: "missing" as const,
+  detail: "no challenger verdict for head abc1234d",
+};
+const WRITER: ReadWriter = () => undefined;
+
+const runner = { run: vi.fn<Runner["run"]>() };
+const context = (): CommandContext => ({
+  json: false,
+  options: {},
+  deps: fakeDeps(runner),
+});
+const run = () =>
+  precheck(context(), ROOT, REPO, 42, REVIEWERS, { readWriter: WRITER });
+
+function ready(): void {
+  vi.mocked(readPr).mockResolvedValue(PR_VIEW);
+  vi.mocked(declarationOf).mockResolvedValue(ACTIVATION);
+  vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: false });
+  vi.mocked(apiFor).mockReturnValue(vi.fn<Api>());
+  vi.mocked(parseDiff).mockReturnValue(FILES);
+  vi.mocked(withManifestSides).mockResolvedValue(FILES);
+  vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
+  vi.mocked(hintsFor).mockReturnValue(HINTS);
+  vi.mocked(gatherChecks).mockResolvedValue(PASSING);
+  vi.mocked(lengthAudit).mockResolvedValue([]);
+  vi.mocked(castAudit).mockReturnValue([]);
+  vi.mocked(closingAudit).mockReturnValue([]);
+  vi.mocked(assess).mockReturnValue({
+    patternMatches: true,
+    clusterFacing: false,
+    unverified: [],
+  });
+  vi.mocked(hostnameClaims).mockResolvedValue(NO_CLAIMS);
+  vi.mocked(lightFields).mockResolvedValue({ light: false });
+}
+
+describe("precheck asks for a challenger verdict on an activation or a judge change", () => {
+  it("is not ready when the challenge finds no verdict, and names the missing check", async () => {
+    ready();
+    vi.mocked(challengeOf).mockResolvedValue({ loopChallenge: MISSING });
+    const report = await run();
+    expect(report.ok).toBe(false);
+    expect(report.checks).toEqual({ ...PASSING, loopChallenge: MISSING });
+  });
+
+  it("is ready when the challenge finds a verdict that agrees with the head", async () => {
+    ready();
+    vi.mocked(challengeOf).mockResolvedValue({
+      loopChallenge: { result: "pass" },
+    });
+    expect((await run()).ok).toBe(true);
+  });
+
+  it("hands the challenge the PR's view, reviewers, declared pattern and the writer reader", async () => {
+    ready();
+    await run();
+    expect(challengeOf).toHaveBeenCalledWith({
+      fs: expect.anything(),
+      root: ROOT,
+      view: PR_VIEW,
+      reviewers: REVIEWERS,
+      pattern: "activation",
+      paths: [],
+      readWriter: WRITER,
+    });
+  });
+});
