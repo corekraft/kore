@@ -4,6 +4,7 @@ import { checklistModes, repoOf } from "./judge-shared.js";
 import { openedBody } from "./pr-author-marker.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
 import { gatedBody } from "./pr-open-prepare.js";
+import { flagNamesModeOfContext } from "./pr-open-flag-mode.js";
 import { referencesGate } from "./pr-open-references.js";
 import { ticketGate } from "./pr-open-ticket-gate.js";
 
@@ -32,6 +33,9 @@ vi.mock("./pr-open-ticket-gate.js", () => ({
 }));
 vi.mock("./pr-open-references.js", () => ({
   referencesGate: vi.fn(),
+}));
+vi.mock("./pr-open-flag-mode.js", () => ({
+  flagNamesModeOfContext: vi.fn(),
 }));
 
 const UNCHECKED = { status: "unchecked" } as const;
@@ -62,7 +66,8 @@ beforeEach(() => {
   vi.mocked(ticketGate).mockReset();
   vi.mocked(ticketGate).mockResolvedValue(undefined);
   vi.mocked(referencesGate).mockReset();
-  vi.mocked(referencesGate).mockResolvedValue(undefined);
+  vi.mocked(referencesGate).mockResolvedValue([]);
+  vi.mocked(flagNamesModeOfContext).mockResolvedValue("audit");
 });
 
 describe("gatedBody checks the ticket's pattern only when the PR names an issue", () => {
@@ -210,7 +215,36 @@ describe("gatedBody reports the check on stderr only under --dry-run", () => {
   });
 });
 
-describe("gatedBody refuses a body that names a file HEAD does not have, before gh is reached", () => {
+describe("gatedBody refuses a body that names a file or flag HEAD does not have, before gh is reached", () => {
+  it("writes the gate's warnings on stderr, also under --dry-run, without refusing", async () => {
+    vi.mocked(referencesGate).mockResolvedValue([
+      "`loop-x`: no environment overlay at HEAD declares it",
+    ]);
+    const { context, stderr } = contextOf({ "dry-run": true });
+    await expect(gatedBody(context, INPUT)).resolves.toBeDefined();
+    expect(stderr).toHaveBeenCalledWith(
+      "warning: `loop-x`: no environment overlay at HEAD declares it\n",
+    );
+  });
+
+  it("passes the pr-open-flag-names mode to the gate, read from the inventory", async () => {
+    vi.mocked(flagNamesModeOfContext).mockResolvedValue("enforce");
+    const { context } = contextOf();
+    await gatedBody(context, INPUT);
+    expect(referencesGate).toHaveBeenCalledWith(
+      context.deps.runner,
+      "/repo",
+      INPUT.body,
+      "enforce",
+    );
+  });
+
+  it("skips the reference gate when --head names another head, since HEAD is the wrong tree", async () => {
+    const { context } = contextOf({ head: "my-branch" });
+    await gatedBody(context, INPUT);
+    expect(referencesGate).not.toHaveBeenCalled();
+  });
+
   it("runs the reference gate on the body, through the runner and the root", async () => {
     const { context } = contextOf();
     await gatedBody(context, INPUT);
@@ -218,6 +252,7 @@ describe("gatedBody refuses a body that names a file HEAD does not have, before 
       context.deps.runner,
       "/repo",
       INPUT.body,
+      "audit",
     );
   });
 
@@ -234,18 +269,10 @@ describe("gatedBody refuses a body that names a file HEAD does not have, before 
 
   it("refuses under --dry-run the same way", async () => {
     vi.mocked(referencesGate).mockRejectedValue(
-      new Error("docs/gone.md: no such file at HEAD"),
+      new Error("`loop-missing`: no environment overlay at HEAD declares it"),
     );
     const { context } = contextOf({ "dry-run": true });
-    await expect(gatedBody(context, INPUT)).rejects.toThrow(
-      "docs/gone.md: no such file at HEAD",
-    );
+    await expect(gatedBody(context, INPUT)).rejects.toThrow("`loop-missing`");
     expect(openedBody).not.toHaveBeenCalled();
-  });
-
-  it("skips the reference gate when --head names another head, since HEAD is the wrong tree", async () => {
-    const { context } = contextOf({ head: "my-branch" });
-    await gatedBody(context, INPUT);
-    expect(referencesGate).not.toHaveBeenCalled();
   });
 });
