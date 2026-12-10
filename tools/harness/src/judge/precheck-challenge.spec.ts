@@ -113,6 +113,19 @@ describe("precheck asks for a challenger verdict on an activation or a judge cha
     expect((await run()).ok).toBe(true);
   });
 
+  it("hands the challenge the path a change moved away from, so a move out of the judge still asks", async () => {
+    ready();
+    const moved = {
+      path: "tools/harness/src/cli/moved.ts",
+      previousPath: "tools/harness/src/judge/precheck.ts",
+    } as ChangedFile;
+    vi.mocked(withManifestSides).mockResolvedValue([moved]);
+    await run();
+    expect(challengeOf).toHaveBeenCalledWith(
+      expect.objectContaining({ paths: [moved.path, moved.previousPath] }),
+    );
+  });
+
   it("hands the challenge the PR's view, reviewers, declared pattern and the writer reader", async () => {
     ready();
     await run();

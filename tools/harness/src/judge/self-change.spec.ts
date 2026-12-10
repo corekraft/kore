@@ -109,7 +109,13 @@ describe("a self-change needs a challenger verdict from another model", () => {
   it("refuses a PR whose body names no author model", () => {
     expect(check([comment(OTHER, "agree")], "unmarked")).toMatchObject({
       result: "fail",
-      detail: expect.stringContaining("harness pr open"),
+      detail: expect.stringContaining("harness pr open --idea <n>"),
+    });
+  });
+
+  it("names the loop-self-change flag as the condition of that remedy", () => {
+    expect(check([comment(OTHER, "agree")], "unmarked")).toMatchObject({
+      detail: expect.stringContaining("while loop-self-change is on"),
     });
   });
 });

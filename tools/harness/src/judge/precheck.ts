@@ -214,7 +214,11 @@ async function provenOf(read: {
     view,
     reviewers,
     pattern,
-    paths: files.map((file) => file.path),
+    paths: files.flatMap((file) =>
+      file.previousPath === "" || file.previousPath === file.path
+        ? [file.path]
+        : [file.path, file.previousPath],
+    ),
     readWriter: read.readWriter,
   });
   return { proven, unavailable, releaseProof: release?.check, challenge };
