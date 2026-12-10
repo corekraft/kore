@@ -25,7 +25,9 @@ export async function prepareAppImageCopy(
   const name = environment.name;
   if (!featureEnabled(environment, registryTailnetForwardFlag)) {
     throw new Error(
-      `The flag registry-tailnet-forward is off in ${name}. The flag applies only to a managed environment. To fix: in a managed environment, record the live-run outcome for registry-tailnet-forward, then run harness flag activate registry-tailnet-forward --environment <that environment>. In ${name}, copy the app images in a managed environment instead.`,
+      environment.provider === "managed"
+        ? `The flag registry-tailnet-forward is off in ${name}. To fix: record the live-run outcome for registry-tailnet-forward in ${name}, then run harness flag activate registry-tailnet-forward --environment ${name}`
+        : `The flag registry-tailnet-forward is off in ${name}. The flag applies only to a managed environment. To fix: copy the app images in a managed environment instead`,
     );
   }
   if (!tailnetForwardApplies(repository)) {

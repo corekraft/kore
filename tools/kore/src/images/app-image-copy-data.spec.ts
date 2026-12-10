@@ -43,7 +43,7 @@ function refusal(text: string): Error {
 }
 
 const tailnetOffMessage =
-  "The flag registry-tailnet-forward is off in local. The flag applies only to a managed environment. To fix: in a managed environment, record the live-run outcome for registry-tailnet-forward, then run harness flag activate registry-tailnet-forward --environment <that environment>. In local, copy the app images in a managed environment instead.";
+  "The flag registry-tailnet-forward is off in local. The flag applies only to a managed environment. To fix: copy the app images in a managed environment instead";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -90,6 +90,24 @@ test("refuses a copy while registry-tailnet-forward is off, before it reads the 
 
   await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
     refusal(tailnetOffMessage),
+  );
+  expect(readAppImageLock).not.toHaveBeenCalled();
+});
+
+test("tells a managed environment to record the outcome and activate the flag for it, while it is off", async () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    flagsOff(registryTailnetForwardFlag),
+  );
+
+  await expect(
+    prepareAppImageCopy(
+      fakeRepository({ name: "vps", provider: "managed" }),
+      service,
+    ),
+  ).rejects.toThrow(
+    refusal(
+      "The flag registry-tailnet-forward is off in vps. To fix: record the live-run outcome for registry-tailnet-forward in vps, then run harness flag activate registry-tailnet-forward --environment vps",
+    ),
   );
   expect(readAppImageLock).not.toHaveBeenCalled();
 });
