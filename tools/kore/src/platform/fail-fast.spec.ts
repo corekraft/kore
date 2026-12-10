@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError, withSignal } from "../runtime/index.js";
 import { findings, type Finding } from "./fail-fast-detect.js";
+import { notReadyPodLogs } from "./fail-fast-logs.js";
 import { FailFastError, withFailFast, type WatchClock } from "./fail-fast.js";
 import {
   componentOf,
@@ -10,6 +11,7 @@ import {
 } from "./gate-unit-support.js";
 
 vi.mock("./fail-fast-detect.js");
+vi.mock("./fail-fast-logs.js");
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
   withSignal: vi.fn(),
@@ -38,6 +40,7 @@ beforeEach(() => {
     return inner;
   });
   vi.mocked(findings).mockResolvedValue([]);
+  vi.mocked(notReadyPodLogs).mockResolvedValue(new Map());
 });
 
 function watch<T>(
@@ -128,6 +131,59 @@ test("a command that fails on its own keeps its error type and gets what the wat
   await expect(failing).rejects.toThrow(
     "The watch of registry-ns last saw:\npod registry-1 container registry ErrImagePull: not found",
   );
+});
+
+test("a failed command names the logs the watch read from pods not ready, before any rollback removed them", async () => {
+  const { clock, looked } = watchClock();
+  vi.mocked(notReadyPodLogs).mockResolvedValue(
+    new Map([["backstage-1", "CREATE DATABASE denied"]]),
+  );
+
+  const failing = watch(clock, async () => {
+    await looked(2);
+    throw new CommandError("helm", ["upgrade"], {
+      stdout: "",
+      stderr: "UPGRADE FAILED: context deadline exceeded",
+      code: 1,
+    });
+  });
+
+  await expect(failing).rejects.toThrow(
+    "Logs of pods not ready, read before any rollback removed them:\npod backstage-1:\nCREATE DATABASE denied",
+  );
+});
+
+test("logs read on an earlier look still name the cause once their pod is gone", async () => {
+  const { clock, looked } = watchClock();
+  vi.mocked(notReadyPodLogs)
+    .mockResolvedValueOnce(new Map([["backstage-1", "CREATE DATABASE denied"]]))
+    .mockResolvedValue(new Map());
+
+  const failing = watch(clock, async () => {
+    await looked(3);
+    throw new CommandError("helm", ["upgrade"], {
+      stdout: "",
+      stderr: "UPGRADE FAILED",
+      code: 1,
+    });
+  });
+
+  await expect(failing).rejects.toThrow("CREATE DATABASE denied");
+});
+
+test("every look reads the pod logs of the component's release, scoped to its namespace", async () => {
+  const { clock, looked } = watchClock();
+  const { runner } = runnerFake();
+
+  await watch(
+    clock,
+    async () => {
+      await looked(2);
+    },
+    runner,
+  );
+
+  expect(notReadyPodLogs).toHaveBeenCalledWith(runner, base, "registry");
 });
 
 test("a command that fails before the watch saw anything is rethrown unchanged", async () => {

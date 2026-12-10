@@ -1,8 +1,11 @@
 import type { Component, Repository } from "../config/index.js";
 import { CommandError, withSignal, type Runner } from "../runtime/index.js";
 import { findings, type Finding } from "./fail-fast-detect.js";
+import { notReadyPodLogs } from "./fail-fast-logs.js";
 
 const LOG_LINES = "20";
+const NOT_READY_LOGS_HEAD =
+  "Logs of pods not ready, read before any rollback removed them:";
 
 export interface WatchClock {
   now(): number;
@@ -103,6 +106,21 @@ interface Observation {
   stop: AbortSignal;
   base: string[];
   findings: Finding[];
+  logs: Map<string, string>;
+}
+
+async function look(
+  runner: Runner,
+  base: string[],
+  release: string,
+  observation: Observation,
+): Promise<Finding[]> {
+  const current = await findings(runner, base, release);
+  observation.findings = current;
+  for (const [pod, text] of await notReadyPodLogs(runner, base, release)) {
+    observation.logs.set(pod, text);
+  }
+  return current;
 }
 
 async function watchNamespace(
@@ -129,8 +147,7 @@ async function watchNamespace(
     if (stop.aborted) {
       return undefined;
     }
-    const current = await findings(runner, base, component.name);
-    observation.findings = current;
+    const current = await look(runner, base, component.name, observation);
     const now = clock.now();
     const keys = new Set(current.map(({ key }) => key));
     for (const key of firstSeen.keys()) {
@@ -158,7 +175,10 @@ async function withObservation(
   error: unknown,
   observation: Observation,
 ): Promise<unknown> {
-  if (!(error instanceof Error) || observation.findings.length === 0) {
+  if (
+    !(error instanceof Error) ||
+    (observation.findings.length === 0 && observation.logs.size === 0)
+  ) {
     return error;
   }
   const seen = await Promise.all(
@@ -166,10 +186,15 @@ async function withObservation(
       describe(runner, observation.base, finding),
     ),
   );
+  const logged = [...observation.logs].map(
+    ([pod, text]) => `pod ${pod}:\n${text}`,
+  );
   error.message = [
     error.message,
-    `The watch of ${component.namespace} last saw:`,
-    ...seen,
+    ...(seen.length > 0
+      ? [`The watch of ${component.namespace} last saw:`, ...seen]
+      : []),
+    ...(logged.length > 0 ? [NOT_READY_LOGS_HEAD, ...logged] : []),
   ].join("\n");
   return error;
 }
@@ -188,6 +213,7 @@ export async function withFailFast<T>(
     stop: stop.signal,
     base: [],
     findings: [],
+    logs: new Map(),
   };
   const watching = watchNamespace(
     runner,
