@@ -49,7 +49,7 @@ export const approveHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "re-runs the precheck and appends its precheck, guard.audit and guard.pass events to the shared ledger, as judge precheck does (the judge-charter-review and judge-loop-challenge results included), and nothing at all with --repo naming another repository; then posts one approving review on the PR, signed with the pane's sender line, unless this identity's judge approval of the verified head is newer than each send-back of that head; nothing else changes",
+      "re-runs the precheck and appends its precheck, guard.audit and guard.pass events to the shared ledger, as judge precheck does (the judge-charter-review and judge-loop-challenge results included, and in enforce the judge-upstream-gate pass), and nothing at all with --repo naming another repository; then posts one approving review on the PR, signed with the pane's sender line, unless this identity's judge approval of the verified head is newer than each send-back of that head; nothing else changes",
   },
   seeAlso: ["judge precheck", "judge merge", "judge send-back"],
 };

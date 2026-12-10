@@ -35,6 +35,8 @@ spec:
               value: "ghcr.io/corekraft/kore/static-frontend-template@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
             - name: bff.image
               value: "ghcr.io/corekraft/kore/kotlin-bff-template@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            - name: releaseRepository
+              value: 'registry.kore.internal:5000/corekraft/{{ .metadata.name }}'
           ignoreMissingValueFiles: true
           valueFiles:
             - "../../../infra/environments/local/services/{{ .metadata.name }}.release.json"

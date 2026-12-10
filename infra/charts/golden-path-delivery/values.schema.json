@@ -69,6 +69,11 @@
       "description": "Set by kore only while app-delivery is on (ADR 0166, ADR 0172). The sync then gives each Application its service's release file and flags file as optional values files, so the workload deploys the release's digest. Off, the sync sets no values file, except with suborgTenancy, which passes the release file and imageLockOnly=true, so the release's digest is not used.",
       "type": "boolean"
     },
+    "registryAddress": {
+      "description": "The environment's registry address, a host with an optional port, from its registry.address. Set by kore only while app-delivery is on. The sync then passes each Application releaseRepository <registryAddress>/corekraft/<service>, the repository its released component images are pulled from. Required with appDelivery.",
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$"
+    },
     "preview": {
       "description": "Set by kore only while app-delivery is on and a preview of one service's candidate release is requested (ADR 0174). The sync then renders one Application that deploys the candidate's components into <suborg>--preview with the flag under proof on. Absent, the sync renders no preview Application.",
       "type": "object",
