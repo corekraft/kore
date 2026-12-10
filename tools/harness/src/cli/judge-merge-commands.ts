@@ -37,7 +37,6 @@ import {
   closeTickets,
   planTickets,
   type TicketOutcome,
-  type Unclosed,
 } from "./judge-merge-tickets.js";
 
 const MERGE_USAGE =
