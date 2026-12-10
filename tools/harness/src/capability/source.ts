@@ -140,11 +140,13 @@ export async function batchedIssues(
       `${ITEMS_WHAT} could not read every item: ${messagesOf(errors)} Check that each capability item is an issue of this repository, then rerun.`,
     );
   }
-  if (found.code !== 0 || errors.length > 0) {
-    const reason =
-      errors.length > 0
-        ? messagesOf(errors)
-        : found.stderr.trim() || `exit code ${found.code}`;
+  if (errors.length > 0) {
+    throw new CommandError(
+      `${ITEMS_WHAT} was refused: ${messagesOf(errors).replace(/\.+$/, "")}. A rate limit or query limit clears on its own, so wait and rerun. For any other message, check gh auth status, then rerun.`,
+    );
+  }
+  if (found.code !== 0) {
+    const reason = found.stderr.trim() || `exit code ${found.code}`;
     throw new CommandError(`${ITEMS_WHAT} failed: ${reason}. ${ITEMS_FIX}`);
   }
   if (body === undefined) {
@@ -158,7 +160,7 @@ export async function batchedIssues(
     const item = repository[`item${index}`];
     if (typeof item !== "object" || item === null) {
       throw new CommandError(
-        `${ITEMS_WHAT} could not read every item: GitHub returned no answer for one of them. Check that each capability item is an issue of this repository, then rerun.`,
+        `${ITEMS_WHAT} could not read the item for issue ${number}: GitHub returned no answer for it. Check that issue ${number} is an issue of this repository, then rerun.`,
       );
     }
     issues.set(number, batchedIssueOf(record(item)));

@@ -154,7 +154,42 @@ describe("batchedIssues, when GitHub cannot answer", () => {
   });
 });
 
+describe("batchedIssues, when GitHub refuses the query", () => {
+  it("names GitHub's error and a fix that matches it, not the token fix, when the query hits a limit", async () => {
+    await expect(
+      batchedIssues(
+        answering({
+          code: 1,
+          stdout: JSON.stringify({
+            errors: [
+              { type: "RATE_LIMITED", message: "API rate limit exceeded" },
+            ],
+          }),
+        }),
+        ROOT,
+        [2278],
+      ),
+    ).rejects.toThrow(
+      "gh api graphql for the capability items was refused: API rate limit exceeded. A rate limit or query limit clears on its own, so wait and rerun. For any other message, check gh auth status, then rerun.",
+    );
+  });
+});
+
 describe("batchedIssues, when the answer cannot be read", () => {
+  it("names the issue whose answer is missing, so the reader knows which one to check", async () => {
+    await expect(
+      batchedIssues(
+        answering({
+          stdout: JSON.stringify({ data: { repository: { item0: null } } }),
+        }),
+        ROOT,
+        [2278],
+      ),
+    ).rejects.toThrow(
+      "gh api graphql for the capability items could not read the item for issue 2278: GitHub returned no answer for it. Check that issue 2278 is an issue of this repository, then rerun.",
+    );
+  });
+
   it("names the item GitHub could not read, so the reader knows what to check", async () => {
     await expect(
       batchedIssues(
