@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearanceProof,
   flagRequires,
+  isRunRefusal,
   readOverlay,
   RUN_GATE_FLAG,
   withFlagOn,
@@ -24,6 +25,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   clearanceProof: vi.fn(),
   flagRequires: vi.fn(),
+  isRunRefusal: vi.fn(),
   readOverlay: vi.fn(),
   withFlagOn: vi.fn(),
 }));
@@ -47,6 +49,7 @@ beforeEach(() => {
     refused: [REASON],
   });
   vi.mocked(clearanceProof).mockResolvedValue(undefined);
+  vi.mocked(isRunRefusal).mockReturnValue(true);
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
   vi.mocked(provenanceOn).mockResolvedValue(false);
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
