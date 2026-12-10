@@ -54,7 +54,7 @@ The gate cannot see a failed flag that has no record, or a record with no `Run:`
 ## The advisor's build-scope decision, 2026-12-10
 
 The advisor decided the build scope for [Raise live-proof capacity from 20.5 a week: batch flags in one run or add a proof environment](https://github.com/corekraft/kore/issues/4232#issuecomment-7571477957).
-Its ruling builds only the gate above. The rest waits:
+Its ruling builds the gate above. It also asks the Factory product for `harness outcome record --run <name>`, with a contract test under `tools/harness/integration/contracts/evidence-activation/`. The rest waits:
 
 - **No batch record step.** The factory builds no step that writes one outcome
   record for each flag from a batch file. [The challenger's verdict](https://github.com/corekraft/kore/issues/4261#issuecomment-7571285718)

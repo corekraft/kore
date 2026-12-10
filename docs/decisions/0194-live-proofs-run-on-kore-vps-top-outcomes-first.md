@@ -147,7 +147,7 @@ The replay's record keeps these rules:
   or injected. The test records count as inputs too.
 - **A throwaway clone.** The gate is on only in a throwaway clone. The clone's
   own harness bundle runs, with `KORE_ROOT` unset or set to the clone, so no
-  test event reaches the shared ledger.
+  test event reaches the shared ledger. No test record leaves the clone.
 - **Both results or none.** If the replay does not show both the refusal and
   the acceptance, record the outcome as refuted or inconclusive. Do not
   activate the flag.
