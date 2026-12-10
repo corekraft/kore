@@ -204,7 +204,7 @@ export function job(view: PrView, name: string): Check {
     : { result, detail: `${name}: ${found.conclusion || found.status}` };
 }
 
-function current(view: PrView, comment: PrComment): boolean {
+export function current(view: PrView, comment: PrComment): boolean {
   const named = NAMED_HEAD.exec(comment.body)?.[1]?.toLowerCase();
   if (named !== undefined) {
     return view.headSha.toLowerCase().startsWith(named);
