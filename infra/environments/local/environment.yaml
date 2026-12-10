@@ -180,6 +180,7 @@
       "loop-owner-stop": true,
       "loop-self-change": true,
       "ledger-archive": true,
+      "github-read-cache": false,
       "canary-prober": false,
       "proof-run-gate": true,
       "verdict-carry": false,

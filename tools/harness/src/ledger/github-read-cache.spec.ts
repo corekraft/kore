@@ -45,8 +45,40 @@ const deps = () => ({
   path: PATH,
 });
 
+const cacheWrites = (d: ReturnType<typeof deps>) =>
+  d.fs.writeFile.mock.calls.filter(([path]) => path === PATH);
+
 const written = (d: ReturnType<typeof deps>) =>
-  JSON.parse(d.fs.writeFile.mock.calls[0]?.[1] ?? "{}");
+  JSON.parse(cacheWrites(d)[0]?.[1] ?? "{}");
+
+function movingClock() {
+  let at = Date.parse(READ_START);
+  const clock = {
+    now: vi.fn(() => new Date(at)),
+    sleep: vi.fn(async (ms: number) => void (at += ms)),
+  };
+  return { clock, elapse: (ms: number) => (at += ms) };
+}
+
+function stampedFs(initial: Record<string, string> = {}) {
+  const files = new Map(Object.entries(initial));
+  const fs = fakeFileSystem();
+  fs.exists.mockImplementation(async (path) => files.has(path));
+  fs.readFile.mockImplementation(async (path) => files.get(path) ?? "");
+  fs.writeFile.mockImplementation(
+    async (path, text) => void files.set(path, text),
+  );
+  return fs;
+}
+
+function recordRequests(clock: ReturnType<typeof movingClock>["clock"]) {
+  const sent: number[] = [];
+  vi.mocked(repositoryGraphql).mockImplementation(async () => {
+    sent.push(clock.now().getTime() - Date.parse(READ_START));
+    return answer([pull]);
+  });
+  return sent;
+}
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -131,7 +163,7 @@ describe("pollReadCache holds the lock", () => {
 
     expect(await pollReadCache(d)).toEqual({ ok: false, message });
     expect(repositoryGraphql).not.toHaveBeenCalled();
-    expect(d.fs.writeFile).not.toHaveBeenCalled();
+    expect(cacheWrites(d)).toEqual([]);
   });
 });
 
@@ -144,7 +176,7 @@ describe("pollReadCache when the poll fails", () => {
     vi.mocked(repositoryGraphql).mockResolvedValue(message);
 
     expect(await pollReadCache(d)).toEqual({ ok: false, message });
-    expect(d.fs.writeFile).not.toHaveBeenCalled();
+    expect(cacheWrites(d)).toEqual([]);
     expect(held.release).toHaveBeenCalledOnce();
   });
 
@@ -160,7 +192,7 @@ describe("pollReadCache when the poll fails", () => {
       ok: false,
       message: expect.stringMatching(/101 open pull requests/),
     });
-    expect(d.fs.writeFile).not.toHaveBeenCalled();
+    expect(cacheWrites(d)).toEqual([]);
   });
 
   it("writes nothing when GitHub's answer has no count or node list for the pull requests", async () => {
@@ -175,7 +207,7 @@ describe("pollReadCache when the poll fails", () => {
       ok: false,
       message: expect.stringMatching(/gh auth status/),
     });
-    expect(d.fs.writeFile).not.toHaveBeenCalled();
+    expect(cacheWrites(d)).toEqual([]);
   });
 
   it("refuses a pull request with no head commit, and says to check gh auth status", async () => {
@@ -189,6 +221,75 @@ describe("pollReadCache when the poll fails", () => {
       ok: false,
       message: expect.stringMatching(/gh auth status/),
     });
-    expect(d.fs.writeFile).not.toHaveBeenCalled();
+    expect(cacheWrites(d)).toEqual([]);
+  });
+});
+
+describe("pollReadCache sends at most one request each 10 seconds", () => {
+  it("holds each request to 10 seconds after the one before, inside the lock, and sends at once once that gap has passed", async () => {
+    const { clock, elapse } = movingClock();
+    const d = { ...deps(), clock, fs: stampedFs() };
+    const held = heldLock();
+    vi.mocked(acquire).mockResolvedValue(held);
+    const sent = recordRequests(clock);
+
+    await pollReadCache(d);
+    elapse(4_000);
+    await pollReadCache(d);
+    expect(clock.sleep).toHaveBeenCalledWith(6_000);
+    elapse(10_000);
+    await pollReadCache(d);
+
+    expect(clock.sleep).toHaveBeenCalledOnce();
+    expect(sent).toEqual([0, 10_000, 20_000]);
+    const waited = clock.sleep.mock.invocationCallOrder[0] ?? 0;
+    expect(waited).toBeGreaterThan(
+      vi.mocked(acquire).mock.invocationCallOrder[1] ?? 0,
+    );
+    expect(waited).toBeLessThan(held.release.mock.invocationCallOrder[1] ?? 0);
+  });
+
+  it("counts a failed read as a request, so the next poll still waits", async () => {
+    const { clock, elapse } = movingClock();
+    const d = { ...deps(), clock, fs: stampedFs() };
+    vi.mocked(acquire).mockResolvedValue(heldLock());
+    vi.mocked(repositoryGraphql)
+      .mockResolvedValueOnce("gh read of open pull requests failed: boom.")
+      .mockResolvedValueOnce(answer([pull]));
+
+    await pollReadCache(d);
+    elapse(3_000);
+    await pollReadCache(d);
+
+    expect(clock.sleep).toHaveBeenCalledWith(7_000);
+  });
+
+  it("waits at most 10 seconds, even when the stamp says the last request is later than now", async () => {
+    const { clock } = movingClock();
+    const later = new Date(Date.parse(READ_START) + 60_000).toISOString();
+    const stamp = `${PATH}.last-request`;
+    const d = { ...deps(), clock, fs: stampedFs({ [stamp]: later }) };
+    vi.mocked(acquire).mockResolvedValue(heldLock());
+    const sent = recordRequests(clock);
+
+    await pollReadCache(d);
+
+    expect(clock.sleep).toHaveBeenCalledWith(10_000);
+    expect(sent).toEqual([10_000]);
+  });
+});
+
+describe("pollReadCache keeps its gaps across many polls", () => {
+  it("keeps every gap at 10 seconds or more across 20 polls that take no time", async () => {
+    const { clock } = movingClock();
+    const d = { ...deps(), clock, fs: stampedFs() };
+    vi.mocked(acquire).mockResolvedValue(heldLock());
+    const sent = recordRequests(clock);
+
+    for (let poll = 0; poll < 20; poll++) {
+      await pollReadCache(d);
+    }
+
+    expect(sent).toEqual(Array.from({ length: 20 }, (_, i) => i * 10_000));
   });
 });

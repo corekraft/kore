@@ -63,11 +63,12 @@ describe("ledgerDomain command map", () => {
     expect(archiveCommands).toHaveBeenCalledWith(openLedger, archiveFlagOn);
   });
 
-  it("exposes only the ledger and archive commands, dropping none of them", async () => {
+  it("exposes only the ledger, archive and read-cache poll commands, dropping none of them", async () => {
     const { ledgerDomain } = await loadDomain();
     expect(Object.keys(ledgerDomain).sort()).toEqual([
       "archive",
       "list",
+      "poll-read-cache",
       "record",
       "restore",
     ]);
