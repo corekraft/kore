@@ -70,6 +70,7 @@
       "service-listener-sets": false,
       "external-gateway": false,
       "external-gateway-limits": false,
+      "external-gateway-suborg-routes": false,
       "external-dns": false,
       "openbao": false,
       "database-backups": false,

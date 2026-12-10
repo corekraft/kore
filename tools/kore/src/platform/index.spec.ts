@@ -70,6 +70,7 @@ test("the platform barrel exposes exactly the runtime names its callers use", ()
       "openbaoSnapshotSubject",
       "readReleaseFiles",
       "routeHostErrors",
+      "throwawayEnvironment",
       "uninstallGatedRelease",
       "upChartLockDrift",
       "waitForHTTPRoute",
