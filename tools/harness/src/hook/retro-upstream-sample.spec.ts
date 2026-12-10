@@ -40,10 +40,20 @@ describe("a would-pass pull request is clean for the sample only once its 14 day
   it("does not count a would-pass pull request clean when its follow-up pull requests could not be read", () => {
     expect(judgedOf(MERGED, [], undefined, NOW).clean).toBe(false);
   });
+
+  it("marks a would-pass pull request unread when its follow-up pull requests could not be read", () => {
+    expect(judgedOf(MERGED, [], undefined, NOW).unread).toBe(true);
+    expect(judgedOf(MERGED, [], [], NOW).unread).toBe(false);
+  });
 });
 
-const CLEAN: Judged = { falsePositive: false, clean: true };
-const FALSE_POSITIVE: Judged = { falsePositive: true, clean: false };
+const CLEAN: Judged = { falsePositive: false, clean: true, unread: false };
+const FALSE_POSITIVE: Judged = {
+  falsePositive: true,
+  clean: false,
+  unread: false,
+};
+const UNREAD: Judged = { falsePositive: false, clean: false, unread: true };
 const clean = (n: number) => Array.from({ length: n }, () => CLEAN);
 
 describe("the sample of ten is too few until ten clean would-pass pull requests have closed windows", () => {
@@ -63,6 +73,13 @@ describe("the sample of ten is too few until ten clean would-pass pull requests 
 
     expect(sample.falsePositives).toBe(1);
     expect(sample.sample).toMatch(/^1 false positive/);
+  });
+
+  it("reports the sample not met when one would-pass pull request has unread follow-ups, even with ten clean", () => {
+    const sample = upstreamSample([...clean(10), UNREAD]);
+
+    expect(sample.falsePositives).toBe(0);
+    expect(sample.sample).toMatch(/^not met: 1 would-pass pull request/);
   });
 });
 
@@ -105,7 +122,7 @@ describe("ghFollowUpReader reads the revert and fix pull requests that name a pu
       { run: runner.run } as Runner,
       "/repo",
       vi.fn(),
-    )(42);
+    )(42, MERGED);
 
     expect(times).toEqual([
       Date.parse("2026-01-05T00:00:00.000Z"),
@@ -113,6 +130,27 @@ describe("ghFollowUpReader reads the revert and fix pull requests that name a pu
     ]);
   });
 
+  it("searches only the 14 days after the merge, so the search does not reach past the window", async () => {
+    const runner = runnerReplying({ code: 0, stdout: "[]", stderr: "" });
+
+    await ghFollowUpReader(
+      { run: runner.run } as Runner,
+      "/repo",
+      vi.fn(),
+    )(42, MERGED);
+
+    expect(runner.calls).toHaveBeenCalledWith(
+      "gh",
+      expect.arrayContaining([
+        "--search",
+        "42 in:title,body merged:2026-01-03..2026-01-17",
+      ]),
+      { cwd: "/repo" },
+    );
+  });
+});
+
+describe("ghFollowUpReader names each cause it cannot read the follow-ups, and returns no list", () => {
   it("names the pull request and returns no list when gh cannot be read", async () => {
     const runner = runnerReplying({ code: 1, stdout: "", stderr: "HTTP 401" });
     const note = vi.fn();
@@ -121,7 +159,7 @@ describe("ghFollowUpReader reads the revert and fix pull requests that name a pu
       { run: runner.run } as Runner,
       "/repo",
       note,
-    )(42);
+    )(42, MERGED);
 
     expect(times).toBeUndefined();
     expect(note).toHaveBeenCalledWith(expect.stringContaining("PR 42"));
@@ -136,7 +174,7 @@ describe("ghFollowUpReader reads the revert and fix pull requests that name a pu
       { run: runner.run } as Runner,
       "/repo",
       note,
-    )(42);
+    )(42, MERGED);
 
     expect(times).toBeUndefined();
     expect(note).toHaveBeenCalledWith(expect.stringContaining("by hand"));
@@ -145,8 +183,8 @@ describe("ghFollowUpReader reads the revert and fix pull requests that name a pu
     );
   });
 
-  it("returns no list when gh fills its whole page, since a later pull request may name the one read", async () => {
-    const page = Array.from({ length: 100 }, (_, i) =>
+  it("returns no list and keeps the sample unmet when gh fills its whole page, since a later pull request may name the one read", async () => {
+    const page = Array.from({ length: 1000 }, (_, i) =>
       row(1000 + i, "feat: other", "", "2026-01-05T00:00:00.000Z"),
     );
     const runner = runnerReplying({
@@ -160,9 +198,9 @@ describe("ghFollowUpReader reads the revert and fix pull requests that name a pu
       { run: runner.run } as Runner,
       "/repo",
       note,
-    )(42);
+    )(42, MERGED);
 
     expect(times).toBeUndefined();
-    expect(note).toHaveBeenCalledWith(expect.stringContaining("100"));
+    expect(note).toHaveBeenCalledWith(expect.stringContaining("1000"));
   });
 });
