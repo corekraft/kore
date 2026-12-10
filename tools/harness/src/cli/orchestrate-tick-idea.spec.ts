@@ -140,7 +140,7 @@ describe("orchestrate tick --idea --loop with the orchestrator-tick flag off", (
     expect(hook).not.toHaveBeenCalled();
   });
 
-  it("tells IdeaRun the light path is on only while the light-path flag is on", async () => {
+  it("tells IdeaRun the light path is on while the light-path flag is on", async () => {
     vi.mocked(lightPathFlagOn).mockResolvedValue(true);
     const { context } = setup({ idea: "0042" });
 
@@ -148,6 +148,15 @@ describe("orchestrate tick --idea --loop with the orchestrator-tick flag off", (
 
     expect(lightPathFlagOn).toHaveBeenCalledWith(context.deps.fs, ROOT);
     expect(vi.mocked(IdeaRun).mock.calls[0]?.[2]).toBe(true);
+  });
+
+  it("tells IdeaRun the light path is off while the light-path flag is off", async () => {
+    vi.mocked(lightPathFlagOn).mockResolvedValue(false);
+    const { context } = setup({ idea: "0042" });
+
+    await idea(context);
+
+    expect(vi.mocked(IdeaRun).mock.calls[0]?.[2]).toBe(false);
   });
 
   it("exits non-zero when the run stops short of an outcome", async () => {
