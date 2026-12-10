@@ -107,9 +107,7 @@ const checksWith = () => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(trailFromRecord).mockReturnValue(
-    {} as ReturnType<typeof trailFromRecord>,
-  );
+  vi.mocked(trailFromRecord).mockReturnValue({ approvals: [], sendBacks: [] });
   vi.mocked(approvedHead).mockReturnValue(false);
   vi.mocked(sendBackStanding).mockReturnValue(undefined);
   vi.mocked(openIssues).mockResolvedValue([]);
