@@ -1,0 +1,147 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReadyItem } from "../queue/index.js";
+import {
+  approvedHead,
+  fullWorkflowPresent,
+  gatherChecks,
+  isLightPullRequest,
+  readPr,
+  sendBackStanding,
+  trailFromRecord,
+} from "../judge/index.js";
+import type { AppChecks, PrView } from "../judge/index.js";
+import { contextWith } from "./command-support.js";
+import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
+import { bdPriorities } from "./queue-bd.js";
+import { gh, listRows } from "./queue-gh.js";
+import {
+  graphOf,
+  openIssues,
+  productsOf,
+  rankingOf,
+} from "./queue-lanes-ready.js";
+import { readMergeQueue } from "./queue-merge-read.js";
+import { itemsOf, verdictCarryOn } from "../queue/index.js";
+
+vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
+vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
+vi.mock("./queue-lanes-ready.js", () => ({
+  openIssues: vi.fn(),
+  graphOf: vi.fn(),
+  productsOf: vi.fn(),
+  rankingOf: vi.fn(),
+}));
+vi.mock("../queue/index.js", () => ({
+  itemsOf: vi.fn(),
+  verdictCarryOn: vi.fn(),
+}));
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
+    .JudgeError,
+  withLightReview: (await importOriginal<typeof import("../judge/index.js")>())
+    .withLightReview,
+  FULL_WORKFLOW: "full.yml",
+  readPr: vi.fn(),
+  gatherChecks: vi.fn(),
+  isLightPullRequest: vi.fn(),
+  releaseProofOn: vi.fn(),
+  fullRunListArgs: () => ["run", "list"],
+  fullWorkflowPresent: vi.fn(),
+  trailFromRecord: vi.fn(),
+  approvedHead: vi.fn(),
+  sendBackStanding: vi.fn(),
+}));
+vi.mock("./judge-owner.js", () => ({
+  ownerLoginFor: vi.fn(),
+  reviewersOf: vi.fn(),
+}));
+
+const HEAD = "a".repeat(40);
+const OLD = "b".repeat(40);
+
+const ITEMS = new Map<number, ReadyItem>([
+  [
+    2230,
+    { number: 2230, priority: 1, unblocks: 0, class: "standard", score: 0 },
+  ],
+]);
+
+const unapproved = {
+  number: 7,
+  headRefOid: HEAD,
+  mergeStateStatus: "CLEAN",
+  body: "Summary.\n\nRefs #2230\n",
+  reviews: [],
+  comments: [],
+};
+
+const statusAt = JSON.stringify({
+  state: "pending",
+  statuses: [{ context: "kore/evidence", state: "success" }],
+});
+
+const repoRead = { context: contextWith({}), root: "/repo", repo: "o/r" };
+
+const viewWith = (): PrView => ({
+  baseSha: OLD,
+  body: "",
+  comments: [],
+  headCommittedAt: undefined,
+  headSha: HEAD,
+  rollup: [],
+});
+
+const checksWithNoReview = (): AppChecks["checks"] => ({
+  ci: { result: "pass" },
+  scan: { result: "pass" },
+  coverage: { result: "missing" },
+  principlesReview: { result: "missing" },
+});
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(trailFromRecord).mockReturnValue({
+    approvals: [],
+    sendBacks: [],
+  } as unknown as ReturnType<typeof trailFromRecord>);
+  vi.mocked(approvedHead).mockReturnValue(false);
+  vi.mocked(sendBackStanding).mockReturnValue(undefined);
+  vi.mocked(openIssues).mockResolvedValue([]);
+  vi.mocked(graphOf).mockReturnValue({ nodes: new Map(), edges: [] });
+  vi.mocked(productsOf).mockReturnValue(new Map());
+  vi.mocked(rankingOf).mockResolvedValue(null);
+  vi.mocked(bdPriorities).mockResolvedValue(new Map());
+  vi.mocked(itemsOf).mockReturnValue(ITEMS);
+  vi.mocked(verdictCarryOn).mockResolvedValue(false);
+  vi.mocked(readPr).mockResolvedValue(viewWith());
+  vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
+  vi.mocked(ownerLoginFor).mockResolvedValue("junners");
+  vi.mocked(fullWorkflowPresent).mockResolvedValue(true);
+  vi.mocked(gatherChecks).mockResolvedValue(checksWithNoReview());
+  vi.mocked(gh).mockImplementation(async (_c, args) =>
+    args[0] === "run" ? "[]" : statusAt,
+  );
+  vi.mocked(listRows).mockImplementation((_c, _r, _root, args) =>
+    Promise.resolve(args[0] === "run" ? [] : [unapproved]),
+  );
+});
+
+describe("readMergeQueue: a pull request with no review comment, by its light path", () => {
+  async function factsOf() {
+    const [pr] = (
+      await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo)
+    ).prs;
+    return pr;
+  }
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    "is ready except coverage with no review comment only when light is %s",
+    async (light, ready) => {
+      vi.mocked(isLightPullRequest).mockResolvedValue(light);
+      expect(await factsOf()).toMatchObject({ readyExceptCoverage: ready });
+    },
+  );
+});
