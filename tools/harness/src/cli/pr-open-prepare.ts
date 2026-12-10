@@ -3,6 +3,7 @@ import type { CommandContext } from "../runtime/index.js";
 import { checklistModes, repoOf } from "./judge-shared.js";
 import { openedBody } from "./pr-author-marker.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
+import { flagNamesModeOfContext } from "./pr-open-flag-mode.js";
 import { referencesGate } from "./pr-open-references.js";
 import { ticketGate } from "./pr-open-ticket-gate.js";
 
@@ -54,7 +55,15 @@ export async function gatedBody(
     deps.stderr(`warning: ${refusal}\n`);
   }
   if (context.options["head"] === undefined) {
-    await referencesGate(deps.runner, await deps.root(), input.body);
+    const warnings = await referencesGate(
+      deps.runner,
+      await deps.root(),
+      input.body,
+      await flagNamesModeOfContext(context),
+    );
+    for (const warning of warnings) {
+      deps.stderr(`warning: ${warning}\n`);
+    }
   }
   if (context.options["dry-run"] === true) {
     deps.stderr(reportOf(check, input.pattern));
