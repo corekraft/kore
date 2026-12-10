@@ -79,6 +79,20 @@ describe("gatheredOf passes a light pull request with no review comment", () => 
   });
 });
 
+describe("gatheredOf gathers the checks before it reads the manifest, as the full path always has", () => {
+  it("reads no manifest when the checks cannot be gathered", async () => {
+    vi.mocked(lightFields).mockResolvedValue({
+      light: false,
+      lightReasons: [],
+    });
+    vi.mocked(withManifestSides).mockClear();
+    vi.mocked(gatherChecks).mockRejectedValue(new Error("gh failed"));
+
+    await expect(gatheredOf(READ)).rejects.toThrow("gh failed");
+    expect(withManifestSides).not.toHaveBeenCalled();
+  });
+});
+
 describe("readyOf says a pull request is ready only when every check passes", () => {
   it("is ready when every check passes", () => {
     expect(

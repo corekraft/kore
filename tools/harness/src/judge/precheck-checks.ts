@@ -34,6 +34,13 @@ export interface Gathered extends LightFields {
 
 export async function gatheredOf(read: GatherRead): Promise<Gathered> {
   const { context, root, repo, pr, view, reviewers, declaration } = read;
+  const gathered = await gatherChecks(
+    context.deps.runner,
+    root,
+    { repo, pr },
+    view,
+    reviewers,
+  );
   const api = apiFor(context, root, repo, pr, read.diff.local);
   const files = await withManifestSides(
     parseDiff(read.diff.text),
@@ -48,13 +55,6 @@ export async function gatheredOf(read: GatherRead): Promise<Gathered> {
     declaration,
     files,
     read.diff.text,
-  );
-  const gathered = await gatherChecks(
-    context.deps.runner,
-    root,
-    { repo, pr },
-    view,
-    reviewers,
   );
   const base =
     light?.light === true
