@@ -56,7 +56,7 @@ export const createHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "a required flag is missing or blank, a value is invalid (the slug, the safety pattern, the metric, direction, window or tier change), or docs/index.md is missing; stderr names the fix",
+        "a required flag is missing or blank, a value is invalid (the slug, the safety pattern, the metric, direction, window or tier change), docs/index.md is missing, or the write would land in another checkout of this repository from a linked worktree; stderr names the fix, and for a worktree it names that worktree's own bundle to run",
     },
     {
       code: 2,
@@ -185,7 +185,7 @@ export const syncHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "no --idea is given, no idea matches, the recorded issue is not a number or a link, gh cannot read, edit or create the issue, or the new issue's link cannot be recorded; stderr names the fix",
+        "no --idea is given, no idea matches, the recorded issue is not a number or a link, gh cannot read, edit or create the issue, the new issue's link cannot be recorded, or the write would land in another checkout of this repository from a linked worktree; stderr names the fix, and for a worktree it names that worktree's own bundle to run",
     },
     {
       code: 2,

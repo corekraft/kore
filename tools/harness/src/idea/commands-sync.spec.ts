@@ -7,6 +7,10 @@ import { syncIssue } from "./sync.js";
 
 vi.mock("./repository.js");
 vi.mock("./sync.js");
+vi.mock("../runtime/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../runtime/index.js")>()),
+  foreignCheckout: vi.fn(),
+}));
 vi.mock("./record.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./record.js")>()),
   scalar: vi.fn(),

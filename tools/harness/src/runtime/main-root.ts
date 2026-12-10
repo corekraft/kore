@@ -22,7 +22,7 @@ export async function mainRoot(
   return git.code === 0 && common !== "" ? dirname(common) : undefined;
 }
 
-function withoutGitEnv(
+export function withoutGitEnv(
   env: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> {
   return Object.fromEntries(
