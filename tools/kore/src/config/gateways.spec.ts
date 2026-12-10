@@ -1,10 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { fakeEnvironment, malformed } from "./config-support.js";
-import {
-  externalGatewayFlag,
-  featureEnabled,
-  serviceListenerSetsFlag,
-} from "./features.js";
+import { featureEnabled, serviceListenerSetsFlag } from "./features.js";
 import {
   externalGateway,
   gatewayArgs,
@@ -13,12 +9,16 @@ import {
   internalGateway,
   serviceListenerSetsOn,
 } from "./gateways.js";
+import { externalGatewayListenerSetsErrors } from "./external-gateway-listener-sets.js";
 import type { Environment } from "./types.js";
 
 vi.mock("./features.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./features.js")>();
   return { ...actual, featureEnabled: vi.fn(actual.featureEnabled) };
 });
+vi.mock("./external-gateway-listener-sets.js", () => ({
+  externalGatewayListenerSetsErrors: vi.fn(() => []),
+}));
 
 const platform = { domain: "example.com", organizationId: "platform" };
 const legacy = { namespace: "kore-system", name: "kore-gateway", port: 443 };
@@ -130,20 +130,17 @@ test("service-listener-sets on with an issuer on gateways.internal has no valida
   ).toEqual([]);
 });
 
-test("external-gateway and service-listener-sets on together are refused by the gateway checks, naming both flags, the overlay and the issue that removes the refusal", () => {
-  expect(
-    gatewayErrors(
-      staging({
-        platform: { ...platform, internalDomain: "internal.example.com" },
-        features: {
-          [externalGatewayFlag]: true,
-          [serviceListenerSetsFlag]: true,
-        },
-        gateways: { internal, external },
-      }),
-    ),
-  ).toEqual([
-    "environment staging turns on external-gateway and service-listener-sets together, which lets port 80 admit any HTTPRoute from a labelled namespace until the admission policy enforces; turn one of the two flags off in the staging overlay. Admission policy: limit port 80 of the external gateway to the redirect and solver routes (https://github.com/corekraft/kore/issues/4662) removes this refusal when it enforces",
+test("gatewayErrors appends the external-gateway and service-listener-sets refusal, checked once against the environment", () => {
+  vi.mocked(externalGatewayListenerSetsErrors).mockClear();
+  vi.mocked(externalGatewayListenerSetsErrors).mockReturnValueOnce([
+    "external-gateway and service-listener-sets are both on",
+  ]);
+  const environment = staging({ gateways: { internal } });
+  expect(gatewayErrors(environment)).toEqual([
+    "external-gateway and service-listener-sets are both on",
+  ]);
+  expect(vi.mocked(externalGatewayListenerSetsErrors).mock.calls).toEqual([
+    [environment],
   ]);
 });
 

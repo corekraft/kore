@@ -18,6 +18,6 @@ export function externalGatewayListenerSetsErrors(
     return [];
   }
   return [
-    `environment ${environment.name} turns on ${externalGatewayFlag} and ${serviceListenerSetsFlag} together, which lets port 80 admit any HTTPRoute from a labelled namespace until the admission policy enforces; turn one of the two flags off in the ${environment.name} overlay. ${admissionPolicyIssue} removes this refusal when it enforces`,
+    `environment ${environment.name} turns on ${externalGatewayFlag} and ${serviceListenerSetsFlag} together, which lets port 80 admit any HTTPRoute from a labelled namespace until the admission policy enforces; turn ${externalGatewayFlag} off in the ${environment.name} overlay. ${admissionPolicyIssue} removes this refusal when it enforces`,
   ];
 }
