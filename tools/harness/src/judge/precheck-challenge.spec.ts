@@ -28,6 +28,9 @@ import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { apiFor, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
+vi.mock("./live-run.js", () => ({
+  attachLiveRun: async (...[, , , report]: unknown[]) => report,
+}));
 vi.mock("./checks.js");
 vi.mock("./declaration-gate.js");
 vi.mock("./diff.js");
@@ -117,12 +120,22 @@ function ready(): void {
 }
 
 describe("precheck asks for a challenger verdict on an activation or a judge change", () => {
-  it("stays ready when the challenge finds no verdict, because the check is only reported", async () => {
+  it("is not ready when the challenge finds no verdict, so the merge is held", async () => {
     ready();
     vi.mocked(challengeOf).mockResolvedValue({ lightChallenge: MISSING });
     const report = await run();
-    expect(report.ok).toBe(true);
+    expect(report.ok).toBe(false);
     expect(report.checks).toEqual({ ...PASSING, lightChallenge: MISSING });
+  });
+
+  it("is not ready when the challenger disagrees with the head, so the merge is held", async () => {
+    ready();
+    const disagreed = {
+      result: "fail" as const,
+      detail: "the challenger disagrees with head abc1234d",
+    };
+    vi.mocked(challengeOf).mockResolvedValue({ lightChallenge: disagreed });
+    expect((await run()).ok).toBe(false);
   });
 
   it("is ready when the challenge finds a verdict that agrees with the head", async () => {
@@ -131,6 +144,14 @@ describe("precheck asks for a challenger verdict on an activation or a judge cha
       lightChallenge: { result: "pass" },
     });
     expect((await run()).ok).toBe(true);
+  });
+
+  it("is ready with no challenge check when the light-path flag is off, as before", async () => {
+    ready();
+    vi.mocked(challengeOf).mockResolvedValue({});
+    const report = await run();
+    expect(report.ok).toBe(true);
+    expect(report.checks).toEqual(PASSING);
   });
 
   it("hands the challenge the path a change moved away from, so a move out of the judge still asks", async () => {

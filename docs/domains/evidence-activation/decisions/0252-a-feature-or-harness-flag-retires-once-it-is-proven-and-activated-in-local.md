@@ -32,11 +32,11 @@ A flag that is on and proven in local still waits for a soak in every other envi
 - **Environment settings stay.** If an environment must not have the behaviour, the retirement keeps that as an environment setting, not as a feature flag.
 - **A flag that does not apply to `local` keeps the soak rule.**
 - **Environment flags stay out.** They are environment settings, so `harness flag retire` still refuses them.
-- **Harness flags keep their entry in the local overlay.** A retired harness flag leaves the flag catalog, and its entry stays in the local overlay with the value `true`. An older harness bundle reads the overlay of the main checkout. An entry that is absent reads as off, so an older bundle would turn the behaviour off. The entry stays on, so an older bundle keeps the behaviour. The audit still checks the flag, because the overlay check reads each `true` entry and needs a proof for it, and the retirement's recorded outcome is that proof.
+- **Harness flags keep both entries.** A retired harness flag keeps its catalog entry, marked `retired: true`, and its entry in the local overlay with the value `true`. The catalog entry loses its `requires`. An older harness bundle reads the overlay of the main checkout. An entry that is absent reads as off, so an older bundle would turn the behaviour off. The entry stays on, so an older bundle keeps the behaviour. The catalog entry stays because the kore config check rejects an overlay entry that has no catalog entry. The kore config check also rejects a retired flag whose local entry is not `true`. The audit still checks the flag, because the overlay check reads each `true` entry and needs a proof for it, and the retirement's recorded outcome is that proof. Both entries stay until a later change can show that no older harness bundle reads them; building that check is not part of this decision.
 - **Feature flags leave no entry.** A retired feature flag leaves the flag catalog and every overlay, as the soak rule says.
 
 ## Consequences
 
 - The retirement can happen in local before any other environment has a live run.
-- A harness flag's entry stays in the local overlay after its retirement, so a reader of the overlay sees a flag that has no catalog entry.
+- A retired harness flag's catalog entry and its local overlay entry both stay, so a reader of the catalog sees the flag marked `retired: true`, and the local overlay keeps it `true`.
 - The rule has no check of other environments. A behaviour that must stay off somewhere needs an environment setting, which this record keeps.

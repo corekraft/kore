@@ -1,19 +1,23 @@
 import {
   itemsOf,
+  verdictCarryOn,
   type MergeQueueInput,
   type QueuedPr,
 } from "../queue/index.js";
 import {
+  CI_JOB,
   FULL_WORKFLOW,
   fullWorkflowPresent,
   gatherAppChecks,
   gatherChecks,
   approvedHead,
+  job,
   sendBackStanding,
   JudgeError,
   readPr,
   RELEASE_BRANCH,
   releaseProofOn,
+  SCAN_JOB,
   trailFromRecord,
   type AppChecks,
   type PrView,
@@ -75,6 +79,7 @@ interface ReadScope {
   readonly mode: ReadMode;
   readonly owner: string;
   readonly releaseGate: boolean;
+  readonly waitForChecks: boolean;
 }
 
 function parsedStatus(text: string, head: string): unknown {
@@ -210,6 +215,15 @@ const releaseRow = (
   row["headRefName"] === RELEASE_BRANCH &&
   row["isCrossRepository"] === false;
 
+async function pendingChecksOf(
+  { context, repo, root, mode }: ReadScope,
+  pr: number,
+): Promise<string[]> {
+  const view = await judgeRead(() => readPr(context, root, repo, pr));
+  const required = mode.app ? [CI_JOB] : [CI_JOB, SCAN_JOB];
+  return required.filter((name) => job(view, name).result === "pending");
+}
+
 async function queuedOf(
   scope: ReadScope,
   reviewers: Reviewers,
@@ -223,6 +237,10 @@ async function queuedOf(
   const held = sendBackStanding(trail, head) !== undefined;
   const behindMain = row["mergeStateStatus"] === "BEHIND";
   const release = releaseRow(scope, row);
+  const pendingChecks =
+    approved && scope.waitForChecks
+      ? await pendingChecksOf(scope, number)
+      : undefined;
   return {
     number,
     head,
@@ -240,6 +258,7 @@ async function queuedOf(
     ...(approved
       ? NO_FULL_FACTS
       : await fullFactsOf(scope, reviewers, number, head)),
+    ...(pendingChecks === undefined ? {} : { pendingChecks }),
   };
 }
 
@@ -280,7 +299,16 @@ export async function readMergeQueue(
     "PR list",
   );
   const owner = await judgeRead(() => ownerLoginFor(context, repo));
-  const scope = { context, repo, root, mode, owner, releaseGate };
+  const waitForChecks = await verdictCarryOn(context.deps.fs, root);
+  const scope = {
+    context,
+    repo,
+    root,
+    mode,
+    owner,
+    releaseGate,
+    waitForChecks,
+  };
   let trusted: Promise<string[]> | undefined;
   const reviewers: Reviewers = () => {
     trusted ??= reviewersOf(context, repo);

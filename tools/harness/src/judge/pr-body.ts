@@ -1,4 +1,4 @@
-import { NONE, PATTERNS, reasonFault } from "./declaration.js";
+import { ACTIVATION, NONE, PATTERNS, reasonFault } from "./declaration.js";
 import { JudgeError } from "./errors.js";
 
 export interface PrBodyInput {
@@ -11,6 +11,7 @@ export interface PrBodyInput {
   reason?: string;
   patternOverride?: string;
   noneOn?: boolean;
+  activationOn?: boolean;
 }
 
 export interface PrBody {
@@ -18,9 +19,10 @@ export interface PrBody {
   warnings: string[];
 }
 
-const declarable = (pattern: string, noneOn: boolean): boolean =>
+const declarable = (pattern: string, input: PrBodyInput): boolean =>
   (PATTERNS as readonly string[]).includes(pattern) ||
-  (pattern === NONE && noneOn);
+  (pattern === NONE && input.noneOn === true) ||
+  (pattern === ACTIVATION && input.activationOn === true);
 
 function reasonLine(pattern: string, reason: string | undefined): string[] {
   if (pattern !== NONE) {
@@ -71,7 +73,7 @@ function patternOverrideLine(override: string | undefined): string[] {
 
 export function renderPrBody(input: PrBodyInput): PrBody {
   const { pattern, expandStep } = input;
-  if (!declarable(pattern, input.noneOn === true)) {
+  if (!declarable(pattern, input)) {
     throw new JudgeError(
       `Unknown safety pattern "${pattern}". Pass --pattern with one of ${PATTERNS.join(", ")}.`,
     );

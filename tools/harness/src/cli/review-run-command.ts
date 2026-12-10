@@ -1,4 +1,6 @@
 import {
+  ACTIVATION,
+  activationOn,
   BranchReview,
   JudgeError,
   LIGHT_PATH_FLAG,
@@ -37,17 +39,26 @@ function branchSummary(done: BranchReviewResult): string {
   return `Branch head ${done.head}: principles-review ${done.verdict}\n${done.findings.map((finding) => `${finding}\n`).join("")}`;
 }
 
-function patternOf(value: string | boolean | undefined): Pattern | undefined {
+async function patternOf(
+  context: CommandContext,
+  value: string | boolean | undefined,
+): Promise<Pattern | undefined> {
   if (value === undefined) {
     return undefined;
   }
   const pattern = PATTERNS.find((known) => known === value);
-  if (pattern === undefined) {
-    throw new JudgeError(
-      `Unknown safety pattern "${String(value)}". Pass one of ${PATTERNS.join(", ")} to --pattern.`,
-    );
+  if (pattern !== undefined) {
+    return pattern;
   }
-  return pattern;
+  if (
+    value === ACTIVATION &&
+    (await activationOn(context.deps.fs, await mainRoot(context.deps)))
+  ) {
+    return ACTIVATION;
+  }
+  throw new JudgeError(
+    `Unknown safety pattern "${String(value)}". Pass one of ${PATTERNS.join(", ")} to --pattern.`,
+  );
 }
 
 async function lightSkipOf(
@@ -73,7 +84,7 @@ export async function reviewRunRun(context: CommandContext): Promise<number> {
     const branch = context.options["branch"];
     const worktree = context.options["worktree"];
     const repo = context.options["repo"];
-    const pattern = patternOf(context.options["pattern"]);
+    const pattern = await patternOf(context, context.options["pattern"]);
     if (branch !== undefined || worktree !== undefined) {
       if (
         context.operand !== undefined ||

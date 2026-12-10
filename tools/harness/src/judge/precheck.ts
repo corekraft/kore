@@ -29,9 +29,9 @@ import {
   type Declaration,
   type Pattern,
   type Report,
-  REPORT_ONLY_CHECKS,
 } from "./precheck-pattern.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
+import { attachLiveRun } from "./live-run.js";
 import { gatheredOf } from "./precheck-checks.js";
 import { apiFor, gh, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
@@ -77,9 +77,7 @@ const readyOf = (
   release: Check | undefined,
 ): boolean =>
   verdict.patternMatches &&
-  Object.entries(checks).every(
-    ([name, c]) => REPORT_ONLY_CHECKS.has(name) || c.result === "pass",
-  ) &&
+  Object.values(checks).every((c) => c.result === "pass") &&
   hostnames.refusals.length === 0 &&
   release?.result !== "fail";
 
@@ -284,7 +282,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     verdictFor,
   );
   const changes = await diffChanges(api, repo, files, view, declaration.idea);
-  return {
+  return attachLiveRun(api, repo, declaration, {
     pr,
     head: view.headSha,
     reviewers: [...reviewers],
@@ -300,5 +298,5 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     ...(hostnames.touches ? { hostnames } : {}),
     ...frictionFields(view.body),
     ...light,
-  };
+  });
 }
