@@ -1698,8 +1698,10 @@ it never changes the verdict. Each would-refuse is an `evidence.would-refuse`
 ledger event naming the pull request, its head commit and every reason, and a
 verdict that passes with the evidence missing is also an
 `evidence.would-pass-missing` event; a rerun at the same head writes neither
-again. A failed evidence read is an `evidence-unreadable` reason, never an
-error that stops the judge. `pr check` shows the same findings as audit items.
+again. A failed evidence read is an `evidence-read-failed` reason that names the
+read which failed, never an error that stops the judge and never an
+`evidence.would-refuse` event; a read that returns output the judge cannot read
+is an `evidence-unreadable` reason. `pr check` shows the same findings as audit items.
 
 With the `judge-evidence-valid` flag on in the local overlay, the item also
 finds evidence that does not prove the change: an `evidence-unproven` reason
