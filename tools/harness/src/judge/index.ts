@@ -39,8 +39,10 @@ export {
 export {
   auditDeclaration,
   frictionOf,
+  movedDeclaration,
   type Audit,
   type Friction,
+  type Moved,
 } from "./declaration-audit.js";
 export { harnessFreshness, type Freshness } from "./freshness.js";
 export {
@@ -88,7 +90,26 @@ export {
   type ReviewRunResult,
 } from "./review-run.js";
 export { reviewerBrief } from "./review-run.js";
-export { BranchReview, type BranchReviewPorts } from "./review-branch.js";
+export {
+  BranchReview,
+  type BranchReviewPorts,
+  type BranchReviewResult,
+} from "./review-branch.js";
+export { LIGHT_PATH_FLAG, classifyLightPath } from "./light-path.js";
+export { lightSkipReason } from "./light-diff.js";
+export {
+  SAMPLE_LIMIT_PERCENT,
+  SAMPLE_MINIMUM,
+  SAMPLE_WINDOW_DAYS,
+} from "./light-sample.js";
+export {
+  runLightSample,
+  type LightSamplePorts,
+  type LightSampleRun,
+  type SampleBreak,
+  type SampledMerge,
+  type SampleReview,
+} from "./light-sample-run.js";
 export { hasSentBack, sendBackBody, sentBackAt } from "./send-back.js";
 export {
   recordSendBackEvent,

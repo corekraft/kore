@@ -68,6 +68,7 @@ const EXPORTED: readonly string[] = [
   "FULL_WORKFLOW",
   "JudgeError",
   "KORE_CLI",
+  "LIGHT_PATH_FLAG",
   "LOOP_SELF_CHANGE_FLAG",
   "MAX_REVIEW_RUNS",
   "NONE",
@@ -78,6 +79,9 @@ const EXPORTED: readonly string[] = [
   "REPLAY_COMMAND",
   "REPLAY_WINDOW",
   "ReviewRun",
+  "SAMPLE_LIMIT_PERCENT",
+  "SAMPLE_MINIMUM",
+  "SAMPLE_WINDOW_DAYS",
   "UPSTREAM_RULE",
   "activationGate",
   "activationOn",
@@ -94,6 +98,7 @@ const EXPORTED: readonly string[] = [
   "bundledRuleSources",
   "challengeMarker",
   "charterGuardOn",
+  "classifyLightPath",
   "cliBuilt",
   "diffStat",
   "findingsFrom",
@@ -109,9 +114,11 @@ const EXPORTED: readonly string[] = [
   "hasSentBack",
   "hostnameClaims",
   "koreBuildRefusal",
+  "lightSkipReason",
   "localFlagOn",
   "loopSelfChangeOn",
   "modesFrom",
+  "movedDeclaration",
   "noneReplayGate",
   "originRepoOf",
   "parseDeclaration",
@@ -136,6 +143,7 @@ const EXPORTED: readonly string[] = [
   "reviewerBrief",
   "reviewersFor",
   "ruleLabels",
+  "runLightSample",
   "runNoneReplay",
   "selectDiff",
   "selfChangeCheck",
@@ -164,6 +172,7 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.PATTERNS).toBe(declaration.PATTERNS);
   expect(judge.parseDeclaration).toBe(declaration.parseDeclaration);
   expect(judge.auditDeclaration).toBe(declarationAudit.auditDeclaration);
+  expect(judge.movedDeclaration).toBe(declarationAudit.movedDeclaration);
   expect(judge.harnessFreshness).toBe(freshness.harnessFreshness);
   expect(judge.reviewCheck).toBe(checks.reviewCheck);
   expect(judge.precheck).toBe(precheck.precheck);

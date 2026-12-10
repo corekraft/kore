@@ -1,0 +1,141 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  componentGates,
+  editsMapping,
+  NO_COMPONENTS,
+  type ComponentGate,
+} from "./component-reach.js";
+import {
+  featureFlaggedGates,
+  overlaysReadable,
+  type FeatureGates,
+} from "./hints-feature.js";
+import { nonTestSources } from "./source-kind.js";
+import { offEverywhere, upstreamGates } from "./upstream-gate.js";
+import { add, ctx, del, file } from "./tooling.fixtures.js";
+
+vi.mock("./component-reach.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./component-reach.js")>()),
+  componentGates: vi.fn(),
+  editsMapping: vi.fn(),
+}));
+
+vi.mock("./source-kind.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./source-kind.js")>()),
+  nonTestSources: vi.fn(),
+}));
+
+vi.mock("./upstream-gate.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./upstream-gate.js")>()),
+  offEverywhere: vi.fn(),
+  upstreamGates: vi.fn(),
+}));
+
+const PATH = "tools/kore/src/cluster/canary-probe.ts";
+const SPEC = "tools/kore/src/cluster/canary-probe.spec.ts";
+const OFF = new Set(["canary-prober"]);
+const OVERLAYS = [
+  { features: { "canary-prober": false } },
+  { features: { "canary-prober": false } },
+];
+const READER = {
+  components: () => undefined,
+  sources: () => undefined,
+  importsOf: () => undefined,
+};
+const GATES: FeatureGates = { before: new Map(), after: new Map() };
+const probe = file(PATH, [
+  [ctx("export function runCanaryProbe() {"), add("  return 1;")],
+]);
+const spec = file(SPEC, [[ctx("describe("), del("  it();")]]);
+const gate: ComponentGate = {
+  file: PATH,
+  component: "kore-canary-prober",
+  flag: "canary-prober",
+};
+
+beforeEach(() => {
+  vi.mocked(nonTestSources).mockReturnValue([probe]);
+  vi.mocked(offEverywhere).mockReturnValue(OFF);
+  vi.mocked(upstreamGates).mockReturnValue([]);
+  vi.mocked(componentGates).mockReturnValue({ gates: [] });
+  vi.mocked(editsMapping).mockReturnValue(false);
+});
+
+describe("overlaysReadable is true only when every overlay's features can be read and none is in the diff", () => {
+  it("is true for readable overlays with no overlay edit", () => {
+    expect(overlaysReadable([probe], OVERLAYS)).toBe(true);
+  });
+
+  it("is false when an overlay's features cannot be read", () => {
+    expect(
+      overlaysReadable([probe], [{ features: {} }, { features: null }]),
+    ).toBe(false);
+  });
+
+  it("is false when an overlay file is in the diff", () => {
+    const edited = file("infra/environments/vps/environment.yaml", [
+      [ctx("features:"), del('  "x": 1,')],
+    ]);
+    expect(overlaysReadable([probe, edited], OVERLAYS)).toBe(false);
+  });
+
+  it("is false when an overlay edit adds only a componentValues layer", () => {
+    const layered = file("infra/environments/vps/environment.yaml", [
+      [
+        ctx('  "componentValues":'),
+        add('      "otel-collector": ["values/otel-disk.yaml"],'),
+      ],
+    ]);
+    expect(overlaysReadable([probe, layered], OVERLAYS)).toBe(false);
+  });
+
+  it("is false when no overlay is given", () => {
+    expect(overlaysReadable([probe], [])).toBe(false);
+  });
+});
+
+describe("featureFlaggedGates passes the non-test sources to both checks, with the flags off in every overlay", () => {
+  it("passes the sources that nonTestSources returns, not the raw changed files, to the reach check", () => {
+    featureFlaggedGates([probe, spec], OVERLAYS, {
+      ...GATES,
+      components: READER,
+    });
+    expect(nonTestSources).toHaveBeenCalledWith([probe, spec]);
+    expect(componentGates).toHaveBeenCalledWith([PATH], OFF, READER);
+  });
+
+  it("passes the non-test sources and the flags off everywhere to the upstream check, not the raw changed files", () => {
+    featureFlaggedGates([probe, spec], OVERLAYS, GATES);
+    expect(upstreamGates).toHaveBeenCalledWith([probe], OFF, GATES);
+  });
+
+  it("uses the reader that finds nothing when the gate texts name no components", () => {
+    featureFlaggedGates([probe], OVERLAYS, GATES);
+    expect(componentGates).toHaveBeenCalledWith([PATH], OFF, NO_COMPONENTS);
+  });
+
+  it("reports the reach the check returns", () => {
+    vi.mocked(componentGates).mockReturnValue({ gates: [gate] });
+    expect(featureFlaggedGates([probe], OVERLAYS, GATES).reached).toStrictEqual(
+      [gate],
+    );
+  });
+
+  it("reports no reach and does not consult the reach check when the diff edits a mapping file", () => {
+    vi.mocked(editsMapping).mockReturnValue(true);
+    expect(featureFlaggedGates([probe], OVERLAYS, GATES)).toStrictEqual({
+      upstream: [],
+      reached: [],
+    });
+    expect(componentGates).not.toHaveBeenCalled();
+  });
+
+  it("reports nothing and consults neither check when an overlay cannot be read", () => {
+    expect(
+      featureFlaggedGates([probe], [{ features: null }], GATES),
+    ).toStrictEqual({ upstream: [], reached: [] });
+    expect(componentGates).not.toHaveBeenCalled();
+    expect(upstreamGates).not.toHaveBeenCalled();
+  });
+});

@@ -131,6 +131,7 @@ const vpsAppliedFlags = [
   "golden-path-signin",
   "golden-path-bff-shared-session",
   "golden-path-databases",
+  "undercurrent-delivery",
   "golden-path-template-admission",
   "golden-path-signin-after-portal",
   "postgresql-service-class-instances",
