@@ -39,13 +39,16 @@ see [The harness bundle](#the-harness-bundle).
 4. **Commit** with a Conventional Commit, lowercase imperative subject
    (`feat(ci): guard release signer permissions`). Hooks run typecheck, lint,
    format, and only the unit tests of the staged files (each source file's own specs, or
-   `vitest related` when it has none, two workers); `--no-verify` is blocked. A staged config file
+   `vitest related` when it has none, two workers); `--no-verify` is blocked. While the
+   `related-tests-in-ci` flag is on in the local overlay, the hook runs typecheck and lint and no
+   related unit tests, and CI check runs them instead. A staged config file
    (`package.json`, `tsconfig.json`, `vitest.config.ts`, `package-lock.json`,
    kore's `src/test-setup-support.ts`) runs the whole package suite instead.
    Specs read `infra/` and `apps/` by path, so a staged file there runs the
    specs that name its directory (`tools/kore/.husky/related-tests.mjs`). To run the same
    typecheck, lint and related tests by hand, without a commit, use
-   `mise run test-related <files>`; it runs every step and reports each failure. The
+   `mise run test-related <files>`; it runs every step and reports each failure. With the
+   `related-tests-in-ci` flag on, it runs only the spec files among the files you name. The
    full suites with coverage thresholds run in `full.yml`, which `harness queue
 merge` dispatches once per landing for the head, and `check.yml` runs only the fast set and the scans, so the full suites and kb-check --strict run only in `full.yml`; the `main` ruleset requires
    `check` before merge (changes to that ruleset go through

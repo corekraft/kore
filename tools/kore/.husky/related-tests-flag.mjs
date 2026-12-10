@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { LOCAL_OVERLAY } from "./type-aware-lint-flag.mjs";
 
 export { LOCAL_OVERLAY };
@@ -20,4 +21,9 @@ export function relatedTestsInCiOn(overlayText) {
 
 export function readRelatedTestsInCi(root) {
   return relatedTestsInCiOn(readFileSync(join(root, LOCAL_OVERLAY), "utf8"));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+  process.stdout.write(`${readRelatedTestsInCi(root)}\n`);
 }
