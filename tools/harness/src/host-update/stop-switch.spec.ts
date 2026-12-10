@@ -46,9 +46,8 @@ describe("readStopSwitch", () => {
     await expect(readStopSwitch(get, REPO)).resolves.toBe("unreadable");
   });
 
-  it("gives unreadable for any error the getter throws", async () => {
-    await expect(
-      readStopSwitch(failingWith(new TypeError("boom")), REPO),
-    ).resolves.toBe("unreadable");
+  it("rethrows an error that is not a read error rather than reading it as unreadable", async () => {
+    const bug = new TypeError("boom");
+    await expect(readStopSwitch(failingWith(bug), REPO)).rejects.toBe(bug);
   });
 });
