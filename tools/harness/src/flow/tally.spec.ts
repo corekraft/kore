@@ -160,6 +160,30 @@ describe("Tally charges", () => {
   });
 });
 
+describe("Tally.activeSecondsIn: the active time inside a span", () => {
+  it("adds up the active intervals of every stage, counting only the part inside the span, in seconds", () => {
+    vi.mocked(clipMs).mockImplementation((window, from, to) =>
+      Math.max(0, Math.min(to, window[1]) - Math.max(from, window[0])),
+    );
+    const tally = new Tally();
+    tally.add("write", "activeMs", 0, 60_000);
+    tally.add("review", "activeMs", 120_000, 180_000);
+    tally.add("write", "waitingMs", 0, 900_000);
+
+    expect(tally.activeSecondsIn([30_000, 150_000])).toBe(60);
+  });
+
+  it("reads nothing for a span with no active time in it", () => {
+    vi.mocked(clipMs).mockImplementation((window, from, to) =>
+      Math.max(0, Math.min(to, window[1]) - Math.max(from, window[0])),
+    );
+    const tally = new Tally();
+    tally.add("write", "activeMs", 0, 60_000);
+
+    expect(tally.activeSecondsIn([60_000, 120_000])).toBe(0);
+  });
+});
+
 describe("Tally.stages", () => {
   it("lists every stage in loop order with zeroed totals for an empty tally", () => {
     const totals = new Tally().stages();
