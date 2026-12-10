@@ -1,6 +1,5 @@
 import type { Runner } from "../runtime/index.js";
-import { withoutSender } from "../sender/index.js";
-import { NAMED_HEAD, TRAILING_HEAD, VERDICT_LINE } from "./review-verdict.js";
+import { principlesCheck, type CarryOption } from "./checks-review.js";
 import {
   FULL_JOB,
   FULL_WORKFLOW,
@@ -14,6 +13,7 @@ import {
 export { FULL_JOB, FULL_WORKFLOW, fullRunListArgs } from "./full-run-args.js";
 export { gatherExpandStep } from "./expand-gather.js";
 export { challengeOf, type ReadWriter } from "./self-change.js";
+export { current, reviewCheck } from "./checks-review.js";
 export { gatherGuardrailChanges } from "./guardrail-changes.js";
 export { lengthAudit, type AuditFinding } from "./file-length.js";
 export { castAudit } from "./cast-audit.js";
@@ -84,12 +84,14 @@ export interface PrView {
   headCommittedAt: string | undefined;
   headSha: string;
   rollup: RollupCheck[];
+  commitShas?: readonly string[];
 }
 
 export type GatherTarget = {
   repo: string;
   pr: number;
   runs?: readonly FullRunRow[];
+  carry?: CarryOption;
 };
 
 export const CI_JOB = "check";
@@ -134,6 +136,9 @@ export function parsePrView(stdout: string): PrView | undefined {
       body: text(view["body"]),
       comments: list("comments").map(parseComment),
       headSha: text(view["headRefOid"]),
+      commitShas: list("commits")
+        .map((c) => text(c["oid"]))
+        .filter((sha) => sha !== ""),
       headCommittedAt: list("commits")
         .map((c) => text(c["committedDate"]))
         .filter((d) => d !== "")
@@ -184,46 +189,6 @@ export function job(view: PrView, name: string): Check {
   return result === "pass"
     ? { result }
     : { result, detail: `${name}: ${found.conclusion || found.status}` };
-}
-
-export function current(view: PrView, comment: PrComment): boolean {
-  const named = NAMED_HEAD.exec(comment.body)?.[1]?.toLowerCase();
-  if (named !== undefined) {
-    return view.headSha.toLowerCase().startsWith(named);
-  }
-  return (
-    view.headCommittedAt !== undefined &&
-    Date.parse(comment.createdAt) > Date.parse(view.headCommittedAt)
-  );
-}
-
-export function reviewCheck(view: PrView, reviewers: readonly string[]): Check {
-  const reviews = view.comments
-    .map((c) => ({ ...c, body: withoutSender(c.body) }))
-    .filter((c) => VERDICT_LINE.test(c.body));
-  if (reviews.length === 0) {
-    return {
-      result: "missing",
-      detail:
-        "no `principles-review:` comment; run the principles-review agent and post its verdict as `principles-review: No violations.` or `principles-review: <n> violations`",
-    };
-  }
-  const trusted = reviews
-    .filter((c) => reviewers.includes(c.author) && current(view, c))
-    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-    .at(-1);
-  if (trusted === undefined) {
-    return {
-      result: "unverified",
-      detail: `no principles-review comment from ${reviewers.join(" or ")} for the current head (name it as "head <sha>", or post it after the head commit); rerun the review on the current head`,
-    };
-  }
-  const verdict = (VERDICT_LINE.exec(trusted.body)?.[1] ?? "")
-    .replace(TRAILING_HEAD, "")
-    .trim();
-  return /^no violations\.?$/i.test(verdict)
-    ? { result: "pass" }
-    : { result: "fail", detail: verdict };
 }
 
 export async function coverage(
@@ -321,6 +286,11 @@ export async function gatherChecks(
     ci: job(view, CI_JOB),
     scan: job(view, SCAN_JOB),
     coverage: await coverage(runner, root, target, view),
-    principlesReview: reviewCheck(view, reviewers),
+    principlesReview: await principlesCheck(
+      { runner, root, repo: target.repo },
+      view,
+      reviewers,
+      target.carry,
+    ),
   };
 }

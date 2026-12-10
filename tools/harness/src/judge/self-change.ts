@@ -1,4 +1,5 @@
-import type { FileSystem } from "../runtime/index.js";
+import type { FileSystem, Runner } from "../runtime/index.js";
+import { carriedHeads, type CarryOption } from "./checks-review.js";
 import { ACTIVATION, type Pattern } from "./declaration.js";
 import { LIGHT_PATH_FLAG } from "./light-path.js";
 import { localFlagOn } from "./self-change-flag.js";
@@ -8,6 +9,11 @@ const JUDGE_PATH = "tools/harness/src/judge/";
 export interface SelfCheck {
   result: "pass" | "fail" | "missing";
   detail?: string;
+}
+
+export interface CarryRead extends CarryOption {
+  readonly runner: Runner;
+  readonly repo: string;
 }
 
 export function challengeRequired(
@@ -28,12 +34,13 @@ export interface ChallengeRead {
   pattern: Pattern | undefined;
   paths: readonly string[];
   readWriter?: ReadWriter | undefined;
+  carry?: CarryRead | undefined;
 }
 
 export async function challengeOf(
   read: ChallengeRead,
 ): Promise<{ lightChallenge?: SelfCheck }> {
-  const { fs, root, view, reviewers, pattern, paths } = read;
+  const { fs, root, view, reviewers, pattern, paths, carry } = read;
   if (
     !challengeRequired(pattern, paths) ||
     !(await localFlagOn(fs, root, LIGHT_PATH_FLAG))
@@ -41,7 +48,16 @@ export async function challengeOf(
     return {};
   }
   const writerOf = read.readWriter ?? (() => undefined);
-  return { lightChallenge: selfChangeCheck(view, reviewers, writerOf) };
+  const heads =
+    carry === undefined
+      ? [view.headSha]
+      : await carriedHeads(
+          { runner: carry.runner, root, repo: carry.repo },
+          view.headSha,
+          earlierMarkerHeads(view, reviewers),
+          carry,
+        );
+  return { lightChallenge: selfChangeCheck(view, reviewers, writerOf, heads) };
 }
 
 export const CHALLENGE_VERDICTS = ["agree", "disagree"] as const;
@@ -92,17 +108,32 @@ export interface SelfChangeView {
   headSha: string;
 }
 
+function earlierMarkerHeads(
+  view: SelfChangeView,
+  reviewers: readonly string[],
+): string[] {
+  const named = view.comments
+    .filter((comment) => reviewers.includes(comment.author))
+    .flatMap((comment) =>
+      [...comment.body.matchAll(MARKER)].map((marker) => marker[2] ?? ""),
+    );
+  return [...new Set(named)].filter(
+    (head) => head !== "" && head !== view.headSha,
+  );
+}
+
 function verdictsOn(
   view: SelfChangeView,
   reviewers: readonly string[],
   writerOf: ReadWriter,
+  heads: readonly string[],
 ) {
   return view.comments
     .filter((comment) => reviewers.includes(comment.author))
     .flatMap((comment) => {
       const markers = [...comment.body.matchAll(MARKER)];
       const [, verdict, head] = markers[0] ?? [];
-      if (markers.length !== 1 || head !== view.headSha) {
+      if (markers.length !== 1 || !heads.includes(head ?? "")) {
         return [];
       }
       const writer = writerOf(comment.body);
@@ -117,6 +148,7 @@ export function selfChangeCheck(
   view: SelfChangeView,
   reviewers: readonly string[],
   writerOf: ReadWriter,
+  heads: readonly string[] = [view.headSha],
 ): SelfCheck {
   const author = readAuthor(view.body);
   if (author === undefined) {
@@ -126,7 +158,7 @@ export function selfChangeCheck(
         "this pull request names no author model, so no challenger can be checked against it; close it and open it again with `harness pr open` from a spawned session while the light-path flag is on, since only then does pr open write the author marker; with light-path off, open it with `harness pr open --idea <n>` naming a harness idea, from a spawned session while loop-self-change is on",
     };
   }
-  const newest = verdictsOn(view, reviewers, writerOf).at(-1);
+  const newest = verdictsOn(view, reviewers, writerOf, heads).at(-1);
   const head = view.headSha.slice(0, 8);
   if (newest === undefined) {
     return {
