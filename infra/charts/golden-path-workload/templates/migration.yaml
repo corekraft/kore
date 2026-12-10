@@ -42,6 +42,7 @@
 {{- $backupOn := and (index (.Values.features | default dict) "database-backups") (index (.Values.features | default dict) "app-delivery") }}
 {{- $shadow := $migration.shadow }}
 {{- $appDelivery := index (.Values.features | default dict) "app-delivery" }}
+{{- $dynamicDdl := index (.Values.features | default dict) "dynamic-ddl-credential" }}
 {{- $shadowOn := and $appDelivery $shadow.enabled }}
 {{- if $shadowOn }}
 {{- if not $shadow.database }}
@@ -111,6 +112,18 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+{{- if $dynamicDdl }}
+          volumeMounts:
+            - name: openbao-token
+              mountPath: /var/run/secrets/kore/openbao
+              readOnly: true
+      volumes:
+        - name: openbao-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+{{- end }}
 {{- if $shadowOn }}
 ---
 apiVersion: v1

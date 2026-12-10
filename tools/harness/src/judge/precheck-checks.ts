@@ -1,6 +1,7 @@
 import type { CommandContext } from "../runtime/index.js";
 import { gatherChecks, type Checks, type PrView } from "./checks.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
+import { lightReview } from "./light-review.js";
 import { lightFields, type LightFields } from "./precheck-light.js";
 import { withManifestSides, type Pattern } from "./precheck-pattern.js";
 import { apiFor, readDiff } from "./pr-read.js";
@@ -40,5 +41,9 @@ export async function gatheredOf(read: GatherRead): Promise<Gathered> {
     view.headSha,
   );
   const light = await lightFields(context, root, declaration, files, diff.text);
-  return { api, files, base: gathered, ...light };
+  const base =
+    light.light === true
+      ? { ...gathered, principlesReview: lightReview(view) }
+      : gathered;
+  return { api, files, base, ...light };
 }
