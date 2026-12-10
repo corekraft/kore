@@ -25,3 +25,5 @@ outcome: confirmed
 - Recorded: 2026-12-10
 
 A replay on kore-agents with no cluster, at commit c85e674e1, in a throwaway clone. With the gate off, flag activate took the confirmed test record. With the gate on and one refuted record under the same run name, it refused and named worktree-dependency-store. With a confirmed record under a new run name, it accepted. The three test records and the gate being on were injected in the clone only.
+
+The rule for this record is the refinement of 2026-12-10 in [Live proofs run on kore-vps, top cross-domain products first](../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md#refinement-2026-12-10-a-cluster-free-replay-on-files-can-prove-a-harness-flag-in-local). That refinement lets a replay on files that starts no cluster prove a harness flag in local. The clone ran its own harness bundle and wrote no event to the shared ledger. The Source field reads live-run because that refinement requires it for this kind of replay; the replay started no cluster.
