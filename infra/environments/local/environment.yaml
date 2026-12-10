@@ -127,6 +127,7 @@
       "evidence-on-actions": true,
       "evidence-in-ci": false,
       "type-aware-lint-in-ci": true,
+      "related-tests-in-ci": false,
       "worktree-dependency-store": true,
       "golden-path-signin": true,
       "golden-path-bff-shared-session": false,
