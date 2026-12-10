@@ -382,6 +382,31 @@ test("the light kind exits non-zero when one case misses, and prints the head it
   );
 });
 
+test("the light kind's report names Sonnet, the model the judge runs on, not Opus", async () => {
+  const written = [];
+  await main(["--kind", "light", "--no-history"], {
+    claude: async (args) =>
+      args.includes("--agent")
+        ? { status: 0, stdout: roleStream("Refuse the light route.") }
+        : { status: 0, stdout: verdict('{"pass": true, "reason": "ok"}') },
+    worktree: async () => ({
+      path: "/tmp/kore-eval-wt",
+      remove: async () => {},
+    }),
+    readAgent: () => JUDGE,
+    readJson: () => [LIGHT_CASE],
+    readDiff: () => "diff",
+    head: () => "0123abc",
+    version: () => "2.1.319 (Claude Code)",
+    repoSkills: [],
+    write: (text) => written.push(text),
+  });
+  assert.match(
+    written.join(""),
+    /^claude 2\.1\.319 \(Claude Code\), model claude-sonnet-5-5$/m,
+  );
+});
+
 test("the factory kind never runs a light case, since the light judge runs it", async () => {
   const calls = [];
   await main(["--kind", "factory", "--no-history"], {
