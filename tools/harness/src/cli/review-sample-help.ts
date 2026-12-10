@@ -1,7 +1,7 @@
 import type { CommandHelp } from "../runtime/index.js";
 
 export const sampleHelp: CommandHelp = {
-  purpose: `Samples the light merges of the last 7 days. A merge is picked when its number hashes to one in five. Each picked merge gets a Sonnet principles review, recorded in the ledger; the verdict blocks nothing. When at least 60 picked merges are sampled and more than 3 percent of them break a rule, the command files an issue that names each break and turns the light-path flag off through a pull request.`,
+  purpose: `Samples the light merges of the last 7 days. A merge is picked when its number hashes to one in five. Each picked merge gets a Sonnet principles review, recorded in the ledger; the verdict blocks nothing. When at least 60 picked merges are sampled and more than 3 percent of them break a rule, the limit passes. The command then reuses an open break issue and an open flag-off pull request if one exists. Filing the issue and opening the pull request are not built yet, so until they are, a passed limit with neither open makes the command exit 1 and name the manual steps.`,
   when: "After light merges land, to check their rules on a sample of them and to stop the light path when the sample breaks the limit.",
   whenNot:
     "To review a pull request before it merges; use review run for that. It never blocks a merge.",
@@ -17,7 +17,7 @@ export const sampleHelp: CommandHelp = {
     {
       command: "harness review sample",
       shows:
-        "reviews each pending picked merge and, when the limit passes, files the issue and opens the flag-off pull request",
+        "reviews each pending picked merge; when the limit passes, reuses an open break issue and flag-off pull request, or exits 1 and names the manual steps",
     },
   ],
   exits: [
@@ -28,7 +28,7 @@ export const sampleHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "a step failed, such as a review, the ledger or GitHub; the error names the fix",
+        "a step failed, such as a review, the ledger or GitHub, or the limit passed with no open break issue or flag-off pull request, which the command cannot file yet; the error names the fix",
     },
     {
       code: 2,
@@ -38,7 +38,7 @@ export const sampleHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "starts one principles-review session per pending picked merge, appends a review.run event per review, and, when the limit passes and the light-path flag is on, files an issue and opens a pull request that turns the flag off; a dry run writes nothing",
+      "starts one principles-review session per pending picked merge and appends a review.run event per review; when the limit passes with the light-path flag on, it reuses an open break issue and flag-off pull request, and otherwise writes neither and exits 1; a dry run writes nothing",
   },
   seeAlso: ["review run", "flag activate"],
 };
