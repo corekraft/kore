@@ -68,6 +68,14 @@ test("platform up with database-backups off applies the rollout once, after the 
   expect(preflight).toBeLessThan(up.mock.invocationCallOrder[0] ?? Infinity);
 });
 
+test("a plain up never reaches the --recover refusal, so it runs the preflight and the rollout as before", async () => {
+  const up = vi.fn(async () => {});
+  await platformUpGated(input(up));
+  expect(refuseRecover).not.toHaveBeenCalled();
+  expect(platformPreflight).toHaveBeenCalledOnce();
+  expect(up).toHaveBeenCalledOnce();
+});
+
 test("--recover is refused before the preflight, so no runner call runs and nothing is applied", async () => {
   const up = vi.fn(async () => {});
   vi.mocked(refuseRecover).mockImplementation(() => {

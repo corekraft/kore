@@ -27,7 +27,9 @@ const denyAll = JSON.stringify({
 });
 
 function flagIs(on: boolean): void {
-  vi.mocked(featureEnabled).mockReturnValue(on);
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => on && flag === platformRecoveryHoldFlag,
+  );
 }
 
 function failing(stderr: string): Runner {

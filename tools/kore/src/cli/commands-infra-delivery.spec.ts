@@ -46,6 +46,19 @@ test("platform up hands the gate a run that composes the chart lock, then the te
   expect(platformUp).toHaveBeenCalledWith(withURL, sharedRunner);
 });
 
+test("platform up without --recover hands the rollout gate recover as false, so a plain up is never refused as a recover", async () => {
+  const context = fakeContext({
+    command: "platform",
+    action: "up",
+    parsed: parsedArgs({}),
+  });
+  await platformCommand(context);
+  await actionsOf().up!(context, sharedRunner);
+  expect(platformUpGated).toHaveBeenCalledWith(
+    expect.objectContaining({ recover: false }),
+  );
+});
+
 test.each([
   ["as a bare flag", true],
   ["with a value of true", "true"],
