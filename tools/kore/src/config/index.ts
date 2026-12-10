@@ -158,6 +158,7 @@ export {
   imageCopyFlag,
   registryPruneFlag,
   registryTailnetForwardFlag,
+  externalGatewaySuborgRoutesFlag,
   revertKeepFlag,
   serviceListenerSetsFlag,
   signinAwaitsPortal,
