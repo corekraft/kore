@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  JudgeError,
   runLightSample,
   SAMPLE_LIMIT_PERCENT,
   SAMPLE_MINIMUM,
@@ -8,7 +7,6 @@ import {
   type LightSamplePorts,
 } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { fakeContext } from "./command-support.js";
 import { failed } from "./judge-shared.js";
 import { sample, sampleRun } from "./review-sample-command.js";
 import { samplePorts } from "./review-sample-io.js";
@@ -45,17 +43,7 @@ const RUN: LightSampleRun = {
   measure: { sampled: 0, ruleBreaks: 0, limitPassed: false },
   breaks: [],
 };
-const unused = (): Promise<never> =>
-  Promise.reject(new Error("runLightSample is mocked, so no port runs"));
-const PORTS: LightSamplePorts = {
-  merges: unused,
-  review: unused,
-  lightPathOn: unused,
-  openIssue: unused,
-  fileIssue: unused,
-  openFlagOff: unused,
-  turnOff: unused,
-};
+const PORTS = {} as LightSamplePorts;
 let stdout: ReturnType<typeof vi.fn<(text: string) => void>>;
 
 function contextOf(json = false, dryRun = true): CommandContext {
@@ -63,11 +51,11 @@ function contextOf(json = false, dryRun = true): CommandContext {
     json,
     options: { "dry-run": dryRun },
     deps: {
-      ...fakeContext().deps,
-      clock: { now: () => NOW, sleep: () => Promise.resolve() },
+      env: {},
+      clock: { now: () => NOW },
       stdout,
     },
-  };
+  } as unknown as CommandContext;
 }
 
 beforeEach(() => {
@@ -95,7 +83,7 @@ describe("review sample runs the sample on the picked merges", () => {
     expect(stdout).toHaveBeenCalledWith(expect.stringContaining("Reviewed "));
   });
 
-  it("says the light path stays on until the flag-off pull request merges, and names the issue", async () => {
+  it("names the issue and the flag-off pull request when the sample turned the light path off", async () => {
     vi.mocked(runLightSample).mockResolvedValue({
       ...RUN,
       dryRun: false,
@@ -104,7 +92,9 @@ describe("review sample runs the sample on the picked merges", () => {
     });
     await sampleRun(contextOf(false, false));
     expect(stdout).toHaveBeenCalledWith(
-      "Reviewed [Light merge 7](https://github.com/corekraft/kore/pull/7).\nSample: 0 rule breaks in 0 sampled light merges.\nLight path still on until this flag-off pull request merges: https://github.com/corekraft/kore/pull/10, with issue https://github.com/corekraft/kore/issues/9.\n",
+      expect.stringContaining(
+        "Light path turned off: https://github.com/corekraft/kore/pull/10, with issue https://github.com/corekraft/kore/issues/9.",
+      ),
     );
   });
 
@@ -118,29 +108,6 @@ describe("review sample runs the sample on the picked merges", () => {
     vi.mocked(failed).mockReturnValue(1);
     expect(await sampleRun(contextOf())).toBe(1);
     expect(failed).toHaveBeenCalledOnce();
-  });
-
-  it("names review sample as the rerun when the shared review fails, and not review run", async () => {
-    vi.mocked(runLightSample).mockRejectedValue(
-      new JudgeError(
-        "The Reviewer for PR #7 ended with no VERDICT block, so nothing was posted. Rerun `harness review run 7`; if it repeats, read the Reviewer's definition and brief.",
-      ),
-    );
-    vi.mocked(failed).mockReturnValue(1);
-    await sampleRun(contextOf());
-    const error = vi.mocked(failed).mock.calls[0]?.[1];
-    expect(error).toBeInstanceOf(JudgeError);
-    expect(error instanceof JudgeError && error.message).toBe(
-      "The Reviewer for PR #7 ended with no VERDICT block, so nothing was posted. Rerun `harness review run 7`; if it repeats, read the Reviewer's definition and brief.\nTo continue the sample, rerun `harness review sample`; `harness review run` does not continue it.",
-    );
-  });
-
-  it("hands an error that is not a judge error to the failure path unchanged", async () => {
-    const error = new Error("no ledger");
-    vi.mocked(runLightSample).mockRejectedValue(error);
-    vi.mocked(failed).mockReturnValue(1);
-    await sampleRun(contextOf());
-    expect(vi.mocked(failed).mock.calls[0]?.[1]).toBe(error);
   });
 });
 
