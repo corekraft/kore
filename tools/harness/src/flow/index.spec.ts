@@ -34,6 +34,7 @@ describe("flow barrel", () => {
         "defaultShare",
         "flowLimitsOf",
         "flowMetricNames",
+        "githubCallers",
         "hookCpu",
         "ladderClimbs",
         "ladderFalls",
