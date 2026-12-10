@@ -81,11 +81,14 @@ function checkDeps(
   };
 }
 
-async function refusalOf(check: Promise<unknown>): Promise<unknown> {
+async function refusalOf(check: Promise<unknown>): Promise<Error> {
   try {
     await check;
   } catch (error) {
-    return error;
+    if (error instanceof Error) {
+      return error;
+    }
+    throw error;
   }
   throw new Error("the canary check resolved, but a refusal was expected");
 }
@@ -135,7 +138,7 @@ test("no canary backup under the prefix is refused as a drill failure that names
   const refusal = await refusalOf(checkNewestCanary(JOB, deps));
 
   expect(refusal).toBeInstanceOf(DrillCheckError);
-  expect((refusal as Error).message).toMatch(
+  expect(refusal.message).toMatch(
     /no canary backup under vps\/kore-backup\/canary-db\/canary\/.*nothing was decrypted/,
   );
   expect(deps.decrypt).not.toHaveBeenCalled();
@@ -149,7 +152,7 @@ test("a backup of another database in the same cluster is not taken as the canar
   const refusal = await refusalOf(checkNewestCanary(JOB, deps));
 
   expect(refusal).toBeInstanceOf(DrillCheckError);
-  expect((refusal as Error).message).toMatch(
+  expect(refusal.message).toMatch(
     /no canary backup under vps\/kore-backup\/canary-db\/canary\//,
   );
   expect(deps.decrypt).not.toHaveBeenCalled();
@@ -166,9 +169,7 @@ test("a real-data backup filed under the canary prefix is refused as a drill fai
   const refusal = await refusalOf(checkNewestCanary(JOB, deps));
 
   expect(refusal).toBeInstanceOf(DrillCheckError);
-  expect((refusal as Error).message).toMatch(
-    /not a canary backup.*nothing was decrypted/,
-  );
+  expect(refusal.message).toMatch(/not a canary backup.*nothing was decrypted/);
   expect(deps.get).not.toHaveBeenCalledWith(NEWEST);
   expect(deps.decrypt).not.toHaveBeenCalled();
   expect(deps.restore).not.toHaveBeenCalled();
@@ -185,7 +186,7 @@ test("a backup whose manifest names another database is refused as a drill failu
   const refusal = await refusalOf(checkNewestCanary(JOB, deps));
 
   expect(refusal).toBeInstanceOf(DrillCheckError);
-  expect((refusal as Error).message).toMatch(
+  expect(refusal.message).toMatch(
     /not of the canary database kore-backup\/canary-db\/canary.*names kore-backup\/canary-db\/app.*nothing was decrypted/,
   );
   expect(deps.decrypt).not.toHaveBeenCalled();
@@ -200,7 +201,7 @@ test("a manifest that cannot be parsed is refused as a drill failure that keeps 
   const refusal = await refusalOf(checkNewestCanary(JOB, deps));
 
   expect(refusal).toBeInstanceOf(DrillCheckError);
-  expect((refusal as Error).message).toBe("manifest is not valid JSON");
+  expect(refusal.message).toBe("manifest is not valid JSON");
   expect(deps.decrypt).not.toHaveBeenCalled();
 });
 
@@ -215,7 +216,7 @@ test("a ciphertext that fails its manifest check is not restored and is refused 
   const refusal = await refusalOf(checkNewestCanary(JOB, deps));
 
   expect(refusal).toBeInstanceOf(DrillCheckError);
-  expect((refusal as Error).message).toMatch(/does not match its manifest/);
+  expect(refusal.message).toMatch(/does not match its manifest/);
   expect(deps.restore).not.toHaveBeenCalled();
 });
 
@@ -227,7 +228,7 @@ test("restored rows that differ from the fixed rows are refused as a drill failu
   const refusal = await refusalOf(checkNewestCanary(JOB, deps));
 
   expect(refusal).toBeInstanceOf(DrillCheckError);
-  expect((refusal as Error).message).toMatch(
+  expect(refusal.message).toMatch(
     /differ from the fixed canary rows.*1 read, 3 expected/,
   );
 });
@@ -243,10 +244,8 @@ test("a restore that throws is refused as a drill failure that keeps the error t
   const refusal = await refusalOf(checkNewestCanary(JOB, deps));
 
   expect(refusal).toBeInstanceOf(DrillCheckError);
-  expect((refusal as Error).message).toBe(
-    "psql stopped on the first statement",
-  );
-  expect((refusal as Error).cause).toBe(restoreError);
+  expect(refusal.message).toBe("psql stopped on the first statement");
+  expect(refusal.cause).toBe(restoreError);
 });
 
 test("a failed list call rejects with the original error, not as a drill failure", async () => {
