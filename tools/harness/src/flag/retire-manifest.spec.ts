@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError } from "./overlay.js";
+import { entryName, entrySpans } from "./manifest-entries.js";
 import { removeMember } from "./retire-remove.js";
 import { withoutManifestEntry } from "./retire-manifest.js";
 
+vi.mock("./manifest-entries.js");
 vi.mock("./retire-remove.js");
 
 const MANIFEST = `{
@@ -29,6 +31,11 @@ const MANIFEST = `{
 }
 `;
 
+const AGENTGATEWAY_ENTRY = `{
+        "name": "agentgateway-mesh-enrollment",
+        "kind": "feature",
+        "applies": ["local", "vps"]
+      }`;
 const SUBORG_ENTRY = `{
         "name": "suborg-tenancy",
         "kind": "feature",
@@ -41,6 +48,8 @@ const SUBORG_ENTRY = `{
 const ACME_ENTRY =
   '{ "name": "acme-dns01", "kind": "feature", "applies": ["vps"] }';
 
+const REMOVED = '{"retireSoakDays":14,"flags":[]}';
+
 function spanOfEntry(text: string, entry: string): [number, number] {
   const start = text.indexOf(entry);
   if (start === -1) {
@@ -49,10 +58,16 @@ function spanOfEntry(text: string, entry: string): [number, number] {
   return [start, start + entry.length];
 }
 
-const REMOVED = '{"retireSoakDays":14,"flags":[]}';
-
 beforeEach(() => {
   vi.mocked(removeMember).mockReturnValue(REMOVED);
+  vi.mocked(entryName).mockImplementation(
+    (entry) => (JSON.parse(entry) as { name?: unknown }).name,
+  );
+  vi.mocked(entrySpans).mockReturnValue([
+    spanOfEntry(MANIFEST, AGENTGATEWAY_ENTRY),
+    spanOfEntry(MANIFEST, SUBORG_ENTRY),
+    spanOfEntry(MANIFEST, ACME_ENTRY),
+  ]);
 });
 
 describe("withoutManifestEntry", () => {
@@ -76,13 +91,18 @@ describe("withoutManifestEntry", () => {
   it("never removes an entry that only names the flag in its requires", () => {
     const manifest =
       '{ "flags": [ { "name": "a", "kind": "feature", "applies": [], "requires": ["b"] }, { "name": "b", "kind": "feature", "applies": [] } ] }';
+    const entryA =
+      '{ "name": "a", "kind": "feature", "applies": [], "requires": ["b"] }';
+    const entryB = '{ "name": "b", "kind": "feature", "applies": [] }';
+    vi.mocked(entrySpans).mockReturnValue([
+      spanOfEntry(manifest, entryA),
+      spanOfEntry(manifest, entryB),
+    ]);
+
     withoutManifestEntry(manifest, "b");
     expect(removeMember).toHaveBeenCalledWith(
       manifest,
-      ...spanOfEntry(
-        manifest,
-        '{ "name": "b", "kind": "feature", "applies": [] }',
-      ),
+      ...spanOfEntry(manifest, entryB),
     );
   });
 
