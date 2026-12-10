@@ -3,7 +3,6 @@ import type { CommandContext, Runner } from "../runtime/index.js";
 import {
   castAudit,
   closingAudit,
-  gatherChecks,
   hostnameClaims,
   lengthAudit,
   readIdentity,
@@ -12,18 +11,15 @@ import {
   type PrView,
 } from "./checks.js";
 import { parseDeclaration, type Declaration } from "./declaration.js";
-import { parseDiff } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { withManifestSides } from "./manifest-source.js";
-import { lightFields } from "./precheck-light.js";
+import { gatheredOf } from "./precheck-checks.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps } from "./precheck-support.js";
 import { assess } from "./verdict.js";
 
-vi.mock("./precheck-light.js");
+vi.mock("./precheck-checks.js");
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
-vi.mock("./diff.js");
 vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
 vi.mock("./release-evidence.js");
@@ -47,7 +43,6 @@ const context = (): CommandContext => ({
 const run = () => precheck(context(), "/repo", REPO, 42, ["reviewer-bot"]);
 
 function ready(): void {
-  vi.mocked(lightFields).mockResolvedValue({ light: false });
   runner.run.mockResolvedValue({ stdout: "", stderr: "", code: 0 });
   vi.mocked(parsePrView).mockReturnValue({
     baseSha: BASE,
@@ -63,10 +58,13 @@ function ready(): void {
     idea: "#10",
     expandStep: undefined,
   } as Declaration);
-  vi.mocked(parseDiff).mockReturnValue([]);
-  vi.mocked(withManifestSides).mockResolvedValue([]);
+  vi.mocked(gatheredOf).mockResolvedValue({
+    api: vi.fn(),
+    files: [],
+    base: PASSING,
+    light: false,
+  });
   vi.mocked(hintsFor).mockReturnValue({} as Hints);
-  vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(hostnameClaims).mockResolvedValue({
     touches: false,
