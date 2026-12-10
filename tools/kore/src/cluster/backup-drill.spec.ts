@@ -173,7 +173,7 @@ test("a backup whose manifest names another database is refused before anything 
 
   expect(outcome.result).toBe("failed");
   expect(outcome.result === "failed" && outcome.reason).toMatch(
-    /not of the canary database canary.*nothing was decrypted/,
+    /not of the canary database kore-backup\/canary-db\/canary.*names kore-backup\/canary-db\/app.*nothing was decrypted/,
   );
   expect(deps.decrypt).not.toHaveBeenCalled();
 });
@@ -245,6 +245,11 @@ test("a restore that throws records a failed drill with the error text", async (
   expect(outcome).toMatchObject({
     result: "failed",
     reason: "psql stopped on the first statement",
+  });
+  expect(deps.record).toHaveBeenCalledWith({
+    database: "canary",
+    source: "weekly-canary",
+    result: "failed",
   });
 });
 

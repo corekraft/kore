@@ -72,7 +72,7 @@ function assertCanaryManifest(
     contents.namespace !== job.namespace
   ) {
     throw new Error(
-      `the backup ${key} is not of the canary database ${job.database} in ${job.cluster}: its manifest names ${contents.database}; nothing was decrypted`,
+      `the backup ${key} is not of the canary database ${job.namespace}/${job.cluster}/${job.database}: its manifest names ${contents.namespace}/${contents.cluster}/${contents.database}; move the object out of the canary prefix, or correct the canary entry in the daily backup job, and nothing was decrypted`,
     );
   }
   if (!manifest.recipients.includes(job.drillRecipient)) {
