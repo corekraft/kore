@@ -1122,4 +1122,9 @@
       "home": "factory",
       "why": "The judge runs on its own virtual machine that no agent pane can reach, and its key stays off kore-agents.",
     },
+  "0247":
+    {
+      "home": "platform",
+      "why": "Sets the proof that a change of any domain needs when it acts only on a first install and no flag can hold it; it refines the live-proof decision.",
+    },
 }

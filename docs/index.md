@@ -353,6 +353,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/factory/decisions/0244-the-feature-flagged-check-does-not-read-a-lone-service-name-line-as-a-flag.md`](domains/factory/decisions/0244-the-feature-flagged-check-does-not-read-a-lone-service-name-line-as-a-flag.md) — For feature-flagged only, the judge precheck does not count a lone service name line as a quoted read of a flag.
 - [`docs/domains/host-node/decisions/0245-a-timer-on-kore-vps-applies-the-host-layer-and-holds-what-the-accept-rule-refuses.md`](domains/host-node/decisions/0245-a-timer-on-kore-vps-applies-the-host-layer-and-holds-what-the-accept-rule-refuses.md) — A pull timer on kore-vps applies the host layer of main, and a commit that the accept rule holds waits for a hand apply.
 - [`docs/domains/factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md`](domains/factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md) — The judge runs on its own virtual machine on kore-vps, and no agent pane on kore-agents can read its key.
+- [`docs/decisions/0247-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md`](decisions/0247-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md) — A first-install change that no flag can hold declares expand-contract or branch-by-abstraction, adds a No flag line, and has a live run on an empty target before merge.
 
 ## Proposed Decisions
 
@@ -565,6 +566,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0190-evidence-on-actions-works-in-local-live-run.md`](ideas/0190-evidence-on-actions-works-in-local-live-run.md) — evidence-on-actions works in local (live run)
 - [`docs/ideas/0192-judge-activation-works-in-local.md`](ideas/0192-judge-activation-works-in-local.md) — judge-activation works in local
 - [`docs/ideas/0193-lone-service-line-is-not-a-flag-read.md`](ideas/0193-lone-service-line-is-not-a-flag-read.md) — The judge precheck does not count a lone service name line as a flag read in the feature-flagged check.
+- [`docs/ideas/0194-first-install-no-flag.md`](ideas/0194-first-install-no-flag.md) — A No flag line lets a first-install change merge after one live run
 
 ## Operations and Guides
 
