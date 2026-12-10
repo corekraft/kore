@@ -11,11 +11,13 @@ import {
   approvedHead,
   sendBackStanding,
   JudgeError,
+  lightPrinciplesOf,
   readPr,
   RELEASE_BRANCH,
   releaseProofOn,
   trailFromRecord,
   type AppChecks,
+  type Check,
   type PrView,
 } from "../judge/index.js";
 import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
@@ -133,6 +135,21 @@ async function checksOf(
   return gatherChecks(runner, root, target, view, reviewers);
 }
 
+async function principlesOf(
+  scope: ReadScope,
+  pr: number,
+  view: PrView,
+  checks: Checks,
+): Promise<Check> {
+  if (scope.mode.app || checks.principlesReview.result === "pass") {
+    return checks.principlesReview;
+  }
+  const light = await judgeRead(() =>
+    lightPrinciplesOf(scope.context, scope.root, scope.repo, pr, view),
+  );
+  return light ?? checks.principlesReview;
+}
+
 async function fullFactsOf(
   scope: ReadScope,
   reviewers: Reviewers,
@@ -166,11 +183,12 @@ async function fullFactsOf(
         "run list",
       )
     : [];
+  const principles = await principlesOf(scope, pr, view, checks);
   return {
     readyExceptCoverage:
       checks.ci.result === "pass" &&
       (mode.app || checks.scan?.result === "pass") &&
-      checks.principlesReview.result === "pass" &&
+      principles.result === "pass" &&
       evidence === head &&
       checks.coverage.result === "missing",
     fullRunInFlight: runs.some(
