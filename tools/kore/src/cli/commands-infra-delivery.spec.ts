@@ -6,7 +6,12 @@ import {
 } from "../platform/index.js";
 import { platformCommand } from "./commands-infra.js";
 import { actionsOf, flags } from "./commands-infra-support.js";
-import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
+import {
+  fakeContext,
+  fakeRepository,
+  parsedArgs,
+  sharedRunner,
+} from "./cli-support.js";
 
 vi.mock("../platform/index.js");
 vi.mock("./context.js");
@@ -41,12 +46,21 @@ test("platform up hands the gate a run that composes the chart lock, then the te
   expect(platformUp).toHaveBeenCalledWith(withURL, sharedRunner);
 });
 
-test("platform up hands --recover to the rollout gate", async () => {
-  flags({ recover: true });
-  const context = fakeContext({ command: "platform", action: "up" });
-  await platformCommand(context);
-  await actionsOf().up!(context, sharedRunner);
-  expect(platformUpGated).toHaveBeenCalledWith(
-    expect.objectContaining({ recover: true }),
-  );
-});
+test.each([
+  ["as a bare flag", true],
+  ["with a value of true", "true"],
+])(
+  "platform up hands --recover to the rollout gate when it is given %s",
+  async (_form, value) => {
+    const context = fakeContext({
+      command: "platform",
+      action: "up",
+      parsed: parsedArgs({ recover: value }),
+    });
+    await platformCommand(context);
+    await actionsOf().up!(context, sharedRunner);
+    expect(platformUpGated).toHaveBeenCalledWith(
+      expect.objectContaining({ recover: true }),
+    );
+  },
+);

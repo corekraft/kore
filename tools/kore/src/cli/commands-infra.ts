@@ -96,7 +96,7 @@ async function platformUpAction(
     runner: mutationRunner,
     locks,
     onHost: boolFlag(context.parsed, "on-host"),
-    recover: boolFlag(context.parsed, "recover"),
+    recover: context.parsed.flags.has("recover"),
     up: async () =>
       await platformUp(
         await composePlatformDelivery(
