@@ -114,7 +114,9 @@ describe("flag activate refusals before any write", () => {
     );
     expect(writeFile).not.toHaveBeenCalled();
   });
+});
 
+describe("flag activate on a retired flag", () => {
   it("refuses a retired flag, saying it is retired, and leaves the overlay alone", async () => {
     vi.mocked(parseManifest).mockReturnValue([
       {

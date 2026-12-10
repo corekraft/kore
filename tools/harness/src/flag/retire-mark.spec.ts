@@ -18,7 +18,16 @@ const MANIFEST = `${JSON.stringify(
 )}\n`;
 
 function entriesOf(text: string): Record<string, unknown>[] {
-  return (JSON.parse(text) as { flags: Record<string, unknown>[] }).flags;
+  const document: unknown = JSON.parse(text);
+  if (
+    typeof document !== "object" ||
+    document === null ||
+    !("flags" in document) ||
+    !Array.isArray(document.flags)
+  ) {
+    throw new Error("the manifest has no flags list");
+  }
+  return document.flags;
 }
 
 describe("withRetiredMark", () => {
