@@ -33,6 +33,7 @@ vi.mock("./checks-app.js");
 vi.mock("./diff.js");
 vi.mock("./manifest-source.js");
 vi.mock("./precheck-app.js");
+vi.mock("./precheck-light.js");
 vi.mock("./precheck-pattern.js");
 vi.mock("./pr-read.js");
 vi.mock("./verdict.js");

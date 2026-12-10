@@ -7,6 +7,7 @@
     kore_host_addresses:
       public: 10.7.0.1
       tailnet: 10.9.0.1
+    kore_judge_host_flag: false
   tasks:
     - name: Render the firewall file
       ansible.builtin.template:

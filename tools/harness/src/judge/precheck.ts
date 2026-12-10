@@ -33,6 +33,7 @@ import {
   type Pattern,
 } from "./precheck-pattern.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
+import { lightFields, type LightFields } from "./precheck-light.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
@@ -42,7 +43,7 @@ export interface PrecheckOptions {
   ownerStop?: () => Promise<string | undefined>;
 }
 
-export interface Report {
+export interface Report extends LightFields {
   pr: number;
   ok: boolean;
   head?: string;
@@ -253,8 +254,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
   }
   const { runner } = context.deps;
   const read = await readDiff(context, root, repo, pr, view);
-  const target = { repo, pr };
-  const gathered = await gatherChecks(runner, root, target, view, reviewers);
+  const base = await gatherChecks(runner, root, { repo, pr }, view, reviewers);
   const api = apiFor(context, root, repo, pr, read.local);
   const files = await withManifestSides(
     parseDiff(read.text),
@@ -288,7 +288,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
   const hostnames = await claimsOf({ context, api, root, repo, view, files });
   const { verdict, checks } = await expandedOf(
     { context, root, repo, pr, view, reviewers, declaration },
-    gathered,
+    base,
     verdictFor,
   );
   const changes = await diffChanges(api, repo, files, view, declaration.idea);
@@ -307,5 +307,6 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     unverified: [...verdict.unverified, ...unavailable],
     ...(hostnames.touches ? { hostnames } : {}),
     ...frictionFields(view.body),
+    ...(await lightFields(context, root, declaration, files, read.text)),
   };
 }
