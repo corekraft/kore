@@ -1,16 +1,28 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "vitest";
 
 const modulePath = "../../.husky/related-tests-flag.mjs";
-const { LOCAL_OVERLAY, RELATED_TESTS_IN_CI_FLAG, relatedTestsInCiOn } =
-  (await import(modulePath)) as {
-    LOCAL_OVERLAY: string;
-    RELATED_TESTS_IN_CI_FLAG: string;
-    relatedTestsInCiOn: (overlayText: string) => boolean;
-  };
+const {
+  LOCAL_OVERLAY,
+  RELATED_TESTS_IN_CI_FLAG,
+  readRelatedTestsInCi,
+  relatedTestsInCiOn,
+} = (await import(modulePath)) as {
+  LOCAL_OVERLAY: string;
+  RELATED_TESTS_IN_CI_FLAG: string;
+  readRelatedTestsInCi: (root: string) => boolean;
+  relatedTestsInCiOn: (overlayText: string) => boolean;
+};
 
 const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 
@@ -24,6 +36,20 @@ describe("the related-tests-in-ci flag reader", () => {
     ) as { features: Record<string, unknown> };
     assert.ok(RELATED_TESTS_IN_CI_FLAG in overlay.features);
     assert.equal(typeof overlay.features[RELATED_TESTS_IN_CI_FLAG], "boolean");
+  });
+
+  test("reads the flag from the local overlay under the repository root it is given", () => {
+    const root = mkdtempSync(join(tmpdir(), "related-tests-flag-"));
+    try {
+      mkdirSync(join(root, dirname(LOCAL_OVERLAY)), { recursive: true });
+      writeFileSync(
+        join(root, LOCAL_OVERLAY),
+        '{"features":{"related-tests-in-ci":true}}\n',
+      );
+      assert.equal(readRelatedTestsInCi(root), true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test("is on only when the local overlay sets the flag to true", () => {
