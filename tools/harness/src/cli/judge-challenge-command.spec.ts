@@ -4,7 +4,8 @@ import {
   challengeMarker,
   lightPathOn,
   loopSelfChangeOn,
-  readAuthor,
+  readAuthors,
+  readChangeCommits,
   readPr,
 } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
@@ -20,7 +21,8 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   challengeMarker: vi.fn(),
   lightPathOn: vi.fn(),
   loopSelfChangeOn: vi.fn(),
-  readAuthor: vi.fn(),
+  readAuthors: vi.fn(),
+  readChangeCommits: vi.fn(),
   readPr: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
@@ -90,7 +92,8 @@ beforeEach(() => {
     headSha: HEAD,
     comments: [],
   } as never);
-  vi.mocked(readAuthor).mockReturnValue(AUTHOR);
+  vi.mocked(readAuthors).mockReturnValue([AUTHOR]);
+  vi.mocked(readChangeCommits).mockResolvedValue([]);
   vi.mocked(renderWriterMarker).mockReturnValue("WRITER");
   vi.mocked(challengeMarker).mockReturnValue("VERDICT");
   vi.mocked(signedBody).mockImplementation((_env, _command, body) => ({
@@ -117,7 +120,7 @@ describe("harness judge challenge", () => {
         "--repo",
         "o/r",
         "--body",
-        "sender\nWRITER\nVERDICT\nholds",
+        "sender\nWRITER\nVERDICT\ncovers claude-haiku-5-5\nholds",
       ],
       { cwd: "/wt" },
     );
@@ -129,6 +132,28 @@ describe("harness judge challenge", () => {
     ["a marker in the reason", { verdict: "agree", reason: "<!-- x -->" }],
   ])("posts nothing for %s", async (_name, options) => {
     expect(await challenge(ENV, options as Record<string, string>)).toBe(1);
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("harness judge challenge covers the models its challenger differs from", () => {
+  const SECOND = { session: "w2", model: "claude-sonnet-5-5" };
+
+  it("accepts a challenger that differs from one of two author models, naming the model it covers", async () => {
+    vi.mocked(readAuthors).mockReturnValue([AUTHOR, SECOND]);
+    const haiku = { ...ENV, KORE_MODEL: AUTHOR.model };
+    expect(await challenge(haiku)).toBe(0);
+    expect(run.mock.calls[0]?.[1]).toContain(
+      "sender\nWRITER\nVERDICT\ncovers claude-sonnet-5-5\nholds",
+    );
+  });
+
+  it("posts nothing when a commit names no known model", async () => {
+    vi.mocked(readChangeCommits).mockResolvedValue([
+      { sha: "d".repeat(40), parents: 1, message: "Fix" },
+    ]);
+    expect(await challenge()).toBe(1);
+    expect(said()).toContain("dddddddd");
     expect(run).not.toHaveBeenCalled();
   });
 });
@@ -179,7 +204,7 @@ describe("harness judge challenge refuses", () => {
     ],
     [
       "the PR names no author model",
-      () => vi.mocked(readAuthor).mockReturnValue(undefined),
+      () => vi.mocked(readAuthors).mockReturnValue([]),
       ENV,
       "pr open",
     ],

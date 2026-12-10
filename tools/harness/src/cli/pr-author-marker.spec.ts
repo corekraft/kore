@@ -4,6 +4,7 @@ import {
   JudgeError,
   lightPathOn,
   loopSelfChangeOn,
+  readAuthors,
 } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
@@ -35,6 +36,7 @@ beforeEach(() => {
   vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
   vi.mocked(lightPathOn).mockResolvedValue(false);
   vi.mocked(authorMarker).mockReturnValue("MARK");
+  vi.mocked(readAuthors).mockReturnValue([]);
 });
 
 describe("pr open records the author's model for the challenger check", () => {
@@ -98,5 +100,32 @@ describe("pr open signs the body before it records the author", () => {
   it("refuses a body the signer refuses", async () => {
     vi.mocked(signedBody).mockReturnValue({ error: "refused" });
     await expect(openedBody(context, "x", "123")).rejects.toThrow(JudgeError);
+  });
+});
+
+describe("a writer's author line is added beside the others and replaces none", () => {
+  const EARLIER =
+    "<!-- loop-change-author session=w0 model=claude-sonnet-5-5 -->";
+  const withEarlier = (env: Record<string, string> = ENV) =>
+    withAuthorMarker(
+      contextWith({ env, fs: {} }, {}, false),
+      `sender: writer w1 (pr open)\n${EARLIER}\nSummary.\n`,
+      "123",
+    );
+
+  it("keeps an earlier writer's author line and adds its own", async () => {
+    vi.mocked(readAuthors).mockReturnValue([
+      { session: "w0", model: "claude-sonnet-5-5" },
+    ]);
+    expect(await withEarlier()).toBe(
+      `sender: writer w1 (pr open)\nMARK\n${EARLIER}\nSummary.\n`,
+    );
+  });
+
+  it("adds no second line when its own author line is already there", async () => {
+    vi.mocked(readAuthors).mockReturnValue([
+      { session: "w1", model: "claude-haiku-5-5" },
+    ]);
+    expect(await marked("123")).toBe(BODY);
   });
 });

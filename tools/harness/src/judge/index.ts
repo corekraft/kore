@@ -172,10 +172,16 @@ export {
   CHALLENGE_VERDICTS,
   authorMarker,
   challengeMarker,
-  readAuthor,
+  readAuthors,
   selfChangeCheck,
   type ChallengeVerdict,
 } from "./self-change.js";
+export {
+  changeWriters,
+  readChangeCommits,
+  type ChangeCommit,
+  type ChangeWriters,
+} from "./change-authors.js";
 export {
   LOOP_SELF_CHANGE_FLAG,
   lightPathOn,

@@ -15,6 +15,7 @@ import {
   type PrView,
   type ReadWriter,
 } from "./checks.js";
+import { readChangeCommits } from "./change-authors.js";
 import type { ChangedFile } from "./diff.js";
 import {
   declarationOf,
@@ -219,6 +220,8 @@ async function provenOf(read: {
         : [file.path, file.previousPath],
     ),
     readWriter: read.readWriter,
+    readCommits: () =>
+      readChangeCommits(context.deps.runner, { root, repo, pr }),
   });
   return { proven, unavailable, releaseProof: release?.check, challenge };
 }

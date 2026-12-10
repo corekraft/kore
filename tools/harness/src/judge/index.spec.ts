@@ -101,6 +101,7 @@ const EXPORTED: readonly string[] = [
   "authorMarker",
   "bundledRuleSources",
   "challengeMarker",
+  "changeWriters",
   "charterGuardOn",
   "classifyLightPath",
   "cliBuilt",
@@ -136,7 +137,8 @@ const EXPORTED: readonly string[] = [
   "postReview",
   "precheck",
   "proveRelease",
-  "readAuthor",
+  "readAuthors",
+  "readChangeCommits",
   "readPr",
   "readPrDiff",
   "readReleasePull",
@@ -215,7 +217,7 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.KORE_CLI).toBe(hostnameValidate.KORE_CLI);
   expect(judge.CHALLENGE_VERDICTS).toBe(selfChange.CHALLENGE_VERDICTS);
   expect(judge.authorMarker).toBe(selfChange.authorMarker);
-  expect(judge.readAuthor).toBe(selfChange.readAuthor);
+  expect(judge.readAuthors).toBe(selfChange.readAuthors);
   expect(judge.challengeMarker).toBe(selfChange.challengeMarker);
   expect(judge.selfChangeCheck).toBe(selfChange.selfChangeCheck);
   expect(judge.lightPathOn).toBe(selfChangeFlag.lightPathOn);

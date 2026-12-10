@@ -3,6 +3,7 @@ import {
   JudgeError,
   lightPathOn,
   loopSelfChangeOn,
+  readAuthors,
 } from "../judge/index.js";
 import {
   bundleMainRoot,
@@ -52,6 +53,9 @@ export async function withAuthorMarker(
   }
   const main = await bundleMainRoot(deps);
   if (main === undefined || !(await markerWanted(deps.fs, main, idea))) {
+    return body;
+  }
+  if (readAuthors(body).some((author) => author.session === session)) {
     return body;
   }
   const [sender, ...rest] = body.split("\n");
