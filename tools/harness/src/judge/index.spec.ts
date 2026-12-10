@@ -122,6 +122,7 @@ const EXPORTED: readonly string[] = [
   "hasJudgeApproval",
   "hasSentBack",
   "hostnameClaims",
+  "isLightPullRequest",
   "job",
   "koreBuildRefusal",
   "lightPathOn",
@@ -170,6 +171,7 @@ const EXPORTED: readonly string[] = [
   "trailOf",
   "upstreamGateModeOf",
   "verdictHeads",
+  "withLightReview",
 ];
 
 it("the judge barrel exposes exactly the names its callers import", () => {
