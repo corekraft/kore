@@ -22,7 +22,7 @@ export const reportHelp: CommandHelp = {
     until:
       "The end of the window, exclusive, as an ISO 8601 UTC time; it must not be before --since.",
     "split-at":
-      "A time inside the range (a bound is allowed) that splits send-backs, review rounds, violations and break-even into the time before it and the time from it. The split keys appear only with this flag.",
+      "A time inside the range (a bound is allowed) that splits send-backs, review rounds, violations and break-even into the time before it and the time from it. The split keys appear only with this flag. With the light-path flag on in the local overlay, the time also splits sessions and agent-minutes per merged change into the time before it and the time from it, as mergedSessions of --json. Those figures cover every issue, whatever --idea names.",
     idea: "Covers only these issues: issue numbers such as 12 or #12, comma-separated, such as 12,13.",
     ledger:
       "A ledger file to read, relative to the working directory; by default the shared ledger in the main checkout.",

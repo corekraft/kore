@@ -9,6 +9,7 @@ import type { CommandContext } from "../runtime/index.js";
 import { flowCommands } from "./flow-commands.js";
 import { openLedger } from "./ledger-commands.js";
 import { sendBackTierReportLines } from "./flow-lines-send-back-split.js";
+import { mergedSessionsReport } from "./flow-commands-merged-sessions.js";
 import {
   contextOf,
   emptyReport,
@@ -16,6 +17,7 @@ import {
   NOW,
 } from "./flow-commands-support.js";
 
+vi.mock("./flow-commands-merged-sessions.js");
 vi.mock("node:path");
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flow/index.js")>()),
@@ -33,6 +35,7 @@ const run = (context: CommandContext) => flowCommands.report?.run(context);
 
 beforeEach(() => {
   vi.mocked(sendBackTierReportLines).mockReturnValue([]);
+  vi.mocked(mergedSessionsReport).mockResolvedValue({});
 });
 
 describe("flow report: the split date (#1047)", () => {
