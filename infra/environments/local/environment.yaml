@@ -124,7 +124,7 @@
       "judge-evidence-valid": true,
       "pr-declaration-blocks": true,
       "evidence-on-actions": true,
-      "worktree-dependency-store": false,
+      "worktree-dependency-store": true,
       "golden-path-signin": true,
       "golden-path-bff-shared-session": false,
       "golden-path-databases": false,
