@@ -148,6 +148,7 @@ describe("carriedTrail with the verdict-carry flag on", () => {
 
     expect(trail.approvals[0]).toMatchObject({ kind: "owner", commit: OLD });
     expect(trail.approvals[0]?.carriedFrom).toBeUndefined();
+    expect(trail.carries).toEqual([]);
   });
 
   it("moves a send-back of a carried head onto the current head, so it still blocks", async () => {

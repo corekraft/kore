@@ -68,12 +68,34 @@ async function verdictOf(scope: Scope, head: string): Promise<Verdict> {
     pr,
     rerun: `harness judge merge ${pr}${hint}`,
   });
-  return {
-    approval: approvalFor(trail, head, pr, {
-      merge: `harness judge merge ${pr}${hint}`,
-    }),
-    carries: trail.carries ?? [],
-  };
+  const carries = trail.carries ?? [];
+  try {
+    return {
+      approval: approvalFor(trail, head, pr, {
+        merge: `harness judge merge ${pr}${hint}`,
+      }),
+      carries,
+    };
+  } catch (error) {
+    printCarriesOf(context, pr, carries);
+    throw error;
+  }
+}
+
+function printCarriesOf(
+  context: CommandContext,
+  pr: number,
+  carries: readonly Carry[],
+): void {
+  if (carries.length === 0) {
+    return;
+  }
+  const { deps, json } = context;
+  deps.stdout(
+    json
+      ? `${JSON.stringify({ pr, merged: false, ...carryJson(carries) })}\n`
+      : carryLines(carries),
+  );
 }
 
 function refused(

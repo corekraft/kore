@@ -45,6 +45,15 @@ function movedOnto(
   };
 }
 
+function movedHeads(trail: Trail, carried: readonly string[]): string[] {
+  return carried.filter(
+    (commit) =>
+      trail.approvals.some(
+        (approval) => approval.kind === "judge" && approval.commit === commit,
+      ) || trail.sendBacks.some((sent) => sent.head === commit),
+  );
+}
+
 export async function carriedTrail(
   context: CommandContext,
   scope: TrailScope,
@@ -70,7 +79,7 @@ export async function carriedTrail(
     carryOn: true,
   });
   const carried = heads.filter((earlier) => earlier !== head);
-  const carries = carried.map((from): Carry => ({
+  const carries = movedHeads(trail, carried).map((from): Carry => ({
     from,
     to: head,
     outcome: on ? "carried" : "would carry",
