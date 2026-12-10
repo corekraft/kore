@@ -1,8 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const repo = (path: string) =>
-  readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8");
+const judgeStep2 = () =>
+  readFileSync(
+    new URL("../../../../.claude/agents/judge.md", import.meta.url),
+    "utf8",
+  );
+
+const includesSentence = (sentence: string) =>
+  expect(judgeStep2().includes(sentence)).toBe(true);
 
 const SEND_BACK =
   "No pattern, or a diff that does not match it, is a send-back.";
@@ -22,8 +28,7 @@ const NEXT_SENTENCE = "On developer tooling, a new refusal does not contradict";
 
 describe("the judge definition says when a flag-off change is feature-flagged", () => {
   it("places the six sentences in step 2 in the order the ruling gives, after the send-back sentence", () => {
-    const judge = repo(".claude/agents/judge.md");
-    expect(judge).toContain(
+    includesSentence(
       [
         SEND_BACK,
         RUNTIME_PATTERN,
@@ -38,26 +43,26 @@ describe("the judge definition says when a flag-off change is feature-flagged", 
   });
 
   it("lets a change with no runtime behaviour through as not applicable, with no flag", () => {
-    expect(repo(".claude/agents/judge.md")).toContain(NO_RUNTIME_PATTERN);
+    includesSentence(NO_RUNTIME_PATTERN);
   });
 
   it("requires a safety pattern that holds for runtime behaviour, in a cluster or not", () => {
-    expect(repo(".claude/agents/judge.md")).toContain(RUNTIME_PATTERN);
+    includesSentence(RUNTIME_PATTERN);
   });
 
   it("calls a change behind a declared off flag feature-flagged, not dark-launched", () => {
-    expect(repo(".claude/agents/judge.md")).toContain(FEATURE_FLAGGED);
+    includesSentence(FEATURE_FLAGGED);
   });
 
   it("accepts a feature-flagged change only when every live path branches on the flag and the off path is unchanged", () => {
-    expect(repo(".claude/agents/judge.md")).toContain(GUARDED_PATHS);
+    includesSentence(GUARDED_PATHS);
   });
 
   it("says that merging deploys the code and the verdict turns no flag on", () => {
-    expect(repo(".claude/agents/judge.md")).toContain(DEPLOY_NOT_RELEASE);
+    includesSentence(DEPLOY_NOT_RELEASE);
   });
 
   it("has the report say that merging deploys the code and releases nothing where the flag stays off", () => {
-    expect(repo(".claude/agents/judge.md")).toContain(REPORT_DEPLOY);
+    includesSentence(REPORT_DEPLOY);
   });
 });
