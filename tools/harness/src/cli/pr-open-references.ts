@@ -33,7 +33,7 @@ async function missingLinks(
     }
     if (path === ".." || path.startsWith("../")) {
       refusals.push(
-        `${path}: points outside the repository. Write the link from the repository root, such as \`docs/index.md\`.`,
+        `${path}: points outside the repository. Write the link from the repository root, such as \`docs/index.md\`. For a page that is not a file, such as a pull request, use its full GitHub URL.`,
       );
       continue;
     }

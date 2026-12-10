@@ -85,6 +85,13 @@ describe("referencesGate refuses a link whose file HEAD does not have, naming it
     expect(run).not.toHaveBeenCalled();
   });
 
+  it("says to use the full GitHub URL for a link to a page that is not a file", async () => {
+    vi.mocked(linkPathsOf).mockReturnValue(["../pull/12"]);
+    await expect(referencesGate({ run }, "/repo", BODY)).rejects.toThrow(
+      "use its full GitHub URL",
+    );
+  });
+
   it("names every missing link in one refusal", async () => {
     vi.mocked(linkPathsOf).mockReturnValue(["docs/a.md", "docs/b.md"]);
     gitAnswers({ ...MISSING("docs/a.md"), ...MISSING("docs/b.md") });
