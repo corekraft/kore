@@ -31,18 +31,21 @@ export type PatternCheck =
   | { status: "fails"; reason: string }
   | { status: "unchecked" };
 
-const FIX = "Fetch origin/main, then rerun `harness pr open`.";
+const BASE_FIX = "Fetch origin/main, then rerun `harness pr open`.";
+const HEAD_FIX =
+  "Run it in a checkout that has a commit, then rerun `harness pr open`.";
 
 async function commitOf(
   runner: Runner,
   root: string,
   name: string,
+  fix: string,
 ): Promise<string> {
   const done = await runner.run("git", ["rev-parse", name], { cwd: root });
   const sha = done.stdout.trim();
   if (done.code !== 0 || sha === "") {
     throw new JudgeError(
-      `git could not resolve ${name}, so the pattern check cannot read the diff: ${done.stderr.trim()}. ${FIX}`,
+      `git could not resolve ${name}, so the pattern check cannot read the diff: ${done.stderr.trim()}. ${fix}`,
     );
   }
   return sha;
@@ -69,8 +72,8 @@ export async function patternCheckOf(
   if (!isLocal(pattern)) {
     return { status: "unchecked" };
   }
-  const baseSha = await commitOf(runner, root, "origin/main");
-  const headSha = await commitOf(runner, root, "HEAD");
+  const baseSha = await commitOf(runner, root, "origin/main", BASE_FIX);
+  const headSha = await commitOf(runner, root, "HEAD", HEAD_FIX);
   const diff = await runner.run(
     "git",
     ["diff", "--no-color", "--no-ext-diff", "-M", "origin/main...HEAD"],
@@ -78,7 +81,7 @@ export async function patternCheckOf(
   );
   if (diff.code !== 0) {
     throw new JudgeError(
-      `git could not write the diff from origin/main to HEAD: ${diff.stderr.trim()}. ${FIX}`,
+      `git could not write the diff from origin/main to HEAD: ${diff.stderr.trim()}. ${BASE_FIX}`,
     );
   }
   const api = localApi(runner, root, repo, env, (args) =>

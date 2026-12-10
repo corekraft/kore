@@ -38,7 +38,7 @@ function gitRunner(
 }
 
 const input = (
-  runner: ReturnType<typeof gitRunner>,
+  runner: (command: string, args: readonly string[]) => Promise<unknown>,
   pattern: string,
   upstreamGate?: "audit" | "enforce",
 ) =>
@@ -119,6 +119,46 @@ describe("patternCheckOf reads the diff from origin/main to HEAD, following rena
     ).rejects.toThrow(/origin\/main.*Fetch origin\/main, then rerun/);
     expect(assess).not.toHaveBeenCalled();
   });
+
+  it("names HEAD and the checkout fix when HEAD does not resolve", async () => {
+    const runner = vi.fn((_command: string, args: readonly string[]) =>
+      args[1] === "HEAD"
+        ? Promise.resolve(failed(128, "fatal: bad revision 'HEAD'"))
+        : gitRunner()(_command, args),
+    );
+    await expect(
+      patternCheckOf(input(runner, "feature-flagged")),
+    ).rejects.toThrow(/HEAD.*checkout that has a commit, then rerun/);
+  });
+
+  it("names the failed diff and the fetch fix when git cannot write the diff", async () => {
+    const runner = vi.fn((_command: string, args: readonly string[]) =>
+      args[0] === "diff"
+        ? Promise.resolve(failed(1, "fatal: bad object"))
+        : gitRunner()(_command, args),
+    );
+    await expect(
+      patternCheckOf(input(runner, "feature-flagged")),
+    ).rejects.toThrow(
+      /could not write the diff from origin\/main to HEAD.*Fetch origin\/main/,
+    );
+    expect(assess).not.toHaveBeenCalled();
+  });
+});
+
+describe("patternCheckOf reads through gh, with the auth fix, when the local checkout cannot answer", () => {
+  it("names the gh call and the auth fix when the fallback read fails", async () => {
+    const runner = vi.fn((command: string, args: readonly string[]) =>
+      command === "gh"
+        ? Promise.resolve(failed(1, "no auth"))
+        : gitRunner()(command, args),
+    );
+    await patternCheckOf(input(runner, "feature-flagged"));
+    const fallback = vi.mocked(localApi).mock.calls[0]?.[4];
+    await expect(
+      fallback?.(["api", "repos/corekraft/kore/compare/a...b"]),
+    ).rejects.toThrow(/gh api .* failed: no auth\. Check `gh auth status`/);
+  });
 });
 
 describe("patternCheckOf leaves unchecked a declaration whose verdict needs proof outside git", () => {
@@ -145,15 +185,22 @@ describe("patternCheckOf leaves unchecked a declaration whose verdict needs proo
   );
 });
 
-describe("patternCheckOf applies the upstream-gate mode to a feature-flagged diff only", () => {
-  it("applies the mode it was given to a feature-flagged diff", async () => {
-    await patternCheckOf(input(gitRunner(), "feature-flagged", "enforce"));
-    expect(withMode).toHaveBeenCalledWith(HINTS, "enforce", "feature-flagged");
+describe("patternCheckOf passes the declared pattern and the upstream-gate mode to withMode, and assesses its result", () => {
+  const MODED = { flags: [], upstreamMode: "enforce" };
+
+  beforeEach(() => {
+    vi.mocked(withMode).mockReturnValue(MODED);
   });
 
-  it("leaves a dark-launched diff's hints unchanged by the mode", async () => {
+  it("hands a feature-flagged diff's hints, mode and pattern to withMode, then assesses the result", async () => {
+    await patternCheckOf(input(gitRunner(), "feature-flagged", "enforce"));
+    expect(withMode).toHaveBeenCalledWith(HINTS, "enforce", "feature-flagged");
+    expect(assess).toHaveBeenCalledWith("feature-flagged", MODED, FILES);
+  });
+
+  it("hands a dark-launched diff through withMode, then assesses the result", async () => {
     await patternCheckOf(input(gitRunner(), "dark-launched", "enforce"));
     expect(withMode).toHaveBeenCalledWith(HINTS, "enforce", "dark-launched");
-    expect(assess).toHaveBeenCalledWith("dark-launched", HINTS, FILES);
+    expect(assess).toHaveBeenCalledWith("dark-launched", MODED, FILES);
   });
 });
