@@ -32,7 +32,7 @@ export async function undercurrentDeliveryValues(
     const environments = await undercurrentRecordEnvironments(repository.root);
     if (!environments.includes(name)) {
       throw new Error(
-        `undercurrent-delivery is on in ${name} but suborg-tenancy is off, so the sync delivers ${undercurrentRecord}, which does not name ${name} in spec.environments; name ${name} in that record, turn suborg-tenancy on, or turn undercurrent-delivery off`,
+        `undercurrent-delivery is on in ${name} but suborg-tenancy is off, so the sync delivers ${undercurrentRecord}, which does not name ${name} in spec.environments; turn suborg-tenancy on, or turn undercurrent-delivery off`,
       );
     }
   }
