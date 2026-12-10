@@ -19,7 +19,7 @@ main() {
     echo judge-changed
   fi
   if id -nG "$user" | tr ' ' '\n' | grep -qx -e sudo -e docker; then
-    echo "$user must not be in the group sudo or docker" >&2
+    echo "$user must not be in the group sudo or docker. Run \`incus exec {{ judge_name }} -- gpasswd -d $user <sudo|docker>\` on kore-vps, then run the playbook again." >&2
     exit 1
   fi
 
@@ -45,7 +45,7 @@ TOOLS
   fi
   runuser -l "$user" -c 'mise install --yes'
 
-  if [ "$(cat /var/cache/herdr-core.version 2>/dev/null)" != "{{ agents_herdr_core_version }}" ]; then
+  if [ "$(cat /var/cache/herdr-core.version 2>/dev/null)" != "{{ agents_herdr_core_version }}" ] || [ ! -x "$home/.local/bin/herdr-core" ] || [ ! -L "$home/.local/bin/hc" ]; then
     curl -fsSL -o /var/cache/herdr-core.tar.gz "https://releases.herdr.dev/core/{{ agents_herdr_core_version }}/herdr-core-linux-x86_64.tar.gz"
     echo "{{ agents_herdr_core_sha256 }}  /var/cache/herdr-core.tar.gz" | sha256sum -c - >/dev/null
     tar -xzf /var/cache/herdr-core.tar.gz -C "$home/.local/bin" herdr-core
@@ -58,6 +58,7 @@ TOOLS
 
   if ! [ -s "$home/.config/sops/age/keys.txt" ]; then
     install -d -o "$user" -g "$user" -m 0700 "$home/.config/sops" "$home/.config/sops/age"
+    rm -f "$home/.config/sops/age/keys.txt"
     runuser -l "$user" -c 'umask 077 && mise exec -- age-keygen -o ~/.config/sops/age/keys.txt'
     echo judge-changed
   fi

@@ -18,6 +18,21 @@ test("the judge user is made with no group sudo and no group docker", async () =
   assert.doesNotMatch(script, /usermod|--groups| -G |sudoers/);
 });
 
+test("the refusal to keep sudo or docker names the command that removes it", async () => {
+  const script = await readScript();
+  assert.match(
+    script,
+    /incus exec \{\{ judge_name \}\} -- gpasswd -d \$user <sudo\|docker>/,
+  );
+  assert.match(script, /then run the playbook again/);
+});
+
+test("the herdr-core binary and the hc link are restored when either is missing", async () => {
+  const script = await readScript();
+  assert.match(script, /\[ ! -x "\$home\/\.local\/bin\/herdr-core" \]/);
+  assert.match(script, /\[ ! -L "\$home\/\.local\/bin\/hc" \]/);
+});
+
 test("the judge VM runs no SSH server and does not join the tailnet", async () => {
   const script = await readScript();
   assert.match(script, /apt-get purge -y openssh-server/);
@@ -37,7 +52,14 @@ test("the tools are pinned and each download is checked", async () => {
   ]) {
     assert.ok(script.includes(`{{ ${name} }}`), name);
   }
-  assert.match(script, /sha256sum -c/);
+  assert.match(
+    script,
+    /\{\{ agents_mise_sha256 \}\}  \/var\/cache\/mise" \| sha256sum -c/,
+  );
+  assert.match(
+    script,
+    /\{\{ agents_herdr_core_sha256 \}\}  \/var\/cache\/herdr-core\.tar\.gz" \| sha256sum -c/,
+  );
   const defaults = await readRoot(`${role}/defaults/main.yaml`);
   const pins = await readRoot(".mise.toml");
   for (const tool of ["sops", "age"]) {
@@ -54,4 +76,12 @@ test("the age key of the judge user is made one time", async () => {
     /if ! \[ -s "\$home\/\.config\/sops\/age\/keys\.txt" \]; then/,
   );
   assert.match(script, /age-keygen -o ~\/\.config\/sops\/age\/keys\.txt/);
+});
+
+test("a stopped run's empty age key file is removed before the key is made again", async () => {
+  const script = await readScript();
+  assert.match(
+    script,
+    /rm -f "\$home\/\.config\/sops\/age\/keys\.txt"\n\s*runuser -l "\$user" -c 'umask 077/,
+  );
 });
