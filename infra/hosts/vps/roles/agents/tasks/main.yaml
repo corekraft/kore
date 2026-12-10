@@ -520,6 +520,29 @@
     enabled: true
     state: started
 
+- name: Look for the stage ledger copy's timer on the agent's host
+  ansible.builtin.stat:
+    path: /etc/systemd/system/kore-ledger-copy.timer
+  register: agents_ledger_copy_timer
+  when: not agents_ledger_copy_enabled
+
+- name: Stop and disable the stage ledger copy's timer once its flag is off
+  ansible.builtin.systemd_service:
+    name: kore-ledger-copy.timer
+    enabled: false
+    state: stopped
+    daemon_reload: true
+  when: not agents_ledger_copy_enabled and agents_ledger_copy_timer.stat.exists
+
+- name: Remove the stage ledger copy's units once its flag is off
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/kore-ledger-copy.timer
+    - /etc/systemd/system/kore-ledger-copy.service
+  when: not agents_ledger_copy_enabled
+
 - name: Install the stage ledger copy's service unit
   ansible.builtin.template:
     src: kore-ledger-copy.service.j2
@@ -527,6 +550,7 @@
     owner: root
     group: root
     mode: "0644"
+  when: agents_ledger_copy_enabled
 
 - name: Install the stage ledger copy's timer unit
   ansible.builtin.copy:
@@ -535,6 +559,7 @@
     owner: root
     group: root
     mode: "0644"
+  when: agents_ledger_copy_enabled
 
 - name: Run the stage ledger copy timer daily
   ansible.builtin.systemd_service:
@@ -542,6 +567,7 @@
     daemon_reload: true
     enabled: true
     state: started
+  when: agents_ledger_copy_enabled
 
 - name: Look for the scorecard timer on the agent's host
   ansible.builtin.stat:

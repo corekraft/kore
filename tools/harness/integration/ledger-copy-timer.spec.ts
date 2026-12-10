@@ -11,6 +11,10 @@ const read = (path: string): string => readFileSync(join(ROLE, path), "utf8");
 
 const SERVICE = "templates/kore-ledger-copy.service.j2";
 const TIMER = "files/kore-ledger-copy.timer";
+const INFRA = resolve(ROLE, "../../../..");
+const LOCAL_OVERLAY = join(INFRA, "environments/local/environment.yaml");
+const VPS_OVERLAY = join(INFRA, "environments/vps/environment.yaml");
+const CATALOG = join(INFRA, "catalog/flags.yaml");
 
 function ledgerCopyBlocks(tasks: string): string[] {
   return tasks
@@ -18,14 +22,16 @@ function ledgerCopyBlocks(tasks: string): string[] {
     .filter((block) => /ledger copy/.test(block.split("\n")[0] ?? ""));
 }
 
-describe("the agents role installs the stage-ledger copy timer unconditionally, like the decision and triage timers", () => {
-  it("installs the service and timer units, then enables the timer with no flag guard", () => {
+describe("the agents role installs the stage-ledger copy timer only while its local flag is on", () => {
+  it("installs the service and timer units, then enables the timer, each only while the flag is on", () => {
     const tasks = read("tasks/main.yaml");
-    const blocks = ledgerCopyBlocks(tasks);
+    const installs = ledgerCopyBlocks(tasks).filter((block) =>
+      /^(Install|Run) the stage ledger copy/.test(block),
+    );
 
-    expect(blocks).toHaveLength(3);
-    for (const block of blocks) {
-      expect(block).not.toMatch(/^ {2}when:/m);
+    expect(installs).toHaveLength(3);
+    for (const block of installs) {
+      expect(block).toMatch(/^ {2}when: agents_ledger_copy_enabled$/m);
     }
     expect(tasks).toMatch(
       /dest: \/etc\/systemd\/system\/kore-ledger-copy\.service\n {4}owner: root/,
@@ -34,12 +40,46 @@ describe("the agents role installs the stage-ledger copy timer unconditionally, 
       /dest: \/etc\/systemd\/system\/kore-ledger-copy\.timer\n {4}owner: root/,
     );
     expect(tasks).toMatch(
-      /name: kore-ledger-copy\.timer\n {4}daemon_reload: true\n {4}enabled: true\n {4}state: started/,
+      /name: kore-ledger-copy\.timer\n {4}daemon_reload: true\n {4}enabled: true\n {4}state: started\n {2}when: agents_ledger_copy_enabled/,
     );
   });
 
-  it("adds no install flag to the role's defaults, so nothing can turn the timer off", () => {
-    expect(read("defaults/main.yaml")).not.toMatch(/ledger/i);
+  it("stops, disables and removes the timer and its units once the flag is off", () => {
+    const tasks = read("tasks/main.yaml");
+    const stop = ledgerCopyBlocks(tasks).find((block) =>
+      /Stop and disable/.test(block),
+    );
+
+    expect(stop).toMatch(
+      /name: kore-ledger-copy\.timer\n {4}enabled: false\n {4}state: stopped/,
+    );
+    expect(stop).toMatch(
+      /when: not agents_ledger_copy_enabled and agents_ledger_copy_timer\.stat\.exists/,
+    );
+    expect(tasks).toMatch(
+      /- \/etc\/systemd\/system\/kore-ledger-copy\.timer\n {4}- \/etc\/systemd\/system\/kore-ledger-copy\.service/,
+    );
+    expect(tasks).toMatch(
+      /path: \/etc\/systemd\/system\/kore-ledger-copy\.timer\n {2}register: agents_ledger_copy_timer/,
+    );
+  });
+
+  it("reads the flag from the local overlay, off when that overlay does not set it", () => {
+    expect(read("defaults/main.yaml")).toMatch(
+      /^agents_ledger_copy_enabled: "\{\{ agents_local_environment\.features\['kore-ledger-copy-timer'\] \| default\(false\) \}\}"$/m,
+    );
+  });
+
+  it("turns the flag on in local only, so the local overlay governs kore-agents and no other host", () => {
+    const local = readFileSync(LOCAL_OVERLAY, "utf8");
+    const vps = readFileSync(VPS_OVERLAY, "utf8");
+    const catalog = readFileSync(CATALOG, "utf8");
+
+    expect(local).toMatch(/"kore-ledger-copy-timer": true/);
+    expect(vps).not.toMatch(/kore-ledger-copy-timer/);
+    expect(catalog).toMatch(
+      /"name": "kore-ledger-copy-timer",\n\s+"kind": "harness",\n\s+"applies": \["local"\]/,
+    );
   });
 });
 

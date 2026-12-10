@@ -498,7 +498,11 @@
         "kind": "harness",
         "applies": ["local"]
       },
-      { "name": "judge-overlay-layers", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "judge-overlay-layers",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       {
         "name": "workflow-permissions-unreadable-on",
         "kind": "harness",
@@ -671,6 +675,11 @@
       },
       {
         "name": "kore-scorecard-timer",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "kore-ledger-copy-timer",
         "kind": "harness",
         "applies": ["local"]
       },
