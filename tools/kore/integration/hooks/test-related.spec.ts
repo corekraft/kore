@@ -199,7 +199,9 @@ describe("test-related with the related-tests-in-ci flag on, run locally", () =>
       "src/config/service-data.spec.ts",
     ]);
   });
+});
 
+describe("test-related with the related-tests-in-ci flag on, run locally: which specs run", () => {
   test("a changed live spec runs no unit test, since a live spec needs a cluster", () => {
     assert.deepEqual(
       commands(["tools/kore/integration/x.live.spec.ts"], false, true),
@@ -208,6 +210,19 @@ describe("test-related with the related-tests-in-ci flag on, run locally", () =>
         { cwd: "tools/kore", args: ["run", "lint", "--silent"] },
       ],
     );
+  });
+
+  test("an infra file that specs read still typechecks kore with the flag on, and runs no spec", () => {
+    const flagOff = JSON.stringify(
+      commands(["infra/catalog/flags.yaml"], false),
+    );
+    assert.match(flagOff, /"test:related"/);
+    const flagOn = commands(["infra/catalog/flags.yaml"], false, true);
+    assert.deepEqual(flagOn[0], {
+      cwd: "tools/kore",
+      args: ["run", "check", "--silent"],
+    });
+    assert.doesNotMatch(JSON.stringify(flagOn), /"test:related"/);
   });
 
   test("a config change still runs the whole unit suite, since a config change can break any spec", () => {

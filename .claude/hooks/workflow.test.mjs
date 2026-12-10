@@ -94,9 +94,23 @@ test("check.yml runs the fast set and the scans only", () => {
   ]);
 });
 
+test("the check job's related-tests step sets KORE_CI_CHECK, so CI keeps each source file's own specs whatever the related-tests-in-ci flag says", () => {
+  const text = check();
+  const start = text.indexOf(
+    "      - name: Typecheck, lint and related unit tests",
+  );
+  const end = text.indexOf(
+    "      - name: Type-aware lint of each changed package",
+  );
+  assert.ok(start > 0 && end > start, "check.yml has no related-tests step");
+  assert.match(text.slice(start, end), /^ {10}KORE_CI_CHECK: "true"$/m);
+});
+
 test("check.yml runs the type-aware lint of each changed package only when the type-aware-lint-in-ci flag is on", () => {
   const text = check();
-  const start = text.indexOf("      - name: Type-aware lint of each changed package");
+  const start = text.indexOf(
+    "      - name: Type-aware lint of each changed package",
+  );
   const end = text.indexOf("      - name: Audit unit spec mocks");
   assert.ok(start > 0 && end > start, "check.yml has no type-aware lint step");
   assert.equal(
@@ -104,8 +118,8 @@ test("check.yml runs the type-aware lint of each changed package only when the t
     [
       "      - name: Type-aware lint of each changed package",
       "        env:",
-      '          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}',
-      '          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}',
+      "          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}",
+      "          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",
       "        run: |",
       '          on="$(node --input-type=module -e \'import { readTypeAwareLintInCi } from "./tools/kore/.husky/type-aware-lint-flag.mjs"; process.stdout.write(String(readTypeAwareLintInCi(process.cwd())))\')"',
       '          if [ "$on" != "true" ]; then',

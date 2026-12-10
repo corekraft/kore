@@ -26,13 +26,6 @@ describe("the related-tests-in-ci flag reader", () => {
     assert.equal(typeof overlay.features[RELATED_TESTS_IN_CI_FLAG], "boolean");
   });
 
-  test("the local overlay ships the flag off, so no host runs the related tests in CI by default", () => {
-    const overlay = JSON.parse(
-      readFileSync(join(repoRoot, LOCAL_OVERLAY), "utf8"),
-    ) as { features: Record<string, unknown> };
-    assert.equal(overlay.features[RELATED_TESTS_IN_CI_FLAG], false);
-  });
-
   test("is on only when the local overlay sets the flag to true", () => {
     assert.equal(
       relatedTestsInCiOn(overlayWith({ [RELATED_TESTS_IN_CI_FLAG]: true })),

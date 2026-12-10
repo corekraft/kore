@@ -59,9 +59,8 @@ function changedSpecs(dir, files) {
   );
 }
 
-function testPlan(pkg, files, specsOnly) {
-  const planned = plan(pkg.name, files);
-  if (!specsOnly || planned.mode !== "related") {
+function changedSpecsOnly(pkg, files, planned) {
+  if (planned.mode !== "related") {
     return planned;
   }
   const changed = changedSpecs(pkg.dir, files);
@@ -75,9 +74,12 @@ export function commands(files, typeAwareLintInCi, specsOnly = false) {
   const steps = [];
   for (const pkg of PACKAGES) {
     const { dir, lintRoots } = pkg;
-    const { mode, files: related } = testPlan(pkg, files, specsOnly);
+    const planned = plan(pkg.name, files);
+    const { mode, files: related } = specsOnly
+      ? changedSpecsOnly(pkg, files, planned)
+      : planned;
     const touched = files.some((f) => f.startsWith(`${dir}/`));
-    if (!touched && mode === "none") {
+    if (!touched && planned.mode === "none") {
       continue;
     }
     steps.push(

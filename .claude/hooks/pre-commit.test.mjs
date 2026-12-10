@@ -305,6 +305,15 @@ test("with related-tests-in-ci on, a staged package config still runs the full k
   assert.match(result.npmCalls, /^kore run test:unit/m);
 });
 
+test("with related-tests-in-ci on, a staged harness source file typechecks harness and starts no related harness test", () => {
+  const result = commit(["tools/harness/src/a.ts"], [], {
+    seed: relatedInCiOn,
+  });
+  assert.equal(result.status, 0);
+  assert.match(result.npmCalls, /^harness run check/m);
+  assert.doesNotMatch(result.calls, /test:(related|unit)/);
+});
+
 test("a malformed local overlay blocks the commit and names the file to fix", () => {
   const result = commit(["tools/kore/src/config/service-data.ts"], [], {
     seed: { "infra/environments/local/environment.yaml": "{ not json\n" },
