@@ -25,17 +25,17 @@ export async function prepareAppImageCopy(
   const name = environment.name;
   if (!featureEnabled(environment, registryTailnetForwardFlag)) {
     throw new Error(
-      `The flag registry-tailnet-forward is off. To fix: record the live proof for registry-tailnet-forward, then turn it on in the ${name} overlay`,
+      `The flag registry-tailnet-forward is off. To fix: record the live-run outcome for registry-tailnet-forward in ${name}, then run harness flag activate registry-tailnet-forward for ${name}`,
     );
   }
   if (!tailnetForwardApplies(repository)) {
     throw new Error(
-      `The registry forward does not apply to the ${name} environment. To fix: record the live proof for registry-tailnet-forward, then turn it on in the ${name} overlay`,
+      `The registry forward does not apply to the ${name} environment. To fix: copy in an environment whose provider is managed and whose registry runs in the cluster (has a clusterIP)`,
     );
   }
   if (!featureEnabled(environment, appImageTrustFlag)) {
     throw new Error(
-      `The flag app-image-trust is off. To fix: record the live proof for app-image-trust, then turn it on in the ${name} overlay`,
+      `The flag app-image-trust is off. To fix: record the live-run outcome for app-image-trust in ${name}, then run harness flag activate app-image-trust for ${name}`,
     );
   }
   const subjects = trustedAppSubjects(repository);
