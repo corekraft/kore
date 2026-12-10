@@ -69,8 +69,35 @@ describe("the writers of a change are its author lines and its commit trailers",
 
   it("fails closed on a non-merge commit that names no known model, naming its short sha", () => {
     expect(changeWriters([authorOf(HAIKU)], [commit("Fix the probe")])).toEqual(
-      { unknown: "12345678" },
+      { unknown: expect.stringContaining("12345678") },
     );
+  });
+
+  it("treats an empty commit list as unknown, so the author lines alone never pass", () => {
+    expect(changeWriters([authorOf(HAIKU)], [])).toEqual({
+      unknown: expect.stringContaining("no commits"),
+    });
+  });
+
+  it("fails closed on a commit with a known model and a Claude trailer it cannot read, so no writer is dropped", () => {
+    const mixed = commit(
+      `Fix\n\n${HAIKU_TRAILER}\nCo-Authored-By: Claude Code <noreply@anthropic.com>`,
+    );
+    expect(changeWriters([authorOf(HAIKU)], [mixed])).toEqual({
+      unknown: expect.stringContaining("12345678"),
+    });
+  });
+
+  it("treats 250 commits as unknown, since the commits API returns at most 250", () => {
+    const many = Array.from({ length: 250 }, () =>
+      commit(`Fix\n\n${HAIKU_TRAILER}`),
+    );
+    expect(changeWriters([authorOf(HAIKU)], many)).toEqual({
+      unknown: expect.stringContaining("250"),
+    });
+    expect(changeWriters([authorOf(HAIKU)], many.slice(1))).toEqual({
+      models: [HAIKU],
+    });
   });
 
   it("lets a merge commit that names no known model through", () => {
