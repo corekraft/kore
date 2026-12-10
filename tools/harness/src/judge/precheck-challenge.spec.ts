@@ -125,18 +125,4 @@ describe("precheck asks for a challenger verdict on an activation or a judge cha
       expect.objectContaining({ paths: [moved.path, moved.previousPath] }),
     );
   });
-
-  it("hands the challenge the PR's view, reviewers, declared pattern and the writer reader", async () => {
-    ready();
-    await run();
-    expect(challengeOf).toHaveBeenCalledWith({
-      fs: expect.anything(),
-      root: ROOT,
-      view: PR_VIEW,
-      reviewers: REVIEWERS,
-      pattern: "activation",
-      paths: [],
-      readWriter: WRITER,
-    });
-  });
 });

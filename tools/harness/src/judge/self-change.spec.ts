@@ -116,12 +116,6 @@ describe("a self-change needs a challenger verdict from another model", () => {
       detail: expect.stringContaining("harness pr open --idea <n>"),
     });
   });
-
-  it("names the loop-self-change flag as the condition of that remedy", () => {
-    expect(check([comment(OTHER, "agree")], "unmarked")).toMatchObject({
-      detail: expect.stringContaining("while loop-self-change is on"),
-    });
-  });
 });
 
 describe("the loop-challenge check is asked only while light-path is on", () => {

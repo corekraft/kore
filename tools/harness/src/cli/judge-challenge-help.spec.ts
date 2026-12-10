@@ -25,13 +25,10 @@ describe("the judge challenge help record", () => {
     }
   });
 
-  it("says a light-path result is only reported under checks and does not hold a merge", () => {
+  it("says a light-path result only reports under checks, and keeps the loop-self-change item", () => {
     expect(challengeHelp.purpose).toContain(
       "is only reported under checks and does not yet hold a merge",
     );
-  });
-
-  it("keeps the loop-self-change item for a harness-idea PR", () => {
     expect(challengeHelp.purpose).toContain(
       "While the loop-self-change flag is on in the local overlay, the judge's precheck passes the loop-challenge item only on an agreeing verdict",
     );
