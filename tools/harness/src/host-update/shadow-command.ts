@@ -38,6 +38,6 @@ export async function shadowCommand(
     deps.write(USAGE);
     return 0;
   }
-  deps.writeError(USAGE);
+  deps.writeError(`Unknown arguments: ${args.join(" ")}.\n${USAGE}`);
   return 2;
 }

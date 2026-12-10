@@ -74,23 +74,27 @@ describe("shadowCommand", () => {
     expect(code).toBe(0);
   });
 
-  it("writes the usage to stderr and returns two for an unknown argument", async () => {
+  it("names the unknown argument, then the usage, on stderr and returns two", async () => {
     const d = deps();
 
     const code = await shadowCommand(["--bogus"], d);
 
-    expect(d.writeError).toHaveBeenCalledWith(USAGE);
+    expect(d.writeError).toHaveBeenCalledWith(
+      `Unknown arguments: --bogus.\n${USAGE}`,
+    );
     expect(d.write).not.toHaveBeenCalled();
     expect(runShadow).not.toHaveBeenCalled();
     expect(code).toBe(2);
   });
 
-  it("writes the usage to stderr and returns two when --help has a second argument", async () => {
+  it("names the extra argument, then the usage, on stderr and returns two when --help has a second argument", async () => {
     const d = deps();
 
     const code = await shadowCommand(["--help", "extra"], d);
 
-    expect(d.writeError).toHaveBeenCalledWith(USAGE);
+    expect(d.writeError).toHaveBeenCalledWith(
+      `Unknown arguments: --help extra.\n${USAGE}`,
+    );
     expect(d.write).not.toHaveBeenCalled();
     expect(runShadow).not.toHaveBeenCalled();
     expect(code).toBe(2);
