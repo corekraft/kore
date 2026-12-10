@@ -66,7 +66,7 @@ description = "Run the flag specs of the kotlin-bff template that the static fro
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
 
 [tasks.test-kotlin-bff-signin]
-description = "Run the sign-in flow spec of the kotlin-bff template: a real login against the fake issuer, under pinned Gradle and Java. Starts the Spring context, so it runs on GitHub Actions, not on a laptop"
+description = "Run the sign-in flow spec of the kotlin-bff template: a real login against the fake issuer, under pinned Gradle and Java. Starts the Spring context, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.signin.SigninOnFlowTest'"
 
 [tasks.test-integration]

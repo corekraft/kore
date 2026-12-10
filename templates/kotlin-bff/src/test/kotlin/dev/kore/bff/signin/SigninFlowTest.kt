@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService
 import org.springframework.test.context.DynamicPropertyRegistry
@@ -89,6 +90,9 @@ class SigninOnFlowTest {
     @Autowired
     private lateinit var authorizedClients: OAuth2AuthorizedClientService
 
+    @Autowired
+    private lateinit var jdbc: JdbcTemplate
+
     @Test
     fun `after sign-in the BFF keeps neither the access token nor the refresh token`() {
         val http = Http("http://localhost:$port")
@@ -103,6 +107,16 @@ class SigninOnFlowTest {
         assertEquals(302, callback.statusCode())
         assertFalse(callback.headers().firstValue("Location").orElse("").contains("error"))
         assertNull(authorizedClients.loadAuthorizedClient<OAuth2AuthorizedClient>(FakeIssuer.CLIENT_ID, FakeIssuer.SUBJECT))
+
+        val storedSession = jdbc.queryForList("SELECT ATTRIBUTE_BYTES FROM SPRING_SESSION_ATTRIBUTES", ByteArray::class.java)
+            .map { String(it ?: ByteArray(0), Charsets.ISO_8859_1) }
+        assertTrue(storedSession.isNotEmpty(), "the signed-in session is stored")
+        assertFalse(storedSession.any { it.contains(FakeIssuer.ACCESS_TOKEN) }, "the access token is in the session store")
+        assertFalse(storedSession.any { it.contains(FakeIssuer.REFRESH_TOKEN) }, "the refresh token is in the session store")
+
+        val signedInCookie = callback.headers().allValues("Set-Cookie")
+            .firstOrNull { it.startsWith("SESSION=") }?.substringBefore(";") ?: session
+        assertEquals(200, http.get("/api/whoami", signedInCookie).statusCode())
     }
 
     @Test
