@@ -1,4 +1,5 @@
 import type { Runner } from "../runtime/index.js";
+import { fetchFromGitHub } from "./pr-diff.js";
 
 export interface VerdictHeadsInput {
   root: string;
@@ -7,9 +8,12 @@ export interface VerdictHeadsInput {
   head: string;
   earlierHeads: readonly string[];
   carryOn: boolean;
+  fetchFirst?: boolean;
+  warn?: (line: string) => void;
 }
 
 const BASE_BRANCH = "main";
+export const VERDICT_CARRY_FLAG = "verdict-carry";
 const SHA = /^[0-9a-f]{40}$/;
 const RAW_DIFF = ["diff", "--raw", "--no-renames", "--full-index"];
 
@@ -133,11 +137,31 @@ async function carries(
   return await mergesOnlyMain(runner, root, main, earlier, head);
 }
 
+async function fetchedMainAndHead(
+  runner: Runner,
+  input: VerdictHeadsInput,
+): Promise<boolean> {
+  const fetched = await fetchFromGitHub(runner, input.root, input.repo, [
+    BASE_BRANCH,
+    input.head,
+  ]);
+  if (fetched.code === 0) {
+    return true;
+  }
+  input.warn?.(
+    `git could not fetch ${BASE_BRANCH} and head ${input.head.slice(0, 7)} from github.com/${input.repo} to carry the judge's verdicts: ${fetched.stderr.trim()}. Fix access to github.com/${input.repo}, then rerun the command, which carries nothing until then.`,
+  );
+  return false;
+}
+
 export async function verdictHeads(
   runner: Runner,
   input: VerdictHeadsInput,
 ): Promise<string[]> {
   if (!input.carryOn || input.base !== BASE_BRANCH) {
+    return [input.head];
+  }
+  if (input.fetchFirst === true && !(await fetchedMainAndHead(runner, input))) {
     return [input.head];
   }
   const main = await mainSha(runner, input.repo);
@@ -151,4 +175,45 @@ export async function verdictHeads(
     }
   }
   return [input.head, ...carried];
+}
+
+export type MainMergeCheck = (
+  earlier: string,
+  head: string,
+) => Promise<boolean>;
+
+async function fullCommit(
+  runner: Runner,
+  root: string,
+  name: string,
+): Promise<string | undefined> {
+  const found = (
+    await git(runner, root, [
+      "rev-parse",
+      "--verify",
+      "--end-of-options",
+      `${name}^{commit}`,
+    ])
+  )?.trim();
+  return found !== undefined && SHA.test(found) ? found : undefined;
+}
+
+export async function mainMergeCheck(
+  runner: Runner,
+  root: string,
+  repo: string,
+): Promise<MainMergeCheck> {
+  const main = await mainSha(runner, repo);
+  return async (earlier, head) => {
+    if (main === undefined) {
+      return false;
+    }
+    const from = await fullCommit(runner, root, earlier);
+    const to = await fullCommit(runner, root, head);
+    return (
+      from !== undefined &&
+      to !== undefined &&
+      (await carries(runner, root, main, from, to))
+    );
+  };
 }

@@ -105,6 +105,7 @@ describe("harness outcome record refusals", () => {
   ])("rejects an unknown %s with the allowed values", async (flag, v, msg) => {
     const { h } = await linked();
     const before = h.get(PATH);
+    h.runner.calls.length = 0;
     expect(await run(withFlag(record(), flag, v), h.deps)).toBe(1);
     expect(h.err()).toMatch(msg);
     expect(h.get(PATH)).toBe(before);

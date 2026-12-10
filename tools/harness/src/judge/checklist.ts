@@ -13,6 +13,7 @@ export const ITEMS = [
   "guardrail-activation",
   "evidence",
   "charter-review",
+  "live-run",
 ] as const;
 export type Item = (typeof ITEMS)[number];
 
@@ -30,6 +31,7 @@ export type Findings = Readonly<
         | "guardrail-activation"
         | "evidence"
         | "charter-review"
+        | "live-run"
       >
     ]: Check;
   } & {
@@ -38,6 +40,7 @@ export type Findings = Readonly<
     "guardrail-activation"?: Check;
     evidence?: Check;
     "charter-review"?: Check;
+    "live-run"?: Check;
   }
 >;
 
@@ -73,7 +76,11 @@ export function evaluateChecklist(
   };
 }
 
-const AUDIT_WHEN_UNLISTED: readonly Item[] = ["evidence", "charter-review"];
+const AUDIT_WHEN_UNLISTED: readonly Item[] = [
+  "evidence",
+  "charter-review",
+  "live-run",
+];
 
 const listed = (inventory: Inventory, item: Item): boolean =>
   inventory.guardrails.some((g) => g.rule === ruleOf(item));
@@ -153,6 +160,7 @@ export function applyChecklist(
       ...(report.charter === undefined
         ? {}
         : { "charter-review": report.charter }),
+      ...(report.liveRun === undefined ? {} : { "live-run": report.liveRun }),
     },
     modes,
   );

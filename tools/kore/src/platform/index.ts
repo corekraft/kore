@@ -1,5 +1,6 @@
 export { bootstrapControllers, closeGateIfDegraded } from "./bootstrap.js";
 export type { GateCheckResult } from "./bootstrap.js";
+export { throwawayEnvironment } from "./external-dns-proof.live.js";
 export { readinessFailureSummary } from "./readiness-manifest.js";
 export { platformStop, platformDestroy } from "./lifecycle.js";
 export { uninstallGatedRelease } from "./gated-uninstall.js";

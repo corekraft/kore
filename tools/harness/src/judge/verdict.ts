@@ -12,7 +12,13 @@ export interface Assessment {
   patternMismatch?: string;
   clusterFacing: boolean;
   unverified: string[];
-  upstreamAudit?: { file: string; detail: string; rule: string };
+  upstreamAudit?: {
+    file: string;
+    detail: string;
+    rule: string;
+    gate: string;
+    flags: string;
+  };
   upstreamPass?: { file: string; rule: string };
 }
 
@@ -28,10 +34,29 @@ const upstreamGatesOf = (hints: Hints): UpstreamGate[] => {
   return Array.isArray(gates) && gates.every(isUpstreamGate) ? gates : [];
 };
 
+const LEDGER_TEXT = 400;
+
+const moreOf = (left: number, separator: string) =>
+  left === 0 ? "" : `${separator}and ${left} more`;
+
+function fitted(items: readonly string[], separator: string): string {
+  for (let kept = items.length; ; kept -= 1) {
+    const text = `${items.slice(0, kept).join(separator)}${moreOf(items.length - kept, separator)}`;
+    if (text.length <= LEDGER_TEXT || kept === 0) {
+      return text;
+    }
+  }
+}
+
 function upstreamAuditOf(gates: readonly UpstreamGate[]) {
   return {
     file: gates.map((g) => g.path).join(", "),
     rule: UPSTREAM_RULE,
+    gate: fitted(
+      gates.map((g) => `${g.name} in ${g.path}`),
+      "; ",
+    ),
+    flags: fitted([...new Set(gates.flatMap((g) => g.flags))].sort(), ", "),
     detail: `would pass: ${gates.map((g) => `${g.name} refuses on ${g.flags.join(", ")} before any other statement`).join("; ")}; reported, not sent back`,
   };
 }
@@ -191,6 +216,13 @@ function activationMismatch(hints: Hints): string | undefined {
     : "activation, but it turns no flag on outside local";
 }
 
+function overlayEditSuffix(hints: Hints): string {
+  const refusal = hints["overlayEditRefusal"];
+  return typeof refusal === "string"
+    ? `; the overlay edit it cannot accept: ${refusal}`
+    : "";
+}
+
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   activation: activationMismatch,
   none: noneMismatch,
@@ -201,7 +233,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   "feature-flagged": (h) =>
     h["flagPresentAndOff"] === true
       ? undefined
-      : "feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay",
+      : `feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay${overlayEditSuffix(h)}`,
   "dark-launched": (h) => {
     if (h["flagOnlyInLocal"] === true) {
       return undefined;

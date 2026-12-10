@@ -10,6 +10,7 @@ import {
   validateRepository,
 } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
+import { vpsAppliedFlags } from "./flag-manifest-support.js";
 
 async function withFeatures(
   name: string,
@@ -93,82 +94,6 @@ test("the real vps overlay lists no harness flag, and every flag it lists applie
   }
 });
 
-const vpsAppliedFlags = [
-  "agentgateway-mesh-enrollment",
-  "autoscaling-defaults",
-  "gateway-class-change-release",
-  "app-repository-plaintext-scan",
-  "gateway-rollback-order",
-  "ingress-agentgateway",
-  "agentgateway-data-plane-metrics",
-  "agentgateway-data-plane-scrape-bypass",
-  "agentgateway-pod-scrape-rules",
-  "prometheus-disk-alerts",
-  "collector-health-alerts",
-  "window-verdict-alerts",
-  "event-push-target",
-  "platform-organization-service-apis",
-  "platform-argocd-delivery",
-  "suborg-tenancy",
-  "suborg-network-policy",
-  "suborg-delivery-project",
-  "suborg-secret-store",
-  "suborg-image-policy",
-  "service-namespace-move-guard",
-  "platform-sync-window",
-  "platform-shared-gateway",
-  "service-listener-sets",
-  "external-gateway",
-  "external-gateway-limits",
-  "external-dns",
-  "acme-dns01",
-  "domain-expiry-alert",
-  "acme-issuers",
-  "platform-hostname-ownership",
-  "platform-portal",
-  "portal-staged-install",
-  "drift-listing-mappings",
-  "golden-path-signin",
-  "golden-path-bff-shared-session",
-  "golden-path-databases",
-  "golden-path-template-admission",
-  "golden-path-signin-after-portal",
-  "postgresql-service-class-instances",
-  "database-role-split",
-  "gateway-proxy-defaults",
-  "data-path-guaranteed-qos",
-  "data-path-priority-class",
-  "golden-path-safety-defaults",
-  "golden-path-service-identity",
-  "golden-path-image-digest-env",
-  "golden-path-app-images",
-  "app-delivery",
-  "app-image-trust",
-  "shadow-migration",
-  "app-sizing",
-  "workload-defaults-admission",
-  "pvc-ownership-admission",
-  "release-recovery-argocd-refusal",
-  "host-published-ports",
-  "gateway-namespace-marks",
-  "openbao",
-  "database-backups",
-  "openbao-snapshots",
-  "dynamic-ddl-credential",
-  "registry-revert-keep",
-  "platform-dns",
-  "platform-dns-host-address",
-  "in-cluster-ca",
-  "k3s-registry-trust",
-  "k3s-kubelet-reserves",
-  "k3s-packaged-addons-off",
-  "k3s-upgrade-window",
-  "kernel-reboot-in-window",
-  "registry-tailnet-forward",
-  "image-copy",
-  "canary-prober",
-];
-
 test("the flags that apply to vps are the ones the manifest declares, pending flags excluded", async () => {
   const { flags } = await loadRepository("vps");
   assert.deepEqual(appliedFlags(flags, "vps"), vpsAppliedFlags);
@@ -200,6 +125,10 @@ test("the real manifest declares each prerequisite the overlay check enforces, s
     "external-gateway",
   ]);
   assert.deepEqual(requiredFlags(flags, "external-dns"), ["external-gateway"]);
+  assert.deepEqual(
+    requiredFlags(flags, "external-gateway-suborg-routes"),
+    ["service-listener-sets", "external-gateway"],
+  );
   assert.deepEqual(requiredFlags(flags, "autoscaling-defaults"), []);
 });
 
@@ -232,6 +161,8 @@ test("each prerequisite edge is refused by validation when the flag is on and it
     ["external-gateway", "service-listener-sets"],
     ["external-gateway-limits", "external-gateway"],
     ["external-dns", "external-gateway"],
+    ["external-gateway-suborg-routes", "service-listener-sets"],
+    ["external-gateway-suborg-routes", "external-gateway"],
   ] as const;
   const { environment } = await loadRepository("local");
   const allOff = Object.fromEntries(
@@ -261,6 +192,23 @@ test("external-gateway applies to local, vps and managed-example, and every one 
     const repository = await loadRepository(name);
     assert.equal(
       repository.environment.features?.["external-gateway"],
+      false,
+      name,
+    );
+  }
+});
+
+test("external-gateway-suborg-routes applies to local, vps and managed-example, and every one of those overlays lists it false", async () => {
+  const { flags } = await loadRepository("vps");
+  assert.deepEqual(flagEntry(flags, "external-gateway-suborg-routes")?.applies, [
+    "local",
+    "vps",
+    "managed-example",
+  ]);
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["external-gateway-suborg-routes"],
       false,
       name,
     );
@@ -304,9 +252,15 @@ test("a fixture that turns one of the not-applicable flags on for vps fails vali
   });
   assert.equal(
     message,
-    [
-      "flag otlp-route is on in the vps overlay but infra/catalog/flags.yaml marks it not applicable to vps (pods send OTLP to the in-cluster collector, and no route goes on a Gateway reachable without OTLP authentication (ADR 0174, ADR 0140).); keep it off there (ADR 0148)",
-      'flag otlp-route is on in the vps overlay but requires platform-shared-gateway, which is off there; set "platform-shared-gateway": true in the vps overlay, or turn otlp-route off (ADR 0148)',
-    ].join("\n"),
+    "flag otlp-route is on in the vps overlay but infra/catalog/flags.yaml marks it not applicable to vps (pods send OTLP to the in-cluster collector, and no route goes on a Gateway reachable without OTLP authentication (ADR 0174, ADR 0140).); keep it off there (ADR 0148)",
   );
+});
+
+test("the real vps overlay, with platform-shared-gateway on, passes validation", async () => {
+  const repository = await loadRepository("vps");
+  assert.equal(
+    repository.environment.features?.["platform-shared-gateway"],
+    true,
+  );
+  assert.deepEqual(await validateRepository(repository), []);
 });

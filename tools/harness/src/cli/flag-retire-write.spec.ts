@@ -18,6 +18,7 @@ const EDITS: RetireEdits = {
   overlays: [
     { path: OVERLAY, original: "OVERLAY BEFORE", text: "OVERLAY WITHOUT" },
   ],
+  kept: [],
   manifest: {
     path: MANIFEST,
     original: "MANIFEST BEFORE",

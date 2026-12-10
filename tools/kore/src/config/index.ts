@@ -62,6 +62,7 @@ export type {
   PromotionRecord,
 } from "./policy-promotion.js";
 export { internalDomain, internalGateway } from "./gateways.js";
+export { externalGatewaySuborgRoutesErrors } from "./gateways-suborg-routes.js";
 export {
   backstageHostname,
   gatewayEntryPort,
@@ -91,7 +92,10 @@ export {
 } from "./run-time.js";
 export type { RunTimeFile } from "./run-time.js";
 export { registryByName, registryHostname } from "./registry-name.js";
-export { foreignCertificateName } from "./foreign-certificates.js";
+export {
+  foreignCertificateName,
+  foreignCertificateNames,
+} from "./foreign-certificates.js";
 export {
   registryConsumers,
   registryHelmArgs,
@@ -146,12 +150,15 @@ export {
   platformArgocdDeliveryFlag,
   platformDnsFlag,
   platformPortalFlag,
+  platformRecoveryHoldFlag,
+  platformSyncWindowFlag,
   portalStagedInstallFlag,
   releaseRecoveryArgocdRefusalFlag,
   startsAfterDelivery,
   imageCopyFlag,
   registryPruneFlag,
   registryTailnetForwardFlag,
+  externalGatewaySuborgRoutesFlag,
   revertKeepFlag,
   serviceListenerSetsFlag,
   signinAwaitsPortal,

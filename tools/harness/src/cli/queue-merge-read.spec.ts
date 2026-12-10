@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReadyItem } from "../queue/index.js";
 import {
   approvedHead,
-  fullWorkflowPresent,
   gatherAppChecks,
   gatherChecks,
   readPr,
@@ -21,9 +20,15 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 import { readMergeQueue } from "./queue-merge-read.js";
+import { evidenceAt, fullRunsOf } from "./queue-judge-reads.js";
 import { itemsOf } from "../queue/index.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
+vi.mock("./queue-judge-reads.js", () => ({
+  judgeRead: (read: () => Promise<unknown>) => read(),
+  evidenceAt: vi.fn(),
+  fullRunsOf: vi.fn(),
+}));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
 vi.mock("./queue-lanes-ready.js", () => ({
   openIssues: vi.fn(),
@@ -31,16 +36,22 @@ vi.mock("./queue-lanes-ready.js", () => ({
   productsOf: vi.fn(),
   rankingOf: vi.fn(),
 }));
-vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn() }));
+vi.mock("../queue/index.js", () => ({
+  itemsOf: vi.fn(),
+  verdictCarryOn: vi.fn(),
+}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
-  FULL_WORKFLOW: "full.yml",
+  CI_JOB: "check",
+  SCAN_JOB: "scan",
+  job: vi.fn(),
   releaseProofOn: vi.fn(),
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
   gatherAppChecks: vi.fn(),
-  fullWorkflowPresent: vi.fn(),
+  isLightPullRequest: vi.fn(),
+  withLightReview: (checks: unknown) => checks,
   trailFromRecord: vi.fn(),
   approvedHead: vi.fn(),
   sendBackStanding: vi.fn(),
@@ -112,6 +123,8 @@ beforeEach(() => {
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
   vi.mocked(gatherChecks).mockResolvedValue(checksWith());
   vi.mocked(gh).mockResolvedValue(statusAt("success"));
+  vi.mocked(evidenceAt).mockImplementation(async (_scope, head) => head);
+  vi.mocked(fullRunsOf).mockResolvedValue([]);
 });
 
 describe("readMergeQueue", () => {
@@ -129,7 +142,7 @@ describe("readMergeQueue", () => {
       "--state",
       "open",
       "--json",
-      "number,headRefOid,mergeStateStatus,body,reviews,comments",
+      "number,baseRefName,headRefOid,mergeStateStatus,body,reviews,comments",
     ]);
     expect(input.prs).toEqual([
       {
@@ -165,30 +178,19 @@ describe("readMergeQueue", () => {
       await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo)
     ).prs;
     expect(pr).toMatchObject({ behindMain: true, evidenceHead: undefined });
-    expect(gh).not.toHaveBeenCalled();
+    expect(evidenceAt).not.toHaveBeenCalled();
   });
 });
 
 describe("readMergeQueue: evidence and priorities", () => {
-  it("reads the kore/evidence status at the head, and names no evidence unless it succeeded", async () => {
+  it("names no evidence for an approved pull request whose kore/evidence status failed", async () => {
     vi.mocked(listRows).mockResolvedValue([row()]);
-    vi.mocked(gh).mockResolvedValue(statusAt("failure"));
+    vi.mocked(evidenceAt).mockResolvedValueOnce(undefined);
     const [pr] = (
       await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo)
     ).prs;
-    expect(vi.mocked(gh).mock.calls[0]?.[1]).toEqual([
-      "api",
-      `repos/o/r/commits/${HEAD}/status`,
-    ]);
-    expect(pr?.evidenceHead).toBeUndefined();
-  });
-
-  it("refuses an unreadable commit status, naming the head and the rerun", async () => {
-    vi.mocked(listRows).mockResolvedValue([row()]);
-    vi.mocked(gh).mockResolvedValue("<html>not json</html>");
-    await expect(
-      readMergeQueue(repoRead.context, repoRead.root, repoRead.repo),
-    ).rejects.toThrow(`unreadable commit status for ${HEAD.slice(0, 7)}`);
+    expect(pr).toMatchObject({ approved: true, evidenceHead: undefined });
+    expect(evidenceAt).toHaveBeenCalledWith(expect.anything(), HEAD);
   });
 
   it("leaves a pull request with no referenced issue out of the priorities, and reports the ranking", async () => {
@@ -231,12 +233,10 @@ const checksWith = (
   principlesReview: { result: "pass" },
 });
 
-const rowsBy = (runs: Record<string, unknown>[] = []) =>
-  vi
-    .mocked(listRows)
-    .mockImplementation((_c, _r, _root, args) =>
-      Promise.resolve(args[0] === "run" ? runs : [unapproved]),
-    );
+const rowsBy = (runs: Record<string, unknown>[] = []) => {
+  vi.mocked(listRows).mockResolvedValue([unapproved]);
+  vi.mocked(fullRunsOf).mockResolvedValue(runs);
+};
 
 const unapproved = row({ reviews: [] });
 
@@ -271,7 +271,7 @@ describe("readMergeQueue: the full dispatch facts of an unapproved pull request"
 
   it("is not ready except coverage without a kore/evidence success on the head", async () => {
     rowsBy();
-    vi.mocked(gh).mockResolvedValue(statusAt("failure"));
+    vi.mocked(evidenceAt).mockResolvedValue(undefined);
     expect(await factsOf()).toMatchObject({ readyExceptCoverage: false });
   });
 
@@ -300,22 +300,24 @@ describe("readMergeQueue: the full dispatch facts of an unapproved pull request"
 });
 
 describe("readMergeQueue: an app repository with no full.yml on its default branch", () => {
-  it("reads no full run list, so an unapproved pull request plans no dispatch", async () => {
-    vi.mocked(fullWorkflowPresent).mockResolvedValue(false);
+  it("asks for the app's full runs as an app read, so an app with no full.yml plans no dispatch", async () => {
     vi.mocked(gatherAppChecks).mockResolvedValue({
       checks: checksWith({ ci: "pass", coverage: "pass" }),
       unverified: [],
     });
-    rowsBy([{ databaseId: 9, headSha: HEAD, status: "in_progress" }]);
+    rowsBy();
     const [pr] = (
       await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo, {
         app: true,
         platform: "corekraft/kore",
       })
     ).prs;
-    expect(
-      vi.mocked(listRows).mock.calls.some((call) => call[3][0] === "run"),
-    ).toBe(false);
+    expect(fullRunsOf).toHaveBeenCalledWith(
+      repoRead.context,
+      repoRead.repo,
+      repoRead.root,
+      true,
+    );
     expect(pr).toMatchObject({
       readyExceptCoverage: false,
       fullRunInFlight: false,

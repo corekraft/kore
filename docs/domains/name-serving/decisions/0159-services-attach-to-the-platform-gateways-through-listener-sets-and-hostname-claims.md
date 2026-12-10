@@ -2,7 +2,7 @@
 status: accepted
 summary: A service attaches to the platform Gateways through a ListenerSet and a route in its own suborg namespace, rendered from its record; hostnames are claimed in the record, first merged wins and exclusive, checked by validation and the judge, by the Gateway's own listener match and conflict rule, and by a Gatekeeper constraint that reads claims from the Service object, with a reserved-name file the owner reviews.
 date: 2026-11-30
-last-verified: 2026-12-08
+last-verified: 2026-12-10
 ---
 
 # ADR 0159: Services attach to the platform Gateways through ListenerSets and hostname claims
@@ -53,7 +53,7 @@ The owner approved option A of [Decision: (a) Does an external service's default
 - **Namespace.** The ListenerSets sit in the suborg namespace, which the chart reads from the internal ListenerSet's namespace. The external Certificates sit in the release namespace. With the flag on, the chart refuses to render unless the release namespace is that suborg namespace, so the Certificates and their Secrets share the ListenerSets' namespace. Before this amendment the chart rendered them in the release namespace, which the delivery sets to the service's own environment namespace while the suborg layout is off.
 - **Exposure.** A suborg serves names on the external Gateway only through the public names of its `gateway: external` services. The external Gateway keeps no wildcard listener.
 - **Internal claims.** Where an environment declares an external Gateway, `kore validate` refuses a `gateway: internal` record that lists a name under the platform domain. The remedy is `gateway: external`. An environment with no external Gateway keeps its behaviour, since its internal domain is the platform domain and nothing can expose such a name there. The refusal exists on main already, and this amendment records it. No tracked service record lists a name that it refuses.
-- **Certificates.** The domain does not yet decide the certificate path for a default or own-zone public name. [Names and certificates: certificates for the default and own-zone public names of an external service, in the suborg namespace](https://github.com/corekraft/kore/issues/3809) asks for that decision. Until it is made, no Certificate renders for a default or own-zone public name, so its listener references a Secret that nothing creates. Activation of `service-listener-sets` waits for that decision.
+- **Certificates.** The [amendment of 2026-12-10](#amendment-2026-12-10-certificates-for-own-zone-public-names) replaces this bullet.
 - **Route parents.** The route's parents are now the internal Gateway, the suborg's internal ListenerSet and each public name's ListenerSet, as the Route attachment bullet says. The external Gateway is not a direct parent, because a Gateway parent does not attach to a ListenerSet listener.
 - **Still open.** This amendment does not change the sign-in host. A ListenerSet listener admits routes from its own namespace only, so a route and its ListenerSets must share a namespace. No delivery provides that yet: the golden-path delivery still deploys each service to its own environment namespace, so the chart refuses to render with the flag on until a delivery puts the service in its suborg namespace. The flag also does not yet require `suborg-tenancy`, which the Organization composition needs to render the internal ListenerSet. The [agentgateway listener probe](../../../operations/agentgateway-listener-probe.md) covers only a TLS passthrough route in one namespace, so it does not prove this chart's HTTPRoutes attach. The golden-path delivery also does not pass `features.service-listener-sets` to the workload chart, nor `ingress.names`, `ingress.gateway`, `ingress.internalGateway`, `ingress.externalGateway` or `ingress.internalListenerSet`, so turning the platform flag on changes no service render. Activation waits for that wiring, which [Delivery: pass service-listener-sets and its ingress values to the workload chart](https://github.com/corekraft/kore/issues/3826) tracks. Activation of `service-listener-sets` needs a recorded live-run outcome showing that each HTTPRoute the chart renders is accepted by its ListenerSet parents, and that each public name's listener resolves its Secret, with its Certificate Ready.
 
@@ -68,3 +68,12 @@ Source: [the way-in ruling](https://github.com/corekraft/kore/issues/3481#issuec
 - **Removal.** Turning `service-listener-sets` on removes these listeners. The cleanup of the flag goes with that activation.
 - **No overlap.** The listeners render only while `service-listener-sets` is off. A suborg wildcard never has both a Gateway listener and a ListenerSet.
 - **Certificate.** The platform certificate chart renders one wildcard Certificate for each name. The ticket is [Names and certificates: a wildcard certificate for each declared suborg on the shared Gateway, behind suborg-gateway-listeners](https://github.com/corekraft/kore/issues/3852).
+
+## Amendment, 2026-12-10: certificates for own-zone public names
+
+The advisor decided this on [Names and certificates: certificates for the default and own-zone public names of an external service](https://github.com/corekraft/kore/issues/3809). It replaces the Certificates bullet of the amendment of 2026-12-07.
+
+- **Path.** Each public name of a `gateway: external` service that ends with `.<suborg>.<domain>` gets one Certificate in the suborg namespace. cert-manager solves it with DNS-01. The issuer is the `issuer` of `gateways.external`.
+- **Other names.** Claimed names and names under other domains stay on HTTP-01.
+- **Transparency log.** The log shows each such service name. The public DNS shows the same name.
+- **Why.** One Certificate for each public name in the suborg namespace needs no cross-namespace Secret and no copied wildcard key. DNS-01 can be Ready before a public A record exists. Both outweigh the wildcard's keeping service names out of certificate transparency, which this amendment gives up.

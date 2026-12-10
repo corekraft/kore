@@ -57,6 +57,30 @@ describe("record writes each upstream gate audit as a guard.audit, one per pull 
     );
   });
 
+  it("names the gate and its flags on the upstream guard.audit", async () => {
+    const fake = fakeLedger();
+    vi.mocked(Ledger).mockImplementation(function () {
+      return fake.ledger;
+    });
+    const gate =
+      "dataBackupCommand in tools/kore/src/cli/commands-backup-data.ts";
+
+    await record(
+      context(),
+      reportOf({
+        audits: [{ ...UPSTREAM, gate, flags: "database-backups" }],
+      }),
+    );
+
+    expect(fake.write.mock.calls.map((call) => call[0])).toContainEqual(
+      expect.objectContaining({
+        label: "judge-upstream-gate",
+        gate,
+        flags: "database-backups",
+      }),
+    );
+  });
+
   it("writes nothing for the upstream gate when its audit is already logged for this head", async () => {
     const fake = fakeLedger([
       {

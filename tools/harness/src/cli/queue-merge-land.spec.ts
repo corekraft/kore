@@ -16,7 +16,10 @@ vi.mock("./queue-error.js", async () => {
     rerunOf: vi.fn((named: string | undefined) => `RERUN ${named ?? "bare"}`),
   };
 });
-vi.mock("../judge/index.js", () => ({ fullWorkflowPresent: vi.fn() }));
+vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
+  fullWorkflowPresent: vi.fn(),
+}));
 vi.mock("./queue-merge-full.js", () => ({
   runFullSuites: vi.fn(),
   plannedHeadCurrent: vi.fn(),

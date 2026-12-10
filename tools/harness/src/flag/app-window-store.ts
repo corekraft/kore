@@ -43,6 +43,9 @@ async function listWindows(
       environment,
       kind: window.kind,
       result: window.result,
+      digest: window.digest,
+      start: window.window.start,
+      end: window.window.end,
     });
   }
   return found;

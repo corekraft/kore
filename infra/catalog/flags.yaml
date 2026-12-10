@@ -126,6 +126,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-recovery-hold",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-shared-gateway",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -164,6 +169,12 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
         "requires": ["external-gateway"]
+      },
+      {
+        "name": "external-gateway-suborg-routes",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["service-listener-sets", "external-gateway"]
       },
       { "name": "acme-dns01", "kind": "feature", "applies": ["vps"] },
       { "name": "domain-expiry-alert", "kind": "feature", "applies": ["vps"] },
@@ -220,6 +231,12 @@
         "requires": ["golden-path-signin"]
       },
       {
+        "name": "golden-path-bff-no-tokens",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["golden-path-signin"]
+      },
+      {
         "name": "golden-path-databases",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -227,7 +244,7 @@
       {
         "name": "undercurrent-delivery",
         "kind": "feature",
-        "applies": ["local"],
+        "applies": ["local", "vps"],
         "requires": ["platform-argocd-delivery"]
       },
       {
@@ -286,6 +303,11 @@
         "kind": "feature",
         "applies": ["local", "vps"],
         "requires": ["platform-argocd-delivery"]
+      },
+      {
+        "name": "golden-path-external-frontend",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "app-delivery",
@@ -434,6 +456,11 @@
         "applies": ["vps"]
       },
       {
+        "name": "platform-rollout-apply",
+        "kind": "feature",
+        "applies": ["vps"]
+      },
+      {
         "name": "registry-tailnet-forward",
         "kind": "environment",
         "applies": ["vps", "managed-example"],
@@ -455,6 +482,8 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
       },
+      { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
+      { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
@@ -473,6 +502,11 @@
       { "name": "judge-activation", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-release-proof",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "judge-overlay-layers",
         "kind": "harness",
         "applies": ["local"]
       },
@@ -600,6 +634,8 @@
       },
       { "name": "role-tokens", "kind": "harness", "applies": ["local"] },
       { "name": "owner-writer", "kind": "harness", "applies": ["local"] },
+      { "name": "light-path", "kind": "harness", "applies": ["local"] },
+      { "name": "merge-stage-split", "kind": "harness", "applies": ["local"] },
       { "name": "tick-self-update", "kind": "harness", "applies": ["local"] },
       { "name": "proof-provenance", "kind": "harness", "applies": ["local"] },
       {
@@ -649,7 +685,13 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      {
+        "name": "kore-ledger-copy-timer",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
+      { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-evidence-valid",
         "kind": "harness",
@@ -657,6 +699,17 @@
       },
       {
         "name": "evidence-on-actions",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "evidence-in-ci", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "type-aware-lint-in-ci",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "related-tests-in-ci",
         "kind": "harness",
         "applies": ["local"]
       },
@@ -668,6 +721,13 @@
       { "name": "proof-run-gate", "kind": "harness", "applies": ["local"] },
       {
         "name": "worktree-dependency-store",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
+      { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "judge-close-tickets",
         "kind": "harness",
         "applies": ["local"]
       }

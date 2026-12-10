@@ -44,6 +44,16 @@ async function externalDnsValues(): Promise<Record<string, unknown>> {
   return values;
 }
 
+async function externalDnsExtraArgs(): Promise<Record<string, unknown>> {
+  const extraArgs = (await externalDnsValues())["extraArgs"];
+  if (!isRecord(extraArgs)) {
+    throw new Error(
+      `${valuesPath} extraArgs must be a JSON object of argument names to values; write extraArgs as one object in that file`,
+    );
+  }
+  return extraArgs;
+}
+
 async function externalDnsComponent(): Promise<GatedComponent> {
   const catalog = await readRepositoryJson("infra/catalog/components.yaml");
   const components = isRecord(catalog) ? catalog["components"] : undefined;
@@ -96,4 +106,25 @@ test("no ServiceMonitor is rendered: the values file sets none and the scrape is
   const values = await externalDnsValues();
   expect(values).not.toHaveProperty("serviceMonitor");
   expect(JSON.stringify(values)).not.toMatch(/serviceMonitor/i);
+});
+
+test("the controller reads ListenerSets with the gateway-listener-sets argument, and keeps its label filter and minimum TTL", async () => {
+  expect(await externalDnsExtraArgs()).toMatchObject({
+    "gateway-listener-sets": true,
+    "gateway-label-filter": "platform.kore.dev/gateway=external",
+    "min-ttl": "300",
+  });
+});
+
+test("the chart's ClusterRole grants the controller get, list and watch on ListenerSets through rbac.additionalPermissions", async () => {
+  const rbac = (await externalDnsValues())["rbac"];
+  expect(rbac).toEqual({
+    additionalPermissions: [
+      {
+        apiGroups: ["gateway.networking.k8s.io"],
+        resources: ["listenersets"],
+        verbs: ["get", "list", "watch"],
+      },
+    ],
+  });
 });

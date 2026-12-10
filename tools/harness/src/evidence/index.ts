@@ -14,13 +14,15 @@ export {
   type EvidenceInput,
   type EvidenceResult,
 } from "./write.js";
-export { type Run } from "./section.js";
+export { splitSummary, type Run } from "./section.js";
+export { changeOf, profileOf, type Profile } from "./profile.js";
 export {
   evidenceAudits,
   MISSING_ITEM,
   type EvidenceAuditInput,
 } from "./audit.js";
 export { judgeEvidence, type JudgeEvidenceInput } from "./judge-evidence.js";
+export { EvidenceReadError } from "./read-error.js";
 export {
   evidenceLinkOf,
   evidenceStatusOf,

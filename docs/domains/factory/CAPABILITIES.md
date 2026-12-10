@@ -49,6 +49,16 @@ capabilities:
       environments: {},
     },
     {
+      id: light-path,
+      title: "A pull request that declares no behaviour change or a feature flag may merge with one writer and one judge, behind the light-path flag",
+      status: decided,
+      flag: light-path,
+      products: [factory],
+      items: [4230],
+      decided-by: [249],
+      environments: {},
+    },
+    {
       id: judge-precheck,
       title: "The judge precheck classes named developer tooling as no behaviour change, and accepts a contract once its expand step is proven",
       status: decided,
@@ -125,6 +135,16 @@ capabilities:
       decided-by: [90],
       environments: {},
     },
+    {
+      id: verdict-carry,
+      title: "The judge carries a verdict across a clean merge of main, read at merge time, behind a flag that is off",
+      status: decided,
+      flag: verdict-carry,
+      products: [factory],
+      items: [],
+      decided-by: [250],
+      environments: {},
+    },
   ]
 ---
 
@@ -141,7 +161,7 @@ Every capability here serves one product, this domain's own, so no row of the
 None is a single ranked cross-domain product, so none needs a pre-fill entry in
 [`ranking.yaml`](../ranking.yaml).
 
-None of the eleven has a `shape:impl` item yet, so the status command counts
+None of the twelve has a `shape:impl` item yet, so the status command counts
 each as `decided` by its accepted ADR, not `built`.
 
 ## role-sessions
@@ -210,6 +230,22 @@ before it merges.
 - **Products:** Factory delivery loop.
 - **Items:** none filed.
 - **Environments:** none.
+
+## light-path
+
+A pull request that declares the no-behaviour-change or feature-flagged pattern
+may merge with one writer and one judge, with no principles-review session in
+its path. The route is behind the `light-path` flag, which is off in local.
+
+- **Decided by**
+  [The light path has no effect while factory-merge is on](decisions/0249-the-light-path-has-no-effect-while-factory-merge-is-on.md#decision)
+  (accepted).
+- **Flag:** `light-path`, declared in `infra/catalog/flags.yaml`. It applies to
+  local only, and it is `false` there.
+- **Products:** Factory delivery loop.
+- **Items:** [Light path: a no-behaviour-change or flag-off pull request merges
+  with one writer and one judge](https://github.com/corekraft/kore/issues/4230).
+- **Environments:** none turned on.
 
 ## judge-precheck
 
@@ -318,6 +354,20 @@ stays active.
   (accepted).
 - **Flag:** none. GitHub ruleset configuration for pull requests, in audit mode
   first.
+- **Products:** Factory delivery loop.
+- **Items:** none filed.
+- **Environments:** none.
+
+## verdict-carry
+
+The judge carries a verdict across a clean merge of main, read at merge time,
+behind a flag that is off.
+
+- **Decided by**
+  [The judge carries a verdict across a clean merge of main, read at merge time](decisions/0250-the-judge-carries-a-verdict-across-a-clean-merge-of-main-read-at-merge-time.md#decision)
+  (accepted).
+- **Flag:** `verdict-carry`, off in local. It turns on only after a recorded
+  live outcome shows one carry and one refusal.
 - **Products:** Factory delivery loop.
 - **Items:** none filed.
 - **Environments:** none.

@@ -16,6 +16,7 @@ import type { ReviewIo } from "./review-gh.js";
 vi.mock("./review-gh.js", () => ({ ghReviewIo: vi.fn() }));
 vi.mock("./review-run-command.js", () => ({ reviewRunRun: vi.fn() }));
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class extends Error {},
   findingsFrom: vi.fn<(stdin: string, none: boolean) => string[]>(),
   ruleLabels: vi.fn<(findings: readonly string[]) => string[]>(),

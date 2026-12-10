@@ -29,7 +29,12 @@
       "cosign-system": "Enrolling the verifier's own namespace deadlocks its webhook (ADR 0056).",
       "kore-registry": "The registry serves the signatures the verifier needs, so enrolling it would make a registry restart depend on the registry (ADR 0056)."
     },
-  "platform": { "domain": "corekraft.ca", "organizationId": "platform" },
+  "platform":
+    {
+      "domain": "corekraft.ca",
+      "internalDomain": "internal.corekraft.ca",
+      "organizationId": "platform"
+    },
   "gateway":
     { "namespace": "kore-system", "name": "kore-gateway", "port": 443 },
   "gateways":
@@ -40,6 +45,13 @@
           "name": "kore-gateway",
           "port": 443,
           "issuer": "kore-local-ca"
+        },
+      "external":
+        {
+          "namespace": "kore-system",
+          "name": "kore-gateway-external",
+          "port": 443,
+          "issuer": "letsencrypt-staging"
         }
     },
   "features":
@@ -58,8 +70,8 @@
       "collector-health-alerts": false,
       "window-verdict-alerts": false,
       "event-push-target": false,
-      "platform-organization-service-apis": false,
-      "platform-argocd-delivery": false,
+      "platform-organization-service-apis": true,
+      "platform-argocd-delivery": true,
       "suborg-tenancy": false,
       "suborg-network-policy": false,
       "suborg-delivery-project": false,
@@ -67,15 +79,17 @@
       "suborg-image-policy": false,
       "service-namespace-move-guard": false,
       "platform-sync-window": false,
+      "platform-recovery-hold": false,
       "release-recovery-argocd-refusal": false,
       "database-routes": false,
       "platform-dns": false,
       "platform-dns-host-address": false,
       "drift-listing-mappings": false,
-      "platform-shared-gateway": false,
+      "platform-shared-gateway": true,
       "service-listener-sets": false,
       "external-gateway": false,
       "external-gateway-limits": false,
+      "external-gateway-suborg-routes": false,
       "external-dns": false,
       "acme-dns01": false,
       "domain-expiry-alert": false,
@@ -85,18 +99,21 @@
       "image-copy": false,
       "otlp-route": false,
       "in-cluster-ca": true,
-      "k3s-registry-trust": false,
+      "k3s-registry-trust": true,
       "k3s-kubelet-reserves": false,
       "k3s-packaged-addons-off": true,
       "k3s-upgrade-window": false,
       "kernel-reboot-in-window": false,
-      "host-published-ports": false,
+      "platform-rollout-apply": false,
+      "host-published-ports": true,
       "gateway-namespace-marks": true,
       "platform-hostname-ownership": false,
       "platform-portal": false,
+      "undercurrent-delivery": false,
       "portal-staged-install": false,
       "golden-path-signin": false,
       "golden-path-bff-shared-session": false,
+      "golden-path-bff-no-tokens": false,
       "golden-path-databases": false,
       "golden-path-template-admission": false,
       "golden-path-signin-after-portal": false,
@@ -108,6 +125,7 @@
       "golden-path-safety-defaults": false,
       "golden-path-service-identity": false,
       "golden-path-image-digest-env": false,
+      "golden-path-external-frontend": false,
       "golden-path-app-images": false,
       "app-delivery": false,
       "app-image-trust": false,
@@ -119,7 +137,9 @@
       "database-backups": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
-      "canary-prober": false
+      "canary-prober": false,
+      "judge-host": false,
+      "host-update-shadow": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

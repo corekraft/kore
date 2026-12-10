@@ -6,11 +6,16 @@ import { mergeRelease, refuseMerged } from "./judge-merge-release.js";
 import { contextOf, REPO, reportOf, ROOT } from "./judge-command-support.js";
 
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class extends Error {},
   summary: vi.fn(),
   approvalFor: vi.fn(),
   approvalText: vi.fn(),
-  trailOf: vi.fn(),
+}));
+vi.mock("./judge-verdict.js", () => ({
+  trailFor: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
+  carryLines: vi.fn(() => ""),
+  carryJson: vi.fn(() => ({})),
 }));
 vi.mock("../flow/index.js", () => ({ DEFAULT_COST: {} }));
 vi.mock("../runtime/index.js", () => ({ REPOSITORY_OPTIONS: {} }));

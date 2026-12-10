@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { gatherChecks } from "./checks.js";
+import { reviewCheck } from "./checks-review.js";
 import {
   HEAD,
   OTHER_HEAD,
@@ -11,6 +12,42 @@ import {
   runView,
   view,
 } from "./checks-support.js";
+
+vi.mock("./full-run-args.js", () => ({
+  FULL_JOB: "full",
+  FULL_WORKFLOW: "full.yml",
+  fullRunListArgs: (repo: string) => [
+    "run",
+    "list",
+    "--repo",
+    repo,
+    "--workflow",
+    "full.yml",
+    "--event",
+    "workflow_dispatch",
+    "--limit",
+    "100",
+    "--json",
+    "databaseId,headSha,status,url",
+  ],
+  viewArgs: (repo: string, run: number) => [
+    "run",
+    "view",
+    String(run),
+    "--repo",
+    repo,
+    "--json",
+    "status,jobs,url",
+  ],
+  ghCause: (stderr: string) => stderr.trim() || "gh printed no error text",
+  typed: (args: string[]) => `\`gh ${args.join(" ")}\``,
+  rerun: (pr: number) => `then rerun \`harness pr check ${pr}\`.`,
+}));
+
+vi.mock("./checks-review.js", () => ({
+  reviewCheck: vi.fn(() => ({ result: "pass" })),
+  current: vi.fn(),
+}));
 
 const runner = { run: vi.fn<Runner["run"]>() };
 const clean = [review("principles-review: No violations.")];
@@ -29,7 +66,7 @@ const LIST = [
   "--limit",
   "100",
   "--json",
-  "databaseId,headSha,url",
+  "databaseId,headSha,status,url",
 ];
 const VIEW = [
   "run",
@@ -63,6 +100,19 @@ describe("gatherChecks reads CI, scan and the review", () => {
       coverage: { result: "pass" },
       principlesReview: { result: "pass" },
     });
+  });
+
+  it("reads the principles review from the review check with the head and the reviewers, and returns its result", async () => {
+    vi.mocked(reviewCheck).mockReturnValueOnce({
+      result: "unverified",
+      detail: "stubbed",
+    });
+    const pr = view({ comments: clean });
+    expect((await gather(pr)).principlesReview).toEqual({
+      result: "unverified",
+      detail: "stubbed",
+    });
+    expect(reviewCheck).toHaveBeenCalledWith(pr, REVIEWERS);
   });
 
   it("fails CI with its conclusion as the detail", async () => {

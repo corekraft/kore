@@ -50,3 +50,26 @@ The gate cannot see a failed flag that has no record, or a record with no `Run:`
 
 - Each bring-up proves two or three independent flags, as [Live proofs run on kore-vps, top cross-domain products first](../../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md) allows. A failed flag is run again alone under a new run name.
 - Every flag of the run is recorded, the failed one too, so the gate can see the failure.
+
+## The advisor's build-scope decision, 2026-12-10
+
+The advisor decided the build scope for [Raise live-proof capacity from 20.5 a week: batch flags in one run or add a proof environment](https://github.com/corekraft/kore/issues/4232#issuecomment-7571477957).
+Its ruling builds the gate above. It also asks the Factory product for `harness outcome record --run <name>`, with a contract test under `tools/harness/integration/contracts/evidence-activation/`. The rest waits:
+
+- **No batch record step.** The factory builds no step that writes one outcome
+  record for each flag from a batch file. [The challenger's verdict](https://github.com/corekraft/kore/issues/4261#issuecomment-7571285718)
+  found that such a step can confirm one flag from the run of another. It also
+  does not fit the outcome writer, which the Factory product owns.
+  [Decision: Does the factory build a batch record step, behind a harness flag that is off, for a shared live run?](https://github.com/corekraft/kore/issues/4261)
+  stays open.
+- **Each flag of a bring-up has its own record.** Two or three independent flags
+  are proven in one bring-up, as
+  [Live proofs run on kore-vps, top cross-domain products first](../../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)
+  allows. Each flag gets its own record, written from a clean checkout at the
+  proven commit, and the failed flag gets one too.
+- **A queue command and a runner on kore-vps wait.** Both wait for a later
+  decision, taken after the times exist. Time each batch step. Put the times on
+  [Raise live-proof capacity from 20.5 a week: batch flags in one run or add a proof environment](https://github.com/corekraft/kore/issues/4232).
+- **The target is not met.** The target of 60 proofs a week is not met by this
+  build, because nobody has timed a batch step yet. The issue stays open after
+  the gate merges.

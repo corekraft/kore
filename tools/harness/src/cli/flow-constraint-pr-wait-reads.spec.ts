@@ -5,7 +5,10 @@ import { prWaitPullsOf } from "./flow-constraint-pr-wait-reads.js";
 import { parseDeclaration } from "../judge/index.js";
 
 vi.mock("./flow-constraint-pulls.js", () => ({ listing: vi.fn() }));
-vi.mock("../judge/index.js", () => ({ parseDeclaration: vi.fn() }));
+vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
+  parseDeclaration: vi.fn(),
+}));
 
 const DAY = 86_400_000;
 const WINDOW: [number, number] = [

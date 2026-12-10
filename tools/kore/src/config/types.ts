@@ -35,6 +35,7 @@ export interface Component {
   readiness: string[];
   readinessFlags?: Record<string, string>;
   valuesFlags?: Record<string, string>;
+  layersFilteredByValuesFlags?: boolean;
   helm?: HelmOptions;
   patches?: ProbePatch[];
 }
@@ -87,6 +88,7 @@ export interface FlagEntry {
   kind: FlagKind;
   applies: string[];
   neverRetire?: boolean;
+  retired?: boolean;
   requires?: string[];
   pending?: boolean;
   notApplicable?: string[];
@@ -255,22 +257,26 @@ export interface GoldenPathDeliveryValues {
   environment: string;
   templateImages: Record<string, { image: string; digest: string }>;
   appImages?: Record<string, { frontend: string; bff: string }>;
+  claimedNames?: Record<string, string[]>;
   ingress: {
     platformDomain: string;
     gatewayClassName: string;
     internalDomain?: string;
     internalGateway?: { name: string; namespace: string };
-    externalGateway?: { name: string; namespace: string };
+    externalGateway?: { name: string; namespace: string; issuer?: string };
   };
   serviceListenerSets?: boolean;
+  goldenPathExternalFrontend?: boolean;
   sharedGateway?: boolean;
   templateAdmission?: boolean;
   safetyDefaults?: boolean;
   imageDigestEnv?: boolean;
   serviceIdentity?: boolean;
   bffSharedSession?: boolean;
+  bffNoTokens?: boolean;
   serviceDatabases?: boolean;
   migrationHook?: boolean;
+  dynamicDdlCredential?: boolean;
   undercurrentDelivery?: boolean;
   appDelivery?: boolean;
   registryAddress?: string;

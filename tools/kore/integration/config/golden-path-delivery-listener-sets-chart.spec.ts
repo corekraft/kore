@@ -247,3 +247,81 @@ test("with service-listener-sets off, the render is the golden render", async ()
     withoutSourceHeaders(golden).trimEnd(),
   );
 });
+
+const issuerArgs = [
+  "--set-string",
+  "ingress.externalGateway.issuer=letsencrypt-staging",
+];
+
+test("an external service gets the zone of its suborg and the external issuer", async () => {
+  const values = valuesLine.exec(
+    await delivery(...listenerArgs, ...externalArgs, ...issuerArgs),
+  )![1]!;
+  await expect(
+    evaluate(values, acme, { organization: "canary", gateway: "external" }),
+  ).resolves.toMatchObject({
+    externalCertificates: {
+      ownZone: "canary.kore.internal",
+      ownZoneIssuer: "letsencrypt-staging",
+    },
+  });
+});
+
+test("an internal service gets no certificate values", async () => {
+  const values = valuesLine.exec(
+    await delivery(...listenerArgs, ...externalArgs, ...issuerArgs),
+  )![1]!;
+  await expect(
+    evaluate(values, acme, { organization: "canary", gateway: "internal" }),
+  ).resolves.not.toHaveProperty("externalCertificates");
+});
+
+test("with no external issuer an external service gets no certificate values", async () => {
+  const values = valuesLine.exec(
+    await delivery(...listenerArgs, ...externalArgs),
+  )![1]!;
+  await expect(
+    evaluate(values, acme, { organization: "canary", gateway: "external" }),
+  ).resolves.not.toHaveProperty("externalCertificates");
+});
+
+const claimingArgs = [
+  ...listenerArgs,
+  ...externalArgs,
+  ...issuerArgs,
+  "--set-json",
+  `claimedNames=${JSON.stringify({ shop: ["shop.example.com"] })}`,
+];
+
+test("an external service that claims a foreign name gets the external issuer and the claimed names", async () => {
+  const values = valuesLine.exec(await delivery(...claimingArgs))![1]!;
+  await expect(
+    evaluate(values, acme, { organization: "canary", gateway: "external" }),
+  ).resolves.toMatchObject({
+    externalCertificates: {
+      issuer: "letsencrypt-staging",
+      names: ["shop.example.com"],
+    },
+  });
+});
+
+test("an internal service that claims a foreign name gets no certificate values", async () => {
+  const values = valuesLine.exec(await delivery(...claimingArgs))![1]!;
+  await expect(
+    evaluate(values, acme, { organization: "canary", gateway: "internal" }),
+  ).resolves.not.toHaveProperty("externalCertificates");
+});
+
+const blog = { name: "blog" };
+
+test("an external service that claims no foreign name gets its zone and no issuer or claimed names", async () => {
+  const values = valuesLine.exec(await delivery(...claimingArgs))![1]!;
+  const result = (await evaluate(values, blog, {
+    organization: "canary",
+    gateway: "external",
+  })) as { externalCertificates: Record<string, unknown> };
+  expect(result.externalCertificates).toEqual({
+    ownZone: "canary.kore.internal",
+    ownZoneIssuer: "letsencrypt-staging",
+  });
+});

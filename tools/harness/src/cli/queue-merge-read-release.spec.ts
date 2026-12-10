@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { evidenceAt } from "./queue-judge-reads.js";
 import { itemsOf } from "../queue/index.js";
 import {
   approvedHead,
@@ -12,6 +13,10 @@ import { graphOf } from "./queue-lanes-ready.js";
 import { readMergeQueue } from "./queue-merge-read.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
+vi.mock("./queue-judge-reads.js", () => ({
+  judgeRead: (read: () => Promise<unknown>) => read(),
+  evidenceAt: vi.fn(),
+}));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
 vi.mock("./queue-lanes-ready.js", () => ({
   openIssues: vi.fn(),
@@ -19,8 +24,12 @@ vi.mock("./queue-lanes-ready.js", () => ({
   productsOf: vi.fn(),
   rankingOf: vi.fn(),
 }));
-vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn() }));
+vi.mock("../queue/index.js", () => ({
+  itemsOf: vi.fn(),
+  verdictCarryOn: vi.fn(),
+}));
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   RELEASE_BRANCH: "release-please--branches--main",
   releaseProofOn: vi.fn(),
   trailFromRecord: vi.fn(),
@@ -33,7 +42,8 @@ vi.mock("./judge-owner.js", () => ({
 }));
 
 const HEAD = "a".repeat(40);
-const FIELDS = "number,headRefOid,mergeStateStatus,body,reviews,comments";
+const FIELDS =
+  "number,baseRefName,headRefOid,mergeStateStatus,body,reviews,comments";
 
 const releaseRow = (overrides: Record<string, unknown> = {}) => ({
   number: 7,
@@ -68,6 +78,7 @@ beforeEach(() => {
       statuses: [{ context: "kore/evidence", state: "success" }],
     }),
   );
+  vi.mocked(evidenceAt).mockImplementation(async (_scope, head) => head);
 });
 
 describe("readMergeQueue: a release pull request", () => {

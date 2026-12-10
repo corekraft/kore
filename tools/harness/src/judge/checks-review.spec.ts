@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { reviewCheck } from "./checks.js";
+import { describe, expect, it, vi } from "vitest";
+import { withoutSender } from "../sender/index.js";
+import { reviewCheck } from "./checks-review.js";
 import { HEAD, REVIEWERS, review, view } from "./checks-support.js";
+
+vi.mock("../sender/index.js", () => ({
+  withoutSender: vi.fn((body: string) => body),
+}));
 
 describe("reviewCheck passes or fails a trusted verdict", () => {
   it("is missing, with the verdict to post, when no principles-review comment exists", () => {
@@ -60,36 +65,48 @@ describe("reviewCheck reads the same verdict with a sender line first", () => {
   const SENDER = "sender: writer fix-x (review post)";
 
   it("passes a clean verdict behind a sender line, as it passes one without", () => {
-    const comments = [review(`${SENDER}\nprinciples-review: No violations.`)];
+    const raw = `${SENDER}\nprinciples-review: No violations.`;
+    vi.mocked(withoutSender).mockReturnValueOnce(
+      "principles-review: No violations.",
+    );
+    const comments = [review(raw)];
     expect(reviewCheck(view({ comments }), REVIEWERS)).toEqual({
       result: "pass",
     });
+    expect(withoutSender).toHaveBeenCalledWith(raw);
   });
 
   it("fails a verdict behind a sender line with the same detail", () => {
-    const comments = [review(`${SENDER}\nprinciples-review: 2 violations`)];
+    const raw = `${SENDER}\nprinciples-review: 2 violations`;
+    vi.mocked(withoutSender).mockReturnValueOnce(
+      "principles-review: 2 violations",
+    );
+    const comments = [review(raw)];
     expect(reviewCheck(view({ comments }), REVIEWERS)).toEqual({
       result: "fail",
       detail: "2 violations",
     });
+    expect(withoutSender).toHaveBeenCalledWith(raw);
   });
 
   it("does not take a sender line for a verdict of its own", () => {
-    const comments = [review(`${SENDER}\nlooks good`)];
+    const raw = `${SENDER}\nlooks good`;
+    vi.mocked(withoutSender).mockReturnValueOnce("looks good");
+    const comments = [review(raw)];
     expect(reviewCheck(view({ comments }), REVIEWERS).result).toBe("missing");
+    expect(withoutSender).toHaveBeenCalledWith(raw);
   });
 
   it("trusts a verdict behind a sender line that names the current head, as it trusts one without", () => {
-    const comments = [
-      review(
-        `${SENDER}\nprinciples-review: No violations. head ${HEAD.slice(0, 7)}`,
-        "reviewer-bot",
-        "2026-11-14T09:00:00Z",
-      ),
-    ];
+    const raw = `${SENDER}\nprinciples-review: No violations. head ${HEAD.slice(0, 7)}`;
+    vi.mocked(withoutSender).mockReturnValueOnce(
+      `principles-review: No violations. head ${HEAD.slice(0, 7)}`,
+    );
+    const comments = [review(raw, "reviewer-bot", "2026-11-14T09:00:00Z")];
     expect(reviewCheck(view({ comments }), REVIEWERS)).toEqual({
       result: "pass",
     });
+    expect(withoutSender).toHaveBeenCalledWith(raw);
   });
 });
 
