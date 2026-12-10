@@ -17,6 +17,11 @@ import { sessionReviewPorts } from "./review-run-io.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LABEL = "light-sample:";
+const BREAK_TITLE = "Light path turned off after a sampled rule break";
+
+function firstUrl(listed: string): string | undefined {
+  return (JSON.parse(listed) as { url: string }[])[0]?.url;
+}
 const UNBUILT =
   "Filing a break issue is not built into this command yet, so nothing was written and the limit stands. The sample cannot turn the light path off until it is.";
 
@@ -169,7 +174,33 @@ export async function samplePorts(
       (await readOverlay(deps.fs, root, LOCAL_ENVIRONMENT)).features[
         LIGHT_PATH_FLAG
       ] === true,
+    openIssue: async () =>
+      firstUrl(
+        await gh(
+          "issue",
+          "list",
+          "--state",
+          "open",
+          "--search",
+          `${BREAK_TITLE} in:title`,
+          "--json",
+          "url",
+        ),
+      ),
     fileIssue: () => Promise.reject(new JudgeError(UNBUILT)),
+    openFlagOff: async () =>
+      firstUrl(
+        await gh(
+          "pr",
+          "list",
+          "--state",
+          "open",
+          "--search",
+          `${BREAK_TITLE} in:title`,
+          "--json",
+          "url",
+        ),
+      ),
     turnOff: () => Promise.reject(new JudgeError(UNBUILT)),
   };
 }

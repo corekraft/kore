@@ -137,4 +137,26 @@ describe("the sample's ports read and write the repository", () => {
     ).rejects.toThrow("nothing was written");
     expect(ledger.record).not.toHaveBeenCalled();
   });
+
+  it("finds the break issue already open, so a rerun reuses it", async () => {
+    runner.mockResolvedValueOnce({
+      code: 0,
+      stderr: "",
+      stdout: JSON.stringify([
+        { url: "https://github.com/corekraft/kore/issues/1" },
+      ]),
+    });
+    const ports = await samplePorts(contextOf());
+
+    expect(await ports.openIssue()).toBe(
+      "https://github.com/corekraft/kore/issues/1",
+    );
+  });
+
+  it("reports no flag-off pull request while none is open", async () => {
+    runner.mockResolvedValueOnce({ code: 0, stderr: "", stdout: "[]" });
+    const ports = await samplePorts(contextOf());
+
+    expect(await ports.openFlagOff()).toBeUndefined();
+  });
 });
