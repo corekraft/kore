@@ -13,6 +13,7 @@ const EXPAND_MERGED = "2026-11-10T00:00:00Z";
 const IDEA = 1;
 const RECORD = "0001-proof.md";
 const FLAG = "ingress-agentgateway";
+const RULE_FLAG = "flag-retire-local";
 const OVERLAY = "infra/environments/local/environment.yaml";
 const RETIRED_CODE = "tools/kore/src/gateway.ts";
 
@@ -37,8 +38,9 @@ const retiredCode = [
 
 const DIFF = [retiredOverlay, retiredCode].join("\n");
 
-function retirement(record: string | undefined) {
+function retirement(record: string | undefined, ruleOn = true) {
   const listing = record === undefined ? "" : `${RECORD}\n`;
+  const baseOverlay = `{"features": {"${RULE_FLAG}": ${ruleOn}}}\n`;
   const runner = new FakeRunner([
     {
       match: (_command, args) =>
@@ -64,6 +66,11 @@ function retirement(record: string | undefined) {
     {
       match: (_command, args) => args[0] === "pr" && args[1] === "diff",
       result: { stdout: DIFF },
+    },
+    {
+      match: (_command, args) =>
+        args.some((a) => a.includes(`/contents/${OVERLAY}?ref=${BASE}`)),
+      result: { stdout: baseOverlay },
     },
     {
       match: (_command, args) => args.some((a) => a.includes("/compare/")),
@@ -101,13 +108,19 @@ function retirement(record: string | undefined) {
 
 describe("the judge precheck contract: a retirement pull request is a contract step when its flag has a recorded local outcome", () => {
   it.fails(
-    "accepts the retirement with no Expand proof comment once the flag's local outcome is recorded at the head",
+    "accepts the retirement while flag-retire-local is on at the base, with no Expand proof comment once the flag's local outcome is recorded at the head",
     async () => {
       expect(await retirement(provenIdea())).toMatchObject({
         patternMatches: true,
       });
     },
   );
+
+  it("refuses the retirement while the flag-retire-local flag is off in the local overlay at the base", async () => {
+    expect(await retirement(provenIdea(), false)).toMatchObject({
+      patternMatches: false,
+    });
+  });
 
   it("refuses the retirement when no idea record at the head records an outcome for the flag", async () => {
     expect(await retirement(undefined)).toMatchObject({
