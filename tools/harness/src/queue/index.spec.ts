@@ -21,6 +21,7 @@ describe("the queue barrel", () => {
       "PAUSED_LABEL",
       "TICKET_QUEUE_FLAG",
       "UNBLOCKING_ADVICE",
+ "VERDICT_CARRY_FLAG",
       "applyFactoryBudget",
       "buildFrontier",
       "buildQueue",
@@ -44,6 +45,7 @@ describe("the queue barrel", () => {
       "topProductOf",
       "unblockInputOf",
       "unblockOf",
+ "verdictCarryOn",
       "writerTier",
     ]);
   });

@@ -78,7 +78,7 @@ export interface PrView {
 export type GatherTarget = { repo: string; pr: number };
 
 export const CI_JOB = "check";
-const SCAN_JOB = "scan";
+export const SCAN_JOB = "scan";
 export const FULL_WORKFLOW = "full.yml";
 export const FULL_JOB = "full";
 const FULL_RUNS = 100;

@@ -9,6 +9,8 @@ export const FACTORY_BUDGET_FLAG = "lane-factory-budget";
 
 export const CRITICAL_ORDER_FLAG = "lane-critical-path-order";
 
+export const VERDICT_CARRY_FLAG = "verdict-carry";
+
 export const ticketQueueOn = (fs: FileSystem, root: string) =>
   localFlagOn(fs, root, TICKET_QUEUE_FLAG);
 
@@ -17,6 +19,9 @@ export const factoryBudgetOn = (fs: FileSystem, root: string) =>
 
 export const criticalOrderOn = (fs: FileSystem, root: string) =>
   localFlagOn(fs, root, CRITICAL_ORDER_FLAG);
+
+export const verdictCarryOn = (fs: FileSystem, root: string) =>
+  localFlagOn(fs, root, VERDICT_CARRY_FLAG);
 
 async function localFlagOn(
   fs: FileSystem,

@@ -28,9 +28,12 @@ export {
   type AppChecks,
 } from "./checks-app.js";
 export {
+  CI_JOB,
   FULL_JOB,
   FULL_WORKFLOW,
+  SCAN_JOB,
   gatherChecks,
+  job,
   reviewCheck,
   type Check,
   type PrComment,
