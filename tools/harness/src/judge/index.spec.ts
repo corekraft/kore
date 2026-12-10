@@ -100,6 +100,7 @@ const EXPORTED: readonly string[] = [
   "authorCheck",
   "authorMarker",
   "bundledRuleSources",
+  "carriedTrailOf",
   "challengeMarker",
   "charterGuardOn",
   "classifyLightPath",

@@ -135,6 +135,7 @@ export { originRepoOf } from "./origin-repo.js";
 export {
   approvalFor,
   approvalText,
+  carriedTrailOf,
   gateFor,
   hasJudgeApproval,
   approvedAfter,
