@@ -80,12 +80,11 @@ describe("the writer definition", () => {
     expect(writer).not.toContain("yourself");
   });
 
-  it("tells a writer to run pr check after pr open, fix what it lists, push, and run it once more", () => {
+  it("tells a writer to run pr check, fix what it lists, push, and run it once more", () => {
     const step = paragraphWith(
       writer,
       "node skills/bin/harness.mjs pr check <pr>",
     );
-    expect(step).toContain("node skills/bin/harness.mjs pr check <pr>");
     expect(step).toContain(
       "Fix every failure it lists, push, and run it once more",
     );
