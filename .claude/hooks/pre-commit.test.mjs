@@ -138,7 +138,10 @@ function commit(
       );
     }
     if (deleting.length > 0) {
-      for (const file of deleting) writeFileSync(join(root, file), "deleted\n");
+      for (const file of deleting) {
+        mkdirSync(dirname(join(root, file)), { recursive: true });
+        writeFileSync(join(root, file), "deleted\n");
+      }
       spawnSync("git", ["add", "--", ...deleting], opts);
       spawnSync(
         "git",
