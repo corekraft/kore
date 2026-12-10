@@ -4,6 +4,7 @@ import {
   runCanaryProbe,
   type CanaryProbeFetch,
   type CanaryProbeOptions,
+  type CanaryProbeRequest,
 } from "./canary-probe.js";
 
 vi.mock("./canary-record.js", () => ({
@@ -11,9 +12,10 @@ vi.mock("./canary-record.js", () => ({
 }));
 
 const BASE_URL = "https://service.kore.internal/";
+const TILES_URL = "https://service.kore.internal/api/tiles";
 const INSTANT = new Date("2026-12-06T10:15:42.123Z");
 const MINUTE = "2026-12-06T10:15Z";
-const NOT_RUN = { tileWrite: null, tileRead: null, stream: null };
+const MARKER = "#1f6feb";
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -37,28 +39,51 @@ function observationBuilt(): unknown {
   return vi.mocked(buildCanaryRecord).mock.calls.at(-1)?.[0];
 }
 
+function hangUntilAborted(
+  init: CanaryProbeRequest,
+  onAbort?: () => void,
+): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    init.signal.addEventListener("abort", () => {
+      onAbort?.();
+      reject(init.signal.reason);
+    });
+  });
+}
+
+function hangsOn(
+  method: "GET" | "POST",
+  onAbort?: () => void,
+): CanaryProbeFetch {
+  return async (_url, init) => {
+    if (init.method === method) {
+      await hangUntilAborted(init, onAbort);
+    }
+    return { status: 200 };
+  };
+}
+
+function answersBy(page: number, write: number): CanaryProbeFetch {
+  return async (_url, init) => ({
+    status: init.method === "POST" ? write : page,
+  });
+}
+
 test("a response with status 200 gives a page result with ok true and status 200", async () => {
   await runCanaryProbe(options(async () => ({ status: 200 })));
-  expect(observationBuilt()).toEqual({
+  expect(observationBuilt()).toMatchObject({
     minute: MINUTE,
-    results: { page: { ok: true, status: 200 }, ...NOT_RUN },
+    results: { page: { ok: true, status: 200 }, tileRead: null, stream: null },
     sequences: [],
     digest: null,
     pod: null,
   });
 });
 
-test("a response with status 500 gives ok false, status null and the error text HTTP 500", async () => {
-  await runCanaryProbe(options(async () => ({ status: 500 })));
-  expect(observationBuilt()).toEqual({
-    minute: MINUTE,
-    results: {
-      page: { ok: false, status: null, error: "HTTP 500" },
-      ...NOT_RUN,
-    },
-    sequences: [],
-    digest: null,
-    pod: null,
+test("a response with status 500 gives page ok false, status null and the error text HTTP 500", async () => {
+  await runCanaryProbe(options(answersBy(500, 201)));
+  expect(observationBuilt()).toMatchObject({
+    results: { page: { ok: false, status: null, error: "HTTP 500" } },
   });
 });
 
@@ -68,19 +93,14 @@ test("a thrown error gives page ok false, status null and the error message, wit
       throw new Error("connect ECONNREFUSED 10.0.0.7:443");
     }),
   );
-  expect(observationBuilt()).toEqual({
-    minute: MINUTE,
+  expect(observationBuilt()).toMatchObject({
     results: {
       page: {
         ok: false,
         status: null,
         error: "connect ECONNREFUSED 10.0.0.7:443",
       },
-      ...NOT_RUN,
     },
-    sequences: [],
-    digest: null,
-    pod: null,
   });
 });
 
@@ -105,15 +125,7 @@ test("a fetch failure keeps the reason in its cause, so the error text names the
 
 test("a call that gives no answer within the injected timeout gives page ok false with the timeout as its error", async () => {
   vi.useFakeTimers();
-  const hangUntilAborted: CanaryProbeFetch = (_url, init) =>
-    new Promise((_resolve, reject) => {
-      init.signal.addEventListener("abort", () => {
-        reject(init.signal.reason);
-      });
-    });
-  const pending = runCanaryProbe(
-    options(hangUntilAborted, { timeoutMs: 3_000 }),
-  );
+  const pending = runCanaryProbe(options(hangsOn("GET"), { timeoutMs: 3_000 }));
   await vi.advanceTimersByTimeAsync(3_000);
   await pending;
   expect(observationBuilt()).toMatchObject({
@@ -126,15 +138,13 @@ test("a call that gives no answer within the injected timeout gives page ok fals
 test("the call is not cut short before the injected timeout has passed", async () => {
   vi.useFakeTimers();
   let aborted = false;
-  const hangUntilAborted: CanaryProbeFetch = (_url, init) =>
-    new Promise((_resolve, reject) => {
-      init.signal.addEventListener("abort", () => {
-        aborted = true;
-        reject(init.signal.reason);
-      });
-    });
   const pending = runCanaryProbe(
-    options(hangUntilAborted, { timeoutMs: 3_000 }),
+    options(
+      hangsOn("GET", () => {
+        aborted = true;
+      }),
+      { timeoutMs: 3_000 },
+    ),
   );
   await vi.advanceTimersByTimeAsync(2_999);
   expect(aborted).toBe(false);
@@ -143,11 +153,85 @@ test("the call is not cut short before the injected timeout has passed", async (
   expect(aborted).toBe(true);
 });
 
-test("the runner makes exactly one HTTP call, to the base URL", async () => {
+test("a probe makes two calls in order: the page, then the tile write to the tile API", async () => {
   const fetch = vi.fn<CanaryProbeFetch>(async () => ({ status: 200 }));
   await runCanaryProbe(options(fetch));
-  expect(fetch).toHaveBeenCalledTimes(1);
-  expect(fetch.mock.calls[0]?.[0]).toBe(BASE_URL);
+  expect(
+    fetch.mock.calls.map(([url, init]) => `${init.method} ${url}`),
+  ).toEqual([`GET ${BASE_URL}`, `POST ${TILES_URL}`]);
+});
+
+test("the tile write posts the probe tile at x -1 and y -1 in the marker colour, as JSON", async () => {
+  const fetch = vi.fn<CanaryProbeFetch>(async () => ({ status: 201 }));
+  await runCanaryProbe(options(fetch));
+  const write = fetch.mock.calls[1]?.[1];
+  expect(JSON.parse(write?.body ?? "null")).toEqual({
+    x: -1,
+    y: -1,
+    color: MARKER,
+  });
+  expect(write?.headers["content-type"]).toBe("application/json");
+});
+
+test("the page and the tile write send no session cookie", async () => {
+  const fetch = vi.fn<CanaryProbeFetch>(async () => ({ status: 201 }));
+  await runCanaryProbe(options(fetch));
+  for (const [, init] of fetch.mock.calls) {
+    const names = Object.keys(init.headers).map((name) => name.toLowerCase());
+    expect(names).not.toContain("cookie");
+    expect(init.credentials).toBe("omit");
+  }
+});
+
+test("a tile write that the BFF accepts gives tileWrite ok true with the status of the POST", async () => {
+  await runCanaryProbe(options(answersBy(200, 201)));
+  expect(observationBuilt()).toMatchObject({
+    results: { tileWrite: { ok: true, status: 201 } },
+  });
+});
+
+test("a tile write answered with HTTP 403 gives tileWrite ok false, status null and the error HTTP 403", async () => {
+  await runCanaryProbe(options(answersBy(200, 403)));
+  expect(observationBuilt()).toMatchObject({
+    results: { tileWrite: { ok: false, status: null, error: "HTTP 403" } },
+  });
+});
+
+test("a failed page call does not stop the tile write", async () => {
+  const fetch = vi.fn<CanaryProbeFetch>(answersBy(500, 201));
+  await runCanaryProbe(options(fetch));
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(observationBuilt()).toMatchObject({
+    results: {
+      page: { ok: false, status: null, error: "HTTP 500" },
+      tileWrite: { ok: true, status: 201 },
+    },
+  });
+});
+
+test("a tile write that gives no answer within the timeout gives tileWrite ok false with the timeout as its error", async () => {
+  vi.useFakeTimers();
+  const pending = runCanaryProbe(
+    options(hangsOn("POST"), { timeoutMs: 3_000 }),
+  );
+  await vi.advanceTimersByTimeAsync(3_000);
+  await pending;
+  expect(observationBuilt()).toMatchObject({
+    results: {
+      page: { ok: true, status: 200 },
+      tileWrite: { ok: false, status: null, error: "no answer within 3000 ms" },
+    },
+  });
+});
+
+test("tileRead and stream are null, sequences is empty, digest and pod are null", async () => {
+  await runCanaryProbe(options(async () => ({ status: 200 })));
+  expect(observationBuilt()).toMatchObject({
+    results: { tileRead: null, stream: null },
+    sequences: [],
+    digest: null,
+    pod: null,
+  });
 });
 
 test("the minute in the record is the UTC minute from the injected clock", async () => {
@@ -157,16 +241,6 @@ test("the minute in the record is the UTC minute from the injected clock", async
     }),
   );
   expect(observationBuilt()).toMatchObject({ minute: "2026-12-31T23:59Z" });
-});
-
-test("tileWrite, tileRead and stream are null, sequences is empty, digest and pod are null", async () => {
-  await runCanaryProbe(options(async () => ({ status: 200 })));
-  expect(observationBuilt()).toMatchObject({
-    results: NOT_RUN,
-    sequences: [],
-    digest: null,
-    pod: null,
-  });
 });
 
 test("a timeout above 10 seconds is refused before any call is made", async () => {
