@@ -1,7 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { type ApplicationImage, type Repository } from "../config/index.js";
 import {
-  readAppImageLock,
   readServiceSourceRepository,
   type AppImageLock,
 } from "../images/index.js";
@@ -56,7 +55,6 @@ const on = {
 };
 
 beforeEach(() => {
-  vi.mocked(readAppImageLock).mockResolvedValue(appLock);
   vi.mocked(readServiceSourceRepository).mockResolvedValue({
     file: `/repo/${undercurrentFile}`,
     repository: "github.com/corekraft/undercurrent",
@@ -64,31 +62,35 @@ beforeEach(() => {
   vi.mocked(mergeApplicationImages).mockReturnValue(merged);
 });
 
-test("with golden-path-app-images off, reads no app image lock and returns the repository as it was", async () => {
+test("with golden-path-app-images off, returns the repository as it was", async () => {
   const repository = repositoryWith({ "suborg-image-policy": true }, [release]);
-  expect(await withLockedApplicationImages(repository)).toBe(repository);
-  expect(readAppImageLock).not.toHaveBeenCalled();
+  expect(await withLockedApplicationImages(repository, appLock)).toBe(
+    repository,
+  );
+  expect(readServiceSourceRepository).not.toHaveBeenCalled();
 });
 
-test("with suborg-image-policy off, reads no app image lock and returns the repository as it was", async () => {
+test("with suborg-image-policy off, returns the repository as it was", async () => {
   const repository = repositoryWith({ "golden-path-app-images": true }, [
     release,
   ]);
-  expect(await withLockedApplicationImages(repository)).toBe(repository);
-  expect(readAppImageLock).not.toHaveBeenCalled();
+  expect(await withLockedApplicationImages(repository, appLock)).toBe(
+    repository,
+  );
+  expect(readServiceSourceRepository).not.toHaveBeenCalled();
 });
 
-test("with no app image lock file, returns the repository as it was and reads no Service record", async () => {
-  vi.mocked(readAppImageLock).mockResolvedValue(undefined);
+test("with no app image lock, returns the repository as it was and reads no Service record", async () => {
   const repository = repositoryWith(on, [release]);
-  expect(await withLockedApplicationImages(repository)).toBe(repository);
+  expect(await withLockedApplicationImages(repository, undefined)).toBe(
+    repository,
+  );
   expect(readServiceSourceRepository).not.toHaveBeenCalled();
 });
 
 test("with a lock for undercurrent, merges one locked entry that holds its Service record, source repository and both digests into the list", async () => {
   const repository = repositoryWith(on, [release]);
-  const result = await withLockedApplicationImages(repository);
-  expect(readAppImageLock).toHaveBeenCalledWith("/repo", "local");
+  const result = await withLockedApplicationImages(repository, appLock);
   expect(readServiceSourceRepository).toHaveBeenCalledWith(
     "/repo",
     "local",
@@ -109,7 +111,7 @@ test("with a lock for undercurrent, merges one locked entry that holds its Servi
 });
 
 test("with no list yet, merges the locked entry into an empty list", async () => {
-  await withLockedApplicationImages(repositoryWith(on));
+  await withLockedApplicationImages(repositoryWith(on), appLock);
   expect(mergeApplicationImages).toHaveBeenCalledWith(
     [],
     [expect.objectContaining({ service: "undercurrent" })],
@@ -123,7 +125,7 @@ test("refuses a locked service whose Service record has no source repository, an
     ),
   );
   await expect(
-    withLockedApplicationImages(repositoryWith(on, [release])),
+    withLockedApplicationImages(repositoryWith(on, [release]), appLock),
   ).rejects.toThrow(
     "has no spec.repository of the form github.com/<owner>/<name>",
   );

@@ -1112,4 +1112,9 @@
       "home": "factory",
       "why": "For feature-flagged only, the judge precheck does not count a lone service name line as a quoted read of a flag; the rule adds no flag and a git revert removes it.",
     },
+  "0245":
+    {
+      "home": "host-node",
+      "why": "A timer on kore-vps applies the host layer of main and holds what the accept rule refuses.",
+    },
 }

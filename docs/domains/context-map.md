@@ -734,8 +734,9 @@ _Avoid_: Private zone, tailnet zone
 
 **Platform domain**:
 The one bought domain the platform serves apps under, held as a single zone at
-the DNS provider. Every suborg's default names derive from it. Its real value is
-a run-time value; the repository holds only the placeholder domain.
+the DNS provider. Every suborg's default names derive from it. The vps overlay
+holds the bought domain, `corekraft.ca`; the other environments hold only the
+placeholder domain, and a run-time value can override the vps overlay.
 _Avoid_: Root domain, base domain
 
 **Run-time value**:
