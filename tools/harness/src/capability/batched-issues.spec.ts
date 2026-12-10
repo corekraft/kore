@@ -1,9 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
-import { batchedIssues } from "./source.js";
-
-vi.mock("../flag/index.js", () => ({}));
-vi.mock("../idea/index.js", () => ({}));
+import { batchedIssues } from "./batched-issues.js";
 
 const ROOT = "/repo";
 
