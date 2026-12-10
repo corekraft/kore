@@ -1,6 +1,6 @@
 import type { SendBackCategory } from "../ledger/index.js";
 import type { QueueItem } from "../queue/index.js";
-import type { Clock, FileSystem, Runner } from "../runtime/index.js";
+import type { Clock, FileSystem, RunResult, Runner } from "../runtime/index.js";
 import {
   briefArgs,
   endOnHc,
@@ -139,22 +139,39 @@ export class HarnessCli implements Harness {
   }
 
   async lightPath(pr: number): Promise<boolean> {
-    return (await this.report(pr)).light === true;
+    return (await this.lightReport(pr)).light === true;
   }
 
   async precheck(pr: number): Promise<PrecheckVerdict> {
-    const sendBack = sendBackFor(await this.report(pr));
+    const done = await this.runPrecheck(pr);
+    let report: PrecheckReport;
+    try {
+      report = JSON.parse(done.stdout) as PrecheckReport;
+    } catch {
+      this.check(`harness judge precheck ${pr}`, {
+        ...done,
+        code: done.code || 1,
+      });
+      throw new HarnessCliError(
+        "A harness tool printed unreadable output; rerun the command.",
+      );
+    }
+    const sendBack = sendBackFor(report);
     return sendBack === undefined
       ? { sendBack: false }
       : { sendBack: true, ...sendBack };
   }
 
-  private async report(pr: number): Promise<PrecheckReport> {
-    const done = await this.runner.run(
+  private runPrecheck(pr: number): Promise<RunResult> {
+    return this.runner.run(
       "node",
       [HARNESS, "judge", "precheck", String(pr), "--json"],
       { cwd: this.root },
     );
+  }
+
+  private async lightReport(pr: number): Promise<PrecheckReport> {
+    const done = await this.runPrecheck(pr);
     const read = parseOrUndefined(done.stdout);
     if (isPrecheckReport(read)) {
       return read;
