@@ -417,7 +417,9 @@
 
 - name: Refuse to start the kore-delivery terminal without the clone
   ansible.builtin.fail:
-    msg: "The repository is not cloned at /home/{{ agents_user }}/development/corekraft/kore, so the kore-delivery terminal has no working directory. Clone corekraft/kore there and rerun the agents role."
+    msg: >-
+      The repository is not cloned at /home/{{ agents_user }}/development/corekraft/kore, so the kore-delivery terminal
+      has no working directory. Clone corekraft/kore there and rerun the agents role.
   when: agents_delivery_enabled and not agents_repo.stat.exists
 
 - name: Start the kore-delivery terminal at converge
