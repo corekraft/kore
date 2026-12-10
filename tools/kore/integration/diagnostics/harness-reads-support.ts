@@ -11,21 +11,28 @@ export interface HarnessRead {
 
 const harnessPrefix = "tools/harness/";
 const pagesModule = "operations-pages-support.js";
-const existenceCheck = "existsSync(new URL(span, root))";
 const sinkWindow = 160;
+const callsThatReadNoFile = new Set(["commands"]);
 
+const callPattern = /\b(\w+)\s*\(/g;
 const readSink =
   /\b(existsSync|readFileSync|readFile|readdirSync|readdir|statSync|lstatSync|readRoot|read|readJson|import|spawn|spawnSync|execFile|execFileSync|exec|execSync|open|openSync|createReadStream)\s*\(/g;
+const directArgument = /^\s*(?:new\s+URL\(\s*)?$/;
+const pageSpanCall = /(\w+)\(\s*new URL\(\s*span\s*,\s*root\s*\)/g;
 const quoted = /(["'`])([^"'`\n]+)\1/g;
 
-function sinkBefore(source: string, index: number): string | undefined {
+function nearestCall(
+  source: string,
+  index: number,
+  pattern: RegExp,
+): { name: string; rest: string } | undefined {
   const before = source.slice(Math.max(0, index - sinkWindow), index);
-  const last = [...before.matchAll(readSink)].at(-1);
-  if (last === undefined) {
+  const last = [...before.matchAll(pattern)].at(-1);
+  if (last === undefined || last[1] === undefined) {
     return undefined;
   }
-  const between = before.slice((last.index ?? 0) + last[0].length);
-  return between.includes(";") ? undefined : last[1];
+  const rest = before.slice((last.index ?? 0) + last[0].length);
+  return rest.includes(";") ? undefined : { name: last[1], rest };
 }
 
 function literalReads(spec: string, source: string): HarnessRead[] {
@@ -34,12 +41,15 @@ function literalReads(spec: string, source: string): HarnessRead[] {
     if (!path.startsWith(harnessPrefix) || !repositoryPathPattern.test(path)) {
       return [];
     }
-    const sink = sinkBefore(source, match.index ?? 0);
-    if (sink === undefined) {
+    const index = match.index ?? 0;
+    const caller = nearestCall(source, index, callPattern);
+    if (caller !== undefined && callsThatReadNoFile.has(caller.name)) {
       return [];
     }
-    const kind = sink === "existsSync" ? "existence" : "content";
-    return [{ spec, path, kind }];
+    const sink = nearestCall(source, index, readSink);
+    const existence =
+      sink?.name === "existsSync" && directArgument.test(sink.rest);
+    return [{ spec, path, kind: existence ? "existence" : "content" }];
   });
 }
 
@@ -51,7 +61,10 @@ function pageReads(
   if (!source.includes(pagesModule)) {
     return [];
   }
-  const kind = source.includes(existenceCheck) ? "existence" : "content";
+  const names = [...source.matchAll(pageSpanCall)].map((m) => m[1]);
+  const existence =
+    names.length > 0 && names.every((name) => name === "existsSync");
+  const kind = existence ? "existence" : "content";
   return pageTexts
     .flatMap(repositoryPathSpans)
     .filter((path) => path.startsWith(harnessPrefix))

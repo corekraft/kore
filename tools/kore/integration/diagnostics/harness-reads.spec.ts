@@ -10,7 +10,10 @@ import { operationsPages } from "./operations-pages-support.js";
 
 const root = new URL("../../../../", import.meta.url);
 const integrationDir = new URL("tools/kore/integration/", root);
-const ownPath = "tools/kore/integration/diagnostics/harness-reads.spec.ts";
+const checkFiles = new Set([
+  "tools/kore/integration/diagnostics/harness-reads.spec.ts",
+  "tools/kore/integration/diagnostics/harness-reads-support.ts",
+]);
 
 const read = (path: string): string =>
   readFileSync(new URL(path, root), "utf8");
@@ -18,9 +21,12 @@ const read = (path: string): string =>
 const workflow = read(".github/workflows/integration.yml");
 const pageTexts = operationsPages.map(read);
 
-const sources = (readdirSync(integrationDir, { recursive: true }) as string[])
+const sources = readdirSync(integrationDir, {
+  encoding: "utf8",
+  recursive: true,
+})
   .map((name) => `tools/kore/integration/${name}`)
-  .filter((path) => path.endsWith(".ts") && path !== ownPath)
+  .filter((path) => path.endsWith(".ts") && !checkFiles.has(path))
   .map((spec) => ({
     spec,
     source: readFileSync(new URL(spec, root), "utf8"),
@@ -96,6 +102,13 @@ test("a directory listing of a harness folder is a content read, so the path lis
   assert.equal(failuresOf(source).length, 1);
 });
 
+test("a harness path held in a constant and then read is a content read, so the path list must name it", () => {
+  const source = `const path = "tools/harness/src/new.ts";\nconst text = readRoot(path);`;
+  const failures = failuresOf(source);
+  assert.equal(failures.length, 1);
+  assert.ok(failures.join("\n").includes("tools/harness/src/new.ts"));
+});
+
 test("a harness path passed to a call that reads no file is not a read", () => {
   const source = `const out = commands(["tools/harness/src/x.ts"]);`;
   assert.deepEqual(
@@ -127,6 +140,18 @@ test("a page-named harness file that the operations docs read as content fails, 
   assert.equal(failures.length, 1);
   assert.ok(message.includes(fixtureSpec), message);
   assert.ok(message.includes("tools/harness/src/new.ts"), message);
+});
+
+test("a page-named harness file that the operations docs check for existence and also read as content fails", () => {
+  const docs = "`tools/harness/src/new.ts`";
+  const source = `import { operationsPages } from "./operations-pages-support.js";\nassert.ok(existsSync(new URL(span, root)));\nconst text = readFileSync(new URL(span, root), "utf8");`;
+  assert.equal(
+    unlistedReadFailures(
+      harnessReadsIn({ spec: fixtureSpec, source, pageTexts: [docs] }),
+      fixtureList,
+    ).length,
+    1,
+  );
 });
 
 test("the path list is the kore filter in the workflow, and a workflow without one fails with the file to fix", () => {
