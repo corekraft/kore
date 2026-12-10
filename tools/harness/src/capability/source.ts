@@ -16,8 +16,6 @@ import {
 } from "../runtime/index.js";
 import type { EvidenceSource, IssueRecord } from "./gather.js";
 
-const ISSUE_FIELDS = "state,stateReason,labels,closedByPullRequestsReferences";
-
 export interface SourceInput {
   runner: Runner;
   fs: FileSystem;
@@ -47,13 +45,6 @@ const ITEMS_FIX =
   "Set GH_TOKEN to the workflow token in CI, or run gh auth login, then rerun.";
 
 const RATE_LIMITED = /rate limit|HTTP (403|429)\b/i;
-
-export interface BatchedIssue {
-  closed: boolean;
-  completed: boolean;
-  labels: readonly string[];
-  pullRequests: readonly { number: number; merged: boolean }[];
-}
 
 function itemsQuery(numbers: readonly number[]): string {
   const selections = numbers.map(
@@ -89,7 +80,7 @@ function nodesOf(connection: unknown): unknown[] {
   return Array.isArray(nodes) ? nodes : [];
 }
 
-function batchedIssueOf(value: Record<string, unknown>): BatchedIssue {
+function issueOf(value: Record<string, unknown>): IssueRecord {
   return {
     closed: value["state"] === "CLOSED",
     completed: value["stateReason"] === "COMPLETED",
@@ -117,7 +108,7 @@ export async function batchedIssues(
   runner: Runner,
   root: string,
   numbers: readonly number[],
-): Promise<ReadonlyMap<number, BatchedIssue>> {
+): Promise<ReadonlyMap<number, IssueRecord>> {
   if (numbers.length === 0) {
     return new Map();
   }
@@ -163,7 +154,7 @@ export async function batchedIssues(
     );
   }
   const repository = record(record(body["data"])["repository"]);
-  const issues = new Map<number, BatchedIssue>();
+  const issues = new Map<number, IssueRecord>();
   numbers.forEach((number, index) => {
     const item = repository[`item${index}`];
     if (typeof item !== "object" || item === null) {
@@ -171,72 +162,16 @@ export async function batchedIssues(
         `${ITEMS_WHAT} could not read the item for issue ${number}: GitHub returned no answer for it. Check that issue ${number} is an issue of this repository, then rerun.`,
       );
     }
-    issues.set(number, batchedIssueOf(record(item)));
+    issues.set(number, issueOf(record(item)));
   });
   return issues;
-}
-
-async function ghJson(
-  runner: Runner,
-  root: string,
-  args: string[],
-  what: string,
-): Promise<Record<string, unknown>> {
-  const found = await runner.run("gh", args, { cwd: root });
-  if (found.code !== 0) {
-    const reason = found.stderr.trim() || `exit code ${found.code}`;
-    throw new CommandError(
-      `${what} failed: ${reason}. Set GH_TOKEN to the workflow token in CI, or run gh auth login, then rerun.`,
-    );
-  }
-  try {
-    return record(JSON.parse(found.stdout));
-  } catch {
-    throw new CommandError(
-      `${what} did not print JSON. Run gh ${args.join(" ")} by hand to see what it prints, and check gh --version for a release that changed its output; then rerun.`,
-    );
-  }
-}
-
-function issueOf(value: Record<string, unknown>): IssueRecord {
-  const labels = Array.isArray(value["labels"]) ? value["labels"] : [];
-  const pulls = Array.isArray(value["closedByPullRequestsReferences"])
-    ? value["closedByPullRequestsReferences"]
-    : [];
-  return {
-    closed: value["state"] === "CLOSED",
-    completed: value["stateReason"] === "COMPLETED",
-    labels: labels.flatMap((label) => {
-      const name = textOf(record(label)["name"]);
-      return name === undefined ? [] : [name];
-    }),
-    pullRequests: pulls.flatMap((pull) => {
-      const number = numberOf(record(pull)["number"]);
-      return number === undefined ? [] : [number];
-    }),
-  };
 }
 
 export function evidenceSource(input: SourceInput): EvidenceSource {
   const { runner, root, tree, ledger, fs, clock } = input;
   return {
-    async issue(number) {
-      const value = await ghJson(
-        runner,
-        root,
-        ["issue", "view", String(number), "--json", ISSUE_FIELDS],
-        `gh issue view ${number}`,
-      );
-      return issueOf(value);
-    },
-    async pullRequestMerged(number) {
-      const value = await ghJson(
-        runner,
-        root,
-        ["pr", "view", String(number), "--json", "mergedAt"],
-        `gh pr view ${number}`,
-      );
-      return textOf(value["mergedAt"]) !== undefined;
+    issues(numbers) {
+      return batchedIssues(runner, root, numbers);
     },
     async declaredFlags() {
       const text = tree.read(FLAG_MANIFEST);
