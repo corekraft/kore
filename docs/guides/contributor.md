@@ -1421,6 +1421,19 @@ The window runs from `--since` (default an hour before now) to `--until` (defaul
 now); `--file` reads another hook-times file and `--json` prints one object. The
 command writes nothing. Its options and exits are in `harness flow hooks --help`.
 
+## Flow GitHub calls
+
+`node skills/bin/harness.mjs flow github-calls` prints the gh calls agents made in a
+window: their total, the ten largest callers by role and command, and the requests
+each merged pull request made. It reads the `github.call` events that a Bash tool
+records for each gh command an agent types. A call is credited to the pull request
+its agent linked most recently before the call; a call with no agent, or from an
+agent that linked no merged pull request in the window, is unattributed. The command
+does not count the harness runner's requests and does not sample the rate limit. The
+window runs from `--since` (default 24 hours before `--until`) to `--until` (default
+now) and `--json` prints one object. The command writes nothing. Its options and
+exits are in `harness flow github-calls --help`.
+
 ## Flow scorecard
 
 `node skills/bin/harness.mjs flow scorecard` writes the loop's weekly scorecard into
