@@ -357,6 +357,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/platform-releases/decisions/0247-a-timer-on-kore-vps-rolls-out-the-platform-from-main.md`](domains/platform-releases/decisions/0247-a-timer-on-kore-vps-rolls-out-the-platform-from-main.md) — A pull timer on kore-vps runs platform up from main, and a held commit waits for a hand rollout.
 - [`docs/decisions/0248-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md`](decisions/0248-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md) — A first-install change that no flag can hold declares expand-contract or branch-by-abstraction, adds a No flag line, and has a live run on an empty target before merge.
 - [`docs/domains/factory/decisions/0249-the-light-path-has-no-effect-while-factory-merge-is-on.md`](domains/factory/decisions/0249-the-light-path-has-no-effect-while-factory-merge-is-on.md) — The light path has no effect while factory-merge is on, and the change that adds factory-merge decides the light pull requests; the light-path flag stays off in local until its proof is recorded.
+- [`docs/domains/factory/decisions/0250-the-judge-carries-a-verdict-across-a-clean-merge-of-main-read-at-merge-time.md`](domains/factory/decisions/0250-the-judge-carries-a-verdict-across-a-clean-merge-of-main-read-at-merge-time.md) — A verdict on a branch carries to its new head when a merge of main alone left the branch's own change the same, read at merge time behind the verdict-carry flag, which is off and posts nothing.
 
 ## Proposed Decisions
 
@@ -531,7 +532,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0153-unit-spec-mock-lint.md`](ideas/0153-unit-spec-mock-lint.md) — An ESLint rule flags a unit spec that leaves a behaving dependency real, so the writer fixes it before the judge sees it
 - [`docs/ideas/0154-writer-done-gate.md`](ideas/0154-writer-done-gate.md) — The session report refuses a writer's done outcome while harness pr check fails for the head, so no judge starts on a failing change.
 - [`docs/ideas/0155-pr-declaration-blocks.md`](ideas/0155-pr-declaration-blocks.md) — The pr-declaration workflow turns red on a missing or invalid safety pattern line, and skips release pull requests
-- [`docs/ideas/0156-judge-starts-on-current-branch.md`](ideas/0156-judge-starts-on-current-branch.md) — The judge spawn and the queue bring a branch up to main before a judge starts. So a merge is not refused for a moved main.
+- [`docs/ideas/0156-judge-starts-on-current-branch.md`](ideas/0156-judge-starts-on-current-branch.md) — The judge spawn and the queue refuse a pull request that conflicts with main before a judge starts, so no judge time goes to a branch that cannot merge.
 - [`docs/ideas/0157-outcome-record-refuses-false-live-run.md`](ideas/0157-outcome-record-refuses-false-live-run.md) — An outcome claims a live run but says that no live run happened. harness outcome record refuses it. The two merged records with that fault need correction.
 - [`docs/ideas/0158-bba-needs-a-caller.md`](ideas/0158-bba-needs-a-caller.md) — An audit item names a branch-by-abstraction change whose new modules no existing file imports
 - [`docs/ideas/0159-nbc-unwired-module-policy.md`](ideas/0159-nbc-unwired-module-policy.md) — The judge sent back the same shape of change both ways, so the rule for unwired modules under no-behaviour-change needs one decision
@@ -573,6 +574,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0195-host-published-ports-proves-in-vps.md`](ideas/0195-host-published-ports-proves-in-vps.md) — host-published-ports proves in vps
 - [`docs/ideas/0196-first-install-no-flag.md`](ideas/0196-first-install-no-flag.md) — A No flag line lets a first-install change merge after one live run
 - [`docs/ideas/0197-a-light-pull-request-merges-with-one-writer-and-one-judge.md`](ideas/0197-a-light-pull-request-merges-with-one-writer-and-one-judge.md) — Behind the light-path flag, a no-behaviour-change or feature-flagged pull request that passes the light route merges with one writer and one judge, and no principles-review session runs in its path
+- [`docs/ideas/0198-carry-verdict-across-merge-of-main.md`](ideas/0198-carry-verdict-across-merge-of-main.md) — A judge verdict carries to the new head when a merge of main alone left the branch change the same, so no re-review follows.
 
 ## Operations and Guides
 
