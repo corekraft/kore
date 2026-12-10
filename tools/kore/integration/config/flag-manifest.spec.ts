@@ -125,6 +125,10 @@ test("the real manifest declares each prerequisite the overlay check enforces, s
     "external-gateway",
   ]);
   assert.deepEqual(requiredFlags(flags, "external-dns"), ["external-gateway"]);
+  assert.deepEqual(
+    requiredFlags(flags, "external-gateway-suborg-routes"),
+    ["service-listener-sets", "external-gateway"],
+  );
   assert.deepEqual(requiredFlags(flags, "autoscaling-defaults"), []);
 });
 
@@ -157,6 +161,8 @@ test("each prerequisite edge is refused by validation when the flag is on and it
     ["external-gateway", "service-listener-sets"],
     ["external-gateway-limits", "external-gateway"],
     ["external-dns", "external-gateway"],
+    ["external-gateway-suborg-routes", "service-listener-sets"],
+    ["external-gateway-suborg-routes", "external-gateway"],
   ] as const;
   const { environment } = await loadRepository("local");
   const allOff = Object.fromEntries(
@@ -186,6 +192,23 @@ test("external-gateway applies to local, vps and managed-example, and every one 
     const repository = await loadRepository(name);
     assert.equal(
       repository.environment.features?.["external-gateway"],
+      false,
+      name,
+    );
+  }
+});
+
+test("external-gateway-suborg-routes applies to local, vps and managed-example, and every one of those overlays lists it false", async () => {
+  const { flags } = await loadRepository("vps");
+  assert.deepEqual(flagEntry(flags, "external-gateway-suborg-routes")?.applies, [
+    "local",
+    "vps",
+    "managed-example",
+  ]);
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["external-gateway-suborg-routes"],
       false,
       name,
     );
@@ -229,9 +252,15 @@ test("a fixture that turns one of the not-applicable flags on for vps fails vali
   });
   assert.equal(
     message,
-    [
-      "flag otlp-route is on in the vps overlay but infra/catalog/flags.yaml marks it not applicable to vps (pods send OTLP to the in-cluster collector, and no route goes on a Gateway reachable without OTLP authentication (ADR 0174, ADR 0140).); keep it off there (ADR 0148)",
-      'flag otlp-route is on in the vps overlay but requires platform-shared-gateway, which is off there; set "platform-shared-gateway": true in the vps overlay, or turn otlp-route off (ADR 0148)',
-    ].join("\n"),
+    "flag otlp-route is on in the vps overlay but infra/catalog/flags.yaml marks it not applicable to vps (pods send OTLP to the in-cluster collector, and no route goes on a Gateway reachable without OTLP authentication (ADR 0174, ADR 0140).); keep it off there (ADR 0148)",
   );
+});
+
+test("the real vps overlay, with platform-shared-gateway on, passes validation", async () => {
+  const repository = await loadRepository("vps");
+  assert.equal(
+    repository.environment.features?.["platform-shared-gateway"],
+    true,
+  );
+  assert.deepEqual(await validateRepository(repository), []);
 });

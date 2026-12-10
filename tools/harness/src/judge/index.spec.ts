@@ -4,6 +4,7 @@ import * as charterFlag from "./charter-flag.js";
 import * as charterGather from "./charter-gather.js";
 import * as checklist from "./checklist.js";
 import * as checks from "./checks.js";
+import * as closingAudit from "./closing-audit.js";
 import * as declarationAudit from "./declaration-audit.js";
 import * as declaration from "./declaration.js";
 import * as diffSelect from "./diff-select.js";
@@ -100,10 +101,13 @@ const EXPORTED: readonly string[] = [
   "authorCheck",
   "authorMarker",
   "bundledRuleSources",
+  "carriedTrailOf",
   "challengeMarker",
+  "changeWriters",
   "charterGuardOn",
   "classifyLightPath",
   "cliBuilt",
+  "closingReferences",
   "diffStat",
   "findingsFrom",
   "frictionOf",
@@ -118,6 +122,7 @@ const EXPORTED: readonly string[] = [
   "hasJudgeApproval",
   "hasSentBack",
   "hostnameClaims",
+  "isLightPullRequest",
   "job",
   "koreBuildRefusal",
   "lightPathOn",
@@ -137,6 +142,7 @@ const EXPORTED: readonly string[] = [
   "precheck",
   "proveRelease",
   "readAuthor",
+  "readChangeCommits",
   "readPr",
   "readPrDiff",
   "readReleasePull",
@@ -165,6 +171,7 @@ const EXPORTED: readonly string[] = [
   "trailOf",
   "upstreamGateModeOf",
   "verdictHeads",
+  "withLightReview",
 ];
 
 it("the judge barrel exposes exactly the names its callers import", () => {
@@ -187,6 +194,7 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.precheck).toBe(precheck.precheck);
   expect(judge.renderPrBody).toBe(prBody.renderPrBody);
   expect(judge.readPr).toBe(prRead.readPr);
+  expect(judge.closingReferences).toBe(closingAudit.closingReferences);
   expect(judge.activeReleaseRun).toBe(releaseGather.activeReleaseRun);
   expect(judge.gatherReleaseFacts).toBe(releaseGather.gatherReleaseFacts);
   expect(judge.proveRelease).toBe(releaseProof.proveRelease);

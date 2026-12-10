@@ -15,6 +15,8 @@ import { readRetireSoakDays } from "./flag-retire-soak.js";
 
 const REVERT_KINDS = ["main.revert", "harness-change-reverted"] as const;
 
+const RETIRE_LOCAL_FLAG = "flag-retire-local";
+
 export interface RetireFactsInput {
   fs: FileSystem;
   clock: Clock;
@@ -23,6 +25,7 @@ export interface RetireFactsInput {
   release: ReleaseLock | undefined;
   flag: string;
   entry: ManifestEntry | undefined;
+  manifest: ManifestEntry[];
 }
 
 function latestAt(events: LedgerEvent[], label: string): string | undefined {
@@ -73,6 +76,13 @@ export async function retireFactsOf(
   const soakDays = await readRetireSoakDays(input.fs, input.base);
   const activations = (await ledger.list({ kind: "flag.activated" })).events;
   const present = await environments(input.fs, input.base);
+  const localOverlay = present.includes("local")
+    ? await readOverlay(input.fs, input.base, "local")
+    : undefined;
+  const localRule = localOverlay?.features[RETIRE_LOCAL_FLAG] === true;
+  const requiredBy = input.manifest
+    .filter((other) => other.name !== flag && other.requires.includes(flag))
+    .map((other) => other.name);
   const names = entry === undefined ? [] : retirementEnvironments(entry);
   const environmentStates: RetireEnvironment[] = [];
   for (const name of names) {
@@ -92,5 +102,7 @@ export async function retireFactsOf(
     reverts,
     soakDays,
     now: clock.now(),
+    localRule,
+    requiredBy,
   };
 }

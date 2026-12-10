@@ -62,7 +62,7 @@ beforeEach(() => {
   });
   vi.mocked(catalogComponents).mockReturnValue({ ok: true, value: [] });
   vi.mocked(gatedLayers).mockReturnValue([
-    { component: "prometheus", path: LAYER, flag: FLAG },
+    { component: "prometheus", path: LAYER, flag: FLAG, filtered: true },
   ]);
   vi.mocked(offEverywhere).mockReturnValue(new Set([FLAG]));
 });
@@ -71,7 +71,9 @@ describe("gatedOverlayEdits accepts a layer that an off flag gates, when the dif
   it("returns the added layer with the flag that gates it", () => {
     expect(run()).toStrictEqual({
       ok: true,
-      value: [{ component: "prometheus", path: LAYER, flag: FLAG }],
+      value: [
+        { component: "prometheus", path: LAYER, flag: FLAG, filtered: true },
+      ],
     });
   });
 
@@ -82,10 +84,27 @@ describe("gatedOverlayEdits accepts a layer that an off flag gates, when the dif
   });
 });
 
+describe("gatedOverlayEdits refuses a layer whose component does not declare its layers filtered by valuesFlags", () => {
+  it("refuses a layer that its flag does not filter, even when the flag is off and the diff reads it", () => {
+    vi.mocked(gatedLayers).mockReturnValue([
+      { component: "oci-registry", path: LAYER, flag: FLAG, filtered: false },
+    ]);
+    expect(run()).toStrictEqual({
+      ok: false,
+      reason: `The componentValues layer ${LAYER} of oci-registry is not declared filtered: infra/catalog/components.yaml does not set layersFilteredByValuesFlags on oci-registry, so kore may read each oci-registry layer whether or not its valuesFlags flag is on, and no flag can keep this layer dark. Merge that declaration to main in a separate pull request first only if kore filters this component's layers by valuesFlags. Otherwise, remove the layer from this change and add it in its own pull request with a live run, then rerun.`,
+    });
+  });
+});
+
 describe("gatedOverlayEdits refuses a layer that no off flag gates", () => {
   it("refuses a layer with no valuesFlags entry, and says the entry must merge to main first", () => {
     vi.mocked(gatedLayers).mockReturnValue([
-      { component: "prometheus", path: LAYER, flag: undefined },
+      {
+        component: "prometheus",
+        path: LAYER,
+        flag: undefined,
+        filtered: true,
+      },
     ]);
     const reason = reasonOf(run());
     expect(reason).toContain("valuesFlags");

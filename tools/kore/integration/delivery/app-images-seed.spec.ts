@@ -186,6 +186,14 @@ test("run pushes its fixture change on top of a commit that moved main past its 
   ]);
 });
 
+test("the seed image carries the source label of undercurrent and the seed-probe-linked name is a choice", () => {
+  const workflow = readFileSync(seedFixture, "utf8");
+  expect(workflow).toContain(
+    "--label org.opencontainers.image.source=https://github.com/corekraft/undercurrent",
+  );
+  expect(workflow).toMatch(/^ {10}- seed-probe-linked$/m);
+});
+
 test("the check step of the seed workflow says how to fix each failure it prints", () => {
   const messages = readFileSync(seedFixture, "utf8")
     .split("\n")

@@ -56,7 +56,7 @@ function movedHeads(trail: Trail, carried: readonly string[]): string[] {
 
 export async function carriedTrail(
   context: CommandContext,
-  scope: TrailScope,
+  scope: Pick<TrailScope, "root" | "repo">,
   trail: Trail,
   record: Row,
 ): Promise<Trail> {
@@ -77,6 +77,8 @@ export async function carriedTrail(
     head,
     earlierHeads,
     carryOn: true,
+    fetchFirst: on,
+    warn: (line) => context.deps.stderr(`${line}\n`),
   });
   const carried = heads.filter((earlier) => earlier !== head);
   const carries = movedHeads(trail, carried).map((from): Carry => ({
