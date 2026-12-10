@@ -61,6 +61,11 @@ function patternOverrideLine(override: string | undefined): string[] {
       "--pattern-override must be one line, because the reason becomes one Pattern override line of the PR body. Pass the reason on one line.",
     );
   }
+  if (reasonFault(why) !== undefined) {
+    throw new JudgeError(
+      "--pattern-override is refused: it has more than one sentence. Pass --pattern-override <one sentence> saying why the ticket's safety pattern does not fit.",
+    );
+  }
   return [`Pattern override: ${why}`];
 }
 

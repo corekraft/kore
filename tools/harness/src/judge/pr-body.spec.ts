@@ -139,4 +139,15 @@ describe("renderPrBody writes the pattern override above the safety pattern line
       }),
     ).toThrow("--pattern-override must be one line");
   });
+
+  it("refuses an override of more than one sentence, and names the flag and the fix", () => {
+    expect(() =>
+      renderPrBody({
+        ...base,
+        patternOverride: "The flag gates the rollout. It also gates the audit.",
+      }),
+    ).toThrow(
+      "--pattern-override is refused: it has more than one sentence. Pass --pattern-override <one sentence> saying why the ticket's safety pattern does not fit.",
+    );
+  });
 });

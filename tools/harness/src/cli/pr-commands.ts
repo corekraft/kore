@@ -216,7 +216,7 @@ const openHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused before gh was reached, or gh failed: a missing --title or --pattern, a number that is not a whole number of at least one, an expand-contract PR without --expand-step (or --expand-step on another pattern), both body flags, a body file that cannot be read, a body with approval syntax, or no sender the environment can name, or a diff that fails the pattern-match check while the judge-pattern-match row is enforce; or gh pr create failed",
+        "refused before gh was reached, or gh failed: a missing --title or --pattern, a number that is not a whole number of at least one, an expand-contract PR without --expand-step (or --expand-step on another pattern), both body flags, a body file that cannot be read, a body with approval syntax, or no sender the environment can name, a --pattern-override that is blank, spans two lines or has more than one sentence, or a diff that fails the pattern-match check while the judge-pattern-match row is enforce; or gh pr create failed",
     },
   ],
   effects: {
