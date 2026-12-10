@@ -267,9 +267,11 @@ export function gateFor(
 ): Gate {
   const sent = sendBackStanding(trail, head);
   if (sent !== undefined) {
+    const carried =
+      sent.carriedFrom === undefined ? "" : `, carried to head ${short(head)}`;
     return {
       ok: false,
-      reason: `PR #${pr} was not merged: the judge sent head ${short(head)} back on ${sent.at} with the reason "${oneLine(sent.reason)}", and no approval of that head is newer than it. The judge must judge the head again, and approve it only if it passes; then rerun \`${rerun.merge}\`.`,
+      reason: `PR #${pr} was not merged: the judge sent head ${short(sent.carriedFrom ?? head)} back on ${sent.at} with the reason "${oneLine(sent.reason)}"${carried}, and no approval of that head is newer than it. The judge must judge the head again, and approve it only if it passes; then rerun \`${rerun.merge}\`.`,
     };
   }
   const approval = newest(approvalsOn(trail, head));
