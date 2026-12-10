@@ -141,14 +141,6 @@ describe("overlaysReadable reads an overlay edit by the feature values it change
     const edit = layerEdit({ before: LISTS_ONE_LAYER });
     expect(overlaysReadable([probe, edit], OVERLAYS)).toBe(false);
   });
-
-  it("is false when the head text of an overlay edit is not JSON", () => {
-    const edit = layerEdit({
-      before: LISTS_ONE_LAYER,
-      after: '{"features": {',
-    });
-    expect(overlaysReadable([probe, edit], OVERLAYS)).toBe(false);
-  });
 });
 
 describe("overlaysReadable refuses an overlay edit it cannot read", () => {

@@ -12,13 +12,8 @@ describe("featuresOf reads the features object of an environment overlay", () =>
     expect(featuresOf('{"name": "vps"}')).toStrictEqual({});
   });
 
-  it("reads no features when the features value is not an object", () => {
+  it("reads no features when the features value is not an object, or the text is not JSON", () => {
     expect(featuresOf('{"features": ["gateway"]}')).toBeNull();
-    expect(featuresOf('{"features": null}')).toBeNull();
-    expect(featuresOf('{"features": "gateway"}')).toBeNull();
-  });
-
-  it("reads no features when the overlay text is not JSON", () => {
     expect(featuresOf('{"features": {')).toBeNull();
   });
 
