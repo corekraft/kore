@@ -29,7 +29,7 @@ vi.mock("./judge-shared.js", () => ({
 }));
 
 const SPEC = "tools/harness/src/cli/pr-evidence-command.spec.ts";
-const REASON = `test 1 is the file ${SPEC}, which is not executable, so it cannot run as a test. Give a command that runs it, such as mise run test-related ${SPEC}.`;
+const REASON = `test 1 is the file ${SPEC}, which is not executable, so it cannot run as a test. Give a command that runs it: for a spec under tools/harness or tools/kore, mise run test-related ${SPEC}; for any other file, the command that runs that kind of file, such as node --test ${SPEC}.`;
 
 function fixture(tests: string[]) {
   const run = vi.fn();
@@ -70,7 +70,7 @@ describe("pr evidence refuses a named test that is a file path", () => {
     expect(writeEvidence).not.toHaveBeenCalled();
   });
 
-  it("checks the named tests against the repository root before any evidence runs", async () => {
+  it("checks the named tests against the repository root", async () => {
     const { context, run } = fixture([SPEC]);
     await prEvidenceRun(context);
     expect(testFileRefusalsOf).toHaveBeenCalledWith([SPEC], { run }, "/repo");

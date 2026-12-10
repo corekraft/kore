@@ -92,7 +92,7 @@ export async function testFileRefusalsOf(
   for (const [index, test] of tests.entries()) {
     if (isOneWord(test) && (await isUnexecutableFile(runner, test, root))) {
       reasons.push(
-        `test ${index + 1} is the file ${test}, which is not executable, so it cannot run as a test. Give a command that runs it, such as mise run test-related ${test}.`,
+        `test ${index + 1} is the file ${test}, which is not executable, so it cannot run as a test. Give a command that runs it: for a spec under tools/harness or tools/kore, mise run test-related ${test}; for any other file, the command that runs that kind of file, such as node --test ${test}.`,
       );
     }
   }
