@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Checks } from "./checks.js";
+import type { Check, Checks } from "./checks.js";
 import { summary } from "./precheck-summary.js";
 import type { Report } from "./precheck.js";
 
@@ -232,5 +232,33 @@ describe("summary of a release pull request", () => {
       releaseProof,
     };
     expect(summary(report).split("\n")).toContain(line);
+  });
+});
+
+describe("summary of the live run check of a No flag change", () => {
+  const LINK = "https://github.com/corekraft/kore/pull/42#issuecomment-99";
+  const reportWith = (liveRun: Check | undefined): Report => ({
+    pr: 42,
+    ok: false,
+    reviewers: REVIEWERS,
+    pattern: "expand-contract",
+    idea: "0196",
+    declaration: { ok: true },
+    checks: CHECKS,
+    ...(liveRun === undefined ? {} : { liveRun }),
+  });
+
+  it("prints one live run line that names the link it passed", () => {
+    const lines = summary(reportWith({ result: "pass", detail: LINK })).split(
+      "\n",
+    );
+    expect(lines.filter((line) => line.startsWith("live run:"))).toEqual([
+      `live run: pass (${LINK})`,
+    ]);
+  });
+
+  it("prints no live run line when the report has none", () => {
+    const lines = summary(reportWith(undefined)).split("\n");
+    expect(lines.some((line) => line.startsWith("live run:"))).toBe(false);
   });
 });

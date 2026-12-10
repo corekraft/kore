@@ -87,6 +87,7 @@ export interface FlagEntry {
   kind: FlagKind;
   applies: string[];
   neverRetire?: boolean;
+  retired?: boolean;
   requires?: string[];
   pending?: boolean;
   notApplicable?: string[];

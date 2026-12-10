@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { liveRunCheck } from "./live-run-check.js";
-import { LIVE_RUN_UNVERIFIED, withLiveRun } from "./live-run.js";
+import { attachLiveRun, LIVE_RUN_UNVERIFIED, withLiveRun } from "./live-run.js";
 
 vi.mock("./live-run-check.js", () => ({ liveRunCheck: vi.fn() }));
 
@@ -98,6 +98,66 @@ describe("withLiveRun marks a no-flag report with the result of its live run che
     expect(liveRunCheck).toHaveBeenCalledWith(
       expect.objectContaining({ head: "" }),
     );
+  });
+});
+
+describe("attachLiveRun attaches the live run check and never changes ok", () => {
+  const declared = { noFlag: "no flag fits", liveRun: LINK };
+
+  it("leaves a report with no no-flag declaration alone, with no check and no read", async () => {
+    const report = { pr: PR, head: HEAD, ok: true, unverified: ["scan"] };
+    const result = await attachLiveRun(API, REPO, { liveRun: LINK }, report);
+    expect(result).toBe(report);
+    expect(liveRunCheck).not.toHaveBeenCalled();
+    expect(API).not.toHaveBeenCalled();
+  });
+
+  it("hands the report's pull request, head and link to the check", async () => {
+    await attachLiveRun(API, REPO, declared, { pr: PR, head: HEAD, ok: true });
+    expect(liveRunCheck).toHaveBeenCalledWith({
+      api: API,
+      repo: REPO,
+      pr: PR,
+      head: HEAD,
+      link: LINK,
+    });
+  });
+
+  it("keeps ok true when the check fails, so the checklist mode decides the verdict", async () => {
+    vi.mocked(liveRunCheck).mockResolvedValue(failing);
+    const result = await attachLiveRun(API, REPO, declared, {
+      pr: PR,
+      head: HEAD,
+      ok: true,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.liveRun).toEqual(failing);
+  });
+
+  it("keeps ok false when the report was not ok, even with a passing check", async () => {
+    const result = await attachLiveRun(API, REPO, declared, {
+      pr: PR,
+      head: HEAD,
+      ok: false,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.liveRun).toEqual(passing);
+  });
+
+  it("attaches the check and the unverified note to a passing report, and keeps ok", async () => {
+    const result = await attachLiveRun(API, REPO, declared, {
+      pr: PR,
+      head: HEAD,
+      ok: true,
+      unverified: ["scan"],
+    });
+    expect(result).toEqual({
+      pr: PR,
+      head: HEAD,
+      ok: true,
+      liveRun: passing,
+      unverified: ["scan", LIVE_RUN_UNVERIFIED],
+    });
   });
 });
 

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
 import { terminalsFor } from "../session/index.js";
 import type { Terminal, Terminals } from "../terminal/index.js";
-import { CHECKS_POLL_MS } from "./pr-checks.js";
 import {
   hcChildrenFor,
   startPrWatchers,
@@ -11,9 +10,15 @@ import {
   withPause,
   type Pause,
 } from "./wait-hc-children.js";
+import { childrenPause, messageOf, pollPause } from "./wait-pause.js";
 
 vi.mock("../session/index.js", () => ({
   terminalsFor: vi.fn(),
+}));
+vi.mock("./wait-pause.js", () => ({
+  childrenPause: vi.fn(),
+  messageOf: vi.fn(),
+  pollPause: vi.fn(),
 }));
 
 const T0 = Date.parse("2026-01-02T03:04:05.000Z");
@@ -54,6 +59,8 @@ function hcCaller(): TerminalsMock {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(messageOf).mockImplementation((error) => error.error.message);
+  vi.mocked(childrenPause).mockReturnValue(vi.fn(async () => false));
 });
 
 describe("hcChildrenFor: the children wait runs only for a --pr target, from an hc terminal", () => {
@@ -88,37 +95,34 @@ describe("hcChildrenFor: the children wait runs only for a --pr target, from an 
   });
 });
 
-describe("withPause: the wait runs on the caller's children on hc, and on the checks' poll interval otherwise", () => {
-  it("runs with the poll pause, and starts no watcher, when the caller is not an hc terminal", async () => {
+describe("withPause: the wait runs on the checks' poll interval, on hc as off it", () => {
+  it("runs on the pause pollPause gives, and starts no watcher, when the caller is not an hc terminal", async () => {
     const terminals = hcCaller();
     terminals.self.mockReturnValue(undefined);
-    const { clock, sleep } = clockAt();
-    const run = vi.fn(async (pause: Pause) =>
-      (await pause(CHECKS_POLL_MS + 1)) ? 1 : 0,
-    );
+    const { clock } = clockAt();
+    const pause = vi.fn(async () => false);
+    vi.mocked(pollPause).mockReturnValue(pause);
+    const run = vi.fn(async (_pause: Pause) => 0);
+    const deps = { clock };
 
-    const deps = { clock, stderr: vi.fn() } as unknown as CliDeps;
     expect(await withPause(deps, { prs: [5], ideas: 0 }, PLACE, run)).toBe(0);
-    expect(sleep).toHaveBeenCalledExactlyOnceWith(CHECKS_POLL_MS);
+    expect(pollPause).toHaveBeenCalledExactlyOnceWith(clock);
+    expect(run).toHaveBeenCalledExactlyOnceWith(pause);
     expect(terminals.run).not.toHaveBeenCalled();
   });
 
-  it("runs under the watchers of the caller's children on hc, and stops them when the wait returns", async () => {
+  it("starts no gh watch child for a pull request wait from an hc terminal, and runs on the poll pause", async () => {
     const terminals = hcCaller();
-    terminals.run.mockResolvedValue({ id: "t7" });
-    terminals.kill.mockResolvedValue({ id: "t7" });
-    const deps = {
-      clock: clockAt().clock,
-      stderr: vi.fn(),
-    } as unknown as CliDeps;
+    const { clock } = clockAt();
+    const pause = vi.fn(async () => false);
+    vi.mocked(pollPause).mockReturnValue(pause);
+    const run = vi.fn(async (_pause: Pause) => 0);
+    const deps = { clock };
 
-    expect(
-      await withPause(deps, { prs: [5], ideas: 0 }, PLACE, async () => 0),
-    ).toBe(0);
-    expect(terminals.run).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ name: "pr-watch-5", parent: "t1" }),
-    );
-    expect(terminals.kill).toHaveBeenCalledExactlyOnceWith("t7");
+    expect(await withPause(deps, { prs: [5], ideas: 0 }, PLACE, run)).toBe(0);
+    expect(terminals.run).not.toHaveBeenCalled();
+    expect(terminals.list).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledExactlyOnceWith(pause);
   });
 });
 

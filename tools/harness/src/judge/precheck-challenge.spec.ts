@@ -28,6 +28,9 @@ import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { apiFor, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
+vi.mock("./live-run.js", () => ({
+  attachLiveRun: async (...[, , , report]: unknown[]) => report,
+}));
 vi.mock("./checks.js");
 vi.mock("./declaration-gate.js");
 vi.mock("./diff.js");
