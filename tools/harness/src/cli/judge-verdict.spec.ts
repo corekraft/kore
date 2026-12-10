@@ -6,6 +6,10 @@ import { trailFor } from "./judge-verdict.js";
 
 vi.mock("../judge/index.js", () => ({ trailOf: vi.fn() }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
+vi.mock("./judge-carry-output.js", () => ({
+  carryLines: vi.fn(),
+  carryJson: vi.fn(),
+}));
 
 const context = { deps: {} } as unknown as CommandContext;
 const TARGET = {

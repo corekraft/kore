@@ -4,7 +4,6 @@ import {
   approvedAfter,
   sendBackBody,
   sentBackAt,
-  trailOf,
 } from "../judge/index.js";
 import { APPROVAL_REFUSAL, signedBody } from "../sender/index.js";
 import { JUDGE_ENV, REPO, ROOT } from "./judge-command-support.js";
@@ -14,6 +13,7 @@ import {
   sendBackOf,
 } from "./judge-send-back-commands-support.js";
 import { sendBackCommand } from "./judge-send-back-commands.js";
+import { trailFor } from "./judge-verdict.js";
 import { readTextOption } from "./text-option.js";
 
 vi.mock("./judge-owner.js", () => ({
@@ -25,8 +25,12 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   approvedAfter: vi.fn(() => false),
   readPr: vi.fn(),
   sentBackAt: vi.fn(() => undefined),
-  trailOf: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
   sendBackBody: vi.fn(),
+}));
+vi.mock("./judge-verdict.js", () => ({
+  trailFor: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
+  carryLines: vi.fn(() => ""),
+  carryJson: vi.fn(() => ({})),
 }));
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
@@ -124,7 +128,7 @@ describe("judge send-back posts a reason again after a judge approval", () => {
     const trail = { approvals: [], sendBacks: [] };
     vi.mocked(hasSentBack).mockReturnValue(true);
     vi.mocked(sentBackAt).mockReturnValue("2026-01-02T04:00:00Z");
-    vi.mocked(trailOf).mockResolvedValue(trail);
+    vi.mocked(trailFor).mockResolvedValue(trail);
     vi.mocked(approvedAfter).mockReturnValue(true);
 
     expect(await sendBackCommand.run(context)).toBe(0);
