@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { writeEvidence } from "../evidence/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { prEvidenceRun } from "./pr-evidence-command.js";
-import { testFileRefusalsOf } from "./pr-evidence-refusals.js";
+import { refusalsOf, testFileRefusalsOf } from "./pr-evidence-refusals.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
 vi.mock("./pr-evidence-route.js", () => ({ onActionsWhenOn: vi.fn() }));
@@ -56,6 +56,7 @@ beforeEach(() => {
   vi.mocked(failed).mockReturnValue(1);
   vi.mocked(prNumber).mockReturnValue(2192);
   vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
+  vi.mocked(refusalsOf).mockResolvedValue([]);
   vi.mocked(testFileRefusalsOf).mockResolvedValue([REASON]);
 });
 
