@@ -20,6 +20,10 @@ vi.mock("../judge/index.js", async (original) => ({
   parseDeclaration: vi.fn(),
   patternNoneOn: vi.fn(),
 }));
+vi.mock("../runtime/index.js", async (original) => ({
+  ...(await original<typeof import("../runtime/index.js")>()),
+  readRepository: vi.fn(() => ({ ok: true, value: undefined })),
+}));
 vi.mock("./judge-shared.js");
 vi.mock("./pr-declaration-blocks-flag.js", () => ({
   prDeclarationBlocksOn: vi.fn(),

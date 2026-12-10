@@ -42,7 +42,7 @@ describe("auditDeclaration", () => {
     ).toEqual({
       ok: false,
       reason:
-        "The `Safety pattern:` line is present but not the last line of the PR body. Lines follow it: `Idea: x`. Move the line to the end, below them, or run `harness judge declaration --move` to print the body with the line moved.",
+        "The `Safety pattern:` line is present but not the last line of the PR body. Lines follow it: `Idea: x`. Move the line to the end, below them, or print the body with the line moved: `harness judge declaration --move < body.md` for a body on stdin, or `harness judge declaration <pr> --repo <owner/name> --move` for a PR.",
     });
   });
 

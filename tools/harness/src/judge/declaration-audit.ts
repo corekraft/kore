@@ -87,7 +87,7 @@ function visibleLinesOf(body: string): string[] {
 
 function notLastReason(following: string[]): string {
   const named = following.map((line) => `\`${line}\``).join(", ");
-  return `The \`Safety pattern:\` line is present but not the last line of the PR body. Lines follow it: ${named}. Move the line to the end, below them, or run \`harness judge declaration --move\` to print the body with the line moved.`;
+  return `The \`Safety pattern:\` line is present but not the last line of the PR body. Lines follow it: ${named}. Move the line to the end, below them, or print the body with the line moved: \`harness judge declaration --move < body.md\` for a body on stdin, or \`harness judge declaration <pr> --repo <owner/name> --move\` for a PR.`;
 }
 
 export function frictionOf(body: string): Friction[] {
