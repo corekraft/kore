@@ -66,6 +66,23 @@ const retiredCode = [
 
 const DIFF = [retiredOverlay, retiredCatalog, retiredCode].join("\n");
 
+const HARNESS_ENTRY = `"name": "${FLAG}", "kind": "harness", "applies": ["local"]`;
+
+function harnessDiff(retiredMark: boolean): string {
+  const mark = retiredMark ? ', "retired": true' : "";
+  return [
+    `diff --git a/${CATALOG} b/${CATALOG}`,
+    `--- a/${CATALOG}`,
+    `+++ b/${CATALOG}`,
+    "@@ -1,3 +1,3 @@",
+    '   "flags": [',
+    `-    { ${HARNESS_ENTRY}, "requires": ["${RULE_FLAG}"] },`,
+    `+    { ${HARNESS_ENTRY}${mark} },`,
+    "   ]",
+    retiredCode,
+  ].join("\n");
+}
+
 interface BaseState {
   rule?: boolean;
   retiring?: boolean;
@@ -78,6 +95,7 @@ function answers(
   record: string | undefined,
   baseOverlay: string,
   baseCatalog: string,
+  diff: string,
 ): FakeResponse[] {
   const listing = record === undefined ? "" : `${RECORD}\n`;
   return [
@@ -104,7 +122,7 @@ function answers(
     },
     {
       match: (_command, args) => args[0] === "pr" && args[1] === "diff",
-      result: { stdout: DIFF },
+      result: { stdout: diff },
     },
     {
       match: (_command, args) =>
@@ -144,6 +162,25 @@ function answers(
   ];
 }
 
+function precheckWith(
+  record: string | undefined,
+  baseOverlay: string,
+  baseCatalog: string,
+  diff: string,
+  activated: boolean,
+) {
+  const fixture = harness(activated ? { [LEDGER]: activationLine } : {});
+  const runner = new FakeRunner(
+    answers(record, baseOverlay, baseCatalog, diff),
+  );
+  const context: CommandContext = {
+    json: false,
+    options: {},
+    deps: { ...fixture.deps, runner },
+  };
+  return precheck(context, "/repo", REPO, PR, ["reviewer-bot"]);
+}
+
 function retirement(record: string | undefined, base: BaseState = {}) {
   const {
     rule = true,
@@ -154,14 +191,28 @@ function retirement(record: string | undefined, base: BaseState = {}) {
   } = base;
   const baseOverlay = `{"features": {"${RULE_FLAG}": ${rule}, "${FLAG}": ${retiring}}}\n`;
   const baseCatalog = `${JSON.stringify({ flags: [{ name: FLAG, kind, applies }] })}\n`;
-  const fixture = harness(activated ? { [LEDGER]: activationLine } : {});
-  const runner = new FakeRunner(answers(record, baseOverlay, baseCatalog));
-  const context: CommandContext = {
-    json: false,
-    options: {},
-    deps: { ...fixture.deps, runner },
-  };
-  return precheck(context, "/repo", REPO, PR, ["reviewer-bot"]);
+  return precheckWith(record, baseOverlay, baseCatalog, DIFF, activated);
+}
+
+function harnessRetirement(record: string | undefined, retiredMark: boolean) {
+  const baseOverlay = `{"features": {"${RULE_FLAG}": true, "${FLAG}": true}}\n`;
+  const baseCatalog = `${JSON.stringify({
+    flags: [
+      {
+        name: FLAG,
+        kind: "harness",
+        applies: ["local"],
+        requires: [RULE_FLAG],
+      },
+    ],
+  })}\n`;
+  return precheckWith(
+    record,
+    baseOverlay,
+    baseCatalog,
+    harnessDiff(retiredMark),
+    true,
+  );
 }
 
 describe("the judge precheck contract: a retirement pull request is a contract step when its flag has a recorded local outcome", () => {
@@ -219,6 +270,24 @@ describe("the judge precheck contract: a retirement pull request is a contract s
   it("refuses the retirement when the only recorded outcome for the flag is in vps", async () => {
     expect(await retirement(provenIdea({ Environment: "vps" }))).toMatchObject({
       patternMatches: false,
+    });
+  });
+
+  it.fails(
+    "accepts the retirement of a harness flag whose catalog entry is marked retired, with its local overlay entry left true and no Expand proof comment",
+    async () => {
+      expect(await harnessRetirement(provenIdea(), true)).toMatchObject({
+        patternMatches: true,
+      });
+    },
+  );
+
+  it("refuses the same retirement of a harness flag when its catalog entry lacks the retired mark", async () => {
+    expect(await harnessRetirement(provenIdea(), false)).toMatchObject({
+      patternMatches: false,
+      patternMismatch: expect.stringContaining(
+        "deletes 1 file(s); that is a contract step",
+      ),
     });
   });
 });
