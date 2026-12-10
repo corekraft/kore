@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  activationProof,
+  activationProofWithRunGate,
   flagRequires,
   readOverlay,
   withFlagOn,
@@ -22,7 +22,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
 }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
-  activationProof: vi.fn(),
+  activationProofWithRunGate: vi.fn(),
   assertMayTurnOn: vi.fn(),
   flagRequires: vi.fn().mockResolvedValue([]),
   proofEnvironments: vi.fn(
@@ -30,6 +30,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
       Promise.resolve(target.environment),
   ),
   readOverlay: vi.fn(),
+  runGateOn: vi.fn().mockResolvedValue(false),
   withFlagOn: vi.fn(),
 }));
 
@@ -62,7 +63,10 @@ const overlayWith = (features: Record<string, boolean>) => ({
 
 beforeEach(() => {
   vi.mocked(flagRequires).mockResolvedValue([]);
-  vi.mocked(activationProof).mockResolvedValue({ proof: PROOF, refused: [] });
+  vi.mocked(activationProofWithRunGate).mockResolvedValue({
+    proof: PROOF,
+    refused: [],
+  });
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
   vi.mocked(readOverlay).mockResolvedValue(overlayWith({ [FLAG]: false }));
@@ -78,7 +82,7 @@ describe("flag activate refuses judge-pattern-none until a replay passes", () =>
     expect(await command().run(context)).toBe(FAILED);
     expect(err()).toContain("pull request 2 adds new behaviour");
     expect(writeFile).not.toHaveBeenCalled();
-    expect(activationProof).not.toHaveBeenCalled();
+    expect(activationProofWithRunGate).not.toHaveBeenCalled();
   });
 
   it("turns the flag on once the replay has passed and the proof stands", async () => {
