@@ -49,6 +49,7 @@ export {
   findProof,
   liveRunFlags,
   isWaiverRefusal,
+  lines as outcomeFields,
   recordedProofs,
 } from "./proof.js";
 export { datedProofs } from "./dated-proofs.js";
