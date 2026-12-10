@@ -14,6 +14,10 @@ repositories {
     mavenCentral()
 }
 
+springBoot {
+    mainClass.set("dev.kore.bff.ApplicationKt")
+}
+
 dependencies {
     implementation(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
     implementation("org.springframework.boot:spring-boot-starter-web")

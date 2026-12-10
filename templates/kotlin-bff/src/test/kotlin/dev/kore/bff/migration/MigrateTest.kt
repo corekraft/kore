@@ -1,8 +1,10 @@
 package dev.kore.bff.migration
 
+import org.flywaydb.core.api.FlywayException
 import org.flywaydb.database.postgresql.PostgreSQLConfigurationExtension
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class MigrateTest {
@@ -37,5 +39,22 @@ class MigrateTest {
     @Test
     fun `never baselines a database that already holds tables`() {
         assertFalse(configuration.isBaselineOnMigrate)
+    }
+
+    @Test
+    fun `turns Flyway's refusal of a database the app already started against into the README recovery, not its baseline advice`() {
+        val refusal = recoveryFor(
+            FlywayException(
+                "Found non-empty schema(s) \"public\" but no schema history table. " +
+                    "Use baseline() or set baselineOnMigrate to true to initialize the schema history table with baseline on migrate.",
+            ),
+        )
+
+        assertEquals(RECOVERY, refusal?.message)
+    }
+
+    @Test
+    fun `lets every other Flyway failure propagate unchanged`() {
+        assertNull(recoveryFor(FlywayException("Validate failed: Migration checksum mismatch")))
     }
 }

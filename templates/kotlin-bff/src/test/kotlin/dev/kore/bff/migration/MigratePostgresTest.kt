@@ -1,6 +1,8 @@
 package dev.kore.bff.migration
 
+import dev.kore.bff.session.SessionSchema
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 import org.testcontainers.postgresql.PostgreSQLContainer
@@ -90,7 +92,21 @@ class MigratePostgresTest {
         assertEquals(1, database.count("SELECT COUNT(*) FROM schema_migrations WHERE success"))
     }
 
+    @Test
+    fun `refuses a database that the app already started against, names the recovery, and records no history`() {
+        val database = emptyDatabase()
+        SessionSchema(database.dataSource()).create()
+
+        val refusal = assertThrows(IllegalStateException::class.java) { migrate(database) }
+
+        assertEquals(RECOVERY, refusal.message)
+        assertEquals(0, database.count(SCHEMA_HISTORY_TABLE_SQL))
+    }
+
     private companion object {
+        const val SCHEMA_HISTORY_TABLE_SQL =
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'schema_migrations'"
+
         const val SESSION_TABLES_SQL =
             "SELECT COUNT(*) FROM information_schema.tables " +
                 "WHERE table_name IN ('spring_session', 'spring_session_attributes')"
