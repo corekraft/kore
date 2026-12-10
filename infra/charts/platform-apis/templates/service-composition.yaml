@@ -75,7 +75,9 @@ spec:
                     - source:
                         namespaces: [{{ $org }}, observability]
                     - source:
-                        principals: ["cluster.local/ns/kore-system/sa/kore-gateway"]
+                        principals: ["cluster.local/ns/kore-system/sa/kore-gateway"]`}}{{- if and .Values.features (index .Values.features "external-gateway") }}
+                    - source:
+                        principals: ["cluster.local/ns/kore-system/sa/kore-gateway-external"]{{ end }}{{`
             {{- range $grant := $cross }}
             {{- $parts := splitList "/" $grant }}
                     - source:
