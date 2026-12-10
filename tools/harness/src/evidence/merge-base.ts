@@ -12,6 +12,25 @@ import { testFilesOf, verdictOf } from "./proof.js";
 import type { Proof } from "./section.js";
 
 const HARNESS_PACKAGE = "tools/harness";
+const HARNESS_LOCK_FILE = `${HARNESS_PACKAGE}/package-lock.json`;
+
+async function hasHarnessPackage(
+  runner: Runner,
+  site: CheckoutSite,
+  mergeBase: string,
+): Promise<boolean> {
+  const done = await runner.run(
+    "git",
+    ["ls-tree", mergeBase, "--", HARNESS_LOCK_FILE],
+    { cwd: site.root },
+  );
+  if (done.code !== 0) {
+    throw new JudgeError(
+      `Cannot read the tree of the merge base ${mergeBase.slice(0, 12)} of PR #${site.pr} in this checkout, so it is unknown whether ${HARNESS_LOCK_FILE} exists there: ${done.stderr.trim() || "no output"}. Nothing ran at the merge base. Fetch the PR's base branch into this checkout, then rerun harness pr evidence.`,
+    );
+  }
+  return done.stdout.trim() !== "";
+}
 
 async function buildHarnessBundle(
   runner: Runner,
@@ -85,6 +104,7 @@ export async function runAtMergeBase(
   },
 ): Promise<Proof> {
   const applied = await testFilesChanged(runner, site, mergeBase, head);
+  const harness = await hasHarnessPackage(runner, site, mergeBase);
   const dir = checkoutDir(site, "base-", mergeBase);
   await addCheckout(runner, site, dir, mergeBase, "merge base");
   try {
@@ -100,14 +120,22 @@ export async function runAtMergeBase(
         );
       }
     }
+    const packages = new Set(touchedPackages(plan.paths));
+    if (harness) {
+      packages.add(HARNESS_PACKAGE);
+    } else {
+      packages.delete(HARNESS_PACKAGE);
+    }
     await installDependencies(
       runner,
       dir,
       site.pr,
       { label: "merge base", commit: mergeBase },
-      [...new Set([...touchedPackages(plan.paths), HARNESS_PACKAGE])],
+      [...packages],
     );
-    await buildHarnessBundle(runner, dir, site.pr, mergeBase);
+    if (harness) {
+      await buildHarnessBundle(runner, dir, site.pr, mergeBase);
+    }
     if (plan.setup.length > 0) {
       await runCommands(runner, dir, plan.setup);
     }
