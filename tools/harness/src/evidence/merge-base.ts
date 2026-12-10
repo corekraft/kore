@@ -21,10 +21,15 @@ async function hasHarnessPackage(
 ): Promise<boolean> {
   const done = await runner.run(
     "git",
-    ["cat-file", "-e", `${mergeBase}:${HARNESS_LOCK_FILE}`],
+    ["ls-tree", mergeBase, "--", HARNESS_LOCK_FILE],
     { cwd: site.root },
   );
-  return done.code === 0;
+  if (done.code !== 0) {
+    throw new JudgeError(
+      `Cannot read the tree of the merge base ${mergeBase.slice(0, 12)} of PR #${site.pr} in this checkout, so it is unknown whether ${HARNESS_LOCK_FILE} exists there: ${done.stderr.trim() || "no output"}. Nothing ran at the merge base. Fetch the PR's base branch into this checkout, then rerun harness pr evidence.`,
+    );
+  }
+  return done.stdout.trim() !== "";
 }
 
 async function buildHarnessBundle(
@@ -115,15 +120,18 @@ export async function runAtMergeBase(
         );
       }
     }
-    const packages = harness
-      ? [...touchedPackages(plan.paths), HARNESS_PACKAGE]
-      : touchedPackages(plan.paths);
+    const packages = new Set(touchedPackages(plan.paths));
+    if (harness) {
+      packages.add(HARNESS_PACKAGE);
+    } else {
+      packages.delete(HARNESS_PACKAGE);
+    }
     await installDependencies(
       runner,
       dir,
       site.pr,
       { label: "merge base", commit: mergeBase },
-      [...new Set(packages)],
+      [...packages],
     );
     if (harness) {
       await buildHarnessBundle(runner, dir, site.pr, mergeBase);

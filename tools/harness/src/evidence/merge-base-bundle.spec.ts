@@ -40,8 +40,12 @@ const SETUP_THEN_TEST = {
 };
 
 const lockFileProbe = (present: boolean): FakeResponse => ({
-  match: (command, args) => command === "git" && args[0] === "cat-file",
-  result: { code: present ? 0 : 1 },
+  match: (command, args) => command === "git" && args[0] === "ls-tree",
+  result: {
+    stdout: present
+      ? "100644 blob 0a1b2c\ttools/harness/package-lock.json\n"
+      : "",
+  },
 });
 
 const buildsIn = (runner: FakeRunner) =>
@@ -66,7 +70,7 @@ beforeEach(() => {
 describe("runAtMergeBase builds the harness bundle in the merge-base checkout before the setup and the tests run", () => {
   it("builds the bundle after the install, and before the setup and the tests", async () => {
     vi.mocked(touchedPackages).mockReturnValue(["tools/harness"]);
-    const runner = new FakeRunner([]);
+    const runner = new FakeRunner([lockFileProbe(true)]);
     const buildsSeen: Record<string, number> = {};
     vi.mocked(installDependencies).mockImplementation(async () => {
       buildsSeen["install"] = buildsIn(runner);
@@ -83,7 +87,7 @@ describe("runAtMergeBase builds the harness bundle in the merge-base checkout be
 
   it("installs tools/harness even when the PR touches no package, so the bundle can build", async () => {
     vi.mocked(touchedPackages).mockReturnValue([]);
-    const runner = new FakeRunner([]);
+    const runner = new FakeRunner([lockFileProbe(true)]);
     await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, SETUP_THEN_TEST);
     expect(installDependencies).toHaveBeenCalledWith(
       runner,
@@ -96,6 +100,7 @@ describe("runAtMergeBase builds the harness bundle in the merge-base checkout be
 
   it("refuses when the build exits non-zero, naming the fix, runs no command, and still removes the checkout", async () => {
     const runner = new FakeRunner([
+      lockFileProbe(true),
       {
         match: (command) => command === "npm",
         result: { code: 1, stderr: "Could not resolve esbuild\n" },
@@ -146,5 +151,32 @@ describe("runAtMergeBase installs and builds the harness package only when the m
       DIR,
       SETUP_THEN_TEST.tests,
     );
+  });
+
+  it("skips the harness install even when the PR touches the harness package and the merge base has no lock file", async () => {
+    vi.mocked(touchedPackages).mockReturnValue(["tools/harness"]);
+    const runner = new FakeRunner([lockFileProbe(false)]);
+    await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, SETUP_THEN_TEST);
+    expect(installDependencies).toHaveBeenCalledWith(
+      runner,
+      DIR,
+      2195,
+      { label: "merge base", commit: MERGE_BASE },
+      [],
+    );
+  });
+
+  it("refuses, naming the merge base, when git cannot read its tree, and adds no checkout", async () => {
+    const runner = new FakeRunner([
+      {
+        match: (command, args) => command === "git" && args[0] === "ls-tree",
+        result: { code: 128, stderr: "fatal: not a tree object\n" },
+      },
+    ]);
+    await expect(
+      runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, SETUP_THEN_TEST),
+    ).rejects.toThrow("Cannot read the tree of the merge base 111122223333");
+    expect(addCheckout).not.toHaveBeenCalled();
+    expect(installDependencies).not.toHaveBeenCalled();
   });
 });
