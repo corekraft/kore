@@ -2,7 +2,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const reportHelp: CommandHelp = {
   purpose:
-    "Counts each UTC day of a range of canary minutes, read from the log reader pod of a named kubectl context, as up, down or excluded minutes, and prints the counts as one JSON object. A minute is down when its record is missing, when a request in it failed, or when it has a gap. It only reads: it writes no file and changes no log.",
+    "Counts each UTC day of a range of canary minutes, read from the log reader pod of a named kubectl context, as up, down or excluded minutes, and prints the counts as one JSON object. A minute is down when its record is missing, when a request in it failed, or when it has a gap. A minute inside an item of infra/catalog/canary-exclusions.json counts as excluded and not down, and the report lists each item it used. It only reads: it writes no file and changes no log.",
   when: "To see how many minutes the canary prober was up on each day of a range, from the logs it wrote to its log reader.",
   whenNot:
     "To change a log or an exclusion. The command reads the logs and counts them; it never changes them.",

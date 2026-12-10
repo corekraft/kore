@@ -126,6 +126,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-recovery-hold",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-shared-gateway",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -668,6 +673,7 @@
         "applies": ["local"]
       },
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
+      { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-evidence-valid",
         "kind": "harness",
@@ -700,6 +706,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
-      { "name": "verdict-carry", "kind": "harness", "applies": ["local"] }
+      { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
+      { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] }
     ]
 }
