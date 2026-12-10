@@ -69,6 +69,7 @@ function inputs(
     release: undefined,
     flag: FLAG,
     entry: ENTRY,
+    manifest: [ENTRY],
     ...overrides,
   };
 }
@@ -210,14 +211,66 @@ describe("retireFactsOf: the outcomes, the reverts and the soak", () => {
     expect(retirementEnvironments).not.toHaveBeenCalled();
   });
 
-  it("reads only the environments the eligibility rule names for the entry, in its order", async () => {
+  it("reads the local overlay for the rule switch, then only the environments the eligibility rule names, in its order", async () => {
     vi.mocked(retirementEnvironments).mockReturnValue(["vps"]);
     const entry = { ...ENTRY, notApplicable: ["local"] };
     const { ledger } = ledgerWith([]);
     const facts = await retireFactsOf(inputs(ledger, { entry }));
     expect(retirementEnvironments).toHaveBeenCalledWith(entry);
     expect(facts.environments.map((e) => e.name)).toEqual(["vps"]);
-    expect(readOverlay).toHaveBeenCalledTimes(1);
-    expect(readOverlay).toHaveBeenCalledWith(fs, BASE, "vps");
+    expect(vi.mocked(readOverlay).mock.calls.map(([, , name]) => name)).toEqual(
+      ["local", "vps"],
+    );
+  });
+});
+
+describe("retireFactsOf: the local rule and the requirers", () => {
+  it("applies the local rule only when the local overlay sets flag-retire-local on", async () => {
+    vi.mocked(readOverlay).mockImplementation((_fs, _base, name) =>
+      Promise.resolve({
+        environment: name,
+        path: `infra/environments/${name}/environment.yaml`,
+        text: "",
+        features: { "flag-retire-local": name === "local" },
+      }),
+    );
+    const { ledger } = ledgerWith([]);
+    const on = await retireFactsOf(inputs(ledger));
+    expect(on.localRule).toBe(true);
+  });
+
+  it("keeps the soak rule when the local overlay does not set flag-retire-local", async () => {
+    vi.mocked(readOverlay).mockImplementation((_fs, _base, name) =>
+      Promise.resolve({
+        environment: name,
+        path: `infra/environments/${name}/environment.yaml`,
+        text: "",
+        features: {},
+      }),
+    );
+    const { ledger } = ledgerWith([]);
+    const off = await retireFactsOf(inputs(ledger));
+    expect(off.localRule).toBe(false);
+  });
+
+  it("lists each other manifest entry that requires the flag, and no other", async () => {
+    const { ledger } = ledgerWith([]);
+    const requirer: ManifestEntry = {
+      name: "flag-waiting",
+      kind: "feature",
+      applies: ["local"],
+      requires: [FLAG],
+      pending: false,
+      notApplicable: [],
+    };
+    const unrelated: ManifestEntry = {
+      ...requirer,
+      name: "flag-free",
+      requires: [],
+    };
+    const facts = await retireFactsOf(
+      inputs(ledger, { manifest: [ENTRY, requirer, unrelated] }),
+    );
+    expect(facts.requiredBy).toEqual(["flag-waiting"]);
   });
 });

@@ -22,6 +22,7 @@ vi.mock("../flag/index.js", () => ({
   parseManifest: vi.fn(),
   readManifestText: vi.fn(),
   remainingReferences: vi.fn(),
+  keepsLocalEntry: vi.fn(() => false),
   retireRefusals: vi.fn(),
 }));
 vi.mock("./flag-command-helpers.js", () => ({
@@ -48,6 +49,7 @@ const ENTRY: ManifestEntry = {
   notApplicable: [],
 };
 const EDITS: RetireEdits = {
+  kept: [],
   overlays: [
     {
       path: "infra/environments/local/environment.yaml",
@@ -102,6 +104,8 @@ const facts = (): RetireFacts => ({
   reverts: [],
   soakDays: 14,
   now: new Date(NOW),
+  localRule: false,
+  requiredBy: [],
 });
 
 let ledger = recordingLedger();
@@ -145,6 +149,7 @@ describe("flag retire: the guard and the facts it judges", () => {
       release: LOCK,
       flag: FLAG,
       entry: ENTRY,
+      manifest: [ENTRY],
     });
     expect(retireRefusals).toHaveBeenCalledWith(facts());
   });

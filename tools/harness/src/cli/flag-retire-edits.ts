@@ -15,6 +15,7 @@ export interface RetireEdit {
 
 export interface RetireEdits {
   overlays: RetireEdit[];
+  kept: string[];
   manifest: RetireEdit;
 }
 
@@ -23,11 +24,16 @@ export async function retireEdits(
   base: string,
   flag: string,
   manifestText: string,
+  keepLocal: boolean,
 ): Promise<RetireEdits> {
   const overlays: RetireEdit[] = [];
+  const kept: string[] = [];
   for (const name of await environments(fs, base)) {
     const overlay = await readOverlay(fs, base, name);
-    if (Object.hasOwn(overlay.features, flag)) {
+    const declared = Object.hasOwn(overlay.features, flag);
+    if (declared && keepLocal && name === "local") {
+      kept.push(overlay.path);
+    } else if (declared) {
       overlays.push({
         path: overlay.path,
         original: overlay.text,
@@ -37,6 +43,7 @@ export async function retireEdits(
   }
   return {
     overlays,
+    kept,
     manifest: {
       path: FLAG_MANIFEST,
       original: manifestText,
