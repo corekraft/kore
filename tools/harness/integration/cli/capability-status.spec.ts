@@ -43,7 +43,14 @@ const FILES: Record<string, string> = {
   [CAPABILITIES]: DOCUMENT,
 };
 
-const ISSUES: Record<number, unknown> = {
+interface FakeIssue {
+  state: string;
+  stateReason: string;
+  labels: Array<{ name: string }>;
+  closedByPullRequestsReferences: Array<{ number: number }>;
+}
+
+const ISSUES: Record<number, FakeIssue> = {
   2270: {
     state: "CLOSED",
     stateReason: "COMPLETED",
@@ -65,12 +72,44 @@ const ISSUES: Record<number, unknown> = {
 };
 const MERGED = new Set([2300, 2301]);
 
-const reply = (value: unknown) =>
-  Promise.resolve(
-    value === undefined
-      ? { code: 1, stdout: "", stderr: "not found" }
-      : { code: 0, stdout: JSON.stringify(value), stderr: "" },
-  );
+function graphqlAnswer(query: string): RunResult {
+  const repository: Record<string, unknown> = {};
+  const errors: Array<{ type: string; message: string }> = [];
+  for (const [, index, text] of query.matchAll(
+    /item(\d+): issue\(number: (\d+)\)/g,
+  )) {
+    const number = Number(text);
+    const issue = ISSUES[number];
+    if (issue === undefined) {
+      repository[`item${index}`] = null;
+      errors.push({
+        type: "NOT_FOUND",
+        message: `Could not resolve to an Issue with the number of ${number}.`,
+      });
+      continue;
+    }
+    repository[`item${index}`] = {
+      state: issue.state,
+      stateReason: issue.stateReason,
+      labels: { nodes: issue.labels },
+      closedByPullRequestsReferences: {
+        nodes: issue.closedByPullRequestsReferences.map((pull) => ({
+          number: pull.number,
+          mergedAt: MERGED.has(pull.number) ? "2026-11-28" : null,
+        })),
+      },
+    };
+  }
+  const body =
+    errors.length > 0
+      ? { data: { repository }, errors }
+      : { data: { repository } };
+  return {
+    code: errors.length > 0 ? 1 : 0,
+    stdout: JSON.stringify(body),
+    stderr: "",
+  };
+}
 
 function runnerOf(listed: Record<string, string> = FILES): Runner {
   return {
@@ -83,11 +122,7 @@ function runnerOf(listed: Record<string, string> = FILES): Runner {
             stderr: "",
           });
         }
-        const number = Number(args[2]);
-        if (args[0] === "issue") {
-          return reply(ISSUES[number]);
-        }
-        return reply({ mergedAt: MERGED.has(number) ? "2026-11-28" : null });
+        return Promise.resolve(graphqlAnswer(String(args.at(-1))));
       },
     ),
   };
