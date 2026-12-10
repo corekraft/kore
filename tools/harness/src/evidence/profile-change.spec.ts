@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
 import { isDocPath, structuralIn } from "./doc-change.js";
 import { changeOf } from "./profile.js";
+import { EvidenceReadError } from "./read-error.js";
 import { FakeRunner } from "./write-support.js";
 
 vi.mock("../judge/index.js", () => ({
@@ -104,6 +105,9 @@ describe("changeOf reads a docs-only change, and reads its structure from the di
     const runner = diffRunner("", 1);
     await expect(changeOf(runner, INPUT, ["README.md"])).rejects.toThrow(
       JudgeError,
+    );
+    await expect(changeOf(runner, INPUT, ["README.md"])).rejects.toBeInstanceOf(
+      EvidenceReadError,
     );
     await expect(changeOf(runner, INPUT, ["README.md"])).rejects.toThrow(
       /gh pr diff failed for PR #12/,

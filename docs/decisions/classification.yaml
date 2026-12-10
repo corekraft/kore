@@ -1132,4 +1132,9 @@
       "home": "platform",
       "why": "Sets the proof that a change of any domain needs when it acts only on a first install and no flag can hold it; it refines the live-proof decision.",
     },
+  "0249":
+    {
+      "home": "factory",
+      "why": "The light path has no effect while the factory-merge flag is on, and the light-path flag stays off in local: the factory's merge route for a no-behaviour-change or feature-flagged pull request.",
+    },
 }
