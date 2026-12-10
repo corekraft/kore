@@ -1,8 +1,8 @@
 ---
 status: accepted
-summary: Behind the flag acme-dns01, vps only, cert-manager gets a Let's Encrypt staging and a production ClusterIssuer that solve DNS-01 through Cloudflare for the platform zone, with the DNS-01 self-check pointed at public resolvers so the in-cluster rewrite cannot hide the challenge; platform names get per-suborg wildcard certificates, foreign names get HTTP-01 per-name certificates, and the first live proof uses staging then production under one outcome.
+summary: Behind the flag acme-dns01, vps only, cert-manager gets a Let's Encrypt staging and a production ClusterIssuer that solve DNS-01 through Cloudflare for the platform zone, with the DNS-01 self-check pointed at public resolvers so the in-cluster rewrite cannot hide the challenge; platform names get per-suborg wildcard certificates, own-zone public names of external services get one DNS-01 certificate each, foreign names get HTTP-01 per-name certificates, and the first live proof uses staging then production under one outcome.
 date: 2026-11-30
-last-verified: 2026-11-30
+last-verified: 2026-12-10
 ---
 
 # ADR 0161: cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01
@@ -51,7 +51,9 @@ without approval (#1484).
 - **Certificate shape.** A name under the platform domain is served by a per-suborg
   wildcard (`*.<suborg>.<domain>`, DNS-01), so one issuance per suborg keeps the
   platform far under the cap and service names stay out of certificate
-  transparency. Internal names use the per-suborg internal wildcard under the same
+  transparency, except an own-zone public name of an external service, which the
+  [amendment of 2026-12-10](#amendment-2026-12-10-own-zone-public-names) gives its
+  own DNS-01 certificate. Internal names use the per-suborg internal wildcard under the same
   issuer. A foreign name gets one certificate per name by HTTP-01, because
   Kore never holds a credential for a zone it does not control; HTTP-01 needs port
   80 on the external Gateway, which is concept 4's firewall and listener change.
@@ -59,7 +61,9 @@ without approval (#1484).
 - **What becomes public.** DNS-01 for the internal wildcard writes
   `_acme-challenge.<suborg>.internal.<domain>` TXT records into the public zone and
   certificate transparency lists `*.<suborg>.internal.<domain>`. So the rule is
-  worded: no internal address or service name reaches public DNS. Suborg names do
+  worded: no internal address or internal service name reaches public DNS. An
+  own-zone public name of an external service does, as the amendment of
+  2026-12-10 says. Suborg names do
   (the owner accepted this).
 - **CAA and the issuer agree.** OpenTofu's CAA names the same CA, and gains the
   account binding after the first ACME account exists.
@@ -114,3 +118,7 @@ On 2026-11-20 the owner accepted every recommendation:
 Still open, and concept 4's: if port 80 is refused, the fallback for a foreign
 name is the foreign owner CNAME-delegating `_acme-challenge` to the platform
 zone.
+
+## Amendment, 2026-12-10: own-zone public names
+
+While `service-listener-sets` is on, each own-zone public name of an external service gets its own DNS-01 Certificate, as [Services attach to the platform Gateways through ListenerSets and hostname claims](../../name-serving/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md) says. Thus certificate transparency lists these service names. Internal names do not change.
