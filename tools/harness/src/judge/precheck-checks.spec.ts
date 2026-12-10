@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { gatherChecks, type Checks } from "./checks.js";
 import { view } from "./checks-support.js";
-import { parseDiff } from "./diff.js";
+import { parseDiff, type ChangedFile } from "./diff.js";
 import { gatheredOf, type GatherRead } from "./precheck-checks.js";
 import { lightFields } from "./precheck-light.js";
 import { withManifestSides, type Api } from "./precheck-pattern.js";
@@ -108,5 +108,33 @@ describe("gatheredOf hands each step the PR's own diff and files", () => {
     vi.mocked(readDiff).mockResolvedValue({ text: "", local: true });
     await gatheredOf(READ);
     expect(vi.mocked(apiFor).mock.calls[0]?.[4]).toBe(true);
+  });
+});
+
+describe("gatheredOf reads the light fields of the PR's own files and diff", () => {
+  it("reads the light fields with the context, root, declaration, files and raw diff of the PR", async () => {
+    const FILE = { path: "a.ts", previousPath: "a.ts" } as ChangedFile;
+    vi.mocked(readDiff).mockResolvedValue({ text: "diff a", local: false });
+    vi.mocked(parseDiff).mockReturnValue([FILE]);
+    vi.mocked(withManifestSides).mockResolvedValue([FILE]);
+    await gatheredOf(READ);
+    expect(lightFields).toHaveBeenCalledExactlyOnceWith(
+      READ.context,
+      "/repo",
+      READ.declaration,
+      [FILE],
+      "diff a",
+    );
+  });
+
+  it("gathers the checks with the runner, root, target, view and reviewers of the PR", async () => {
+    await gatheredOf(READ);
+    expect(gatherChecks).toHaveBeenCalledExactlyOnceWith(
+      runner,
+      "/repo",
+      { repo: "corekraft/kore", pr: 42 },
+      PR,
+      ["reviewer-bot"],
+    );
   });
 });

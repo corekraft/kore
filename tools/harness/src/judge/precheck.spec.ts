@@ -175,6 +175,22 @@ describe("precheck gives the audits and hostname claims the api that gathering m
   });
 });
 
+describe("precheck hands the gathering step the PR and its declaration", () => {
+  it("gathers with the context, root, repo, PR, view, reviewers and declaration", async () => {
+    ready();
+    await run();
+    expect(gatheredOf).toHaveBeenCalledExactlyOnceWith({
+      context: expect.anything(),
+      root: ROOT,
+      repo: REPO,
+      pr: 42,
+      view: PR_VIEW,
+      reviewers: REVIEWERS,
+      declaration: DECLARED,
+    });
+  });
+});
+
 describe("precheck carries the inventory changes a diff makes", () => {
   it("adds them to the report, and adds nothing when the inventory is untouched", async () => {
     ready();
