@@ -189,10 +189,11 @@ describe("the GitHub io of an app pull request comments on that repository", () 
 describe("review run's help lists the repository flag with one example", () => {
   const runCommand = reviewCommands["run"];
 
-  it("declares --repo as a string beside the branch and worktree forms", () => {
+  it("declares --repo as a string beside the branch, worktree and pattern flags", () => {
     expect(runCommand?.options).toEqual({
       branch: "string",
       worktree: "string",
+      pattern: "string",
       repo: "string",
     });
   });
