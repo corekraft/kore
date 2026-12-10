@@ -9,6 +9,10 @@ import {
   platformPlan,
 } from "../config/index.js";
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
+import {
+  derivedValues,
+  migrationHookValues,
+} from "./golden-path-delivery-derived.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 import {
@@ -21,6 +25,7 @@ vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
 vi.mock("./golden-path-delivery-app-references.js");
 vi.mock("./golden-path-delivery-app-lock.js");
+vi.mock("./golden-path-delivery-derived.js");
 vi.mock("./golden-path-delivery-database-claims.js");
 vi.mock("./golden-path-delivery-undercurrent.js");
 vi.mock("./kore-repository.js");
@@ -48,6 +53,8 @@ beforeEach(() => {
   vi.mocked(withLockedApplicationImages).mockImplementation(
     async (repo) => repo,
   );
+  vi.mocked(derivedValues).mockResolvedValue({});
+  vi.mocked(migrationHookValues).mockReturnValue({});
   vi.mocked(helmInstalledComponents).mockReturnValue([
     fakeComponent({ name: "kore-golden-path-delivery" }),
   ]);
