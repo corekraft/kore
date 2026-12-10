@@ -49,7 +49,12 @@ function parseFlagState(text: string, path: string): FlagState {
       `${path} has the key ${extra}; the only key it may hold is flags. The platform writes this file; restore it from git, then rerun.`,
     );
   }
-  const flags: unknown = "flags" in object ? object["flags"] : {};
+  if (!("flags" in object)) {
+    throw new FlagError(
+      `${path} has no flags key, so its flags cannot be read. The platform writes this file; restore it from git, then rerun.`,
+    );
+  }
+  const flags: unknown = object["flags"];
   if (typeof flags !== "object" || flags === null || Array.isArray(flags)) {
     throw new FlagError(
       `${path} has flags that is not an object of flag name to true or false. The platform writes this file; restore it from git, then rerun.`,

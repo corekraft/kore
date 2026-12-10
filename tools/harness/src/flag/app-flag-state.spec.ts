@@ -27,8 +27,10 @@ describe("readFlagState reads the flags an app's state file declares", () => {
       flags: { "leads.new-checkout": false },
     });
   });
+});
 
-  it("refuses an app with no state file, and says how to create it", async () => {
+describe("readFlagState refuses a state file it cannot read", () => {
+  it("refuses an app with no state file, and says the decider adds it through a pull request the judge merges", async () => {
     const fs = fakeFileSystem({});
 
     await expect(readFlagState(fs, ROOT, "vps", "leads")).rejects.toThrow(
@@ -53,6 +55,14 @@ describe("readFlagState reads the flags an app's state file declares", () => {
 
     await expect(readFlagState(fs, ROOT, "vps", "leads")).rejects.toThrow(
       `${PATH} has the key replicaCount; the only key it may hold is flags. The platform writes this file; restore it from git, then rerun.`,
+    );
+  });
+
+  it("refuses a state file with no flags key, and never reads it as no flags", async () => {
+    const fs = fakeFileSystem({ [`${ROOT}/${PATH}`]: "{}" });
+
+    await expect(readFlagState(fs, ROOT, "vps", "leads")).rejects.toThrow(
+      `${PATH} has no flags key, so its flags cannot be read. The platform writes this file; restore it from git, then rerun.`,
     );
   });
 

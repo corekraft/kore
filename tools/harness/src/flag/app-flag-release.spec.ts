@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fakeFileSystem } from "./flag-support.js";
+import { errno, fakeFileSystem } from "./flag-support.js";
 import { readAppRelease, releasePath } from "./app-flag-release.js";
 import { FlagError } from "./overlay.js";
 
@@ -27,6 +27,21 @@ const components = (digests: Record<string, string>): Record<string, unknown> =>
 
 const releaseOf = (digests: Record<string, string>): string =>
   releaseText({ commit: COMMIT, components: components(digests) });
+
+describe("readAppRelease rethrows a read it cannot explain", () => {
+  it("rethrows a permission error, rather than reporting the release file as absent", async () => {
+    const fs = fakeFileSystem(
+      {},
+      {
+        readFile: () => Promise.reject(errno("EACCES", "permission denied")),
+      },
+    );
+
+    await expect(readAppRelease(fs, ROOT, "vps", "leads")).rejects.toThrow(
+      "permission denied",
+    );
+  });
+});
 
 describe("releasePath names the release file of an app record in an environment", () => {
   it("puts the release file beside the app's record in the environment's services directory", () => {
