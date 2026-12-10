@@ -26,6 +26,11 @@ vi.mock("./pr-open-report.js", () => ({
 vi.mock("./pr-open-prepare.js", () => ({
   gatedBody: vi.fn(),
 }));
+vi.mock("./pr-open-declaration.js", () => ({
+  renderedDeclaration: vi.fn(() =>
+    Promise.resolve({ body: "RENDERED\n", warnings: [] }),
+  ),
+}));
 
 beforeEach(() => {
   vi.mocked(gatedBody).mockReset();
